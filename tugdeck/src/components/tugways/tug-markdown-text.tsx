@@ -49,7 +49,7 @@ import React from "react";
 
 import { renderFilterHighlightSpans } from "@/components/tugways/filter-highlight";
 import { useAnnotatedElement } from "@/components/tugways/annotation-scope";
-import { useAnnotationPortals } from "@/components/tugways/annotation-portals";
+import { useAnnotationPortals } from "@/components/tugways/cards/annotation-portals";
 import {
   getMarkdownGrammarRevision,
   subscribeMarkdownGrammars,

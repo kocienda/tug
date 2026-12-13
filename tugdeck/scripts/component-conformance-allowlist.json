@@ -1,110 +1,298 @@
 {
   "T01": {
-    "tugdeck/src/components/chrome/pane-tab-bar.tsx": "draws its overflow and add triggers as the ghost-option internal/tug-button, a look no public button draws without its own text treatment",
-    "tugdeck/src/components/tugways/body-kinds/affordances/block-copy-button.tsx": "shares internal/outer-scrollport-context and use-position-stable-click with the primitives",
-    "tugdeck/src/components/tugways/body-kinds/diff-block.tsx": "shares internal/scroller-context, outer-scrollport-context, use-outer-scroll-on-modifier-wheel and use-position-stable-click with the primitives",
-    "tugdeck/src/components/tugways/body-kinds/file-block.tsx": "shares internal/scroller-context, outer-scrollport-context and use-outer-scroll-on-modifier-wheel with the primitives",
-    "tugdeck/src/components/tugways/chrome/session-question-dialog.tsx": "shares internal/scroller-context with the primitives",
-    "tugdeck/src/components/tugways/focus-reveal.ts": "shares internal/scroller-context with the primitives",
-    "tugdeck/src/components/tugways/use-inline-dialog-scope.ts": "shares internal/scroller-context with the primitives",
-    "tugdeck/src/components/tugways/cards/session-changes/clamp.tsx": "measures with internal/use-clamp-overflow, shared with internal/use-is-multiline",
-    "tugdeck/src/components/tugways/cards/session-identity.tsx": "draws internal/tug-progress-pulsing-dot, which no public primitive exposes",
-    "tugdeck/src/components/tugways/responder-chain-provider.tsx": "dispatches through internal/synthetic-escape, shared with the dismissable primitives",
-    "tugdeck/src/components/tugways/use-focus-trap.tsx": "watches internal/external-dismiss-observer, shared with the dismissable primitives",
-    "tugdeck/src/overlay/overlay-surface-styles.ts": "imports the CSS closure of the placard's surface, which includes internal/ stylesheets, so the overlay's drawn copy is styled; it imports no component"
+    "tugdeck/src/components/chrome/pane-tab-bar.tsx": {
+      "count": 1,
+      "reason": "draws its overflow and add triggers as the ghost-option internal/tug-button, a look no public button draws without its own text treatment"
+    },
+    "tugdeck/src/components/tugways/body-kinds/affordances/block-copy-button.tsx": {
+      "count": 2,
+      "reason": "shares internal/outer-scrollport-context and use-position-stable-click with the primitives"
+    },
+    "tugdeck/src/components/tugways/body-kinds/diff-block.tsx": {
+      "count": 4,
+      "reason": "shares internal/scroller-context, outer-scrollport-context, use-outer-scroll-on-modifier-wheel and use-position-stable-click with the primitives"
+    },
+    "tugdeck/src/components/tugways/body-kinds/file-block.tsx": {
+      "count": 3,
+      "reason": "shares internal/scroller-context, outer-scrollport-context and use-outer-scroll-on-modifier-wheel with the primitives"
+    },
+    "tugdeck/src/components/tugways/chrome/session-question-dialog.tsx": {
+      "count": 1,
+      "reason": "shares internal/scroller-context with the primitives"
+    },
+    "tugdeck/src/components/tugways/focus-reveal.ts": {
+      "count": 1,
+      "reason": "shares internal/scroller-context with the primitives"
+    },
+    "tugdeck/src/components/tugways/use-inline-dialog-scope.ts": {
+      "count": 1,
+      "reason": "shares internal/scroller-context with the primitives"
+    },
+    "tugdeck/src/components/tugways/cards/session-changes/clamp.tsx": {
+      "count": 1,
+      "reason": "measures with internal/use-clamp-overflow, shared with internal/use-is-multiline"
+    },
+    "tugdeck/src/components/tugways/cards/session-identity.tsx": {
+      "count": 1,
+      "reason": "draws internal/tug-progress-pulsing-dot, which no public primitive exposes"
+    },
+    "tugdeck/src/components/tugways/responder-chain-provider.tsx": {
+      "count": 1,
+      "reason": "dispatches through internal/synthetic-escape, shared with the dismissable primitives"
+    },
+    "tugdeck/src/components/tugways/use-focus-trap.tsx": {
+      "count": 1,
+      "reason": "watches internal/external-dismiss-observer, shared with the dismissable primitives"
+    },
+    "tugdeck/src/overlay/overlay-surface-styles.ts": {
+      "count": 10,
+      "reason": "imports the CSS closure of the placard's surface, which includes internal/ stylesheets, so the overlay's drawn copy is styled; it imports no component"
+    }
   },
   "T02": {
-    "tugdeck/src/components/tugways/tug-text-card-editor.tsx": "binds text-card-store, editor-settings-store and editor-stats-store, and reaches deck-store-registry to register its paint-as-active and paint-as-inactive engine hooks with the deck; meeting the deck's engine hooks without the store, and separating the editor from its stores, is a redesign not yet decided",
-    "tugdeck/src/components/tugways/tug-text-editor.tsx": "binds the citation, session and atom-bytes stores its atoms draw from, and reaches deck-store-registry (in tug-text-editor/use-selection-preservation.ts) to register its paint-as-active and paint-as-inactive engine hooks with the deck; meeting the deck's engine hooks without the store, and separating the editor from its stores, is a redesign not yet decided",
-    "tugdeck/src/components/tugways/tug-session-phase-dot.tsx": "promoted from session-phase-dot.tsx as it stood; bringing it to the guide is its owning arc's work",
-    "tugdeck/src/components/tugways/tug-dictation-button.tsx": "promoted from cards/dictation-button.tsx as it stood; bringing it to the guide is its owning arc's work"
+    "tugdeck/src/components/tugways/tug-text-card-editor.tsx": {
+      "count": 5,
+      "reason": "binds text-card-store, editor-settings-store and editor-stats-store, and reaches deck-store-registry to register its paint-as-active and paint-as-inactive engine hooks with the deck; meeting the deck's engine hooks without the store, and separating the editor from its stores, is a redesign not yet decided"
+    },
+    "tugdeck/src/components/tugways/tug-text-editor.tsx": {
+      "count": 11,
+      "reason": "binds the citation, session and atom-bytes stores its atoms draw from, and reaches deck-store-registry (in tug-text-editor/use-selection-preservation.ts) to register its paint-as-active and paint-as-inactive engine hooks with the deck; meeting the deck's engine hooks without the store, and separating the editor from its stores, is a redesign not yet decided"
+    },
+    "tugdeck/src/components/tugways/tug-session-phase-dot.tsx": {
+      "count": 1,
+      "reason": "the dot is a leaf subscription by design: it reads the session's phase itself (code-session-store/use-session-phase) so a phase flip repaints the dot and nothing that composes it [L02]; a phase passed in would wake every row, chip and masthead that holds one"
+    },
+    "tugdeck/src/components/tugways/tug-dictation-button.tsx": {
+      "count": 1,
+      "reason": "the mic is the deck's whole dictation UI over one store (dictation-store): it reads its composer's face itself so a phase edge repaints the mic and not the composer around it [L02]; a face passed in would make every composer subscribe on the mic's behalf"
+    },
+    "tugdeck/src/components/tugways/focus-manager.ts": {
+      "count": 2,
+      "reason": "the per-card focus engine coordinates every card of the deck, so it reads deck-store-registry for the deck's cards and body-facts-store for which card's body holds the key view; the deck is its subject, not a feature it serves"
+    },
+    "tugdeck/src/components/tugways/responder-chain-provider.tsx": {
+      "count": 1,
+      "reason": "the responder chain's provider reads deck-store-registry so paint tracks the deck's active pane; the chain is deck machinery, and the deck is its subject"
+    },
+    "tugdeck/src/components/tugways/selection-guard.ts": {
+      "count": 1,
+      "reason": "the selection guard is the deck's multi-card paint authority and reads deck-store-registry for the focused card; the deck is its subject"
+    },
+    "tugdeck/src/components/tugways/followed-card.ts": {
+      "count": 1,
+      "reason": "tracks the last key card that is not the rail card itself, which is a fact only deck-store-registry holds"
+    },
+    "tugdeck/src/components/tugways/prompt-insert-target.ts": {
+      "count": 1,
+      "reason": "imports only the CodeSessionStore type, to adapt a session's composer to the store-free PromptInsertTarget every other composer implements; no store is read"
+    },
+    "tugdeck/src/components/tugways/seed-command-in-card.ts": {
+      "count": 3,
+      "reason": "places a slash command in another card's composer from the shell, which needs the deck (deck-store-registry), the card's body (body-cards-store) and its services (card-services-store); command-registry and action-dispatch reach it, so it cannot move under a feature without them following"
+    },
+    "tugdeck/src/components/tugways/tug-sheet.tsx": {
+      "count": 1,
+      "reason": "a sheet keeps its panel inside the band of the pane's canvas the user can see, and that band is the chrome space layer's model (components/chrome/space-layer: the canvas of a pane, whether the layer is shown, the visible band); the geometry is the deck chrome's, not something a caller could hand in once"
+    },
+    "tugdeck/src/components/tugways/tug-markdown-block.tsx": {
+      "count": 1,
+      "reason": "renders ```tugchart fences as figures and imports their stylesheet, body-kinds/chart-block.css, which the ChartBlock body kind also imports; one figure has one stylesheet, so the markdown block names the body kind's"
+    },
+    "tugdeck/src/components/tugways/tug-markdown-text.tsx": {
+      "count": 1,
+      "reason": "drives the annotation portals (cards/annotation-portals) over its own marks so a confirmed path earns the file bubble; it is inert outside an AnnotationScope, and handing the portals in through that scope instead of importing them is a redesign of the annotation layer not yet decided"
+    },
+    "tugdeck/src/components/tugways/tug-atom-ref.tsx": {
+      "count": 1,
+      "reason": "a file atom's hover is the house file tip (cards/entity-tips fileTip), the one entity hover every surface shows; the tip lives with the entity presentation it draws"
+    },
+    "tugdeck/src/components/tugways/use-environment.ts": {
+      "count": 2,
+      "reason": "the library's hooks for hearing a card and its page read the deck (deck-store-registry) for the card's moments and body-visibility-store for whether its page is shown; the environment is their subject"
+    },
+    "tugdeck/src/components/tugways/use-annotation-context.ts": {
+      "count": 2,
+      "reason": "the one builder of an annotation context reads the arc and session citation stores the annotator resolves references against; resolving them is the hook's purpose"
+    },
+    "tugdeck/src/components/tugways/hooks/use-card-feed-store.ts": {
+      "count": 2,
+      "reason": "the card host's hook that owns a card's FeedStore over the shared connection (feed-store, connection-singleton); binding a card to its feeds is the hook's purpose"
+    },
+    "tugdeck/src/components/tugways/hooks/use-card-workspace-key.ts": {
+      "count": 1,
+      "reason": "subscribes to a card's workspace_key binding, which only card-session-binding-store holds; reading it through useSyncExternalStore is the hook's purpose"
+    },
+    "tugdeck/src/components/tugways/use-card-chrome-teardown.ts": {
+      "count": 2,
+      "reason": "clears what a card published to its pane (card-title-store, pane-title-bar-items-store) when the card goes away; clearing those stores is the hook's purpose"
+    }
+  },
+  "T05": {
+    "tugdeck/src/components/jots/jot-row-menu.tsx": {
+      "count": 1,
+      "reason": "reaches tug-text-editor/ for clipboard-filters: the CodeMirror kit every editor and the atoms clipboard share, which the text editor's entry does not carry"
+    },
+    "tugdeck/src/components/jots/jots-card.tsx": {
+      "count": 1,
+      "reason": "reaches tug-text-editor/ for annotation-links: the CodeMirror kit every editor and the atoms clipboard share, which the text editor's entry does not carry"
+    },
+    "tugdeck/src/components/overview/overview-card.tsx": {
+      "count": 1,
+      "reason": "reaches tug-text-editor/ for atom-decoration: the CodeMirror kit every editor and the atoms clipboard share, which the text editor's entry does not carry"
+    },
+    "tugdeck/src/components/overview/overview-insert-target.ts": {
+      "count": 2,
+      "reason": "reaches tug-text-editor/ for dictation-span, drop-extension: the CodeMirror kit every editor and the atoms clipboard share, which the text editor's entry does not carry"
+    },
+    "tugdeck/src/components/tugways/cards/gallery-text-editor.tsx": {
+      "count": 2,
+      "reason": "reaches tug-text-editor/ for argument-hint-extension, keymap: the CodeMirror kit every editor and the atoms clipboard share, which the text editor's entry does not carry"
+    },
+    "tugdeck/src/components/tugways/cards/gallery-tug-composer-accessories.tsx": {
+      "count": 2,
+      "reason": "reaches tug-text-editor/ for dictation-span, types: the CodeMirror kit every editor and the atoms clipboard share, which the text editor's entry does not carry"
+    },
+    "tugdeck/src/components/tugways/cards/insert-picked-file.ts": {
+      "count": 3,
+      "reason": "reaches tug-text-editor/ for atom-decoration, drop-extension, smart-insert: the CodeMirror kit every editor and the atoms clipboard share, which the text editor's entry does not carry"
+    },
+    "tugdeck/src/components/tugways/cards/prompt-entry.tsx": {
+      "count": 7,
+      "reason": "reaches tug-text-editor/ for argument-hint-extension, atom-decoration, clipboard-filters, drop-extension, landing-message-structure, line-box-metric, wave-caret: the CodeMirror kit every editor and the atoms clipboard share, which the text editor's entry does not carry"
+    },
+    "tugdeck/src/components/tugways/cards/session-card.tsx": {
+      "count": 2,
+      "reason": "reaches tug-text-editor/ for argument-hint-extension, clipboard-filters: the CodeMirror kit every editor and the atoms clipboard share, which the text editor's entry does not carry"
+    },
+    "tugdeck/src/components/tugways/cards/text-card.tsx": {
+      "count": 1,
+      "reason": "reaches tug-text-editor/ for dictation-span: the CodeMirror kit every editor and the atoms clipboard share, which the text editor's entry does not carry"
+    },
+    "tugdeck/src/components/tugways/cards/transcript-host-helpers.ts": {
+      "count": 1,
+      "reason": "reaches tug-text-editor/ for clipboard-filters: the CodeMirror kit every editor and the atoms clipboard share, which the text editor's entry does not carry"
+    },
+    "tugdeck/src/components/tugways/cards/use-session-card-drop.ts": {
+      "count": 1,
+      "reason": "reaches tug-text-editor/ for drop-extension: the CodeMirror kit every editor and the atoms clipboard share, which the text editor's entry does not carry"
+    },
+    "tugdeck/src/components/tugways/cards/use-session-card-services.ts": {
+      "count": 2,
+      "reason": "reaches tug-text-editor/ for argument-hint-extension, clipboard-filters: the CodeMirror kit every editor and the atoms clipboard share, which the text editor's entry does not carry"
+    },
+    "tugdeck/src/components/tugways/prompt-insert-target.ts": {
+      "count": 1,
+      "reason": "reaches tug-text-editor/ for dictation-span: the CodeMirror kit every editor and the atoms clipboard share, which the text editor's entry does not carry"
+    },
+    "tugdeck/src/components/tugways/tug-code-view.tsx": {
+      "count": 1,
+      "reason": "reaches tug-text-editor/ for markdown-text-styling: the CodeMirror kit every editor and the atoms clipboard share, which the text editor's entry does not carry"
+    },
+    "tugdeck/src/components/tugways/tug-message-editor.tsx": {
+      "count": 1,
+      "reason": "reaches tug-text-editor/ for keymap: the CodeMirror kit every editor and the atoms clipboard share, which the text editor's entry does not carry"
+    },
+    "tugdeck/src/components/tugways/tug-text-card-editor.tsx": {
+      "count": 6,
+      "reason": "reaches tug-text-editor/ for caret-layer, clipboard-filters, dictation-span, list-hanging-indent, selection-adapter, undo-menu-state-plugin: the CodeMirror kit every editor and the atoms clipboard share, which the text editor's entry does not carry"
+    },
+    "tugdeck/src/components/tugways/tug-text-card-editor/anchor-links.ts": {
+      "count": 1,
+      "reason": "reaches tug-text-editor/ for follow-accelerator: the CodeMirror kit every editor and the atoms clipboard share, which the text editor's entry does not carry"
+    },
+    "tugdeck/src/components/tugways/tug-text-card-editor/asset-clipboard.ts": {
+      "count": 1,
+      "reason": "reaches tug-text-editor/ for clipboard-filters: the CodeMirror kit every editor and the atoms clipboard share, which the text editor's entry does not carry"
+    },
+    "tugdeck/src/components/tugways/tug-text-card-editor/file-drop.ts": {
+      "count": 2,
+      "reason": "reaches tug-text-editor/ for drop-extension, smart-insert: the CodeMirror kit every editor and the atoms clipboard share, which the text editor's entry does not carry"
+    },
+    "tugdeck/src/components/tugways/use-composer-drop.ts": {
+      "count": 1,
+      "reason": "reaches tug-text-editor/ for drop-extension: the CodeMirror kit every editor and the atoms clipboard share, which the text editor's entry does not carry"
+    },
+    "tugdeck/src/lib/arc-atom.ts": {
+      "count": 1,
+      "reason": "reaches tug-text-editor/ for clipboard-filters: the CodeMirror kit every editor and the atoms clipboard share, which the text editor's entry does not carry"
+    },
+    "tugdeck/src/lib/atom-text.ts": {
+      "count": 1,
+      "reason": "reaches tug-text-editor/ for clipboard-filters: the CodeMirror kit every editor and the atoms clipboard share, which the text editor's entry does not carry"
+    },
+    "tugdeck/src/lib/clipboard-origin.ts": {
+      "count": 1,
+      "reason": "reaches tug-text-editor/ for clipboard-filters: the CodeMirror kit every editor and the atoms clipboard share, which the text editor's entry does not carry"
+    },
+    "tugdeck/src/lib/copy-clipboard.ts": {
+      "count": 1,
+      "reason": "reaches tug-text-editor/ for clipboard-filters: the CodeMirror kit every editor and the atoms clipboard share, which the text editor's entry does not carry"
+    },
+    "tugdeck/src/lib/cycle-atom.ts": {
+      "count": 1,
+      "reason": "reaches tug-text-editor/ for clipboard-filters: the CodeMirror kit every editor and the atoms clipboard share, which the text editor's entry does not carry"
+    },
+    "tugdeck/src/lib/session-atom.ts": {
+      "count": 1,
+      "reason": "reaches tug-text-editor/ for clipboard-filters: the CodeMirror kit every editor and the atoms clipboard share, which the text editor's entry does not carry"
+    },
+    "tugdeck/src/lib/sketch-atom.ts": {
+      "count": 1,
+      "reason": "reaches tug-text-editor/ for clipboard-filters: the CodeMirror kit every editor and the atoms clipboard share, which the text editor's entry does not carry"
+    },
+    "tugdeck/src/test-surface.ts": {
+      "count": 1,
+      "reason": "reaches tug-text-editor/ for clipboard-filters: the CodeMirror kit every editor and the atoms clipboard share, which the text editor's entry does not carry"
+    }
   },
   "V02": {
-    "tugdeck/src/components/tugways/tug-dialog-button.tsx": "`selectionStyle` becomes `selectedGlyph` with the button contract (button-action-contract)",
-    "tugdeck/src/components/tugways/tug-inline-alert.tsx": "`actions` becomes `trailing` with the modal and notice surfaces (modals-and-sheets)",
-    "tugdeck/src/components/tugways/tug-inline-dialog.tsx": "`actions` becomes `trailing` with the modal and notice surfaces (modals-and-sheets)",
-    "tugdeck/src/components/tugways/tug-step-row.tsx": "`detail` is the row's secondary line; renamed to `description` when the row is next reworked",
-    "tugdeck/src/components/tugways/tug-quiet-line.tsx": "`subject` and `meta` are the line's secondary text; renamed to `description` when the line is next reworked",
-    "tugdeck/src/components/tugways/tug-popup-list.tsx": "`hint` and `meta` are the rows' secondary text; renamed to `description` when the popup list is next reworked",
-    "tugdeck/src/components/tugways/tug-accordion.tsx": "`controls` is the trigger's trailing slot; renamed to `trailing` when the accordion is next reworked",
-    "tugdeck/src/components/tugways/tug-transcript-entry.tsx": "`controls` is the entry's trailing slot; renamed to `trailing` when the entry is next reworked",
-    "tugdeck/src/components/tugways/tug-bulletin.tsx": "`position` becomes `placement`, the pane bulletin's spelling, when the bulletin is next reworked"
-  },
-  "V03": {
-  },
-  "D02": {
+    "tugdeck/src/components/tugways/tug-step-row.tsx": {
+      "count": 1,
+      "reason": "`detail` is the row's secondary line; renamed to `description` when the row is next reworked"
+    },
+    "tugdeck/src/components/tugways/tug-quiet-line.tsx": {
+      "count": 2,
+      "reason": "`subject` and `meta` are the line's secondary text; renamed to `description` when the line is next reworked"
+    },
+    "tugdeck/src/components/tugways/tug-popup-list.tsx": {
+      "count": 2,
+      "reason": "`hint` and `meta` are the rows' secondary text; renamed to `description` when the popup list is next reworked"
+    },
+    "tugdeck/src/components/tugways/tug-accordion.tsx": {
+      "count": 1,
+      "reason": "`controls` is the trigger's trailing slot; renamed to `trailing` when the accordion is next reworked"
+    },
+    "tugdeck/src/components/tugways/tug-transcript-entry.tsx": {
+      "count": 1,
+      "reason": "`controls` is the entry's trailing slot; renamed to `trailing` when the entry is next reworked"
+    },
+    "tugdeck/src/components/tugways/tug-bulletin.tsx": {
+      "count": 1,
+      "reason": "`position` becomes `placement`, the pane bulletin's spelling, when the bulletin is next reworked"
+    }
   },
   "L11": {
-    "tugdeck/src/components/tugways/tug-popup-menu.tsx": "a private choice reports by `onSelect` under the amended chain law; an item carrying an `action` dispatches through the chain",
-    "tugdeck/src/components/tugways/tug-editor-context-menu.tsx": "the editor's own context menu closes back into the editor by callback; it converts with the editors",
-    "tugdeck/src/components/tugways/tug-message-editor.tsx": "the editor surface reports change and submit to its host by callback; converting the editors is a redesign outside the primitive callback conversions",
-    "tugdeck/src/components/tugways/tug-text-editor.tsx": "the editor surface reports submit to its host by callback; converting the editors is a redesign outside the primitive callback conversions",
-    "tugdeck/src/components/tugways/tug-composer-find-bar.tsx": "promoted from composer-find-bar.tsx as it stood; bringing it to the guide is its owning arc's work"
-  },
-  "G01": {
-  },
-  "C02": {
-    "tugdeck/src/components/tugways/tug-session-phase-dot.tsx": "promoted from session-phase-dot.tsx as it stood; bringing it to the guide is its owning arc's work",
-    "tugdeck/src/components/tugways/tug-block-fold-cue.tsx": "promoted from body-kinds/affordances/block-fold-cue.tsx as it stood; bringing it to the guide is its owning arc's work",
-    "tugdeck/src/components/tugways/tug-dictation-button.tsx": "promoted from cards/dictation-button.tsx as it stood; bringing it to the guide is its owning arc's work",
-    "tugdeck/src/components/tugways/tug-arc-sigil.tsx": "promoted from arc-sigil.tsx as it stood; bringing it to the guide is its owning arc's work",
-    "tugdeck/src/components/tugways/tug-composer-find-bar.tsx": "promoted from composer-find-bar.tsx as it stood; bringing it to the guide is its owning arc's work"
-  },
-  "C03": {
-    "tugdeck/src/components/tugways/tug-session-phase-dot.tsx": "promoted from session-phase-dot.tsx as it stood; bringing it to the guide is its owning arc's work",
-    "tugdeck/src/components/tugways/tug-block-fold-cue.tsx": "promoted from body-kinds/affordances/block-fold-cue.tsx as it stood; bringing it to the guide is its owning arc's work",
-    "tugdeck/src/components/tugways/tug-dictation-button.tsx": "promoted from cards/dictation-button.tsx as it stood; bringing it to the guide is its owning arc's work",
-    "tugdeck/src/components/tugways/tug-commit-sha-text.tsx": "promoted from commit-sha-text.tsx as it stood; bringing it to the guide is its owning arc's work",
-    "tugdeck/src/components/tugways/tug-arc-sigil.tsx": "promoted from arc-sigil.tsx as it stood; bringing it to the guide is its owning arc's work"
-  },
-  "C04": {
-    "tugdeck/src/components/tugways/tug-session-phase-dot.tsx": "promoted from session-phase-dot.tsx as it stood; bringing it to the guide is its owning arc's work",
-    "tugdeck/src/components/tugways/tug-block-fold-cue.tsx": "promoted from body-kinds/affordances/block-fold-cue.tsx as it stood; bringing it to the guide is its owning arc's work",
-    "tugdeck/src/components/tugways/tug-block-drop-caret.tsx": "promoted from block-drop-caret.tsx as it stood; bringing it to the guide is its owning arc's work",
-    "tugdeck/src/components/tugways/tug-dictation-button.tsx": "promoted from cards/dictation-button.tsx as it stood; bringing it to the guide is its owning arc's work",
-    "tugdeck/src/components/tugways/tug-commit-sha-text.tsx": "promoted from commit-sha-text.tsx as it stood; bringing it to the guide is its owning arc's work",
-    "tugdeck/src/components/tugways/tug-arc-sigil.tsx": "promoted from arc-sigil.tsx as it stood; bringing it to the guide is its owning arc's work",
-    "tugdeck/src/components/tugways/tug-composer-find-bar.tsx": "promoted from composer-find-bar.tsx as it stood; bringing it to the guide is its owning arc's work"
-  },
-  "C05": {
-    "tugdeck/src/components/tugways/tug-session-phase-dot.tsx": "promoted from session-phase-dot.tsx as it stood; bringing it to the guide is its owning arc's work",
-    "tugdeck/src/components/tugways/tug-block-fold-cue.tsx": "promoted from body-kinds/affordances/block-fold-cue.tsx as it stood; bringing it to the guide is its owning arc's work",
-    "tugdeck/src/components/tugways/tug-block-drop-caret.tsx": "promoted from block-drop-caret.tsx as it stood; bringing it to the guide is its owning arc's work",
-    "tugdeck/src/components/tugways/tug-dictation-button.tsx": "promoted from cards/dictation-button.tsx as it stood; bringing it to the guide is its owning arc's work",
-    "tugdeck/src/components/tugways/tug-commit-sha-text.tsx": "promoted from commit-sha-text.tsx as it stood; bringing it to the guide is its owning arc's work",
-    "tugdeck/src/components/tugways/tug-arc-sigil.tsx": "promoted from arc-sigil.tsx as it stood; bringing it to the guide is its owning arc's work",
-    "tugdeck/src/components/tugways/tug-composer-find-bar.tsx": "promoted from composer-find-bar.tsx as it stood; bringing it to the guide is its owning arc's work"
+    "tugdeck/src/components/tugways/tug-popup-menu.tsx": {
+      "count": 1,
+      "reason": "a private choice reports by `onSelect` under the amended chain law; an item carrying an `action` dispatches through the chain"
+    },
+    "tugdeck/src/components/tugways/tug-editor-context-menu.tsx": {
+      "count": 1,
+      "reason": "the editor's own context menu closes back into the editor by callback; it converts with the editors"
+    },
+    "tugdeck/src/components/tugways/tug-message-editor.tsx": {
+      "count": 2,
+      "reason": "the editor surface reports change and submit to its host by callback; converting the editors is a redesign outside the primitive callback conversions"
+    },
+    "tugdeck/src/components/tugways/tug-text-editor.tsx": {
+      "count": 1,
+      "reason": "the editor surface reports submit to its host by callback; converting the editors is a redesign outside the primitive callback conversions"
+    }
   },
   "C06": {
-    "tugdeck/src/components/tugways/tug-sheet.tsx": "the sheet's root renders no element and holds only the open state in context, so it has nothing to spread `...rest` onto; the element that takes native props is the content's panel, which spreads them",
-    "tugdeck/src/components/tugways/tug-session-phase-dot.tsx": "promoted from session-phase-dot.tsx as it stood; bringing it to the guide is its owning arc's work",
-    "tugdeck/src/components/tugways/tug-block-fold-cue.tsx": "promoted from body-kinds/affordances/block-fold-cue.tsx as it stood; bringing it to the guide is its owning arc's work",
-    "tugdeck/src/components/tugways/tug-block-drop-caret.tsx": "promoted from block-drop-caret.tsx as it stood; bringing it to the guide is its owning arc's work",
-    "tugdeck/src/components/tugways/tug-dictation-button.tsx": "promoted from cards/dictation-button.tsx as it stood; bringing it to the guide is its owning arc's work",
-    "tugdeck/src/components/tugways/tug-commit-sha-text.tsx": "promoted from commit-sha-text.tsx as it stood; bringing it to the guide is its owning arc's work",
-    "tugdeck/src/components/tugways/tug-arc-sigil.tsx": "promoted from arc-sigil.tsx as it stood; bringing it to the guide is its owning arc's work",
-    "tugdeck/src/components/tugways/tug-composer-find-bar.tsx": "promoted from composer-find-bar.tsx as it stood; bringing it to the guide is its owning arc's work"
-  },
-  "C07": {
-    "tugdeck/src/components/tugways/tug-session-phase-dot.tsx": "promoted from session-phase-dot.tsx as it stood; bringing it to the guide is its owning arc's work",
-    "tugdeck/src/components/tugways/tug-block-fold-cue.tsx": "promoted from body-kinds/affordances/block-fold-cue.tsx as it stood; bringing it to the guide is its owning arc's work",
-    "tugdeck/src/components/tugways/tug-dictation-button.tsx": "promoted from cards/dictation-button.tsx as it stood; bringing it to the guide is its owning arc's work",
-    "tugdeck/src/components/tugways/tug-commit-sha-text.tsx": "promoted from commit-sha-text.tsx as it stood; bringing it to the guide is its owning arc's work",
-    "tugdeck/src/components/tugways/tug-arc-sigil.tsx": "promoted from arc-sigil.tsx as it stood; bringing it to the guide is its owning arc's work",
-    "tugdeck/src/components/tugways/tug-composer-find-bar.tsx": "promoted from composer-find-bar.tsx as it stood; bringing it to the guide is its owning arc's work"
-  },
-  "V01": {
-    "tugdeck/src/components/tugways/tug-block-fold-cue.tsx": "promoted from body-kinds/affordances/block-fold-cue.tsx as it stood; bringing it to the guide is its owning arc's work",
-    "tugdeck/src/components/tugways/tug-dictation-button.tsx": "promoted from cards/dictation-button.tsx as it stood; bringing it to the guide is its owning arc's work",
-    "tugdeck/src/components/tugways/tug-arc-sigil.tsx": "promoted from arc-sigil.tsx as it stood; bringing it to the guide is its owning arc's work",
-    "tugdeck/src/components/tugways/tug-composer-find-bar.tsx": "promoted from composer-find-bar.tsx as it stood; bringing it to the guide is its owning arc's work"
-  },
-  "C01": {
-    "tugdeck/src/components/tugways/tug-block-drop-caret.tsx": "promoted from block-drop-caret.tsx as it stood; bringing it to the guide is its owning arc's work",
-    "tugdeck/src/components/tugways/tug-commit-sha-text.tsx": "promoted from commit-sha-text.tsx as it stood; bringing it to the guide is its owning arc's work"
-  },
-  "C08": {
-    "tugdeck/src/components/tugways/tug-dictation-button.tsx": "promoted from cards/dictation-button.tsx as it stood; bringing it to the guide is its owning arc's work",
-    "tugdeck/src/components/tugways/tug-commit-sha-text.tsx": "promoted from commit-sha-text.tsx as it stood; bringing it to the guide is its owning arc's work"
+    "tugdeck/src/components/tugways/tug-sheet.tsx": {
+      "count": 1,
+      "reason": "the sheet's root renders no element and holds only the open state in context, so it has nothing to spread `...rest` onto; the element that takes native props is the content's panel, which spreads them"
+    }
   }
 }

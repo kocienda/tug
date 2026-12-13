@@ -18,6 +18,7 @@ import { TugTextEditor } from "@/components/tugways/tug-text-editor";
 import type { TugTextEditorHandle } from "@/components/tugways/tug-text-editor/types";
 import { dictationHandleFor } from "@/components/tugways/tug-text-editor/dictation-span";
 import { TugComposerFindBar } from "@/components/tugways/tug-composer-find-bar";
+import { useFindBarHost } from "@/components/tugways/tug-find-bar";
 import { TugDictationButton } from "@/components/tugways/tug-dictation-button";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { TugLabel } from "@/components/tugways/tug-label";
@@ -29,6 +30,9 @@ export function GalleryTugComposerAccessories() {
   const editorRef = useRef<TugTextEditorHandle | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const [findOpen, setFindOpen] = useState(false);
+  const closeFind = useCallback(() => setFindOpen(false), []);
+  // The bar's dismissal arrives as `close-find` ([L11]); the gallery answers it.
+  const ComposerFindHost = useFindBarHost(closeFind);
 
   const getView = useCallback(() => editorRef.current?.view() ?? null, []);
   const target = useMemo(() => ({ dictation: dictationHandleFor(getView) }), [getView]);
@@ -67,16 +71,17 @@ export function GalleryTugComposerAccessories() {
             {findOpen ? "Close Find" : "Find in the composer"}
           </TugPushButton>
           {findOpen && (
+            <ComposerFindHost>
             <TugComposerFindBar
               getView={getView}
-              onClose={() => setFindOpen(false)}
               cardRootRef={rootRef}
               focusGroup={FOCUS_GROUP}
               focusOrderBase={2}
-              dataSlot="gallery-composer-find-bar"
+              data-slot="gallery-composer-find-bar"
               inputTestId="gallery-composer-find-query"
               replacementTestId="gallery-composer-find-replacement"
             />
+            </ComposerFindHost>
           )}
         </div>
       </div>

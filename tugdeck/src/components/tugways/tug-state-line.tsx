@@ -84,6 +84,7 @@ export const TugStateLine = React.forwardRef<HTMLElement, TugStateLineProps>(
       volume = "normal",
       as = "div",
       className,
+      role,
       children,
       ...rest
     },
@@ -94,11 +95,11 @@ export const TugStateLine = React.forwardRef<HTMLElement, TugStateLineProps>(
       <Element
         ref={ref as React.Ref<HTMLDivElement & HTMLParagraphElement>}
         data-slot="tug-state-line"
-        data-kind={kind}
-        data-layout={layout}
-        role={roleForKind(kind)}
         className={cn("tug-state-line", className)}
         {...rest}
+        data-kind={kind}
+        data-layout={layout}
+        role={role ?? roleForKind(kind)}
         data-align={align}
         data-mono={mono ? "true" : undefined}
         data-volume={volume}

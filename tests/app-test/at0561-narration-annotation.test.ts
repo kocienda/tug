@@ -77,10 +77,10 @@
  * @covers tugdeck/src/components/tugways/tug-session-row.css
  * @covers tugdeck/src/components/tugways/annotation-scope.tsx
  * @covers tugdeck/src/components/tugways/use-annotation-context.ts
- * @covers tugdeck/src/components/tugways/file-tip-portals.tsx
- * @covers tugdeck/src/components/tugways/commit-tip-portals.tsx
- * @covers tugdeck/src/components/tugways/annotation-portals.tsx
- * @covers tugdeck/src/components/tugways/session-citation-portals.tsx
+ * @covers tugdeck/src/components/tugways/cards/file-tip-portals.tsx
+ * @covers tugdeck/src/components/tugways/cards/commit-tip-portals.tsx
+ * @covers tugdeck/src/components/tugways/cards/annotation-portals.tsx
+ * @covers tugdeck/src/components/tugways/cards/session-citation-portals.tsx
  * @covers tugdeck/src/components/tugways/cards/session-identity.tsx
  * @covers tugdeck/styles/tug-annotation.css
  * @covers tugdeck/src/lib/digest-store.ts

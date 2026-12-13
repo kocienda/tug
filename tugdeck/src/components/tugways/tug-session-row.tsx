@@ -606,15 +606,15 @@ export const TugSessionRow = React.forwardRef<
         ...style,
       }}
       data-slot="tug-session-row"
-      data-fit={fit}
-      data-sub-align={subAlign}
-      data-prose={proseLines !== undefined ? "wrap" : undefined}
       selected={selected}
       trailing={trailing}
       trailingReveal={trailingReveal}
       disabled={disabled}
       state={state}
       {...rest}
+      data-fit={fit}
+      data-sub-align={subAlign}
+      data-prose={proseLines !== undefined ? "wrap" : undefined}
     >
       <span className="tug-session-row-lines">
         <span className="tug-session-row-name-line">

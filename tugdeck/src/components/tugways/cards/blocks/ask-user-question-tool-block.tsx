@@ -731,7 +731,7 @@ function SalvageWizard({
                     label={option.label}
                     description={option.description}
                     selected={selection.includes(option.label)}
-                    selectionStyle={selectionStyle}
+                    selectedGlyph={selectionStyle}
                     action={TUG_ACTIONS.SELECT_VALUE}
                     value={option.label}
                     senderId={`${senderPrefix}${index}`}

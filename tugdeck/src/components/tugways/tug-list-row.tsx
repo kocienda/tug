@@ -509,6 +509,8 @@ export const TugListRow = React.forwardRef<HTMLDivElement, TugListRowProps>(
       <div
         ref={ref}
         data-slot="tug-list-row"
+        className={cn("tug-list-row", className)}
+        {...rest}
         data-variant={resolvedVariant}
         data-density={resolvedDensity === "compact" ? "compact" : undefined}
         data-selected={selected ? "true" : undefined}
@@ -524,8 +526,6 @@ export const TugListRow = React.forwardRef<HTMLDivElement, TugListRowProps>(
         data-min-height={
           minHeight === undefined || minHeight === "auto" ? undefined : minHeight
         }
-        className={cn("tug-list-row", className)}
-        {...rest}
       >
         {glyphState !== "none" ? (
           <span

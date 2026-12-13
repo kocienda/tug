@@ -108,7 +108,7 @@ import type { EditorView } from "@codemirror/view";
 
 import {
   useFindTargetRegistration,
-} from "@/components/tugways/blocks/find-target-registry";
+} from "@/components/tugways/find-target-registry";
 import {
   ToolBlockCollapseContext,
   ToolUseIdContext,

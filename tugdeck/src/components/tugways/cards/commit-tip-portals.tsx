@@ -70,12 +70,12 @@
  *    element, which sha); how the bubble looks is the tooltip's business.
  *  - [L27] `onAnnotated` is a registration and hands back its release.
  *
- * @module components/tugways/commit-tip-portals
+ * @module components/tugways/cards/commit-tip-portals
  */
 
 import React from "react";
 
-import { commitTip } from "@/components/tugways/entity-tips";
+import { commitTip } from "@/components/tugways/cards/entity-tips";
 import { TugCommitAtom } from "@/components/tugways/tug-commit-atom";
 import { TugTooltip } from "@/components/tugways/tug-tooltip";
 import { useSpanPortals } from "@/components/tugways/use-span-portals";

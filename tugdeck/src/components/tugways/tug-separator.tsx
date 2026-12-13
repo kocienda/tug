@@ -155,8 +155,6 @@ export const TugSeparator = React.forwardRef<HTMLDivElement, TugSeparatorProps>(
       <div
         ref={ref}
         data-slot="tug-separator"
-        role={decorative ? "none" : "separator"}
-        aria-orientation={!decorative ? orientation : undefined}
         className={cn(
           "tug-separator",
           isHorizontal ? "tug-separator-horizontal" : "tug-separator-vertical",
@@ -168,6 +166,8 @@ export const TugSeparator = React.forwardRef<HTMLDivElement, TugSeparatorProps>(
         )}
         style={{ ...lengthStyle, ...style }}
         {...rest}
+        role={decorative ? "none" : "separator"}
+        aria-orientation={!decorative ? orientation : undefined}
       >
         {centerContent}
       </div>

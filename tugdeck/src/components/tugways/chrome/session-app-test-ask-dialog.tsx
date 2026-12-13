@@ -424,7 +424,7 @@ export const AppTestAskDialog: React.FC<AppTestAskDialogProps> = ({
             icon={<TerminalSquare />}
             iconTone="caution"
             title={ask.title}
-            actions={
+            trailing={
               <>
                 <TugPushButton
                   emphasis="outlined"
@@ -481,7 +481,7 @@ export const AppTestAskDialog: React.FC<AppTestAskDialogProps> = ({
             iconTone="caution"
             title={ask.title}
             description={ask.description ?? undefined}
-            actions={
+            trailing={
               <TugPushButton
                 emphasis="primary"
                 role="action"

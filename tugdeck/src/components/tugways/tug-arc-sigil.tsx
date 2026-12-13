@@ -38,8 +38,10 @@
 import React from "react";
 
 import { ARC_SIGIL } from "@/lib/arc-sigil-text";
+import { cn } from "@/lib/utils";
 
-export interface TugArcSigilProps {
+/** Props for {@link TugArcSigil}: a span's, passed to the run, plus the arc. */
+export interface TugArcSigilProps extends Omit<React.ComponentPropsWithoutRef<"span">, "children"> {
   /** The arc's short name, without the `^`. */
   name: string;
   /**
@@ -50,10 +52,7 @@ export interface TugArcSigilProps {
    */
   nameContent?: React.ReactNode;
   /** The run's `data-slot` — how each surface names its own copy. */
-  slot: string;
-  /** The run's hover sentence, when the surface has one to give. */
-  title?: string;
-  ariaLabel?: string;
+  "data-slot"?: string;
   /**
    * Render the run as an **atom** — the citation register — rather than as
    * bare presence.
@@ -71,20 +70,20 @@ export interface TugArcSigilProps {
   atom?: boolean;
 }
 
-export function TugArcSigil({
-  name,
-  nameContent,
-  slot,
-  title,
-  ariaLabel,
-  atom = false,
-}: TugArcSigilProps): React.ReactElement {
+/**
+ * The `^name` run. Its identity — `ref`, slot, class and every native prop —
+ * is the run's; the atom's enclosure, when asked for, only wraps it.
+ */
+export const TugArcSigil = React.forwardRef<HTMLSpanElement, TugArcSigilProps>(function TugArcSigil(
+  { name, nameContent, atom = false, className, "data-slot": dataSlot, ...rest },
+  ref,
+) {
   const run = (
     <span
-      className="tug-session-identity-arc"
-      data-slot={slot}
-      title={title}
-      aria-label={ariaLabel}
+      ref={ref}
+      data-slot={dataSlot ?? "tug-arc-sigil"}
+      className={cn("tug-session-identity-arc", className)}
+      {...rest}
     >
       <span className="tug-session-identity-arc-sigil" aria-hidden="true">
         {ARC_SIGIL}
@@ -98,4 +97,4 @@ export function TugArcSigil({
       {run}
     </span>
   );
-}
+});

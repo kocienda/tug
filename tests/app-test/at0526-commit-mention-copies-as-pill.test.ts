@@ -46,7 +46,7 @@
  * @covers tugdeck/src/lib/atom-plain-text.ts
  * @covers tugdeck/src/lib/markdown/serialize-selection.ts
  * @covers tugdeck/src/lib/copy-clipboard.ts
- * @covers tugdeck/src/components/tugways/commit-tip-portals.tsx
+ * @covers tugdeck/src/components/tugways/cards/commit-tip-portals.tsx
  */
 
 import { describe, expect, test } from "bun:test";

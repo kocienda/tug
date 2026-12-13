@@ -65,7 +65,7 @@
  * @covers tugdeck/src/components/tugways/tug-commit-atom.css
  * @covers tugdeck/src/components/tugways/tug-commit-sha-text.tsx
  * @covers tugdeck/src/components/tugways/tug-commit-sha-text.css
- * @covers tugdeck/src/components/tugways/commit-tip-portals.tsx
+ * @covers tugdeck/src/components/tugways/cards/commit-tip-portals.tsx
  * @covers tugdeck/src/components/tugways/cards/commit-presentation.tsx
  * @covers tugdeck/src/components/tugways/cards/session-commit-receipt-block.tsx
  * @covers tugdeck/src/components/tugways/cards/session-history/history-list.tsx

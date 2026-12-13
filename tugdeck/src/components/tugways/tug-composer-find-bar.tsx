@@ -33,8 +33,8 @@ import type { EditorView } from "@codemirror/view";
 
 import {
   TugFindBar,
-  useFindBarHost,
   type TugFindBarHandle,
+  type TugFindBarProps,
 } from "@/components/tugways/tug-find-bar";
 import {
   createEditorFindEngine,
@@ -42,19 +42,31 @@ import {
 } from "@/components/tugways/editor-find-engine";
 import { createFindSession } from "@/lib/create-find-session";
 import type { FindSession } from "@/lib/find-session";
+import { cn } from "@/lib/utils";
 
-export interface TugComposerFindBarProps {
+/**
+ * Props for {@link TugComposerFindBar}: the find bar's, less the session, the
+ * placeholder and the replace row this wrapper supplies, plus the composer's view. A host
+ * names its copy with `data-slot`, and answers the bar's dismissal (Escape,
+ * ✕), which arrives as `close-find` ([L11]), by wrapping the bar in the
+ * responder `useFindBarHost` makes.
+ *
+ * @no-element — the bar's element is the {@link TugFindBar} it composes,
+ * which carries the slot; the class and the rest reach it.
+ */
+export interface TugComposerFindBarProps
+  extends Omit<
+    TugFindBarProps,
+    "session" | "replace" | "placeholder" | "cardRootRef" | "focusGroup" | "focusOrderBase" | "inputTestId" | "replacementTestId"
+  > {
   /** Resolve the composer's live view (null while unmounted). */
   getView: () => EditorView | null;
-  /** Dismiss gesture (Escape, ✕). The host unmounts the bar and refocuses. */
-  onClose: () => void;
   /** The find-wrap overlay's containment box. */
   cardRootRef: React.RefObject<HTMLElement | null>;
   /** The host's cycle group, so the bar's stops join the card's Tab order. */
   focusGroup?: string;
   /** First of the bar's consecutive stop orders. */
   focusOrderBase?: number;
-  dataSlot: string;
   inputTestId: string;
   replacementTestId: string;
 }
@@ -67,13 +79,13 @@ export const TugComposerFindBar = React.forwardRef<
 >(function TugComposerFindBar(
   {
     getView,
-    onClose,
     cardRootRef,
     focusGroup,
     focusOrderBase,
-    dataSlot,
     inputTestId,
     replacementTestId,
+    className,
+    ...rest
   }: TugComposerFindBarProps,
   ref,
 ): React.ReactElement {
@@ -102,25 +114,19 @@ export const TugComposerFindBar = React.forwardRef<
     [session, engine],
   );
 
-  // The bar's dismissal arrives as `close-find` ([L11]); this wrapper hands
-  // it to its host's `onClose`.
-  const FindBarHost = useFindBarHost(onClose);
-
   return (
-    <FindBarHost>
     <TugFindBar
       ref={ref}
       session={session}
       cardRootRef={cardRootRef}
       placeholder="Find in message"
-      className="composer-find-bar"
-      data-slot={dataSlot}
+      className={cn("composer-find-bar", className)}
+      {...rest}
       inputTestId={inputTestId}
       focusGroup={focusGroup}
       focusOrderBase={focusOrderBase}
       replace
       replacementTestId={replacementTestId}
     />
-    </FindBarHost>
   );
 });

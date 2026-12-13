@@ -69,8 +69,8 @@ export function GalleryTugArcTrack() {
       <div className="cg-section">
         <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">TugArcSigil — as an identity row carries it</TugLabel>
         <div style={ROW}>
-          <TugArcSigil name="gallery-conformance" slot="gallery-arc-sigil" ariaLabel="On arc gallery-conformance" />
-          <TugArcSigil name="gallery-conformance" slot="gallery-arc-sigil" ariaLabel="On arc gallery-conformance" atom />
+          <TugArcSigil name="gallery-conformance" data-slot="gallery-arc-sigil" aria-label="On arc gallery-conformance" />
+          <TugArcSigil name="gallery-conformance" data-slot="gallery-arc-sigil" aria-label="On arc gallery-conformance" atom />
         </div>
       </div>
 

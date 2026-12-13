@@ -56,10 +56,10 @@ export const TugSeal = React.forwardRef<HTMLSpanElement, TugSealProps>(function 
     <span
       ref={ref}
       data-slot={dataSlot}
-      data-hue={hue}
-      data-shape={shape}
       className={cn("tug-seal", className)}
       {...rest}
+      data-hue={hue}
+      data-shape={shape}
     >
       {children}
     </span>

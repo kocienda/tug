@@ -22,7 +22,7 @@
  * @covers tugdeck/src/lib/chart/chart-ref-set.ts
  * @covers tugdeck/src/lib/chart/chart-table-refs.ts
  * @covers tugdeck/src/lib/chart/chart-report-store.ts
- * @covers tugdeck/src/components/tugways/chart-ref-report.tsx
+ * @covers tugdeck/src/components/tugways/cards/chart-ref-report.tsx
  * @covers tugrust/crates/tugcast/src/chart_report.rs
  * @covers tugrust/crates/tugchart-core/src/members.rs
  */

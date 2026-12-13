@@ -257,12 +257,12 @@ export const TugSlotLayout = React.forwardRef<TugSlotLayoutHandle, TugSlotLayout
       <span
         ref={rootRef}
         data-slot="tug-slot-layout"
+        className={cn("tug-slot-layout", `tug-slot-layout-size-${size}`, className)}
+        {...rest}
         data-count={count}
         data-window={window !== undefined ? window.size : undefined}
         data-scaled={spans !== undefined ? "true" : undefined}
         data-disabled={disabled ? "true" : undefined}
-        className={cn("tug-slot-layout", `tug-slot-layout-size-${size}`, className)}
-        {...rest}
       >
         {drawn.map((slot) => {
           const label = slotLabel?.(slot) ?? `Position ${slot + 1}`;

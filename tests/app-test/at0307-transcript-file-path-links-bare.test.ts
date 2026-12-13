@@ -13,7 +13,7 @@
  *
  * @covers tugdeck/src/lib/annotator/
  * @covers tugdeck/src/components/tugways/annotation-scope.tsx
- * @covers tugdeck/src/components/tugways/annotation-portals.tsx
+ * @covers tugdeck/src/components/tugways/cards/annotation-portals.tsx
  * @covers tugdeck/src/components/tugways/tug-markdown-block.tsx
  * @covers tugdeck/src/components/tugways/cards/session-card-transcript.tsx
  * @covers tugdeck/src/components/tugways/cards/transcript-host-helpers.ts

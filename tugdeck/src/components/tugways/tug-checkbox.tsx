@@ -326,10 +326,10 @@ export const TugCheckbox = React.forwardRef<HTMLButtonElement, TugCheckboxProps>
         name={name}
         value={value}
         required={required}
-        aria-label={!label ? ariaLabel : undefined}
         className={cn("tug-checkbox", `tug-checkbox-size-${size}`, className)}
         style={{ ...roleStyle, ...style }}
         {...rest}
+        aria-label={!label ? ariaLabel : undefined}
         data-role={role}
         data-tug-focus="refuse"
         onCheckedChange={handleCheckedChange}

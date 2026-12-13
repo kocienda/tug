@@ -54,7 +54,7 @@ export function GalleryTugInlineAlert() {
             live="alert"
             title="The push was rejected"
             message="The remote has commits this branch does not."
-            actions={<TugPushButton size="sm" emphasis="outlined">Fetch</TugPushButton>}
+            trailing={<TugPushButton size="sm" emphasis="outlined">Fetch</TugPushButton>}
           />
           <TugInlineAlert
             tone="danger"
@@ -62,7 +62,7 @@ export function GalleryTugInlineAlert() {
             title="Can't open this file"
             message="The file does not exist."
             detail="/Users/someone/projects/notes/2026/a-long-directory-name/draft.md"
-            actions={<TugPushButton size="sm" emphasis="outlined">Try Again</TugPushButton>}
+            trailing={<TugPushButton size="sm" emphasis="outlined">Try Again</TugPushButton>}
           />
         </div>
       </div>

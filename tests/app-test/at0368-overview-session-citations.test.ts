@@ -62,7 +62,7 @@
  * @covers tugdeck/src/lib/annotator/session-resolution.ts
  * @covers tugdeck/src/lib/annotator/annotate-content.ts
  * @covers tugdeck/src/lib/annotator/wrap-matches.ts
- * @covers tugdeck/src/components/tugways/session-citation-portals.tsx
+ * @covers tugdeck/src/components/tugways/cards/session-citation-portals.tsx
  * @covers tugdeck/src/components/tugways/tug-markdown-block.tsx
  * @covers tugdeck/src/components/tugways/cards/session-identity.css
  * @covers tugdeck/src/lib/session-identity.ts

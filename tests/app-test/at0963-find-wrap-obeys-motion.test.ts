@@ -19,7 +19,7 @@
  *
  * Gating: `describe.skipIf(!SHOULD_RUN)`.
  *
- * @covers tugdeck/src/components/tugways/chrome/find-wrap-overlay.tsx
+ * @covers tugdeck/src/components/tugways/find-wrap-overlay.tsx
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";

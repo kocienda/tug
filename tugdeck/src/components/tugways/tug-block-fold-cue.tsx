@@ -61,8 +61,9 @@
 import React from "react";
 import { ChevronsDown, ChevronsUp } from "lucide-react";
 
-import { TugPushButton } from "@/components/tugways/tug-push-button";
+import { TugPushButton, type TugPushButtonProps } from "@/components/tugways/tug-push-button";
 import { TugTooltip } from "@/components/tugways/tug-tooltip";
+import type { TugSize } from "@/components/tugways/tug-vocabulary";
 import { useOuterScrollport } from "@/components/tugways/internal/outer-scrollport-context";
 import { useScroller } from "@/components/tugways/internal/scroller-context";
 import { usePositionStableClick } from "@/components/tugways/internal/use-position-stable-click";
@@ -71,7 +72,29 @@ import { usePositionStableClick } from "@/components/tugways/internal/use-positi
 // Props
 // ---------------------------------------------------------------------------
 
-export interface TugBlockFoldCueProps {
+/**
+ * Props for {@link TugBlockFoldCue}: the push button's, less what the cue
+ * decides for itself, plus the fold it toggles.
+ *
+ * @no-element — the cue's element is the {@link TugPushButton} it composes;
+ * the slot, the class and the rest reach it.
+ */
+export interface TugBlockFoldCueProps
+  extends Omit<
+    TugPushButtonProps,
+    | "size"
+    | "subtype"
+    | "children"
+    | "icon"
+    | "emphasis"
+    | "onClick"
+    | "onToggle"
+    | "widthStabilize"
+    | "disabled"
+    | "focusGroup"
+    | "focusOrder"
+    | "className"
+  > {
   /** Current collapsed state. */
   collapsed: boolean;
   /**
@@ -120,7 +143,7 @@ export interface TugBlockFoldCueProps {
    * scale; `"xs"` is one step up, for the tool-call header where the
    * cue sits beside an `xs` Copy and must match it.
    */
-  size?: "2xs" | "xs";
+  size?: Extract<TugSize, "2xs" | "xs">;
   /**
    * Button shape. `"icon-text"` (default) shows the chevron + label —
    * the body-kind action-row form. `"icon"` is glyph-only (chevron, no
@@ -198,6 +221,7 @@ export function TugBlockFoldCue({
   focusOrder,
   className,
   tooltip,
+  ...rest
 }: TugBlockFoldCueProps): React.ReactElement {
   const buttonRef = React.useRef<HTMLButtonElement | null>(null);
 
@@ -264,6 +288,7 @@ export function TugBlockFoldCue({
       ref={buttonRef}
       className={className}
       data-slot={dataSlot}
+      {...rest}
       icon={collapsed ? <ChevronsDown /> : <ChevronsUp />}
       subtype={subtype}
       emphasis="ghost"

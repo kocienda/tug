@@ -80,7 +80,7 @@ import React from "react";
 import { BookOpen, FileText, GitBranch } from "lucide-react";
 
 import { cn } from "@/lib/utils";
-import { fileTip } from "@/components/tugways/entity-tips";
+import { fileTip } from "@/components/tugways/cards/entity-tips";
 import { TugTooltip } from "@/components/tugways/tug-tooltip";
 import { ANNOTATION_CLASS } from "@/lib/annotator/types";
 import { datasetForPayload } from "@/lib/annotator/payloads";

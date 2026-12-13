@@ -401,12 +401,6 @@ export const TugRadioGroup = React.forwardRef<HTMLDivElement, TugRadioGroupProps
         <div
           ref={setRootRef}
           data-slot="tug-radio-group"
-          role="radiogroup"
-          aria-label={!label ? ariaLabel : undefined}
-          aria-labelledby={label ? labelId : undefined}
-          aria-disabled={effectiveDisabled || undefined}
-          data-role={role}
-          data-variant={variant}
           className={cn(
             "tug-radio-group",
             `tug-radio-group-${size}`,
@@ -419,6 +413,12 @@ export const TugRadioGroup = React.forwardRef<HTMLDivElement, TugRadioGroupProps
           style={{ ...roleStyle, ...style }}
           tabIndex={focusGroup !== undefined ? 0 : undefined}
           {...rest}
+          role="radiogroup"
+          aria-label={!label ? ariaLabel : undefined}
+          aria-labelledby={label ? labelId : undefined}
+          aria-disabled={effectiveDisabled || undefined}
+          data-role={role}
+          data-variant={variant}
           onKeyDown={composeEventHandlers(callerOnKeyDown, onKeyDown)}
         >
           {label && (

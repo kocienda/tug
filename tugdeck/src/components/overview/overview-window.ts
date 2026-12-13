@@ -22,7 +22,7 @@ import {
   resolveEvictSegments,
   type MeasureLedger,
   type RowRun,
-} from "@/components/tugways/tug-list-view/list-view-window";
+} from "@/components/tugways/tug-list-view";
 
 /** The height of a spacer standing in for posts of the given extents. */
 export function overviewSpacerHeight(extents: readonly number[], gap: number): number {

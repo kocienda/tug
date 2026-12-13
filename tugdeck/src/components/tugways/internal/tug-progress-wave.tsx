@@ -101,9 +101,9 @@ export const TugProgressWave = React.forwardRef<
     <span
       ref={forwardedRef}
       data-slot="tug-progress-wave"
+      {...rest}
       data-state={state}
       aria-hidden="true"
-      {...rest}
       style={{ ...rootStyle, ...style }}
       className={cn(
         "tug-progress-wave",

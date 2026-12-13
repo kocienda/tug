@@ -79,9 +79,9 @@ export const TugProgressSpinner = React.forwardRef<HTMLSpanElement, TugProgressS
       <span
         ref={ref}
         data-slot="tug-progress-spinner"
+        {...rest}
         data-state={state}
         aria-hidden="true"
-        {...rest}
         style={{ width: `${size}px`, height: `${size}px`, ...style }}
         className={cn(
           "tug-progress-spinner",

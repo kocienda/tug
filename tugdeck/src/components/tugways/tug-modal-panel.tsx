@@ -517,11 +517,11 @@ export const TugModalPanel = React.forwardRef<TugModalPanelHandle, TugModalPanel
               className,
             )}
             data-slot="tug-modal-panel"
-            data-width={width === "wide" ? "wide" : undefined}
             // No Description rendered: point at nothing rather than at an id
             // nothing carries.
             {...(hasMessage ? {} : { "aria-describedby": undefined })}
             {...rest}
+            data-width={width === "wide" ? "wide" : undefined}
             role={role}
             // The engine seeds the key view; stop Radix's own walk.
             onOpenAutoFocus={handleOpenAutoFocus}

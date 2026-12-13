@@ -55,7 +55,7 @@ import "./chart-block.css";
 
 import React from "react";
 
-import { useAnnotationPortals } from "@/components/tugways/annotation-portals";
+import { useAnnotationPortals } from "@/components/tugways/cards/annotation-portals";
 import { annotateElement, containerDependsOnVerdicts } from "@/lib/annotator/annotate-content";
 import type { AnnotationContext } from "@/lib/annotator/types";
 import { CHART_ANNOTATED_EVENT, CHART_STATE_ATTR, renderChartInto } from "@/lib/chart/render-chart";

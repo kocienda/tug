@@ -30,7 +30,7 @@
  * Pure presentation: the builders take facts and return nodes. Resolving a
  * sha or an id to those facts is the caller's job.
  *
- * @module components/tugways/entity-tips
+ * @module components/tugways/cards/entity-tips
  */
 
 import "./entity-tips.css";

@@ -313,14 +313,14 @@ export const TugInput = React.forwardRef<HTMLInputElement, TugInputProps>(
         <input
           ref={setRefs}
           data-slot="tug-input"
+          className={buildInputClassName(size, validation, className)}
+          disabled={effectiveDisabled}
+          {...rest}
           data-focus-style={focusStyle}
           data-emphasis={emphasis}
           data-borderless={borderless || undefined}
           data-tug-state-key={componentStatePreservationKey}
-          className={buildInputClassName(size, validation, className)}
-          disabled={effectiveDisabled}
           aria-invalid={validation === "invalid" ? "true" : undefined}
-          {...rest}
           onChange={senderId !== undefined ? handleChange : onChange}
           onBlur={senderId !== undefined ? handleBlur : onBlur}
           onKeyDown={senderId !== undefined ? handleKeyDown : onKeyDown}

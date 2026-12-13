@@ -455,15 +455,6 @@ export const TugSegmentedControl = React.forwardRef<HTMLDivElement, TugSegmented
       <div
         ref={setRootRef}
         data-slot="tug-segmented-control"
-        data-selection={selection}
-        role={multiple ? "toolbar" : "radiogroup"}
-        aria-label={ariaLabel}
-        aria-disabled={effectiveDisabled || undefined}
-        data-role={role}
-        data-emphasis={emphasis}
-        data-side-padding={sidePadding}
-        data-widths={widths === "equal" ? undefined : widths}
-        data-disabled={effectiveDisabled || undefined}
         className={cn(
           "tug-segmented-control",
           `tug-segmented-control-${size}`,
@@ -473,6 +464,15 @@ export const TugSegmentedControl = React.forwardRef<HTMLDivElement, TugSegmented
         style={{ ...roleStyle, ...style }}
         tabIndex={focusGroup !== undefined ? 0 : undefined}
         {...rest}
+        data-selection={selection}
+        role={multiple ? "toolbar" : "radiogroup"}
+        aria-label={ariaLabel}
+        aria-disabled={effectiveDisabled || undefined}
+        data-role={role}
+        data-emphasis={emphasis}
+        data-side-padding={sidePadding}
+        data-widths={widths === "equal" ? undefined : widths}
+        data-disabled={effectiveDisabled || undefined}
         onKeyDown={composeEventHandlers(callerOnKeyDown, onKeyDown)}
       >
         {/* Sliding indicator — only an animated single control needs the

@@ -177,7 +177,7 @@ import {
 import {
   FindTargetRegistry,
   FindTargetRegistryContext,
-} from "@/components/tugways/blocks/find-target-registry";
+} from "@/components/tugways/find-target-registry";
 import "@/components/tugways/transcript-find.css";
 import {
   useComponentStatePreservation,
@@ -203,7 +203,7 @@ import {
   deriveColdRestoreActive,
 } from "@/lib/session-card-restore-gate";
 import { TugMarkdownBlock } from "@/components/tugways/tug-markdown-block";
-import { useAnnotationPortals } from "@/components/tugways/annotation-portals";
+import { useAnnotationPortals } from "@/components/tugways/cards/annotation-portals";
 import { RunOfferShellContext, useRunOffers } from "./use-run-offers";
 import { useArcStatements } from "./use-arc-statements";
 import { usePromptOffers } from "./use-prompt-offers";

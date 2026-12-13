@@ -42,7 +42,7 @@
 
 import { useCallback, useContext, useMemo } from "react";
 
-import { TugPanePortalContext } from "@/components/chrome/tug-pane";
+import { TugPanePortalContext } from "@/lib/pane-portal-context";
 import * as paneScrimRegistry from "@/lib/pane-scrim-registry";
 
 export type TugPaneScrimController = {

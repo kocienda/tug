@@ -111,9 +111,9 @@ export const TugEdgePill = React.forwardRef<HTMLDivElement, TugEdgePillProps>(
           ref={ref}
           data-slot="tug-edge-pill"
           className={cn("tug-edge-pill", className)}
+          {...rest}
           data-tone={tone}
           data-trailing={action !== undefined || onDismiss !== undefined ? "" : undefined}
-          {...rest}
         >
           {onOpen === undefined ? (
             <>

@@ -18,6 +18,7 @@ import {
   checkPrimitiveStore,
   checkRootOrder,
   checkStructure,
+  checkSplitDoor,
   checkTier,
   checkTree,
   checkVocabulary,
@@ -125,10 +126,43 @@ describe("T02 primitive-store", () => {
     expect(isDomainStore("tugdeck/src/lib/markdown/parse")).toBe(false);
   });
 
-  test("only top-level primitives are read", () => {
+  test("every primitive, library hook and top-level module is read; feature code is not", () => {
     const store = 'import { cardTitleStore } from "@/lib/card-title-store";';
-    expect(checkPrimitiveStore(`${TW}/internal/tug-button.tsx`, store)).toEqual([]);
+    for (const file of [
+      `${TW}/focus-manager.ts`,
+      `${TW}/use-card-title.ts`,
+      `${TW}/hooks/use-card-data.ts`,
+      `${TW}/internal/tug-button.tsx`,
+    ]) {
+      expect(checkPrimitiveStore(file, store)).toEqual([{ rule: "T02", path: file, detail: "tugdeck/src/lib/card-title-store" }]);
+    }
     expect(checkPrimitiveStore(`${TW}/cards/session-card.tsx`, store)).toEqual([]);
+    expect(checkPrimitiveStore(`${TW}/hooks/__tests__/use-card-data.test.ts`, store)).toEqual([]);
+  });
+
+  test("a primitive or hook importing a feature directory fails T02", () => {
+    const feature = 'import { FindWrapOverlay } from "@/components/tugways/chrome/find-wrap-overlay";\nimport { X } from "../chrome/tug-pane";';
+    expect(checkPrimitiveStore(`${TW}/tug-find-bar.tsx`, feature).map((v) => v.detail)).toEqual([
+      "tugdeck/src/components/tugways/chrome/find-wrap-overlay",
+      "tugdeck/src/components/chrome/tug-pane",
+    ]);
+    expect(checkPrimitiveStore(`${TW}/use-pane-scrim.ts`, feature)).toHaveLength(2);
+  });
+
+  test("a top-level module's feature reach is T04's, not T02's", () => {
+    const feature = 'import { SessionCitation } from "@/components/tugways/cards/session-identity";';
+    expect(checkPrimitiveStore(`${TW}/entity-tips.tsx`, feature)).toEqual([]);
+    expect(checkTier(`${TW}/entity-tips.tsx`, feature)).toHaveLength(1);
+  });
+
+  test("a feature module a primitive's part imports is charged to the primitive", () => {
+    const sources = new Map([
+      [`${TW}/tug-x.tsx`, 'import { Content } from "./tug-x/content";'],
+      [`${TW}/tug-x/content.tsx`, 'import { paneCanvasOf } from "@/components/chrome/space-layer";'],
+    ]);
+    expect(checkPartsStore(`${TW}/tug-x.tsx`, sources)).toEqual([
+      { rule: "T02", path: `${TW}/tug-x.tsx`, detail: "tugdeck/src/components/chrome/space-layer" },
+    ]);
   });
 });
 
@@ -145,27 +179,77 @@ describe("T03 prefix-placement", () => {
   });
 });
 
-describe("T04 tier", () => {
-  test("a feature file at the top level fails", () => {
-    const found = checkTier(`${TW}/session-masthead.tsx`);
-    expect(found).toHaveLength(1);
-    expect(found[0].rule).toBe("T04");
+describe("T05 split-door", () => {
+  const LIST = "tugdeck/src/components/tugways/tug-list-view";
+  const OVERVIEW = "tugdeck/src/components/overview/overview-window.ts";
+
+  test("a consumer outside the directory that imports a part is flagged", () => {
+    const v = checkSplitDoor(OVERVIEW, `import { computeWindow } from "@/components/tugways/tug-list-view/list-view-window";`);
+    expect(v.map((x) => x.rule)).toEqual(["T05"]);
+    expect(v[0].detail).toContain(`${LIST}/list-view-window`);
   });
 
-  test("primitives, hooks, named infrastructure, tests and nested files pass", () => {
-    expect(checkTier(`${TW}/tug-badge.tsx`)).toEqual([]);
-    expect(checkTier(`${TW}/tug-vocabulary.ts`)).toEqual([]);
-    expect(checkTier(`${TW}/use-responder.tsx`)).toEqual([]);
-    expect(checkTier(`${TW}/focus-manager.ts`)).toEqual([]);
-    expect(checkTier(`${TW}/tug-pane-bulletin.test.ts`)).toEqual([]);
-    expect(checkTier(`${TW}/cards/session-masthead.tsx`)).toEqual([]);
-    expect(checkTier(`${TW}/theme-pairings.css`)).toEqual([]);
+  test("a consumer that imports the entry passes", () => {
+    expect(checkSplitDoor(OVERVIEW, `import { computeWindow } from "@/components/tugways/tug-list-view";`)).toEqual([]);
+  });
+
+  test("the entry and the directory's own modules read the parts freely", () => {
+    expect(checkSplitDoor(`${LIST}.tsx`, `import { useListViewWindow } from "./tug-list-view/use-window";`)).toEqual([]);
+    expect(checkSplitDoor(`${LIST}/use-window.ts`, `import { computeWindow } from "./list-view-window";`)).toEqual([]);
+  });
+
+  test("a part of another split directory is outside this one", () => {
+    const v = checkSplitDoor(
+      "tugdeck/src/components/tugways/tug-text-card-editor/file-drop.ts",
+      `import { padInsert } from "../tug-text-editor/smart-insert";`,
+    );
+    expect(v.map((x) => x.rule)).toEqual(["T05"]);
+  });
+
+  test("tests read a part to test it", () => {
+    const src = `import { computeWindow } from "../tug-list-view/list-view-window";`;
+    expect(checkSplitDoor("tugdeck/src/components/tugways/__tests__/window.test.ts", src)).toEqual([]);
+    expect(checkSplitDoor("tugdeck/src/components/tugways/window.test.ts", src)).toEqual([]);
+  });
+});
+
+describe("T04 tier", () => {
+  const FEATURE = [
+    'import { SessionCitation } from "@/components/tugways/cards/session-identity";',
+    'import { x } from "./blocks/diff-summary-badges";',
+    'import { y } from "../chrome/tug-pane";',
+  ].join("\n");
+
+  test("a top-level module importing a feature directory fails, whatever its name", () => {
+    expect(checkTier(`${TW}/entity-tips.tsx`, FEATURE).map((v) => `${v.rule} ${v.detail.split(";")[0]}`)).toEqual([
+      "T04 entity-tips.tsx imports tugdeck/src/components/tugways/cards/session-identity",
+      "T04 entity-tips.tsx imports tugdeck/src/components/tugways/blocks/diff-summary-badges",
+      "T04 entity-tips.tsx imports tugdeck/src/components/chrome/tug-pane",
+    ]);
+    expect(checkTier(`${TW}/tug-vocabulary.ts`, FEATURE)).toHaveLength(3);
+  });
+
+  test("a top-level module importing only library code passes, whatever its name", () => {
+    const source = 'import { TugTooltip } from "./tug-tooltip";\nimport { parse } from "@/lib/markdown/parse";';
+    expect(checkTier(`${TW}/session-masthead.tsx`, source)).toEqual([]);
+  });
+
+  test("a store is T02's, not T04's", () => {
+    expect(checkTier(`${TW}/focus-manager.ts`, 'import { getCardDeck } from "@/lib/deck-store-registry";')).toEqual([]);
+  });
+
+  test("primitives, hooks, tests and nested files are not read", () => {
+    expect(checkTier(`${TW}/tug-badge.tsx`, FEATURE)).toEqual([]);
+    expect(checkTier(`${TW}/use-responder.tsx`, FEATURE)).toEqual([]);
+    expect(checkTier(`${TW}/tug-pane-bulletin.test.ts`, FEATURE)).toEqual([]);
+    expect(checkTier(`${TW}/cards/session-masthead.tsx`, FEATURE)).toEqual([]);
+    expect(checkTier(`${TW}/theme-pairings.css`, FEATURE)).toEqual([]);
   });
 
   test("an allowlist entry for it is refused", () => {
-    const violations = checkTier(`${TW}/session-masthead.tsx`);
-    expect(ratchet(violations, { T04: { [`${TW}/session-masthead.tsx`]: "reason" } })).toEqual([
-      `T04 ${TW}/session-masthead.tsx: the tier rule takes no allowlist; move the file instead`,
+    const violations = checkTier(`${TW}/entity-tips.tsx`, FEATURE);
+    expect(ratchet(violations, { T04: { [`${TW}/entity-tips.tsx`]: { count: 1, reason: "reason" } } })).toEqual([
+      `T04 ${TW}/entity-tips.tsx: the tier rule takes no allowlist; move the file instead`,
     ]);
   });
 });
@@ -237,7 +321,6 @@ describe("structure C01–C09", () => {
       "C01",
       "C03",
       "C04",
-      "C05",
       "C06",
     ]);
   });
@@ -277,7 +360,45 @@ describe("structure C01–C09", () => {
     expect(rulesOf(f, CONFORMING.replace('data-slot="tug-x"', 'data-slot="tug-y"'))).toEqual(["C04"]);
     expect(rulesOf(f, CONFORMING.replace('cn("tug-x", className)', "className").replace('import { cn } from "@/lib/utils";', ""))).toEqual(["C05"]);
     expect(rulesOf(f, CONFORMING.replace(" {...rest}", ""))).toEqual(["C06"]);
-    expect(rulesOf(f, CONFORMING.replace("[L19]", "[L06]"))).toEqual(["C07"]);
+    expect(rulesOf(f, CONFORMING.replace("[L19]", "[L06]"))).toEqual([]);
+    expect(rulesOf(f, CONFORMING.replace("/**\n", "/*\n"))).toEqual(["C07"]);
+  });
+
+  test("each piece passes only where the guide puts it", () => {
+    const f = `${TW}/tug-x.tsx`;
+    // C02: the props extend native props, not a local shape.
+    expect(rulesOf(f, CONFORMING.replace('React.ComponentPropsWithoutRef<"div">', "Local"))).toEqual(["C02"]);
+    expect(rulesOf(f, CONFORMING.replace('React.ComponentPropsWithoutRef<"div">', "TugYProps"))).toEqual([]);
+    const lucide = CONFORMING.replace('React.ComponentPropsWithoutRef<"div">', 'Omit<LucideProps, "name">').replace(
+      'import { cn } from "@/lib/utils";',
+      'import { cn } from "@/lib/utils";\nimport { type LucideProps } from "lucide-react";',
+    );
+    expect(rulesOf(f, lucide)).toEqual([]);
+    // C03: the exported binding is the forwardRef component, or a cast of one.
+    const elsewhere = CONFORMING.replace("React.forwardRef", "React.memo") + "\nconst Other = React.forwardRef(() => null);";
+    expect(rulesOf(f, elsewhere)).toEqual(["C03"]);
+    const cast = CONFORMING.replace("export const TugX = React.forwardRef", "const TugXInner = React.forwardRef") +
+      "\nexport const TugX = TugXInner as unknown as typeof TugXInner;";
+    expect(rulesOf(f, cast)).toEqual([]);
+    // C04: the slot is an element's attribute, not text in a selector.
+    const selector = CONFORMING.replace(' data-slot="tug-x"', "") + "\nconst sel = '[data-slot=\"tug-x\"]';";
+    expect(rulesOf(f, selector)).toEqual(["C04"]);
+    // C05: the element that carries the slot composes its class with cn().
+    const elsewhereCn = CONFORMING.replace('className={cn("tug-x", className)}', "className={className}") + '\nconst other = cn("a");';
+    expect(rulesOf(f, elsewhereCn)).toEqual(["C05"]);
+    const childCn = CONFORMING.replace(
+      'className={cn("tug-x", className)} {...rest} />',
+      'className={className} {...rest}><span className={cn("a")} /></div>',
+    );
+    expect(rulesOf(f, childCn)).toEqual(["C05"]);
+    const viaName = CONFORMING.replace('className={cn("tug-x", className)}', "className={classes}") +
+      '\nconst classes = unstyled ? className : cn("tug-x", className);';
+    expect(rulesOf(f, viaName)).toEqual([]);
+    const viaBuilder = CONFORMING.replace('className={cn("tug-x", className)}', "className={build(className)}") +
+      '\nfunction build(c?: string): string {\n  return cn("tug-x", c);\n}';
+    expect(rulesOf(f, viaBuilder)).toEqual([]);
+    // C06: `{...rest}` is spread on an element, not into an object.
+    expect(rulesOf(f, CONFORMING.replace(" {...rest}", "") + "\nconst p = { ...rest };")).toEqual(["C06"]);
   });
 
   test("history in the leading docblock fails C08", () => {
@@ -415,7 +536,7 @@ describe("D02 delegate methods", () => {
   });
 });
 
-describe("R01/R02 root order", () => {
+describe("R01–R03 root order", () => {
   const FILE = `${TW}/tug-x.tsx`;
 
   test("a data-slot after the spread fails R01", () => {
@@ -452,10 +573,46 @@ describe("R01/R02 root order", () => {
     const source = [
       "<div",
       '  title="onClick=nothing"',
-      '  data-label={x ? "data-slot=y" : undefined}',
+      '  label={x ? "data-slot=y" : undefined}',
       "  {...rest}",
       '  aria-label={`data-slot="z"`}',
       "  child={<span data-slot=\"inner\" />}",
+      "/>",
+    ].join("\n");
+    expect(checkRootOrder(FILE, source)).toEqual([]);
+  });
+
+  test("a role, an aria-* or a data-* before the spread fails R03, once per attribute", () => {
+    const source = [
+      "<div",
+      "  ref={ref}",
+      '  data-slot="tug-x"',
+      '  role="status"',
+      "  aria-label={label}",
+      "  aria-hidden",
+      "  data-state={state}",
+      '  data-slotted=""',
+      '  className={cn("tug-x", className)}',
+      "  {...rest}",
+      "/>",
+    ].join("\n");
+    expect(checkRootOrder(FILE, source).map((v) => `${v.rule} ${v.detail}`)).toEqual([
+      "R03 <div> at line 10 writes `role` before `{...rest}`",
+      "R03 <div> at line 10 writes `aria-label` before `{...rest}`",
+      "R03 <div> at line 10 writes `aria-hidden` before `{...rest}`",
+      "R03 <div> at line 10 writes `data-state` before `{...rest}`",
+      "R03 <div> at line 10 writes `data-slotted` before `{...rest}`",
+    ]);
+  });
+
+  test("roles, ARIA and state data-* after the spread pass R03", () => {
+    const source = [
+      "<span",
+      '  data-slot="tug-x"',
+      "  {...rest}",
+      '  role="progressbar"',
+      "  aria-busy={busy}",
+      "  data-state={state}",
       "/>",
     ].join("\n");
     expect(checkRootOrder(FILE, source)).toEqual([]);
@@ -599,16 +756,40 @@ describe("ratchet", () => {
   const violations = checkFile(`${TW}/cards/session-masthead.tsx`, 'import "../internal/tug-button";');
 
   test("an allowlisted violation passes and an unlisted one fails", () => {
-    expect(ratchet(violations, { T01: { [`${TW}/cards/session-masthead.tsx`]: "reason" } })).toEqual([]);
+    expect(ratchet(violations, { T01: { [`${TW}/cards/session-masthead.tsx`]: { count: 1, reason: "reason" } } })).toEqual([]);
     expect(ratchet(violations, {})).toEqual([
       `T01 ${TW}/cards/session-masthead.tsx: ${TW}/internal/tug-button`,
     ]);
   });
 
   test("a stale entry fails", () => {
-    expect(ratchet([], { T02: { [`${TW}/tug-tab-bar.tsx`]: "reason" } })).toEqual([
+    expect(ratchet([], { T02: { [`${TW}/tug-tab-bar.tsx`]: { count: 1, reason: "reason" } } })).toEqual([
       `T02 ${TW}/tug-tab-bar.tsx: allowlisted but no longer violates; remove the entry`,
     ]);
+  });
+
+  const MAST = `${TW}/cards/session-masthead.tsx`;
+  const two = checkFile(MAST, 'import "../internal/tug-button";\nimport "../internal/scroller-context";');
+
+  test("a file whose count rises fails, naming what it holds", () => {
+    expect(ratchet(two, { T01: { [MAST]: { count: 1, reason: "reason" } } })).toEqual([
+      `T01 ${MAST}: 2 violations where the allowlist records 1; fix what was added (${TW}/internal/tug-button; ${TW}/internal/scroller-context)`,
+    ]);
+  });
+
+  test("a file whose count falls fails until the entry is lowered", () => {
+    expect(ratchet(violations, { T01: { [MAST]: { count: 2, reason: "reason" } } })).toEqual([
+      `T01 ${MAST}: 1 violations where the allowlist records 2; lower the count to 1`,
+    ]);
+    expect(ratchet(two, { T01: { [MAST]: { count: 2, reason: "reason" } } })).toEqual([]);
+  });
+
+  test("an entry without a positive count and a reason is refused", () => {
+    const bad = (entry: unknown) => ratchet(violations, { T01: { [MAST]: entry as { count: number; reason: string } } });
+    const refusal = [`T01 ${MAST}: an entry is { "count": <violations>, "reason": "<why>" }`];
+    expect(bad("reason")).toEqual(refusal);
+    expect(bad({ count: 0, reason: "reason" })).toEqual(refusal);
+    expect(bad({ count: 1, reason: "" })).toEqual(refusal);
   });
 });
 

@@ -824,12 +824,12 @@ export const TugAccordionItem = React.forwardRef<HTMLDivElement, TugAccordionIte
       <Accordion.Item
         ref={ref}
         data-slot="tug-accordion-item"
-        data-accordion-item-value={value}
         value={value}
         disabled={disabled}
         className={cn("tug-accordion-item", className)}
-        data-empty={empty ? "" : undefined}
         {...rest}
+        data-accordion-item-value={value}
+        data-empty={empty ? "" : undefined}
       >
         <Accordion.Header
           className="tug-accordion-header"

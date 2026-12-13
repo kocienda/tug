@@ -210,11 +210,11 @@ export function TugTabViewItem({
   if (selected !== value) return null;
   return (
     <div
-      role="tabpanel"
       data-slot="tug-tab-view-panel"
-      data-state="open"
       className={cn("tug-tab-view-panel", className)}
       {...rest}
+      role="tabpanel"
+      data-state="open"
     >
       {children}
     </div>

@@ -258,6 +258,32 @@ export type {
   TugListViewStripeStrength,
 } from "./tug-list-view/list-view-striping";
 
+// The window machinery the Overview shares with the list view [L36]. The
+// Overview windows its own surface over the same implementation, so it reads
+// these through this door rather than reaching into the directory.
+export {
+  coldWindow,
+  computeWindow,
+  EVICT_MOUNT_MARGIN_VIEWPORTS,
+  EVICT_RETAIN_MARGIN_VIEWPORTS,
+  resolveEvictSegments,
+  resolveRowAnchorScrollTop,
+} from "./tug-list-view/list-view-window";
+export type { MeasureLedger, RowRun } from "./tug-list-view/list-view-window";
+export {
+  capturePersistedHeights,
+  carryPersistedHeights,
+  coercePersistedHeights,
+  heightSamplesMatch,
+  seedPersistedHeights,
+} from "./tug-list-view/list-view-height-persist";
+export type {
+  HeightSample,
+  PersistedHeightLedger,
+} from "./tug-list-view/list-view-height-persist";
+export { KeyedHeightLedger } from "./tug-list-view/list-view-keyed-ledger";
+export { computePageNavigation } from "./tug-list-view/list-view-page-navigation";
+
 // ---------------------------------------------------------------------------
 // Component props
 // ---------------------------------------------------------------------------

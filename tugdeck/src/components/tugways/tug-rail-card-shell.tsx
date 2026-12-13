@@ -51,8 +51,8 @@ export const TugRailCard = React.forwardRef<HTMLDivElement, TugRailCardProps>(
       <div
         ref={ref}
         className={cn(RAIL_CARD_CLASS, className)}
-        data-crossing-scroller={crossingScroller ? "" : undefined}
         {...rest}
+        data-crossing-scroller={crossingScroller ? "" : undefined}
       >
         {children}
       </div>
@@ -72,7 +72,7 @@ export interface TugRailCardContentProps extends React.HTMLAttributes<HTMLDivEle
 export const TugRailCardContent = React.forwardRef<HTMLDivElement, TugRailCardContentProps>(
   function TugRailCardContent({ className, children, ...rest }, ref) {
     return (
-      <div ref={ref} className={cn(RAIL_CARD_CONTENT_CLASS, className)} data-card-content="" {...rest}>
+      <div ref={ref} className={cn(RAIL_CARD_CONTENT_CLASS, className)} {...rest} data-card-content="">
         {children}
       </div>
     );
@@ -96,8 +96,8 @@ export const TugRailCardListWrap = React.forwardRef<HTMLDivElement, TugRailCardL
       <div
         ref={ref}
         className={cn(RAIL_CARD_LIST_WRAP_CLASS, className)}
-        data-filter-active={filterActive ? "true" : undefined}
         {...rest}
+        data-filter-active={filterActive ? "true" : undefined}
       >
         <TugBlockDropCaret ref={caretRef} />
         {children}

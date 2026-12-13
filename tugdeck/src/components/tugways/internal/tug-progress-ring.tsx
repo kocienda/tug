@@ -101,9 +101,9 @@ export const TugProgressRing = React.forwardRef<HTMLSpanElement, TugProgressRing
       <span
         ref={ref}
         data-slot="tug-progress-ring"
+        {...rest}
         data-state={state}
         aria-hidden="true"
-        {...rest}
         style={{ ...sizeStyle, ...style }}
         className={cn(
           "tug-progress-ring",

@@ -84,7 +84,7 @@
  * @covers tugdeck/src/components/tugways/tug-sheet/sheet-content.tsx
  * @covers tugdeck/src/lib/overview-ref-resolve.ts
  * @covers tugdeck/src/lib/overview-body-segments.ts
- * @covers tugdeck/src/components/tugways/entity-tips.tsx
+ * @covers tugdeck/src/components/tugways/cards/entity-tips.tsx
  * @covers tugdeck/src/lib/contextual-stamp.ts
  * @covers tugdeck/src/components/tugways/tug-transcript-entry.css
  * @covers tugdeck/src/components/tugways/tug-transcript-entry.tsx

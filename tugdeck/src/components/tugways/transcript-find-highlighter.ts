@@ -76,7 +76,7 @@ import {
 } from "@/lib/transcript-search";
 import { findTrace, sampleAround } from "@/lib/find-trace";
 import type { EditorView } from "@codemirror/view";
-import type { FindTargetRegistry } from "@/components/tugways/blocks/find-target-registry";
+import type { FindTargetRegistry } from "@/components/tugways/find-target-registry";
 import { placeFindFlash, type FindFlashHandle } from "@/components/tugways/find-flash";
 
 /** The opt-in searchable-content marker attribute (present/absent, no value). */

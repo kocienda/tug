@@ -172,10 +172,10 @@ export const TugSlot = React.forwardRef<HTMLElement, TugSlotProps>(
         <span
           ref={ref as React.Ref<HTMLSpanElement>}
           data-slot="tug-slot"
-          data-exemplar="true"
           className={cn(classes, `tug-slot-exemplar-${state}`)}
-          aria-hidden="true"
           {...rest}
+          data-exemplar="true"
+          aria-hidden="true"
           /* AFTER the spread, and that is the point. `data-state` is the slot's
              own fact — the one `TugSlotLayout` projects onto and every test
              reads the arrangement from — and a wrapper composing BEHAVIOR onto

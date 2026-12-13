@@ -1451,6 +1451,7 @@ export const TugProgressPulsingDot = React.forwardRef<
     <span
       ref={setRootRef}
       data-slot="tug-progress-pulsing-dot"
+      {...rest}
       data-state={state}
       // Geometry only, and CSS's alone: the shape restates the dot's box and
       // touches nothing the controller below reads, so a change of shape is a
@@ -1458,7 +1459,6 @@ export const TugProgressPulsingDot = React.forwardRef<
       data-shape={shape === "dot" ? undefined : shape}
       data-static={mode === "static" ? "" : undefined}
       aria-hidden="true"
-      {...rest}
       style={{ ...rootStyle, ...style }}
       className={cn(
         "tug-progress-pulsing-dot",

@@ -44,7 +44,7 @@ import React from "react";
 
 import { TugTooltip } from "@/components/tugways/tug-tooltip";
 import { TugPath, pathHeadClipped } from "@/components/tugways/tug-path";
-import { fileTip } from "@/components/tugways/entity-tips";
+import { fileTip } from "@/components/tugways/cards/entity-tips";
 
 /*
  * The tail is the FILENAME — `TugPath`'s default split, at the last

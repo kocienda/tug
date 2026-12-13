@@ -116,10 +116,10 @@ export const TugPopupListFrame = React.forwardRef<
     <div
       ref={ref}
       data-slot="tug-popup-list"
-      data-kind={kind}
-      data-layout={layout}
       className={cn("tug-popup-list", className)}
       {...rest}
+      data-kind={kind}
+      data-layout={layout}
     >
       {title !== undefined ? (
         <div className="tug-popup-list-title">
@@ -229,11 +229,11 @@ export const TugPopupListScroller = React.forwardRef<
         else if (ref !== null) ref.current = el;
       }}
       data-slot="tug-popup-list-scroller"
+      className={cn("tug-popup-list-scroller", className)}
+      {...rest}
       // The intent rides the DOM, so a copy drawn by the overlay from this
       // markup (`overlay/overlay-surface-drawer.ts`) honours it in its own box.
       data-stick-to-bottom={stickToBottom ? "" : undefined}
-      className={cn("tug-popup-list-scroller", className)}
-      {...rest}
       onScroll={handleScroll}
     >
       {children}
@@ -568,8 +568,8 @@ export function TugPopupListEmpty({
     <div
       className={cn("tug-popup-list-empty", className)}
       data-slot="tug-popup-list-empty"
-      data-form={form}
       {...rest}
+      data-form={form}
     >
       {children}
     </div>

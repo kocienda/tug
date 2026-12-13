@@ -48,7 +48,7 @@ import {
   type TugSegmentedControlItem,
 } from "@/components/tugways/tug-segmented-control";
 import { TugAccordion, TugAccordionItem } from "@/components/tugways/tug-accordion";
-import { fileTip } from "@/components/tugways/entity-tips";
+import { fileTip } from "@/components/tugways/cards/entity-tips";
 import { TugTooltip } from "@/components/tugways/tug-tooltip";
 import { useResponderForm } from "@/components/tugways/use-responder-form";
 import { DiffBlock } from "@/components/tugways/body-kinds/diff-block";

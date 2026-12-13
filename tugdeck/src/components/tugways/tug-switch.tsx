@@ -301,10 +301,10 @@ export const TugSwitch = React.forwardRef<HTMLButtonElement, TugSwitchProps>(
         name={name}
         value={value}
         required={required}
-        aria-label={!label ? ariaLabel : undefined}
         className={cn("tug-switch", `tug-switch-size-${size}`, className)}
         style={{ ...roleStyle, ...style }}
         {...rest}
+        aria-label={!label ? ariaLabel : undefined}
         data-role={role}
         data-tug-focus="refuse"
         onCheckedChange={handleCheckedChange}

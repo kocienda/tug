@@ -23,7 +23,7 @@ import { useSyncExternalStore } from "@/lib/gesture-scope";
 import { deckRootElement, layoutPxOf, layoutRectOf } from "@/lib/page-zoom-store";
 import { createPortal } from "react-dom";
 import * as FocusScopeRadix from "@radix-ui/react-focus-scope";
-import { TugPaneFrameContext, TugPanePortalContext } from "@/components/chrome/tug-pane";
+import { TugPaneFrameContext, TugPanePortalContext } from "@/lib/pane-portal-context";
 import {
   paneCanvasOf,
   useSpaceLayerShown,

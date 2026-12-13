@@ -23,13 +23,13 @@
  *  - [L26] a portal is keyed by its report's id, so a re-collection that
  *    finds the same host keeps the mounted report and every fold in it.
  *
- * @module components/tugways/chart-report-portals
+ * @module components/tugways/cards/chart-report-portals
  */
 
 import React from "react";
 import { createPortal } from "react-dom";
 
-import { ChartRefReport } from "@/components/tugways/chart-ref-report";
+import { ChartRefReport } from "@/components/tugways/cards/chart-ref-report";
 import { sameMounts, type SpanMount } from "@/components/tugways/use-span-portals";
 import { REPORT_HOST_ATTR } from "@/lib/annotator/chart-refs";
 

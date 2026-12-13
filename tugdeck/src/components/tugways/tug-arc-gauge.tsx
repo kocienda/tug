@@ -545,10 +545,11 @@ export const TugArcGauge = React.forwardRef<HTMLDivElement, TugArcGaugeProps>(
       <div
         ref={ref}
         data-slot="tug-arc-gauge"
+        className={cn("tug-arc-gauge", className)}
+        {...rest}
         data-density={density}
         data-mode={isSegmented ? "segments" : "value"}
         data-tone={role}
-        className={cn("tug-arc-gauge", className)}
         role="meter"
         aria-valuemin={min}
         aria-valuemax={max}
@@ -558,7 +559,6 @@ export const TugArcGauge = React.forwardRef<HTMLDivElement, TugArcGaugeProps>(
             ? `${segmentedValueText} ${label ?? "used"} (${segmentedPercentText})`
             : ariaValueText
         }
-        {...rest}
       >
         <svg
           className="tug-arc-gauge-svg"

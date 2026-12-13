@@ -267,7 +267,7 @@ import {
   BannerLifecycleContext,
   registerBannerLifecycle,
 } from "./lib/banner-lifecycle";
-import { registerShellDeck } from "./lib/deck-store-registry";
+import { getShellDeck, registerShellDeck } from "./lib/deck-store-registry";
 import { isDevEnv } from "./lib/dev-env";
 import {
   installLifecycleCascade,
@@ -8143,5 +8143,9 @@ export class DeckManager implements IDeckManagerStore {
     this.releaseSessionAttention();
     this.releaseSessionNotify();
     this.releaseBodyKept();
+    // The page's deck slots name this store until another registers; a
+    // destroyed deck left in them would take reservations, focus and paint
+    // meant for none ([L27]). Withdraw only our own registration.
+    if (getShellDeck() === this) registerShellDeck(null);
   }
 }

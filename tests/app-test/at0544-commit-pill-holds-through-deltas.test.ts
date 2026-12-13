@@ -25,8 +25,8 @@
  * — the footing at0459 stands on.
  *
  * @covers tugdeck/src/components/tugways/tug-markdown-block.tsx
- * @covers tugdeck/src/components/tugways/commit-tip-portals.tsx
- * @covers tugdeck/src/components/tugways/annotation-portals.tsx
+ * @covers tugdeck/src/components/tugways/cards/commit-tip-portals.tsx
+ * @covers tugdeck/src/components/tugways/cards/annotation-portals.tsx
  */
 
 import { describe, expect, test } from "bun:test";

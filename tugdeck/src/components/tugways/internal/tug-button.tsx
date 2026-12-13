@@ -1341,21 +1341,26 @@ export const TugButton = React.forwardRef<HTMLButtonElement, TugButtonProps>(fun
   // Use Radix Slot for asChild polymorphism; plain button otherwise.
   const Comp = asChild ? Slot : "button";
 
+  // What a styled button reports about its own look. An unstyled button —
+  // a wrapper that draws itself, such as a dialog button — reports none of
+  // it, so the wrapper's own `data-role` reaches the element.
+  const styledAttributes = unstyled
+    ? undefined
+    : { "data-role": role, "data-min-width": minWidth, "data-rounded": resolvedRounded };
+
   return (
     <Comp
       ref={setRefs}
       data-slot="tug-button"
-      data-role={unstyled ? undefined : role}
-      data-min-width={unstyled ? undefined : minWidth}
+      className={buttonClassName}
+      {...rest}
+      // The button's reports and invariants are written after the spread, so a
+      // caller's stray attribute cannot override them: focus refusal is
+      // `stealsFocusOnClick`, unavailability is `disabled` or `refused`.
+      {...styledAttributes}
       aria-label={ariaLabel}
       data-tug-activity={activity}
       aria-busy={activity !== undefined ? "true" : undefined}
-      className={buttonClassName}
-      data-rounded={unstyled ? undefined : resolvedRounded}
-      {...rest}
-      // The button's invariants are written after the spread, so a caller's
-      // stray attribute cannot override them: focus refusal is
-      // `stealsFocusOnClick`, unavailability is `disabled` or `refused`.
       data-tug-focus={stealsFocusOnClick ? undefined : "refuse"}
       role={htmlRole}
       disabled={effectiveDisabled}

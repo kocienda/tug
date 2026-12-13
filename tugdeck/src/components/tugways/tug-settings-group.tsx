@@ -63,9 +63,9 @@ export const TugSettingsGroup = React.forwardRef<HTMLFieldSetElement, TugSetting
         ref={ref}
         variant="group"
         data-slot={dataSlot}
-        data-layout={layout}
         className={cn("tug-settings-group", className)}
         {...rest}
+        data-layout={layout}
       >
         {children}
       </TugBox>
@@ -91,9 +91,9 @@ export const TugSettingsStack = React.forwardRef<HTMLDivElement, TugSettingsStac
       <div
         ref={ref}
         data-slot="tug-settings-stack"
-        data-legend-room={legendRoom ? "" : undefined}
         className={cn("tug-settings-stack", className)}
         {...rest}
+        data-legend-room={legendRoom ? "" : undefined}
       >
         {children}
       </div>
@@ -157,10 +157,10 @@ export const TugSettingsRow = React.forwardRef<HTMLDivElement, TugSettingsRowPro
       <div
         ref={ref}
         data-slot="tug-settings-row"
-        data-layout={layout}
-        data-size={size}
         className={cn("tug-settings-row", className)}
         {...rest}
+        data-layout={layout}
+        data-size={size}
       >
         {label !== undefined ? (
           <TugLabel
@@ -226,12 +226,12 @@ export const TugSettingsGrid = React.forwardRef<HTMLDivElement, TugSettingsGridP
       <div
         ref={ref}
         data-slot="tug-settings-grid"
+        className={cn("tug-settings-grid", className)}
+        {...rest}
         data-justify={justify}
         data-fill={fill ? "" : undefined}
         data-caption-align={captionAlign}
         data-size={size}
-        className={cn("tug-settings-grid", className)}
-        {...rest}
       >
         {children}
       </div>
@@ -257,9 +257,9 @@ export const TugSettingsSwitches = React.forwardRef<HTMLDivElement, TugSettingsS
       <div
         ref={ref}
         data-slot="tug-settings-switches"
-        data-layout={layout}
         className={cn("tug-settings-switches", className)}
         {...rest}
+        data-layout={layout}
       >
         {children}
       </div>

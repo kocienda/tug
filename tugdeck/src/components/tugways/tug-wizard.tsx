@@ -96,8 +96,8 @@ export function TugWizardStepCheck({
     <CircleCheck
       className={cn("tug-wizard-step-check", className)}
       size={28}
-      aria-hidden="true"
       {...rest}
+      aria-hidden="true"
     />
   );
 }

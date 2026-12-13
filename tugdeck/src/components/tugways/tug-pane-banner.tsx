@@ -51,7 +51,7 @@ import { createPortal } from "react-dom";
 import * as FocusScopeRadix from "@radix-ui/react-focus-scope";
 import { sizedIcon } from "./internal/sized-icon";
 import { cn } from "@/lib/utils";
-import { TugPanePortalContext } from "@/components/chrome/tug-pane";
+import { TugPanePortalContext } from "@/lib/pane-portal-context";
 import { paneBodyOf } from "@/components/tugways/use-pane-inert";
 import { CardIdContext } from "@/lib/card-id-context";
 import { useBannerLifecycle } from "@/lib/banner-lifecycle";

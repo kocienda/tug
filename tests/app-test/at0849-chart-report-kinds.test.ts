@@ -16,8 +16,8 @@
  *    touching it, with History rows; unfolding the temp file's row, which no
  *    commit touches, says so. Folding a row unmounts its nested list.
  *
- * @covers tugdeck/src/components/tugways/chart-ref-report.tsx
- * @covers tugdeck/src/components/tugways/chart-ref-report.css
+ * @covers tugdeck/src/components/tugways/cards/chart-ref-report.tsx
+ * @covers tugdeck/src/components/tugways/cards/chart-ref-report.css
  * @covers tugdeck/src/lib/chart/chart-report-store.ts
  * @covers tugrust/crates/tugcast/src/chart_report.rs
  */

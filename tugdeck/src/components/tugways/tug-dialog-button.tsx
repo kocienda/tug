@@ -16,7 +16,7 @@
  *     button. The `trailing` slot is honored (chevron, shortcut hint).
  *   - **Choice mode** (`selected: boolean`) — a selectable row in a
  *     list. The selection affordance is rendered to the trailing edge
- *     per `selectionStyle` (`"check"` for multi-select / standalone
+ *     per `selectedGlyph` (`"check"` for multi-select / standalone
  *     toggles; `"radio"` for single-select groups). The `trailing` slot
  *     is ignored in choice mode (the selection affordance owns it).
  *
@@ -110,7 +110,7 @@ export interface TugDialogButtonProps
   /**
    * Selected state for choice mode. `undefined` → action mode (plain
    * clickable button, no selection affordance). `boolean` → choice
-   * mode (renders the selection affordance per `selectionStyle`).
+   * mode (renders the selection affordance per `selectedGlyph`).
    */
   selected?: boolean;
   /**
@@ -119,7 +119,7 @@ export interface TugDialogButtonProps
    *
    * @default "check"
    */
-  selectionStyle?: TugDialogButtonSelectionStyle;
+  selectedGlyph?: TugDialogButtonSelectionStyle;
   /**
    * Optional trailing-edge content for the title row (chevron leading
    * to another surface, keyboard-shortcut hint). Ignored in choice
@@ -166,7 +166,7 @@ export function resolveDialogButtonMode(
   return selected === undefined ? "action" : "choice";
 }
 
-/** Default selection-affordance style when the consumer omits `selectionStyle`. */
+/** Default selection-affordance style when the consumer omits `selectedGlyph`. */
 export const DEFAULT_SELECTION_STYLE: TugDialogButtonSelectionStyle = "check";
 
 /**
@@ -239,7 +239,7 @@ export const TugDialogButton = React.forwardRef<
     label,
     description,
     selected,
-    selectionStyle,
+    selectedGlyph,
     trailing,
     role,
     disabled = false,
@@ -253,7 +253,7 @@ export const TugDialogButton = React.forwardRef<
   ref,
 ) {
   const mode = resolveDialogButtonMode(selected);
-  const resolvedSelectionStyle = resolveSelectionStyle(mode, selectionStyle);
+  const resolvedSelectionStyle = resolveSelectionStyle(mode, selectedGlyph);
   const resolvedRole = resolveDialogButtonRole(role);
   const resolvedAriaLabel = resolveDialogButtonAriaLabel(label, ariaLabel);
   const renderTrailing = shouldRenderTrailing(mode, trailing);

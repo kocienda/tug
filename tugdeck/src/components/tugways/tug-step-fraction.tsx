@@ -32,11 +32,11 @@ export const TugStepFraction = React.forwardRef<HTMLSpanElement, TugStepFraction
   function TugStepFraction({ current, total, className, ...rest }, ref) {
     return (
       <span
-        aria-label={`step ${current} of ${total}`}
         ref={ref}
         className={cn("tug-step-fraction", className)}
         data-slot="tug-step-fraction"
         {...rest}
+        aria-label={`step ${current} of ${total}`}
       >
         <span className="tug-step-fraction-i">{current}</span>
         <span className="tug-step-fraction-slash">/</span>

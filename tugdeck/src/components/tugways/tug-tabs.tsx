@@ -209,11 +209,11 @@ export const TugTabs = React.forwardRef<HTMLDivElement, TugTabsProps>(function T
       ref={setRefs}
       className={cn("tug-tabs", className)}
       data-slot="tug-tabs"
+      tabIndex={focusEngineActive ? 0 : undefined}
+      {...rest}
       data-orientation={orientation}
       role="tablist"
       aria-orientation={orientation}
-      tabIndex={focusEngineActive ? 0 : undefined}
-      {...rest}
       onKeyDown={focusEngineActive ? composeEventHandlers(callerOnKeyDown, onKeyDown) : callerOnKeyDown}
     >
       {items.map((item) => {

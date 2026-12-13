@@ -2148,6 +2148,9 @@ export function SessionCardBody({
     if (cyclingRef.current) exitCycleRef.current();
     else entryDelegateRef.current?.focus();
   }, [entryDelegateRef]);
+  // The composer bar's dismissal arrives as `close-find` ([L11]); this host
+  // answers it.
+  const ComposerFindHost = useFindBarHost(closeComposerFind);
   const getComposerView = useCallback(
     () => entryDelegateRef.current?.view() ?? null,
     [entryDelegateRef],
@@ -6484,17 +6487,18 @@ export function SessionCardBody({
               {composerFindOpen ? (
                 // Docked under the entry shell, in the same cycle scope, so its
                 // stops take their seat in the card's one Tab order.
-                <TugComposerFindBar
-                  ref={composerFindBarRef}
-                  getView={getComposerView}
-                  onClose={closeComposerFind}
-                  cardRootRef={sessionCardRootRef}
-                  focusGroup={SESSION_CYCLE_GROUP}
-                  focusOrderBase={SESSION_CYCLE_ORDER_COMPOSER_FIND_BASE}
-                  dataSlot="session-composer-find-bar"
-                  inputTestId="session-composer-find-input"
-                  replacementTestId="session-composer-replace-input"
-                />
+                <ComposerFindHost>
+                  <TugComposerFindBar
+                    ref={composerFindBarRef}
+                    getView={getComposerView}
+                    cardRootRef={sessionCardRootRef}
+                    focusGroup={SESSION_CYCLE_GROUP}
+                    focusOrderBase={SESSION_CYCLE_ORDER_COMPOSER_FIND_BASE}
+                    data-slot="session-composer-find-bar"
+                    inputTestId="session-composer-find-input"
+                    replacementTestId="session-composer-replace-input"
+                  />
+                </ComposerFindHost>
               ) : null}
             </cycle.CycleScope>
           </TugBox>

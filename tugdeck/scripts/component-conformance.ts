@@ -7,8 +7,10 @@
  * source text, so the test drives them over fixture strings with no tree and
  * no DOM. `audit-components.ts` walks `tugdeck/src`, applies them, and holds
  * the result against `component-conformance-allowlist.json` with
- * {@link ratchet}: a violation the allowlist does not name fails, and so does
- * an entry that no longer violates, so the allowlist can only shrink.
+ * {@link ratchet}: each entry records how many violations of its rule its
+ * file holds, and the check fails when the count rises, when it falls without
+ * the entry being lowered, and when an entry no longer violates, so the
+ * allowlist can only shrink.
  *
  * Terms:
  *
@@ -30,22 +32,36 @@
  *    (everything under `internal/`, `cards/gallery-*.tsx`, `src/spikes/`,
  *    tests), no import resolves under `components/tugways/internal/`. The
  *    internal building blocks are reached through the public primitives.
- *  - **T02 primitive-store.** A top-level primitive imports no domain store:
- *    `lib/…-store…`, `deck-store-registry` or `connection-singleton`. The
- *    environment stores — `page-zoom-store`, `tug-dev-log-store/…`,
- *    `property-store`, `card-modal-hold-store` — are not app domain and do
- *    not make a primitive a feature. A primitive split into parts is read
- *    with them: a store a module under its own directory imports
- *    ({@link ownParts}) is charged to the primitive.
+ *  - **T02 library-reach.** Library code — every primitive, top-level or
+ *    under `internal/`, a library hook (`use-*` at the top level, or
+ *    anything under `hooks/`), and every other top-level module — imports
+ *    no domain store (`lib/…-store…`, `deck-store-registry`,
+ *    `connection-singleton`), and no primitive or hook imports from a
+ *    feature directory ({@link FEATURE_DIRS}; a top-level module's feature
+ *    reach is T04's). The environment stores — `page-zoom-store`,
+ *    `tug-dev-log-store/…`, `property-store`, `card-modal-hold-store` — are
+ *    not app domain and do not make library code a feature. The fix is to
+ *    invert the dependency, so the feature passes in what the library code
+ *    needs; library code that must reach one says so on the allowlist with
+ *    its reason. A primitive split into parts is read with them: what a
+ *    module under its own directory imports ({@link ownParts}) is charged
+ *    to the primitive.
  *  - **T03 prefix-placement.** Every `tug-*.tsx` under `components/tugways/`
  *    is a primitive. The `tug-` prefix promises a library component, so a
  *    feature file that wears it is in the wrong place or has the wrong name.
- *  - **T04 tier.** A `.ts`/`.tsx` file at the top level of
- *    `components/tugways/` is a primitive or its support module (`tug-*`), a
- *    library hook (`use-*`), or one of the named infrastructure modules of
- *    {@link INFRASTRUCTURE}. Anything else is a feature and lives beside the
- *    feature that owns it. T04 takes no allowlist: {@link ratchet} refuses
- *    an entry for it, so the top level cannot fill up again.
+ *  - **T04 tier.** A `.ts`/`.tsx` module at the top level of
+ *    `components/tugways/`, whatever its name, imports nothing from a
+ *    feature directory ({@link FEATURE_DIRS}: `cards/`, `chrome/`, `blocks/`,
+ *    `body-kinds/`, `cycle-surface/`, `components/chrome/`). A module that
+ *    does is a feature and lives beside the feature that owns it. A store
+ *    it reaches is T02's, recorded with a reason. T04 takes no allowlist:
+ *    {@link ratchet} refuses an entry for it.
+ *  - **T05 split-door.** A primitive split into `components/tugways/tug-<name>/`
+ *    has one door, its entry `tug-<name>.tsx`. Code outside the directory —
+ *    the entry aside, and tests, which read a part to test it — imports the
+ *    entry and never a module under the directory, so the parts stay the
+ *    primitive's own and can move without breaking a consumer. What a
+ *    consumer needs is re-exported from the entry.
  *  - **V01 vocabulary.** A primitive takes the shared vocabulary of
  *    `tug-vocabulary.ts` rather than redeclaring it: no literal size union
  *    made only of `TugSize` members (`"sm" | "md" | "lg"`), no literal
@@ -55,10 +71,11 @@
  *    scale that reaches past `TugSize` (a type scale) is its own axis.
  *  - **C01–C09 structure.** A primitive is built the way the authoring guide
  *    (`tuglaws/component-authoring.md`) says: an exported
- *    `Tug<Name>Props` (C01) that extends something (C02), `forwardRef`
- *    (C03), `data-slot="tug-<basename>"` (C04), `className` through `cn()`
- *    (C05), `{...rest}` spread (C06), a leading docblock that cites `[L19]`
- *    (C07) and carries no history — `Phase `, `Spec S`, `[tugplan`, `A2.`,
+ *    `Tug<Name>Props` (C01) that extends native props (C02), the exported
+ *    component created by `forwardRef` (C03), `data-slot="tug-<basename>"`
+ *    written on an element, its root (C04), the root's `className` through
+ *    `cn()` (C05), `{...rest}` spread on an element (C06), and a docblock
+ *    opening the module (C07) that carries no history — `Phase `, `Spec S`, `[tugplan`, `A2.`,
  *    a backticked commit hash (C08) — and no appearance held in `useState`
  *    (C09), read as a named setter from {@link APPEARANCE_STATE}.
  *  - **V02 vocabulary winners.** No `…Props` interface of a primitive
@@ -91,6 +108,12 @@
  *    `{...rest}` in the same tag: a handler written there is silently replaced
  *    by a caller's handler of the same name. The control destructures the
  *    name and writes the composed handler after the spread.
+ *  - **R03 state-after-rest.** In a primitive, no `role`, no `aria-*` and no
+ *    `data-*` but `data-slot` precedes `{...rest}` in the same tag. The guide
+ *    puts the roles, the ARIA a component manages and the `data-*` that
+ *    report its state after the spread, so a caller cannot falsify them; one
+ *    written before it is silently replaced by a caller's attribute of the
+ *    same name.
  *  - **G01 gallery.** Every top-level primitive has exactly one gallery page:
  *    one `cards/gallery-*.tsx` whose header docblock declares it with an
  *    `@shows tug-<name>` line ({@link showsOf}). A primitive no page shows,
@@ -112,6 +135,7 @@ export type RuleId =
   | "T02"
   | "T03"
   | "T04"
+  | "T05"
   | "C01"
   | "C02"
   | "C03"
@@ -129,6 +153,7 @@ export type RuleId =
   | "D02"
   | "R01"
   | "R02"
+  | "R03"
   | "G01";
 
 export interface Violation {
@@ -139,8 +164,14 @@ export interface Violation {
   detail: string;
 }
 
-/** `{ "<rule>": { "<repo-relative path>": "<reason>" } }`. */
-export type Allowlist = Partial<Record<RuleId, Record<string, string>>>;
+/** One allowlisted file under one rule: how many violations it holds, and why. */
+export interface AllowlistEntry {
+  count: number;
+  reason: string;
+}
+
+/** `{ "<rule>": { "<repo-relative path>": { "count": n, "reason": "…" } } }`. */
+export type Allowlist = Partial<Record<RuleId, Record<string, AllowlistEntry>>>;
 
 const SRC = "tugdeck/src";
 const TUGWAYS = `${SRC}/components/tugways`;
@@ -264,11 +295,30 @@ export function isDomainStore(resolved: string): boolean {
   return resolved.startsWith(`${SRC}/lib/`) && resolved.slice(SRC.length + 5).includes("-store");
 }
 
-/** T02: a top-level primitive imports a domain store. */
+/** A library hook: `use-*` at the top level of `components/tugways/`, or any module under `hooks/`. */
+export function isLibraryHook(file: string): boolean {
+  const base = path.posix.basename(file);
+  if (!/\.tsx?$/.test(base) || /\.test\.tsx?$/.test(base) || file.split("/").includes("__tests__")) return false;
+  if (path.posix.dirname(file) === TUGWAYS) return base.startsWith("use-");
+  return file.startsWith(`${TUGWAYS}/hooks/`);
+}
+
+/** What T02 charges a file of the given kind with reaching. */
+function reachesFor(file: string): (target: string) => boolean {
+  // A top-level module's feature reach is T04's, which takes no allowlist.
+  if (isTopLevelModule(file)) return isDomainStore;
+  return (target) => isDomainStore(target) || isFeatureModule(target);
+}
+
+/**
+ * T02: library code imports a domain store, or a primitive or hook imports
+ * from a feature directory. Library code that must reach one says so on the
+ * allowlist with its reason.
+ */
 export function checkPrimitiveStore(file: string, source: string): Violation[] {
-  if (!isTopLevelPrimitive(file)) return [];
+  if (!isPrimitive(file) && !isTopLevelModule(file) && !isLibraryHook(file)) return [];
   return resolvedImports(file, source)
-    .filter(isDomainStore)
+    .filter(reachesFor(file))
     .map((target) => ({ rule: "T02", path: file, detail: target }));
 }
 
@@ -290,105 +340,81 @@ export function checkPrefixPlacement(file: string): Violation[] {
 }
 
 /**
- * The infrastructure modules the library's top level holds beside its
- * primitives and hooks, by family. Each is machinery a primitive or another
- * library module is built on; a module that only features consume belongs to
- * a feature.
+ * The feature directories: under them is code that serves one surface. A
+ * library module that imports from one has taken on a feature's dependency.
  */
-export const INFRASTRUCTURE: ReadonlySet<string> = new Set([
-  // The responder chain and its commands.
-  "action-vocabulary",
-  "responder-chain",
-  "responder-chain-provider",
-  "forwarded-keydown",
-  "modifier-latch",
-  "command-registry",
-  "seed-command-in-card",
-  // Focus and overlays.
-  "focus-act",
-  "focus-manager",
-  "focus-marks",
-  "focus-reveal",
-  "spatial-order",
-  "followed-card",
-  "pane-raise",
-  "overlay-motion",
-  "shade-height",
-  // Keybindings.
-  "chord-format",
-  "keybinding-map",
-  "keymap-registry",
-  "text-editing-keybindings",
-  // Find.
-  "find-flash",
-  "find-reveal",
-  "editor-find-engine",
-  "document-find-engine",
-  "transcript-find-highlighter",
-  "filter-highlight",
-  // Editor plumbing.
-  "editor-comments",
-  "editor-gremlins",
-  "editor-line-breaks",
-  "editor-quote-lines",
-  "editor-smart-quotes",
-  "editor-tab-key",
-  "gutter-line-selection",
-  "press-collapses-selection",
-  "selection-extension",
-  "selection-guard",
-  "spelling-actions",
-  "text-editing-menu",
-  "text-selection-adapter",
-  "prompt-insert-target",
-  // Theme and appearance.
-  "theme-accessibility",
-  "theme-live-snapshot",
-  "theme-pairings",
-  "tugcolor",
-  "mutation-transaction",
-  "style-cascade-reader",
-  // Annotation.
-  "annotation-scope",
-  "annotation-portals",
-  "chart-report-portals",
-  "commit-tip-portals",
-  "file-tip-portals",
-  "session-citation-portals",
-  "chart-ref-report",
-  "chart-report-row-registry",
-  "entity-tips",
-  "entity-menu-items",
-  // State preservation.
-  "component-state-preservation-registry",
-  // Shared list and drawing helpers.
-  "attached-filter",
-  "list-multi-select",
-  "static-list-data-source",
-  "block-reorder",
-  "rail-list-presentation",
-  "compose-refs",
-  "gauge-math",
-  "bulletin-icons",
-]);
+export const FEATURE_DIRS: readonly string[] = [
+  `${TUGWAYS}/cards/`,
+  `${TUGWAYS}/chrome/`,
+  `${TUGWAYS}/blocks/`,
+  `${TUGWAYS}/body-kinds/`,
+  `${TUGWAYS}/cycle-surface/`,
+  `${SRC}/components/chrome/`,
+];
+
+/** Whether a resolved module lives under a feature directory. */
+export function isFeatureModule(resolved: string): boolean {
+  return FEATURE_DIRS.some((dir) => resolved.startsWith(dir));
+}
 
 /**
- * T04: a top-level `components/tugways/` module that is neither a primitive,
- * a library hook nor named infrastructure. Tests are not modules.
+ * T04: a top-level `components/tugways/` module that imports from a feature
+ * directory. The rule reads what a module imports, never what it is called.
+ * A store it reaches is T02's, which takes a reason; primitives and `use-*`
+ * hooks are not read here, and tests are not modules.
  */
-export function checkTier(file: string): Violation[] {
-  if (path.posix.dirname(file) !== TUGWAYS || !/\.tsx?$/.test(file)) return [];
+export function checkTier(file: string, source: string): Violation[] {
+  if (!isTopLevelModule(file)) return [];
   const base = path.posix.basename(file);
-  if (/\.test\.tsx?$/.test(base)) return [];
-  const name = base.replace(/\.tsx?$/, "");
-  if (name.startsWith("tug-") || name.startsWith("use-") || INFRASTRUCTURE.has(name)) return [];
-  return [
-    {
-      rule: "T04",
+  return resolvedImports(file, source)
+    .filter(isFeatureModule)
+    .map((target) => ({
+      rule: "T04" as const,
       path: file,
-      detail: `${base} is not a primitive, a library hook or named infrastructure; move it beside the feature that owns it`,
-    },
-  ];
+      detail: `${base} imports ${target}; a library module may not reach a feature, so move it beside the feature that owns it`,
+    }));
+}
+
+/**
+ * A top-level `components/tugways/` module that is neither a primitive nor a
+ * `use-*` hook: the modules the library's primitives are built on.
+ */
+export function isTopLevelModule(file: string): boolean {
+  if (path.posix.dirname(file) !== TUGWAYS || !/\.tsx?$/.test(file)) return false;
+  const base = path.posix.basename(file);
+  return !/\.test\.tsx?$/.test(base) && !isTopLevelPrimitive(file) && !base.startsWith("use-");
+}
+
+/**
+ * The split directory a resolved module lives under, `components/tugways/tug-<name>`,
+ * or `null` when it lives under none.
+ */
+export function splitDirectoryOf(resolved: string): string | null {
+  const m = resolved.match(/^(tugdeck\/src\/components\/tugways\/tug-[^/]+)\/./);
+  return m ? m[1] : null;
+}
+
+/**
+ * T05: code outside a split directory imports one of its parts rather than
+ * its entry. The entry, `tug-<name>.tsx` beside the directory, is the door;
+ * modules inside the directory and tests read the parts freely.
+ */
+export function checkSplitDoor(file: string, source: string): Violation[] {
+  if (!file.startsWith(`${SRC}/`) || !/\.tsx?$/.test(file)) return [];
+  const base = path.posix.basename(file);
+  if (file.split("/").includes("__tests__") || /\.test\.tsx?$/.test(base)) return [];
+  const self = file.replace(/\.tsx?$/, "");
+  return resolvedImports(file, source).flatMap((target) => {
+    const dir = splitDirectoryOf(target);
+    if (dir === null || self === dir || file.startsWith(`${dir}/`)) return [];
+    return [
+      {
+        rule: "T05" as const,
+        path: file,
+        detail: `imports ${target}; reach ${path.posix.basename(dir)} through its entry, which re-exports what a consumer needs`,
+      },
+    ];
+  });
 }
 
 const TUG_SIZES = new Set(["2xs", "xs", "sm", "md", "lg", "xl", "2xl"]);
@@ -612,7 +638,7 @@ export function componentName(file: string): string {
 
 /** The file's leading block comment, or `""` when it opens on code. */
 export function leadingDocblock(source: string): string {
-  return /^\s*(\/\*[\s\S]*?\*\/)/.exec(source)?.[1] ?? "";
+  return /^\s*(\/\*\*[\s\S]*?\*\/)/.exec(source)?.[1] ?? "";
 }
 
 /**
@@ -657,6 +683,32 @@ export function exportsComponent(file: string, source: string): boolean {
   return binding !== null && binding[2] === undefined;
 }
 
+/**
+ * An `extends` clause that reaches native props: a React props type
+ * (`React.ComponentPropsWithoutRef<"div">`, `React.HTMLAttributes<…>`,
+ * `Omit<React.…>`), one imported bare (`HTMLAttributes`, `ComponentProps…`,
+ * `SVGProps`, `AriaAttributes`), another primitive's `Tug…Props`, or the
+ * `…Props` a package exports for the component it wraps (`LucideProps`),
+ * each of which carries them. An interface that extends only a local shape
+ * does not.
+ */
+const NATIVE_PROPS =
+  /\bextends\b[^]*(?:\bReact\.\w+|\b(?:ComponentProps\w*|\w*HTMLAttributes|SVGProps|AriaAttributes)\b|\bTug\w*Props\b)/;
+
+/** Whether an interface's heritage clause reaches native props ({@link NATIVE_PROPS}). */
+function extendsNativeProps(clause: string, source: string): boolean {
+  if (NATIVE_PROPS.test(clause)) return true;
+  if (!/\bextends\b/.test(clause)) return false;
+  for (const m of source.matchAll(/^import\s+(?:type\s+)?[^;]*?\{([^}]*)\}\s*from\s*["']([^"']+)["']/gm)) {
+    if (m[2].startsWith(".") || m[2].startsWith("@/")) continue;
+    for (const item of m[1].split(",")) {
+      const local = item.replace(/^\s*type\s+/, "").split(/\s+as\s+/).pop()?.trim() ?? "";
+      if (local.endsWith("Props") && new RegExp(`\\b${local}\\b`).test(clause)) return true;
+    }
+  }
+  return false;
+}
+
 /** C01–C09: a primitive is built the way the authoring guide says. */
 export function checkStructure(file: string, source: string): Violation[] {
   if (!isPrimitive(file)) return [];
@@ -682,25 +734,56 @@ export function checkStructure(file: string, source: string): Violation[] {
   const aliasExtends =
     alias !== null &&
     [...alias[1].matchAll(/\b(Tug\w*Props)\b/g)].some(([, member]) =>
-      new RegExp(`interface\\s+${member}\\b[^{]*\\bextends\\b`).test(source),
+      extendsNativeProps(new RegExp(`interface\\s+${member}\\b([^{]*)\\{`).exec(source)?.[1] ?? "", source),
     );
   if (component && iface === null && alias === null) add("C01", `no \`export interface ${name}\``);
-  else if (component && !noElement && iface !== null && !/\bextends\b/.test(iface[1])) {
-    add("C02", `\`${name}\` extends nothing`);
+  else if (component && !noElement && iface !== null && !extendsNativeProps(iface[1], source)) {
+    add("C02", `\`${name}\` does not extend native props`);
   } else if (component && !noElement && alias !== null && !aliasExtends) {
     add("C02", `\`${name}\` names no interface that extends native props`);
   }
   const code = codeOf(source);
-  if (component && !noElement && !/\bforwardRef\b/.test(code)) add("C03", "the component is not created with `forwardRef`");
+  // C03–C06 read where the guide puts each piece, not whether it appears: the
+  // exported binding is a `forwardRef` component (directly, or a cast of a
+  // local one, for a generic that `forwardRef` would collapse), the root —
+  // the element the slot is written on — composes its `className` with
+  // `cn()`, and `{...rest}` is spread on an element rather than into an
+  // object.
+  const exported = componentName(file);
+  const forwardRefBinding = (name: string) =>
+    new RegExp(`\\bconst\\s+${name}\\b[^=]*=\\s*(?:React\\.memo\\(\\s*)?(?:React\\.)?forwardRef\\b`).test(code);
+  const cast = new RegExp(`export\\s+const\\s+${exported}\\b[^=]*=\\s*(\\w+)\\s+as\\b`).exec(code)?.[1];
+  const madeByForwardRef =
+    new RegExp(`export\\s+const\\s+${exported}\\b`).test(code) &&
+    (forwardRefBinding(exported) || (cast !== undefined && forwardRefBinding(cast)));
+  if (component && !noElement && !madeByForwardRef) {
+    add("C03", `\`${exported}\` is not created with \`forwardRef\``);
+  }
   const slot = `tug-${componentBase(file)}`;
-  const slotRe = new RegExp(
-    `data-slot="${slot}"|"data-slot":\\s*\\w+\\s*=\\s*"${slot}"|data-slot=\\{\\w+\\s*\\?\\?\\s*"${slot}"\\}`,
-  );
-  if (component && !noElement && !slotRe.test(code)) add("C04", `no \`data-slot="${slot}"\``);
-  if (component && !noElement && !/\bcn\(/.test(code)) add("C05", "`className` is not composed with `cn()`");
-  if (component && !/\{\s*\.\.\.rest\s*\}/.test(code)) add("C06", "`{...rest}` is not spread");
+  const roots = slotTags(source, slot);
+  if (component && !noElement && roots.length === 0) {
+    add("C04", `the root does not carry \`data-slot="${slot}"\``);
+  }
+  // `className={cn(…)}`, or a name or a call whose value is composed by
+  // `cn()`: `const classes = unstyled ? className : cn(…)`, or a builder
+  // whose body returns `cn(…)`. The name is read at its declaration, so a
+  // root that passes `className` through untouched is not excused by a
+  // child's `className={cn(…)}`.
+  const cnOn = (tag: string) => {
+    if (/className=\{\s*cn\(/.test(tag)) return true;
+    const value = /className=\{\s*(\w+)\s*(\()?/.exec(tag);
+    if (value === null) return false;
+    return value[2] === undefined
+      ? new RegExp(`\\b(?:const|let|var)\\s+${value[1]}\\b[^=;]*=[^;]*\\bcn\\(`).test(code)
+      : new RegExp(`function\\s+${value[1]}\\b[^{]*\\{[^}]*\\breturn\\s+cn\\(`).test(code);
+  };
+  // A missing root is C04's; C05 judges the class of a root that exists.
+  if (component && !noElement && roots.length > 0 && !roots.some(cnOn)) {
+    add("C05", "the root's `className` is not composed with `cn()`");
+  }
+  if (component && restSpreadTags(source).length === 0) add("C06", "no element spreads `{...rest}`");
   const doc = leadingDocblock(source);
-  if (!doc.includes("[L19]")) add("C07", "the leading docblock does not cite `[L19]`");
+  if (doc === "") add("C07", "the module does not open with a docblock");
   const history = HISTORY_MARKERS.filter((m) => m.re.test(doc)).map((m) => m.label);
   if (history.length > 0) add("C08", `the leading docblock carries history: ${history.join(", ")}`);
   for (const setter of APPEARANCE_STATE[file] ?? []) {
@@ -825,6 +908,62 @@ export interface RestSpreadTag {
 }
 
 /**
+ * The JSX opening tag an attribute at `at` sits in, scanning forward for its
+ * close from `from`: the offsets of its `<` and its `>`, or `null` when the
+ * text at `at` is not inside a tag's attributes — walking back from it meets
+ * an enclosing `{` or the end of a statement before it meets a `<`.
+ */
+function openingTagAround(code: string, at: number, from: number): { start: number; end: number } | null {
+  let depth = 0;
+  let start = -1;
+  for (let i = at - 1; i >= 0; i--) {
+    const c = code[i];
+    if (c === "}") depth++;
+    else if (c === "{") {
+      if (depth === 0) break;
+      depth--;
+    } else if (depth === 0 && (c === ";" || c === ">")) break;
+    else if (depth === 0 && c === "<" && /[A-Za-z]/.test(code[i + 1] ?? "")) {
+      start = i;
+      break;
+    }
+  }
+  if (start < 0) return null;
+  let quote: string | null = null;
+  depth = 0;
+  for (let i = from; i < code.length; i++) {
+    const c = code[i];
+    if (quote !== null) {
+      if (c === quote) quote = null;
+    } else if (c === "{") depth++;
+    else if (c === "}") depth--;
+    else if (depth === 0 && (c === '"' || c === "'")) quote = c;
+    else if (depth === 0 && c === ">") return { start, end: i };
+  }
+  return null;
+}
+
+/**
+ * Every JSX opening tag that carries the primitive's slot as an attribute —
+ * `data-slot="tug-x"`, `data-slot={dataSlot ?? "tug-x"}`, or the name a
+ * destructured `"data-slot": slot = "tug-x"` binds — with its text. These are
+ * the primitive's root: the element its identity is written on.
+ */
+export function slotTags(source: string, slot: string): string[] {
+  const code = blankComments(source);
+  const bound = new RegExp(`"data-slot":\\s*(\\w+)\\s*=\\s*"${slot}"`).exec(code)?.[1];
+  const forms = [`"${slot}"`, `\\{\\w+\\s*\\?\\?\\s*"${slot}"\\}`];
+  if (bound !== undefined) forms.push(`\\{${bound}\\}`);
+  const out: string[] = [];
+  for (const m of code.matchAll(new RegExp(`(?<=\\s)data-slot=(?:${forms.join("|")})`, "g"))) {
+    const at = m.index ?? 0;
+    const tag = openingTagAround(code, at, at);
+    if (tag !== null) out.push(code.slice(tag.start, tag.end + 1));
+  }
+  return out;
+}
+
+/**
  * Every JSX opening tag in the source that spreads `{...rest}` among its
  * attributes. An object spread (`{ ...rest, x }`, `const p = {...rest}`) is
  * not a tag's and is not returned: walking back from it meets an enclosing
@@ -835,38 +974,10 @@ export function restSpreadTags(source: string): RestSpreadTag[] {
   const out: RestSpreadTag[] = [];
   for (const m of code.matchAll(/\{\s*\.\.\.rest\s*\}/g)) {
     const at = m.index ?? 0;
-    let depth = 0;
-    let start = -1;
-    for (let i = at - 1; i >= 0; i--) {
-      const c = code[i];
-      if (c === "}") depth++;
-      else if (c === "{") {
-        if (depth === 0) break;
-        depth--;
-      } else if (depth === 0 && (c === ";" || c === ">")) break;
-      else if (depth === 0 && c === "<" && /[A-Za-z]/.test(code[i + 1] ?? "")) {
-        start = i;
-        break;
-      }
-    }
-    if (start < 0) continue;
     const from = at + m[0].length;
-    let end = -1;
-    let quote: string | null = null;
-    depth = 0;
-    for (let i = from; i < code.length; i++) {
-      const c = code[i];
-      if (quote !== null) {
-        if (c === quote) quote = null;
-      } else if (c === "{") depth++;
-      else if (c === "}") depth--;
-      else if (depth === 0 && (c === '"' || c === "'")) quote = c;
-      else if (depth === 0 && c === ">") {
-        end = i;
-        break;
-      }
-    }
-    if (end < 0) continue;
+    const tag = openingTagAround(code, at, from);
+    if (tag === null) continue;
+    const { start, end } = tag;
     const name = /^<([\w.]+)/.exec(code.slice(start))?.[1] ?? "?";
     out.push({
       name,
@@ -879,8 +990,9 @@ export function restSpreadTags(source: string): RestSpreadTag[] {
 }
 
 /**
- * R01 and R02: the root order. A tag that spreads `{...rest}` writes its
- * `data-slot` before the spread, and no handler before it.
+ * R01, R02 and R03: the root order. A tag that spreads `{...rest}` writes its
+ * `data-slot` before the spread, and no handler, role, ARIA or other `data-*`
+ * before it.
  */
 export function checkRootOrder(file: string, source: string): Violation[] {
   if (!readsAsPrimitive(file)) return [];
@@ -892,6 +1004,9 @@ export function checkRootOrder(file: string, source: string): Violation[] {
     for (const h of tag.before.matchAll(/(?:^|\s)(on[A-Z]\w*)\s*=/g)) {
       out.push({ rule: "R02", path: file, detail: `<${tag.name}> at line ${tag.line} writes \`${h[1]}\` before \`{...rest}\`` });
     }
+    for (const a of tag.before.matchAll(/(?:^|\s)(role|aria-[\w-]+|data-(?!slot(?![\w-]))[\w-]+)(?=\s*=|\s|$)/g)) {
+      out.push({ rule: "R03", path: file, detail: `<${tag.name}> at line ${tag.line} writes \`${a[1]}\` before \`{...rest}\`` });
+    }
   }
   return out;
 }
@@ -902,7 +1017,8 @@ export function checkFile(file: string, source: string): Violation[] {
     ...checkInternalImport(file, source),
     ...checkPrimitiveStore(file, source),
     ...checkPrefixPlacement(file),
-    ...checkTier(file),
+    ...checkTier(file, source),
+    ...checkSplitDoor(file, source),
     ...checkStructure(file, source),
     ...checkVocabulary(file, source),
     ...checkVocabularyWinners(file, source),
@@ -1033,17 +1149,17 @@ export function ownParts(file: string, sources: Map<string, string>): string[] {
 }
 
 /**
- * T02 through a primitive's parts: a domain store one of its {@link ownParts}
- * imports is the primitive's reach, so splitting a primitive cannot take a
- * store out of the rule's sight. Each store is charged once, and not at all
- * when the primitive's own file already imports it.
+ * T02 through a primitive's parts: a store or feature module one of its
+ * {@link ownParts} imports is the primitive's reach, so splitting a
+ * primitive cannot take it out of the rule's sight. Each is charged once,
+ * and not at all when the primitive's own file already imports it.
  */
 export function checkPartsStore(file: string, sources: Map<string, string>): Violation[] {
   const own = new Set(resolvedImports(file, sources.get(file) ?? ""));
   const found = new Set<string>();
   for (const part of ownParts(file, sources)) {
     for (const target of resolvedImports(part, sources.get(part) ?? "")) {
-      if (isDomainStore(target) && !own.has(target)) found.add(target);
+      if ((isDomainStore(target) || isFeatureModule(target)) && !own.has(target)) found.add(target);
     }
   }
   return [...found].map((target) => ({ rule: "T02", path: file, detail: target }));
@@ -1072,17 +1188,34 @@ export function checkTree(files: { path: string; source: string }[]): Violation[
 
 /**
  * Hold violations against the allowlist, both ways. An allowlist entry names
- * a file and a rule, so it covers every violation of that rule in that file.
- * Returns one line per problem; empty means the tree and the list agree.
+ * a file and a rule and records how many violations of that rule the file
+ * holds. A file whose count rises fails, so an allowlisted file cannot take
+ * on a new violation of a rule it already breaks; a count that falls fails
+ * until the entry is lowered to match, so the ratchet holds the file at its
+ * new floor; and an entry whose file no longer violates fails until it is
+ * removed. Returns one line per problem; empty means the tree and the list
+ * agree.
  */
 export function ratchet(violations: Violation[], allowlist: Allowlist): string[] {
   const problems: string[] = [];
-  const seen = new Set<string>();
+  const found = new Map<string, Violation[]>();
   for (const v of violations) {
     const key = `${v.rule} ${v.path}`;
-    seen.add(key);
-    if (allowlist[v.rule]?.[v.path] === undefined) {
-      problems.push(`${v.rule} ${v.path}: ${v.detail}`);
+    found.set(key, [...(found.get(key) ?? []), v]);
+  }
+  for (const [key, vs] of found) {
+    const entry = allowlist[vs[0].rule]?.[vs[0].path];
+    if (entry !== undefined && vs[0].rule === "T04") continue; // refused below
+    if (entry === undefined) {
+      for (const v of vs) problems.push(`${key}: ${v.detail}`);
+    } else if (!Number.isInteger(entry.count) || entry.count < 1 || typeof entry.reason !== "string" || entry.reason === "") {
+      problems.push(`${key}: an entry is { "count": <violations>, "reason": "<why>" }`);
+    } else if (vs.length > entry.count) {
+      problems.push(
+        `${key}: ${vs.length} violations where the allowlist records ${entry.count}; fix what was added (${vs.map((v) => v.detail).join("; ")})`,
+      );
+    } else if (vs.length < entry.count) {
+      problems.push(`${key}: ${vs.length} violations where the allowlist records ${entry.count}; lower the count to ${vs.length}`);
     }
   }
   for (const [rule, entries] of Object.entries(allowlist)) {
@@ -1091,7 +1224,7 @@ export function ratchet(violations: Violation[], allowlist: Allowlist): string[]
         problems.push(`T04 ${file}: the tier rule takes no allowlist; move the file instead`);
         continue;
       }
-      if (!seen.has(`${rule} ${file}`)) {
+      if (!found.has(`${rule} ${file}`)) {
         problems.push(`${rule} ${file}: allowlisted but no longer violates; remove the entry`);
       }
     }

@@ -30,7 +30,7 @@
  * @covers tugdeck/src/share/share-main.ts
  * @covers tugdeck/src/share/share-root.tsx
  * @covers tugdeck/src/share/share-page.css
- * @covers tugdeck/src/components/tugways/chart-ref-report.tsx
+ * @covers tugdeck/src/components/tugways/cards/chart-ref-report.tsx
  */
 
 import { describe, expect, test } from "bun:test";

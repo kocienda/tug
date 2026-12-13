@@ -101,6 +101,7 @@ import {
   TugComposerFindBar,
   type TugComposerFindBarHandle,
 } from "@/components/tugways/tug-composer-find-bar";
+import { useFindBarHost } from "@/components/tugways/tug-find-bar";
 import { TugLabel } from "@/components/tugways/tug-label";
 import { TugMarkdownBlock } from "@/components/tugways/tug-markdown-block";
 import { TugProgressIndicator } from "@/components/tugways/tug-progress-indicator";
@@ -129,7 +130,7 @@ import {
   useDictationFocusRelease,
 } from "@/lib/dictation-store";
 import { isDictationAvailable } from "@/lib/dictation-bridge";
-import { computePageNavigation } from "@/components/tugways/tug-list-view/list-view-page-navigation";
+import { computePageNavigation } from "@/components/tugways/tug-list-view";
 import {
   createTopPostStore,
   overviewCellTops,
@@ -145,13 +146,13 @@ import {
 } from "@/components/tugways/tug-text-editor/atom-decoration";
 import { AnnotationScope } from "@/components/tugways/annotation-scope";
 import { clipboardOriginProps } from "@/lib/clipboard-origin";
-import { useAnnotationPortals } from "@/components/tugways/annotation-portals";
+import { useAnnotationPortals } from "@/components/tugways/cards/annotation-portals";
 import {
   ANNOTATION_CLASS,
   type AnnotationContext,
 } from "@/lib/annotator/types";
 import { commitResolverFor } from "@/lib/annotator/commit-resolution";
-import { commitTip, arcTip, fileTip, helpTip } from "@/components/tugways/entity-tips";
+import { commitTip, arcTip, fileTip, helpTip } from "@/components/tugways/cards/entity-tips";
 import { helpDocTitle, helpRefLabel, readHelpRefTarget } from "@/lib/help-docs";
 import { TugTooltip } from "@/components/tugways/tug-tooltip";
 import { dispatchCommand } from "@/command-dispatch";
@@ -2108,6 +2109,8 @@ function OverviewComposer({
     setFindOpen(false);
     if (heldKeyboard) editorRef.current?.focus();
   }, []);
+  // The bar's dismissal arrives as `close-find` ([L11]); this host answers it.
+  const ComposerFindHost = useFindBarHost(closeFind);
   const getFindView = useCallback(
     (): EditorView | null => editorRef.current?.view() ?? null,
     [],
@@ -2691,19 +2694,20 @@ function OverviewComposer({
       />
     </TugEntryShell>
     {findOpen ? (
+      <ComposerFindHost>
       <TugComposerFindBar
         ref={findBarRef}
         getView={getFindView}
-        onClose={closeFind}
         cardRootRef={shellRef}
         focusGroup={OVERVIEW_FOCUS_GROUP}
         // Past the field, the mic, the send button and every tile: the bar
         // searches what those stops compose, so it follows them.
         focusOrderBase={100}
-        dataSlot="overview-composer-find-bar"
+        data-slot="overview-composer-find-bar"
         inputTestId="overview-composer-find-input"
         replacementTestId="overview-composer-replace-input"
       />
+      </ComposerFindHost>
     ) : null}
     </ComposerResponderScope>
   );

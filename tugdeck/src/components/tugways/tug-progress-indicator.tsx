@@ -641,6 +641,10 @@ export const TugProgressIndicator = React.forwardRef<HTMLSpanElement, TugProgres
       <span
         ref={rootRef}
         data-slot="tug-progress-indicator"
+        className={cn("tug-progress-indicator", className)}
+        style={rootStyle}
+        {...ariaProps}
+        {...rest}
         data-variant={variant}
         data-tone={effectiveTone}
         data-state={effectiveState}
@@ -652,10 +656,6 @@ export const TugProgressIndicator = React.forwardRef<HTMLSpanElement, TugProgres
         data-glyph-position={glyphPosition}
         role="progressbar"
         aria-label={ariaLabel ?? visibleLabel ?? phase}
-        className={cn("tug-progress-indicator", className)}
-        style={rootStyle}
-        {...ariaProps}
-        {...rest}
       >
         {leftGlyph && <span className="tug-progress-indicator-glyph">{leftGlyph}</span>}
         {labelSlot}

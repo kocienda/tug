@@ -47,8 +47,8 @@ export const TugSheetActions = React.forwardRef<HTMLDivElement, TugSheetActionsP
         ref={ref}
         className={cn("tug-sheet-actions", className)}
         data-slot="tug-sheet-actions"
-        data-has-leading={hasLeading ? "true" : undefined}
         {...rest}
+        data-has-leading={hasLeading ? "true" : undefined}
       >
         {hasLeading ? (
           <>

@@ -167,6 +167,9 @@ import {
   assetTrashEffectHandler,
   assetTrashInvertedEffects,
 } from "./tug-text-card-editor/asset-trash";
+// The card trashes an asset through the editor's undo; it reads the verb
+// through this door.
+export { removeAssetWithUndo } from "./tug-text-card-editor/asset-trash";
 import { directoryOf, resolveRelativePath } from "@/lib/asset-links";
 import type { AssetProjection } from "@/lib/asset-projection";
 import {

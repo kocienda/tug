@@ -68,8 +68,8 @@ export const TugPressable = React.forwardRef<HTMLButtonElement, TugPressableProp
         unstyled
         type="button"
         data-slot="tug-pressable"
-        data-look={look}
         {...rest}
+        data-look={look}
         className={cn("tug-pressable", className)}
         onClick={
           onClick === undefined

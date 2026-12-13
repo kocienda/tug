@@ -64,9 +64,9 @@ export const TugQuietLine = React.forwardRef<HTMLDivElement, TugQuietLineProps>(
       <div
         ref={ref}
         data-slot="tug-quiet-line"
-        data-tone={tone}
         className={cn("tug-quiet-line", className)}
         {...rest}
+        data-tone={tone}
       >
         <span className="tug-quiet-line-icon tug-line-box" aria-hidden="true">
           {icon}

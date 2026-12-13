@@ -34,7 +34,7 @@
  *    element, which session), and how the chip looks is the chip's business.
  *  - [L27] `onAnnotated` is a registration and hands back its release.
  *
- * @module components/tugways/session-citation-portals
+ * @module components/tugways/cards/session-citation-portals
  */
 
 import React from "react";

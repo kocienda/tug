@@ -88,9 +88,12 @@ import { useFileSaveSheets } from "./text-card-save-sheets";
 import type { CompareSheetChoice } from "./text-card-save-sheets";
 import { buildTwoTextDiffPayload } from "@/lib/diff/two-text-diff";
 
-import { TugTextCardEditor, type TugTextCardEditorHandle } from "../tug-text-card-editor";
+import {
+  removeAssetWithUndo,
+  TugTextCardEditor,
+  type TugTextCardEditorHandle,
+} from "../tug-text-card-editor";
 import { AssetProjection } from "@/lib/asset-projection";
-import { removeAssetWithUndo } from "../tug-text-card-editor/asset-trash";
 import { AttachmentPreview } from "./attachment-preview";
 import { TugFileChooser, useFileChooserHost } from "../tug-file-chooser";
 import { TugPaneBanner } from "../tug-pane-banner";
@@ -1628,7 +1631,7 @@ export function TextCardContent({ cardId }: { cardId: string }) {
               snapshot.error?.size,
             )}
             detail={snapshot.path ?? undefined}
-            actions={
+            trailing={
               <TugPushButton
                 onClick={() => {
                   if (snapshot.path !== null) openPath(snapshot.path);

@@ -28,8 +28,8 @@
  * @covers tugdeck/src/lib/chart/render-chart.ts
  * @covers tugdeck/src/lib/chart/chart-ref-set.ts
  * @covers tugdeck/src/lib/chart/chart-report-store.ts
- * @covers tugdeck/src/components/tugways/chart-ref-report.tsx
- * @covers tugdeck/src/components/tugways/chart-report-portals.tsx
+ * @covers tugdeck/src/components/tugways/cards/chart-ref-report.tsx
+ * @covers tugdeck/src/components/tugways/cards/chart-report-portals.tsx
  * @covers tugdeck/src/lib/chart/chart-figure-data.ts
  * @covers tugdeck/src/lib/chart/chart-hover.ts
  * @covers tugdeck/src/lib/chart/chart-table-refs.ts

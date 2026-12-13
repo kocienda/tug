@@ -471,7 +471,7 @@ export function SessionChangesArcJoin({
             icon={<Check />}
             iconTone="success"
             title={receipt.text.title}
-            actions={
+            trailing={
               <>
                 {/* Keep is the reader's acknowledgement, and it is deck-local
                     ([P07]): the receipt hides on this page, and the fold

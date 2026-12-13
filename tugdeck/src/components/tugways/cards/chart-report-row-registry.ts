@@ -16,7 +16,7 @@
  * History list has no row registered, and the report draws the commit's ref
  * as plain text instead.
  *
- * @module components/tugways/chart-report-row-registry
+ * @module components/tugways/cards/chart-report-row-registry
  */
 
 import type React from "react";

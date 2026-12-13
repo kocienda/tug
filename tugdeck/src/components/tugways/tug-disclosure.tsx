@@ -64,10 +64,10 @@ export const TugDisclosure = React.forwardRef<HTMLSpanElement, TugDisclosureProp
       <span
         ref={ref}
         data-slot="tug-disclosure"
-        data-expanded={open === "owner" ? "owner" : open ? "true" : "false"}
-        aria-hidden="true"
         className={cn("tug-disclosure", className)}
         {...rest}
+        data-expanded={open === "owner" ? "owner" : open ? "true" : "false"}
+        aria-hidden="true"
       >
         <Glyph size={size === undefined ? undefined : DISCLOSURE_GLYPH_PX[size]} aria-hidden />
       </span>

@@ -452,6 +452,9 @@ export const TugTextEditor = React.forwardRef<TugTextEditorHandle, TugTextEditor
         <div
           ref={composedHostRef}
           data-slot="tug-text-editor"
+          className={cn("tug-text-editor", className)}
+          style={hostStyle}
+          {...rest}
           data-focus-style={focusStyle}
           // Authored into a focus group — i.e. this editor is a stop in
           // the engine's walk and can become a ringed key view. Gates the
@@ -469,9 +472,6 @@ export const TugTextEditor = React.forwardRef<TugTextEditorHandle, TugTextEditor
           data-wrap={lineWrap ? "" : undefined}
           data-grow-direction={growDirection}
           aria-disabled={disabled || undefined}
-          className={cn("tug-text-editor", className)}
-          style={hostStyle}
-          {...rest}
         >
           {/* Right-click context menu. Conditionally rendered so the
               menu component only enters the React tree when actually

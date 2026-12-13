@@ -116,8 +116,8 @@ export const TugLink = React.forwardRef<HTMLAnchorElement, TugLinkProps>(
         rel={rel}
         className={cn("tug-link", className)}
         data-slot="tug-link"
-        data-external={external ? "true" : undefined}
         {...rest}
+        data-external={external ? "true" : undefined}
       >
         {children}
         {external && !hideExternalIcon ? (

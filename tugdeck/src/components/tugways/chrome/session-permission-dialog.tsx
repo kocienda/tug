@@ -1007,7 +1007,7 @@ export const PermissionDialog: React.FC<PermissionDialogProps> = ({
               decisionReason={decisionReason}
             />
           }
-          actions={
+          trailing={
             <>
               <TugPushButton
                 emphasis="outlined"

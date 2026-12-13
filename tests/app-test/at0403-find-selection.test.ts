@@ -113,7 +113,11 @@ function paneOf(componentId: string) {
  * Double-click the first on-screen occurrence of `word` under `rootSelector`,
  * which is how a user selects a word — and the only way to get a real DOM
  * selection into the surface the command reads. The point is measured now,
- * not earlier: both surfaces keep settling after their first paint.
+ * not earlier: both surfaces keep settling after their first paint. And it is
+ * measured once the word's centre hit-tests to the word's own element: while
+ * the transcript is still settling from the first search's scroll, the point
+ * can hit-test to the row's cell instead, and a double-click there selects
+ * nothing.
  */
 async function selectWord(
   app: App,
@@ -123,8 +127,47 @@ async function selectWord(
   // Both surfaces are card A's, and card A is a body: the word is measured,
   // double-clicked and read back in its own page.
   const page = app.body("A");
-  const measured = await page.evalJS<string>(
-    `(function(){
+  try {
+    await page.waitForCondition<boolean>(
+      `(function(){
+        var m = ${measureExpr(rootSelector, word)};
+        return m.charAt(0) === "{" && JSON.parse(m).onText === true;
+      })()`,
+      { timeoutMs: 4000 },
+    );
+  } catch {
+    // Measured once more below; a word that never becomes hittable fails
+    // there, naming what the point hit.
+  }
+  const measured = await page.evalJS<string>(measureExpr(rootSelector, word));
+  if (!measured.startsWith("{")) {
+    throw new Error(`could not locate "${word}" in ${rootSelector}: ${measured}`);
+  }
+  const point = JSON.parse(measured) as { x: number; y: number; hit: string };
+  await page.nativeDoubleClick({ x: point.x, y: point.y });
+  try {
+    await page.waitForCondition<boolean>(
+      `(window.getSelection() || { toString: () => "" }).toString().trim() === ${JSON.stringify(word)}`,
+      { timeoutMs: 6000 },
+    );
+  } catch {
+    const got = await page.evalJS<string>(
+      `String((window.getSelection() || { toString: () => "" }).toString())`,
+    );
+    throw new Error(
+      `double-click at (${point.x}, ${point.y}) over "${word}" [hit ${point.hit}] selected ${JSON.stringify(got)}`,
+    );
+  }
+}
+
+/**
+ * An expression that finds the first on-screen occurrence of `word` under
+ * `rootSelector` and answers, as a JSON string, its centre, what that point
+ * hit-tests to, and whether the hit is the word's own element; or a
+ * `__NO_ROOT__` / `__NOT_FOUND__` sentinel.
+ */
+function measureExpr(rootSelector: string, word: string): string {
+  return `(function(){
       var root = document.querySelector(${JSON.stringify(rootSelector)});
       if (root === null) return "__NO_ROOT__";
       var box = root.getBoundingClientRect();
@@ -150,29 +193,11 @@ async function selectWord(
           x: x,
           y: y,
           hit: hit === null ? "none" : (hit.tagName + "." + String(hit.className)).slice(0, 80),
+          onText: hit !== null && node.parentElement !== null && node.parentElement.contains(hit),
         });
       }
       return "__NOT_FOUND__ offscreen=" + offscreen;
-    })()`,
-  );
-  if (!measured.startsWith("{")) {
-    throw new Error(`could not locate "${word}" in ${rootSelector}: ${measured}`);
-  }
-  const point = JSON.parse(measured) as { x: number; y: number; hit: string };
-  await page.nativeDoubleClick({ x: point.x, y: point.y });
-  try {
-    await page.waitForCondition<boolean>(
-      `(window.getSelection() || { toString: () => "" }).toString().trim() === ${JSON.stringify(word)}`,
-      { timeoutMs: 6000 },
-    );
-  } catch {
-    const got = await page.evalJS<string>(
-      `String((window.getSelection() || { toString: () => "" }).toString())`,
-    );
-    throw new Error(
-      `double-click at (${point.x}, ${point.y}) over "${word}" [hit ${point.hit}] selected ${JSON.stringify(got)}`,
-    );
-  }
+    })()`;
 }
 
 /** The control frame Edit ▸ Find ▸ Use Selection for Find sends. */

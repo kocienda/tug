@@ -669,9 +669,9 @@ export const TugSlider = React.forwardRef<HTMLDivElement, TugSliderProps>(
           layoutClass,
           className,
         )}
-        aria-disabled={effectiveDisabled || undefined}
         style={style}
         {...rest}
+        aria-disabled={effectiveDisabled || undefined}
       >
         {label && (
           <span className="tug-slider-label">{label}</span>

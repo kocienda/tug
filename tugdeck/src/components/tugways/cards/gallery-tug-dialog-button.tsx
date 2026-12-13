@@ -320,7 +320,7 @@ export function GalleryTugDialogButton(): React.ReactElement {
               label={choice.label}
               description={choice.description}
               selected={checkSelected.has(choice.id)}
-              selectionStyle="check"
+              selectedGlyph="check"
               action={TUG_ACTIONS.SELECT_VALUE}
               senderId={sender.check}
               value={choice.id}
@@ -361,7 +361,7 @@ export function GalleryTugDialogButton(): React.ReactElement {
               label={choice.label}
               description={choice.description}
               selected={radioSelected === choice.id}
-              selectionStyle="radio"
+              selectedGlyph="radio"
               action={TUG_ACTIONS.SELECT_VALUE}
               senderId={sender.radio}
               value={choice.id}
@@ -430,7 +430,7 @@ export function GalleryTugDialogButton(): React.ReactElement {
               Bash · <code>tokei</code>
             </>
           }
-          actions={
+          trailing={
             <>
               <TugPushButton
                 emphasis="outlined"

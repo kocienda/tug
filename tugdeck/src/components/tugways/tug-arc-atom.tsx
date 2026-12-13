@@ -41,7 +41,7 @@ export const TugArcAtom = React.forwardRef<HTMLSpanElement, TugArcAtomProps>(fun
 ) {
   return (
     <span ref={ref} className={cn("tug-arc-atom", className)} data-slot="tug-arc-atom" {...rest}>
-      <TugArcSigil name={name} nameContent={nameContent} slot={dataSlot} atom title={title} />
+      <TugArcSigil name={name} nameContent={nameContent} data-slot={dataSlot} atom title={title} />
     </span>
   );
 });

@@ -28,7 +28,7 @@
  * @covers tugdeck/src/components/tugways/body-kinds/chart-block.tsx
  * @covers tugdeck/src/components/tugways/tug-markdown-block.tsx
  * @covers tugdeck/src/components/tugways/transcript-find-highlighter.ts
- * @covers tugdeck/src/components/tugways/commit-tip-portals.tsx
+ * @covers tugdeck/src/components/tugways/cards/commit-tip-portals.tsx
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";

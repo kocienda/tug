@@ -132,8 +132,8 @@ export const TugSheetScaffold = React.forwardRef<HTMLDivElement, TugSheetScaffol
       ref={ref}
       className={cn("tug-sheet-scaffold", className)}
       data-slot="tug-sheet-scaffold"
-      data-scrollbar-lane={scrollbarLane ? "true" : undefined}
       {...rest}
+      data-scrollbar-lane={scrollbarLane ? "true" : undefined}
     >
       {header !== undefined ? (
         <div className="tug-sheet-scaffold-header" data-slot="tug-sheet-scaffold-header" data-gap={headerGap}>

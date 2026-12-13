@@ -118,9 +118,9 @@ export const TugProgressBar = React.forwardRef<HTMLDivElement, TugProgressBarPro
       <div
         ref={ref}
         data-slot="tug-progress-bar"
+        {...rest}
         data-state={state}
         aria-hidden="true"
-        {...rest}
         style={{ ...sizeStyle, ...style }}
         className={cn(
           "tug-progress-bar-track",

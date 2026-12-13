@@ -102,9 +102,9 @@ export const TugProgressPie = React.forwardRef<HTMLSpanElement, TugProgressPiePr
       <span
         ref={setRef}
         data-slot="tug-progress-pie"
+        {...rest}
         data-state={state}
         aria-hidden="true"
-        {...rest}
         className={cn(
           "tug-progress-pie",
           isIndeterminate && state === "running" && "tug-progress-pie-indeterminate",

@@ -401,6 +401,7 @@ export const TugValueInput = React.forwardRef<HTMLInputElement, TugValueInputPro
       onMouseUp: callerOnMouseUp,
       onKeyDown: callerOnKeyDown,
       onBlur: callerOnBlur,
+      "aria-label": ariaLabel,
       ...rest
     },
     ref,
@@ -488,9 +489,9 @@ export const TugValueInput = React.forwardRef<HTMLInputElement, TugValueInputPro
           className={buildInputClassName(size, className)}
           defaultValue={editing.displayValue}
           style={{ width: editing.inputWidth, ...style }}
-          aria-disabled={effectiveDisabled || undefined}
-          aria-label="Value"
           {...rest}
+          aria-disabled={effectiveDisabled || undefined}
+          aria-label={ariaLabel ?? "Value"}
           onFocus={composeEventHandlers(callerOnFocus, editing.handleFocus)}
           onMouseUp={composeEventHandlers(callerOnMouseUp, editing.handleMouseUp)}
           onKeyDown={composeEventHandlers(callerOnKeyDown, editing.handleKeyDown)}

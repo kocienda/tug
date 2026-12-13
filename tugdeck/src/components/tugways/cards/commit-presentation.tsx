@@ -38,7 +38,7 @@ import { useSyncExternalStore } from "@/lib/gesture-scope";
 import type React from "react";
 
 import { TugCommitShaText } from "@/components/tugways/tug-commit-sha-text";
-import { commitTip } from "@/components/tugways/entity-tips";
+import { commitTip } from "@/components/tugways/cards/entity-tips";
 import { renderFilterHighlight } from "@/components/tugways/filter-highlight";
 import { TugMarkdownText } from "@/components/tugways/tug-markdown-text";
 import { TugTooltip } from "@/components/tugways/tug-tooltip";

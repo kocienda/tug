@@ -115,7 +115,7 @@ import {
   isCardsView,
   type CardsView,
 } from "@/components/cards/cards-store/types";
-import { fileTip } from "@/components/tugways/entity-tips";
+import { fileTip } from "@/components/tugways/cards/entity-tips";
 import { TugTooltip } from "@/components/tugways/tug-tooltip";
 import { TugListRow, TugListRowTitle } from "@/components/tugways/tug-list-row";
 import { TugListView } from "@/components/tugways/tug-list-view";

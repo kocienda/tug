@@ -18,8 +18,8 @@
  * The day pressed is one with 2 to 25 commits, so the whole set is one page.
  * The window driven is a week.
  *
- * @covers tugdeck/src/components/tugways/chart-ref-report.tsx
- * @covers tugdeck/src/components/tugways/chart-ref-report.css
+ * @covers tugdeck/src/components/tugways/cards/chart-ref-report.tsx
+ * @covers tugdeck/src/components/tugways/cards/chart-ref-report.css
  * @covers tugdeck/src/lib/chart/chart-report-store.ts
  * @covers tugrust/crates/tugcast/src/chart_report.rs
  * @covers tugrust/crates/tugchart-core/src/members.rs

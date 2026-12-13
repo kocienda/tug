@@ -661,7 +661,7 @@ function SpikeSessionEmblems(): React.ReactElement {
               <EmblemSeal emblem={byId(session.emblem)} size={18} />
               <span className="sp-emblem-callsign">{session.callsign}</span>
               {session.arc !== undefined ? (
-                <TugArcSigil name={session.arc} slot="sp-emblem-arc" />
+                <TugArcSigil name={session.arc} data-slot="sp-emblem-arc" />
               ) : null}
               {session.lane !== undefined ? <ArcLaneSeal n={session.lane} /> : null}
             </div>

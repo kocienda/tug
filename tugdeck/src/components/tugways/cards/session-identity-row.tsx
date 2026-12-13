@@ -157,7 +157,7 @@ import React, {
 import { renderFilterHighlight } from "@/components/tugways/filter-highlight";
 import { TugMarkdownBlock } from "@/components/tugways/tug-markdown-block";
 import { ReadOnlyTextHostContext } from "@/components/tugways/use-read-only-text-surface";
-import { useAnnotationPortals } from "@/components/tugways/annotation-portals";
+import { useAnnotationPortals } from "@/components/tugways/cards/annotation-portals";
 import {
   clearFilterMarks,
   setFilterMarks,
@@ -1431,8 +1431,8 @@ export function SessionIdentityRow({
         <TugArcSigil
           name={arcFact.name}
           nameContent={renderFilterHighlight(arcFact.name, highlight)}
-          slot="session-identity-arc"
-          ariaLabel={`Worked by arc ${arcFact.name}`}
+          data-slot="session-identity-arc"
+          aria-label={`Worked by arc ${arcFact.name}`}
         />
       </span>
       {progress}

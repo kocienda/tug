@@ -223,7 +223,6 @@ export const TugBox = React.forwardRef<HTMLFieldSetElement, TugBoxProps>(
           ref={mergedRef}
           data-slot="tug-box"
           disabled={effectiveDisabled}
-          data-disabled={effectiveDisabled || undefined}
           className={cn(
             "tug-box",
             `tug-box-${variant}`,
@@ -234,6 +233,7 @@ export const TugBox = React.forwardRef<HTMLFieldSetElement, TugBoxProps>(
           )}
           style={{ borderRadius: resolvedRadius, ...style }}
           {...rest}
+          data-disabled={effectiveDisabled || undefined}
         >
           {label && resolvedLabelPosition === "legend" && (
             <legend className="tug-box-legend">{label}</legend>

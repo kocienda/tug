@@ -51,17 +51,15 @@ import {
   heightSamplesMatch,
   seedPersistedHeights,
   type HeightSample,
+  KeyedHeightLedger,
+  resolveRowAnchorScrollTop,
   type PersistedHeightLedger,
-} from "@/components/tugways/tug-list-view/list-view-height-persist";
+  type RowRun,
+} from "@/components/tugways/tug-list-view";
 import {
   useComponentStatePreservation,
   useSavedComponentState,
 } from "@/components/tugways/use-component-state-preservation";
-import { KeyedHeightLedger } from "@/components/tugways/tug-list-view/list-view-keyed-ledger";
-import {
-  resolveRowAnchorScrollTop,
-  type RowRun,
-} from "@/components/tugways/tug-list-view/list-view-window";
 import {
   computeOverviewWindow,
   overviewColumnSpacers,

@@ -686,7 +686,7 @@ export function SessionChangesNotice(
         // Only Dismiss shares the title's row. The caller owns these buttons
         // and therefore owns focus — and owns it by declining it. No ref, no
         // focus on mount ([P17]).
-        actions={
+        trailing={
           // Dismiss rides every tenant, not only the actless ones. A standing
           // server error whose only way out was a second landing would be a
           // notice the user cannot put down, and the per-channel dismissal

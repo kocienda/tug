@@ -37,10 +37,21 @@
 import React from "react";
 
 import { dotDriftFor } from "@/components/tugways/internal/tug-progress-pulsing-dot";
-import { TugProgressIndicator } from "@/components/tugways/tug-progress-indicator";
+import {
+  TugProgressIndicator,
+  type TugProgressIndicatorProps,
+} from "@/components/tugways/tug-progress-indicator";
 import { useSessionPhaseVisual } from "@/lib/code-session-store/use-session-phase";
 
-export interface TugSessionPhaseDotProps {
+/**
+ * Props for {@link TugSessionPhaseDot}: the indicator's, less the triple the
+ * session decides, plus the session.
+ *
+ * @no-element — the dot's element is the {@link TugProgressIndicator} it
+ * composes, which carries its own slot and class; the rest reaches it.
+ */
+export interface TugSessionPhaseDotProps
+  extends Omit<TugProgressIndicatorProps, "variant" | "size" | "tone" | "state" | "shape"> {
   /** The session whose liveness this dot reads. */
   sessionId: string;
   /** The dot's box, in px. A caller choice — the row declares its own. */
@@ -60,6 +71,7 @@ export function TugSessionPhaseDot({
   sessionId,
   size,
   drift = false,
+  ...rest
 }: TugSessionPhaseDotProps): React.ReactElement {
   const visual = useSessionPhaseVisual(sessionId);
   return (
@@ -72,6 +84,7 @@ export function TugSessionPhaseDot({
       tone={visual.tone}
       state={visual.state}
       shape={visual.shape}
+      {...rest}
       // Keyed on the session so it keeps its rate across a filter, a reorder, a
       // scroll out of view and back — and across a rebind onto another card.
       style={drift ? dotDriftFor(sessionId) : undefined}

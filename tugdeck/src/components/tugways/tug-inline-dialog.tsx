@@ -166,7 +166,7 @@ export interface TugInlineDialogProps
    * `Deny`, `Cancel` / `Submit`). Callers own the buttons and
    * therefore own focus management.
    */
-  actions?: React.ReactNode;
+  trailing?: React.ReactNode;
   /**
    * Which arrangement the frame takes.
    *
@@ -298,7 +298,7 @@ export const TugInlineDialog = React.forwardRef<HTMLDivElement, TugInlineDialogP
     title,
     description,
     leadingActions,
-    actions,
+    trailing,
     variant = "bar",
     footer,
     children,
@@ -319,7 +319,7 @@ export const TugInlineDialog = React.forwardRef<HTMLDivElement, TugInlineDialogP
     leadingActions !== null &&
     leadingActions !== false;
   const hasActions =
-    actions !== undefined && actions !== null && actions !== false;
+    trailing !== undefined && trailing !== null && trailing !== false;
   const hasFooter =
     footer !== undefined && footer !== null && footer !== false;
   const hasChildren =
@@ -369,7 +369,7 @@ export const TugInlineDialog = React.forwardRef<HTMLDivElement, TugInlineDialogP
             className="tug-inline-dialog-actions"
             data-slot="tug-inline-dialog-actions"
           >
-            {actions}
+            {trailing}
           </div>
         ) : null}
       </div>
@@ -398,7 +398,7 @@ export const TugInlineDialog = React.forwardRef<HTMLDivElement, TugInlineDialogP
               description={option.description}
               role={option.role}
               selected={selectedOption === option.value}
-              selectionStyle="radio"
+              selectedGlyph="radio"
               aria-label={option["aria-label"]}
               action={TUG_ACTIONS.SELECT_VALUE}
               value={option.value}

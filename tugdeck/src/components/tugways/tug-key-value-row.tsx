@@ -93,9 +93,9 @@ export const TugKeyValueRow = React.forwardRef<HTMLDivElement, TugKeyValueRowPro
         <div
           ref={ref}
           data-slot="tug-key-value-row"
-          data-layout={layout}
           className={cn("tug-key-value-row", className)}
           {...rest}
+          data-layout={layout}
         >
           <TugLabel
             size="sm"

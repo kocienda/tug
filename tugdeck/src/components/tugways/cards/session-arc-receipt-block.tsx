@@ -466,7 +466,7 @@ function ArcResumeOffer({ arc }: { arc: string }): React.ReactElement {
       icon={<GitBranch />}
       title={ARC_RESUME_OFFER_TITLE}
       className="arc-receipt-resume"
-      actions={
+      trailing={
         <TugPushButton
           emphasis="primary"
           role="action"

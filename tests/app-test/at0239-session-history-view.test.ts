@@ -29,8 +29,8 @@
  * @covers tugdeck/src/lib/commit-format.ts
  * @covers tugdeck/src/components/tugways/tug-commit-sha-text.tsx
  * @covers tugdeck/src/components/tugways/tug-commit-sha-text.css
- * @covers tugdeck/src/components/tugways/entity-tips.tsx
- * @covers tugdeck/src/components/tugways/entity-tips.css
+ * @covers tugdeck/src/components/tugways/cards/entity-tips.tsx
+ * @covers tugdeck/src/components/tugways/cards/entity-tips.css
  * @covers tugdeck/src/components/tugways/tug-status-mark.tsx
  * @covers tugdeck/src/components/tugways/tug-status-mark.css
  * @covers tugdeck/src/components/tugways/cards/session-changes/changes-list.css

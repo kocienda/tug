@@ -109,7 +109,7 @@ import {
   TugBlockFoldCue,
   useBlockFoldState,
 } from "./affordances";
-import { useFindTargetRegistration } from "@/components/tugways/blocks/find-target-registry";
+import { useFindTargetRegistration } from "@/components/tugways/find-target-registry";
 import {
   ToolBlockCollapseContext,
   ToolUseIdContext,

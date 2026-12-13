@@ -126,7 +126,7 @@ export const SessionErrorBlock: React.FC<SessionErrorBlockProps> = ({
       icon={input.recoverable ? <AlertCircle /> : <AlertTriangle />}
       title={input.recoverable ? "Something went wrong" : "The session hit an error"}
       message={input.message}
-      actions={action}
+      trailing={action}
     />
   );
 };

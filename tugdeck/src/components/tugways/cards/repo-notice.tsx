@@ -150,7 +150,7 @@ function RepoNoticeAlert({
       detail={error ?? undefined}
       tone={error !== null ? "danger" : "muted"}
       live={error !== null ? "alert" : "status"}
-      actions={action ?? undefined}
+      trailing={action ?? undefined}
     />
   );
 }

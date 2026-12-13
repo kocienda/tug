@@ -27,8 +27,8 @@
  * *out* — this is the Submit button's own arbitration face, and `aria-pressed`
  * is what carries the toggle state once the glyph no longer can.
  *
- * References: [B03], [B04], [B07], [P03], [P07], Spec S06, Table T01,
- * Table T03, [L26], [L31].
+ * References: [B03], [B04], [B07], [P03], [P07], Table T01, Table T03,
+ * [L26], [L31].
  *
  * @module components/tugways/tug-dictation-button
  */
@@ -37,17 +37,39 @@ import { Mic } from "lucide-react";
 
 import { isDictationAvailable } from "@/lib/dictation-bridge";
 import { useDictationFace } from "@/lib/dictation-store";
+import { cn } from "@/lib/utils";
 import type { PromptInsertTarget } from "@/components/tugways/prompt-insert-target";
 
 import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
 import { commandShortcut } from "@/components/tugways/keymap-registry";
 import { TugProgressIndicator } from "@/components/tugways/tug-progress-indicator";
-import { TugPushButton } from "@/components/tugways/tug-push-button";
+import { TugPushButton, type TugPushButtonProps } from "@/components/tugways/tug-push-button";
 import { TugTooltip } from "@/components/tugways/tug-tooltip";
+import type { TugSize } from "@/components/tugways/tug-vocabulary";
 
 import "./tug-dictation-button.css";
 
-export interface TugDictationButtonProps {
+/**
+ * Props for {@link TugDictationButton}: the push button's, less what the mic
+ * decides for itself, plus the composer it serves.
+ *
+ * @no-element — the mic's element is the {@link TugPushButton} it composes,
+ * which carries the slot; the class and the rest reach it.
+ */
+export interface TugDictationButtonProps
+  extends Omit<
+    TugPushButtonProps,
+    | "size"
+    | "target"
+    | "action"
+    | "icon"
+    | "activity"
+    | "activityIcon"
+    | "subtype"
+    | "emphasis"
+    | "role"
+    | "refused"
+  > {
   /**
    * Who is asking, as the store keys claims: the face reads this composer's
    * phase. Every host passes its card id, and a composer with no card id
@@ -71,15 +93,13 @@ export interface TugDictationButtonProps {
    * `lg` in the Session entry, `sm` in the Overview — their Submit sizes —
    * and `sm` in a Text card's status strip too, beside its popups.
    */
-  size: "xs" | "sm" | "lg";
+  size: Extract<TugSize, "xs" | "sm" | "lg">;
   /**
    * The surface cannot take text right now (a Text card showing its Markdown
    * preview). Truly disabled, unlike a refusal: there is nothing a retry
    * could change until the surface is editable again.
    */
   disabled?: boolean;
-  focusGroup?: string;
-  focusOrder?: number;
 }
 
 /** What the tooltip says, per phase. A refusal speaks Table T01 instead. */
@@ -99,6 +119,8 @@ export function TugDictationButton({
   disabled,
   focusGroup,
   focusOrder,
+  className,
+  ...rest
 }: TugDictationButtonProps): React.ReactElement | null {
   // Read before either early return, because a hook cannot be conditional.
   // Availability does not change over a session's life — the handler is there
@@ -122,7 +144,8 @@ export function TugDictationButton({
     // press this button.
     <TugTooltip content={label} shortcut={commandShortcut(TUG_ACTIONS.TOGGLE_DICTATION)}>
       <TugPushButton
-        className="tug-dictation-button"
+        className={cn("tug-dictation-button", className)}
+        {...rest}
         data-testid="tug-dictation-button"
         // The face, as an attribute CSS reads ([L06]). `data-dictation-id` is
         // what an app-test names the live session by when it pushes events in.

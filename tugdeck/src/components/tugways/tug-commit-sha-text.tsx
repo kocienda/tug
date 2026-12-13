@@ -17,7 +17,7 @@
  * the arc beside it wear — and it says it identically on every surface this
  * component feeds, which is what makes it worth having one component here.
  *
- * **The label carries the word.** `commit:227a8eb9`, not `227a8eb9`: eight
+ * **The label carries the word.** `commit:` and the short hash, never the hash alone: eight
  * bare hex characters name nothing a reader can act on, and a small glyph was
  * never going to rescue them. An atom stands with no sentence around it, so
  * the work a sentence would have done moves into the label. That is also the
@@ -51,19 +51,17 @@ import "./tug-commit-sha-text.css";
 
 import React, { useRef } from "react";
 
+import { cn } from "@/lib/utils";
+import { composeRefs } from "@/components/tugways/compose-refs";
 import { TugCommitAtom } from "@/components/tugways/tug-commit-atom";
 import { useCopyableText } from "@/components/tugways/use-copyable-text";
 
 /** Short-sha display length — enough to uniquely name a commit at a glance. */
 export const SHA_DISPLAY_LEN = 8;
 
-export function TugCommitShaText({
-  sha,
-  content,
-  menu = true,
-  onActivate,
-  className,
-}: {
+/** Props for {@link TugCommitShaText}: a span's, plus the commit it names. */
+export interface TugCommitShaTextProps
+  extends Omit<React.ComponentPropsWithoutRef<"span">, "content" | "children"> {
   /** The full commit sha; displayed and copied truncated to the short form. */
   sha: string;
   /**
@@ -93,21 +91,27 @@ export function TugCommitShaText({
    * supplies the word itself. Omitted ⇒ the plain short text.
    */
   content?: React.ReactNode;
-  className?: string;
-}): React.ReactElement {
+}
+
+/** A placed commit: the commit's pill, owning every pointer gesture on it. */
+export const TugCommitShaText = React.forwardRef<HTMLSpanElement, TugCommitShaTextProps>(function TugCommitShaText(
+  { sha, content, menu = true, onActivate, className, ...rest },
+  forwardedRef,
+) {
   const ref = useRef<HTMLElement | null>(null);
   const { composedRef, handleContextMenu, contextMenu } = useCopyableText({
     ref,
     getText: () => `commit:${sha.slice(0, SHA_DISPLAY_LEN)}`,
     disabled: !menu,
   });
+  const rootRef = React.useMemo(() => composeRefs<HTMLSpanElement>(composedRef, forwardedRef), [composedRef, forwardedRef]);
   return (
     <>
       <span
-        ref={composedRef}
-        className={
-          className !== undefined ? `commit-sha-text ${className}` : "commit-sha-text"
-        }
+        ref={rootRef}
+        data-slot="tug-commit-sha-text"
+        className={cn("commit-sha-text", className)}
+        {...rest}
         onContextMenu={(event) => {
           // Only claimed when this atom is the one answering the press. Under
           // a host that claims the whole commit, the gesture rides on up.
@@ -152,4 +156,4 @@ export function TugCommitShaText({
       </span>
     </>
   );
-}
+});

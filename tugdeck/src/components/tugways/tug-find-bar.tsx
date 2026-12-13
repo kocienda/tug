@@ -55,7 +55,7 @@ import { Prec } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 
 import { TugEntryShell } from "@/components/tugways/tug-entry-shell";
-import { FindWrapOverlay } from "@/components/tugways/chrome/find-wrap-overlay";
+import { FindWrapOverlay } from "@/components/tugways/find-wrap-overlay";
 import { TugFindCluster } from "@/components/tugways/internal/tug-find-cluster";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { TugTooltip } from "@/components/tugways/tug-tooltip";

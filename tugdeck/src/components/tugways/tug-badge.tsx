@@ -321,14 +321,6 @@ export const TugBadge = React.forwardRef<HTMLSpanElement, TugBadgeProps>(
         <span
           ref={copyable.composedRef as React.Ref<HTMLSpanElement>}
           data-slot="tug-badge"
-          // `data-emphasis` lets CSS dispatch on the emphasis
-          // axis without parsing the role half of the class name.
-          // The "ghost" variant uses it to zero out padding +
-          // border (see `tug-badge.css`) so a badge with no
-          // visible chrome doesn't reserve layout space for box
-          // it never paints.
-          data-emphasis={emphasis}
-          data-numeric={numeric ? "true" : undefined}
           className={cn(
             "tug-badge",
             sizeClass,
@@ -337,9 +329,17 @@ export const TugBadge = React.forwardRef<HTMLSpanElement, TugBadgeProps>(
             disabled && "tug-badge-disabled",
             className,
           )}
-          aria-disabled={disabled || undefined}
           style={mergedStyle}
           {...rest}
+          // `data-emphasis` lets CSS dispatch on the emphasis
+          // axis without parsing the role half of the class name.
+          // The "ghost" variant uses it to zero out padding +
+          // border (see `tug-badge.css`) so a badge with no
+          // visible chrome doesn't reserve layout space for box
+          // it never paints.
+          data-emphasis={emphasis}
+          data-numeric={numeric ? "true" : undefined}
+          aria-disabled={disabled || undefined}
           onContextMenu={composeEventHandlers(callerOnContextMenu, copyable.handleContextMenu)}
         >
           {inner}

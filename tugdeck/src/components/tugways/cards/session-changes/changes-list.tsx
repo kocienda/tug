@@ -69,7 +69,7 @@ import { DiffBlock } from "@/components/tugways/body-kinds/diff-block";
 import { TugBlockFoldCue } from "@/components/tugways/tug-block-fold-cue";
 import { DiffSummaryBadges } from "@/components/tugways/blocks/diff-summary-badges";
 import { renderFilterHighlight } from "@/components/tugways/filter-highlight";
-import { fileTip } from "@/components/tugways/entity-tips";
+import { fileTip } from "@/components/tugways/cards/entity-tips";
 import { TugTooltip } from "@/components/tugways/tug-tooltip";
 import { SessionCitation } from "@/components/tugways/cards/session-identity";
 import { TugStatusMark } from "@/components/tugways/tug-status-mark";

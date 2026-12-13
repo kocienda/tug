@@ -24,8 +24,8 @@
  * @covers tugrust/crates/tugchart-core/src/refs.rs
  * @covers tugdeck/src/lib/chart/chart-ref-set.ts
  * @covers tugdeck/src/lib/chart/chart-report-store.ts
- * @covers tugdeck/src/components/tugways/chart-ref-report.tsx
- * @covers tugdeck/src/components/tugways/chart-report-portals.tsx
+ * @covers tugdeck/src/components/tugways/cards/chart-ref-report.tsx
+ * @covers tugdeck/src/components/tugways/cards/chart-report-portals.tsx
  * @covers tugdeck/src/lib/annotator/annotate-content.ts
  * @covers tugdeck/src/components/tugways/use-span-portals.tsx
  * @covers tugrust/crates/tugcast/src/chart_report.rs

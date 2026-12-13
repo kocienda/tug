@@ -314,7 +314,7 @@ export function CycleArcLineFace({
         ) : atoms.arc !== undefined ? (
           <span className="tug-cycle-arc-name-run">
             <ArcLaneSeal n={entry.n} />
-            <TugArcSigil name={atoms.arc} slot="cycle-arc-name" ariaLabel={`Arc ${atoms.arc}`} />
+            <TugArcSigil name={atoms.arc} data-slot="cycle-arc-name" aria-label={`Arc ${atoms.arc}`} />
           </span>
         ) : null}
         <CycleArcMark entry={entry} />
@@ -483,7 +483,7 @@ export function CycleArcOpen({
             ) : atoms.arc !== undefined ? (
               <span className="tug-cycle-arc-name-run">
                 <ArcLaneSeal n={entry.n} />
-                <TugArcSigil name={atoms.arc} slot="cycle-arc-name" ariaLabel={`Arc ${atoms.arc}`} />
+                <TugArcSigil name={atoms.arc} data-slot="cycle-arc-name" aria-label={`Arc ${atoms.arc}`} />
               </span>
             ) : null}
             {hasLive ? (

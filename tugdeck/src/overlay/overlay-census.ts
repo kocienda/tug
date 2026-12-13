@@ -166,7 +166,7 @@ export const SURFACE_CENSUS: readonly SurfaceCensusEntry[] = [
     why: "The editor's completion menus, in the editor's page.",
   },
   {
-    module: "components/tugways/chrome/find-wrap-overlay.tsx",
+    module: "components/tugways/find-wrap-overlay.tsx",
     page: "card",
     why: "The Session card's Find wrap indicator, centred over that card's page.",
   },

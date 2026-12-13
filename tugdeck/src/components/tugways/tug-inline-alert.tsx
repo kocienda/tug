@@ -11,9 +11,9 @@
  *
  * This component owns only the presentation: the icon + title + message block
  * (drawn from the shared `tugx-header` scale, so it reads as the same family as
- * TugAlert / TugSheet headers) and a bottom-right `actions` row. It has no
+ * TugAlert / TugSheet headers) and a bottom-right `trailing` row. It has no
  * responder-chain, focus-trap, or promise machinery — a caller who wants
- * buttons composes real `TugPushButton`s into `actions` and wires their own
+ * buttons composes real `TugPushButton`s into `trailing` and wires their own
  * focus / roles / handlers, exactly as they would in ordinary form markup.
  *
  * Laws: [L06] appearance via CSS,
@@ -65,7 +65,7 @@ export interface TugInlineAlertProps
    * Trailing action row content — typically one or more `TugPushButton`s.
    * Rendered bottom-right under the text. Omit for a message-only alert.
    */
-  actions?: React.ReactNode;
+  trailing?: React.ReactNode;
   /**
    * ARIA live-region politeness. `"status"` (polite) is the default; pass
    * `"alert"` (assertive) for errors that should interrupt a screen reader.
@@ -86,10 +86,10 @@ export interface TugInlineAlertProps
 
 /**
  * TugInlineAlert — a non-modal, inline alert-styled notice. Composes the shared
- * modal-header layout; the caller supplies action buttons via `actions`.
+ * modal-header layout; the caller supplies action buttons via `trailing`.
  */
 export const TugInlineAlert = React.forwardRef<HTMLDivElement, TugInlineAlertProps>(function TugInlineAlert(
-  { title, message, detail, icon = <TriangleAlert />, tone = "muted", actions, live = "status", accent = false, className, ...rest },
+  { title, message, detail, icon = <TriangleAlert />, tone = "muted", trailing, live = "status", accent = false, className, ...rest },
   ref,
 ) {
   return (
@@ -121,7 +121,7 @@ export const TugInlineAlert = React.forwardRef<HTMLDivElement, TugInlineAlertPro
           )}
         </div>
       </div>
-      {actions && <div className="tug-inline-alert-actions">{actions}</div>}
+      {trailing && <div className="tug-inline-alert-actions">{trailing}</div>}
     </div>
   );
 });

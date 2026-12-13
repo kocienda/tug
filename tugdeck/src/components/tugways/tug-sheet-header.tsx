@@ -71,10 +71,10 @@ export const TugSheetHeader = React.forwardRef<HTMLDivElement, TugSheetHeaderPro
           hideRule && "tug-sheet-header-no-rule",
           className,
         )}
-        data-icon-tone={icon ? iconTone : undefined}
-        data-has-description={description ? "true" : undefined}
         data-slot="tug-sheet-header"
         {...rest}
+        data-icon-tone={icon ? iconTone : undefined}
+        data-has-description={description ? "true" : undefined}
       >
         {icon && (
           <div className="tug-sheet-icon" aria-hidden="true">

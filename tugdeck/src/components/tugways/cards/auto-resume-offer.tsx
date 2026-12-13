@@ -226,7 +226,7 @@ function AutoResumeOfferBody({
           </>
         ) : undefined
       }
-      actions={actions}
+      trailing={actions}
     />
   );
 }

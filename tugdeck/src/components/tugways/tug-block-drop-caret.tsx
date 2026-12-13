@@ -1,5 +1,5 @@
 /**
- * block-drop-caret.tsx — the drop-target indicator for a section reorder
+ * tug-block-drop-caret.tsx — the drop-target indicator for a section reorder
  * drag ([P08]).
  *
  * A thin accent hairline the drag handler positions in the gap at the target
@@ -20,19 +20,24 @@
  */
 
 import React from "react";
+import { cn } from "@/lib/utils";
 import "./tug-block-drop-caret.css";
+
+/** Props for {@link TugBlockDropCaret}: a div's, passed to its root. */
+export interface TugBlockDropCaretProps extends React.ComponentPropsWithoutRef<"div"> {}
 
 /**
  * The drop caret. Hidden until the handler sets `data-visible="true"` and an
  * inline `top`. `ref` hands the handler the element to drive.
  */
-export const TugBlockDropCaret = React.forwardRef<HTMLDivElement>(
-  function TugBlockDropCaret(_props, ref) {
+export const TugBlockDropCaret = React.forwardRef<HTMLDivElement, TugBlockDropCaretProps>(
+  function TugBlockDropCaret({ className, ...rest }, ref) {
     return (
       <div
         ref={ref}
-        className="block-drop-caret"
-        data-slot="block-drop-caret"
+        data-slot="tug-block-drop-caret"
+        className={cn("block-drop-caret", className)}
+        {...rest}
         aria-hidden="true"
       />
     );

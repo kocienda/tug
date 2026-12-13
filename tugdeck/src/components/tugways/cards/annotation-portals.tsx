@@ -13,22 +13,22 @@
  * panel rather than by the annotator, `useChartReportPortals` finds it in
  * the same pass, and it is announced through the same call.
  *
- * @module components/tugways/annotation-portals
+ * @module components/tugways/cards/annotation-portals
  */
 
 import React from "react";
 
 import { useAnnotationScope } from "@/components/tugways/annotation-scope";
-import { useChartReportPortals } from "@/components/tugways/chart-report-portals";
+import { useChartReportPortals } from "@/components/tugways/cards/chart-report-portals";
 import {
   useCommitTipPortals,
   type CommitMark,
-} from "@/components/tugways/commit-tip-portals";
-import { useFileTipPortals } from "@/components/tugways/file-tip-portals";
+} from "@/components/tugways/cards/commit-tip-portals";
+import { useFileTipPortals } from "@/components/tugways/cards/file-tip-portals";
 import {
   useSessionCitationPortals,
   type SessionMark,
-} from "@/components/tugways/session-citation-portals";
+} from "@/components/tugways/cards/session-citation-portals";
 import type { AnnotationContext } from "@/lib/annotator/types";
 
 /**

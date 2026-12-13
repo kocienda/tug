@@ -37,12 +37,12 @@
  *    element, which path); how the bubble looks is the tooltip's business.
  *  - [L27] `onAnnotated` is a registration and hands back its release.
  *
- * @module components/tugways/file-tip-portals
+ * @module components/tugways/cards/file-tip-portals
  */
 
 import React from "react";
 
-import { fileTip } from "@/components/tugways/entity-tips";
+import { fileTip } from "@/components/tugways/cards/entity-tips";
 import { TugTooltip } from "@/components/tugways/tug-tooltip";
 import { FILE_TEXT_ATTRIBUTE } from "@/lib/annotator/annotate-content";
 import { WRAPPED_ATTRIBUTE } from "@/lib/annotator/wrap-matches";

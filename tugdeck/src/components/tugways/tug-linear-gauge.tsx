@@ -200,16 +200,16 @@ export const TugLinearGauge = React.forwardRef<
     <div
       ref={ref}
       data-slot="tug-linear-gauge"
+      className={cn("tug-linear-gauge", className)}
+      {...rest}
       data-density={face === "rail" ? "compact" : density}
       data-face={face}
       data-tone={role}
-      className={cn("tug-linear-gauge", className)}
       role="meter"
       aria-valuemin={min}
       aria-valuemax={max}
       aria-valuenow={value}
       aria-valuetext={ariaValueText}
-      {...rest}
     >
       {density === "regular" && face === "bar" ? (
         <DetailedTicks />

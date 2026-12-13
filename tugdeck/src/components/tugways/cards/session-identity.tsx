@@ -96,7 +96,7 @@ import {
   TugProgressIndicator,
   type TugProgressIndicatorPhaseVisual,
 } from "@/components/tugways/tug-progress-indicator";
-import { sessionTip } from "@/components/tugways/entity-tips";
+import { sessionTip } from "@/components/tugways/cards/entity-tips";
 import { TugTooltip } from "@/components/tugways/tug-tooltip";
 import { useSessionIdentityMenu } from "@/components/tugways/cards/session-identity-menu";
 import { atomIdentityAttrs } from "@/lib/atom-identity-attrs";
@@ -319,9 +319,9 @@ function SessionArcMarker({
       <ArcLaneSealOf name={arc.name} ownerId={arc.ownerId} />
       <TugArcSigil
         name={arc.name}
-        slot="session-identity-arc"
+        data-slot="session-identity-arc"
         title={arcMarkerTitle(arc)}
-        ariaLabel={`On arc ${arc.name}`}
+        aria-label={`On arc ${arc.name}`}
       />
     </>
   );
@@ -528,9 +528,9 @@ export const SessionIdentityView = React.forwardRef<
             <ArcLaneSealOf name={arc.name} ownerId={arc.ownerId ?? null} />
             <TugArcSigil
               name={arc.name}
-              slot="session-identity-arc"
+              data-slot="session-identity-arc"
               title={arcMarkerTitle(arc)}
-              ariaLabel={`On arc ${arc.name}`}
+              aria-label={`On arc ${arc.name}`}
             />
           </>
         ) : (

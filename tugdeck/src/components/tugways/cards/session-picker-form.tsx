@@ -846,7 +846,7 @@ export function SessionProjectPickerForm({
                   tone={content.tone}
                   icon={content.icon}
                   live="alert"
-                  actions={
+                  trailing={
                     notice.category === "paid_login" && onConfirmPaidLogin !== null ? (
                       <TugPushButton
                         emphasis="outlined"

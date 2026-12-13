@@ -3,10 +3,13 @@
  *
  * Walks every `.ts`/`.tsx` file under `tugdeck/src`, applies the checks of
  * `component-conformance.ts`, and compares the result against
- * `component-conformance-allowlist.json` both ways: a violation the allowlist
- * does not name fails, and so does an allowlist entry that no longer
- * violates. The allowlist can therefore only shrink — a change that fixes a
- * violation deletes its entry in the same commit.
+ * `component-conformance-allowlist.json` both ways. Each entry records how
+ * many violations of its rule its file holds: a violation the allowlist does
+ * not name fails, a file whose count rises fails, a file whose count falls
+ * fails until its entry is lowered, and an entry that no longer violates
+ * fails until it is removed. The allowlist can therefore only shrink — a
+ * change that fixes a violation lowers or deletes its entry in the same
+ * commit.
  *
  * It also holds the fenced code of `tuglaws/component-authoring.md` to the
  * [L11] callback list, with nothing allowlisted, so the guide cannot teach a

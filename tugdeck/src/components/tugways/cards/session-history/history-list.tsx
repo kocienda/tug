@@ -85,7 +85,7 @@ import {
 import type { GitLogCommit } from "@/lib/git-log-store";
 import { useCardId } from "@/components/tugways/use-card-state-preservation";
 import { requestCommitCard } from "@/lib/open-commit-in-card";
-import { registerReportCommitRow } from "@/components/tugways/chart-report-row-registry";
+import { registerReportCommitRow } from "@/components/tugways/cards/chart-report-row-registry";
 
 /**
  * How a commit that landed as an arc join names its arc on its row ([P09]) —

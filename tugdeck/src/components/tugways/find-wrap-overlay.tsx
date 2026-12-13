@@ -13,7 +13,7 @@
  * The panel mounts into `CanvasOverlayRoot` (via {@link useCanvasOverlay}) so it
  * floats above every pane's clip, and auto-removes when its animation finishes.
  *
- * @module components/tugways/chrome/find-wrap-overlay
+ * @module components/tugways/find-wrap-overlay
  */
 
 import { useEffect, useRef, type RefObject } from "react";
