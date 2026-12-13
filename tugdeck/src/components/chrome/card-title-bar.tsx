@@ -184,7 +184,7 @@ function CardVerbMenu({
   const { ask, confirmPopover } = useTugConfirm({
     side: "bottom",
     align: "end",
-    arrow: true,
+    showArrow: true,
     sideOffset: 6,
     sticky: "always",
     collisionPadding: 8,
@@ -1199,7 +1199,7 @@ function CardTitleBarBody({
     // under the X and spilling past the card's right side. The arrow then
     // points up at the X, naming the control that opened it.
     align: "end",
-    arrow: true,
+    showArrow: true,
     sideOffset: 6,
     // Kept inside the card it confirms (the boundary is passed per question,
     // off the X): `sticky="always"` drops the attach-to-anchor shift limiter

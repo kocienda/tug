@@ -314,7 +314,7 @@ export function GalleryPushButton() {
         <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Trailing Icon</TugLabel>
         <TugLabel size="2xs" volume="calm">A menu trigger: an option-role button with a chevron after its label.</TugLabel>
         <div className="cg-variant-row">
-          <TugPushButton emphasis="outlined" role="option" size="xs" trailingIcon={<ChevronDown size={10} />} {...press("source filter")}>
+          <TugPushButton emphasis="outlined" role="option" size="xs" trailing={<ChevronDown size={10} />} {...press("source filter")}>
             All sources
           </TugPushButton>
         </div>

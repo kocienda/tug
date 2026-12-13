@@ -122,7 +122,7 @@ export function FigureShareHost(): React.ReactElement | null {
           description: figureShareDescription(request.diagram),
           icon: <Share />,
           iconTone: "active",
-          hideHeaderRule: true,
+          showHeaderRule: false,
           size: figureShareSheetWidth(request.naturalWidth),
           content: (close) => <FigureShareBody request={request} onDone={() => close()} />,
         });

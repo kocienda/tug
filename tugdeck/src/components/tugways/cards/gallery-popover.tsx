@@ -144,13 +144,13 @@ export function GalleryPopover() {
       {/* ---- 3. With Arrow ---- */}
       <div className="cg-section">
         <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">With Arrow</TugLabel>
-        <div style={labelStyle}>arrow={"{true}"} — visual connection between popover and trigger</div>
+        <div style={labelStyle}>showArrow={"{true}"} — visual connection between popover and trigger</div>
         <div style={{ display: "flex", alignItems: "flex-start" }}>
         <TugPopover>
           <TugPopoverTrigger>
             <TugPushButton>Open With Arrow</TugPushButton>
           </TugPopoverTrigger>
-          <TugPopoverContent arrow>
+          <TugPopoverContent showArrow>
             <div style={{ padding: "0.75rem" }}>
               <p style={paraStyle}>
                 This popover displays an arrow pointing back to its trigger element.

@@ -1,6 +1,6 @@
 /**
  * TugWizard — an app-modal checklist: `TugModalPanel` at the wide width, the
- * alert header, an optional lead, a list of `TugStepRow`s, and a footer row.
+ * alert header, an optional leading node, a list of `TugStepRow`s, and a footer row.
  *
  * The setup wizards (Configure Tug, Update Tug) draw on it. Each step is a row
  * with a status dot, a label, a description line or a body control, an action
@@ -51,13 +51,13 @@ export interface TugWizardProps
   /** The checklist, top to bottom. */
   steps: readonly TugWizardStep[];
   /** Above the list (Update's release notes). */
-  lead?: React.ReactNode;
+  leading?: React.ReactNode;
   /** The surface's own class on the `<ol>` (a test hook). */
   stepsClassName?: string;
 }
 
 export const TugWizard = React.forwardRef<TugModalPanelHandle, TugWizardProps>(
-  function TugWizard({ steps, lead, stepsClassName, className, ...rest }, ref) {
+  function TugWizard({ steps, leading, stepsClassName, className, ...rest }, ref) {
     return (
       <TugModalPanel
         ref={ref}
@@ -66,7 +66,7 @@ export const TugWizard = React.forwardRef<TugModalPanelHandle, TugWizardProps>(
         data-slot="tug-wizard"
         {...rest}
       >
-        {lead}
+        {leading}
         <ol className={cn("tug-wizard-steps", stepsClassName)}>
           {steps.map((step) => (
             <TugStepRow

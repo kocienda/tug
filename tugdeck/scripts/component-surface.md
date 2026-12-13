@@ -53,7 +53,7 @@ children?: React.ReactNode
 icon?: React.ReactNode
 activity?: TugButtonActivity
 activityIcon?: React.ReactNode
-trailingIcon?: React.ReactNode
+trailing?: React.ReactNode
 "aria-label"?: string
 confirmation?: TugButtonConfirmation
 isConfirming?: boolean
@@ -621,7 +621,7 @@ onScrollIntoView?: (view: EditorView, range: SelectionRange) => void
 ```ts
 asyncItems?: (query: string) => Promise<TugComboBoxItem[]>
 trailing?: React.ReactNode
-leadingAccessory?: React.ReactNode
+leading?: React.ReactNode
 normalizeOnClose?: (value: string) => string
 inputClassName?: string
 spellCheck?: boolean
@@ -735,7 +735,7 @@ sideOffset?: number
 sticky?: "partial" | "always"
 collisionPadding?: number
 collisionBoundary?: Element | null | Array<Element | null>
-arrow?: boolean
+showArrow?: boolean
 senderId?: string
 children?: React.ReactElement
 ```
@@ -1061,7 +1061,7 @@ icon: React.ReactNode
 iconTone?: TugInlineDialogIconTone
 title: string
 description?: React.ReactNode
-leadingActions?: React.ReactNode
+leading?: React.ReactNode
 trailing?: React.ReactNode
 variant?: "bar" | "notice"
 footer?: React.ReactNode
@@ -1191,7 +1191,7 @@ face?: TugLinearGaugeFace
 ```ts
 href: string
 external?: boolean
-hideExternalIcon?: boolean
+showExternalIcon?: boolean
 className?: string
 children?: React.ReactNode
 ```
@@ -1295,7 +1295,7 @@ delegate?: TugListViewDelegate
 cellRenderers: Record<string, TugListViewCellRenderer<DS>>
 componentStatePreservationKey?: string
 className?: string
-leadingContent?: React.ReactNode
+leading?: React.ReactNode
 trailing?: React.ReactNode
 followBottom?: boolean
 batchLoading?: boolean
@@ -1430,7 +1430,7 @@ className?: string
 parts?: ReadonlyArray<React.ReactNode>
 separator?: "gap" | "bullet"
 fit?: "natural" | "clip"
-lead?: "rule" | "none"
+showRule?: boolean
 size?: TugMetaRunSize
 "data-slot"?: string
 ```
@@ -1562,7 +1562,7 @@ sideOffset?: number
 sticky?: "partial" | "always"
 collisionPadding?: number
 collisionBoundary?: Element | null | Array<Element | null>
-arrow?: boolean
+showArrow?: boolean
 onOpenAutoFocus?: (event: Event) => void
 spaceDismisses?: boolean
 className?: string
@@ -2132,8 +2132,8 @@ size?: TugSheetSize
 resizable?: boolean
 bodyScroll?: boolean
 aspectLockContent?: boolean
-hideHeader?: boolean
-hideHeaderRule?: boolean
+showHeader?: boolean
+showHeaderRule?: boolean
 ```
 
 ### TugSheetHandle (in `tugdeck/src/components/tugways/tug-sheet/sheet-root.tsx`)
@@ -2204,7 +2204,7 @@ icon?: React.ReactNode
 iconTone?: TugSheetIconTone
 description?: React.ReactNode
 trailing?: React.ReactNode
-hideRule?: boolean
+showRule?: boolean
 titleId?: string
 descriptionId?: string
 ```
@@ -2252,8 +2252,8 @@ formatter?: TugFormatter<number>
 size?: TugSliderSize
 showTicks?: boolean
 tickLabel?: (value: number, index: number) => string | undefined
-leadingIcon?: React.ReactNode
-trailingIcon?: React.ReactNode
+leading?: React.ReactNode
+trailing?: React.ReactNode
 trackFilled?: boolean
 disabled?: boolean
 valueWidth?: string
@@ -2646,7 +2646,7 @@ variant?: "label" | "entity"
 side?: "top" | "bottom" | "left" | "right"
 align?: "start" | "center" | "end"
 sideOffset?: number
-arrow?: boolean
+showArrow?: boolean
 delayDuration?: number
 truncated?: boolean
 suppressOpen?: (trigger: Element) => boolean
@@ -2738,6 +2738,6 @@ focusPolicy?: FocusPolicy
 
 ```ts
 steps: readonly TugWizardStep[]
-lead?: React.ReactNode
+leading?: React.ReactNode
 stepsClassName?: string
 ```

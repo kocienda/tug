@@ -10,7 +10,7 @@
  * — and renders `TugAlert`'s exact visual (the shared `.tug-alert-*` layout
  * classes, whose tokens are defined globally on `body`).
  *
- * Presented through any card's `showSheet` host with `hideHeader` so the
+ * Presented through any card's `showSheet` host with `showHeader: false` so the
  * alert owns the whole panel (icon left, title + message right, actions
  * bottom-right — the classic HIG layout).
  *
@@ -374,7 +374,7 @@ export function withdrawOnAbort(signal: AbortSignal | undefined): {
  * Present a pane-modal alert through a card's `showSheet` host. Resolves
  * `true` if confirmed, `false` if cancelled or dismissed (Escape / Cmd+.).
  *
- * The sheet opens at `sm` width with `hideHeader` so the alert layout owns
+ * The sheet opens at `sm` width with `showHeader: false` so the alert layout owns
  * the panel. The confirm path closes with `"ok"`; everything else resolves
  * `false`.
  *
@@ -396,7 +396,7 @@ export function presentAlertSheet(
       showSheet({
         title: shown.title,
         size: "sm",
-        hideHeader: true,
+        showHeader: false,
         presentation: "rise",
         bottomAnchorSelector: MODAL_REST_LINE,
         content: (close) => {
@@ -432,7 +432,7 @@ export function presentAlertSheetWithCheckbox(
       showSheet({
         title: shown.title,
         size: "md",
-        hideHeader: true,
+        showHeader: false,
         presentation: "rise",
         bottomAnchorSelector: MODAL_REST_LINE,
         content: (close) => {
@@ -472,7 +472,7 @@ export function presentAlertSheetChoice(
   };
   return showSheet({
     title: options.title,
-    hideHeader: true,
+    showHeader: false,
     ...placement,
     content: (close) => (
       <TugAlertSheetView {...view} onChoose={(id) => close(id)} />

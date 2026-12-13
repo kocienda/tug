@@ -129,14 +129,14 @@ export function GalleryTooltip() {
         <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Without Arrow</TugLabel>
         <div style={rowStyle}>
           <div>
-            <div style={labelStyle}>arrow={"{true}"} (default)</div>
-            <TugTooltip content="With arrow" arrow={true}>
+            <div style={labelStyle}>showArrow={"{true}"} (default)</div>
+            <TugTooltip content="With arrow" showArrow={true}>
               <TugPushButton>With Arrow</TugPushButton>
             </TugTooltip>
           </div>
           <div>
-            <div style={labelStyle}>arrow={"{false}"}</div>
-            <TugTooltip content="Without arrow" arrow={false}>
+            <div style={labelStyle}>showArrow={"{false}"}</div>
+            <TugTooltip content="Without arrow" showArrow={false}>
               <TugPushButton>No Arrow</TugPushButton>
             </TugTooltip>
           </div>

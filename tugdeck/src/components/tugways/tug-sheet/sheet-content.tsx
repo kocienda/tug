@@ -287,8 +287,8 @@ export type TugSheetSharedOptions = Pick<
   | "resizable"
   | "bodyScroll"
   | "aspectLockContent"
-  | "hideHeader"
-  | "hideHeaderRule"
+  | "showHeader"
+  | "showHeaderRule"
   | "onOpenAutoFocus"
   | "maxHostFraction"
   | "onCommitDisposition"
@@ -327,8 +327,8 @@ export function TugSheetContent({
   bodyScroll = false,
   maxHostFraction,
   aspectLockContent = false,
-  hideHeader = false,
-  hideHeaderRule = false,
+  showHeader = true,
+  showHeaderRule = true,
   onCommitDisposition = "retain",
   shadeHeightKey,
   shadeMinHeight = 160,
@@ -1759,8 +1759,8 @@ export function TugSheetContent({
             resizable={resizable}
             bodyScroll={bodyScroll}
             aspectLockContent={aspectLockContent}
-            hideHeader={hideHeader}
-            hideHeaderRule={hideHeaderRule}
+            showHeader={showHeader}
+            showHeaderRule={showHeaderRule}
             onKeyDown={handleKeyDown}
             onMouseDown={suppressButtonFocusShift}
             // The responder scope wraps the header and body, inside the panel

@@ -366,10 +366,10 @@ export interface TugButtonProps extends Omit<React.ButtonHTMLAttributes<HTMLButt
   activityIcon?: React.ReactNode;
 
   /**
-   * Trailing icon node rendered after the label text in "text" and "icon-text" subtypes.
+   * Trailing node rendered after the label text in "text" and "icon-text" subtypes.
    * Useful for dropdown triggers that show a ChevronDown indicator.
    */
-  trailingIcon?: React.ReactNode;
+  trailing?: React.ReactNode;
 
   /** Accessibility label (required for "icon" subtype without visible text) */
   "aria-label"?: string;
@@ -618,7 +618,7 @@ export const TugButton = React.forwardRef<HTMLButtonElement, TugButtonProps>(fun
   icon,
   activity,
   activityIcon,
-  trailingIcon,
+  trailing,
   confirmation,
   isConfirming,
   widthStabilize,
@@ -1262,9 +1262,9 @@ export const TugButton = React.forwardRef<HTMLButtonElement, TugButtonProps>(fun
       <>
         {iconNode}
         {labelNode}
-        {trailingIcon && (
+        {trailing && (
           <span className="tug-button-trailing-icon" aria-hidden="true">
-            {trailingIcon}
+            {trailing}
           </span>
         )}
       </>
@@ -1308,9 +1308,9 @@ export const TugButton = React.forwardRef<HTMLButtonElement, TugButtonProps>(fun
           <span className="tug-button-icon-text">
             {iconNode}
             {wrappedLabel}
-            {trailingIcon && (
+            {trailing && (
               <span className="tug-button-trailing-icon" aria-hidden="true">
-                {trailingIcon}
+                {trailing}
               </span>
             )}
           </span>
@@ -1321,9 +1321,9 @@ export const TugButton = React.forwardRef<HTMLButtonElement, TugButtonProps>(fun
         return (
           <>
             {wrappedLabel}
-            {trailingIcon && (
+            {trailing && (
               <span className="tug-button-trailing-icon" aria-hidden="true">
-                {trailingIcon}
+                {trailing}
               </span>
             )}
           </>

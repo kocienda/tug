@@ -81,14 +81,13 @@ export interface TugMetaRunProps extends React.ComponentPropsWithoutRef<"span"> 
    */
   fit?: "natural" | "clip";
   /**
-   * What stands ahead of the facts. `"rule"` draws the hairline that divides
-   * them from the name before them on the same line; `"none"` is for a run
-   * that has a line of its own (under a bar, under a title), where there is
-   * no name on the line to divide it from.
+   * Draw the hairline that divides the facts from the name before them on
+   * the same line. Off is for a run that has a line of its own (under a bar,
+   * under a title), where there is no name on the line to divide it from.
    * @selector [data-lead="none"]
-   * @default "rule"
+   * @default true
    */
-  lead?: "rule" | "none";
+  showRule?: boolean;
   /**
    * The facts' size. `"2xs"` is the rail scale, which most hosts are;
    * `"xs"` is for a host reading one step larger; `"inherit"` sets the run
@@ -107,7 +106,7 @@ export const TugMetaRun = React.forwardRef<HTMLSpanElement, TugMetaRunProps>(fun
     parts,
     separator = "gap",
     fit = "natural",
-    lead = "rule",
+    showRule = true,
     size = "2xs",
     "data-slot": dataSlot = "tug-meta-run",
     className,
@@ -126,7 +125,7 @@ export const TugMetaRun = React.forwardRef<HTMLSpanElement, TugMetaRunProps>(fun
       data-slot={dataSlot}
       {...rest}
       data-fit={fit}
-      data-lead={lead}
+      data-lead={showRule ? "rule" : "none"}
       data-size={size}
       data-separator={present !== null ? "bullet" : separator}
     >

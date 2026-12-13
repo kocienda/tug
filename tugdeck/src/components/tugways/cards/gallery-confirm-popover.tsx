@@ -56,7 +56,7 @@ export function GalleryConfirmPopover() {
   // The anchor placement: one popover serves every row, anchored to the row
   // whose Delete asked.
   const [anchorResult, setAnchorResult] = React.useState("none");
-  const { ask, confirmPopover } = useTugConfirm({ side: "right", arrow: true });
+  const { ask, confirmPopover } = useTugConfirm({ side: "right", showArrow: true });
   const handleRowDelete = (button: HTMLButtonElement | null, name: string) => {
     const row = button?.closest<HTMLElement>("[data-gallery-row]") ?? null;
     if (row === null) return;

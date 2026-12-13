@@ -594,8 +594,8 @@ body[data-tug-motion="off"] .tug-sheet-content[data-tug-sheet-presentation] {
   gap: var(--tugx-header-gap-two);
 }
 
-/* `hideHeaderRule` is a no-op now that the header carries no rule by default;
-   the class stays for call-site compatibility. */
+/* `showRule={false}` (the sheet's `showHeaderRule: false`) is a no-op: the header
+   carries no rule either way, and the class stays for call-site compatibility. */
 .tug-sheet-header-no-rule {
   margin-bottom: var(--tugx-header-margin);
 }

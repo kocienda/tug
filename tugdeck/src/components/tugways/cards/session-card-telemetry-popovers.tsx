@@ -981,7 +981,7 @@ function SessionTimeBody({
               {meta.length > 0 ? (
                 <TugMetaRun
                   className="session-time-arc-meta"
-                  lead="none"
+                  showRule={false}
                   fit="clip"
                   parts={meta.map((part, index) => (
                     <span key={index}>{part}</span>
@@ -1466,7 +1466,7 @@ function ArcTimeBody({
                 {single !== null || metaParts.length > 0 ? (
                   <TugMetaRun
                     className="session-time-arc-meta"
-                    lead="none"
+                    showRule={false}
                     fit="clip"
                     parts={[
                       single !== null ? (

@@ -233,7 +233,7 @@ export interface TugTooltipProps
    * Render the directional arrow pointer.
    * @default true
    */
-  arrow?: boolean;
+  showArrow?: boolean;
   /**
    * Override the delay for this specific tooltip. A tip tuned to answer
    * sooner than a label passes `useTooltipDelayAtMost(itsOwn)`, so it never
@@ -331,7 +331,7 @@ export function TugTooltip({
   side = "top",
   align = "center",
   sideOffset = 6,
-  arrow = true,
+  showArrow = true,
   delayDuration,
   truncated = false,
   suppressOpen,
@@ -570,7 +570,7 @@ export function TugTooltip({
         >
           {content}
           {shortcut && <kbd className="tug-tooltip-shortcut">{shortcut}</kbd>}
-          {arrow && <Tooltip.Arrow className="tug-tooltip-arrow" />}
+          {showArrow && <Tooltip.Arrow className="tug-tooltip-arrow" />}
         </Tooltip.Content>
       </Tooltip.Portal>
     </Tooltip.Root>

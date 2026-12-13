@@ -361,13 +361,13 @@ export interface TugListViewProps<
    * every row uniformly, so save/restore stays exact as long as it is always
    * present. Used by the dev transcript for its permanent Z0 strip.
    */
-  leadingContent?: React.ReactNode;
+  leading?: React.ReactNode;
 
   /**
    * A permanent, un-indexed element rendered AFTER the last row, inside the
    * scroller (so a consumer that reads `useScroller()` resolves the list's
    * scroll façade) and after the cells so it rides the live edge. Un-indexed
-   * like {@link leadingContent}, so it never perturbs `numberOfItems` or the
+   * like {@link leading}, so it never perturbs `numberOfItems` or the
    * anchor math. A permanent tail slot for a consumer's live-edge chrome.
    */
   trailing?: React.ReactNode;
@@ -1160,7 +1160,7 @@ const TugListViewInner = React.forwardRef<TugListViewHandle, TugListViewProps>(
       cellRenderers,
       componentStatePreservationKey,
       className,
-      leadingContent,
+      leading,
       trailing,
       followBottom,
       batchLoading = false,
@@ -2520,20 +2520,20 @@ const TugListViewInner = React.forwardRef<TugListViewHandle, TugListViewProps>(
             top away from sticky group headers. */}
         <div className="tug-list-view-top-spacer" aria-hidden="true" />
         {/* Leading content — a permanent, un-indexed element above row 0 that
-            scrolls with the content (see `leadingContent` prop). Sits ABOVE
+            scrolls with the content (see `leading` prop). Sits ABOVE
             the top spacer, because the spacer stands in for evicted rows:
             were the leading element below it, a grown spacer would push this
             permanent header down into the middle of the list. With the
             spacer at zero (plain inline, and the windowed path at the top of
             its range) the two orderings are visually identical, which is why
             this went unnoticed until eviction gave the spacer a height. */}
-        {leadingContent !== undefined ? (
+        {leading !== undefined ? (
           <div
             ref={leadingElRef}
             className="tug-list-view-leading"
             data-slot="tug-list-view-leading"
           >
-            {leadingContent}
+            {leading}
           </div>
         ) : null}
         {/* **Spacer height belongs in the render pass.** It stands in for

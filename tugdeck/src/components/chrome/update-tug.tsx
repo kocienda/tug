@@ -654,7 +654,7 @@ export function UpdateTug(): ReactElement {
       data-testid="update-tug"
       data-stage={state.stage}
       zoom={UPDATE_ZOOM}
-      lead={
+      leading={
         notes !== null ? (
           <div className="update-tug-notes" data-testid="update-tug-notes">
             {/* Keyed on the text: the block's static mode is mount-once, and

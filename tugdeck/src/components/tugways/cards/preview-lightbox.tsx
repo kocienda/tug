@@ -280,7 +280,7 @@ export function usePreviewLightbox(): {
         // header is suppressed; `title` stays for aria-label. A full-bleed
         // lightbox is the one sanctioned exemption from the shared
         // modal-header convention (tugx-header.css).
-        hideHeader: true,
+        showHeader: false,
         // Every lightbox fades in place, resting on the modal rest line. A
         // host with no view slot matches nothing and keeps the top anchor.
         presentation: "scale-fade",
@@ -688,7 +688,7 @@ export function PreviewLightbox({
         onPointerDownCapture={handleRootPointerDown}
       >
         {/* Top bar — the title, and the pager at its end for more than one
-            item. The sheet runs with `hideHeader`, so this bar owns it. The
+            item. The sheet runs with `showHeader: false`, so this bar owns it. The
             pager lives here rather than in the footer so the footer's buttons
             never share a row with it. */}
         <div data-slot="tug-preview-lightbox__bar" className="tug-preview-lightbox__bar">

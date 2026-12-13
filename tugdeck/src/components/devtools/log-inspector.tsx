@@ -385,7 +385,7 @@ export const LogInspector: React.FC = () => {
                   emphasis="outlined"
                   role="option"
                   size="xs"
-                  trailingIcon={<ChevronDown size={10} />}
+                  trailing={<ChevronDown size={10} />}
                   className="tug-devlog-source-trigger"
                   aria-label="Filter by source"
                   disabled={sources.length === 0}

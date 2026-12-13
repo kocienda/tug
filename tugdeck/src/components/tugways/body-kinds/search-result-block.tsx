@@ -889,7 +889,7 @@ export const SearchResultBlock: React.FC<SearchResultBlockProps> = ({
           // The counts are a meta run at the strip's own size.
           size="inherit"
           data-slot="search-result-count"
-          lead={label !== undefined ? "rule" : "none"}
+          showRule={label !== undefined}
           parts={[
             <span key="files">{composeFileCountLabel(data.files.length)}</span>,
             <span key="matches">{composeMatchCountLabel(totalMatchCount(data))}</span>,

@@ -601,7 +601,7 @@ function TelemetryDirectoriesRow({
   const directories = metadata !== null ? own : body;
   const rules = useProjectRules(metadata !== null ? projectDir : "", directories);
   const lines = useRef(new Map<string, HTMLElement>());
-  const { ask, confirmPopover } = useTugConfirm({ side: "bottom", align: "start", arrow: true });
+  const { ask, confirmPopover } = useTugConfirm({ side: "bottom", align: "start", showArrow: true });
   if (directories.length === 0) return null;
   const folders = directories.map((dir) => ({
     dir,
@@ -966,7 +966,7 @@ export const SessionMasthead = React.memo(function SessionMasthead({
                   {tape}
                 </TugPressable>
               </TugPopoverTrigger>
-              <TugPopoverContent side="bottom" align="end" sideOffset={8} arrow>
+              <TugPopoverContent side="bottom" align="end" sideOffset={8} showArrow>
                 <SessionActivityCard session={sessionId} />
               </TugPopoverContent>
             </TugPopover>
@@ -1006,7 +1006,7 @@ export const SessionMasthead = React.memo(function SessionMasthead({
         dismissOnChainActivity={false}
       >
         <TugPopoverAnchor virtualRef={stageElRef} />
-        <TugPopoverContent side="bottom" align="start" sideOffset={8} arrow>
+        <TugPopoverContent side="bottom" align="start" sideOffset={8} showArrow>
           <SessionBeatHistory lines={history} headings={postHeadings} />
         </TugPopoverContent>
       </TugPopover>
@@ -1112,7 +1112,7 @@ export const SessionMasthead = React.memo(function SessionMasthead({
             aria-label="Session telemetry"
           />
         </TugPopoverTrigger>
-        <TugPopoverContent side="bottom" align="end" sideOffset={8} arrow>
+        <TugPopoverContent side="bottom" align="end" sideOffset={8} showArrow>
           <TugPopupListFrame
             title="Session Summary"
             kind="item"

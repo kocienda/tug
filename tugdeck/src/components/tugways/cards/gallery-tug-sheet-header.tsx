@@ -62,7 +62,7 @@ export function GalleryTugSheetHeader() {
       <div className="cg-section">
         <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">No rule</TugLabel>
         <div style={boxStyle}>
-          <TugSheetHeader title="Usage" hideRule />
+          <TugSheetHeader title="Usage" showRule={false} />
         </div>
       </div>
     </div>

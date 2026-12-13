@@ -23,7 +23,7 @@ export function GalleryTugLink() {
         <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
           <TugLink href="#gallery">Internal link</TugLink>
           <TugLink href="https://example.com" external>External link</TugLink>
-          <TugLink href="https://example.com" external hideExternalIcon>External, icon hidden</TugLink>
+          <TugLink href="https://example.com" external showExternalIcon={false}>External, icon hidden</TugLink>
         </div>
       </div>
 

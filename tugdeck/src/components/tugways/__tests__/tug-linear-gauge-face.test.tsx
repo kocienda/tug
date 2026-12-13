@@ -39,7 +39,7 @@ describe("TugMetaRun — lead", () => {
       'data-lead="rule"',
     );
     expect(
-      renderToStaticMarkup(<TugMetaRun lead="none" parts={[<span key="a">a</span>]} />),
+      renderToStaticMarkup(<TugMetaRun showRule={false} parts={[<span key="a">a</span>]} />),
     ).toContain('data-lead="none"');
   });
 });

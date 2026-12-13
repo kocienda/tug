@@ -1134,7 +1134,7 @@ export function JotsContent({ cardId }: { cardId: string }): React.ReactElement 
     side: "top",
     align: "center",
     collisionPadding: 6,
-    arrow: true,
+    showArrow: true,
   });
 
   // Delete `id` and land the cursor on the surviving neighbor (same index,

@@ -480,6 +480,24 @@ describe("V02 vocabulary winners", () => {
     expect(checkVocabularyWinners(`${TW}/tug-step-row.tsx`, detail)).toEqual([]);
   });
 
+  test("a hidden part and a start slot fail under their show and leading winners", () => {
+    const source =
+      "export interface TugXProps {\n  hideHeader?: boolean;\n  arrow?: boolean;\n  lead?: \"rule\" | \"none\";\n  leadingIcon?: React.ReactNode;\n  trailingIcon?: React.ReactNode;\n}";
+    expect(checkVocabularyWinners(`${TW}/tug-x.tsx`, source).map((v) => v.detail)).toEqual([
+      "a props interface declares `hideHeader` where the vocabulary says `showHeader`",
+      "a props interface declares `arrow` where the vocabulary says `showArrow`",
+      "a props interface declares `lead` where the vocabulary says `showRule`",
+      "a props interface declares `leadingIcon` where the vocabulary says `leading`",
+      "a props interface declares `trailingIcon` where the vocabulary says `trailing`",
+    ]);
+    const slot = "export interface TugXProps {\n  lead?: React.ReactNode;\n}";
+    expect(checkVocabularyWinners(`${TW}/tug-x.tsx`, slot).map((v) => v.detail)).toEqual([
+      "a props interface declares `lead` where the vocabulary says `leading`",
+    ]);
+    const won = "export interface TugXProps {\n  showHeader?: boolean;\n  showArrow?: boolean;\n  showRule?: boolean;\n  leading?: React.ReactNode;\n  trailing?: React.ReactNode;\n}";
+    expect(checkVocabularyWinners(`${TW}/tug-x.tsx`, won)).toEqual([]);
+  });
+
   test("a non-primitive and a JSDoc line pass", () => {
     expect(checkVocabularyWinners(`${TW}/cards/x.tsx`, "export interface XProps {\n  accessory?: string;\n}")).toEqual([]);
     const doc = "export interface TugXProps {\n  /**\n   * hint: the old name\n   */\n  description?: string;\n}";

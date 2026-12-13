@@ -282,7 +282,7 @@ export function SessionRouteIndicatorBadge({
         </TugPushButton>
       </TugPopoverAnchor>
       {(
-        <TugPopoverContent side="top" align="end" sideOffset={8} arrow spaceDismisses>
+        <TugPopoverContent side="top" align="end" sideOffset={8} showArrow spaceDismisses>
           <div
             className="session-route-indicator-badge-report"
             data-slot="session-route-indicator-badge-report"

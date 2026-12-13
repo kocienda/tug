@@ -548,8 +548,8 @@ export function useTugSheet(): {
           bodyScroll={options.bodyScroll}
           maxHostFraction={options.maxHostFraction}
           aspectLockContent={options.aspectLockContent}
-          hideHeader={options.hideHeader}
-          hideHeaderRule={options.hideHeaderRule}
+          showHeader={options.showHeader}
+          showHeaderRule={options.showHeaderRule}
           exclusive={options.exclusive}
           onCommitDisposition={options.onCommitDisposition}
           bottomAnchorSelector={options.bottomAnchorSelector}

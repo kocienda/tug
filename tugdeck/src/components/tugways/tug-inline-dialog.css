@@ -8,7 +8,7 @@
    - --tugx-idialog-icon-info-color    | --tugx-idialog-bg            (icon — info tone)
    `TugInlineDialog` is the inline header-bar dialog primitive. The
    frame is a raised card; inside, a single header row anchors a small
-   icon at the leading edge, optional leadingActions next to it, a
+   icon at the leading edge, optional leading next to it, a
    title + inline description text column that absorbs available
    space, and an optional trailing actions cluster. A free-form body
    slot and an optional 450 px-centered radio stack render below.
@@ -57,7 +57,7 @@ body {
   --tugx-idialog-frame-gap:    0.875rem;
 
   /* Header row — fixed height; every element (icon, title,
-   * leadingActions, actions) vertically centered. */
+   * leading, actions) vertically centered. */
   --tugx-idialog-row-height:        2.25rem;
   --tugx-idialog-row-gap:           0.625rem;
   --tugx-idialog-actions-gap:       0.375rem;
@@ -139,15 +139,15 @@ body {
   padding: var(--tugx-idialog-padding-header);
 }
 
-/* ---- Header row (icon + leadingActions + title + actions) ----
+/* ---- Header row (icon + leading + title + actions) ----
  *
  * Order in the flex row:
- *   [icon] [leadingActions?] [title grows] [actions?]
+ *   [icon] [leading?] [title grows] [actions?]
  *
  * Fixed height. Every element vertically centered via
  * `align-items: center`. The title is `flex: 1 1 auto`, so it
  * absorbs all available inline space — pushing the trailing `actions`
- * cluster to the trailing edge and pinning `leadingActions` (when
+ * cluster to the trailing edge and pinning `leading` (when
  * present) right after the icon at the leading edge.
  */
 

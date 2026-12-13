@@ -1322,7 +1322,7 @@ export function CardsContent({ cardId }: CardsContentProps): React.ReactElement 
     side: "bottom",
     align: "center",
     collisionPadding: 6,
-    arrow: true,
+    showArrow: true,
   });
 
   const onCommitRename = useCallback(

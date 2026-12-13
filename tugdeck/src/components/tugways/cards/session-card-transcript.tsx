@@ -3691,7 +3691,7 @@ export const SessionTranscriptHost = forwardRef<
               // Z0 ([D97]) is the list's permanent leading row — it scrolls
               // with the content (off-screen when scrolled down, first at the
               // top) and stays topmost as older turns prepend below it.
-              leadingContent={
+              leading={
                 showZ0Strip ? (
                   <SessionTranscriptTopRow
                     codeSessionStore={codeSessionStore}

@@ -54,13 +54,12 @@ export interface TugLinkProps extends Omit<
    */
   external?: boolean;
   /**
-   * Suppress the trailing `ExternalLink` glyph even when
-   * `external` is `true`. Use sparingly — the glyph carries
-   * accessibility information ("this opens elsewhere"); hiding it
-   * shifts that disclosure to the link's surrounding context.
-   * Defaults to `false`.
+   * Draw the trailing `ExternalLink` glyph when `external` is `true`.
+   * Turn it off sparingly — the glyph carries accessibility
+   * information ("this opens elsewhere"); hiding it shifts that
+   * disclosure to the link's surrounding context. Defaults to `true`.
    */
-  hideExternalIcon?: boolean;
+  showExternalIcon?: boolean;
   /** Forwarded class name for cascade-scoped customization. */
   className?: string;
   /** Standard children. */
@@ -97,7 +96,7 @@ export const TugLink = React.forwardRef<HTMLAnchorElement, TugLinkProps>(
     {
       href,
       external = false,
-      hideExternalIcon = false,
+      showExternalIcon = true,
       className,
       children,
       target: targetProp,
@@ -120,7 +119,7 @@ export const TugLink = React.forwardRef<HTMLAnchorElement, TugLinkProps>(
         data-external={external ? "true" : undefined}
       >
         {children}
-        {external && !hideExternalIcon ? (
+        {external && showExternalIcon ? (
           <ExternalLinkIcon
             className="tug-link-external-icon"
             data-slot="tug-link-external-icon"

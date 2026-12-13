@@ -216,7 +216,7 @@ export interface TugConfirmPopoverProps
    * control opened it.
    * @default false
    */
-  arrow?: boolean;
+  showArrow?: boolean;
   /**
    * Stable opaque sender id for chain dispatches. Auto-derived via
    * `useId()` if omitted. Parent responders disambiguate multi-popover
@@ -258,7 +258,7 @@ export const TugConfirmPopover = React.forwardRef<
     sticky = "partial",
     collisionPadding = 0,
     collisionBoundary,
-    arrow = false,
+    showArrow = false,
     senderId: senderIdProp,
     children,
     className,
@@ -542,7 +542,7 @@ export const TugConfirmPopover = React.forwardRef<
         sticky={sticky}
         collisionPadding={collisionPadding}
         collisionBoundary={shownBoundary}
-        arrow={arrow}
+        showArrow={showArrow}
         onOpenAutoFocus={handleOpenAutoFocus}
       >
         <div

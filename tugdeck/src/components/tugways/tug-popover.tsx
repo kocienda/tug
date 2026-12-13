@@ -679,7 +679,7 @@ export interface TugPopoverContentProps {
    * Show the arrow pointer.
    * @default false
    */
-  arrow?: boolean;
+  showArrow?: boolean;
   /**
    * Override Radix's open-time auto-focus. Radix Popover's `FocusScope`
    * focuses the first focusable descendant by default, which couples
@@ -734,7 +734,7 @@ export const TugPopoverContent = React.forwardRef<HTMLDivElement, TugPopoverCont
       sticky = "partial",
       collisionPadding = 0,
       collisionBoundary,
-      arrow = false,
+      showArrow = false,
       onOpenAutoFocus,
       spaceDismisses,
       className,
@@ -826,7 +826,7 @@ export const TugPopoverContent = React.forwardRef<HTMLDivElement, TugPopoverCont
           <TugPopoverContentShell FocusModeScope={FocusModeScope}>
             {children}
           </TugPopoverContentShell>
-          {arrow && (
+          {showArrow && (
             <Popover.Arrow className="tug-popover-arrow" width={14} height={7} />
           )}
         </Popover.Content>

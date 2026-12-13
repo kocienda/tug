@@ -249,7 +249,7 @@ function InfoButton({
         side="bottom"
         align="start"
         sideOffset={8}
-        arrow
+        showArrow
         className="configure-tug-info-popover"
         onOpenAutoFocus={(event) => event.preventDefault()}
       >

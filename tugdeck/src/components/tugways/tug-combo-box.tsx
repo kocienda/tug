@@ -204,7 +204,7 @@ export interface TugComboBoxProps extends TugComboFieldProps {
   /** Trailing "escape" control beside the field (e.g. a Browse button). */
   trailing?: React.ReactNode;
   /** Leading control beside the field, rendered before the input (e.g. a Browse button). */
-  leadingAccessory?: React.ReactNode;
+  leading?: React.ReactNode;
   /**
    * Normalize the resting value when the list closes (e.g. strip a directory's
    * trailing slash). Applied only on the open→closed transition.
@@ -234,7 +234,7 @@ export const TugComboBox = React.forwardRef<HTMLDivElement, TugComboBoxProps>(
       asyncItems,
       menuMode = false,
       trailing,
-      leadingAccessory,
+      leading,
       normalizeOnClose,
       senderId,
       onOpenChange,
@@ -727,7 +727,7 @@ export const TugComboBox = React.forwardRef<HTMLDivElement, TugComboBoxProps>(
         // there is no list to drive.
         {...(open || menuMode ? { [ATTACHED_LIST_ATTRIBUTE]: "" } : {})}
       >
-        {leadingAccessory}
+        {leading}
         <TugInput
           ref={setInputRef}
           size={size}

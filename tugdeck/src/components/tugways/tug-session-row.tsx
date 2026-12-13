@@ -522,7 +522,7 @@ function withDescriptionHover(
       truncated={!elided}
       side="bottom"
       align="start"
-      arrow={false}
+      showArrow={false}
     >
       {line}
     </TugTooltip>

@@ -202,7 +202,7 @@ export function useFileSaveSheets(showSheet: ShowSheet): FileSaveSheets {
         // The widest tier: a side-by-side diff in a narrower box wraps every
         // line, which is the one thing this sheet exists not to do.
         size: "xl",
-        hideHeader: true,
+        showHeader: false,
         content: (close) => (
           <div className="text-card-compare-sheet" data-slot="text-card-compare-sheet">
             <DiffDocument

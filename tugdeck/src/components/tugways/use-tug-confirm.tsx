@@ -83,7 +83,7 @@ export interface TugConfirmPopoverPlacement {
   sticky?: "partial" | "always";
   collisionPadding?: number;
   collisionBoundary?: Element | null | Array<Element | null>;
-  arrow?: boolean;
+  showArrow?: boolean;
   className?: string;
   "data-testid"?: string;
 }

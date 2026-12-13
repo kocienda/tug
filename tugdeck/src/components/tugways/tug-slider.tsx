@@ -210,9 +210,9 @@ export interface TugSliderProps
    */
   tickLabel?: (value: number, index: number) => string | undefined;
   /** Icon rendered before the track (e.g., quiet speaker). */
-  leadingIcon?: React.ReactNode;
+  leading?: React.ReactNode;
   /** Icon rendered after the track (e.g., loud speaker). */
-  trailingIcon?: React.ReactNode;
+  trailing?: React.ReactNode;
   /**
    * Fill the entire track with the accent color (not just the range).
    * Useful with ticks where the two-tone range is distracting.
@@ -290,8 +290,8 @@ export const TugSlider = React.forwardRef<HTMLDivElement, TugSliderProps>(
       showValue = true,
       showTicks = false,
       tickLabel,
-      leadingIcon,
-      trailingIcon,
+      leading,
+      trailing,
       trackFilled = false,
       formatter,
       size = "md",
@@ -598,8 +598,8 @@ export const TugSlider = React.forwardRef<HTMLDivElement, TugSliderProps>(
 
     const trackAndInput = (
       <>
-        {leadingIcon && (
-          <span className="tug-slider-icon" aria-hidden="true">{leadingIcon}</span>
+        {leading && (
+          <span className="tug-slider-icon" aria-hidden="true">{leading}</span>
         )}
 
         <div className="tug-slider-track-wrapper">
@@ -631,8 +631,8 @@ export const TugSlider = React.forwardRef<HTMLDivElement, TugSliderProps>(
           {tickLabels}
         </div>
 
-        {trailingIcon && (
-          <span className="tug-slider-icon" aria-hidden="true">{trailingIcon}</span>
+        {trailing && (
+          <span className="tug-slider-icon" aria-hidden="true">{trailing}</span>
         )}
 
         {showValue && (

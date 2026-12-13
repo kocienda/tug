@@ -91,20 +91,20 @@ export interface TugSheetFaceProps extends TugSheetPanelElementProps {
    */
   aspectLockContent?: boolean;
   /**
-   * Suppress the sheet's title-bar header (the `<h2>` + divider). The
-   * content then owns the whole panel — used by `TugAlertSheet`, which
+   * Draw the sheet's title-bar header (the `<h2>` + divider). Off, the
+   * content owns the whole panel — used by `TugAlertSheet`, which
    * renders its own icon + title layout. `title` is still required and is
    * wired to the dialog's `aria-label` for accessibility. Defaults to
-   * `false`.
+   * `true`.
    */
-  hideHeader?: boolean;
+  showHeader?: boolean;
   /**
-   * Keep the title but drop the divider rule beneath it (and its extra
-   * spacing). For compact sheets whose body reads as one unit with the
-   * title. Unlike {@link hideHeader} the title row still renders. Defaults
-   * to `false`.
+   * Draw the divider rule beneath the title. Forwarded to the header's
+   * `showRule`; the shared modal-header convention draws no rule, so today
+   * both values look the same. Unlike {@link showHeader} the title row
+   * still renders. Defaults to `true`.
    */
-  hideHeaderRule?: boolean;
+  showHeaderRule?: boolean;
 }
 
 /* ---------------------------------------------------------------------------
@@ -226,8 +226,8 @@ export function TugSheetPanel({
   resizable = false,
   bodyScroll = false,
   aspectLockContent = false,
-  hideHeader = false,
-  hideHeaderRule = false,
+  showHeader = true,
+  showHeaderRule = true,
   onKeyDown,
   onMouseDown,
   wrapInterior,
@@ -241,9 +241,9 @@ export function TugSheetPanel({
       {/* Sheet header: an optional role-colored icon left of the
           title + description (the TugAlert header layout). No close
           button — sheets dismiss via Cancel/Escape. Suppressed when
-          `hideHeader` (e.g. TugAlertSheet owns the panel); the title
+          `showHeader={false}` (e.g. TugAlertSheet owns the panel); the title
           still labels the dialog via aria-label above. */}
-      {!hideHeader && (
+      {showHeader && (
         <TugSheetHeader
           title={title}
           icon={icon}
@@ -251,13 +251,13 @@ export function TugSheetPanel({
           description={description}
           titleId={titleId}
           descriptionId={descriptionId}
-          hideRule={hideHeaderRule}
+          showRule={showHeaderRule}
         />
       )}
 
       {/* Headerless sheets (e.g. TugAlertSheet) still expose their
           description for aria-describedby and reading order. */}
-      {hideHeader && description && (
+      {!showHeader && description && (
         <p id={descriptionId} className="tug-sheet-description">{description}</p>
       )}
 
@@ -278,8 +278,8 @@ export function TugSheetPanel({
       {...rest}
       id={id}
       role="dialog"
-      aria-labelledby={hideHeader ? undefined : titleId}
-      aria-label={hideHeader ? title : undefined}
+      aria-labelledby={showHeader ? titleId : undefined}
+      aria-label={showHeader ? undefined : title}
       aria-describedby={description ? descriptionId : undefined}
       data-tug-sheet-presentation={presentation}
       data-size={size}

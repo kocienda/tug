@@ -85,7 +85,7 @@ export function GalleryTugPopupMenu() {
           <div style={ROW}>
             <TugPopupMenu
               trigger={
-                <TugPushButton emphasis="outlined" size="sm" trailingIcon={<ChevronDown size={12} />}>
+                <TugPushButton emphasis="outlined" size="sm" trailing={<ChevronDown size={12} />}>
                   Size
                 </TugPushButton>
               }

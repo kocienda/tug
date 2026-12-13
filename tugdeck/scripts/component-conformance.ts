@@ -571,6 +571,20 @@ export const VOCABULARY_WINNERS: VocabularyWinner[] = [
   { name: "title", winner: "tooltip", file: `${TUGWAYS}/tug-icon-button.tsx` },
   { name: "collapsed", winner: "open", file: `${TUGWAYS}/tug-block-fold-cue.tsx` },
   { name: "onToggle", winner: "onOpenChange", file: `${TUGWAYS}/tug-block-fold-cue.tsx` },
+  // Part visibility is `show<Part>`, its default stated per component.
+  { name: "hideHeader", winner: "showHeader" },
+  { name: "hideHeaderRule", winner: "showHeaderRule" },
+  { name: "hideRule", winner: "showRule" },
+  { name: "hideExternalIcon", winner: "showExternalIcon" },
+  { name: "arrow", winner: "showArrow", type: /^boolean\b/ },
+  { name: "lead", winner: "showRule", type: /^"/ },
+  // The two ends of a component's main axis are `leading` and `trailing`.
+  { name: "lead", winner: "leading", type: /ReactNode/ },
+  { name: "leadingAccessory", winner: "leading" },
+  { name: "leadingActions", winner: "leading" },
+  { name: "leadingContent", winner: "leading" },
+  { name: "leadingIcon", winner: "leading" },
+  { name: "trailingIcon", winner: "trailing" },
 ];
 
 /** Every spelling of a saved-state key but the winner. */

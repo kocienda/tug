@@ -302,7 +302,7 @@ function TugPopupButtonImpl<V extends TugPopupButtonPayload = never>(
       emphasis="outlined"
       role="option"
       size={size}
-      trailingIcon={<ChevronDown size={12} />}
+      trailing={<ChevronDown size={12} />}
       // The macOS popup-button key contract: ↓ / ↑ and any printable character
       // open the menu, alongside Space / Return.
       menuTrigger

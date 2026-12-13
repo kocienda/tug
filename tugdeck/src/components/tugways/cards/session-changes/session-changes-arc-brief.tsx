@@ -360,7 +360,7 @@ export function SessionChangesArcBrief({
             >
               <TugMetaRun
                 className="arc-fold-facts"
-                lead="none"
+                showRule={false}
                 // A row of several facts is a meta run at the row's size.
                 size="xs"
                 parts={totalsFacts.map((fact, index) => (

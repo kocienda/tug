@@ -38,8 +38,12 @@ export interface TugSheetHeaderProps
   description?: React.ReactNode;
   /** Beside the title, in a title row (the share view's buttons). */
   trailing?: React.ReactNode;
-  /** No rule under the header. */
-  hideRule?: boolean;
+  /**
+   * Draw the rule under the header. Defaults to `true`. The shared
+   * modal-header convention draws no rule, so today both values look the
+   * same; `false` only adds `.tug-sheet-header-no-rule`.
+   */
+  showRule?: boolean;
   /** Element id for the title heading (a dialog's `aria-labelledby`). */
   titleId?: string;
   /** Element id for the description (a dialog's `aria-describedby`). */
@@ -54,7 +58,7 @@ export const TugSheetHeader = React.forwardRef<HTMLDivElement, TugSheetHeaderPro
       iconTone = "muted",
       description,
       trailing,
-      hideRule = false,
+      showRule = true,
       titleId,
       descriptionId,
       className,
@@ -68,7 +72,7 @@ export const TugSheetHeader = React.forwardRef<HTMLDivElement, TugSheetHeaderPro
         ref={ref}
         className={cn(
           "tug-sheet-header",
-          hideRule && "tug-sheet-header-no-rule",
+          !showRule && "tug-sheet-header-no-rule",
           className,
         )}
         data-slot="tug-sheet-header"

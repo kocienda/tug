@@ -21,11 +21,11 @@
  *   - `description` — optional rich ReactNode rendered on its own
  *     row directly below the header bar (between the header and the
  *     body slot). Can carry inline icons and `<code>`.
- *   - `leadingActions` — optional cluster rendered on the leading
+ *   - `leading` — optional cluster rendered on the leading
  *     edge of the header row, right after the icon. Use for wizard
  *     navigation (`Back` / `Next`) or any secondary controls that
  *     belong on the same row as the title.
- *   - `actions` — optional cluster rendered on the trailing edge of
+ *   - `trailing` — optional cluster rendered on the trailing edge of
  *     the header row. Use for the dialog's primary controls (`Allow`
  *     / `Deny`, `Cancel` / `Submit`). Callers own the buttons and
  *     therefore own focus management — pass a `ref` through if you
@@ -42,7 +42,7 @@
  * Layout:
  *
  *   +------------------------------------------------------------+
- *   | [icon] [leadingActions] [title]            [actions]       |  ← fixed-height header
+ *   | [icon] [leading] [title]                  [trailing]      |  ← fixed-height header
  *   | description                                                |
  *   |        {children — inset under the title, equal margins}   |
  *   |               [options — 450 px centered]                  |
@@ -54,9 +54,9 @@
  *
  * The header row uses a single fixed-height flex container with the
  * title set to `flex: 1 1 auto`, which absorbs the available space
- * between `leadingActions` and `actions`. When `leadingActions` is
+ * between `leading` and `trailing`. When `leading` is
  * omitted (the PermissionDialog shape), the title grows from right
- * after the icon up to the trailing `actions` cluster. All header
+ * after the icon up to the `trailing` cluster. All header
  * elements are vertically centered. Description, body, and options
  * stack as their own rows below.
  *
@@ -157,9 +157,9 @@ export interface TugInlineDialogProps
    * header row, immediately after the icon. Use for wizard navigation
    * (`Back` / `Next`) or any secondary controls that belong on the
    * same row as the title. When omitted, the text column extends from
-   * right after the icon up to the trailing `actions` cluster.
+   * right after the icon up to the `trailing` cluster.
    */
-  leadingActions?: React.ReactNode;
+  leading?: React.ReactNode;
   /**
    * Optional cluster of controls rendered on the trailing edge of the
    * header row. Use for the dialog's primary controls (`Allow` /
@@ -297,7 +297,7 @@ export const TugInlineDialog = React.forwardRef<HTMLDivElement, TugInlineDialogP
     iconTone = "default",
     title,
     description,
-    leadingActions,
+    leading,
     trailing,
     variant = "bar",
     footer,
@@ -315,9 +315,7 @@ export const TugInlineDialog = React.forwardRef<HTMLDivElement, TugInlineDialogP
   const hasDescription =
     description !== undefined && description !== null && description !== false;
   const hasLeadingActions =
-    leadingActions !== undefined &&
-    leadingActions !== null &&
-    leadingActions !== false;
+    leading !== undefined && leading !== null && leading !== false;
   const hasActions =
     trailing !== undefined && trailing !== null && trailing !== false;
   const hasFooter =
@@ -355,7 +353,7 @@ export const TugInlineDialog = React.forwardRef<HTMLDivElement, TugInlineDialogP
             className="tug-inline-dialog-leading-actions"
             data-slot="tug-inline-dialog-leading-actions"
           >
-            {leadingActions}
+            {leading}
           </div>
         ) : null}
         <h3

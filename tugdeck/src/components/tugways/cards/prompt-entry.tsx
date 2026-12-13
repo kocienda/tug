@@ -1851,7 +1851,7 @@ export const PromptEntry = React.forwardRef<
   // control ([P06]).
   const { ask: askReplace, confirmPopover: replaceConfirmPopover } = useTugConfirm({
     side: "top",
-    arrow: true,
+    showArrow: true,
   });
   // The land confirm's open flag ([P05], [L22]) — local because it is a
   // transient of *this* press and nothing outside the composer has any use for
