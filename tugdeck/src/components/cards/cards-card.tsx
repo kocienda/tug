@@ -1529,7 +1529,7 @@ export function CardsContent({ cardId }: CardsContentProps): React.ReactElement 
     ],
   );
 
-  // `onSelect` is the CLICK's callback and `onActivate` is Enter's, and on this
+  // `listViewDidSelect` is the CLICK's callback and `listViewDidActivate` is Enter's, and on this
   // list they are no longer the same act. A click both moves the selection onto
   // the row (the primitive's own `onPick`, below) and fronts its card; Enter
   // fronts the cursor row. Space reaches neither — it is a selection gesture and
@@ -1541,7 +1541,7 @@ export function CardsContent({ cardId }: CardsContentProps): React.ReactElement 
   //
   // A WORKSPACE header maps to no card either, and what it means instead is
   // "go there" ([P09], Spec S05): the primitive routes the gesture to
-  // `onActivate` and the command is a no-op on the workspace already showing.
+  // `listViewDidActivate` and the command is a no-op on the workspace already showing.
   const delegate = useMemo<TugListViewDelegate>(() => {
     const activate = (index: number): void => {
       const row: CardsRow | undefined = dataSource.rowAt(index);
@@ -1564,7 +1564,7 @@ export function CardsContent({ cardId }: CardsContentProps): React.ReactElement 
         cardId: row.identity.cardId,
       });
     };
-    return { onSelect: activate, onActivate: activate };
+    return { listViewDidSelect: activate, listViewDidActivate: activate };
   }, [dataSource, onToggleGroup]);
 
   // ---- The layout selection ----
@@ -1638,7 +1638,7 @@ export function CardsContent({ cardId }: CardsContentProps): React.ReactElement 
     () => ({
       selectedIds: selectedRowIds,
       // A plain pick collapses the set to the row picked. On a click the
-      // delegate's `onSelect` fires alongside it and fronts the card — the two
+      // delegate's `listViewDidSelect` fires alongside it and fronts the card — the two
       // halves of a plain click ([P06]) — while Space stops here.
       onPick: (rowId: string): boolean => {
         const cardId = cardIdByRowId.get(rowId);
@@ -1817,9 +1817,9 @@ export function CardsContent({ cardId }: CardsContentProps): React.ReactElement 
               dataSource={dataSource}
               delegate={delegate}
               cellRenderers={CARDS_CELL_RENDERERS}
-              scrollKey="cards-card"
+              componentStatePreservationKey="cards-card"
               inline
-              rowLayout="flush"
+              rowVariant="flush"
               focusGroup={hasContent ? CARDS_FOCUS_GROUP : undefined}
               attachedFilter={filter}
               commitOnEnter="act"

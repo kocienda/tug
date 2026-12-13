@@ -10,6 +10,7 @@
  * `transcript-scroll-fixture.ts`.
  *
  * @covers tugdeck/src/components/tugways/tug-list-view.tsx
+ * @covers tugdeck/src/components/tugways/tug-list-view/
  * @covers tugdeck/src/lib/smart-scroll.ts
  * @covers tugdeck/src/deck-trace.ts
  * @family at0335-scroll
@@ -59,6 +60,8 @@ describe.skipIf(!SHOULD_RUN)("AT0335: a reader is held", () => {
           maxScroll: number;
         }>(`(function () {
   var el = document.querySelector('${SCROLLER}');
+  window.__at0335QuietFrames = 0;
+  el.addEventListener('scroll', function () { window.__at0335QuietFrames = 0; });
   var worstUpJump = 0;
   var prev = el.scrollTop;
   for (var i = 0; i < 120; i += 1) {
@@ -89,9 +92,24 @@ describe.skipIf(!SHOULD_RUN)("AT0335: a reader is held", () => {
         // assignments above queue scroll events, and any that land
         // during the 50ms post-pointerup window read as momentum, so
         // the phase machine goes to decelerating (which waits for the
-        // scrollend that will never come) instead of idle. Settling
-        // first makes the gesture end where a real one does.
+        // scrollend that will never come) instead of idle. Two frames
+        // of settling are not enough to say so: WebKit can deliver the
+        // burst's last scroll event after them, so the gesture ends
+        // only once six frames in a row have passed with no scroll
+        // event at all — the scroller is quiet, where a real gesture
+        // ends.
         await settle(app);
+        await app.body("A").evalJS<boolean>(`(function () {
+  window.__at0335QuietFrames = 0;
+  (function tick() {
+    window.__at0335QuietFrames += 1;
+    if (window.__at0335QuietFrames < 6) requestAnimationFrame(tick);
+  })();
+  return true;
+})()`);
+        await app.body("A").waitForCondition<boolean>(
+          `window.__at0335QuietFrames >= 6`,
+        );
         await app.body("A").evalJS<boolean>(`(function () {
   document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
   return true;

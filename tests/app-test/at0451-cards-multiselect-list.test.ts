@@ -73,6 +73,7 @@
  * @covers tugdeck/src/components/cards/cards-card.tsx
  * @covers tugdeck/src/components/tugways/list-multi-select.ts
  * @covers tugdeck/src/components/tugways/tug-list-view.tsx
+ * @covers tugdeck/src/components/tugways/tug-list-view/
  * @covers tugdeck/src/components/cards/cards-escape.ts
  * @covers tugdeck/src/components/tugways/responder-chain-provider.tsx
  * @covers tugdeck/src/components/chrome/deck-canvas.tsx

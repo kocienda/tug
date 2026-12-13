@@ -342,11 +342,11 @@ function CommandListPanel({
   }
   return (
     <TugListView<HelpCommandsDataSource>
-      scrollKey="help-sheet-commands"
+      componentStatePreservationKey="help-sheet-commands"
       sizing="content"
       dataSource={dataSource}
       cellRenderers={HELP_COMMAND_CELL_RENDERERS}
-      rowLayout="flush"
+      rowVariant="flush"
       inline
       interactive={false}
       className="help-sheet-commands"

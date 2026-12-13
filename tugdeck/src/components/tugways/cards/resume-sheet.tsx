@@ -250,7 +250,7 @@ function ResumeSheetBody({
   // A click picks, and so does Enter on the keyboard cursor — the overlay's
   // one gesture, reachable both ways now that the list is a focus stop.
   const delegate = useMemo<TugListViewDelegate>(
-    () => ({ onSelect: resumeAt, onActivate: resumeAt }),
+    () => ({ listViewDidSelect: resumeAt, listViewDidActivate: resumeAt }),
     [resumeAt],
   );
 
@@ -287,8 +287,8 @@ function ResumeSheetBody({
             dataSource={dataSource}
             delegate={delegate}
             cellRenderers={SESSIONS_CELL_RENDERERS}
-            scrollKey="resume-sheet-sessions"
-            rowLayout="flush"
+            componentStatePreservationKey="resume-sheet-sessions"
+            rowVariant="flush"
             focusGroup={focusGroup}
             focusOrder={1}
             attachedFilter={filter}

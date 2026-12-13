@@ -949,10 +949,10 @@ export function SettingsKeymapBody(): React.ReactElement {
 
   const delegate = useMemo<TugListViewDelegate>(
     () => ({
-      estimatedHeightForKind: (kind) => (kind === "group" ? 44 : 40),
+      listViewEstimatedHeightForKind: (kind) => (kind === "group" ? 44 : 40),
       // Each menu bands from its own first command, and the heading between
       // two menus takes no band at all.
-      stripeParityForIndex: (index) => {
+      listViewStripeParityForIndex: (index) => {
         const item = items[index];
         // The probe takes the first band of its own section, like any row
         // standing first under a heading.
@@ -1009,8 +1009,8 @@ export function SettingsKeymapBody(): React.ReactElement {
             dataSource={dataSource.current}
             delegate={delegate}
             cellRenderers={CELL_RENDERERS}
-            scrollKey="settings-keymap"
-            rowLayout="flush"
+            componentStatePreservationKey="settings-keymap"
+            rowVariant="flush"
             // Bands, not rules. A hairline under every one of two hundred
             // rows is a fence per row; an alternating wash lets the eye run
             // a row's title out to its chord without counting lines.

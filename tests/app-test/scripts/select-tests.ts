@@ -555,7 +555,20 @@ const ACCEPTED_SUBTREES: Record<string, number> = {
     // scroller moved under it, a pure helper split out of `tug-list-view.tsx`,
     // so a test that drives a reveal drives it ([B08b] of
     // `briefs/app-test-corpus-cut-brief.md`).
-    "tugdeck/src/components/tugways/internal/": 40,
+    // 40 → 31: the list view's nine window, height and helper modules left
+    // for `tug-list-view/`, below.
+    "tugdeck/src/components/tugways/internal/": 31,
+    // The list view, split into parts beside its entry `tug-list-view.tsx`.
+    // It is one component in several files: every part is the list's own
+    // code, reached only through the entry, so a test that drives the list
+    // drives all of them, which is the argument `tug-text-editor/` and
+    // `tug-text-card-editor/` are accepted on. Every test that names the
+    // entry names this directory too, so moving code between them never
+    // changes a selection. It holds the module-level parts (types, constants,
+    // helpers, the row wrapper, the probe registry and the attribute-write
+    // queue), the nine pure window, height and drawing helpers, and the ten
+    // body parts the render function calls in place.
+    "tugdeck/src/components/tugways/tug-list-view/": 25,
     // Raised from 5 by `empty-line-selection.ts`, the File card editor's
     // blank-line selection paint: a CM6 extension the editor installs, so the
     // text-card tests that drive the editor drive it too. Raised in place, on

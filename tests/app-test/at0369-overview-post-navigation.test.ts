@@ -28,7 +28,7 @@
  * composition clearing the indent bindings.
  *
  * @covers tugdeck/src/components/overview/overview-card.tsx
- * @covers tugdeck/src/components/tugways/internal/list-view-page-navigation.ts
+ * @covers tugdeck/src/components/tugways/tug-list-view/list-view-page-navigation.ts
  */
 
 import { describe, expect, test } from "bun:test";

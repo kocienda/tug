@@ -52,9 +52,9 @@
  * @covers tugdeck/src/components/overview/overview-card.tsx
  * @covers tugdeck/src/components/overview/overview-window.ts
  * @covers tugdeck/src/components/overview/use-overview-window.ts
- * @covers tugdeck/src/components/tugways/internal/list-view-keyed-ledger.ts
- * @covers tugdeck/src/components/tugways/internal/list-view-window.ts
- * @covers tugdeck/src/components/tugways/internal/list-view-height-persist.ts
+ * @covers tugdeck/src/components/tugways/tug-list-view/list-view-keyed-ledger.ts
+ * @covers tugdeck/src/components/tugways/tug-list-view/list-view-window.ts
+ * @covers tugdeck/src/components/tugways/tug-list-view/list-view-height-persist.ts
  */
 
 import { describe, expect, test } from "bun:test";

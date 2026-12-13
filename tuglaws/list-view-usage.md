@@ -87,7 +87,7 @@ a *data source* and a *cell renderer*; the cell renderer's job is to compose
    sufficient container mark only because a cursor bar sits inside it, so a
    focusable list with no rows would have no legible focus indicator at all.
 
-6. **House layout is `flush`.** In-sheet listings use `rowLayout="flush"`.
+6. **House layout is `flush`.** In-sheet listings use `rowVariant="flush"`.
    `pill` is reserved for free-standing, card-like rows *outside* a bordered list
    frame. A list inside a bordered frame uses `flush`.
 

@@ -18,8 +18,8 @@
  * has no default button. So under `singleSelect` the first arrow bound the
  * next arc and closed the sheet, and the Return meant to choose fell on no
  * page and beeped (at0421, 2026-11-10). As a cursor list the arrows only
- * move, Return acts on the cursor row (`onActivate`), and a click or Space
- * picks the row it lands on (`onSelect`).
+ * move, Return acts on the cursor row (`listViewDidActivate`), and a click or Space
+ * picks the row it lands on (`listViewDidSelect`).
  *
  * The sheet resolves with no value. The bind's outcome arrives through the
  * `bind_arc_ok` broadcast and the card-scoped bind-error store, both of which
@@ -174,18 +174,18 @@ export function ArcPickerSheet({
       onPick(entry);
       onClose();
     };
-    return { onSelect: pick, onActivate: pick };
+    return { listViewDidSelect: pick, listViewDidActivate: pick };
   }, [arcs, onPick, onClose]);
 
   return (
     <div className="arc-picker-sheet" data-slot="arc-picker-sheet">
       <TugListView<ArcPickerDataSource>
         ref={listRef}
-        scrollKey="arc-picker-sheet"
+        componentStatePreservationKey="arc-picker-sheet"
         dataSource={dataSource}
         delegate={delegate}
         cellRenderers={ARC_PICKER_CELL_RENDERERS}
-        rowLayout="flush"
+        rowVariant="flush"
         focusGroup={focusGroup}
         focusOrder={0}
         initialSelectedIndex={currentIndex}

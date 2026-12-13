@@ -488,7 +488,7 @@ export const TodoListBlock: React.FC<TodoListBlockProps> = ({
         cellRenderers={CELL_RENDERERS}
         inset="none"
         className="tugx-todo-list"
-        scrollKey={blockListScrollKey(componentStatePreservationKey)}
+        componentStatePreservationKey={blockListScrollKey(componentStatePreservationKey)}
         inline
       />
     </div>

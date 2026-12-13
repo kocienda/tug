@@ -1,15 +1,13 @@
 {
   "T01": {
     "tugdeck/src/components/chrome/pane-tab-bar.tsx": "draws its overflow and add triggers as the ghost-option internal/tug-button, a look no public button draws without its own text treatment",
-    "tugdeck/src/components/overview/overview-card.tsx": "shares the list-view window machinery (internal/list-view-page-navigation) with TugListView",
-    "tugdeck/src/components/overview/overview-window.ts": "shares the list-view window machinery (internal/list-view-window) with TugListView",
-    "tugdeck/src/components/overview/use-overview-window.ts": "shares the list-view window machinery (internal/list-view-window, list-view-keyed-ledger, list-view-height-persist) with TugListView",
     "tugdeck/src/components/tugways/body-kinds/affordances/block-copy-button.tsx": "shares internal/outer-scrollport-context and use-position-stable-click with the primitives",
     "tugdeck/src/components/tugways/body-kinds/diff-block.tsx": "shares internal/scroller-context, outer-scrollport-context, use-outer-scroll-on-modifier-wheel and use-position-stable-click with the primitives",
     "tugdeck/src/components/tugways/body-kinds/file-block.tsx": "shares internal/scroller-context, outer-scrollport-context and use-outer-scroll-on-modifier-wheel with the primitives",
     "tugdeck/src/components/tugways/chrome/session-question-dialog.tsx": "shares internal/scroller-context with the primitives",
     "tugdeck/src/components/tugways/focus-reveal.ts": "shares internal/scroller-context with the primitives",
     "tugdeck/src/components/tugways/use-inline-dialog-scope.ts": "shares internal/scroller-context with the primitives",
+    "tugdeck/src/components/tugways/tug-list-view/use-scroll-engine.ts": "the list view's scroll engine, split out of `tug-list-view.tsx`, publishes the scroller façade the primitive provides",
     "tugdeck/src/components/tugways/cards/session-changes/clamp.tsx": "measures with internal/use-clamp-overflow, shared with internal/use-is-multiline",
     "tugdeck/src/components/tugways/tug-text-editor/session-dot-layer.tsx": "draws internal/tug-progress-pulsing-dot, which no public primitive exposes",
     "tugdeck/src/components/tugways/cards/session-identity.tsx": "draws internal/tug-progress-pulsing-dot, which no public primitive exposes",
@@ -26,7 +24,6 @@
   },
   "V02": {
     "tugdeck/src/components/tugways/tug-dialog-button.tsx": "`selectionStyle` becomes `selectedGlyph` with the button contract (button-action-contract)",
-    "tugdeck/src/components/tugways/tug-list-view.tsx": "`trailingContent` becomes `trailing` when the list view is split (list-view-split)",
     "tugdeck/src/components/tugways/tug-inline-alert.tsx": "`actions` becomes `trailing` with the modal and notice surfaces (modals-and-sheets)",
     "tugdeck/src/components/tugways/tug-inline-dialog.tsx": "`actions` becomes `trailing` with the modal and notice surfaces (modals-and-sheets)",
     "tugdeck/src/components/tugways/tug-step-row.tsx": "`detail` is the row's secondary line; renamed to `description` when the row is next reworked",
@@ -38,8 +35,7 @@
   },
   "V03": {
     "tugdeck/src/components/tugways/tug-sheet.tsx": "`persistKey` converts to `componentStatePreservationKey` when the sheet is split (sheet-split)",
-    "tugdeck/src/components/tugways/tug-text-editor.tsx": "`preserveState` converts to `componentStatePreservationKey` when the editor is split (text-editor-split)",
-    "tugdeck/src/components/tugways/tug-list-view.tsx": "`scrollKey` and `heightLedgerKey` fold into `componentStatePreservationKey` with the shared-scroll fix (lines-and-rows) and the split (list-view-split)"
+    "tugdeck/src/components/tugways/tug-text-editor.tsx": "`preserveState` converts to `componentStatePreservationKey` when the editor is split (text-editor-split)"
   },
   "D01": {
     "tugdeck/src/components/tugways/tug-text-editor.tsx": "`TugTextEditorDelegate` is the editor's ref handle; renamed `TugTextEditorHandle` when the editors are split (text-editor-split)",
@@ -47,7 +43,6 @@
     "tugdeck/src/components/tugways/tug-text-card-editor.tsx": "`TugTextCardEditorDelegate` is the editor's ref handle; renamed `TugTextCardEditorHandle` when the editors are split (text-editor-split)"
   },
   "D02": {
-    "tugdeck/src/components/tugways/tug-list-view.tsx": "`willDisplay`, `didEndDisplaying`, `onSelect`, `onActivate`, `estimatedHeightForKind` and `stripeParityForIndex` take the `listView…` prefix when the list view is split (list-view-split)"
   },
   "L11": {
     "tugdeck/src/components/tugways/tug-popup-menu.tsx": "a private choice reports by `onSelect` under the amended chain law; an item carrying an `action` dispatches through the chain",

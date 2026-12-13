@@ -185,7 +185,7 @@ export interface CardServices {
 }
 
 /** The dev transcript's scroll region key — matches `TugListView`'s
- *  `scrollKey="session-card-transcript"`. */
+ *  `componentStatePreservationKey="session-card-transcript"`. */
 const TRANSCRIPT_SCROLL_KEY = "session-card-transcript";
 
 /**

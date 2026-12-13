@@ -650,7 +650,7 @@ export const PathListBlock: React.FC<PathListBlockProps> = ({
         cellRenderers={CELL_RENDERERS}
         inset="none"
         className="tugx-paths-list"
-        scrollKey={blockListScrollKey(componentStatePreservationKey)}
+        componentStatePreservationKey={blockListScrollKey(componentStatePreservationKey)}
         inline
       />
     </div>

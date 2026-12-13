@@ -12,7 +12,7 @@
  * (`SessionMetadataStore.cwd`) read through `useSyncExternalStore`. Unlike the
  * read-only `/skills` / `/agents` listings, these rows ARE interactive — a
  * click is an action (open in the OS), so the list keeps its default
- * interactive affordance and routes activation through `delegate.onSelect`.
+ * interactive affordance and routes activation through `delegate.listViewDidSelect`.
  *
  * Compositional — composes `TugSheet` (via the card's shared `showSheet`),
  * `TugSheetScaffold`, `TugListView`, `TugListRow`, `TugPushButton`; composed
@@ -169,7 +169,7 @@ function MemorySheetBody({
   );
   const dataSource = useMemo(() => new StaticListDataSource(dests, MEMORY_SPEC), [dests]);
   const delegate = useMemo<TugListViewDelegate>(
-    () => ({ onSelect: (index) => openPathInOS(dests[index].path, dests[index].kind) }),
+    () => ({ listViewDidSelect: (index) => openPathInOS(dests[index].path, dests[index].kind) }),
     [dests],
   );
 
@@ -195,12 +195,12 @@ function MemorySheetBody({
       done={{ testId: "memory-done", onPress: () => onClose(), focusGroup, focusOrder: DONE_ORDER }}
     >
       <TugListView<MemoryDataSource>
-        scrollKey="memory-sheet"
+        componentStatePreservationKey="memory-sheet"
         sizing="content"
         dataSource={dataSource}
         delegate={delegate}
         cellRenderers={MEMORY_CELL_RENDERERS}
-        rowLayout="flush"
+        rowVariant="flush"
         inline
         className="memory-sheet-list"
         focusGroup={focusGroup}

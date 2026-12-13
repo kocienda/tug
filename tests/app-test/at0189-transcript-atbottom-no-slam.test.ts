@@ -26,6 +26,7 @@
  *
  * @covers tugdeck/src/lib/smart-scroll.ts
  * @covers tugdeck/src/components/tugways/tug-list-view.tsx
+ * @covers tugdeck/src/components/tugways/tug-list-view/
  * @covers tugdeck/src/components/tugways/cards/session-card-transcript.tsx
  */
 

@@ -795,9 +795,9 @@ function railRowLabelPrefix(status: QuestionRowStatus): string {
  *  - **glyph** — a radio dot (single) or a checkbox (multi);
  *  - **aria** — `role="radiogroup"` of `role="radio"` rows (single) /
  *    `role="group"` of `role="checkbox"` rows (multi), each with `aria-checked`;
- *  - **Space / click** (`delegate.onSelect`) — change the selection, NEVER
+ *  - **Space / click** (`delegate.listViewDidSelect`) — change the selection, NEVER
  *    advance: single REPLACES (exactly one), multi TOGGLES (any number);
- *  - **Return** (`commitOnEnter: "act"` → `delegate.onActivate`) — both commit the
+ *  - **Return** (`commitOnEnter: "act"` → `delegate.listViewDidActivate`) — both commit the
  *    cursor option (single replaces, multi *ensures-checked*) and advance.
  *
  * The selection-apply semantics live in the wizard's `handleOptionSelect` /
@@ -844,7 +844,7 @@ class QuestionOptionsDataSource extends StaticListDataSource<ParsedQuestionOptio
  * (`radio` / `checkbox`) + `aria-checked` so the list reads as a real selection
  * group (the wrapper is flattened to `presentation`, the container is the
  * `radiogroup` / `group`). Presentational; activation is the enclosing cell
- * wrapper's job (→ delegate `onSelect` / `onActivate`). Selected state is read
+ * wrapper's job (→ delegate `listViewDidSelect` / `listViewDidActivate`). Selected state is read
  * from {@link QuestionOptionsSelectionContext} so one renderer paints both
  * arities.
  */
@@ -925,7 +925,7 @@ interface QuestionOptionsProps {
 /**
  * The current question's options — see the section docstring above. One
  * `TugListView` for both arities; `multiSelect` picks the glyph + aria roles, and
- * the two delegate callbacks (`onSelect` ← Space/click, `onActivate` ← Return)
+ * the two delegate callbacks (`listViewDidSelect` ← Space/click, `listViewDidActivate` ← Return)
  * forward the cursor option's label to the wizard, which owns the
  * replace-vs-toggle-vs-ensure semantics.
  */
@@ -961,14 +961,14 @@ const QuestionOptions: React.FC<QuestionOptionsProps> = ({
   }, [question.options, selection]);
   const delegate = React.useMemo<TugListViewDelegate>(
     () => ({
-      // Space / click → `onSelect` (single replaces + advances; multi toggles).
-      onSelect: (index) => {
+      // Space / click → `listViewDidSelect` (single replaces + advances; multi toggles).
+      listViewDidSelect: (index) => {
         const opt = optionsRef.current[index];
         if (opt) onSelectRef.current(opt.label);
       },
-      // Return on the cursor row → `onActivate` (the `commitOnEnter: "act"` path):
+      // Return on the cursor row → `listViewDidActivate` (the `commitOnEnter: "act"` path):
       // commit + advance, for BOTH arities.
-      onActivate: (index) => {
+      listViewDidActivate: (index) => {
         const opt = optionsRef.current[index];
         if (opt) onActivateRef.current(opt.label);
       },
@@ -979,12 +979,12 @@ const QuestionOptions: React.FC<QuestionOptionsProps> = ({
   return (
     <QuestionOptionsSelectionContext.Provider value={selection}>
       <TugListView<QuestionOptionsDataSource>
-        scrollKey="session-question-options"
+        componentStatePreservationKey="session-question-options"
         sizing="content"
         dataSource={dataSource}
         delegate={delegate}
         cellRenderers={QUESTION_OPTION_CELL_RENDERERS}
-        rowLayout="flush"
+        rowVariant="flush"
         inline
         // Selection rides each row's radio / checkbox, not a row fill: the
         // options read as a real radio / checkbox group, and every hairline
@@ -1033,11 +1033,11 @@ function QuestionOptionsSizer({
   );
   return (
     <TugListView<QuestionOptionsDataSource>
-      scrollKey={`session-question-sizer-${index}`}
+      componentStatePreservationKey={`session-question-sizer-${index}`}
       sizing="content"
       dataSource={dataSource}
       cellRenderers={QUESTION_OPTION_CELL_RENDERERS}
-      rowLayout="flush"
+      rowVariant="flush"
       inline
       interactive={false}
       selectionSurface="control"

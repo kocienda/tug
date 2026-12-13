@@ -222,11 +222,11 @@ function SkillsSheetBody({
   } else {
     body = (
       <TugListView<SkillsDataSource>
-        scrollKey="skills-sheet"
+        componentStatePreservationKey="skills-sheet"
         sizing="content"
         dataSource={dataSource}
         cellRenderers={SKILLS_CELL_RENDERERS}
-        rowLayout="flush"
+        rowVariant="flush"
         inline
         interactive={false}
         className="skills-sheet-list"

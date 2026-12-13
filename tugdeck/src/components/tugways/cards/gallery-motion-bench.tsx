@@ -174,7 +174,7 @@ export function GalleryMotionBench({
         <TugListView<BenchDataSource>
           dataSource={BENCH_DATA_SOURCE}
           cellRenderers={cellRenderers}
-          scrollKey="gallery-motion-bench"
+          componentStatePreservationKey="gallery-motion-bench"
           inline
           offscreenSkip={offscreenSkip}
           interactive={false}

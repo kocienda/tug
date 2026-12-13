@@ -25,6 +25,7 @@
  * @covers tugdeck/src/lib/find-trace.ts
  * @covers tugdeck/src/components/tugways/transcript-find-highlighter.ts
  * @covers tugdeck/src/components/tugways/tug-list-view.tsx
+ * @covers tugdeck/src/components/tugways/tug-list-view/
  * @family at0605-find
  */
 

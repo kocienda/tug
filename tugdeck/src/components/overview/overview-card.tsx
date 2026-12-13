@@ -129,7 +129,7 @@ import {
   useDictationFocusRelease,
 } from "@/lib/dictation-store";
 import { isDictationAvailable } from "@/lib/dictation-bridge";
-import { computePageNavigation } from "@/components/tugways/internal/list-view-page-navigation";
+import { computePageNavigation } from "@/components/tugways/tug-list-view/list-view-page-navigation";
 import {
   createTopPostStore,
   overviewCellTops,

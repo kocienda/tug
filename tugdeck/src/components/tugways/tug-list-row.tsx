@@ -21,7 +21,7 @@
  *  - `flush` — edge-to-edge, no rounding, transparent rest. The
  *    iOS-`UITableView.plain` treatment. Row dividers are the
  *    enclosing container's job (a `TugListView` with
- *    `rowLayout="flush"` draws them); a `flush` row paints none of
+ *    `rowVariant="flush"` draws them); a `flush` row paints none of
  *    its own, since it cannot know whether it is the last row.
  *  - `pill` — a discrete bordered, rounded row. Its lineage is
  *    `TugDialogButton`'s outlined-action treatment, so the two
@@ -62,7 +62,7 @@
  *    then reads as a real radio / checkbox group.
  *
  * The default `variant` is read from the enclosing `TugListView`'s
- * `rowLayout` through `TugListRowLayoutContext` when present, so a
+ * `rowVariant` through `TugListRowLayoutContext` when present, so a
  * cell renderer need not repeat `variant` on every row; an explicit
  * `variant` prop overrides the context, and `flush` is the final
  * fallback.
@@ -124,7 +124,7 @@ export interface TugListRowProps
   extends Omit<React.ComponentPropsWithoutRef<"div">, "title"> {
   /**
    * Row presentation. When omitted, falls back to the enclosing
-   * `TugListView`'s `rowLayout` (via `TugListRowLayoutContext`), then
+   * `TugListView`'s `rowVariant` (via `TugListRowLayoutContext`), then
    * to `flush`.
    * @selector [data-variant="flush"] | [data-variant="pill"]
    */
@@ -324,12 +324,12 @@ export type TugListRowHover = "graze" | "raised";
 export type TugListRowMinHeight = "auto" | "two-line" | "control";
 
 // ---------------------------------------------------------------------------
-// Layout context — published by TugListView's `rowLayout` / `selectedAccent`
+// Layout context — published by TugListView's `rowVariant` / `selectedAccent`
 // ---------------------------------------------------------------------------
 
 /**
  * Row presentation published to a `TugListRow` by an enclosing
- * `TugListView`: the default `variant` (from `rowLayout`) and whether
+ * `TugListView`: the default `variant` (from `rowVariant`) and whether
  * selected rows draw an accent border (from `selectedAccent`). `null`
  * means "no list-view ancestor" — a standalone `TugListRow` then falls
  * back to its own props (`variant` defaulting to `flush`,
@@ -351,7 +351,7 @@ const TugListRowLayoutContext = React.createContext<TugListRowLayout | null>(
 
 /**
  * Provider for the row-layout context. `TugListView` wraps its
- * rendered window with this when `rowLayout` / `selectedAccent` is set,
+ * rendered window with this when `rowVariant` / `selectedAccent` is set,
  * so descendant `TugListRow`s inherit the variant and accent intent
  * without each cell repeating them.
  */
@@ -366,7 +366,7 @@ export const DEFAULT_LIST_ROW_VARIANT: TugListRowVariant = "flush";
 
 /**
  * Resolve the effective row variant. An explicit `variant` prop wins;
- * otherwise the enclosing `TugListView`'s `rowLayout` (via context);
+ * otherwise the enclosing `TugListView`'s `rowVariant` (via context);
  * otherwise {@link DEFAULT_LIST_ROW_VARIANT}. Pure; exported for tests.
  */
 export function resolveListRowVariant(

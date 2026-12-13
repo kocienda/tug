@@ -24,8 +24,9 @@
  * hidden-restore the card.
  *
  * @covers tugdeck/src/components/tugways/tug-list-view.tsx
- * @covers tugdeck/src/components/tugways/internal/list-view-window.ts
- * @covers tugdeck/src/components/tugways/internal/list-view-height-index.ts
+ * @covers tugdeck/src/components/tugways/tug-list-view/
+ * @covers tugdeck/src/components/tugways/tug-list-view/list-view-window.ts
+ * @covers tugdeck/src/components/tugways/tug-list-view/list-view-height-index.ts
  * @covers tugdeck/src/lib/session-transcript-data-source.ts
  * @covers tugdeck/src/lib/resize-episode.ts
  * @covers tugdeck/src/components/tugways/cards/session-card-transcript.tsx

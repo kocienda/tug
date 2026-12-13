@@ -618,34 +618,10 @@ export function SessionProjectPickerForm({
     });
     onOpen(openDir, mode, sessionId, display);
   }, [selection, openDisabled, openDir, findSessionRow, onOpen]);
-  // The delegate is memoized on the data source alone, so a double-click
+  // The delegate is not memoized on `submit`, so a double-click
   // reaches the latest `submit` through this ref rather than a stale closure.
   const submitRef = useRef(submit);
   submitRef.current = submit;
-
-  // ---- The list ----
-  const delegate = useMemo<TugListViewDelegate>(
-    () => ({
-      // A single-select list commits as its cursor lands, so this is both the
-      // click and the arrow. A band's click never reaches here — the band
-      // swallows it to fold — so a band is picked only by the cursor resting
-      // on it, which reads as "this project". A pick here takes the selection
-      // back from the project directory field.
-      onSelect: (index) => {
-        const next = pickerSelectionOf(dataSource.rowAt(index));
-        if (next !== null) selectRowRef.current(next);
-      },
-      // A double-click opens the row it lands on: its first click selected the
-      // row, so `submit` already acts on it. Only a session row opens this way
-      // — a band's clicks fold it.
-      onActivate: (index) => {
-        const next = pickerSelectionOf(dataSource.rowAt(index));
-        if (next?.kind !== "session-new" && next?.kind !== "session-resume") return;
-        submitRef.current();
-      },
-    }),
-    [dataSource],
-  );
 
   // Page in a project's next sessions — a Show more row's click and its Enter.
   // The first newly shown session that can be picked takes the selection and
@@ -730,6 +706,32 @@ export function SessionProjectPickerForm({
       return true;
     },
     [selection, toggleGroup, setGroupExpanded, filterQuery, dataSource, showMore],
+  );
+
+  // ---- The list ----
+  // The list's delegate: the pick, the open, and the keys the list declined.
+  const delegate = useMemo<TugListViewDelegate>(
+    () => ({
+      // A single-select list commits as its cursor lands, so this is both the
+      // click and the arrow. A band's click never reaches here — the band
+      // swallows it to fold — so a band is picked only by the cursor resting
+      // on it, which reads as "this project". A pick here takes the selection
+      // back from the project directory field.
+      listViewDidSelect: (index) => {
+        const next = pickerSelectionOf(dataSource.rowAt(index));
+        if (next !== null) selectRowRef.current(next);
+      },
+      // A double-click opens the row it lands on: its first click selected the
+      // row, so `submit` already acts on it. Only a session row opens this way
+      // — a band's clicks fold it.
+      listViewDidActivate: (index) => {
+        const next = pickerSelectionOf(dataSource.rowAt(index));
+        if (next?.kind !== "session-new" && next?.kind !== "session-resume") return;
+        submitRef.current();
+      },
+      listViewDidDeclineKey: handleListKey,
+    }),
+    [dataSource, handleListKey],
   );
 
   const cellContextValue = useMemo(
@@ -925,8 +927,8 @@ export function SessionProjectPickerForm({
                   dataSource={dataSource}
                   delegate={delegate}
                   cellRenderers={GROUPED_CELL_RENDERERS}
-                  scrollKey="session-card-picker-sessions"
-                  rowLayout="flush"
+                  componentStatePreservationKey="session-card-picker-sessions"
+                  rowVariant="flush"
                   // Adjacent cells share their borders. The list stands at its
                   // rows up to about eight session rows and two bands, then
                   // scrolls.
@@ -945,7 +947,6 @@ export function SessionProjectPickerForm({
                       : dataSource.indexOfId(selectedRowId)
                   }
                   captureKeys={onBand ? BAND_CAPTURE_KEYS : undefined}
-                  onKeyViewKey={handleListKey}
                   onRenderedRangeChange={pickerDrew}
                 />
               ) : (

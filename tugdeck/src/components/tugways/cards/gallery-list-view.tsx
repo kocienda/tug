@@ -29,8 +29,8 @@
  * plus a "Scroll to bottom" control that drives the inner
  * `TugListView`'s imperative `scrollToBottom()` handle (the same
  * jump-to-latest method the session-card transcript host calls on
- * submit). The list view's `delegate` logs `willDisplay` /
- * `didEndDisplaying` / `onSelect` to the console so the lifecycle
+ * submit). The list view's `delegate` logs `listViewWillDisplay` /
+ * `listViewDidEndDisplaying` / `listViewDidSelect` to the console so the lifecycle
  * model can be observed visually during scroll and click.
  *
  * The data is mock; live transcript wiring is the consumer's concern
@@ -461,20 +461,20 @@ export function GalleryListView(
   }, [streamingStore]);
 
   // Delegate — logs lifecycle / selection callbacks to the console
-  // for visual inspection during scroll. `estimatedHeightForKind`
+  // for visual inspection during scroll. `listViewEstimatedHeightForKind`
   // wires the kind-keyed defaults so unmeasured cells get plausible
   // initial heights before `ResizeObserver` reports their real ones.
   const delegate = React.useMemo<TugListViewDelegate>(
     () => ({
-      estimatedHeightForKind: (kind) =>
+      listViewEstimatedHeightForKind: (kind) =>
         KIND_HEIGHTS[kind as DemoKind] ?? 60,
-      willDisplay: (index) => {
+      listViewWillDisplay: (index) => {
         console.log(`[gallery-list-view] willDisplay(${index})`);
       },
-      didEndDisplaying: (index) => {
+      listViewDidEndDisplaying: (index) => {
         console.log(`[gallery-list-view] didEndDisplaying(${index})`);
       },
-      onSelect: (index) => {
+      listViewDidSelect: (index) => {
         console.log(`[gallery-list-view] onSelect(${index})`);
       },
     }),
@@ -577,7 +577,7 @@ export function GalleryListView(
           delegate={delegate}
           cellRenderers={cellRenderers}
           followBottom
-          scrollKey={scrollKey}
+          componentStatePreservationKey={scrollKey}
           inline={inline}
         />
       </div>

@@ -67,6 +67,7 @@
  *    until the user supersedes it.
  *
  * @covers tugdeck/src/components/tugways/tug-list-view.tsx
+ * @covers tugdeck/src/components/tugways/tug-list-view/
  * @covers tugdeck/src/lib/smart-scroll.ts
  * @covers tugdeck/src/components/chrome/card-host.tsx
  * @covers tugdeck/src/components/tugways/cards/gallery-list-view.tsx

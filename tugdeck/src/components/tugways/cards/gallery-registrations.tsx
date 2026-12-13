@@ -921,7 +921,7 @@ export function registerGalleryCards(): void {
 
   // Visual smoke for `TugListView`'s row-role feature
   // (`roleForIndex` → `data-list-cell-role` + `tabIndex={-1}` +
-  // `onSelect` gating). Companion to `gallery-list-view` above:
+  // `listViewDidSelect` gating). Companion to `gallery-list-view` above:
   // that card exercises mutation, streaming, and windowing; this
   // one scopes to the role contract introduced by Phase 0 of
   // `tugplan-session-picker-redesign`.

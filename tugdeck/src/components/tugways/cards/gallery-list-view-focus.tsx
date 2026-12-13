@@ -134,7 +134,7 @@ export function GalleryListViewFocus(): React.ReactElement {
             dataSource={containerSource}
             cellRenderers={CONTAINER_CELL_RENDERERS}
             inline
-            scrollKey="lv-focus-container"
+            componentStatePreservationKey="lv-focus-container"
             focusGroup="gallery-listview-focus"
             focusOrder={0}
           />
@@ -153,7 +153,7 @@ export function GalleryListViewFocus(): React.ReactElement {
             dataSource={subordinateSource}
             cellRenderers={SUBORDINATE_CELL_RENDERERS}
             inline
-            scrollKey="lv-focus-subordinate"
+            componentStatePreservationKey="lv-focus-subordinate"
             selectionRequired
             keyboardSubordinate
           />

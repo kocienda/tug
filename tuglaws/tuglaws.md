@@ -258,7 +258,7 @@ A live assistant or thinking row draws the blocks tugcast rendered, sanitized an
 
 ### L36. The mounted population is bounded by the viewport, not by the rows a surface holds. {#l36}
 
-The transcript and the Overview mount the rows within one viewport of the scrollport, keep them until they are two away, and mount at most one capped measure segment beside them. Spacers stand in for the rest and keep the scroll geometry exact. Heights persist with the card's state, so no state mounts the whole loaded window, cold or warm. Under a closed motion gate the mounted set is held. Both surfaces run one window implementation, `internal/list-view-window.ts`. The long form is [ingest-and-render.md](ingest-and-render.md#population). [L23; [animation-doctrine.md](animation-doctrine.md#d9-compositor-only-settle) D9]
+The transcript and the Overview mount the rows within one viewport of the scrollport, keep them until they are two away, and mount at most one capped measure segment beside them. Spacers stand in for the rest and keep the scroll geometry exact. Heights persist with the card's state, so no state mounts the whole loaded window, cold or warm. Under a closed motion gate the mounted set is held. Both surfaces run one window implementation, `tug-list-view/list-view-window.ts`. The long form is [ingest-and-render.md](ingest-and-render.md#population). [L23; [animation-doctrine.md](animation-doctrine.md#d9-compositor-only-settle) D9]
 
 ---
 

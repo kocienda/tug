@@ -5,7 +5,7 @@
  *
  * Holds measured heights for cells the list view has actually
  * rendered and observed via `ResizeObserver`. Unmeasured indices fall
- * back to the consumer's `delegate.estimatedHeightForKind` value via
+ * back to the consumer's `delegate.listViewEstimatedHeightForKind` value via
  * the accessor parameter on the read methods. The combination
  * (measured + estimate fallback) gives `computeWindow` a continuous
  * height function over the full item range, which it needs to walk

@@ -15,7 +15,7 @@
  * sets `data-list-cell-role="header"` / `"footer"` on non-default
  * wrappers (visible in DevTools), gives them `tabIndex={-1}` so Tab
  * walking the list skips them, and short-circuits the wrapper-level
- * `delegate.onSelect` dispatch on click and Space/Enter keydown.
+ * `delegate.listViewDidSelect` dispatch on click and Space/Enter keydown.
  *
  * Manual smoke (the card's reason for existing — there is no live
  * test runner for this):
@@ -261,7 +261,7 @@ export function GalleryListViewHeaders(): React.ReactElement {
   }
   const dataSource = dataSourceRef.current;
 
-  // Diagnostic readout — last `onSelect`-fired index. Header / footer
+  // Diagnostic readout — last `listViewDidSelect`-fired index. Header / footer
   // wrappers are role-gated and never reach this state.
   const [lastSelectedIndex, setLastSelectedIndex] = React.useState<number | null>(
     null,
@@ -269,9 +269,9 @@ export function GalleryListViewHeaders(): React.ReactElement {
 
   const delegate = React.useMemo<TugListViewDelegate>(
     () => ({
-      onSelect: (index) => {
+      listViewDidSelect: (index) => {
         setLastSelectedIndex(index);
-        console.log(`[gallery-list-view-headers] onSelect(${index})`);
+        console.log(`[gallery-list-view-headers] listViewDidSelect(${index})`);
       },
     }),
     [],
@@ -291,7 +291,7 @@ export function GalleryListViewHeaders(): React.ReactElement {
       <div style={HEADER_BAR_STYLE}>
         <span style={INSTRUCTIONS_STYLE}>
           Tab walks the list — focus skips header / footer rows. Only
-          `cell` rows fire `onSelect` on click or Space/Enter.
+          `cell` rows fire `listViewDidSelect` on click or Space/Enter.
         </span>
         <span style={DIAGNOSTIC_STYLE}>{lastSelectedReadout}</span>
       </div>
@@ -306,7 +306,7 @@ export function GalleryListViewHeaders(): React.ReactElement {
           // hiding any rows behind a spacer. The picker (Phase 2) also
           // uses `inline` for the same reason.
           inline
-          scrollKey="gallery-list-view-headers"
+          componentStatePreservationKey="gallery-list-view-headers"
         />
       </div>
     </div>

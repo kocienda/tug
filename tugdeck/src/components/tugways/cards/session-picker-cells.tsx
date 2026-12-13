@@ -38,7 +38,7 @@
  *
  * Click semantics:
  *  - All non-disabled cells route through the wrapper's onClick to
- *    `delegate.onSelect` (the form's delegate updates the session selection).
+ *    `delegate.listViewDidSelect` (the form's delegate updates the session selection).
  *  - The trash control is a click-focus-refusing `TugIconButton` per
  *    [D16], authored into its row's focus scope
  *    (`PICKER_ROW_TRASH_FOCUS_GROUP`) so ArrowRight on the row

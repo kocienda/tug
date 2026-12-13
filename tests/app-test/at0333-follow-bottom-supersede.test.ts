@@ -9,6 +9,7 @@
  *
  * @covers tugdeck/src/lib/smart-scroll.ts
  * @covers tugdeck/src/components/tugways/tug-list-view.tsx
+ * @covers tugdeck/src/components/tugways/tug-list-view/
  * @covers tugdeck/src/components/tugways/use-inline-dialog-scope.ts
  * @covers tugdeck/src/components/tugways/internal/scroller-context.tsx
  * @family at0333-follow-bottom

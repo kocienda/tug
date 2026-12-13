@@ -14,7 +14,7 @@
  *    keyboard is on, which is also the row the section verbs act on;
  *    **ArrowRight** descends onto the row's Copy / ✕, which the horizontal
  *    arrows then walk; **Enter** opens the cursor row's editor
- *    (`onActivate` → `beginEdit`), which mounts a `TugMessageEditor` (the
+ *    (`listViewDidActivate` → `beginEdit`), which mounts a `TugMessageEditor` (the
  *    `TugTextEditor` CM6 substrate, markdown-styled) inside a focusable
  *    wrapper authored into the row's descend scope; the row claims the CM6
  *    caret itself (the engine's ladder yields keys to a focused editor).
@@ -22,7 +22,7 @@
  *    owns its Escape) and the resulting **blur** commits; **⌘Return**
  *    commits and chains a new jot. **Space** selects only.
  *  - Card verbs while the list holds the key view (delivered via the
- *    list's `onKeyViewKey` delegate — the [P05] channel): **Space** creates
+ *    list's `listViewDidDeclineKey` delegate — the [P05] channel): **Space** creates
  *    below the cursor, **Delete** removes the cursor row (read from the
  *    projected `data-key-cursor`) and lands the cursor on the surviving
  *    neighbor, **⌘Z / ⇧⌘Z** undo/redo (via a chain responder, active only
@@ -1118,28 +1118,6 @@ export function JotsContent({ cardId }: { cardId: string }): React.ReactElement 
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `jots.length` is the membership version, per the note above
   }, [dataSource, jots.length]);
 
-  // The Things model on the list view's own `selectionRequired` shape: the list
-  // owns a never-null selected row and stamps `data-selected`, so the REAL
-  // `TugListRow` selection fill paints (the session-picker look — no hand-rolled
-  // styling). A single click (`onSelect`) SELECTS + focuses the row but NEVER
-  // opens it; the row OPENS only on Enter (`onActivate`, via `commitOnEnter`) or
-  // a double-click (`onActivate`, via `activateOnDoubleClick`) — the first click
-  // of the pair selects, the second opens. Both remember the jot for the
-  // next Cmd-L / Tab seed ([P10]).
-  const delegate = useMemo<TugListViewDelegate>(() => {
-    const remember = (index: number): void => {
-      const row = dataSource.rowAt(index);
-      if (row !== undefined) lastSelectedJotId = row.id;
-    };
-    const open = (index: number): void => {
-      const row = dataSource.rowAt(index);
-      if (row === undefined) return;
-      lastSelectedJotId = row.id;
-      store.beginEdit(row.id);
-    };
-    return { onSelect: remember, onActivate: open };
-  }, [dataSource, store]);
-
   // State-mirror for the list-view-owned selection ([L24]) — keep the remembered
   // jot id in step with the selection as it moves (seed, click).
   const onSelectionChange = useCallback(
@@ -1355,7 +1333,7 @@ export function JotsContent({ cardId }: { cardId: string }): React.ReactElement 
 
   // Section verbs — Space / ⌘N create a new jot below the cursor (the
   // Things-style gesture), Delete removes the cursor row. Delivered through
-  // the list's key-view delegate (`onKeyViewKey` — the [P05] channel): in
+  // the list's key-view delegate (`listViewDidDeclineKey` — the [P05] channel): in
   // engine-routed mode keydown lands on the key sink, never in this
   // subtree, so a bubble-phase container `onKeyDown` is structurally dead.
   // The list reserves Space via `captureKeys` (otherwise it would resolve
@@ -1396,6 +1374,33 @@ export function JotsContent({ cardId }: { cardId: string }): React.ReactElement 
     },
     [editingId, store, cursorJotId, cursorCell, requestDeleteJot],
   );
+
+  // The Things model on the list view's own `selectionRequired` shape: the list
+  // owns a never-null selected row and stamps `data-selected`, so the REAL
+  // `TugListRow` selection fill paints (the session-picker look — no hand-rolled
+  // styling). A single click (`listViewDidSelect`) SELECTS + focuses the row but
+  // NEVER opens it; the row OPENS only on Enter (`listViewDidActivate`, via
+  // `commitOnEnter`) or a double-click (`listViewDidActivate`, via
+  // `activateOnDoubleClick`) — the first click of the pair selects, the second
+  // opens. Both remember the jot for the next Cmd-L / Tab seed ([P10]). The
+  // section verbs ride the same delegate, as `listViewDidDeclineKey`.
+  const delegate = useMemo<TugListViewDelegate>(() => {
+    const remember = (index: number): void => {
+      const row = dataSource.rowAt(index);
+      if (row !== undefined) lastSelectedJotId = row.id;
+    };
+    const open = (index: number): void => {
+      const row = dataSource.rowAt(index);
+      if (row === undefined) return;
+      lastSelectedJotId = row.id;
+      store.beginEdit(row.id);
+    };
+    return {
+      listViewDidSelect: remember,
+      listViewDidActivate: open,
+      listViewDidDeclineKey: onCardKeyViewKey,
+    };
+  }, [dataSource, store, onCardKeyViewKey]);
   // ⌘/⌃ chords never reach the key-view delegate (they belong to the
   // bindings tier), so the old ⌘N-in-list-mode alias does not ride it;
   // Space and the band's + button are the create gestures.
@@ -1485,16 +1490,15 @@ export function JotsContent({ cardId }: { cardId: string }): React.ReactElement 
                 dataSource={dataSource}
                 delegate={delegate}
                 cellRenderers={JOTS_CELL_RENDERERS}
-                scrollKey="jots-card"
+                componentStatePreservationKey="jots-card"
                 inline
-                rowLayout="flush"
+                rowVariant="flush"
                 focusGroup={hasContent ? JOTS_FOCUS_GROUP : undefined}
                 commitOnEnter="act"
                 activateOnDoubleClick
                 selectionRequired
                 selectionFollowsCursor
                 captureKeys={JOTS_CAPTURE_KEYS}
-                onKeyViewKey={onCardKeyViewKey}
                 attachedFilter={filter}
                 onSelectionChange={onSelectionChange}
                 initialSelectedIndex={initialSelectedIndex}

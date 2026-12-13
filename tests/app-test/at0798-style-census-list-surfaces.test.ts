@@ -23,6 +23,7 @@
  *
  * @covers tests/app-test/_harness/style-census.ts
  * @covers tugdeck/src/components/tugways/tug-list-view.tsx
+ * @covers tugdeck/src/components/tugways/tug-list-view/
  * @covers tugdeck/src/components/tugways/tug-list-view.css
  * @covers tugdeck/src/components/tugways/tug-list-row.tsx
  * @covers tugdeck/src/components/tugways/tug-list-row.css

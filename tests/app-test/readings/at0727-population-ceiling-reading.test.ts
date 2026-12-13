@@ -48,7 +48,7 @@
  * fresh walk alone got faster, so it does not tell the two apart.
  *
  * @motion
- * @covers tugdeck/src/components/tugways/internal/list-view-window.ts
+ * @covers tugdeck/src/components/tugways/tug-list-view/list-view-window.ts
  * @covers tugdeck/src/components/overview/overview-card.tsx
  * @covers tugdeck/src/components/overview/use-overview-window.ts
  * @covers tugrust/crates/tugtool/src/commands/deck_motion_walk.js

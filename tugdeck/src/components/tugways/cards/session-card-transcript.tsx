@@ -44,12 +44,12 @@
  * set yet (cold-start, replay-only fixtures, etc.).
  *
  * Persistence axis: the inner `TugListView` mounts with
- * `scrollKey="session-card-transcript"` so the [A9] state-preservation
+ * `componentStatePreservationKey="session-card-transcript"` so the [A9] state-preservation
  * protocol picks the right slot in `bag.regionScroll[]`. The key is
  * unique within the Session card's subtree per [L23] / [#public-api].
- * Its measured row heights persist beside it, under
- * `heightLedgerKey="session-card-transcript-heights"` in `bag.components`,
- * so a reopened or relaunched transcript windows against real heights.
+ * Its measured row heights persist beside it, under the derived key
+ * `"session-card-transcript-heights"` in `bag.components`, so a reopened
+ * or relaunched transcript windows against real heights.
  *
  * Token sovereignty: `.session-card-transcript .tug-list-view { ... }`
  * cascade-scoped overrides live in `session-card.css` per [D12]. The
@@ -110,6 +110,7 @@ import {
   TugListView,
   type TugListViewCellProps,
   type TugListViewCellRenderer,
+  type TugListViewDelegate,
   type TugListRenderedRange,
   type TugListRevealOutcome,
   type TugListViewHandle,
@@ -2635,7 +2636,7 @@ export const SessionTranscriptHost = forwardRef<
   // then mounts the whole batch and settles every cell's measured height
   // over the next few commits; running the pin / anchor-writer on each of
   // those forces a full-transcript layout repeatedly. `settlingAfterLoad`
-  // bridges from `loadActive` falling until the list raises `onFirstSettle`
+  // bridges from `loadActive` falling until the list raises `listViewDidSettleBatch`
   // (its ResizeObserver has delivered the batch's heights), so the freeze
   // spans the load *and* its settle. The union is handed to the list as
   // `batchLoading`.
@@ -2673,7 +2674,7 @@ export const SessionTranscriptHost = forwardRef<
   // BEFORE the list mounts and settles its heights — exactly the phase that
   // dominates the felt cost. `settleStartRef` is stamped at the reveal (the
   // commit where the list first mounts; see `listMounted` below) and read
-  // when the list raises `onFirstSettle`, surfacing the reveal→settled
+  // when the list raises `listViewDidSettleBatch`, surfacing the reveal→settled
   // duration in the dev panel so the post-reveal settle is measurable.
   const settleStartRef = useRef<number | null>(null);
   const handleFirstSettle = useCallback(() => {
@@ -2690,6 +2691,11 @@ export const SessionTranscriptHost = forwardRef<
       tugDevLogStore.info("perf", "transcript_settle", summary);
     }
   }, [codeSessionStore]);
+  // The list reports its batch settle through its delegate ([L04]).
+  const listDelegate = useMemo<TugListViewDelegate>(
+    () => ({ listViewDidSettleBatch: handleFirstSettle }),
+    [handleFirstSettle],
+  );
   const batchLoading = loadActive || settlingAfterLoad;
 
   // Lab-only A/B arm for the tile ledger (scrolling-memory-diet §G2): the
@@ -2989,13 +2995,13 @@ export const SessionTranscriptHost = forwardRef<
 
   // Stamp the reveal moment for the settle timer the first time the list
   // mounts — the next paint shows the transcript, and the heights settle
-  // from here until `onFirstSettle`. Ref-in-render lazy capture (idempotent).
+  // from here until `listViewDidSettleBatch`. Ref-in-render lazy capture (idempotent).
   if (listMounted && settleStartRef.current === null) {
     settleStartRef.current = Date.now();
   }
 
   // The reveal's horizon ([L33]). `RestoreGate` holds this card from
-  // the list's first mount until `onFirstSettle` reports the reveal over,
+  // the list's first mount until `listViewDidSettleBatch` reports the reveal over,
   // and a list that never measures must not hold an app-wide gate: past
   // the bound the host reports the reveal settled anyway. One-shot, armed
   // at the mount, cleared by unmount; the notify is idempotent so firing
@@ -3012,7 +3018,7 @@ export const SessionTranscriptHost = forwardRef<
   // Reveal edge: arm `settlingAfterLoad` so `batchLoading` (the scroll-battery
   // freeze AND the card-save gate) spans the post-reveal settle even when the
   // cold-restore `loadActive` signal never engaged (its falling edge is the
-  // other arm, for load-previous). Cleared on `onFirstSettle`.
+  // other arm, for load-previous). Cleared on `listViewDidSettleBatch`.
   const prevListMountedRef = useRef(listMounted);
   useLayoutEffect(() => {
     if (listMounted && !prevListMountedRef.current) setSettlingAfterLoad(true);
@@ -3679,8 +3685,7 @@ export const SessionTranscriptHost = forwardRef<
               ref={listViewRef}
               dataSource={dataSource}
               cellRenderers={cellRenderers}
-              scrollKey="session-card-transcript"
-              heightLedgerKey="session-card-transcript-heights"
+              componentStatePreservationKey="session-card-transcript"
               followBottom
               onRenderedRangeChange={handleFindRenderedRangeChange}
               // Z0 ([D97]) is the list's permanent leading row — it scrolls
@@ -3697,14 +3702,14 @@ export const SessionTranscriptHost = forwardRef<
               // The live edge: an un-indexed element after the last row,
               // inside the scroller, so it rides the bottom of the
               // conversation rather than floating over it.
-              trailingContent={liveEdgeContent ?? undefined}
+              trailing={liveEdgeContent ?? undefined}
               // Freeze the per-commit scroll battery across the restore
               // replay, each load-previous bracket, and the post-reveal
-              // height settle ([L04] via `onFirstSettle`) — the heavy
+              // height settle ([L04] via `listViewDidSettleBatch`) — the heavy
               // forced-layout reads stand down while loading, then place
               // the bottom + serialize the anchor once on the settled edge.
               batchLoading={batchLoading}
-              onFirstSettle={handleFirstSettle}
+              delegate={listDelegate}
               onFollowBottomChange={handleFollowBottomChange}
               // Inline render: every row is mounted at its real,
               // measured height — no windowing, no spacers, no cheap

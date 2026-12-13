@@ -60,7 +60,7 @@ export interface ComputeWindowInput {
   overscanCount: number;
   /**
    * Per-index height in CSS pixels. Step 3 calls this with a fixed
-   * value derived from `delegate.estimatedHeightForKind`; Step 4
+   * value derived from `delegate.listViewEstimatedHeightForKind`; Step 4
    * substitutes a `HeightIndex`-backed accessor that returns measured
    * heights when known and estimates otherwise.
    */

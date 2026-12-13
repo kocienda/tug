@@ -308,7 +308,7 @@ export function AiConfigEditor({
 
   const dataSource = useMemo(() => new StaticListDataSource(shown, MODEL_LIST_SPEC), [shown]);
   const delegate = useMemo<TugListViewDelegate>(
-    () => ({ onSelect: (index) => selectModel(shown[index].value) }),
+    () => ({ listViewDidSelect: (index) => selectModel(shown[index].value) }),
     [shown, selectModel],
   );
   const currentModelIndex = shown.findIndex(
@@ -386,12 +386,12 @@ export function AiConfigEditor({
             >
               <ModelListContext.Provider value={value.modelSelector}>
                 <TugListView<ModelListDataSource>
-                  scrollKey="ai-config-models"
+                  componentStatePreservationKey="ai-config-models"
                   sizing="content"
                   dataSource={dataSource}
                   delegate={delegate}
                   cellRenderers={MODEL_CELL_RENDERERS}
-                  rowLayout="flush"
+                  rowVariant="flush"
                   frame="muted"
                   inset="none"
                   inline

@@ -66,7 +66,7 @@ const pillStackStyle: React.CSSProperties = {
 /**
  * Framed panel for `flush` rows. A `flush` row is transparent and
  * draws no divider of its own — in production a `TugListView` with
- * `rowLayout="flush"` draws the 1px dividers between rows. The demo
+ * `rowVariant="flush"` draws the 1px dividers between rows. The demo
  * panel just supplies the frame so the edge-to-edge rows read as a
  * group.
  */
@@ -177,7 +177,7 @@ function SeparatorDemoList({
         <TugListView<SeparatorDemoDataSource>
           dataSource={dataSource}
           cellRenderers={SEPARATOR_CELL_RENDERERS}
-          rowLayout="flush"
+          rowVariant="flush"
           rowSeparator={rowSeparator}
         />
       </div>

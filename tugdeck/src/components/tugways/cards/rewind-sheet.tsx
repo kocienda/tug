@@ -175,7 +175,7 @@ export function useRewindSheet({
 
 /**
  * Read-only context the message cells consume: where the line sits and what
- * it says. `onSelect` lives on the delegate (in body scope); the context only
+ * it says. `listViewDidSelect` lives on the delegate (in body scope); the context only
  * carries render inputs, keeping cells presentational ([L11]).
  */
 interface RewindCellContextValue {
@@ -390,7 +390,7 @@ function RewindSheetBody({
     () => ({
       // Selecting a row IS placing the line below it. Frozen once the rewind
       // is applying: the cut it is running is the one that was pressed.
-      onSelect: (index) => {
+      listViewDidSelect: (index) => {
         if (applying) return;
         if (index < 0 || index >= rows.length) return;
         setRewindPointIndex(index);
@@ -520,8 +520,8 @@ function RewindSheetBody({
                 dataSource={dataSource}
                 delegate={delegate}
                 cellRenderers={REWIND_CELL_RENDERERS}
-                scrollKey="rewind-turns"
-                rowLayout="flush"
+                componentStatePreservationKey="rewind-turns"
+                rowVariant="flush"
                 frame="muted"
                 inset="none"
                 maxHeight="34rem"

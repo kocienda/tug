@@ -341,7 +341,7 @@ export function GalleryListViewFilter(): React.ReactElement {
         <TugListView
           dataSource={filtered}
           cellRenderers={cellRenderers}
-          scrollKey="gallery-list-view-filter"
+          componentStatePreservationKey="gallery-list-view-filter"
         />
       </div>
     </div>

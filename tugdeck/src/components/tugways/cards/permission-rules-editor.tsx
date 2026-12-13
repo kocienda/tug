@@ -535,10 +535,10 @@ function RulePanel({
         >
           <TugListView<FilteredTugListViewDataSource>
             ref={listRef}
-            scrollKey="permission-rules"
+            componentStatePreservationKey="permission-rules"
             dataSource={filtered}
             cellRenderers={RULE_CELL_RENDERERS}
-            rowLayout="flush"
+            rowVariant="flush"
             focusGroup={focusGroup}
             focusOrder={listFocusOrder}
           />

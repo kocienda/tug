@@ -55,6 +55,7 @@
  * @covers tugdeck/src/lib/find-session.ts
  * @covers tugdeck/src/lib/find-trace.ts
  * @covers tugdeck/src/components/tugways/tug-list-view.tsx
+ * @covers tugdeck/src/components/tugways/tug-list-view/
  */
 
 import { describe, expect, test } from "bun:test";

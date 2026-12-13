@@ -21,6 +21,7 @@
  * machine-global jots.json is never touched.
  *
  * @covers tugdeck/src/components/tugways/tug-list-view.tsx
+ * @covers tugdeck/src/components/tugways/tug-list-view/
  * @covers tugdeck/src/components/jots/jots-card.tsx
  */
 

@@ -270,11 +270,11 @@ function AgentsSheetBody({
       done={{ testId: "agents-done", onPress: () => onClose() }}
     >
       <TugListView<AgentsDataSource>
-        scrollKey="agents-sheet"
+        componentStatePreservationKey="agents-sheet"
         sizing="content"
         dataSource={dataSource}
         cellRenderers={AGENTS_CELL_RENDERERS}
-        rowLayout="flush"
+        rowVariant="flush"
         inline
         interactive={false}
         className="agents-sheet-list"
