@@ -91,9 +91,11 @@ export interface DispatchCommandOptions {
    * popup or context menu's owner, which need not hold first responder. A
    * chain-routed command (`first-responder`, `key-card`) walks from this
    * responder instead of from the routing's own start, and a miss there is
-   * that surface's answer: it is not forwarded to the shell. `registry`,
-   * `target` and `native` commands ignore it, because their routing names no
-   * walk. Still the funnel: the command is looked up, observed and routed by
+   * that surface's answer: it is not forwarded to the shell. A `registry`
+   * command goes to a responder on the walk from here when one handles it —
+   * the surface that builds the handler's payload from what it opened over —
+   * and to its registry handler otherwise. `target` and `native` commands
+   * ignore it, because their routing names no walk. Still the funnel: the command is looked up, observed and routed by
    * its row like any other.
    */
   from?: string;
@@ -211,6 +213,30 @@ export function dispatchCommandForContinuation(
   ) {
     notifyCommandObservers(id, true);
     return DONE;
+  }
+
+  // A registry command sent from a named surface is that surface's first.
+  // A context menu's row carries only its own `value` (a per-model row's
+  // selector); the surface's responder is what knows what the menu opened
+  // over — the right-clicked command, file or sha — and builds the payload
+  // the registry handler needs, then re-dispatches with it, without a
+  // `from`. Going straight to the registry dropped that payload: Run in New
+  // Session, Open Diff, Open Commit and Open Help from an annotation menu
+  // all reached their handler with nothing to act on. Nothing on the
+  // surface takes it: the registry answers, as below.
+  if (from !== undefined && entry.routing === "registry") {
+    const action = commandAction(entry);
+    const manager = getResponderChainManager();
+    if (action !== null && manager !== null && manager.handlesFrom(from, action)) {
+      const result = manager.sendToTargetForContinuation(from, {
+        action,
+        value: resolveValue(entry, payload),
+        ...(options?.sender !== undefined ? { sender: options.sender } : {}),
+        phase: "discrete",
+      });
+      notifyCommandObservers(id, result.handled);
+      return result;
+    }
   }
 
   if (entry.routing === "registry") {

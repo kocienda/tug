@@ -1167,6 +1167,27 @@ export class ResponderChainManager {
   }
 
   /**
+   * Whether a dispatch walked upward from `startId` would reach a handler
+   * for `action` — the dispatch rule (the actions map only, never the
+   * advisory `canHandle`), asked without dispatching, so a miss sends no
+   * traffic to the dispatch observers. False when `startId` is not
+   * registered.
+   */
+  handlesFrom<Extra extends string = never>(
+    startId: string,
+    action: TugAction<Extra>,
+  ): boolean {
+    let currentId: string | null = startId;
+    while (currentId !== null) {
+      const node = this.nodes.get(currentId);
+      if (!node) return false;
+      if (lookupHandler(node, action) !== undefined) return true;
+      currentId = node.parentId;
+    }
+    return false;
+  }
+
+  /**
    * Walk upward from `startId` and return the first node that handles the
    * action by the validation-query rule (actions map, then the advisory
    * `canHandle`). Null when the walk falls off the root.

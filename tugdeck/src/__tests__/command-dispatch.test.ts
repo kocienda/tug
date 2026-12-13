@@ -167,6 +167,37 @@ describe("a door that names its surface", () => {
     expect(dispatchCommandForContinuation("next-theme", undefined, { from: "surface" }).handled).toBe(true);
     expect(seen).toEqual([{}]);
   });
+
+  test("a registry command the named surface handles is that surface's, which builds the handler's payload", () => {
+    // An annotation menu's Run in New Session row carries only its model; the
+    // surface's responder knows the right-clicked command and re-dispatches
+    // with it. Sent straight to the registry, the handler got no name and the
+    // new card never opened.
+    const seen: Array<Record<string, unknown>> = [];
+    registerAction(TUG_ACTIONS.RUN_COMMAND_IN_NEW_SESSION, (payload) => { seen.push(payload); });
+    chainWith({
+      id: "surface",
+      parentId: null,
+      actions: {
+        [TUG_ACTIONS.RUN_COMMAND_IN_NEW_SESSION]: (event) => () => {
+          dispatchCommandForContinuation(TUG_ACTIONS.RUN_COMMAND_IN_NEW_SESSION, {
+            name: "arc",
+            args: "x @briefs/x.md",
+            model: event.value,
+          });
+        },
+      },
+    });
+    const result = dispatchCommandForContinuation(
+      TUG_ACTIONS.RUN_COMMAND_IN_NEW_SESSION,
+      { value: "opus" },
+      { from: "surface" },
+    );
+    expect(result.handled).toBe(true);
+    expect(seen).toEqual([]);
+    result.continuation?.();
+    expect(seen).toEqual([{ name: "arc", args: "x @briefs/x.md", model: "opus" }]);
+  });
 });
 
 describe("key-card routing", () => {
