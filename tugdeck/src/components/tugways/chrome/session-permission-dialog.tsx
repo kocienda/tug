@@ -103,7 +103,7 @@ import { ShieldAlert } from "lucide-react";
 import { DiffBlock } from "@/components/tugways/body-kinds/diff-block";
 import { dispatchToolCallState } from "@/components/tugways/cards/session-assistant-renderer-dispatch";
 import { TugInlineDialog } from "@/components/tugways/tug-inline-dialog";
-import type { TugInlineDialogOption } from "@/components/tugways/tug-inline-dialog";
+import type { TugInlineDialogItem } from "@/components/tugways/tug-inline-dialog";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { TugRadioGroup, TugRadioItem } from "@/components/tugways/tug-radio-group";
 import { useFocusTrap } from "@/components/tugways/use-focus-trap";
@@ -363,10 +363,10 @@ export function permissionScopeOptionValue(label: string): string {
  */
 export function buildPermissionOptions(
   suggestions: ReadonlyArray<PermissionSuggestionAction>,
-): TugInlineDialogOption[] {
+): TugInlineDialogItem[] {
   const allowSuggestions = suggestions.filter((s) => s.behavior === "allow");
   if (allowSuggestions.length === 0) return [];
-  const out: TugInlineDialogOption[] = [
+  const out: TugInlineDialogItem[] = [
     {
       value: ALLOW_ONCE_OPTION_VALUE,
       label: ALLOW_ONCE_OPTION_LABEL,
@@ -493,7 +493,7 @@ function isPreservedPermissionState(
  */
 export function seedPermissionDialogSelectedOption(
   saved: unknown,
-  allowOptions: ReadonlyArray<TugInlineDialogOption>,
+  allowOptions: ReadonlyArray<TugInlineDialogItem>,
 ): string {
   const defaultValue = allowOptions[0]?.value ?? ALLOW_ONCE_OPTION_VALUE;
   if (!isPreservedPermissionState(saved)) return defaultValue;

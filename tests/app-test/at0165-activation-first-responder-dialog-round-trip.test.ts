@@ -95,6 +95,9 @@ describe.skipIf(!SHOULD_RUN)("AT0165: activation restores the first responder", 
         await app.body("A").nativeClickAtElement(TAB("B"));
         await settle();
         expect(await frOnA(false), "switching to B moves the first responder off A").toBe(false);
+        // B's body page draws its own tab strip, and in a loaded batch it can
+        // still be mounting when the pause ends; click A's tab once it is there.
+        await app.body("B").waitForCondition<boolean>(exists(TAB("A")), { timeoutMs: 6000 });
         await app.body("B").nativeClickAtElement(TAB("A"));
         await app.body("A").waitForCondition<boolean>(exists(DIALOG), { timeoutMs: 6000 });
         await settle();

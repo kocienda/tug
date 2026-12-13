@@ -3,7 +3,7 @@
  *
  * `TugInlineDialog` is a presentation primitive — its observable
  * behaviour is its prop-to-DOM mapping plus a small set of exported
- * helpers (`iconToneSlot`, `shouldRenderOptions`, the
+ * helpers (`iconToneSlot`, `shouldRenderItems`, the
  * `TUG_INLINE_DIALOG_ICON_TONES` enumeration). Per project policy
  * (pure-logic `bun:test` + real-app tests; no fake-DOM render tests),
  * the suite pins those helpers exhaustively. The visual layout +
@@ -16,7 +16,7 @@
  *    `--tugx-idialog-icon-{role}-color` slot.
  *  - `TUG_INLINE_DIALOG_ICON_TONES` lists exactly the five expected
  *    roles in declaration order.
- *  - `shouldRenderOptions` — `undefined` / `[]` → false; non-empty
+ *  - `shouldRenderItems` — `undefined` / `[]` → false; non-empty
  *    array → true.
  *  - `inlineDialogLayout` — `"header"` only when none of the three
  *    rows below the header render; `"full"` for every other
@@ -29,9 +29,9 @@ import {
   TUG_INLINE_DIALOG_ICON_TONES,
   iconToneSlot,
   inlineDialogLayout,
-  shouldRenderOptions,
+  shouldRenderItems,
   type TugInlineDialogIconTone,
-  type TugInlineDialogOption,
+  type TugInlineDialogItem,
 } from "./tug-inline-dialog";
 
 // ---------------------------------------------------------------------------
@@ -70,12 +70,12 @@ describe("TUG_INLINE_DIALOG_ICON_TONES", () => {
 });
 
 // ---------------------------------------------------------------------------
-// shouldRenderOptions — presence + non-empty
+// shouldRenderItems — presence + non-empty
 // ---------------------------------------------------------------------------
 
-describe("shouldRenderOptions", () => {
+describe("shouldRenderItems", () => {
   it("returns false when options is undefined (the no-radio path)", () => {
-    expect(shouldRenderOptions(undefined)).toBe(false);
+    expect(shouldRenderItems(undefined)).toBe(false);
   });
 
   it("returns false for an empty array (consumer wired the prop but had no choices)", () => {
@@ -83,14 +83,14 @@ describe("shouldRenderOptions", () => {
     // dynamic source (e.g. `permission_suggestions`) that resolved to
     // zero usable entries. The dialog should still render — just
     // without the options block.
-    expect(shouldRenderOptions([])).toBe(false);
+    expect(shouldRenderItems([])).toBe(false);
   });
 
   it("returns true for a non-empty array", () => {
-    const opts: ReadonlyArray<TugInlineDialogOption> = [
+    const items: ReadonlyArray<TugInlineDialogItem> = [
       { value: "a", label: "Allow once" },
     ];
-    expect(shouldRenderOptions(opts)).toBe(true);
+    expect(shouldRenderItems(items)).toBe(true);
   });
 });
 
@@ -104,7 +104,7 @@ describe("inlineDialogLayout", () => {
       inlineDialogLayout({
         hasDescription: false,
         hasChildren: false,
-        hasOptions: false,
+        hasItems: false,
       }),
     ).toBe("header");
   });
@@ -115,10 +115,10 @@ describe("inlineDialogLayout", () => {
     // one row is enough to earn it and the count never matters.
     for (const hasDescription of [false, true]) {
       for (const hasChildren of [false, true]) {
-        for (const hasOptions of [false, true]) {
-          if (!hasDescription && !hasChildren && !hasOptions) continue;
+        for (const hasItems of [false, true]) {
+          if (!hasDescription && !hasChildren && !hasItems) continue;
           expect(
-            inlineDialogLayout({ hasDescription, hasChildren, hasOptions }),
+            inlineDialogLayout({ hasDescription, hasChildren, hasItems }),
           ).toBe("full");
         }
       }

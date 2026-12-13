@@ -498,6 +498,39 @@ describe("V02 vocabulary winners", () => {
     expect(checkVocabularyWinners(`${TW}/tug-x.tsx`, won)).toEqual([]);
   });
 
+  test("an inline dialog's options and selectedOption fail under items and value", () => {
+    const source =
+      "export interface TugXProps {\n  options?: ReadonlyArray<TugXItem>;\n  selectedOption?: string;\n}";
+    expect(checkVocabularyWinners(`${TW}/tug-x.tsx`, source).map((v) => v.detail)).toEqual([
+      "a props interface declares `options` where the vocabulary says `items`",
+      "a props interface declares `selectedOption` where the vocabulary says `value`",
+    ]);
+    const notChoices = "export interface TugXProps {\n  options?: TugXOpenOptions;\n}";
+    expect(checkVocabularyWinners(`${TW}/tug-x.tsx`, notChoices)).toEqual([]);
+    const won = "export interface TugXProps {\n  items?: ReadonlyArray<TugXItem>;\n  value?: string;\n}";
+    expect(checkVocabularyWinners(`${TW}/tug-x.tsx`, won)).toEqual([]);
+  });
+
+  test("an item type's hint, key and Option name fail under description, id and Item", () => {
+    const source = [
+      "export interface TugXOption {\n  value: string;\n  label: string;\n}",
+      "export interface TugXMenuItem {\n  id: string;\n  /** hint: the old name */\n  hint?: string;\n}",
+      "export interface TugXStep {\n  key: string;\n  status: TugStepRowStatus;\n}",
+    ].join("\n");
+    expect(checkVocabularyWinners(`${TW}/tug-x.tsx`, source).map((v) => v.detail)).toEqual([
+      "an item type is named `TugXOption` where the vocabulary says `TugXItem`",
+      "`TugXMenuItem` declares `hint` where the vocabulary says `description`",
+      "`TugXStep` declares `key` where the vocabulary says `id`",
+    ]);
+    const won = [
+      "export interface TugXItem {\n  value: string;\n  label: string;\n}",
+      "export interface TugXMenuItem {\n  id: string;\n  description?: string;\n}",
+      "export interface TugXStep {\n  id: string;\n  meta: { key: string };\n}",
+    ].join("\n");
+    expect(checkVocabularyWinners(`${TW}/tug-x.tsx`, won)).toEqual([]);
+    expect(checkVocabularyWinners(`${TW}/cards/x.tsx`, source)).toEqual([]);
+  });
+
   test("a non-primitive and a JSDoc line pass", () => {
     expect(checkVocabularyWinners(`${TW}/cards/x.tsx`, "export interface XProps {\n  accessory?: string;\n}")).toEqual([]);
     const doc = "export interface TugXProps {\n  /**\n   * hint: the old name\n   */\n  description?: string;\n}";

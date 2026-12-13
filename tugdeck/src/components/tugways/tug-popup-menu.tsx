@@ -20,7 +20,7 @@
  * dispatch the same way.
  *
  * `TugMenuItemContent` is the one renderer of an item's content — its check,
- * icon, label, shortcut and hint — shared by this menu, the editor's context
+ * icon, label, shortcut and description — shared by this menu, the editor's context
  * menu and `TugContextMenu`; each keeps its own item element and handlers.
  *
  * Wraps @radix-ui/react-dropdown-menu directly (no shadcn intermediary).
@@ -168,7 +168,7 @@ export interface TugPopupMenuItem {
    * row takes no pointer, so a tooltip could never say it; the reason is
    * text on the row. Ignored on an enabled item.
    */
-  hint?: string;
+  description?: string;
 }
 
 /** A visual separator line between menu sections. */
@@ -355,7 +355,7 @@ export function TugMenuItemContent({
         </span>
       )}
       {disabled === true && description !== undefined && (
-        <span className="tug-menu-item-hint">{description}</span>
+        <span className="tug-menu-item-description">{description}</span>
       )}
     </>
   );
@@ -702,7 +702,7 @@ export const TugPopupMenu = React.forwardRef<HTMLDivElement, TugPopupMenuProps>(
             icon={item.icon}
             label={item.label}
             shortcut={item.shortcut}
-            description={item.hint}
+            description={item.description}
             disabled={item.disabled}
           />
         </DropdownMenuPrimitive.Item>

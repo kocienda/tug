@@ -30,7 +30,7 @@ import { cn } from "@/lib/utils";
 /** One row of the wizard's checklist. */
 export interface TugWizardStep {
   /** The row's identity, written to `data-step`. */
-  key: string;
+  id: string;
   status: TugStepRowStatus;
   label: string;
   /** The row's secondary line (TugStepRow's `detail`). */
@@ -70,9 +70,9 @@ export const TugWizard = React.forwardRef<TugModalPanelHandle, TugWizardProps>(
         <ol className={cn("tug-wizard-steps", stepsClassName)}>
           {steps.map((step) => (
             <TugStepRow
-              key={step.key}
+              key={step.id}
               className={cn("tug-wizard-step", step.className)}
-              stepKey={step.key}
+              stepKey={step.id}
               status={step.status}
               label={step.label}
               detail={step.description}

@@ -1052,7 +1052,7 @@ accent?: boolean
 - component: `TugInlineDialog`
 - ref: `HTMLDivElement`
 - data-slot: `tug-inline-dialog`
-- other slots: `tug-inline-dialog-actions`, `tug-inline-dialog-body`, `tug-inline-dialog-footer`, `tug-inline-dialog-leading-actions`, `tug-inline-dialog-options`, `tug-inline-dialog-row`
+- other slots: `tug-inline-dialog-actions`, `tug-inline-dialog-body`, `tug-inline-dialog-footer`, `tug-inline-dialog-items`, `tug-inline-dialog-leading-actions`, `tug-inline-dialog-row`
 
 ### TugInlineDialogProps extends `Omit<React.HTMLAttributes<HTMLDivElement>, "children" | "title">`
 
@@ -1066,10 +1066,10 @@ trailing?: React.ReactNode
 variant?: "bar" | "notice"
 footer?: React.ReactNode
 children?: React.ReactNode
-options?: ReadonlyArray<TugInlineDialogOption>
-selectedOption?: string
+items?: ReadonlyArray<TugInlineDialogItem>
+value?: string
 senderId?: string
-optionsAriaLabel?: string
+itemsAriaLabel?: string
 findableTitle?: boolean
 ```
 

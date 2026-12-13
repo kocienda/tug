@@ -84,7 +84,11 @@
  *    `selectedGlyph`, `position` for `placement`, `subject`/`meta`/`hint` for
  *    `description`, `accessory`/`controls`/`trailingContent`/`actions` for
  *    `trailing`, a boolean `commitOnEnter`, a literal `columns`, a label's or
- *    radio group's `emphasis`, and `title` as an icon button's tooltip.
+ *    radio group's `emphasis`, `title` as an icon button's tooltip, an
+ *    array `options` for `items` and `selectedOption` for `value`. An
+ *    exported item type (`Tug…Item`, `…Step`, `…Segment`) is read the same
+ *    way ({@link ITEM_VOCABULARY_WINNERS}): `hint` for `description`, `key`
+ *    for `id`, and a `Tug…Option` name for `Tug…Item`.
  *  - **V03 state-preservation key.** No `…Props` interface of a primitive
  *    names its saved-state key anything but `componentStatePreservationKey`
  *    ({@link STATE_KEY_SPELLINGS}).
@@ -498,8 +502,13 @@ function literalMembers(text: string): string[] | null {
  * with `exportedOnly`, of the exported ones.
  */
 function propsInterfaceBodies(source: string, exportedOnly = false): string[] {
-  const bodies: string[] = [];
   const re = exportedOnly ? /\bexport\s+interface\s+\w*Props\b[^{]*\{/g : /\binterface\s+\w*Props\b[^{]*\{/g;
+  return interfaceBodies(source, re);
+}
+
+/** The top-level bodies of every interface block `re` (global) opens. */
+function interfaceBodies(source: string, re: RegExp): string[] {
+  const bodies: string[] = [];
   for (const m of source.matchAll(re)) {
     let depth = 1;
     let i = (m.index ?? 0) + m[0].length;
@@ -585,7 +594,26 @@ export const VOCABULARY_WINNERS: VocabularyWinner[] = [
   { name: "leadingContent", winner: "leading" },
   { name: "leadingIcon", winner: "leading" },
   { name: "trailingIcon", winner: "trailing" },
+  // A list of things the user chooses or acts on is `items`, and the chosen
+  // item's identity is the control's `value`.
+  { name: "options", winner: "items", type: /ReadonlyArray|\[\]/ },
+  { name: "selectedOption", winner: "value" },
 ];
+
+/**
+ * A spelling the guide's Prop Vocabulary table removed from an item type —
+ * an exported `Tug…Item`, `Tug…Step` or `Tug…Segment` interface — and its
+ * winner. An item is identified by `value` when choosing it sets the
+ * control's `value`, and by `id` otherwise; never by `key`, which is also
+ * React's reserved prop.
+ */
+export const ITEM_VOCABULARY_WINNERS: VocabularyWinner[] = [
+  { name: "hint", winner: "description" },
+  { name: "key", winner: "id" },
+];
+
+/** Opens each exported item type, capturing its name. */
+const ITEM_INTERFACE = /\bexport\s+interface\s+(Tug\w*(?:Item|Step|Segment|Option))\b[^{]*\{/g;
 
 /** Every spelling of a saved-state key but the winner. */
 export const STATE_KEY_SPELLINGS = ["persistKey", "scrollKey", "heightLedgerKey"];
@@ -611,6 +639,19 @@ export function checkVocabularyWinners(file: string, source: string): Violation[
       if (w.file !== undefined && w.file !== file) continue;
       if (w.type !== undefined && !w.type.test(decl.type)) continue;
       found.add(`a props interface declares \`${w.name}\` where the vocabulary says \`${w.winner}\``);
+    }
+  }
+  for (const m of source.matchAll(ITEM_INTERFACE)) {
+    const name = m[1];
+    if (name.endsWith("Option")) {
+      found.add(`an item type is named \`${name}\` where the vocabulary says \`${name.replace(/Option$/, "Item")}\``);
+    }
+    const [body] = interfaceBodies(source.slice(m.index ?? 0), new RegExp(ITEM_INTERFACE.source, "g"));
+    for (const d of body.matchAll(/(?:^|\n)\s*(?:readonly\s+)?(\w+)\??\s*:/g)) {
+      const w = ITEM_VOCABULARY_WINNERS.find((x) => x.name === d[1]);
+      if (w !== undefined) {
+        found.add(`\`${name}\` declares \`${w.name}\` where the vocabulary says \`${w.winner}\``);
+      }
     }
   }
   return [...found].map((detail) => ({ rule: "V02", path: file, detail }));

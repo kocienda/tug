@@ -339,7 +339,7 @@ function wizardStep({
       </>
     ) : null;
   return {
-    key: stepKey,
+    id: stepKey,
     status,
     label,
     description: detail,

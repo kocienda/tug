@@ -44,7 +44,7 @@ body {
   --tugx-idialog-padding:      0.625rem 0.75rem 1.5rem;
   /* A header-only frame's padding. The full frame's asymmetric bottom
    * inset exists to separate the header row from the description, body,
-   * and options below it; with none of those present it reads as a
+   * and items below it; with none of those present it reads as a
    * frame that lost its balance. Same top and sides, bottom equal to
    * the top. */
   --tugx-idialog-padding-header: 0.625rem 0.75rem;
@@ -53,7 +53,7 @@ body {
   --tugx-idialog-radius:       var(--tug-radius-md);
   --tugx-idialog-text-color:   var(--tug7-element-global-text-normal-default-rest);
 
-  /* Vertical rhythm between header row, body, and options. */
+  /* Vertical rhythm between header row, body, and items. */
   --tugx-idialog-frame-gap:    0.875rem;
 
   /* Header row — fixed height; every element (icon, title,
@@ -110,9 +110,9 @@ body {
    * each side is preserved. */
   --tugx-idialog-content-nudge: 0.1875rem;
 
-  /* Options block (radio stack) — centered, fixed max width. */
-  --tugx-idialog-options-gap:       0.25rem;
-  --tugx-idialog-options-max-width: 435px;
+  /* Items block (radio stack) — centered, fixed max width. */
+  --tugx-idialog-items-gap:       0.25rem;
+  --tugx-idialog-items-max-width: 435px;
 }
 
 /* ---- Frame ---- */
@@ -132,7 +132,7 @@ body {
   box-sizing: border-box;
 }
 
-/* The header-only shape — no description, no body, no options. `data-layout`
+/* The header-only shape — no description, no body, no items. `data-layout`
  * is set by the component from the same three predicates that gate those
  * rows, so this rule and the markup cannot disagree about which shape it is. */
 [data-slot="tug-inline-dialog"][data-layout="header"] {
@@ -220,13 +220,13 @@ body {
 }
 
 /* Description — its own row below the header bar, before the body
- * slot and the options stack. Horizontally centered. Negative
+ * slot and the items stack. Horizontally centered. Negative
  * vertical margin tightens the gap to its neighbors relative to the
  * frame's `--tugx-idialog-frame-gap` default (the prompt reads as
  * tighter-paced supporting copy, not another section). */
 .tug-inline-dialog-description {
   width: 100%;
-  max-width: var(--tugx-idialog-options-max-width);
+  max-width: var(--tugx-idialog-items-max-width);
   margin: -0.2rem auto -0.7rem;
   text-align: center;
   font-size:   var(--tugx-idialog-description-size);
@@ -260,7 +260,7 @@ body {
 
 /* ---- Body slot ----
  *
- * Free-form region between the header row and the options block.
+ * Free-form region between the header row and the items block.
  * Receives the per-tool body (DiffBlock, JsonTreeBlock, dispatch
  * wrapper, question accordion). `min-width: 0` lets wide bodies
  * shrink/scroll inside the frame.
@@ -282,18 +282,18 @@ body {
   );
 }
 
-/* ---- Options block (radio TugDialogButton stack) ----
+/* ---- Items block (radio TugDialogButton stack) ----
  *
  * Centered, max 450 px wide regardless of frame width. Tighter
  * `TugDialogButton` rows than the primitive's defaults — these
- * overrides are scoped to descendants of the options container so
+ * overrides are scoped to descendants of the items container so
  * they don't leak into anything else mounted inside the dialog. */
-.tug-inline-dialog-options {
+.tug-inline-dialog-items {
   display: flex;
   flex-direction: column;
-  gap: var(--tugx-idialog-options-gap);
+  gap: var(--tugx-idialog-items-gap);
   width: 100%;
-  max-width: var(--tugx-idialog-options-max-width);
+  max-width: var(--tugx-idialog-items-max-width);
   margin: 0 auto;
 
   --tugx-dialog-button-padding-x:        0.625rem;

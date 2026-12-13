@@ -320,7 +320,7 @@ body {
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-overlay-rest */
 .tug-menu-item-shortcut,
-.tug-menu-item-hint {
+.tug-menu-item-description {
   margin-left: auto;
   font-size: var(--tug-font-size-xs);
   color: var(--tugx-menu-item-shortcut);

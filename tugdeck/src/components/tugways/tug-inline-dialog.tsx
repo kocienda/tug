@@ -31,12 +31,12 @@
  *     therefore own focus management — pass a `ref` through if you
  *     want focus-on-mount.
  *   - `children` — free-form body region rendered between the header
- *     row and the options block. The per-tool body (`DiffBlock`,
+ *     row and the items block. The per-tool body (`DiffBlock`,
  *     `JsonTreeBlock`, transcript-wrapper preview) goes here.
- *   - `options` + `selectedOption` + `senderId` — optional radio-group
+ *   - `items` + `value` + `senderId` — optional radio-group
  *     of `TugDialogButton`s. Centered, capped at 450 px wide regardless
  *     of frame width. Mandatory single-select. A pick dispatches
- *     `select-value` with the option's `value` and `senderId` to the
+ *     `select-value` with the item's `value` and `senderId` to the
  *     parent responder ([L11]).
  *
  * Layout:
@@ -45,7 +45,7 @@
  *   | [icon] [leading] [title]                  [trailing]      |  ← fixed-height header
  *   | description                                                |
  *   |        {children — inset under the title, equal margins}   |
- *   |               [options — 450 px centered]                  |
+ *   |                [items — 450 px centered]                   |
  *   +------------------------------------------------------------+
  *
  * Body content is inset by the icon column + its gap so it aligns under
@@ -57,7 +57,7 @@
  * between `leading` and `trailing`. When `leading` is
  * omitted (the PermissionDialog shape), the title grows from right
  * after the icon up to the `trailing` cluster. All header
- * elements are vertically centered. Description, body, and options
+ * elements are vertically centered. Description, body, and items
  * stack as their own rows below.
  *
  * Laws:
@@ -65,7 +65,7 @@
  *    not React state. The `iconTone` flips a CSS selector; the icon's
  *    `color` is owned by the rule, not by inline `style`. `data-layout`
  *    is the same shape: `"header"` when the dialog is a header row and
- *    nothing else — no description, no body, no options — and `"full"`
+ *    nothing else — no description, no body, no items — and `"full"`
  *    otherwise. The root padding rule reads it, so a header-only frame
  *    pads evenly instead of carrying the bottom inset that exists to
  *    separate the header from rows that are not there.
@@ -78,7 +78,7 @@
  *    slot family; composes no other component's tokens.
  *  - [L24] state zoning — no React state inside the primitive (it is
  *    a stateless presentation surface; consumers own the open/close
- *    lifecycle, the `selectedOption` value when options are used, and
+ *    lifecycle, the `value` when items are used, and
  *    focus management for whatever buttons they pass in `actions`).
  *
  * @module components/tugways/tug-inline-dialog
@@ -101,15 +101,15 @@ import { TUG_ACTIONS } from "./action-vocabulary";
 export type TugInlineDialogIconTone = Extract<TugTone, "default" | "caution" | "danger" | "success" | "info">;
 
 /**
- * Descriptor for a single option in the dialog's radio group. Options
+ * Descriptor for a single item in the dialog's radio group. Items
  * are mandatory-single-select: one is always chosen, and the only
  * path out of the choice is whatever button the consumer renders in
  * `actions`.
  */
-export interface TugInlineDialogOption {
-  /** Stable identifier; matched against {@link TugInlineDialogProps.selectedOption}. */
+export interface TugInlineDialogItem {
+  /** Stable identifier; matched against {@link TugInlineDialogProps.value}. */
   value: string;
-  /** Sentence-case label shown on the option's row (NOT uppercased). */
+  /** Sentence-case label shown on the item's row (NOT uppercased). */
   label: string;
   /**
    * Optional rich description rendered below the label, muted. ReactNode
@@ -191,7 +191,7 @@ export interface TugInlineDialogProps
   footer?: React.ReactNode;
   /**
    * Free-form body region inside the dialog between the header row
-   * and the options block. For an Edit confirm: a `DiffBlock`. For a
+   * and the items block. For an Edit confirm: a `DiffBlock`. For a
    * Bash request: nothing (the command sits in the description).
    * For a question wizard: the question accordion.
    *
@@ -202,29 +202,29 @@ export interface TugInlineDialogProps
   /**
    * Optional radio-group of choices. Rendered below the body, one row
    * per choice, centered and capped at 450 px wide. When set,
-   * consumers MUST also provide {@link selectedOption} and handle
+   * consumers MUST also provide {@link value} and handle
    * `select-value` from {@link senderId}; the group is
    * mandatory-single-select.
    */
-  options?: ReadonlyArray<TugInlineDialogOption>;
+  items?: ReadonlyArray<TugInlineDialogItem>;
   /**
-   * The currently selected option's `value`. Required when
-   * {@link options} is set; ignored otherwise. The primitive is fully
+   * The currently selected item's `value`. Required when
+   * {@link items} is set; ignored otherwise. The primitive is fully
    * controlled — it never tracks the selection internally.
    */
-  selectedOption?: string;
+  value?: string;
   /**
    * The `event.sender` of the `select-value` a pick dispatches, carrying
-   * the picked option's `value`. The responder that owns the selection
+   * the picked item's `value`. The responder that owns the selection
    * sets its state to that value; there is no toggle-off path — radio
-   * semantics mean exactly one option is always chosen.
+   * semantics mean exactly one item is always chosen.
    */
   senderId?: string;
   /**
    * Optional ARIA label for the radio-group container. Defaults to
    * the dialog's title when omitted.
    */
-  optionsAriaLabel?: string;
+  itemsAriaLabel?: string;
   /**
    * Mark the title a transcript Find container (`data-tugx-findable`), for a
    * dialog whose title is the row's own words rather than a fixed prompt —
@@ -253,13 +253,13 @@ export function iconToneSlot(role: TugInlineDialogIconTone): string {
 }
 
 /**
- * Whether the options block should render. False when the array is
+ * Whether the items block should render. False when the array is
  * absent or empty. Pure; exported for tests.
  */
-export function shouldRenderOptions(
-  options: ReadonlyArray<TugInlineDialogOption> | undefined,
+export function shouldRenderItems(
+  items: ReadonlyArray<TugInlineDialogItem> | undefined,
 ): boolean {
-  return options !== undefined && options.length > 0;
+  return items !== undefined && items.length > 0;
 }
 
 /**
@@ -276,9 +276,9 @@ export function shouldRenderOptions(
 export function inlineDialogLayout(rows: {
   hasDescription: boolean;
   hasChildren: boolean;
-  hasOptions: boolean;
+  hasItems: boolean;
 }): "header" | "full" {
-  return !rows.hasDescription && !rows.hasChildren && !rows.hasOptions
+  return !rows.hasDescription && !rows.hasChildren && !rows.hasItems
     ? "header"
     : "full";
 }
@@ -302,10 +302,10 @@ export const TugInlineDialog = React.forwardRef<HTMLDivElement, TugInlineDialogP
     variant = "bar",
     footer,
     children,
-    options,
-    selectedOption,
+    items,
+    value,
     senderId,
-    optionsAriaLabel,
+    itemsAriaLabel,
     findableTitle = false,
     className,
     ...rest
@@ -322,13 +322,13 @@ export const TugInlineDialog = React.forwardRef<HTMLDivElement, TugInlineDialogP
     footer !== undefined && footer !== null && footer !== false;
   const hasChildren =
     children !== undefined && children !== null && children !== false;
-  const renderOptions = shouldRenderOptions(options);
+  const renderItems = shouldRenderItems(items);
   // Derived from the same three predicates the rows below are gated on, so
   // the layout and the markup cannot disagree about which shape this is.
   const layout = inlineDialogLayout({
     hasDescription,
     hasChildren,
-    hasOptions: renderOptions,
+    hasItems: renderItems,
   });
 
   return (
@@ -382,24 +382,24 @@ export const TugInlineDialog = React.forwardRef<HTMLDivElement, TugInlineDialogP
           {children}
         </div>
       ) : null}
-      {renderOptions ? (
+      {renderItems ? (
         <div
-          className="tug-inline-dialog-options"
-          data-slot="tug-inline-dialog-options"
+          className="tug-inline-dialog-items"
+          data-slot="tug-inline-dialog-items"
           role="radiogroup"
-          aria-label={optionsAriaLabel ?? title}
+          aria-label={itemsAriaLabel ?? title}
         >
-          {options!.map((option) => (
+          {items!.map((item) => (
             <TugDialogButton
-              key={option.value}
-              label={option.label}
-              description={option.description}
-              role={option.role}
-              selected={selectedOption === option.value}
+              key={item.value}
+              label={item.label}
+              description={item.description}
+              role={item.role}
+              selected={value === item.value}
               selectedGlyph="radio"
-              aria-label={option["aria-label"]}
+              aria-label={item["aria-label"]}
               action={TUG_ACTIONS.SELECT_VALUE}
-              value={option.value}
+              value={item.value}
               senderId={senderId}
             />
           ))}

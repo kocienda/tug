@@ -412,7 +412,7 @@ export function GalleryTugDialogButton(): React.ReactElement {
           Composed inside TugInlineDialog
         </TugLabel>
         <div style={labelStyle}>
-          The dialog's <code>options</code> prop renders this primitive
+          The dialog's <code>items</code> prop renders this primitive
           as a mandatory single-select radio group. Clicking a row
           picks it; Allow commits the chosen scope. To reject every
           option, the user clicks Deny — the dialog is the off-ramp.
@@ -452,14 +452,14 @@ export function GalleryTugDialogButton(): React.ReactElement {
               </TugPushButton>
             </>
           }
-          options={RADIO_CHOICES.map((choice) => ({
+          items={RADIO_CHOICES.map((choice) => ({
             value: choice.id,
             label: choice.label,
             description: choice.description,
           }))}
-          selectedOption={composedScope}
+          value={composedScope}
           senderId={sender.composed}
-          optionsAriaLabel="Permission scope"
+          itemsAriaLabel="Permission scope"
         />
         <div style={resultStyle}>
           Result: <strong>{composedResult}</strong>

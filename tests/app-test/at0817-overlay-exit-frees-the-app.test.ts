@@ -109,9 +109,19 @@ const seenFor = (slot: string): string =>
 const FREED = `(document.body.style.pointerEvents !== "none" &&
   document.documentElement.getAttribute("data-overlay-claim-state") !== "all")`;
 
+/**
+ * Raise the wizard and wait until a press can reach it: its Done drawn, and
+ * the overlay's claim on the whole window stamped. The claim is read a frame
+ * after the page changes and stamped once the host has it, so a click sent the
+ * moment Done is in the DOM can land in that frame and fall through to the
+ * card beneath, leaving the wizard up.
+ */
 async function openSetup(app: App, overlay: BodyApp): Promise<void> {
   await app.evalJS<null>(`(window.__tug.dispatchControlAction("configure-tug", {}), null)`);
-  await overlay.waitForCondition<boolean>(present(SETUP_DONE), { timeoutMs: 8000 });
+  await overlay.waitForCondition<boolean>(
+    `${present(SETUP_DONE)} && document.documentElement.getAttribute("data-overlay-claim-state") === "all"`,
+    { timeoutMs: 8000 },
+  );
 }
 
 /** Done, guarded on its own words, then the wizard gone and the app freed. */

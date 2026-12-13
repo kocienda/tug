@@ -600,7 +600,7 @@ export function UpdateTug(): ReactElement {
   const notes = offeredNotes(state);
 
   const steps: TugWizardStep[] = model.map((row) => ({
-    key: row.key,
+    id: row.key,
     className: "update-tug-step",
     status: row.status,
     label: row.label,

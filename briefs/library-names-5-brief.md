@@ -20,7 +20,7 @@ Paths are under `tugdeck/src/components/tugways/`. Read from the census and the 
 | Kind | Props |
 |---|---|
 | Visible text | `confirmLabel`, `cancelLabel` (`TugAlert`, `TugConfirmPopover`), `removeLabel`, `openLabel`, `dismissLabel`, `copyLabel`, `grabberLabel`, `collapsedLabel`, `expandedLabel`, `slotLabel`, `tickLabel`, `topLabel` |
-| Accessible name | `optionsAriaLabel` (`TugInlineDialog`) |
+| Accessible name | `itemsAriaLabel` (`TugInlineDialog`, `optionsAriaLabel` until rename stage 3) |
 | Class | `anchorClassName`, `bodyClassName`, `chevronClassName`, `inputAreaClassName`, `inputClassName`, `labelClassName`, `middleClassName`, `overlayClassName`, `stepsClassName`, `toolbarClassName`, `trailingClassName`, `valueClassName` |
 | Test hook | `inputTestId`, `replacementTestId`, `openTestId`, `dismissTestId` |
 | Element id | `titleId`, `descriptionId`, `captionId`, `subcaptionId`, `identifierId` |

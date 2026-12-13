@@ -38,7 +38,7 @@ const OPTIONS: TugPopupMenuEntry[] = [
   },
   { type: "separator" },
   { id: "replay", label: "Replay (nothing to replay)", disabled: true },
-  { id: "discard", label: "Discard…", icon: <Trash2 size={12} />, hint: "Keeps the brief" },
+  { id: "discard", label: "Discard…", icon: <Trash2 size={12} />, description: "Keeps the brief" },
 ];
 
 const ROW: React.CSSProperties = { display: "flex", gap: "16px", alignItems: "center" };
