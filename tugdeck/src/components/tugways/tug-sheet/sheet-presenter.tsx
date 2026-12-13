@@ -356,6 +356,19 @@ export function useTugSheet(): {
     resolverRef.current = null;
   }, []);
 
+  // A host that goes away with a question still pending answers it as a
+  // cancel, as the popover does: `undefined`, the value every non-committing
+  // close yields. Without it the caller's `await showSheet(...)` waits
+  // forever on a sheet that no longer exists.
+  useLayoutEffect(
+    () => () => {
+      const resolve = resolverRef.current;
+      resolverRef.current = null;
+      resolve?.(undefined);
+    },
+    [],
+  );
+
   // While a hook-rendered sheet is mounted, observe the chain for a
   // cancelDialog dispatch carrying this hook's senderId. This catches
   // the Escape / Cmd+. path: the sheet's own handler fires first and

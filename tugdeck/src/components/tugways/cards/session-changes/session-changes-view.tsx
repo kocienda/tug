@@ -634,7 +634,9 @@ export function SessionChangesView({
   return shell(
     <div className="session-changes-view-body">
       {isCleanAllClear ? (
-        <TugStateLine className="session-changes-clean" role="status">
+        // Mono, as a `ChangesList` file row is: the clean line stands where
+        // one file's row would, at that row's height and in its face.
+        <TugStateLine className="session-changes-clean" role="status" mono>
           None
         </TugStateLine>
       ) : null}

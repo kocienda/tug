@@ -375,6 +375,17 @@ export type DeckTraceEvent = {
       source: SaveCallbackSource;
     }
   | {
+      /**
+       * A Text card hearing a moment that may recheck its file against the
+       * disk, and whether it did: the app coming forward rechecks only the
+       * active card.
+       */
+      kind: "text-card-activation";
+      cardId: string;
+      moment: "card-active" | "app-active";
+      rechecks: boolean;
+    }
+  | {
       kind: "selection-restore";
       cardId: string;
       via: SelectionRestoreVia;
@@ -1079,6 +1090,7 @@ export type DeckTraceEventInput =
   | Omit<Extract<DeckTraceEvent, { kind: "focusin" }>, StampedFields>
   | Omit<Extract<DeckTraceEvent, { kind: "focusout" }>, StampedFields>
   | Omit<Extract<DeckTraceEvent, { kind: "save-callback" }>, StampedFields>
+  | Omit<Extract<DeckTraceEvent, { kind: "text-card-activation" }>, StampedFields>
   | Omit<Extract<DeckTraceEvent, { kind: "selection-restore" }>, StampedFields>
   | Omit<Extract<DeckTraceEvent, { kind: "commit-tick" }>, StampedFields>
   | Omit<Extract<DeckTraceEvent, { kind: "engine-ready" }>, StampedFields>

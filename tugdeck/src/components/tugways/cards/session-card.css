@@ -1275,11 +1275,12 @@
   flex-direction: column;
   /* The list is the one thing in the sheet that gives under limited height:
      the host shrinks ahead of the header, the filter, the trash row and the
-     actions, which never do, down to a floor of three rows — a band, a New
-     session row and one session, each at the rows' two-line floor. Below that
-     the sheet stands past its frame rather than crush the list further. */
+     actions, which never do, down to a floor of three rows — a band at its
+     3.25rem floor, and a New session row and one session at the rows' 3.5rem
+     two-line floor. Below that the sheet stands past its frame rather than
+     crush the list further. */
   flex: 0 1 auto;
-  min-height: calc(3 * 3.5rem);
+  min-height: calc(3.25rem + 2 * 3.5rem);
 }
 
 /* A list of fewer rows than the floor holds — a filter that kept one match, or
@@ -1341,6 +1342,10 @@
    reads as one row of facts and the path hangs beneath it. */
 /* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
 .session-card-picker-sessions-list .session-card-picker-group.tug-list-row {
+  /* The band's own height floor: a step under the session rows' 3.5rem, so it
+     reads as a heading over them. A deliberate second value, not the two-line
+     floor drifted; the host's floor above counts it. */
+  --tugx-list-row-min-height: 3.25rem;
   background: var(--tug7-surface-global-primary-normal-default-rest);
 }
 

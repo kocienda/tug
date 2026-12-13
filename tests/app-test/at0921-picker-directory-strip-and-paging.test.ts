@@ -215,6 +215,11 @@ describe.skipIf(!SHOULD_RUN)("at0921 — the picker's directory strip and paged 
         expect(
           (await body.evalJS<string>(`document.querySelector(${q(EMPTY)}).textContent`)).trim(),
         ).toBe("No match in the sessions shown");
+        // The empty section reads as a quiet hint: italic.
+        expect(
+          await body.evalJS<string>(`getComputedStyle(document.querySelector(${q(EMPTY)})).fontStyle`),
+          "the picker's empty line is an italic hint",
+        ).toBe("italic");
         expect(await body.evalJS<boolean>(typeFilterScript("zyzzyva"))).toBe(true);
         await body.waitForCondition<boolean>(
           `JSON.stringify(${SESSION_IDS}) === ${q(JSON.stringify([ids[ON_FIRST_PAGE]]))}`,

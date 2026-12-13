@@ -20,7 +20,6 @@ import {
 } from "./completion-extension";
 import { useCompanionPopupBinding } from "../use-companion-popup-binding";
 import { useTransientDismissal } from "../use-environment";
-import { TUG_ACTIONS } from "../action-vocabulary";
 import type { TugTextEditorProps } from "./types";
 
 // ---------------------------------------------------------------------------
@@ -141,30 +140,24 @@ export function CompletionOverlay({
   });
 
   // The shared dismissal contract: the card deactivating, moving or folding,
-  // the app resigning, and a chain dispatch each cancel the completion
-  // session. A card move is the moment the deck has finished moving the card,
-  // which is what strands this portaled (`position: fixed`) popup at its old
-  // coordinates; the editor itself dispatches nothing on the chain while the
-  // user types, so every dispatch is unrelated traffic. `cancelCompletion`
-  // is a no-op with no session active, so the contract stands for the
-  // overlay's lifetime.
+  // the app resigning each cancel the completion session. A card move is the
+  // moment the deck has finished moving the card, which is what strands this
+  // portaled (`position: fixed`) popup at its old coordinates.
+  // `cancelCompletion` is a no-op with no session active, so the contract
+  // stands for the overlay's lifetime.
   //
-  // Escape is the one dispatch that is not unrelated: the key pipeline sends
-  // `cancel-dialog` for it before CM6 sees the key, and the completion
-  // keymap is what closes the session AND consumes the key. Cancelling on the
-  // dispatch would leave the keymap nothing to close, the key unconsumed,
-  // and AppKit beeping for a key nobody answered.
-  //
-  // Open Command Picker is the other: its handler seeds the `/` that opens
-  // the slash-command session, and the chain tells its observers after the
-  // handler has run, so cancelling on it would close the popup the same
-  // dispatch had just opened.
+  // Unlike the menus and popovers, the list does NOT close on chain traffic.
+  // The user is typing in the editor under it, and typing is dispatching: an
+  // editing chord (Ctrl-W, Option-B), Undo and Select All all reach the
+  // chain's observers. The list closed only on a pane gesture before the
+  // shared contract, and the contract named the four moments above and no
+  // others; whatever an edit does to the session is the completion state's
+  // own to decide. Escape stays the completion keymap's, which closes the
+  // session and consumes the key.
   useTransientDismissal({
     open: true,
     close: () => cancelCompletion(view),
-    ignoreDispatch: (event) =>
-      event.action === TUG_ACTIONS.CANCEL_DIALOG ||
-      event.action === TUG_ACTIONS.OPEN_COMMAND_PICKER,
+    dismissOnChainActivity: false,
   });
 
   useLayoutEffect(() => {

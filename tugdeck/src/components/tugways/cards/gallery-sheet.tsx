@@ -457,6 +457,87 @@ function SpatialSheetBody() {
   );
 }
 
+/**
+ * The host of a sheet that goes away while its question is pending. The
+ * sheet's body has one button, which removes this host without closing the
+ * sheet; the host's unmount answers the pending `showSheet` as a cancel.
+ */
+function VanishingSheetHost({
+  onAsked,
+  onSettled,
+  onRemove,
+}: {
+  onAsked: () => void;
+  onSettled: (result: string | undefined) => void;
+  onRemove: () => void;
+}) {
+  const { showSheet, renderSheet } = useTugSheet();
+  return (
+    <>
+      <TugPushButton
+        emphasis="outlined"
+        size="sm"
+        data-testid="gallery-sheet-vanishing-ask"
+        onClick={async () => {
+          onAsked();
+          const result = await showSheet({
+            title: "A host that goes away",
+            description: "Removing the host takes the sheet with it.",
+            content: () => (
+              <TugPushButton
+                emphasis="outlined"
+                size="sm"
+                data-testid="gallery-sheet-vanishing-remove"
+                onClick={onRemove}
+              >
+                Remove the host
+              </TugPushButton>
+            ),
+          });
+          onSettled(result);
+        }}
+      >
+        Ask, then remove the host
+      </TugPushButton>
+      {renderSheet()}
+    </>
+  );
+}
+
+/**
+ * A sheet's question always settles: when its host unmounts with the
+ * question pending, the awaiting caller hears a cancel rather than waiting
+ * forever.
+ */
+function VanishingSheetHostDemo() {
+  const [hostUp, setHostUp] = React.useState(true);
+  const [reading, setReading] = React.useState("Not asked");
+  return (
+    <div className="cg-section">
+      <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">A host that goes away</TugLabel>
+      <div style={labelStyle}>
+        A pending showSheet() settles as a cancel when its host unmounts.
+      </div>
+      <div style={labelStyle} data-testid="gallery-sheet-vanishing-result">
+        {reading}
+      </div>
+      {hostUp ? (
+        <VanishingSheetHost
+          onAsked={() => setReading("Waiting")}
+          onSettled={(result) =>
+            setReading(result === undefined ? "Settled: cancelled" : `Settled: ${result}`)
+          }
+          onRemove={() => setHostUp(false)}
+        />
+      ) : (
+        <TugPushButton emphasis="outlined" size="sm" onClick={() => setHostUp(true)}>
+          Restore the host
+        </TugPushButton>
+      )}
+    </div>
+  );
+}
+
 export function GallerySheet() {
   // Section 4: imperative ref
   const sheetRef = useRef<TugSheetHandle>(null);
@@ -533,6 +614,10 @@ export function GallerySheet() {
         </div>
         {renderSheet()}
       </div>
+
+      <TugSeparator />
+
+      <VanishingSheetHostDemo />
 
       <TugSeparator />
 

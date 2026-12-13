@@ -176,7 +176,8 @@ const RunningEmptyCell: TugListViewCellRenderer<AgentsDataSource> =
     dataSource,
   }: TugListViewCellProps<AgentsDataSource>): React.ReactElement {
     return (
-      <TugStateLine role="status">
+      // Start-aligned, flush under its section's header.
+      <TugStateLine role="status" align="start">
         {dataSource.itemAt(index).label}
       </TugStateLine>
     );

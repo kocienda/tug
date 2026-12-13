@@ -61,3 +61,32 @@ export function playMenuItemBlink(target: HTMLElement): Promise<void> {
     () => undefined,
   );
 }
+
+/** A guard a menu reads while its item blinks. */
+export interface MenuBlinkGuard {
+  current: boolean;
+}
+
+/**
+ * The order a menu item's activation runs in: after `blink` settles, run
+ * `dispatch` with the guard still raised (so the menu's own dispatch observer
+ * does not close it mid-animation), then lower the guard and `dismiss`. Both
+ * happen in a `finally`: a dispatch that throws must not leave the guard
+ * raised, or every later pick is refused and the menu never closes on a chain
+ * dispatch again. The error still reaches the returned promise.
+ */
+export function dispatchAfterBlink(
+  blink: Promise<void>,
+  guard: MenuBlinkGuard,
+  dispatch: () => void,
+  dismiss: () => void,
+): Promise<void> {
+  return blink.then(() => {
+    try {
+      dispatch();
+    } finally {
+      guard.current = false;
+      dismiss();
+    }
+  });
+}

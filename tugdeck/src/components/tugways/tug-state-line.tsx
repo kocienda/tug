@@ -14,6 +14,10 @@
  *   row, at that row's height; `fill` is centred in the space the content
  *   would have filled — a card, a sheet's body, a pane.
  *
+ * - `align` places the words: `center` (default) or `start`, flush with the
+ *   content edge, for a line that sits under a section's header.
+ * - `mono` sets the words in the code face, for a line that stands where a
+ *   row of paths would; `volume="whisper"` sets them in italic, a hint.
  * The words are the caller's. Every kind shares its layout's ink, so an error
  * line reads as the surface's quiet voice and its role carries the urgency.
  *
@@ -38,12 +42,24 @@ export type TugStateLineKind = "empty" | "busy" | "error";
 /** Where a {@link TugStateLine} stands. */
 export type TugStateLineLayout = "line" | "fill";
 
+/** Where a {@link TugStateLine} places its words. */
+export type TugStateLineAlign = "center" | "start";
+
+/** How loud a {@link TugStateLine}'s words are. */
+export type TugStateLineVolume = "normal" | "whisper";
+
 /** Props for {@link TugStateLine}. */
 export interface TugStateLineProps extends React.HTMLAttributes<HTMLElement> {
   /** What the line reports: `empty` (default), `busy` or `error`. */
   kind?: TugStateLineKind;
   /** `line` (default) is one row high; `fill` is centred in its space. */
   layout?: TugStateLineLayout;
+  /** `center` (default), or `start`, flush with the content edge. */
+  align?: TugStateLineAlign;
+  /** The words in the code face. */
+  mono?: boolean;
+  /** `normal` (default), or `whisper`: italic, a hint. */
+  volume?: TugStateLineVolume;
   /** The element: a `div` (default), or a `p` for a sentence in running text. */
   as?: "div" | "p";
   /** The words — `None`, `No matches`, `Loading…`, the failure. */
@@ -60,7 +76,17 @@ function roleForKind(kind: TugStateLineKind): string | undefined {
 /** A surface's empty, busy or error line. */
 export const TugStateLine = React.forwardRef<HTMLElement, TugStateLineProps>(
   function TugStateLine(
-    { kind = "empty", layout = "line", as = "div", className, children, ...rest },
+    {
+      kind = "empty",
+      layout = "line",
+      align = "center",
+      mono = false,
+      volume = "normal",
+      as = "div",
+      className,
+      children,
+      ...rest
+    },
     ref,
   ) {
     const Element = as;
@@ -73,6 +99,9 @@ export const TugStateLine = React.forwardRef<HTMLElement, TugStateLineProps>(
         role={roleForKind(kind)}
         className={cn("tug-state-line", className)}
         {...rest}
+        data-align={align}
+        data-mono={mono ? "true" : undefined}
+        data-volume={volume}
       >
         {kind === "busy" ? (
           <TugProgressIndicator variant="spinner" state="running" size={12} />

@@ -82,6 +82,8 @@ import { noteRecentDocument } from "@/lib/recent-documents";
 import { openPathInOS } from "@/lib/os-open";
 import { useTugSheet } from "@/components/tugways/tug-sheet";
 import { useAppEnvironment, useCardEnvironment } from "../use-environment";
+import { cardActiveOf } from "@/lib/card-environment";
+import { deckTrace } from "@/deck-trace";
 import { useFileSaveSheets } from "./text-card-save-sheets";
 import type { CompareSheetChoice } from "./text-card-save-sheets";
 import { buildTwoTextDiffPayload } from "@/lib/diff/two-text-diff";
@@ -1097,8 +1099,17 @@ export function TextCardContent({ cardId }: { cardId: string }) {
   // app coming forward (an external editor was the thing in front of it)
   // or this card becoming the active one. The delegates are read through a
   // ref, so these objects may be rebuilt every render.
+  //
+  // The app coming forward rechecks only the ACTIVE card, the one the user
+  // returns to. Every card's page hears the app's moments, and a background
+  // card with unsaved edits must not merge or raise a conflict unprompted;
+  // it rechecks when it next becomes active, through `cardDidActivate`. This
+  // is the window-focus listener's old reach: only the focused page heard
+  // `focus`. Activity is read at the moment, not from a render, so a card
+  // activated in the same task the app came forward is seen as active.
   useCardEnvironment({
     cardDidActivate: () => {
+      deckTrace.record({ kind: "text-card-activation", cardId, moment: "card-active", rechecks: true });
       void store.recheckOnActivation();
     },
     cardWillBeginDestruction: () => {
@@ -1107,7 +1118,9 @@ export function TextCardContent({ cardId }: { cardId: string }) {
   });
   useAppEnvironment({
     applicationDidBecomeActive: () => {
-      void store.recheckOnActivation();
+      const rechecks = cardLifecycle !== null && cardActiveOf(cardLifecycle, cardId);
+      deckTrace.record({ kind: "text-card-activation", cardId, moment: "app-active", rechecks });
+      if (rechecks) void store.recheckOnActivation();
     },
   });
 

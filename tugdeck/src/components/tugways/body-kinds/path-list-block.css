@@ -109,6 +109,13 @@ body {
   color: var(--tugx-block-tone-caution-color);
 }
 
+/* The list stands at its content inside the transcript, which scrolls it, so
+   it keeps no end scroll padding of its own. `inset="none"` leaves that to the
+   list; the compound selector outweighs the library's default. */
+.tugx-paths .tug-list-view.tugx-paths-list {
+  --tugx-list-view-scroll-padding-end: 0;
+}
+
 /* ---------- Row ---------- */
 
 /* The row IS `TugListRow` (`flush` / `compact` / `mono`) — the same row the

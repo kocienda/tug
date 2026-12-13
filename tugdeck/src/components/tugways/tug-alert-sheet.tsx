@@ -342,17 +342,29 @@ function AlertSheetChoiceForm({
  * captured when its content renders, is what an abort calls, so a taken-back
  * question closes its own sheet and resolves as a dismissal. The listener is
  * dropped once the sheet settles, whichever way.
+ *
+ * An abort can arrive after the sheet is asked for and before its content
+ * renders, when there is no `close` to call yet. The abort is not spent on
+ * nothing: the content's first render finds the signal aborted and closes the
+ * sheet then, one task later, so the close never runs inside a render.
  */
-function withdrawOnAbort(signal: AbortSignal | undefined): {
+export function withdrawOnAbort(signal: AbortSignal | undefined): {
   bind: (close: (result?: string) => void) => void;
   settle: <T>(shown: Promise<T>) => Promise<T>;
 } {
   let close: ((result?: string) => void) | null = null;
-  const onAbort = (): void => close?.();
+  let withdrawn = false;
+  const withdraw = (): void => {
+    if (withdrawn || close === null) return;
+    withdrawn = true;
+    close();
+  };
+  const onAbort = (): void => withdraw();
   signal?.addEventListener("abort", onAbort, { once: true });
   return {
     bind: (c) => {
       close = c;
+      if (signal?.aborted === true && !withdrawn) setTimeout(withdraw, 0);
     },
     settle: (shown) => shown.finally(() => signal?.removeEventListener("abort", onAbort)),
   };

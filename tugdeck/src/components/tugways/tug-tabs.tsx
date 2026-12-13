@@ -21,6 +21,13 @@
  * Tabs are `div role="tab"` elements that refuse focus; a disabled tab is
  * `aria-disabled="true"`, takes no press, and the cursor skips it.
  *
+ * Overflow: a horizontal strip too narrow for its tabs does what the pane's
+ * tab bar does, through the one hook they share, `useTabOverflow`. Inactive
+ * tabs with an icon first collapse to the icon alone, wearing their label as
+ * a tooltip; when that is not enough, tabs from the right leave the strip and
+ * a "+N" menu at its end reaches them, picking one dispatching the same
+ * `selectTab`. The selected tab always stays whole.
+ *
  * Laws: [L06] appearance via CSS and DOM attributes; [L11] controls emit
  * actions; [L16] pairings declared in the CSS; [L19] component authoring
  * guide.
@@ -32,7 +39,10 @@ import React, { useCallback, useLayoutEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
 import { iconNamed } from "@/components/tugways/tug-named-icon";
 import { TugTooltip } from "./tug-tooltip";
+import { TugPopupMenu, type TugPopupMenuItem } from "./tug-popup-menu";
+import { TugButton } from "./internal/tug-button";
 import { useTabSelection } from "./use-tab-selection";
+import { useTabOverflow } from "./use-tab-overflow";
 import { composeEventHandlers } from "./internal/compose-event-handlers";
 import type { FocusPolicy } from "./focus-manager";
 
@@ -113,6 +123,13 @@ export interface TugTabsProps extends Omit<React.ComponentPropsWithoutRef<"div">
 
 const valueOf = (el: Element | null): string => el?.getAttribute("data-tab-value") ?? "";
 
+/**
+ * A tab with no tooltip of its own raises its label as one only while it is
+ * collapsed to its icon, read from the live mark `useTabOverflow` writes. [L06]
+ */
+const suppressUnlessCollapsed = (trigger: Element): boolean =>
+  trigger.getAttribute("data-overflow") !== "collapsed";
+
 // ---- TugTabs ----
 
 export const TugTabs = React.forwardRef<HTMLDivElement, TugTabsProps>(function TugTabs(
@@ -132,12 +149,15 @@ export const TugTabs = React.forwardRef<HTMLDivElement, TugTabsProps>(function T
 ) {
   const rootRef = useRef<HTMLDivElement | null>(null);
 
-  // The tabs the cursor may land on: every enabled tab, in DOM order.
+  // The tabs the cursor may land on: every enabled tab still in the strip, in
+  // DOM order. A tab overflow hid is reached through the menu instead.
   const enabledTabs = useCallback((): HTMLElement[] => {
     const root = rootRef.current;
     if (!root) return [];
     return Array.from(root.querySelectorAll<HTMLElement>("[data-tab-value]")).filter(
-      (el) => el.getAttribute("aria-disabled") !== "true",
+      (el) =>
+        el.getAttribute("aria-disabled") !== "true" &&
+        el.getAttribute("data-overflow") !== "hidden",
     );
   }, []);
 
@@ -156,6 +176,23 @@ export const TugTabs = React.forwardRef<HTMLDivElement, TugTabsProps>(function T
   useLayoutEffect(() => {
     if (focusEngineActive) syncItems();
   }, [focusEngineActive, items.length, value, syncItems]);
+
+  // Overflow, on a horizontal strip only: the hook marks the tabs that
+  // collapse or leave [L06] and returns the values of the ones that left, for
+  // the menu [D02].
+  const horizontal = orientation === "horizontal";
+  const { overflowIds } = useTabOverflow(rootRef, {
+    ids: items.map((item) => item.value),
+    activeId: value,
+    idOf: valueOf,
+    remeasureKey: items.map((item) => `${item.value}:${item.label}`).join("|"),
+    enabled: horizontal,
+  });
+  const overflowItems: TugPopupMenuItem[] = overflowIds.flatMap((id) => {
+    const item = items.find((it) => it.value === id);
+    if (item === undefined) return [];
+    return [{ id: item.value, label: item.label, icon: item.icon, disabled: item.disabled }];
+  });
 
   const setRefs = useCallback(
     (el: HTMLDivElement | null) => {
@@ -203,14 +240,41 @@ export const TugTabs = React.forwardRef<HTMLDivElement, TugTabsProps>(function T
             <span className="tug-tabs-tab-label">{item.label}</span>
           </div>
         );
-        return item.tooltip !== undefined ? (
-          <TugTooltip key={item.value} content={item.tooltip}>
+        if (item.tooltip !== undefined) {
+          return (
+            <TugTooltip key={item.value} content={item.tooltip}>
+              {tab}
+            </TugTooltip>
+          );
+        }
+        return horizontal ? (
+          <TugTooltip key={item.value} content={item.label} suppressOpen={suppressUnlessCollapsed}>
             {tab}
           </TugTooltip>
         ) : (
           tab
         );
       })}
+
+      {/* The "+N" menu, drawn only while tabs have left the strip. [D02] */}
+      {horizontal && overflowItems.length > 0 && (
+        <TugPopupMenu
+          trigger={
+            <TugButton
+              emphasis="ghost"
+              role="option"
+              size="sm"
+              className="tug-tabs-overflow-btn"
+              aria-label={`${overflowItems.length} more tabs`}
+              data-slot="tug-tabs-overflow"
+            >
+              <span className="tug-tabs-overflow-badge">+{overflowItems.length}</span>
+            </TugButton>
+          }
+          items={overflowItems}
+          onSelect={selectFromPointer}
+        />
+      )}
     </div>
   );
 });

@@ -41,7 +41,11 @@ import { TugPressable, type TugPressableProps } from "./tug-pressable";
 /** Where the header draws its chevron. */
 export type TugFoldHeaderChevron = "leading" | "trailing" | "none";
 
-export interface TugFoldHeaderProps extends Omit<TugPressableProps, "look" | "onToggle"> {
+/**
+ * A fold header toggles its fold; it takes no chain `action`, because a base
+ * button given one takes its chain branch and never runs the toggle.
+ */
+export interface TugFoldHeaderProps extends Omit<TugPressableProps, "look" | "onToggle" | "action"> {
   /** The fold's state, when the owner holds it. */
   expanded?: boolean;
   /**

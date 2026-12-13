@@ -227,8 +227,11 @@ export type TugButtonMinWidth = "action" | "compact-action";
  *     the dispatched event never lands on the DOM as the native attribute
  *   - 'onClick': TugButton redefines it to accept an optional MouseEvent (for asChild compatibility)
  *   - 'children': TugButton redefines it as React.ReactNode (same type but explicit)
+ *   - 'aria-disabled': TugButton writes it itself, from the chain's answer and
+ *     `refused`, after the caller's props; a caller's would be dropped
+ *     silently, so the type does not take one. `refused` is the door.
  */
-export interface TugButtonProps extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'role' | 'onClick' | 'children' | 'value'> {
+export interface TugButtonProps extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'role' | 'onClick' | 'children' | 'value' | 'aria-disabled'> {
   /**
    * Button rendering subtype.
    * @selector .tug-button-icon-sm | .tug-button-icon-md | .tug-button-icon-lg
@@ -734,7 +737,9 @@ export const TugButton = React.forwardRef<HTMLButtonElement, TugButtonProps>(fun
         : [NOOP_SUBSCRIBE, NOOP_SNAPSHOT] as const,
     [chainActive, manager],
   );
-  useSyncExternalStore(subscribe, getSnapshot);
+  // The server snapshot is the same reading: off the page there is no
+  // chain to answer, and a static render then reads the button as written.
+  useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 
   // ---- Chain-action validation (computed from hook results) ----
 

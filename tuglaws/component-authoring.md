@@ -953,6 +953,21 @@ CSS, single-select lists use `selectedGlyph`, and read-only listings pass
 `interactive={false}`. That doc carries the consumer inventory, the
 selection-ownership matrix, and the list of sanctioned custom-cell exceptions.
 
+### Empty, busy and error lines — compose `TugStateLine`
+
+A surface that says it is empty, busy or failed says it with `TugStateLine`: `layout="line"` where a list's first row would stand, `layout="fill"` centred where the content would. A surface whose line was chosen on purpose says so with a prop, never with feature CSS on the line: `mono` for a line that stands in for a row of paths, `align="start"` for a line that sits flush under a section's header, `volume="whisper"` for an italic hint.
+
+When the hand-made empty and notice lines became `TugStateLine`, each one whose look moved was ruled on once. A value was restored where the deleted stylesheet said it was chosen, and the library's was kept where the old value was drift:
+
+| Surface | Old | Now | Ruling |
+|---|---|---|---|
+| Changes shade all-clear (`None`) | mono, `xs` | mono, `xs` | Restored (`mono`). The deleted rule said the text matches a `ChangesList` file row: mono, `xs`. Its height, one file row's, is the line layout's own. |
+| Session picker empty section | italic, 14px, 2.75rem tall | italic, 12px, one row tall | Italic restored (`volume="whisper"`): the deleted rule called it a quiet italic hint. The size and the taller floor kept the 14px line from looking cramped; at the line layout's size the row's own height does that. |
+| Agents sheet empty running section | left, under the header | left, under the header | Restored (`align="start"`). The deleted rule said it was indented to align under its header. Its 14px and 0.6 opacity are the library's 12px subtle ink. |
+| Usage sheet notices | 13px, 18px tall | 12px, one row tall | Kept. The old size was inherited from the sheet by a shared notice with no chosen value. |
+| Changes list per-file notice | left, 13px | centred, 12px | Kept. Nothing recorded the old values as chosen, and the line now reads as every other list's. |
+| Session history and changes empty views | 13px | 14px | Kept. The fill layout is the five centred copies' value; 13px was the one copy that differed. |
+
 ### Controlled feedback states (e.g. async confirmation)
 
 For UI feedback whose validity depends on an asynchronous outcome — Copy showing "Copied" only after the clipboard actually accepted the write, Save flashing "Saved" only after the server returned 2xx, Delete confirming only after the row is gone. The component exposes a controlled prop that the parent flips after the operation resolves. False-positive feedback is the bug this pattern exists to prevent: a button that flashes "Copied" on every click — even when permission was denied — silently lies about state, and the user trusts the lie.

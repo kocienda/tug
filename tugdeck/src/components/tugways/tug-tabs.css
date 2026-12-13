@@ -6,6 +6,9 @@
  *   --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-sunken-rest | content
  *   --tug7-element-global-text-normal-default-rest | --tug7-surface-selection-primary-normal-quiet-rest | content
  *   --tug7-element-global-text-normal-default-rest | --tug7-surface-tab-primary-normal-plain-hover | content
+ *   --tug7-element-global-text-normal-muted-rest | --tug7-surface-tab-primary-normal-plain-inactive | informational
+ *   --tug7-element-control-text-ghost-option-active | --tug7-surface-control-primary-ghost-option-active | control
+ *   --tug7-element-global-text-normal-inverse-rest | --tugx-tab-badge-bg | content
  * } */
 
 /**
@@ -19,6 +22,9 @@
  * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-sunken-rest   | content | vertical .tug-tabs-tab (color on the list band)            |
  * | --tug7-element-global-text-normal-default-rest | --tug7-surface-selection-primary-normal-quiet-rest | content | vertical .tug-tabs-tab[data-active="true"] (bg)            |
  * | --tug7-element-global-text-normal-default-rest | --tug7-surface-tab-primary-normal-plain-hover      | content | vertical .tug-tabs-tab:hover (background-color)            |
+ * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-tab-primary-normal-plain-inactive   | informational | .tug-tabs .tug-tabs-overflow-btn (color)             |
+ * | --tug7-element-control-text-ghost-option-active | --tug7-surface-control-primary-ghost-option-active | control | .tug-tabs .tug-tabs-overflow-btn[data-state="open"]     |
+ * | --tug7-element-global-text-normal-inverse-rest | --tugx-tab-badge-bg                                | content | .tug-tabs-overflow-badge (color)                           |
  */
 
 /* ----------------------------------------------------------------------------
@@ -44,6 +50,8 @@ body {
      selected tab reads in the theme's accent rather than the action blue. One
      hop to the base accent fill ([L17]). */
   --tugx-tab-underline-active: var(--tug7-element-global-fill-normal-accent-rest);
+  /* The "+N" badge on a strip's overflow menu trigger. */
+  --tugx-tab-badge-bg: var(--tug7-element-global-fill-normal-accent-rest);
 }
 
 /* ============================================================================
@@ -123,6 +131,63 @@ body {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ----------------------------------------------------------------------------
+   Overflow — what a horizontal strip does when its tabs do not fit
+   ----------------------------------------------------------------------------
+   `useTabOverflow` marks each tab imperatively [D02]: `collapsed` keeps the
+   icon alone, so the label leaves the flex layout (display: none, so the gap
+   contributes nothing and the tab is ICON_ONLY_TAB_WIDTH wide, see
+   tab-overflow.ts [D01]); `hidden` takes the tab out of the strip and into the
+   "+N" menu. */
+.tug-tabs-tab[data-overflow="collapsed"] .tug-tabs-tab-label {
+  display: none;
+}
+
+.tug-tabs-tab[data-overflow="hidden"] {
+  display: none;
+}
+
+/* The "+N" menu trigger: a ghost-option TugButton given to TugPopupMenu as its
+   trigger, with no chevron [D07]. The compound selector (0,2,0) overrides the
+   button's own (0,1,0); the radius takes `!important` because the button
+   writes it inline. Its width is measured; before it draws, the hook assumes
+   OVERFLOW_BUTTON_WIDTH. */
+/* @tug-renders-on: --tug7-surface-tab-primary-normal-plain-inactive */
+.tug-tabs .tug-tabs-overflow-btn {
+  height: 100%;
+  padding: 0 var(--tug-space-sm);
+  flex-shrink: 0;
+  border: none;
+  border-radius: 0 !important;
+  background-color: transparent;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+  font-size: var(--tug-font-size-sm);
+  cursor: default;
+}
+
+/* Open: the ghost-option active tokens show through while the menu is up. */
+.tug-tabs .tug-tabs-overflow-btn[data-state="open"] {
+  background-color: var(--tug7-surface-control-primary-ghost-option-active);
+  color: var(--tug7-element-control-text-ghost-option-active);
+}
+
+/* The count of tabs the menu holds ("+3"). */
+.tug-tabs-overflow-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: var(--tug-icon-size-md);
+  padding: 0 var(--tug-space-xs);
+  border-radius: var(--tug-radius-lg);
+  background-color: var(--tugx-tab-badge-bg);
+  color: var(--tug7-element-global-text-normal-inverse-rest);
+  font-size: var(--tug-font-size-2xs);
+  font-weight: var(--tug-font-weight-semibold);
+  line-height: 1;
   white-space: nowrap;
 }
 

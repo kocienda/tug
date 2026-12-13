@@ -31,11 +31,9 @@ import React, {
   useCallback,
   useLayoutEffect,
   useRef,
-  useState,
 } from "react";
 import { useSyncExternalStore } from "@/lib/gesture-scope";
 import { cn } from "@/lib/utils";
-import { layoutRectOf } from "@/lib/page-zoom-store";
 import { cardTitleStore } from "@/lib/card-title-store";
 import { cardTitleTextFor } from "@/lib/pane-title";
 import type { CardState } from "@/layout-tree";
@@ -47,15 +45,10 @@ import { TugTooltip } from "@/components/tugways/tug-tooltip";
 import { renderTabIcon } from "@/components/tugways/tug-tabs";
 import { useControlDispatch } from "@/components/tugways/use-control-dispatch";
 import { useTabSelection } from "@/components/tugways/use-tab-selection";
+import { useTabOverflow, type TabOverflowStage } from "@/components/tugways/use-tab-overflow";
 import type { FocusPolicy } from "@/components/tugways/focus-manager";
 import { cardDragCoordinator, exceedsDragThreshold } from "@/card-drag-coordinator";
 import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
-import {
-  computeOverflow,
-  ICON_ONLY_TAB_WIDTH,
-  OVERFLOW_BUTTON_WIDTH,
-  type TabMeasurement,
-} from "@/tab-overflow";
 
 // ---- Types ----
 
@@ -91,7 +84,7 @@ export interface PaneTabBarProps extends Omit<React.ComponentPropsWithoutRef<"di
    * Intended for demo/diagnostic use (e.g., the gallery PaneTabBar demo
    * status line). Not required for production tab bar usage.
    */
-  onOverflowChange?: (stage: "none" | "collapsed" | "overflow", overflowCount: number) => void;
+  onOverflowChange?: (stage: TabOverflowStage, overflowCount: number) => void;
   /**
    * Whether the trailing `[+]` add-tab button is shown. Defaults to
    * `true` (the card-stack tab bar lets users open new cards). Set to
@@ -120,260 +113,6 @@ export interface PaneTabBarProps extends Omit<React.ComponentPropsWithoutRef<"di
    * `skip` is reachable only in accessibility mode.
    */
   focusPolicy?: FocusPolicy;
-}
-
-// ---- useTabOverflow hook ----
-
-/**
- * useTabOverflow -- ResizeObserver-driven tab overflow management.
- *
- * Attaches a ResizeObserver to the tab bar container. On each observation:
- * 1. Guards against mutations during an active drag gesture.
- * 2. Measures tab widths via getBoundingClientRect (appearance-zone reads).
- * 3. Calls computeOverflow() to partition tabs into visible/collapsed/overflow.
- * 4. Applies per-tab data-overflow attributes imperatively via requestAnimationFrame
- *    (appearance-zone writes, no React state) [D02].
- * 5. Updates overflowTabs React state only when the set of overflow IDs
- *    changes (structural-zone change: controls overflow button rendering) [D02].
- *
- * The dependency array for the useLayoutEffect covers:
- * - `tabs.length`: tab add/remove triggers re-measurement.
- * - `activeTabId`: active tab change triggers re-measurement.
- * - `titleKey`: serialised tab titles so a title rename triggers re-measurement.
- *
- * The ResizeObserver handles container resize automatically (card resize,
- * window resize) via its observation of the bar element.
- *
- * ResizeObserver loop is mitigated by requestAnimationFrame write deferral. [L06]
- * Measurement timing is mitigated by useLayoutEffect. [L03]
- *
- * @param barRef    Ref to the tab bar container div.
- * @param cards     Ordered array of cards in the enclosing stack.
- * @param activeCardId ID of the currently active card.
- * @param onOverflowChange Optional callback invoked when overflow stage or count changes.
- * @returns {{ overflowTabs: CardState[] }} Cards currently in the overflow dropdown.
- */
-function useTabOverflow(
-  barRef: React.RefObject<HTMLDivElement | null>,
-  cards: readonly CardState[],
-  activeCardId: string,
-  onOverflowChange?: (stage: "none" | "collapsed" | "overflow", overflowCount: number) => void,
-): { overflowTabs: CardState[] } {
-  // overflowTabs is structural-zone state: it controls whether the overflow
-  // dropdown button is rendered and what items it contains. [D02]
-  const [overflowTabs, setOverflowTabs] = useState<CardState[]>([]);
-
-  // Stable reference to the last overflow tab IDs string, used to avoid
-  // unnecessary React state updates when the set hasn't changed.
-  const lastOverflowIdsRef = useRef<string>("");
-
-  // Stable reference to the last overflow stage, tracked independently so
-  // onOverflowChange fires on stage transitions even when overflowIds stays
-  // empty (e.g. "none" → "collapsed": both have overflowIds = []).
-  const lastStageRef = useRef<"none" | "collapsed" | "overflow">("none");
-
-  // Stable ref for the onOverflowChange callback so the RAF closure always
-  // calls the latest version without needing it in the dependency array.
-  const onOverflowChangeRef = useRef(onOverflowChange);
-  onOverflowChangeRef.current = onOverflowChange;
-
-  // Stable reference to the pending RAF id, for cancellation on cleanup.
-  const rafIdRef = useRef<number | null>(null);
-
-  // Serialised title key for dependency tracking -- triggers re-measurement
-  // when any tab title changes. A tab draws its label from `cardTitleStore`
-  // whenever the card publishes one (the static `card.title` is just "File" or
-  // "Session"), so fold the per-card override in and subscribe to it —
-  // otherwise binding a file (label "File" → "foo.py") would widen the tabs
-  // without recomputing overflow, leaving them clipped until an unrelated
-  // resize.
-  //
-  // The key covers the two inputs that MOVE under a standing tab: the card's
-  // registry title (folded in below) and its override. `cardTitleTextFor` has
-  // a third rung behind those — what the durable record says a card that is
-  // not standing holds — and this key deliberately does not track it. A tab
-  // only ever draws a card its own pane is holding up, so that rung is
-  // reached here only for a background tab whose content has come down, and
-  // its answer is fixed for as long as that is true: the bag and the bindings
-  // ledger are written when a card is parked, not while it sits in a strip
-  // somebody is looking at. There is no width change for this key to miss.
-  const overrideKey = useSyncExternalStore(cardTitleStore.subscribe, () =>
-    cards.map((c) => cardTitleStore.get(c.id) ?? "").join("|"),
-  );
-  const titleKey = `${cards.map((c) => c.title).join("|")}|${overrideKey}`;
-
-  useLayoutEffect(() => {
-    const bar = barRef.current;
-    if (!bar) return;
-
-    /**
-     * Core measurement and DOM attribute application logic.
-     * Called from the ResizeObserver callback (and immediately on first mount).
-     *
-     * Reads are synchronous; DOM attribute writes are deferred to RAF
-     * to avoid ResizeObserver loop warnings.
-     */
-    function runOverflow() {
-      const barEl = barRef.current;
-      if (!barEl) return;
-
-      // Skip recalculation during an active drag gesture.
-      if (cardDragCoordinator.isDragging) return;
-
-      // --- Measurements (synchronous reads) ---
-
-      // Layout px, to meet the layout constants (28, the overflow and icon
-      // widths) under a zoom. Rects divided rather than `offsetWidth`, which
-      // rounds and would move the 100 % overflow decision.
-      const containerWidth = layoutRectOf(barEl).width;
-
-      // Measure the [+] add button width.
-      const addBtn = barEl.querySelector<HTMLElement>(".tug-tab-add");
-      const addButtonWidth = addBtn ? layoutRectOf(addBtn).width : 28;
-
-      // Measure the overflow button width (if already rendered), or use
-      // the bootstrap constant for the first computation introducing overflow.
-      const overflowBtn = barEl.querySelector<HTMLElement>(".tug-tab-overflow-btn");
-      const overflowButtonWidth = overflowBtn
-        ? layoutRectOf(overflowBtn).width
-        : OVERFLOW_BUTTON_WIDTH;
-
-      // Build TabMeasurement array from current DOM state.
-      // Temporarily clear any data-overflow attributes so all tabs are
-      // rendered at their natural (full) widths for accurate measurement.
-      // We re-apply after computeOverflow runs.
-      const tabEls = barEl.querySelectorAll<HTMLElement>(".tug-tab");
-      const savedOverflow: Array<string | null> = [];
-
-      tabEls.forEach((el) => {
-        savedOverflow.push(el.getAttribute("data-overflow"));
-        el.removeAttribute("data-overflow");
-      });
-
-      // Read full widths now that overflow attributes are cleared.
-      const measurements: TabMeasurement[] = [];
-      tabEls.forEach((el) => {
-        const tabKey = el.getAttribute("data-testid")?.replace("tug-tab-", "") ?? "";
-        const fullWidth = layoutRectOf(el).width;
-        const hasIcon = el.querySelector(".tug-tab-icon") !== null;
-        measurements.push({
-          id: tabKey,
-          fullWidth,
-          iconOnlyWidth: hasIcon ? ICON_ONLY_TAB_WIDTH : fullWidth,
-          hasIcon,
-        });
-      });
-
-      // Restore saved overflow attributes before DOM writes.
-      tabEls.forEach((el, i) => {
-        const saved = savedOverflow[i];
-        if (saved !== null) {
-          el.setAttribute("data-overflow", saved);
-        }
-      });
-
-      // --- Computation (pure, no DOM) ---
-
-      const result = computeOverflow(
-        measurements,
-        containerWidth,
-        activeCardId,
-        overflowButtonWidth,
-        addButtonWidth,
-      );
-
-      // --- DOM writes deferred to RAF ---
-
-      if (rafIdRef.current !== null) {
-        cancelAnimationFrame(rafIdRef.current);
-      }
-
-      rafIdRef.current = requestAnimationFrame(() => {
-        rafIdRef.current = null;
-
-        const barEl2 = barRef.current;
-        if (!barEl2) return;
-
-        // Apply data-overflow attribute to each tab element (appearance-zone).
-        const tabEls2 = barEl2.querySelectorAll<HTMLElement>(".tug-tab");
-        tabEls2.forEach((el) => {
-          const tabKey = el.getAttribute("data-testid")?.replace("tug-tab-", "") ?? "";
-          if (result.overflowIds.includes(tabKey)) {
-            el.setAttribute("data-overflow", "hidden");
-          } else if (result.collapsedIds.includes(tabKey)) {
-            el.setAttribute("data-overflow", "collapsed");
-          } else {
-            el.removeAttribute("data-overflow");
-          }
-        });
-
-        // Apply data-overflow-active on the bar itself (appearance-zone).
-        if (result.stage !== "none") {
-          barEl2.setAttribute("data-overflow-active", "true");
-        } else {
-          barEl2.removeAttribute("data-overflow-active");
-        }
-
-        // --- Structural-zone and callback updates ---
-        //
-        // Snapshot previous values before any mutations so comparisons
-        // against "what changed" are accurate.
-        const prevOverflowIdsKey = lastOverflowIdsRef.current;
-        const prevStage = lastStageRef.current;
-
-        const newOverflowIdsKey = result.overflowIds.join(",");
-        const newOverflowCount = result.overflowIds.length;
-
-        // Update structural-zone state only when overflow tab IDs change.
-        // Joining IDs into a string gives cheap reference equality. [D02]
-        if (newOverflowIdsKey !== prevOverflowIdsKey) {
-          lastOverflowIdsRef.current = newOverflowIdsKey;
-
-          // Map overflow IDs back to CardState objects, preserving order.
-          const overflowCards = result.overflowIds
-            .map((id) => cards.find((c) => c.id === id))
-            .filter((c): c is CardState => c !== undefined);
-
-          setOverflowTabs(overflowCards);
-        }
-
-        // Notify optional observer whenever stage OR overflow count changes.
-        //
-        // This check is intentionally separate from the overflowIds gate
-        // above. The "none" → "collapsed" Stage 1 transition keeps
-        // overflowIds = [] in both states, so newOverflowIdsKey stays ""
-        // and the gate above never fires for it. Tracking stage in its own
-        // ref lets us detect that transition and call onOverflowChange. [D02]
-        const prevOverflowCount = prevOverflowIdsKey.split(",").filter(Boolean).length;
-        if (result.stage !== prevStage || newOverflowCount !== prevOverflowCount) {
-          lastStageRef.current = result.stage;
-          onOverflowChangeRef.current?.(result.stage, newOverflowCount);
-        }
-      });
-    }
-
-    // Attach ResizeObserver to the bar element. The observer fires after
-    // layout (post-paint), ensuring getBoundingClientRect is accurate.
-    // useLayoutEffect guarantees DOM is committed before attach. [L03]
-    const observer = new ResizeObserver(() => {
-      runOverflow();
-    });
-    observer.observe(bar);
-
-    // Run immediately for the initial measurement.
-    runOverflow();
-
-    return () => {
-      observer.disconnect();
-      if (rafIdRef.current !== null) {
-        cancelAnimationFrame(rafIdRef.current);
-        rafIdRef.current = null;
-      }
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- re-measures on the tab count, the active card and the titles
-  }, [cards.length, activeCardId, titleKey]);
-
-  return { overflowTabs };
 }
 
 // ---- TabView ----
@@ -692,9 +431,39 @@ export const PaneTabBar = React.forwardRef<HTMLDivElement, PaneTabBarProps>(func
     }
   };
 
-  // Overflow hook: attaches ResizeObserver, applies appearance-zone DOM
-  // attributes, returns structural-zone overflowTabs for dropdown rendering.
-  const { overflowTabs } = useTabOverflow(barRef, cards, activeCardId, onOverflowChange);
+  // Re-measure when a tab's label moves under it. A tab draws its label from
+  // `cardTitleStore` whenever the card publishes one (the static `card.title`
+  // is just "File" or "Session"), so the per-card override is folded in and
+  // subscribed to — otherwise binding a file (label "File" → "foo.py") would
+  // widen the tabs without recomputing overflow, leaving them clipped until
+  // an unrelated resize.
+  //
+  // The key covers the two inputs that MOVE under a standing tab: the card's
+  // registry title and its override. `cardTitleTextFor` has a third rung
+  // behind those — what the durable record says a card that is not standing
+  // holds — and this key deliberately does not track it. A tab only ever
+  // draws a card its own pane is holding up, so that rung is reached here
+  // only for a background tab whose content has come down, and its answer is
+  // fixed for as long as that is true. There is no width change to miss.
+  const overrideKey = useSyncExternalStore(cardTitleStore.subscribe, () =>
+    cards.map((c) => cardTitleStore.get(c.id) ?? "").join("|"),
+  );
+  const titleKey = `${cards.map((c) => c.title).join("|")}|${overrideKey}`;
+
+  // Overflow: the shared strip hook marks the tabs that collapse or leave the
+  // bar [L06] and returns the ids of the ones that left, for the menu [D02].
+  // Mid-drag the bar is not re-measured.
+  const { overflowIds } = useTabOverflow(barRef, {
+    ids: cards.map((c) => c.id),
+    activeId: activeCardId,
+    idOf: cardIdOf,
+    remeasureKey: titleKey,
+    isPaused: () => cardDragCoordinator.isDragging,
+    onOverflowChange,
+  });
+  const overflowTabs = overflowIds
+    .map((id) => cards.find((c) => c.id === id))
+    .filter((c): c is CardState => c !== undefined);
 
   // Keep the cursor's range current as tabs and the active view change.
   useLayoutEffect(() => {
@@ -857,11 +626,11 @@ export const PaneTabBar = React.forwardRef<HTMLDivElement, PaneTabBarProps>(func
               emphasis="ghost"
               role="option"
               size="sm"
-              className="tug-tab-overflow-btn"
+              className="tug-tab-overflow-btn tug-tabs-overflow-btn"
               aria-label={`${overflowTabs.length} more tabs`}
               data-testid="tug-tab-overflow-btn"
             >
-              <span className="tug-tab-overflow-badge">+{overflowTabs.length}</span>
+              <span className="tug-tab-overflow-badge tug-tabs-overflow-badge">+{overflowTabs.length}</span>
             </TugButton>
           }
           items={overflowDropdownItems}

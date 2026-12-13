@@ -102,6 +102,7 @@ export function useTugConfirm(popover?: TugConfirmPopoverPlacement): {
   confirmPopover: React.ReactElement | null;
 } {
   const showAlert = useOptionalTugAlert();
+  const hasPopover = popover !== undefined;
   // The hook's popover — the pending question and its anchor live inside it,
   // so a caller keeps no pending-and-anchor pair of its own.
   const popoverRef = React.useRef<TugConfirmPopoverHandle | null>(null);
@@ -140,6 +141,14 @@ export function useTugConfirm(popover?: TugConfirmPopoverPlacement): {
         return presentAlertSheet(where.sheet, { ...options, title: options.title ?? "" });
       }
       const { signal, title: _title, ...asked } = options as TugConfirmAnchorOptions;
+      // A question by anchor is drawn by the hook's popover, which exists only
+      // when a placement was given. Without one nothing would ever draw it,
+      // so it is refused at once, as an alert with no provider is.
+      if (!hasPopover) {
+        return Promise.reject(
+          new Error("useTugConfirm: asking by anchor needs a popover placement"),
+        );
+      }
       if (signal?.aborted) return Promise.resolve(false);
       const request: TugConfirmRequest = { ...asked, anchor: where.anchor };
       const popoverHandle = popoverRef.current;
@@ -168,7 +177,7 @@ export function useTugConfirm(popover?: TugConfirmPopoverPlacement): {
       signal.addEventListener("abort", withdraw, { once: true });
       return answer.finally(() => signal.removeEventListener("abort", withdraw));
     },
-    [showAlert],
+    [showAlert, hasPopover],
   ) as TugConfirmAsk;
 
   const confirmPopover =

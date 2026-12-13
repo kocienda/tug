@@ -502,7 +502,8 @@ export const PickerGroupCell: TugListViewCellRenderer<PickerRowsDataSource> = (
       // The band's first line is one row of facts and the path hangs beneath
       // it, so the name line holds the top rather than centring across both.
       align="start"
-      minHeight="two-line"
+      // Its height floor is the band's own, 3.25rem, a step under the session
+      // rows' two-line floor, set in `session-card.css`.
       selected={ctx.selectedRowId === `group:${group.projectDir}`}
       data-testid="session-card-picker-group"
       data-project-dir={group.projectDir}

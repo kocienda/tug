@@ -401,6 +401,12 @@ const EVENT_FIXTURES: Record<
     cardId: "c1",
     source: "debounced",
   },
+  "text-card-activation": {
+    kind: "text-card-activation",
+    cardId: "c1",
+    moment: "app-active",
+    rechecks: false,
+  },
   "selection-restore": {
     kind: "selection-restore",
     cardId: "c2",
@@ -748,6 +754,12 @@ describe("summarizeEvent — label grammar per kind", () => {
   test("save-callback uses src= (not source=) shorthand", () => {
     expect(summarizeEvent(EVENT_FIXTURES["save-callback"])).toBe(
       "save-callback c1 src=debounced",
+    );
+  });
+
+  test("text-card-activation names the moment and whether it rechecked", () => {
+    expect(summarizeEvent(EVENT_FIXTURES["text-card-activation"])).toBe(
+      "text-card-activation c1 moment=app-active rechecks=false",
     );
   });
 

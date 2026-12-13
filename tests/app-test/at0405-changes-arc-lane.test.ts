@@ -365,12 +365,17 @@ describe.skipIf(!SHOULD_RUN)("AT0405: the Changes shade's arc lane", () => {
           rows: number;
           restLabels: number;
           clean: number;
+          cleanFace: string;
         }>(
           `(() => ({
              lanes: document.querySelectorAll(${JSON.stringify(LANE)}).length,
              rows: document.querySelectorAll(${JSON.stringify(ROW)}).length,
              restLabels: document.querySelectorAll(${JSON.stringify(REST_LABEL)}).length,
              clean: document.querySelectorAll(${JSON.stringify(CLEAN)}).length,
+             cleanFace: (() => {
+               const el = document.querySelector(${JSON.stringify(CLEAN)});
+               return el === null ? "" : getComputedStyle(el).fontFamily;
+             })(),
            }))()`,
         );
         const arcsRows = await kindBody(app, "dashes").evalJS<number>(
@@ -390,6 +395,9 @@ describe.skipIf(!SHOULD_RUN)("AT0405: the Changes shade's arc lane", () => {
         // elsewhere counted against the all-clear while drawing nothing, and
         // the reader got a shade with neither rows nor "None" in it.
         expect(held.clean, "an emptied lane leaves the all-clear standing").toBe(1);
+        // The all-clear stands where one file's row would, so it wears that
+        // row's face: mono, as a `ChangesList` file row is.
+        expect(held.cleanFace, "the all-clear is set in the code face").toContain("Mono");
       } finally {
         await app.close();
         rmTempTugbank(tugbankPath);

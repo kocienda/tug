@@ -55,7 +55,7 @@ import "@/components/tugways/tug-menu.css";
 
 import React, { useCallback, useContext, useId, useLayoutEffect, useRef, useState } from "react";
 import * as ContextMenuPrimitive from "@radix-ui/react-context-menu";
-import { playMenuItemBlink } from "@/components/tugways/tug-menu-item-blink";
+import { dispatchAfterBlink, playMenuItemBlink } from "@/components/tugways/tug-menu-item-blink";
 import { useResponderChain } from "@/components/tugways/responder-chain-provider";
 import { useFocusTrap } from "@/components/tugways/use-focus-trap";
 import { isSyntheticEscape, markSyntheticEscape } from "@/components/tugways/internal/synthetic-escape";
@@ -273,20 +273,25 @@ function TugContextMenuImpl<V extends TugContextMenuItemPayload = never>(
       // Drive the shared double-blink feedback, then dispatch the item's
       // action through the chain. The dispatch happens while blinkingRef
       // is still true so our own observeDispatch subscription skips the
-      // self-dismiss path. After the dispatch, reset the guard and
-      // synthesize an Escape keydown to close the Radix menu. [L06]
-      playMenuItemBlink(target).then(() => {
-        // Targeted dispatch to parent responder with continuation.
-        const { continuation } = dispatchForContinuation({
-          action: entry.action,
-          value: entry.value,
-          sender: effectiveSenderId,
-          phase: "discrete",
-        });
-        continuation?.();
-        blinkingRef.current = false;
-        synthesizeEscapeDismiss();
-      });
+      // self-dismiss path. After the dispatch — however it ends, a throw
+      // included — the guard comes down and an Escape keydown closes the
+      // Radix menu, so a failed action cannot leave the menu refusing every
+      // later pick. [L06]
+      void dispatchAfterBlink(
+        playMenuItemBlink(target),
+        blinkingRef,
+        () => {
+          // Targeted dispatch to parent responder with continuation.
+          const { continuation } = dispatchForContinuation({
+            action: entry.action,
+            value: entry.value,
+            sender: effectiveSenderId,
+            phase: "discrete",
+          });
+          continuation?.();
+        },
+        synthesizeEscapeDismiss,
+      );
     },
     [dispatchForContinuation, effectiveSenderId],
   );

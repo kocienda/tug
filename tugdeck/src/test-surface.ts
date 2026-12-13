@@ -740,8 +740,13 @@ import {
  * `2.76.0`: adds {@link TugTestSurface.holdSpaceFollow}, on the shell: holds
  * the shell's follow of a host cut, so a test can act while the shell still
  * counts the shown workspace as parked. Additive; major stays `2`.
+ *
+ * `2.77.0`: adds `sendChainProbe`, on every page: sends an action no
+ * responder handles to the page's first responder, so a test can show which
+ * transient surfaces close on an unrelated chain dispatch. Additive; major
+ * stays `2`.
  */
-export const SURFACE_VERSION = "2.76.0" as const;
+export const SURFACE_VERSION = "2.77.0" as const;
 
 /** What {@link TugTestSurface.readClipboardFacts} reports of the pasteboard. */
 export interface ClipboardFacts {
@@ -2775,6 +2780,22 @@ function createViewSurfaceMethods(deck: ViewSurfaceStore) {
       payload?: Record<string, unknown>,
     ): void {
       dispatchAction({ ...payload, action: actionName });
+    },
+
+    /**
+     * Send `app-test-chain-probe` — an action no responder handles — to this
+     * page's first responder. The chain tells every dispatch observer of it,
+     * handled or not, so it is the purest "unrelated dispatch" a transient
+     * surface can hear. Returns `false` when the page has no chain.
+     */
+    sendChainProbe(): boolean {
+      const manager = getResponderChainManager();
+      if (manager === null) return false;
+      manager.sendToFirstResponder<"app-test-chain-probe">({
+        action: "app-test-chain-probe",
+        phase: "discrete",
+      });
+      return true;
     },
 
     /** The card this page's chain routes key-card commands to, or `null`. */

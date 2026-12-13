@@ -13,7 +13,6 @@
  *   --tugx-tab-close-fg-hover | --tugx-tab-close-bg-hover | content
  *   --tug7-element-global-text-normal-muted-rest | --tug7-surface-tab-primary-normal-plain-inactive | informational
  *   --tug7-element-control-text-ghost-option-active | --tug7-surface-control-primary-ghost-option-active | control
- *   --tug7-element-global-text-normal-inverse-rest | --tugx-tab-badge-bg | content
  *   --tug7-element-global-border-normal-default-rest | --tug7-surface-global-primary-normal-control-rest | informational
  *   --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-control-rest | content
  *   --tug7-element-global-fill-normal-accent-rest | --tug7-surface-global-primary-normal-control-rest | content
@@ -26,7 +25,6 @@
  * | --tugx-tab-close-fg-hover                        | --tugx-tab-close-bg-hover                        | content      | .tug-tab-close:hover (color)         |
  * | --tug7-element-global-text-normal-muted-rest      | --tug7-surface-tab-primary-normal-plain-inactive | informational | .tug-tab-bar .tug-tab-add (color)    |
  * | --tug7-element-control-text-ghost-option-active   | --tug7-surface-control-primary-ghost-option-active | control    | .tug-tab-bar .tug-tab-add[data-state="open"] (color) |
- * | --tug7-element-global-text-normal-inverse-rest    | --tugx-tab-badge-bg                              | content      | .tug-tab-overflow-badge (color)      |
  * | --tug7-element-global-border-normal-default-rest  | --tug7-surface-global-primary-normal-control-rest | informational | .tug-tab-ghost (border)             |
  * | --tug7-element-global-text-normal-default-rest    | --tug7-surface-global-primary-normal-control-rest | content     | .tug-tab-ghost (color)               |
  * | --tug7-element-global-fill-normal-accent-rest     | --tug7-surface-global-primary-normal-control-rest | content     | .tug-tab-bar[data-drop-target="true"] (border-bottom-color) |
@@ -35,7 +33,6 @@
 body {
   --tugx-tab-close-bg-hover: var(--tug7-surface-tab-close-normal-plain-hover);
   --tugx-tab-close-fg-hover: var(--tug7-element-tab-close-normal-plain-hover);
-  --tugx-tab-badge-bg: var(--tug7-element-global-fill-normal-accent-rest);
   --tugx-tab-insertIndicator: var(--tug7-element-global-fill-normal-accent-rest);
 }
 
@@ -65,20 +62,10 @@ body {
    [D02] Imperative DOM attribute application
    ============================================================================ */
 
-/* Stage 1 collapse: hide title and close button so only the icon remains.
-   Uses display: none (not visibility: hidden) to remove them from flex layout,
-   ensuring CSS gap contributes 0px. Collapsed tab width = padding + icon + padding
-   = ICON_ONLY_TAB_WIDTH (see tab-overflow.ts). [D01] */
-.tug-tab[data-overflow="collapsed"] .tug-tab-title {
-  display: none;
-}
-
+/* The collapse and the hidden tab are the tab look's, in `tug-tabs.css`; the
+   close button is the pane's, so it leaves a collapsed tab here, keeping the
+   collapsed width at ICON_ONLY_TAB_WIDTH (see tab-overflow.ts). [D01] */
 .tug-tab[data-overflow="collapsed"] .tug-tab-close {
-  display: none;
-}
-
-/* Stage 2 hidden: tab is in the overflow dropdown, not rendered in the bar. */
-.tug-tab[data-overflow="hidden"] {
   display: none;
 }
 
@@ -153,55 +140,6 @@ body {
 .tug-tab-bar .tug-tab-add[data-state="open"] {
   background-color: var(--tug7-surface-control-primary-ghost-option-active);
   color: var(--tug7-element-control-text-ghost-option-active);
-}
-
-/* ============================================================================
-   Overflow Popup Menu Button
-   [D07] Tab bar triggers use TugButton with ghost-option role via TugPopupMenu
-   [D10] Tab bar buttons adopt TugButton ghost-option hover
-   ============================================================================ */
-
-/*
- * .tug-tab-overflow-btn is applied to a TugButton passed as the trigger prop to
- * TugPopupMenu. TugPopupMenu does not inject a trailing icon (no chevron). [D07]
- * Compound selector (specificity 0,2,0) overrides TugButton defaults (0,1,0).
- * border-radius uses !important because TugButton applies it via inline style.
- * Width matches OVERFLOW_BUTTON_WIDTH (40px) for measurement bootstrap.
- */
-/* @tug-renders-on: --tug7-surface-tab-primary-normal-plain-inactive */
-.tug-tab-bar .tug-tab-overflow-btn {
-  height: 100%;
-  padding: 0 var(--tug-space-sm);
-  flex-shrink: 0;
-  border: none;
-  border-radius: 0 !important;
-  background-color: transparent;
-  color: var(--tug7-element-global-text-normal-muted-rest);
-  font-size: var(--tug-font-size-sm);
-  cursor: default;
-}
-
-/* Open-state: let ghost-option active tokens show through when the menu is open. */
-.tug-tab-bar .tug-tab-overflow-btn[data-state="open"] {
-  background-color: var(--tug7-surface-control-primary-ghost-option-active);
-  color: var(--tug7-element-control-text-ghost-option-active);
-}
-
-/* Badge showing the count of overflow tabs (e.g., "+3"). */
-.tug-tab-overflow-badge {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 18px;
-  height: var(--tug-icon-size-md);
-  padding: 0 var(--tug-space-xs);
-  border-radius: var(--tug-radius-lg);
-  background-color: var(--tugx-tab-badge-bg);
-  color: var(--tug7-element-global-text-normal-inverse-rest);
-  font-size: var(--tug-font-size-2xs);
-  font-weight: var(--tug-font-weight-semibold);
-  line-height: 1;
-  white-space: nowrap;
 }
 
 /* ============================================================================

@@ -31,6 +31,9 @@ export function GalleryTugStateLine() {
           <TugStateLine>No matches</TugStateLine>
           <TugStateLine kind="busy">Loading…</TugStateLine>
           <TugStateLine kind="error">Couldn&rsquo;t read the list.</TugStateLine>
+          <TugStateLine mono>None</TugStateLine>
+          <TugStateLine volume="whisper">No sessions match</TugStateLine>
+          <TugStateLine align="start">No agents running</TugStateLine>
         </div>
       </div>
 

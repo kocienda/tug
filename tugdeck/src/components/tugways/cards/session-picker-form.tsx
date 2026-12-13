@@ -950,7 +950,11 @@ export function SessionProjectPickerForm({
                   onRenderedRangeChange={pickerDrew}
                 />
               ) : (
-                <TugStateLine data-testid="session-card-picker-sessions-empty">
+                // A whisper: the empty section reads as a quiet hint.
+                <TugStateLine
+                  data-testid="session-card-picker-sessions-empty"
+                  volume="whisper"
+                >
                   {filterQuery.trim() !== ""
                     ? "No match in the sessions shown"
                     : "No sessions match"}

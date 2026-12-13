@@ -128,6 +128,12 @@ export type DeckTraceEventShape = {
       source: string;
     }
   | {
+      kind: "text-card-activation";
+      cardId: string;
+      moment: string;
+      rechecks: boolean;
+    }
+  | {
       kind: "selection-restore";
       cardId: string;
       via: string;
@@ -447,6 +453,7 @@ export const HARNESS_KNOWN_TRACE_KINDS = [
   "focusin",
   "focusout",
   "save-callback",
+  "text-card-activation",
   "selection-restore",
   "commit-tick",
   "engine-ready",
@@ -685,6 +692,8 @@ export function summarizeEvent(e: DeckTraceEventShape): string {
         : `focusout el=${fmt(e.el)}`;
     case "save-callback":
       return `save-callback ${fmt(e.cardId)} src=${fmt(e.source)}`;
+    case "text-card-activation":
+      return `text-card-activation ${fmt(e.cardId)} moment=${fmt(e.moment)} rechecks=${fmt(e.rechecks)}`;
     case "selection-restore":
       return `selection-restore ${fmt(e.cardId)} via=${fmt(e.via)}`;
     case "commit-tick":

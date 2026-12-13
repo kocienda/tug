@@ -247,22 +247,11 @@ describe("pageVisibilityOf", () => {
 
 describe("observeTransientDismissal", () => {
   /**
-   * The six surfaces that close on the shared contract, each with the
-   * dispatch filter it passes: the dispatches it claims as its own. Every one
-   * closes on the moments it did not hear before — a body's did-phase
-   * deactivation, its card moving or folding, the app resigning — and on
-   * foreign chain traffic, and none closes on its own dispatch.
+   * The contract over plain pipes. Which surface hears the chain and which
+   * dispatches it claims is each surface's own wiring, and the app-test that
+   * mounts all six (`at0958-transient-dismissal-surfaces`) is what says so.
    */
-  const OWN = { sender: "own" };
   type Dispatch = DismissalDispatch & { readonly action?: string };
-  const surfaces: Array<{ name: string; own: Dispatch | null; ignore?: (e: Dispatch) => boolean }> = [
-    { name: "TugPopover", own: OWN, ignore: (e) => e.sender === "own" },
-    { name: "popup menu (item blinking)", own: OWN, ignore: (e) => e.sender === "own" },
-    { name: "TugEditorContextMenu (item blinking)", own: OWN, ignore: (e) => e.sender === "own" },
-    { name: "TugTooltip", own: null },
-    { name: "TugComboBox list", own: OWN, ignore: (e) => e.sender === "own" },
-    { name: "editor completion list (Escape is its keymap's)", own: { action: "cancel-dialog" }, ignore: (e) => e.action === "cancel-dialog" },
-  ];
 
   function rig(cardId: string | null) {
     const cardLifecycle = new CardLifecycle(makeStore());
@@ -295,31 +284,28 @@ describe("observeTransientDismissal", () => {
     };
   }
 
-  for (const surface of surfaces) {
-    test(`${surface.name} closes on every moment of the contract and not on its own dispatch`, () => {
-      const moments: Array<[string, (r: ReturnType<typeof rig>) => void]> = [
-        ["card deactivates", (r) => r.cardLifecycle.notifyCardDidDeactivate("a")],
-        ["card moves", (r) => r.cardLifecycle.notifyCardDidMove("a")],
-        ["card folds", (r) => r.fold(true)],
-        ["app resigns", (r) => r.appLifecycle.notifyApplicationDidResignActive()],
-        ["foreign dispatch", (r) => r.dispatch({ sender: "elsewhere" })],
-      ];
-      for (const [label, fire] of moments) {
-        const r = rig("a");
-        let closes = 0;
-        observeTransientDismissal(r.pipes, () => closes++, surface.ignore);
-        fire(r);
-        expect(`${label}: ${closes}`).toBe(`${label}: 1`);
-      }
-      if (surface.own !== null) {
-        const r = rig("a");
-        let closes = 0;
-        observeTransientDismissal(r.pipes, () => closes++, surface.ignore);
-        r.dispatch(surface.own);
-        expect(closes).toBe(0);
-      }
-    });
-  }
+  test("closes on every moment of the contract and not on a dispatch it claims", () => {
+    const claim = (e: Dispatch) => e.sender === "own";
+    const moments: Array<[string, (r: ReturnType<typeof rig>) => void]> = [
+      ["card deactivates", (r) => r.cardLifecycle.notifyCardDidDeactivate("a")],
+      ["card moves", (r) => r.cardLifecycle.notifyCardDidMove("a")],
+      ["card folds", (r) => r.fold(true)],
+      ["app resigns", (r) => r.appLifecycle.notifyApplicationDidResignActive()],
+      ["foreign dispatch", (r) => r.dispatch({ sender: "elsewhere" })],
+    ];
+    for (const [label, fire] of moments) {
+      const r = rig("a");
+      let closes = 0;
+      observeTransientDismissal(r.pipes, () => closes++, claim);
+      fire(r);
+      expect(`${label}: ${closes}`).toBe(`${label}: 1`);
+    }
+    const r = rig("a");
+    let closes = 0;
+    observeTransientDismissal(r.pipes, () => closes++, claim);
+    r.dispatch({ sender: "own" });
+    expect(closes).toBe(0);
+  });
 
   test("another card's moments, an unfold and the unsubscribe leave the surface alone", () => {
     const r = rig("a");

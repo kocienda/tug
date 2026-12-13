@@ -99,6 +99,13 @@ body {
   color: var(--tugx-block-strip-color);
 }
 
+/* The list stands at its content inside the transcript, which scrolls it, so
+   it keeps no end scroll padding of its own. `inset="none"` leaves that to the
+   list; the compound selector outweighs the library's default. */
+.tugx-todo .tug-list-view.tugx-todo-list {
+  --tugx-list-view-scroll-padding-end: 0;
+}
+
 /* ---------- Row ---------- */
 
 /* One Todo row — `[status-icon] [text]`, compact and single-line for
