@@ -239,23 +239,12 @@ export interface CycleCellReading {
 }
 
 /**
- * The narrowest face the cell sizes the cycle's half of its box for: a
- * fraction of one digit each side. `cycleCellWidestFace` widens it to the
- * reading's own shape.
+ * The face the cell sizes the cycle's half of its box for: a fraction of one
+ * digit each side. The cell's width is the Z2 budget's and nothing the cycle
+ * reads may widen it, so the reading is the fraction alone and every other
+ * word, the count still to brief included, rides the label.
  */
 export const CYCLE_CELL_WIDEST_FRACTION = "0/0";
-
-/**
- * The face the cell sizes the cycle's half of its box for: the reading's own
- * shape with every digit a zero, so `3/3 +14` reserves `0/0 +00`. Digits are
- * `tabular-nums`, so the arc's half changing beside it never moves the box
- * ([D168]); a shelved cycle, which reads its name, sizes for the fraction.
- */
-export function cycleCellWidestFace(reading: CycleCellReading | null): string {
-  if (reading === null || reading.shelved === true) return CYCLE_CELL_WIDEST_FRACTION;
-  const face = reading.text.replace(/\d/g, "0");
-  return face.length > CYCLE_CELL_WIDEST_FRACTION.length ? face : CYCLE_CELL_WIDEST_FRACTION;
-}
 
 /**
  * What joins the cell's two readings, as `0/3 : 2/5`: a colon with a
@@ -267,9 +256,8 @@ export const CYCLE_ARC_JOINER = "\u00a0:\u00a0";
 
 /**
  * The cycle's reading for the cycle a card shows, or null with no cycle: its
- * fraction of the scoped work, with `+N` beside it when N entries still need
- * a brief (`3/3 +14`, the full words in its label), or for a shelved cycle
- * its name.
+ * fraction of the scoped work (`3/3`, with `3 of 3 landed, 14 to brief` in
+ * its label when entries still need a brief), or for a shelved cycle its name.
  */
 export function cycleCellReading(cycle: CycleWire | null): CycleCellReading | null {
   if (cycle === null || cycle.entries.length === 0) return null;
@@ -279,7 +267,7 @@ export function cycleCellReading(cycle: CycleWire | null): CycleCellReading | nu
   const counts = cycleWireCounts(cycle);
   const fraction = `${counts.landed}/${counts.total}`;
   return {
-    text: counts.unbriefed > 0 ? `${fraction} +${counts.unbriefed}` : fraction,
+    text: fraction,
     label: `cycle ${cycle.name}, ${cycleCountText(counts)}`,
   };
 }
