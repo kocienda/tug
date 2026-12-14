@@ -85,8 +85,13 @@
   min-width: 0;
 }
 
+/* The trail takes the spare room but never less than its controls: its
+   min-width is its min-content (the buttons, and the confirm's words at a
+   wrap's width), so a long title is cut by its ellipsis rather than running
+   under the X. */
 .tug-cycle-mapped-head-trail {
   flex: 1 1 0;
+  min-width: auto;
   justify-content: flex-end;
 }
 
