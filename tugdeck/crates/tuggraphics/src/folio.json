@@ -1,0 +1,100 @@
+{
+  "papers": {
+    "cream": {
+      "inks": {
+        "paper": "#f7ecd7",
+        "putty": "#d9d2bd",
+        "names": "#283846",
+        "statements": "#46525e",
+        "heads": "#e2262c",
+        "notes": "#7a4e2d",
+        "footer": "#8d8e88",
+        "leader": "#00b8d9"
+      },
+      "column_panel": { "ink": "paper", "outset": 0 },
+      "roles": {
+        "ink": "#283846",
+        "ink-muted": "#46525e",
+        "grid": "#8d8e8840",
+        "surface": "#d9d2bd",
+        "accent": "#e2262c",
+        "good": "#2e7d32",
+        "bad": "#b3261e",
+        "caution": "#8a6400",
+        "outside": "#00766a",
+        "series-1": "#1f5f9e",
+        "series-2": "#9c2f74",
+        "series-3": "#00766f",
+        "series-4": "#4a3aa0",
+        "series-5": "#647200",
+        "series-6": "#1d6b2c",
+        "series-7": "#86479b",
+        "series-8": "#005d72"
+      }
+    },
+    "brown": {
+      "inks": {
+        "paper": "#9b7350",
+        "putty": "#c9ad87",
+        "names": "#1f2a36",
+        "statements": "#2e2a26",
+        "heads": "#8a1a1e",
+        "notes": "#3a1f0e",
+        "footer": "#3e2f22",
+        "leader": "#00b8d9"
+      },
+      "column_panel": { "ink": "putty", "outset": 32 },
+      "roles": {
+        "ink": "#1f2a36",
+        "ink-muted": "#2e2a26",
+        "grid": "#3e2f2240",
+        "surface": "#c9ad87",
+        "accent": "#8a1a1e",
+        "good": "#1d5a20",
+        "bad": "#861a17",
+        "caution": "#5e4300",
+        "outside": "#00544b",
+        "series-1": "#173f6e",
+        "series-2": "#6e1f52",
+        "series-3": "#005450",
+        "series-4": "#352a75",
+        "series-5": "#454f00",
+        "series-6": "#144a1f",
+        "series-7": "#5d316c",
+        "series-8": "#00404f"
+      }
+    }
+  },
+  "grid": {
+    "size": [3600, 2100],
+    "leaf": { "x": 80, "y": 170, "w": 2700, "h": 1760 },
+    "column": { "x": 2880, "y": 200, "legend_pitch": 32, "note_pitch": 36 },
+    "title_at": [1430, 84],
+    "window": {
+      "caption_room": 130,
+      "inset_x": 40,
+      "inset_y": 30,
+      "radius": 28,
+      "max_across": 7,
+      "caption_dy": 34,
+      "statement_dy": 38
+    },
+    "leader": { "width": 5, "dot": 24, "ink": "leader", "in_front": true },
+    "colophon_at": [80, 2044]
+  },
+  "voices": {
+    "tracking_unit": "em/1000",
+    "title":        { "face": "IBMPlexSans-Medium",          "size": 34, "tracking": 240, "case": "upper",    "ink": "names",      "align": "center" },
+    "caption":      { "face": "IBMPlexSans-Medium",          "size": 26, "tracking": 160, "case": "upper",    "ink": "names",      "align": "center" },
+    "heading":      { "face": "IBMPlexSans-Medium",          "size": 28, "tracking": 240, "case": "upper",    "ink": "heads",      "align": "left" },
+    "key":          { "face": "IBMPlexSans-Medium",          "size": 20, "tracking": 60,  "case": "upper",    "ink": "heads",      "align": "left" },
+    "callout":      { "face": "IBMPlexSans-Medium",          "size": 30, "tracking": 120, "case": "upper",    "ink": "names",      "align": "center" },
+    "callout-note": { "face": "IBMPlexSans-Medium",          "size": 21, "tracking": 80,  "case": "upper",    "ink": "statements", "align": "center" },
+    "statement":    { "face": "IBMPlexSans-Medium",          "size": 20, "tracking": 100, "case": "upper",    "ink": "statements", "align": "center" },
+    "legend":       { "face": "IBMPlexSans-Medium",          "size": 22, "tracking": 80,  "case": "upper",    "ink": "statements", "align": "left" },
+    "param":        { "face": "IBMPlexMono-Regular",         "size": 20, "tracking": 0,   "case": "as-written", "ink": "footer",   "align": "left" },
+    "note-head":    { "face": "IBMPlexSerif-SemiBoldItalic", "size": 26, "tracking": 0,   "case": "sentence", "ink": "notes",      "align": "left" },
+    "note":         { "face": "IBMPlexSerif-Italic",         "size": 24, "tracking": 0,   "case": "sentence", "ink": "notes",      "align": "left" },
+    "colophon":     { "face": "IBMPlexSans-Medium",          "size": 18, "tracking": 140, "case": "upper",    "ink": "footer",     "align": "left" }
+  }
+}

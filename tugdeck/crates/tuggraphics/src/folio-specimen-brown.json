@@ -1,0 +1,135 @@
+{
+  "tugfolio": 1,
+  "paper": "brown",
+  "title": "the folio: one paper, one grid, three voices",
+  "rows": [
+    [
+      {
+        "picture": "../../../../resources/AppIcon-1024b.png",
+        "caption": "a picture",
+        "statement": "an image stands in its window, named by callouts",
+        "callouts": [
+          { "name": "smoke", "note": "the plume off the funnel", "side": "left", "at": [0.38, 0.27] },
+          { "name": "cabin", "note": "three windows aft", "side": "left", "at": [0.37, 0.57] },
+          { "name": "stern", "side": "left", "at": [0.21, 0.66] },
+          { "name": "funnel", "note": "it stands on the wheelhouse", "side": "right", "at": [0.54, 0.37] },
+          { "name": "wheelhouse", "side": "right", "at": [0.6, 0.48] },
+          { "name": "bow", "note": "the hull rises to it", "side": "right", "at": [0.8, 0.6] }
+        ]
+      },
+      {
+        "tugchart": {
+          "tugchart": 1, "form": "bar", "orient": "horizontal",
+          "title": "The title is the largest voice and the colophon the smallest",
+          "unit": "px", "format": "int",
+          "categories": ["title", "callout", "heading", "caption", "note-head", "note", "legend", "callout-note", "statement", "key", "param", "colophon"],
+          "series": [{ "name": "size", "values": [34, 30, 28, 26, 26, 24, 22, 21, 20, 20, 20, 18] }],
+          "annotations": [{ "kind": "rule", "value": 24, "label": "notes" }]
+        },
+        "caption": "a chart",
+        "statement": "a figure draws in the paper's inks, never the theme's"
+      }
+    ],
+    [
+      {
+        "tugdiagram": {
+          "tugdiagram": 1, "form": "tree",
+          "title": "A sheet names its parts and the grid places them",
+          "root": {
+            "name": "tugfolio", "sub": "one sheet, one paper", "mono": true,
+            "key": 1, "what": "Names its paper and holds every part; it gives no position on the sheet.", "where": "tuglaws/folio.md",
+            "children": [
+              { "name": "title", "mono": true },
+              {
+                "name": "rows", "sub": "1 to 7 windows each", "mono": true,
+                "key": 2, "what": "Each row is cut into equal cells, one window to a cell.", "where": "tugdeck/crates/tuggraphics/src/folio.json",
+                "children": [
+                  {
+                    "name": "window", "sub": "one drawing", "mono": true,
+                    "children": [
+                      { "name": "picture, tugchart or tugdiagram", "mono": true },
+                      { "name": "caption and statement", "mono": true },
+                      {
+                        "name": "callouts", "sub": "on both sides", "mono": true,
+                        "key": 3, "what": "A name in the margin, joined by a cyan leader to a dot on the part.", "where": "tuglaws/folio.md"
+                      }
+                    ]
+                  }
+                ]
+              },
+              { "name": "column", "sub": "headings, legends, keys, params, notes", "mono": true },
+              { "name": "colophon", "mono": true }
+            ]
+          }
+        },
+        "caption": "a diagram",
+        "statement": "the grid places every part a sheet names",
+        "callouts": [
+          { "name": "the sheet", "note": "it names its paper", "side": "left", "at": [0.08, 0.5] },
+          { "name": "a window", "note": "one drawing in it", "side": "right", "at": [0.62, 0.5] }
+        ]
+      },
+      {
+        "tugchart": {
+          "tugchart": 1, "form": "spans",
+          "title": "Each outcome draws in a role of the paper's own",
+          "unit": "seconds", "format": "secs",
+          "items": [
+            { "label": "plain", "start": 0, "end": 4 },
+            { "label": "good", "start": 4, "end": 8, "status": "good" },
+            { "label": "caution", "start": 8, "end": 12, "status": "caution" },
+            { "label": "bad", "start": 12, "end": 16, "status": "bad" },
+            { "label": "outside", "start": 16, "end": 20, "status": "outside" },
+            { "label": "accent", "start": 20, "end": 24, "status": "accent" }
+          ]
+        },
+        "caption": "the outcomes",
+        "statement": "each outcome reads on the putty"
+      },
+      {
+        "tugchart": {
+          "tugchart": 1, "form": "bar", "orient": "horizontal", "layout": "stacked",
+          "title": "The eight series stand side by side in the paper's inks",
+          "format": "int",
+          "categories": ["series"],
+          "series": [
+            { "name": "1", "values": [1] }, { "name": "2", "values": [1] },
+            { "name": "3", "values": [1] }, { "name": "4", "values": [1] },
+            { "name": "5", "values": [1] }, { "name": "6", "values": [1] },
+            { "name": "7", "values": [1] }, { "name": "8", "values": [1] }
+          ]
+        },
+        "caption": "the series",
+        "statement": "each series reads beside the next"
+      }
+    ]
+  ],
+  "column": [
+    { "heading": "the papers" },
+    { "legend": "cream, with putty windows" },
+    { "legend": "brown kraft, with tan ones" },
+    { "legend": "a sheet changes paper by one field" },
+    { "param": "paper" },
+    { "heading": "the colours" },
+    { "legend": "the bars draw in the first series" },
+    { "legend": "a leader and its dot are cyan" },
+    { "legend": "outcomes: good, caution, bad, outside" },
+    { "legend": "the series run one to eight" },
+    { "heading": "the marks" },
+    { "key": "1  the sheet" },
+    { "key": "2  a row of windows" },
+    { "key": "3  a callout" },
+    {
+      "notes": {
+        "head": "14 December, the first specimen",
+        "lines": [
+          "Every voice and every window kind",
+          "stands on this sheet once.",
+          "Tracking is read as thousandths of an",
+          "em; the first render confirms it."
+        ]
+      }
+    }
+  ],
+  "colophon": "tug · the folio specimen · brown · 14 december 2026"
+}

@@ -50,6 +50,7 @@
 - [color-palette.md](color-palette.md) — The TugColor OKLCH palette. Components consume semantic tokens; the palette provides the colors those tokens resolve to.
 - [theme-engine.md](theme-engine.md) — The CSS-first, file-based theme runtime. How themes load, switch, and override tokens at runtime.
 - [type-alignment.md](type-alignment.md) — The vertical type rhythm: one size and one line box per row, the `.tug-line-box` primitive, the ban on hand-tuned optical nudges and the `@tug-optical-nudge:` escape, and the two instruments that prove it. Read before adding any `top` / `translateY` / length `vertical-align` to a rule that carries text.
+- [folio.md](folio.md) — The folio sheet: a finished illustrated plate on one flat paper, in fixed inks rather than the user's theme. The twelve layout rules, the two papers and their role maps, the grid, the three voices, and the field list of a `"tugfolio": 1` sheet; every number lives in `tugdeck/crates/tuggraphics/src/folio.json`. Read before drawing or changing a folio.
 
 ## Testing & build infrastructure
 

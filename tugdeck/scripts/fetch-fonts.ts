@@ -84,6 +84,8 @@ const MANIFEST: Family[] = [
   { pkg: "plex-sans-hebrew", version: "1.1.0", label: "IBM Plex Sans Hebrew", stem: "IBMPlexSansHebrew", phase: 1 },
   { pkg: "plex-sans-thai", version: "1.1.0", label: "IBM Plex Sans Thai", stem: "IBMPlexSansThai", phase: 1 },
   { pkg: "plex-sans-devanagari", version: "1.1.0", label: "IBM Plex Sans Devanagari", stem: "IBMPlexSansDevanagari", phase: 1 },
+  // The folio's notes voice: Italic for a note, SemiBold Italic for its head (tuglaws/folio.md).
+  { pkg: "plex-serif", version: "1.1.0", label: "IBM Plex Serif", stem: "IBMPlexSerif", phase: 1, weights: ["Italic", "SemiBoldItalic"] },
   { pkg: "plex-sans-jp", version: "3.0.0", label: "IBM Plex Sans JP", stem: "IBMPlexSansJP", phase: 4, split: true },
   { pkg: "plex-sans-kr", version: "1.1.0", label: "IBM Plex Sans KR", stem: "IBMPlexSansKR", phase: 4, split: true },
   { pkg: "plex-sans-sc", version: "1.1.0", label: "IBM Plex Sans SC", stem: "IBMPlexSansSC", phase: 4, split: true },
