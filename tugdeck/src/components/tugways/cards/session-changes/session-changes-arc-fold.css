@@ -237,7 +237,8 @@
    the frame, reading no token — and what is left is the sheet's own type: the
    two sentences stack in the body's column at a reading size, and the first is
    toned so the fact reads ahead of the act. */
-.session-changes-arc-join .tug-inline-dialog {
+.session-changes-arc-join-blocker.tug-inline-dialog,
+.session-changes-arc-join-fold-receipt.tug-inline-dialog {
   margin-inline: 0;
   max-width: none;
 }

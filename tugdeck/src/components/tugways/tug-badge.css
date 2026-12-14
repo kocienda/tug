@@ -584,6 +584,17 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+/* `mono` — a value that is code reads in the monospace face. */
+.tug-badge[data-mono="true"] {
+  font-family: var(--tug-font-family-mono);
+}
+
+/* `iconSize` — the caller's icon size, over the size's own. */
+.tug-badge[data-icon-size] .tug-badge-icon svg {
+  width: var(--tugx-badge-icon-size);
+  height: var(--tugx-badge-icon-size);
+}
+
 /* --- ghost-accent --- */
 
 .tug-badge-ghost-accent {

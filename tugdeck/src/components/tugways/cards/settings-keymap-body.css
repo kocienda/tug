@@ -260,12 +260,6 @@
   white-space: nowrap;
 }
 
-.settings-keymap-capture-note .tug-label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 /* One line, at the card's own scale: the chord being read and the two ways
    out. It is exactly as wide as it needs to be — the widest thing the chord
    slot ever holds is its own "Press a chord…" prompt, since a chord, even

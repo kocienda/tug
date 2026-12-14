@@ -245,6 +245,12 @@ body {
   z-index: var(--tug-z-overlay-menu-in-dialog);
 }
 
+/* Menu-in-modal: the same signal from a `TugModalPanel`
+   (`TugModalStackingContext`), whose content sits at the app-modal tier. */
+.tug-menu-content.tug-menu-in-modal {
+  z-index: var(--tug-z-overlay-menu-in-modal);
+}
+
 /* ============================================================================
    Menu Items
    ============================================================================ */

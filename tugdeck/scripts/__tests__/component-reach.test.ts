@@ -109,6 +109,14 @@ const FEATURES = [
     path: `${TW}/cards/session-boundary.css`,
     source: ".session-boundary + .tug-markdown-block {\n  margin-top: 0;\n}\n",
   },
+  {
+    path: `${TW}/chrome/session-thinking-block.css`,
+    source: ".session-thinking-block ~ .tug-markdown-block {\n  margin-top: 0;\n}\n",
+  },
+  {
+    path: `${TW}/blocks/block-chrome.css`,
+    source: ".tool-block-chrome + .tug-markdown-block {\n  color: red;\n}\n",
+  },
 ];
 const SOURCES = new Map([
   [`${TW}/tug-commit-atom.tsx`, 'const c = cn("tug-session-identity", className);'],
@@ -141,8 +149,13 @@ describe("reachSites over real selectors", () => {
     expect(sites.find((s) => s.file.endsWith("session-cycle-shade.css"))).toMatchObject({ kind: "reach", targets: ["tug-badge"] });
   });
 
-  test("a sibling combinator is not placement, however placed its declarations", () => {
-    expect(kindOf("session-boundary.css")).toBe("reach");
+  test("a library root following the consumer's class (`+`, `~`), placed, is placement", () => {
+    expect(kindOf("session-boundary.css")).toBe("placement");
+    expect(kindOf("session-thinking-block.css")).toBe("placement");
+  });
+
+  test("a library root following the consumer's class that sets a colour is true reach", () => {
+    expect(kindOf("block-chrome.css")).toBe("reach");
   });
 
   test("a feature styling the element its own module writes is not reach", () => {
@@ -156,10 +169,10 @@ describe("reachSites over real selectors", () => {
   test("the report states its totals and the property list", () => {
     const report = renderReach(sites, FEATURES.length);
     expect(report.split("\n").slice(0, 5)).toEqual([
-      "reach: 5 feature selectors name a tug- class, in 5 feature stylesheets; 3 stylesheets reach the library",
+      "reach: 7 feature selectors name a tug- class, in 7 feature stylesheets; 5 stylesheets reach the library",
       "  not reach (a tug- class no library stylesheet defines): 1",
       "  not reach (the feature's own class): 1",
-      "  placement: 1",
+      "  placement: 3",
       "  true reach: 2",
     ]);
     expect(report).toContain(`placement properties: ${PLACEMENT_PROPERTIES.join(", ")}`);

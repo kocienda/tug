@@ -53,7 +53,7 @@
  * @covers tugdeck/src/components/chrome/zoom-rects.ts
  * @covers tugdeck/src/components/chrome/zoom-rects.css
  * @covers tugdeck/src/components/chrome/update-pill.tsx
- * @covers tugdeck/src/components/chrome/update-pill.css
+ * @covers tugdeck/src/components/tugways/tug-edge-pill.css
  * @covers tugdeck/src/components/chrome/update-tug.tsx
  * @covers tugdeck/src/components/chrome/update-tug.css
  */

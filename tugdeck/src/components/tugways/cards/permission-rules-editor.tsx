@@ -742,7 +742,7 @@ function PermissionRulesSheetBody({
           />
         )}
 
-        <TugSheetActions>
+        <TugSheetActions className="permission-rules-sheet-actions">
           <TugPushButton
             size="sm"
             emphasis="primary"

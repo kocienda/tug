@@ -34,6 +34,9 @@
   font-size: var(--tug-font-size-sm);
   line-height: calc(var(--tug-font-size-sm) * 1.6);
   --tugx-step-fraction-font-size: var(--tug-font-size-xs);
+  /* The track this line holds ends no row of its own here, so it keeps no
+     room after it (the track's knob, read by the track it holds). */
+  --tugx-arc-track-out: 0px;
 }
 
 /* A host whose own line ends in this one starts the run where it puts it. */
@@ -44,7 +47,6 @@
 /* The graphic keeps its width whatever the reading does: the run gives way
    at the note, never at the strip that is the line's subject. */
 .tug-arc-lifecycle-line > .tug-arc-track {
-  --tugx-arc-track-out: 0px;
   flex: 0 0 auto;
 }
 

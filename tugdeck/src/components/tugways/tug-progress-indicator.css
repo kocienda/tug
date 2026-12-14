@@ -28,6 +28,10 @@
  *  - [L20] public component owns its `--tugx-progress-indicator-*` slots
  *    exclusively; the internal variants own their own glyph token
  *    sub-families and do not reach into other components.
+ *
+ * @knob --tugx-progress-indicator-track-width — the bar variant's track length, for a host that wants a fixed track instead of one that fills the row
+ * @knob --tugx-progress-indicator-label-font-size — the visible label's type size, for a host whose strip labels are tuned off the size scale (`labelSize` sets it from the scale)
+ * @knob --tugx-progress-indicator-label-nudge — a vertical offset for the visible label, to centre small caps optically against the glyph
  */
 
 /* ---- Component-tier aliases [L17, L20] ---- */
@@ -37,6 +41,12 @@ body {
      when the consumer passes `size`. */
   --tugx-progress-indicator-size: 16px;
   --tugx-progress-indicator-label-gap: var(--tug-space-sm, 6px);
+
+  /* Knobs: the bar's track fills the row, the label is `sm`, and it sits on
+     its own line box. */
+  --tugx-progress-indicator-track-width: 100%;
+  --tugx-progress-indicator-label-font-size: var(--tug-font-size-sm, 0.8125rem);
+  --tugx-progress-indicator-label-nudge: 0px;
 
   /* The host surface the indicator is expected to render against.
      Consumers on a non-default surface re-declare this in their own scope.
@@ -75,8 +85,19 @@ body {
 }
 
 .tug-progress-indicator[data-variant="bar"] .tug-progress-indicator-glyph {
-  flex: 1 1 auto;
+  /* At the default 100% the track takes the whole row and shrinks to leave
+     the label and the readout their room; a length fixes it. */
+  flex: 0 1 var(--tugx-progress-indicator-track-width);
+  width: var(--tugx-progress-indicator-track-width);
+}
+
+/* `layout="spread"`: the indicator fills its row with a glyph at each end and
+   the label between them. The two glyphs are equal-width, so the label stays
+   centred as its reading changes. */
+.tug-progress-indicator[data-layout="spread"] {
+  display: flex;
   width: 100%;
+  justify-content: space-between;
 }
 
 .tug-progress-indicator[data-label-position="tooltip"] {
@@ -117,9 +138,11 @@ body {
 .tug-progress-indicator-label {
   display: inline-flex;
   align-items: center;
-  font-size: var(--tug-font-size-sm, 0.8125rem);
+  font-size: var(--tugx-progress-indicator-label-font-size);
   line-height: 1.4;
   white-space: nowrap;
+  /* A label that counts must not reflow as its digits change. */
+  font-variant-numeric: tabular-nums;
   user-select: none;
   /* @tug-renders-on var(--tugx-progress-indicator-surface) */
   color: var(--tugx-progress-indicator-label-color);
@@ -148,6 +171,38 @@ body {
   /* In start-align mode the label is a plain inline span; in center-align
      mode it overlays the ghosts via grid stacking. */
 }
+
+/* The label's size is the indicator's, under any volume: a `TugLabel` active
+   label takes the label slot's size rather than scaling its own. The nudge
+   offsets it without moving anything around it. */
+.tug-progress-indicator-label > .tug-progress-indicator-label-active {
+  font-size: inherit;
+  position: relative;
+  top: var(--tugx-progress-indicator-label-nudge);
+}
+
+/* Small caps carry no ascenders or descenders, so on the label's own 1.4 line
+   box they sit low and read bottom-heavy; a line box of 1, centred, puts
+   them on the glyph's centre line. */
+.tug-progress-indicator-label > .tug-label-volume-proposal.tug-progress-indicator-label-active {
+  line-height: 1;
+  align-items: center;
+}
+
+/* `labelSize`: the label's size from the scale. */
+.tug-progress-indicator[data-label-size="2xs"] { --tugx-progress-indicator-label-font-size: var(--tug-font-size-2xs); }
+.tug-progress-indicator[data-label-size="xs"]  { --tugx-progress-indicator-label-font-size: var(--tug-font-size-xs); }
+.tug-progress-indicator[data-label-size="sm"]  { --tugx-progress-indicator-label-font-size: var(--tug-font-size-sm); }
+.tug-progress-indicator[data-label-size="md"]  { --tugx-progress-indicator-label-font-size: var(--tug-font-size-md); }
+.tug-progress-indicator[data-label-size="lg"]  { --tugx-progress-indicator-label-font-size: var(--tug-font-size-lg); }
+.tug-progress-indicator[data-label-size="xl"]  { --tugx-progress-indicator-label-font-size: var(--tug-font-size-xl); }
+.tug-progress-indicator[data-label-size="2xl"] { --tugx-progress-indicator-label-font-size: var(--tug-font-size-2xl); }
+
+/* `labelWeight`: the label's weight, over whatever its volume gives it. */
+.tug-progress-indicator[data-label-weight="regular"] .tug-progress-indicator-label-active { font-weight: var(--tug-font-weight-regular); }
+.tug-progress-indicator[data-label-weight="medium"] .tug-progress-indicator-label-active { font-weight: var(--tug-font-weight-medium); }
+.tug-progress-indicator[data-label-weight="semibold"] .tug-progress-indicator-label-active { font-weight: var(--tug-font-weight-semibold); }
+.tug-progress-indicator[data-label-weight="bold"] .tug-progress-indicator-label-active { font-weight: var(--tug-font-weight-bold); }
 
 /* ============================================================================
    Value readout (showValue)

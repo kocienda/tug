@@ -39,6 +39,9 @@ import "./tug-stable-overlay.css";
 import React from "react";
 import { cn } from "@/lib/utils";
 
+/** Where a shorter variant sits in the stable cell. */
+export type TugStableOverlayAlign = "center" | "start";
+
 export interface TugStableOverlayProps extends Omit<React.ComponentPropsWithoutRef<"span">, "children"> {
   /** The visible variant — the one that paints and receives interaction. */
   active: React.ReactNode;
@@ -50,6 +53,13 @@ export interface TugStableOverlayProps extends Omit<React.ComponentPropsWithoutR
   alternates: React.ReactNode[];
   /** The overlay root's `data-slot`. @default "tug-stable-overlay" */
   "data-slot"?: string;
+  /**
+   * Where the shorter variants sit in the cell: centred (the default), or at
+   * its start, so the spare room all trails them.
+   * @selector .tug-stable-overlay[data-align="start"]
+   * @default "center"
+   */
+  align?: TugStableOverlayAlign;
 }
 
 /**
@@ -57,7 +67,7 @@ export interface TugStableOverlayProps extends Omit<React.ComponentPropsWithoutR
  * See the module docstring for the mechanism and the contract.
  */
 export const TugStableOverlay = React.forwardRef<HTMLSpanElement, TugStableOverlayProps>(function TugStableOverlay(
-  { active, alternates, className, "data-slot": dataSlot = "tug-stable-overlay", ...rest },
+  { active, alternates, align = "center", className, "data-slot": dataSlot = "tug-stable-overlay", ...rest },
   ref,
 ) {
   // Width/height stabilization is pure CSS: the active variant and the
@@ -72,7 +82,13 @@ export const TugStableOverlay = React.forwardRef<HTMLSpanElement, TugStableOverl
   // DOM, dominated load time (O(N²) layout thrash) — hence its removal.
 
   return (
-    <span ref={ref} className={cn("tug-stable-overlay", className)} data-slot={dataSlot} {...rest}>
+    <span
+      ref={ref}
+      className={cn("tug-stable-overlay", className)}
+      data-slot={dataSlot}
+      {...rest}
+      data-align={align === "start" ? "start" : undefined}
+    >
       <span className="tug-stable-overlay-variant" data-tug-stable="active">
         {active}
       </span>

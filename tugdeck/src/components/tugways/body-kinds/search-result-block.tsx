@@ -587,6 +587,7 @@ const FileHeaderCell: TugListViewCellRenderer<SearchResultDataSource> = ({
     <div
       className="tugx-search-file"
       data-slot="search-result-file"
+      data-first={index === 0 ? "" : undefined}
       data-collapsed={row.collapsed ? "true" : "false"}
       onClick={() => dataSource.requestToggleFile(row.path)}
     >
@@ -596,6 +597,7 @@ const FileHeaderCell: TugListViewCellRenderer<SearchResultDataSource> = ({
         fullPath={row.path}
         findable={dataSource.findable}
         tip="file"
+        holdTail
       />
       <span className="tugx-search-file-count" data-slot="search-result-file-count">
         {composeMatchCountLabel(row.matchCount)}

@@ -22,6 +22,9 @@
    - --tugx-arc-gauge-segment-skills-color            | --tugx-gauge-surface (segmented — skills)
    - --tugx-arc-gauge-segment-messages-color          | --tugx-gauge-surface (segmented — messages)
    - --tugx-arc-gauge-segment-autocompact_buffer-color| --tugx-gauge-surface (segmented — autocompact reserved)
+   - --tugx-arc-gauge-inline-track-color          | --tugx-gauge-surface (inline layout — track stroke)
+   - --tugx-arc-gauge-value-caution-color         | --tugx-gauge-surface (segmented readout — caution)
+   - --tugx-arc-gauge-value-danger-color          | --tugx-gauge-surface (segmented readout — danger)
 
    The first 11 color slots above are SHARED with `TugLinearGauge` and
    live in `tug-linear-gauge.css` body{} — see [#step-20-1]. The 12
@@ -56,6 +59,9 @@
  *  - [L20] owns `--tugx-gauge-arc-*` exclusively. Reads (does not
  *    override) the shared color sub-family from
  *    `tug-linear-gauge.css`'s body{}.
+ *
+ * @knob --tugx-arc-gauge-stroke-width — the compact arc's stroke, in viewBox units, for a host that draws the arc small enough that the default stroke reads thin
+ * @knob --tugx-arc-gauge-inline-size — the arc's diameter in the inline layout
  */
 
 /* ---- Arc-specific geometry slots [L17, L20] ---- */
@@ -135,6 +141,18 @@ body {
     var(--tug7-surface-control-primary-filled-success-rest);
   --tugx-arc-gauge-segment-autocompact_buffer-color:
     var(--tug7-surface-control-primary-normal-plain-disabled);
+
+  /* ---- Inline layout and segmented readout ink [L17, L20] ----
+     An inline gauge sits on a tinted chrome strip, where the shared
+     track colour blends in; its track takes the border ink. A
+     segmented gauge's arc carries category colours, so the threshold
+     tone shows on its readout instead. */
+  --tugx-arc-gauge-inline-track-color:
+    var(--tug7-element-global-border-normal-default-rest);
+  --tugx-arc-gauge-value-caution-color:
+    var(--tug7-element-global-text-normal-caution-rest);
+  --tugx-arc-gauge-value-danger-color:
+    var(--tug7-element-global-text-normal-danger-rest);
 }
 
 /* ============================================================================
@@ -172,7 +190,7 @@ body {
 }
 
 .tug-arc-gauge[data-density="compact"] .tug-arc-gauge-track {
-  stroke-width: var(--tugx-gauge-arc-stroke-width-compact);
+  stroke-width: var(--tugx-arc-gauge-stroke-width, var(--tugx-gauge-arc-stroke-width-compact));
 }
 
 .tug-arc-gauge[data-density="regular"] .tug-arc-gauge-track {
@@ -190,7 +208,7 @@ body {
 }
 
 .tug-arc-gauge[data-density="compact"] .tug-arc-gauge-fill {
-  stroke-width: var(--tugx-gauge-arc-stroke-width-compact);
+  stroke-width: var(--tugx-arc-gauge-stroke-width, var(--tugx-gauge-arc-stroke-width-compact));
 }
 
 .tug-arc-gauge[data-density="regular"] .tug-arc-gauge-fill {
@@ -239,7 +257,7 @@ body {
 }
 
 .tug-arc-gauge[data-density="compact"] .tug-arc-gauge-segment {
-  stroke-width: var(--tugx-gauge-arc-stroke-width-compact);
+  stroke-width: var(--tugx-arc-gauge-stroke-width, var(--tugx-gauge-arc-stroke-width-compact));
 }
 
 .tug-arc-gauge[data-density="regular"] .tug-arc-gauge-segment {
@@ -379,4 +397,48 @@ body {
 
 .tug-arc-gauge-label-detailed {
   margin-top: var(--tugx-gauge-arc-label-gap);
+}
+
+/* ============================================================================
+   Inline layout (compact only) — readout first, a smaller arc beside it
+   ========================================================================= */
+
+.tug-arc-gauge[data-density="compact"][data-layout="inline"] {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--tug-space-sm);
+  width: auto;
+}
+
+/* The arc follows the readout in visual order, at a diameter that keeps
+   it supplementary to the text. */
+.tug-arc-gauge[data-density="compact"][data-layout="inline"] > .tug-arc-gauge-svg {
+  width: var(--tugx-arc-gauge-inline-size, 28px);
+  order: 2;
+}
+
+/* On one row the readout reads as running text: the surrounding face,
+   and no gap above it. */
+.tug-arc-gauge[data-density="compact"][data-layout="inline"] > .tug-arc-gauge-readout {
+  font-family: inherit;
+  margin-top: 0;
+}
+
+/* @tug-renders-on var(--tugx-gauge-surface) */
+.tug-arc-gauge[data-density="compact"][data-layout="inline"] .tug-arc-gauge-track {
+  stroke: var(--tugx-arc-gauge-inline-track-color);
+}
+
+/* ============================================================================
+   Segmented readout ink — the threshold tone over the used total
+   ========================================================================= */
+
+/* @tug-renders-on: --tugx-gauge-surface */
+.tug-arc-gauge[data-mode="segments"][data-tone="caution"] .tug-arc-gauge-value-svg {
+  fill: var(--tugx-arc-gauge-value-caution-color);
+}
+
+/* @tug-renders-on: --tugx-gauge-surface */
+.tug-arc-gauge[data-mode="segments"][data-tone="danger"] .tug-arc-gauge-value-svg {
+  fill: var(--tugx-arc-gauge-value-danger-color);
 }

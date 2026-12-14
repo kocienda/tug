@@ -21,6 +21,12 @@
  * ink, and the dismiss is an `x` inside the pill's fill, so the notice stays
  * one object. Where to portal the pill, and when it shows, is the host's.
  *
+ * Two motions are the pill's own. `fading` fades it out over 400ms, for a host
+ * that waits the fade out before it hides the pill. A host whose pill lands a
+ * run of zoom rectangles marks it `data-zoom` before first paint (the same
+ * mark `TugModalPanel` reads), and the pill then holds at nothing through the
+ * run's lead and fades in over its end.
+ *
  * Laws:
  *  - [L06] tone via `data-tone` and CSS, never React state.
  *  - [L19] file pair, module docstring, exported props, `data-slot`.
@@ -74,6 +80,13 @@ export interface TugEdgePillProps
   anchorSlot?: string;
   /** Classes for the anchor. */
   anchorClassName?: string;
+  /**
+   * Fade the pill out, over 400ms. The host keeps it mounted through the
+   * fade and hides it after.
+   * @selector .tug-edge-pill[data-fading]
+   * @default false
+   */
+  fading?: boolean;
 }
 
 export const TugEdgePill = React.forwardRef<HTMLDivElement, TugEdgePillProps>(
@@ -92,6 +105,7 @@ export const TugEdgePill = React.forwardRef<HTMLDivElement, TugEdgePillProps>(
       dismissTestId,
       anchorSlot = "tug-edge-pill-anchor",
       anchorClassName,
+      fading = false,
       className,
       ...rest
     },
@@ -113,6 +127,7 @@ export const TugEdgePill = React.forwardRef<HTMLDivElement, TugEdgePillProps>(
           className={cn("tug-edge-pill", className)}
           {...rest}
           data-tone={tone}
+          data-fading={fading ? "" : undefined}
           data-trailing={button !== undefined || onDismissPress !== undefined ? "" : undefined}
         >
           {onPress === undefined ? (

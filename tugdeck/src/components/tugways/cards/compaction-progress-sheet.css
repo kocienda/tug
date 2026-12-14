@@ -30,7 +30,7 @@
 
 /* Spacing below the bar is the bar's own margin — drop the shared actions
    top-margin so the space above and below the bar stays symmetric. */
-.compaction-progress-sheet .tug-sheet-actions {
+.compaction-progress-sheet-actions.tug-sheet-actions {
   margin-top: 0;
 }
 

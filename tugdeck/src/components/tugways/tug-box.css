@@ -16,6 +16,11 @@
  * | --tug7-element-field-text-normal-label-rest       | --tugx-box-legend-bg                                 | content     | .tug-box-group > .tug-box-legend (color) |
  */
 
+/* Knobs — the tokens this component offers a host to set; any other library
+ * token a feature assigns is an override (tuglaws/library-use.md).
+ * @knob --tugx-box-legend-bg — the ground a group's legend masks its border with: the surface the box sits on
+ */
+
 /* ---- The legend's backdrop ----
    A group's legend is painted over its top border, so it has to fill with
    the surface the box sits on, which the box cannot see. This is the one

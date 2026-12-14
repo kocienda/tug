@@ -41,13 +41,13 @@
    holds the top of the card's scroller while the cycle passes under it (the
    card's accordion has sticky headers), and it reaches the cycle's edges, so
    a line's hover wash never shows beside it. */
-.tug-cycle-rail-section > .tug-accordion-header {
+.tug-cycle-rail-section {
   /* The chevron and the badge stand beside the first of the name line's two
      lines, not between them. */
-  align-items: flex-start;
-  gap: var(--tug-space-sm);
-  padding-inline: var(--tugx-cycle-surface-gutter);
-  padding-block: var(--tugx-cycle-surface-gutter) var(--tugx-cycle-surface-gap);
+  --tugx-accordion-header-align: flex-start;
+  --tugx-accordion-header-gap: var(--tug-space-sm);
+  --tugx-accordion-header-padding-inline: var(--tugx-cycle-surface-gutter);
+  --tugx-accordion-header-padding-block: var(--tugx-cycle-surface-gutter) var(--tugx-cycle-surface-gap);
 }
 
 /* What the cycle shows when open: the keeper's line, the map, its lines. */

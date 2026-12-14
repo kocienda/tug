@@ -1,0 +1,21 @@
+/**
+ * gallery-input.css — the input gallery's own hosts.
+ *
+ * The inline-layout lines set their own type, which the field takes; the
+ * heavier one sets `TugInput`'s declared weight knob on a class this gallery
+ * owns, the way the Session card's name editor does.
+ */
+
+.gallery-input-line {
+  font-size: var(--tug-font-size-sm);
+  line-height: 1.6;
+  max-width: 420px;
+}
+
+.gallery-input-line-strong {
+  font-size: var(--tug-font-size-md);
+}
+
+.gallery-input-heavy {
+  --tugx-input-weight: var(--tug-font-weight-semibold);
+}

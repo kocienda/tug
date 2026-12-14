@@ -30,8 +30,9 @@
 
 /* A section being carried by its header: lifted over its siblings, whose
    sticky headers would otherwise paint over it, and faded so the caret's gap
-   reads through it. */
-.arcs-accordion > .tug-accordion-item[data-dragging="true"] {
+   reads through it. The reorder marks the carried section; the look is the
+   card's own, drawn on whatever section of its accordion is carried. */
+.arcs-accordion > [data-dragging="true"] {
   position: relative;
   z-index: 3;
   opacity: 0.6;
@@ -49,13 +50,11 @@
 }
 
 /* Arcs, Shelved, Completed and Dropped: a header in the labels' small caps,
-   its title and its count, ruled off from what stands above it. */
-/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.arcs-section-item > .tug-accordion-header {
-  padding-block: var(--tug-space-sm);
-  padding-inline: var(--tug-space-md);
-  border-top: 1px solid var(--tug7-element-global-border-normal-muted-rest);
-  color: var(--tug7-element-global-text-normal-muted-rest);
+   its title and its count, ruled off from what stands above it: the
+   accordion's `section` variant, in the card's air. */
+.arcs-section-item {
+  --tugx-accordion-header-padding-block: var(--tug-space-sm);
+  --tugx-accordion-header-padding-inline: var(--tug-space-md);
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
@@ -69,13 +68,10 @@
 /* A loose arc's row: the chevron, then the block and what stands under it.
    The chevron stands on the block's first line, which the block's own air
    puts a step down. */
-.arcs-row > .tug-accordion-header {
-  gap: var(--tug-space-xs);
-  padding-inline: var(--tug-space-md);
-}
-
-.arcs-row > .tug-accordion-header > .tug-accordion-trigger {
-  padding-block-start: var(--tug-space-md);
+.arcs-row {
+  --tugx-accordion-header-gap: var(--tug-space-xs);
+  --tugx-accordion-header-padding-inline: var(--tug-space-md);
+  --tugx-accordion-trigger-padding-block-start: var(--tug-space-md);
 }
 
 .arcs-block {
@@ -259,13 +255,10 @@
    The sections of closed cycles after Shelved. Each is the Shelved section in
    its header, its rule and its type; inside, each closed cycle is a section
    whose header is its row and whose content is the cycle's whole ledger. */
-.arcs-closed-item > .tug-accordion-header {
-  gap: var(--tug-space-xs);
-  padding-inline: var(--tug-space-md);
-}
-
-.arcs-closed-item > .tug-accordion-header > .tug-accordion-trigger {
-  padding-block-start: var(--tug-space-xs);
+.arcs-closed-item {
+  --tugx-accordion-header-gap: var(--tug-space-xs);
+  --tugx-accordion-header-padding-inline: var(--tug-space-md);
+  --tugx-accordion-trigger-padding-block-start: var(--tug-space-xs);
 }
 
 /* The row: its name, project, what landed and when. A press on it off the

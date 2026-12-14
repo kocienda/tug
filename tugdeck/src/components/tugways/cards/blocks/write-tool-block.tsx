@@ -192,6 +192,7 @@ export const WriteToolBlock: React.FC<ToolBlockProps> = ({
       <TugAtomRef
         entity={{ kind: "file", path: filePath, line: 1 }}
         data-slot="write-tool-block-path"
+        ellipsis="end"
       />
     ) : undefined;
   let body: React.ReactNode;

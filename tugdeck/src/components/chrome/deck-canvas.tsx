@@ -5234,7 +5234,7 @@ export function DeckCanvas(_props: DeckCanvasProps) {
               strip and the masthead already name places with. The exemplar
               form, so it is a drawing rather than a control — nothing here
               responds to a pointer. */}
-          <TugSlot number={vacancy.slot + 1} size="md" />
+          <TugSlot number={vacancy.slot + 1} size="md" vacant />
         </div>
       ))}
       {/* The held-open deck edge: one tile for the side with no rail while

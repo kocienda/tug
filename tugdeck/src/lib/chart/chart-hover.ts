@@ -119,7 +119,7 @@ function refTarget(target: NonNullable<ReturnType<typeof readTarget>>): RefTarge
 
 function buildArrow(): SVGSVGElement {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  svg.setAttribute("class", "tug-tooltip-arrow");
+  svg.setAttribute("class", "tugx-chart-tip-arrow");
   svg.setAttribute("width", "10");
   svg.setAttribute("height", "5");
   svg.setAttribute("viewBox", "0 0 30 10");

@@ -61,7 +61,10 @@ import { layoutRectOf } from "@/lib/page-zoom-store";
 import React from "react";
 
 import { TugArcGauge } from "@/components/tugways/tug-arc-gauge";
-import type { TugArcGaugeSegment } from "@/components/tugways/tug-arc-gauge";
+import type {
+  TugArcGaugeSegment,
+  TugArcGaugeThresholds,
+} from "@/components/tugways/tug-arc-gauge";
 import { TugBadge } from "@/components/tugways/tug-badge";
 import {
   sessionSessionPhaseKey,
@@ -1637,6 +1640,13 @@ function formatContextPercent(used: number, max: number): string {
 }
 
 /**
+ * The context window's warning bands, as fractions of its cap: the CONTEXT
+ * status cell paints its numerator by them, and the popup's dial inks its
+ * readout by them, so the two agree on the same total.
+ */
+export const CONTEXT_THRESHOLDS = { caution: 0.75, danger: 0.9 } as const satisfies TugArcGaugeThresholds;
+
+/**
  * `CONTEXT` popup — the `/context`-style session breakdown.
  *
  * Renders the assembled {@link ContextBreakdown} the status row hands
@@ -1716,6 +1726,7 @@ function ContextBreakdownBody({
           density="regular"
           formatValue={formatTokensCaps}
           segments={segments}
+          thresholds={CONTEXT_THRESHOLDS}
         />
       </div>
       <div className="session-context-popover-grid">

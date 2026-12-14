@@ -170,6 +170,13 @@ export interface BlockCopyButtonProps {
    */
   subtype?: "icon-text" | "icon" | "text";
   /**
+   * Where "Copy" sits in the cell sized to "Copied": centred (the default),
+   * or at its start, so its icon meets what leads it and the spare room all
+   * trails the label.
+   * @default "center"
+   */
+  labelAlign?: "center" | "start";
+  /**
    * Visual weight — forwarded to the underlying `TugPushButton`.
    * Defaults to `"ghost"`, the action-row affordance default that sits
    * borderless alongside a path label. Pass `"outlined"` for callsites
@@ -204,6 +211,7 @@ export function BlockCopyButton({
   className,
   size = "2xs",
   subtype = "icon-text",
+  labelAlign = "center",
   emphasis = "ghost",
   focusGroup,
   focusOrder,
@@ -308,7 +316,9 @@ export function BlockCopyButton({
       // swap — no sibling-jostling on click. Only meaningful for the
       // labeled `icon-text` shape; the glyph-only `icon` shape has no
       // label to stabilize.
-      widthStabilize={subtype === "icon" ? undefined : { alternateLabel: "Copied" }}
+      widthStabilize={
+        subtype === "icon" ? undefined : { alternateLabel: "Copied", align: labelAlign }
+      }
     >
       Copy
     </TugPushButton>

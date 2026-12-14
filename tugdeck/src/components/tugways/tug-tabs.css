@@ -54,6 +54,27 @@ body {
   --tugx-tab-badge-bg: var(--tug7-element-global-fill-normal-accent-rest);
 }
 
+/* A strip reads its own pane's focus. When the owning pane is unfocused, the
+   active tab follows the title bar: it sheds the bright Key fill and retreats
+   to the inactive title-bar surface, so the "this card is live" cue leaves
+   with the title bar's dim. The underline is NOT dropped — it dims to a muted
+   accent so the selected tab stays legible on a backgrounded card (which tab
+   is chosen must always read). The `data-focused` attribute is written on
+   `.tug-pane` by deck-canvas via a store subscription (DOM, not React state —
+   [L06]); redefining the active-tab aliases here lets the `[data-active="true"]`
+   rule below dim with no new selector ([L17] one-hop to base). Every
+   horizontal strip the pane holds dims with it — its own tab bar and a
+   sheet's or a card's fixed tab set alike. */
+.tug-pane:not([data-focused="true"]) .tug-tabs:where([data-orientation="horizontal"]) {
+  --tugx-tab-bg-active: var(--tug7-surface-card-primary-normal-titlebar-inactive);
+  --tugx-tab-fg-active: var(--tugx-tab-fg-rest);
+  --tugx-tab-underline-active: color-mix(
+    in srgb,
+    var(--tug7-element-global-fill-normal-accent-rest) 40%,
+    transparent
+  );
+}
+
 /* ============================================================================
    Horizontal strip
    ============================================================================ */

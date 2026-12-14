@@ -97,7 +97,7 @@ import { animate } from "@/components/tugways/tug-animator";
 import { useTransientDismissal } from "@/components/tugways/use-environment";
 import { useFocusTrap } from "@/components/tugways/use-focus-trap";
 import { useOpenMenuClaim } from "@/components/tugways/use-open-menu-claim";
-import { TugSheetStackingContext } from "@/components/tugways/tug-sheet-stacking-context";
+import { TugModalStackingContext, TugSheetStackingContext } from "@/components/tugways/tug-sheet-stacking-context";
 import { cn } from "@/lib/utils";
 import { useCanvasOverlay } from "@/lib/use-canvas-overlay";
 import type { TugAction } from "./action-vocabulary";
@@ -422,6 +422,7 @@ export const TugPopupMenu = React.forwardRef<HTMLDivElement, TugPopupMenuProps>(
   // menu-in-dialog` token. Outside any sheet the context is `false`
   // (default) and stacking is unchanged.
   const inDialog = useContext(TugSheetStackingContext);
+  const inModal = useContext(TugModalStackingContext);
 
   // Tracks whether a blink animation is in progress to guard against re-entrant calls.
   const blinkingRef = useRef(false);
@@ -672,7 +673,7 @@ export const TugPopupMenu = React.forwardRef<HTMLDivElement, TugPopupMenuProps>(
             </DropdownMenuPrimitive.SubTrigger>
             <DropdownMenuPrimitive.Portal container={overlayRoot}>
               <DropdownMenuPrimitive.SubContent
-                className={cn("tug-menu-content", inDialog && "tug-menu-in-dialog")}
+                className={cn("tug-menu-content", inDialog && "tug-menu-in-dialog", inModal && "tug-menu-in-modal")}
                 sideOffset={4}
               >
                 {renderEntries(entry.items, subKey, false)}
@@ -726,7 +727,7 @@ export const TugPopupMenu = React.forwardRef<HTMLDivElement, TugPopupMenuProps>(
         <DropdownMenuPrimitive.Content
           ref={ref}
           data-slot="tug-popup-menu"
-          className={cn("tug-menu-content", inDialog && "tug-menu-in-dialog", className)}
+          className={cn("tug-menu-content", inDialog && "tug-menu-in-dialog", inModal && "tug-menu-in-modal", className)}
           {...rest}
           align={align}
           {...(side !== undefined ? { side } : {})}

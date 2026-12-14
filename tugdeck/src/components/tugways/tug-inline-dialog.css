@@ -34,6 +34,11 @@
  *    composes no other component's tokens.
  */
 
+/* Knobs — the tokens this component offers a host to set; any other library
+ * token a feature assigns is an override (tuglaws/library-use.md).
+ * @knob --tugx-idialog-actions-gap — the room between action buttons, for a host whose buttons wear a ring
+ */
+
 /* ---- Component-tier aliases — inline-dialog-specific only [L17] ---- */
 
 body {

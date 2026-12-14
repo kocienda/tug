@@ -67,6 +67,10 @@
 import type { CardDeck } from "@/card-deck";
 import { afterGesture } from "@/lib/gesture-scope";
 import { scheduleAfterPaint } from "@/lib/after-paint";
+import {
+  TUG_SLOT_FLASH_ANIMATION,
+  TUG_SLOT_FLASH_CLASS,
+} from "@/lib/slot-flash";
 
 const FLASH_CLASS = "tug-pane-flash";
 const FLASH_ANIMATION_NAME = "tug-pane-border-flash";
@@ -296,18 +300,15 @@ export function flashCardPane(store: CardDeck, cardId: string): void {
   if (pane !== undefined) flashPaneBorder(pane.id);
 }
 
-const VACANCY_FLASH_CLASS = "tug-slot-vacancy-flash";
-const VACANCY_FLASH_ANIMATION_NAME = "tug-slot-vacancy-flash";
-
 /**
  * Flash the held-open place at `slot` — a slot of the arrangement no card
  * stands in.
  *
  * The vacancy tile is inert to the pointer and quiet by construction, so a
  * gesture that lands on one has nothing to answer with unless this does. The
- * class goes on the tile — the reserved room — but the ring lands on the BADGE
- * inside it, because ringing the room would read as a card arriving rather than
- * as a place being pointed at.
+ * ring lands on the BADGE — the tile's vacant `TugSlot`, which owns the flash —
+ * and not on the reserved room, because ringing the room would read as a card
+ * arriving rather than as a place being pointed at.
  *
  * Built exactly as the pane's is, and that is the point rather than an
  * economy: the two subjects are read the same by the reader, so a static ring
@@ -326,8 +327,10 @@ export function flashVacantSlot(slot: number): void {
     `.tug-slot-vacancy[data-vacant-slot="${CSS.escape(String(slot))}"]`,
   );
   if (!(el instanceof HTMLElement)) return;
-  runFlash(el, VACANCY_FLASH_CLASS, VACANCY_FLASH_ANIMATION_NAME, () =>
-    flashBackstopMs(el.querySelector(".tug-slot")),
+  const badge = el.querySelector('[data-slot="tug-slot"]');
+  if (!(badge instanceof HTMLElement)) return;
+  runFlash(badge, TUG_SLOT_FLASH_CLASS, TUG_SLOT_FLASH_ANIMATION, () =>
+    flashBackstopMs(badge),
   );
 }
 

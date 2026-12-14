@@ -304,12 +304,13 @@
   gap: var(--tug-space-md);
 }
 
-/* Nudge the two flanking indicator glyphs a couple of px inward from the
-   value-wrap edges. A margin on the glyphs only — the value-wrap keeps
-   its `--tugx-session-status-cell-width`, so the cell keeps its box and
-   nothing relays out. */
-.session-telemetry-status-cell[data-priority="state"] .tug-progress-indicator,
-.session-telemetry-status-cell[data-priority="arc"] .tug-progress-indicator {
+/* Inset every indicator in a value row 2px from the value-wrap's edges: the
+   two flanking glyphs of STATE and ARC, and JOBS's spread indicator, whose
+   glyphs then sit at the same inset as STATE's. A margin on the indicator
+   only — the value-wrap keeps its `--tugx-session-status-cell-width`, so the
+   cell keeps its box and nothing relays out; the spread indicator is a flex
+   item and shrinks by its margins. */
+.session-telemetry-status-value-wrap > .tug-progress-indicator {
   margin-inline: 2px;
 }
 
@@ -318,37 +319,16 @@
    flanked by its two glyphs.
 
    Unlike STATE and ARC, whose two glyphs and word are three siblings of the
-   value-wrap, this cell's whole row is ONE element — so `space-between`
-   has to be declared on the indicator itself, which stretches to the cell
-   width here. Without it the indicator sizes to its content and centers,
-   which parks the two dots ~30px inside the endcap ticks: their pulse
-   rings finish their travel in open space while STATE's cross the ticks.
-   Pinned to the same 2px inset as STATE, at the same 12px box, the ring's
-   excursion past the label apparatus is identical in every cell by
-   construction rather than by arithmetic. The two glyphs are equal-width,
-   so the label stays centered as its reading changes. */
-.session-telemetry-status-cell[data-priority="jobs"] .tug-progress-indicator {
-  display: flex;
-  width: 100%;
-  justify-content: space-between;
-}
-
-.session-telemetry-status-cell[data-priority="jobs"]
-  .tug-progress-indicator-glyph {
-  margin-inline: 2px;
-}
-
-/* The indicator's label inside JOBS takes the same focal "value"
-   treatment as every other cell: bold, tabular-nums, step-up size.
-   `tabular-nums` is what keeps a ticking count from reflowing. */
-/* @tug-renders-on var(--tug7-surface-card-primary-normal-status-rest) */
-.session-telemetry-status-cell[data-priority="jobs"]
-  .tug-progress-indicator-label-active {
-  font-size: 0.75rem;
-  font-weight: var(--tug-font-weight-bold);
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
+   value-wrap, this cell's whole row is ONE element, so it is mounted
+   `layout="spread"`: it fills the cell with a glyph at each end. Without it
+   the indicator sizes to its content and centers, which parks the two dots
+   ~30px inside the endcap ticks: their pulse rings finish their travel in
+   open space while STATE's cross the ticks. At the same 2px inset as STATE
+   (the rule above), at the same 12px box, the ring's excursion past the
+   label apparatus is identical in every cell by construction rather than
+   by arithmetic. Its label takes every cell's focal "value" treatment,
+   `labelSize="xs"` and `labelWeight="bold"`, and the indicator's own
+   tabular figures keep a ticking count from reflowing. */
 
 /* Dim the indicator + label when the cell is empty so it reads as a
    quiet placeholder. ARC's `None` is a `.session-telemetry-status-value`

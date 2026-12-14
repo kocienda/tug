@@ -93,6 +93,8 @@ export function tugSlotLookClass(variant: TugSlotVariant, form: TugSlotForm): st
  * TugSlotProps
  * ---------------------------------------------------------------------------*/
 
+export { TUG_SLOT_FLASH_ANIMATION, TUG_SLOT_FLASH_CLASS } from "@/lib/slot-flash";
+
 export interface TugSlotProps
   extends Omit<React.ComponentPropsWithoutRef<"span">, "onSelect" | "children"> {
   /** The slot's number, shown centered. 1-based — slot 0 reads as "1". */
@@ -138,6 +140,17 @@ export interface TugSlotProps
   focusGroup?: string;
   /** Order within {@link focusGroup}. Defaults to 0. */
   focusOrder?: number;
+  /**
+   * A place held open with nothing in it. A vacant slot draws nothing at rest
+   * (a numbered chip in an empty room reads as a control nobody can press),
+   * unless its host shows it through `--tugx-slot-vacant-opacity` while a card
+   * could land there; and it answers a gesture that names it with a ring that
+   * fades with the badge, under the `tug-slot-flashing` class the deck's flash
+   * sets on it ({@link TUG_SLOT_FLASH_CLASS}).
+   * @selector [data-vacant]
+   * @default false
+   */
+  vacant?: boolean;
 }
 
 /* ---------------------------------------------------------------------------
@@ -156,6 +169,7 @@ export const TugSlot = React.forwardRef<HTMLElement, TugSlotProps>(
       disabled = false,
       focusGroup,
       focusOrder = 0,
+      vacant = false,
       className,
       ...rest
     },
@@ -175,6 +189,7 @@ export const TugSlot = React.forwardRef<HTMLElement, TugSlotProps>(
           className={cn(classes, `tug-slot-exemplar-${variant}`)}
           {...rest}
           data-exemplar="true"
+          data-vacant={vacant ? "" : undefined}
           aria-hidden="true"
           /* AFTER the spread, and that is the point. `data-variant` is the
              slot's own fact — the one `TugSlotLayout` projects onto and every
@@ -205,6 +220,7 @@ export const TugSlot = React.forwardRef<HTMLElement, TugSlotProps>(
         data-slot="tug-slot"
         className={classes}
         {...(rest as Record<string, unknown>)}
+        data-vacant={vacant ? "" : undefined}
         /* See the exemplar branch: the fact outranks anything a wrapper spreads
            over it. */
         data-variant={variant}

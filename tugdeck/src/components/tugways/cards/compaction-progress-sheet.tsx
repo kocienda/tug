@@ -157,7 +157,7 @@ export function CompactionProgressSheet({
         aria-label="Compacting"
       />
       {cancelable ? (
-        <TugSheetActions>
+        <TugSheetActions className="compaction-progress-sheet-actions">
           {/* The sheet's live default: seeded (see useSeedKeyView above) and
               opted into `persistentDefaultRing` so it wears the filled +
               double-ring default treatment the whole time it is shown, and

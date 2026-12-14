@@ -107,6 +107,7 @@ import { useOffscreenPause } from "@/lib/motion-guard/offscreen";
 import { composeRefs } from "@/components/tugways/compose-refs";
 import { TugTooltip } from "@/components/tugways/tug-tooltip";
 import { TugLabel, type TugLabelVolume } from "@/components/tugways/tug-label";
+import type { TugFontWeight, TugSize } from "@/components/tugways/tug-vocabulary";
 import { useTugBoxDisabled } from "./internal/tug-box-context";
 import { TugProgressRing } from "./internal/tug-progress-ring";
 import { TugProgressBar } from "./internal/tug-progress-bar";
@@ -156,6 +157,8 @@ export type TugProgressIndicatorGlyphPosition = "left" | "right" | "both";
 export type TugProgressIndicatorLabelPosition = "inline" | "tooltip";
 
 export type TugProgressIndicatorLabelAlign = "start" | "center";
+
+export type TugProgressIndicatorLayout = "inline" | "spread";
 
 /**
  * Partial visual returned by {@link TugProgressIndicatorProps.phaseVisual}.
@@ -356,6 +359,31 @@ export interface TugProgressIndicatorProps
   labelVolume?: TugLabelVolume;
 
   /**
+   * The visible label's type size, from the size scale. It sets the declared
+   * `--tugx-progress-indicator-label-font-size` knob, and the label takes
+   * that size under any `labelVolume`. Absent, the label is `sm`.
+   * @selector [data-label-size="<size>"]
+   */
+  labelSize?: TugSize;
+
+  /**
+   * The visible label's type weight. Absent, the label keeps the weight its
+   * `labelVolume` (or the host's type) gives it.
+   * @selector [data-label-weight="<weight>"]
+   */
+  labelWeight?: TugFontWeight;
+
+  /**
+   * How the glyphs and the label are arranged.
+   *   inline — the indicator sizes to its content
+   *   spread — the indicator fills its row, a glyph at each end and the
+   *            label between them
+   * @selector [data-layout="inline"] | [data-layout="spread"]
+   * @default "inline"
+   */
+  layout?: TugProgressIndicatorLayout;
+
+  /**
    * Where to render the visible label.
    *   inline   — render alongside the glyph(s)
    *   tooltip  — suppress inline; surface in a hover tooltip
@@ -449,6 +477,9 @@ export const TugProgressIndicator = React.forwardRef<HTMLSpanElement, TugProgres
       phaseVisual,
       label,
       labelVolume,
+      labelSize,
+      labelWeight,
+      layout = "inline",
       labelPosition = "inline",
       labelAlign = "start",
       glyphPosition = "left",
@@ -651,6 +682,9 @@ export const TugProgressIndicator = React.forwardRef<HTMLSpanElement, TugProgres
         data-shape={effectiveShape === "dot" ? undefined : effectiveShape}
         data-disabled={effectiveDisabled || undefined}
         data-phase={phase}
+        data-layout={layout}
+        data-label-size={labelSize}
+        data-label-weight={labelWeight}
         data-label-position={labelPosition}
         data-label-align={labelAlign}
         data-glyph-position={glyphPosition}

@@ -299,7 +299,7 @@ function CaptureStrip({
               size={14}
               aria-hidden="true"
             />
-            <TugLabel size="sm" role="caution">
+            <TugLabel size="sm" role="caution" maxLines={1}>
               {note.node}
             </TugLabel>
           </>

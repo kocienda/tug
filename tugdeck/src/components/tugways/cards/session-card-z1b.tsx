@@ -322,6 +322,7 @@ export const SessionZ1B: React.FC<SessionZ1BProps> = ({
               // default suits in-block-header callsites where the
               // surrounding text is muted path-label scale.
               size="xs"
+              labelAlign="start"
             />
           </span>
         </>
@@ -370,8 +371,8 @@ export const SessionZ1B: React.FC<SessionZ1BProps> = ({
  * the rendered size.
  *
  * The two shield glyphs (interrupted / error) carry
- * `session-z1b-shield-icon`, which `session-card-z1b.css` renders a touch
- * larger than the 12px badge default so the shield reads at full
+ * `session-z1b-shield-icon`, and the badge draws them a touch larger than
+ * the 12px badge default (its `iconSize`) so the shield reads at full
  * weight next to its label.
  */
 function endStateBadgeIcon(reason: TurnEndReason): React.ReactNode {
@@ -457,6 +458,7 @@ function EndStateDisplay({
         role={badge.role}
         icon={endStateBadgeIcon(reason)}
         iconGap={5}
+        iconSize={reason === "interrupted" || reason === "error" ? 15 : undefined}
       >
         {badge.text}
       </TugBadge>

@@ -18,6 +18,8 @@
 /* Knobs — the tokens this component offers a host to set; any other library
  * token a feature assigns is an override (tuglaws/library-use.md).
  * @knob --tugx-step-row-h — a taller row, scoped by its host
+ * @knob --tugx-step-row-body-gap — the gap between the body's controls
+ * @knob --tugx-step-row-body-space-above — room above the body, apart from the detail line
  * @knob --tugx-block-surface — the block surface the row paints
  */
 
@@ -94,7 +96,8 @@
   min-height: calc(13px * 1.45);
   display: flex;
   align-items: center;
-  gap: var(--tug-space-sm);
+  gap: var(--tugx-step-row-body-gap, var(--tug-space-sm));
+  margin-top: var(--tugx-step-row-body-space-above, 0);
 }
 
 .tug-step-row-action {

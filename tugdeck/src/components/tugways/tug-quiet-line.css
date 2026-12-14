@@ -114,6 +114,25 @@ body {
   margin-left: var(--tugx-quiet-line-gap);
 }
 
+/* Block layout — a description that is a block (a rendered markdown run).
+   It fills the row; beside a label the head becomes two columns, the label
+   at the left and the block filling the rest, since a block in the inline
+   flow would drop to its own line under the label. */
+.tug-quiet-line[data-layout="block"] .tug-quiet-line-description {
+  display: block;
+}
+
+.tug-quiet-line[data-layout="block"] .tug-quiet-line-head:has(> .tug-quiet-line-label) {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--tugx-quiet-line-gap);
+}
+
+.tug-quiet-line[data-layout="block"] .tug-quiet-line-label + .tug-quiet-line-description {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 /* The second line — exit code, elapsed, token count. Sits under the
    label (inside the content column), quiet + tabular. */
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */

@@ -41,6 +41,7 @@ export function SessionNoticeLine({
       <TugQuietLine
         icon={<Megaphone size={16} aria-hidden="true" />}
         label={origin}
+        layout="block"
         description={
           <TugMarkdownBlock
             key={`md-${text.length}`}

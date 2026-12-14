@@ -1,3 +1,8 @@
+/* Knobs — the tokens this component offers a host to set; any other library
+ * token a feature assigns is an override (tuglaws/library-use.md).
+ * @knob --tugx-shade-alpha — the whole shade's translucency; a modeless host with no scrim sets 1
+ */
+
 /* @tug-pairings {
   --tugx-sheet-fg     | --tugx-sheet-bg     | content
   --tugx-sheet-border | --tugx-sheet-bg     | informational

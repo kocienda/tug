@@ -723,6 +723,75 @@ export function GalleryTugProgressIndicator(): React.ReactElement {
             />
           </div>
         </section>
+
+        <TugSeparator />
+
+        {/* Spread and label type ----------------------------------------- */}
+        <section className="cg-section">
+          <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">
+            Spread — layout="spread", labelSize, labelWeight
+          </TugLabel>
+          <TugLabel size="2xs" volume="calm">
+            `layout="spread"` fills the row with a glyph at each end and the
+            label centred between them. `labelSize` and `labelWeight` set the
+            label's type; a counting label keeps tabular figures, so a ticking
+            count never reflows.
+          </TugLabel>
+          <div className="gpi-spread-frame">
+            <TugProgressIndicator
+              variant="pulsing-dot"
+              glyphPosition="both"
+              layout="spread"
+              size={12}
+              state="running"
+              label="12"
+              labelSize="xs"
+              labelWeight="bold"
+              labelAlign="center"
+              phaseLabels={{ none: "None", max: "00" }}
+            />
+            <TugProgressIndicator
+              variant="pulsing-dot"
+              glyphPosition="both"
+              layout="spread"
+              size={12}
+              label="None"
+              labelSize="xs"
+              labelAlign="center"
+              phaseLabels={{ none: "None", max: "00" }}
+            />
+          </div>
+        </section>
+
+        <TugSeparator />
+
+        {/* Knobs ------------------------------------------------------- */}
+        <section className="cg-section">
+          <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">
+            Knobs — track width, label size and nudge
+          </TugLabel>
+          <TugLabel size="2xs" volume="calm">
+            A host fixes the bar&apos;s track with
+            `--tugx-progress-indicator-track-width`, and tunes a label off the
+            size scale with `--tugx-progress-indicator-label-font-size` and
+            `--tugx-progress-indicator-label-nudge`, as the transcript&apos;s
+            loading band does for its small-caps label.
+          </TugLabel>
+          <div className="gpi-readout-frame">
+            <TugProgressIndicator
+              variant="bar"
+              size={8}
+              tone="action"
+              state="running"
+              label="Loading earlier turns…"
+              labelVolume="proposal"
+              glyphPosition="right"
+              value={0.42}
+              showValue
+              className="gpi-knobbed-bar"
+            />
+          </div>
+        </section>
       </div>
     </ResponderScope>
   );

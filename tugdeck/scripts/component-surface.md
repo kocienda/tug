@@ -63,7 +63,7 @@ trailing?: React.ReactNode
 "aria-label"?: string
 confirmation?: TugButtonConfirmation
 isConfirming?: boolean
-widthStabilize?: {alternateLabel: React.ReactNode}
+widthStabilize?: {alternateLabel: React.ReactNode; align?: TugStableOverlayAlign}
 rounded?: TugButtonRounded
 minWidth?: TugButtonMinWidth
 className?: string
@@ -218,6 +218,7 @@ disabled?: boolean
 active: React.ReactNode
 alternates: React.ReactNode[]
 "data-slot"?: string
+align?: TugStableOverlayAlign
 ```
 
 ## tug-accordion
@@ -240,6 +241,7 @@ className?: string
 trailing?: React.ReactNode
 fill?: "trigger" | "trailing"
 empty?: boolean
+variant?: TugAccordionItemVariant
 onPointerDown?: React.PointerEventHandler<HTMLDivElement>
 ```
 
@@ -377,6 +379,7 @@ title?: string
 ```ts
 geometry?: TugArcGaugeGeometry
 segments?: ReadonlyArray<TugArcGaugeSegment>
+layout?: TugArcGaugeLayout
 ```
 
 ## tug-arc-sigil
@@ -424,6 +427,7 @@ entity: TugAtomRefEntity
 label?: React.ReactNode
 icon?: React.ReactNode
 "data-slot"?: string
+ellipsis?: TugAtomRefEllipsis
 ```
 
 ## tug-badge
@@ -445,12 +449,14 @@ label?: string
 children: React.ReactNode
 icon?: React.ReactNode
 iconGap?: number
+iconSize?: number
 disabled?: boolean
 widthStabilize?: {alternateLabel?: React.ReactNode; alternateContent?: React.ReactNode}
 copyText?: string
 copyOnClick?: boolean
 copyLabel?: string
 numeric?: boolean
+mono?: boolean
 ```
 
 ## tug-banner
@@ -837,6 +843,7 @@ dismissLabel?: string
 dismissTestId?: string
 anchorSlot?: string
 anchorClassName?: string
+fading?: boolean
 ```
 
 ## tug-editor-context-menu
@@ -1108,6 +1115,7 @@ size?: TugInputSize
 validation?: TugInputValidation
 focusStyle?: "background" | "ring"
 emphasis?: TugInputEmphasis
+layout?: TugInputLayout
 showBorder?: boolean
 componentStatePreservationKey?: string
 focusGroup?: string
@@ -1554,6 +1562,8 @@ children?: React.ReactNode
 path: string
 tailLength?: number
 renderRun?: (text: string, start: number) => React.ReactNode
+holdTail?: boolean
+layout?: TugPathLayout
 ```
 
 ## tug-popover
@@ -1795,6 +1805,9 @@ phaseLabels?: Record<string, string>
 phaseVisual?: (phase: string) => TugProgressIndicatorPhaseVisual
 label?: string
 labelVolume?: TugLabelVolume
+labelSize?: TugSize
+labelWeight?: TugFontWeight
+layout?: TugProgressIndicatorLayout
 labelPosition?: TugProgressIndicatorLabelPosition
 labelAlign?: TugProgressIndicatorLabelAlign
 glyphPosition?: TugProgressIndicatorGlyphPosition
@@ -1830,6 +1843,7 @@ label?: React.ReactNode
 description?: React.ReactNode
 detail?: React.ReactNode
 tone?: TugQuietLineTone
+layout?: TugQuietLineLayout
 ```
 
 ## tug-radio-group
@@ -2299,6 +2313,7 @@ disabled?: boolean
 "aria-label"?: string
 focusGroup?: string
 focusOrder?: number
+vacant?: boolean
 ```
 
 ## tug-slot-badge

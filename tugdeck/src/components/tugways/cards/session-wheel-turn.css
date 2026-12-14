@@ -115,11 +115,6 @@
   overflow-wrap: anywhere;
 }
 
-.session-wheel-turn-value > .tug-path {
-  display: inline-flex;
-  vertical-align: baseline;
-}
-
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
 .session-wheel-turn-value[data-tone="caution"] {
   color: var(--tug7-element-global-text-normal-caution-rest);

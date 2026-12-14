@@ -42,9 +42,7 @@
    when plain + inset={false}). */
 /* `.tug-box` in the selector outranks TugBox's `width: fit-content` by
    specificity, not by stylesheet order (see `.session-card-entry-pane`). */
-.tug-box.gallery-prompt-entry-entry-pane {
-  display: flex;
-  flex-direction: column;
+.gallery-prompt-entry-entry-pane.tug-box {
   width: 100%;
   min-height: 0;
   min-width: 0;

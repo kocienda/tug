@@ -24,7 +24,7 @@ The search reads the census snapshot, `tugdeck/scripts/component-surface.md`, wh
 
 ### 3. A consumer may seat a library root
 
-**Feature CSS may place a primitive, and only place it.** A selector is placement when its last compound is a library root, joined to the consumer's own class or directly under it (`>`), and every declaration it holds is on `PLACEMENT_PROPERTIES` in `tugdeck/scripts/component-reach.ts`: a flex or grid item's own properties, margin, outer size, and order. That list *is* the rule's definition, so the rule and the count cannot drift apart; a property added to it is a change to this law, made there.
+**Feature CSS may place a primitive, and only place it.** A selector is placement when its last compound is a library root, joined to the consumer's own class, directly under it (`>`) or following it as a sibling (`+`, `~`), and every declaration it holds is on `PLACEMENT_PROPERTIES` in `tugdeck/scripts/component-reach.ts`: a flex or grid item's own properties, margin, outer size, and order. That list *is* the rule's definition, so the rule and the count cannot drift apart; a property added to it is a change to this law, made there.
 
 Everything else that names a library class is true reach, and clause 2 governs it.
 

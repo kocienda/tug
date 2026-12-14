@@ -26,7 +26,7 @@ import { ResponderParentContext } from "../responder-chain";
 import { useFocusable, useFocusManager } from "../use-focusable";
 import type { FocusPolicy } from "../focus-manager";
 import { CardIdContext } from "@/lib/card-id-context";
-import { TugStableOverlay } from "./tug-stable-overlay";
+import { TugStableOverlay, type TugStableOverlayAlign } from "./tug-stable-overlay";
 import { TugPopupMenuTriggerContext } from "../tug-popup-menu";
 
 // ---- No-op constants for useSyncExternalStore when chain is inactive ----
@@ -485,7 +485,11 @@ export interface TugButtonProps extends Omit<React.ButtonHTMLAttributes<HTMLButt
    *
    * @selector [data-slot="tug-button-stable-label"]
    */
-  widthStabilize?: { alternateLabel: React.ReactNode };
+  widthStabilize?: {
+    alternateLabel: React.ReactNode;
+    /** Where the shorter label sits in the stable cell. @default "center" */
+    align?: TugStableOverlayAlign;
+  };
 
   /** Border radius token. Default is size-proportional (sm→"sm", md→"md", lg→"lg"). */
   rounded?: TugButtonRounded;
@@ -1314,6 +1318,7 @@ export const TugButton = React.forwardRef<HTMLButtonElement, TugButtonProps>(fun
         data-slot="tug-button-stable-label"
         active={labelNode}
         alternates={[widthStabilize.alternateLabel]}
+        align={widthStabilize.align}
       />
     );
   }

@@ -15,6 +15,11 @@
  * | --tugx-stat-label (element-global-text-normal-subtle-rest)                 | parent surface (ambient surface-default/raised)   | informational | Stat label text                                     |
  */
 
+/* Knobs — the tokens this component offers a host to set; any other library
+ * token a feature assigns is an override (tuglaws/library-use.md).
+ * @knob --tugx-chart-grid — a chart's grid ink, which a chart surface sets to its own stroke
+ */
+
 body {
   /* --- Table / List --- */
   --tugx-table-header-bg: var(--tug7-surface-global-primary-normal-sunken-rest);

@@ -10,26 +10,17 @@
    not change voice or height the moment it becomes editable. The box metrics
    are restated because the field's own are a form row's, and a form row is
    taller than a title line: left alone, opening the editor would move every
-   line of chrome beneath it. So the box is exactly one line tall, border
-   included. Its edge stands where the name began, and the text sits in from
-   that edge by the field's own inline padding, as text in a field does.
+   line of chrome beneath it. So the field takes the inline layout, exactly
+   one line tall, border included, in the line's type (`tug-input.css`); its
+   edge stands where the name began. The name's weight is the name's own
+   rather than the line's, so it is set through the field's weight knob. */
+.session-name-editor {
+  --tugx-input-weight: var(--tug-font-weight-semibold);
+}
 
-   `user-select: text` is stated because the chrome around it is
-   `user-select: none`, which WebKit lets reach into a text field. */
-.tug-input.session-name-editor {
-  display: inline-block;
+.session-name-editor.tug-input {
   flex: 0 1 auto;
   inline-size: 18em;
   min-inline-size: 6em;
   max-inline-size: 100%;
-  block-size: 1lh;
-  min-block-size: 0;
-  padding-block: 0;
-  padding-inline: 0.5em;
-  font-size: inherit;
-  font-weight: var(--tug-font-weight-semibold);
-  line-height: inherit;
-  letter-spacing: inherit;
-  -webkit-user-select: text;
-  user-select: text;
 }

@@ -1,0 +1,11 @@
+/**
+ * gallery-tug-quiet-line.css — the quiet line gallery's own hosts.
+ *
+ * The markdown description sets `TugMarkdownBlock`'s declared padding knob
+ * on a class this gallery owns, the way the transcript's wake and notice
+ * rows do: the quiet line's icon gutter is already the indent.
+ */
+
+.gallery-quiet-line-md {
+  --tugx-md-block-padding-x: 0;
+}

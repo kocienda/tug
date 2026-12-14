@@ -104,6 +104,12 @@ body {
   z-index: var(--tug-z-overlay-popup-in-dialog);
 }
 
+/* Popup-in-modal: the same signal from a `TugModalPanel`
+   (`TugModalStackingContext`), whose content sits at the app-modal tier. */
+.tug-popover-content.tug-popup-in-modal {
+  z-index: var(--tug-z-overlay-popup-in-modal);
+}
+
 /* Enter animation */
 .tug-popover-content[data-state="open"] {
   animation: tug-popover-enter calc(150ms * var(--tug-timing, 1)) ease;

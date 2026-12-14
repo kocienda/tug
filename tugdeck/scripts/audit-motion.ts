@@ -1328,8 +1328,8 @@ export const MOTION_CARVE_OUTS: ReadonlyMap<string, string> = new Map([
   // one-shot on an element whose insertion the code controls, which is the
   // animator's side of [L14]'s line, and moving one is its own change.
   [
-    "tugdeck/src/components/chrome/update-pill.css",
-    "the update pill's zoom-in on appearance",
+    "tugdeck/src/components/tugways/tug-edge-pill.css",
+    "the edge pill's zoom-in on appearance, under a host's `data-zoom`",
   ],
   [
     "tugdeck/src/components/tugways/cards/session-card-telemetry-renderers.css",

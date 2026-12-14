@@ -17,7 +17,13 @@
 /* Knobs — the tokens this component offers a host to set; any other library
  * token a feature assigns is an override (tuglaws/library-use.md).
  * @knob --tugx-toolheader-line — the one-line box a tool-call header aligns its row in
+ * @knob --tugx-segmented-item-min-width — every item's least width, so a row of labels keeps a steady rhythm
  */
+
+/* An item is at least the host's chosen width; the library sets none. */
+.tug-segmented-control-item {
+  min-width: var(--tugx-segmented-item-min-width, auto);
+}
 
 /* @tug-pairings {
   --tug7-element-segment-text-normal-plain-rest         | --tug7-surface-segment-primary-normal-plain-rest            | control

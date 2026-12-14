@@ -59,7 +59,7 @@ import { dispatchAfterBlink, playMenuItemBlink } from "@/components/tugways/tug-
 import { useResponderChain } from "@/components/tugways/responder-chain-provider";
 import { useFocusTrap } from "@/components/tugways/use-focus-trap";
 import { isSyntheticEscape, markSyntheticEscape } from "@/components/tugways/internal/synthetic-escape";
-import { TugSheetStackingContext } from "@/components/tugways/tug-sheet-stacking-context";
+import { TugModalStackingContext, TugSheetStackingContext } from "@/components/tugways/tug-sheet-stacking-context";
 import { cn } from "@/lib/utils";
 import { useCanvasOverlay } from "@/lib/use-canvas-overlay";
 import { useOpenMenuClaim } from "@/components/tugways/use-open-menu-claim";
@@ -200,6 +200,7 @@ function TugContextMenuImpl<V extends TugContextMenuItemPayload = never>(
   // `TugSheetStackingContext` with `true`; we tag the portaled content
   // so its CSS class swaps to `--tug-z-overlay-menu-in-dialog`.
   const inDialog = useContext(TugSheetStackingContext);
+  const inModal = useContext(TugModalStackingContext);
 
   // Guards against re-entrant blink calls during animation. Also used by
   // the observeDispatch observer to skip dismissal while the menu is
@@ -327,7 +328,7 @@ function TugContextMenuImpl<V extends TugContextMenuItemPayload = never>(
           ref={ref}
           data-slot="tug-context-menu"
           {...rest}
-          className={cn("tug-menu-content", inDialog && "tug-menu-in-dialog", className)}
+          className={cn("tug-menu-content", inDialog && "tug-menu-in-dialog", inModal && "tug-menu-in-modal", className)}
           onCloseAutoFocus={onCloseAutoFocus}
           // Suppress a user-originated Escape (the engine ladder owns it),
           // but let the engine's MARKED synthetic Escape through — it IS the close

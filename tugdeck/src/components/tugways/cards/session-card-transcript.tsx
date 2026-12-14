@@ -1711,6 +1711,7 @@ const CodeRowBody: React.FC<CodeRowBodyProps> = ({
           >
             <TugQuietLine
               icon={<AlarmClock size={16} aria-hidden="true" />}
+              layout="block"
               description={
                 <TugMarkdownBlock
                   key={`md-${message.text.length}`}

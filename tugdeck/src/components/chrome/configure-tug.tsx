@@ -250,7 +250,6 @@ function InfoButton({
         align="start"
         sideOffset={8}
         showArrow
-        className="configure-tug-info-popover"
         onOpenAutoFocus={(event) => event.preventDefault()}
       >
         <div className="configure-tug-info" data-testid="configure-tug-info">
@@ -1076,6 +1075,7 @@ export function ConfigureTug(): ReactElement {
       <>
         <ProjectDirHost>
         <TugFileChooser
+          className="configure-tug-chooser"
           value={projectPathValue}
           base={projectPathValue !== "" ? projectPathValue : (hostFacts?.home ?? "/")}
           kind="directory"

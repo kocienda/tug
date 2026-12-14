@@ -74,10 +74,10 @@ body {
  * so the four labels ("debug" / "info" / "warn" / "error") read at
  * a steady rhythm regardless of their character counts. The min-width
  * is sized to fit "debug" (the widest label) with the group's xs
- * padding scale. Items wider than min still grow to fit. */
-.tug-devlog-levels .tug-segmented-control-item {
-  min-width: 56px;
-  justify-content: center;
+ * padding scale. Items wider than min still grow to fit; the items already
+ * centre their labels. */
+.tug-devlog-levels {
+  --tugx-segmented-item-min-width: 56px;
 }
 
 .tug-devlog-source {

@@ -26,8 +26,6 @@
  * @module components/chrome/connection-pill
  */
 
-import "./connection-pill.css";
-
 import { Check, CircleAlert } from "lucide-react";
 import type { ReactElement } from "react";
 import { createPortal } from "react-dom";
@@ -108,7 +106,7 @@ export function ConnectionPill(): ReactElement | null {
           : undefined
       }
       data-phase={snapshot.phase}
-      data-fading={snapshot.fading ? "" : undefined}
+      fading={snapshot.fading}
       data-overlay-claim=""
       role="status"
       aria-live="polite"

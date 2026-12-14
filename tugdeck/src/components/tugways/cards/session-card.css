@@ -58,9 +58,7 @@
    content-sized (no `height: 100%`) so the auto-height editor drives the
    region's height. The fieldset element is otherwise already reset by
    tug-box.css (no border, no margin, no padding when plain + inset={false}). */
-.tug-box.session-card-entry-pane {
-  display: flex;
-  flex-direction: column;
+.session-card-entry-pane.tug-box {
   width: 100%;
   min-height: 0;
   min-width: 0;
@@ -756,15 +754,10 @@
 }
 /* The wake-trigger chip's text renders through `TugMarkdownBlock` so a
    background-agent answer formats as real markdown. It rides the quiet
-   line's `description` slot (an inline run), so make it a block, give it full
-   row width, and cancel the primitive's stand-alone horizontal padding —
-   the quiet line's icon gutter already provides the indent. Color stays
-   the muted description tone the slot inherits. */
-.session-card-transcript-wake-trigger .tug-quiet-line-description:has(
-    > .session-card-transcript-wake-trigger-md
-  ) {
-  display: block;
-}
+   line's `description` slot in the line's block layout (`layout="block"`),
+   so give it full row width and cancel the primitive's stand-alone
+   horizontal padding — the quiet line's icon gutter already provides the
+   indent. Color stays the muted description tone the slot inherits. */
 .session-card-transcript-wake-trigger-md {
   --tugx-md-block-padding-x: 0;
   width: 100%;
@@ -783,26 +776,9 @@
 .session-card-transcript-notice + .tug-markdown-block {
   margin-top: var(--tug-space-xs);
 }
-/* The notice carries the same markdown block, but WITH a label beside it —
-   and a block subject in the head's inline flow would drop to its own line
-   under the label. This one row keeps the old two-column head: the origin
-   sits at the left, the rendered markdown fills the rest. Every other quiet
-   line wants the flow, which is why this is a `:has` on the one shape that
-   does not. */
-.session-card-transcript-notice .tug-quiet-line-head:has(
-    .session-card-transcript-notice-md
-  ) {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--tugx-quiet-line-gap);
-}
-.session-card-transcript-notice .tug-quiet-line-description:has(
-    > .session-card-transcript-notice-md
-  ) {
-  display: block;
-  flex: 1 1 auto;
-  min-width: 0;
-}
+/* The notice carries the same markdown block, WITH a label beside it: the
+   quiet line's block layout keeps the origin at the left and the rendered
+   markdown filling the rest. */
 .session-card-transcript-notice-md {
   --tugx-md-block-padding-x: 0;
   width: 100%;
@@ -1152,27 +1128,6 @@
 .session-card-picker-list-view {
   flex: 0 1 auto;
   min-height: 0;
-}
-
-/* Match-range highlight (the matcher attaches ranges when the typed input is a
-   substring of a recent path). No horizontal padding — even 1px of inline-box
-   padding shifts surrounding text when ranges appear/disappear, and the bg +
-   border-radius read as a highlight on their own. */
-/* @tug-renders-on: --tug7-surface-tone-primary-normal-data-rest */
-.session-card-picker-match {
-  background: var(--tug7-surface-tone-primary-normal-data-rest);
-  color: var(--tug7-element-global-text-normal-default-rest);
-  border-radius: var(--tug-radius-2xs, 2px);
-}
-
-/* On the keyboard-highlighted dropdown row the accent selection surface takes
-   over; the mark's own tinted fill + dark text would stack on it and stay dark
-   on the accent. Drop the fill and inherit the row's selected-text color. */
-.tug-combo-box-menu
-  .tug-completion-menu-item-selected
-  .session-card-picker-match {
-  background: transparent;
-  color: inherit;
 }
 
 /* ---- The project band -----------------------------------------------------

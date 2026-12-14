@@ -187,6 +187,7 @@ export function WheelTurnValue({
         <TugPath
           className={cn("session-wheel-turn-mono", ANNOTATION_CLASS)}
           path={value.path}
+          layout="inline"
           title={value.path}
           data-tug-annotation="directory"
           data-path={dataset.path}

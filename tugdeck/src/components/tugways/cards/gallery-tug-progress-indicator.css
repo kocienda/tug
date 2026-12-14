@@ -161,6 +161,27 @@
    glyphs, each carrying a showValue percentage readout.
    ========================================================================= */
 
+/* A row as wide as a telemetry value cell, for the spread layout. */
+.gpi-spread-frame {
+  display: flex;
+  flex-direction: column;
+  align-self: flex-start;
+  box-sizing: content-box;
+  width: 96px;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--tug7-element-global-divider-normal-default-rest);
+  border-radius: var(--tug-radius-md, 8px);
+  background-color: var(--tug7-surface-global-primary-normal-sunken-rest);
+}
+
+/* The knobs a host tunes, set on the gallery's own class. */
+.gpi-knobbed-bar {
+  --tugx-progress-indicator-track-width: 160px;
+  --tugx-progress-indicator-label-font-size: 15px;
+  --tugx-progress-indicator-label-nudge: -1px;
+}
+
 .gpi-readout-frame {
   display: flex;
   flex-direction: column;

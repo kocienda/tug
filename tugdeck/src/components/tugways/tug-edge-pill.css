@@ -151,3 +151,31 @@
   outline: 2px solid currentColor;
   outline-offset: -2px;
 }
+
+/* ---- The pill's own motions ---- */
+
+/* `fading` — out over 400ms. The transition rides the pill at rest too, so a
+   pill that stops fading comes back over the same time. */
+.tug-edge-pill {
+  opacity: 1;
+  transition: opacity 400ms ease-out;
+}
+
+.tug-edge-pill[data-fading] {
+  opacity: 0;
+}
+
+/* `data-zoom` — the landing of a run of zoom rectangles, marked by the host
+   before first paint. The pill holds at nothing through the run's lead
+   (`backwards`) and fades in over its end; opacity only, since a 1px border
+   on a scaled box thickens with it. The figures are `zoom-rects.css`'s. */
+@keyframes tug-edge-pill-zoom-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+.tug-edge-pill[data-zoom] {
+  animation:
+    tug-edge-pill-zoom-in var(--tugx-zoom-surface-fade, 140ms) ease-out
+    var(--tugx-zoom-surface-delay, 210ms) backwards;
+}

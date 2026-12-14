@@ -79,9 +79,11 @@ export function SessionShelvedCycle({ cycle }: { cycle: CycleWire }): React.Reac
     <div className="session-cycle-shelved" data-slot="session-cycle-shelved" data-cycle={cycle.id}>
       <div className="session-cycle-shelved-line">
         <span className="session-cycle-shelved-name" data-slot="session-cycle-shelved-name">{cycle.name}</span>
-        <TugBadge emphasis="outlined" role="inherit" size="xs" className="session-cycle-shelved-mark" data-slot="session-cycle-shelved-mark">
-          Shelved
-        </TugBadge>
+        <span className="session-cycle-shelved-mark">
+          <TugBadge emphasis="outlined" role="inherit" size="xs" data-slot="session-cycle-shelved-mark">
+            Shelved
+          </TugBadge>
+        </span>
       </div>
       <div className="session-cycle-shelved-line">
         <span className="session-cycle-shelved-landed" data-slot="session-cycle-shelved-landed">

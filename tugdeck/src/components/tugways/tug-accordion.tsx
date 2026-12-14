@@ -148,6 +148,9 @@ export interface TugAccordionMultipleProps {
 /** Border variant for the accordion. */
 export type TugAccordionVariant = "separator" | "outline" | "inset" | "plain";
 
+/** An item's header treatment. `section` rules the header off from what stands above it and mutes its ink, for a section among sections. */
+export type TugAccordionItemVariant = "default" | "section";
+
 /** Where a header's chevron sits: after the line (default) or before it, as an outline's twist. */
 export type TugAccordionChevron = "trailing" | "leading";
 
@@ -662,6 +665,11 @@ export const TugAccordion = React.forwardRef<HTMLDivElement, TugAccordionProps>(
         data-chevron={chevron === "leading" ? "leading" : undefined}
         data-sticky-headers={stickyHeaders ? "" : undefined}
         data-content-inset={contentInset === "none" ? "none" : undefined}
+        // Any section open: a host whose own element reads the fold (a
+        // preview that stands down while the full text is shown) reads it here.
+        data-open={
+          (Array.isArray(effectiveValue) ? effectiveValue.length > 0 : effectiveValue !== "") || undefined
+        }
         className={cn(
           "tug-accordion",
           `tug-accordion-${variant}`,
@@ -753,6 +761,13 @@ export interface TugAccordionItemProps {
    */
   empty?: boolean;
   /**
+   * The header's treatment. `section` draws a hairline rule above the header
+   * and mutes its ink, for a section of a card that is a stack of sections.
+   * @selector [data-variant="section"] on the item
+   * @default "default"
+   */
+  variant?: TugAccordionItemVariant;
+  /**
    * A press anywhere on the item, bubbled from its header or content: how
    * a host makes the section carryable (`useBlockReorder`'s arm, with a
    * header handle). It never replaces the header's own press.
@@ -762,7 +777,7 @@ export interface TugAccordionItemProps {
 
 export const TugAccordionItem = React.forwardRef<HTMLDivElement, TugAccordionItemProps>(
   function TugAccordionItem(
-    { value, trigger, children, disabled, className, trailing, fill = "trigger", empty = false, ...rest },
+    { value, trigger, children, disabled, className, trailing, fill = "trigger", empty = false, variant = "default", ...rest },
     ref,
   ) {
     // Engine wiring, when the parent accordion is engine-driven. The trigger
@@ -831,6 +846,7 @@ export const TugAccordionItem = React.forwardRef<HTMLDivElement, TugAccordionIte
         {...rest}
         data-accordion-item-value={value}
         data-empty={empty ? "" : undefined}
+        data-variant={variant === "section" ? "section" : undefined}
       >
         <Accordion.Header
           className="tug-accordion-header"

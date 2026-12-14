@@ -21,6 +21,7 @@ import { useFocusable } from "@/components/tugways/use-focusable";
 import { TugLabel } from "@/components/tugways/tug-label";
 import { TugSeparator } from "@/components/tugways/tug-separator";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
+import "./gallery-accordion.css";
 
 // Shared text style for paragraph content inside accordion items
 const paraStyle: React.CSSProperties = {
@@ -364,6 +365,32 @@ export function GalleryAccordion() {
               </TugAccordionItem>
               <TugAccordionItem value="item-c" trigger="Gamma">
                 <p style={paraStyle}>Content for Gamma.</p>
+              </TugAccordionItem>
+            </TugAccordion>
+          </div>
+        </div>
+      </div>
+
+      <TugSeparator />
+
+      {/* ---- Section headers and header knobs ---- */}
+      <div className="cg-section">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Section Headers</TugLabel>
+        <div style={{ display: "flex", flexDirection: "column", gap: "24px", maxWidth: "480px" }}>
+          <div>
+            <div style={labelStyle}>
+              variant=&quot;section&quot; on each item — a rule above the header and muted ink; the header&apos;s
+              padding and gap set through <code>--tugx-accordion-header-*</code> on the item&apos;s own class
+            </div>
+            <TugAccordion type="multiple" variant="plain" density="compact" chevron="leading">
+              <TugAccordionItem value="arcs" trigger="Arcs" variant="section" className="gallery-accordion-section">
+                <p style={paraStyle}>Loose arcs, one row each.</p>
+              </TugAccordionItem>
+              <TugAccordionItem value="shelved" trigger="Shelved" variant="section" className="gallery-accordion-section">
+                <p style={paraStyle}>Cycles set aside for later.</p>
+              </TugAccordionItem>
+              <TugAccordionItem value="completed" trigger="Completed" variant="section" className="gallery-accordion-section">
+                <p style={paraStyle}>Cycles whose every entry landed.</p>
               </TugAccordionItem>
             </TugAccordion>
           </div>

@@ -198,6 +198,7 @@ function SessionNameField({
     <TugInput
       ref={fieldRef}
       size="sm"
+      layout="inline"
       focusGroup={SESSION_RENAME_FOCUS_GROUP}
       focusOrder={SESSION_RENAME_FOCUS_ORDER}
       focusBehavior={focusBehavior}

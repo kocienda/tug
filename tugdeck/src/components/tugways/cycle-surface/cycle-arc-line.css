@@ -396,27 +396,14 @@
 
 /* The brief: alone under the work, bare, a size smaller, and cut in the
    middle. The measured cut needs the name free to wrap, so an overflow shows
-   as a second line for it to cut back to one; the atom is nowrap everywhere
-   else. */
+   as a second line for it to cut back to one: the atom's `ellipsis="label"`
+   frees it, where the atom is nowrap everywhere else. */
 .tug-cycle-arc-brief {
   display: flex;
   align-items: center;
   min-width: 0;
 }
 
-.tug-cycle-arc-brief .tug-atom-ref {
-  display: inline-flex;
-  align-items: center;
+.tug-cycle-arc-brief-name.tug-label {
   min-width: 0;
-  max-inline-size: 100%;
-}
-
-.tug-cycle-arc-brief .tug-atom-ref-label {
-  display: flex;
-  min-width: 0;
-}
-
-.tug-cycle-arc-brief .tug-label {
-  min-width: 0;
-  white-space: normal;
 }

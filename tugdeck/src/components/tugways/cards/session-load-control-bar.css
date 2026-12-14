@@ -149,14 +149,13 @@
   justify-content: center;
 }
 
-/* The bar variant renders its track in the glyph slot — fix it to the tuned
-   track width. The selector must out-specify the indicator's own
-   `.tug-progress-indicator[data-variant="bar"] .tug-progress-indicator-glyph`
-   (which sets `flex: 1 1 auto; width: 100%`); the extra ancestor + the
-   `[data-variant]` match push this past it. */
-.tug-control-bar .session-load-control-bar-bar[data-variant="bar"] .tug-progress-indicator-glyph {
-  flex: 0 0 var(--tugx-control-bar-track-width);
-  width: var(--tugx-control-bar-track-width);
+/* The indicator's track and label, tuned through its knobs: the track at the
+   tuned width, and the label at the strip labels' size, nudged as they are so
+   the small caps sit optically centred. */
+.session-load-control-bar-bar {
+  --tugx-progress-indicator-track-width: var(--tugx-control-bar-track-width);
+  --tugx-progress-indicator-label-font-size: calc(var(--tugx-control-bar-label-size) + 1px);
+  --tugx-progress-indicator-label-nudge: var(--tugx-control-bar-label-nudge);
 }
 
 /* Strip labels read at the tuned size; the `proposal` emphasis still supplies
@@ -167,8 +166,7 @@
 .session-transcript-top-row .session-load-control-bar-label,
 .session-transcript-top-row .session-load-control-bar-actions-label,
 .tug-control-bar .session-load-control-bar-label,
-.tug-control-bar .session-load-control-bar-actions-label,
-.tug-control-bar .tug-progress-indicator-label-active {
+.tug-control-bar .session-load-control-bar-actions-label {
   font-size: calc(var(--tugx-control-bar-label-size) + 1px);
   line-height: 1;
   /* `.tug-label` aligns text to flex-start; center it, then nudge up by the

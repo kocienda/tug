@@ -1,0 +1,11 @@
+/**
+ * gallery-tug-slot.css — the slot gallery's own hosts.
+ *
+ * A vacant slot draws nothing at rest; this host shows it, through the knob
+ * `TugSlot` declares, the way the deck shows its held-open places while a
+ * card is in the air.
+ */
+
+.gallery-slot-vacant-shown {
+  --tugx-slot-vacant-opacity: 1;
+}

@@ -123,6 +123,7 @@ import { useSessionStateChanges } from "@/lib/session-state-changes-store";
 
 import {
   ContextPopoverContent,
+  CONTEXT_THRESHOLDS,
   JobsPopoverContent,
   StateChangeLogPopoverContent,
   TimePopoverContent,
@@ -432,6 +433,7 @@ export const SessionTelemetryWindowUtilization: React.FC<SessionTelemetryProps> 
       min={0}
       max={max}
       density="compact"
+      layout="inline"
       formatValue={formatRatio}
       thresholds={{ caution: 0.75, danger: 0.9 }}
     />
@@ -1425,7 +1427,11 @@ export const SessionTelemetryStatusRow = React.forwardRef<
   // numerator's color via descendant selector.
   const ratio = contextMax > 0 ? contextTotal / contextMax : 0;
   const contextThreshold: "normal" | "caution" | "danger" =
-    ratio >= 0.9 ? "danger" : ratio >= 0.75 ? "caution" : "normal";
+    ratio >= CONTEXT_THRESHOLDS.danger
+      ? "danger"
+      : ratio >= CONTEXT_THRESHOLDS.caution
+        ? "caution"
+        : "normal";
 
   // Replay-window inerting: while a resume replay is reconstructing
   // history, every value-oriented cell would otherwise flip wildly as
@@ -2011,9 +2017,12 @@ export const SessionTelemetryStatusRow = React.forwardRef<
           <TugProgressIndicator
             variant="pulsing-dot"
             glyphPosition="both"
+            layout="spread"
             size={12}
             state={jobsIndicatorState}
             label={jobsLabelText}
+            labelSize="xs"
+            labelWeight="bold"
             labelAlign="center"
             phaseLabels={{
               none: WORK_CELL_WIDEST_WORD,

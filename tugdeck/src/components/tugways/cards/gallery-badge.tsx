@@ -14,7 +14,7 @@
  */
 
 import React from "react";
-import { Star } from "lucide-react";
+import { ShieldAlert, Star } from "lucide-react";
 import { TugBadge } from "@/components/tugways/tug-badge";
 import type { TugBadgeEmphasis, TugBadgeRole, TugBadgeSize } from "@/components/tugways/tug-badge";
 import { TugLabel } from "@/components/tugways/tug-label";
@@ -97,6 +97,23 @@ export function GalleryBadge() {
         <div className="cg-variant-row" data-testid="badge-label-top-row">
           <TugBadge emphasis="tinted" role="action" size="sm" layout="label-top" label="RESULTS">
             3 of 12
+          </TugBadge>
+        </div>
+      </div>
+
+      <TugSeparator />
+
+      <div className="cg-section">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">mono, iconSize</TugLabel>
+        <div className="cg-variant-row">
+          <TugBadge emphasis="ghost" role="inherit" size="sm" mono>
+            63de5762a
+          </TugBadge>
+          <TugBadge emphasis="ghost" role="caution" size="md" icon={<ShieldAlert />}>
+            Interrupted
+          </TugBadge>
+          <TugBadge emphasis="ghost" role="caution" size="md" icon={<ShieldAlert />} iconSize={15}>
+            Interrupted, iconSize 15
           </TugBadge>
         </div>
       </div>

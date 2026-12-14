@@ -165,9 +165,10 @@ body {
   min-width: 0;
 }
 
-.tug-modal-input-dialog-field .tug-input::placeholder {
-  /* @tug-renders-on: --tugx-modal-input-bg */
-  color: var(--tugx-modal-input-placeholder);
+/* The field's placeholder ink is the dialog's, which paints the field's
+   ground itself: set through the input's knob, on the field's row. */
+.tug-modal-input-dialog-field {
+  --tugx-input-placeholder-color: var(--tugx-modal-input-placeholder);
 }
 
 /* ---- Result list ---- */

@@ -219,6 +219,7 @@ export const NotebookEditToolBlock: React.FC<ToolBlockProps> = ({
         entity={{ kind: "file", path: notebookPath }}
         icon={<NotebookPen />}
         data-slot="notebook-edit-tool-block-path"
+        ellipsis="end"
       />
     ) : undefined;
   // Trailing info: the edit mode as a quiet one-line summary (plain text,

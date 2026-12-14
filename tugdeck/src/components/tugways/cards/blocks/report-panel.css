@@ -458,8 +458,9 @@ body {
 }
 
 /* The fold under a capped failure. Open, the whole text stands in place of
-   the preview, in a box that scrolls rather than growing past its height. */
-.tug-report-panel-red:has(> .tug-report-panel-red-full .tug-accordion-item[data-state="open"])
+   the preview, in a box that scrolls rather than growing past its height.
+   The fold's own element says it is open. */
+.tug-report-panel-red:has(> .tug-report-panel-red-full[data-open])
   > .tug-report-panel-red-preview {
   display: none;
 }

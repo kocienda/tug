@@ -393,6 +393,7 @@ export const EditToolBlock: React.FC<ToolBlockProps> = ({
       <TugAtomRef
         entity={{ kind: "file", path: filePath, range: firstHunkRange }}
         data-slot="edit-tool-block-path"
+        ellipsis="end"
       />
     ) : undefined;
   // Errored edits carry the failure message in `textOutput` (e.g.

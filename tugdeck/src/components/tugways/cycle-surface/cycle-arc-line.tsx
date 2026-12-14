@@ -542,8 +542,14 @@ export function CycleArcOpen({
               {"path" in atoms.brief && briefName !== null ? (
                 <TugAtomRef
                   entity={{ kind: "file", path: atoms.brief.path }}
+                  ellipsis="label"
                   label={
-                    <TugLabel size="xs" maxLines={1} ellipsis="middle">
+                    <TugLabel
+                      size="xs"
+                      maxLines={1}
+                      ellipsis="middle"
+                      className="tug-cycle-arc-brief-name"
+                    >
                       {briefName}
                     </TugLabel>
                   }

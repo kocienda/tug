@@ -26,8 +26,9 @@
    never needed the tab view's 190px default, and the leftover was read as a
    column of empty chrome; `max-content` takes exactly the widest row (icon +
    gap + label + the row's padding) and the extra trailing inset keeps the
-   longest label off the detail edge. */
-.settings-card .tug-tab-view-list {
+   longest label off the detail edge. Both are the tab view's knobs, set on the
+   card and read by the list it holds. */
+.settings-card {
   --tugx-tab-view-list-width: max-content;
-  padding-inline-end: var(--tug-space-lg);
+  --tugx-tab-view-list-inset-end: var(--tug-space-lg);
 }

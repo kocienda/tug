@@ -23,6 +23,11 @@
  * Paused state suppresses the animation via `animation-play-state`.
  */
 
+/* Knobs — the tokens this component offers a host to set; any other library
+ * token a feature assigns is an override (tuglaws/library-use.md).
+ * @knob --tugx-progress-bar-glide — how long the fill takes to reach a new value, before the deck's timing scale
+ */
+
 .tug-progress-bar-track {
   position: relative;
   width: 100%;
@@ -38,7 +43,7 @@
   height: 100%;
   border-radius: inherit;
   background-color: var(--tugx-progress-indicator-fill, currentColor);
-  transition: width calc(300ms * var(--tug-timing, 1)) ease;
+  transition: width calc(var(--tugx-progress-bar-glide, 300ms) * var(--tug-timing, 1)) ease;
   /* Two ways in, and the outer one wins [B07]. `--tugx-progress-indicator-value`
      is the PAINTED seam: a host that owns a fast-moving value writes it on the
      indicator root from a store subscription and never wakes React. The inner

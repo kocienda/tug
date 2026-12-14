@@ -33,6 +33,15 @@ import { cn } from "@/lib/utils";
 
 export type TugQuietLineTone = Extract<TugTone, "primary" | "quiet" | "danger">;
 
+/**
+ * How the description sits in the head. `inline` (the default) runs it in
+ * one text flow after the label; `block` takes a description that is a block
+ * (a rendered markdown run): it fills the row's width, and beside a label it
+ * is a second column, so the label stays at the left and the block wraps
+ * within its own column instead of dropping under the label.
+ */
+export type TugQuietLineLayout = "inline" | "block";
+
 export interface TugQuietLineProps
   extends React.ComponentPropsWithoutRef<"div"> {
   /** Leading state glyph — a 16px lucide icon. */
@@ -53,11 +62,26 @@ export interface TugQuietLineProps
    * @default "quiet"
    */
   tone?: TugQuietLineTone;
+  /**
+   * How the description sits beside the label. See {@link TugQuietLineLayout}.
+   * @selector [data-layout="block"]
+   * @default "inline"
+   */
+  layout?: TugQuietLineLayout;
 }
 
 export const TugQuietLine = React.forwardRef<HTMLDivElement, TugQuietLineProps>(
   function TugQuietLine(
-    { icon, label, description, detail, tone = "quiet", className, ...rest },
+    {
+      icon,
+      label,
+      description,
+      detail,
+      tone = "quiet",
+      layout = "inline",
+      className,
+      ...rest
+    },
     ref,
   ) {
     return (
@@ -67,6 +91,7 @@ export const TugQuietLine = React.forwardRef<HTMLDivElement, TugQuietLineProps>(
         className={cn("tug-quiet-line", className)}
         {...rest}
         data-tone={tone}
+        data-layout={layout}
       >
         <span className="tug-quiet-line-icon tug-line-box" aria-hidden="true">
           {icon}

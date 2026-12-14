@@ -170,19 +170,13 @@ body {
 
 /* The first group opens the list, so it needs no rule above it — the block
  * header is already its top edge. */
-.tug-list-view-cell[data-tug-list-cell-index="0"] .tugx-search-file {
+.tugx-search-file[data-first] {
   border-top: 0;
 }
 
 /* @tug-renders-on: --tugx-block-bg */
 .tugx-search-file:hover {
   background: var(--tugx-block-row-hover-bg);
-}
-
-/* Same rule as the path list: the file's NAME is what the header is for, so
-   the directory chain absorbs the whole shrink and the name never clips. */
-.tugx-search-file .tug-path-tail {
-  flex-shrink: 0;
 }
 
 /* Twist chevron — muted, fixed-width so paths align across rows. */

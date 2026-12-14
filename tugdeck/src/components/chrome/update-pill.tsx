@@ -84,8 +84,6 @@
  * @module components/chrome/update-pill
  */
 
-import "./update-pill.css";
-
 import { ArrowDownToLine } from "lucide-react";
 import {
   type ReactElement,

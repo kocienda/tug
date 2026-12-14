@@ -129,6 +129,9 @@ export type TugAtomRefEntity =
    */
   | { kind: "help"; label: string };
 
+/** How a ref gives way in a narrow row; see {@link TugAtomRefProps.ellipsis}. */
+export type TugAtomRefEllipsis = "none" | "end" | "label";
+
 export interface TugAtomRefProps extends Omit<React.ComponentPropsWithoutRef<"span">, "children"> {
   /** What the ref names: a file, an arc, or a document. */
   entity: TugAtomRefEntity;
@@ -145,6 +148,16 @@ export interface TugAtomRefProps extends Omit<React.ComponentPropsWithoutRef<"sp
   icon?: React.ReactNode;
   /** The skin's `data-slot`. @default "tug-atom-ref" */
   "data-slot"?: string;
+  /**
+   * How the ref gives way when its row is narrower than its name. `none`
+   * keeps the name whole on one line. `end` clips the name with an end
+   * ellipsis, the ref a box as wide as its name and no wider than its row.
+   * `label` shrinks the ref to its row and lets the name wrap, for a label
+   * that cuts itself (a `TugLabel` with `maxLines` and a measured ellipsis).
+   * @selector .tug-atom-ref[data-ellipsis="end"] | .tug-atom-ref[data-ellipsis="label"]
+   * @default "none"
+   */
+  ellipsis?: TugAtomRefEllipsis;
 }
 
 /**
@@ -192,7 +205,15 @@ function fileAnnotationAttributes(
 }
 
 export const TugAtomRef = React.forwardRef<HTMLSpanElement, TugAtomRefProps>(function TugAtomRef(
-  { entity, label, icon, "data-slot": dataSlot = "tug-atom-ref", className, ...rest },
+  {
+    entity,
+    label,
+    icon,
+    ellipsis = "none",
+    "data-slot": dataSlot = "tug-atom-ref",
+    className,
+    ...rest
+  },
   ref,
 ) {
   const stamps = entity.kind === "file" && entity.annotate !== false;
@@ -212,6 +233,7 @@ export const TugAtomRef = React.forwardRef<HTMLSpanElement, TugAtomRefProps>(fun
       className={cn("tug-atom-ref", stamps && ANNOTATION_CLASS, className)}
       data-slot={dataSlot}
       {...rest}
+      {...(ellipsis !== "none" ? { "data-ellipsis": ellipsis } : {})}
       {...marks}
     >
       <span className="tug-atom-ref-icon" aria-hidden="true">

@@ -256,6 +256,7 @@ export const ReadToolBlock: React.FC<ToolBlockProps> = ({
       <TugAtomRef
         entity={{ kind: "file", path: filePath, line: readInput.offset }}
         data-slot="read-tool-block-path"
+        ellipsis="end"
       />
     ) : undefined;
   // The thumbnail is the header's accessory, the first of its right-hand

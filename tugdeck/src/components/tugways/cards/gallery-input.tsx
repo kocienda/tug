@@ -24,6 +24,8 @@ import type { TugInputValidation } from "@/components/tugways/tug-input";
 import { TugLabel } from "@/components/tugways/tug-label";
 import { TugSeparator } from "@/components/tugways/tug-separator";
 
+import "./gallery-input.css";
+
 const VALIDATIONS: TugInputValidation[] = ["default", "invalid", "valid", "warning"];
 
 export function GalleryInput() {
@@ -80,6 +82,20 @@ export function GalleryInput() {
         <div style={{ display: "flex", flexDirection: "column", gap: "12px", maxWidth: "360px" }}>
           <TugInput size="sm" disabled defaultValue="Disabled with value" />
           <TugInput size="sm" disabled placeholder="Disabled with placeholder" />
+        </div>
+      </div>
+
+      {/* ---- Inline layout ---- */}
+      <div className="cg-section">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Inline Layout</TugLabel>
+        <TugLabel size="2xs" volume="calm">
+          A field standing in a line of text: one line tall, in the line's type. The second sets the weight knob.
+        </TugLabel>
+        <div className="gallery-input-line" data-testid="gallery-input-inline">
+          Renamed to <TugInput size="sm" layout="inline" defaultValue="the field" /> in place.
+        </div>
+        <div className="gallery-input-line gallery-input-line-strong">
+          <TugInput size="sm" layout="inline" className="gallery-input-heavy" defaultValue="A heavier title" />
         </div>
       </div>
     </div>

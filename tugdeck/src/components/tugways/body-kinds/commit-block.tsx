@@ -103,7 +103,7 @@ export function CommitHeaderTarget({
           {branch}
         </TugBadge>
         <TugBadge
-          className="tugx-commit-hash-badge"
+          mono
           emphasis="ghost"
           role="inherit"
           size="sm"

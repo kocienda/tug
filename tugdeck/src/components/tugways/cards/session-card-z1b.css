@@ -126,14 +126,6 @@
   );
 }
 
-/* COPY's label cell is as wide as "Copied" and centred the shorter
-   "Copy" in it, which split the spare room either side of the label.
-   Here it sits at the cell's start, so the icon meets its `•` as SHARE's
-   does and the spare room all trails the label. */
-.session-z1b-copy .tug-stable-overlay {
-  justify-items: start;
-}
-
 /* SHARE has no stabilized label, so nothing trails it. And no nudge:
    COPY's icon and label sit on the baseline of a stable-overlay block,
    which lifts them about half a pixel above the button's centre, and
@@ -184,12 +176,3 @@
   white-space: nowrap;
 }
 
-/* The interrupted / error shield glyphs render a touch larger than
-   the 12px badge-icon default so the shield reads at full weight
-   beside its label. Scoped to the Z1B end-state badge so no other
-   `md` badge icon is affected; the extra class selector outweighs
-   `tug-badge.css`'s `.tug-badge-size-md .tug-badge-icon svg`. */
-.session-z1b-end-state .tug-badge-icon svg.session-z1b-shield-icon {
-  width: 0.9375rem; /* 15px */
-  height: 0.9375rem;
-}

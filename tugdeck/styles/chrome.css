@@ -42,6 +42,10 @@
   --tug-z-overlay-dialog:          9400;
   --tug-z-overlay-popup-in-dialog: 9500;
   --tug-z-overlay-menu-in-dialog:  9600;
+  /* Inside an app-modal panel (content at 99991, tug-alert.css), read through
+     `TugModalStackingContext`; the banner's 99999 stays above both. */
+  --tug-z-overlay-popup-in-modal:  99992;
+  --tug-z-overlay-menu-in-modal:   99993;
 }
 
 /* ---- Pane tier: a pane holding an open sheet ([B03]) ----

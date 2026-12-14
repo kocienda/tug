@@ -180,7 +180,7 @@ body {
   width: 100%;
 }
 
-.session-question-dialog-separator.tug-separator-horizontal {
+.session-question-dialog-separator.tug-separator {
   margin-block-start: var(--tug-space-xs);
 }
 

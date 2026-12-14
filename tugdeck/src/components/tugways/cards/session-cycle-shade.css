@@ -57,9 +57,11 @@
   font-weight: var(--tug-font-weight-semibold);
 }
 
-/* The mark is an outlined badge in the labels' muted ink. */
+/* The mark is an outlined badge in the labels' muted ink: the badge takes
+   its ink from its host (`role="inherit"`), and this span is the host. */
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.tug-badge.session-cycle-shelved-mark {
+.session-cycle-shelved-mark {
+  display: inline-flex;
   flex: none;
   color: var(--tug7-element-global-text-normal-muted-rest);
 }

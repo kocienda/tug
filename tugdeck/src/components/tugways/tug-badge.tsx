@@ -131,6 +131,14 @@ export interface TugBadgeProps extends Omit<React.ComponentPropsWithoutRef<"span
    */
   iconGap?: number;
   /**
+   * Override for the leading icon's size, in CSS pixels. Defaults follow
+   * the badge size (each size's icon matches its type); pass one when a
+   * glyph needs to read a touch larger or smaller beside its label. Takes
+   * effect only when an `icon` is supplied.
+   * @selector .tug-badge[data-icon-size]
+   */
+  iconSize?: number;
+  /**
    * Disabled appearance. Dims the badge to the shared control
    * disabled-opacity and makes it non-interactive (`pointer-events: none`,
    * `aria-disabled`). Use when the badge's subject is inapplicable in the
@@ -181,6 +189,13 @@ export interface TugBadgeProps extends Omit<React.ComponentPropsWithoutRef<"span
    * @default false
    */
   numeric?: boolean;
+  /**
+   * Set the badge in the monospace face, for a value that is code (a sha,
+   * a path, an identifier).
+   * @selector [data-mono="true"]
+   * @default false
+   */
+  mono?: boolean;
 }
 
 // ---- TugBadge ----
@@ -195,12 +210,14 @@ export const TugBadge = React.forwardRef<HTMLSpanElement, TugBadgeProps>(
     children,
     icon,
     iconGap,
+    iconSize,
     disabled = false,
     widthStabilize,
     copyText,
     copyOnClick = false,
     copyLabel = "Copy",
     numeric = false,
+    mono = false,
     className,
     style,
     onContextMenu: callerOnContextMenu,
@@ -217,9 +234,15 @@ export const TugBadge = React.forwardRef<HTMLSpanElement, TugBadgeProps>(
     // root's `gap` is the row gap between label and content, so the
     // icon-gap override only applies to the single-line layout where
     // the icon sits beside the text on the badge root.
+    const gapStyle: React.CSSProperties | undefined =
+      iconGap !== undefined && !twoLine ? { gap: `${iconGap}px` } : undefined;
+    const iconSizeStyle: React.CSSProperties | undefined =
+      iconSize !== undefined
+        ? ({ "--tugx-badge-icon-size": `${iconSize}px` } as React.CSSProperties)
+        : undefined;
     const mergedStyle: React.CSSProperties | undefined =
-      iconGap !== undefined && !twoLine
-        ? { gap: `${iconGap}px`, ...style }
+      gapStyle !== undefined || iconSizeStyle !== undefined
+        ? { ...gapStyle, ...iconSizeStyle, ...style }
         : style;
 
     // Badges are copyable — right-click → Copy copies the badge's
@@ -339,6 +362,8 @@ export const TugBadge = React.forwardRef<HTMLSpanElement, TugBadgeProps>(
           // it never paints.
           data-emphasis={emphasis}
           data-numeric={numeric ? "true" : undefined}
+          data-mono={mono ? "true" : undefined}
+          data-icon-size={iconSize !== undefined ? "" : undefined}
           aria-disabled={disabled || undefined}
           onContextMenu={composeEventHandlers(callerOnContextMenu, copyable.handleContextMenu)}
         >

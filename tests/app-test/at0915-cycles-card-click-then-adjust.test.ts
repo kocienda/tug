@@ -27,7 +27,7 @@
  * now, and what it guaranteed is asserted on it.
  *
  * The rail is two cards on the left: the Cycles & Arcs card over Jots, with
- * the Arcs card given a third of the run, so two cycles at their maps and
+ * the Arcs card given two fifths of the run, so two cycles at their maps and
  * arcs in hand fit at its rest, a cycle with a tall arc opened does not,
  * and Jots has slack to give. Two cycles are written through `tugtool
  * cycle` in a scratch project by a spawned session: the first with a
@@ -177,7 +177,7 @@ afterAll(() => {
   rmScratchSession(fixtureDir);
 });
 
-/** A Session card on the deck and two cards on the left rail, the Arcs card over Jots at a third of the run. */
+/** A Session card on the deck and two cards on the left rail, the Arcs card over Jots at two fifths of the run. */
 function deckShape() {
   const pane = (id: string, cardId: string, title: string) => ({
     id,
@@ -211,7 +211,7 @@ function deckShape() {
     imposition: {
       kind: "three-up",
       sidebars: { dashes: { side: SIDE }, jots: { side: SIDE } },
-      rails: { [SIDE]: { order: [...MEMBERS], shares: { dashes: 1, jots: 2 } } },
+      rails: { [SIDE]: { order: [...MEMBERS], shares: { dashes: 2, jots: 3 } } },
     },
     hasFocus: true,
   };
@@ -453,7 +453,7 @@ describe.skipIf(!SHOULD_RUN)("AT0915: the Cycles & Arcs card adjusts its rail at
         const sharesAtRest = await railShares(app);
         note("at0915 at rest", JSON.stringify({ rest, shares: sharesAtRest }));
         expect(rest.dashes!.top, "the Arcs card stands over Jots").toBeLessThan(rest.jots!.top);
-        expect(sharesAtRest, "the seeded shares are the hand's division").toEqual({ dashes: 1, jots: 2 });
+        expect(sharesAtRest, "the seeded shares are the hand's division").toEqual({ dashes: 2, jots: 3 });
 
         const linesOf = (cycleId: string): Promise<number> =>
           card.evalJS<number>(

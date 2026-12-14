@@ -8,8 +8,8 @@
  *  - **not reach**: every `tug-` class it names is one no library stylesheet
  *    defines (the prefix alone), or is the feature's own;
  *  - **placement**: its last compound is a library root, joined to the
- *    consumer's own class or directly under it (`>`), and every declaration
- *    is on {@link PLACEMENT_PROPERTIES};
+ *    consumer's own class, directly under it (`>`) or following it (`+`,
+ *    `~`), and every declaration is on {@link PLACEMENT_PROPERTIES};
  *  - **true reach**: everything else.
  *
  * Terms:
@@ -356,8 +356,14 @@ export function classifySelector(
     const earlier = compounds.slice(0, -1).flatMap((c) => allClasses(c.compound));
     if (earlier.some((c) => !consumer(c))) return false;
     if (lastClasses.some(consumer)) return true;
+    // Under the consumer's class, or after it as a sibling: who sits where is
+    // the consumer's layout, and a follower's margin is the gap it chose.
     const parent = compounds[compounds.length - 2];
-    return last.combinator === ">" && parent !== undefined && ownClasses(parent.compound).some(consumer);
+    return (
+      (last.combinator === ">" || last.combinator === "+" || last.combinator === "~") &&
+      parent !== undefined &&
+      ownClasses(parent.compound).some(consumer)
+    );
   })();
   const placementBody =
     rule.declarations.length > 0 && rule.declarations.every((d) => PLACEMENT.has(d.property));

@@ -33,6 +33,12 @@
  */
 
 
+/* Knobs — the tokens this component offers a host to set; any other library
+ * token a feature assigns is an override (tuglaws/library-use.md).
+ * @knob --tugx-input-weight — the field's type weight, for a field standing in for heavier text
+ * @knob --tugx-input-placeholder-color — the placeholder's ink, for a host that paints the field's ground itself
+ */
+
 /* ============================================================================
    Base Input
    ========================================================================= */
@@ -45,7 +51,7 @@
   display: block;
   width: 100%;
   font-family: inherit;
-  font-weight: var(--tug-font-weight-regular);
+  font-weight: var(--tugx-input-weight, var(--tug-font-weight-regular));
   line-height: 1.4;
   letter-spacing: 0.01em;
 
@@ -66,7 +72,7 @@
 
 /* @tug-renders-on: --tug7-surface-field-primary-normal-plain-rest */
 .tug-input::placeholder {
-  color: var(--tug7-element-field-text-normal-placeholder-rest);
+  color: var(--tugx-input-placeholder-color, var(--tug7-element-field-text-normal-placeholder-rest));
 }
 
 /* ---- Hover ---- */
@@ -182,6 +188,26 @@
   font-family: inherit;
   font-size: inherit;
   font-weight: inherit;
+  line-height: inherit;
+  letter-spacing: inherit;
+}
+
+/* ============================================================================
+   Inline layout
+   ========================================================================= */
+
+/* A field standing in a line of text (`layout="inline"`): exactly one line
+   tall, border included, in the line's own size, leading and tracking, so the
+   line does not change height or voice when the field appears. Its text sits
+   in from its edge by the field's own inline padding. Wins over the size
+   variants' height and padding by its attribute. */
+.tug-input[data-layout="inline"] {
+  display: inline-block;
+  block-size: 1lh;
+  min-block-size: 0;
+  padding-block: 0;
+  padding-inline: 0.5em;
+  font-size: inherit;
   line-height: inherit;
   letter-spacing: inherit;
 }

@@ -565,15 +565,9 @@
 /* Usage-ratio signal parity with the CONTEXT status cell: when the total
    crosses the caution/danger thresholds the cell paints its numerator, the
    popup echoes the same tone on the two places that show that same total —
-   the dial's center readout (via the gauge's published value-text hook) and
-   the `used` summary value. The category legend keeps its per-tone colors;
-   only the total picks up the warning. */
-.session-context-popover-body[data-context-threshold="caution"] .session-context-popover-gauge {
-  --tugx-gauge-value-text-color: var(--tug7-element-global-text-normal-caution-rest);
-}
-.session-context-popover-body[data-context-threshold="danger"] .session-context-popover-gauge {
-  --tugx-gauge-value-text-color: var(--tug7-element-global-text-normal-danger-rest);
-}
+   the dial's center readout (the gauge inks it from its own `thresholds`)
+   and the `used` summary value. The category legend keeps its per-tone
+   colors; only the total picks up the warning. */
 .session-context-popover-body[data-context-threshold="caution"] .session-context-popover-summary-value-used {
   color: var(--tug7-element-global-text-normal-caution-rest);
 }

@@ -43,3 +43,14 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* `holdTail` — the tail never shrinks; the head gives up every pixel. */
+.tug-path[data-hold-tail] > .tug-path-tail {
+  flex-shrink: 0;
+}
+
+/* `layout="inline"` — set in a run of text, on its baseline. */
+.tug-path[data-layout="inline"] {
+  display: inline-flex;
+  vertical-align: baseline;
+}

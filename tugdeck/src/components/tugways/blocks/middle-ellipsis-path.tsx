@@ -103,6 +103,12 @@ export interface MiddleEllipsisPathProps {
    * @default "path"
    */
   tip?: "path" | "file";
+  /**
+   * Keep the filename whole, so the directory chain absorbs the whole shrink
+   * and a row truncates once instead of twice. See `TugPath`'s `holdTail`.
+   * @default false
+   */
+  holdTail?: boolean;
 }
 
 /**
@@ -113,6 +119,7 @@ export function MiddleEllipsisPath({
   fullPath,
   findable = false,
   tip = "path",
+  holdTail = false,
 }: MiddleEllipsisPathProps): React.ReactElement {
   const whole = fullPath ?? path;
   const houseTip = tip === "file";
@@ -132,7 +139,7 @@ export function MiddleEllipsisPath({
         className="tool-block-path"
         data-tugx-findable={findable ? "" : undefined}
       >
-        <TugPath path={path} />
+        <TugPath path={path} holdTail={holdTail} />
       </code>
     </TugTooltip>
   );

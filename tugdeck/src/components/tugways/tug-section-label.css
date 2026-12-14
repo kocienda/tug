@@ -7,6 +7,12 @@
    Laws: [L20] owns `--tugx-section-label-*` and composes no other component's
    tokens; [L17] every alias resolves to a base token in one hop. */
 
+/* Knobs — the tokens this component offers a host to set; any other library
+ * token a feature assigns is an override (tuglaws/library-use.md).
+ * @knob --tugx-section-label-space-above — the room over the label, which a host whose own gap stands it off sets to 0
+ * @knob --tugx-section-label-inset — the label's padding, which a host with its own inset sets to 0
+ */
+
 /* @tug-pairings {
   --tug7-element-global-text-normal-muted-rest      | --tug7-surface-global-primary-normal-default-rest | informational
   --tug7-element-global-text-normal-subtle-rest     | --tug7-surface-global-primary-normal-default-rest | informational
@@ -41,7 +47,7 @@ body {
   align-items: center;
   gap: var(--tug-space-sm);
   font-family: var(--tug-font-family-sans);
-  padding: 0 var(--tug-space-sm) var(--tug-space-xs);
+  padding: var(--tugx-section-label-inset, 0 var(--tug-space-sm) var(--tug-space-xs));
   margin-top: var(--tugx-section-label-space-above);
 }
 

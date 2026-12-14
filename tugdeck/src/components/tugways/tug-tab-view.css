@@ -10,6 +10,7 @@
 /* Knobs — the tokens this component offers a host to set; any other library
  * token a feature assigns is an override (tuglaws/library-use.md).
  * @knob --tugx-tab-view-list-width — the tab list's width
+ * @knob --tugx-tab-view-list-inset-end — the room kept after the tab list's longest row
  */
 
 .tug-tab-view {
@@ -30,6 +31,7 @@
   width: var(--tugx-tab-view-list-width, 190px);
   box-sizing: border-box;
   padding: var(--tug-space-lg) var(--tug-space-md);
+  padding-inline-end: var(--tugx-tab-view-list-inset-end, var(--tug-space-md));
   overflow-y: auto;
 }
 

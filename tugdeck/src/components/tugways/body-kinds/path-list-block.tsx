@@ -430,6 +430,7 @@ const PathCell: TugListViewCellRenderer<PathListDataSource> = ({
         fullPath={path}
         findable={dataSource.findable}
         tip="file"
+        holdTail
       />
     </TugListRow>
   );

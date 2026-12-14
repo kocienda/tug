@@ -183,6 +183,14 @@ export const ARC_GAUGE_SEGMENT_REMAINDER_ID = "__remainder__";
 export type TugArcGaugeDensity = TugDensity;
 
 /**
+ * How the compact gauge arranges its arc and readout. `stacked` (the
+ * default) puts the readout under the arc; `inline` puts the readout
+ * first and a smaller arc beside it on one row, as a chrome strip draws
+ * a meter among its text.
+ */
+export type TugArcGaugeLayout = "stacked" | "inline";
+
+/**
  * Arc-shape overrides. Both angles are in degrees, following the SVG
  * convention (0° right, 90° down, 180° left, 270° up). The arc sweeps
  * clockwise from `startAngleDeg` for `sweepAngleDeg` degrees. Defaults
@@ -216,7 +224,9 @@ export interface TugArcGaugeProps extends TugGaugeBaseProps {
    * to fill the gap.
    *
    * In segmented mode the following props are documented as ignored:
-   * `value`, `formatValue`, `thresholds`, `fillTone`. The track and
+   * `value` and `fillTone`. `thresholds` still apply, to the segments'
+   * used total, and set the readout's ink (the segments keep their
+   * category colours, so the readout is where a warning shows). The track and
    * single-fill paths are also hidden — the segments (including the
    * synthesized remainder) cover the arc entirely. The `label` prop
    * still renders in segmented mode for both density modes; the
@@ -227,6 +237,15 @@ export interface TugArcGaugeProps extends TugGaugeBaseProps {
    * @selector .tug-arc-gauge[data-mode="segments"]
    */
   segments?: ReadonlyArray<TugArcGaugeSegment>;
+  /**
+   * Arrangement of the compact face. `inline` sets the readout first and
+   * a smaller arc after it on one row, in the surrounding face, with the
+   * track drawn in border ink so it holds on a tinted strip. Ignored at
+   * `regular` density, whose readout sits inside the arc.
+   * @default "stacked"
+   * @selector .tug-arc-gauge[data-layout="inline"]
+   */
+  layout?: TugArcGaugeLayout;
 }
 
 // ---------------------------------------------------------------------------
@@ -472,6 +491,7 @@ export const TugArcGauge = React.forwardRef<HTMLDivElement, TugArcGaugeProps>(
       fillTone = "default",
       geometry,
       segments,
+      layout = "stacked",
       className,
       ...rest
     }: TugArcGaugeProps,
@@ -540,6 +560,18 @@ export const TugArcGauge = React.forwardRef<HTMLDivElement, TugArcGaugeProps>(
       isSegmented && max > 0
         ? `${((segmentedUsedTotal / max) * 100).toFixed(1)}%`
         : "0.0%";
+    // In segmented mode the thresholds read the used total, so the
+    // root's tone is the warning the readout carries.
+    const segmentedRole =
+      isSegmented && max > min
+        ? gaugeReading({
+            value: segmentedUsedTotal,
+            min,
+            max,
+            thresholds,
+            fillTone,
+          }).role
+        : role;
 
     return (
       <div
@@ -548,8 +580,9 @@ export const TugArcGauge = React.forwardRef<HTMLDivElement, TugArcGaugeProps>(
         className={cn("tug-arc-gauge", className)}
         {...rest}
         data-density={density}
+        data-layout={layout}
         data-mode={isSegmented ? "segments" : "value"}
-        data-tone={role}
+        data-tone={isSegmented ? segmentedRole : role}
         role="meter"
         aria-valuemin={min}
         aria-valuemax={max}

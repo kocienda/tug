@@ -78,6 +78,12 @@ export type TugTone =
 export type TugSize = "2xs" | "xs" | "sm" | "md" | "lg" | "xl" | "2xl";
 
 /**
+ * The type weights a part's text may take, named for the `--tug-font-weight-*`
+ * tokens they resolve to. A prop that sets one is `<part>Weight`.
+ */
+export type TugFontWeight = "regular" | "medium" | "semibold" | "bold";
+
+/**
  * Presentation density. `regular` is the component's ordinary layout and the
  * default; `compact` is its tight one.
  */

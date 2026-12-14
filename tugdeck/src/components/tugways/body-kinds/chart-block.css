@@ -369,13 +369,17 @@ body {
   color: var(--tugx-tooltip-kbd-fg);
   margin-top: var(--tug-space-2xs);
 }
-.tugx-chart-tip > .tug-tooltip-arrow {
+/* The tip's arrow is the chart's own (`chart-hover.ts`), filled with the
+   bubble's ground. */
+/* @tug-renders-on: --tugx-tooltip-bg */
+.tugx-chart-tip-arrow {
+  fill: var(--tugx-tooltip-bg);
   position: absolute;
   left: var(--tugx-chart-tip-arrow-x);
   top: 100%;
   transform: translateX(-50%);
 }
-.tugx-chart-tip[data-side="bottom"] > .tug-tooltip-arrow {
+.tugx-chart-tip[data-side="bottom"] > .tugx-chart-tip-arrow {
   top: auto;
   bottom: 100%;
   transform: translateX(-50%) rotate(180deg);

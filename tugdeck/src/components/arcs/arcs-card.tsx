@@ -829,6 +829,7 @@ function ArcsLoose({
     <TugAccordionItem
       value={ARCS_SECTION.arcs}
       className="arcs-section-item"
+      variant="section"
       data-slot="arcs-loose"
       data-section="arcs"
       data-section-moves=""
@@ -911,6 +912,7 @@ function ArcsShelved({ shelved, open }: { shelved: readonly ShelvedCycle[]; open
     <TugAccordionItem
       value={ARCS_SECTION.shelved}
       className="arcs-section-item arcs-shelved"
+      variant="section"
       data-slot="arcs-shelved"
       data-section="shelved"
       data-open={open || undefined}
@@ -1089,6 +1091,7 @@ function ArcsClosed({
     <TugAccordionItem
       value={slot}
       className="arcs-section-item arcs-closed"
+      variant="section"
       data-slot={`arcs-${slot}`}
       data-section={slot}
       data-open={open || undefined}

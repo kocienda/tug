@@ -71,6 +71,9 @@ export function pathHeadClipped(trigger: Element): boolean {
 /** The head run's class — exported so a mount can measure or tune it. */
 export const TUG_PATH_HEAD_CLASS = "tug-path-head";
 
+/** How a path sits among what is around it; see {@link TugPathProps.layout}. */
+export type TugPathLayout = "block" | "inline";
+
 export interface TugPathProps
   extends Omit<React.ComponentPropsWithoutRef<"span">, "children"> {
   /** The path to render. */
@@ -86,13 +89,32 @@ export interface TugPathProps
    * matched in whichever run they fall. Absent, each run is its plain text.
    */
   renderRun?: (text: string, start: number) => React.ReactNode;
+  /**
+   * Keep the tail whole: the head gives up every pixel and the tail never
+   * shrinks, for a row whose job is to name the file. Absent, the tail
+   * shrinks once the head is spent, which suits chrome, where an unshrinkable
+   * tail would slide under the controls beside it.
+   * @selector .tug-path[data-hold-tail]
+   * @default false
+   */
+  holdTail?: boolean;
+  /**
+   * `block` lays the path out as its own flex box; `inline` sets it in a run
+   * of text, on the run's baseline.
+   * @selector .tug-path[data-layout="inline"]
+   * @default "block"
+   */
+  layout?: TugPathLayout;
 }
 
 /**
  * Render `path` with a middle ellipsis (see the module docstring).
  */
 export const TugPath = React.forwardRef<HTMLSpanElement, TugPathProps>(
-  function TugPath({ path, tailLength, renderRun, className, ...rest }, ref) {
+  function TugPath(
+    { path, tailLength, renderRun, holdTail = false, layout = "block", className, ...rest },
+    ref,
+  ) {
     const { head, tail } = splitPath(path, tailLength);
     const run = (text: string, start: number): React.ReactNode =>
       renderRun !== undefined ? renderRun(text, start) : text;
@@ -102,6 +124,8 @@ export const TugPath = React.forwardRef<HTMLSpanElement, TugPathProps>(
         data-slot="tug-path"
         className={cn("tug-path", className)}
         {...rest}
+        data-hold-tail={holdTail ? "" : undefined}
+        data-layout={layout === "inline" ? "inline" : undefined}
       >
         {/* Rendered even when empty: it is the flex child that absorbs the
             shrink, and a path shorter than its box has an empty head by

@@ -274,12 +274,14 @@
    `.layouts-section`'s gap already stands this row off the plate, and the
    label's stock `margin-top` would double it and drag the rule off the
    chevron's centre. */
+.layouts-mixer-caption {
+  --tugx-section-label-space-above: 0;
+  --tugx-section-label-inset: 0;
+}
+
 .layouts-mixer-caption.tug-section-label {
   flex: 1 1 auto;
   min-inline-size: 0;
-  margin-top: 0;
-  padding-block: 0;
-  padding-inline: 0;
 }
 
 /* The deck-wide axes: two columns — captions and controls — sized to their

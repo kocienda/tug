@@ -59,6 +59,9 @@ export type TugInputValidation = "default" | "invalid" | "valid" | "warning";
 /** TugInput fill style: the boxed field, or a bare line on its container. */
 export type TugInputEmphasis = Extract<TugButtonEmphasis, "filled" | "ghost">;
 
+/** TugInput layout: a form row's field, or one standing in a line of text. */
+export type TugInputLayout = "block" | "inline";
+
 /** TugInput props — extends native input attributes. */
 export interface TugInputProps
   extends Omit<React.InputHTMLAttributes<HTMLInputElement>, "size"> {
@@ -89,6 +92,15 @@ export interface TugInputProps
    * @default "filled"
    */
   emphasis?: TugInputEmphasis;
+  /**
+   * Layout. `"block"` is a form row's field, the full width of its row.
+   * `"inline"` stands in a line of text: an inline box exactly one line
+   * tall, border included, in the line's own size, leading and tracking,
+   * so the line keeps its height and voice when the field appears.
+   * @selector .tug-input[data-layout="inline"]
+   * @default "block"
+   */
+  layout?: TugInputLayout;
   /**
    * Draw the field's border. Set `false` for embedding in compound
    * components where the parent owns the border treatment.
@@ -188,6 +200,7 @@ export const TugInput = React.forwardRef<HTMLInputElement, TugInputProps>(
       validation = "default",
       focusStyle = "background",
       emphasis = "filled",
+      layout = "block",
       showBorder = true,
       componentStatePreservationKey,
       className,
@@ -262,6 +275,7 @@ export const TugInput = React.forwardRef<HTMLInputElement, TugInputProps>(
           {...rest}
           data-focus-style={focusStyle}
           data-emphasis={emphasis}
+          data-layout={layout === "inline" ? "inline" : undefined}
           data-show-border={showBorder ? undefined : "false"}
           data-tug-state-key={componentStatePreservationKey}
           aria-invalid={validation === "invalid" ? "true" : undefined}

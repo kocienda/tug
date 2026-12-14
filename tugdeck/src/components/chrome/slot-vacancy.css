@@ -76,103 +76,20 @@
 /*
  * ── At rest, the badge is not there ──────────────────────────────────────
  *
- * The tile stays; the badge goes. Those are two different jobs and only the
- * first one is unconditional: the box is the drop-zone engine's measurement of
- * what a card landing here would take, and it has to exist on every frame
- * whether or not anybody is looking at it. The drawing inside it is the
- * reader's, and the reader does not want it most of the time.
+ * The tile stays; the badge goes. The box is the drop-zone engine's
+ * measurement of what a card landing here would take, and it has to exist on
+ * every frame. The drawing inside it is the reader's, and a permanent numbered
+ * chip standing in an empty room reads as a control nobody can press, so the
+ * badge is a `vacant` slot: it draws nothing at rest, and its ring and fade
+ * when a gesture names this place are the slot's own (`tug-slot.css`).
  *
- * A permanent numbered chip standing in an empty room reads as a CONTROL — it
- * has a border, a fill and a numeral, which is exactly what every other chip
- * in this vocabulary is — so the eye keeps arriving at it expecting something
- * to press, and there is nothing. Worse, it is the loudest thing on an empty
- * canvas, which spends the reader's attention on the one part of the deck
- * where nothing is happening.
- *
- * So it appears only when a place is the subject of something: a card in the
- * air, or the deck answering a gesture that named this place. Both are moments
- * where "which slot is this?" is the live question, and neither lasts. The
- * first is a state and is written as one, below; the second is an event with a
- * shape, so it lives inside the flash's own keyframes rather than beside them.
- *
- * Hidden by `opacity`, never by `display`: the flash fades the badge's own
- * opacity and draws its ring on the badge, so the badge has to be laid out and
- * have a box before the flash class arrives — mounting it in the same frame
- * the animation starts would drop the first keyframe. `opacity` is also the
- * property the flash animates, which is the point: a box that is already
- * there and already a layer is one the compositor can fade on its own.
+ * A CONTENT card in the air shows it. `data-carrying` is written on the canvas
+ * by `gaugeDragFrame`, the drag's own lifecycle verb, and its value says which
+ * kind of card that is. A slot is a place only a content card can land in, so
+ * the numbers answer for `"card"` alone: a sidebar card carried across the band
+ * lights nothing here, because a place reacts to a drag only when the drag
+ * could land in it ([B01], [B03]).
  */
-.tug-slot-vacancy .tug-slot {
-  opacity: 0;
-}
-
-/* A CONTENT card is in the air. `data-carrying` is written on the canvas by
-   `gaugeDragFrame`, the drag's own lifecycle verb — set when a frame starts
-   travelling, cleared by every path that retires the gesture — and its value
-   says which kind of card that is. A slot is a place only a content card can
-   land in, so the numbers answer for `"card"` alone: a sidebar card carried
-   across the band lights nothing here, because a place reacts to a drag only
-   when the drag could land in it ([B01], [B03]). Every held-open slot shows
-   itself for the duration of a content drag, which is when a reader is
-   deciding where to let go and the numbers are the answer to that. */
-[data-carrying="card"] .tug-slot-vacancy .tug-slot {
-  opacity: 1;
-}
-
-/* ── The "here it is" flash, for a place with nothing in it ───────────────
-   A gesture that names a place must answer, and when the place is empty there
-   is no pane to ring — so the badge is rung instead. Same accent and the same
-   duration knob as `tug-pane.css`'s card flash, because it is the same act:
-   the deck saying *here* to a reader who asked to be taken somewhere.
-
-   The badge is one rectangle with nothing painted over its edge, so the ring
-   can be a plain outset shadow on it — where a pane's has to hang outside the
-   chrome its title bar and body fill edge to edge.
-
-   The badge itself rides the same keyframes. It has to: the badge is hidden at
-   rest and the ring is drawn ON the badge, so the two are one appearance and
-   one departure, not a reveal that happens to have a ring inside it. Held
-   apart — a class toggling opacity while the animation faded the ring — the
-   ring would finish its fade and the badge would then snap off whenever the
-   class was removed, which is a second, harder edit landing after the soft one
-   the eye was already following.
-
-   `animation-fill-mode` is left at `none` on purpose, so the moment the run
-   ends every property falls back to what the rules declare — the ring to
-   nothing, the badge to `opacity: 0`. That is the same state the last keyframe
-   painted, so the handoff is invisible, and it means the class can be removed
-   late without showing anything.
-
-   **The ring is a static declaration and only `opacity` is animated**, the
-   same rebuild the card's ring had and for the same reason ([F05], [B05]): a
-   `box-shadow` walked across the token's whole length is a repaint per frame,
-   and the two subjects are read the same by the reader so they are not built
-   two ways. The badge already faded by `opacity`, and the ring is drawn ON the
-   badge, so the badge's own fade carries the ring with it — the shadow only has
-   to be declared, under the flash class rather than at rest so a badge shown by
-   a drag (`[data-carrying="card"]`, above) still shows plain.
-
-   This subject sits outside the pane-scoped stylesheet guard, so nothing
-   mechanical will notice if a paint property comes back here ([D9] by
-   reading). */
-@keyframes tug-slot-vacancy-flash {
-  0% {
-    opacity: 1;
-  }
-  70% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-  }
-}
-
-/* The ring hugs the BADGE, not the reserved room: the room is a measurement
-   nobody looks at, and a several-hundred-pixel rectangle lighting up would read
-   as a card arriving rather than as a place being pointed at. */
-.tug-slot-vacancy-flash .tug-slot {
-  box-shadow: 0 0 0 2px var(--tug7-element-global-border-normal-accent-rest);
-  will-change: opacity;
-  animation: tug-slot-vacancy-flash var(--tugx-card-flash-duration, 1750ms)
-    ease-out;
+[data-carrying="card"] .tug-slot-vacancy {
+  --tugx-slot-vacant-opacity: 1;
 }

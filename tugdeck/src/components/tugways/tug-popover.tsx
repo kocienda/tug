@@ -171,7 +171,7 @@ import { useCanvasOverlay } from "@/lib/use-canvas-overlay";
 import { useResponderChain } from "./responder-chain-provider";
 import { useTransientDismissal } from "./use-environment";
 import { useOptionalResponder } from "./use-responder";
-import { TugSheetStackingContext } from "./tug-sheet-stacking-context";
+import { TugModalStackingContext, TugSheetStackingContext } from "./tug-sheet-stacking-context";
 import { TUG_ACTIONS } from "./action-vocabulary";
 import { suppressButtonFocusShift } from "./internal/safari-focus-shift";
 import { useFocusTrap } from "./use-focus-trap";
@@ -775,6 +775,9 @@ export const TugPopoverContent = React.forwardRef<HTMLDivElement, TugPopoverCont
     // Outside a sheet the context is `false` (default) and stacking is
     // unchanged.
     const inDialog = React.useContext(TugSheetStackingContext);
+    // Inside a `TugModalPanel` the panel's own signal lifts it to the
+    // app-modal tier instead.
+    const inModal = React.useContext(TugModalStackingContext);
     return (
       <Popover.Portal container={overlayRoot}>
         <Popover.Content
@@ -783,6 +786,7 @@ export const TugPopoverContent = React.forwardRef<HTMLDivElement, TugPopoverCont
           className={cn(
             "tug-popover-content",
             inDialog && "tug-popup-in-dialog",
+            inModal && "tug-popup-in-modal",
             className,
           )}
           side={side}

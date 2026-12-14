@@ -54,7 +54,7 @@ input.permission-rules-search {
 
 /* The panel already spaces the count from the actions row; drop the sheet's
    default top margin on the actions so count→Done isn't doubly spaced. */
-.permission-rules-sheet .tug-sheet-actions {
+.permission-rules-sheet-actions.tug-sheet-actions {
   margin-top: 0;
 }
 

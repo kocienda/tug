@@ -1,0 +1,11 @@
+/**
+ * gallery-accordion.css — the accordion gallery's own hosts.
+ *
+ * The section-header case sets the accordion's header knobs on its own item
+ * class, as a card of sections does.
+ */
+
+.gallery-accordion-section {
+  --tugx-accordion-header-padding-block: var(--tug-space-sm);
+  --tugx-accordion-header-padding-inline: var(--tug-space-md);
+}

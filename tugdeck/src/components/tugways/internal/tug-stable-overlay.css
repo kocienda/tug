@@ -21,6 +21,11 @@
   justify-items: center;
 }
 
+/* `align="start"` — the shorter variants sit at the cell's start. */
+.tug-stable-overlay[data-align="start"] {
+  justify-items: start;
+}
+
 .tug-stable-overlay > .tug-stable-overlay-variant {
   grid-area: stable;
   min-width: 0;

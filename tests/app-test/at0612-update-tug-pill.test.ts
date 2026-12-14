@@ -81,7 +81,6 @@
  * @covers tugdeck/src/components/chrome/update-tug-rows.tsx
  * @covers tugdeck/src/components/chrome/update-tug.css
  * @covers tugdeck/src/components/chrome/update-pill.tsx
- * @covers tugdeck/src/components/chrome/update-pill.css
  * @covers tugdeck/src/components/tugways/tug-edge-pill.tsx
  * @covers tugdeck/src/components/tugways/tug-edge-pill.css
  * @covers tugdeck/src/components/tugways/tug-step-row.tsx

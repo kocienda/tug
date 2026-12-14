@@ -43,6 +43,18 @@ export function GalleryTugPath() {
           </div>
         ))}
       </div>
+
+      <TugSeparator />
+
+      <div className="cg-section">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">holdTail, layout=inline</TugLabel>
+        <div style={{ width: "120px", minWidth: 0, display: "flex" }}>
+          <TugPath path={PATH} holdTail />
+        </div>
+        <TugLabel size="sm">
+          In a sentence: <TugPath path={PATH} layout="inline" /> sits on the line.
+        </TugLabel>
+      </div>
     </div>
   );
 }

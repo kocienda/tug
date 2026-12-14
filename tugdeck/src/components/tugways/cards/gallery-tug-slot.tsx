@@ -14,6 +14,8 @@ import { TugSlot, type TugSlotSize, type TugSlotVariant } from "@/components/tug
 import { TugLabel } from "@/components/tugways/tug-label";
 import { TugSeparator } from "@/components/tugways/tug-separator";
 
+import "./gallery-tug-slot.css";
+
 const VARIANTS: TugSlotVariant[] = ["rest", "outlined", "filled"];
 const SIZES: TugSlotSize[] = ["sm", "md"];
 
@@ -42,6 +44,19 @@ export function GalleryTugSlot() {
           {VARIANTS.map((variant, i) => (
             <TugSlot key={variant} number={i} variant={variant} disabled aria-label={`Slot ${i + 1}, disabled`} />
           ))}
+        </div>
+      </div>
+
+      <TugSeparator />
+
+      <div className="cg-section">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Vacant — vacant</TugLabel>
+        <div style={rowStyle}>
+          {/* At rest a vacant slot draws nothing; the second is shown by its host's knob. */}
+          <TugSlot number={4} vacant />
+          <span className="gallery-slot-vacant-shown">
+            <TugSlot number={5} vacant />
+          </span>
         </div>
       </div>
     </div>

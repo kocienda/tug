@@ -136,16 +136,6 @@ body {
   user-select: none;
 }
 
-/* The filename does not shrink in a results list. `TugPath` lets its tail
-   shrink after the head is spent, which is right in chrome — there, an
-   unshrinkable tail would slide under the pane's controls. Here the row
-   exists to NAME a file: the directory chain gives up every pixel first, and
-   the name is the last thing to go, so a row truncates once instead of
-   twice. [L20] — tuned from this consumer's scope, not in the primitive. */
-.tugx-paths-row .tug-path-tail {
-  flex-shrink: 0;
-}
-
 /* A row whose path the annotator marked opens on click, so the pointer
    says so. The row already lights on hover; the cursor is the only
    addition — a result list reads as a list, not as a wall of links. */

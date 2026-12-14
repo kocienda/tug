@@ -105,9 +105,10 @@ body {
  * carries `persistentDefaultRing` (engine-owned "Return's home" ring).
  */
 
-/* Horizontal room between the action buttons for the promoted ring. */
-.session-permission-dialog .tug-inline-dialog-actions {
-  gap: 0.5rem;
+/* Horizontal room between the action buttons for the promoted ring: the
+   dialog's knob, set on the wrapper and read by the dialog inside it. */
+.session-permission-dialog {
+  --tugx-idialog-actions-gap: 0.5rem;
 }
 
 /*

@@ -358,8 +358,10 @@ describe.skipIf(!SHOULD_RUN)("⌃⌘N takes the reader to slot N", () => {
         const rungEmpty = {
           cards: await ringedCards(app),
           tiles: await app.evalJS<string[]>(
-            `Array.from(document.querySelectorAll(".tug-slot-vacancy-flash"))
-               .map(function (el) { return el.getAttribute("data-vacant-slot"); })`,
+            `Array.from(document.querySelectorAll(".tug-slot-vacancy .tug-slot-flashing"))
+               .map(function (el) {
+                 return el.closest(".tug-slot-vacancy").getAttribute("data-vacant-slot");
+               })`,
           ),
         };
         note(`⌃⌘5 rang: ${JSON.stringify(rungEmpty)}`);
@@ -387,8 +389,7 @@ describe.skipIf(!SHOULD_RUN)("⌃⌘N takes the reader to slot N", () => {
         const badge = await app.evalJS<{ animation: string; opacity: number }>(
           `(function () {
              var s = window.getComputedStyle(
-               document.querySelector(".tug-slot-vacancy-flash")
-                 .querySelector('[data-slot="tug-slot"]'),
+               document.querySelector(".tug-slot-vacancy .tug-slot-flashing"),
              );
              return { animation: s.animationName, opacity: parseFloat(s.opacity) };
            })()`,
@@ -397,7 +398,7 @@ describe.skipIf(!SHOULD_RUN)("⌃⌘N takes the reader to slot N", () => {
         expect(
           badge.animation,
           "the badge fades with the ring, on the ring's own keyframes",
-        ).toBe("tug-slot-vacancy-flash");
+        ).toBe("tug-slot-flash");
         expect(
           badge.opacity,
           "and it is painted while the ring burns",

@@ -28,6 +28,7 @@
  * @knob --tugx-slot-height-md — the medium slot's height
  * @knob --tugx-slot-font-size-md — the medium slot's type
  * @knob --tugx-slot-radius — the slot's corner radius
+ * @knob --tugx-slot-vacant-opacity — a vacant slot's opacity at rest, for a host that shows its held-open places while a card could land in them
  */
 
 /* @tug-pairings {
@@ -177,4 +178,40 @@
   background-color: var(--tug7-surface-control-primary-filled-action-rest);
   color: var(--tug7-element-control-text-filled-action-rest);
   border-color: var(--tug7-element-control-border-filled-action-rest);
+}
+
+/* ---- Vacant: a place held open with nothing in it ----
+   Hidden by `opacity`, never by `display`: the flash fades the badge's own
+   opacity and draws its ring on the badge, so the badge has to be laid out and
+   have a box before the flash class arrives. `opacity` is also the property
+   the flash animates, so the compositor can fade a box that is already a
+   layer. */
+.tug-slot[data-vacant] {
+  opacity: var(--tugx-slot-vacant-opacity, 0);
+}
+
+/* The "here it is" flash. The ring is a static declaration and only `opacity`
+   animates: the badge's own fade carries the ring with it, where a
+   `box-shadow` walked across its length would repaint every frame. The ring is
+   declared under the flash class rather than at rest, so a badge a host shows
+   plain stays plain. `animation-fill-mode` is left at `none`, so when the run
+   ends every property falls back to what is declared — the state the last
+   keyframe painted. The duration is the card flash's knob, because it is the
+   same act. */
+@keyframes tug-slot-flash {
+  0% {
+    opacity: 1;
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.tug-slot[data-vacant].tug-slot-flashing {
+  box-shadow: 0 0 0 2px var(--tug7-element-global-border-normal-accent-rest);
+  will-change: opacity;
+  animation: tug-slot-flash var(--tugx-card-flash-duration, 1750ms) ease-out;
 }

@@ -628,6 +628,7 @@ function OverviewPostBody({
     >
       <TugMarkdownBlock
         key={post.key}
+        className="overview-post-body-md"
         initialText={post.body}
         onAnnotated={onAnnotated}
       />

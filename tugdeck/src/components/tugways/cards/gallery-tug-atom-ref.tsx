@@ -48,6 +48,29 @@ export function GalleryTugAtomRef() {
         <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Custom label</TugLabel>
         <TugAtomRef entity={{ kind: "file", path: "tugdeck/src/main.tsx" }} label="the entry point" />
       </div>
+
+      <TugSeparator />
+
+      <div className="cg-section">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">ellipsis — end, label</TugLabel>
+        <div style={{ width: "160px", minWidth: 0 }}>
+          <TugAtomRef
+            entity={{ kind: "file", path: "tugdeck/src/components/a-rather-long-file-name.tsx" }}
+            ellipsis="end"
+          />
+        </div>
+        <div style={{ width: "160px", minWidth: 0, display: "flex" }}>
+          <TugAtomRef
+            entity={{ kind: "file", path: "briefs/a-rather-long-brief-name-brief.md" }}
+            ellipsis="label"
+            label={
+              <TugLabel size="xs" maxLines={1} ellipsis="middle">
+                a-rather-long-brief-name-brief.md
+              </TugLabel>
+            }
+          />
+        </div>
+      </div>
     </div>
   );
 }

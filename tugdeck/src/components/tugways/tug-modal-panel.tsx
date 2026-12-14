@@ -69,6 +69,7 @@ import { useFocusTrap } from "./use-focus-trap";
 import { useOverlayExit } from "./overlay-motion";
 import { useFocusManager } from "./use-focusable";
 import { cn } from "@/lib/utils";
+import { TugModalStackingContext } from "./tug-sheet-stacking-context";
 
 /* ---------------------------------------------------------------------------
  * Types
@@ -550,13 +551,16 @@ export const TugModalPanel = React.forwardRef<TugModalPanelHandle, TugModalPanel
               }
             }}
           >
-            {traps ? (
-              <FocusModeScope>{interior}</FocusModeScope>
-            ) : cancel.via === "responder" ? (
-              <DialogCancelResponder onCancel={handleCancel}>{interior}</DialogCancelResponder>
-            ) : (
-              interior
-            )}
+            {/* A popup opened from inside the panel rises above it. */}
+            <TugModalStackingContext.Provider value={true}>
+              {traps ? (
+                <FocusModeScope>{interior}</FocusModeScope>
+              ) : cancel.via === "responder" ? (
+                <DialogCancelResponder onCancel={handleCancel}>{interior}</DialogCancelResponder>
+              ) : (
+                interior
+              )}
+            </TugModalStackingContext.Provider>
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>

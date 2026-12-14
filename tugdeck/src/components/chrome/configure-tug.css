@@ -13,20 +13,17 @@
  * as the step settles. */
 .configure-tug-step[data-step-key="project-dir"] {
   --tugx-step-row-h: 104px;
+  /* The chooser's row gets its own gap above — the detail line is prose
+     about the control, and they should not read as one block. */
+  --tugx-step-row-body-space-above: var(--tug-space-sm);
+  --tugx-step-row-body-gap: var(--tug-space-md);
 }
 
 /* The projects-folder chooser takes the row's full slack; its confirm button
- * keeps its intrinsic width beside it. The chooser's row gets its own gap
- * above — the detail line is prose about the control, and they should not
- * read as one block. */
-.configure-tug-step .tug-step-row-body .tug-file-chooser {
+ * keeps its intrinsic width beside it. */
+.configure-tug-chooser.tug-file-chooser {
   flex: 1 1 auto;
   min-width: 0;
-}
-
-.configure-tug-step[data-step-key="project-dir"] .tug-step-row-body {
-  margin-top: var(--tug-space-sm);
-  gap: var(--tug-space-md);
 }
 
 /* The sentence beside the signed-in row's Ask Again, set like the
@@ -35,13 +32,6 @@
   font-size: 13px;
   line-height: 1.45;
   opacity: 0.8;
-}
-
-/* An (i)'s explanation. The popover portals beside the wizard's dialog
- * rather than inside it, so it takes the tier just above the dialog's
- * content (tug-alert.css, 99991) or it would draw beneath the wizard. */
-.tug-popover-content.configure-tug-info-popover {
-  z-index: 99992;
 }
 
 .configure-tug-info {

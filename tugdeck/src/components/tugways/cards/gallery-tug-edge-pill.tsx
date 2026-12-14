@@ -65,6 +65,9 @@ export function GalleryTugEdgePill() {
           onDismissPress={noop}
         />
       </Frame>
+      <Frame title="fading — out over 400ms (drawn at its end: gone)">
+        <TugEdgePill tone="success" icon={<Check size={13} />} label="Reconnected" fading />
+      </Frame>
     </div>
   );
 }

@@ -149,10 +149,10 @@
 
 /* The body renders through `TugMarkdownBlock`, which ships a 1rem horizontal
    padding as a soft default for stand-alone consumers. The transcript entry's
-   icon column already provides the gutter here, so cancel it — the [L20]
-   cascade-override pattern, the same cancel `.session-card-transcript-code-body`
-   makes. The block's own blocks anchor their type to the wrapper's 13px. */
-.overview-post-body .tug-markdown-block {
+   icon column already provides the gutter here, so cancel it: the block's
+   declared padding knob, set on the block's own class here. The block's own
+   blocks anchor their type to the wrapper's 13px. */
+.overview-post-body-md {
   --tugx-md-block-padding-x: 0;
   width: 100%;
 }

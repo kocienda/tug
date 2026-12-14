@@ -293,7 +293,12 @@ export function BodyChromeFrame({
               accessoryRef={accessoryRef}
               contentRef={setContentEl}
               accessory={null}
-              contentOverlay={<ContentLidWave />}
+              contentOverlay={
+                <>
+                  <div className="body-content-lid" aria-hidden="true" />
+                  <ContentLidWave />
+                </>
+              }
               ResponderScope={ResponderScope}
             />
           </ResponderScope>

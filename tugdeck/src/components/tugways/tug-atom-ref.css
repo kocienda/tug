@@ -70,3 +70,29 @@
 .tug-atom-ref-label {
   white-space: inherit;
 }
+
+/* `ellipsis="end"` — the ref is a box as wide as its name and no wider than
+ * its row, and clips the name with an end ellipsis. */
+.tug-atom-ref[data-ellipsis="end"] {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* `ellipsis="label"` — the ref shrinks to its row and the name is free to
+ * wrap, so a label that cuts itself can measure an overflow as a second line
+ * and cut back to one. */
+.tug-atom-ref[data-ellipsis="label"] {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  max-inline-size: 100%;
+}
+
+.tug-atom-ref[data-ellipsis="label"] > .tug-atom-ref-label {
+  display: flex;
+  min-width: 0;
+  white-space: normal;
+}

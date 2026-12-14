@@ -23,6 +23,8 @@ import type {
 import { TugLabel } from "@/components/tugways/tug-label";
 import { TugSeparator } from "@/components/tugways/tug-separator";
 
+import "./gallery-tug-arc-gauge.css";
+
 // ---------------------------------------------------------------------------
 // Inline styles — kept module-local to mirror sibling gallery cards.
 // ---------------------------------------------------------------------------
@@ -98,6 +100,17 @@ const cellLabelStyle: React.CSSProperties = {
 // ---------------------------------------------------------------------------
 // Cell wrappers that pin the gauge size at each scale.
 // ---------------------------------------------------------------------------
+
+/** Segments whose used total crosses the caution band (80 of 100). */
+const CAUTION_SEGMENTS: ReadonlyArray<TugArcGaugeSegment> = [
+  { id: "system_prompt", value: 30, tone: "system_prompt" },
+  { id: "messages", value: 50, tone: "messages" },
+];
+/** Segments whose used total crosses the danger band (95 of 100). */
+const DANGER_SEGMENTS: ReadonlyArray<TugArcGaugeSegment> = [
+  { id: "system_prompt", value: 30, tone: "system_prompt" },
+  { id: "messages", value: 65, tone: "messages" },
+];
 
 const STRIP_SIZE: React.CSSProperties = { width: "32px" };
 const READABLE_SIZE: React.CSSProperties = { width: "80px" };
@@ -612,6 +625,90 @@ export function GalleryTugArcGauge(): React.ReactElement {
               </div>
             </div>
           ))}
+        </div>
+      </div>
+
+      <TugSeparator />
+
+      {/* ============================================================
+          6. Inline layout, stroke knob, segmented readout ink
+          ============================================================ */}
+      <div className="cg-section">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">
+          Inline layout — layout=inline, knobs, segmented ink
+        </TugLabel>
+        <div style={labelStyle}>
+          <code>layout=&quot;inline&quot;</code> sets the readout first and a
+          28-px arc beside it, in the surrounding face, with the track in
+          border ink. <code>--tugx-arc-gauge-stroke-width</code> thickens
+          the compact stroke and <code>--tugx-arc-gauge-inline-size</code>{" "}
+          sizes the inline arc. A segmented gauge given{" "}
+          <code>thresholds</code> inks its readout by the used total.
+        </div>
+
+        <div style={segmentScenariosRowStyle}>
+          <div style={cellStyle}>
+            <TugArcGauge
+              value={60}
+              min={0}
+              max={100}
+              density="compact"
+              layout="inline"
+              formatValue={(v) => `${v} / 100`}
+            />
+            <span style={cellLabelStyle}>inline</span>
+          </div>
+          <div style={cellStyle}>
+            <TugArcGauge
+              className="gallery-arc-gauge-heavy"
+              value={95}
+              min={0}
+              max={100}
+              density="compact"
+              layout="inline"
+              thresholds={{ caution: 0.75, danger: 0.9 }}
+              formatValue={(v) => `${v} / 100`}
+            />
+            <span style={cellLabelStyle}>inline, stroke knob</span>
+          </div>
+          <div style={cellStyle}>
+            <TugArcGauge
+              className="gallery-arc-gauge-large-inline"
+              value={40}
+              min={0}
+              max={100}
+              density="compact"
+              layout="inline"
+              formatValue={(v) => `${v} / 100`}
+            />
+            <span style={cellLabelStyle}>inline, size knob</span>
+          </div>
+          <div style={cellStyle}>
+            <div style={SHOWCASE_SIZE}>
+              <TugArcGauge
+                min={0}
+                max={100}
+                value={0}
+                density="regular"
+                segments={CAUTION_SEGMENTS}
+                thresholds={{ caution: 0.75, danger: 0.9 }}
+              />
+            </div>
+            <span style={cellLabelStyle}>segmented, caution</span>
+          </div>
+          <div style={cellStyle}>
+            <div style={SHOWCASE_SIZE}>
+              <TugArcGauge
+                min={0}
+                max={100}
+                value={0}
+                density="regular"
+                segments={DANGER_SEGMENTS}
+                thresholds={{ caution: 0.75, danger: 0.9 }}
+              />
+            </div>
+            <span style={cellLabelStyle}>segmented, danger</span>
+          </div>
         </div>
       </div>
     </div>

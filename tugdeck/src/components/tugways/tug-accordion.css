@@ -3,6 +3,8 @@
   --tug7-element-field-text-normal-plain-rest      | --tug7-surface-field-primary-normal-plain-hover    | content
   --tug7-element-field-text-normal-placeholder-rest | --tug7-surface-global-primary-normal-default-rest  | content
   --tug7-element-global-border-normal-default-rest  | --tug7-surface-global-primary-normal-default-rest  | informational
+  --tug7-element-global-text-normal-muted-rest      | --tug7-surface-global-primary-normal-default-rest  | content
+  --tug7-element-global-border-normal-muted-rest    | --tug7-surface-global-primary-normal-default-rest  | informational
 } */
 
 /**
@@ -13,6 +15,14 @@
  * | --tug7-element-field-text-normal-plain-rest       | --tug7-surface-field-primary-normal-plain-hover     | content       | .tug-accordion-trigger:hover (color)                  |
  * | --tug7-element-field-text-normal-placeholder-rest  | --tug7-surface-global-primary-normal-default-rest   | content       | .tug-accordion-chevron (color)                        |
  * | --tug7-element-global-border-normal-default-rest   | --tug7-surface-global-primary-normal-default-rest   | informational | .tug-accordion-separator/outline/inset (border)       |
+ * | --tug7-element-global-text-normal-muted-rest       | --tug7-surface-global-primary-normal-default-rest   | content       | .tug-accordion-item[data-variant="section"] header (color) |
+ * | --tug7-element-global-border-normal-muted-rest     | --tug7-surface-global-primary-normal-default-rest   | informational | .tug-accordion-item[data-variant="section"] header (rule)  |
+ *
+ * @knob --tugx-accordion-header-padding-block — a header's block padding, for a host whose headers stand in more or less air than the trigger's own
+ * @knob --tugx-accordion-header-padding-inline — a header's inline padding, to bring the chevron in from the host's edge
+ * @knob --tugx-accordion-header-gap — the gap between a header's trigger and its trailing cell
+ * @knob --tugx-accordion-header-align — how a header's trigger and trailing cell align across the row (`center`, or `flex-start` under `fill="trailing"`)
+ * @knob --tugx-accordion-trigger-padding-block-start — the trigger's top padding, to set the chevron on the first line of a trailing block that stands a step down
  */
 
 /* ---- Component-tier aliases — resolve to base tier in one hop [L17] ---- */
@@ -31,6 +41,19 @@ body {
     --tugx-ambient-surface,
     var(--tug7-surface-global-primary-normal-default-rest)
   );
+}
+
+/* Every accordion starts its own items from the header knobs' defaults, so a
+   value a host sets on an outer item never reaches a nested accordion's
+   headers. `initial` leaves each knob unset, which is what makes a reader's
+   own fallback apply; `:where()` lets a host set one on the accordion's own
+   class. */
+:where(.tug-accordion) {
+  --tugx-accordion-header-padding-block: initial;
+  --tugx-accordion-header-padding-inline: initial;
+  --tugx-accordion-header-gap: initial;
+  --tugx-accordion-header-align: initial;
+  --tugx-accordion-trigger-padding-block-start: initial;
 }
 
 /* ============================================================================
@@ -155,13 +178,26 @@ body {
 
 .tug-accordion-header {
   display: flex;
-  align-items: center;
+  align-items: var(--tugx-accordion-header-align, center);
+  gap: var(--tugx-accordion-header-gap, 0);
   /* Anchor for the keyboard movement-cursor's leading-edge bar: the bar marks
      the row, not the trigger, which in a compact or trailing-fill header has
      shrunk to its chevron and would put the bar against it. A sticky header is
      positioned already. */
   position: relative;
   margin: 0;
+  padding-block: var(--tugx-accordion-header-padding-block, 0);
+  padding-inline: var(--tugx-accordion-header-padding-inline, 0);
+}
+
+/* ---- Variant: section ----
+   A section among sections: a hairline rule above its header, and the
+   header's ink muted. */
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.tug-accordion-item[data-variant="section"] > .tug-accordion-header {
+  border-top: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+  color: var(--tug7-element-global-text-normal-muted-rest);
 }
 
 /* ---- Header with a trailing cell ----
@@ -213,7 +249,7 @@ body {
    trailing cell takes the rest, for a line made of live parts. */
 
 .tug-accordion-header[data-fill="trailing"] {
-  align-items: flex-start;
+  align-items: var(--tugx-accordion-header-align, flex-start);
 }
 
 .tug-accordion-header[data-fill="trailing"] > .tug-accordion-trigger {
@@ -273,6 +309,7 @@ body {
      content's width, so a long line overflows the row instead of eliding. */
   min-width: 0;
   padding: 0.75rem 0.75rem;
+  padding-block-start: var(--tugx-accordion-trigger-padding-block-start, 0.75rem);
   background: transparent;
   border: none;
   cursor: pointer;
@@ -289,6 +326,7 @@ body {
 /* compact: the trigger is its own text's line and nothing around it */
 .tug-accordion[data-density="compact"] .tug-accordion-trigger {
   padding: 0;
+  padding-block-start: var(--tugx-accordion-trigger-padding-block-start, 0);
   border-radius: 0;
 }
 

@@ -5,7 +5,7 @@
    The strip, the tab, its icon and label, hover, active and the keyboard
    marks are the one tab look in `tugways/tug-tabs.css`, which the bar wears
    through the `.tug-tabs*` names it writes beside its own. What stays here is
-   the pane's: the inactive-pane dim, overflow, the close and add buttons, the
+   the pane's: overflow, the close and add buttons, the
    drag ghost, the insertion indicator and the drop targets.
    ----------------------------------------------------------------------------- */
 
@@ -35,27 +35,6 @@ body {
   --tugx-tab-close-fg-hover: var(--tug7-element-tab-close-normal-plain-hover);
   --tugx-tab-insertIndicator: var(--tug7-element-global-fill-normal-accent-rest);
 }
-
-/* When the owning pane is unfocused, the active tab follows the title bar: it
-   sheds the bright Key fill and retreats to the inactive title-bar surface, so
-   the "this card is live" cue leaves with the title bar's dim. The underline is
-   NOT dropped — it dims to a muted accent so the selected tab stays legible on a
-   backgrounded card (which tab is chosen must always read). The `data-focused`
-   attribute is written on `.tug-pane` by deck-canvas via a store subscription
-   (DOM, not React state — [L06]); redefining the active-tab aliases here lets
-   the tab look's `[data-active="true"]` rule dim with no new selector ([L17]
-   one-hop to base). Every horizontal strip the pane holds dims with it — its
-   own tab bar and a sheet's or a card's fixed tab set alike. */
-.tug-pane:not([data-focused="true"]) .tug-tabs:where([data-orientation="horizontal"]) {
-  --tugx-tab-bg-active: var(--tug7-surface-card-primary-normal-titlebar-inactive);
-  --tugx-tab-fg-active: var(--tugx-tab-fg-rest);
-  --tugx-tab-underline-active: color-mix(
-    in srgb,
-    var(--tug7-element-global-fill-normal-accent-rest) 40%,
-    transparent
-  );
-}
-
 
 /* ============================================================================
    Tab Overflow States

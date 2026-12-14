@@ -53,7 +53,7 @@ export const RESTORE_FLOOR_MS = 1_200;
 export const RESTORE_CAP_MS = 20_000;
 /** How long "Reconnected" stands before it fades. */
 export const BACK_MS = 1_500;
-/** The fade's length; `connection-pill.css` fades over the same. */
+/** The fade's length; `TugEdgePill`'s `fading` fades over the same. */
 export const FADE_MS = 400;
 
 /** What the pill shows. */

@@ -1,0 +1,17 @@
+/**
+ * gallery-tug-arc-gauge.css — the arc gauge gallery's own hosts.
+ *
+ * Each rule sets a knob `TugArcGauge` declares, on a class this gallery
+ * owns, the way a real host would.
+ */
+
+/* A heavier stroke for the inline layout's small arc, as the telemetry
+   window draws it. */
+.gallery-arc-gauge-heavy {
+  --tugx-arc-gauge-stroke-width: 10px;
+}
+
+/* A larger inline arc. */
+.gallery-arc-gauge-large-inline {
+  --tugx-arc-gauge-inline-size: 40px;
+}

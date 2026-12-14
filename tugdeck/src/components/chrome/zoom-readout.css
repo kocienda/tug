@@ -15,7 +15,7 @@
 
 /* Centred on the window, not the canvas: `CanvasOverlayRoot` is fixed over
  * the whole window. Auto margins, never a transform — the reason
- * `update-pill.css` records. Inert to the pointer: the readout is a notice,
+ * `tug-edge-pill.tsx` records. Inert to the pointer: the readout is a notice,
  * not a control. */
 .tugx-zoom-readout-anchor {
   position: absolute;
