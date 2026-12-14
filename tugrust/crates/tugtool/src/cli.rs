@@ -314,6 +314,11 @@ pub enum Commands {
     )]
     Chart(ChartCommands),
 
+    /// Draw a folio sheet — a finished illustrated plate on one paper — to
+    /// a self-contained SVG and a PNG beside it.
+    #[command(subcommand)]
+    Folio(FolioCommands),
+
     /// Tell the block this command runs under how far it has got — the
     /// report that draws the Bash block's report panel.
     ///
@@ -1268,6 +1273,25 @@ pub enum ChartCommands {
     /// flags and its `--help` have one source.
     #[command(external_subcommand)]
     Recipe(Vec<OsString>),
+}
+
+#[derive(Subcommand)]
+pub enum FolioCommands {
+    /// Render a `tugfolio` sheet to `<stem>.svg` and `<stem>.png`. Every
+    /// word is outlined and every picture carried in the file, so the SVG
+    /// needs no font or file beside it, and the PNG is rasterised from the
+    /// same bytes. A picture's path is read relative to the sheet's file.
+    Render {
+        /// The sheet file.
+        sheet: String,
+        /// Where to write: the SVG and the PNG take this path's stem.
+        #[arg(long)]
+        out: PathBuf,
+        /// The PNG's size as a multiple of the sheet's px; 1 draws the
+        /// sheet's own 3600 × 2100.
+        #[arg(long, default_value_t = 1.0)]
+        scale: f64,
+    },
 }
 
 #[derive(Subcommand)]

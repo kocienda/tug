@@ -11,6 +11,7 @@ mod commands;
 mod cycle;
 mod deck;
 mod draft;
+mod folio;
 mod host;
 mod output;
 mod plan;
@@ -230,6 +231,13 @@ fn main() -> ExitCode {
             "chart render",
             json,
             chart::run_render(&spec, &out, &theme, width, json),
+        ),
+
+        // A folio sheet, as an SVG and a PNG.
+        Some(Commands::Folio(cli::FolioCommands::Render { sheet, out, scale })) => changes::finish(
+            "folio render",
+            json,
+            folio::run_render(&sheet, &out, scale, json),
         ),
 
         // A well-known chart of this project.

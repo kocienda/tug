@@ -5,6 +5,8 @@
 //! layer 0 programs.
 //! [`diagram`] is layer 1 beside it: diagrams of code, compiled through
 //! closed forms into the same layer 0, each with a keyed table.
+//! [`folio`] stands apart from both: finished plates in their own inks,
+//! which nest charts and diagrams without changing how either draws.
 //! [`measure`] is the contract text layout is measured against. Every
 //! number this crate writes goes through its own formatter, never through
 //! `f64`'s `Display` or `serde_json`'s number printing, so the page's WASM
@@ -16,6 +18,8 @@ pub mod diagram;
 pub mod draw;
 #[cfg(feature = "font")]
 pub mod face;
+#[cfg(feature = "font")]
+pub mod folio;
 pub mod measure;
 mod num;
 

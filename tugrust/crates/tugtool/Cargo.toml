@@ -46,6 +46,11 @@ ureq = { version = "3", features = ["json"] }
 # deck's own faces through the `font` feature. A path dependency from
 # outside the `tugdeck/crates` workspace, like tugcast's `tugmark`.
 tuggraphics = { path = "../../../tugdeck/crates/tuggraphics", features = ["font"] }
+# The folio's PNG, rasterised from the same SVG bytes the verb writes. A
+# folio outlines every word, so no text or font support is built; raster
+# images are, for a window's picture. Here only, never in tuggraphics, so
+# the deck's WASM build carries none of it.
+resvg = { version = "0.51", default-features = false, features = ["raster-images"] }
 
 [dev-dependencies]
 tempfile.workspace = true

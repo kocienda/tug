@@ -74,12 +74,15 @@
       "caption_room": 130,
       "inset_x": 40,
       "inset_y": 30,
+      "pad": 40,
+      "figure_scale": 1.75,
       "radius": 28,
       "max_across": 7,
       "caption_dy": 34,
       "statement_dy": 38
     },
     "leader": { "width": 5, "dot": 24, "ink": "leader", "in_front": true },
+    "callout": { "note_dy": 30, "spacing": 28, "standoff": 14, "gap": 36 },
     "colophon_at": [80, 2044]
   },
   "voices": {

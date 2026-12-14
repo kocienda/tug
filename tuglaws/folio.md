@@ -75,15 +75,16 @@ The outcome and series roles are chosen for the folio: each stands at least 3:1 
 - `leaf`: where the windows stand (`x`, `y`, `w`, `h`).
 - `column`: the text's left edge and first line (`x`, `y`), and the pitch between lines: `legend_pitch` for headings, legends, keys and params, `note_pitch` for notes.
 - `title_at`: the title's centre.
-- `window`: how a window sits in its cell. The leaf is cut into `down` rows, and each row into as many equal cells as it has windows. A window is its cell less `inset_x` across and less `caption_room` + `inset_y` down, sits `caption_room` / 2 above its cell's centre, and has corners of `radius`. Its caption's baseline is `caption_dy` below the top of the caption room, and its statement's `statement_dy` below the caption.
+- `window`: how a window sits in its cell. The leaf is cut into `down` rows, and each row into as many equal cells as it has windows. A window is its cell less `inset_x` across and less `caption_room` + `inset_y` down, sits `caption_room` / 2 above its cell's centre, and has corners of `radius`. Its drawing stands `pad` inside it on every side. A chart or diagram is laid out at that width over `figure_scale` and drawn at most `figure_scale` times its own size, so its type stands in proportion to the sheet's. Its caption's baseline is `caption_dy` below the top of the caption room, and its statement's `statement_dy` below the caption.
 - `leader`: the leader's stroke `width`, the dot's diameter (`dot`), its ink, and that it draws `in_front` of the drawing.
+- `callout`: how callouts stand in a window's margins. A margin is as wide as its widest callout, and the drawing is fitted in what is left, `gap` from each margin that holds words. A note's baseline is `note_dy` below its name's, two callouts on a side are `spacing` apart, and a leader starts `standoff` from its words, level with the middle of the name's capitals.
 - `colophon_at`: the colophon's baseline start.
 
-In the column, each item takes one line at its pitch, and a heading after anything else is preceded by one blank legend line.
+In the column, each item takes one line at its pitch, and a heading or a run of notes after anything else is preceded by one blank legend line.
 
 ## The three voices
 
-`folio.json` `voices` gives each voice its `face`, `size`, `tracking`, `case`, `ink` and `align`. **Tracking is in thousandths of an em** (`tracking_unit`, `em/1000`): Liven gives tracking without a unit, and thousandths of an em is the reading that fits its renders; the first drawn specimen is where the reading is confirmed.
+`folio.json` `voices` gives each voice its `face`, `size`, `tracking`, `case`, `ink` and `align`. **Tracking is in thousandths of an em** (`tracking_unit`, `em/1000`): Liven gives tracking without a unit, and thousandths of an em is the reading that fits its renders, confirmed by drawing the cream specimen beside Liven's skull schematic, whose title and headings it matches.
 
 **Names** are engraved capitals, widely spaced, in IBM Plex Sans Medium:
 
@@ -139,7 +140,7 @@ A chart or diagram in a window draws through its paper's role map. Its own `titl
 - `side`: `"left"` or `"right"`, the window margin the words stand in.
 - `at`: `[x, y]`, the part's place in the window's drawing, each a fraction from 0 to 1 of the drawing's width and height from its top left. It is a place in the drawing, not on the sheet, so the grid still places everything the sheet holds.
 
-The renderer orders each side's callouts by their `at` so that no two leaders cross.
+The renderer orders each side's callouts by their `at` so that no two leaders cross. When a margin cannot hold its callouts, the one whose dot lies furthest from it moves to the other margin; a callout neither margin can hold, or whose leader would still cross another, is not drawn, and the renderer warns of it.
 
 **A column item** is an object with exactly one of these fields:
 

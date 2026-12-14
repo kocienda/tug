@@ -23,28 +23,41 @@ use std::collections::HashMap;
 use std::fmt;
 
 use allsorts::binary::read::ReadScope;
-use allsorts::font::MatchingPresentation;
+use allsorts::font::{GlyphTableFlag, MatchingPresentation};
 use allsorts::font_data::{DynamicFontTableProvider, FontData};
 use allsorts::gsub::{FeatureMask, FeatureMaskExt};
+use allsorts::outline::{OutlineBuilder, OutlineSink};
+use allsorts::pathfinder_geometry::line_segment::LineSegment2F;
+use allsorts::pathfinder_geometry::vector::Vector2F;
+use allsorts::tables::glyf::{GlyfVisitorContext, LocaGlyf};
+use allsorts::tables::loca::{owned, LocaTable};
 use allsorts::tables::os2::FsSelectionFlag;
+use allsorts::tables::FontTableProvider;
 use allsorts::{tag, Font};
 
 use crate::measure::{Ink, Measure, Metrics, TypeRole};
+use crate::num::fmt_num;
 
 /// One face at one size: the parsed font, the role's px size, and the
 /// box every string in it shares.
-struct Face<'a> {
+///
+/// Crate-visible so the folio, which sets type in voices rather than in
+/// [`TypeRole`]s, can shape and outline through the same parse; the
+/// [`FaceMeasurer`] over it is unchanged.
+pub(crate) struct Face<'a> {
     font: RefCell<Font<DynamicFontTableProvider<'a>>>,
-    size: f64,
-    upem: f64,
+    pub(crate) size: f64,
+    pub(crate) upem: f64,
     ascent: f64,
     descent: f64,
     widths: RefCell<HashMap<String, f64>>,
     inks: RefCell<HashMap<String, Ink>>,
+    glyf: RefCell<Option<LocaGlyf>>,
+    paths: RefCell<HashMap<u16, String>>,
 }
 
 impl<'a> Face<'a> {
-    fn parse(bytes: &'a [u8], size: f64) -> Result<Face<'a>, String> {
+    pub(crate) fn parse(bytes: &'a [u8], size: f64) -> Result<Face<'a>, String> {
         if !(size > 0.0 && size.is_finite()) {
             return Err("size is a positive number of px".into());
         }
@@ -85,12 +98,14 @@ impl<'a> Face<'a> {
             descent: px(-descender),
             widths: RefCell::new(HashMap::new()),
             inks: RefCell::new(HashMap::new()),
+            glyf: RefCell::new(None),
+            paths: RefCell::new(HashMap::new()),
         })
     }
 
     /// Each shaped glyph with its pen position, and the run's whole
     /// advance, all in font units.
-    fn shape(&self, text: &str) -> (Vec<(u16, f64)>, f64) {
+    pub(crate) fn shape(&self, text: &str) -> (Vec<(u16, f64)>, f64) {
         let mut font = self.font.borrow_mut();
         let glyphs = font.map_glyphs(text, tag::LATN, MatchingPresentation::NotRequired);
         // Shaping carries on past an error and returns what it placed, which
@@ -128,7 +143,7 @@ impl<'a> Face<'a> {
 
     /// The union of the glyphs' outline boxes, in px; the zero box for a
     /// run that draws nothing.
-    fn ink(&self, text: &str) -> Ink {
+    pub(crate) fn ink(&self, text: &str) -> Ink {
         if let Some(ink) = self.inks.borrow().get(text) {
             return *ink;
         }
@@ -157,6 +172,90 @@ impl<'a> Face<'a> {
         });
         self.inks.borrow_mut().insert(text.to_string(), ink);
         ink
+    }
+
+    /// A glyph's outline as SVG path data in font units, with y flipped so
+    /// it reads downward like the page; `None` for a glyph that draws
+    /// nothing. Only TrueType outlines are read, which is what every face
+    /// the deck serves carries.
+    pub(crate) fn glyph_path(&self, glyph: u16) -> Result<Option<String>, String> {
+        if let Some(d) = self.paths.borrow().get(&glyph) {
+            return Ok((!d.is_empty()).then(|| d.clone()));
+        }
+        let mut slot = self.glyf.borrow_mut();
+        if slot.is_none() {
+            let font = self.font.borrow();
+            if !font.glyph_table_flags.contains(GlyphTableFlag::GLYF) {
+                return Err("the face has no TrueType outlines".into());
+            }
+            let provider = &font.font_table_provider;
+            let loca_data = provider
+                .read_table_data(tag::LOCA)
+                .map_err(|e| format!("no loca table: {e}"))?;
+            let loca = ReadScope::new(&loca_data)
+                .read_dep::<LocaTable<'_>>((
+                    font.maxp_table.num_glyphs,
+                    font.head_table.index_to_loc_format,
+                ))
+                .map_err(|e| format!("unreadable loca table: {e}"))?;
+            let glyf = provider
+                .read_table_data(tag::GLYF)
+                .map_err(|e| format!("no glyf table: {e}"))?;
+            *slot = Some(LocaGlyf::loaded(
+                owned::LocaTable::from(&loca),
+                Box::from(glyf.as_ref()),
+            ));
+        }
+        let loca_glyf = slot.as_mut().expect("loaded above");
+        let mut sink = PathSink(String::new());
+        GlyfVisitorContext::new(loca_glyf, None)
+            .visit(glyph, None, &mut sink)
+            .map_err(|e| format!("unreadable glyph {glyph}: {e}"))?;
+        self.paths.borrow_mut().insert(glyph, sink.0.clone());
+        Ok((!sink.0.is_empty()).then_some(sink.0))
+    }
+}
+
+/// Collects an outline as SVG path data, y flipped.
+struct PathSink(String);
+
+impl PathSink {
+    fn point(&mut self, p: Vector2F) {
+        self.0.push_str(&fmt_num(f64::from(p.x())));
+        self.0.push(' ');
+        self.0.push_str(&fmt_num(-f64::from(p.y())));
+    }
+}
+
+impl OutlineSink for PathSink {
+    fn move_to(&mut self, to: Vector2F) {
+        self.0.push('M');
+        self.point(to);
+    }
+
+    fn line_to(&mut self, to: Vector2F) {
+        self.0.push('L');
+        self.point(to);
+    }
+
+    fn quadratic_curve_to(&mut self, ctrl: Vector2F, to: Vector2F) {
+        self.0.push('Q');
+        self.point(ctrl);
+        self.0.push(' ');
+        self.point(to);
+    }
+
+    fn cubic_curve_to(&mut self, ctrl: LineSegment2F, to: Vector2F) {
+        self.0.push('C');
+        self.point(ctrl.from());
+        self.0.push(' ');
+        self.point(ctrl.to());
+        self.0.push(' ');
+        self.point(to);
+    }
+
+    fn close(&mut self) {
+        self.0.push('Z');
     }
 }
 
