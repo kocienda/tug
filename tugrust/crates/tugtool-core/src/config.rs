@@ -1322,19 +1322,23 @@ pub fn find_project_root() -> Result<PathBuf, TugError> {
 /// enclosing git checkout is the project: a project that declares nothing has
 /// no `.tugtool/` at all, and `load_from_project` already answers for it with
 /// the defaults. Only a directory inside neither is uninitialized.
+///
+/// The nearest checkout ends the walk. A `.tugtool/` inside it (at its root or
+/// below) outranks it, but one above it never claims it: a stray `~/.tugtool/`
+/// would otherwise make the home directory the root of every checkout under
+/// home that declares nothing.
 pub fn find_project_root_from(start: PathBuf) -> Result<PathBuf, TugError> {
     let mut current = start;
-    let mut checkout: Option<PathBuf> = None;
     loop {
         if current.join(".tugtool").is_dir() {
             return Ok(current);
         }
-        if checkout.is_none() && current.join(".git").exists() {
-            checkout = Some(current.clone());
+        if current.join(".git").exists() {
+            return Ok(current);
         }
         match current.parent() {
             Some(parent) => current = parent.to_path_buf(),
-            None => return checkout.ok_or(TugError::NotInitialized),
+            None => return Err(TugError::NotInitialized),
         }
     }
 }
@@ -2182,6 +2186,21 @@ mod tests {
         fs::create_dir_all(root.join("src/.tugtool")).expect(".tugtool");
         let found = find_project_root_from(root.join("src/deep")).expect("a root");
         assert_eq!(found, root.join("src"), ".tugtool outranks the checkout");
+    }
+
+    /// A `.tugtool/` above the nearest checkout (a stray `~/.tugtool/`) never
+    /// claims it: the checkout is still the root.
+    #[test]
+    fn a_tugtool_above_the_checkout_does_not_claim_it() {
+        let dir = tempfile::tempdir().expect("temp");
+        let home = dir.path().canonicalize().expect("canonical");
+        fs::create_dir_all(home.join(".tugtool/themes")).expect(".tugtool");
+        let root = home.join("src/project");
+        fs::create_dir_all(root.join(".git")).expect(".git");
+        fs::create_dir_all(root.join("src/deep")).expect("src");
+
+        let found = find_project_root_from(root.join("src/deep")).expect("a root");
+        assert_eq!(found, root);
     }
 
     #[test]
