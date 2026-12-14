@@ -161,81 +161,81 @@
  * | --tug7-element-control-text-outlined-action-hover      | --tug7-surface-control-primary-outlined-action-hover    | control | .tug-button:hover:not(:disabled):not([aria-disabled="true"]) (color)                                 |
  * | --tug7-element-control-border-outlined-action-hover    | --tug7-surface-control-primary-outlined-action-hover    | control | .tug-button:hover:not(:disabled):not([aria-disabled="true"]) (border-color)                          |
  * | --tug7-element-control-icon-outlined-action-hover      | --tug7-surface-control-primary-outlined-action-hover    | control | .tug-button:hover:not(:disabled):not([aria-disabled="true"]) svg (color)                             |
- * | --tug7-element-control-text-outlined-action-active     | --tug7-surface-control-primary-outlined-action-active   | control | .tug-button:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) (color)                                |
- * | --tug7-element-control-border-outlined-action-active   | --tug7-surface-control-primary-outlined-action-active   | control | .tug-button:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) (border-color)                         |
- * | --tug7-element-control-icon-outlined-action-active     | --tug7-surface-control-primary-outlined-action-active   | control | .tug-button:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) svg (color)                            |
+ * | --tug7-element-control-text-outlined-action-active     | --tug7-surface-control-primary-outlined-action-active   | control | .tug-button:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) (color)                                |
+ * | --tug7-element-control-border-outlined-action-active   | --tug7-surface-control-primary-outlined-action-active   | control | .tug-button:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) (border-color)                         |
+ * | --tug7-element-control-icon-outlined-action-active     | --tug7-surface-control-primary-outlined-action-active   | control | .tug-button:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) svg (color)                            |
  * | --tug7-element-control-text-filled-accent-rest         | --tug7-surface-control-primary-filled-accent-rest       | control | .tug-button-filled-accent (color)                                                                    |
  * | --tug7-element-control-border-filled-accent-rest       | --tug7-surface-control-primary-filled-accent-rest       | control | .tug-button-filled-accent (border-color)                                                             |
  * | --tug7-element-control-icon-filled-accent-rest         | --tug7-surface-control-primary-filled-accent-rest       | control | .tug-button-filled-accent svg (color)                                                                |
  * | --tug7-element-control-text-filled-accent-hover        | --tug7-surface-control-primary-filled-accent-hover      | control | .tug-button-filled-accent:hover:not(:disabled):not([aria-disabled="true"]) (color)                   |
  * | --tug7-element-control-border-filled-accent-hover      | --tug7-surface-control-primary-filled-accent-hover      | control | .tug-button-filled-accent:hover:not(:disabled):not([aria-disabled="true"]) (border-color)            |
  * | --tug7-element-control-icon-filled-accent-hover        | --tug7-surface-control-primary-filled-accent-hover      | control | .tug-button-filled-accent:hover:not(:disabled):not([aria-disabled="true"]) svg (color)               |
- * | --tug7-element-control-text-filled-accent-active       | --tug7-surface-control-primary-filled-accent-active     | control | .tug-button-filled-accent:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) (color)                  |
- * | --tug7-element-control-border-filled-accent-active     | --tug7-surface-control-primary-filled-accent-active     | control | .tug-button-filled-accent:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) (border-color)           |
- * | --tug7-element-control-icon-filled-accent-active       | --tug7-surface-control-primary-filled-accent-active     | control | .tug-button-filled-accent:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) svg (color)              |
+ * | --tug7-element-control-text-filled-accent-active       | --tug7-surface-control-primary-filled-accent-active     | control | .tug-button-filled-accent:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) (color)                  |
+ * | --tug7-element-control-border-filled-accent-active     | --tug7-surface-control-primary-filled-accent-active     | control | .tug-button-filled-accent:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) (border-color)           |
+ * | --tug7-element-control-icon-filled-accent-active       | --tug7-surface-control-primary-filled-accent-active     | control | .tug-button-filled-accent:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) svg (color)              |
  * | --tug7-element-control-text-filled-action-rest         | --tug7-surface-control-primary-filled-action-rest       | control | .tug-button-filled-action (color)                                                                    |
  * | --tug7-element-control-border-filled-action-rest       | --tug7-surface-control-primary-filled-action-rest       | control | .tug-button-filled-action (border-color)                                                             |
  * | --tug7-element-control-icon-filled-action-rest         | --tug7-surface-control-primary-filled-action-rest       | control | .tug-button-filled-action svg (color)                                                                |
  * | --tug7-element-control-text-filled-action-hover        | --tug7-surface-control-primary-filled-action-hover      | control | .tug-button-filled-action:hover:not(:disabled):not([aria-disabled="true"]) (color)                   |
  * | --tug7-element-control-border-filled-action-hover      | --tug7-surface-control-primary-filled-action-hover      | control | .tug-button-filled-action:hover:not(:disabled):not([aria-disabled="true"]) (border-color)            |
  * | --tug7-element-control-icon-filled-action-hover        | --tug7-surface-control-primary-filled-action-hover      | control | .tug-button-filled-action:hover:not(:disabled):not([aria-disabled="true"]) svg (color)               |
- * | --tug7-element-control-text-filled-action-active       | --tug7-surface-control-primary-filled-action-active     | control | .tug-button-filled-action:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) (color)                  |
- * | --tug7-element-control-border-filled-action-active     | --tug7-surface-control-primary-filled-action-active     | control | .tug-button-filled-action:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) (border-color)           |
- * | --tug7-element-control-icon-filled-action-active       | --tug7-surface-control-primary-filled-action-active     | control | .tug-button-filled-action:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) svg (color)              |
+ * | --tug7-element-control-text-filled-action-active       | --tug7-surface-control-primary-filled-action-active     | control | .tug-button-filled-action:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) (color)                  |
+ * | --tug7-element-control-border-filled-action-active     | --tug7-surface-control-primary-filled-action-active     | control | .tug-button-filled-action:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) (border-color)           |
+ * | --tug7-element-control-icon-filled-action-active       | --tug7-surface-control-primary-filled-action-active     | control | .tug-button-filled-action:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) svg (color)              |
  * | --tug7-element-control-text-filled-danger-rest         | --tug7-surface-control-primary-filled-danger-rest       | control | .tug-button-filled-danger (color)                                                                    |
  * | --tug7-element-control-border-filled-danger-rest       | --tug7-surface-control-primary-filled-danger-rest       | control | .tug-button-filled-danger (border-color)                                                             |
  * | --tug7-element-control-icon-filled-danger-rest         | --tug7-surface-control-primary-filled-danger-rest       | control | .tug-button-filled-danger svg (color)                                                                |
  * | --tug7-element-control-text-filled-danger-hover        | --tug7-surface-control-primary-filled-danger-hover      | control | .tug-button-filled-danger:hover:not(:disabled):not([aria-disabled="true"]) (color)                   |
  * | --tug7-element-control-border-filled-danger-hover      | --tug7-surface-control-primary-filled-danger-hover      | control | .tug-button-filled-danger:hover:not(:disabled):not([aria-disabled="true"]) (border-color)            |
  * | --tug7-element-control-icon-filled-danger-hover        | --tug7-surface-control-primary-filled-danger-hover      | control | .tug-button-filled-danger:hover:not(:disabled):not([aria-disabled="true"]) svg (color)               |
- * | --tug7-element-control-text-filled-danger-active       | --tug7-surface-control-primary-filled-danger-active     | control | .tug-button-filled-danger:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) (color)                  |
- * | --tug7-element-control-border-filled-danger-active     | --tug7-surface-control-primary-filled-danger-active     | control | .tug-button-filled-danger:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) (border-color)           |
- * | --tug7-element-control-icon-filled-danger-active       | --tug7-surface-control-primary-filled-danger-active     | control | .tug-button-filled-danger:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) svg (color)              |
+ * | --tug7-element-control-text-filled-danger-active       | --tug7-surface-control-primary-filled-danger-active     | control | .tug-button-filled-danger:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) (color)                  |
+ * | --tug7-element-control-border-filled-danger-active     | --tug7-surface-control-primary-filled-danger-active     | control | .tug-button-filled-danger:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) (border-color)           |
+ * | --tug7-element-control-icon-filled-danger-active       | --tug7-surface-control-primary-filled-danger-active     | control | .tug-button-filled-danger:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) svg (color)              |
  * | --tug7-element-control-text-filled-data-rest           | --tug7-surface-control-primary-filled-data-rest         | control | .tug-button-filled-data (color)                                                                      |
  * | --tug7-element-control-border-filled-data-rest         | --tug7-surface-control-primary-filled-data-rest         | control | .tug-button-filled-data (border-color)                                                               |
  * | --tug7-element-control-icon-filled-data-rest           | --tug7-surface-control-primary-filled-data-rest         | control | .tug-button-filled-data svg (color)                                                                  |
  * | --tug7-element-control-text-filled-data-hover          | --tug7-surface-control-primary-filled-data-hover        | control | .tug-button-filled-data:hover:not(:disabled):not([aria-disabled="true"]) (color)                     |
  * | --tug7-element-control-border-filled-data-hover        | --tug7-surface-control-primary-filled-data-hover        | control | .tug-button-filled-data:hover:not(:disabled):not([aria-disabled="true"]) (border-color)              |
  * | --tug7-element-control-icon-filled-data-hover          | --tug7-surface-control-primary-filled-data-hover        | control | .tug-button-filled-data:hover:not(:disabled):not([aria-disabled="true"]) svg (color)                 |
- * | --tug7-element-control-text-filled-data-active         | --tug7-surface-control-primary-filled-data-active       | control | .tug-button-filled-data:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) (color)                    |
- * | --tug7-element-control-border-filled-data-active       | --tug7-surface-control-primary-filled-data-active       | control | .tug-button-filled-data:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) (border-color)             |
- * | --tug7-element-control-icon-filled-data-active         | --tug7-surface-control-primary-filled-data-active       | control | .tug-button-filled-data:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) svg (color)                |
+ * | --tug7-element-control-text-filled-data-active         | --tug7-surface-control-primary-filled-data-active       | control | .tug-button-filled-data:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) (color)                    |
+ * | --tug7-element-control-border-filled-data-active       | --tug7-surface-control-primary-filled-data-active       | control | .tug-button-filled-data:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) (border-color)             |
+ * | --tug7-element-control-icon-filled-data-active         | --tug7-surface-control-primary-filled-data-active       | control | .tug-button-filled-data:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) svg (color)                |
  * | --tug7-element-control-text-ghost-action-rest          | --tug7-surface-control-primary-ghost-action-rest        | control | .tug-button-ghost-action (color)                                                                     |
  * | --tug7-element-control-border-ghost-action-rest        | --tug7-surface-control-primary-ghost-action-rest        | control | .tug-button-ghost-action (border-color)                                                              |
  * | --tug7-element-control-icon-ghost-action-rest          | --tug7-surface-global-primary-normal-default-rest       | control | .tug-button-ghost-action svg (color)                                                                 |
  * | --tug7-element-control-text-ghost-action-hover         | --tug7-surface-control-primary-ghost-action-hover       | control | .tug-button-ghost-action:hover:not(:disabled):not([aria-disabled="true"]) (color)                    |
  * | --tug7-element-control-border-ghost-action-hover       | --tug7-surface-control-primary-ghost-action-hover       | control | .tug-button-ghost-action:hover:not(:disabled):not([aria-disabled="true"]) (border-color)             |
  * | --tug7-element-control-icon-ghost-action-hover         | --tug7-surface-global-primary-normal-default-rest       | control | .tug-button-ghost-action:hover:not(:disabled):not([aria-disabled="true"]) svg (color)                |
- * | --tug7-element-control-text-ghost-action-active        | --tug7-surface-control-primary-ghost-action-active      | control | .tug-button-ghost-action:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) (color)                   |
- * | --tug7-element-control-border-ghost-action-active      | --tug7-surface-control-primary-ghost-action-active      | control | .tug-button-ghost-action:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) (border-color)            |
- * | --tug7-element-control-icon-ghost-action-active        | --tug7-surface-global-primary-normal-default-rest       | control | .tug-button-ghost-action:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) svg (color)               |
+ * | --tug7-element-control-text-ghost-action-active        | --tug7-surface-control-primary-ghost-action-active      | control | .tug-button-ghost-action:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) (color)                   |
+ * | --tug7-element-control-border-ghost-action-active      | --tug7-surface-control-primary-ghost-action-active      | control | .tug-button-ghost-action:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) (border-color)            |
+ * | --tug7-element-control-icon-ghost-action-active        | --tug7-surface-global-primary-normal-default-rest       | control | .tug-button-ghost-action:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) svg (color)               |
  * | --tug7-element-control-text-ghost-danger-rest          | --tug7-surface-control-primary-ghost-danger-rest        | control | .tug-button-ghost-danger (color)                                                                     |
  * | --tug7-element-control-border-ghost-danger-rest        | --tug7-surface-control-primary-ghost-danger-rest        | control | .tug-button-ghost-danger (border-color)                                                              |
  * | --tug7-element-control-icon-ghost-danger-rest          | --tug7-surface-global-primary-normal-default-rest       | control | .tug-button-ghost-danger svg (color)                                                                 |
  * | --tug7-element-control-text-ghost-danger-hover         | --tug7-surface-control-primary-ghost-danger-hover       | control | .tug-button-ghost-danger:hover:not(:disabled):not([aria-disabled="true"]) (color)                    |
  * | --tug7-element-control-border-ghost-danger-hover       | --tug7-surface-control-primary-ghost-danger-hover       | control | .tug-button-ghost-danger:hover:not(:disabled):not([aria-disabled="true"]) (border-color)             |
  * | --tug7-element-control-icon-ghost-danger-hover         | --tug7-surface-global-primary-normal-default-rest       | control | .tug-button-ghost-danger:hover:not(:disabled):not([aria-disabled="true"]) svg (color)                |
- * | --tug7-element-control-text-ghost-danger-active        | --tug7-surface-control-primary-ghost-danger-active      | control | .tug-button-ghost-danger:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) (color)                   |
- * | --tug7-element-control-border-ghost-danger-active      | --tug7-surface-control-primary-ghost-danger-active      | control | .tug-button-ghost-danger:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) (border-color)            |
- * | --tug7-element-control-icon-ghost-danger-active        | --tug7-surface-global-primary-normal-default-rest       | control | .tug-button-ghost-danger:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) svg (color)               |
+ * | --tug7-element-control-text-ghost-danger-active        | --tug7-surface-control-primary-ghost-danger-active      | control | .tug-button-ghost-danger:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) (color)                   |
+ * | --tug7-element-control-border-ghost-danger-active      | --tug7-surface-control-primary-ghost-danger-active      | control | .tug-button-ghost-danger:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) (border-color)            |
+ * | --tug7-element-control-icon-ghost-danger-active        | --tug7-surface-global-primary-normal-default-rest       | control | .tug-button-ghost-danger:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) svg (color)               |
  * | --tug7-element-control-text-outlined-option-rest       | --tug7-surface-control-primary-outlined-option-rest     | control | .tug-button-outlined-option (color)                                                                  |
  * | --tug7-element-control-border-outlined-option-rest     | --tug7-surface-control-primary-outlined-option-rest     | control | .tug-button-outlined-option (border-color)                                                           |
  * | --tug7-element-control-icon-outlined-option-rest       | --tug7-surface-global-primary-normal-default-rest       | control | .tug-button-outlined-option svg (color)                                                              |
  * | --tug7-element-control-text-outlined-option-hover      | --tug7-surface-control-primary-outlined-option-hover    | control | .tug-button-outlined-option:hover:not(:disabled):not([aria-disabled="true"]) (color)                 |
  * | --tug7-element-control-border-outlined-option-hover    | --tug7-surface-control-primary-outlined-option-hover    | control | .tug-button-outlined-option:hover:not(:disabled):not([aria-disabled="true"]) (border-color)          |
  * | --tug7-element-control-icon-outlined-option-hover      | --tug7-surface-global-primary-normal-default-rest       | control | .tug-button-outlined-option:hover:not(:disabled):not([aria-disabled="true"]) svg (color)             |
- * | --tug7-element-control-text-outlined-option-active     | --tug7-surface-control-primary-outlined-option-active   | control | .tug-button-outlined-option:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) (color)                |
- * | --tug7-element-control-border-outlined-option-active   | --tug7-surface-control-primary-outlined-option-active   | control | .tug-button-outlined-option:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) (border-color)         |
- * | --tug7-element-control-icon-outlined-option-active     | --tug7-surface-global-primary-normal-default-rest       | control | .tug-button-outlined-option:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) svg (color)            |
+ * | --tug7-element-control-text-outlined-option-active     | --tug7-surface-control-primary-outlined-option-active   | control | .tug-button-outlined-option:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) (color)                |
+ * | --tug7-element-control-border-outlined-option-active   | --tug7-surface-control-primary-outlined-option-active   | control | .tug-button-outlined-option:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) (border-color)         |
+ * | --tug7-element-control-icon-outlined-option-active     | --tug7-surface-global-primary-normal-default-rest       | control | .tug-button-outlined-option:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) svg (color)            |
  * | --tug7-element-control-text-ghost-option-rest          | --tug7-surface-control-primary-ghost-option-rest        | control | .tug-button-ghost-option (color)                                                                     |
  * | --tug7-element-control-border-ghost-option-rest        | --tug7-surface-control-primary-ghost-option-rest        | control | .tug-button-ghost-option (border-color)                                                              |
  * | --tug7-element-control-icon-ghost-option-rest          | --tug7-surface-global-primary-normal-default-rest       | control | .tug-button-ghost-option svg (color)                                                                 |
  * | --tug7-element-control-text-ghost-option-hover         | --tug7-surface-control-primary-ghost-option-hover       | control | .tug-button-ghost-option:hover:not(:disabled):not([aria-disabled="true"]) (color)                    |
  * | --tug7-element-control-border-ghost-option-hover       | --tug7-surface-control-primary-ghost-option-hover       | control | .tug-button-ghost-option:hover:not(:disabled):not([aria-disabled="true"]) (border-color)             |
  * | --tug7-element-control-icon-ghost-option-hover         | --tug7-surface-global-primary-normal-default-rest       | control | .tug-button-ghost-option:hover:not(:disabled):not([aria-disabled="true"]) svg (color)                |
- * | --tug7-element-control-text-ghost-option-active        | --tug7-surface-control-primary-ghost-option-active      | control | .tug-button-ghost-option:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) (color)                   |
- * | --tug7-element-control-border-ghost-option-active      | --tug7-surface-control-primary-ghost-option-active      | control | .tug-button-ghost-option:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) (border-color)            |
- * | --tug7-element-control-icon-ghost-option-active        | --tug7-surface-global-primary-normal-default-rest       | control | .tug-button-ghost-option:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) svg (color)               |
+ * | --tug7-element-control-text-ghost-option-active        | --tug7-surface-control-primary-ghost-option-active      | control | .tug-button-ghost-option:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) (color)                   |
+ * | --tug7-element-control-border-ghost-option-active      | --tug7-surface-control-primary-ghost-option-active      | control | .tug-button-ghost-option:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) (border-color)            |
+ * | --tug7-element-control-icon-ghost-option-active        | --tug7-surface-global-primary-normal-default-rest       | control | .tug-button-ghost-option:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) svg (color)               |
  * | --tug7-element-control-text-ghost-action-confirmed     | --tug7-surface-control-primary-ghost-action-confirmed   | control | .tug-button-ghost-action[data-tug-confirming="true"] (color)                                         |
  * | --tug7-element-control-border-ghost-action-confirmed   | --tug7-surface-control-primary-ghost-action-confirmed   | control | .tug-button-ghost-action[data-tug-confirming="true"] (border-color)                                  |
  * | --tug7-element-control-icon-ghost-action-confirmed     | --tug7-surface-global-primary-normal-default-rest       | control | .tug-button-ghost-action[data-tug-confirming="true"] svg (color)                                     |
@@ -281,11 +281,19 @@
   border-color: var(--tug7-element-control-border-outlined-action-hover);
 }
 
-.tug-button:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) {
+.tug-button:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) {
   background-color: var(--tug7-surface-control-primary-outlined-action-active);
   color: var(--tug7-element-control-text-outlined-action-active);
   border-color: var(--tug7-element-control-border-outlined-action-active);
 }
+
+/* The active look stands for "pressed", and a button whose popover is up
+   is still pressed: it holds that look until the popover closes, so the
+   eye finds the control the open surface belongs to (Mac-menu-open style).
+   A `TugPopoverTrigger` marks its button `data-tug-popover-trigger`, and
+   Radix writes `data-state="open"` on it while the popover is up; a popover
+   anchored from outside says so with the `popoverOpen` prop, written as
+   `data-open` ([L06]). Every emphasis-role rule below reads the same set. */
 
 /* Focus indication is the app-owned focus-ring primitive (focus-ring.css):
    the Tier-1 hairline on the engine's key view and the Tier-2 ring on keyboard
@@ -386,7 +394,7 @@
 }
 
 /* @tug-renders-on: --tug7-surface-control-primary-outlined-action-active */
-.tug-button:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) svg {
+.tug-button:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) svg {
   color: var(--tug7-element-control-icon-outlined-action-active);
 }
 
@@ -651,14 +659,14 @@ body {
   color: var(--tug7-element-control-icon-filled-accent-hover);
 }
 
-.tug-button-filled-accent:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) {
+.tug-button-filled-accent:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) {
   background-color: var(--tug7-surface-control-primary-filled-accent-active);
   color: var(--tug7-element-control-text-filled-accent-active);
   border-color: var(--tug7-element-control-border-filled-accent-active);
 }
 
 /* @tug-renders-on: --tug7-surface-control-primary-filled-accent-active */
-.tug-button-filled-accent:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) svg {
+.tug-button-filled-accent:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) svg {
   color: var(--tug7-element-control-icon-filled-accent-active);
 }
 
@@ -686,14 +694,14 @@ body {
   color: var(--tug7-element-control-icon-filled-action-hover);
 }
 
-.tug-button-filled-action:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) {
+.tug-button-filled-action:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) {
   background-color: var(--tug7-surface-control-primary-filled-action-active);
   color: var(--tug7-element-control-text-filled-action-active);
   border-color: var(--tug7-element-control-border-filled-action-active);
 }
 
 /* @tug-renders-on: --tug7-surface-control-primary-filled-action-active */
-.tug-button-filled-action:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) svg {
+.tug-button-filled-action:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) svg {
   color: var(--tug7-element-control-icon-filled-action-active);
 }
 
@@ -721,14 +729,14 @@ body {
   color: var(--tug7-element-control-icon-filled-danger-hover);
 }
 
-.tug-button-filled-danger:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) {
+.tug-button-filled-danger:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) {
   background-color: var(--tug7-surface-control-primary-filled-danger-active);
   color: var(--tug7-element-control-text-filled-danger-active);
   border-color: var(--tug7-element-control-border-filled-danger-active);
 }
 
 /* @tug-renders-on: --tug7-surface-control-primary-filled-danger-active */
-.tug-button-filled-danger:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) svg {
+.tug-button-filled-danger:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) svg {
   color: var(--tug7-element-control-icon-filled-danger-active);
 }
 
@@ -756,14 +764,14 @@ body {
   color: var(--tug7-element-control-icon-filled-data-hover);
 }
 
-.tug-button-filled-data:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) {
+.tug-button-filled-data:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) {
   background-color: var(--tug7-surface-control-primary-filled-data-active);
   color: var(--tug7-element-control-text-filled-data-active);
   border-color: var(--tug7-element-control-border-filled-data-active);
 }
 
 /* @tug-renders-on: --tug7-surface-control-primary-filled-data-active */
-.tug-button-filled-data:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) svg {
+.tug-button-filled-data:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) svg {
   color: var(--tug7-element-control-icon-filled-data-active);
 }
 
@@ -791,14 +799,14 @@ body {
   color: var(--tug7-element-control-icon-outlined-accent-hover);
 }
 
-.tug-button-outlined-accent:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) {
+.tug-button-outlined-accent:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) {
   background-color: var(--tug7-surface-control-primary-outlined-accent-active);
   color: var(--tug7-element-control-text-outlined-accent-active);
   border-color: var(--tug7-element-control-border-outlined-accent-active);
 }
 
 /* @tug-renders-on: --tug7-surface-control-primary-outlined-accent-active */
-.tug-button-outlined-accent:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) svg {
+.tug-button-outlined-accent:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) svg {
   color: var(--tug7-element-control-icon-outlined-accent-active);
 }
 
@@ -840,14 +848,14 @@ body {
   color: var(--tug7-element-control-icon-outlined-data-hover);
 }
 
-.tug-button-outlined-data:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) {
+.tug-button-outlined-data:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) {
   background-color: var(--tug7-surface-control-primary-outlined-data-active);
   color: var(--tug7-element-control-text-outlined-data-active);
   border-color: var(--tug7-element-control-border-outlined-data-active);
 }
 
 /* @tug-renders-on: --tug7-surface-control-primary-outlined-data-active */
-.tug-button-outlined-data:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) svg {
+.tug-button-outlined-data:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) svg {
   color: var(--tug7-element-control-icon-outlined-data-active);
 }
 
@@ -875,14 +883,14 @@ body {
   color: var(--tug7-element-control-icon-outlined-danger-hover);
 }
 
-.tug-button-outlined-danger:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) {
+.tug-button-outlined-danger:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) {
   background-color: var(--tug7-surface-control-primary-outlined-danger-active);
   color: var(--tug7-element-control-text-outlined-danger-active);
   border-color: var(--tug7-element-control-border-outlined-danger-active);
 }
 
 /* @tug-renders-on: --tug7-surface-control-primary-outlined-danger-active */
-.tug-button-outlined-danger:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) svg {
+.tug-button-outlined-danger:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) svg {
   color: var(--tug7-element-control-icon-outlined-danger-active);
 }
 
@@ -910,14 +918,14 @@ body {
   color: var(--tug7-element-control-icon-ghost-accent-hover);
 }
 
-.tug-button-ghost-accent:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) {
+.tug-button-ghost-accent:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) {
   background-color: var(--tug7-surface-control-primary-ghost-accent-active);
   color: var(--tug7-element-control-text-ghost-accent-active);
   border-color: var(--tug7-element-control-border-ghost-accent-active);
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.tug-button-ghost-accent:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) svg {
+.tug-button-ghost-accent:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) svg {
   color: var(--tug7-element-control-icon-ghost-accent-active);
 }
 
@@ -945,14 +953,14 @@ body {
   color: var(--tug7-element-control-icon-ghost-action-hover);
 }
 
-.tug-button-ghost-action:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) {
+.tug-button-ghost-action:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) {
   background-color: var(--tug7-surface-control-primary-ghost-action-active);
   color: var(--tug7-element-control-text-ghost-action-active);
   border-color: var(--tug7-element-control-border-ghost-action-active);
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.tug-button-ghost-action:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) svg {
+.tug-button-ghost-action:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) svg {
   color: var(--tug7-element-control-icon-ghost-action-active);
 }
 
@@ -980,14 +988,14 @@ body {
   color: var(--tug7-element-control-icon-ghost-danger-hover);
 }
 
-.tug-button-ghost-danger:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) {
+.tug-button-ghost-danger:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) {
   background-color: var(--tug7-surface-control-primary-ghost-danger-active);
   color: var(--tug7-element-control-text-ghost-danger-active);
   border-color: var(--tug7-element-control-border-ghost-danger-active);
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.tug-button-ghost-danger:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) svg {
+.tug-button-ghost-danger:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) svg {
   color: var(--tug7-element-control-icon-ghost-danger-active);
 }
 
@@ -1015,14 +1023,14 @@ body {
   color: var(--tug7-element-control-icon-ghost-data-hover);
 }
 
-.tug-button-ghost-data:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) {
+.tug-button-ghost-data:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) {
   background-color: var(--tug7-surface-control-primary-ghost-data-active);
   color: var(--tug7-element-control-text-ghost-data-active);
   border-color: var(--tug7-element-control-border-ghost-data-active);
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.tug-button-ghost-data:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) svg {
+.tug-button-ghost-data:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) svg {
   color: var(--tug7-element-control-icon-ghost-data-active);
 }
 
@@ -1057,14 +1065,14 @@ body {
   color: var(--tug7-element-control-icon-outlined-option-hover);
 }
 
-.tug-button-outlined-option:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) {
+.tug-button-outlined-option:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) {
   background-color: var(--tug7-surface-control-primary-outlined-option-active);
   color: var(--tug7-element-control-text-outlined-option-active);
   border-color: var(--tug7-element-control-border-outlined-option-active);
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.tug-button-outlined-option:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) svg {
+.tug-button-outlined-option:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) svg {
   color: var(--tug7-element-control-icon-outlined-option-active);
 }
 
@@ -1092,14 +1100,14 @@ body {
   color: var(--tug7-element-control-icon-ghost-option-hover);
 }
 
-.tug-button-ghost-option:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) {
+.tug-button-ghost-option:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) {
   background-color: var(--tug7-surface-control-primary-ghost-option-active);
   color: var(--tug7-element-control-text-ghost-option-active);
   border-color: var(--tug7-element-control-border-ghost-option-active);
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.tug-button-ghost-option:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) svg {
+.tug-button-ghost-option:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) svg {
   color: var(--tug7-element-control-icon-ghost-option-active);
 }
 
@@ -1127,14 +1135,14 @@ body {
   color: var(--tug7-element-control-icon-filled-agent-hover);
 }
 
-.tug-button-filled-agent:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) {
+.tug-button-filled-agent:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) {
   background-color: var(--tug7-surface-control-primary-filled-agent-active);
   color: var(--tug7-element-control-text-filled-agent-active);
   border-color: var(--tug7-element-control-border-filled-agent-active);
 }
 
 /* @tug-renders-on: --tug7-surface-control-primary-filled-agent-active */
-.tug-button-filled-agent:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) svg {
+.tug-button-filled-agent:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) svg {
   color: var(--tug7-element-control-icon-filled-agent-active);
 }
 
@@ -1162,14 +1170,14 @@ body {
   color: var(--tug7-element-control-icon-outlined-agent-hover);
 }
 
-.tug-button-outlined-agent:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) {
+.tug-button-outlined-agent:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) {
   background-color: var(--tug7-surface-control-primary-outlined-agent-active);
   color: var(--tug7-element-control-text-outlined-agent-active);
   border-color: var(--tug7-element-control-border-outlined-agent-active);
 }
 
 /* @tug-renders-on: --tug7-surface-control-primary-outlined-agent-active */
-.tug-button-outlined-agent:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) svg {
+.tug-button-outlined-agent:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) svg {
   color: var(--tug7-element-control-icon-outlined-agent-active);
 }
 
@@ -1197,14 +1205,14 @@ body {
   color: var(--tug7-element-control-icon-ghost-agent-hover);
 }
 
-.tug-button-ghost-agent:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) {
+.tug-button-ghost-agent:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) {
   background-color: var(--tug7-surface-control-primary-ghost-agent-active);
   color: var(--tug7-element-control-text-ghost-agent-active);
   border-color: var(--tug7-element-control-border-ghost-agent-active);
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.tug-button-ghost-agent:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) svg {
+.tug-button-ghost-agent:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) svg {
   color: var(--tug7-element-control-icon-ghost-agent-active);
 }
 
@@ -1251,14 +1259,14 @@ body {
   color: var(--tug7-element-control-text-tinted-accent-hover);
 }
 
-.tug-button-tinted-accent:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) {
+.tug-button-tinted-accent:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) {
   background-color: var(--tug7-surface-control-primary-tinted-accent-active);
   color: var(--tug7-element-control-text-tinted-accent-active);
   border-color: var(--tug7-element-control-border-tinted-accent-active);
 }
 
 /* @tug-renders-on: --tug7-surface-control-primary-tinted-accent-active */
-.tug-button-tinted-accent:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) svg {
+.tug-button-tinted-accent:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) svg {
   color: var(--tug7-element-control-text-tinted-accent-active);
 }
 
@@ -1286,14 +1294,14 @@ body {
   color: var(--tug7-element-control-text-tinted-action-hover);
 }
 
-.tug-button-tinted-action:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) {
+.tug-button-tinted-action:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) {
   background-color: var(--tug7-surface-control-primary-tinted-action-active);
   color: var(--tug7-element-control-text-tinted-action-active);
   border-color: var(--tug7-element-control-border-tinted-action-active);
 }
 
 /* @tug-renders-on: --tug7-surface-control-primary-tinted-action-active */
-.tug-button-tinted-action:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) svg {
+.tug-button-tinted-action:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) svg {
   color: var(--tug7-element-control-text-tinted-action-active);
 }
 
@@ -1321,14 +1329,14 @@ body {
   color: var(--tug7-element-control-text-tinted-agent-hover);
 }
 
-.tug-button-tinted-agent:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) {
+.tug-button-tinted-agent:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) {
   background-color: var(--tug7-surface-control-primary-tinted-agent-active);
   color: var(--tug7-element-control-text-tinted-agent-active);
   border-color: var(--tug7-element-control-border-tinted-agent-active);
 }
 
 /* @tug-renders-on: --tug7-surface-control-primary-tinted-agent-active */
-.tug-button-tinted-agent:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) svg {
+.tug-button-tinted-agent:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) svg {
   color: var(--tug7-element-control-text-tinted-agent-active);
 }
 
@@ -1356,14 +1364,14 @@ body {
   color: var(--tug7-element-control-text-tinted-data-hover);
 }
 
-.tug-button-tinted-data:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) {
+.tug-button-tinted-data:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) {
   background-color: var(--tug7-surface-control-primary-tinted-data-active);
   color: var(--tug7-element-control-text-tinted-data-active);
   border-color: var(--tug7-element-control-border-tinted-data-active);
 }
 
 /* @tug-renders-on: --tug7-surface-control-primary-tinted-data-active */
-.tug-button-tinted-data:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) svg {
+.tug-button-tinted-data:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) svg {
   color: var(--tug7-element-control-text-tinted-data-active);
 }
 
@@ -1391,14 +1399,14 @@ body {
   color: var(--tug7-element-control-text-tinted-danger-hover);
 }
 
-.tug-button-tinted-danger:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) {
+.tug-button-tinted-danger:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) {
   background-color: var(--tug7-surface-control-primary-tinted-danger-active);
   color: var(--tug7-element-control-text-tinted-danger-active);
   border-color: var(--tug7-element-control-border-tinted-danger-active);
 }
 
 /* @tug-renders-on: --tug7-surface-control-primary-tinted-danger-active */
-.tug-button-tinted-danger:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) svg {
+.tug-button-tinted-danger:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) svg {
   color: var(--tug7-element-control-text-tinted-danger-active);
 }
 
@@ -1760,14 +1768,14 @@ body {
   color: var(--tug7-element-control-icon-filled-action-hover);
 }
 
-.tug-button-primary-action:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) {
+.tug-button-primary-action:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) {
   background-color: var(--tug7-surface-control-primary-filled-action-active);
   color: var(--tug7-element-control-text-filled-action-active);
   border-color: var(--tug7-element-control-border-filled-action-active);
 }
 
 /* @tug-renders-on: --tug7-surface-control-primary-filled-action-active */
-.tug-button-primary-action:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) svg {
+.tug-button-primary-action:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) svg {
   color: var(--tug7-element-control-icon-filled-action-active);
 }
 
@@ -1795,14 +1803,14 @@ body {
   color: var(--tug7-element-control-icon-filled-danger-hover);
 }
 
-.tug-button-primary-danger:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) {
+.tug-button-primary-danger:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) {
   background-color: var(--tug7-surface-control-primary-filled-danger-active);
   color: var(--tug7-element-control-text-filled-danger-active);
   border-color: var(--tug7-element-control-border-filled-danger-active);
 }
 
 /* @tug-renders-on: --tug7-surface-control-primary-filled-danger-active */
-.tug-button-primary-danger:is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) svg {
+.tug-button-primary-danger:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) svg {
   color: var(--tug7-element-control-icon-filled-danger-active);
 }
 
@@ -2052,17 +2060,17 @@ html[data-mods="shift"] [data-default-chord="shift"] {
 .tug-button-ghost-action:is([data-key-view-kbd], [data-key-cursor]):hover:not(:disabled):not([aria-disabled="true"]) svg {
   color: var(--tug7-element-control-icon-filled-action-hover);
 }
-.tug-button-outlined-action:is([data-key-view-kbd], [data-key-cursor], [data-default-ring]):is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]),
-.tug-button-primary-action:is([data-key-view-kbd], [data-key-cursor], [data-default-ring]):is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]),
-.tug-button-ghost-action:is([data-key-view-kbd], [data-key-cursor]):is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) {
+.tug-button-outlined-action:is([data-key-view-kbd], [data-key-cursor], [data-default-ring]):is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]),
+.tug-button-primary-action:is([data-key-view-kbd], [data-key-cursor], [data-default-ring]):is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]),
+.tug-button-ghost-action:is([data-key-view-kbd], [data-key-cursor]):is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) {
   background-color: var(--tug7-surface-control-primary-filled-action-active);
   color: var(--tug7-element-control-text-filled-action-active);
   border-color: var(--tug7-element-control-border-filled-action-active);
 }
 /* @tug-renders-on: --tug7-surface-control-primary-filled-action-active */
-.tug-button-outlined-action:is([data-key-view-kbd], [data-key-cursor], [data-default-ring]):is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) svg,
-.tug-button-primary-action:is([data-key-view-kbd], [data-key-cursor], [data-default-ring]):is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) svg,
-.tug-button-ghost-action:is([data-key-view-kbd], [data-key-cursor]):is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) svg {
+.tug-button-outlined-action:is([data-key-view-kbd], [data-key-cursor], [data-default-ring]):is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) svg,
+.tug-button-primary-action:is([data-key-view-kbd], [data-key-cursor], [data-default-ring]):is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) svg,
+.tug-button-ghost-action:is([data-key-view-kbd], [data-key-cursor]):is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) svg {
   color: var(--tug7-element-control-icon-filled-action-active);
 }
 
@@ -2079,17 +2087,17 @@ html[data-mods="shift"] [data-default-chord="shift"] {
 .tug-button-ghost-danger:is([data-key-view-kbd], [data-key-cursor]):hover:not(:disabled):not([aria-disabled="true"]) svg {
   color: var(--tug7-element-control-icon-filled-danger-hover);
 }
-.tug-button-outlined-danger:is([data-key-view-kbd], [data-key-cursor], [data-default-ring]):is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]),
-.tug-button-primary-danger:is([data-key-view-kbd], [data-key-cursor], [data-default-ring]):is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]),
-.tug-button-ghost-danger:is([data-key-view-kbd], [data-key-cursor]):is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) {
+.tug-button-outlined-danger:is([data-key-view-kbd], [data-key-cursor], [data-default-ring]):is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]),
+.tug-button-primary-danger:is([data-key-view-kbd], [data-key-cursor], [data-default-ring]):is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]),
+.tug-button-ghost-danger:is([data-key-view-kbd], [data-key-cursor]):is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) {
   background-color: var(--tug7-surface-control-primary-filled-danger-active);
   color: var(--tug7-element-control-text-filled-danger-active);
   border-color: var(--tug7-element-control-border-filled-danger-active);
 }
 /* @tug-renders-on: --tug7-surface-control-primary-filled-danger-active */
-.tug-button-outlined-danger:is([data-key-view-kbd], [data-key-cursor], [data-default-ring]):is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) svg,
-.tug-button-primary-danger:is([data-key-view-kbd], [data-key-cursor], [data-default-ring]):is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) svg,
-.tug-button-ghost-danger:is([data-key-view-kbd], [data-key-cursor]):is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) svg {
+.tug-button-outlined-danger:is([data-key-view-kbd], [data-key-cursor], [data-default-ring]):is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) svg,
+.tug-button-primary-danger:is([data-key-view-kbd], [data-key-cursor], [data-default-ring]):is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) svg,
+.tug-button-ghost-danger:is([data-key-view-kbd], [data-key-cursor]):is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) svg {
   color: var(--tug7-element-control-icon-filled-danger-active);
 }
 
@@ -2102,13 +2110,13 @@ html[data-mods="shift"] [data-default-chord="shift"] {
 .tug-button-outlined-accent:is([data-key-view-kbd], [data-key-cursor], [data-default-ring]):hover:not(:disabled):not([aria-disabled="true"]) svg {
   color: var(--tug7-element-control-icon-filled-accent-hover);
 }
-.tug-button-outlined-accent:is([data-key-view-kbd], [data-key-cursor], [data-default-ring]):is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) {
+.tug-button-outlined-accent:is([data-key-view-kbd], [data-key-cursor], [data-default-ring]):is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) {
   background-color: var(--tug7-surface-control-primary-filled-accent-active);
   color: var(--tug7-element-control-text-filled-accent-active);
   border-color: var(--tug7-element-control-border-filled-accent-active);
 }
 /* @tug-renders-on: --tug7-surface-control-primary-filled-accent-active */
-.tug-button-outlined-accent:is([data-key-view-kbd], [data-key-cursor], [data-default-ring]):is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) svg {
+.tug-button-outlined-accent:is([data-key-view-kbd], [data-key-cursor], [data-default-ring]):is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) svg {
   color: var(--tug7-element-control-icon-filled-accent-active);
 }
 
@@ -2121,13 +2129,13 @@ html[data-mods="shift"] [data-default-chord="shift"] {
 .tug-button-outlined-data:is([data-key-view-kbd], [data-key-cursor], [data-default-ring]):hover:not(:disabled):not([aria-disabled="true"]) svg {
   color: var(--tug7-element-control-icon-filled-data-hover);
 }
-.tug-button-outlined-data:is([data-key-view-kbd], [data-key-cursor], [data-default-ring]):is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) {
+.tug-button-outlined-data:is([data-key-view-kbd], [data-key-cursor], [data-default-ring]):is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) {
   background-color: var(--tug7-surface-control-primary-filled-data-active);
   color: var(--tug7-element-control-text-filled-data-active);
   border-color: var(--tug7-element-control-border-filled-data-active);
 }
 /* @tug-renders-on: --tug7-surface-control-primary-filled-data-active */
-.tug-button-outlined-data:is([data-key-view-kbd], [data-key-cursor], [data-default-ring]):is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) svg {
+.tug-button-outlined-data:is([data-key-view-kbd], [data-key-cursor], [data-default-ring]):is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) svg {
   color: var(--tug7-element-control-icon-filled-data-active);
 }
 
@@ -2140,13 +2148,13 @@ html[data-mods="shift"] [data-default-chord="shift"] {
 .tug-button-outlined-agent:is([data-key-view-kbd], [data-key-cursor], [data-default-ring]):hover:not(:disabled):not([aria-disabled="true"]) svg {
   color: var(--tug7-element-control-icon-filled-agent-hover);
 }
-.tug-button-outlined-agent:is([data-key-view-kbd], [data-key-cursor], [data-default-ring]):is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) {
+.tug-button-outlined-agent:is([data-key-view-kbd], [data-key-cursor], [data-default-ring]):is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) {
   background-color: var(--tug7-surface-control-primary-filled-agent-active);
   color: var(--tug7-element-control-text-filled-agent-active);
   border-color: var(--tug7-element-control-border-filled-agent-active);
 }
 /* @tug-renders-on: --tug7-surface-control-primary-filled-agent-active */
-.tug-button-outlined-agent:is([data-key-view-kbd], [data-key-cursor], [data-default-ring]):is(:active,[data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) svg {
+.tug-button-outlined-agent:is([data-key-view-kbd], [data-key-cursor], [data-default-ring]):is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) svg {
   color: var(--tug7-element-control-icon-filled-agent-active);
 }
 

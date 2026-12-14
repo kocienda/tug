@@ -1,6 +1,7 @@
 /**
  * at0961-list-inset-and-picker-band.test.ts — `inset="none"` keeps a list's
- * end scroll padding, the transcript's flush lists still zero it themselves,
+ * end scroll padding, the transcript's flush lists still zero it with
+ * `scrollPaddingEnd="none"`,
  * and the picker's project band stands at its own 3.25rem floor.
  *
  * Every value is read from the running app's cascade, in a Session card's
@@ -10,12 +11,12 @@
  * |-------------------------------------------|-----------------------------------|
  * | the picker list's `scroll-padding-block-end` | `--tug-space-lg`, not 0         |
  * | a bare `inset="none"` list's               | `--tug-space-lg`, not 0          |
- * | the path and search lists'                 | 0, by their own declaration      |
+ * | the path and search lists'                 | 0, by `scrollPaddingEnd="none"`  |
  * | the project band's `min-height`            | 3.25rem                          |
  * | the list host's `min-height`               | 3.25rem + 2 × 3.5rem             |
  *
  * The bare list and the two transcript lists are elements built in the page
- * with the classes their components write, so the reading is the shipped
+ * with the classes and attributes their components write, so the reading is the shipped
  * stylesheets' answer for exactly that markup; the picker readings are the
  * mounted sheet's own.
  *
@@ -28,6 +29,8 @@
  * @covers tugdeck/src/components/tugways/tug-list-view.css
  * @covers tugdeck/src/components/tugways/body-kinds/path-list-block.css
  * @covers tugdeck/src/components/tugways/body-kinds/search-result-block.css
+ * @covers tugdeck/src/components/tugways/body-kinds/path-list-block.tsx
+ * @covers tugdeck/src/components/tugways/body-kinds/search-result-block.tsx
  * @covers tugdeck/src/components/tugways/cards/session-card.css
  * @covers tugdeck/src/components/tugways/cards/session-picker-cells.tsx
  */
@@ -54,12 +57,13 @@ interface Readings {
 
 const READ = `(function () {
   function px(el, prop) { return parseFloat(getComputedStyle(el)[prop]) || 0; }
-  function built(outer, inner) {
+  function built(outer, inner, scrollPaddingEnd) {
     var host = document.createElement("div");
     if (outer) host.className = outer;
     var list = document.createElement("div");
     list.className = inner;
     list.setAttribute("data-inset", "none");
+    if (scrollPaddingEnd) list.setAttribute("data-scroll-padding-end", scrollPaddingEnd);
     host.appendChild(list);
     document.body.appendChild(host);
     var v = px(list, "scrollPaddingBlockEnd");
@@ -76,8 +80,8 @@ const READ = `(function () {
     spaceLg: spaceLg,
     picker: px(document.querySelector(".session-card-picker-sessions-list"), "scrollPaddingBlockEnd"),
     bare: built("", "tug-list-view"),
-    paths: built("tugx-paths", "tug-list-view tugx-paths-list"),
-    search: built("tugx-search", "tug-list-view tugx-search-list"),
+    paths: built("tugx-paths", "tug-list-view tugx-paths-list", "none"),
+    search: built("tugx-search", "tug-list-view tugx-search-list", "none"),
     band: px(document.querySelector(${JSON.stringify(BAND)}), "minHeight"),
     host: px(document.querySelector(".session-card-picker-sessions-host"), "minHeight"),
   };

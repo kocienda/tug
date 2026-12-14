@@ -211,6 +211,7 @@ import type {
   TugListViewSizing,
   TugListViewFrame,
   TugListViewInset,
+  TugListViewScrollPaddingEnd,
   TugListViewPresentation,
 } from "./tug-list-view/types";
 import { TugListRowWrapper } from "./tug-list-view/row-wrapper";
@@ -237,6 +238,7 @@ export type {
   TugListViewSizing,
   TugListViewFrame,
   TugListViewInset,
+  TugListViewScrollPaddingEnd,
   TugListViewPresentation,
 } from "./tug-list-view/types";
 export { blockListScrollKey } from "./tug-list-view/helpers";
@@ -644,12 +646,22 @@ export interface TugListViewProps<
 
   /**
    * `"none"` drops the list's inline padding, its block-axis breathing room,
-   * its gap between rows and its scroll padding, so the rows (and their
-   * selection fill and dividers) reach the list's edges.
+   * and its gap between rows, so the rows (and their selection fill and
+   * dividers) reach the list's edges. The end scroll padding is not an inset
+   * and stays; `scrollPaddingEnd` says whether the list keeps it.
    * @selector [data-inset="none"]
    * @default "default"
    */
   inset?: TugListViewInset;
+
+  /**
+   * The room kept past the last row when a row is scrolled into view.
+   * `"none"` keeps none, for a list that stands at its content inside an
+   * ancestor that scrolls it.
+   * @selector [data-scroll-padding-end="none"]
+   * @default "default"
+   */
+  scrollPaddingEnd?: TugListViewScrollPaddingEnd;
 
   /**
    * The most the list grows to before it scrolls, as a CSS length (a number is
@@ -1173,6 +1185,7 @@ const TugListViewInner = React.forwardRef<TugListViewHandle, TugListViewProps>(
       presentation,
       frame,
       inset,
+      scrollPaddingEnd,
       maxHeight,
       rowDensity,
       rowSeparator,
@@ -2485,6 +2498,9 @@ const TugListViewInner = React.forwardRef<TugListViewHandle, TugListViewProps>(
         data-presentation={presentation === "rail" ? "rail" : undefined}
         data-frame={frame === undefined || frame === "none" ? undefined : frame}
         data-inset={inset === "none" ? "none" : undefined}
+        data-scroll-padding-end={
+          scrollPaddingEnd === "none" ? "none" : undefined
+        }
         data-row-separator={rowSeparatorMode}
         data-row-striping={resolvedStriping !== null ? "on" : undefined}
         data-row-text-size={rowTextSizeValue !== undefined ? "" : undefined}

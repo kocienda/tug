@@ -12,6 +12,10 @@
  * @knob --tugx-list-view-padding-inline — the list's inline inset
  * @knob --tugx-list-view-row-gap — the gap between rows
  * @knob --tugx-list-view-scroll-padding-end — the room kept past the last row when scrolling
+ * @knob --tugx-list-view-heading-wash — how far a `heading` band stands off its ground, as a share of the surface's foreground
+ * @knob --tugx-list-view-section-heading-wash — the same for a `section-heading` band, the outer and quieter level
+ * @knob --tugx-list-view-heading-rule — the line that rules both edges of a heading band
+ * @knob --tugx-list-view-heading-ground — the opaque surface a heading band's wash is mixed against, the host's own surface
  */
 
 /**
@@ -157,6 +161,17 @@ body {
      already nearly is, so only the odd rows' wash moves and the same percent
      bands at under half the strength it has on a dark theme. */
   --tugx-list-view-stripe-gain: 1;
+
+  /* Heading bands (`listViewStripeParityForIndex` answering `"heading"` or
+     `"section-heading"`). Each is a mix of the stripe tint into the ground,
+     well past any row's band: below about 6% a heading stops reading as a
+     level and starts reading as a third stripe. The section heading is the
+     container, so it recedes toward the ground; the heading naming what is
+     in it stands further off. */
+  --tugx-list-view-heading-wash: 16%;
+  --tugx-list-view-section-heading-wash: 9%;
+  --tugx-list-view-heading-rule: var(--tug7-element-global-border-normal-muted-rest);
+  --tugx-list-view-heading-ground: var(--tug7-surface-global-primary-normal-default-rest);
 }
 
 [data-theme-mode="light"] body {
@@ -237,14 +252,21 @@ body {
    block-axis breathing spacers and no gap between rows. The rows' own padding
    is the only inset. The end scroll padding stays: it is not an inset but the
    room a keyboard-scrolled last row keeps above the list's bottom edge, and a
-   list that wants it gone declares so itself. Declared ahead of the
-   row-layout rules so a `pill` list still keeps its gap. */
+   list that wants it gone says so with `scrollPaddingEnd`. Declared ahead of
+   the row-layout rules so a `pill` list still keeps its gap. */
 .tug-list-view[data-inset="none"] {
   --tugx-list-view-padding-inline: 0;
   --tugx-list-view-padding-block: 0;
   --tugx-list-view-padding-block-start: 0;
   --tugx-list-view-padding-block-end: 0;
   --tugx-list-view-row-gap: 0;
+}
+
+/* ---- End scroll padding (`scrollPaddingEnd`) ----
+   `none` keeps no room past the last row, for a list that stands at its
+   content inside an ancestor that scrolls it. */
+.tug-list-view[data-scroll-padding-end="none"] {
+  --tugx-list-view-scroll-padding-end: 0;
 }
 
 /* ---- Presentation (`presentation`) ----
@@ -331,6 +353,15 @@ body {
    See tuglaws/focus-language.md, "A carry suppresses the focus marks." */
 [data-tug-carrying="true"]
   .tug-list-view
+  .tug-list-view-cell[data-key-cursor]::before {
+  background: transparent;
+}
+
+/* An editor open in a row takes the cursor bar down for as long as it has
+   focus. The keyboard is in the editor's text, not walking the list, and a bar
+   on the row would say the arrows move between rows when they move the caret.
+   Every list whose row can hold an editor wants this, so it is the list's. */
+.tug-list-view:has(.tug-list-view-cell .tug-text-editor:focus-within)
   .tug-list-view-cell[data-key-cursor]::before {
   background: transparent;
 }
@@ -695,6 +726,31 @@ body {
 .tug-list-view[data-row-striping="on"]
   .tug-list-view-cell[data-row-parity="even"] {
   background-color: var(--tugx-list-view-stripe-base-color);
+}
+
+/* The heading bands. Ruled on BOTH edges, so a heading reads as a band rather
+   than a row that happens to be tinted: the line above closes the run before
+   it, the line below opens its own. The top line is an inset shadow rather
+   than a border, because a border would make the heading a pixel taller than
+   its wash says it is. The bottom colour is `!important`, and the list class
+   is doubled, to outrank the rail list's own `!important` divider colour
+   above, which a hairline kept around a selection would otherwise wear. A
+   selected heading drops its band like any selected row (the rule below
+   outranks this one). */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.tug-list-view.tug-list-view[data-row-striping="on"]
+  .tug-list-view-cell:is([data-row-parity="heading"], [data-row-parity="section-heading"]) {
+  background-color: color-mix(
+    in oklab,
+    var(--tugx-list-view-stripe-tint) var(--tugx-list-view-heading-wash),
+    var(--tugx-list-view-heading-ground)
+  );
+  border-bottom-color: var(--tugx-list-view-heading-rule) !important;
+  box-shadow: inset 0 1px 0 0 var(--tugx-list-view-heading-rule);
+}
+.tug-list-view[data-row-striping="on"]
+  .tug-list-view-cell[data-row-parity="section-heading"] {
+  --tugx-list-view-heading-wash: var(--tugx-list-view-section-heading-wash);
 }
 
 /* A row that PAINTS a selection fill drops its band. The fill is a translucent

@@ -120,6 +120,12 @@ describe("resolveListRowSelectedGlyph", () => {
     expect(resolveListRowSelectedGlyph("check", undefined)).toBe("reserved");
   });
 
+  test('"blank" reserves the column whether or not the row is selected', () => {
+    expect(resolveListRowSelectedGlyph("blank", true)).toBe("reserved");
+    expect(resolveListRowSelectedGlyph("blank", false)).toBe("reserved");
+    expect(resolveListRowSelectedGlyph("blank", undefined)).toBe("reserved");
+  });
+
   test('"radio" tracks selection like "check" (shown / reserved)', () => {
     expect(resolveListRowSelectedGlyph("radio", true)).toBe("shown");
     expect(resolveListRowSelectedGlyph("radio", false)).toBe("reserved");

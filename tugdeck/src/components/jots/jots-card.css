@@ -98,10 +98,6 @@
 .jots-card:has(.jot-editor:focus-within) [data-key-within] {
   outline: none;
 }
-.jots-list:has(.jot-editor:focus-within)
-  .tug-list-view-cell[data-key-cursor]::before {
-  background: transparent;
-}
 
 /* The card HEADER pins while a long jot scrolls under it: it stays at the
    top of the list scroller as the well's body scrolls, so the jot's name

@@ -3,8 +3,8 @@
  * tab.
  *
  * Draws the frame in place, with no popover around it, in each `kind`: an
- * item list with indicators and trailing slots, a log that sticks to the
- * bottom, and a key/value grid with a summary.
+ * item list with indicators, trailing slots and struck done items, a log that
+ * sticks to the bottom, and a key/value grid with a summary.
  *
  * @shows tug-popup-list
  *
@@ -46,13 +46,14 @@ export function GalleryTugPopupList() {
   return (
     <div className="cg-content" data-testid="gallery-tug-popup-list">
       <div className="cg-section">
-        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">variant="item"</TugLabel>
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">variant="item", done items state="struck"</TugLabel>
         <div style={frameBox}>
           <TugPopupListFrame variant="item" title="Documents" icon={<FileText size={14} />}>
             <TugPopupListScroller>
               {ITEMS.map((item) => (
                 <TugPopupListItem
                   key={item.name}
+                  state={item.done ? "struck" : undefined}
                   indicator={item.done ? <CircleCheck size={12} /> : <Circle size={12} />}
                   trailing={<TugLabel size="2xs" volume="calm">open</TugLabel>}
                 >

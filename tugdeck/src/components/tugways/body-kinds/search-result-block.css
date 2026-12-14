@@ -147,13 +147,6 @@ body {
   color: var(--tugx-block-tone-caution-color);
 }
 
-/* The list stands at its content inside the transcript, which scrolls it, so
-   it keeps no end scroll padding of its own. `inset="none"` leaves that to the
-   list; the compound selector outweighs the library's default. */
-.tugx-search .tug-list-view.tugx-search-list {
-  --tugx-list-view-scroll-padding-end: 0;
-}
-
 /* ---------- File-header row ---------- */
 
 /* A collapsible file-header row — twist chevron + path + match count.

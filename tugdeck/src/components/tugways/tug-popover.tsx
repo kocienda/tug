@@ -502,7 +502,13 @@ export function TugPopoverTrigger({ asChild = true, children }: TugPopoverTrigge
           } as React.Attributes,
         )
       : children;
-  return <Popover.Trigger asChild={asChild}>{child}</Popover.Trigger>;
+  // `data-tug-popover-trigger` marks the element as a popover's trigger, so a
+  // control can draw its own open look from Radix's `data-state` beside it.
+  return (
+    <Popover.Trigger asChild={asChild} data-tug-popover-trigger="">
+      {child}
+    </Popover.Trigger>
+  );
 }
 
 /* ---------------------------------------------------------------------------

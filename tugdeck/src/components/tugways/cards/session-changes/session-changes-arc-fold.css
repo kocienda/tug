@@ -242,13 +242,6 @@
   max-width: none;
 }
 
-/* The path rows stand on the title's edge: no row inset and no indicator
-   gutter, through the list row's documented host knobs. */
-.session-changes-arc-join-paths .tug-list-row {
-  --tugx-list-row-padding-inline: 0px;
-  --tugx-list-row-indicator-gutter: 0px;
-}
-
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
 .session-changes-arc-join-blocker .session-changes-arc-join-detail,
 .session-changes-arc-join-blocker .session-changes-arc-join-act,

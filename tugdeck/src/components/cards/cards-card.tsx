@@ -150,6 +150,8 @@ import {
 } from "./cards-data-source";
 import { cardsSpaceVerbRequest } from "./cards-space-verb-request";
 import {
+  CARDS_PANE_ROW_INDENT,
+  CARDS_SUBROW_INDENT,
   GROUP_TITLES,
   groupOfRunKey,
   groupRunKey,
@@ -388,6 +390,13 @@ function OneLineRow({
       data-cards-group-run={groupRunKey(spaceId, group)}
       {...spaceRowAttrs(spaceId, spaceActive)}
       state={spaceActive ? undefined : "dimmed"}
+      indent={
+        subrow
+          ? CARDS_SUBROW_INDENT
+          : rowId !== null
+            ? CARDS_PANE_ROW_INDENT
+            : undefined
+      }
       {...(rowId !== null
         ? { "data-cards-row-id": rowId, "data-cards-row-group": group }
         : {})}
@@ -1564,7 +1573,19 @@ export function CardsContent({ cardId }: CardsContentProps): React.ReactElement 
         cardId: row.identity.cardId,
       });
     };
-    return { listViewDidSelect: activate, listViewDidActivate: activate };
+    return {
+      listViewDidSelect: activate,
+      listViewDidActivate: activate,
+      // The two header levels take the list's heading bands; every other row
+      // keeps its index parity, so the rows band across the headers as they
+      // always have.
+      listViewStripeParityForIndex: (index) => {
+        const row = dataSource.rowAt(index);
+        if (row?.type === "space-header") return "section-heading";
+        if (row?.type === "group-header") return "heading";
+        return index % 2 === 0 ? "even" : "odd";
+      },
+    };
   }, [dataSource, onToggleGroup]);
 
   // ---- The layout selection ----

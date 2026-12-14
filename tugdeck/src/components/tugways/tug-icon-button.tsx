@@ -207,6 +207,12 @@ export interface TugIconButtonProps
   focusOrder?: number;
   /** Walk policy when registered. Forwarded to TugButton. */
   focusPolicy?: FocusPolicy;
+  /**
+   * Draws the active look while a popover anchored to this button from
+   * outside is up. Forwarded to TugButton; a button inside a
+   * `TugPopoverTrigger` reads its own open state and needs nothing.
+   */
+  popoverOpen?: boolean;
   /** Additional CSS class names. */
   className?: string;
   /**

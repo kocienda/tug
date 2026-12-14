@@ -47,8 +47,21 @@ export type TugListViewStripeStrength =
  * Which band a row takes. `"even"` / `"odd"` are the two washes; `"none"`
  * takes neither and leaves the row on the host surface — a section heading
  * standing between two banded runs, not part of either.
+ *
+ * `"heading"` and `"section-heading"` are the two heading bands of a list
+ * whose headings are levels of an outline: a heading stands off the surface
+ * by a stronger wash than any row's band and is ruled on both edges, so it
+ * reads as a band that closes the run above and opens its own. A section
+ * heading is the outer level, the place the rows are in, and its wash is the
+ * quieter of the two. The washes, the rule and the ground they mix against
+ * are the list's knobs.
  */
-export type TugListViewStripeParity = "even" | "odd" | "none";
+export type TugListViewStripeParity =
+  | "even"
+  | "odd"
+  | "none"
+  | "heading"
+  | "section-heading";
 
 /** The object form of `rowStriping` — tune strength and/or color. */
 export interface TugListViewRowStripingConfig {

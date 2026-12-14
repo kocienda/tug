@@ -2003,6 +2003,7 @@ export function TaskListItems({
             key={task.taskId}
             className="session-tasks-popover-item"
             data-status={task.status}
+            state={task.status === "completed" ? "struck" : undefined}
             indicator={
               <TugProgressIndicator
                 variant="pulsing-dot"

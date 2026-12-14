@@ -289,7 +289,7 @@
       "reason": "true reach present when the library-use law was laid in; a starting count, paid down by closing each want in its primitive"
     },
     "tugdeck/src/components/arcs/arc-step-list.css": {
-      "count": 2,
+      "count": 1,
       "reason": "true reach present when the library-use law was laid in; a starting count, paid down by closing each want in its primitive"
     },
     "tugdeck/src/components/arcs/arc-verb-row.css": {
@@ -298,10 +298,6 @@
     },
     "tugdeck/src/components/arcs/arcs-card.css": {
       "count": 7,
-      "reason": "true reach present when the library-use law was laid in; a starting count, paid down by closing each want in its primitive"
-    },
-    "tugdeck/src/components/cards/cards-card.css": {
-      "count": 8,
       "reason": "true reach present when the library-use law was laid in; a starting count, paid down by closing each want in its primitive"
     },
     "tugdeck/src/components/chrome/card-slot-badge.css": {
@@ -337,7 +333,7 @@
       "reason": "true reach present when the library-use law was laid in; a starting count, paid down by closing each want in its primitive"
     },
     "tugdeck/src/components/jots/jots-card.css": {
-      "count": 6,
+      "count": 5,
       "reason": "true reach present when the library-use law was laid in; a starting count, paid down by closing each want in its primitive"
     },
     "tugdeck/src/components/layout/layout-card.css": {
@@ -373,11 +369,11 @@
       "reason": "true reach present when the library-use law was laid in; a starting count, paid down by closing each want in its primitive"
     },
     "tugdeck/src/components/tugways/body-kinds/path-list-block.css": {
-      "count": 2,
+      "count": 1,
       "reason": "true reach present when the library-use law was laid in; a starting count, paid down by closing each want in its primitive"
     },
     "tugdeck/src/components/tugways/body-kinds/search-result-block.css": {
-      "count": 3,
+      "count": 2,
       "reason": "true reach present when the library-use law was laid in; a starting count, paid down by closing each want in its primitive"
     },
     "tugdeck/src/components/tugways/cards/blocks/report-panel.css": {
@@ -409,7 +405,7 @@
       "reason": "true reach present when the library-use law was laid in; a starting count, paid down by closing each want in its primitive"
     },
     "tugdeck/src/components/tugways/cards/session-card-telemetry-popovers.css": {
-      "count": 6,
+      "count": 5,
       "reason": "true reach present when the library-use law was laid in; a starting count, paid down by closing each want in its primitive"
     },
     "tugdeck/src/components/tugways/cards/session-card-telemetry-renderers.css": {
@@ -421,11 +417,11 @@
       "reason": "true reach present when the library-use law was laid in; a starting count, paid down by closing each want in its primitive"
     },
     "tugdeck/src/components/tugways/cards/session-card.css": {
-      "count": 44,
+      "count": 31,
       "reason": "true reach present when the library-use law was laid in; a starting count, paid down by closing each want in its primitive"
     },
     "tugdeck/src/components/tugways/cards/session-changes/session-changes-arc-fold.css": {
-      "count": 2,
+      "count": 1,
       "reason": "true reach present when the library-use law was laid in; a starting count, paid down by closing each want in its primitive"
     },
     "tugdeck/src/components/tugways/cards/session-cycle-shade.css": {
@@ -458,10 +454,6 @@
     },
     "tugdeck/src/components/tugways/cards/settings-keymap-body.css": {
       "count": 1,
-      "reason": "true reach present when the library-use law was laid in; a starting count, paid down by closing each want in its primitive"
-    },
-    "tugdeck/src/components/tugways/cards/sheet-option-list.css": {
-      "count": 2,
       "reason": "true reach present when the library-use law was laid in; a starting count, paid down by closing each want in its primitive"
     },
     "tugdeck/src/components/tugways/cards/side-question-overlay.css": {
@@ -503,7 +495,7 @@
   },
   "U03": {
     "tugdeck/src/components/cards/cards-card.css": {
-      "count": 3,
+      "count": 1,
       "reason": "library tokens overridden when the library-use law was laid in; a starting count, paid down by a prop or a ruled knob on the owner"
     },
     "tugdeck/src/components/cards/cards-slot-badge.css": {
@@ -512,10 +504,6 @@
     },
     "tugdeck/src/components/chrome/pane-tab-bar.css": {
       "count": 3,
-      "reason": "library tokens overridden when the library-use law was laid in; a starting count, paid down by a prop or a ruled knob on the owner"
-    },
-    "tugdeck/src/components/jots/jots-card.css": {
-      "count": 1,
       "reason": "library tokens overridden when the library-use law was laid in; a starting count, paid down by a prop or a ruled knob on the owner"
     },
     "tugdeck/src/components/layout/layout-places.css": {
@@ -527,7 +515,7 @@
       "reason": "library tokens overridden when the library-use law was laid in; a starting count, paid down by a prop or a ruled knob on the owner"
     },
     "tugdeck/src/components/tugways/cards/session-card-telemetry-popovers.css": {
-      "count": 3,
+      "count": 2,
       "reason": "library tokens overridden when the library-use law was laid in; a starting count, paid down by a prop or a ruled knob on the owner"
     },
     "tugdeck/src/components/tugways/cards/session-card-telemetry-renderers.css": {
@@ -535,11 +523,7 @@
       "reason": "library tokens overridden when the library-use law was laid in; a starting count, paid down by a prop or a ruled knob on the owner"
     },
     "tugdeck/src/components/tugways/cards/session-card.css": {
-      "count": 6,
-      "reason": "library tokens overridden when the library-use law was laid in; a starting count, paid down by a prop or a ruled knob on the owner"
-    },
-    "tugdeck/src/components/tugways/cards/session-changes/session-changes-arc-fold.css": {
-      "count": 1,
+      "count": 4,
       "reason": "library tokens overridden when the library-use law was laid in; a starting count, paid down by a prop or a ruled knob on the owner"
     },
     "tugdeck/src/components/tugways/cards/text-card.css": {

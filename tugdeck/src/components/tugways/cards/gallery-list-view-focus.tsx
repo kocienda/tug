@@ -121,6 +121,7 @@ const SUBORDINATE_CELL_RENDERERS = { row: PlainRowCell };
 export function GalleryListViewFocus(): React.ReactElement {
   const containerSource = React.useMemo(() => new FocusDemoDataSource(ROWS), []);
   const subordinateSource = React.useMemo(() => new FocusDemoDataSource(ROWS), []);
+  const contentSource = React.useMemo(() => new FocusDemoDataSource(ROWS), []);
 
   return (
     <div className="cg-content" data-testid="gallery-list-view-focus">
@@ -156,6 +157,27 @@ export function GalleryListViewFocus(): React.ReactElement {
             componentStatePreservationKey="lv-focus-subordinate"
             selectionRequired
             keyboardSubordinate
+          />
+        </div>
+      </div>
+
+      <TugSeparator />
+
+      {/* ---- Scrolled by its host — no end scroll padding of its own ---- */}
+      <div className="cg-section" data-testid="lv-scroll-padding-end-demo">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">
+          Scrolled by its host — scrollPaddingEnd="none"
+        </TugLabel>
+        <div style={{ maxHeight: "120px", overflow: "auto" }}>
+          <TugListView<FocusDemoDataSource>
+            dataSource={contentSource}
+            cellRenderers={SUBORDINATE_CELL_RENDERERS}
+            inline
+            sizing="content"
+            inset="none"
+            scrollPaddingEnd="none"
+            interactive={false}
+            componentStatePreservationKey="lv-scroll-padding-end"
           />
         </div>
       </div>

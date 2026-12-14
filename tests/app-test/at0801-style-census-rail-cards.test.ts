@@ -12,6 +12,12 @@
  * baseline recorded before the CSS moved (`style-census/rail-cards.json`;
  * `TUG_STYLE_CENSUS_RECORD=1` rewrites it).
  *
+ * Each card is read once it stands in its pane, never on its body's mere
+ * existence: for half a second after it mounts a card is 0px wide. The Arcs
+ * and Layout cards are read without their box size, which follows the rail's
+ * width as the deck around it settles and so differs by a pixel between
+ * launches.
+ *
  * @covers tests/app-test/_harness/style-census.ts
  * @covers tugdeck/src/components/tugways/tug-rail-card-shell.tsx
  * @covers tugdeck/src/components/tugways/tug-rail-card-shell.css
@@ -29,7 +35,12 @@ import { join } from "node:path";
 import { launchTugApp } from "./_harness";
 import { kindBody } from "./_harness/card-reach";
 import { priorCardDeck } from "./_harness/shapes";
-import { censusRead, expectCensus, type CensusReading } from "./_harness/style-census";
+import {
+  CENSUS_DEFAULT_PROPERTIES,
+  censusRead,
+  expectCensus,
+  type CensusReading,
+} from "./_harness/style-census";
 import {
   mkTempTugbank,
   rmTempTugbank,
@@ -41,6 +52,25 @@ const TEST_TIMEOUT_MS = 60_000;
 
 const exists = (sel: string): string =>
   `document.querySelector(${JSON.stringify(sel)}) !== null`;
+
+/**
+ * The card stands in its pane: its root has a width. A card's body mounts
+ * before its pane arrives, and for about half a second its root reads 0px wide
+ * and a frame tall, so a census taken on mere existence pins a frame nobody
+ * sees at rest.
+ */
+const laidOut = (sel: string): string =>
+  `(function(){ var el = document.querySelector(${JSON.stringify(sel)}); return el !== null && el.getBoundingClientRect().width > 0; })()`;
+
+/**
+ * Every property but the box's size, for the Arcs and Layout cards. Their rail
+ * is sized by the deck around it, which moves a pixel between launches, and
+ * the Layout card's height follows its text's wrap at that width: the shell's
+ * own declarations are what the move could change, and those are all read.
+ */
+const SHELL_PROPERTIES = CENSUS_DEFAULT_PROPERTIES.filter(
+  (p) => p !== "width" && p !== "height",
+);
 
 describe.skipIf(!SHOULD_RUN)("at0801 — style census: rail cards", () => {
   test(
@@ -71,6 +101,7 @@ describe.skipIf(!SHOULD_RUN)("at0801 — style census: rail cards", () => {
           await app.dispatchControlAction("toggle-cards");
           const cards = kindBody(app, "cards");
           await cards.waitForCondition<boolean>(exists(".cards-list .cards-row"), { timeoutMs: 10_000 });
+          await cards.waitForCondition<boolean>(laidOut(".cards-card"), { timeoutMs: 10_000 });
           Object.assign(reading, await censusRead(cards, [
             { selector: ".cards-card" },
             { selector: ".cards-card-content" },
@@ -82,6 +113,7 @@ describe.skipIf(!SHOULD_RUN)("at0801 — style census: rail cards", () => {
           await app.dispatchControlAction("toggle-jots");
           const jots = kindBody(app, "jots");
           await jots.waitForCondition<boolean>(exists('.jots-list [data-jot-id="s1"]'), { timeoutMs: 10_000 });
+          await jots.waitForCondition<boolean>(laidOut(".jots-card"), { timeoutMs: 10_000 });
           Object.assign(reading, await censusRead(jots, [
             { selector: ".jots-card" },
             { selector: ".jots-card-content" },
@@ -94,19 +126,21 @@ describe.skipIf(!SHOULD_RUN)("at0801 — style census: rail cards", () => {
           await app.dispatchControlAction("toggle-arcs");
           const arcs = kindBody(app, "dashes");
           await arcs.waitForCondition<boolean>(exists(".arcs-empty"), { timeoutMs: 10_000 });
+          await arcs.waitForCondition<boolean>(laidOut(".arcs-section"), { timeoutMs: 10_000 });
           Object.assign(reading, await censusRead(arcs, [
-            { selector: ".arcs-section" },
-            { selector: ".arcs-card-content" },
-            { selector: ".arcs-empty" },
+            { selector: ".arcs-section", properties: SHELL_PROPERTIES },
+            { selector: ".arcs-card-content", properties: SHELL_PROPERTIES },
+            { selector: ".arcs-empty", properties: SHELL_PROPERTIES },
           ]));
 
           // The Layout card stands in the same scroller and content column.
           await app.dispatchControlAction("toggle-layout");
           const layout = kindBody(app, "layout");
           await layout.waitForCondition<boolean>(exists('[data-testid="layout-card-content"]'), { timeoutMs: 10_000 });
+          await layout.waitForCondition<boolean>(laidOut(".layouts-section"), { timeoutMs: 10_000 });
           Object.assign(reading, await censusRead(layout, [
-            { selector: ".layouts-section" },
-            { selector: ".layouts-content" },
+            { selector: ".layouts-section", properties: SHELL_PROPERTIES },
+            { selector: ".layouts-content", properties: SHELL_PROPERTIES },
           ]));
 
           expectCensus("rail-cards", reading);

@@ -537,6 +537,15 @@ export interface TugButtonProps extends Omit<React.ButtonHTMLAttributes<HTMLButt
    */
   menuTrigger?: boolean;
   /**
+   * Draws the active look while a popover this button opened is up. A
+   * button inside a `TugPopoverTrigger` reads its own open state and needs
+   * nothing; pass this for a popover anchored to the button from outside,
+   * such as a confirm opened by the chain action the button dispatched.
+   * @selector .tug-button[data-open="true"]
+   * @default false
+   */
+  popoverOpen?: boolean;
+  /**
    * Drop the base button's own paint: no `.tug-button`, size, emphasis or
    * radius classes, so the composing component's stylesheet draws the
    * element whole. Everything else the base owns stays — chain dispatch and
@@ -634,6 +643,7 @@ export const TugButton = React.forwardRef<HTMLButtonElement, TugButtonProps>(fun
   neverDefaultButton = false,
   stealsFocusOnClick = false,
   menuTrigger = false,
+  popoverOpen = false,
   unstyled = false,
   onKeyDown: onKeyDownProp,
   ...rest
@@ -1360,6 +1370,7 @@ export const TugButton = React.forwardRef<HTMLButtonElement, TugButtonProps>(fun
       {...styledAttributes}
       aria-label={ariaLabel}
       data-tug-activity={activity}
+      data-open={popoverOpen ? "true" : undefined}
       aria-busy={activity !== undefined ? "true" : undefined}
       data-tug-focus={stealsFocusOnClick ? undefined : "refuse"}
       role={htmlRole}

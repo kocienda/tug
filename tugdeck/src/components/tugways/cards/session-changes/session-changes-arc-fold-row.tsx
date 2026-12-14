@@ -39,7 +39,10 @@ import "./session-changes-arc-fold.css";
 import React from "react";
 
 import { TugFoldHeader } from "@/components/tugways/tug-fold-header";
-import { TugListRow } from "@/components/tugways/tug-list-row";
+import {
+  TugListRow,
+  type TugListRowInset,
+} from "@/components/tugways/tug-list-row";
 import { TugPressable } from "@/components/tugways/tug-pressable";
 
 /** The tone arms `ArcFoldCell` paints, matching the fold's two readings. */
@@ -99,6 +102,11 @@ export interface ArcFoldRowProps {
   /** The content column: a path, prose, a run of both. */
   children: React.ReactNode;
   /**
+   * The row's inline inset. `"none"` stands a run of rows on the edge of the
+   * title above them, with no row padding and no indicator gutter.
+   */
+  inset?: TugListRowInset | undefined;
+  /**
    * True when the whole row is a gesture's target — an open, a fold. It earns
    * the pointer and the hover wash; the gesture itself is the caller's, and
    * rides `wrapperProps`.
@@ -130,6 +138,7 @@ export function ArcFoldRow({
   leading,
   trailing,
   children,
+  inset,
   hit = false,
   wrapperProps,
   fold,
@@ -150,6 +159,7 @@ export function ArcFoldRow({
         // Every fold row stands as tall as the tallest thing one can carry, a
         // 2xs button, so a row with a pop-out and one without stand level.
         minHeight="control"
+        inset={inset}
         // A row that is a gesture's target raises the visible wash the
         // receipt's file rows raise.
         hover={hit ? "raised" : "graze"}

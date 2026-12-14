@@ -54,36 +54,22 @@
      that reads as the accessory drifting a column in from the frame. Both row
      kinds therefore end their coordinate on ONE vertical, which is what
      at0467 pins. */
-  --tugx-cards-row-trailing-pad: 4px;
-}
+  --tugx-list-row-padding-inline-end: 4px;
+  /* The leading column holds the close box at the width the session rows give
+     their phase dot, so the two glyphs sit on one line down the rail and the
+     names all start at the same offset. */
+  --tugx-list-row-leading-width: 28px;
+  /* The session rows wear the rail's LARGE indicator, and the air after it is
+     the row default's less two pixels.
 
-/* Applied to the row rather than declared as a knob the row would inherit: a
-   row's own `[data-density]` rule re-declares `--tugx-list-row-padding-inline`
-   on itself, and a declaration on the element always beats one inherited from
-   an ancestor whatever the selectors weigh. */
-.cards-list .tug-list-row {
-  padding-inline-end: var(--tugx-cards-row-trailing-pad);
-}
-
-/* The leading column holds the close box at the width the session rows give
-   their phase dot, so the two glyphs sit on one line down the rail and the
-   names all start at the same offset. */
-.cards-list .tug-list-row-leading {
-  inline-size: 28px;
-  justify-content: center;
-}
-
-/* The session rows wear the rail's LARGE indicator, and the air after it is
-   the row default's less two pixels.
-
-   The gap has to be wider here than it is under the 16px dot the masthead and
-   the picker carry — that dot's ring reaches barely past its ink, and this
-   one's reaches the full width of a 28px glyph, so a title set at the smaller
-   mount's distance is inside the breath. But the shared 8px, measured against
-   the small dot, over-answers it: the ring's own overhang is already doing
-   most of the work of holding the title off, and the two pixels it was being
-   charged on top read as the name drifting away from the mark leading it. */
-.cards-list .tug-session-row {
+     The gap has to be wider here than it is under the 16px dot the masthead
+     and the picker carry — that dot's ring reaches barely past its ink, and
+     this one's reaches the full width of a 28px glyph, so a title set at the
+     smaller mount's distance is inside the breath. But the shared 8px,
+     measured against the small dot, over-answers it: the ring's own overhang
+     is already doing most of the work of holding the title off, and the two
+     pixels it was being charged on top read as the name drifting away from
+     the mark leading it. */
   --tugx-session-row-name-gap: 6px;
   /* And a little air before the mark, which the rail is the one mount that
      needs. The row's leading edge is the dot's INK, and the ring of breath
@@ -94,10 +80,13 @@
      hanging a visible indent inside the margin the section header sets. TUNE
      HERE — the whole entry, dot and every line, moves with it. */
   --tugx-session-row-leading-inset: 4px;
-  /* The tape is pinned to the end of the line and carries its own standoff, so
-     the row ends on the list's narrower trailing pad — the same vertical the
-     one-line rows' slot pickers end on. */
-  padding-inline-end: var(--tugx-cards-row-trailing-pad);
+  /* The two header levels are the list's heading bands (the delegate answers
+     `heading` and `section-heading` for them), tuned from the knobs below and
+     washed against the well this list stands on. */
+  --tugx-list-view-heading-wash: var(--tugx-group-header-wash);
+  --tugx-list-view-section-heading-wash: var(--tugx-space-header-wash);
+  --tugx-list-view-heading-rule: var(--tugx-group-header-rule);
+  --tugx-list-view-heading-ground: var(--tug7-surface-card-primary-normal-well-rest);
 }
 
 /* ── The one-line row ─────────────────────────────────────────────────────── */
@@ -243,10 +232,9 @@
    a border because a border there would make the header one pixel taller than
    the tint says it is, and the band's height is the tint's to state.
 
-   TUNE the two knobs below — they are what this is for. Doubled selector so
-   the wash beats `.tug-list-view[data-row-striping="on"] .tug-list-view-cell`
-   whatever order the bundle lands the two files in; `!important` on the rule
-   for the same reason the divider above uses it. */
+   The band, its rules and its wash are the list's heading bands; this card
+   says only how far each level stands off the well. TUNE the two knobs below —
+   they are what this is for. */
 body {
   /* How far each header level stands off the well, as a percentage of the
      surface's own foreground. A larger share is further from the well and
@@ -303,19 +291,6 @@ body {
   --tugx-group-header-font-size: 0.84em;
 }
 
-/* @tug-renders-on: --tug7-surface-card-primary-normal-well-rest */
-.tug-list-view.cards-list[data-row-striping]
-  .tug-list-view-cell[data-tug-list-cell-kind="group-header"] {
-  background-color: color-mix(
-    in oklab,
-    var(--tug7-element-global-text-normal-default-rest)
-      var(--tugx-group-header-wash, 16%),
-    var(--tug7-surface-card-primary-normal-well-rest)
-  );
-  border-bottom-color: var(--tugx-group-header-rule) !important;
-  box-shadow: inset 0 1px 0 0 var(--tugx-group-header-rule);
-}
-
 /* A group header is a row like any other — it takes the same chrome, the same
    cursor ring, the same hover. What sets it apart is its voice: the library's
    eyebrow, `volume="eyebrow"`, so it reads as a label over the rows rather
@@ -370,17 +345,6 @@ body {
   );
 }
 
-/* The pane rows' step, one level in again. `data-cards-row-id` is the one
-   attribute every pane row wears and no header does, so this reaches the
-   session monitor rows and the one-line rows alike — which is what keeps
-   their leading edges equal to each other while both move in from the group
-   header. */
-.cards-list .tug-list-view-cell [data-cards-row-id] .tug-list-row-content {
-  padding-inline-start: calc(
-    var(--tugx-group-header-inset) + 2 * var(--tugx-cards-level-indent)
-  );
-}
-
 /* The group's kind glyph, in the column the rows' own glyphs stand in. It is
    ink, not a target — the fold moved to the trailing edge, so nothing here is
    clickable and the header's whole body is the drag handle again. Muted to the
@@ -424,23 +388,6 @@ body {
 }
 
 /* ── Workspace headers ────────────────────────────────────────────────────── */
-
-/* The outermost level, and therefore the QUIETEST: a workspace is the place
-   its rows are in, so it recedes toward the well and what it contains comes
-   forward. Same wash mechanism as the group header, a smaller share of it —
-   the step between the three levels is what says which is which ([P09]). */
-/* @tug-renders-on: --tug7-surface-card-primary-normal-well-rest */
-.tug-list-view.cards-list[data-row-striping]
-  .tug-list-view-cell[data-tug-list-cell-kind="space-header"] {
-  background-color: color-mix(
-    in oklab,
-    var(--tug7-element-global-text-normal-default-rest)
-      var(--tugx-space-header-wash, 9%),
-    var(--tug7-surface-card-primary-normal-well-rest)
-  );
-  border-bottom-color: var(--tugx-group-header-rule) !important;
-  box-shadow: inset 0 1px 0 0 var(--tugx-group-header-rule);
-}
 
 /* A workspace's name is a NAME, not a label over rows — so it keeps its
    sentence case and its weight where the group header trades both for the
@@ -559,29 +506,6 @@ body {
   box-shadow: inset 0 1px 0 var(--tug7-element-global-border-normal-accent-rest);
 }
 
-/* The height the rename field needs, stated here so the header's resting
-   height can be the same number ([B06], [L20]). Its twin is
-   `tug-input.css`'s `.tug-input-size-sm { height: 1.75rem }` — the size the
-   rename field below is rendered at — and neither may move alone: if the
-   input's `sm` height changes, this token changes with it, or the header row
-   will grow the moment a rename opens.
-
-   The floor goes on the header's CONTENT rather than on the row, so the row's
-   own `--tugx-list-row-padding-block` is still what sets its air; a floor on
-   the row would have to restate that padding to stay correct ([P05]). It is
-   the workspace header's alone — the group headers and the dense one-line
-   rows keep their own metrics. */
-.cards-space-header {
-  --tugx-cards-space-rename-size: 1.75rem;
-}
-.cards-space-header .tug-list-row-content {
-  min-block-size: var(--tugx-cards-space-rename-size);
-  /* The content column is a flex column, so the floor's spare height would
-     otherwise all fall below the name. Centred, the name sits where it sat
-     before the floor existed and where the field sits once one opens. */
-  justify-content: center;
-}
-
 /* The inline rename field takes the label's type rather than the input's, so
    the row does not change voice the moment it becomes editable ([P11]). */
 .cards-space-rename {
@@ -595,27 +519,6 @@ body {
    span must not open a gap in the trailing cluster. */
 .cards-space-verbs {
   display: contents;
-}
-
-/* ── Subrows ──────────────────────────────────────────────────────────────── */
-
-/* A card inside a multi-card pane. Indent is the ONLY thing that marks it as
-   one — there is no disclosure affordance to align to, because the outline is
-   always open. The step is one leading column, so a subrow's glyph starts where
-   its pane row's name does.
-
-   The sum is RESTATED rather than added to, and that is load-bearing ([P04]):
-   a subrow passes `rowId={null}` so it wears no `data-cards-row-id` and the
-   pane rows' rule above does not reach it — and the two rules set the same
-   property on the same element, so one would win outright rather than the two
-   adding even if it did. Left at a flat 20px a subrow would sit LEFT of the
-   pane row holding it at any step above 8px. The 20px is untouched; it is
-   still one leading column, now measured from where its pane row actually
-   starts. */
-.cards-subrow .tug-list-row-content {
-  padding-inline-start: calc(
-    var(--tugx-group-header-inset) + 2 * var(--tugx-cards-level-indent) + 20px
-  );
 }
 
 

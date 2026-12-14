@@ -98,6 +98,26 @@ export function groupRunKey(spaceId: string, group: CardsGroup): string {
   return `${spaceId}:${group}`;
 }
 
+/**
+ * A pane row's step in, one level in again from its group header, which is
+ * itself one level in from the workspace header. `data-cards-row-id` rows
+ * all take it — the session monitor rows and the one-line rows alike — so
+ * their leading edges stay equal to each other while both move in from the
+ * group header. Written as the row's `indent`.
+ */
+export const CARDS_PANE_ROW_INDENT =
+  "calc(var(--tugx-group-header-inset) + 2 * var(--tugx-cards-level-indent))";
+
+/**
+ * A subrow's step in: a card inside a multi-card pane, one leading column in
+ * from the pane row holding it, so its glyph starts where its pane row's name
+ * does. The sum is restated rather than added to the pane row's, because the
+ * two are one property on one element: left at a flat 20px a subrow would sit
+ * LEFT of its pane row at any level step above 8px.
+ */
+export const CARDS_SUBROW_INDENT =
+  "calc(var(--tugx-group-header-inset) + 2 * var(--tugx-cards-level-indent) + 20px)";
+
 /** The group half of a {@link groupRunKey}. */
 export function groupOfRunKey(runKey: string): CardsGroup {
   return runKey.slice(runKey.lastIndexOf(":") + 1) as CardsGroup;

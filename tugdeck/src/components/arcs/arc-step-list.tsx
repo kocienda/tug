@@ -29,7 +29,7 @@
  * container and its `data-slot`; what this renders is the rows.
  *
  * Laws: [L02] every value arrives as a prop — this file reads no store;
- * [L06] the finished-row cue paints through `data-status`, never React state;
+ * [L06] the finished-row cue is the item's `state`, never React state;
  * [L13] the pulse is `TugProgressIndicator`'s; [L19] `.tsx` / `.css` pair,
  * docstring, `data-slot`; [L20] the composed `TugPopupList` /
  * `TugProgressIndicator` primitives keep their own tokens.
@@ -75,6 +75,9 @@ export function ArcStepItems({
           className="arc-step-list-item"
           data-slot="arc-step"
           data-status={step.status}
+          // A finished step is struck, so "done" reads beyond the dot's colour.
+          // `withdrawn` is not: it is a step nobody walked, not one that finished.
+          state={step.status === "done" ? "struck" : undefined}
           indicator={
             <TugProgressIndicator
               variant="pulsing-dot"

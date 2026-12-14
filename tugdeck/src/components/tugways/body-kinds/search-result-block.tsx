@@ -913,6 +913,7 @@ export const SearchResultBlock: React.FC<SearchResultBlockProps> = ({
         dataSource={dataSource}
         cellRenderers={CELL_RENDERERS}
         inset="none"
+        scrollPaddingEnd="none"
         className="tugx-search-list"
         componentStatePreservationKey={blockListScrollKey(componentStatePreservationKey)}
         inline

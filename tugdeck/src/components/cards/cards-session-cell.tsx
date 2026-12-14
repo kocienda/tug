@@ -53,7 +53,7 @@ import { useSyncExternalStore } from "@/lib/gesture-scope";
 
 import { CardsRowSlot } from "./cards-row-slot";
 import { CardsSlotBadge } from "./cards-slot-badge";
-import { groupRunKey } from "./cards-groups";
+import { CARDS_PANE_ROW_INDENT, groupRunKey } from "./cards-groups";
 import { SessionIdentityRow } from "@/components/tugways/cards/session-identity-row";
 import { AnnotationScope } from "@/components/tugways/annotation-scope";
 import {
@@ -201,6 +201,7 @@ export function CardsSessionRow({
         data-no-activate=""
         data-session-id={tugSessionId}
         data-cards-row-id={orderKey}
+        indent={CARDS_PANE_ROW_INDENT}
         data-cards-row-group="sessions"
         data-cards-group-run={groupRunKey(spaceId, "sessions")}
         data-cards-space-run={spaceId}
@@ -292,6 +293,7 @@ export function CardsUnconnectedSessionRow({
       data-no-activate=""
       data-testid="cards-unconnected-session-row"
       data-cards-row-id={orderKey}
+      indent={CARDS_PANE_ROW_INDENT}
       data-cards-row-group="sessions"
       data-cards-group-run={groupRunKey(spaceId, "sessions")}
       data-cards-space-run={spaceId}

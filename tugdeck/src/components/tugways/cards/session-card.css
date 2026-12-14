@@ -1168,14 +1168,6 @@
   margin-top: var(--tug-space-lg);
 }
 
-/* Keep a session row's trash icon visible while its confirm popover is open
-   (Mac-menu-open style). The row carries `data-pending-trash="true"`; its
-   trailing slot is hover-revealed by default. */
-.tug-list-row[data-pending-trash="true"] .tug-list-row-trailing {
-  opacity: 1;
-  visibility: visible;
-}
-
 /* @tug-renders-on: surface.global.neutral.default
    Matches TugBox legend treatment so the Project path label and
    the section legends below read as one family of headings. */
@@ -1318,62 +1310,20 @@
   color: inherit;
 }
 
-/* The `New session` row carries no leading icon, so its title starts at the
-   bare row padding while every resume row's title starts past its status dot.
-   A little extra inline padding nudges it toward that column without pretending
-   to align with it. */
-.session-card-picker-sessions-list
-  .tug-list-row[data-testid="session-card-picker-session-new"] {
-  padding-inline-start: calc(
-    var(--tugx-list-row-padding-inline) + var(--tugx-list-row-indicator-gutter) +
-      var(--tug-space-xs)
-  );
-}
-
-/* A New session row names its project, so it reads at title weight — the one
-   row in a group the eye lands on to start something. */
-.session-card-picker-new .tug-list-row-title {
-  font-weight: var(--tug-font-weight-semibold);
-}
-
 /* ---- The project band -----------------------------------------------------
    Two lines: the name, then the whole path. The chevron and the facts sit on
    the NAME line rather than centering across both, so the band's first line
    reads as one row of facts and the path hangs beneath it. */
-/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.session-card-picker-sessions-list .session-card-picker-group.tug-list-row {
-  /* The band's own height floor: a step under the session rows' 3.5rem, so it
-     reads as a heading over them. A deliberate second value, not the two-line
-     floor drifted; the host's floor above counts it. */
-  --tugx-list-row-min-height: 3.25rem;
-  background: var(--tug7-surface-global-primary-normal-default-rest);
-}
-
-.session-card-picker-group.tug-list-row .tug-list-row-leading,
-.session-card-picker-group.tug-list-row .tug-list-row-trailing {
-  /* The name line's box: its font size at the row's line height. */
-  min-height: calc(var(--tug-font-size-md) * 1.4);
-}
-
-/* A folded band sits a touch quieter than an open one, so the open group reads
-   as the subject and the folded ones as the margin. */
-/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.session-card-picker-group.tug-list-row[data-expanded="false"] .session-card-picker-group-name {
-  color: var(--tug7-element-global-text-normal-muted-rest);
-}
-
 .session-card-picker-group-chevron {
   display: inline-flex;
   align-items: center;
   color: var(--tug7-element-global-icon-normal-muted-rest);
 }
 
-/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
 .session-card-picker-group-name {
   font-family: var(--tug-font-family-sans);
   font-size: var(--tug-font-size-md);
   font-weight: var(--tug-font-weight-semibold);
-  color: var(--tug7-element-global-text-normal-default-rest);
   white-space: nowrap;
 }
 
@@ -1418,61 +1368,10 @@
   visibility: visible;
 }
 
-/* ---- The Show more row ------------------------------------------------------
-   Ends a project that holds more sessions than it shows. Quiet: it is a way
-   to see more of the list, not one of its sessions. */
-/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.session-card-picker-more .tug-list-row-title {
-  color: var(--tug7-element-global-text-normal-muted-rest);
-}
-
-/* Trailing affordance — the trash icon button lives in the row's
-   TugListRow trailing slot, which hides it until the row is engaged
-   (`trailingReveal="engaged"`: hover, focus-within, selected, or
-   keyboard cursor). The only extra behavior
-   this scope adds: keep the trash visible while THIS row's confirm
-   popover is open — the pointer is then on the portaled popover, off
-   the row, so the primitive's hover reveal wouldn't fire. */
-.session-card-picker-sessions-list
-  .tug-list-row[data-pending-trash="true"]
-  .tug-list-row-trailing[data-reveal="engaged"] {
-  opacity: 1;
-}
-
-/* Mac-menu-open style: while THIS row's confirm popover is up, paint
-   the trash button with the danger-active token so it reads as "this
-   is the affordance whose menu is open" — regardless of cursor
-   position. TugIconButton composes `.session-card-picker-session-trash`
-   onto the `<button>`, so the selector targets the button itself; the
-   active-token overrides apply on top of TugButton's
-   `.tug-button-ghost-danger` rest classes. */
-/* @tug-renders-on: --tug7-surface-control-primary-ghost-danger-active */
-.session-card-picker-sessions-list
-  .tug-list-row[data-pending-trash="true"]
-  .session-card-picker-session-trash {
-  background-color: var(--tug7-surface-control-primary-ghost-danger-active);
-  border-color: var(--tug7-element-control-border-ghost-danger-active);
-  color: var(--tug7-element-control-text-ghost-danger-active);
-}
-.session-card-picker-sessions-list
-  .tug-list-row[data-pending-trash="true"]
-  .session-card-picker-session-trash svg {
-  color: var(--tug7-element-control-icon-ghost-danger-active);
-}
-
 /* Give the trailing accessories more breathing room: the `terminal`
    provenance badge sat too close to the trash button at the default xs gap. */
-.session-card-picker-sessions-list .tug-list-row-trailing {
+.session-card-picker-sessions-list {
   --tugx-list-row-trailing-gap: var(--tug-space-md);
-}
-
-/* The `terminal` provenance badge inherits the row's color instead of carrying
-   its own tinted-data hue — it reads as a quiet provenance marker, not a
-   saturated chip competing with the trash button beside it. */
-.session-card-picker-sessions-list .tug-badge-tinted-data {
-  background-color: transparent;
-  color: inherit;
-  border-color: inherit;
 }
 
 /* Trash-all button container — centered below the Sessions box.

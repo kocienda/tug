@@ -10,8 +10,9 @@
  *
  * Tuglaw cross-check:
  *  - [L06] every visible state lives on CSS class / data-attribute
- *    selectors (context swatches key on `data-arc-tone`; completed
- *    tasks on `data-status`). No inline style for appearance.
+ *    selectors (context swatches key on `data-arc-tone`; a completed
+ *    task is the popup item's `state="struck"`). No inline style for
+ *    appearance.
  *  - [L19] file pair with the popovers module.
  *  - [L20] consumers only — composed primitives (TugPopupList,
  *    TugBadge, TugArcGauge, TugProgressIndicator) keep their own
@@ -634,22 +635,6 @@
   margin-inline-end: 0.4em;
   color: var(--tug7-element-global-text-normal-muted-rest);
   font-variant-numeric: tabular-nums;
-}
-
-/* ============================================================================
-   Tasks — completed-row strikethrough
-   ========================================================================= */
-
-/* Completed rows: strikethrough the label so the "done" reading is
-   reinforced beyond the success-colored dot. Presentation-only cue on
-   the item's primary slot; the indicator's own appearance is owned by
-   the component via its `state` prop. */
-/* `completed` is a task's spelling. A ledger cell's is `done`, and that row
-   lives in `arc-step-list.css` now — the two words are two sources' own words
-   and neither is the other's to rename. */
-.session-tasks-popover-item[data-status="completed"] .tug-popup-list-item-primary {
-  text-decoration: line-through;
-  opacity: 0.7;
 }
 
 /* ============================================================================

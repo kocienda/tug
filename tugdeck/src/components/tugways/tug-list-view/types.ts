@@ -648,6 +648,13 @@ export type TugListViewFrame = "none" | "muted" | "field";
  */
 export type TugListViewInset = "default" | "none";
 
+/**
+ * The room the list keeps past its last row when a row is scrolled into view.
+ * `"none"` keeps none: for a list that stands at its content inside an
+ * ancestor that scrolls it, where the room would only pad the ancestor.
+ */
+export type TugListViewScrollPaddingEnd = "default" | "none";
+
 /** How a list presents itself — see `TugPresentation`. */
 export type TugListViewPresentation = Extract<TugPresentation, "default" | "rail">;
 

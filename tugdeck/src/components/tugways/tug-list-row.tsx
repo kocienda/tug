@@ -81,7 +81,7 @@ import React from "react";
 import { Check } from "lucide-react";
 
 import { cn } from "@/lib/utils";
-import { TugLabel, type TugLabelProps, type TugLabelSize } from "./tug-label";
+import { TugLabel, type TugLabelProps, type TugLabelSize, type TugLabelVolume } from "./tug-label";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -89,9 +89,11 @@ import { TugLabel, type TugLabelProps, type TugLabelSize } from "./tug-label";
 
 /**
  * Row presentation. `flush` is edge-to-edge with no rounding; `pill`
- * is a discrete bordered, rounded row.
+ * is a discrete bordered, rounded row; `heading` is a flush row that heads
+ * the rows under it: a lower height floor than a two-line row, the surface
+ * fill, and leading and trailing cells sized to the title line.
  */
-export type TugListRowVariant = "flush" | "pill";
+export type TugListRowVariant = "flush" | "pill" | "heading";
 
 /** Reveal policy for the trailing accessory.
  *  - `"always"` — the accessory is present and holds its width.
@@ -117,8 +119,11 @@ export type TugListRowState = TugRowState;
  *    a center dot when selected — always visible);
  *  - `"checkbox"` — a checkbox box matching `TugCheckbox` (an outlined box, filled
  *    with a check when selected — always visible);
+ *  - `"blank"` — the column reserved and never drawn, so a row with no mark
+ *    of its own (a New row among selectable ones) starts its title on the
+ *    column its neighbours' titles start on;
  *  - `"none"` — no column. */
-export type TugListRowSelectedGlyph = "check" | "radio" | "checkbox" | "none";
+export type TugListRowSelectedGlyph = "check" | "radio" | "checkbox" | "blank" | "none";
 
 export interface TugListRowProps
   extends Omit<React.ComponentPropsWithoutRef<"div">, "title"> {
@@ -126,7 +131,7 @@ export interface TugListRowProps
    * Row presentation. When omitted, falls back to the enclosing
    * `TugListView`'s `rowVariant` (via `TugListRowLayoutContext`), then
    * to `flush`.
-   * @selector [data-variant="flush"] | [data-variant="pill"]
+   * @selector [data-variant="flush"] | [data-variant="pill"] | [data-variant="heading"]
    */
   variant?: TugListRowVariant;
 
@@ -156,6 +161,36 @@ export interface TugListRowProps
   trailingReveal?: TugListRowTrailingReveal;
 
   /**
+   * Holds the trailing accessory shown while a menu or popover it opened
+   * is up, the pointer having left the row for the portaled surface. A
+   * trigger the library wires (a `TugPopoverTrigger`, a popup menu's
+   * button) is read by the row itself from its `aria-expanded`, so a
+   * caller passes this only for a surface it anchors from outside, such
+   * as a confirm opened by a chain action. Written as `data-open`.
+   * @selector .tug-list-row-trailing[data-open="true"]
+   * @default false
+   */
+  trailingOpen?: boolean;
+
+  /**
+   * How far the content column stands in from the row's leading cells — the
+   * step of a nested row under the row it belongs to. Any CSS length, a token
+   * reference included; written to `--tugx-list-row-indent` and spent as the
+   * content column's leading padding.
+   * @selector [data-indent]
+   */
+  indent?: string;
+
+  /**
+   * The row's inline inset. `"none"` stands the row's content on its host's
+   * own edge: no inline padding and no indicator gutter, whatever the row's
+   * density. For a flush run of rows under a title they align with.
+   * @selector [data-inset="none"]
+   * @default "standard"
+   */
+  inset?: TugListRowInset;
+
+  /**
    * Primary row text — sentence-case, truncates with an ellipsis after
    * {@link titleMaxLines} lines (one by default). Rendered through
    * `TugLabel` so row text matches the rest of the app. Ignored when
@@ -172,6 +207,17 @@ export interface TugListRowProps
    * the title `TugLabel`.
    */
   titleSize?: TugLabelSize;
+
+  /**
+   * How loud the title reads, from the label's volume scale: `calm` for a
+   * row that is a way to see more rather than an item (a folded band, a
+   * Show more row), `strong` for the one row a group's eye lands on.
+   * Forwarded to the title `TugLabel`'s `volume`; a quiet volume's colour
+   * wins over the row's inherited title colour.
+   * @selector .tug-list-row-title.tug-label-volume-{volume}
+   * @default "normal"
+   */
+  titleVolume?: TugLabelVolume;
 
   /**
    * Maximum lines for the `title` before truncation. `1` (default)
@@ -266,8 +312,10 @@ export interface TugListRowProps
   /**
    * A floor under the row's height, so rows of different content stand level.
    * `"two-line"` is a row carrying a title and a description; `"control"` is a
-   * row tall enough to hold a 2xs button at the row's own block padding.
-   * @selector [data-min-height="two-line"] | [data-min-height="control"]
+   * row tall enough to hold a 2xs button at the row's own block padding;
+   * `"field"` one tall enough to hold an `sm` field (a rename input) the same
+   * way.
+   * @selector [data-min-height="two-line"] | [data-min-height="control"] | [data-min-height="field"]
    * @default "auto"
    */
   minHeight?: TugListRowMinHeight;
@@ -280,6 +328,8 @@ export interface TugListRowProps
    *    inherits the row's text color. The multi-select idiom.
    *  - `"radio"` — a radio dot: a hollow ring always visible, filled with a
    *    center dot when `selected`. The single-select idiom.
+   *  - `"blank"` — the column reserved and never drawn: a row with no mark of
+   *    its own, aligned with neighbours that carry one.
    *  - `"none"` (default) — no column.
    * @selector .tug-list-row-check[data-state="shown"|"reserved"][data-glyph]
    * @default "none"
@@ -321,7 +371,10 @@ export type TugListRowAlign = "center" | "start";
 export type TugListRowHover = "graze" | "raised";
 
 /** A floor under a row's height — see {@link TugListRowProps.minHeight}. */
-export type TugListRowMinHeight = "auto" | "two-line" | "control";
+export type TugListRowMinHeight = "auto" | "two-line" | "control" | "field";
+
+/** The row's inline inset — see {@link TugListRowProps.inset}. */
+export type TugListRowInset = "standard" | "none";
 
 // ---------------------------------------------------------------------------
 // Layout context — published by TugListView's `rowVariant` / `selectedAccent`
@@ -406,6 +459,7 @@ export function resolveListRowSelectedGlyph(
   glyph: TugListRowSelectedGlyph | undefined,
   selected: boolean | undefined,
 ): TugListRowGlyphState {
+  if (glyph === "blank") return "reserved";
   if (glyph !== "check" && glyph !== "radio" && glyph !== "checkbox") return "none";
   return selected === true ? "shown" : "reserved";
 }
@@ -467,8 +521,10 @@ export const TugListRow = React.forwardRef<HTMLDivElement, TugListRowProps>(
       leading,
       trailing,
       trailingReveal = "always",
+      trailingOpen = false,
       title,
       titleSize,
+      titleVolume,
       titleMaxLines,
       description,
       descriptionMaxLines,
@@ -482,8 +538,11 @@ export const TugListRow = React.forwardRef<HTMLDivElement, TugListRowProps>(
       align,
       hover,
       minHeight,
+      indent,
+      inset,
       children,
       className,
+      style,
       ...rest
     },
     ref,
@@ -511,6 +570,13 @@ export const TugListRow = React.forwardRef<HTMLDivElement, TugListRowProps>(
         data-slot="tug-list-row"
         className={cn("tug-list-row", className)}
         {...rest}
+        style={
+          indent === undefined
+            ? style
+            : ({ ...style, "--tugx-list-row-indent": indent } as React.CSSProperties)
+        }
+        data-indent={indent === undefined ? undefined : ""}
+        data-inset={inset === "none" ? "none" : undefined}
         data-variant={resolvedVariant}
         data-density={resolvedDensity === "compact" ? "compact" : undefined}
         data-selected={selected ? "true" : undefined}
@@ -565,6 +631,7 @@ export const TugListRow = React.forwardRef<HTMLDivElement, TugListRowProps>(
                 <TugLabel
                   className="tug-list-row-title"
                   size={titleSize ?? "md"}
+                  volume={titleVolume}
                   maxLines={titleMaxLines ?? 1}
                 >
                   {title}
@@ -588,6 +655,7 @@ export const TugListRow = React.forwardRef<HTMLDivElement, TugListRowProps>(
             className="tug-list-row-trailing"
             data-slot="tug-list-row-trailing"
             data-reveal={trailingReveal}
+            data-open={trailingOpen ? "true" : undefined}
           >
             {trailing}
           </span>

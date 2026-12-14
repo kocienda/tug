@@ -22,7 +22,6 @@
     "font-weight": "400",
     "gap": "normal",
     "grid-template-columns": "none",
-    "height": "28px",
     "justify-content": "normal",
     "letter-spacing": "normal",
     "line-height": "normal",
@@ -43,8 +42,7 @@
     "padding-top": "0px",
     "position": "static",
     "row-gap": "normal",
-    "text-transform": "none",
-    "width": "0px"
+    "text-transform": "none"
   },
   ".arcs-empty": {
     "align-items": "center",
@@ -69,7 +67,6 @@
     "font-weight": "400",
     "gap": "normal",
     "grid-template-columns": "none",
-    "height": "28px",
     "justify-content": "center",
     "letter-spacing": "normal",
     "line-height": "normal",
@@ -90,8 +87,7 @@
     "padding-top": "0px",
     "position": "static",
     "row-gap": "normal",
-    "text-transform": "none",
-    "width": "0px"
+    "text-transform": "none"
   },
   ".arcs-section": {
     "align-items": "normal",
@@ -116,7 +112,6 @@
     "font-weight": "400",
     "gap": "normal",
     "grid-template-columns": "none",
-    "height": "12px",
     "justify-content": "normal",
     "letter-spacing": "normal",
     "line-height": "normal",
@@ -137,8 +132,7 @@
     "padding-top": "0px",
     "position": "static",
     "row-gap": "normal",
-    "text-transform": "none",
-    "width": "0px"
+    "text-transform": "none"
   },
   ".cards-card": {
     "align-items": "normal",
@@ -445,7 +439,6 @@
     "font-weight": "400",
     "gap": "16px",
     "grid-template-columns": "none",
-    "height": "750.359375px",
     "justify-content": "normal",
     "letter-spacing": "normal",
     "line-height": "normal",
@@ -466,8 +459,7 @@
     "padding-top": "6px",
     "position": "static",
     "row-gap": "16px",
-    "text-transform": "none",
-    "width": "16px"
+    "text-transform": "none"
   },
   ".layouts-section": {
     "align-items": "normal",
@@ -492,7 +484,6 @@
     "font-weight": "400",
     "gap": "normal",
     "grid-template-columns": "none",
-    "height": "12px",
     "justify-content": "normal",
     "letter-spacing": "normal",
     "line-height": "normal",
@@ -513,8 +504,7 @@
     "padding-top": "0px",
     "position": "static",
     "row-gap": "normal",
-    "text-transform": "none",
-    "width": "0px"
+    "text-transform": "none"
   },
   "[data-testid=\"cards-toolbar\"]": {
     "align-items": "center",

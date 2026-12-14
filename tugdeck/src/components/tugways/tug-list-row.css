@@ -50,6 +50,11 @@
  * token a feature assigns is an override (tuglaws/library-use.md).
  * @knob --tugx-list-row-padding-block — the rows' density, block axis
  * @knob --tugx-list-row-padding-inline — the rows' density, inline axis
+ * @knob --tugx-list-row-padding-inline-end — the rows' trailing padding, for a host whose trailing accessories carry their own standoff (the inline padding when unset)
+ * @knob --tugx-list-row-indicator-gutter — the standing leading gutter; zero for a list whose rows line up with a header's edge
+ * @knob --tugx-list-row-leading-width — a fixed width for the leading cell, so different glyphs centre on one column (the glyph's own width when unset)
+ * @knob --tugx-list-row-trailing-gap — the air between trailing accessories
+ * @knob --tugx-list-row-glyph-margin-inline — the selection glyph column's inline margins (reclaims the gutter and adds a step before the text when unset)
  * @knob --tugx-list-row-glyph-column — the leading glyph column, for a host whose options are the control
  * @knob --tugx-list-row-glyph-size — the radio and checkbox glyph's size
  * @knob --tugx-list-row-radio-dot-size — the radio's center dot
@@ -255,6 +260,10 @@ body {
   padding-inline-start: calc(
     var(--tugx-list-row-padding-inline) + var(--tugx-list-row-indicator-gutter)
   );
+  padding-inline-end: var(
+    --tugx-list-row-padding-inline-end,
+    var(--tugx-list-row-padding-inline)
+  );
   /* Color + background are set per-variant so each variant declares a
      complete foreground-on-surface context. State transitions are
      color-only per [L15]. */
@@ -281,6 +290,14 @@ body {
     var(--tug-button-2xs-height) + 2 * var(--tugx-list-row-padding-block)
   );
 }
+/* An `sm` field is the height of an `sm` button, which is the one geometry
+   token that states it; a row that swaps its name for a rename field holds
+   this floor so it does not grow the moment the field opens. */
+.tug-list-row[data-min-height="field"] {
+  --tugx-list-row-min-height: calc(
+    var(--tug-button-sm-height) + 2 * var(--tugx-list-row-padding-block)
+  );
+}
 
 /* ---- Hover surface (`hover`) ----
    `raised` is for a row whose whole body is a click target: the hover is an
@@ -296,6 +313,11 @@ body {
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
+  /* Centred in a fixed width when a host sets one, so a close box and a phase
+     dot in neighbouring rows stand on one column. At the glyph's own width the
+     centring has nothing to move. */
+  inline-size: var(--tugx-list-row-leading-width, auto);
+  justify-content: center;
 }
 
 /* Leading single-select checkmark column. Fixed width, reserved on
@@ -317,8 +339,10 @@ body {
   height: var(--tug-line-height-md);
   /* Sit a little nearer the left margin (reclaim the leading focus gutter the
      check occupies) and hold extra breathing room before the text. */
-  margin-inline-start: calc(-1 * var(--tugx-list-row-indicator-gutter));
-  margin-inline-end: var(--tug-space-2xs);
+  margin-inline: var(
+    --tugx-list-row-glyph-margin-inline,
+    calc(-1 * var(--tugx-list-row-indicator-gutter)) var(--tug-space-2xs)
+  );
 }
 
 .tug-list-row-check svg {
@@ -433,6 +457,13 @@ body {
   gap: var(--tugx-list-row-content-gap);
 }
 
+/* ---- Nesting (`indent`) ----
+   The content column's step in from the leading cells, written by the prop as
+   `--tugx-list-row-indent` on the row. */
+.tug-list-row[data-indent] .tug-list-row-content {
+  padding-inline-start: var(--tugx-list-row-indent);
+}
+
 .tug-list-row-trailing {
   flex: 0 0 auto;
   display: inline-flex;
@@ -450,6 +481,16 @@ body {
    selector outranks `.tug-label`'s own color rule. */
 .tug-list-row .tug-list-row-title {
   color: inherit;
+}
+
+/* A title at a quiet volume (`titleVolume="calm"` or `"whisper"`) keeps the
+   volume's muted ink, which the inherit above would otherwise take back: a
+   folded band or a Show more row reads quieter than the items around it.
+   Only the two quiet volumes: a title in a heading voice (`eyebrow`,
+   `proposal`) is a label over rows, and its host states that ink itself. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.tug-list-row .tug-list-row-title:is(.tug-label-volume-calm, .tug-label-volume-whisper) {
+  color: var(--tug7-element-global-text-normal-muted-rest);
 }
 
 /* The subtitle is a `TugLabel size="sm" emphasis="calm"` whatever the
@@ -492,6 +533,16 @@ body {
   --tugx-list-row-padding-inline: var(--tugx-list-row-padding-inline-compact);
 }
 
+/* ---- Inset: none ----
+   The row stands on its host's own edge: no inline padding and no indicator
+   gutter. After the density rule, which sets the inline padding on the row
+   itself, so this wins at any density. */
+.tug-list-row[data-inset="none"] {
+  --tugx-list-row-padding-inline: 0px;
+  --tugx-list-row-padding-inline-end: 0px;
+  --tugx-list-row-indicator-gutter: 0px;
+}
+
 /* ---- Variant: flush ----
    Edge-to-edge, transparent rest, no rounding. Text color is
    inherited from the host surface — a `flush` row paints no
@@ -499,7 +550,7 @@ body {
    responsibility (a `TugListView` with `rowVariant="flush"` draws
    them); a `flush` row cannot know whether it is the last row, so it
    paints no divider itself. */
-.tug-list-row[data-variant="flush"] {
+.tug-list-row:is([data-variant="flush"], [data-variant="heading"]) {
   background-color: transparent;
   border-radius: 0;
 }
@@ -509,7 +560,7 @@ body {
    (the graze is a transient surface tint, not a foreground, so it adds no pairing
    of its own — same as the transparent rest). [L16] */
 /* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.tug-list-row[data-variant="flush"]:hover:not([data-disabled="true"]) {
+.tug-list-row:is([data-variant="flush"], [data-variant="heading"]):hover:not([data-disabled="true"]) {
   background-color: var(--tugx-list-row-flush-hover-bg);
 }
 
@@ -519,6 +570,26 @@ body {
    the hover wash (mouse) are orthogonal channels and may coexist on one row; a
    keyboard-selected row is plain selection fill plus the bar, identical in fill
    to a mouse-selected row. */
+
+/* ---- Variant: heading ----
+   A flush row that heads the rows under it — a project band over its
+   sessions. It takes every flush rule (the graze, the selection fill), and
+   adds three of its own: a height floor a step under a two-line row's
+   3.5rem, so it reads as a heading over them rather than one of them; the
+   surface fill, so it holds its place as a band; and leading and trailing
+   cells the height of the title line, so a chevron and the facts sit on the
+   name line of a two-line band rather than centring across both lines. The
+   floor is a deliberate second value, not the two-line floor drifted. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.tug-list-row[data-variant="heading"] {
+  --tugx-list-row-min-height: 3.25rem;
+  background-color: var(--tug7-surface-global-primary-normal-default-rest);
+}
+
+.tug-list-row[data-variant="heading"] :is(.tug-list-row-leading, .tug-list-row-trailing) {
+  /* The title line's box: its font size at the label's line height. */
+  min-height: calc(var(--tug-font-size-md) * 1.4);
+}
 
 /* ---- Variant: pill ----
    A discrete bordered, rounded row. Lineage is TugDialogButton's
@@ -587,7 +658,7 @@ body {
    keyword and the deck renders LTR only. Both knobs default to nothing, so a
    theme declaring neither paints neither. Appearance only ([L06]). */
 /* @tug-renders-on: --tugx-list-row-ground */
-.tug-list-row[data-variant="flush"][data-selected="true"]:not([data-selection-surface="control"]) {
+.tug-list-row:is([data-variant="flush"], [data-variant="heading"])[data-selected="true"]:not([data-selection-surface="control"]) {
   background-image:
     linear-gradient(
       to right,
@@ -680,7 +751,7 @@ body {
    it simply swaps the border color. The three-attribute selectors
    outrank the plain selected rules. */
 /* @tug-renders-on: --tugx-list-row-selected-bg */
-.tug-list-row[data-variant="flush"][data-selected="true"][data-selected-accent="true"] {
+.tug-list-row:is([data-variant="flush"], [data-variant="heading"])[data-selected="true"][data-selected-accent="true"] {
   box-shadow: inset 0 0 0 var(--tugx-list-row-accent-border-width)
     var(--tugx-list-row-selected-accent-border);
 }
@@ -749,6 +820,12 @@ body {
    the keyboard movement cursor (`data-key-cursor` on the enclosing
    list-view cell wrapper) — so the keyboard sees the affordance an
    ArrowRight descend will reach. */
+/* Held: while a menu or popover the accessory opened is up, the pointer
+   is on that portaled surface and off the row, so no engagement state
+   holds. The accessory stays shown while it is open, read from the
+   trigger's own `aria-expanded` (Radix wires it on every popover and menu
+   trigger) or, for a surface anchored from outside, from the row's
+   `trailingOpen` prop as `data-open` ([L06]). */
 .tug-list-row-trailing[data-reveal="engaged"] {
   opacity: 0;
   transition: opacity 100ms ease;
@@ -757,7 +834,8 @@ body {
 .tug-list-row:hover .tug-list-row-trailing[data-reveal="engaged"],
 .tug-list-row:focus-within .tug-list-row-trailing[data-reveal="engaged"],
 .tug-list-row[data-selected="true"] .tug-list-row-trailing[data-reveal="engaged"],
-.tug-list-view-cell[data-key-cursor] .tug-list-row .tug-list-row-trailing[data-reveal="engaged"] {
+.tug-list-view-cell[data-key-cursor] .tug-list-row .tug-list-row-trailing[data-reveal="engaged"],
+.tug-list-row-trailing[data-reveal="engaged"]:is([data-open="true"], :has([aria-haspopup][aria-expanded="true"])) {
   opacity: 1;
 }
 
@@ -778,7 +856,8 @@ body {
 .tug-list-row:hover .tug-list-row-trailing[data-reveal="claim"],
 .tug-list-row:focus-within .tug-list-row-trailing[data-reveal="claim"],
 .tug-list-row[data-selected="true"] .tug-list-row-trailing[data-reveal="claim"],
-.tug-list-view-cell[data-key-cursor] .tug-list-row .tug-list-row-trailing[data-reveal="claim"] {
+.tug-list-view-cell[data-key-cursor] .tug-list-row .tug-list-row-trailing[data-reveal="claim"],
+.tug-list-row-trailing[data-reveal="claim"]:is([data-open="true"], :has([aria-haspopup][aria-expanded="true"])) {
   opacity: 1;
   inline-size: auto;
   overflow: visible;

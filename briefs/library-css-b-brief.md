@@ -51,11 +51,17 @@ Paths are under `tugdeck/src/components/`. From `bun run census:reach` and `bun 
 
 **[B04] The row title takes a volume.** `TugListRow` takes `titleVolume`, from the label's volume scale (`TugLabelVolume`), so a muted folded band, a muted Show more row and a strong New session row are each one prop. The part-first rule of stage 5 gives the name.
 
+*Settled in the arc:* the scale's `strong` is bold, where the picker's rule set semibold, so the New session title steps from 600 to 700. That one weight is the cost of the prop; adding a semibold volume to the label for one row was the alternative and was not taken. The folded band's name, which is `children` rather than `title`, becomes the row's `TugListRowTitle` with the label's own `volume`, so it reads muted by the same rule.
+
 **[B05] The heading band is `variant="heading"` on `TugListRow`.** Its height floor, surface and cell sizing are the variant's rules. Stage 4 made `variant` the treatment of a component's frame, which a heading row is.
 
 **[B06] The New row's title column is the row's reserved leading column.** The row already reserves the glyph column (`TugListRowGlyphState` is `shown | reserved | none`); the New row reserves it instead of computing a nudge.
 
+*Settled in the arc:* the row reserved that column only beside a selection glyph, which a selected New row would then draw. So `selectedGlyph` gains `blank`, the column reserved and never drawn, and both New rows (the grouped picker's and the flat list's) take it. The title now starts on the mark column rather than the nudge's 0.2rem plus `space-xs` past the padding: that is the alignment the decision asks for, and it moves the New titles right by the column's width.
+
 **[B07] Spacing a host may set becomes declared knobs, and the rest becomes props.** Each token of [F02] is ruled one or the other: a value a host tunes for its own density (row padding, trailing gap, gutter, name gap, leading inset, popup row height) is declared an `@knob`; a value that encodes a treatment (zeroed gutter and padding on a flush list, nested-row indent, header striping) is a prop or a variant of the list. The jots list's hidden key cursor while an editor has focus is a list rule, since every list whose row holds an editor wants it.
+
+*Settled in the arc:* the knobs are the row's trailing padding (`--tugx-list-row-padding-inline-end`), its indicator gutter, its leading cell width, its trailing gap and its selection glyph's margins, the session row's name gap and the popup list's row height. The treatments are `TugListRow`'s `indent` (a length, forwarded by `TugSessionRow`), its `inset="none"` (no inline padding and no gutter at any density, for the arc join's path rows), and a `minHeight="field"` floor for the Cards workspace header, which held its rename field's height on its content column. Header striping became two stripe parities a striped list's delegate answers, `heading` and `section-heading`, ruled bands whose washes, rule and ground are the list's knobs. Cards sets a knob on the zeroed gutter rather than taking `inset="none"`, because its rows keep their inline padding.
 
 **[B08] The list view's end scroll padding is its own prop.** `inset="none"` keeps it on purpose, so the two path and search lists say they want none with a prop of its own rather than a token set from outside.
 
@@ -63,7 +69,13 @@ Paths are under `tugdeck/src/components/`. From `bun run census:reach` and `bun 
 
 **[B10] The badge's untinted look is an existing emphasis or a new one.** The arc confirms whether a badge emphasis already draws an untinted provenance mark; if not, the badge gains it, and the rule goes.
 
+*Settled in the arc:* one exists. `emphasis="outlined" role="inherit"` draws a transparent badge in the row's own ink, and the `terminal` mark takes it. The picker's rule inherited the border at full ink; the emphasis draws it at 30%, which is the quiet mark the rule's comment asked for.
+
 **[B11] Nothing a user sees moves.** Baseline [B10]. Each new prop lands with its gallery case, and the picker's, the Cards card's and the sheets' app-tests are the verdict.
+
+*Settled in the arc:* two app-tests are red at the arc's base, proven by a probe with the whole arc reversed: `at0801` reads the Arcs card's empty `.arcs-section` at 0px where its recording has 12px, and `at0756`'s join blocker draws no Resolve button. Neither is this arc's doing, and the arc fixes both in its verdict step rather than carrying them.
+
+*The causes, as found:* `at0756`'s red was a product defect. `TugInlineDialog` renamed its header cluster from `actions` to `trailing`, and the join blocker passed `actions` through an object spread, which the type checker does not hold to the dialog's props, so the Resolve button vanished from every base-dirt blocker. The blocker now passes `trailing` as a named prop, so a later rename is a type error. `at0801`'s red was its own: it read each rail card as soon as the card's body existed, and for half a second after it mounts a card stands 0px wide, so the recording held the Arcs and Layout cards' sizes at a frame nobody sees and every run raced the pane's arrival. The test now waits for each card to stand in its pane, and reads the Arcs and Layout shells without their box size, which follows the rail's width as the deck settles; every other property it recorded is still read.
 
 ---
 

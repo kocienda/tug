@@ -23,17 +23,14 @@
    row keeps its own standard inline padding. The list is a channel inside a
    mixer, not a column hung off the sheet header — there is no header
    description edge to reach for, so the rows are simply rows. */
-.sheet-option-list .tug-list-row {
+.sheet-option-list {
   /* A shade tighter than a standalone list's rows. Every option shows at once
      here — the list's height IS its content — so the rows' vertical padding is
      the sheet's height, and buying that height back is what keeps the sheet
      off a scrollbar. The row's own density knob, not a restyle ([L20]). */
   --tugx-list-row-padding-block: 6px;
-}
-
-.sheet-option-list .tug-list-row-check {
-  width: var(--tugx-list-row-checkmark-size);
-  margin-inline: 0;
-  justify-content: center;
-  box-sizing: border-box;
+  /* The glyph column is exactly a check mark wide, with no margin on either
+     side of it, through the row's glyph knobs. */
+  --tugx-list-row-glyph-column: var(--tugx-list-row-checkmark-size);
+  --tugx-list-row-glyph-margin-inline: 0;
 }

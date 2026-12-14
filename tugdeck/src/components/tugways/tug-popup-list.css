@@ -34,6 +34,11 @@
  * | --tug7-element-global-text-normal-danger-rest     | --tug7-surface-global-primary-normal-overlay-rest  | control | .tug-popup-list-tone-dot[data-tone="danger"] (background)  |
  */
 
+/* Knobs — the tokens this component offers a host to set; any other library
+ * token a feature assigns is an override (tuglaws/library-use.md).
+ * @knob --tugx-popup-list-row-h — the item rows' height, a host's density (set on the frame, which each variant retunes)
+ */
+
 /* ============================================================================
    Frame
    ========================================================================= */
@@ -466,6 +471,20 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* ---- Item state (`state`) ----
+   An item's standing among its neighbours, as `data-item-state` ([L06]).
+   `struck` — spent but legible: the primary line is crossed out and faded, so
+   "done" reads beyond the indicator's own colour. `dimmed` — the text block
+   quieted a step. The indicator is never faded: its state is its own. */
+.tug-popup-list-item[data-item-state="struck"] .tug-popup-list-item-primary {
+  text-decoration: line-through;
+  opacity: 0.7;
+}
+
+.tug-popup-list-item[data-item-state="dimmed"] .tug-popup-list-item-body {
+  opacity: 0.72;
 }
 
 /* @tug-renders-on var(--tug7-surface-global-primary-normal-overlay-rest) */

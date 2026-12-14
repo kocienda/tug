@@ -648,6 +648,7 @@ export const PathListBlock: React.FC<PathListBlockProps> = ({
         dataSource={dataSource}
         cellRenderers={CELL_RENDERERS}
         inset="none"
+        scrollPaddingEnd="none"
         className="tugx-paths-list"
         componentStatePreservationKey={blockListScrollKey(componentStatePreservationKey)}
         inline

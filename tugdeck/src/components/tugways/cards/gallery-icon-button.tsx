@@ -11,6 +11,9 @@
  *  3. A private press: a row's star moves only this page's state, so it
  *     takes `onClick` (tuglaws/component-authoring.md, "commands travel the
  *     chain, private presses need not").
+ *  4. An open popover: a button stays drawn pressed while the popover it
+ *     opened is up, read from its `TugPopoverTrigger`, or said with
+ *     `popoverOpen` when the popover is anchored to it from outside.
  *
  * @shows tug-icon-button
  *
@@ -23,6 +26,11 @@ import { Trash2, Pencil, Info, Star, X, Plus } from "lucide-react";
 import { TugIconButton } from "@/components/tugways/tug-icon-button";
 import { TugInput } from "@/components/tugways/tug-input";
 import { TugLabel } from "@/components/tugways/tug-label";
+import {
+  TugPopover,
+  TugPopoverContent,
+  TugPopoverTrigger,
+} from "@/components/tugways/tug-popover";
 import { TugSeparator } from "@/components/tugways/tug-separator";
 import { useResponderForm } from "@/components/tugways/use-responder-form";
 import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
@@ -148,6 +156,31 @@ export function GalleryIconButton() {
             <TugLabel size="2xs" volume="calm">disabled</TugLabel>
             <TugIconButton size="sm" icon={<Pencil />} aria-label="Edit" disabled />
             <TugIconButton size="sm" icon={<Trash2 />} aria-label="Remove" role="danger" disabled />
+          </div>
+        </div>
+
+        <TugSeparator />
+
+        {/* ---- Open popover ---- */}
+        <div className="cg-section" style={sectionStyle}>
+          <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">An Open Popover</TugLabel>
+          <TugLabel size="xs" volume="calm">
+            A button whose popover is up stays drawn pressed until the popover closes. Inside a
+            popover trigger it reads that itself; the second is anchored from outside and says so
+            with popoverOpen.
+          </TugLabel>
+          <div style={swatchRowStyle}>
+            <TugPopover>
+              <TugPopoverTrigger>
+                <TugIconButton size="sm" icon={<Trash2 />} aria-label="Remove" role="danger" />
+              </TugPopoverTrigger>
+              <TugPopoverContent>
+                <div style={{ padding: "0.75rem" }}>
+                  <TugLabel size="sm">Move this item to the Trash?</TugLabel>
+                </div>
+              </TugPopoverContent>
+            </TugPopover>
+            <TugIconButton size="sm" icon={<Trash2 />} aria-label="Remove, popover open" role="danger" popoverOpen />
           </div>
         </div>
       </div>

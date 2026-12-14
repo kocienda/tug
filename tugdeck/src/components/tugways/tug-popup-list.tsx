@@ -34,7 +34,7 @@
  */
 
 import "./tug-popup-list.css";
-import type { TugTone } from "./tug-vocabulary";
+import type { TugRowState, TugTone } from "./tug-vocabulary";
 
 import React, { useEffect, useLayoutEffect, useRef } from "react";
 import { TugLabel } from "./tug-label";
@@ -411,6 +411,14 @@ export interface TugPopupListItemProps
   trailing?: React.ReactNode;
   /** The item's text — one line, or a {@link TugPopupListItemText}. */
   children: React.ReactNode;
+  /**
+   * The item's standing among its neighbours. `struck` crosses out and fades
+   * its primary line (a finished step or task, still legible); `dimmed`
+   * quiets its text a step. Omitted ⇒ full strength. The indicator keeps its
+   * own strength either way: its state is its own prop.
+   * @selector [data-item-state="struck"] | [data-item-state="dimmed"]
+   */
+  state?: TugRowState;
 }
 
 /**
@@ -423,7 +431,7 @@ export const TugPopupListItem = React.forwardRef<
   HTMLDivElement,
   TugPopupListItemProps
 >(function TugPopupListItem(
-  { indicator, trailing, className, children, ...rest },
+  { indicator, trailing, state, className, children, ...rest },
   ref,
 ) {
   return (
@@ -432,6 +440,7 @@ export const TugPopupListItem = React.forwardRef<
       data-slot="tug-popup-list-item"
       className={cn("tug-popup-list-item", className)}
       {...rest}
+      data-item-state={state}
     >
       <span className="tug-popup-list-item-leading">{indicator ?? null}</span>
       <div className="tug-popup-list-item-body">{children}</div>

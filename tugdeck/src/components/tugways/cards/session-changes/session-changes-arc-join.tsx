@@ -301,26 +301,26 @@ function BlockerDialog({
       icon={<TriangleAlert />}
       iconTone="caution"
       title={blocker.title}
-      {...(remedy !== undefined
-        ? {
-            actions: (
-              /* The remedy is never IN the button: the sheet carries it, so
-                 the act is weighed before it is pressed, and the control is
-                 always the same word — and always live ([L31]). */
-              <TugPushButton
-                size="xs"
-                emphasis="primary"
-                role="action"
-                disabled={resolve.phase === "resolving"}
-                activity={resolve.phase === "resolving" ? "loading" : undefined}
-                onClick={() => actions.resolveBase(entry)}
-                data-slot="session-changes-arc-join-resolve-base"
-              >
-                Resolve
-              </TugPushButton>
-            ),
-          }
-        : {})}
+      // A named prop, never a spread: a spread carries a key the dialog no
+      // longer has past the type checker, and the act then silently vanishes.
+      trailing={
+        remedy !== undefined ? (
+          /* The remedy is never IN the button: the sheet carries it, so
+             the act is weighed before it is pressed, and the control is
+             always the same word — and always live ([L31]). */
+          <TugPushButton
+            size="xs"
+            emphasis="primary"
+            role="action"
+            disabled={resolve.phase === "resolving"}
+            activity={resolve.phase === "resolving" ? "loading" : undefined}
+            onClick={() => actions.resolveBase(entry)}
+            data-slot="session-changes-arc-join-resolve-base"
+          >
+            Resolve
+          </TugPushButton>
+        ) : undefined
+      }
     >
       {/* The files themselves, above the sentence that counts them ([P10]).
           The sentence can say "these 3 files" only because they are named
@@ -333,7 +333,7 @@ function BlockerDialog({
           data-slot="session-changes-arc-join-paths"
         >
           {paths.map((path) => (
-            <ArcFoldRow key={path}>
+            <ArcFoldRow key={path} inset="none">
               <span className="arc-fold-path">{path}</span>
             </ArcFoldRow>
           ))}
@@ -521,6 +521,7 @@ export function SessionChangesArcJoin({
                   ([path, holder]) => (
                     <ArcFoldRow
                       key={path}
+                      inset="none"
                       wrapperProps={{
                         "data-slot": "session-changes-arc-join-resolve-holder",
                       }}

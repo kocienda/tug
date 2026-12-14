@@ -58,13 +58,3 @@
   color: var(--tug7-element-global-text-normal-muted-rest);
   font-variant-numeric: tabular-nums;
 }
-
-/* A finished row is struck through, so the "done" reading is reinforced
-   beyond the success-colored dot. Presentation-only cue on the item's primary
-   slot; the indicator's own appearance is owned by the component via its
-   `state` prop. `withdrawn` is not struck: it is a step nobody walked, not a
-   step that finished. */
-.arc-step-list-item[data-status="done"] .tug-popup-list-item-primary {
-  text-decoration: line-through;
-  opacity: 0.7;
-}

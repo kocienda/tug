@@ -6,11 +6,16 @@
  *
  *   1. Variants — `flush` vs `pill`, title-only rows side by side.
  *   2. Title + subtitle — the two-line content column.
+ *   2c. Title volume and the heading band — `titleVolume`, `variant="heading"`
+ *      and the blank mark column, the three a grouped picker is built from.
  *   3. Leading + trailing accessories — an icon on the leading edge,
  *      a badge / chevron on the trailing edge.
  *   4. Trailing reveal — `trailingReveal="engaged"`: the accessory stays
  *      hidden until the row is engaged (hovered, focused-within,
  *      selected, or under the keyboard cursor).
+ *   4c. Trailing reveal held open — the accessory stays shown while a
+ *      popover it opened is up, read from its trigger, or said with
+ *      `trailingOpen` when the popover is anchored from outside.
  *   5. States — rest / selected / disabled.
  *   6. Selection is consumer-owned — `TugListRow` is presentational
  *      and takes no `onClick`; the demo's own wrapper owns the click
@@ -30,12 +35,18 @@ import { ChevronRight, Folder, GitBranch, Trash2 } from "lucide-react";
 import { TugBadge } from "@/components/tugways/tug-badge";
 import { TugIconButton } from "@/components/tugways/tug-icon-button";
 import { TugLabel } from "@/components/tugways/tug-label";
-import { TugListRow } from "@/components/tugways/tug-list-row";
+import { TugListRow, TugListRowTitle } from "@/components/tugways/tug-list-row";
+import {
+  TugPopover,
+  TugPopoverContent,
+  TugPopoverTrigger,
+} from "@/components/tugways/tug-popover";
 import {
   TugListView,
   type TugListViewCellProps,
   type TugListViewCellRenderer,
   type TugListViewDataSource,
+  type TugListViewDelegate,
   type TugListViewRowSeparator,
 } from "@/components/tugways/tug-list-view";
 import { TugSeparator } from "@/components/tugways/tug-separator";
@@ -188,6 +199,100 @@ function SeparatorDemoList({
 }
 
 // ---------------------------------------------------------------------------
+// Outline demo — a striped `TugListView` whose two heading levels take the
+// list's heading bands (the delegate's `heading` / `section-heading` parity)
+// and whose rows step in with `indent`. The section heading holds the `field`
+// height floor a header with a rename field needs.
+// ---------------------------------------------------------------------------
+
+interface OutlineDemoRow {
+  kind: "section" | "heading" | "row";
+  title: string;
+  /** How many levels in from the heading the row stands. */
+  depth?: number;
+}
+
+const OUTLINE_ROWS: ReadonlyArray<OutlineDemoRow> = [
+  { kind: "section", title: "Workspace one" },
+  { kind: "heading", title: "SESSIONS" },
+  { kind: "row", title: "Repair the capture pipeline", depth: 1 },
+  { kind: "row", title: "Add retry logic", depth: 1 },
+  { kind: "heading", title: "FILES" },
+  { kind: "row", title: "tug-list-row.tsx", depth: 1 },
+  { kind: "row", title: "tug-list-row.css", depth: 2 },
+  { kind: "section", title: "Workspace two" },
+];
+
+/** Minimal read-only data source over `OUTLINE_ROWS`. */
+class OutlineDemoDataSource implements TugListViewDataSource {
+  numberOfItems(): number {
+    return OUTLINE_ROWS.length;
+  }
+  idForIndex(index: number): string {
+    return `outline-${index}`;
+  }
+  kindForIndex(): string {
+    return "row";
+  }
+  rowAt(index: number): OutlineDemoRow {
+    return OUTLINE_ROWS[index];
+  }
+  subscribe(): () => void {
+    return () => {};
+  }
+  getVersion(): unknown {
+    return 0;
+  }
+}
+
+const outlineDataSource = new OutlineDemoDataSource();
+
+/** The step one level spends — a gallery value, as a host states its own. */
+const OUTLINE_LEVEL_STEP = "12px";
+
+const OutlineDemoCell: TugListViewCellRenderer<OutlineDemoDataSource> =
+  function OutlineDemoCell({
+    index,
+    dataSource,
+  }: TugListViewCellProps<OutlineDemoDataSource>): React.ReactElement {
+    const row = dataSource.rowAt(index);
+    if (row.kind === "section") {
+      return <TugListRow minHeight="field" title={row.title} />;
+    }
+    if (row.kind === "heading") {
+      return <TugListRow title={row.title} titleVolume="eyebrow" />;
+    }
+    return (
+      <TugListRow
+        title={row.title}
+        indent={`calc(${row.depth ?? 0} * ${OUTLINE_LEVEL_STEP})`}
+      />
+    );
+  };
+
+const OUTLINE_CELL_RENDERERS: Record<
+  string,
+  TugListViewCellRenderer<OutlineDemoDataSource>
+> = { row: OutlineDemoCell };
+
+const OUTLINE_DELEGATE: TugListViewDelegate = {
+  listViewStripeParityForIndex: (index) => {
+    const kind = OUTLINE_ROWS[index]?.kind;
+    if (kind === "section") return "section-heading";
+    if (kind === "heading") return "heading";
+    return index % 2 === 0 ? "even" : "odd";
+  },
+};
+
+const outlineHostStyle: React.CSSProperties = {
+  width: "100%",
+  maxWidth: "20rem",
+  border: "1px solid var(--tug7-element-global-border-normal-muted-rest)",
+  borderRadius: "var(--tug-radius-md)",
+  overflow: "hidden",
+};
+
+// ---------------------------------------------------------------------------
 // GalleryTugListRow
 // ---------------------------------------------------------------------------
 
@@ -293,6 +398,10 @@ export function GalleryTugListRow(): React.ReactElement {
             title="Unchecked — column reserved, title aligns"
           />
           <TugListRow
+            selectedGlyph="blank"
+            title="Blank — column reserved, never drawn"
+          />
+          <TugListRow
             leading={<GitBranch size={16} aria-hidden="true" />}
             title="Two line with icon"
             description="A muted secondary line below the title"
@@ -301,6 +410,108 @@ export function GalleryTugListRow(): React.ReactElement {
             title="Multiline description"
             description="A longer subtitle that wraps across multiple lines instead of truncating, for rows that carry a real description rather than a one-line caption — useful for skills, agents, and other catalog rows."
             descriptionMaxLines={3}
+          />
+        </div>
+      </div>
+
+      <TugSeparator />
+
+      {/* ---- 2c. Title volume and the heading band ---- */}
+      <div className="cg-section">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">
+          Title volume and the heading band
+        </TugLabel>
+        <div style={captionStyle}>
+          <code>variant="heading"</code> heads the rows under it: a lower
+          height floor, the surface fill, and its leading and trailing cells
+          held on the name line. <code>titleVolume</code> sets how loud a
+          title reads — <code>strong</code> for the one row the eye lands on,{" "}
+          <code>calm</code> for a folded band or a row that shows more.
+        </div>
+        <div style={flushPanelStyle}>
+          <TugListRow
+            variant="heading"
+            align="start"
+            leading={<ChevronRight size={16} aria-hidden="true" />}
+            trailing={<TugLabel size="xs" volume="calm">3 sessions</TugLabel>}
+          >
+            <TugListRowTitle size="md">tugtool</TugListRowTitle>
+            <TugLabel size="xs" volume="calm">~/src/tugtool</TugLabel>
+          </TugListRow>
+          <TugListRow
+            minHeight="two-line"
+            selectedGlyph="blank"
+            titleVolume="strong"
+            title="New session in tugtool"
+          />
+          <TugListRow minHeight="two-line" title="Repair the capture pipeline" />
+          <TugListRow minHeight="two-line" titleVolume="calm" title="Show 2 more" />
+          <TugListRow
+            variant="heading"
+            align="start"
+            leading={<ChevronRight size={16} aria-hidden="true" />}
+          >
+            <TugListRowTitle size="md" volume="calm">eucit</TugListRowTitle>
+            <TugLabel size="xs" volume="calm">~/src/eucit</TugLabel>
+          </TugListRow>
+        </div>
+      </div>
+
+      <TugSeparator />
+
+      {/* ---- 2d. Outline: heading bands, indent, inset and the knobs ---- */}
+      <div className="cg-section">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">
+          Outline: heading bands, indent and inset
+        </TugLabel>
+        <div style={captionStyle}>
+          A striped list whose delegate answers <code>section-heading</code>{" "}
+          and <code>heading</code> for its two header levels draws them as
+          ruled bands. <code>indent</code> steps a nested row's content in;{" "}
+          <code>minHeight="field"</code> holds a header as tall as the rename
+          field it can swap in. <code>inset="none"</code> stands a run of rows
+          on the edge of the title above them.
+        </div>
+        <div style={outlineHostStyle}>
+          <TugListView<OutlineDemoDataSource>
+            dataSource={outlineDataSource}
+            delegate={OUTLINE_DELEGATE}
+            cellRenderers={OUTLINE_CELL_RENDERERS}
+            componentStatePreservationKey="gallery-tug-list-row-outline"
+            rowVariant="flush"
+            rowStriping="subtle"
+            inline
+          />
+        </div>
+        <div style={captionStyle}>Rows standing on the caption's edge:</div>
+        <div style={{ maxWidth: "20rem" }}>
+          <TugListRow inset="none" density="compact" mono title="tugdeck/src/main.tsx" />
+          <TugListRow inset="none" density="compact" mono title="tugdeck/index.html" />
+        </div>
+        <div style={captionStyle}>
+          Knobs a host sets for its own density:{" "}
+          <code>--tugx-list-row-leading-width</code> centres different glyphs
+          on one column, <code>--tugx-list-row-padding-inline-end</code>{" "}
+          narrows the trailing side.
+        </div>
+        <div
+          style={
+            {
+              ...flushPanelStyle,
+              "--tugx-list-row-leading-width": "28px",
+              "--tugx-list-row-padding-inline-end": "4px",
+            } as React.CSSProperties
+          }
+        >
+          <TugListRow
+            leading={<Folder size={16} aria-hidden="true" />}
+            title="A 16px glyph"
+            trailing={<TugBadge size="sm">3</TugBadge>}
+          />
+          <TugListRow
+            leading={<GitBranch size={24} aria-hidden="true" />}
+            title="A 24px glyph, on the same column"
+            trailing={<TugBadge size="sm">12</TugBadge>}
           />
         </div>
       </div>
@@ -371,6 +582,59 @@ export function GalleryTugListRow(): React.ReactElement {
         </div>
         <div style={resultStyle}>
           Last action: <strong>{revealResult}</strong>
+        </div>
+      </div>
+
+      <TugSeparator />
+
+      {/* ---- 4c. Trailing reveal — held open ---- */}
+      <div className="cg-section">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">
+          Trailing reveal — held open
+        </TugLabel>
+        <div style={captionStyle}>
+          While a popover the accessory opened is up, the pointer is on the
+          popover and off the row, yet the accessory stays shown. The first
+          row reads it from the popover's trigger; the second holds it with{" "}
+          <code>trailingOpen</code>, as a row whose popover is anchored from
+          outside does.
+        </div>
+        <div style={pillStackStyle}>
+          <TugListRow
+            variant="pill"
+            title="Open the trash's popover, then move away"
+            trailingReveal="engaged"
+            trailing={
+              <TugPopover>
+                <TugPopoverTrigger>
+                  <TugIconButton size="sm"
+                    icon={<Trash2 size={14} aria-hidden="true" />}
+                    aria-label="Trash this row"
+                    role="danger"
+                  />
+                </TugPopoverTrigger>
+                <TugPopoverContent>
+                  <div style={{ padding: "0.75rem" }}>
+                    <TugLabel size="sm">Move this row to the Trash?</TugLabel>
+                  </div>
+                </TugPopoverContent>
+              </TugPopover>
+            }
+          />
+          <TugListRow
+            variant="pill"
+            title="Held by trailingOpen"
+            trailingReveal="engaged"
+            trailingOpen
+            trailing={
+              <TugIconButton size="sm"
+                icon={<Trash2 size={14} aria-hidden="true" />}
+                aria-label="Trash this row, popover open"
+                role="danger"
+                popoverOpen
+              />
+            }
+          />
         </div>
       </div>
 

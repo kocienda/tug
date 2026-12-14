@@ -338,6 +338,9 @@ export const SpaceHeaderCell: TugListViewCellRenderer<CardsDataSource> = ({
   return (
     <TugListRow
       className="cards-space-header"
+      // Tall enough to hold the rename field, so the header does not grow
+      // the moment a rename opens.
+      minHeight="field"
       data-cards-space-id={row.spaceId}
       data-cards-space-active={row.active ? "true" : "false"}
       data-cards-space-run={row.spaceId}

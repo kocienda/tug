@@ -71,6 +71,7 @@ persistentDefaultRing?: boolean
 neverDefaultButton?: boolean
 stealsFocusOnClick?: boolean
 menuTrigger?: boolean
+popoverOpen?: boolean
 unstyled?: boolean
 ```
 
@@ -1010,6 +1011,7 @@ senderId?: string
 focusGroup?: string
 focusOrder?: number
 focusPolicy?: FocusPolicy
+popoverOpen?: boolean
 className?: string
 "data-slot"?: string
 ```
@@ -1214,8 +1216,12 @@ density?: TugListRowDensity
 leading?: React.ReactNode
 trailing?: React.ReactNode
 trailingReveal?: TugListRowTrailingReveal
+trailingOpen?: boolean
+indent?: string
+inset?: TugListRowInset
 title?: React.ReactNode
 titleSize?: TugLabelSize
+titleVolume?: TugLabelVolume
 titleMaxLines?: number
 description?: React.ReactNode
 descriptionMaxLines?: number
@@ -1313,6 +1319,7 @@ sizing?: TugListViewSizing
 presentation?: TugListViewPresentation
 frame?: TugListViewFrame
 inset?: TugListViewInset
+scrollPaddingEnd?: TugListViewScrollPaddingEnd
 maxHeight?: number | string
 rowDensity?: TugListRowDensity
 rowSeparator?: TugListViewRowSeparator
@@ -1666,6 +1673,7 @@ children: React.ReactNode
 indicator?: React.ReactNode
 trailing?: React.ReactNode
 children: React.ReactNode
+state?: TugRowState
 ```
 
 ### TugPopupListItemTextProps
@@ -2028,6 +2036,8 @@ arcLine?: React.ReactNode
 selected?: boolean
 trailing?: React.ReactNode
 trailingReveal?: TugListRowProps["trailingReveal"]
+trailingOpen?: TugListRowProps["trailingOpen"]
+indent?: TugListRowProps["indent"]
 disabled?: boolean
 state?: TugListRowProps["state"]
 minHeight?: TugListRowProps["minHeight"]

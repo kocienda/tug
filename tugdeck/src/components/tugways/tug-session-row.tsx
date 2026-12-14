@@ -519,6 +519,12 @@ export interface TugSessionRowProps
   /** When the trailing accessory shows. Forwarded whole. */
   trailingReveal?: TugListRowProps["trailingReveal"];
 
+  /** Holds the trailing accessory shown while what it opened is up. Forwarded whole. */
+  trailingOpen?: TugListRowProps["trailingOpen"];
+
+  /** The content column's step in, for a row nested under another. Forwarded whole. */
+  indent?: TugListRowProps["indent"];
+
   /** Disabled appearance and interaction. Forwarded whole. */
   disabled?: boolean;
 
@@ -590,6 +596,8 @@ export const TugSessionRow = React.forwardRef<
     selected,
     trailing,
     trailingReveal,
+    trailingOpen,
+    indent,
     disabled,
     state,
     className,
@@ -643,6 +651,8 @@ export const TugSessionRow = React.forwardRef<
       selected={selected}
       trailing={trailing}
       trailingReveal={trailingReveal}
+      trailingOpen={trailingOpen}
+      indent={indent}
       disabled={disabled}
       state={state}
       {...rest}

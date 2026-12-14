@@ -25,6 +25,7 @@
 /* Knobs — the tokens this component offers a host to set; any other library
  * token a feature assigns is an override (tuglaws/library-use.md).
  * @knob --tugx-session-row-leading-inset — the indicator's inset, set against the host's own furniture
+ * @knob --tugx-session-row-name-gap — the air along the name line, between the indicator, the name and the furniture past it; a host with a larger indicator tunes it
  * @knob --tugx-session-identity-row-pad — the block padding of a row that carries a description
  * @knob --tugx-session-row-end-reserve — under the masthead presentation, the width the name and description lines leave at their end for the host's furniture (a title bar's control cluster, plus its air)
  * @knob --tugx-session-row-trailing-inset — how far the trailing furniture (the slot, the tape) stands off the row's end; a host whose own furniture stands there seats the tape against it

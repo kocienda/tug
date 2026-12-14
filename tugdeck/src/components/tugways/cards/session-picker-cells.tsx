@@ -81,8 +81,7 @@ import type {
   TugListViewCellProps,
   TugListViewCellRenderer,
 } from "@/components/tugways/tug-list-view";
-import { TugListRow } from "@/components/tugways/tug-list-row";
-import { TugLabel } from "@/components/tugways/tug-label";
+import { TugListRow, TugListRowTitle } from "@/components/tugways/tug-list-row";
 import { TugPath } from "@/components/tugways/tug-path";
 import { SessionIdentityRow } from "@/components/tugways/cards/session-identity-row";
 import { TUG_SESSION_ROW_STACK_DOT_SIZE } from "@/components/tugways/tug-session-row";
@@ -141,9 +140,10 @@ interface PickerCellContextValue {
   /**
    * Session id whose trash-confirmation popover is currently open
    * (driven by the form's `pendingTrashSessionId` state). The
-   * matching row marks itself with `data-pending-trash="true"` so
-   * its trash icon stays visible AND highlighted while the popover
-   * is up — Mac-menu-open style. `null` when no trash is pending.
+   * matching row holds its trailing cell shown (`trailingOpen`) and its
+   * trash button pressed (`popoverOpen`) while the popover is up, since
+   * the popover is anchored from outside rather than by a trigger the
+   * row and the button could read. `null` when no trash is pending.
    */
   readonly pendingTrashSessionId: string | null;
   /**
@@ -181,6 +181,9 @@ export const SessionNewCell: TugListViewCellRenderer<SessionsDataSource> =
       <TugListRow
         title="New session"
         minHeight="two-line"
+        // No status dot of its own: it reserves the mark column so its
+        // title starts on a column of the row's own.
+        selectedGlyph="blank"
         selected={isSelected}
         data-testid="session-card-picker-session-new"
       />
@@ -234,10 +237,10 @@ function SessionResumeRow({
   // untrashable until that process exits (the supervisor hard-refuses
   // both); the row renders disabled with an "in use" badge.
   const isTerminalLive = row.terminal_live !== null;
-  // While a trash-confirmation popover is pending FOR THIS ROW, the
-  // row marks itself so CSS can keep the trash icon visible AND
-  // highlighted (Mac-menu-open style) — `isPendingTrash`, derived by the
-  // caller from its context, never per-cell state.
+  // While a trash-confirmation popover is pending FOR THIS ROW, the row
+  // holds the trash shown and the button draws itself pressed —
+  // `isPendingTrash`, derived by the caller from its context, never
+  // per-cell state.
 
   // The title leads with the user's own name when there is one, then the
   // callsign — the same grammar every other surface in the app shows for this
@@ -292,7 +295,9 @@ function SessionResumeRow({
       failed
     </TugBadge>
   ) : row.origin === "external" ? (
-    <TugBadge size="sm" emphasis="tinted" role="data">
+    // A quiet provenance mark in the row's own ink, not a saturated chip
+    // competing with the trash beside it.
+    <TugBadge size="sm" emphasis="outlined" role="inherit">
       terminal
     </TugBadge>
   ) : null;
@@ -307,6 +312,7 @@ function SessionResumeRow({
       focusOrder={0}
       action={TUG_ACTIONS.REQUEST_TRASH_SESSION}
       value={{ sessionId: row.session_id }}
+      popoverOpen={isPendingTrash}
     />
   ) : null;
   const trailing =
@@ -376,12 +382,12 @@ function SessionResumeRow({
       disabled={isLive || isTerminalLive}
       trailing={trailing}
       trailingReveal={badge !== null ? "always" : "engaged"}
+      trailingOpen={isPendingTrash}
       data-testid="session-card-picker-session-resume"
       data-state={row.state}
       data-origin={row.origin}
       data-terminal-live={isTerminalLive ? "true" : undefined}
       data-session-id={row.session_id}
-      data-pending-trash={isPendingTrash ? "true" : undefined}
     />
   );
 }
@@ -499,11 +505,12 @@ export const PickerGroupCell: TugListViewCellRenderer<PickerRowsDataSource> = (
   return (
     <TugListRow
       className="session-card-picker-group"
+      // A heading over its sessions: the band's own height floor, the surface
+      // fill, and the chevron and facts held on the name line.
+      variant="heading"
       // The band's first line is one row of facts and the path hangs beneath
       // it, so the name line holds the top rather than centring across both.
       align="start"
-      // Its height floor is the band's own, 3.25rem, a step under the session
-      // rows' two-line floor, set in `session-card.css`.
       selected={ctx.selectedRowId === `group:${group.projectDir}`}
       data-testid="session-card-picker-group"
       data-project-dir={group.projectDir}
@@ -560,9 +567,15 @@ export const PickerGroupCell: TugListViewCellRenderer<PickerRowsDataSource> = (
       }
       trailingReveal="always"
     >
-      <TugLabel className="session-card-picker-group-name" size="md" maxLines={1}>
+      {/* A folded band reads a touch quieter than an open one, so the open
+          group reads as the subject and the folded ones as the margin. */}
+      <TugListRowTitle
+        className="session-card-picker-group-name"
+        size="md"
+        volume={expanded ? "normal" : "calm"}
+      >
         {group.name}
-      </TugLabel>
+      </TugListRowTitle>
       <TugPath className="session-card-picker-group-path" path={group.projectDir} />
     </TugListRow>
   );
@@ -579,6 +592,12 @@ export const PickerNewCell: TugListViewCellRenderer<PickerRowsDataSource> = (
     <TugListRow
       className="session-card-picker-new"
       minHeight="two-line"
+      // No status dot of its own, so it reserves the mark column and its
+      // title starts on a column of the row's own rather than a computed
+      // nudge; it names its project, so it reads at title strength — the one
+      // row in a group the eye lands on to start something.
+      selectedGlyph="blank"
+      titleVolume="strong"
       title={`New session in ${r.group.name}`}
       selected={ctx.selectedRowId === `new:${r.group.projectDir}`}
       data-testid="session-card-picker-session-new"
@@ -620,6 +639,8 @@ export const PickerMoreCell: TugListViewCellRenderer<PickerRowsDataSource> = (
     <TugListRow
       className="session-card-picker-more"
       minHeight="two-line"
+      // Quiet: a way to see more of the list, not one of its sessions.
+      titleVolume="calm"
       title={showMoreLabel(r.shown, r.total)}
       selected={ctx.selectedRowId === `more:${dir}`}
       data-testid="session-card-picker-more"
