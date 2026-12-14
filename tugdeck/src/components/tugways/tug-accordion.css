@@ -156,6 +156,11 @@ body {
 .tug-accordion-header {
   display: flex;
   align-items: center;
+  /* Anchor for the keyboard movement-cursor's leading-edge bar: the bar marks
+     the row, not the trigger, which in a compact or trailing-fill header has
+     shrunk to its chevron and would put the bar against it. A sticky header is
+     positioned already. */
+  position: relative;
   margin: 0;
 }
 
@@ -267,8 +272,6 @@ body {
   /* A flex item in its header: without this it will not shrink below its
      content's width, so a long line overflows the row instead of eliding. */
   min-width: 0;
-  /* Anchor for the keyboard movement-cursor's leading-edge bar, below. */
-  position: relative;
   padding: 0.75rem 0.75rem;
   background: transparent;
   border: none;
