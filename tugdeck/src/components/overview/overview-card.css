@@ -219,20 +219,8 @@
   );
 }
 
-/* Fade the trailing `•` while COPY shows chrome. At rest the ghost button
-   paints nothing and the two can sit close; on hover / focus / confirm its
-   border and background appear and would otherwise smash into the `•`. Every
-   button state is already in the DOM, so an ancestor `:has()` reads it with
-   no JS ([L06]) — and it is an ancestor-scoped read of a DESCENDANT'S
-   PSEUDO-CLASS, which WebKit does invalidate, unlike the attribute case.
-   Opacity, not `display`, so the `•` keeps its box and COPY never reflows. */
-.overview-post-z1b:has(
-    .overview-post-z1b-copy
-      .tug-button:is(:hover, :focus-visible, [data-tug-confirming="true"])
-  )
-  .overview-post-z1b-separator {
-  opacity: 0;
-}
+/* The trailing `•` fades while COPY shows chrome: the shared rule in
+   `z1b-copy-cluster.css`, the Session card's Z1B's too. */
 
 /* The controls slot holds TWO stacked rows here, not one: the provenance
    strip, and under it the Z1B. So every post passes `controlsLayout="column"`
@@ -381,14 +369,9 @@
   white-space: normal;
 }
 
-/* The send button's glyph. `sm` pins its icons at 14px, which loses an arrow
-   inside its own box — 16px is the largest mark that still reads as a button,
-   and it is the size the Find bar's controls settled on (`tug-find-bar.css`),
-   so the two entry surfaces carry one glyph size. */
-.overview-composer .tug-button-icon-sm svg {
-  width: 16px;
-  height: 16px;
-}
+/* The send button's glyph is mounted `iconSize="md"` (16px): `sm`'s 14px
+   loses an arrow inside its own box, and 16px is the size the Find bar's
+   controls settled on, so the two entry surfaces carry one glyph size. */
 
 /* Empty-input gate [L06][L22]: the substrate's update listener mirrors
    emptiness onto the shell root as `data-empty`; this is the CSS half — the

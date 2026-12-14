@@ -120,9 +120,9 @@
 
 /* Close (`×`) — explicit-dismiss placards only. Absolutely pinned to the right
    so the centered title never shifts; the shared ghost/icon TugButton keeps its
-   rest/hover/active treatment from tug-button.css. The button carries its
-   tooltip, so the pin goes on the anchor span its tooltip hangs from. */
-.tug-icon-button-tooltip-anchor:has(> .tug-placard-close) {
+   rest/hover/active treatment from tug-button.css. Its class names the box
+   that sits in the header, whether or not a tooltip wraps it. */
+.tug-placard-close {
   position: absolute;
   right: var(--tug-space-2xs);
   top: 50%;

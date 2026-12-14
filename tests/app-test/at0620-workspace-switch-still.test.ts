@@ -123,7 +123,8 @@
  *  - every scroller's `scrollTop` and `scrollHeight`, keyed by a stable path,
  *    which is the focus-scroll question's empirical half;
  *  - every element carrying an inline `max-height`, and every composer's
- *    published `--tugx-editor-line-box`, so a clamp or a line box that lands
+ *    published `--tugx-editor-line-box` (on the editor host), so a clamp or a
+ *    line box that lands
  *    late shows up as a value that CHANGED after the switch.
  *
  * Nothing is kept per-sample: each tracked value is reduced to first, last,
@@ -552,7 +553,7 @@ const BODY_SAMPLER_START = `(function () {
         track(s.clamps, pathOf(clamped[k]), clamped[k].style.maxHeight);
       }
 
-      var editors = document.querySelectorAll(".cm-editor");
+      var editors = document.querySelectorAll(".tug-text-editor");
       for (var m = 0; m < editors.length; m++) {
         track(s.lineBoxes, pathOf(editors[m]),
           editors[m].style.getPropertyValue("--tugx-editor-line-box"));

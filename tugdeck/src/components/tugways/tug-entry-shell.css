@@ -114,17 +114,11 @@ body {
   min-height: 0;
 }
 
-/* The substrate sits flush against the shell's edges — drop the
-   substrate's default rounded corners (and the inner `.cm-editor`
-   clip radius that pairs with them) so the shell reads as a single
-   continuous panel. `min-width: 0` prevents the editor's intrinsic width
-   from forcing the row wider than its column. Flex is NOT set here: the
-   editor governs its own height via `maxRows` auto-grow. */
-.tug-entry-shell-input-area > .tug-text-editor,
-.tug-entry-shell-input-area > .tug-text-editor > .cm-editor {
-  min-width: 0;
-  border-radius: 0;
-}
+/* The substrate sits flush against the shell's edges: every editor a shell
+   hosts is mounted `variant="flush"`, which drops the border and the rounded
+   corners (host and `.cm-editor` clip) so the shell reads as a single
+   continuous panel, and draws its own parked and drop rings inset. Flex is
+   NOT set here: the editor governs its own height via `maxRows` auto-grow. */
 
 /* ----------------------------------------------------------------------------
    Background consolidation — editor surface tracks the card / host body
@@ -160,15 +154,6 @@ body {
   --tugx-entry-shell-editor-surface: var(--tugx-entry-shell-focus);
 }
 
-/* Drop the field border outright. `showBorder={false}` only zeroes its COLOR, leaving
-   a 1px transparent ring that revealed the wrapper's own (field-rest)
-   background as a faint hairline around the now shell-surface editor. Zeroing
-   the width removes the ring entirely; states only ever set border-color, so
-   this holds. */
-.tug-entry-shell .tug-text-editor {
-  border-width: 0;
-}
-
 /* The input-area wrapper never draws a mark of its own. It is the editor
    host's parent, so it takes `data-key-within` whenever the editor is the key
    view — and since the two boxes are the same rectangle to the pixel, that
@@ -180,50 +165,15 @@ body {
   background-image: none;
 }
 
-/* ----------------------------------------------------------------------------
-   The parked stop's ring is INSET, and it is drawn on the substrate
-   ----------------------------------------------------------------------------
-   A caret-holding editor still wears no ring — that is mode OFF, and the mode
-   withholds `data-key-view-kbd` at projection, so nothing here is
-   needed to arrange it. The WASH remains the container answer while a caret is
-   live: *this composite control is the live one*, with the caret answering
-   *where in it* ([D122]).
-
-   What this block is for is the other state. A stop the engine MOVED to is
-   parked — blurred, caret-less, ringed — and in an entry shell the ring
-   needs two corrections before it lands where a user can see it:
-
-   1. **Inset, not outset.** The shell has no padding and the editor is
-      full-bleed, so its box already reaches the host's edges: measured on a
-      session card, the editor spans the pane's full width and the default
-      +2px ring paints OUTSIDE the card on both sides and over the transcript
-      above. Pulling the ring inside by its own width keeps it on the editor.
-
-   2. **On `.cm-editor`, not on the host.** The substrate is an in-flow child
-      filling the host to the pixel and painting an opaque background over it
-      (`--tugx-entry-shell-rest` / `-focus` above), so a descendant
-      background covers an inset outline drawn on the host. `.cm-scroller`
-      inside it sets no background, so the ring drawn at this level shows.
-
-   The host's own ring is dropped rather than left to fight: the two would be
-   the same rectangle 1.5px apart. Same reasoning as the drop ring, which insets
-   on this same box for the same geometry (`tug-text-editor.css`).
-   ----------------------------------------------------------------------------- */
-.tug-entry-shell .tug-text-editor[data-key-view-kbd] {
-  outline: none;
-}
-.tug-entry-shell .tug-text-editor[data-key-view-kbd] > .cm-editor {
-  outline: var(--tugx-focus-ring-width) solid var(--tugx-focus-ring);
-  outline-offset: calc(-1 * var(--tugx-focus-ring-width));
-}
-/* Quiet in a background window, like every other ring in the language
-   (focus-ring.css). */
-html[data-app-active="false"]
-  .tug-entry-shell
-  .tug-text-editor[data-key-view-kbd]
-  > .cm-editor {
-  outline: none;
-}
+/* The parked stop's ring is INSET and drawn over the substrate. A caret-holding
+   editor still wears no ring — that is mode OFF, and the mode withholds
+   `data-key-view-kbd` at projection. The WASH remains the container answer
+   while a caret is live: *this composite control is the live one*, with the
+   caret answering *where in it* ([D122]). A stop the engine MOVED to is parked
+   — blurred, caret-less, ringed — and its ring is the flush editor's own: inset
+   by its width so it stays on a full-bleed editor rather than painting over the
+   card around it, and drawn above the substrate so the editor's opaque surface
+   does not cover it (`tug-text-editor.css`, the flush variant). */
 
 /* Keyed on the engine mark, not on DOM focus alone: `:focus-within` covers the
    caret in a key window, `[data-entry-keyboard]` keeps the wash honest where
@@ -295,7 +245,7 @@ html[data-app-active="false"]
 /* Rest — the default button of a shell that does NOT hold the keyboard. Two
    filled accent buttons on screen at once read as two live controls; exactly
    one may, so the standing fill gives way to the outlined look. Same recolor
-   the cycling stand-down uses in `prompt-entry.css`. The
+   the `fillFollowsFocus` stand-down uses in `internal/tug-button.css`. The
    `:not([data-key-view-kbd])` guard lets a resting default that the ring then
    lands on promote normally — it is a stop like any other. */
 [data-tug-entry-default].tug-button-filled-action:not([data-key-view-kbd]):not([data-key-cursor]) {
@@ -310,8 +260,8 @@ html[data-app-active="false"]
 
 /* Lit — this shell's field holds the keyboard, so its default is the button
    Return fires: the fill comes back and the ring goes on. Carries the same
-   `:not()` guards as the rest rule, which also puts it above the card's
-   `[data-cycling]` fill stand-down (`prompt-entry.css`): the caret in the
+   `:not()` guards as the rest rule, which also puts it above the
+   `fillFollowsFocus` stand-down (`internal/tug-button.css`): the caret in the
    field is the focused stop, however it arrived, and the default that serves
    it lights the same whether the caret was clicked in or cycled in. */
 /* @tug-renders-on: --tug7-surface-control-primary-filled-action-rest */

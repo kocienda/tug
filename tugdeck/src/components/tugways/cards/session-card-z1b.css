@@ -86,32 +86,10 @@
    Trailing separator + copy button
    ============================================================================ */
 
-.session-z1b-separator {
-  /* No margin — the row's uniform `--tugx-session-z1b-gap` is the
-     sole gutter around the trailing `•`. This rule exists only to
-     carry the hover-fade transition and to give the `:has()` rule
-     below a selector to target. */
-  transition: opacity 80ms ease;
-}
-
-/* Fade the trailing `•` while the COPY button shows chrome. At
-   rest the ghost button paints nothing, so the `•` and COPY's
-   border box can sit close; on hover / focus / confirm the
-   button's border + background appear and would otherwise smash
-   into the `•`. Every TugButton state is already in the DOM
-   (`:hover`, `:focus-visible`, `data-tug-confirming`), so an
-   ancestor `:has()` reads it with no JS and no event ([L06]).
-   Opacity, not `display`, so the `•` keeps its box and COPY
-   never reflows. */
-.session-z1b-separator:has(
-    + .session-z1b-copy .tug-button:is(
-      :hover,
-      :focus-visible,
-      [data-tug-confirming="true"]
-    )
-  ) {
-  opacity: 0;
-}
+/* No margin on the `•` — the row's uniform `--tugx-session-z1b-gap` is
+   the sole gutter around it. A `•` beside COPY or SHARE fades while the
+   button shows chrome: the shared rule in `z1b-copy-cluster.css`, read off
+   the cluster, which the Overview card's posts use too. */
 
 .session-z1b-copy {
   display: inline-flex;
@@ -177,19 +155,6 @@
     var(--tugx-session-z1b-copy-pad-cancel) - 1px -
       var(--tugx-session-z1b-copy-confirm-room)
   );
-}
-
-/* And the `•` after a button fades while that button shows chrome, for
-   the same reason the `•` before it does. */
-.session-z1b-copy:has(
-    .tug-button:is(
-      :hover,
-      :focus-visible,
-      [data-tug-confirming="true"]
-    )
-  )
-  + .session-z1b-separator {
-  opacity: 0;
 }
 
 /* ============================================================================

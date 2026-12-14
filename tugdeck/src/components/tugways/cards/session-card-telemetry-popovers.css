@@ -703,7 +703,13 @@
    so the box stays with the rows, which are the only things still lining a
    mark up. */
 [data-slot="session-arc-popover-body"] {
-  --tugx-arc-popover-lead-width: 22px;
+  --tugx-popup-list-leading-width: 22px;
+  /* Step rows at the reading size. Its rows are a plan's step titles — the
+     thing a reader opens this popup to read — and at the frame's tabular 11px
+     they were set smaller than the sentences they are. The wider caps buy
+     back the characters the larger type spends, so a title still ellipsizes
+     no earlier than it did. */
+  --tugx-popup-list-item-font-size: var(--tug-font-size-sm);
 }
 
 /* The ARC placard is set in the ambient SANS, not the frame's mono.
@@ -714,42 +720,25 @@
    phase, and a plan's step titles — prose, written by a person, read as
    sentences — and mono set those at a width that pushed the titles into an
    ellipsis three words early. The one thing here with columns to keep is the
-   step fraction, which carries its own mono and is unaffected.
+   step fraction, which carries its own mono and is unaffected. So the frame
+   takes `bodyFont="sans"`; every other popup list in the app is the tabular
+   kind the frame's default face was written for.
 
-   Scoped to this placard rather than lifted off the frame: every other popup
-   list in the app is the tabular kind the frame's rule was written for. */
-.session-arc-popover > :not(.tug-popup-list-title) {
-  font-family: var(--tug-font-family-sans);
+   The placard's rows are taller than the item variant's, and its width is
+   its own. */
+.session-arc-popover {
+  --tugx-popup-list-row-h: 30px;
 }
 
-/* The ARC placard is set one step larger than the other placards. Its rows
-   are a plan's step titles — the thing a reader opens this popup to read —
-   and at the frame's tabular 11px they were set smaller than the sentences
-   they are. The wider caps buy back the characters the larger type spends,
-   so a title still ellipsizes no earlier than it did. */
 .tug-popup-list.session-arc-popover {
-  --tugx-popup-list-row-h: 30px;
   min-width: 420px;
   max-width: 640px;
 }
 
-/* Step rows at the reading size. Set on the row rather than on its primary
-   line so the lead column's `calc(1lh)` box grows with the text and keeps the
-   dot centred on line one. */
-[data-slot="session-arc-popover-body"] .tug-popup-list-item {
-  font-size: var(--tug-font-size-sm);
-}
-
 /* The footer is the arc's verb row ([B01]). It takes the footer's whole width
-   so the row's spacer can push the housekeeping verbs to the trailing edge.
-   The footer's action cluster is sized to its content and held at the
-   trailing edge, so it is stretched too: left content-sized, the whole row
-   slid sideways each time a verb under the pointer opened into its word. */
-.session-arc-popover .tug-popup-list-footer-actions {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
+   so the row's spacer can push the housekeeping verbs to the trailing edge;
+   the footer's action cluster fills the footer on its own, so the row does
+   not slide sideways each time a verb under the pointer opens into its word. */
 .session-arc-popover-verbs {
   flex: 1 1 auto;
   min-width: 0;
@@ -789,7 +778,3 @@
   overflow-wrap: anywhere;
 }
 
-[data-slot="session-arc-popover-body"] .tug-popup-list-item-leading {
-  justify-content: center;
-  inline-size: var(--tugx-arc-popover-lead-width);
-}

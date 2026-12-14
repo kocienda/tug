@@ -501,7 +501,6 @@ export const PickerGroupCell: TugListViewCellRenderer<PickerRowsDataSource> = (
   if (r === null) return null;
   const { group, expanded } = r;
   const removable = isRecentGroup(group);
-  const missing = group.status === "missing";
   return (
     <TugListRow
       className="session-card-picker-group"
@@ -552,7 +551,6 @@ export const PickerGroupCell: TugListViewCellRenderer<PickerRowsDataSource> = (
               tooltip={`Remove ${group.name} from recent projects`}
               role="danger"
               className="session-card-picker-group-remove"
-              data-reveal={missing ? "always" : "engaged"}
               focusGroup={PICKER_ROW_TRASH_FOCUS_GROUP}
               focusOrder={0}
               onClick={(e) => {

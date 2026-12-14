@@ -120,6 +120,7 @@ import type {
 } from "./tug-text-editor/types";
 export type {
   TugTextEditorFocusStyle,
+  TugTextEditorVariant,
   TugTextEditorHandle,
   TugTextEditorProps,
 } from "./tug-text-editor/types";
@@ -138,7 +139,8 @@ export const TugTextEditor = React.forwardRef<TugTextEditorHandle, TugTextEditor
     {
       className,
       focusStyle = DEFAULT_FOCUS_STYLE,
-      showBorder = true,
+      variant = "field",
+      showFocusRing = true,
       suppressCardEngineHooks = false,
       returnAction = DEFAULT_RETURN_ACTION,
       numpadEnterAction = DEFAULT_NUMPAD_ENTER_ACTION,
@@ -430,7 +432,13 @@ export const TugTextEditor = React.forwardRef<TugTextEditorHandle, TugTextEditor
       if (styleProp !== undefined) {
         Object.assign(next, styleProp);
       }
-      next["--tug-text-editor-max-rows"] = maxRows;
+      if (maxRows === "none") {
+        // No cap: the knob itself says so, which a host's own rule would
+        // otherwise have to.
+        next["--tugx-text-editor-max-height"] = "none";
+      } else {
+        next["--tug-text-editor-max-rows"] = maxRows;
+      }
       if (fontFamily !== undefined) {
         next["--tug-font-family-editor"] = fontFamily;
       }
@@ -462,7 +470,8 @@ export const TugTextEditor = React.forwardRef<TugTextEditorHandle, TugTextEditor
           // (the prompt entry, a text card) keeps its own focus language
           // untouched.
           data-focus-stop={focusGroup !== undefined ? "true" : undefined}
-          data-show-border={showBorder ? undefined : "false"}
+          data-variant={variant}
+          data-show-focus-ring={showFocusRing ? undefined : "false"}
           data-disabled={disabled ? "" : undefined}
           // Reflect soft-wrap onto the host so the CSS can pin the
           // scroller's horizontal overflow in wrap mode (hung trailing

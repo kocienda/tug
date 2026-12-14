@@ -1116,8 +1116,10 @@ const QuestionFreeText: React.FC<QuestionFreeTextProps> = ({
         // questions and the review step.
         deferToDefaultButton={false}
         // The field wears the substrate's own frame (the standalone form),
-        // not a borderless embed in someone else's well.
-        showBorder
+        // not a borderless embed in someone else's well, and the full ring
+        // whenever it is focused, however the focus arrived.
+        variant="field"
+        focusStyle="ring"
         lineWrap
         maxRows={FREE_TEXT_MAX_ROWS}
         // Tab belongs to the dialog's cycle, not to indentation: the action
@@ -2258,7 +2260,8 @@ export const QuestionWizard: React.FC<QuestionWizardProps> = ({
         onSubmit={respondDecline}
         placeholder="Type your reply to Claude…"
         fontSize="var(--tugx-question-field-size)"
-        showBorder
+        variant="field"
+        focusStyle="ring"
         lineWrap
         maxRows={10}
         tabMovesFocus
@@ -2445,20 +2448,21 @@ export const QuestionWizard: React.FC<QuestionWizardProps> = ({
             // [P02] `Chat about this` — abandon the questions and reply in
             // prose. A quiet (ghost) entry at the foot of the wizard;
             // activating it switches the dialog into decline mode. It STAYS at
-            // the foot in decline mode, lit (`tinted`) + disabled, so it reads
-            // as the active mode toggle rather than vanishing.
+            // the foot in decline mode as the mode toggle, on: `pressed`, the
+            // library's lit toggle, at full ink. Pressing it then does nothing,
+            // and it leaves the focus walk, as a disabled button would.
             <div
               className="session-question-dialog-chat-about"
               data-slot="session-question-dialog-chat-about"
               data-active={declineMode ? "true" : undefined}
             >
               <TugPushButton
-                emphasis={declineMode ? "tinted" : "ghost"}
+                emphasis="ghost"
                 role="action"
                 size="xs"
-                focusGroup={focusGroup}
+                pressed={declineMode}
+                focusGroup={declineMode ? undefined : focusGroup}
                 focusOrder={QUESTION_CHAT_ABOUT_ORDER}
-                disabled={declineMode}
                 onClick={declineMode ? undefined : handleEnterDecline}
               >
                 <MessageCircleQuestion size={14} aria-hidden="true" /> Chat

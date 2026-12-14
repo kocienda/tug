@@ -26,7 +26,7 @@
    Shrinking the dot would buy the same clearance by accident, and cost the
    settled ring its legibility to do it. */
 .arc-step-list-item {
-  --tugx-arc-step-lead-width: 22px;
+  --tugx-popup-list-leading-width: 22px;
   --tugx-progress-pulsing-dot-emit-reach: 1.3;
 }
 
@@ -36,14 +36,10 @@
    the characters the larger type spends. */
 .arc-step-list-item {
   font-family: var(--tug-font-family-sans);
-  font-size: var(--tug-font-size-sm);
-}
-
-/* Set on the row rather than on its primary line so the lead column's
-   `calc(1lh)` box grows with the text and keeps the dot centred on line one. */
-.arc-step-list-item .tug-popup-list-item-leading {
-  justify-content: center;
-  inline-size: var(--tugx-arc-step-lead-width);
+  /* The list sets the size on the row rather than on its primary line, so
+     the lead column's `calc(1lh)` box grows with the text and keeps the dot
+     centred on line one. */
+  --tugx-popup-list-item-font-size: var(--tug-font-size-sm);
 }
 
 /* The `N.` that leads each row's primary line. Muted and tabular so a

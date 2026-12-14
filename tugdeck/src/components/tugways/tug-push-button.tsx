@@ -23,6 +23,15 @@ import type { TugButtonProps } from "./internal/tug-button";
 
 // Re-export types that app code needs
 export type { TugButtonConfirmation, TugButtonEmphasis, TugButtonLayout, TugButtonRole, TugButtonSize } from "./internal/tug-button";
+export { FOCUS_CYCLING_ATTRIBUTE } from "./internal/tug-button";
+
+/**
+ * The case a push button's label is set in. `caps` is the call-to-action
+ * voice: uppercase, letter-spaced. `plain` keeps the label's own case, for a
+ * button that names a thing as it is written (a source, a mode) among
+ * sentence-case neighbours.
+ */
+export type TugPushButtonLabelCase = "caps" | "plain";
 
 export interface TugPushButtonProps extends Omit<TugButtonProps, "unstyled"> {
   /**
@@ -32,6 +41,12 @@ export interface TugPushButtonProps extends Omit<TugButtonProps, "unstyled"> {
    * plain action button with no `aria-pressed` of its own.
    */
   pressed?: boolean;
+  /**
+   * The case the label is set in. See {@link TugPushButtonLabelCase}.
+   * @selector .tug-push-button[data-label-case="plain"]
+   * @default "caps"
+   */
+  labelCase?: TugPushButtonLabelCase;
 }
 
 /** The DOM attributes a `pressed` value puts on the button. */
@@ -57,13 +72,14 @@ export function tugPushButtonToggleAttributes(
 }
 
 export const TugPushButton = React.forwardRef<HTMLButtonElement, TugPushButtonProps>(
-  function TugPushButton({ className, pressed, ...rest }: TugPushButtonProps, ref) {
+  function TugPushButton({ className, pressed, labelCase = "caps", ...rest }: TugPushButtonProps, ref) {
     return (
       <TugButton
         ref={ref}
         data-slot="tug-push-button"
         className={cn("tug-push-button", className)}
         {...rest}
+        data-label-case={labelCase === "caps" ? undefined : labelCase}
         {...tugPushButtonToggleAttributes(pressed)}
       />
     );

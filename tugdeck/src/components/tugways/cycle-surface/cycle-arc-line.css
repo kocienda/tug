@@ -117,7 +117,7 @@
 /* The card's name and how the arc stands, after the tile: one row, the name
    first and the mark at the trailing edge. It starts where the step dots
    start under it: a step centres its 17px dot in a 22px lead box
-   (`--tugx-arc-step-lead-width` in `arc-step-list.css`), so the dot's edge
+   (`--tugx-popup-list-leading-width` in `arc-step-list.css`), so the dot's edge
    stands in from the indent by half the difference. */
 .tug-cycle-arc-head {
   flex: 1 1 0;
@@ -380,7 +380,7 @@
 
 /* The session's dot stands in the steps' column of dots, on both hosts. The
    lockup starts on the indent the steps start on, but a step centres its
-   17px dot in a 22px lead box (`--tugx-arc-step-lead-width` in
+   17px dot in a 22px lead box (`--tugx-popup-list-leading-width` in
    `arc-step-list.css`) while the lockup's 16px dot
    (`TUG_SESSION_IDENTITY_LINE_DOT_SIZE`) leads it flush, so the lockup steps
    in by the difference of the two halves. On the shade that also stands it

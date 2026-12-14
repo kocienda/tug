@@ -21,7 +21,8 @@
  *
  * Scrolling is owned by {@link TugPopupListScroller}: every list caps
  * its visible height at `--tugx-popup-list-visible-rows` ×
- * `--tugx-popup-list-row-h` (both settable per `data-variant` in CSS) and
+ * `--tugx-popup-list-row-h` (each variant's own, which a host's class sets
+ * through the knob) and
  * scrolls the remainder. The scroller optionally sticks to the bottom
  * for append-only logs.
  *
@@ -48,6 +49,9 @@ import { useMeasure } from "./use-measure";
 
 /** Width / rhythm variant for a popup list. @selector [data-variant="<variant>"] */
 export type TugPopupListVariant = "log" | "state" | "item" | "wide";
+
+/** The face a popup list's body is set in. @selector [data-body-font="<font>"] */
+export type TugPopupListBodyFont = "mono" | "sans";
 
 /** Where a popup list is laid out. @selector [data-layout="<layout>"] */
 export type TugPopupListLayout = "popup" | "inline" | "flush" | "fill";
@@ -96,6 +100,16 @@ export interface TugPopupListFrameProps
    * @default "popup"
    */
   layout?: TugPopupListLayout;
+  /**
+   * The face everything below the title is set in. `mono` is for what a
+   * popup list usually holds, tabular data whose columns of figures have to
+   * line up. `sans` is for a list of prose, such as a plan's step titles,
+   * which mono sets wide enough to ellipsize early; a column of figures in it
+   * carries its own mono.
+   * @selector [data-body-font="sans"]
+   * @default "mono"
+   */
+  bodyFont?: TugPopupListBodyFont;
 }
 
 /**
@@ -109,7 +123,7 @@ export const TugPopupListFrame = React.forwardRef<
   HTMLDivElement,
   TugPopupListFrameProps
 >(function TugPopupListFrame(
-  { title, icon, variant = "log", footer, layout = "popup", className, children, ...rest },
+  { title, icon, variant = "log", footer, layout = "popup", bodyFont = "mono", className, children, ...rest },
   ref,
 ) {
   return (
@@ -120,6 +134,7 @@ export const TugPopupListFrame = React.forwardRef<
       {...rest}
       data-variant={variant}
       data-layout={layout}
+      data-body-font={bodyFont === "mono" ? undefined : bodyFont}
     >
       {title !== undefined ? (
         <div className="tug-popup-list-title">
@@ -161,7 +176,7 @@ export interface TugPopupListScrollerProps
 /**
  * The shared scroll surface for a popup-list body. Caps visible
  * height at `--tugx-popup-list-visible-rows` × `--tugx-popup-list-row-h`
- * (set per `data-variant` on the frame) and scrolls the remainder;
+ * (the variant's own, or a host's knob on the frame) and scrolls the remainder;
  * horizontal overflow is pinned shut so long content ellipsizes
  * instead of widening the popup. Carries the shared right-edge
  * scrollbar gutter.

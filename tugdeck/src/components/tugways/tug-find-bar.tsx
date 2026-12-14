@@ -622,7 +622,7 @@ export const TugFindBar = React.forwardRef<TugFindBarHandle, TugFindBarProps>(
         >
           <TugTextEditor
             ref={substrateRef}
-            showBorder={false}
+            variant="flush"
             // A query is prose, not code: it soft-wraps and the field grows
             // with it, the same bargain the composer strikes. A find field
             // that scrolled sideways would hide the very text you are
@@ -749,7 +749,7 @@ function FindReplaceField({
     <div className="tugx-find-replace-row" data-slot="find-replace-row">
       <TugTextEditor
         ref={fieldRef}
-        showBorder={false}
+        variant="borderless"
         // Wraps and grows like the query field above it, so a long
         // replacement is read whole rather than scrolled.
         lineWrap

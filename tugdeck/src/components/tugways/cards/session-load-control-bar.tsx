@@ -158,6 +158,7 @@ function InkRestoreGapNotice({
       </span>
       <TugPushButton
         size="sm"
+        labelSize="xs"
         emphasis="outlined"
         role="action"
         onClick={() => shellSessionStore.refreshRestore()}
@@ -473,6 +474,7 @@ function ControlBarMetadata({
                 </TugLabel>
                 <TugPushButton
                   size="sm"
+                  labelSize="xs"
                   emphasis="outlined"
                   role="action"
                   focusGroup={focusGroup}

@@ -227,6 +227,7 @@ import {
 } from "@/protocol";
 import { TugStateLine } from "@/components/tugways/tug-state-line";
 import "./overview-card.css";
+import "@/components/tugways/cards/z1b-copy-cluster.css";
 
 
 /** How close to the bottom still counts as "following", in px. Slack for a
@@ -752,14 +753,14 @@ function OverviewPostZ1B({
         size="xs"
         volume="calm"
         aria-hidden
-        className="overview-post-z1b-separator"
+        className="overview-post-z1b-separator z1b-separator"
       >
         •
       </TugLabel>
       {/* The wrapper is the Session Z1B's: it cancels the button's intrinsic
           padding so COPY sits at the row's own gap from the `•` rather than
           a gap plus a button's worth of air. */}
-      <span className="overview-post-z1b-copy">
+      <span className="overview-post-z1b-copy z1b-copy-cluster">
         <BlockCopyButton
           size="xs"
           getText={() => post.body}
@@ -2641,6 +2642,7 @@ function OverviewComposer({
             // are one line of entry in a narrow rail, and a 36px button beside a
             // single-line field reads as a button rail with a field above it.
             size="sm"
+            iconSize="md"
             emphasis="filled"
             role="action"
             className="overview-composer-send"
@@ -2668,7 +2670,7 @@ function OverviewComposer({
         }}
         className="overview-composer-field"
         data-testid="overview-composer-field"
-        showBorder={false}
+        variant="flush"
         lineWrap
         markdownTextStyling
         maxRows={8}

@@ -85,6 +85,7 @@
  *    `description` (`meta` for `detail` on `TugQuietLine`), the frame words
  *    `look`/`face`/`chrome`/`shape`/`kind` and the slot's `state` for
  *    `variant`, `status` for `state`, `borderless` for `showBorder`,
+ *    `showBorder` for the editors' `variant`,
  *    `accessory`/`controls`/`trailingContent`/`actions` for `trailing`, a
  *    boolean `commitOnEnter`, a literal `columns`, a label's or radio
  *    group's `emphasis`, `title` as an icon button's tooltip, an
@@ -663,6 +664,10 @@ export const VOCABULARY_WINNERS: VocabularyWinner[] = [
   // a node is a slot and keeps its name.
   { name: "status", winner: "state", type: /^(?!(?:React\.)?ReactNode\b)/ },
   { name: "borderless", winner: "showBorder" },
+  // The editors' frame is a treatment, so it is `variant`; `showBorder` stays
+  // the part-visibility spelling on `TugInput`.
+  { name: "showBorder", winner: "variant", file: `${TUGWAYS}/tug-text-editor/types.ts` },
+  { name: "showBorder", winner: "variant", file: `${TUGWAYS}/tug-message-editor.tsx` },
   // A node in the icon's place is still the `icon`, whatever draws it.
   { name: "iconSlot", winner: "icon" },
 ];

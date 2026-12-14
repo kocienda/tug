@@ -195,8 +195,14 @@ function VerbButton({
   lead,
   pending,
   onPress,
+  showLabel = true,
 }: {
   verb: ArcVerb;
+  /**
+   * Whether the verb's word shows: always, or only while the verb is engaged
+   * (hovered or keyboard-focused), resting as its icon alone otherwise.
+   */
+  showLabel?: true | "engaged";
   /** The first slot is outlined; every other verb is ghost ([B02]). */
   lead: boolean;
   pending: boolean;
@@ -218,6 +224,7 @@ function VerbButton({
         className="tug-arc-verb"
         size={size}
         subtype="icon-text"
+        showLabel={showLabel}
         emphasis={lead ? "outlined" : "ghost"}
         role={verb.kind === "discard" ? "danger" : "action"}
         icon={ICON_FOR[verb.kind]}
@@ -272,6 +279,12 @@ export function ArcVerbRow({
   const { next, view, housekeeping } = verbs;
   if (next === null && view === null && housekeeping.length === 0) return null;
 
+  // Which verbs rest as their icon: under `on-hover` the housekeeping verbs,
+  // under `lead-only` every verb but the next step. A verb at rest opens into
+  // its word while engaged; the next step always keeps its word.
+  const viewLabel = labels === "lead-only" ? "engaged" : true;
+  const housekeepingLabel = labels === "shown" ? true : "engaged";
+
   const surfacePress =
     (verb: ArcVerb<ArcSurfaceVerbKind>) =>
     (anchor: HTMLButtonElement | null): void => {
@@ -302,6 +315,7 @@ export function ArcVerbRow({
           verb={view}
           lead={false}
           pending={false}
+          showLabel={viewLabel}
           onPress={surfacePress(view)}
         />
       )}
@@ -313,6 +327,7 @@ export function ArcVerbRow({
               verb={verb}
               lead={false}
               pending={false}
+              showLabel={housekeepingLabel}
               onPress={surfacePress(verb)}
             />
           ))}

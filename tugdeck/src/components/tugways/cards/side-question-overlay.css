@@ -129,26 +129,19 @@
   margin-top: 2px;
 }
 
-/* Per-exchange dismiss (cancel / remove). The button carries its tooltip, so
-   the pin goes on the anchor span its tooltip hangs from. */
-.tug-icon-button-tooltip-anchor:has(> .side-question-dismiss) {
+/* Per-exchange dismiss (cancel / remove). Its class names the box pinned to
+   the exchange's corner, whether or not a tooltip wraps it; revealed on hover
+   or while it holds focus. */
+.side-question-dismiss {
   position: absolute;
   top: var(--tug-space-xs);
   right: var(--tug-space-xs);
-}
-
-.side-question-dismiss {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 16px;
-  height: 16px;
   opacity: 0;
-  transition: opacity 120ms ease, color 120ms ease;
+  transition: opacity 120ms ease;
 }
 
 .side-question-exchange:hover .side-question-dismiss,
-.side-question-dismiss:focus-visible {
+.side-question-dismiss:focus-within {
   opacity: 1;
 }
 

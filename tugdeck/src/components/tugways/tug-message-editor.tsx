@@ -4,10 +4,10 @@
  *
  * One CM6 field for short authored messages (the Changeset card's
  * commit-message composer is the first consumer; the question wizard's answer
- * and reply fields are the standalone-frame form, `showBorder` plus a
+ * and reply fields are the standalone-frame form, `variant="field"` plus a
  * `focusGroup` stop). It composes the substrate
  * exactly as {@link TugFindBar} composes it for its query field: a
- * `showBorder={false}`, `preserveState={false}` mount with an
+ * `variant="borderless"`, `preserveState={false}` mount with an
  * `EditorView.updateListener` that mirrors the document text back out — no
  * controlled-input round-trip. Because the substrate IS the editor, the
  * clipboard/undo responders (CUT / COPY / PASTE / SELECT_ALL / UNDO / REDO)
@@ -68,6 +68,7 @@ import {
   TugTextEditor,
   type TugTextEditorHandle,
   type TugTextEditorFocusStyle,
+  type TugTextEditorVariant,
 } from "@/components/tugways/tug-text-editor";
 import type { FocusPolicy } from "@/components/tugways/focus-manager";
 
@@ -145,8 +146,18 @@ export interface TugMessageEditorProps
   deferToDefaultButton?: boolean;
   /** Empty-state hint shown while the document is empty. */
   placeholder?: string;
-  /** Maximum visible rows before the field scrolls. @default 12 */
-  maxRows?: number;
+  /**
+   * Maximum visible rows before the field scrolls, or `"none"` for a field
+   * that grows without limit while its host scrolls. @default 12
+   */
+  maxRows?: number | "none";
+  /**
+   * The rows the field opens at even when its message is shorter. A row is
+   * the substrate's measured row (`--tug-text-editor-row-height`), not `1lh`,
+   * so the field holds exactly this many lines before it grows. Absent, the
+   * field keeps its ≈3-row resting floor (`tug-message-editor.css`).
+   */
+  minRows?: number;
   /**
    * Soft-wrap long lines instead of scrolling horizontally. Forwarded to the
    * substrate (`EditorView.lineWrapping` + `data-wrap`). @default false
@@ -166,13 +177,19 @@ export interface TugMessageEditorProps
   /** Read-only + non-editable when true. */
   disabled?: boolean;
   /**
-   * Draw the substrate's own field frame. `false` (the default) is the
-   * embedded form: the consumer's surrounding well owns the border, as the
-   * Changeset composer's does. Set `true` for a standalone field that should
-   * wear the substrate's field border + focus treatment — the same frame the
-   * retired `TugTextarea` drew. @default false
+   * The treatment of the substrate's frame, forwarded to it. `borderless`
+   * (the default) is the embedded form: the consumer's surrounding well owns
+   * the border, as the Changeset composer's does. `field` is a standalone
+   * field that wears the substrate's field border + focus treatment — the
+   * same frame the retired `TugTextarea` drew. `flush` fills a host whose
+   * own frame is the field, as the Jots well does. @default "borderless"
    */
-  showBorder?: boolean;
+  variant?: TugTextEditorVariant;
+  /**
+   * Draw the keyboard key-view ring when the focus engine parks on the
+   * field, forwarded to the substrate. @default true
+   */
+  showFocusRing?: boolean;
   /**
    * Focus indication style for the field frame, forwarded to the substrate.
    * @default "background"
@@ -233,12 +250,14 @@ export const TugMessageEditor = React.forwardRef<
     deferToDefaultButton = true,
     placeholder,
     maxRows = DEFAULT_MAX_ROWS,
+    minRows,
     suppressCardEngineHooks = false,
     lineWrap,
     markdownTextStyling,
     fontSize,
     disabled = false,
-    showBorder = false,
+    variant = "borderless",
+    showFocusRing,
     focusStyle,
     tabMovesFocus = false,
     focusGroup,
@@ -246,6 +265,7 @@ export const TugMessageEditor = React.forwardRef<
     focusPolicy,
     extensions,
     className,
+    style,
     "data-testid": dataTestid,
     "aria-label": ariaLabel,
     ...rest
@@ -336,6 +356,20 @@ export const TugMessageEditor = React.forwardRef<
     [],
   );
 
+  // The floor in rows, declared on the substrate's host — which carries the
+  // measured row height it multiplies, so the `var()` resolves there ([L06]).
+  // Composed over the caller's own `style`, which it must not replace.
+  const hostStyle = useMemo<React.CSSProperties | undefined>(
+    () =>
+      minRows === undefined
+        ? style
+        : ({
+            ...style,
+            "--tug-text-editor-min-height": `calc(${minRows} * var(--tug-text-editor-row-height, 1lh) + 16px)`,
+          } as React.CSSProperties),
+    [minRows, style],
+  );
+
   return (
     <TugTextEditor
       ref={(delegate) => {
@@ -346,13 +380,15 @@ export const TugMessageEditor = React.forwardRef<
       {...rest}
       data-testid={dataTestid}
       aria-label={ariaLabel}
-      showBorder={showBorder}
+      variant={variant}
+      showFocusRing={showFocusRing}
       focusStyle={focusStyle}
       suppressCardEngineHooks={suppressCardEngineHooks}
       preserveState={false}
       returnAction="newline"
       deferToDefaultButton={deferToDefaultButton}
       maxRows={maxRows}
+      style={hostStyle}
       lineWrap={lineWrap}
       markdownTextStyling={markdownTextStyling}
       fontSize={fontSize}

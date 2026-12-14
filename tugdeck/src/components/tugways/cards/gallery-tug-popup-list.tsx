@@ -42,6 +42,14 @@ const GRID_SUMMARY = [<TugPopupListRow key="total" label="Window" value="200k" /
 
 const frameBox: React.CSSProperties = { maxWidth: "360px" };
 
+/** A prose list's knobs: a fixed lead column, so marks of different sizes
+ *  centre in one column, rows at the reading size, and tighter padding. */
+const LIST_KNOBS = {
+  "--tugx-popup-list-leading-width": "22px",
+  "--tugx-popup-list-item-font-size": "var(--tug-font-size-sm)",
+  "--tugx-popup-list-item-padding-block": "var(--tug-space-2xs)",
+} as React.CSSProperties;
+
 export function GalleryTugPopupList() {
   return (
     <div className="cg-content" data-testid="gallery-tug-popup-list">
@@ -89,6 +97,31 @@ export function GalleryTugPopupList() {
         <div style={frameBox}>
           <TugPopupListFrame variant="state" title="Session" footer={<TugLabel size="2xs" volume="calm">footer</TugLabel>}>
             <TugPopupListGrid rows={GRID_ROWS} summary={GRID_SUMMARY} />
+          </TugPopupListFrame>
+        </div>
+      </div>
+
+      <TugSeparator />
+
+      <div className="cg-section">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">bodyFont="sans", leading width, item padding and size knobs</TugLabel>
+        <div style={{ ...frameBox, ...LIST_KNOBS }}>
+          <TugPopupListFrame
+            variant="item"
+            bodyFont="sans"
+            title="Steps"
+          >
+            <TugPopupListScroller>
+              {ITEMS.map((item, index) => (
+                <TugPopupListItem
+                  key={item.name}
+                  state={item.done ? "struck" : undefined}
+                  indicator={item.done ? <CircleCheck size={index === 0 ? 16 : 10} /> : <Circle size={12} />}
+                >
+                  <TugPopupListItemText primary={`Write ${item.name} as a sentence a person reads`} />
+                </TugPopupListItem>
+              ))}
+            </TugPopupListScroller>
           </TugPopupListFrame>
         </div>
       </div>

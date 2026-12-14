@@ -96,6 +96,18 @@ export function tugButtonEmphasisClass(
 }
 
 /**
+ * The ancestor attribute that says keyboard focus is cycling through a group.
+ *
+ * While an ancestor carries it, a `filled` button given `fillFollowsFocus`
+ * stands its fill down to the outlined look unless it holds the key view or
+ * the cursor, so the fill follows the focused stop rather than standing on
+ * one button. The library defines it once, here; a host sets it on its own
+ * element, as `{ [FOCUS_CYCLING_ATTRIBUTE]: "" }`, for as long as focus
+ * cycles. The look is CSS over the attribute ([L06]).
+ */
+export const FOCUS_CYCLING_ATTRIBUTE = "data-focus-cycling";
+
+/**
  * The event a button sends when pressed in chain-action mode.
  *
  * Every button that reports a press through the responder chain — the base
@@ -264,6 +276,44 @@ export interface TugButtonProps extends Omit<React.ButtonHTMLAttributes<HTMLButt
    * @default "md"
    */
   size?: TugButtonSize;
+
+  /**
+   * Label type from the size scale, without the size's height or padding:
+   * the label reads at `labelSize` while the button keeps `size`'s box.
+   * Omit it and the label takes `size`'s type.
+   * @selector .tug-button[data-label-size]
+   */
+  labelSize?: TugButtonSize;
+
+  /**
+   * Glyph size from the size scale, without the size's box: the icon draws at
+   * `iconSize`'s glyph while the button keeps `size`'s height and padding.
+   * Omit it and the glyph takes `size`'s.
+   * @selector .tug-button[data-icon-size]
+   */
+  iconSize?: TugButtonSize;
+
+  /**
+   * A `filled` button whose fill follows keyboard focus while its group
+   * cycles. While an ancestor carries {@link FOCUS_CYCLING_ATTRIBUTE}, the
+   * button draws its outlined look unless it holds the key view or the cursor,
+   * so the one filled stop on screen is the focused one. Outside cycling it
+   * keeps its standing fill. Meaningful on `emphasis="filled"` only.
+   * @selector .tug-button[data-fill-follows-focus]
+   * @default false
+   */
+  fillFollowsFocus?: boolean;
+
+  /**
+   * Part visibility for an `icon-text` button's label. `true` shows it.
+   * `false` hides it: the button is its icon alone, square at its size.
+   * `"engaged"` hides it at rest and shows it while the button is hovered
+   * or holds keyboard focus, so a row of glyphs opens one word at a time
+   * under the pointer. Meaningful on `subtype="icon-text"` only.
+   * @selector .tug-button[data-show-label="false"] | .tug-button[data-show-label="engaged"]
+   * @default true
+   */
+  showLabel?: boolean | "engaged";
 
   /**
    * Layout arrangement. `single` is the one-row button (default, non-breaking
@@ -614,6 +664,10 @@ export const TugButton = React.forwardRef<HTMLButtonElement, TugButtonProps>(fun
   emphasis = "outlined",
   role: roleProp = "action",
   size = "md",
+  labelSize,
+  iconSize,
+  fillFollowsFocus = false,
+  showLabel = true,
   layout = "single",
   label,
   onClick,
@@ -1317,7 +1371,9 @@ export const TugButton = React.forwardRef<HTMLButtonElement, TugButtonProps>(fun
         return (
           <span className="tug-button-icon-text">
             {iconNode}
-            {wrappedLabel}
+            {showLabel === true ? wrappedLabel : (
+              <span className="tug-button-hideable-label">{wrappedLabel}</span>
+            )}
             {trailing && (
               <span className="tug-button-trailing" aria-hidden="true">
                 {trailing}
@@ -1356,7 +1412,15 @@ export const TugButton = React.forwardRef<HTMLButtonElement, TugButtonProps>(fun
   // it, so the wrapper's own `data-role` reaches the element.
   const styledAttributes = unstyled
     ? undefined
-    : { "data-role": role, "data-min-width": minWidth, "data-rounded": resolvedRounded };
+    : {
+        "data-role": role,
+        "data-min-width": minWidth,
+        "data-rounded": resolvedRounded,
+        "data-label-size": labelSize,
+        "data-icon-size": iconSize,
+        "data-fill-follows-focus": fillFollowsFocus ? "" : undefined,
+        "data-show-label": showLabel === true ? undefined : String(showLabel),
+      };
 
   return (
     <Comp

@@ -11,8 +11,11 @@
  *
  * CodeMirror already measures it, because its own scrolling depends on it.
  * This publishes that measurement as `--tugx-editor-line-box` on the editor's
- * element, so a rule anywhere inside can multiply it by a count of lines and
- * mean lines.
+ * host wrapper, so a rule anywhere inside can multiply it by a count of lines
+ * and mean lines — and so can a host that declares the editor's height cap
+ * (`--tugx-text-editor-max-height`) on its own class, since the `var()`s inside
+ * a custom property are substituted at the element that declares it. It sits
+ * beside `--tug-text-editor-row-height` for the same reason.
  *
  * Appearance through the DOM, no React state ([L06]); the write is a property
  * set on an element the plugin already owns, and only when the number changes.
@@ -98,7 +101,7 @@ export const lineBoxMetric: Extension = ViewPlugin.fromClass(
           }
           this.published = height;
           this.measured = fromRow;
-          view.dom.style.setProperty(LINE_BOX_PROPERTY, `${height}px`);
+          (view.dom.parentElement ?? view.dom).style.setProperty(LINE_BOX_PROPERTY, `${height}px`);
         },
       });
     }

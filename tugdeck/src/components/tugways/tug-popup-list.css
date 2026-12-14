@@ -36,7 +36,11 @@
 
 /* Knobs — the tokens this component offers a host to set; any other library
  * token a feature assigns is an override (tuglaws/library-use.md).
- * @knob --tugx-popup-list-row-h — the item rows' height, a host's density (set on the frame, which each variant retunes)
+ * @knob --tugx-popup-list-row-h — the item rows' height, a host's density, in place of its variant's (set on the frame)
+ * @knob --tugx-popup-list-leading-width — the item rows' leading column width; a glyph in it is centred (default: its content's width)
+ * @knob --tugx-popup-list-item-padding-inline — an item row's inline padding (a flush list's is 0)
+ * @knob --tugx-popup-list-item-padding-block — an item row's block padding
+ * @knob --tugx-popup-list-item-font-size — an item row's type size, set on the row so its leading column's `1lh` box grows with it (default: the frame's)
  */
 
 /* ============================================================================
@@ -44,8 +48,10 @@
    ========================================================================= */
 
 .tug-popup-list {
-  /* Geometry slots — retuned per data-variant below. */
-  --tugx-popup-list-row-h: 22px;
+  /* Geometry slots — retuned per data-variant below. The row height is the
+     variant's own, read through the host's knob, so a host's class on the
+     frame can set the knob without contesting the variant's rule. */
+  --tugx-popup-list-variant-row-h: 22px;
   --tugx-popup-list-visible-rows: 10;
   --tugx-popup-list-scroll-gutter: 12px;
 
@@ -77,6 +83,13 @@
   font-family: var(--tug-font-family-mono);
 }
 
+/* `bodyFont="sans"`: a list that holds prose — sentences a person wrote, read
+   as sentences — rather than tabular data. A column of figures inside it
+   carries its own mono. */
+.tug-popup-list[data-body-font="sans"] > :not(.tug-popup-list-title) {
+  font-family: var(--tug-font-family-sans);
+}
+
 /* Frame chrome never shrinks under the viewport guard — only the
    scroller gives. */
 .tug-popup-list-title,
@@ -96,13 +109,13 @@
 }
 
 .tug-popup-list[data-variant="state"] {
-  --tugx-popup-list-row-h: 18px;
+  --tugx-popup-list-variant-row-h: 18px;
   min-width: 380px;
   max-width: 520px;
 }
 
 .tug-popup-list[data-variant="item"] {
-  --tugx-popup-list-row-h: 24px;
+  --tugx-popup-list-variant-row-h: 24px;
   --tugx-popup-list-visible-rows: 12;
   min-width: 340px;
   max-width: 520px;
@@ -178,7 +191,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  min-block-size: var(--tugx-popup-list-row-h);
+  min-block-size: var(--tugx-popup-list-row-h, var(--tugx-popup-list-variant-row-h));
   padding-block: 0;
   font-style: normal;
   font-size: var(--tug-font-size-xs);
@@ -191,7 +204,7 @@
 
 .tug-popup-list-scroller {
   max-height: calc(
-    var(--tugx-popup-list-visible-rows) * var(--tugx-popup-list-row-h)
+    var(--tugx-popup-list-visible-rows) * var(--tugx-popup-list-row-h, var(--tugx-popup-list-variant-row-h))
   );
   /* Shrinkable below the row cap when the frame's viewport guard
      squeezes the flex column. */
@@ -264,7 +277,7 @@
   max-height: none;
   flex: 0 1 content;
   height: calc(
-    var(--tugx-popup-list-fill-floor-rows) * var(--tugx-popup-list-row-h)
+    var(--tugx-popup-list-fill-floor-rows) * var(--tugx-popup-list-row-h, var(--tugx-popup-list-variant-row-h))
       + var(--tugx-popup-list-fill-chrome)
   );
   min-height: auto;
@@ -437,12 +450,18 @@
   grid-template-columns: max-content minmax(0, 1fr) max-content;
   align-items: start;
   column-gap: var(--tug-space-sm);
-  padding: var(--tug-space-xs) var(--tug-space-sm);
+  font-size: var(--tugx-popup-list-item-font-size, inherit);
+  padding: var(--tugx-popup-list-item-padding-block, var(--tug-space-xs))
+    var(--tugx-popup-list-item-padding-inline, var(--tug-space-sm));
 }
 
 .tug-popup-list-item-leading {
   display: inline-flex;
   align-items: center;
+  /* A host that sets a leading width gets its glyphs centred in it, so a
+     column of marks lines up whatever each one's own size. */
+  justify-content: center;
+  inline-size: var(--tugx-popup-list-leading-width, auto);
   /* Center the indicator within the first text line's box (~15px at
      the frame's 0.6875rem scale) so a 12px dot sits optically on
      line 1 regardless of how many lines the text block has. */
@@ -545,8 +564,14 @@
 .tug-popup-list-footer-actions {
   display: inline-flex;
   align-items: center;
+  justify-content: flex-end;
   gap: var(--tug-space-xs);
-  /* Actions hold the trailing edge even when no summary renders. */
+  /* Actions hold the trailing edge even when no summary renders, and the
+     cluster takes the footer's remaining width, its content still at the
+     trailing edge, so a row inside it with a spacer of its own (an arc's
+     verb row) can spread across the footer. */
+  flex: 1 1 auto;
+  min-width: 0;
   margin-inline-start: auto;
 }
 

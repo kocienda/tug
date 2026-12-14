@@ -120,7 +120,7 @@ import { AttachmentPreview } from "./attachment-preview";
 import { TugSegmentedControl } from "@/components/tugways/tug-segmented-control";
 import { TugProgressIndicator } from "@/components/tugways/tug-progress-indicator";
 import { TugDictationButton } from "../tug-dictation-button";
-import { TugPushButton } from "@/components/tugways/tug-push-button";
+import { FOCUS_CYCLING_ATTRIBUTE, TugPushButton } from "@/components/tugways/tug-push-button";
 import { TugTooltip } from "@/components/tugways/tug-tooltip";
 import { useTugConfirm } from "@/components/tugways/use-tug-confirm";
 import { resolveSubmitButtonView } from "./prompt-entry-submit-button";
@@ -4538,13 +4538,15 @@ export const PromptEntry = React.forwardRef<
                 data-mode={submitView.dataMode}
                 // Return's home while the caret is in this composer — the shell
                 // lights the default ring and stands the fill down when the caret
-                // moves to another entry surface (the find bar).
-                data-tug-entry-default=""
+                // moves to another entry surface (the find bar). Not the home
+                // while a surface above owns Return, which lights its own.
+                data-tug-entry-default={defaultButtonOwnsReturn ? undefined : ""}
                 data-default-chord={submitChord}
                 action={TUG_ACTIONS.SUBMIT}
                 subtype="icon"
                 size="lg"
                 emphasis="filled"
+                fillFollowsFocus
                 focusGroup={submitFocusGroup}
                 focusOrder={submitFocusOrder}
                 role={submitView.danger ? "danger" : "action"}
@@ -4741,6 +4743,12 @@ export const PromptEntry = React.forwardRef<
           data-empty="true"
           data-commit-empty="true"
           data-landing={landingActive ? "" : undefined}
+          // While a surface above owns Return ([P14]: the History shade's
+          // Done), focus rests there, not here: the entry publishes the
+          // library's cycling signal so its `fillFollowsFocus` submit stands
+          // its fill down, and the submit gives up its default mark below,
+          // so one default is lit on screen.
+          {...{ [FOCUS_CYCLING_ATTRIBUTE]: defaultButtonOwnsReturn ? "" : undefined }}
           // Whole-entry stand-down: `inert` blocks mouse, keyboard,
           // and focus for the entire subtree — the route toggle,
           // chips, and submit included — while a restore replays.
@@ -4780,7 +4788,8 @@ export const PromptEntry = React.forwardRef<
         >
             <TugTextEditor
               ref={bindTextEditor}
-              showBorder={false}
+              className="tug-prompt-entry-editor"
+              variant="flush"
               // Auto-height: opens at the host's `--tug-text-editor-min-height`
               // (the Session card sets 200px), grows with content up to its
               // height cap, then scrolls. The cap is `maxRows` rows by

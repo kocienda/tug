@@ -50,6 +50,21 @@ export function GalleryTugMessageEditor() {
       <TugSeparator />
 
       <div className="cg-section">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Field, minRows=4, maxRows=none</TugLabel>
+        <div style={boxStyle}>
+          <TugMessageEditor
+            value={SEED}
+            variant="field"
+            minRows={4}
+            maxRows="none"
+            aria-label="Growing message editor"
+          />
+        </div>
+      </div>
+
+      <TugSeparator />
+
+      <div className="cg-section">
         <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">markdownTextStyling</TugLabel>
         <div style={boxStyle}>
           <TugMessageEditor value={MARKDOWN} markdownTextStyling aria-label="Markdown message editor" />

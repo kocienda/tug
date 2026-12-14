@@ -229,9 +229,13 @@ export const TugSlotBadge = React.forwardRef<HTMLSpanElement, TugSlotBadgeProps>
  */
 export function StackGlyph({
   lit,
+  className,
 }: {
   /** `null` marks no slice at all — the surface draws the run, not the depth. */
   lit: TugSlotBadgeLit | null;
+  /** The host's own class on the glyph, where it sets the badge's knobs when
+   *  they must resolve inside the control the glyph is mounted in. */
+  className?: string;
 }): React.ReactElement {
   const slices: ReadonlyArray<{ key: TugSlotBadgeLit; dy: number }> = [
     { key: "bottom", dy: 11 },
@@ -241,7 +245,7 @@ export function StackGlyph({
 
   return (
     <svg
-      className="tug-slot-badge-glyph"
+      className={cn("tug-slot-badge-glyph", className)}
       viewBox="0 0 16 20"
       aria-hidden="true"
       focusable="false"
@@ -281,9 +285,12 @@ export function StackGlyph({
  */
 export function SplitGlyph({
   lit,
+  className,
 }: {
   /** `null` marks no band at all — the surface draws the run, not the band. */
   lit: TugSlotBadgeLit | null;
+  /** The host's own class on the glyph; see {@link StackGlyph}. */
+  className?: string;
 }): React.ReactElement {
   const bands: ReadonlyArray<{ key: TugSlotBadgeLit; y: number }> = [
     { key: "top", y: 0.5 },
@@ -293,7 +300,7 @@ export function SplitGlyph({
 
   return (
     <svg
-      className="tug-slot-badge-glyph"
+      className={cn("tug-slot-badge-glyph", className)}
       viewBox="0 0 16 20"
       aria-hidden="true"
       focusable="false"

@@ -52,8 +52,8 @@ body {
   white-space: nowrap;
 }
 
-/* The remove button carries its tooltip, so the flex item is the anchor span
-   its tooltip hangs from. */
-.tug-icon-button-tooltip-anchor:has(> .tug-chip-remove) {
+/* The remove button's own class names the box in the chip's row, which is
+   the anchor its tooltip hangs from. */
+.tug-chip-remove {
   flex: 0 0 auto;
 }

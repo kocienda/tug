@@ -233,7 +233,7 @@ describe.skipIf(!SHOULD_RUN)("at0312 — Cards is two-level, never a folder", ()
             tabCount: badge === null ? "" : badge.innerText,
             hasClose: paneId.querySelector(".cards-row-close") !== null,
             closeLabel: (function () {
-              var x = paneId.querySelector(".cards-row-close");
+              var x = paneId.querySelector(".cards-row-close button");
               return x === null ? "" : x.getAttribute("aria-label") || "";
             })(),
             foldControls: paneId.querySelectorAll(

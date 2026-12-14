@@ -5,6 +5,12 @@
 /* Knobs — the tokens this component offers a host to set; any other library
  * token a feature assigns is an override (tuglaws/library-use.md).
  * @knob --tugx-button-option-face-ink — the outlined-option face's ink
+ * @knob --tugx-button-padding-inline — the inline padding a size gives (an icon size's is 0), for a button cut to its host's inset
+ * @knob --tugx-button-padding-block — the block padding a size gives (0), for a button trimmed or eased in its host's row
+ * @knob --tugx-button-ink — a ghost action button's icon ink at rest
+ * @knob --tugx-button-engaged-ink — a ghost action button's ink under the hand and under the keyboard cursor
+ * @knob --tugx-button-engaged-fill — a ghost action button's ground under the hand and under the keyboard cursor; while set, the button hands it to its icon as `--tugx-button-ground`
+ * @knob --tugx-button-focus-ring — the keyboard ring's colour, in place of the role's
  */
 
 /* @tug-pairings {
@@ -467,33 +473,42 @@ body {
  * chip rather than a primary control. */
 .tug-button-size-2xs {
   height: var(--tug-button-2xs-height);
-  padding: 0 var(--tug-button-2xs-padding-inline);
+  padding: var(--tugx-button-padding-block, 0) var(--tugx-button-padding-inline, var(--tug-button-2xs-padding-inline));
   font-size: var(--tug-button-2xs-font-size);
 }
 
 .tug-button-size-xs {
   height: var(--tug-button-xs-height);
-  padding: 0 var(--tug-button-xs-padding-inline);
+  padding: var(--tugx-button-padding-block, 0) var(--tugx-button-padding-inline, var(--tug-button-xs-padding-inline));
   font-size: var(--tug-button-xs-font-size);
 }
 
 .tug-button-size-sm {
   height: var(--tug-button-sm-height);
-  padding: 0 var(--tug-button-sm-padding-inline);
+  padding: var(--tugx-button-padding-block, 0) var(--tugx-button-padding-inline, var(--tug-button-sm-padding-inline));
   font-size: var(--tug-button-sm-font-size);
 }
 
 .tug-button-size-md {
   height: var(--tug-button-md-height);
-  padding: 0 var(--tug-button-md-padding-inline);
+  padding: var(--tugx-button-padding-block, 0) var(--tugx-button-padding-inline, var(--tug-button-md-padding-inline));
   font-size: var(--tug-button-md-font-size);
 }
 
 .tug-button-size-lg {
   height: var(--tug-button-lg-height);
-  padding: 0 var(--tug-button-lg-padding-inline);
+  padding: var(--tugx-button-padding-block, 0) var(--tugx-button-padding-inline, var(--tug-button-lg-padding-inline));
   font-size: var(--tug-button-lg-font-size);
 }
+
+/* `labelSize` — the label's type from another step of the scale, with the
+   button's own height and padding left as `size` set them. The attribute
+   outweighs the single size class, so the two compose whatever the order. */
+.tug-button[data-label-size="2xs"] { font-size: var(--tug-button-2xs-font-size); }
+.tug-button[data-label-size="xs"]  { font-size: var(--tug-button-xs-font-size); }
+.tug-button[data-label-size="sm"]  { font-size: var(--tug-button-sm-font-size); }
+.tug-button[data-label-size="md"]  { font-size: var(--tug-button-md-font-size); }
+.tug-button[data-label-size="lg"]  { font-size: var(--tug-button-lg-font-size); }
 
 /* ============================================================================
    Two-line layouts (label / content)
@@ -939,18 +954,35 @@ body {
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
 .tug-button-ghost-action svg {
-  color: var(--tug7-element-control-icon-ghost-action-rest);
+  color: var(--tugx-button-ink, var(--tug7-element-control-icon-ghost-action-rest));
 }
 
 .tug-button-ghost-action:hover:not(:disabled):not([aria-disabled="true"]) {
-  background-color: var(--tug7-surface-control-primary-ghost-action-hover);
-  color: var(--tug7-element-control-text-ghost-action-hover);
+  background-color: var(--tugx-button-engaged-fill, var(--tug7-surface-control-primary-ghost-action-hover));
+  color: var(--tugx-button-engaged-ink, var(--tug7-element-control-text-ghost-action-hover));
   border-color: var(--tug7-element-control-border-ghost-action-hover);
+  --tugx-button-ground: var(--tugx-button-engaged-fill);
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
 .tug-button-ghost-action:hover:not(:disabled):not([aria-disabled="true"]) svg {
-  color: var(--tug7-element-control-icon-ghost-action-hover);
+  color: var(--tugx-button-engaged-ink, var(--tug7-element-control-icon-ghost-action-hover));
+}
+
+/* The keyboard cursor standing on a ghost action button. With no knob set it
+   changes nothing, so the global `[data-key-cursor]` ring is the whole mark;
+   a host that sets the engaged knobs gets the same look under the cursor as
+   under the hand, which is what a movement cursor is (`use-focus-cursor.ts`).
+   Weighed as the rest rule (`:where`), so it outranks the rest look and
+   nothing else: hover, press and every role-specific cursor rule still win. */
+.tug-button-ghost-action:where([data-key-cursor]:not(:hover):not(:disabled):not([aria-disabled="true"])) {
+  background-color: var(--tugx-button-engaged-fill, var(--tug7-surface-control-primary-ghost-action-rest));
+  --tugx-button-ground: var(--tugx-button-engaged-fill);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.tug-button-ghost-action:where([data-key-cursor]:not(:hover):not(:disabled):not([aria-disabled="true"])) svg {
+  color: var(--tugx-button-engaged-ink, var(--tugx-button-ink, var(--tug7-element-control-icon-ghost-action-rest)));
 }
 
 .tug-button-ghost-action:is(:active,[data-pressing="true"],[data-open="true"],[data-tug-popover-trigger][data-state="open"]):not(:disabled):not([aria-disabled="true"]) {
@@ -1458,31 +1490,31 @@ body {
 .tug-button-icon-2xs {
   width: var(--tug-button-2xs-height);
   height: var(--tug-button-2xs-height);
-  padding: 0;
+  padding: var(--tugx-button-padding-block, 0) var(--tugx-button-padding-inline, 0);
 }
 
 .tug-button-icon-xs {
   width: var(--tug-button-xs-height);
   height: var(--tug-button-xs-height);
-  padding: 0;
+  padding: var(--tugx-button-padding-block, 0) var(--tugx-button-padding-inline, 0);
 }
 
 .tug-button-icon-sm {
   width: var(--tug-button-sm-height);
   height: var(--tug-button-sm-height);
-  padding: 0;
+  padding: var(--tugx-button-padding-block, 0) var(--tugx-button-padding-inline, 0);
 }
 
 .tug-button-icon-md {
   width: var(--tug-button-md-height);
   height: var(--tug-button-md-height);
-  padding: 0;
+  padding: var(--tugx-button-padding-block, 0) var(--tugx-button-padding-inline, 0);
 }
 
 .tug-button-icon-lg {
   width: var(--tug-button-lg-height);
   height: var(--tug-button-lg-height);
-  padding: 0;
+  padding: var(--tugx-button-padding-block, 0) var(--tugx-button-padding-inline, 0);
 }
 
 /*
@@ -1512,6 +1544,20 @@ body {
 .tug-button-size-sm  .tug-button-icon-text svg { width: var(--tug-button-sm-icon-size);  height: var(--tug-button-sm-icon-size);  }
 .tug-button-size-md  .tug-button-icon-text svg { width: var(--tug-button-md-icon-size);  height: var(--tug-button-md-icon-size);  }
 .tug-button-size-lg  .tug-button-icon-text svg { width: var(--tug-button-lg-icon-size);  height: var(--tug-button-lg-icon-size);  }
+
+/* `iconSize` — the glyph from another step of the scale, in the button's own
+   box. Reaches the same glyphs the two size-keyed sets above do (an icon
+   button's, an icon-text button's), and outweighs both. */
+.tug-button[data-icon-size="2xs"]:is(.tug-button-icon-2xs, .tug-button-icon-xs, .tug-button-icon-sm, .tug-button-icon-md, .tug-button-icon-lg) svg,
+.tug-button[data-icon-size="2xs"] .tug-button-icon-text svg { width: var(--tug-button-2xs-icon-size); height: var(--tug-button-2xs-icon-size); }
+.tug-button[data-icon-size="xs"]:is(.tug-button-icon-2xs, .tug-button-icon-xs, .tug-button-icon-sm, .tug-button-icon-md, .tug-button-icon-lg) svg,
+.tug-button[data-icon-size="xs"] .tug-button-icon-text svg { width: var(--tug-button-xs-icon-size); height: var(--tug-button-xs-icon-size); }
+.tug-button[data-icon-size="sm"]:is(.tug-button-icon-2xs, .tug-button-icon-xs, .tug-button-icon-sm, .tug-button-icon-md, .tug-button-icon-lg) svg,
+.tug-button[data-icon-size="sm"] .tug-button-icon-text svg { width: var(--tug-button-sm-icon-size); height: var(--tug-button-sm-icon-size); }
+.tug-button[data-icon-size="md"]:is(.tug-button-icon-2xs, .tug-button-icon-xs, .tug-button-icon-sm, .tug-button-icon-md, .tug-button-icon-lg) svg,
+.tug-button[data-icon-size="md"] .tug-button-icon-text svg { width: var(--tug-button-md-icon-size); height: var(--tug-button-md-icon-size); }
+.tug-button[data-icon-size="lg"]:is(.tug-button-icon-2xs, .tug-button-icon-xs, .tug-button-icon-sm, .tug-button-icon-md, .tug-button-icon-lg) svg,
+.tug-button[data-icon-size="lg"] .tug-button-icon-text svg { width: var(--tug-button-lg-icon-size); height: var(--tug-button-lg-icon-size); }
 
 /* ============================================================================
    Loading State
@@ -1545,6 +1591,35 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
+}
+
+/* `showLabel` — part visibility for an icon-text button's label. Hidden, the
+   button is its icon alone: no gap, and an inline padding that makes it
+   square at its size. `engaged` hides it only at rest, so hover or keyboard
+   focus opens the button into its word; the reveal only ever grows the
+   button under the pointer, so it cannot hover itself away. */
+.tug-button[data-show-label="false"] .tug-button-hideable-label,
+.tug-button[data-show-label="engaged"]:not(:hover):not(:focus-visible) .tug-button-hideable-label {
+  display: none;
+}
+.tug-button[data-show-label="false"] .tug-button-icon-text,
+.tug-button[data-show-label="engaged"]:not(:hover):not(:focus-visible) .tug-button-icon-text {
+  gap: 0;
+}
+.tug-button-size-2xs:is([data-show-label="false"], [data-show-label="engaged"]:not(:hover):not(:focus-visible)) {
+  padding-inline: calc((var(--tug-button-2xs-height) - var(--tug-button-2xs-icon-size)) / 2);
+}
+.tug-button-size-xs:is([data-show-label="false"], [data-show-label="engaged"]:not(:hover):not(:focus-visible)) {
+  padding-inline: calc((var(--tug-button-xs-height) - var(--tug-button-xs-icon-size)) / 2);
+}
+.tug-button-size-sm:is([data-show-label="false"], [data-show-label="engaged"]:not(:hover):not(:focus-visible)) {
+  padding-inline: calc((var(--tug-button-sm-height) - var(--tug-button-sm-icon-size)) / 2);
+}
+.tug-button-size-md:is([data-show-label="false"], [data-show-label="engaged"]:not(:hover):not(:focus-visible)) {
+  padding-inline: calc((var(--tug-button-md-height) - var(--tug-button-md-icon-size)) / 2);
+}
+.tug-button-size-lg:is([data-show-label="false"], [data-show-label="engaged"]:not(:hover):not(:focus-visible)) {
+  padding-inline: calc((var(--tug-button-lg-height) - var(--tug-button-lg-icon-size)) / 2);
 }
 
 /* ============================================================================
@@ -1868,32 +1943,32 @@ body {
 .tug-button-tinted-action,
 .tug-button-ghost-action,
 .tug-button-primary-action {
-  --tugx-focus-ring: var(--tug7-element-control-border-filled-action-rest);
+  --tugx-focus-ring: var(--tugx-button-focus-ring, var(--tug7-element-control-border-filled-action-rest));
 }
 .tug-button-filled-danger,
 .tug-button-outlined-danger,
 .tug-button-tinted-danger,
 .tug-button-ghost-danger,
 .tug-button-primary-danger {
-  --tugx-focus-ring: var(--tug7-element-control-border-filled-danger-rest);
+  --tugx-focus-ring: var(--tugx-button-focus-ring, var(--tug7-element-control-border-filled-danger-rest));
 }
 .tug-button-filled-accent,
 .tug-button-outlined-accent,
 .tug-button-tinted-accent,
 .tug-button-ghost-accent {
-  --tugx-focus-ring: var(--tug7-element-control-border-filled-accent-rest);
+  --tugx-focus-ring: var(--tugx-button-focus-ring, var(--tug7-element-control-border-filled-accent-rest));
 }
 .tug-button-filled-data,
 .tug-button-outlined-data,
 .tug-button-tinted-data,
 .tug-button-ghost-data {
-  --tugx-focus-ring: var(--tug7-element-control-border-filled-data-rest);
+  --tugx-focus-ring: var(--tugx-button-focus-ring, var(--tug7-element-control-border-filled-data-rest));
 }
 .tug-button-filled-agent,
 .tug-button-outlined-agent,
 .tug-button-tinted-agent,
 .tug-button-ghost-agent {
-  --tugx-focus-ring: var(--tug7-element-control-border-filled-agent-rest);
+  --tugx-focus-ring: var(--tugx-button-focus-ring, var(--tug7-element-control-border-filled-agent-rest));
 }
 
 /* Persistent default-action ring ([D02], opt-in via `persistentDefaultRing`):
@@ -1928,8 +2003,8 @@ body {
 
    Expressed as the two KNOBS the ring rules read, not as `outline-*`
    longhands. A longhand override here would out-specify the rules that
-   legitimately take the ring AWAY — a shade-open composer stands its default
-   ring down (`prompt-entry.css`), and a chord wearer must stand down with
+   legitimately take the ring AWAY — every `outline: none` in the language,
+   such as the background-window stand-down — and a chord wearer must stand down with
    it rather than resurrect the outline through the back door. Setting only
    custom properties keeps every `outline: none` in the language winning on the
    cascade, exactly as it did before this variant existed.
@@ -2037,6 +2112,36 @@ html[data-mods="shift"] [data-default-chord="shift"] {
 /* @tug-renders-on: --tug7-surface-control-primary-filled-agent-rest */
 .tug-button-outlined-agent:is([data-key-view-kbd], [data-key-cursor], [data-default-ring]) svg {
   color: var(--tug7-element-control-icon-filled-agent-rest);
+}
+
+/* 3b — the fill follows focus while focus cycles. A `filled` button given
+   `fillFollowsFocus` under an ancestor carrying `data-focus-cycling`
+   (`FOCUS_CYCLING_ATTRIBUTE`) draws the outlined look of its role unless it
+   holds the key view or the cursor; the focused stop it then is keeps its
+   fill and takes the role ring like any promoted stop. So exactly one stop
+   is filled at a time, and that one is the focused one.
+
+   Specificity (0,5,0) sits one below the entry shell's lit default
+   (`tug-entry-shell.css`), deliberately: a shell whose field holds the caret
+   is the focused stop, and the default that serves it lights however the
+   caret arrived, clicked in or cycled in. */
+.tug-button-filled-action[data-fill-follows-focus]:not([data-key-view-kbd]):not([data-key-cursor]):is([data-focus-cycling] *) {
+  background-color: var(--tug7-surface-control-primary-outlined-action-rest);
+  color: var(--tug7-element-control-text-outlined-action-rest);
+  border-color: var(--tug7-element-control-border-outlined-action-rest);
+}
+/* @tug-renders-on: --tug7-surface-control-primary-outlined-action-rest */
+.tug-button-filled-action[data-fill-follows-focus]:not([data-key-view-kbd]):not([data-key-cursor]):is([data-focus-cycling] *) svg {
+  color: var(--tug7-element-control-icon-outlined-action-rest);
+}
+.tug-button-filled-danger[data-fill-follows-focus]:not([data-key-view-kbd]):not([data-key-cursor]):is([data-focus-cycling] *) {
+  background-color: var(--tug7-surface-control-primary-outlined-danger-rest);
+  color: var(--tug7-element-control-text-outlined-danger-rest);
+  border-color: var(--tug7-element-control-border-outlined-danger-rest);
+}
+/* @tug-renders-on: --tug7-surface-control-primary-outlined-danger-rest */
+.tug-button-filled-danger[data-fill-follows-focus]:not([data-key-view-kbd]):not([data-key-cursor]):is([data-focus-cycling] *) svg {
+  color: var(--tug7-element-control-icon-outlined-danger-rest);
 }
 
 /* 4 — promoted hover / active ramp. Sections 2–3 promote only the REST fill;

@@ -278,10 +278,10 @@
    `minWidth="action"`, and it takes none of the row-scale padding trim the
    arrival's Unfold takes below. */
 .session-telemetry-status-occupant[data-occupant="compaction"]
-  .session-telemetry-occupant-action.tug-push-button {
+  .session-telemetry-occupant-action {
   grid-column: 3;
   justify-self: end;
-  padding-block: 0;
+  --tugx-button-padding-block: 0;
 }
 
 /* @tug-renders-on var(--tug7-surface-card-primary-normal-status-rest) */
@@ -583,9 +583,9 @@ body[data-tug-motion="off"]
    above — its Cancel is the way out of minutes of work rather than a phrase in
    the sentence, and the fold control it now sits beside is a neighbour rather
    than a collision. */
-.session-telemetry-occupant-action.tug-push-button {
+.session-telemetry-occupant-action {
   flex: 0 0 auto;
-  padding-block: 1px;
+  --tugx-button-padding-block: 1px;
 }
 
 .session-telemetry-status-row {

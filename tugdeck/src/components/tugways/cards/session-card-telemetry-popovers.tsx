@@ -2780,6 +2780,7 @@ export function ArcPopoverContent({
     <TugPopupListFrame
       variant="item"
       className="session-arc-popover"
+      bodyFont="sans"
       layout={layout}
       footer={
         // No summary word: the lifecycle block at the top of this placard

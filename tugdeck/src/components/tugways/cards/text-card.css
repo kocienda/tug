@@ -168,12 +168,7 @@
 }
 
 /* The Preview toggle reads in the strip's own voice: the popups beside it
- * are sentence-case labels, and a push button's uppercase tracking would
- * shout between them and the counts. */
-.tug-push-button.text-card-status-preview {
-  text-transform: none;
-  letter-spacing: normal;
-}
+ * are sentence-case labels, so it is mounted `labelCase="plain"`. */
 
 /* Reserve width for the caret cell so the counts beside it hold still as
  * the line and column grow: room for a four-digit line and a two-digit

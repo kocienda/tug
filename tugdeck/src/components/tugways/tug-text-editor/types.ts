@@ -193,10 +193,27 @@ export interface TugTextEditorHandle {
  *   `"background"` — focused state shifts the editor surface to a
  *                    subtle focus tint and the host border to the
  *                    field's active border color.
- *   `"ring"`        — focused state draws an accent-colored ring
- *                    around the host wrapper.
+ *   `"ring"`        — focused state draws the full focus ring, the
+ *                    border and an inset outline in the focus-ring
+ *                    colour, however the focus arrived (mouse or
+ *                    keyboard).
  */
 export type TugTextEditorFocusStyle = "background" | "ring";
+
+/**
+ * The treatment of the editor's frame.
+ *
+ *   `"field"`      — the standalone field: border, rounded corners, and the
+ *                    focus and drop rings on the border. The default.
+ *   `"borderless"` — the same box with its border drawn transparent, for a
+ *                    compound whose parent owns the frame.
+ *   `"flush"`      — no border and no radius, for an editor that fills a host
+ *                    whose own frame is the field (the entry shell, the Jots
+ *                    well). Its focus and drop rings are drawn by the editor
+ *                    itself, inset over the substrate, because CodeMirror's
+ *                    surface paints over a ring drawn on the host.
+ */
+export type TugTextEditorVariant = "field" | "borderless" | "flush";
 
 /**
  * Props for `TugTextEditor`. The component renders a host `<div>`
@@ -218,12 +235,20 @@ export interface TugTextEditorProps
    */
   focusStyle?: TugTextEditorFocusStyle;
   /**
-   * Draw the host wrapper's border. Set `false` for embedding in compound
-   * components where the parent owns the border treatment.
-   * @default true
-   * @selector .tug-text-editor[data-show-border="false"]
+   * The treatment of the editor's frame: `field`, `borderless` or `flush`.
+   * @default "field"
+   * @selector .tug-text-editor[data-variant]
    */
-  showBorder?: boolean;
+  variant?: TugTextEditorVariant;
+  /**
+   * Draw the keyboard key-view ring when the focus engine parks on this
+   * editor. Set `false` for an editor whose host carries keyboard focus in
+   * its own language (the Jots well, where the list's ring and the caret are
+   * the only two carriers).
+   * @default true
+   * @selector .tug-text-editor[data-show-focus-ring="false"]
+   */
+  showFocusRing?: boolean;
   /**
    * Do NOT register this editor's `paintMirrorAsActive` engine hooks with the
    * enclosing card. Set for a TRANSIENT, in-list editor (e.g. the Jots card jot
@@ -455,13 +480,16 @@ export interface TugTextEditorProps
    */
   placeholder?: string;
   /**
-   * Maximum visible rows before vertical scrolling kicks in. Caps the
-   * height of `.cm-scroller` via CSS:
-   * `max-height: calc(var(--tug-text-editor-max-rows) * 1lh + padding)`.
+   * Maximum visible rows before vertical scrolling kicks in, or `"none"` for
+   * an editor that grows without limit (its host scrolls instead). The cap
+   * is the `--tugx-text-editor-max-height` knob on `.cm-scroller`, which
+   * defaults to `maxRows` rows (`calc(var(--tug-text-editor-max-rows) * 1lh
+   * + padding)`); a host that caps by something else — a fraction of its
+   * card — sets the knob on its own class instead.
    * @default 8
-   * @selector .tug-text-editor (CSS variable `--tug-text-editor-max-rows`)
+   * @selector .tug-text-editor (CSS variables `--tug-text-editor-max-rows`, `--tugx-text-editor-max-height`)
    */
-  maxRows?: number;
+  maxRows?: number | "none";
   /**
    * Direction the editor grows as lines are added.
    * `"down"` — top edge fixed, bottom extends (default).

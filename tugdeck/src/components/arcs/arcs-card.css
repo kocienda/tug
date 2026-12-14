@@ -167,9 +167,9 @@
   padding-inline-start: var(--tugx-session-atom-text-inset);
 }
 
-.arcs-steps .tug-popup-list-item {
-  padding-inline: 0;
-  padding-block: var(--tug-space-2xs);
+.arcs-steps {
+  --tugx-popup-list-item-padding-inline: 0;
+  --tugx-popup-list-item-padding-block: var(--tug-space-2xs);
 }
 
 /* The right-click menu's portal host — the second door onto the housekeeping

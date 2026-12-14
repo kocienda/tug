@@ -1,6 +1,6 @@
 /**
  * TugMessageEditor — field metrics only. The field IS a `TugTextEditor`
- * (mounted `showBorder={false}`), so its look comes from `tug-text-editor.css`; this
+ * (mounted `variant="borderless"` unless a host asks otherwise), so its look comes from `tug-text-editor.css`; this
  * file owns only the resting height floor so an empty message field reserves
  * the same ≈3-row height the retired `TugTextarea rows={3}` did ([L20]).
  */

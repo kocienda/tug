@@ -13,7 +13,6 @@ body {
   --tug7-element-field-border-normal-plain-readonly  | --tug7-surface-field-primary-normal-plain-readonly | informational
   --tug7-element-field-text-normal-plain-disabled    | --tug7-surface-field-primary-normal-plain-disabled | informational
   --tug7-element-field-text-normal-plain-readonly    | --tug7-surface-field-primary-normal-plain-readonly | informational
-  --tug7-element-global-fill-normal-accentCool-rest  | --tug7-surface-field-primary-normal-plain-rest     | informational
   --tug7-element-highlight-stroke-normal-drop-rest   | --tug7-surface-field-primary-normal-plain-rest     | informational
 } */
 
@@ -29,8 +28,12 @@ body {
  * | --tug7-element-field-border-normal-plain-readonly | --tug7-surface-field-primary-normal-plain-readonly | informational | .tug-text-editor[data-readonly] (border-color)                              |
  * | --tug7-element-field-text-normal-plain-disabled   | --tug7-surface-field-primary-normal-plain-disabled | informational | .cm-content (theme.ts, &[data-disabled])                             |
  * | --tug7-element-field-text-normal-plain-readonly   | --tug7-surface-field-primary-normal-plain-readonly | informational | .cm-content (theme.ts, &.cm-readonly)                                |
- * | --tug7-element-global-fill-normal-accentCool-rest | --tug7-surface-field-primary-normal-plain-rest     | informational | .tug-text-editor[data-focus-style="ring"][data-focused] (outline / border)  |
  * | --tug7-element-highlight-stroke-normal-drop-rest  | --tug7-surface-field-primary-normal-plain-rest     | informational | .tug-text-editor[data-drop-active] (drop-ring outline / border)             |
+ *
+ * The focus ring (a ring-style field's border and outline, a flush editor's
+ * key-view ring) is drawn in `--tugx-focus-ring`, the app-owned ring colour,
+ * and is paired where every ring is — in the ring language (focus-ring.css) —
+ * not row by row here.
  *
  * Selection paint deliberately uses CSS system colors (`Highlight`,
  * `HighlightText`) for the active state — see `tug-text-editor/theme.ts`.
@@ -137,19 +140,21 @@ body {
 }
 
 /* ---- Focus: ring ----
- * Ring style keeps the surface at rest and signals focus with an
- * accent-colored border. The companion bg override keeps the inner CM6
- * surface from shifting under the focused state. The keyboard-active ring
- * itself is the app-owned primitive (focus-ring.css).
+ * Ring style signals focus with the full ring — the border and an inset outline
+ * in the focus-ring colour — however the focus arrived, beside the same focus
+ * wash the background style draws (a focused field puts the accent in the ring
+ * and the wash on the key axis, focus-ring.css). A field the user types an
+ * answer into (the question dialog's) must be unmistakable when focused by the
+ * mouse as much as by the keyboard, and drawing the outline over the border
+ * means a keyboard focus never stacks a second ring outside the first.
  */
 
+/* @tug-renders-on: --tug7-surface-field-primary-normal-plain-focus */
 .tug-text-editor[data-focused][data-focus-style="ring"] {
-  background-color: var(--tug7-surface-field-primary-normal-plain-rest);
-  border-color: var(--tug7-element-global-fill-normal-accentCool-rest);
-}
-
-.tug-text-editor[data-focus-style="ring"] > .cm-editor.cm-focused {
-  background-color: var(--tug7-surface-field-primary-normal-plain-rest);
+  background-color: var(--tug7-surface-field-primary-normal-plain-focus);
+  border-color: var(--tugx-focus-ring);
+  outline: var(--tugx-focus-ring-width) solid var(--tugx-focus-ring);
+  outline-offset: calc(-1 * var(--tugx-focus-ring-width));
 }
 
 /* ---- Keyboard key view: an editor rings iff it is PARKED ----
@@ -172,21 +177,80 @@ body {
  * ring here left that state with no visual at all, which is what the walk
  * through the composer looked like: the attribute landed and nothing painted.
  *
- * Editors that sit flush inside a host (the entry shell, the Text card) inset
- * the ring rather than dropping it — see `tug-entry-shell.css`. */
+ * An editor that sits flush inside a host (the entry shell, the Jots well)
+ * insets the ring rather than dropping it — see the flush variant below. */
 
-/* ---- Borderless ---- */
+/* ---- Variant: borderless ---- */
 
-.tug-text-editor[data-show-border="false"] {
+.tug-text-editor[data-variant="borderless"] {
   border-color: transparent;
 }
 
-.tug-text-editor[data-show-border="false"]:hover:not([data-focused]):not([data-disabled]):not([data-readonly]) {
+.tug-text-editor[data-variant="borderless"]:hover:not([data-focused]):not([data-disabled]):not([data-readonly]) {
   border-color: transparent;
 }
 
-.tug-text-editor[data-show-border="false"][data-focused][data-focus-style="background"] {
+.tug-text-editor[data-variant="borderless"][data-focused][data-focus-style="background"] {
   border-color: transparent;
+}
+
+/* ---- Variant: flush ----
+ *
+ * The editor fills a host whose own frame is the field: no border, no
+ * radius, on the host or on the `.cm-editor` clip that pairs with it. A 1px
+ * transparent border would reveal the wrapper's own field background as a
+ * hairline around a host-painted surface, so the width goes, not the colour.
+ *
+ * Its rings cannot be drawn on the host. The host's box is the editor's to the
+ * pixel and CodeMirror's surface paints over anything inset on it, so a host
+ * outline loses its sides, and an outset one paints over the chrome around a
+ * full-bleed editor. So the flush editor suppresses every mark the focus
+ * language puts on the host and draws its own rings on a `::after` overlay
+ * above the substrate: the keyboard key-view ring of a parked editor, and the
+ * drop ring of a file drag. A caret-holding editor wears no ring — KBF mode is
+ * off and `data-key-view-kbd` is withheld — so the overlay is drawn only for a
+ * stop the engine parked on, or for a drag. */
+
+.tug-text-editor[data-variant="flush"] {
+  border-width: 0;
+  border-radius: 0;
+}
+
+.tug-text-editor[data-variant="flush"] > .cm-editor {
+  border-radius: 0;
+}
+
+.tug-text-editor[data-variant="flush"]:is([data-key-view-kbd], [data-key-cursor], [data-key-within], [data-drop-active]) {
+  outline: none;
+  background-image: none;
+}
+
+.tug-text-editor[data-variant="flush"]:is([data-key-view-kbd]:not([data-show-focus-ring="false"]), [data-drop-active])::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 0;
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* @tug-renders-on: --tug7-surface-field-primary-normal-plain-rest */
+.tug-text-editor[data-variant="flush"][data-key-view-kbd]::after {
+  border: var(--tugx-focus-ring-width) solid var(--tugx-focus-ring);
+}
+
+/* Quiet in a background window, like every other ring in the language
+ * (focus-ring.css). */
+html[data-app-active="false"] .tug-text-editor[data-variant="flush"][data-key-view-kbd]::after {
+  border-color: transparent;
+}
+
+/* ---- Key-view ring withheld ----
+ *
+ * `showFocusRing={false}`: the host carries keyboard focus in its own
+ * language, so the global ring never paints on this editor. */
+.tug-text-editor[data-show-focus-ring="false"][data-key-view-kbd] {
+  outline: none;
 }
 
 /* ---- Disabled ---- */
@@ -208,19 +272,19 @@ body {
 
 /* The auto-height editor grows with its content. Two optional bounds:
  *
- * - `max-height` from `maxRows` — the default row-count cap. The React shell
+ * - `max-height` from the knob, defaulting to `maxRows` rows. The React shell
  *   writes `--tug-text-editor-max-rows` as an inline style; `1lh` is the
  *   computed line-height, and the trailing `+ 16px` covers `.cm-content`'s
  *   8px top + 8px bottom padding (theme.ts), so the cap reads as "N rows of
- *   text." The scroller is pinned to `overflow-y: hidden` and only switches
+ *   text." `maxRows="none"` sets the knob to `none` and the editor grows
+ *   without limit. The scroller is pinned to `overflow-y: hidden` and only switches
  *   to `auto` once `scrollbarAtCap` (tug-text-editor.tsx) marks it
  *   `data-tug-overflowing` — i.e. once content genuinely exceeds the cap.
  *   This suppresses the scrollbar flash that CM6's default `overflow-y: auto`
  *   paints during the one-layout-pass lag while the editor auto-grows a new
- *   row below the cap. A host can
- *   override this cap from its own scoped rule — the Session card caps the
- *   scroller at a fraction of the card height (`cqh`) instead, so the prompt
- *   scrolls rather than pushing its toolbar off the card (see `session-card.css`).
+ *   row below the cap.
+ *
+ *   @knob --tugx-text-editor-max-height — the editor's height cap; a host sets it on its own class to cap by something other than a row count (the Session card caps its composer at a fraction of the card, `cqh`, so the prompt scrolls rather than pushing its toolbar off the card). Declared on the editor host, so it can read `--tugx-editor-line-box` and `--tug-text-editor-row-height`, which the host carries.
  *
  * - `min-height` from `--tug-text-editor-min-height` — the optional *default*
  *   height: the editor opens at least this tall even when its content is
@@ -234,7 +298,10 @@ body {
  * ghost adds under it. `1lh` is smaller than that, so a field floored at
  * `rows × 1lh` grows one line before it should. */
 .tug-text-editor > .cm-editor > .cm-scroller {
-  max-height: calc(var(--tug-text-editor-max-rows, 8) * 1lh + 16px);
+  max-height: var(
+    --tugx-text-editor-max-height,
+    calc(var(--tug-text-editor-max-rows, 8) * 1lh + 16px)
+  );
   min-height: var(--tug-text-editor-min-height, 0);
   overflow-y: hidden;
 }
@@ -334,7 +401,7 @@ body {
  * by source order. The outline is unaffected (borderless doesn't
  * touch outline). */
 /* @tug-renders-on: --tug7-surface-field-primary-normal-plain-rest */
-.tug-text-editor[data-show-border="false"][data-drop-active] {
+.tug-text-editor[data-variant="borderless"][data-drop-active] {
   border-color: var(--tug7-element-highlight-stroke-normal-drop-rest);
 }
 
@@ -355,6 +422,19 @@ body {
   border-color: var(--tug7-element-highlight-stroke-normal-drop-rest);
   outline: var(--tugx-drop-ring-width) solid var(--tug7-element-highlight-stroke-normal-drop-rest);
   outline-offset: -1px;
+}
+
+/* A flush editor draws its drop ring on its own overlay, four sides whole,
+ * where CodeMirror cannot paint over it (the flush variant above); the host
+ * outline the two rules before this one set is withdrawn, focused or not. */
+.tug-text-editor[data-variant="flush"][data-drop-active],
+.tug-text-editor[data-variant="flush"][data-focused][data-drop-active] {
+  outline: none;
+}
+
+/* @tug-renders-on: --tug7-surface-field-primary-normal-plain-rest */
+.tug-text-editor[data-variant="flush"][data-drop-active]::after {
+  border: var(--tugx-drop-ring-width) solid var(--tug7-element-highlight-stroke-normal-drop-rest);
 }
 
 /* Hide the regular caret while a drag is in progress. The drop

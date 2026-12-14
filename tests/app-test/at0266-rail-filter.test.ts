@@ -66,7 +66,9 @@ const JOTS_CARD = '.jots-card';
  *  that card is what empties it — the transition scenario (F) rides. */
 const CARDS_CARD = ".cards-card";
 const CARDS_FILTER_INPUT = `${CARDS_CARD} [data-testid="cards-filter"] input`;
-const CARDS_ROW_CLOSE = ".cards-list .cards-row-close";
+// The row close carries a tooltip, so its class names the anchor and the
+// button it wraps is what takes the click.
+const CARDS_ROW_CLOSE = ".cards-list .cards-row-close button";
 const FILTER_INPUT = `${JOTS_CARD} [data-testid="jots-filter"] input`;
 const FILTER_CLEAR = `${JOTS_CARD} [data-testid="jots-filter"] button`;
 const ROW = ".jots-list .jot-row-content[data-jot-id]";

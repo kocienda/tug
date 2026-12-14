@@ -1003,6 +1003,11 @@ function JotEditorRow({
           // were saved with the text, so there is something to put back.
           atoms={jot.atoms}
           placeholder="Type a jot…"
+          // The well is the field: the editor fills it flush and draws its own
+          // drop ring. The list's ring and the caret are this card's only two
+          // keyboard carriers, so the editor's key-view ring stays off.
+          variant="flush"
+          showFocusRing={false}
           // A transient, in-list editor — NOT the card's primary text surface.
           // Registering the card's engine hooks as it mounts / unmounts churns
           // the card's hooks set, which re-fires the card's `applyBagFocus`
@@ -1012,7 +1017,10 @@ function JotEditorRow({
           markdownTextStyling
           lineWrap
           fontSize="var(--tugx-jot-editor-font-size)"
-          maxRows={120}
+          // The well never scrolls on its own: it grows with its content and the
+          // list is the one scroller, opening at four rows — room to write.
+          maxRows="none"
+          minRows={4}
           // A file the jot cites is ⌘-clickable in place — the annotator's
           // gate, the annotator's gesture, in a buffer that is still editable.
           extensions={annotationLinks}

@@ -21,7 +21,7 @@
 import React, { useId, useState } from "react";
 import { Star, ChevronDown, Check, Copy, Columns2, Gauge, TriangleAlert } from "lucide-react";
 import type { TugButtonEmphasis, TugButtonRole, TugButtonSize, TugButtonSubtype } from "@/components/tugways/internal/tug-button";
-import { TugPushButton } from "@/components/tugways/tug-push-button";
+import { FOCUS_CYCLING_ATTRIBUTE, TugPushButton } from "@/components/tugways/tug-push-button";
 import { TugPopupButton } from "@/components/tugways/tug-popup-button";
 import { TugCheckbox } from "@/components/tugways/tug-checkbox";
 import { useResponderForm } from "@/components/tugways/use-responder-form";
@@ -123,12 +123,16 @@ export function GalleryPushButton() {
   // Cycling the *label* is data, not appearance — the reserved width is
   // owned by CSS ([L06], [R01]).
   const [viewToggle, setViewToggle] = useState(false);
+  // The fill-follows-focus demo's stand-in for a host's cycle mode: the host
+  // owns whether focus is cycling and publishes it as the library attribute.
+  const [fillCycling, setFillCycling] = useState(false);
   const viewLabel = viewToggle ? VIEW_ALTERNATE : VIEW_PRIMARY;
   const viewAlternate = viewToggle ? VIEW_PRIMARY : VIEW_ALTERNATE;
 
   const pressId = useId();
   const previewDisabledId = useId();
   const previewActivityId = useId();
+  const fillCyclingId = useId();
   const emphasisPopupId = useId();
   const rolePopupId = useId();
   const sizePopupId = useId();
@@ -136,6 +140,7 @@ export function GalleryPushButton() {
     toggle: {
       [previewDisabledId]: setPreviewDisabled,
       [previewActivityId]: setPreviewActivity,
+      [fillCyclingId]: setFillCycling,
     },
     selectValue: {
       [pressId]: setLastPress,
@@ -384,6 +389,53 @@ export function GalleryPushButton() {
             confirmation={{ icon: <Check size={12} />, ariaLabel: "Copied" }}
             {...press("copy icon")}
           />
+        </div>
+      </div>
+
+      <TugSeparator />
+
+      {/* ---- Label case, label size, glyph size ---- */}
+      <div className="cg-section" data-testid="button-label-props">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Label Case, Label Size, Glyph Size</TugLabel>
+        <TugLabel size="2xs" volume="calm">
+          `labelCase="plain"` keeps a label's own case. `labelSize` and
+          `iconSize` take type or glyph from another step of the size scale
+          while the button keeps its own height and padding.
+        </TugLabel>
+        <div className="cg-variant-row">
+          <TugPushButton emphasis="outlined" role="option" size="sm" {...press("caps")}>All sources</TugPushButton>
+          <TugPushButton emphasis="outlined" role="option" size="sm" labelCase="plain" {...press("plain")}>All sources</TugPushButton>
+          <TugPushButton emphasis="outlined" role="action" size="sm" {...press("sm label")}>Load 20</TugPushButton>
+          <TugPushButton emphasis="outlined" role="action" size="sm" labelSize="xs" {...press("xs label")}>Load 20</TugPushButton>
+          <TugPushButton subtype="icon" emphasis="filled" role="action" size="sm" icon={<Star />} aria-label="sm glyph" {...press("sm glyph")} />
+          <TugPushButton subtype="icon" emphasis="filled" role="action" size="sm" iconSize="md" icon={<Star />} aria-label="md glyph" {...press("md glyph")} />
+        </div>
+        <TugLabel size="2xs" volume="calm">
+          `showLabel` on an icon-text button: shown, hidden (the icon alone,
+          square), or `engaged` (hover or keyboard focus opens it into its word).
+        </TugLabel>
+        <div className="cg-variant-row">
+          <TugPushButton subtype="icon-text" emphasis="ghost" role="action" size="xs" icon={<Copy />} {...press("label shown")}>Copy</TugPushButton>
+          <TugPushButton subtype="icon-text" emphasis="ghost" role="action" size="xs" icon={<Copy />} showLabel={false} aria-label="Copy" {...press("label hidden")}>Copy</TugPushButton>
+          <TugPushButton subtype="icon-text" emphasis="ghost" role="action" size="xs" icon={<Copy />} showLabel="engaged" aria-label="Copy" {...press("label engaged")}>Copy</TugPushButton>
+        </div>
+      </div>
+
+      <TugSeparator />
+
+      {/* ---- Fill follows focus ---- */}
+      <div className="cg-section" data-testid="button-fill-follows-focus">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Fill Follows Focus</TugLabel>
+        <TugLabel size="2xs" volume="calm">
+          The filled button is `fillFollowsFocus`. While its ancestor publishes
+          that focus is cycling, it stands its fill down unless it holds the
+          key view, so Tab moves the one fill from stop to stop.
+        </TugLabel>
+        <TugCheckbox checked={fillCycling} senderId={fillCyclingId} label="Focus cycling" size="sm" />
+        <div className="cg-variant-row" {...{ [FOCUS_CYCLING_ATTRIBUTE]: fillCycling ? "" : undefined }}>
+          <TugPushButton emphasis="outlined" role="action" size="sm" focusGroup="gallery-button-fill" focusOrder={0} {...press("fill stop a")}>Stop A</TugPushButton>
+          <TugPushButton emphasis="outlined" role="action" size="sm" focusGroup="gallery-button-fill" focusOrder={1} {...press("fill stop b")}>Stop B</TugPushButton>
+          <TugPushButton emphasis="filled" role="action" size="sm" fillFollowsFocus focusGroup="gallery-button-fill" focusOrder={2} {...press("fill submit")}>Submit</TugPushButton>
         </div>
       </div>
 

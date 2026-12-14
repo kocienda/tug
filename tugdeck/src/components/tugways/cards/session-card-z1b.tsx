@@ -81,6 +81,7 @@
  */
 
 import "./session-card-z1b.css";
+import "./z1b-copy-cluster.css";
 
 import React from "react";
 import { Check, Share, ShieldAlert, ShieldX, Unplug } from "lucide-react";
@@ -304,11 +305,11 @@ export const SessionZ1B: React.FC<SessionZ1BProps> = ({
             size="xs"
             volume="calm"
             aria-hidden
-            className="session-z1b-separator"
+            className="session-z1b-separator z1b-separator"
           >
             •
           </TugLabel>
-          <span className="session-z1b-copy">
+          <span className="session-z1b-copy z1b-copy-cluster">
             <BlockCopyButton
               data-slot="session-z1b-copy"
               getText={getBodyTextForCopy}
@@ -331,11 +332,11 @@ export const SessionZ1B: React.FC<SessionZ1BProps> = ({
             size="xs"
             volume="calm"
             aria-hidden
-            className="session-z1b-separator"
+            className="session-z1b-separator z1b-separator"
           >
             •
           </TugLabel>
-          <span className="session-z1b-copy session-z1b-share">
+          <span className="session-z1b-copy session-z1b-share z1b-copy-cluster">
             <TugPushButton
               data-slot="session-z1b-share"
               data-entry-key={shareEntryKey}

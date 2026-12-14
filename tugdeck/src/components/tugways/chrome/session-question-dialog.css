@@ -284,23 +284,9 @@ body {
   width: 100%;
 }
 
-/* ---- Focused answer field: ONE ring, on the border ----
- *
- * These two fields are the surfaces the user types their answer into, so a
- * focused one must be unmistakable however the focus arrived — clicked into
- * with the mouse or walked to with the keyboard. Both states paint the SAME
- * ring, drawn over the field's own border (the substrate's `[data-key-view-kbd]`
- * rule uses this identical geometry), so the keyboard case never stacks a
- * second ring outside the first and the mouse case is never left with only a
- * quiet border-colour shift. */
-
-/* @tug-renders-on: --tug7-surface-field-primary-normal-plain-focus */
-.session-question-dialog-freetext .tug-text-editor[data-focused],
-.session-question-dialog-decline .tug-text-editor[data-focused] {
-  border-color: var(--tugx-focus-ring);
-  outline: var(--tugx-focus-ring-width) solid var(--tugx-focus-ring);
-  outline-offset: calc(-1 * var(--tugx-focus-ring-width));
-}
+/* The two answer fields are mounted `focusStyle="ring"`: a focused one wears
+ * the full ring on its border however the focus arrived, which the editor
+ * draws itself. */
 
 /* The sizer stand-in: an empty box holding the field's resting height (plus
  * the substrate frame's 1px top + bottom border) inside each hidden panel
@@ -380,13 +366,9 @@ body {
   margin-block: var(--tug-space-md) var(--tug-space-xl);
 }
 
-/* In decline mode the entry stays put as the active mode toggle: lit
- * (`tinted`) + disabled. Override the disabled dimming so it reads as
- * "selected / on" rather than greyed-out, while staying non-clickable. */
-.session-question-dialog-chat-about[data-active="true"] .tug-button:disabled {
-  opacity: 1;
-  cursor: default;
-}
+/* In decline mode the entry stays put as the mode toggle, on: the button is
+ * `pressed`, the library's lit toggle at full ink, and inert by having no
+ * press. Nothing here restyles it. */
 
 /* ---- Options ---- */
 

@@ -112,6 +112,7 @@ function CommitReceipt({
   const pushButton =
     ahead > 0 ? (
       <TugPushButton
+        className="commit-receipt-push"
         size="xs"
         emphasis="outlined"
         role="action"

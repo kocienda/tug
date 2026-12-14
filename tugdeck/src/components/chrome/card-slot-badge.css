@@ -39,17 +39,15 @@
   align-items: center;
 }
 
-/* The badge's button, cut to the cluster's optical inset rather than to the
-   stock `sm` inline padding — the same derivation the stack badge beside it
+/* The badge's button, cut to the cluster's optical inset rather than to an
+   icon button's zero padding — the same derivation the stack badge beside it
    takes, from the same two tokens, so the two badges and the icon buttons
-   around them sit on one rhythm. Written compounded onto `.tug-button`
-   because `.tug-button-size-sm` sets padding through the shorthand and would
-   otherwise tie on specificity and win by load order. */
-.tug-button.card-slot-badge-button {
-  padding-inline: calc(
+   around them sit on one rhythm. Set through the button's declared padding
+   knob, on the badge's own class. */
+.card-slot-badge-button {
+  --tugx-button-padding-inline: calc(
     (var(--tug-button-sm-height) - var(--tug-button-sm-icon-size)) / 2
   );
-  justify-content: center;
 }
 
 /* ── The chip, and its wings ───────────────────────────────────────────────

@@ -172,6 +172,7 @@ export function TextCardStatusBar({
         <div className="text-card-status-group text-card-status-group--settable">
           {languageId === MARKDOWN_LANGUAGE_ID ? (
             <TugPushButton
+              labelCase="plain"
               className="text-card-status-preview"
               data-testid="text-card-status-preview"
               size="sm"

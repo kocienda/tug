@@ -15,6 +15,12 @@
   letter-spacing: 0.06em;
 }
 
+/* `labelCase="plain"`: the label keeps its own case and ordinary tracking. */
+.tug-push-button[data-label-case="plain"] {
+  text-transform: none;
+  letter-spacing: normal;
+}
+
 /* ============================================================================
    Toggle, on
 

@@ -213,7 +213,13 @@ export interface TugIconButtonProps
    * `TugPopoverTrigger` reads its own open state and needs nothing.
    */
   popoverOpen?: boolean;
-  /** Additional CSS class names. */
+  /**
+   * Class names for the box that sits in the caller's layout: the button
+   * itself, or, when {@link tooltip} wraps it, the tooltip anchor that is then
+   * its root. So a caller positions, sizes and reveals its icon button by its
+   * own class whether or not it carries a tooltip, and never names the
+   * anchor. The button keeps `.tug-icon-button` either way.
+   */
   className?: string;
   /**
    * `data-slot` for the rendered button. Defaults to `"tug-icon-button"`; a
@@ -304,7 +310,7 @@ export const TugIconButton = React.forwardRef<HTMLButtonElement, TugIconButtonPr
       <TugButton
         ref={ref}
         data-slot={dataSlot ?? "tug-icon-button"}
-        className={cn("tug-icon-button", className)}
+        className={cn("tug-icon-button", tooltip === undefined ? className : undefined)}
         {...rest}
         subtype="icon"
         emphasis={emphasis}
@@ -323,7 +329,7 @@ export const TugIconButton = React.forwardRef<HTMLButtonElement, TugIconButtonPr
     if (tooltip === undefined) return button;
     return (
       <TugTooltip content={tooltip} shortcut={tooltipShortcut} action={tooltipAction}>
-        <span className="tug-icon-button-tooltip-anchor">{button}</span>
+        <span className={cn("tug-icon-button-tooltip-anchor", className)}>{button}</span>
       </TugTooltip>
     );
   },

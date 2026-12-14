@@ -23,3 +23,11 @@
   padding-block: var(--tugx-block-receipt-inset-block);
 }
 
+/* The Push in the header's actions stands off the icon pair after it (Copy,
+   the fold) by a step more than the icons keep between themselves: the
+   cluster's gap is sized for two square glyphs, and a word in a box at that
+   distance reads as touching. */
+.commit-receipt-push {
+  margin-inline-end: var(--tug-space-xs);
+}
+

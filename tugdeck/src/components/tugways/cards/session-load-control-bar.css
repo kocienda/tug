@@ -179,12 +179,9 @@
   top: var(--tugx-control-bar-label-nudge);
 }
 
-/* The "Load N" control rides a hair smaller than its `sm` default (12px → the
-   xs-button 11px) so it sits in scale with the now-smaller strip labels around
-   it. Two classes beat the button's own single-class size font-size. */
-.session-load-control-bar-meta-right .tug-push-button {
-  font-size: var(--tug-button-xs-font-size);
-}
+/* The "Load N" control rides a hair smaller than its `sm` default: it is
+   mounted `labelSize="xs"` (11px) so it sits in scale with the strip labels
+   around it. */
 
 /* The ink-restore gap notice ([P07]). Sits after the metadata strip on its own
    line — the strip is a full-width flex row, so wrapping the top row lets the
@@ -210,6 +207,3 @@
   color: var(--tugx-notice, var(--tugx-fg-muted));
 }
 
-.session-load-control-bar-ink-gap .tug-push-button {
-  font-size: var(--tug-button-xs-font-size);
-}

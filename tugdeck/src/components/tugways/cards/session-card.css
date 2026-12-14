@@ -235,21 +235,23 @@
 
 /* Cap the text area's auto-expand at `--session-entry-max-height` (a fraction
    of the card's height); past it the editor SCROLLS, so the Z4 / Z5 toolbar
-   is never pushed off the card bottom. [L20] — the card tunes the substrate's
-   scroll height through its own scoped rule. */
-.session-card-entry-region .tug-text-editor > .cm-editor > .cm-scroller {
-  max-height: var(--session-entry-max-height, 50cqh);
+   is never pushed off the card bottom. The card sets the editor's
+   `--tugx-text-editor-max-height` knob on the composer's own class; `cqh`
+   resolves where the knob is read, against this card's size container. */
+.session-card-entry-region .tug-prompt-entry-editor {
+  --tugx-text-editor-max-height: var(--session-entry-max-height, 50cqh);
 }
 
 /* The landing field's height, in LINES — a count declared on the card above,
    turned into pixels here, where every term is in scope.
 
-   It is composed at the point of use and not up there, because a custom
+   It is composed on the editor's host and not up on the card, because a custom
    property's `var()`s are substituted where the property is DECLARED: a cap
    assembled on the card can only see what the card can see, and two of these
-   three terms are published further in. That is not a detail — it is the whole
-   reason an earlier spelling of this silently dropped a term and showed nine
-   lines for ten.
+   three terms are published further in — the line box on the editor's host,
+   the subject's extra on the landing entry. That is not a detail — it is the
+   whole reason an earlier spelling of this silently dropped a term and showed
+   nine lines for ten.
 
    - `--tugx-editor-line-box` is what a line MEASURES, published by the editor
      from CodeMirror's own measurement (`line-box-metric.ts`). Not
@@ -264,12 +266,8 @@
 
    The card fraction stands over all of it as a ceiling, for a card too short
    to give the lines it asked for. */
-.session-card-entry-region
-  .tug-prompt-entry[data-landing]
-  .tug-text-editor
-  > .cm-editor
-  > .cm-scroller {
-  max-height: min(
+.session-card-entry-region .tug-prompt-entry[data-landing] .tug-prompt-entry-editor {
+  --tugx-text-editor-max-height: min(
     var(--session-entry-max-height),
     calc(
       var(--session-entry-landing-lines) * var(--tugx-editor-line-box, 1.6em) + 16px +
@@ -1225,12 +1223,13 @@
 /* A recent project's remove button shows while its band is engaged — hover,
    focus within, the cursor — and always while its folder is gone or its
    confirm is open. Hidden with `visibility` so the facts never move. */
-.session-card-picker-group-remove[data-reveal="engaged"] {
+.session-card-picker-group-remove {
   visibility: hidden;
 }
 .session-card-picker-group:hover .session-card-picker-group-remove,
 .session-card-picker-group:focus-within .session-card-picker-group-remove,
 .session-card-picker-group[data-selected="true"] .session-card-picker-group-remove,
+.session-card-picker-group[data-status="missing"] .session-card-picker-group-remove,
 .session-card-picker-group[data-pending-remove="true"] .session-card-picker-group-remove {
   visibility: visible;
 }

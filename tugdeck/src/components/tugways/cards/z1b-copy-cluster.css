@@ -1,0 +1,37 @@
+/* ============================================================================
+   The `•` beside a Z1B copy cluster
+
+   A Z1B row (the Session card's transcript entries, the Overview card's
+   posts) ends in a cluster that holds one ghost button, COPY or SHARE,
+   between `•` separators. At rest the ghost button paints nothing, so the
+   `•` and the button's border box can sit close; on hover, focus or
+   confirm its border and background appear and would smash into the `•`.
+   So a `•` beside a cluster that shows chrome fades.
+
+   The rule reads the cluster, not the button: the cluster holds only the
+   button, so its hover and focus are the button's, and its confirming
+   state is the one descendant that carries `data-tug-confirming`. It names
+   no library class. Opacity, not `display`, so the `•` keeps its box and
+   the cluster never reflows. Pure CSS over states already in the DOM
+   ([L06]).
+
+   Hosts mark the `•` with `z1b-separator` and the cluster's wrapper with
+   `z1b-copy-cluster`, beside their own classes.
+   ============================================================================ */
+
+.z1b-separator {
+  transition: opacity 80ms ease;
+}
+
+/* The `•` before a cluster. */
+.z1b-separator:has(
+    + .z1b-copy-cluster :is(:hover, :focus-visible, [data-tug-confirming="true"])
+  ) {
+  opacity: 0;
+}
+
+/* The `•` after one. */
+.z1b-copy-cluster:is(:hover, :focus-within, :has([data-tug-confirming="true"]))
+  + .z1b-separator {
+  opacity: 0;
+}

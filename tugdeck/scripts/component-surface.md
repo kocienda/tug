@@ -42,6 +42,10 @@ subtype?: TugButtonSubtype
 emphasis?: TugButtonEmphasis
 role?: TugButtonRole | (string & {})
 size?: TugButtonSize
+labelSize?: TugButtonSize
+iconSize?: TugButtonSize
+fillFollowsFocus?: boolean
+showLabel?: boolean | "engaged"
 layout?: TugButtonLayout
 label?: React.ReactNode
 onClick?: (e?: React.MouseEvent<HTMLButtonElement>) => void
@@ -1413,12 +1417,14 @@ onSubmit?: () => void
 onPastedOrigins?: (origins: readonly string[]) => void
 deferToDefaultButton?: boolean
 placeholder?: string
-maxRows?: number
+maxRows?: number | "none"
+minRows?: number
 lineWrap?: boolean
 markdownTextStyling?: boolean
 fontSize?: string
 disabled?: boolean
-showBorder?: boolean
+variant?: TugTextEditorVariant
+showFocusRing?: boolean
 focusStyle?: TugTextEditorFocusStyle
 tabMovesFocus?: boolean
 focusGroup?: string
@@ -1654,6 +1660,7 @@ icon?: React.ReactNode
 variant?: TugPopupListVariant
 footer?: React.ReactNode
 layout?: TugPopupListLayout
+bodyFont?: TugPopupListBodyFont
 ```
 
 ### TugPopupListGridProps
@@ -1805,6 +1812,7 @@ glyphPosition?: TugProgressIndicatorGlyphPosition
 
 ```ts
 pressed?: boolean
+labelCase?: TugPushButtonLabelCase
 ```
 
 ## tug-quiet-line
@@ -2595,7 +2603,8 @@ paintMirrorAsInactive(publish: (range: Range | null) => void, state?: TugTextEdi
 ```ts
 className?: string
 focusStyle?: TugTextEditorFocusStyle
-showBorder?: boolean
+variant?: TugTextEditorVariant
+showFocusRing?: boolean
 suppressCardEngineHooks?: boolean
 returnAction?: InputAction
 numpadEnterAction?: InputAction
@@ -2618,7 +2627,7 @@ onJotDrop?: () => void
 onPastedOrigins?: (origins: readonly string[]) => void
 preserveState?: boolean
 placeholder?: string
-maxRows?: number
+maxRows?: number | "none"
 growDirection?: "up" | "down"
 disabled?: boolean
 tabMovesFocus?: boolean

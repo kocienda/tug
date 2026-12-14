@@ -1617,7 +1617,7 @@ html[data-rail-treatment="panel"] body[data-body-rail-side] {
  */
 .tug-pane[data-focused="true"]
   .tug-pane-title-bar-controls
-  .tug-button.tug-pane-title-bar-bullseye-button[data-on] {
+  .tug-pane-title-bar-bullseye-button > .tug-button[data-on] {
   color: var(--tugx-pane-control-on-fg-active);
   background-color: var(--tugx-pane-control-on-bg-active);
   border-color: var(--tugx-pane-control-on-border-active);
@@ -1625,7 +1625,7 @@ html[data-rail-treatment="panel"] body[data-body-rail-side] {
 
 .tug-pane:not([data-focused="true"])
   .tug-pane-title-bar-controls
-  .tug-button.tug-pane-title-bar-bullseye-button[data-on] {
+  .tug-pane-title-bar-bullseye-button > .tug-button[data-on] {
   color: var(--tugx-pane-control-off-fg-active);
   background-color: var(--tugx-pane-control-off-bg-active);
   border-color: var(--tugx-pane-control-off-border-active);

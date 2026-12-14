@@ -59,7 +59,9 @@ const CARD_PDF = '[data-slot="file-view-pdf"]';
 const CARD_PAGE = '[data-slot="file-view-pdf"] [data-slot="pdf-page"]';
 const CARD_CANVAS = `${CARD_PAGE} canvas`;
 const ROW_TITLE = ".cards-list .cards-row-headline .tug-list-row-title";
-const ROW_CLOSE = ".cards-list .cards-row-close";
+// The row close carries a tooltip, so its class names the anchor and the
+// button it wraps is what takes the click.
+const ROW_CLOSE = ".cards-list .cards-row-close button";
 const ROW_GLYPH = ".cards-list .cards-row-glyph";
 const UNSAVED_DOT = '[data-testid="cards-card-unsaved"]';
 

@@ -97,13 +97,7 @@ body {
 }
 
 /* The trigger names a source as it was logged ("tugcast", "All sources"),
- * so it keeps the source's own case rather than the push button's
- * call-to-action capitals. Compound selector, so it outranks
- * `.tug-push-button` whatever order the two stylesheets load in. */
-.tug-devlog-source-trigger.tug-push-button {
-  text-transform: none;
-  letter-spacing: normal;
-}
+ * so it is mounted `labelCase="plain"` and keeps the source's own case. */
 
 /* The free-text filter is the house `TugFilterField` mounted `fill` — it sits
  * alone on its own row of a narrow column, under a full-width source trigger,

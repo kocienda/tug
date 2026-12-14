@@ -429,7 +429,11 @@ export function LayoutPlaces({
 /** The glyph a place's stored arrangement wears. Nothing is ever marked lit:
  *  the glyph is naming the arrangement, not a position within it. */
 function PlaceGlyph({ mode }: { mode: SlotMode }): React.ReactElement {
-  return mode === "split" ? <SplitGlyph lit={null} /> : <StackGlyph lit={null} />;
+  return mode === "split" ? (
+    <SplitGlyph lit={null} className="layout-places-glyph" />
+  ) : (
+    <StackGlyph lit={null} className="layout-places-glyph" />
+  );
 }
 
 /** The other of the two arrangements — what pressing this toggle would set. */

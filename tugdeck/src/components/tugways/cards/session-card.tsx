@@ -155,7 +155,7 @@ import { TugPaneBanner } from "../tug-pane-banner";
 import { TugBadge } from "../tug-badge";
 import { group } from "../tug-animator";
 import { TugBox } from "../tug-box";
-import { TugPushButton } from "../tug-push-button";
+import { FOCUS_CYCLING_ATTRIBUTE, TugPushButton } from "../tug-push-button";
 import { TugTooltip } from "../tug-tooltip";
 import { TugInlineAlert } from "../tug-inline-alert";
 import { AlertTriangle, FolderMinus, FolderPlus, GitBranch, Unplug } from "lucide-react";
@@ -2632,7 +2632,8 @@ export function SessionCardBody({
   // strand a useless ring. `cycling` is engine-derived in the hook
   // ([L02]); the toggle is wired to `CYCLE_FOCUS_MODE` on the
   // card-content responder below, `CycleScope` wraps the prompt entry,
-  // and `data-cycling` rides the card root for the fill-suppression CSS.
+  // and `data-cycling` and the library's `data-focus-cycling` ride the card
+  // root for the ring suppression and the submit's fill.
   // The cycle's resting destination ([P12]): a connected card's resting focus is
   // the prompt entry — a responder (caret), not a focus-group stop. The cycle
   // lands the caret here on every relinquish (⌥⇥ toggle-off, the editor stop's
@@ -5785,10 +5786,9 @@ export function SessionCardBody({
         // root with it. Unbound cards stamp nothing ([lib/clipboard-origin]).
         {...clipboardOriginProps(projectDir)}
         // Keyboard-focus-cycling signal ([P12]). Set while the card's
-        // cycle mode is on; the fill-suppression CSS keys on this ancestor
-        // so the submit's standing fill stands down to outlined and the
-        // promoted fill follows the focused stop instead. Engine-derived
-        // ([L02]); appearance via the attribute, never React state ([L06]).
+        // cycle mode is on; the focus-ring CSS keys on this ancestor.
+        // Engine-derived ([L02]); appearance via the attribute, never React
+        // state ([L06]).
         // `"true"` while cycling; `"false"` while resting on the editor (the
         // focus-ring suppression that hides the card's resting cycle-stop rings).
         // While an inline dialog is pending the card is **card-modal** ([P16]) —
@@ -5798,6 +5798,10 @@ export function SessionCardBody({
         data-cycling={
           cycle.cycling ? "true" : inlineDialogPending ? undefined : "false"
         }
+        // The library's own cycling signal, read by every `fillFollowsFocus`
+        // button inside: the composer's submit stands its standing fill down
+        // so the one filled stop is the focused one.
+        {...{ [FOCUS_CYCLING_ATTRIBUTE]: cycle.cycling ? "" : undefined }}
         // Card-modal scrim signal ([P19]). Set while an inline dialog
         // (permission / question) is pending; the scrim CSS keys on this
         // ancestor to dim the card content around the dialog so the modality is
@@ -5812,8 +5816,8 @@ export function SessionCardBody({
         // default ring, and the shade's modal carve-out deliberately leaves the
         // prompt entry live beneath its bottom edge — so a click into the
         // composer puts `data-entry-keyboard` back on the entry shell and lights
-        // a SECOND default beside Done. The stand-down CSS in
-        // `prompt-entry.css` keys on `="history"` for exactly that.
+        // a SECOND default beside Done. So History hands the composer
+        // `defaultButtonOwnsReturn`, and the composer stands its submit down.
         //
         // Changes carries no Done at all: its act is the commit, and the button
         // that performs it is the composer's own Z5. Standing the composer's

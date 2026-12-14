@@ -71,7 +71,11 @@ import React, {
   useState,
 } from "react";
 import { TugTextEditor } from "@/components/tugways/tug-text-editor";
-import type { TugTextEditorHandle, TugTextEditorFocusStyle } from "@/components/tugways/tug-text-editor";
+import type {
+  TugTextEditorHandle,
+  TugTextEditorFocusStyle,
+  TugTextEditorVariant,
+} from "@/components/tugways/tug-text-editor";
 import { TugLabel } from "@/components/tugways/tug-label";
 import { TugSeparator } from "@/components/tugways/tug-separator";
 import { TugSegmentedControl } from "@/components/tugways/tug-segmented-control";
@@ -118,9 +122,10 @@ const FOCUS_STYLE_CHOICES: TugSegmentedControlItem[] = [
   { value: "ring", label: "Ring" },
 ];
 
-const SHOW_BORDER_CHOICES: TugSegmentedControlItem[] = [
-  { value: "true", label: "Bordered" },
-  { value: "false", label: "Borderless" },
+const VARIANT_CHOICES: TugSegmentedControlItem[] = [
+  { value: "field", label: "Field" },
+  { value: "borderless", label: "Borderless" },
+  { value: "flush", label: "Flush" },
 ];
 
 const RETURN_ACTION_CHOICES: TugSegmentedControlItem[] = [
@@ -373,7 +378,8 @@ export function GalleryTextEditor({ cardId }: GalleryTextEditorProps) {
 
   // ---- Focus / border (existing) ----
   const [focusStyle, setFocusStyle] = useState<TugTextEditorFocusStyle>("background");
-  const [showBorder, setShowBorder] = useState<boolean>(true);
+  const [variant, setVariant] = useState<TugTextEditorVariant>("field");
+  const [showFocusRing, setShowFocusRing] = useState<boolean>(true);
 
   // ---- Behavior props ----
   const [returnAction, setReturnAction] = useState<InputAction>("newline");
@@ -599,7 +605,8 @@ export function GalleryTextEditor({ cardId }: GalleryTextEditorProps) {
   // `useId()` slots so dispatches resolve through the responder
   // chain by id, not by closure capture.
   const focusId = React.useId();
-  const showBorderId = React.useId();
+  const variantId = React.useId();
+  const showFocusRingId = React.useId();
   const returnId = React.useId();
   const enterId = React.useId();
   const growId = React.useId();
@@ -618,7 +625,7 @@ export function GalleryTextEditor({ cardId }: GalleryTextEditorProps) {
   const { ResponderScope, responderRef } = useResponderForm({
     selectValue: {
       [focusId]: (v: string) => setFocusStyle(v as TugTextEditorFocusStyle),
-      [showBorderId]: (v: string) => setShowBorder(v === "true"),
+      [variantId]: (v: string) => setVariant(v as TugTextEditorVariant),
       [returnId]: (v: string) => setReturnAction(v as InputAction),
       [enterId]: (v: string) => setEnterAction(v as InputAction),
       [growId]: (v: string) => setGrowDirection(v as "up" | "down"),
@@ -626,6 +633,7 @@ export function GalleryTextEditor({ cardId }: GalleryTextEditorProps) {
     },
     toggle: {
       [disabledId]: (v: boolean) => setDisabled(v),
+      [showFocusRingId]: (v: boolean) => setShowFocusRing(v),
       [lineWrapId]: (v: boolean) => setLineWrap(v),
       [lineNumbersId]: (v: boolean) => setLineNumbers(v),
       [activeLineGutterId]: (v: boolean) => setHighlightActiveLineGutter(v),
@@ -713,7 +721,8 @@ export function GalleryTextEditor({ cardId }: GalleryTextEditorProps) {
                 growDirection={growDirection}
                 disabled={disabled}
                 focusStyle={focusStyle}
-                showBorder={showBorder}
+                variant={variant}
+                showFocusRing={showFocusRing}
                 returnAction={returnAction}
                 numpadEnterAction={enterAction}
                 completionDirection={completionDirection}
@@ -901,12 +910,21 @@ export function GalleryTextEditor({ cardId }: GalleryTextEditorProps) {
               />
             </div>
             <div className="gallery-text-editor-row-cell">
-              <span className="gallery-text-editor-row-label">Border</span>
+              <span className="gallery-text-editor-row-label">Variant</span>
               <TugSegmentedControl
-                items={SHOW_BORDER_CHOICES}
-                value={showBorder ? "true" : "false"}
-                senderId={showBorderId}
-                componentStatePreservationKey="showBorder"
+                items={VARIANT_CHOICES}
+                value={variant}
+                senderId={variantId}
+                componentStatePreservationKey="variant"
+                size="sm"
+              />
+            </div>
+            <div className="gallery-text-editor-row-cell">
+              <span className="gallery-text-editor-row-label">Key-view ring</span>
+              <TugSwitch
+                checked={showFocusRing}
+                senderId={showFocusRingId}
+                componentStatePreservationKey="showFocusRing"
                 size="sm"
               />
             </div>
