@@ -119,7 +119,7 @@ async function openWidget(app: App): Promise<void> {
   );
   // The restore gate is the app-modal in the overlay page.
   await (await overlayReady(app)).waitForCondition<boolean>(
-    `document.querySelector('[data-slot="tug-restore-gate"]') === null`,
+    `document.querySelector('[data-slot="restore-gate"]') === null`,
     { timeoutMs: 15_000 },
   );
   // The pane's chrome is the Session card's own, in its page.

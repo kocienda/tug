@@ -279,7 +279,7 @@ describe.skipIf(!SHOULD_RUN)("AT0334: hunk election on a session entry", () => {
         for (let attempt = 0; attempt < 4; attempt += 1) {
           if (await isExpanded()) break;
           await app.body("A").nativeClickAtElement(
-            `${FILE_ROW} [data-slot="tug-changes-list-fold"]`,
+            `${FILE_ROW} [data-slot="changes-list-fold"]`,
           );
           await settle(500);
         }

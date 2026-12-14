@@ -94,12 +94,12 @@ describe.skipIf(!SHOULD_RUN)(
           // Browse… first, then the path field, parked.
           await app.nativeKey("Tab");
           await ui.waitForCondition<boolean>(
-            `${RING} === "tug-modal-input-dialog:1"`,
+            `${RING} === "modal-input-dialog:1"`,
             { timeoutMs: 8000 },
           );
           await app.nativeKey("Tab");
           await ui.waitForCondition<boolean>(
-            `${RING} === "tug-modal-input-dialog:2"`,
+            `${RING} === "modal-input-dialog:2"`,
             { timeoutMs: 8000 },
           );
           expect(
@@ -191,7 +191,7 @@ describe.skipIf(!SHOULD_RUN)(
 
           await app.nativeKey("Tab");
           await ui.waitForCondition<boolean>(
-            `${RING} === "tug-modal-input-dialog:1"`,
+            `${RING} === "modal-input-dialog:1"`,
             { timeoutMs: 8000 },
           );
           const parked = await ui.evalJS<Paint>(highlightPaint);

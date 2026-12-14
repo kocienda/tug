@@ -62,8 +62,8 @@ const TEST_TIMEOUT_MS = 180_000;
 
 const CARD = '[data-card-id="A"]';
 const MIC = `${CARD} [data-testid="tug-dictation-button"]`;
-const SUBMIT = `${CARD} .tug-prompt-entry-submit-button`;
-const TRAILING = `${CARD} .tug-prompt-entry-toolbar`;
+const SUBMIT = `${CARD} .prompt-entry-submit-button`;
+const TRAILING = `${CARD} .prompt-entry-toolbar`;
 const EDITOR = `${CARD} [data-slot="tug-text-editor"] .cm-content`;
 const VOLATILE = `${EDITOR} .tug-dictation-volatile`;
 /** Any user turn the transcript has drawn. Dictation must never mint one. */

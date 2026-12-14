@@ -45,7 +45,7 @@ const SID = "a7c0d1ea-0000-4000-8000-000000000861";
 const CARD = '[data-card-id="A"]';
 const SHADE = `${CARD} [data-slot="session-arc-shade"]`;
 const NONE = `${SHADE} [data-slot="session-arc-shade-none"]`;
-const ARC_CELL = `${CARD} [data-slot="tug-status-cell"][data-priority="arc"]`;
+const ARC_CELL = `${CARD} [data-slot="status-cell"][data-priority="arc"]`;
 
 /** An arc in the project that no session is working. */
 const ARC_NAME = "at0861-loose";

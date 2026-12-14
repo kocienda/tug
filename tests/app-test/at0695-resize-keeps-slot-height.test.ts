@@ -107,7 +107,7 @@ async function dragBottom(
   app: App,
   dy: number | "window-end",
 ): Promise<{ atUp: Rect; settled: Rect }> {
-  const handle = await chromeRect(app, CARD, ".tug-pane-resize-s");
+  const handle = await chromeRect(app, CARD, ".pane-resize-s");
   const grip = { x: handle.x + handle.width / 2, y: handle.y + 1, end: (await app.evalJS<number>("window.innerHeight")) - 1 };
   const to = { x: grip.x, y: dy === "window-end" ? grip.end : grip.y + dy };
   await app.nativeDragWithoutRelease(grip, to);

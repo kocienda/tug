@@ -62,9 +62,9 @@ const ARC = "at0560-bound";
 
 const CARD = '[data-card-id="A"]';
 const SHEET = `${CARD} .session-view-pane[data-view="changes"] [data-slot="tug-sheet"]`;
-const ROUTE_GROUP = `${CARD} .tug-prompt-entry-route-group`;
-const JOIN_BUTTON = `${CARD} .tug-prompt-entry-commit-button[aria-label="Join"]`;
-const PLACEHOLDER = `${CARD} [data-slot="tug-prompt-entry"] .cm-placeholder`;
+const ROUTE_GROUP = `${CARD} .prompt-entry-route-group`;
+const JOIN_BUTTON = `${CARD} .prompt-entry-commit-button[aria-label="Join"]`;
+const PLACEHOLDER = `${CARD} [data-slot="prompt-entry"] .cm-placeholder`;
 /** The finished-arc row in the transcript, and any push button it might carry. */
 const FINISH_LINE = `${CARD} [data-slot="arc-finish-line"]`;
 const FINISH_BUTTONS = `${FINISH_LINE} [data-slot="tug-push-button"]`;

@@ -141,7 +141,7 @@ function RepoNoticeAlert({
 }): ReactElement {
   return (
     <TugInlineAlert
-      className="tug-repo-notice"
+      className="repo-notice"
       data-kind={kind}
       data-testid={`tug-${kind}-notice`}
       icon={null}

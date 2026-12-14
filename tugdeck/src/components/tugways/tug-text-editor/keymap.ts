@@ -431,7 +431,7 @@ function handleEnter(
   if (event.isComposing) return false;
   const isNumpad = event.code === "NumpadEnter";
   // Cmd-Enter (no Shift / Alt / Ctrl on macOS): forced submit, regardless
-  // of the configured returnAction. Wrappers (e.g., `tug-prompt-entry`)
+  // of the configured returnAction. Wrappers (e.g., `prompt-entry`)
   // can layer additional Cmd-Enter semantics on top via the action
   // chain; the substrate guarantees a submit fires.
   if (event.metaKey && !event.shiftKey && !event.altKey && !event.ctrlKey) {

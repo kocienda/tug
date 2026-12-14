@@ -5,7 +5,7 @@
  *
  * The orphaned bucket names the dead owner with a session chip, and a chip
  * answers a secondary press with the session's own menu. The chip stands
- * inside `.tug-changes-list-row-hit` — the region whose click folds the file's
+ * inside `.changes-list-row-hit` — the region whose click folds the file's
  * diff open — and stops a click of its own only while it is *interactive*,
  * which means a card is open for that session to raise. A dead owner has no
  * card, so the chip had no handler to stop with: a macOS Control-click is
@@ -55,10 +55,10 @@ const DIRTY_FILE = "at0573-scratch.txt";
 const scratchPath = join(PROJECT_DIR, DIRTY_FILE);
 
 const ORPHANED_ROW =
-  `${SHEET} .tug-changes-list-file-list[data-entry-kind="orphaned"] ` +
+  `${SHEET} .changes-list-file-list[data-entry-kind="orphaned"] ` +
   `[data-testid="tug-changes-list-file-block"][data-path="${DIRTY_FILE}"]`;
-const CHIP = `${ORPHANED_ROW} .tug-changes-list-file-hint-from [data-slot="tug-session-identity"]`;
-const FOLD_CUE = `${ORPHANED_ROW} [data-slot="tug-changes-list-fold"]`;
+const CHIP = `${ORPHANED_ROW} .changes-list-file-hint-from [data-slot="tug-session-identity"]`;
+const FOLD_CUE = `${ORPHANED_ROW} [data-slot="changes-list-fold"]`;
 const MENU = '[data-slot="tug-editor-context-menu"]';
 
 beforeAll(() => {

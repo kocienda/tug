@@ -100,7 +100,7 @@ const FACTS_JS = `(function(){
   var measures = [], offsets = [], rights = [];
   rows.forEach(function (row) {
     var cell = row.querySelector(".tugx-chart-report-measure");
-    var stamp = row.querySelector(".tug-history-list-row-trailing");
+    var stamp = row.querySelector(".history-list-row-trailing");
     measures.push(cell === null ? "" : (cell.textContent || "").trim());
     if (cell !== null && stamp !== null) {
       var c = cell.getBoundingClientRect(), s = stamp.getBoundingClientRect();

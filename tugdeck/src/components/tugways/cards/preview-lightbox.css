@@ -15,7 +15,7 @@
    sheet's text color, and the preview is the file's own pixels.
 */
 
-.tug-preview-lightbox {
+.preview-lightbox {
   display: flex;
   flex-direction: column;
   width: 100%;
@@ -30,7 +30,7 @@
  *
  * @tug-renders-on --tugx-block-strip-bg
  */
-.tug-preview-lightbox__bar {
+.preview-lightbox__bar {
   display: flex;
   align-items: center;
   gap: var(--tug-space-md);
@@ -45,7 +45,7 @@
 }
 
 /* @tug-renders-on: --tugx-block-strip-bg */
-.tug-preview-lightbox__title {
+.preview-lightbox__title {
   flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
@@ -58,7 +58,7 @@
 
 /* The wrapper a tooltip holds around the copy button: it lays out as the
  * button alone. */
-.tug-preview-lightbox__tip {
+.preview-lightbox__tip {
   display: inline-flex;
 }
 
@@ -68,7 +68,7 @@
  * `width: 100%` that fixes its height, which drives the whole panel's
  * content height. The image fills it exactly, so there is no letterbox.
  */
-.tug-preview-lightbox__image-area {
+.preview-lightbox__image-area {
   flex: 0 0 auto;
   aspect-ratio: var(--preview-aspect, 1);
   width: 100%;
@@ -84,7 +84,7 @@
  *
  * @tug-renders-on .tug-sheet-body (background established by tug-sheet.css)
  */
-.tug-preview-lightbox__image {
+.preview-lightbox__image {
   display: block;
   width: 100%;
   height: 100%;
@@ -93,11 +93,11 @@
 
 /* An image that could not be loaded draws nothing of its own (WebKit's
  * broken-image glyph and the alt text), and the area shows the empty well. */
-.tug-preview-lightbox__image[data-status="error"] {
+.preview-lightbox__image[data-status="error"] {
   visibility: hidden;
 }
 
-.tug-preview-lightbox__image-area:has(> .tug-preview-lightbox__image[data-status="error"]) {
+.preview-lightbox__image-area:has(> .preview-lightbox__image[data-status="error"]) {
   background-color: color-mix(
     in srgb,
     var(--tug7-surface-indicator-primary-normal-plain-rest) 40%,
@@ -110,7 +110,7 @@
  * scrolls inside it: the surface is the PDF card's own, which sizes itself to
  * its container.
  */
-.tug-preview-lightbox__pdf {
+.preview-lightbox__pdf {
   width: 100%;
   height: 100%;
   min-width: 0;
@@ -122,7 +122,7 @@
  * but no pixels are available; aria-hidden so screen readers don't announce
  * a missing image.
  */
-.tug-preview-lightbox__empty {
+.preview-lightbox__empty {
   width: 100%;
   height: 100%;
   background-color: var(--tug7-surface-indicator-primary-normal-plain-rest);
@@ -135,20 +135,20 @@
  * cell ever narrows below its buttons, so they can never overlap; the pager
  * lives in the top bar.
  */
-.tug-preview-lightbox__footer {
+.preview-lightbox__footer {
   display: flex;
   align-items: center;
   margin-top: var(--tugx-sheet-space-b);
 }
 
-.tug-preview-lightbox__footer-side {
+.preview-lightbox__footer-side {
   flex: 0 0 auto;
   display: flex;
   /* The sheet's A gap between buttons, as in `.tug-sheet-actions`. */
   gap: var(--tugx-sheet-space-a);
 }
 
-.tug-preview-lightbox__footer-end {
+.preview-lightbox__footer-end {
   margin-left: auto;
 }
 
@@ -162,7 +162,7 @@
  * `border-radius`), and the per-dot cursor ring is suppressed below. The
  * inline padding gives the ring room so it doesn't hug the dots.
  */
-.tug-preview-lightbox__pager {
+.preview-lightbox__pager {
   flex: 0 0 auto;
   display: flex;
   align-items: center;
@@ -174,14 +174,14 @@
 /* The pager shows at most five dots, the window around the current item
    (`preview-lightbox.tsx`); the rest stay mounted for the roving group and
    take no room. */
-.tug-preview-lightbox__dot[data-off] {
+.preview-lightbox__dot[data-off] {
   display: none;
 }
 
 /* Either side of a windowed pager, how many items lie beyond the dots. Each
    count keeps a fixed width, empty or not, so the dots never move as the
    numbers change; they sit toward the dots, in the dots' own muted ink. */
-.tug-preview-lightbox__count {
+.preview-lightbox__count {
   min-width: 3ch;
   font-size: var(--tug-font-size-xs);
   font-variant-numeric: tabular-nums;
@@ -189,23 +189,23 @@
   opacity: 0.6;
 }
 
-.tug-preview-lightbox__count[data-side="before"] {
+.preview-lightbox__count[data-side="before"] {
   text-align: right;
 }
 
-.tug-preview-lightbox__count[data-side="after"] {
+.preview-lightbox__count[data-side="after"] {
   text-align: left;
 }
 
 /* The footer's buttons keep their own size whatever the pager takes. */
-.tug-preview-lightbox__footer-side > * {
+.preview-lightbox__footer-side > * {
   flex: none;
 }
 
 /* Ring the dot SET, not each dot: suppress the per-item cursor ring so only
    the container's key-view ring shows. The current item still reads via the
    `[data-active]` fill. */
-.tug-preview-lightbox__dot[data-key-cursor] {
+.preview-lightbox__dot[data-key-cursor] {
   outline: none;
 }
 
@@ -213,7 +213,7 @@
  * One dot per item. A small neutral disc that brightens on hover and fills
  * to full strength for the current item (`[data-active]`).
  */
-.tug-preview-lightbox__dot {
+.preview-lightbox__dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
@@ -222,11 +222,11 @@
   transition: opacity 120ms ease;
 }
 
-.tug-preview-lightbox__dot:hover {
+.preview-lightbox__dot:hover {
   opacity: 0.7;
 }
 
-.tug-preview-lightbox__dot[data-active] {
+.preview-lightbox__dot[data-active] {
   opacity: 1;
 }
 
@@ -243,7 +243,7 @@
  * on every footer button): they still reserve a common width, because a
  * footer whose buttons size to their own words puts them at different widths
  * on either end of the same row. */
-[data-slot="tug-preview-lightbox"][data-density="compact"]
-  .tug-preview-lightbox__title {
+[data-slot="preview-lightbox"][data-density="compact"]
+  .preview-lightbox__title {
   font-size: var(--tug-font-size-sm);
 }

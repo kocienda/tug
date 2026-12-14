@@ -14,7 +14,7 @@
  * geometry rather than as intent.
  *
  * - **It is in the transcript, and it is not in the composer.** Present inside
- *   the transcript scroller; absent from `.tug-prompt-entry-status`. The
+ *   the transcript scroller; absent from `.prompt-entry-status`. The
  *   negative is half the point — a register that rendered in both places would
  *   pass a presence-only test while the complaint stayed true.
  * - **It is pinned beneath the rows, not floating over them.** Its box starts
@@ -81,11 +81,11 @@ const SCROLLER = `${CARD} [data-tug-scroll-key="session-card-transcript"]`;
 const LIVE_EDGE = `${SCROLLER} [data-slot="session-landing-progress-row"]`;
 const LIVE_REGISTER = `${LIVE_EDGE} [data-slot="arc-join-register"]`;
 /** The room the register used to live in. */
-const COMPOSER_STATUS = `${CARD} .tug-prompt-entry-status`;
+const COMPOSER_STATUS = `${CARD} .prompt-entry-status`;
 const COMPOSER_REGISTER = `${COMPOSER_STATUS} [data-slot="arc-join-register"]`;
 /** Every transcript row, so the last one's box can be measured. */
 const TRANSCRIPT_ROWS = `${SCROLLER} .tug-list-view-cell[data-tug-list-cell-index]`;
-const JOIN_BUTTON = `${CARD} .tug-prompt-entry-commit-button[aria-label="Join"]`;
+const JOIN_BUTTON = `${CARD} .prompt-entry-commit-button[aria-label="Join"]`;
 /** The settled join row — a boundary, with the receipt folded behind it. */
 const JOIN_RECEIPT = `${CARD} [data-boundary="join"]`;
 
@@ -189,7 +189,7 @@ describe.skipIf(!SHOULD_RUN)("AT0472: landing progress is transcript ink", () =>
         // this file's subject and is deliberately untouched.)
         expect(
           await app.body("A").evalJS<number>(
-            `document.querySelectorAll(${JSON.stringify(`${CARD} [data-slot="tug-prompt-entry"] [data-slot="arc-join-register"]`)}).length`,
+            `document.querySelectorAll(${JSON.stringify(`${CARD} [data-slot="prompt-entry"] [data-slot="arc-join-register"]`)}).length`,
           ),
           "the composer carries no register anywhere in it",
         ).toBe(0);

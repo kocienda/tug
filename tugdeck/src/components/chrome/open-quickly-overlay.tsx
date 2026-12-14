@@ -193,7 +193,7 @@ function renderSeedHighlight(
   for (const [start, end] of matches) {
     if (start > cursor) parts.push(text.slice(cursor, start));
     parts.push(
-      <strong key={`m-${start}`} className="tug-modal-input-dialog-match">
+      <strong key={`m-${start}`} className="modal-input-dialog-match">
         {text.slice(start, end)}
       </strong>,
     );
@@ -279,7 +279,7 @@ function OpenQuicklyScopeRow({
       browseFocusOrder={SCOPE_BROWSE_ORDER}
       chevronFocusOrder={SCOPE_CHEVRON_ORDER}
       portalContainer={panel}
-      overlaySlot="tug-modal-input-dialog-chooser-overlay"
+      overlaySlot="modal-input-dialog-chooser-overlay"
     />
     </ChooserHost>
   );

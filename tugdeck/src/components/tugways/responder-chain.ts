@@ -53,7 +53,7 @@
  *       browser-focus-prevention semantics (button-class behavior, in
  *       `responder-chain-provider.tsx`). It does NOT control
  *       pane-focus-controller activation/deselect — that subsystem keys
- *       on `[data-slot="tug-canvas-overlay-root"]` (per [D01]). One
+ *       on `[data-slot="canvas-overlay-root"]` (per [D01]). One
  *       attribute, one semantic; do not overload.
  *
  * The mental model the framework operates within — five subsystems

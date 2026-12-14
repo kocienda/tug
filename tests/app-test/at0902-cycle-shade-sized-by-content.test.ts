@@ -74,9 +74,9 @@ const CYCLE_NAME = "at0902 cycle";
 const CARD = '[data-card-id="A"]';
 const SHADE = `${CARD} [data-slot="session-arc-shade"]`;
 const BODY = `${SHADE} [data-slot="session-cycle-shade"]`;
-const MAP = `${BODY} [data-slot="tug-cycle-map"]`;
+const MAP = `${BODY} [data-slot="cycle-map"]`;
 const LIST = `${BODY} [data-slot="cycle-surface-list"]`;
-const CELL = `${CARD} [data-slot="tug-status-cell"][data-priority="arc"]`;
+const CELL = `${CARD} [data-slot="status-cell"][data-priority="arc"]`;
 const HEAD = `${BODY} [data-slot="cycle-surface-pin"]`;
 const LINE = `${LIST} [data-slot="cycle-arc-line"]`;
 

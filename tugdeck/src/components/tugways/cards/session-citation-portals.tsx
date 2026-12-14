@@ -7,7 +7,7 @@
  * with its own subscription, its own hover, its own gesture and its own
  * resolution states, and "exactly as the transcript does it" means that
  * component and not a drawing of it. Portals bridge the two, which is the
- * technique `tug-atom-markdown-body` already uses for atom chips.
+ * technique `atom-markdown-body` already uses for atom chips.
  *
  * **One component, two registers.** `mark` says which — the pill, or the same
  * citation with no enclosure — and it is the only thing a surface gets to say

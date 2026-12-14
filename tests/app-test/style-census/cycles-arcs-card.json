@@ -516,7 +516,7 @@
     "text-transform": "none",
     "width": "393px"
   },
-  ".arcs-section [data-slot=\"cycle-surface\"] [data-slot=\"cycle-surface-asset\"][data-kind=\"entry\"][data-asset=\"e1\"] [data-slot=\"cycle-arc-line\"] .tug-cycle-arc-number": {
+  ".arcs-section [data-slot=\"cycle-surface\"] [data-slot=\"cycle-surface-asset\"][data-kind=\"entry\"][data-asset=\"e1\"] [data-slot=\"cycle-arc-line\"] .cycle-arc-number": {
     "align-items": "center",
     "background-color": "rgba(0, 0, 0, 0)",
     "border-bottom-color": "oklch(0.8 0.01 263.333344)",
@@ -704,7 +704,7 @@
     "text-transform": "none",
     "width": "415px"
   },
-  ".arcs-section [data-slot=\"cycle-surface\"] [data-slot=\"tug-cycle-map\"] .tug-cycle-map-seal:not([data-carried]) .tug-seal": {
+  ".arcs-section [data-slot=\"cycle-surface\"] [data-slot=\"cycle-map\"] .cycle-map-seal:not([data-carried]) .tug-seal": {
     "align-items": "center",
     "background-color": "oklch(0.28 0.01 263.333344)",
     "border-bottom-color": "oklch(0.78 0.1267 250)",
@@ -751,7 +751,7 @@
     "text-transform": "none",
     "width": "28px"
   },
-  ".arcs-section [data-slot=\"cycle-surface\"] [data-slot=\"tug-cycle-map\"] .tug-cycle-map-tile[data-key=\"e1\"]": {
+  ".arcs-section [data-slot=\"cycle-surface\"] [data-slot=\"cycle-map\"] .cycle-map-tile[data-key=\"e1\"]": {
     "align-items": "center",
     "background-color": "oklch(0.28 0.01 263.333344)",
     "border-bottom-color": "oklch(0.755 0.2139 55)",

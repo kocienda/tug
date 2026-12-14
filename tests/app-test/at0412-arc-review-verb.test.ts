@@ -142,7 +142,7 @@ function submittedRow(app: App): Promise<{ chipLabel: string | null; text: strin
        const rows = document.querySelectorAll(${JSON.stringify(USER_ROWS)});
        const row = rows[rows.length - 1];
        if (row === undefined) return { chipLabel: null, text: "" };
-       const chip = row.querySelector("svg.tug-atom-chip");
+       const chip = row.querySelector("svg.atom-chip");
        return {
          chipLabel: chip === null ? null : chip.getAttribute("aria-label"),
          text: (row.textContent ?? "").trim(),

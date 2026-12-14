@@ -53,12 +53,12 @@ function FigureBullseyePanel({ figure, seq }: { figure: BullseyeFigure; seq: num
 
   return (
     <div
-      className="tug-figure-bullseye-scrim"
+      className="figure-bullseye-scrim"
       onPointerDown={(e) => {
         if (e.target === e.currentTarget) close();
       }}
     >
-      <div className="tug-figure-bullseye-panel" role="dialog" aria-modal="true" aria-label="Diagram at full size">
+      <div className="figure-bullseye-panel" role="dialog" aria-modal="true" aria-label="Diagram at full size">
         <FocusModeScope>
           <div ref={hostRef} className="tugx-chart" />
         </FocusModeScope>

@@ -115,7 +115,7 @@ const BADGE = `${PANE} [data-testid="card-slot-badge-trigger"]`;
 const BADGE_POPUP = '[data-testid="card-slot-badge-picker"]';
 const TRANSCRIPT = '[data-testid="session-card-transcript"]';
 const BASH_BLOCK = '[data-slot="bash-tool-block"]';
-const PROMPT_PHASE = `(function(){ var e = document.querySelector('[data-slot="tug-prompt-entry"]'); return e === null ? null : e.getAttribute("data-phase"); })()`;
+const PROMPT_PHASE = `(function(){ var e = document.querySelector('[data-slot="prompt-entry"]'); return e === null ? null : e.getAttribute("data-phase"); })()`;
 const PROJECT_NAME = "tug-site";
 const PROMPT = "Explain what the masthead shows.";
 const BOUND_MS = 30_000;

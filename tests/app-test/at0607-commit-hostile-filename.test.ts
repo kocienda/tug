@@ -81,7 +81,7 @@ const SHADE_ROW =
   `${COMMIT_SHEET} [data-testid="tug-changes-list-file-block"]` +
   `[data-path="${HOSTILE}"]`;
 const RECEIPT_ROW =
-  `${CARD} [data-slot="tug-commit-changes-list"] ` +
+  `${CARD} [data-slot="commit-changes-list"] ` +
   `[data-testid="tug-changes-list-file-block"][data-path="${HOSTILE}"]`;
 
 /** This checkout — the build under test, never the tree the fixture dirties. */
@@ -223,7 +223,7 @@ describe.skipIf(!SHOULD_RUN)("AT0607: a hostile filename commits", () => {
         // ── 3. The receipt names it ───────────────────────────────────────
         const receiptPaths = await app.body("A").evalJS<string[]>(
           `Array.from(document.querySelectorAll(${JSON.stringify(
-            `${CARD} [data-slot="tug-commit-changes-list"] [data-testid="tug-changes-list-file-block"]`,
+            `${CARD} [data-slot="commit-changes-list"] [data-testid="tug-changes-list-file-block"]`,
           )})).map(function (e) { return e.getAttribute("data-path") || ""; })`,
         );
         note(`at0607 the receipt's file rows: ${JSON.stringify(receiptPaths)}`);

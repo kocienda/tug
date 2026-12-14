@@ -7,7 +7,7 @@
  * the frames — had nothing to read a zone from, and the empty edge was not in
  * a rail card's vocabulary at all. The canvas now holds the edge open while a
  * rail card is in the air, on the pattern a vacant slot set: a
- * `.tug-rail-vacancy` tile at the rail's anchor and the width the card's own
+ * `.rail-vacancy` tile at the rail's anchor and the width the card's own
  * rail takes, inert to the pointer, read by `enumerate` as that side's one
  * position at index 0, and shown under `data-carrying`.
  *
@@ -192,12 +192,12 @@ describe.skipIf(!SHOULD_RUN)(
             y: Math.round((canvas.top + canvas.bottom) / 2),
           };
           await app.nativeDragWithoutRelease(await chromePoint(app, "O", ".tug-pane-title-bar"), target);
-          const tile = await rectOf(app, '.tug-rail-vacancy[data-vacant-rail="right"]');
+          const tile = await rectOf(app, '.rail-vacancy[data-vacant-rail="right"]');
           const carrying = await app.evalJS<boolean>(
             `document.querySelector("[data-deck-canvas-background]").hasAttribute("data-carrying")`,
           );
           // The outline is drawn in the overlay, above every card.
-          const drawn = await overlayPage(app).evalJS<Rect | null>(RECT_JS(".tug-drop-zone-indicator"));
+          const drawn = await overlayPage(app).evalJS<Rect | null>(RECT_JS(".drop-zone-indicator"));
           note(
             `carrying overview over the empty right edge: tile ${JSON.stringify(tile)}, outline ${JSON.stringify(drawn)}, canvas right ${canvas.right.toFixed(1)}, rail width ${railWidth.toFixed(1)}`,
           );
@@ -245,7 +245,7 @@ describe.skipIf(!SHOULD_RUN)(
           // width between two standing rails the moment both sides are held,
           // so the landed frame may differ by the allocator's share.
           expect(
-            await app.evalJS<number>(`document.querySelectorAll(".tug-rail-vacancy").length`),
+            await app.evalJS<number>(`document.querySelectorAll(".rail-vacancy").length`),
             "and with both sides held, no edge is held open",
           ).toBe(0);
         } finally {

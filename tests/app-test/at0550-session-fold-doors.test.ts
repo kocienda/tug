@@ -75,7 +75,7 @@ const LEAD = `${CARD} .tug-prompt-entry-lead`;
 /** The control's one seat: the leading edge of the Z2 status row. */
 const STATUS_BAR = `${CARD} [data-slot="session-card-status-bar"]`;
 const FOLD_BUTTON = `${STATUS_BAR} [data-slot="session-fold-control"] button`;
-const FIRST_CELL = `${STATUS_BAR} [data-slot="tug-status-cell"]`;
+const FIRST_CELL = `${STATUS_BAR} [data-slot="status-cell"]`;
 
 /** One Session card — the doors' subject. */
 function deckShape() {
@@ -196,9 +196,9 @@ async function toolbarGeometry(app: App): Promise<{
       var control = rect(${JSON.stringify(FOLD_BUTTON)});
       var strip = rect(${JSON.stringify(STATUS_BAR)});
       var firstCell = rect(${JSON.stringify(FIRST_CELL)});
-      var route = rect(${JSON.stringify(`${CARD} .tug-prompt-entry-route-group`)});
+      var route = rect(${JSON.stringify(`${CARD} .prompt-entry-route-group`)});
       var center = rect(${JSON.stringify(`${CARD} [data-slot="entry-shell-indicators"]`)});
-      var submit = rect(${JSON.stringify(`${CARD} .tug-prompt-entry-toolbar button[data-mode]`)});
+      var submit = rect(${JSON.stringify(`${CARD} .prompt-entry-toolbar button[data-mode]`)});
       return {
         leadPresent: document.querySelector(${JSON.stringify(LEAD)}) !== null,
         controlLeft: control === null ? -1 : control.left,

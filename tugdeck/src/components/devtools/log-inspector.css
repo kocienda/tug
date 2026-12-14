@@ -49,7 +49,7 @@ body {
    Inspector root
    ========================================================================= */
 
-.tug-devlog-inspector {
+.devlog-inspector {
   display: flex;
   flex-direction: column;
   gap: var(--tugx-devlog-section-gap);
@@ -61,7 +61,7 @@ body {
    Filters row
    ========================================================================= */
 
-.tug-devlog-filters {
+.devlog-filters {
   display: flex;
   flex-direction: column;
   gap: var(--tug-space-xs);
@@ -76,21 +76,21 @@ body {
  * is sized to fit "debug" (the widest label) with the group's xs
  * padding scale. Items wider than min still grow to fit; the items already
  * centre their labels. */
-.tug-devlog-levels {
+.devlog-levels {
   --tugx-segmented-item-min-width: 56px;
 }
 
-.tug-devlog-source {
+.devlog-source {
   display: flex;
   align-items: center;
   gap: var(--tug-space-sm);
 }
 
-.tug-devlog-source-label {
+.devlog-source-label {
   flex: 0 0 auto;
 }
 
-.tug-devlog-source-trigger {
+.devlog-source-trigger {
   flex: 1 1 auto;
   min-width: 0;
   justify-content: space-between;
@@ -108,7 +108,7 @@ body {
    Toolbar
    ========================================================================= */
 
-.tug-devlog-toolbar {
+.devlog-toolbar {
   display: flex;
   align-items: center;
   /* `space-between` puts the level option-group at the left and the
@@ -123,14 +123,14 @@ body {
   flex: 0 0 auto;
 }
 
-.tug-devlog-toolbar-left {
+.devlog-toolbar-left {
   display: flex;
   align-items: center;
   gap: var(--tug-space-sm);
   flex-wrap: wrap;
 }
 
-.tug-devlog-toolbar-actions {
+.devlog-toolbar-actions {
   display: flex;
   align-items: center;
   gap: var(--tug-space-sm);
@@ -142,7 +142,7 @@ body {
    List
    ========================================================================= */
 
-.tug-devlog-list {
+.devlog-list {
   flex: 1 1 auto;
   overflow-y: auto;
   display: flex;
@@ -151,12 +151,12 @@ body {
   min-height: 120px;
 }
 
-.tug-devlog-list[data-empty="true"] {
+.devlog-list[data-empty="true"] {
   align-items: center;
   justify-content: center;
 }
 
-.tug-devlog-empty {
+.devlog-empty {
   padding: var(--tug-space-lg);
   text-align: center;
 }
@@ -165,7 +165,7 @@ body {
    Row
    ========================================================================= */
 
-.tug-devlog-row {
+.devlog-row {
   display: flex;
   flex-direction: column;
   gap: var(--tugx-devlog-row-gap);
@@ -176,13 +176,13 @@ body {
   color: var(--tugx-devlog-fg);
 }
 
-.tug-devlog-row:hover {
+.devlog-row:hover {
   /* @tug-renders-on: --tugx-devlog-row-hover-bg */
   background-color: var(--tugx-devlog-row-hover-bg);
   color: var(--tugx-devlog-fg);
 }
 
-.tug-devlog-row-line {
+.devlog-row-line {
   display: grid;
   grid-template-columns:
     auto    /* time */
@@ -195,15 +195,15 @@ body {
   min-width: 0;
 }
 
-.tug-devlog-row-time {
+.devlog-row-time {
   flex: 0 0 auto;
 }
 
-.tug-devlog-row-source {
+.devlog-row-source {
   flex: 0 0 auto;
 }
 
-.tug-devlog-row-message {
+.devlog-row-message {
   flex: 1 1 auto;
   min-width: 0;
   white-space: pre-wrap;
@@ -214,7 +214,7 @@ body {
 
 /* The chip is a `TugBadge` (its tone follows the level); this keeps the
    column one width down the list and the log's mono, uppercase voice. */
-.tug-devlog-row-level {
+.devlog-row-level {
   justify-content: center;
   min-width: 44px;
   font-family: var(--tug-font-family-mono);
@@ -225,7 +225,7 @@ body {
 
 /* ---- Expand toggle ---- */
 
-.tug-devlog-row-toggle {
+.devlog-row-toggle {
   flex: 0 0 auto;
   appearance: none;
   border: 1px solid var(--tug7-element-global-border-normal-default-rest);
@@ -244,7 +244,7 @@ body {
   border-radius: var(--tug-radius-xs);
 }
 
-.tug-devlog-row-toggle:hover {
+.devlog-row-toggle:hover {
   /* @tug-renders-on: --tugx-devlog-row-hover-bg */
   background-color: var(--tugx-devlog-row-hover-bg);
   color: var(--tugx-devlog-fg);
@@ -252,7 +252,7 @@ body {
 
 /* ---- Expanded data block ---- */
 
-.tug-devlog-row-data {
+.devlog-row-data {
   margin: 0;
   padding: var(--tug-space-xs) var(--tug-space-sm);
   border-radius: var(--tug-radius-xs);

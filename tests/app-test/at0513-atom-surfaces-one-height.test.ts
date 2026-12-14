@@ -111,12 +111,12 @@ const PILL = '.tug-session-identity[data-tier="chip"]';
 const GALLERY_HOST = '[data-testid="gallery-atom"] .gallery-atom-register .gallery-atom-row';
 
 /** The Arcs card's block for this arc. */
-const ARCS_BLOCK = `.arcs-section [data-slot="tug-arc-lifecycle-block"][data-arc="${ARC_NAME}"]`;
+const ARCS_BLOCK = `.arcs-section [data-slot="arc-lifecycle-block"][data-arc="${ARC_NAME}"]`;
 /** The Changes shade, and the arc lane's row inside it. */
 const SHEET = `${CARD} .session-view-pane[data-view="changes"] [data-slot="tug-sheet"]`;
 const SHADE_ROW = `${SHEET} [data-slot="session-changes-arc-lane"] [data-slot="session-changes-arc-row"][data-arc="${ARC_NAME}"]`;
 /** The arc receipt's own block, which it wears rather than composes. */
-const RECEIPT_BLOCK = `${CARD} [data-slot="arc-receipt-block"] [data-slot="tug-arc-lifecycle-block"]`;
+const RECEIPT_BLOCK = `${CARD} [data-slot="arc-receipt-block"] [data-slot="arc-lifecycle-block"]`;
 /** The resolved citation in the live transcript, as `at0368` selects one. */
 const CITATION_RUN =
   '[data-testid="overview-card"] .overview-post-body [data-tug-annotation="session"]';
@@ -265,7 +265,7 @@ describe.skipIf(!SHOULD_RUN)("AT0513: one pill height, on every surface", () => 
         );
         const arcsCard = [
           // The arc's own pill — the name slot rides the run inside it.
-          ...(await measure(app, kindBody(app, "dashes"), "arcs-card-arc", ARCS_BLOCK, '[data-slot="tug-arc-lifecycle-name"]')),
+          ...(await measure(app, kindBody(app, "dashes"), "arcs-card-arc", ARCS_BLOCK, '[data-slot="arc-lifecycle-name"]')),
           // And the bound worker's, where the slot IS the pill.
           ...(await measure(app, kindBody(app, "dashes"), "arcs-card-worker", ARCS_BLOCK, null)),
         ];
@@ -298,7 +298,7 @@ describe.skipIf(!SHOULD_RUN)("AT0513: one pill height, on every surface", () => 
           app.body("A"),
           "arc-receipt",
           RECEIPT_BLOCK,
-          '[data-slot="tug-arc-lifecycle-name"]',
+          '[data-slot="arc-lifecycle-name"]',
         );
 
         // ── 4. A citation standing in rendered prose ───────────────────────

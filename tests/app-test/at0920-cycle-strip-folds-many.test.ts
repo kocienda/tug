@@ -79,13 +79,13 @@ const CARD = ".arcs-section";
 const SURFACE = `${CARD} [data-slot="cycle-surface"]`;
 const LINES = `${SURFACE} [data-slot="cycle-surface-asset"][data-kind="entry"]`;
 /** The card's map, and the sketch's seal on it. */
-const CARD_MAP = `${SURFACE} [data-slot="tug-cycle-map"]`;
-const SEAL = `${CARD_MAP} .tug-cycle-map-seal[aria-label="Sketch A"]:not([data-carried])`;
+const CARD_MAP = `${SURFACE} [data-slot="cycle-map"]`;
+const SEAL = `${CARD_MAP} .cycle-map-seal[aria-label="Sketch A"]:not([data-carried])`;
 /** The reading as the overlay draws it, beside the sidebar. */
-const PANEL = `[data-slot="tug-overlay-side-panel"]`;
+const PANEL = `[data-slot="overlay-side-panel"]`;
 /** The Session card's shade, and the map it draws. */
 const SHADE_BODY = '[data-card-id="A"] [data-slot="session-cycle-shade"]';
-const SHADE_MAP = `${SHADE_BODY} [data-slot="tug-cycle-map"]`;
+const SHADE_MAP = `${SHADE_BODY} [data-slot="cycle-map"]`;
 /** The full-size height of the one column the forty-eight would stand in without a block: pad, rows, less the last row's gap. */
 const COLUMN_HEIGHT = 2 * 10 + COUNT * 58 - (58 - 42);
 
@@ -152,7 +152,7 @@ describe.skipIf(!SHOULD_RUN)("AT0920: a cycle of many entries is one block on th
         });
 
         await card.waitForCondition<boolean>(
-          `document.querySelectorAll(${JSON.stringify(`${CARD_MAP} .tug-cycle-map-tile`)}).length === ${COUNT}`,
+          `document.querySelectorAll(${JSON.stringify(`${CARD_MAP} .cycle-map-tile`)}).length === ${COUNT}`,
           { timeoutMs: 10000 },
         );
         const glance = await card.evalJS<{
@@ -169,7 +169,7 @@ describe.skipIf(!SHOULD_RUN)("AT0920: a cycle of many entries is one block on th
              const surface = document.querySelector(${JSON.stringify(SURFACE)});
              const map = document.querySelector(${JSON.stringify(CARD_MAP)});
              const lines = Array.from(document.querySelectorAll(${JSON.stringify(LINES)}));
-             const tiles = Array.from(map.querySelectorAll(".tug-cycle-map-tile"));
+             const tiles = Array.from(map.querySelectorAll(".cycle-map-tile"));
              const box = surface.getBoundingClientRect();
              return {
                lines: lines.map((el) => el.getAttribute("data-asset") ?? ""),
@@ -201,13 +201,13 @@ describe.skipIf(!SHOULD_RUN)("AT0920: a cycle of many entries is one block on th
         const ui = await overlayReady(app);
         await card.click(SEAL);
         await ui.waitForCondition<boolean>(
-          `document.querySelector(${JSON.stringify(`${PANEL} .tug-cycle-waits-chip`)}) !== null`,
+          `document.querySelector(${JSON.stringify(`${PANEL} .cycle-waits-chip`)}) !== null`,
           { timeoutMs: 10000 },
         );
         const run = await ui.evalJS<{ chips: string[]; inside: boolean }>(
           `(() => {
              const panel = document.querySelector(${JSON.stringify(PANEL)});
-             const chips = Array.from(panel?.querySelectorAll(".tug-cycle-waits-chip") ?? []);
+             const chips = Array.from(panel?.querySelectorAll(".cycle-waits-chip") ?? []);
              const box = panel?.getBoundingClientRect();
              return {
                chips: chips.map((c) => (c.textContent ?? "").trim()),
@@ -227,9 +227,9 @@ describe.skipIf(!SHOULD_RUN)("AT0920: a cycle of many entries is one block on th
         );
         await app.dispatchControlAction("toggle-arc-shade");
         await shade.waitForCondition<boolean>(
-          `document.querySelectorAll(${JSON.stringify(`${SHADE_MAP} .tug-cycle-map-tile`)}).length === ${COUNT}
+          `document.querySelectorAll(${JSON.stringify(`${SHADE_MAP} .cycle-map-tile`)}).length === ${COUNT}
              && document.querySelector(${JSON.stringify(`${SHADE_MAP} [data-slot="cycle-map-block"]`)}) !== null
-             && document.querySelector(${JSON.stringify(`${SHADE_MAP} .tug-cycle-map-wire`)}) !== null`,
+             && document.querySelector(${JSON.stringify(`${SHADE_MAP} .cycle-map-wire`)}) !== null`,
           { timeoutMs: 10000 },
         );
         const map = await shade.evalJS<{
@@ -243,12 +243,12 @@ describe.skipIf(!SHOULD_RUN)("AT0920: a cycle of many entries is one block on th
         }>(
           `(() => {
              const map = document.querySelector(${JSON.stringify(SHADE_MAP)});
-             const tiles = Array.from(map.querySelectorAll(".tug-cycle-map-tile"));
+             const tiles = Array.from(map.querySelectorAll(".cycle-map-tile"));
              return {
                tiles: tiles.length,
                lefts: new Set(tiles.map((t) => Math.round(t.getBoundingClientRect().left))).size,
                blocks: map.querySelectorAll('[data-slot="cycle-map-block"]').length,
-               wires: map.querySelectorAll(".tug-cycle-map-wire").length,
+               wires: map.querySelectorAll(".cycle-map-wire").length,
                // The drawn height, not the box's: the host caps the box and scrolls inside it.
                scrollHeight: map.scrollHeight,
                scrollWidth: map.scrollWidth,

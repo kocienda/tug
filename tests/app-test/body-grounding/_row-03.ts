@@ -75,7 +75,7 @@ export const column = {
 };
 
 export const promptPhase = `(function () {
-  var entry = document.querySelector('[data-slot="tug-prompt-entry"]');
+  var entry = document.querySelector('[data-slot="prompt-entry"]');
   return entry === null ? null : entry.getAttribute("data-phase");
 })()`;
 

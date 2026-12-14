@@ -168,7 +168,7 @@ const readPager = `(() => {
     offEdge: pager && name ? Math.round(Math.abs(pager.getBoundingClientRect().left - name.getBoundingClientRect().left) * 10) / 10 : -1,
     verbGap: gaps.length > 0 ? Math.round(Math.max(...gaps)) : 0,
     leadLast: last !== null && last.getAttribute("data-lead") === "true" && Math.abs(last.getBoundingClientRect().right - foot.getBoundingClientRect().right) <= 1,
-    hasMap: surface?.querySelector('[data-slot="tug-cycle-map"]') != null,
+    hasMap: surface?.querySelector('[data-slot="cycle-map"]') != null,
   };
 })()`;
 

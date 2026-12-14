@@ -10,7 +10,7 @@
  * content region via `data-tug-control-bar-modal`.
  */
 
-.tug-control-bar {
+.control-bar {
   /* Constant band height: the Z0 strip must NEVER change height between its
      contents (progress with/without Cancel, the prompt with buttons, …).
      Content is centered within it; the value comfortably clears a `sm`
@@ -33,7 +33,7 @@
   z-index: 2;
 }
 
-.tug-control-bar[data-visible="true"] {
+.control-bar[data-visible="true"] {
   display: flex;
 }
 
@@ -42,7 +42,7 @@
    the scrollable content; it establishes the positioning context for the
    scrim (and the host's own floating chrome) and fills the column below
    the bar so the inner scroller sizes against it. */
-.tug-control-bar-region {
+.control-bar-region {
   position: relative;
   flex: 1 1 auto;
   min-height: 0;
@@ -55,7 +55,7 @@
   isolation: isolate;
 }
 
-.tug-control-bar-region[data-tug-control-bar-modal]::after {
+.control-bar-region[data-tug-control-bar-modal]::after {
   content: "";
   position: absolute;
   inset: 0;

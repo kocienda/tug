@@ -78,7 +78,7 @@ const READ_PRESENTED = `(function(){
   var fig = document.querySelector(${JSON.stringify(PRESENTED)});
   var body = fig.querySelector(".tugx-chart-body");
   var svg = body.querySelector("svg.tugx-chart-svg");
-  var panel = fig.closest(".tug-figure-bullseye-panel");
+  var panel = fig.closest(".figure-bullseye-panel");
   var target = fig.querySelector(".tugx-chart-bullseye");
   var table = fig.querySelector("table.tugx-diagram-table");
   return {

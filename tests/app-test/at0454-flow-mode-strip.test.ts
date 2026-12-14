@@ -246,13 +246,13 @@ describe.skipIf(!SHOULD_RUN)("at0454 — flow mode: the strip", () => {
             // The offset does not inherit: it is written on each reader, so
             // the test writes where the deck writes.
             document
-              .querySelectorAll('.tug-pane[data-imposed], .tug-slot-vacancy[data-vacant-slot]')
+              .querySelectorAll('.tug-pane[data-imposed], .slot-vacancy[data-vacant-slot]')
               .forEach(function (el) {
                 el.style.setProperty("--tug-imposer-flow-offset", (strip + 4000) + "px");
               });
             var right = -Infinity;
             document
-              .querySelectorAll('.tug-pane[data-imposed], .tug-slot-vacancy[data-vacant-slot]')
+              .querySelectorAll('.tug-pane[data-imposed], .slot-vacancy[data-vacant-slot]')
               .forEach(function (el) {
                 if (el.getAttribute("data-pane-id") === "pRail") return;
                 right = Math.max(right, el.getBoundingClientRect().right);
@@ -311,7 +311,7 @@ describe.skipIf(!SHOULD_RUN)("at0454 — flow mode: the strip", () => {
             // The offset does not inherit: it is written on each reader.
             function writeOffset(px) {
               document
-                .querySelectorAll('.tug-pane[data-imposed], .tug-slot-vacancy[data-vacant-slot]')
+                .querySelectorAll('.tug-pane[data-imposed], .slot-vacancy[data-vacant-slot]')
                 .forEach(function (el) {
                   el.style.setProperty("--tug-imposer-flow-offset", px + "px");
                 });

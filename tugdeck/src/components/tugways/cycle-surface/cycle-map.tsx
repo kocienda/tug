@@ -117,11 +117,11 @@ export interface CycleMapTile {
   waits: readonly number[];
   /** The letters of every sketch this entry came from. */
   from: readonly string[];
-  /** @selector .tug-cycle-map-tile[data-state="joined" | "running" | "dropped" | "ready" | "waiting" | "unbriefed"] */
+  /** @selector .cycle-map-tile[data-state="joined" | "running" | "dropped" | "ready" | "waiting" | "unbriefed"] */
   state: CycleMapTileState;
   /**
    * Running in another session: a dot on the tile's corner.
-   * @selector .tug-cycle-map-tile[data-elsewhere]
+   * @selector .cycle-map-tile[data-elsewhere]
    */
   elsewhere?: boolean;
   /**
@@ -137,7 +137,7 @@ export interface CycleMapTile {
   label: string;
   /**
    * The tile's corner dot.
-   * @selector .tug-cycle-map-dot[data-kind="fresh" | "stale" | "proposed"]
+   * @selector .cycle-map-dot[data-kind="fresh" | "stale" | "proposed"]
    */
   dot?: CycleMapDot;
 }
@@ -161,7 +161,7 @@ export interface CycleMapSketch {
   follows?: string;
   /**
    * The seal's corner dot.
-   * @selector .tug-cycle-map-dot[data-kind="fresh" | "stale" | "proposed"]
+   * @selector .cycle-map-dot[data-kind="fresh" | "stale" | "proposed"]
    */
   dot?: CycleMapDot;
 }
@@ -182,26 +182,26 @@ export interface CycleMapProps extends Omit<React.ComponentPropsWithoutRef<"div"
   /**
    * The shelves of entries with no brief: each member's tile stands on its
    * shelf under the graph, and not in it. Absent, every tile is in the graph.
-   * @selector .tug-cycle-map-shelf
+   * @selector .cycle-map-shelf
    */
   shelves?: readonly CycleMapShelf[];
   /**
    * The measures the map is drawn at.
-   * @selector .tug-cycle-map[data-size="full" | "compact"]
+   * @selector .cycle-map[data-size="full" | "compact"]
    * @default "full"
    */
   size?: CycleMapSize;
   /**
    * Cut the run into rows the host's width can hold, in place of one plane
    * that scrolls sideways.
-   * @selector .tug-cycle-map[data-wrap]
+   * @selector .cycle-map[data-wrap]
    * @default false
    */
   wrap?: boolean;
   /**
    * The selected assets' keys (`entryKey`, `sketchKey`). With more than one,
    * the rest of the map draws back.
-   * @selector .tug-cycle-map-tile[data-chosen] | .tug-cycle-map-seal[data-chosen] | .tug-cycle-map-plane[data-filtering]
+   * @selector .cycle-map-tile[data-chosen] | .cycle-map-seal[data-chosen] | .cycle-map-plane[data-filtering]
    */
   chosen: ReadonlySet<string>;
   /**
@@ -346,7 +346,7 @@ export const CycleMap = React.forwardRef<HTMLDivElement, CycleMapProps>(function
     const root = rootRef.current;
     if (root === null) return;
     const hot = pointedRef.current ?? chosenRef.current;
-    for (const wire of root.querySelectorAll<SVGGElement>(".tug-cycle-map-wire")) {
+    for (const wire of root.querySelectorAll<SVGGElement>(".cycle-map-wire")) {
       // `data-to` names every entry at the wire's far end: one, or a block's members.
       if (hot !== null && (wire.dataset.to ?? "").split(" ").includes(String(hot))) wire.setAttribute("data-hot", "");
       else wire.removeAttribute("data-hot");
@@ -369,8 +369,8 @@ export const CycleMap = React.forwardRef<HTMLDivElement, CycleMapProps>(function
         if (typeof ref === "function") ref(el);
         else if (ref !== null) ref.current = el;
       }}
-      data-slot="tug-cycle-map"
-      className={cn("tug-cycle-map", className)}
+      data-slot="cycle-map"
+      className={cn("cycle-map", className)}
       {...rest}
       data-size={size}
       data-wrap={wrap || undefined}
@@ -491,20 +491,20 @@ function CycleMapPlane({
 
   return (
     <div
-      className="tug-cycle-map-plane"
+      className="cycle-map-plane"
       data-filtering={chosen.size > 1 || undefined}
       style={{ width: geometry.width, height: geometry.height }}
     >
       {geometry.blocks.map((block) => (
         <div
           key={block.members[0]}
-          className="tug-cycle-map-block"
+          className="cycle-map-block"
           data-slot="cycle-map-block"
           aria-hidden
           style={{ left: block.left, top: block.top, width: block.width, height: block.height }}
         />
       ))}
-      <svg className="tug-cycle-map-wires" width={geometry.width} height={geometry.height} aria-hidden>
+      <svg className="cycle-map-wires" width={geometry.width} height={geometry.height} aria-hidden>
         {geometry.strokes.map((stroke, i) => {
           const wire = drawn?.[i];
           if (wire === undefined || wire === null) return null;
@@ -512,21 +512,21 @@ function CycleMapPlane({
           return (
             <g
               key={`${stroke.from}-${stroke.to}`}
-              className="tug-cycle-map-wire"
+              className="cycle-map-wire"
               data-to={stroke.toAll.join(" ")}
               data-sketch={stroke.from < 0 || undefined}
               data-lineage={stroke.to < 0 || undefined}
               data-met={met[i] || undefined}
               data-hue={stroke.from < 0 ? seriesOf(byLetter.get(letters.get(stroke.from)!)?.hue) : undefined}
             >
-              <circle className="tug-cycle-map-wire-origin" cx={cx} cy={cy} r={r} />
+              <circle className="cycle-map-wire-origin" cx={cx} cy={cy} r={r} />
               <path
-                className="tug-cycle-map-wire-line"
+                className="cycle-map-wire-line"
                 d={wire.line}
                 strokeWidth={wire.width}
                 strokeDasharray={wire.dash.length > 0 ? wire.dash.join(" ") : undefined}
               />
-              <path className="tug-cycle-map-wire-head" d={wire.head} />
+              <path className="cycle-map-wire-head" d={wire.head} />
             </g>
           );
         })}
@@ -547,7 +547,7 @@ function CycleMapPlane({
           return (
             <TugTooltip key={box.n} content={sketch?.want ?? `Sketch ${letter}`}>
               <TugPressable
-                className="tug-cycle-map-seal"
+                className="cycle-map-seal"
                 data-key={key}
                 data-chosen={chosen.has(key) || undefined}
                 data-carried={again || undefined}
@@ -558,12 +558,12 @@ function CycleMapPlane({
                 style={place}
                 onClick={(e) => onPress(key, e.shiftKey, e.currentTarget)}
               >
-                <TugSeal variant="tile" hue={seriesOf(sketch?.hue)} className="tug-cycle-map-seal-face">
+                <TugSeal variant="tile" hue={seriesOf(sketch?.hue)} className="cycle-map-seal-face">
                   {letter}
                 </TugSeal>
                 {stop !== undefined && stops !== undefined ? <MapStop id={stop.id} group={stops.group} order={stop.order} /> : null}
                 {sketch?.dot !== undefined && !again ? (
-                  <span className="tug-cycle-map-dot" data-kind={sketch.dot} aria-hidden="true" />
+                  <span className="cycle-map-dot" data-kind={sketch.dot} aria-hidden="true" />
                 ) : null}
               </TugPressable>
             </TugTooltip>
@@ -627,16 +627,16 @@ function CycleMapShelfPlane({
   const { head, frame } = geometry;
   return (
     <div
-      className="tug-cycle-map-plane tug-cycle-map-shelf"
+      className="cycle-map-plane cycle-map-shelf"
       data-slot="cycle-map-shelf"
       data-filtering={chosen.size > 1 || undefined}
       style={{ minWidth: geometry.width, height: geometry.height }}
     >
-      <div className="tug-cycle-map-shelf-head" style={{ left: head.left, top: head.top, height: head.height }}>
+      <div className="cycle-map-shelf-head" style={{ left: head.left, top: head.top, height: head.height }}>
         {shelf.heading}
       </div>
       <div
-        className="tug-cycle-map-block"
+        className="cycle-map-block"
         data-slot="cycle-map-shelf-frame"
         aria-hidden
         style={{ left: frame.left, top: frame.top, width: frame.width, height: frame.height }}
@@ -700,7 +700,7 @@ function MapTile({
   return (
     <TugTooltip content={tile.label}>
       <TugPressable
-        className="tug-cycle-map-tile"
+        className="cycle-map-tile"
         data-key={key}
         data-state={tile.state}
         data-chosen={chosen.has(key) || undefined}
@@ -715,18 +715,18 @@ function MapTile({
           : {})}
       >
         {stop !== undefined && group !== undefined ? <MapStop id={stop.id} group={group} order={stop.order} /> : null}
-        <span className="tug-cycle-map-tile-number">{tile.n}</span>
-        <span className="tug-cycle-map-tile-mark">
+        <span className="cycle-map-tile-number">{tile.n}</span>
+        <span className="cycle-map-tile-mark">
           <TileMark tile={tile} />
         </span>
         {bars.length > 0 ? (
-          <span className="tug-cycle-map-tile-wants" aria-hidden="true">
+          <span className="cycle-map-tile-wants" aria-hidden="true">
             {bars.map((hue) => (
               <span key={hue} data-hue={hue} />
             ))}
           </span>
         ) : null}
-        {tile.dot !== undefined ? <span className="tug-cycle-map-dot" data-kind={tile.dot} aria-hidden="true" /> : null}
+        {tile.dot !== undefined ? <span className="cycle-map-dot" data-kind={tile.dot} aria-hidden="true" /> : null}
       </TugPressable>
     </TugTooltip>
   );
@@ -780,9 +780,9 @@ export function CycleMapTileFace({
   const m = CYCLE_MAP_MEASURES[size];
   const bars = [...new Set(hues.map(seriesOf))].filter((h): h is number => h !== undefined);
   return (
-    <span className="tug-cycle-map" data-size={size} data-standalone="">
+    <span className="cycle-map" data-size={size} data-standalone="">
       <span
-        className="tug-cycle-map-tile"
+        className="cycle-map-tile"
         data-slot="cycle-map-tile-face"
         data-standalone=""
         data-state={tile.state}
@@ -790,18 +790,18 @@ export function CycleMapTileFace({
         data-elsewhere={tile.elsewhere === true || undefined}
         style={{ width: m.tileW, height: m.tileH }}
       >
-        <span className="tug-cycle-map-tile-number">{tile.n}</span>
-        <span className="tug-cycle-map-tile-mark" aria-hidden="true">
+        <span className="cycle-map-tile-number">{tile.n}</span>
+        <span className="cycle-map-tile-mark" aria-hidden="true">
           <TileMark tile={tile} />
         </span>
         {bars.length > 0 ? (
-          <span className="tug-cycle-map-tile-wants" aria-hidden="true">
+          <span className="cycle-map-tile-wants" aria-hidden="true">
             {bars.map((hue) => (
               <span key={hue} data-hue={hue} />
             ))}
           </span>
         ) : null}
-        {tile.dot !== undefined ? <span className="tug-cycle-map-dot" data-kind={tile.dot} aria-hidden="true" /> : null}
+        {tile.dot !== undefined ? <span className="cycle-map-dot" data-kind={tile.dot} aria-hidden="true" /> : null}
       </span>
     </span>
   );

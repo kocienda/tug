@@ -23,14 +23,14 @@
    Laws: [L19] component authoring guide; [L20] the badge and the lifecycle
    mark keep their own tokens. */
 
-.tug-cycle-entry-mark {
+.cycle-entry-mark {
   display: inline-flex;
   align-items: center;
   flex: none;
 }
 
 /* The row size: the state as a word with its icon, at the row's text size. */
-.tug-cycle-entry-mark[data-size="row"] {
+.cycle-entry-mark[data-size="row"] {
   gap: var(--tugx-cycle-entry-mark-gap, 4px);
   font-size: var(--tug-font-size-sm);
   font-weight: var(--tug-font-weight-medium);
@@ -38,16 +38,16 @@
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.tug-cycle-entry-mark[data-size="row"][data-state="joined"] {
+.cycle-entry-mark[data-size="row"][data-state="joined"] {
   color: var(--tug7-element-global-text-normal-success-rest);
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.tug-cycle-entry-mark[data-size="row"][data-state="ready"] > svg {
+.cycle-entry-mark[data-size="row"][data-state="ready"] > svg {
   color: var(--tug7-element-tone-icon-normal-accent-rest);
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.tug-cycle-entry-mark[data-size="row"][data-state="dropped"] {
+.cycle-entry-mark[data-size="row"][data-state="dropped"] {
   color: var(--tug7-element-global-text-normal-muted-rest);
 }

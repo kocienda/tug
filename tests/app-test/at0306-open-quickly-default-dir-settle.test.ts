@@ -135,7 +135,7 @@ describe.skipIf(!SHOULD_RUN)(
           // pointless re-scope.
           await app.nativeKey("Tab");
           await ui.waitForCondition<boolean>(
-            `${RING} === "tug-modal-input-dialog:3"`,
+            `${RING} === "modal-input-dialog:3"`,
             { timeoutMs: 8000 },
           );
           note(

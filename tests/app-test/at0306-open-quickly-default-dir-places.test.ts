@@ -83,7 +83,7 @@ describe.skipIf(!SHOULD_RUN)(
           // The default directory is empty — say so rather than showing a
           // blank panel that reads as a hang.
           await ui.waitForCondition<boolean>(
-            `(document.querySelector('[data-slot="tug-modal-input-dialog-empty"]')
+            `(document.querySelector('[data-slot="modal-input-dialog-empty"]')
                || {}).textContent === "No files in tug"`,
             { timeoutMs: 15000 },
           );

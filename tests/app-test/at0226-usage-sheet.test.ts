@@ -41,7 +41,7 @@ const SID = "at0226-session";
 
 const CARD = '[data-card-id="A"]';
 const PROMPT_INPUT = `${CARD} [data-slot="tug-text-editor"] .cm-content`;
-const SUBMIT_BTN = `${CARD} .tug-prompt-entry-submit-button`;
+const SUBMIT_BTN = `${CARD} .prompt-entry-submit-button`;
 const SHEET = '[data-slot="tug-sheet"]';
 const SHEET_TITLE = `${SHEET} .tug-sheet-title`;
 const ARC_GAUGE = `${SHEET} [data-slot="tug-arc-gauge"]`;

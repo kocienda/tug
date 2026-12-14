@@ -77,7 +77,7 @@ const CARD = '[data-card-id="A"]';
 // inside the card element.
 const MASTHEAD = '[data-slot="session-masthead"]';
 const RUN = `${MASTHEAD} [data-slot="session-identity-arc"]`;
-const IDENTITY_RUN = `${MASTHEAD} .tug-session-identity-run`;
+const IDENTITY_RUN = `${MASTHEAD} .session-identity-run`;
 const SHELL_ROWS = `${CARD} [data-slot="session-transcript-shell-row"]`;
 
 /** This checkout — the build under test, and never the tree an arc is cut in. */

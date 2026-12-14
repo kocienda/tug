@@ -39,7 +39,7 @@ export const FLOW_OFFSET_FRAME_READERS = ".tug-pane[data-imposed]";
 /** The canvas's own readers: the vacancies and the seams, which stand directly
  *  under it and belong to the shown deck. */
 export const FLOW_OFFSET_CANVAS_READERS =
-  ":scope > .tug-slot-vacancy[data-vacant-slot], :scope > .tug-place-seam";
+  ":scope > .slot-vacancy[data-vacant-slot], :scope > .tug-place-seam";
 
 function writeOn(el: HTMLElement, px: number | null): void {
   if (px === null) el.style.removeProperty(FLOW_OFFSET_PROPERTY);

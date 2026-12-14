@@ -107,9 +107,9 @@ const SURFACE = `${CARD} [data-slot="cycle-surface"]`;
 const PIN = `${SURFACE} > .tug-accordion-header`;
 const OPTIONS = cycleOptionsButton(SURFACE);
 const FOOT = `${SURFACE} [data-slot="cycle-rail-foot"]`;
-const MAP = `${SURFACE} [data-slot="tug-cycle-map"]`;
-const SEALS = `${MAP} .tug-cycle-map-seal:not([data-carried])`;
-const TILES = `${MAP} .tug-cycle-map-tile`;
+const MAP = `${SURFACE} [data-slot="cycle-map"]`;
+const SEALS = `${MAP} .cycle-map-seal:not([data-carried])`;
+const TILES = `${MAP} .cycle-map-tile`;
 const tileOf = (n: number): string => `${TILES}[data-key="e${n}"]`;
 const ASSETS = `${SURFACE} [data-slot="cycle-surface-asset"]`;
 const ENTRIES = `${ASSETS}[data-kind="entry"]`;
@@ -238,7 +238,7 @@ describe.skipIf(!SHOULD_RUN)("AT0899: a cycle is its name line, its map and its 
              open: all(${JSON.stringify(`${ENTRIES}[data-open="true"]`)}).map((el) => el.getAttribute("data-asset") ?? ""),
              sketchRows: all(${JSON.stringify(`${ASSETS}[data-kind="sketch"]`)}).length,
              // A line's tile is a map of one, standing alone; the cycle's map is not.
-             maps: all(${JSON.stringify(`${CARD} .tug-cycle-map:not([data-standalone])`)}).length,
+             maps: all(${JSON.stringify(`${CARD} .cycle-map:not([data-standalone])`)}).length,
              views: all(${JSON.stringify(`${SURFACE} [data-slot="tug-segmented-control"]`)}).length,
              strips: all(${JSON.stringify(`${SURFACE} [data-slot="cycle-surface-strip"]`)}).length,
              foot: all(${JSON.stringify(FOOT)}).length,
@@ -307,7 +307,7 @@ describe.skipIf(!SHOULD_RUN)("AT0899: a cycle is its name line, its map and its 
             { selector: `${SURFACE} [data-slot="cycle-surface-list"]` },
             { selector: entryRow(1) },
             { selector: lineOf(1) },
-            { selector: `${lineOf(1)} .tug-cycle-arc-number` },
+            { selector: `${lineOf(1)} .cycle-arc-number` },
             { selector: `${lineOf(1)} [data-slot="cycle-arc-title"]` },
             // The Drop All confirm's row at the cycle's foot.
             { selector: FOOT },

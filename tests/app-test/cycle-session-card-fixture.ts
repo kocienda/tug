@@ -88,7 +88,7 @@ export const TEST_TIMEOUT_MS = 120_000;
 
 export const CARD = '[data-card-id="A"]';
 export const ROOT = `${CARD} [data-testid="session-card"]`;
-export const SUBMIT = `${CARD} .tug-prompt-entry-submit-button`;
+export const SUBMIT = `${CARD} .prompt-entry-submit-button`;
 export const ROUTE = `${CARD} ${ROUTE_CHOICE}`;
 // The card's one fold control ([B03]) — at the trailing edge of the Z2
 // status row, in both of the card's forms, and so the stop just after the
@@ -168,7 +168,7 @@ export const EDITOR_FOCUSED = `(function(){
 // stop registers on the editor element itself, so the ring attribute rides it.
 export const EDITOR_STOP_RINGED = `(function(){
   return document.querySelector(${JSON.stringify(
-    `${CARD} [data-slot="tug-prompt-entry"] [data-key-view-kbd][data-slot="tug-text-editor"]`,
+    `${CARD} [data-slot="prompt-entry"] [data-key-view-kbd][data-slot="tug-text-editor"]`,
   )}) !== null;
 })()`;
 

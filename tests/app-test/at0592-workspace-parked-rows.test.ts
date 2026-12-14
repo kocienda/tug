@@ -283,7 +283,11 @@ describe.skipIf(!SHOULD_RUN)(
                  ${JSON.stringify(`${rowIn(AWAY)} .cards-row-close`)}
                );
                if (box === null) throw new Error("no close box on the parked row");
-               box.click();
+               // The row's class names the box in its layout, which is the
+               // tooltip's anchor around the button; the press is the button's.
+               var button = box.matches("button") ? box : box.querySelector("button");
+               if (button === null) throw new Error("no button in the parked row's close box");
+               button.click();
                return null;
              })()`,
           );

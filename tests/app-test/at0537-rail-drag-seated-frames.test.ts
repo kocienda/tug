@@ -184,7 +184,7 @@ async function indicator(app: App): Promise<Rect | null> {
   // The outline is drawn in the overlay, above every card.
   return overlayPage(app).evalJS<Rect | null>(
     `(function () {
-      var el = document.querySelector(".tug-drop-zone-indicator");
+      var el = document.querySelector(".drop-zone-indicator");
       if (el === null) return null;
       var r = el.getBoundingClientRect();
       return { top: r.top, bottom: r.bottom, left: r.left, width: r.width, height: r.height };

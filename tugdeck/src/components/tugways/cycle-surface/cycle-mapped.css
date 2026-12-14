@@ -12,7 +12,7 @@
  * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-content-rest | content | -colon (color) |
  * | --tug7-element-global-text-normal-caution-rest   | --tug7-surface-global-primary-normal-content-rest | content | -words (color) |
  *
- * Every class in the Context column is `.tug-cycle-mapped` plus the suffix
+ * Every class in the Context column is `.cycle-mapped` plus the suffix
  * shown. The cycle stands on the shade's own ground, the content surface,
  * with no box of its own: the map's tiles and seals paint themselves, and
  * its wires are drawn on this ground.
@@ -33,7 +33,7 @@
 /* The shade holds a height, so the cycle fills it and the page between the
    head and the foot is the one scroller: the head and the foot keep their
    size. */
-.tug-cycle-mapped {
+.cycle-mapped {
   position: relative;
   display: flex;
   flex-direction: column;
@@ -44,13 +44,13 @@
   padding-inline: var(--tugx-cycle-surface-gutter);
 }
 
-.tug-cycle-mapped > :not(.tug-cycle-mapped-line) {
+.cycle-mapped > :not(.cycle-mapped-line) {
   flex: none;
 }
 
 /* What stays put: the header, and a refusal or the keeper's caution. The
    shade's grip lies over the top strip, so the header stands clear of it. */
-.tug-cycle-mapped-pin {
+.cycle-mapped-pin {
   display: flex;
   flex-direction: column;
   gap: var(--tugx-cycle-surface-gap);
@@ -62,7 +62,7 @@
    title lead, and Shelve, Drop All and the lowering X stand at the trailing
    edge. Under it the arc's track has a row of its own, so the names and the
    track's reading never compete for one line's width. */
-.tug-cycle-mapped-head {
+.cycle-mapped-head {
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -70,15 +70,15 @@
   min-width: 0;
 }
 
-.tug-cycle-mapped-head-row {
+.cycle-mapped-head-row {
   display: flex;
   align-items: center;
   gap: var(--tug-space-sm);
   min-width: 0;
 }
 
-.tug-cycle-mapped-head-lead,
-.tug-cycle-mapped-head-trail {
+.cycle-mapped-head-lead,
+.cycle-mapped-head-trail {
   display: flex;
   align-items: center;
   gap: var(--tug-space-sm);
@@ -89,19 +89,19 @@
    min-width is its min-content (the buttons, and the confirm's words at a
    wrap's width), so a long title is cut by its ellipsis rather than running
    under the X. */
-.tug-cycle-mapped-head-trail {
+.cycle-mapped-head-trail {
   flex: 1 1 0;
   min-width: auto;
   justify-content: flex-end;
 }
 
-.tug-cycle-mapped-head-lead {
+.cycle-mapped-head-lead {
   flex: 0 1 auto;
 }
 
 /* The name gives way first, and is cut. */
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.tug-cycle-mapped-name {
+.cycle-mapped-name {
   flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
@@ -112,7 +112,7 @@
   font-weight: var(--tug-font-weight-semibold);
 }
 
-.tug-cycle-mapped-spacer {
+.cycle-mapped-spacer {
   flex: 1 1 0;
   min-width: 0;
 }
@@ -121,7 +121,7 @@
    room and wraps rather than cut a name off, since it is what the press is
    agreed to. */
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.tug-cycle-mapped-words {
+.cycle-mapped-words {
   flex: 1 1 0;
   min-width: 0;
   color: var(--tug7-element-global-text-normal-caution-rest);
@@ -131,7 +131,7 @@
 }
 
 /* Shelve, and Drop All with Cancel beside it while the confirm is up. */
-.tug-cycle-mapped-control {
+.cycle-mapped-control {
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -141,7 +141,7 @@
 /* The colon that joins the cycle's name and the arc's, as the CYCLE:ARC
    cell's label joins its two words. */
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.tug-cycle-mapped-colon {
+.cycle-mapped-colon {
   flex: none;
   margin-inline: calc(var(--tug-space-xs) - var(--tug-space-sm));
   color: var(--tug7-element-global-text-normal-muted-rest);
@@ -152,7 +152,7 @@
 /* The arc in hand's short name, set as the cycle's name is. It gives way
    before the cycle's name does, and is cut. */
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.tug-cycle-mapped-arc-title {
+.cycle-mapped-arc-title {
   flex: 0 100 auto;
   min-width: 0;
   overflow: hidden;
@@ -168,7 +168,7 @@
    hover wash is not cut, and it keeps a little air at its top, so a mark
    that reaches past its own box (a tile's corner dot, a running step's
    pulse) is drawn whole where the page starts. */
-.tug-cycle-mapped-line {
+.cycle-mapped-line {
   position: relative;
   flex: 1 1 auto;
   min-height: 0;
@@ -184,18 +184,18 @@
 }
 
 /* Motion off and reduced motion: the scroller goes where it is sent at once. */
-body[data-tug-motion="off"] .tug-cycle-mapped-line {
+body[data-tug-motion="off"] .cycle-mapped-line {
   scroll-behavior: auto;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .tug-cycle-mapped-line {
+  .cycle-mapped-line {
     scroll-behavior: auto;
   }
 }
 
 /* The one quiet sentence of a cycle with no arc left to land. */
-.tug-cycle-mapped-rest {
+.cycle-mapped-rest {
   display: block;
   padding-block: var(--tug-space-xs);
   font-size: var(--tug-font-size-sm);
@@ -203,7 +203,7 @@ body[data-tug-motion="off"] .tug-cycle-mapped-line {
 
 /* The foot: the arc in hand's verbs, pinned under every page, with a refused
    Drop under them. It has nothing to draw for an arc with no verb. */
-.tug-cycle-mapped-foot {
+.cycle-mapped-foot {
   display: flex;
   flex-direction: column;
   gap: var(--tugx-cycle-surface-gap);
@@ -211,31 +211,31 @@ body[data-tug-motion="off"] .tug-cycle-mapped-line {
   padding-block: var(--tugx-cycle-surface-gap) var(--tugx-cycle-surface-section, var(--tug-space-md));
 }
 
-.tug-cycle-mapped-foot:empty {
+.cycle-mapped-foot:empty {
   display: none;
 }
 
 /* The Cycle page's map stands in the shade's scroller at its own height: the
    limit and the scroll the map keeps elsewhere are the page's here. */
-.tug-cycle-mapped-line .tug-cycle-surface-map {
+.cycle-mapped-line .cycle-surface-map {
   max-block-size: none;
 }
 
 /* The foot's row: the page switch at the leading edge, and the arc's verbs
    taking the rest, their next step at the trailing edge. */
-.tug-cycle-mapped-foot-row {
+.cycle-mapped-foot-row {
   display: flex;
   align-items: center;
   gap: var(--tug-space-sm);
   min-width: 0;
 }
 
-.tug-cycle-mapped-foot-row > .tug-cycle-arc-verbs {
+.cycle-mapped-foot-row > .cycle-arc-verbs {
   flex: 1 1 auto;
 }
 
 /* The page switch. Its paint is the choice group's own. */
-.tug-cycle-shade-pager {
+.cycle-shade-pager {
   flex: none;
   display: flex;
   align-items: center;

@@ -23,7 +23,7 @@
    the same height — true today, and not a thing a size change may quietly
    break. */
 
-.tug-arc-lifecycle-line {
+.arc-lifecycle-line {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -40,17 +40,17 @@
 }
 
 /* A host whose own line ends in this one starts the run where it puts it. */
-.tug-arc-lifecycle-line[data-align="start"] {
+.arc-lifecycle-line[data-align="start"] {
   justify-content: flex-start;
 }
 
 /* The graphic keeps its width whatever the reading does: the run gives way
    at the note, never at the strip that is the line's subject. */
-.tug-arc-lifecycle-line > .tug-arc-track {
+.arc-lifecycle-line > .tug-arc-track {
   flex: 0 0 auto;
 }
 
-.tug-arc-lifecycle-reading {
+.arc-lifecycle-reading {
   display: flex;
   align-items: center;
   gap: var(--tug-space-xs);
@@ -60,8 +60,8 @@
 
 /* The type runs, on one baseline. Named individually rather than as `> *`:
    the glyph is the one child of the reading that must NOT join them. */
-.tug-arc-lifecycle-reading > .tug-step-fraction,
-.tug-arc-lifecycle-reading > .tug-arc-lifecycle-note {
+.arc-lifecycle-reading > .tug-step-fraction,
+.arc-lifecycle-reading > .arc-lifecycle-note {
   align-self: baseline;
 }
 
@@ -69,13 +69,13 @@
    override stands where the phase glyph stands, on the track's cap band, and
    a mark that joined the baseline run would drop half a line below the strip
    it belongs beside. The seat is the line's so no caller has to know that. */
-.tug-arc-lifecycle-mark-slot {
+.arc-lifecycle-mark-slot {
   flex: 0 0 auto;
   align-self: center;
 }
 
 /* @tug-renders-on var(--tug7-surface-global-primary-normal-default-rest) */
-.tug-arc-lifecycle-note {
+.arc-lifecycle-note {
   flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
@@ -84,13 +84,13 @@
   color: var(--tug7-element-global-text-normal-muted-rest);
 }
 
-.tug-arc-lifecycle-line[data-stopped="true"] .tug-arc-lifecycle-note {
+.arc-lifecycle-line[data-stopped="true"] .arc-lifecycle-note {
   color: var(--tug7-element-tone-icon-normal-danger-rest);
 }
 
 /* An ask is a question waiting on the user, not a fault: `Asked` in the
    attention tone, never the stop's danger. */
 /* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.tug-arc-lifecycle-line[data-asked="true"] .tug-arc-lifecycle-note {
+.arc-lifecycle-line[data-asked="true"] .arc-lifecycle-note {
   color: var(--tug7-element-tone-icon-normal-caution-rest);
 }

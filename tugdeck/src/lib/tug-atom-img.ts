@@ -318,7 +318,7 @@ export interface AtomChipGeometry {
   dotSize: number;
   /** Vertical-align offset (px) for `<img>`-based renderers — see
    *  {@link atomBaselineOffsetPx}. Inline-`<svg>` renderers ignore
-   *  this and align via the shared `.tug-atom-chip` CSS rule. */
+   *  this and align via the shared `.atom-chip` CSS rule. */
   baselineOffset: number;
 }
 

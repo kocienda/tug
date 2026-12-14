@@ -181,7 +181,7 @@ describe.skipIf(!SHOULD_RUN)("AT0421: the /arc-bind picker", () => {
           `(() => ({
              atomRows: Array.from(document.querySelectorAll(${JSON.stringify(PICKER_ROWS)}))
                .filter((row) => row.querySelector('[data-slot="tug-arc-atom"]') !== null).length,
-             workers: document.querySelectorAll(${JSON.stringify(`${PICKER_ROWS} [data-slot="tug-arc-lifecycle-worker"]`)}).length,
+             workers: document.querySelectorAll(${JSON.stringify(`${PICKER_ROWS} [data-slot="arc-lifecycle-worker"]`)}).length,
            }))()`,
         );
         note("at0421 picker identity", JSON.stringify(identity));
@@ -241,11 +241,11 @@ describe.skipIf(!SHOULD_RUN)("AT0421: the /arc-bind picker", () => {
         // the fact this picker exists to weigh: somebody is on that one.
         await runCommand(app, "/arc-bind");
         await app.body("A").waitForCondition<boolean>(
-          `document.querySelectorAll(${JSON.stringify(`${PICKER_ROWS} [data-slot="tug-arc-lifecycle-worker"]`)}).length === 1`,
+          `document.querySelectorAll(${JSON.stringify(`${PICKER_ROWS} [data-slot="arc-lifecycle-worker"]`)}).length === 1`,
           { timeoutMs: 15000 },
         );
         const heldRow = await app.body("A").evalJS<string | null>(
-          `document.querySelector(${JSON.stringify(`${PICKER_ROWS} [data-slot="tug-arc-lifecycle-worker"]`)})
+          `document.querySelector(${JSON.stringify(`${PICKER_ROWS} [data-slot="arc-lifecycle-worker"]`)})
              ?.closest('[data-slot="arc-picker-row"]')?.getAttribute("data-arc") ?? null`,
         );
         note("at0421 held row", String(heldRow));

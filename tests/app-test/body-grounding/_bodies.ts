@@ -37,7 +37,7 @@ export const composerFocused = `document.activeElement !== null && document.acti
 export const composerText = `(document.querySelector(${JSON.stringify(PROMPT_INPUT)}) || { textContent: null }).textContent`;
 /** In a page: the prompt entry's phase, or null when it has none. */
 export const promptPhase = `(function () {
-  var entry = document.querySelector('[data-slot="tug-prompt-entry"]');
+  var entry = document.querySelector('[data-slot="prompt-entry"]');
   return entry === null ? null : entry.getAttribute("data-phase");
 })()`;
 

@@ -27,8 +27,8 @@
  *      carries a pane.
  *
  * The dialog is read where the app-modals draw: the overlay page
- * (`[data-slot="tug-workspace-name-dialog"]`, its field
- * `[data-slot="tug-workspace-name-field"]`), and committed with a native
+ * (`[data-slot="workspace-name-dialog"]`, its field
+ * `[data-slot="workspace-name-field"]`), and committed with a native
  * Return, the key a person presses. The test holds the modal open for a
  * person's read of it before committing, so the hidden pages are being made
  * while it stands.
@@ -70,8 +70,8 @@ const LAYOUT = {
   spaces: [{ id: HOME, name: "Home", deck: textDeck([H]) }],
 };
 
-const DIALOG = '[data-slot="tug-workspace-name-dialog"]';
-const FIELD = '[data-slot="tug-workspace-name-field"]';
+const DIALOG = '[data-slot="workspace-name-dialog"]';
+const FIELD = '[data-slot="workspace-name-field"]';
 
 /** How long the modal is given to open after the gesture. */
 const OPEN_MS = 1_500;

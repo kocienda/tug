@@ -3708,7 +3708,7 @@ export const SessionTranscriptHost = forwardRef<
       {listMounted ? (
         // The transcript region: the load overlay's inert + scrim target
         // when modal. The overlay is an absolute sibling layered *over* it.
-        <div className="tug-control-bar-region" ref={setRegionEl}>
+        <div className="control-bar-region" ref={setRegionEl}>
           <ToolBlockExpansionContext.Provider value={toolBlockExpansion}>
             <ShareTurnsContext.Provider value={shareTurns}>
             <ReportContext.Provider value={codeSessionStore.reports}>

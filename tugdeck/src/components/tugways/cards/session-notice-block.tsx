@@ -64,7 +64,7 @@ export function tugNoticeFindParts(message: ShellExchangeMessage): string[] {
 
 // Registration is a side effect of importing this module — the import sits
 // beside `session-arc-note-block`'s in `session-card-transcript.tsx`.
-registerCommandBlock("tug-notice", matchesTugNotice, SessionNoticeBlock, {
+registerCommandBlock("notice", matchesTugNotice, SessionNoticeBlock, {
   attribution: "tug",
   presentation: "quiet",
   findParts: tugNoticeFindParts,

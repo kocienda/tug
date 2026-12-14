@@ -135,12 +135,12 @@ const LANDS_AS = `${ROW} [data-slot="session-changes-arc-lands-as"]`;
 const LANDS_AS_NOTE = `${ROW} [data-slot="session-changes-arc-lands-as-note"]`;
 /** The Z4A route group — invariant in shape and words, so the offer rides an
  *  attribute rather than a label or a third segment. */
-const ROUTE_GROUP = `${CARD} .tug-prompt-entry-route-group`;
+const ROUTE_GROUP = `${CARD} .prompt-entry-route-group`;
 /** The composer's Z5 in its prompt form — present only when no landing is up,
  *  which is how its *absence* reads as "the card went to the Changes route". */
-const SUBMIT = `${CARD} [data-slot="tug-prompt-entry"] [data-mode]`;
+const SUBMIT = `${CARD} [data-slot="prompt-entry"] [data-mode]`;
 /** The Z5 the join wears: the control that actually lands, per at0436. */
-const JOIN_BUTTON = `${CARD} .tug-prompt-entry-commit-button[aria-label="Join"]`;
+const JOIN_BUTTON = `${CARD} .prompt-entry-commit-button[aria-label="Join"]`;
 
 const ARCS_CARD = '.arcs-section';
 const arcRow = (arc: string): string =>
@@ -349,7 +349,7 @@ describe.skipIf(!SHOULD_RUN)("AT0445: a ready arc summons the shade", () => {
         // row the server will read. The atom is the positive signal — an absent
         // Bind would also be true of a row that never rendered.
         await kindBody(app, "dashes").waitForCondition<boolean>(
-          `document.querySelector('${arcRow(ARC)} [data-slot="tug-arc-lifecycle-worker"]') !== null`,
+          `document.querySelector('${arcRow(ARC)} [data-slot="arc-lifecycle-worker"]') !== null`,
           { timeoutMs: 30000 },
         );
         note(`at0445 ${at()} bound: the ledger row landed and the arc row saw it`);

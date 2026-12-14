@@ -90,7 +90,7 @@
    zero — and CM6 renders only what is in its viewport, so the document would go
    blank. This strip is sized by its own content instead. */
 /* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-[data-slot="tug-attachment-preview"][data-deletable].text-card-asset-strip {
+[data-slot="attachment-preview"][data-deletable].text-card-asset-strip {
   display: flex;
   flex: 0 0 auto;
   height: auto;

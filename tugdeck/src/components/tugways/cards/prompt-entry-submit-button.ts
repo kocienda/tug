@@ -1,5 +1,5 @@
 /**
- * `tug-prompt-entry-submit-button` — the pure projection from a
+ * `prompt-entry-submit-button` — the pure projection from a
  * `SessionSubmitButtonMode` onto the prompt-entry submit / stop button's
  * view.
  *

@@ -44,7 +44,7 @@ const TEST_TIMEOUT_MS = 120_000;
 const CODE_OUTPUT_FEED = 0x40; // FeedId.CODE_OUTPUT
 const TUG_SESSION_ID = "test-session-A"; // bindSession default
 
-const SUBMIT_BUTTON = ".tug-prompt-entry-submit-button";
+const SUBMIT_BUTTON = ".prompt-entry-submit-button";
 const STATE_VALUE = ".session-telemetry-status-value";
 const COMPOSER = '[data-slot="tug-text-editor"] .cm-content';
 

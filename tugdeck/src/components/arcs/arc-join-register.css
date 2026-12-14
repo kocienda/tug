@@ -18,12 +18,12 @@
  * every surface's.
  */
 
-.tug-arc-join-register {
+.arc-join-register {
   min-width: 0;
   border-radius: var(--tug-radius-md);
   overflow: visible;
 }
 
-.tug-arc-join-register > * {
+.arc-join-register > * {
   border-radius: inherit;
 }

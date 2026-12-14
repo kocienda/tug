@@ -1,5 +1,5 @@
 {
-  "parked .tug-modal-input-dialog input[type=\"text\"]": {
+  "parked .modal-input-dialog input[type=\"text\"]": {
     "align-items": "normal",
     "background-color": "rgba(0, 0, 0, 0)",
     "background-image": "linear-gradient(color(srgb -0.10071 0.51085 0.900852 / 0.12), color(srgb -0.10071 0.51085 0.900852 / 0.12))",
@@ -50,7 +50,7 @@
     "text-transform": "none",
     "width": "620px"
   },
-  "rest .tug-modal-input-dialog input[type=\"text\"]": {
+  "rest .modal-input-dialog input[type=\"text\"]": {
     "align-items": "normal",
     "background-color": "rgba(0, 0, 0, 0)",
     "background-image": "none",
@@ -101,7 +101,7 @@
     "text-transform": "none",
     "width": "620px"
   },
-  "typed .tug-modal-input-dialog input[type=\"text\"]": {
+  "typed .modal-input-dialog input[type=\"text\"]": {
     "align-items": "normal",
     "background-color": "rgba(0, 0, 0, 0)",
     "background-image": "none",

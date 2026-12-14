@@ -180,7 +180,7 @@ describe.skipIf(!SHOULD_RUN)(
             // bare boolean — Changes has no Done and keeps the composer's
             // default, so the stand-down is History's alone.
             await app.body("D").nativeClickAtElement(
-              '[data-card-id="D"] .tug-prompt-entry .cm-content',
+              '[data-card-id="D"] .prompt-entry .cm-content',
             );
             await app.body("D").waitForCondition<boolean>(
               `(function(){
@@ -196,7 +196,7 @@ describe.skipIf(!SHOULD_RUN)(
             }>(
               `(function(){
                 var card = document.querySelector('[data-card-id="D"] .session-card');
-                var submit = document.querySelector('[data-card-id="D"] .tug-prompt-entry-submit-button');
+                var submit = document.querySelector('[data-card-id="D"] .prompt-entry-submit-button');
                 var done = document.querySelector('[data-testid="session-history-done"]');
                 var cs = submit ? getComputedStyle(submit) : null;
                 var w = cs ? (parseFloat(cs.outlineWidth) || 0) : 0;
@@ -251,7 +251,7 @@ describe.skipIf(!SHOULD_RUN)(
             // Expand the top commit via the real fold cue.
             await app.body("D").evalJS<void>(
               `document.querySelector(${JSON.stringify(
-                `${ROW} [data-slot="tug-history-list-fold"]`,
+                `${ROW} [data-slot="history-list-fold"]`,
               )}).click()`,
             );
 
@@ -259,7 +259,7 @@ describe.skipIf(!SHOULD_RUN)(
             await app.body("D").waitForCondition<boolean>(
               `(function(){
                 var meta = document.querySelector(${JSON.stringify(
-                  `${ROW} .tug-history-list-commit-meta`,
+                  `${ROW} .history-list-commit-meta`,
                 )});
                 return meta !== null && meta.textContent.indexOf(${JSON.stringify(committerEmail)}) >= 0;
               })()`,
@@ -270,7 +270,7 @@ describe.skipIf(!SHOULD_RUN)(
             // the new GIT_COMMIT_FILES response to land.
             await app.body("D").waitForCondition<boolean>(
               `document.querySelector(${JSON.stringify(
-                `${ROW} [data-slot="tug-commit-changes-list"] [data-testid="tug-changes-list-file-block"]`,
+                `${ROW} [data-slot="commit-changes-list"] [data-testid="tug-changes-list-file-block"]`,
               )}) !== null`,
               { timeoutMs: 6_000 },
             );
@@ -294,7 +294,7 @@ describe.skipIf(!SHOULD_RUN)(
             const marks = await app.body("D").evalJS<string[]>(
               `(function(){
                 var els = document.querySelectorAll(${JSON.stringify(
-                  `${ROW} [data-slot="tug-commit-changes-list"] .tug-status-mark`,
+                  `${ROW} [data-slot="commit-changes-list"] .tug-status-mark`,
                 )});
                 return Array.prototype.map.call(els, function(el){
                   return el.getAttribute("data-mark") + ":" + (el.textContent || "").trim();

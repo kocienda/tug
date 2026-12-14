@@ -3,7 +3,7 @@
    header, where the hairline is not drawn at all.
    The block clips at its box; nothing in it may push the row wider. */
 
-.tug-arc-lifecycle-block {
+.arc-lifecycle-block {
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -21,24 +21,24 @@
    on centring itself — the two never come apart, whichever way they are set.
    The hairline is not drawn at all in this layout (the component omits it):
    a rule between two lines has nothing to separate when they are one. */
-.tug-arc-lifecycle-block[data-layout="row"] {
+.arc-lifecycle-block[data-layout="row"] {
   flex-direction: row;
   align-items: center;
   gap: var(--tug-space-sm);
 }
 
-.tug-arc-lifecycle-block[data-layout="row"] > .tug-arc-lifecycle-eyebrow {
+.arc-lifecycle-block[data-layout="row"] > .arc-lifecycle-eyebrow {
   flex: 0 0 auto;
 }
 
-.tug-arc-lifecycle-eyebrow {
+.arc-lifecycle-eyebrow {
   display: flex;
   align-items: center;
   gap: var(--tug-space-sm);
   min-width: 0;
 }
 
-.tug-arc-lifecycle-rule {
+.arc-lifecycle-rule {
   flex: 1 1 auto;
   /* A separator's minimum, not a name's. At 24px the rule was charging the
      two names for its floor on the Arcs card's narrow eyebrow; it may still
@@ -64,7 +64,7 @@
    reading keeps its relation to the eyebrow's centre; the slot is fixed at
    the trailing edge. The gaps are the eyebrow's, so a cue seated here stands
    in the same column as one seated in the eyebrow's trailing slot. */
-.tug-arc-lifecycle-line-row {
+.arc-lifecycle-line-row {
   display: flex;
   align-items: center;
   gap: var(--tug-space-sm);
@@ -73,12 +73,12 @@
   flex: 1 1 auto;
 }
 
-.tug-arc-lifecycle-line-row > .tug-arc-lifecycle-line {
+.arc-lifecycle-line-row > .arc-lifecycle-line {
   flex: 1 1 auto;
   min-width: 0;
 }
 
-.tug-arc-lifecycle-line-trailing {
+.arc-lifecycle-line-trailing {
   display: inline-flex;
   align-items: center;
   gap: var(--tug-space-sm);

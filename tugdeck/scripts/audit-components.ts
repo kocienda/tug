@@ -30,9 +30,12 @@
  * report of `component-tokens.ts`: every `--tugx-*` token feature CSS assigns,
  * the features' own told from the library's and a ruled knob from an override,
  * with each library token's sites. Every run also refuses an `@knob` tag that
- * rules a token its stylesheet does not name.
+ * rules a token its stylesheet does not name. `--prefix` prints the prefix
+ * report: every class and `data-slot` value a feature styles or writes that
+ * wears `tug-` and is not the library's, with the name it takes without the
+ * prefix and any collision; `--prefix --json` prints the same as a table.
  *
- * Usage: bun run scripts/audit-components.ts [--write-surface | --props | --reach | --tokens]
+ * Usage: bun run scripts/audit-components.ts [--write-surface | --props | --reach | --tokens | --prefix [--json]]
  */
 
 import fs from "fs";
@@ -43,6 +46,7 @@ import {
   baselineStaleness,
   bornClean,
   checkConsumerCss,
+  checkFeaturePrefix,
   checkGuide,
   checkNewPrimitiveTests,
   checkTree,
@@ -50,12 +54,21 @@ import {
   ratchet,
 } from "./component-conformance";
 import { census, propNames, renderPropNames, renderSurface, SURFACE_FILE, surfaceStaleness } from "./component-census";
-import { isLibraryStylesheet, reachSites, renderReach } from "./component-reach";
+import {
+  featurePrefixNames,
+  isLibraryStylesheet,
+  namesInUse,
+  prefixRenames,
+  reachSites,
+  renderPrefix,
+  renderReach,
+} from "./component-reach";
 import { libraryTokens, renderTokens, staleKnobs, tokenSites } from "./component-tokens";
 
 const TUGDECK = path.resolve(import.meta.dir, "..");
 const REPO = path.dirname(TUGDECK);
 const SRC = path.join(TUGDECK, "src");
+const STYLES = path.join(TUGDECK, "styles");
 const ALLOWLIST = path.join(import.meta.dir, "component-conformance-allowlist.json");
 const BASELINE = path.join(import.meta.dir, "component-baseline.json");
 const APP_TESTS = path.join(REPO, "tests/app-test");
@@ -84,9 +97,18 @@ const files = walk(SRC, []).map(read);
 const primitives = census(files);
 const surface = renderSurface(primitives);
 const stylesheets = walk(SRC, [], /\.css$/).map(read);
+// The deck's global stylesheets (`tugdeck/styles/*.css`, not the themes) are
+// feature stylesheets too: they style classes feature code writes, so the
+// prefix sort reads them beside `tugdeck/src`.
+const globalStylesheets = fs
+  .readdirSync(STYLES, { withFileTypes: true })
+  .filter((e) => e.isFile() && e.name.endsWith(".css"))
+  .map((e) => read(path.join(STYLES, e.name)));
 const names = primitives.map((p) => path.posix.basename(p.path, ".tsx"));
-const reach = reachSites(stylesheets, new Map(files.map((f) => [f.path, f.source])), names);
+const sources = new Map(files.map((f) => [f.path, f.source]));
+const reach = reachSites(stylesheets, sources, names);
 const tokens = tokenSites(stylesheets);
+const prefixNames = featurePrefixNames([...stylesheets, ...globalStylesheets], sources);
 
 if (process.argv.includes("--props")) {
   console.log(renderPropNames(propNames(primitives)));
@@ -94,12 +116,18 @@ if (process.argv.includes("--props")) {
 }
 
 if (process.argv.includes("--reach")) {
-  console.log(renderReach(reach, stylesheets.filter((s) => !isLibraryStylesheet(s.path)).length));
+  console.log(renderReach(reach, stylesheets.filter((s) => !isLibraryStylesheet(s.path)).length, checkFeaturePrefix(prefixNames).length));
   process.exit(0);
 }
 
 if (process.argv.includes("--tokens")) {
   console.log(renderTokens(tokens, libraryTokens(stylesheets)));
+  process.exit(0);
+}
+
+if (process.argv.includes("--prefix")) {
+  const renames = prefixRenames(prefixNames, namesInUse([...stylesheets, ...globalStylesheets], sources));
+  console.log(process.argv.includes("--json") ? JSON.stringify(renames, null, 2) : renderPrefix(renames));
   process.exit(0);
 }
 
@@ -114,6 +142,7 @@ const covered = new Set(walk(APP_TESTS, [], /\.test\.ts$/).flatMap((f) => covers
 const violations = [
   ...checkTree(files),
   ...checkConsumerCss(reach, tokens),
+  ...checkFeaturePrefix(prefixNames),
   ...checkNewPrimitiveTests(files, baseline, covered),
 ];
 const checkedIn = fs.existsSync(SURFACE) ? fs.readFileSync(SURFACE, "utf8") : null;

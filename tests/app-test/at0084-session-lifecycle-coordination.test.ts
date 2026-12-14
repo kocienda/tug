@@ -225,7 +225,7 @@ function submitButtonMode(app: App, cardId: CardId): Promise<string | null> {
   return app.body(cardId).evalJS<string | null>(
     `(function(){
       var el = document.querySelector(
-        '[data-card-id="${cardId}"] .tug-prompt-entry-submit-button');
+        '[data-card-id="${cardId}"] .prompt-entry-submit-button');
       return el ? el.getAttribute("data-mode") : null;
     })()`,
   );
@@ -289,7 +289,7 @@ async function waitForSubmitMode(
   await app.body(cardId).waitForCondition<boolean>(
     `(function(){
       var el = document.querySelector(
-        '[data-card-id="${cardId}"] .tug-prompt-entry-submit-button');
+        '[data-card-id="${cardId}"] .prompt-entry-submit-button');
       return el !== null && el.getAttribute("data-mode") === ${JSON.stringify(mode)};
     })()`,
     { timeoutMs: 5000 },
@@ -445,7 +445,7 @@ describe.skipIf(!SHOULD_RUN)(
           // stays, marked, until claude reports it withdrawn — no claude
           // runs here, so the test answers as claude would.
           const [key1, key2] = await queuedTurnKeys(app, "C");
-          await app.body("C").click('[data-card-id="C"] .tug-prompt-entry-submit-button');
+          await app.body("C").click('[data-card-id="C"] .prompt-entry-submit-button');
           await waitForWithdrawing(app, "C", "queued-2");
           expect(
             await ghostRowCount(app, "C"),

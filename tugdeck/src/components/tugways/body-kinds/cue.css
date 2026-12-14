@@ -87,7 +87,7 @@ body {
 
 /* ---- Base shape ---- */
 
-.tug-cue {
+.cue {
   display: flex;
   width: 100%;
   align-items: center;
@@ -107,47 +107,47 @@ body {
 
 /* ---- Alignment ---- */
 
-.tug-cue[data-tug-cue-align="start"] {
+.cue[data-tug-cue-align="start"] {
   justify-content: flex-start;
   text-align: left;
 }
 
 /* ---- Monospace label ---- */
 
-.tug-cue[data-tug-cue-mono="true"] .tug-cue-label {
+.cue[data-tug-cue-mono="true"] .cue-label {
   font-family: var(--tug-font-family-mono);
 }
 
 /* ---- Density variants ---- */
 
-.tug-cue[data-tug-cue-density="compact"] {
+.cue[data-tug-cue-density="compact"] {
   padding: var(--tugx-cue-padding-compact);
 }
-.tug-cue[data-tug-cue-density="regular"] {
+.cue[data-tug-cue-density="regular"] {
   padding: var(--tugx-cue-padding-regular);
 }
 
 /* ---- Role variants — rebind --tugx-cue-* slots per role ---- */
 
-.tug-cue[data-tug-cue-role="active"] {
+.cue[data-tug-cue-role="active"] {
   --tugx-cue-bg:      var(--tug7-surface-tone-primary-normal-active-rest);
   --tugx-cue-fg:      var(--tug7-element-global-text-normal-muted-rest);
   --tugx-cue-icon-fg: var(--tug7-element-global-fill-normal-accentCool-rest);
 }
 
-.tug-cue[data-tug-cue-role="accent"] {
+.cue[data-tug-cue-role="accent"] {
   --tugx-cue-bg:      var(--tug7-surface-tone-primary-normal-accent-rest);
   --tugx-cue-fg:      var(--tug7-element-global-text-normal-muted-rest);
   --tugx-cue-icon-fg: var(--tug7-element-global-fill-normal-accent-rest);
 }
 
-.tug-cue[data-tug-cue-role="agent"] {
+.cue[data-tug-cue-role="agent"] {
   --tugx-cue-bg:      var(--tug7-surface-tone-primary-normal-agent-rest);
   --tugx-cue-fg:      var(--tug7-element-global-text-normal-muted-rest);
   --tugx-cue-icon-fg: var(--tug7-element-global-text-normal-muted-rest);
 }
 
-.tug-cue[data-tug-cue-role="caution"] {
+.cue[data-tug-cue-role="caution"] {
   --tugx-cue-bg:      var(--tug7-surface-tone-primary-normal-caution-rest);
   --tugx-cue-fg:      var(--tug7-element-global-text-normal-caution-rest);
   --tugx-cue-icon-fg: var(--tug7-element-global-text-normal-caution-rest);
@@ -156,25 +156,25 @@ body {
   filter: var(--tug7-element-global-shadow-normal-glyphHalo-rest);
 }
 
-.tug-cue[data-tug-cue-role="danger"] {
+.cue[data-tug-cue-role="danger"] {
   --tugx-cue-bg:      var(--tug7-surface-tone-primary-normal-danger-rest);
   --tugx-cue-fg:      var(--tug7-element-global-text-normal-danger-rest);
   --tugx-cue-icon-fg: var(--tug7-element-global-text-normal-danger-rest);
 }
 
-.tug-cue[data-tug-cue-role="data"] {
+.cue[data-tug-cue-role="data"] {
   --tugx-cue-bg:      var(--tug7-surface-tone-primary-normal-data-rest);
   --tugx-cue-fg:      var(--tug7-element-global-text-normal-muted-rest);
   --tugx-cue-icon-fg: var(--tug7-element-global-text-normal-muted-rest);
 }
 
-.tug-cue[data-tug-cue-role="success"] {
+.cue[data-tug-cue-role="success"] {
   --tugx-cue-bg:      var(--tug7-surface-tone-primary-normal-success-rest);
   --tugx-cue-fg:      var(--tug7-element-global-text-normal-success-rest);
   --tugx-cue-icon-fg: var(--tug7-element-global-text-normal-success-rest);
 }
 
-.tug-cue[data-tug-cue-role="muted"] {
+.cue[data-tug-cue-role="muted"] {
   /* Neutral inset surface — same gray scrim the diff hunk header was
    * approximating with rgba(0, 0, 0, 0.03), but now token-backed. */
   --tugx-cue-bg:      var(--tug7-surface-global-primary-normal-sunken-rest);
@@ -184,21 +184,21 @@ body {
 
 /* ---- Hover / focus / disabled per [L15] ---- */
 
-.tug-cue:hover:not(:disabled) {
+.cue:hover:not(:disabled) {
   /* @tug-renders-on: --tugx-cue-bg */
   box-shadow: inset 0 0 0 9999px var(--tugx-cue-hover-overlay);
 }
 
 /* Focus indication is the app-owned focus-ring primitive (focus-ring.css). */
 
-.tug-cue:disabled {
+.cue:disabled {
   cursor: default;
   opacity: 0.5;
 }
 
 /* ---- Icon slot ---- */
 
-.tug-cue-icon {
+.cue-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -210,7 +210,7 @@ body {
 
 /* ---- Label ---- */
 
-.tug-cue-label {
+.cue-label {
   display: inline-block;
   min-width: 0;
 }

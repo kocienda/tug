@@ -81,7 +81,7 @@ const CARD = '[data-card-id="A"]';
 // TWO `tug-text-editor`s, and the bar's comes first in DOM order — an unscoped
 // selector silently retargets every "click the composer" step at the query
 // field, which makes a ⌘F-from-outside-the-bar assertion test nothing.
-const EDITOR = `${CARD} [data-slot="tug-prompt-entry"] [data-slot="tug-text-editor"] .cm-content`;
+const EDITOR = `${CARD} [data-slot="prompt-entry"] [data-slot="tug-text-editor"] .cm-content`;
 const FIND_BAR = `${CARD} [data-slot="session-card-find-bar"]`;
 const FIND_INPUT = `${FIND_BAR} [data-testid="session-card-find-input"] .cm-content`;
 const STATUS_BAR = `${CARD} [data-slot="session-card-status-bar"]`;
@@ -241,7 +241,7 @@ async function clearComposer(app: App): Promise<void> {
   // The entry root's `data-empty` bridge is the designed emptiness probe — an
   // empty editor still renders placeholder text into `textContent`.
   await app.body("A").waitForCondition<boolean>(
-    `document.querySelector('${CARD} [data-slot="tug-prompt-entry"]')?.getAttribute("data-empty") === "true"`,
+    `document.querySelector('${CARD} [data-slot="prompt-entry"]')?.getAttribute("data-empty") === "true"`,
     { timeoutMs: 4000 },
   );
 }
@@ -784,7 +784,7 @@ describe.skipIf(!SHOULD_RUN)("AT0339: the ⌘F transcript find bar", () => {
             const s = getComputedStyle(el);
             return s.outlineStyle !== "none" && parseFloat(s.outlineWidth) > 0;
           })()`;
-        const SUBMIT = ".tug-prompt-entry-submit-button";
+        const SUBMIT = ".prompt-entry-submit-button";
         const NEXT = '[aria-label="Find next"]';
 
         await app.body("A").waitForCondition<boolean>(keyViewIn(FIND_BAR), {
@@ -801,7 +801,7 @@ describe.skipIf(!SHOULD_RUN)("AT0339: the ⌘F transcript find bar", () => {
         // Back to the composer and the two swap roles.
         await app.body("A").nativeClickAtElement(EDITOR);
         await app.body("A").waitForCondition<boolean>(
-          keyViewIn(`${CARD} [data-slot="tug-prompt-entry"]`),
+          keyViewIn(`${CARD} [data-slot="prompt-entry"]`),
           { timeoutMs: 8000 },
         );
         await app.body("A").waitForCondition<boolean>(ringed(CARD, SUBMIT), {

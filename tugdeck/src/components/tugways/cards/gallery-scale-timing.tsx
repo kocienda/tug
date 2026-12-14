@@ -206,7 +206,7 @@ export function GalleryScaleTiming() {
           <div className="cg-st-preview-row">
             <TugLabel size="2xs" volume="calm">Pole</TugLabel>
             <div style={{ width: "30%" }}>
-              <div className="tug-pole"><div className="tug-pole-inner" /></div>
+              <div className="pole"><div className="pole-inner" /></div>
             </div>
           </div>
         </TugBox>

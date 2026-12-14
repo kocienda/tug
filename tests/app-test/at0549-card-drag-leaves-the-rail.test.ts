@@ -285,7 +285,7 @@ const startFlowSampler = (app: App): Promise<null> =>
       `(function () {
       window.__outline = { samples: [] };
       window.__outline.timer = setInterval(function () {
-        var ind = document.querySelector(".tug-drop-zone-indicator");
+        var ind = document.querySelector(".drop-zone-indicator");
         if (ind === null) return;
         var r = ind.getBoundingClientRect();
         // The clip is \`polygon(evenodd, <the box's ring>, <a ring per cut>)\`:
@@ -350,7 +350,7 @@ function carryReading(
   return app.evalJS<{ carrying: string | null; ringShadow: string | null }>(
     `(function () {
       var canvas = document.querySelector("[data-deck-canvas-background]");
-      var tile = document.querySelector('.tug-rail-vacancy[data-vacant-rail="left"]');
+      var tile = document.querySelector('.rail-vacancy[data-vacant-rail="left"]');
       return {
         carrying: canvas.getAttribute("data-carrying"),
         ringShadow: tile === null ? null : window.getComputedStyle(tile).boxShadow

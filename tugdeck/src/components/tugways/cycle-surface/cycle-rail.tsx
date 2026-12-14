@@ -228,7 +228,7 @@ export function CycleRailBody({
   // Another sketch read from the reading hangs from its own seal on the map.
   const readSketch = (letter: string): void => {
     const seal = wellRef.current?.querySelector<HTMLElement>(
-      `.tug-cycle-map-seal[aria-label="Sketch ${letter}"]:not([data-carried])`,
+      `.cycle-map-seal[aria-label="Sketch ${letter}"]:not([data-carried])`,
     );
     if (seal != null) setReading({ letter, anchor: seal });
   };
@@ -251,7 +251,7 @@ export function CycleRailBody({
   return (
     <CycleHostPartsContext.Provider value={hostParts}>
       <div
-        className="tug-cycle-rail"
+        className="cycle-rail"
         // A closed cycle's body is its whole surface, under the row its host
         // draws; an open cycle's surface is its section, header and all.
         data-slot={closed ? "cycle-surface" : "cycle-surface-body"}
@@ -262,7 +262,7 @@ export function CycleRailBody({
         onClick={onClick}
       >
         {trouble !== undefined ? (
-          <span className="tug-cycle-rail-keeper tug-cycle-surface-note" data-slot="cycle-rail-keeper" role="status">
+          <span className="cycle-rail-keeper cycle-surface-note" data-slot="cycle-rail-keeper" role="status">
             {trouble}
           </span>
         ) : null}
@@ -285,7 +285,7 @@ export function CycleRailBody({
             density="compact"
             chevron="leading"
             contentInset="none"
-            className="tug-cycle-rail-lines"
+            className="cycle-rail-lines"
             data-slot="cycle-surface-list"
             data-accordion-sender={arcsSender}
             {...(focusGroup !== undefined ? { focusGroup } : {})}
@@ -295,7 +295,7 @@ export function CycleRailBody({
             ))}
           </TugAccordion>
         ) : closed ? null : (
-          <span className="tug-cycle-rail-rest tug-cycle-surface-quiet" data-slot="cycle-rail-rest">
+          <span className="cycle-rail-rest cycle-surface-quiet" data-slot="cycle-rail-rest">
             {cycleNoArcWords(read)}
           </span>
         )}
@@ -330,7 +330,7 @@ export function CycleRailOptions({
   onSelect: (id: string) => void;
 }): React.ReactElement {
   return (
-    <span className="tug-cycle-rail-options" data-slot="cycle-rail-options">
+    <span className="cycle-rail-options" data-slot="cycle-rail-options">
       <TugPopupMenu
         trigger={<TugIconButton icon={<MoreHorizontal />} aria-label={`Options for ${name}`} size="2xs" />}
         align="end"
@@ -423,13 +423,13 @@ export function CycleRail({ onDropAll, onShelve, hold, ...parts }: CycleRailProp
   // The foot stands only for the Drop All confirm and a refusal.
   const foot =
     confirming || refusal !== null ? (
-      <div className="tug-cycle-rail-foot" data-slot="cycle-rail-foot" data-confirming={confirming || undefined}>
+      <div className="cycle-rail-foot" data-slot="cycle-rail-foot" data-confirming={confirming || undefined}>
         {confirming ? (
-          <div className="tug-cycle-rail-foot-row">
-            <span className="tug-cycle-rail-words" data-slot="cycle-surface-drop-all-words" role="status">
+          <div className="cycle-rail-foot-row">
+            <span className="cycle-rail-words" data-slot="cycle-surface-drop-all-words" role="status">
               {cycleDropAllWords(dropAll)}
             </span>
-            <span className="tug-cycle-rail-drop-all" data-slot="cycle-surface-drop-all" data-confirming="true">
+            <span className="cycle-rail-drop-all" data-slot="cycle-surface-drop-all" data-confirming="true">
               <TugPushButton size="2xs" subtype="text" emphasis="outlined" role="danger" onClick={pressDropAll}>
                 Drop All
               </TugPushButton>
@@ -440,7 +440,7 @@ export function CycleRail({ onDropAll, onShelve, hold, ...parts }: CycleRailProp
           </div>
         ) : null}
         {refusal !== null ? (
-          <span className="tug-cycle-surface-note" data-slot="cycle-surface-refused" role="status">
+          <span className="cycle-surface-note" data-slot="cycle-surface-refused" role="status">
             {refusal}
           </span>
         ) : null}
@@ -451,7 +451,7 @@ export function CycleRail({ onDropAll, onShelve, hold, ...parts }: CycleRailProp
     <TugAccordionItem
       ref={itemRef}
       value={hold.section}
-      className="tug-cycle-rail-section"
+      className="cycle-rail-section"
       data-slot="cycle-surface"
       data-cycle={read.id}
       data-host="rail"
@@ -463,14 +463,14 @@ export function CycleRail({ onDropAll, onShelve, hold, ...parts }: CycleRailProp
       onPointerDown={hold.onPointerDown}
       fill="trailing"
       trigger={
-        <TugLabel size="2xs" volume="eyebrow" className="tug-cycle-rail-kind" data-slot="cycle-rail-kind">
+        <TugLabel size="2xs" volume="eyebrow" className="cycle-rail-kind" data-slot="cycle-rail-kind">
           Cycle
         </TugLabel>
       }
       trailing={
-        <span className="tug-cycle-rail-head" data-slot="cycle-surface-header" onClick={pressHead}>
+        <span className="cycle-rail-head" data-slot="cycle-surface-header" onClick={pressHead}>
           <CycleNameAtom
-            className="tug-cycle-rail-name"
+            className="cycle-rail-name"
             data-slot="cycle-surface-name"
             title={read.name}
             id={read.id}
@@ -482,17 +482,17 @@ export function CycleRail({ onDropAll, onShelve, hold, ...parts }: CycleRailProp
               size="2xs"
               volume="eyebrow"
               maxLines={1}
-              className="tug-cycle-rail-project"
+              className="cycle-rail-project"
               data-slot="cycle-surface-project"
               title={read.project}
             >
               {read.project}
             </TugLabel>
           ) : (
-            <span className="tug-cycle-rail-spacer" />
+            <span className="cycle-rail-spacer" />
           )}
           <span
-            className="tug-cycle-rail-count tug-cycle-rail-tally"
+            className="cycle-rail-count cycle-rail-tally"
             data-slot="cycle-surface-landed"
             title={read.landedText}
             aria-label={read.landedText}

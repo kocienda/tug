@@ -80,7 +80,7 @@ describe.skipIf(!SHOULD_RUN)("AT0469: acting on an arc from a surface that shows
         // repository's arcs have autoreplay off.
         bindArc(projectDir(), BEHIND, SID, scratch?.cli ?? {});
         await kindBody(app, "dashes").waitForCondition<boolean>(
-          `document.querySelector('${arcRow(BEHIND)} [data-slot="tug-arc-lifecycle-worker"]') !== null`,
+          `document.querySelector('${arcRow(BEHIND)} [data-slot="arc-lifecycle-worker"]') !== null`,
           { timeoutMs: 30000 },
         );
 

@@ -42,6 +42,24 @@ describe("button part props", () => {
     expect(standing).not.toContain("data-fill-follows-focus");
   });
 
+  test("a stabilized label's align reaches its cell, with an icon or without", () => {
+    for (const subtype of ["icon-text", "text"] as const) {
+      const start = renderToStaticMarkup(
+        <TugButton subtype={subtype} icon={<svg />} widthStabilize={{ alternateLabel: "Copied", align: "start" }}>
+          Copy
+        </TugButton>,
+      );
+      expect(start).toContain('data-align="start"');
+
+      const centred = renderToStaticMarkup(
+        <TugButton subtype={subtype} icon={<svg />} widthStabilize={{ alternateLabel: "Copied" }}>
+          Copy
+        </TugButton>,
+      );
+      expect(centred).not.toContain("data-align");
+    }
+  });
+
   test("the cycling ancestor attribute is the one the stylesheet reads", () => {
     expect(FOCUS_CYCLING_ATTRIBUTE).toBe("data-focus-cycling");
   });

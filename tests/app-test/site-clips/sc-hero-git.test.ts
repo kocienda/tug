@@ -66,8 +66,8 @@ const SESSION_IDS = ["5c9e7a10-4b1d-4e6f-9a3c-2f8d1b7e6a01", "5c9e7a10-4b1d-4e6f
 const SHEET = '.session-view-pane[data-view="changes"] [data-slot="tug-sheet"]';
 const ANY_ROWS = `${SHEET} [data-testid="tug-changes-list-file-block"]`;
 const COMMIT_BUTTON = '[data-testid="tug-prompt-entry-commit-button"]';
-const RECEIPT = '[data-slot="tug-commit-changes-list"] [data-testid="tug-changes-list-file-block"]';
-const PROMPT_PHASE = `(function(){ var e = document.querySelector('[data-slot="tug-prompt-entry"]'); return e === null ? null : e.getAttribute("data-phase"); })()`;
+const RECEIPT = '[data-slot="commit-changes-list"] [data-testid="tug-changes-list-file-block"]';
+const PROMPT_PHASE = `(function(){ var e = document.querySelector('[data-slot="prompt-entry"]'); return e === null ? null : e.getAttribute("data-phase"); })()`;
 
 interface FileEdit {
   path: string;

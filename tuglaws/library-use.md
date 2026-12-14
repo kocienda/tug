@@ -28,7 +28,9 @@ The search reads the census snapshot, `tugdeck/scripts/component-surface.md`, wh
 
 Everything else that names a library class is true reach, and clause 2 governs it.
 
-**Held by:** the same sort that feeds U02. Placement is not counted; it is the sanctioned way to seat a primitive.
+**A feature's own element wears the feature's name, never the library's prefix.** `tug-` says the library drew it, so a class a feature styles or writes, or a `data-slot` value it writes, that no library stylesheet defines and no library module writes, takes the feature's own stem: `cycle-map-block`, not `tug-cycle-map-block`. A selector that names the feature's own element is then plainly not reach, and the one that names a library class plainly is.
+
+**Held by:** the same sort that feeds U02. Placement is not counted; it is the sanctioned way to seat a primitive. Rule **U04 feature-prefix** counts every feature name that wears the prefix, as `component-reach.ts`'s `featurePrefixNames` sorts them, and takes no allowlist.
 
 ### 4. Nothing fits: spike
 
@@ -78,11 +80,11 @@ A library token a feature stylesheet assigns is one of two things.
 |---|---|---|
 | 1. Search first | U01: raw controls and button roles in feature `.tsx` | hand-made rows, state lines and observers |
 | 2. Gap in the primitive | U02: true reach; U03: library tokens that are not knobs | a new prop's spelling and its vocabulary row |
-| 3. Placement | the reach sort, against `PLACEMENT_PROPERTIES` | — |
+| 3. Placement | the reach sort, against `PLACEMENT_PROPERTIES`; U04: feature names wearing `tug-` | — |
 | 4. Spike | `card-taxonomy.test.ts` keeps spikes out of the gallery | that the user confirmed the design |
 | 5. Graduation | born clean; G01; N01; T01–T04 | the sibling; that the covering test mounts it |
 
-**The counts start where the tree stood.** U01, U02 and U03 entered the allowlist at what the tree held on the day they were laid in, each per file with its reason; a count may only fall, and one that falls is lowered in the same change. Those entries are debts of the old library, paid down by the arcs that adopt it. A new primitive carries none.
+**The counts start where the tree stood.** U01, U02 and U03 entered the allowlist at what the tree held on the day they were laid in, each per file with its reason; a count may only fall, and one that falls is lowered in the same change. Those entries are debts of the old library, paid down by the arcs that adopt it. A new primitive carries none. U04 stands at zero and takes no allowlist: a new feature name wearing the prefix is refused, not recorded.
 
 ---
 

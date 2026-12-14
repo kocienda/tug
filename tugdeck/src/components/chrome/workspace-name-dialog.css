@@ -6,11 +6,11 @@
  * this file styles the field between them. It sets no colour.
  */
 
-.tug-workspace-name-dialog {
+.workspace-name-dialog {
   text-align: left;
 }
 
-.tug-workspace-name-dialog .tug-workspace-name-field {
+.workspace-name-dialog .workspace-name-field {
   display: block;
   width: 100%;
   min-width: 280px;
@@ -21,15 +21,15 @@
  * Waiting on a committed name: the buttons keep their box, so the panel
  * keeps its size, and the wave stands over it in their place.
  */
-.tug-workspace-name-dialog .tug-workspace-name-actions {
+.workspace-name-dialog .workspace-name-actions {
   position: relative;
 }
 
-.tug-workspace-name-dialog .tug-workspace-name-actions[data-waiting] > :not(.tug-workspace-name-wave) {
+.workspace-name-dialog .workspace-name-actions[data-waiting] > :not(.workspace-name-wave) {
   visibility: hidden;
 }
 
-.tug-workspace-name-dialog .tug-workspace-name-wave {
+.workspace-name-dialog .workspace-name-wave {
   position: absolute;
   inset: 0;
   display: flex;

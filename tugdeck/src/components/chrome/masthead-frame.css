@@ -36,7 +36,7 @@
  * carries the Observer's whole post during a turn and wraps to two. The
  * standing sentence above it keeps its one line in every form.
  *
- * Declared at DOCUMENT scope rather than on `.tug-masthead-frame`, because
+ * Declared at DOCUMENT scope rather than on `.masthead-frame`, because
  * the reader is the PANE: `tug-pane.css` adds it to `--tug-masthead-height`
  * to publish `--tugx-pane-chrome-height`, and a custom property declared on
  * the frame inside the tier is invisible to the frame's own ancestor. The
@@ -74,7 +74,7 @@
  * padding is the room the ring paints into. Nothing else can spill — every line
  * inside sets its own nowrap ellipsis inside a fixed tier.
  */
-.tug-masthead-frame {
+.masthead-frame {
   position: relative;
   display: flex;
   flex-direction: column;
@@ -138,7 +138,7 @@
  * about the three lines (which one truncates, the type, the ink, the leading
  * between them) it keeps deciding.
  */
-.tug-masthead-frame-row {
+.masthead-frame-row {
   --tugx-list-row-padding-block: 0px;
   --tugx-list-row-padding-inline: 0px;
   /* The three-level stack's block padding stands its block off the RULES

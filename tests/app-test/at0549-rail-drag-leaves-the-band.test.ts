@@ -165,7 +165,7 @@ function carryReading(
     `(function () {
       var canvas = document.querySelector("[data-deck-canvas-background]");
       var tile = document.querySelector(
-        '.tug-slot-vacancy[data-vacant-slot="${VACANT_SLOT}"]');
+        '.slot-vacancy[data-vacant-slot="${VACANT_SLOT}"]');
       var badge = tile === null ? null : tile.querySelector('[data-slot="tug-slot"]');
       return {
         carrying: canvas.getAttribute("data-carrying"),

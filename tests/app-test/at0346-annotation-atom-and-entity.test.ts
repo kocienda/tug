@@ -364,7 +364,7 @@ describe.skipIf(!SHOULD_RUN)("AT0346: annotations as objects", () => {
         await ingest(replayComplete());
 
         const CHIP_HOST =
-          `[data-card-id="A"] [data-slot="tug-atom-markdown-body"] .tug-atom-chip-host`;
+          `[data-card-id="A"] [data-slot="atom-markdown-body"] .tug-atom-chip-host`;
         await app.body("A").waitForCondition<boolean>(
           `document.querySelector(${JSON.stringify(CHIP_HOST)}) !== null`,
           { timeoutMs: 15_000 },

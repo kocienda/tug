@@ -68,7 +68,7 @@
    the note is a sentence. The `/arc-run` receipt scopes the identical
    correction to its own header; this is the fold's copy of it, at the size
    [B05] sets for every subsidiary line in the report. */
-.join-boundary-record-strip .tug-arc-lifecycle-line {
+.join-boundary-record-strip .arc-lifecycle-line {
   font-family: var(--tug-font-family-sans);
   font-size: var(--tugx-toolheader-name-size);
   line-height: calc(var(--tugx-toolheader-name-size) * 1.6);

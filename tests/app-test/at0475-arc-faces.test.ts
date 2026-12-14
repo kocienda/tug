@@ -78,9 +78,9 @@ const CHECKOUT = realpathSync(resolve(import.meta.dir, "..", ".."));
 
 /** The Z2 work cell's ARC reading — the value span, where the arc rides. */
 const ARC_VALUE =
-  '[data-card-id="A"] [data-slot="tug-status-cell"][data-priority="arc"] [data-slot="session-telemetry-arc-value"]';
+  '[data-card-id="A"] [data-slot="status-cell"][data-priority="arc"] [data-slot="session-telemetry-arc-value"]';
 const ARC_CELL =
-  '[data-card-id="A"] [data-slot="tug-status-cell"][data-priority="arc"]';
+  '[data-card-id="A"] [data-slot="status-cell"][data-priority="arc"]';
 /** The arc's reading in its open entry in the card's raised shade. */
 const PLACARD = ARC_ENTRY_BODY;
 /** The placard's own reading of a stopped arc: the note leads with the stop,
@@ -88,7 +88,7 @@ const PLACARD = ARC_ENTRY_BODY;
  *  FACTS on purpose — the track already says the arc is running, and the note
  *  already says it stopped, so a fact restating either would be a third voice
  *  on one subject. */
-const ARC_NOTE = `${PLACARD} [data-slot="tug-arc-lifecycle-note"]`;
+const ARC_NOTE = `${PLACARD} [data-slot="arc-lifecycle-note"]`;
 const ARC_TRACK = `${PLACARD} [data-slot="tug-arc-track"][data-stopped="true"]`;
 /** The ARC cell's whole sentence — where the arc rides, since the reading
  *  itself is one short word with no room beside it. */

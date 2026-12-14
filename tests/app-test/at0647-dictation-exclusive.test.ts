@@ -59,7 +59,7 @@ const TEST_TIMEOUT_MS = 180_000;
 const CARD = '[data-card-id="A"]';
 const SESSION_MIC = `${CARD} [data-testid="tug-dictation-button"]`;
 const SESSION_EDITOR = `${CARD} [data-slot="tug-text-editor"] .cm-content`;
-const SESSION_SUBMIT = `${CARD} .tug-prompt-entry-submit-button`;
+const SESSION_SUBMIT = `${CARD} .prompt-entry-submit-button`;
 const USER_TURN = `${CARD} [data-testid="session-card-transcript-user-body"]`;
 
 const OVERVIEW_CARD = '[data-testid="overview-card"]';

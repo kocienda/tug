@@ -293,7 +293,7 @@ describe.skipIf(!SHOULD_RUN)("at0432 — the commit row's own menu", () => {
                for (var i = 0; i < rows.length; i += 1) {
                  var row = rows[i];
                  var identity = row.querySelector('.tugx-commit-identity');
-                 var chip = row.querySelector('.tug-history-list-session-chip');
+                 var chip = row.querySelector('.history-list-session-chip');
                  if (identity === null || chip === null) continue;
                  var ir = identity.getBoundingClientRect();
                  var cr = chip.getBoundingClientRect();

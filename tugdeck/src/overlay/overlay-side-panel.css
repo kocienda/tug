@@ -7,8 +7,8 @@
  * @tug-pairings
  * | Element                                          | Surface                                           | Role          | Context |
  * |--------------------------------------------------|---------------------------------------------------|---------------|---------|
- * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-overlay-rest | content       | .tug-overlay-side-panel (color) |
- * | --tug7-element-global-border-normal-default-rest | --tug7-surface-global-primary-normal-overlay-rest | informational | .tug-overlay-side-panel (border-color) |
+ * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-overlay-rest | content       | .overlay-side-panel (color) |
+ * | --tug7-element-global-border-normal-default-rest | --tug7-surface-global-primary-normal-overlay-rest | informational | .overlay-side-panel (border-color) |
  */
 
 /* overlay-side-panel.css — a body's surface that stands beside its card's
@@ -28,7 +28,7 @@
    [L20] owns `--tugx-overlay-side-*`. */
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-overlay-rest */
-.tug-overlay-side-panel {
+.overlay-side-panel {
   position: absolute;
   box-sizing: border-box;
   display: flex;
@@ -48,7 +48,7 @@
   z-index: 20;
 }
 
-.tug-overlay-side-panel-body {
+.overlay-side-panel-body {
   flex: 0 0 auto;
   min-inline-size: 0;
 }

@@ -204,7 +204,7 @@ const H_TITLE = "r33 hello";
 // A body holds one Cards card, so its selectors need no workspace layer to
 // pick the shown one by: the shell's `[data-space-shown]` layers are not in it.
 const NEW_SPACE = '[data-testid="cards-new-space"]';
-const NAME_FIELD = '[data-slot="tug-workspace-name-field"]';
+const NAME_FIELD = '[data-slot="workspace-name-field"]';
 const CONFIRM = '[data-slot="tug-confirm-popover"]';
 const CONFIRM_OK = `${CONFIRM} [data-slot="tug-confirm-confirm"]`;
 const NEW_NAME = "r33 elsewhere";

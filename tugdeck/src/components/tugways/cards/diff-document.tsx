@@ -167,10 +167,10 @@ function FileTrigger({
       ? `${file.old_path} → ${file.path}`
       : file.path;
   return (
-    <span className="tug-diff-document-file-trigger">
+    <span className="diff-document-file-trigger">
       <TugTooltip content={diffStatusLabel(file.status)}>
         <span
-          className="tug-diff-document-file-status"
+          className="diff-document-file-status"
           data-status={file.status}
           aria-label={diffStatusLabel(file.status)}
         >
@@ -189,20 +189,20 @@ function FileTrigger({
           status: diffStatusLabel(file.status),
         })}
       >
-        <span className="tug-diff-document-file-path">{pathLabel}</span>
+        <span className="diff-document-file-path">{pathLabel}</span>
       </TugTooltip>
-      <span className="tug-diff-document-file-stat" aria-label={fileStatLabel(file)}>
+      <span className="diff-document-file-stat" aria-label={fileStatLabel(file)}>
         {file.binary ? (
-          <span className="tug-diff-document-stat-binary">binary</span>
+          <span className="diff-document-stat-binary">binary</span>
         ) : (
           <>
-            <span className="tug-diff-document-stat-add">+{file.added}</span>
-            <span className="tug-diff-document-stat-remove">−{file.removed}</span>
+            <span className="diff-document-stat-add">+{file.added}</span>
+            <span className="diff-document-stat-remove">−{file.removed}</span>
           </>
         )}
       </span>
       {trailing !== undefined && trailing !== null ? (
-        <span className="tug-diff-document-file-trailing">{trailing}</span>
+        <span className="diff-document-file-trailing">{trailing}</span>
       ) : null}
     </span>
   );
@@ -218,7 +218,7 @@ function FileBody({
 }): React.ReactElement {
   if (file.binary) {
     return (
-      <p className="tug-diff-document-binary-note" role="note">
+      <p className="diff-document-binary-note" role="note">
         Binary file — no textual diff.
       </p>
     );
@@ -231,7 +231,7 @@ function FileBody({
         data={{ source: "unified", text: file.unified, filePath: file.path }}
         suppressHeader
         viewMode={viewMode}
-        className="tug-diff-document-file-diff"
+        className="diff-document-file-diff"
       />
     </ReadOnlyTextSurface>
   );
@@ -325,8 +325,8 @@ export function DiffDocument({
     <ResponderScope>
       <div
         ref={responderRef as (el: HTMLDivElement | null) => void}
-        data-slot="tug-diff-document"
-        className={`tug-diff-document${className ? ` ${className}` : ""}`}
+        data-slot="diff-document"
+        className={`diff-document${className ? ` ${className}` : ""}`}
       >
         {/* ONE non-wrapping quiet line ([P29], block-grammar): the sections
             read `label │ summary │ view toggle │ Expand/Collapse │ host
@@ -335,12 +335,12 @@ export function DiffDocument({
             the first). The summary is the flexible spacer that pushes the
             controls to the trailing edge; label + summary ellipsize (label
             first) when narrow while the controls never wrap. */}
-        <div className="tug-diff-document-header">
+        <div className="diff-document-header">
           {label !== undefined ? (
             // `truncated` — the header label ellipsizes when narrow, and the
             // whole of it is the only thing the hover has to add.
             <TugTooltip content={label} truncated>
-              <span className="tug-diff-document-header-label">
+              <span className="diff-document-header-label">
                 <TugLabel volume="shout" size="3xs">
                   {label}
                 </TugLabel>
@@ -348,21 +348,21 @@ export function DiffDocument({
             </TugTooltip>
           ) : null}
           <span
-            className="tug-diff-document-summary"
+            className="diff-document-summary"
             aria-label={`${payload.file_count} ${
               payload.file_count === 1 ? "file" : "files"
             } changed, ${payload.total_added} added, ${payload.total_removed} removed`}
           >
             {payload.file_count} {payload.file_count === 1 ? "file" : "files"}{" "}
             changed{" "}
-            <span className="tug-diff-document-stat-add">
+            <span className="diff-document-stat-add">
               +{payload.total_added}
             </span>{" "}
-            <span className="tug-diff-document-stat-remove">
+            <span className="diff-document-stat-remove">
               −{payload.total_removed}
             </span>
           </span>
-          <span className="tug-diff-document-header-section">
+          <span className="diff-document-header-section">
             <TugSegmentedControl
               items={VIEW_TOGGLE_ITEMS}
               value={viewMode}
@@ -373,7 +373,7 @@ export function DiffDocument({
               data-testid="diff-view-mode"
             />
           </span>
-          <span className="tug-diff-document-header-section">
+          <span className="diff-document-header-section">
             <TugPushButton
               size="2xs"
               emphasis="ghost"
@@ -381,7 +381,7 @@ export function DiffDocument({
               data-testid="diff-expand-all"
             >
               Expand
-              <span className="tug-diff-document-header-wide">&nbsp;All</span>
+              <span className="diff-document-header-wide">&nbsp;All</span>
             </TugPushButton>
             <TugPushButton
               size="2xs"
@@ -390,11 +390,11 @@ export function DiffDocument({
               data-testid="diff-collapse-all"
             >
               Collapse
-              <span className="tug-diff-document-header-wide">&nbsp;All</span>
+              <span className="diff-document-header-wide">&nbsp;All</span>
             </TugPushButton>
           </span>
           {headerActions != null && headerActions !== false ? (
-            <span className="tug-diff-document-header-section">
+            <span className="diff-document-header-section">
               {headerActions}
             </span>
           ) : null}
@@ -404,7 +404,7 @@ export function DiffDocument({
           variant="separator"
           value={openKeys}
           senderId={accordionSenderId}
-          className="tug-diff-document-files"
+          className="diff-document-files"
         >
           {files.map((file) => (
             <TugAccordionItem

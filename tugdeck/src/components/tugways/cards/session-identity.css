@@ -60,7 +60,7 @@ body {
 /* The dot is a RING box: it paints at a fraction of its size and the ring
    overhangs. Pulling the block edges in keeps it from setting the line's
    height — the run's own text does that. */
-.tug-session-identity-dot {
+.session-identity-dot {
   display: inline-flex;
   flex: none;
   margin-block: -4px;
@@ -73,14 +73,14 @@ body {
    the reader had least room to notice. Sized off the surrounding text so it
    reads at both registers without a per-tier number. */
 /* @tug-renders-on var(--tug7-surface-global-primary-normal-default-rest) */
-.tug-session-identity-private {
+.session-identity-private {
   display: inline-flex;
   flex: none;
   align-items: center;
   color: var(--tug7-element-global-text-normal-muted-rest);
 }
 
-.tug-session-identity-private > svg {
+.session-identity-private > svg {
   width: 1em;
   height: 1em;
 }
@@ -95,7 +95,7 @@ body {
    is temporary and the tooltip carries it whole, while the name and the
    callsign are the durable handles a reader scans by. The ordering is the
    TITLE BOX's clamp, not a shrink factor here — see the note on
-   `.tug-session-identity-title`. This run shrinks; the box beside it does not,
+   `.session-identity-title`. This run shrinks; the box beside it does not,
    so every pixel of a deficit lands here first. The sigil never shrinks, so an
    ellipsized arc still says it is an arc.
 
@@ -129,7 +129,7 @@ body {
    baseline, so the quieter callsign and arc sit on the name's line rather
    than beside it. The parts abut: every separator is a character inside a run,
    so there is no gap to fight. */
-.tug-session-identity-run {
+.session-identity-run {
   display: inline-flex;
   align-items: baseline;
   min-width: 0;
@@ -146,7 +146,7 @@ body {
    deficit lands on the arc until the arc has none left; only then is the box
    capped and the tier's own rule below decides between the name and the
    callsign. The atom uses this same idiom one level in, for the same reason. */
-.tug-session-identity-title {
+.session-identity-title {
   display: inline-flex;
   align-items: baseline;
   flex: 0 0 auto;
@@ -164,14 +164,14 @@ body {
    and the callsign's last word is what a reader says out loud, so the two
    ends are what a squeeze must not take. The tooltip and every copy path
    still carry the handle whole. */
-.tug-session-identity-name {
+.session-identity-name {
   font-weight: var(--tug-font-weight-semibold);
 }
 
 
 /* ── The line tier's elision order: callsign, then name, then nothing ──────
    The order is built out of clamps rather than shrink factors, at three
-   nesting levels, for the reason spelled out on `.tug-session-identity-title`:
+   nesting levels, for the reason spelled out on `.session-identity-title`:
    a shrink factor splits a deficit in proportion, so every run loses a sliver
    and a sliver is enough to paint an ellipsis on a run that fits.
 
@@ -182,7 +182,7 @@ body {
    capped and elided. Level 3, in the callsign: the head shrinks and
    ellipsizes, the tail does not — which is what makes the truncation a middle
    one. */
-.tug-session-identity[data-tier="line"] .tug-session-identity-title {
+.tug-session-identity[data-tier="line"] .session-identity-title {
   flex: 0 1 auto;
 }
 
@@ -194,7 +194,7 @@ body {
   max-inline-size: 100%;
 }
 
-.tug-session-identity[data-tier="line"] .tug-session-identity-name {
+.tug-session-identity[data-tier="line"] .session-identity-name {
   flex: 0 0 auto;
   min-width: 0;
   max-inline-size: 100%;
@@ -223,7 +223,7 @@ body {
    bug. Standing alone — an unnamed session, where the callsign fills this
    span — the name elides for the ordinary reason: it is the only run there
    is. */
-.tug-session-identity[data-tier="chip"] .tug-session-identity-name {
+.tug-session-identity[data-tier="chip"] .session-identity-name {
   flex: 0 0 auto;
   min-width: 0;
   max-width: 100%;
@@ -355,7 +355,7 @@ body {
   cursor: pointer;
 }
 
-.tug-session-identity[data-tier="line"][data-interactive="true"]:hover .tug-session-identity-title {
+.tug-session-identity[data-tier="line"][data-interactive="true"]:hover .session-identity-title {
   text-decoration: underline;
   text-underline-offset: 0.15em;
 }
@@ -400,7 +400,7 @@ body {
    is, is the fact that distinguishes it, so the run is not muted along with
    the rest of the ink. */
 .tug-session-identity[data-tier="chip"][data-elsewhere="true"]
-  .tug-session-identity-name {
+  .session-identity-name {
   color: var(--tug7-element-global-text-normal-default-rest);
 }
 

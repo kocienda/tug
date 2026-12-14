@@ -11,7 +11,7 @@
  * markup: it writes the `.tug-tabs*` names beside its own, so it wears the
  * one tab look in `tug-tabs.css`, and its selection and keyboard are
  * `useTabSelection`. Its own markup stays, because its overflow measures and
- * its drag clones its tabs by the pane names (`.tug-tab`,
+ * its drag clones its tabs by the pane names (`.tab`,
  * `data-testid="tug-tab-<id>"`, `data-overflow`).
  *
  * **Authoritative references:**
@@ -262,7 +262,7 @@ function TabView({
     <TugTooltip content={fullTitle} suppressOpen={suppressTabTooltip}>
       <div
         role="tab"
-        className="tug-tab tug-tabs-tab"
+        className="tab tug-tabs-tab"
         data-active={isActive ? "true" : undefined}
         data-testid={`tug-tab-${tab.id}`}
         aria-selected={isActive}
@@ -272,15 +272,15 @@ function TabView({
         data-tug-focus="refuse"
       >
         {iconNode !== null && (
-          <span className="tug-tab-icon tug-tabs-tab-icon" aria-hidden="true">
+          <span className="tab-icon tug-tabs-tab-icon" aria-hidden="true">
             {iconNode}
           </span>
         )}
-        <span className="tug-tab-title tug-tabs-tab-label">{displayTitle}</span>
+        <span className="tab-title tug-tabs-tab-label">{displayTitle}</span>
         {tab.closable && (
           <button
             type="button"
-            className="tug-tab-close"
+            className="tab-close"
             onClick={handleCloseClick}
             data-tug-focus="refuse"
             aria-label={`Close ${fullTitle} tab`}
@@ -354,7 +354,7 @@ export const PaneTabBar = React.forwardRef<HTMLDivElement, PaneTabBarProps>(func
   const visibleTabEls = useCallback((): HTMLElement[] => {
     const bar = barRef.current;
     if (!bar) return [];
-    return Array.from(bar.querySelectorAll<HTMLElement>(".tug-tab")).filter(
+    return Array.from(bar.querySelectorAll<HTMLElement>(".tab")).filter(
       (t) => t.getAttribute("data-overflow") !== "hidden",
     );
   }, []);
@@ -580,7 +580,7 @@ export const PaneTabBar = React.forwardRef<HTMLDivElement, PaneTabBarProps>(func
   return (
     <div
       ref={setRefs}
-      className={cn("tug-tab-bar tug-tabs", className)}
+      className={cn("tab-bar tug-tabs", className)}
       role="tablist"
       aria-orientation="horizontal"
       data-orientation="horizontal"
@@ -626,11 +626,11 @@ export const PaneTabBar = React.forwardRef<HTMLDivElement, PaneTabBarProps>(func
               emphasis="ghost"
               role="option"
               size="sm"
-              className="tug-tab-overflow-btn tug-tabs-overflow-btn"
+              className="tab-overflow-btn tug-tabs-overflow-btn"
               aria-label={`${overflowTabs.length} more tabs`}
               data-testid="tug-tab-overflow-btn"
             >
-              <span className="tug-tab-overflow-badge tug-tabs-overflow-badge">+{overflowTabs.length}</span>
+              <span className="tab-overflow-badge tug-tabs-overflow-badge">+{overflowTabs.length}</span>
             </TugButton>
           }
           items={overflowDropdownItems}

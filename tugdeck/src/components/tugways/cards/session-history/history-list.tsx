@@ -289,7 +289,7 @@ export function HistoryCommitRow({
   });
   return (
     <div
-      className="tug-history-list-commit-block"
+      className="history-list-commit-block"
       data-testid="session-history-commit"
       data-sha={commit.sha}
       data-expanded={expanded ? "true" : undefined}
@@ -297,7 +297,7 @@ export function HistoryCommitRow({
       {/* Primary button only — a right-click belongs to the row's commit menu,
           and must never fold the row under it. */}
       <div
-        className="tug-history-list-row-hit"
+        className="history-list-row-hit"
         ref={menu.ref as (el: HTMLDivElement | null) => void}
         onContextMenu={menu.onContextMenu}
         onClick={(event) => {
@@ -317,9 +317,9 @@ export function HistoryCommitRow({
               a wrapped subject's later lines run the row's full width under
               them instead of being held to a column beside them. The float
               comes first in the flow so it lands on line 1. */}
-          <div className="tug-history-list-row-flow">
+          <div className="history-list-row-flow">
             <span
-              className="tug-history-list-row-trailing"
+              className="history-list-row-trailing"
               onClick={(event) => event.stopPropagation()}
             >
               <CommitMetaCell
@@ -350,7 +350,7 @@ export function HistoryCommitRow({
                 size="2xs"
                 subtype="icon"
                 stabilizeScroll={false}
-                data-slot="tug-history-list-fold"
+                data-slot="history-list-fold"
               />
             </span>
           <CommitIdentityLine
@@ -381,7 +381,7 @@ export function HistoryCommitRow({
               commit.subject,
               scopedQuery(filterQuery, filterScope, "message"),
             )}
-            className="tug-history-list-commit-header"
+            className="history-list-commit-header"
             badge={
               <>
                 {/* A real space, not a margin, between the subject and each
@@ -395,7 +395,7 @@ export function HistoryCommitRow({
                 {arcName !== null ? " " : null}
                 {arcName !== null ? (
                   <span
-                    className="tug-history-list-join-badge"
+                    className="history-list-join-badge"
                     data-testid="session-history-join-badge"
                   >
                     <TugArcAtom
@@ -419,7 +419,7 @@ export function HistoryCommitRow({
                   <SessionCitation
                     citedId={cited.citedId}
                     recordedTag={cited.tag}
-                    className="tug-history-list-session-chip"
+                    className="history-list-session-chip"
                   />
                 ) : null}
               </>
@@ -435,16 +435,16 @@ export function HistoryCommitRow({
           detail below then shows the real thing, marked in place. */}
       {context.length > 0 && !expanded ? (
         <div
-          className="tug-history-list-matched-context"
+          className="history-list-matched-context"
           data-testid="session-history-matched-context"
         >
           {context.slice(0, MATCHED_CONTEXT_LIMIT).map((line, i) => (
-            <span className="tug-history-list-matched-line" key={`${i}-${line}`}>
+            <span className="history-list-matched-line" key={`${i}-${line}`}>
               {renderFilterHighlight(line, filterQuery)}
             </span>
           ))}
           {context.length > MATCHED_CONTEXT_LIMIT ? (
-            <span className="tug-history-list-matched-overflow">
+            <span className="history-list-matched-overflow">
               and {context.length - MATCHED_CONTEXT_LIMIT} more
             </span>
           ) : null}
@@ -458,9 +458,9 @@ export function HistoryCommitRow({
           attributionName={commit.committer ?? commit.author}
           attributionEmail={commit.committer_email ?? ""}
           attributionDateIso={commit.committer_date ?? ""}
-          className="tug-history-list-commit-detail"
-          messageSlot="tug-history-list-message"
-          attributionClassName="tug-history-list-commit-meta"
+          className="history-list-commit-detail"
+          messageSlot="history-list-message"
+          attributionClassName="history-list-commit-meta"
           filterQuery={filterQuery}
           filterScope={filterScope}
         />
@@ -516,10 +516,10 @@ export function HistoryList({
     <div
       className={
         className !== undefined
-          ? `tug-history-list tugx-commit ${className}`
-          : "tug-history-list tugx-commit"
+          ? `history-list tugx-commit ${className}`
+          : "history-list tugx-commit"
       }
-      data-slot="tug-history-list"
+      data-slot="history-list"
     >
       {commits.map((commit) => (
         <HistoryCommitRow

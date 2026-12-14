@@ -2794,7 +2794,7 @@ export function SessionCardBody({
   // Session-card's focus destination is ONE rule, not one element: the card's
   // pushed key destination when its focus context owns one — a pending
   // card-modal dialog's trap, a descended scope ([P20]) — and the resting
-  // `tug-prompt-entry` otherwise. Several lifecycle triggers need to
+  // `prompt-entry` otherwise. Several lifecycle triggers need to
   // re-claim that destination; each is gated on this card being first
   // responder so a background-card event never steals focus from the card
   // the user is actually in. The guard-and-claim is consolidated here so it
@@ -5442,7 +5442,7 @@ export function SessionCardBody({
       // the Changes shade. Showing Changes is the landing the card is mated to,
       // whether or not there are changes and whether or not a prompt is typed:
       // the composer's in-progress draft is stashed on entry and restored on
-      // exit (see `tug-prompt-entry`), so nothing is clobbered. Visible: exit
+      // exit (see `prompt-entry`), so nothing is clobbered. Visible: exit
       // whichever landing is up (drop the sheet). Hidden: enter (raise it).
       //
       // Exiting must test both controllers. Testing only commit mode left a

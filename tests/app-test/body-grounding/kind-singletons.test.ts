@@ -74,9 +74,9 @@ const KEYMAP_FILTER_INPUT = '[data-testid="settings-keymap-filter"] input';
 const ABOUT_VERSION = '[data-testid="about-card-version"]';
 const HELLO_TITLE = '[data-testid="hello-world-card-title"]';
 const DEVTOOLS_TAB = (id: string): string => `[data-testid="devtools-card"] [data-tab-value="${id}"]`;
-const FIELD_ROWS = ".tug-devpanel-field-row";
-const LOG_MESSAGES = ".tug-devlog-row-message";
-const LOG_SOURCES = ".tug-devlog-row-source";
+const FIELD_ROWS = ".devpanel-field-row";
+const LOG_MESSAGES = ".devlog-row-message";
+const LOG_SOURCES = ".devlog-row-source";
 
 const present = (selector: string): string => `document.querySelector(${JSON.stringify(selector)}) !== null`;
 const count = (selector: string): string => `document.querySelectorAll(${JSON.stringify(selector)}).length`;
@@ -95,8 +95,8 @@ const showingSection = `(function () {
 const inspectorRows = `(function () {
   var rows = {};
   document.querySelectorAll(${JSON.stringify(FIELD_ROWS)}).forEach(function (row) {
-    var label = row.querySelector(".tug-devpanel-field-label-text");
-    var value = row.querySelector(".tug-devpanel-field-value-text, .tug-devpanel-field-value-pre");
+    var label = row.querySelector(".devpanel-field-label-text");
+    var value = row.querySelector(".devpanel-field-value-text, .devpanel-field-value-pre");
     if (label !== null && value !== null) rows[label.textContent || ""] = value.textContent || "";
   });
   return rows;

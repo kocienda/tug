@@ -199,7 +199,7 @@
      empty editor 1px taller). ──────────────────────────────────────────── */
   --session-entry-base-height: 162px;
   /* Constant height of the compose attachment zone (Z4C). Inherited down
-     into `.tug-prompt-entry-attachments` (which sets its own height from
+     into `.prompt-entry-attachments` (which sets its own height from
      this var) AND subtracted by the steal below, so the height the editor
      yields and the height the zone occupies are ONE value — they can't
      drift. Owned here (a prompt-entry/Dev dimension), NOT in the
@@ -227,7 +227,7 @@
 /* Feed the steal: a present compose strip contributes its constant height,
    which the editor min-height above subtracts. Pure CSS — no measurement,
    no React state ([L06]). */
-.session-card-entry-region:has(.tug-prompt-entry-attachments) {
+.session-card-entry-region:has(.prompt-entry-attachments) {
   --tug-attach-height: var(--tug-prompt-entry-attach-height);
 }
 
@@ -236,7 +236,7 @@
    is never pushed off the card bottom. The card sets the editor's
    `--tugx-text-editor-max-height` knob on the composer's own class; `cqh`
    resolves where the knob is read, against this card's size container. */
-.session-card-entry-region .tug-prompt-entry-editor {
+.session-card-entry-region .prompt-entry-editor {
   --tugx-text-editor-max-height: var(--session-entry-max-height, 50cqh);
 }
 
@@ -264,7 +264,7 @@
 
    The card fraction stands over all of it as a ceiling, for a card too short
    to give the lines it asked for. */
-.session-card-entry-region .tug-prompt-entry[data-landing] .tug-prompt-entry-editor {
+.session-card-entry-region .prompt-entry[data-landing] .prompt-entry-editor {
   --tugx-text-editor-max-height: min(
     var(--session-entry-max-height),
     calc(

@@ -38,7 +38,7 @@
  *
  * Scoped to this block.
  */
-.arc-receipt-identity .tug-arc-lifecycle-line {
+.arc-receipt-identity .arc-lifecycle-line {
   font-family: var(--tug-font-family-sans);
   font-size: var(--tugx-toolheader-name-size);
   line-height: calc(var(--tugx-toolheader-name-size) * 1.6);

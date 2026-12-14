@@ -6,12 +6,12 @@
  * color-setting rules → text inherits the panel color, like ConfigureTug.
  */
 
-.tug-version-gate {
+.version-gate {
   text-align: left;
 }
 
 /* Compounds with the message's 0.8 for an effective 0.7 — the hint's
    original weight. */
-.tug-version-gate-hint {
+.version-gate-hint {
   opacity: 0.875;
 }

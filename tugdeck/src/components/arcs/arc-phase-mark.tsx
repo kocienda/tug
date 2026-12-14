@@ -93,8 +93,8 @@ export function ArcPhaseMark({
   const word = arcPhaseWord(model);
   return (
     <span
-      className="tug-arc-phase-mark"
-      data-slot="tug-arc-phase-mark"
+      className="arc-phase-mark"
+      data-slot="arc-phase-mark"
       data-phase={model.phase}
       data-stopped={stopped ? "true" : undefined}
       data-asked={asked ? "true" : undefined}

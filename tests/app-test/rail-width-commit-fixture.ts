@@ -179,7 +179,7 @@ export function expectEveryMember(
 /** The centre of the dragged member's deck-facing handle. */
 export function grip(app: App): Promise<{ x: number; y: number }> {
   // The rail card draws its edge grip in its own page.
-  return chromePoint(app, "J", ".tug-pane-resize-e");
+  return chromePoint(app, "J", ".pane-resize-e");
 }
 
 /** The rail's members' cards and the chain's first card, whose views the host carries. */

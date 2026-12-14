@@ -66,7 +66,7 @@ const EDITOR_HOST_SELECTOR =
   '[data-card-id="A"] [data-slot="tug-text-card-editor"]';
 const EDITOR_CONTENT_SELECTOR = `${EDITOR_HOST_SELECTOR} .cm-content`;
 const STRIP_SELECTOR = '[data-testid="text-card-asset-strip"]';
-const TILE_SELECTOR = `${STRIP_SELECTOR} [data-slot="tug-attachment-preview__tile"]`;
+const TILE_SELECTOR = `${STRIP_SELECTOR} [data-slot="attachment-preview__tile"]`;
 
 function deckShape() {
   return {
@@ -91,7 +91,7 @@ function deckShape() {
 function tileCaptions(app: App): Promise<string[]> {
   return app.body("A").evalJS<string[]>(
     `Array.from(document.querySelectorAll(${JSON.stringify(
-      `${STRIP_SELECTOR} [data-slot="tug-attachment-preview__caption"]`,
+      `${STRIP_SELECTOR} [data-slot="attachment-preview__caption"]`,
     )})).map(function(el){ return el.textContent || ""; })`,
   );
 }
@@ -488,7 +488,7 @@ describe.skipIf(!SHOULD_RUN)(
             // The failure names the file, on the thing that failed.
             await app.body("A").waitForCondition<boolean>(
               `document.querySelectorAll(${JSON.stringify(
-                `${STRIP_SELECTOR} [data-slot="tug-attachment-preview__file"][data-failed]`,
+                `${STRIP_SELECTOR} [data-slot="attachment-preview__file"][data-failed]`,
               )}).length === 1`,
               { timeoutMs: 20_000 },
             );
@@ -565,7 +565,7 @@ describe.skipIf(!SHOULD_RUN)(
             // state rather than an image that will never load.
             await app.body("A").waitForCondition<boolean>(
               `document.querySelectorAll(${JSON.stringify(
-                `${STRIP_SELECTOR} [data-slot="tug-attachment-preview__broken"]`,
+                `${STRIP_SELECTOR} [data-slot="attachment-preview__broken"]`,
               )}).length === 1`,
               { timeoutMs: 20_000 },
             );

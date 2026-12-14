@@ -336,7 +336,7 @@ describe.skipIf(!SHOULD_RUN)("AT0405: the Changes shade's arc lane", () => {
         // that simply has not recomposed yet.
         await app.dispatchControlAction("toggle-arcs");
         await kindBody(app, "dashes").waitForCondition<boolean>(
-          `document.querySelector('${ARCS_ROW} [data-slot="tug-arc-lifecycle-worker"]') !== null`,
+          `document.querySelector('${ARCS_ROW} [data-slot="arc-lifecycle-worker"]') !== null`,
           { timeoutMs: 30000 },
         );
 
@@ -519,14 +519,14 @@ describe.skipIf(!SHOULD_RUN)("AT0405: the Changes shade's arc lane", () => {
              const row = document.querySelector(${JSON.stringify(ROW)});
              const lane = document.querySelector(${JSON.stringify(LANE)});
              const track = row.querySelector('[data-slot="tug-arc-track"]');
-             const noteEl = row.querySelector('[data-slot="tug-arc-lifecycle-note"]');
+             const noteEl = row.querySelector('[data-slot="arc-lifecycle-note"]');
              return {
-               badge: (row.querySelector('[data-slot="tug-arc-lifecycle-name"]')?.textContent ?? "").trim(),
+               badge: (row.querySelector('[data-slot="arc-lifecycle-name"]')?.textContent ?? "").trim(),
                phase: track?.getAttribute("data-phase") ?? null,
                note: (noteEl?.textContent ?? "").trim(),
                diffs: row.querySelectorAll('[data-slot="arc-verb"][data-verb="diff"]').length,
                claimish: lane.querySelectorAll(
-                 '[data-testid^="tug-changes-list-claim"], [data-testid^="tug-changes-list-disclaim"], .tug-changes-list-claim, .tug-changes-list-disclaim',
+                 '[data-testid^="tug-changes-list-claim"], [data-testid^="tug-changes-list-disclaim"], .changes-list-claim, .changes-list-disclaim',
                ).length,
              };
            })()`,
@@ -666,8 +666,8 @@ describe.skipIf(!SHOULD_RUN)("AT0405: the Changes shade's arc lane", () => {
              const files = document.querySelector(${JSON.stringify(FILES)});
              const area = files.querySelector('[data-slot="session-changes-arc-cluster"][data-dir$="${ROUND_AREA}"]');
              return {
-               blocks: files.querySelectorAll(".tug-changes-list-file-block").length,
-               roundFile: files.querySelector('.tug-changes-list-file-block[data-path="${ROUND_FILE}"]') !== null,
+               blocks: files.querySelectorAll(".changes-list-file-block").length,
+               roundFile: files.querySelector('.changes-list-file-block[data-path="${ROUND_FILE}"]') !== null,
                area: area === null ? null : area.getAttribute("data-expanded"),
                areaIsRow: area !== null && area.querySelector(".arc-fold-row") !== null,
              };
@@ -695,15 +695,15 @@ describe.skipIf(!SHOULD_RUN)("AT0405: the Changes shade's arc lane", () => {
         // Expanding one mounts THAT file's diff and no other — the pathspec
         // this fold's pop-outs rest on, proven at the row that uses it.
         await app.body("A").nativeClickAtElement(
-          `${FILES} .tug-changes-list-file-block[data-path="${ROUND_FILE}"] .tug-changes-list-row-hit`,
+          `${FILES} .changes-list-file-block[data-path="${ROUND_FILE}"] .changes-list-row-hit`,
         );
         await app.body("A").waitForCondition<boolean>(
-          `document.querySelector('${FILES} .tug-changes-list-file-block[data-path="${ROUND_FILE}"] [data-slot="diff-body"]') !== null`,
+          `document.querySelector('${FILES} .changes-list-file-block[data-path="${ROUND_FILE}"] [data-slot="diff-body"]') !== null`,
           { timeoutMs: 20000 },
         );
         const scoped = await app.body("A").evalJS<{ headers: string[] }>(
           `(() => {
-             const block = document.querySelector('${FILES} .tug-changes-list-file-block[data-path="${ROUND_FILE}"]');
+             const block = document.querySelector('${FILES} .changes-list-file-block[data-path="${ROUND_FILE}"]');
              return {
                headers: Array.from(block.querySelectorAll("[data-slot=\\"diff-body\\"]")).map(
                  (body) => (body.textContent ?? "").slice(0, 400),
@@ -723,7 +723,7 @@ describe.skipIf(!SHOULD_RUN)("AT0405: the Changes shade's arc lane", () => {
           `${FILES} [data-slot="session-changes-arc-totals"]`,
         );
         await app.body("A").waitForCondition<boolean>(
-          `document.querySelectorAll('${FILES} .tug-changes-list-file-block').length === 0`,
+          `document.querySelectorAll('${FILES} .changes-list-file-block').length === 0`,
           { timeoutMs: 8000 },
         );
         expect(
@@ -737,7 +737,7 @@ describe.skipIf(!SHOULD_RUN)("AT0405: the Changes shade's arc lane", () => {
           `${FILES} [data-slot="session-changes-arc-totals"]`,
         );
         await app.body("A").waitForCondition<boolean>(
-          `document.querySelectorAll('${FILES} .tug-changes-list-file-block').length > 0`,
+          `document.querySelectorAll('${FILES} .changes-list-file-block').length > 0`,
           { timeoutMs: 8000 },
         );
 
@@ -858,10 +858,10 @@ describe.skipIf(!SHOULD_RUN)("AT0405: the Changes shade's arc lane", () => {
         }>(
           `(() => {
              const row = document.querySelector(${JSON.stringify(ROW)});
-             const line = row.querySelector('[data-slot="tug-arc-lifecycle-line"]');
+             const line = row.querySelector('[data-slot="arc-lifecycle-line"]');
              const box = line.getBoundingClientRect();
              const track = line.querySelector('[data-slot="tug-arc-track"]').getBoundingClientRect();
-             const read = line.querySelector('[data-slot="tug-arc-lifecycle-reading"]').getBoundingClientRect();
+             const read = line.querySelector('[data-slot="arc-lifecycle-reading"]').getBoundingClientRect();
              const R = (n) => Math.round(n * 10) / 10;
              return {
                lead: R(track.left - box.left),
@@ -924,7 +924,7 @@ describe.skipIf(!SHOULD_RUN)("AT0405: the Changes shade's arc lane", () => {
           { timeoutMs: 30000 },
         );
         await kindBody(app, "dashes").waitForCondition<boolean>(
-          `(document.querySelector('${ARCS_ROW} [data-slot="tug-arc-lifecycle-note"]')?.textContent ?? "").trim() === "Ready to join to main"`,
+          `(document.querySelector('${ARCS_ROW} [data-slot="arc-lifecycle-note"]')?.textContent ?? "").trim() === "Ready to join to main"`,
           { timeoutMs: 30000 },
         );
         const readyRow = await kindBody(app, "dashes").evalJS<{
@@ -936,11 +936,11 @@ describe.skipIf(!SHOULD_RUN)("AT0405: the Changes shade's arc lane", () => {
         }>(
           `(() => {
              const row = document.querySelector(${JSON.stringify(ARCS_ROW)});
-             const slot = row.querySelector(".tug-arc-lifecycle-mark-slot");
+             const slot = row.querySelector(".arc-lifecycle-mark-slot");
              return {
-               note: (row.querySelector('[data-slot="tug-arc-lifecycle-note"]')?.textContent ?? "").trim(),
+               note: (row.querySelector('[data-slot="arc-lifecycle-note"]')?.textContent ?? "").trim(),
                registers: row.querySelectorAll('[data-slot="arc-join-register"]').length,
-               phaseMarks: row.querySelectorAll('[data-slot="tug-arc-phase-mark"]').length,
+               phaseMarks: row.querySelectorAll('[data-slot="arc-phase-mark"]').length,
                overrides: slot === null ? 0 : 1,
                dots: slot === null ? 0 : slot.querySelectorAll('[data-slot="tug-progress-indicator"]').length,
              };

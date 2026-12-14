@@ -358,9 +358,9 @@ describe.skipIf(!SHOULD_RUN)("⌃⌘N takes the reader to slot N", () => {
         const rungEmpty = {
           cards: await ringedCards(app),
           tiles: await app.evalJS<string[]>(
-            `Array.from(document.querySelectorAll(".tug-slot-vacancy .tug-slot-flashing"))
+            `Array.from(document.querySelectorAll(".slot-vacancy .tug-slot-flashing"))
                .map(function (el) {
-                 return el.closest(".tug-slot-vacancy").getAttribute("data-vacant-slot");
+                 return el.closest(".slot-vacancy").getAttribute("data-vacant-slot");
                })`,
           ),
         };
@@ -389,7 +389,7 @@ describe.skipIf(!SHOULD_RUN)("⌃⌘N takes the reader to slot N", () => {
         const badge = await app.evalJS<{ animation: string; opacity: number }>(
           `(function () {
              var s = window.getComputedStyle(
-               document.querySelector(".tug-slot-vacancy .tug-slot-flashing"),
+               document.querySelector(".slot-vacancy .tug-slot-flashing"),
              );
              return { animation: s.animationName, opacity: parseFloat(s.opacity) };
            })()`,

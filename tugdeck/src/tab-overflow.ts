@@ -6,11 +6,11 @@
  * See plan Decision [D03] for rationale.
  *
  * **CSS dependency:** ICON_ONLY_TAB_WIDTH = 30 is derived from:
- *   - `.tug-tab` padding: var(--tug-space-md) = 8px each side
- *   - `.tug-tab-icon` width: var(--tug-icon-size-sm) = 14px
- *   Total: 30px (gap contributes 0px because `.tug-tab-title` and
- *   `.tug-tab-close` are hidden with `display: none` in collapsed mode,
- *   leaving only `.tug-tab-icon` as a flex child).
+ *   - `.tab` padding: var(--tug-space-md) = 8px each side
+ *   - `.tab-icon` width: var(--tug-icon-size-sm) = 14px
+ *   Total: 30px (gap contributes 0px because `.tab-title` and
+ *   `.tab-close` are hidden with `display: none` in collapsed mode,
+ *   leaving only `.tab-icon` as a flex child).
  * If any of these CSS token values change, this constant MUST be updated.
  *
  * **Authoritative references:**
@@ -25,11 +25,11 @@
 /**
  * Fixed width (px) of a tab in icon-only (Stage 1 collapsed) mode.
  *
- * CSS dependency chain: `.tug-tab` padding (--tug-space-md × 2 = 16px)
- * + `.tug-tab-icon` width (--tug-icon-size-sm = 14px) = 30px.
- * When `.tug-tab-title` and `.tug-tab-close` are hidden
+ * CSS dependency chain: `.tab` padding (--tug-space-md × 2 = 16px)
+ * + `.tab-icon` width (--tug-icon-size-sm = 14px) = 30px.
+ * When `.tab-title` and `.tab-close` are hidden
  * via `display: none`, CSS flex `gap` applies 0px between flex children
- * (only one child remains: `.tug-tab-icon`).
+ * (only one child remains: `.tab-icon`).
  *
  * **Any change here MUST be accompanied by a matching CSS token update in
  * tug.css.**

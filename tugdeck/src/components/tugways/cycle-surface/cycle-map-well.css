@@ -8,7 +8,7 @@
    Laws: [L06] the lead is a custom property the component writes; [L19]
    component authoring guide; [L20] owns `--tugx-cycle-map-well-lead`. */
 
-.tug-cycle-map-well {
+.cycle-map-well {
   min-width: 0;
   margin-inline-start: calc(-1 * var(--tugx-cycle-map-well-lead, 0px));
 }

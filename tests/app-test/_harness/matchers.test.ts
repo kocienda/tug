@@ -494,7 +494,7 @@ const EVENT_FIXTURES: Record<
   "return-promise-collision": {
     kind: "return-promise-collision",
     count: 2,
-    wearers: "session-history-done | tug-prompt-entry-submit-button",
+    wearers: "session-history-done | prompt-entry-submit-button",
   },
   "extent-rebase": {
     kind: "extent-rebase",

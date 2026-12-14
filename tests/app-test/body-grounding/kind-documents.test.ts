@@ -63,8 +63,8 @@ const TEXT_EDITOR = '[data-slot="tug-text-card-editor"] .cm-content';
 const IMAGE = '[data-slot="file-view-card"] img.tugx-image-img';
 const IMAGE_SHEET = '[data-testid="image-card-settings"]';
 const DIFF_FILE = '[data-testid="diff-file"]';
-const DIFF_LABEL = ".tug-diff-document-header-label";
-const ROSTER_PATH = '[data-slot="tug-changes-list-file-ref"]';
+const DIFF_LABEL = ".diff-document-header-label";
+const ROSTER_PATH = '[data-slot="changes-list-file-ref"]';
 const ROW_TITLE = ".cards-list .cards-row-headline .tug-list-row-title";
 const UNSAVED = '[data-testid="cards-card-unsaved"]';
 /** A title-bar item, read in the page of the card that draws its pane's chrome: the page's one pane. */

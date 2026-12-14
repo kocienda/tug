@@ -56,7 +56,7 @@ const scratchPath = join(PROJECT_DIR, DIRTY_FILE);
 
 /** The scratch file's block inside the unattributed section of the list. */
 const UNATTRIBUTED_ROW =
-  `${SHEET} .tug-changes-list-file-list[data-entry-kind="unattributed"] ` +
+  `${SHEET} .changes-list-file-list[data-entry-kind="unattributed"] ` +
   `[data-testid="tug-changes-list-file-block"][data-path="${DIRTY_FILE}"]`;
 
 beforeAll(() => {

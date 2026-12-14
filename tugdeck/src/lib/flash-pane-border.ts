@@ -324,7 +324,7 @@ export function flashCardPane(store: CardDeck, cardId: string): void {
 export function flashVacantSlot(slot: number): void {
   if (typeof document === "undefined") return;
   const el = document.querySelector(
-    `.tug-slot-vacancy[data-vacant-slot="${CSS.escape(String(slot))}"]`,
+    `.slot-vacancy[data-vacant-slot="${CSS.escape(String(slot))}"]`,
   );
   if (!(el instanceof HTMLElement)) return;
   const badge = el.querySelector('[data-slot="tug-slot"]');

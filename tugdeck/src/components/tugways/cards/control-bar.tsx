@@ -74,8 +74,8 @@ export const ControlBar = React.forwardRef<HTMLDivElement, ControlBarProps>(
     return (
       <div
         ref={ref}
-        className="tug-control-bar"
-        data-slot="tug-control-bar"
+        className="control-bar"
+        data-slot="control-bar"
         // Default hidden; the host flips `data-visible` per its state
         // machine. Kept as a DOM attribute (not React state) per [L06].
         data-visible="false"

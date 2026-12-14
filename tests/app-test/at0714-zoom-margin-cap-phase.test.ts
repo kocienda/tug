@@ -62,7 +62,7 @@ const PROBE_JS = `(function () {
   ${JSON.stringify(PROBES)}.forEach(function (p, i) {
     var d = document.createElement('div');
     d.id = 'at0714-' + p.id;
-    d.className = 'tug-margin-cap tug-margin-cap--' + p.side;
+    d.className = 'margin-cap margin-cap--' + p.side;
     d.style.width = p.width + 'px';
     d.style.setProperty('--tugx-margin-cap-width', p.width + 'px');
     d.style.top = (120 + i * 60) + 'px';

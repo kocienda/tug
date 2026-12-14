@@ -19,7 +19,7 @@
  *
  * ## L19 expectations
  *
- * - `data-slot="tug-canvas-overlay-root"` on the rendered `<div>` for
+ * - `data-slot="canvas-overlay-root"` on the rendered `<div>` for
  *   stable querying / e2e tests.
  * - No `@tug-pairings` annotation — the root has no foreground/background
  *   pairings to declare; it is transparent.
@@ -43,7 +43,7 @@
  * Per `tugplan-dev-overlay-framework.md` [D01] (#mental-model), this
  * root no longer carries `data-tug-focus="refuse"`. Pane-focus-
  * controller's "skip clicks inside the canvas overlay" check keys on
- * `data-slot="tug-canvas-overlay-root"` (the slot above) directly,
+ * `data-slot="canvas-overlay-root"` (the slot above) directly,
  * decoupled from the button-class chain-promotion / browser-focus-
  * prevention semantics that `data-tug-focus="refuse"` now exclusively
  * controls. One attribute, one semantic. Modals portaled here (sheets,
@@ -128,7 +128,7 @@ export function CanvasOverlayRoot(_props: CanvasOverlayRootProps): React.ReactEl
   // file. [D09 implementation note]
   //
   // The pane-focus-controller's "skip canvas-overlay click" check
-  // keys on `data-slot="tug-canvas-overlay-root"` (the slot below) —
+  // keys on `data-slot="canvas-overlay-root"` (the slot below) —
   // not on a focus-discipline marker. Per `tugplan-dev-overlay-
   // framework.md` [D01] (#mental-model), focus-discipline attributes
   // (`data-tug-focus="refuse"`) are scoped to button-class chain-
@@ -142,8 +142,8 @@ export function CanvasOverlayRoot(_props: CanvasOverlayRootProps): React.ReactEl
   return (
     <div
       ref={elRef}
-      data-slot="tug-canvas-overlay-root"
-      className="tug-canvas-overlay-root"
+      data-slot="canvas-overlay-root"
+      className="canvas-overlay-root"
       style={{
         position: "fixed",
         inset: 0,

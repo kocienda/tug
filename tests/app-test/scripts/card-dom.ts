@@ -66,7 +66,7 @@ export const CARD_SELECTORS = [
   '[data-slot="tug-segmented-control"][aria-label="Route"]',
   ".cm-editor",
   ".cm-content",
-  '[data-slot="tug-prompt-entry"]',
+  '[data-slot="prompt-entry"]',
 ] as const;
 
 /**
@@ -79,14 +79,14 @@ export const CHROME_SELECTORS = [
   "tug-pane-title",
   "card-masthead",
   "tug-tab-close-",
-  "tug-pane-resize",
-  "tug-tab-bar",
+  "pane-resize",
+  "tab-bar",
   "session-masthead",
   "tug-session-row-",
 ] as const;
 
 /** Selectors only a Session card's DOM holds, so a reach with no named card is the Session card's. */
-const SESSION_SELECTORS = ["ROUTE_CHOICE", '[data-slot="tug-segmented-control"][aria-label="Route"]', '[data-slot="tug-prompt-entry"]'];
+const SESSION_SELECTORS = ["ROUTE_CHOICE", '[data-slot="tug-segmented-control"][aria-label="Route"]', '[data-slot="prompt-entry"]'];
 
 /** A kind's root selector, as `body-grounding/_kinds.ts` lists it. */
 export interface KindRoot {

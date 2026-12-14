@@ -63,7 +63,7 @@
  * **Nothing loops in the dark, and the rule is not in this file.** A loop
  * running behind a hidden workspace is a resting cost paid for a deck the
  * reader is not looking at, and `display: none` stilled every one for free.
- * The obvious replacement — `.tug-space-layer:not([data-space-shown]) *` with
+ * The obvious replacement — `.space-layer:not([data-space-shown]) *` with
  * `animation-play-state: paused` — was tried and measured: a universal
  * descendant rule keyed on the layer's attribute restyles both layers whole on
  * every switch, and it cost about 100 ms of post-swap work per switch. So the
@@ -102,7 +102,7 @@
  * an inline style computed in React.
  */
 
-.tug-space-layer {
+.space-layer {
   position: absolute;
   inset: 0;
   box-sizing: border-box;
@@ -111,7 +111,7 @@
   pointer-events: none;
 }
 
-.tug-space-layer[data-space-shown] {
+.space-layer[data-space-shown] {
   display: contents;
   visibility: visible;
   content-visibility: visible;
@@ -132,7 +132,7 @@
    no offset, so `CardHost` captures each one at the hide and puts it back
    when the content has a box again, and a transcript re-lands through its
    own reveal seam. */
-.tug-space-layer:not([data-space-shown]) .tug-pane-content {
+.space-layer:not([data-space-shown]) .tug-pane-content {
   display: none;
 }
 
@@ -189,7 +189,7 @@
 /* And the parked rail's own chrome on the canvas — its seams and the vacancy
    it holds open opposite — kept mounted for the same show. */
 .tug-place-seam[data-rail-parked],
-.tug-rail-vacancy[data-rail-parked] {
+.rail-vacancy[data-rail-parked] {
   visibility: hidden;
   pointer-events: none;
 }

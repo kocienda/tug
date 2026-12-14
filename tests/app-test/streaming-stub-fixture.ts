@@ -273,7 +273,7 @@ export async function startStreams(app: App, cards: readonly StubCard[]): Promis
         app,
         cardId,
         `(function(){
-          var entry = document.querySelector('[data-card-id="${cardId}"] [data-slot="tug-prompt-entry"]');
+          var entry = document.querySelector('[data-card-id="${cardId}"] [data-slot="prompt-entry"]');
           return entry !== null && entry.getAttribute("data-phase") === "streaming";
         })()`,
         STREAMING_MS,
@@ -319,7 +319,7 @@ async function withState(app: App, cardId: string, what: string, wait: () => Pro
       .evalJS<unknown>(
         `(function(){
           var card = '[data-card-id="${cardId}"]';
-          var entry = document.querySelector(card + ' [data-slot="tug-prompt-entry"]');
+          var entry = document.querySelector(card + ' [data-slot="prompt-entry"]');
           return {
             picker: document.querySelector(card + ' .session-card-picker-form') !== null,
             transcript: document.querySelector(card + ' [data-testid="session-card-transcript"]') !== null,

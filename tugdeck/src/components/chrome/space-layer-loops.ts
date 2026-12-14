@@ -10,7 +10,7 @@
  * that does it now.
  *
  * **Why not a stylesheet rule.** The obvious spelling —
- * `.tug-space-layer:not([data-space-shown]) * { animation-play-state: paused }`
+ * `.space-layer:not([data-space-shown]) * { animation-play-state: paused }`
  * — was tried and measured: a universal descendant rule keyed on the layer's
  * attribute restyles every element of both layers on every switch, and it cost
  * about 100 ms of post-swap work per switch (`space-switch-timing`'s `paintMs`

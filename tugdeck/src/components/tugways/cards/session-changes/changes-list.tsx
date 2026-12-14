@@ -239,7 +239,7 @@ function FilePathLink({
   if (deleted || !projectRoot) {
     return (
       <TugTooltip variant="entity" align="start" content={tip}>
-        <span className="tug-changes-list-file-path">{shown}</span>
+        <span className="changes-list-file-path">{shown}</span>
       </TugTooltip>
     );
   }
@@ -247,8 +247,8 @@ function FilePathLink({
   const link = (
     <span
       ref={stampRef}
-      className="tug-changes-list-file-path tug-changes-list-file-path--link"
-      data-slot="tug-changes-list-file-ref"
+      className="changes-list-file-path changes-list-file-path--link"
+      data-slot="changes-list-file-ref"
       // No `data-tug-focus="refuse"` here: refusing the gesture makes the
       // interpreter preventDefault the paired mousedown, which is also what
       // starts a text selection — the path became unselectable. Whether a
@@ -635,7 +635,7 @@ export function changesetFileData(file: ChangesetFile): FileBlockData {
     // answerable at a glance and followable in a click.
     hint:
       file.shared === true && sharedWith.length > 0 ? (
-        <span className="tug-changes-list-file-hint-from">
+        <span className="changes-list-file-hint-from">
           with{" "}
           {sharedWith.map((owner, index) => (
             <React.Fragment key={owner.id}>
@@ -709,12 +709,12 @@ function orphanedFileData(file: OrphanedFile): FileBlockData {
     shared: false,
     hint:
       file.reason === "elsewhere" ? (
-        <span className="tug-changes-list-file-hint-from" data-reason="elsewhere">
+        <span className="changes-list-file-hint-from" data-reason="elsewhere">
           changed by {citation}
           {project !== null ? ` in ${project}` : null}
         </span>
       ) : (
-        <span className="tug-changes-list-file-hint-from">from {citation}</span>
+        <span className="changes-list-file-hint-from">from {citation}</span>
       ),
   };
 }
@@ -772,7 +772,7 @@ function FileIdentity({
   // server it renders bare, exactly as before.
   const sharedTitle = sharedWithTitle(file);
   const sharedMark = (
-    <TugBadge emphasis="outlined" role="accent" size="xs" className="tug-changes-list-badge-shared">
+    <TugBadge emphasis="outlined" role="accent" size="xs" className="changes-list-badge-shared">
       shared
     </TugBadge>
   );
@@ -783,7 +783,7 @@ function FileIdentity({
       sharedMark
     );
   return (
-    <span className="tug-changes-list-file-identity">
+    <span className="changes-list-file-identity">
       <FilePathLink
         path={file.path}
         shownPath={shownPath}
@@ -793,7 +793,7 @@ function FileIdentity({
         highlightQuery={highlightQuery}
       />
       {hasMeta ? (
-        <TugMetaRun className="tug-changes-list-file-meta">
+        <TugMetaRun className="changes-list-file-meta">
           {election !== null ? (
             election.kind === "partial" ? (
               <TugTooltip
@@ -826,11 +826,11 @@ function FileIdentity({
           ) : null}
           {file.shared ? sharedBadge : null}
           {provenance !== null ? (
-            <span className="tug-changes-list-file-provenance">{provenance}</span>
+            <span className="changes-list-file-provenance">{provenance}</span>
           ) : null}
           {file.hint !== undefined ? (
             <span
-              className="tug-changes-list-file-hint"
+              className="changes-list-file-hint"
               data-testid="tug-changes-list-file-hint"
             >
               {file.hint}
@@ -917,7 +917,7 @@ export function ChangesFileRow({
   const { onMouseDown: trackPress, draggedSincePress } = usePressTracker();
   return (
     <div
-      className="tug-changes-list-file-block"
+      className="changes-list-file-block"
       data-testid="tug-changes-list-file-block"
       data-path={file.path}
       data-expanded={expanded ? "true" : undefined}
@@ -925,7 +925,7 @@ export function ChangesFileRow({
       data-stale-election={election?.kind === "stale" ? "true" : undefined}
     >
       <div
-        className="tug-changes-list-row-hit"
+        className="changes-list-row-hit"
         onMouseDown={trackPress}
         onClick={(event) => {
           // A secondary press is the menu's gesture, never the fold's. A
@@ -951,7 +951,7 @@ export function ChangesFileRow({
           leading={<TugStatusMark state={file.git_status} />}
           trailing={
             <span
-              className="tug-changes-list-row-trailing"
+              className="changes-list-row-trailing"
               onClick={(event) => event.stopPropagation()}
             >
               {counts !== null ? (
@@ -972,7 +972,7 @@ export function ChangesFileRow({
                 size="2xs"
                 subtype="icon"
                 stabilizeScroll={false}
-                data-slot="tug-changes-list-fold"
+                data-slot="changes-list-fold"
               />
               {onClaim !== undefined ? (
                 <TugTooltip
@@ -985,7 +985,7 @@ export function ChangesFileRow({
                   }
                 >
                   <TugPushButton
-                    className="tug-changes-list-claim"
+                    className="changes-list-claim"
                     subtype="icon"
                     icon={<CornerDownLeft size={12} />}
                     size="2xs"
@@ -1014,7 +1014,7 @@ export function ChangesFileRow({
                   }
                 >
                   <TugPushButton
-                    className="tug-changes-list-disclaim"
+                    className="changes-list-disclaim"
                     subtype="icon"
                     icon={<CornerUpRight size={12} />}
                     size="2xs"
@@ -1043,7 +1043,7 @@ export function ChangesFileRow({
         </TugListRow>
       </div>
       {expanded ? (
-        <div className="tug-changes-list-file-diff" data-slot="tug-changes-list-file-diff">
+        <div className="changes-list-file-diff" data-slot="changes-list-file-diff">
           {body}
         </div>
       ) : null}
@@ -1128,7 +1128,7 @@ function EntryFiles({
 
   return (
     <div
-      className="tug-changes-list-file-list"
+      className="changes-list-file-list"
       data-entry-kind={entry.kind}
       data-entry-owner={entry.kind === "session" ? entry.entry.owner_id : undefined}
     >
@@ -1313,8 +1313,8 @@ export function ChangesList({
    <ResponderScope>
     <div
       ref={responderRef as (node: HTMLDivElement | null) => void}
-      className={className !== undefined ? `tug-changes-list ${className}` : "tug-changes-list"}
-      data-slot="tug-changes-list"
+      className={className !== undefined ? `changes-list ${className}` : "changes-list"}
+      data-slot="changes-list"
       onContextMenu={handleContextMenu}
       onMouseDown={(event) => onMouseDown(event.nativeEvent)}
     >
@@ -1352,7 +1352,7 @@ export function ChangesList({
               content={claimPending ? "Claiming…" : "Claim all files in this session"}
             >
               <TugPushButton
-                className="tug-changes-list-claim-all"
+                className="changes-list-claim-all"
                 subtype="icon-text"
                 icon={<CornerDownLeft size={12} />}
                 size="2xs"
@@ -1381,7 +1381,7 @@ export function ChangesList({
               }
             >
               <TugPushButton
-                className="tug-changes-list-disclaim-all"
+                className="changes-list-disclaim-all"
                 subtype="icon-text"
                 icon={<CornerUpRight size={12} />}
                 size="2xs"
@@ -1404,7 +1404,7 @@ export function ChangesList({
             {label !== undefined ? (
               <TugSectionLabel
                 label={label}
-                data-slot={`tug-changes-list-${entry.kind}-label`}
+                data-slot={`changes-list-${entry.kind}-label`}
               />
             ) : null}
             <EntryFiles
@@ -1422,8 +1422,8 @@ export function ChangesList({
             />
             {claimAllButton !== null || disclaimAllButton !== null ? (
               <div
-                className="tug-changes-list-section-actions"
-                data-slot={`tug-changes-list-${entry.kind}-actions`}
+                className="changes-list-section-actions"
+                data-slot={`changes-list-${entry.kind}-actions`}
               >
                 {claimAllButton}
                 {disclaimAllButton}
@@ -1614,7 +1614,7 @@ export function CommitChangesList({
   highlightQuery?: string;
 }): React.ReactElement {
   return (
-    <div className="tug-changes-list-file-list" data-slot="tug-commit-changes-list">
+    <div className="changes-list-file-list" data-slot="commit-changes-list">
       {files.map((file) => (
         <CommitFileRow
           key={file.path}

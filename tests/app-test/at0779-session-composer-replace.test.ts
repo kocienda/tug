@@ -51,7 +51,7 @@ const TEST_TIMEOUT_MS = 120_000;
 const SID = "c7c0d1ea-0000-4000-8000-000000000779";
 
 const CARD = '[data-card-id="A"]';
-const ENTRY = `${CARD} [data-slot="tug-prompt-entry"]`;
+const ENTRY = `${CARD} [data-slot="prompt-entry"]`;
 const EDITOR = `${ENTRY} [data-slot="tug-text-editor"] .cm-content`;
 const BAR = `${CARD} [data-slot="session-composer-find-bar"]`;
 const QUERY = `${BAR} [data-testid="session-composer-find-input"] .cm-content`;

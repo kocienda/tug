@@ -82,7 +82,7 @@ export interface ArcLifecycleBlockProps extends ArcLifecycleLineProps {
    * passed, line two is a flex row of the lifecycle line and this slot, the
    * slot at the trailing edge; when it is absent the line is the block's
    * direct child, as it always was.
-   * @selector [data-slot="tug-arc-lifecycle-line-row"] > [data-slot="tug-arc-lifecycle-line-trailing"]
+   * @selector [data-slot="arc-lifecycle-line-row"] > [data-slot="arc-lifecycle-line-trailing"]
    */
   lineTrailing?: React.ReactNode;
   /**
@@ -111,7 +111,7 @@ export function ArcWorkerAtom({ sessionId }: { sessionId: string }): React.React
       tier="chip"
       arc={false}
       tooltip={false}
-      data-slot="tug-arc-lifecycle-worker"
+      data-slot="arc-lifecycle-worker"
     />
   );
 }
@@ -137,25 +137,25 @@ export function ArcLifecycleBlock({
   );
   return (
     <span
-      className="tug-arc-lifecycle-block"
-      data-slot="tug-arc-lifecycle-block"
+      className="arc-lifecycle-block"
+      data-slot="arc-lifecycle-block"
       data-arc={name}
       data-layout={layout}
     >
-      <span className="tug-arc-lifecycle-eyebrow" data-slot="tug-arc-lifecycle-eyebrow">
-        <TugArcAtom name={name} data-slot="tug-arc-lifecycle-name" />
+      <span className="arc-lifecycle-eyebrow" data-slot="arc-lifecycle-eyebrow">
+        <TugArcAtom name={name} data-slot="arc-lifecycle-name" />
         {layout === "stack" ? (
-          <span className="tug-arc-lifecycle-rule" aria-hidden="true" />
+          <span className="arc-lifecycle-rule" aria-hidden="true" />
         ) : null}
         {worker ? <ArcWorkerAtom sessionId={worker} /> : null}
         {trailing}
       </span>
       {lineTrailing !== undefined && lineTrailing !== null ? (
-        <span className="tug-arc-lifecycle-line-row" data-slot="tug-arc-lifecycle-line-row">
+        <span className="arc-lifecycle-line-row" data-slot="arc-lifecycle-line-row">
           {line}
           <span
-            className="tug-arc-lifecycle-line-trailing"
-            data-slot="tug-arc-lifecycle-line-trailing"
+            className="arc-lifecycle-line-trailing"
+            data-slot="arc-lifecycle-line-trailing"
           >
             {lineTrailing}
           </span>

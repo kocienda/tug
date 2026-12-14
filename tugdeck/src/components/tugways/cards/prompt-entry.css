@@ -26,8 +26,8 @@
  * @tug-pairings
  * | Element                                             | Surface                                              | Role          | Context                                                            |
  * |-----------------------------------------------------|------------------------------------------------------|---------------|--------------------------------------------------------------------|
- * | --tug7-element-field-border-normal-danger-rest      | --tugx-entry-shell-rest                              | informational | .tug-prompt-entry[data-errored] (outline) — errored ring           |
- * | --tug7-element-global-text-normal-muted-rest        | --tugx-entry-shell-rest                              | content       | .tug-prompt-entry-status-content (color) — status row text         |
+ * | --tug7-element-field-border-normal-danger-rest      | --tugx-entry-shell-rest                              | informational | .prompt-entry[data-errored] (outline) — errored ring           |
+ * | --tug7-element-global-text-normal-muted-rest        | --tugx-entry-shell-rest                              | content       | .prompt-entry-status-content (color) — status row text         |
  */
 
 /* ----------------------------------------------------------------------------
@@ -50,11 +50,11 @@ body {
 /* Whole-entry stand-down (session restore in flight). The root is
    `inert` (interaction blocked natively); this rule carries the visual
    reading. [L06] appearance via a data attribute. */
-.tug-prompt-entry[data-disabled] {
+.prompt-entry[data-disabled] {
   opacity: 0.55;
 }
 
-/* .tug-prompt-entry-attachments — Z4C, the compose-phase attachment-preview
+/* .prompt-entry-attachments — Z4C, the compose-phase attachment-preview
    zone. A flow sibling between the editor's scroll viewport and the toolbar,
    so it stays pinned below the scrolling text and directly above the toolbar
    and grows the entry's height like added text rows. Content-sized
@@ -62,7 +62,7 @@ body {
    padding matches the toolbar so the tiles sit off the entry's side edges;
    vertical separation is owned by the strip's own top margin above and the
    toolbar's top margin below. */
-.tug-prompt-entry-attachments {
+.prompt-entry-attachments {
   display: flex;
   flex: 0 0 auto;
   flex-direction: column;
@@ -97,10 +97,10 @@ body {
    `.cm-focused` state at the zone's remove: the strip never holds the
    caret itself, so editor focus is the block's focus. Rules set only
    background-color — self-documenting per [L16]. */
-.tug-prompt-entry .tug-prompt-entry-attachments {
+.prompt-entry .prompt-entry-attachments {
   background-color: var(--tugx-entry-shell-rest);
 }
-.tug-prompt-entry:focus-within .tug-prompt-entry-attachments {
+.prompt-entry:focus-within .prompt-entry-attachments {
   background-color: var(--tugx-entry-shell-focus);
 }
 
@@ -111,7 +111,7 @@ body {
  * selected one changes), so the group's width is constant and the centred
  * Z4B cluster never shifts on a route switch. This rule only pins the
  * leading slot against the shell's flanking spacers. */
-.tug-prompt-entry-route-group {
+.prompt-entry-route-group {
   flex: 0 0 auto;
 }
 
@@ -128,11 +128,11 @@ body {
  * took space would move it every time an arc went ready. Positioned against
  * the segment's own box, which `tug-segmented-control.css` already makes a
  * containing block. */
-.tug-prompt-entry-route-group[data-join-offer] button[data-segment-value="changes"] {
+.prompt-entry-route-group[data-join-offer] button[data-segment-value="changes"] {
   position: relative;
 }
 
-.tug-prompt-entry-route-group[data-join-offer] button[data-segment-value="changes"]::after {
+.prompt-entry-route-group[data-join-offer] button[data-segment-value="changes"]::after {
   content: "";
   position: absolute;
   top: var(--tug-space-2xs);
@@ -162,8 +162,8 @@ body {
  * `data-mode="submit"` so it never touches `stop` (a turn is running
  * — the button stays live) or the natively-disabled modes. A route
  * atom on its own counts as empty — see `isEffectivelyEmpty`. */
-.tug-prompt-entry[data-empty="true"]
-  .tug-prompt-entry-submit-button[data-mode="submit"] {
+.prompt-entry[data-empty="true"]
+  .prompt-entry-submit-button[data-mode="submit"] {
   opacity: var(--tugx-control-disabled-opacity, 0.45);
   pointer-events: none;
   cursor: not-allowed;
@@ -175,7 +175,7 @@ body {
    same glyph: the whole difference is a ring in the button's own danger
    colour, so it reads as a stronger version of the control already there
    rather than a new one. Appearance through CSS off `data-mode` ([L06]). */
-.tug-prompt-entry-submit-button[data-mode="force-stop"] {
+.prompt-entry-submit-button[data-mode="force-stop"] {
   box-shadow: 0 0 0 2px
     var(--tug7-surface-control-primary-filled-danger-rest, currentColor);
 }
@@ -198,7 +198,7 @@ body {
    composition. It must not respond to a second press while the scribe streams —
    the wave caret is the progress tell and the X to its left is the cancel — so
    neutralize pointer input without dimming (dimming would read as disabled). */
-.tug-prompt-entry-commit-auto[data-drafting] {
+.prompt-entry-commit-auto[data-drafting] {
   pointer-events: none;
 }
 
@@ -225,7 +225,7 @@ body {
    shell published from the rule that painted the field
    (`--tugx-entry-shell-editor-surface`, tug-entry-shell.css), which follows the
    field state for state. Nothing here picks a color. */
-.tug-prompt-entry[data-landing] .cm-line.cm-landing-subject {
+.prompt-entry[data-landing] .cm-line.cm-landing-subject {
   font-weight: var(--tug-font-weight-medium);
   color: var(--tug7-element-global-text-normal-default-rest);
   background-color: var(--tugx-entry-shell-editor-surface);
@@ -236,7 +236,7 @@ body {
 
 /* The rule is separation, so it is worn only by a subject with something
    under it — `landingMessageStructure` withholds the class otherwise. */
-.tug-prompt-entry[data-landing] {
+.prompt-entry[data-landing] {
   /* The gap the hairline sits in, and the hairline. Named here rather than
      written twice into the rule below, because a THIRD reader needs them: the
      card's landing cap is a count of LINES, and a subject wearing a rule is
@@ -249,7 +249,7 @@ body {
   );
 }
 
-.tug-prompt-entry[data-landing] .cm-line.cm-landing-subject-over-body {
+.prompt-entry[data-landing] .cm-line.cm-landing-subject-over-body {
   padding-block-end: var(--tugx-landing-subject-gap);
   margin-block-end: var(--tugx-landing-subject-gap);
   border-block-end: var(--tugx-landing-subject-rule) solid
@@ -261,14 +261,14 @@ body {
    author looked like they had left. It comes back at full height whenever the
    caret is on it — the decoration is withheld then, so this rule simply does
    not apply. */
-.tug-prompt-entry[data-landing] .cm-line.cm-landing-gap {
+.prompt-entry[data-landing] .cm-line.cm-landing-gap {
   height: 0;
   min-height: 0;
   padding-block: 0;
   overflow: hidden;
 }
 
-.tug-prompt-entry[data-landing] .cm-line.cm-landing-summary {
+.prompt-entry[data-landing] .cm-line.cm-landing-summary {
   color: var(--tug7-element-global-text-normal-default-rest);
 }
 
@@ -285,8 +285,8 @@ body {
    the land button is the worst place in the app to have one — the whole
    landing is in front of it. Pressed, it runs the land route, which refuses
    with a sentence. The dimming says "this will not go"; the press says why. */
-.tug-prompt-entry[data-commit-empty="true"] .tug-prompt-entry-commit-button,
-.tug-prompt-entry-commit-button[data-land-blocked] {
+.prompt-entry[data-commit-empty="true"] .prompt-entry-commit-button,
+.prompt-entry-commit-button[data-land-blocked] {
   opacity: var(--tugx-control-disabled-opacity, 0.45);
   cursor: not-allowed;
 }
@@ -312,7 +312,7 @@ body {
  * Nothing here restyles the button. */
 
 /* ----------------------------------------------------------------------------
-   .tug-prompt-entry-queue-button — the `+` mid-turn queue control
+   .prompt-entry-queue-button — the `+` mid-turn queue control
    ----------------------------------------------------------------------------
    Mounted alongside the primary Stop button whenever a turn is in
    flight (Z5 mode `stop`). Progressive disclosure: it is visible only
@@ -324,12 +324,12 @@ body {
    only the disclosure gate.
    ----------------------------------------------------------------------------- */
 
-.tug-prompt-entry[data-empty="true"] .tug-prompt-entry-queue-button {
+.prompt-entry[data-empty="true"] .prompt-entry-queue-button {
   display: none;
 }
 
 /* ----------------------------------------------------------------------------
-   .tug-prompt-entry[data-errored] — errored ring
+   .prompt-entry[data-errored] — errored ring
    ----------------------------------------------------------------------------
    Drawn as an outline (not a border) so it does not shift layout. The outline
    sits just outside the container's edge; `outline-offset: -2px` pulls it
@@ -339,31 +339,31 @@ body {
    ----------------------------------------------------------------------------- */
 
 /* @tug-renders-on: --tugx-entry-shell-rest */
-.tug-prompt-entry[data-errored] {
+.prompt-entry[data-errored] {
   outline: 2px solid var(--tugx-prompt-entry-errored);
   outline-offset: -2px;
 }
 
 /* ----------------------------------------------------------------------------
-   .tug-prompt-entry[data-phase="awaiting_approval"] — dim the input area
+   .prompt-entry[data-phase="awaiting_approval"] — dim the input area
    ----------------------------------------------------------------------------
    Per the §Phase → visual binding table: while the user is answering an
    approval or question prompt (rendered upstream in the card body), the
    entry's input area dims and pointer events are blocked so the user
    can't start a second prompt in parallel. The toolbar remains visible
    and interactive — its buttons are gated separately by `snap.canSubmit`
-   on the submit button. The rule below dims `.tug-prompt-entry-input-area`
+   on the submit button. The rule below dims `.prompt-entry-input-area`
    (the editor's wrapper, authored as the first child of the entry's root
    per Spec S03); no new tokens per [D11].
    ----------------------------------------------------------------------------- */
 
-.tug-prompt-entry[data-phase="awaiting_approval"] .tug-prompt-entry-input-area {
+.prompt-entry[data-phase="awaiting_approval"] .prompt-entry-input-area {
   opacity: 0.6;
   pointer-events: none;
 }
 
 /* ----------------------------------------------------------------------------
-   .tug-prompt-entry-status — the row above the input
+   .prompt-entry-status — the row above the input
    ----------------------------------------------------------------------------
    A leading group — caller-supplied status content plus an optional caution
    slot, both content-sized and in normal inline flow. When the host card
@@ -371,7 +371,7 @@ body {
    rendered at all. Compact vertical padding when the row does render.
    ----------------------------------------------------------------------------- */
 
-.tug-prompt-entry-status {
+.prompt-entry-status {
   display: flex;
   flex: 0 0 auto;
   flex-direction: row;
@@ -388,7 +388,7 @@ body {
    (not `1 1`) so it does not grow into the row's free space: that is
    the spacer's job. Shrink stays enabled so a long status string still
    ellipsizes when the row is cramped. */
-.tug-prompt-entry-status-content {
+.prompt-entry-status-content {
   flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
@@ -407,11 +407,11 @@ body {
    composed chip carries its own. It shares `status-content`'s
    `font-size` so a badge sits in an identical line box in either slot,
    keeping the two Z3 badges on a common baseline. */
-.tug-prompt-entry-status-caution {
+.prompt-entry-status-caution {
   flex: 0 0 auto;
   font-size: var(--tug-font-size-xs);
 }
 
-.tug-prompt-entry-status-caution:empty {
+.prompt-entry-status-caution:empty {
   display: none;
 }

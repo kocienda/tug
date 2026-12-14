@@ -48,8 +48,8 @@ const REPO_PNG_FIXTURE = path.join(
 const EDITOR_CONTENT_SELECTOR =
   '[data-card-id="A"] [data-slot="tug-text-card-editor"] .cm-content';
 const STRIP_SELECTOR = '[data-testid="text-card-asset-strip"]';
-const TILE_SELECTOR = `${STRIP_SELECTOR} [data-slot="tug-attachment-preview__tile"]`;
-const DELETE_SELECTOR = `${STRIP_SELECTOR} [data-slot="tug-attachment-preview__delete"]`;
+const TILE_SELECTOR = `${STRIP_SELECTOR} [data-slot="attachment-preview__tile"]`;
+const DELETE_SELECTOR = `${STRIP_SELECTOR} [data-slot="attachment-preview__delete"]`;
 
 function deckShape() {
   return {

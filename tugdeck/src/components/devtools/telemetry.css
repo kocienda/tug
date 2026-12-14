@@ -10,7 +10,7 @@
  * TugSeparator own the visual vocabulary. [L06]/[L20].
  */
 
-.tug-devpanel-inspector {
+.devpanel-inspector {
   --tugx-devpanel-fg: var(--tug7-element-global-text-normal-default-rest);
   --tugx-devpanel-row-gap: var(--tug-space-sm);
   --tugx-devpanel-section-gap: var(--tug-space-lg);
@@ -20,47 +20,47 @@
   gap: var(--tugx-devpanel-section-gap);
 }
 
-.tug-devpanel-inspector-toolbar {
+.devpanel-inspector-toolbar {
   display: flex;
   justify-content: flex-end;
 }
 
-.tug-devpanel-section {
+.devpanel-section {
   display: flex;
   flex-direction: column;
   gap: var(--tug-space-xs);
 }
 
-.tug-devpanel-section-title {
+.devpanel-section-title {
   margin-bottom: var(--tug-space-2xs);
 }
 
-.tug-devpanel-section-body {
+.devpanel-section-body {
   display: flex;
   flex-direction: column;
   gap: var(--tugx-devpanel-row-gap);
 }
 
-.tug-devpanel-field-row {
+.devpanel-field-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
   gap: var(--tug-space-sm);
   align-items: baseline;
 }
 
-.tug-devpanel-field-row[data-multiline="true"] {
+.devpanel-field-row[data-multiline="true"] {
   grid-template-columns: 1fr;
 }
 
-.tug-devpanel-field-label,
-.tug-devpanel-field-value {
+.devpanel-field-label,
+.devpanel-field-value {
   display: flex;
   flex-direction: column;
   gap: 1px;
   min-width: 0;
 }
 
-.tug-devpanel-field-value-pre {
+.devpanel-field-value-pre {
   margin: 0;
   white-space: pre-wrap;
   font-family: var(--tug-font-family-mono);

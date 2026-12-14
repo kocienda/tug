@@ -105,7 +105,7 @@ const CARD = '[data-card-id="A"]';
 const PROMPT_INPUT = `${CARD} [data-slot="tug-text-editor"] .cm-content`;
 const COMMIT_BUTTON = `${CARD} [data-testid="tug-prompt-entry-commit-button"]`;
 const COMMIT_SHEET = `${CARD} .session-view-pane[data-view="changes"] [data-slot="tug-sheet"]`;
-const FILE_ROW = `${CARD} [data-slot="tug-changes-list-file-ref"]`;
+const FILE_ROW = `${CARD} [data-slot="changes-list-file-ref"]`;
 // The band inside the shade, not the seam strip that used to stand below it.
 // The band keeps the `session-landing-notice-*` testids verbatim, so the
 // selector churn here is one attribute rather than three.

@@ -94,20 +94,20 @@ describe.skipIf(!SHOULD_RUN)("AT0407: the Arcs card", () => {
         }>(
           `(() => {
              const row = document.querySelector(${JSON.stringify(ROW)});
-             const atom = row.querySelector('[data-slot="tug-arc-lifecycle-name"]');
+             const atom = row.querySelector('[data-slot="arc-lifecycle-name"]');
              const track = row.querySelector('[data-slot="tug-arc-track"]');
-             const note = row.querySelector('[data-slot="tug-arc-lifecycle-note"]');
+             const note = row.querySelector('[data-slot="arc-lifecycle-note"]');
              return {
                atomText: (atom?.textContent ?? "").trim(),
                // The pill never wears the review tint here — that yellow
                // means WAITING, and an arc is not waiting for anyone.
                reviewTinted: atom?.hasAttribute("data-review") === true,
                reviewGlyphs: row.querySelectorAll('[data-slot="arcs-review"]').length,
-               glyphs: row.querySelectorAll('[data-slot="tug-arc-phase-mark"]').length,
+               glyphs: row.querySelectorAll('[data-slot="arc-phase-mark"]').length,
                eyebrowGlyphs: row.querySelectorAll(
-                 '[data-slot="tug-arc-lifecycle-eyebrow"] [data-slot="tug-arc-phase-mark"]',
+                 '[data-slot="arc-lifecycle-eyebrow"] [data-slot="arc-phase-mark"]',
                ).length,
-               workers: row.querySelectorAll('[data-slot="tug-arc-lifecycle-worker"]').length,
+               workers: row.querySelectorAll('[data-slot="arc-lifecycle-worker"]').length,
                dots: row.querySelectorAll('[data-slot="tug-progress-indicator"]').length,
                bound: row.getAttribute("data-bound"),
                phase: track?.getAttribute("data-phase") ?? null,

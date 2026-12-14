@@ -80,7 +80,7 @@ const WALK_FRAMES = 20;
 const TEST_TIMEOUT_MS = 600_000;
 const VERB_TIMEOUT_MS = 240_000;
 
-const PARKED_CONTENT = ".tug-space-layer:not([data-space-shown]) .tug-pane-content";
+const PARKED_CONTENT = ".space-layer:not([data-space-shown]) .tug-pane-content";
 
 /**
  * Two workspaces. The parked one is `flowDeck(2)` with an Overview rail on
@@ -258,7 +258,7 @@ for (const arm of ARMS) describe.skipIf(!SHOULD_RUN || arm.skip)(
           await activate(app, SHOWN_SPACE);
           await app.dispatchControlAction("toggle-sidebars");
           await app.waitForCondition<boolean>(
-            `document.querySelector('.tug-space-layer[data-space-shown] .tug-pane[data-rail-parked]') !== null`,
+            `document.querySelector('.space-layer[data-space-shown] .tug-pane[data-rail-parked]') !== null`,
             { timeoutMs: 20_000 },
           );
           await wait(AFTER_LAND_MS * 2);

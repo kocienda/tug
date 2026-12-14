@@ -39,7 +39,7 @@ export interface CycleStartButtonProps {
 
 export function CycleStartButton({ entry, onStart }: CycleStartButtonProps): React.ReactElement {
   return (
-    <span className="tug-cycle-arc-start" data-slot="cycle-arc-start">
+    <span className="cycle-arc-start" data-slot="cycle-arc-start">
       <TugPushButton
         size="xs"
         subtype="icon-text"
@@ -62,9 +62,9 @@ export function CycleBriefButtons({ entry, read }: CycleBriefButtonsProps): Reac
   const followed = React.useContext(FollowedCardContext);
   const command = cycleBriefCommand(read, entry);
   return (
-    <span className="tug-cycle-arc-brief-verbs" data-slot="cycle-arc-brief-verbs">
+    <span className="cycle-arc-brief-verbs" data-slot="cycle-arc-brief-verbs">
       {followed !== null ? (
-        <span className="tug-cycle-arc-brief-here" data-slot="cycle-arc-brief-here">
+        <span className="cycle-arc-brief-here" data-slot="cycle-arc-brief-here">
           <TugPushButton
             size="xs"
             subtype="icon-text"
@@ -76,7 +76,7 @@ export function CycleBriefButtons({ entry, read }: CycleBriefButtonsProps): Reac
           </TugPushButton>
         </span>
       ) : null}
-      <span className="tug-cycle-arc-brief-new" data-slot="cycle-arc-brief-new">
+      <span className="cycle-arc-brief-new" data-slot="cycle-arc-brief-new">
         <TugPushButton
           size="2xs"
           subtype="text"

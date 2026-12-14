@@ -73,7 +73,7 @@ describe.skipIf(!SHOULD_RUN)("AT0469: acting on an arc from a surface that shows
         // The held row waits for the binding to reach the aggregate — the atom
         // is the positive signal, and it is also what makes the row a door.
         await kindBody(app, "dashes").waitForCondition<boolean>(
-          `document.querySelector('${arcRow(HELD)} [data-slot="tug-arc-lifecycle-worker"]') !== null`,
+          `document.querySelector('${arcRow(HELD)} [data-slot="arc-lifecycle-worker"]') !== null`,
           { timeoutMs: 30000 },
         );
         await kindBody(app, "dashes").waitForCondition<boolean>(

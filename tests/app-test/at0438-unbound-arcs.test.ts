@@ -79,12 +79,12 @@ const ARC_NAME = "at0438-unbound";
 
 const SECTION = '.arcs-section';
 const ROW = `${SECTION} [data-slot="arcs-row"][data-arc="${ARC_NAME}"]`;
-const ROW_ATOM = `${ROW} [data-slot="tug-arc-lifecycle-name"]`;
+const ROW_ATOM = `${ROW} [data-slot="arc-lifecycle-name"]`;
 /* The eyebrow's own children — the identities, the steps fold, and nothing
    else. An arc row carries no verb opener: its verbs answer the row's
    right-click, and the one button in the eyebrow is [D176]'s fold cue. */
-const EYEBROW_VERBS = `${ROW} [data-slot="tug-arc-lifecycle-eyebrow"] button:not([data-slot="arcs-steps-fold"])`;
-const WORKER = `${ROW} [data-slot="tug-arc-lifecycle-worker"]`;
+const EYEBROW_VERBS = `${ROW} [data-slot="arc-lifecycle-eyebrow"] button:not([data-slot="arcs-steps-fold"])`;
+const WORKER = `${ROW} [data-slot="arc-lifecycle-worker"]`;
 /** The row's verbs, under the block, as their kinds in order. */
 const VERB_KINDS = `Array.from(document.querySelectorAll(${JSON.stringify(
   `${ROW} [data-slot="arc-verb"]`,
@@ -282,7 +282,7 @@ describe.skipIf(!SHOULD_RUN)("AT0438: the always-on Arcs card", () => {
                // cue and is not the trailing edge to weigh.
                trailingInset: (() => {
                  const eyebrow = row.querySelector(
-                   '[data-slot="tug-arc-lifecycle-eyebrow"]',
+                   '[data-slot="arc-lifecycle-eyebrow"]',
                  );
                  const last = eyebrow.lastElementChild;
                  return (

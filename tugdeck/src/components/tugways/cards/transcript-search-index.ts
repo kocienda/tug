@@ -415,7 +415,7 @@ function messageSegments(
           : [{ kind: "dom", text: label }];
       }
       if (message.source === "scheduled" || message.source === "notice") {
-        // The wake-trigger chip and the tug-notice row both render through
+        // The wake-trigger chip and the notice row both render through
         // `TugMarkdownBlock` in static mode; the cache identity here is
         // index-owned (the static renderer parses via `renderIncremental`,
         // not the cache).

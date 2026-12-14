@@ -2,6 +2,6 @@
    that draws its own surface, text and action row. This file only sets it in
    from the shade's edges. Appearance only ([L06]). */
 
-.tug-repo-notice {
+.repo-notice {
   margin: 8px 10px;
 }

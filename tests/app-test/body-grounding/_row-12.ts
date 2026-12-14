@@ -49,13 +49,13 @@ const A = "row12-a";
 const SETTLE_MS = 8_000;
 const TURN_MS = 120_000;
 const STATUS_BAR = '[data-slot="session-card-status-bar"]';
-const STATUS_CELLS = '[data-slot="session-card-status-bar"] [data-slot="tug-status-cell"]';
+const STATUS_CELLS = '[data-slot="session-card-status-bar"] [data-slot="status-cell"]';
 const PHASE_CELL = '[data-slot="session-telemetry-phase"]';
 const PER_TURN_DURATION = '[data-slot="session-telemetry-per-turn-duration"]';
-const Z2_TIME_CELL = '[data-slot="session-card-status-bar"] [data-slot="tug-status-cell"][data-priority="time"]';
+const Z2_TIME_CELL = '[data-slot="session-card-status-bar"] [data-slot="status-cell"][data-priority="time"]';
 const Z2_SURFACE = '[data-slot="session-reading-shade"][data-raised="true"]';
 const TRANSCRIPT_ENTRY = '[data-slot="tug-transcript-entry"]';
-const ATTACHMENT_TILE = '[data-slot="tug-attachment-preview__tile"]';
+const ATTACHMENT_TILE = '[data-slot="attachment-preview__tile"]';
 const SLASH_POPUP = '[data-slot="tug-completion-menu"]';
 const PASTED_TEXT = "row12 pasted text";
 /** A 2×2 PNG, enough for the composer's image paste path. */
@@ -196,7 +196,7 @@ export async function sessionComposer(part: "send" | "panel", launch: { foregrou
       await app.nativeType("row12 prompt");
       expect(await settleFor(() => a.evalJS<string | null>(composerText), (t) => t?.includes("row12 prompt") === true, SETTLE_MS), "typing lands in the body's composer").toContain("row12 prompt");
       // Return writes a line in the composer; ⇧Return is the send.
-      await pollFor(() => a.evalJS<string | null>(`document.querySelector('[data-slot="tug-prompt-entry"]')?.getAttribute("data-can-submit") ?? null`), (v) => v === "true", SETTLE_MS);
+      await pollFor(() => a.evalJS<string | null>(`document.querySelector('[data-slot="prompt-entry"]')?.getAttribute("data-can-submit") ?? null`), (v) => v === "true", SETTLE_MS);
       await app.nativeKey("Return", ["shift"]);
       const left = await settleFor(() => a.evalJS<string | null>(promptPhase), (p) => p !== "idle", SETTLE_MS);
       note(`after ⇧Return: phase ${JSON.stringify(left)}, Z2 phase cell ${JSON.stringify(await a.evalJS<string | null>(`document.querySelector(${JSON.stringify(PHASE_CELL)})?.textContent ?? null`))}, composer ${JSON.stringify(await a.evalJS<string | null>(composerText))}`);

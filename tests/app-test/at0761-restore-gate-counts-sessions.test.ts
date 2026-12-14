@@ -72,7 +72,7 @@ const LONE = "S";
 const RESTORED = ["R1", "R2", "R3"] as const;
 const SIDS: Record<string, string> = Object.fromEntries([LONE, ...RESTORED].map((c) => [c, randomUUID()]));
 
-const GATE = '[data-slot="tug-restore-gate"]';
+const GATE = '[data-slot="restore-gate"]';
 const SHOT = "/tmp/at0761-gate.png";
 
 let projectDir = "";

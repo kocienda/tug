@@ -55,7 +55,7 @@ const HOME = "count-home";
  */
 const HEADER = `[data-testid="cards-space-header"]`;
 const NEW_BUTTON = `[data-testid="cards-new-space"]`;
-const NAME_FIELD = '[data-slot="tug-workspace-name-field"]';
+const NAME_FIELD = '[data-slot="workspace-name-field"]';
 const CONFIRM = '[data-slot="tug-confirm-popover"]';
 const CONFIRM_MESSAGE = '[data-slot="tug-confirm-message"]';
 const CONFIRM_CANCEL = '[data-slot="tug-confirm-cancel"]';

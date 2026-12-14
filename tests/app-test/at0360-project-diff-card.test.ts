@@ -51,7 +51,7 @@ const TEST_TIMEOUT_MS = 120_000;
 const SID = "at0360-session";
 const CARD = '[data-card-id="A"]';
 const PROMPT_INPUT = `${CARD} [data-slot="tug-text-editor"] .cm-content`;
-const SUBMIT_BTN = `${CARD} .tug-prompt-entry-submit-button`;
+const SUBMIT_BTN = `${CARD} .prompt-entry-submit-button`;
 const DIFF_CARD = '[data-slot="diff-card"]';
 const DIFF_FILE = `${DIFF_CARD} [data-testid="diff-file"]`;
 
@@ -93,7 +93,7 @@ async function runDiff(app: Awaited<ReturnType<typeof launchTugApp>>): Promise<v
   // The second run's reuse is a claim about a `/diff` that was submitted,
   // not one that never left the composer.
   await app.body("A").waitForCondition<boolean>(
-    `document.querySelector(${JSON.stringify(`${CARD} [data-slot="tug-prompt-entry"]`)})?.getAttribute("data-empty") === "true"`,
+    `document.querySelector(${JSON.stringify(`${CARD} [data-slot="prompt-entry"]`)})?.getAttribute("data-empty") === "true"`,
     { timeoutMs: 5000 },
   );
 }
@@ -157,9 +157,9 @@ describe.skipIf(!SHOULD_RUN)("AT0360: /diff opens the Project Diff card", () => 
         const doc = await kindBody(app, "diff").evalJS<{ label: string | null; hasScratch: boolean }>(
           `(() => {
              const card = document.querySelector(${JSON.stringify(DIFF_CARD)});
-             const label = card.querySelector(".tug-diff-document-header-label");
+             const label = card.querySelector(".diff-document-header-label");
              const paths = Array.from(
-               card.querySelectorAll(".tug-diff-document-file-path"),
+               card.querySelectorAll(".diff-document-file-path"),
                (el) => el.textContent ?? "",
              );
              return {

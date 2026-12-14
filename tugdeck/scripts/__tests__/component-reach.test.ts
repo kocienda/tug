@@ -3,11 +3,15 @@ import { describe, expect, test } from "bun:test";
 import {
   allClasses,
   compoundsOf,
+  featurePrefixNames,
   isLibraryStylesheet,
   libraryClasses,
+  namesInUse,
   parseCss,
   PLACEMENT_PROPERTIES,
+  prefixRenames,
   reachSites,
+  renderPrefix,
   renderReach,
   splitTop,
   targetOf,
@@ -162,20 +166,115 @@ describe("reachSites over real selectors", () => {
     expect(kindOf("session-identity.css")).toBe("own");
   });
 
-  test("a tug- class no library stylesheet defines is not reach", () => {
-    expect(kindOf("arc-lifecycle-block.css")).toBe("prefix");
+  test("a tug- class no library stylesheet defines is not reach; U04 counts it", () => {
+    expect(kindOf("arc-lifecycle-block.css")).toBe("own");
   });
 
   test("the report states its totals and the property list", () => {
-    const report = renderReach(sites, FEATURES.length);
+    const report = renderReach(sites, FEATURES.length, 4);
     expect(report.split("\n").slice(0, 5)).toEqual([
       "reach: 7 feature selectors name a tug- class, in 7 feature stylesheets; 5 stylesheets reach the library",
-      "  not reach (a tug- class no library stylesheet defines): 1",
-      "  not reach (the feature's own class): 1",
+      "  not reach (the feature's own element): 2",
       "  placement: 3",
       "  true reach: 2",
+      "  feature prefix (U04): 4",
     ]);
     expect(report).toContain(`placement properties: ${PLACEMENT_PROPERTIES.join(", ")}`);
     expect(report).toContain("  tug-badge (1): session-cycle-shade.css");
+  });
+});
+
+describe("featurePrefixNames over real shapes", () => {
+  const CHROME = "tugdeck/src/components/chrome";
+  const sheets = [
+    { path: `${TW}/tug-pane.css`, source: ".tug-pane-accessory { display: flex; }" },
+    { path: `${TW}/cycle-surface/cycle-map.css`, source: ".tug-cycle-map__block { margin: 0; }\n.tug-seal.tug-cycle-map-seal-face { color: red; }" },
+    { path: `${CHROME}/pane-tab-bar.css`, source: ".tug-pane-accessory[data-drop-target=\"true\"] { outline: 0; }" },
+    { path: `${CHROME}/margin-cap.css`, source: ".tug-margin-cap--left { left: 0; }" },
+  ];
+  const sources = new Map([
+    // A library module writes a class: it is the library's, wherever it is styled.
+    [`${TW}/tug-seal.tsx`, 'export const S = () => <div className="tug-seal" />;'],
+    [`${TW}/cards/attachment-preview.tsx`, '<div className="tug-attachment-strip" data-slot="tug-attachment-preview__tile" data-testid="tug-attachment-tile" />'],
+    [`${CHROME}/deck-canvas.tsx`, "<div className={`tug-margin-cap tug-margin-cap--${side}`} />;\nimport { x } from \"./tug-pane\";"],
+    [`${CHROME}/pane-chrome.tsx`, '<div className="tug-pane-accessory" />'],
+    // A class built on its file's own stem holds `tug-` without wearing it.
+    [`${CHROME}/configure-tug.tsx`, '<div className="configure-tug-chooser configure-tug-step-check" />'],
+    // A test queries; it is not read.
+    [`${CHROME}/pane-chrome.test.tsx`, 'q(".tug-only-in-a-test")'],
+    // A prop that hands a class or a slot on to a library component writes it.
+    [`${CHROME}/workspace-name-dialog.tsx`, '<TugModalPanel overlayClassName="tug-name-scrim" overlaySlot="tug-name-scrim" />'],
+    [`${CHROME}/report-panel.tsx`, '<Verdict m={m} slot="tug-child-verdict" />'],
+  ]);
+  const names = featurePrefixNames(sheets, sources);
+  const of = (kind: string) => names.filter((n) => n.kind === kind).map((n) => n.name);
+
+  test("a class a feature styles or writes, that the library neither styles nor writes, is a feature's", () => {
+    expect(of("class")).toEqual([
+      "tug-attachment-strip",
+      "tug-cycle-map-seal-face",
+      "tug-cycle-map__block",
+      "tug-margin-cap",
+      "tug-margin-cap--left",
+      "tug-name-scrim",
+    ]);
+  });
+
+  test("a feature-written data-slot value is read, a data-testid is not", () => {
+    expect(of("slot")).toEqual(["tug-attachment-preview__tile", "tug-child-verdict", "tug-name-scrim"]);
+  });
+
+  test("a template head is a stem when it expands to a feature's class", () => {
+    expect(of("stem")).toEqual(["tug-margin-cap--"]);
+  });
+
+  test("`tug-` inside a longer name is not a prefix", () => {
+    expect(names.filter((n) => n.sites.some((s) => s.file.endsWith("configure-tug.tsx")))).toEqual([]);
+  });
+
+  test("each name carries its sites, stylesheets first", () => {
+    expect(names.find((n) => n.name === "tug-cycle-map-seal-face")?.sites).toEqual([
+      { file: `${TW}/cycle-surface/cycle-map.css`, line: 2 },
+    ]);
+  });
+});
+
+describe("prefixRenames", () => {
+  const names = [
+    { name: "tug-cycle-map", kind: "class" as const, sites: [{ file: `${TW}/cycle-surface/cycle-map.css`, line: 1 }] },
+    { name: "tug-info", kind: "class" as const, sites: [{ file: "tugdeck/src/components/chrome/configure-tug.tsx", line: 9 }] },
+    { name: "tug-cycle-map", kind: "slot" as const, sites: [{ file: `${TW}/cycle-surface/cycle-map.tsx`, line: 3 }] },
+  ];
+
+  test("a name drops tug- and keeps the rest, owned by its first site's directory", () => {
+    const [row] = prefixRenames(names, { classes: new Set(), slots: new Set() });
+    expect(row).toEqual({ from: "tug-cycle-map", to: "cycle-map", kind: "class", owner: `${TW}/cycle-surface` });
+  });
+
+  test("a bare name taken in its own namespace takes the owning file's stem in front", () => {
+    const rows = prefixRenames(names, { classes: new Set(["info"]), slots: new Set(["cycle-map"]) });
+    expect(rows.map((r) => [r.to, r.collision])).toEqual([
+      ["cycle-map", undefined],
+      ["configure-tug-info", "info"],
+      ["cycle-map-cycle-map", "cycle-map"],
+    ]);
+  });
+
+  test("a slot of the bare name does not take a class's bare name, nor the reverse", () => {
+    const inUse = namesInUse(
+      [{ path: `${TW}/cards/x.css`, source: ".plain { color: red; }" }],
+      new Map([[`${TW}/cards/x.tsx`, '<div className="tug-cycle-map" data-slot="cycle-map" />']]),
+    );
+    expect(inUse).toEqual({ classes: new Set(["plain", "tug-cycle-map"]), slots: new Set(["cycle-map"]) });
+    expect(prefixRenames(names.slice(0, 1), inUse)[0].collision).toBeUndefined();
+  });
+
+  test("the report counts by kind and lists collisions first", () => {
+    const report = renderPrefix(prefixRenames(names, { classes: new Set(["info"]), slots: new Set() }));
+    expect(report.split("\n").slice(0, 3)).toEqual([
+      "prefix: 3 feature names wear tug- (2 classes, 1 data-slot values, 0 stems)",
+      "collisions: 1",
+      "  tug-info -> configure-tug-info (info is in use)",
+    ]);
   });
 });

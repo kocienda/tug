@@ -1726,7 +1726,7 @@ export function OverviewContent({
         {/* The transcript's REGION, not the scroller: the jump affordance
             floats over the column, so it needs a positioned ancestor that
             does not scroll with what it floats over. The session card's
-            `.tug-control-bar-region` plays the same part for the same
+            `.control-bar-region` plays the same part for the same
             reason. */}
         <div className="overview-transcript-region">
           <div

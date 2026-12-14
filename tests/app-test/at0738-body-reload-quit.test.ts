@@ -116,7 +116,7 @@ describe.skipIf(!SHOULD_RUN)("at0738: a Session card's body", () => {
         await stage("the body's turn streams", () =>
           body.waitForCondition<boolean>(
             `(function () {
-              var entry = document.querySelector('[data-slot="tug-prompt-entry"]');
+              var entry = document.querySelector('[data-slot="prompt-entry"]');
               return entry !== null && entry.getAttribute("data-phase") === "streaming";
             })()`,
             { timeoutMs: BODY_READY_MS },

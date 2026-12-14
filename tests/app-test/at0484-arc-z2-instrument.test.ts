@@ -125,7 +125,7 @@ const LISTLESS_ARC = "at0484-listless";
 const CARD = '[data-card-id="A"]';
 const ROW = `${CARD} [data-slot="session-telemetry-status-row"]`;
 const cell = (priority: string): string =>
-  `${CARD} [data-slot="tug-status-cell"][data-priority="${priority}"]`;
+  `${CARD} [data-slot="status-cell"][data-priority="${priority}"]`;
 const WRAP = `${cell("arc")} .session-telemetry-status-value-wrap`;
 const VALUE = `${cell("arc")} [data-slot="session-telemetry-arc-value"]`;
 /** The same span with no arc running: the dimmed `None`. */
@@ -200,7 +200,7 @@ const widths = (app: App): Promise<RowWidths> =>
        const cells = {};
        for (const p of ${JSON.stringify(PRIORITIES)}) {
          const el = document.querySelector(
-           '${CARD} [data-slot="tug-status-cell"][data-priority=' + JSON.stringify(p) + ']',
+           '${CARD} [data-slot="status-cell"][data-priority=' + JSON.stringify(p) + ']',
          );
          cells[p] = el === null
            ? { width: "", display: "", box: -1 }
@@ -402,7 +402,7 @@ describe.skipIf(!SHOULD_RUN)("AT0484: the Z2 ARC instrument", () => {
         const stacks = await app.body("A").evalJS<
           ReadonlyArray<{ priority: string; rule: number; value: number; cell: number; overflow: number }>
         >(
-          `Array.from(document.querySelectorAll(${JSON.stringify(`${CARD} [data-slot="tug-status-cell"]`)})).map((el) => {
+          `Array.from(document.querySelectorAll(${JSON.stringify(`${CARD} [data-slot="status-cell"]`)})).map((el) => {
              const rule = el.querySelector(".session-telemetry-endcap-rule");
              const value = el.querySelector(".session-telemetry-status-value-wrap");
              const round = (n) => Math.round(n * 100) / 100;

@@ -58,7 +58,7 @@ body {
     transparent 100%;
 }
 
-.tug-rail-shadow {
+.rail-shadow {
   position: absolute;
   top: var(--tug-card-inset-top, 10px);
   bottom: var(--tug-card-inset-bottom, 10px);
@@ -67,12 +67,12 @@ body {
 }
 
 /* A left rail casts off its right edge, a right rail off its left. */
-.tug-rail-shadow--left {
+.rail-shadow--left {
   left: calc(100% - var(--tug-card-inset-right, 10px));
   background: linear-gradient(to right, var(--tugx-rail-shadow-stops));
 }
 
-.tug-rail-shadow--right {
+.rail-shadow--right {
   right: calc(100% - var(--tug-card-inset-left, 10px));
   background: linear-gradient(to left, var(--tugx-rail-shadow-stops));
 }

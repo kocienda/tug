@@ -437,7 +437,7 @@ function measureCanvasPlaces(
     });
   }
   for (const el of canvas.querySelectorAll<HTMLElement>(
-    ".tug-slot-vacancy[data-vacant-slot]",
+    ".slot-vacancy[data-vacant-slot]",
   )) {
     const slot = Number(el.getAttribute("data-vacant-slot"));
     if (!Number.isInteger(slot) || slots.has(slot)) continue;
@@ -454,7 +454,7 @@ function measureCanvasPlaces(
  */
 function isOpenCanvasTarget(canvas: HTMLElement, target: EventTarget | null): boolean {
   if (!(target instanceof Element) || !canvas.contains(target)) return false;
-  return target.closest(".tug-pane, .tug-rail-vacancy") === null;
+  return target.closest(".tug-pane, .rail-vacancy") === null;
 }
 
 /**
@@ -1931,7 +1931,7 @@ function SpaceLayerWrapper({
   return (
     <div
       ref={ref}
-      className="tug-space-layer"
+      className="space-layer"
       data-space-layer={spaceId}
       {...(shown ? { "data-space-shown": "" } : {})}
     >
@@ -3796,7 +3796,7 @@ export function DeckCanvas(_props: DeckCanvasProps) {
       // the indicator draws for a side with no rail ([B10]).
       const railVacancies: Partial<Record<SidebarSide, Rect>> = {};
       for (const el of canvas.querySelectorAll<HTMLElement>(
-        ".tug-rail-vacancy[data-vacant-rail]",
+        ".rail-vacancy[data-vacant-rail]",
       )) {
         const side = el.getAttribute("data-vacant-rail");
         if (!isSidebarSide(side)) continue;
@@ -3873,7 +3873,7 @@ export function DeckCanvas(_props: DeckCanvasProps) {
       const under =
         canvas.getAttribute("data-carrying") === "rail"
           ? []
-          : [...document.querySelectorAll<HTMLElement>(`${SHOWN_PANE_FRAMES}[data-role="sidebar"], .tug-margin-cap`)].map(
+          : [...document.querySelectorAll<HTMLElement>(`${SHOWN_PANE_FRAMES}[data-role="sidebar"], .margin-cap`)].map(
               (el) => {
                 const r = el.getBoundingClientRect();
                 return { x: r.left, y: r.top, width: r.width, height: r.height };
@@ -5224,7 +5224,7 @@ export function DeckCanvas(_props: DeckCanvasProps) {
       {vacantSlots.map((vacancy) => (
         <div
           key={`vacancy:${vacancy.slot}`}
-          className="tug-slot-vacancy"
+          className="slot-vacancy"
           data-vacant-slot={vacancy.slot}
           {...{ [RAIL_TRAVEL_ATTR]: vacancy.railTravel }}
           aria-hidden="true"
@@ -5252,7 +5252,7 @@ export function DeckCanvas(_props: DeckCanvasProps) {
         .map(({ vacancy, parked }) => (
           <div
             key={`rail-vacancy:${vacancy.side}`}
-            className="tug-rail-vacancy"
+            className="rail-vacancy"
             {...(parked
               ? { "data-rail-parked": vacancy.side }
               : { "data-vacant-rail": vacancy.side })}
@@ -5460,7 +5460,7 @@ export function DeckCanvas(_props: DeckCanvasProps) {
         return (
           <div
             key={`margin-cap:${side}`}
-            className={`tug-margin-cap tug-margin-cap--${side}`}
+            className={`margin-cap margin-cap--${side}`}
             data-margin-cap={side}
             aria-hidden="true"
             style={

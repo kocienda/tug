@@ -256,7 +256,7 @@ export const REFUSAL_REACHABILITY = {
   // that would help, so the sentence has to be the whole answer.
   outcome: { slot: null, where: "time" },
   // The message is the composer's document, so the editor is the control.
-  "empty-message": { slot: "tug-prompt-entry", where: "composer" },
+  "empty-message": { slot: "prompt-entry", where: "composer" },
 } satisfies Record<JoinGateReason, ReachabilityRow>;
 
 /**

@@ -64,8 +64,8 @@ const LONG = "at0900-long";
 const SHORT = "at0900-short";
 
 const BODY = '[data-card-id="A"] [data-slot="session-cycle-shade"]';
-const MAP = `${BODY} [data-slot="cycle-surface"] .tug-cycle-map`;
-const TILES = `${MAP} .tug-cycle-map-tile`;
+const MAP = `${BODY} [data-slot="cycle-surface"] .cycle-map`;
+const TILES = `${MAP} .cycle-map-tile`;
 /** A tile by its entry's number: the map names a tile "<n>, <where it stands>". */
 const tile = (n: number): string => `${TILES}[aria-label^="${n}, "]`;
 
@@ -147,7 +147,7 @@ const readTile = (n: number): string => `(() => {
     ticks: ticks.length,
     innerRight: round(box.right - border),
     innerWidth: round(box.width - 2 * border - pad),
-    numberWidth: round(el.querySelector(".tug-cycle-map-tile-number")?.getBoundingClientRect().width ?? 0),
+    numberWidth: round(el.querySelector(".cycle-map-tile-number")?.getBoundingClientRect().width ?? 0),
     trackWidth: round(el.querySelector(".tug-arc-track")?.getBoundingClientRect().width ?? 0),
     implementWidth: round(cell?.getBoundingClientRect().width ?? 0),
     markRight: round(Math.max(-Infinity, ...marks.map((m) => m.getBoundingClientRect().right))),

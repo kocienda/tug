@@ -84,7 +84,7 @@ const AHEAD = `${SHEET} [data-testid="session-changes-ahead"]`;
 const SHADE_PUSH = `${SHEET} [data-testid="session-changes-push"]`;
 const RECEIPT = `${CARD} [data-testid="session-push-receipt"]`;
 /** The composer's own submit — how a local slash command is run ([at0360]). */
-const SUBMIT_BTN = `${CARD} .tug-prompt-entry-submit-button`;
+const SUBMIT_BTN = `${CARD} .prompt-entry-submit-button`;
 
 /** This checkout — the build under test, and never the tree that gets pushed. */
 const CHECKOUT = realpathSync(resolve(import.meta.dir, "..", ".."));

@@ -61,7 +61,7 @@ export function sessionSelectors(cardId = "A"): {
   const findBar = `${card} [data-slot="session-card-find-bar"]`;
   return {
     card,
-    editor: `${card} [data-slot="tug-prompt-entry"] [data-slot="tug-text-editor"] .cm-content`,
+    editor: `${card} [data-slot="prompt-entry"] [data-slot="tug-text-editor"] .cm-content`,
     findBar,
     findInput: `${findBar} [data-testid="session-card-find-input"] .cm-content`,
     chip: `${card} [data-slot="find-count-value"]`,

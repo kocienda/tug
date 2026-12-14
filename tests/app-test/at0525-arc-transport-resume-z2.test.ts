@@ -64,7 +64,7 @@ const SID = randomUUID();
 const CARD = '[data-card-id="A"]';
 
 /** The Z2 ARC cell. */
-const CELL = `${CARD} [data-slot="tug-status-cell"][data-priority="arc"]`;
+const CELL = `${CARD} [data-slot="status-cell"][data-priority="arc"]`;
 /** The shade's pinned foot, where the arc's verbs stand under every page. */
 const PLACARD = ARC_ENTRY_VERBS;
 /** The footer's transport — its verb row's first slot. */

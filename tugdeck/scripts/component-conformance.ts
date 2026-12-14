@@ -174,6 +174,12 @@
  *    its owner offers with an `@knob` line, and any other library token set
  *    from outside is an override of a value the library sets for itself.
  *    U02 and U03 read stylesheets, so they are {@link checkConsumerCss}'s.
+ *  - **U04 feature-prefix.** No feature stylesheet styles, and no feature
+ *    code writes, a class or a `data-slot` value that wears `tug-` and is
+ *    not the library's, as `component-reach.ts`'s `featurePrefixNames`
+ *    sorts them: the prefix says the library drew it. A feature's class
+ *    takes the feature's own stem. One violation per name per file that
+ *    styles or writes it ({@link checkFeaturePrefix}). It takes no allowlist.
  *  - **N01 new-primitive-test.** A primitive outside the baseline
  *    ({@link primitiveOf}, `component-baseline.json`) is named by an
  *    `@covers` line in at least one real-app test under `tests/app-test/`.
@@ -209,7 +215,7 @@
 
 import path from "path";
 
-import type { ReachSite } from "./component-reach";
+import type { PrefixName, ReachSite } from "./component-reach";
 import type { TokenSite } from "./component-tokens";
 
 export type RuleId =
@@ -244,6 +250,7 @@ export type RuleId =
   | "U01"
   | "U02"
   | "U03"
+  | "U04"
   | "N01"
   | "G01";
 
@@ -1412,6 +1419,28 @@ export function checkConsumerCss(reach: ReachSite[], tokens: TokenSite[]): Viola
   ];
 }
 
+/**
+ * U04 over the prefixed feature names `featurePrefixNames` sorts: one
+ * violation for each name in each file that styles or writes it, at the
+ * first line it stands on there. The names are passed in, so this module
+ * reads no stylesheet.
+ */
+export function checkFeaturePrefix(names: PrefixName[]): Violation[] {
+  const out: Violation[] = [];
+  for (const n of names) {
+    const lines = new Map<string, number>();
+    for (const s of n.sites) if (!lines.has(s.file) || s.line < (lines.get(s.file) ?? 0)) lines.set(s.file, s.line);
+    for (const [file, line] of lines) {
+      out.push({
+        rule: "U04",
+        path: file,
+        detail: `${n.kind} \`${n.name}\` at line ${line} wears the library's prefix, and the library neither styles nor writes it`,
+      });
+    }
+  }
+  return out.sort((a, b) => a.path.localeCompare(b.path) || a.detail.localeCompare(b.detail));
+}
+
 /** Whether a file is a gallery card: `components/tugways/cards/gallery-*.tsx`. */
 export function isGalleryCard(file: string): boolean {
   const base = path.posix.basename(file);
@@ -1633,6 +1662,7 @@ const NO_ALLOWLIST = new Map<RuleId, string>([
   ["M01", "a removed usage-model spelling takes no allowlist; move the caller to the one model"],
   ["M02", "an `…Api` type takes no allowlist; return the function or name the values"],
   ["P01", "a press callback takes no allowlist; name it `onPress` or `on<Part>Press`"],
+  ["U04", "a feature name wearing the library's prefix takes no allowlist; drop `tug-` and keep the rest of the name"],
 ]);
 
 /**

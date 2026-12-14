@@ -121,7 +121,7 @@ const planRow = (name: string): string => `${PLAN_ROWS}[data-arc="${name}"]`;
 
 /** The Z2 ARC cell. */
 const CELL =
-  '[data-card-id="A"] [data-slot="tug-status-cell"][data-priority="arc"]';
+  '[data-card-id="A"] [data-slot="status-cell"][data-priority="arc"]';
 /** The arc's reading in its open entry in the card's raised shade. */
 const ARC_PLACARD = ARC_ENTRY_BODY;
 const ARC_NAME = "at0473-cockpit";
@@ -264,7 +264,7 @@ const readPlanRows = (app: App): Promise<PlanRowReading[]> =>
        return {
          arc: row.getAttribute("data-arc"),
          review: row.getAttribute("data-review"),
-         name: (row.querySelector('[data-slot="tug-arc-lifecycle-name"]')?.textContent ?? "").trim(),
+         name: (row.querySelector('[data-slot="arc-lifecycle-name"]')?.textContent ?? "").trim(),
          phase: track?.getAttribute("data-phase") ?? null,
          fraction: (row.querySelector('[data-slot="tug-step-fraction"]')?.textContent ?? "").trim(),
          ticks: cell
@@ -646,7 +646,7 @@ describe.skipIf(!SHOULD_RUN)(
                  text: (row.querySelector(".tug-popup-list-item-primary")?.textContent ?? "").trim(),
                  status: row.getAttribute("data-status"),
                })),
-               blocks: body?.querySelectorAll('[data-slot="tug-arc-lifecycle-block"]').length ?? 0,
+               blocks: body?.querySelectorAll('[data-slot="arc-lifecycle-block"]').length ?? 0,
                // The arc's own track, on the line under its session and arc,
                // and any in what the line opens; the tile on the line draws
                // the map's small one, which is not counted.

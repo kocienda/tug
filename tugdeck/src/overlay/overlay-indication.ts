@@ -27,12 +27,12 @@ import { layoutPxOf } from "../lib/page-zoom-store";
 import { getTugTiming } from "../lib/scale-timing";
 
 /** The zone outline's class — the one the shell's canvas drew under before ([P09]). */
-export const ZONE_CLASS = "tug-drop-zone-indicator";
+export const ZONE_CLASS = "drop-zone-indicator";
 /** The merge band's class: the band a release would merge onto, outlined as a zone is. */
-export const BAND_CLASS = "tug-merge-band-indicator";
+export const BAND_CLASS = "merge-band-indicator";
 const GUIDE_X_CLASS = "snap-guide-line snap-guide-line-x";
 const GUIDE_Y_CLASS = "snap-guide-line snap-guide-line-y";
-const GHOST_CLASS = "tug-tab-ghost";
+const GHOST_CLASS = "tab-ghost";
 /** The rail width readout's class. */
 export const READOUT_CLASS = "tug-rail-readout";
 /** How long the readout takes to fade once the hand lets go, at a timing of

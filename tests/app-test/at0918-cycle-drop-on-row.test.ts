@@ -76,14 +76,14 @@ const ASSETS = `${SURFACE} [data-slot="cycle-surface-asset"]`;
 const row = (key: string): string => `${ASSETS}[data-asset="${key}"]`;
 const drop = (key: string): string => `${row(key)} [data-slot="cycle-surface-drop"] button`;
 /** The cycle's map: a seal per sketch (once each, not where it is drawn again), and a tile per entry. */
-const MAP = `${SURFACE} [data-slot="tug-cycle-map"]`;
-const SEALS = `${MAP} .tug-cycle-map-seal:not([data-carried])`;
+const MAP = `${SURFACE} [data-slot="cycle-map"]`;
+const SEALS = `${MAP} .cycle-map-seal:not([data-carried])`;
 const seal = (letter: string): string => `${SEALS}[data-key="s${letter}"]`;
-const tile = (key: string): string => `${MAP} .tug-cycle-map-tile[data-key="${key}"]`;
+const tile = (key: string): string => `${MAP} .cycle-map-tile[data-key="${key}"]`;
 /** The reading as the card's own page renders it, hidden: what the overlay draws from. */
 const SOURCE = `${SURFACE} [data-slot="cycle-sketch-source"]`;
 /** The reading as the overlay draws it, beside the sidebar. */
-const PANEL = `[data-slot="tug-overlay-side-panel"]`;
+const PANEL = `[data-slot="overlay-side-panel"]`;
 const PANEL_DROP = `${PANEL} [data-slot="cycle-surface-drop"] button`;
 /** How far the host's view of a card may reach past its pane's edge. */
 const VIEW_BLEED_PX = 12;

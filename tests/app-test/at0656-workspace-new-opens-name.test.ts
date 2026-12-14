@@ -51,8 +51,8 @@ const HOME = "new-home";
 const HEADER = `[data-testid="cards-space-header"]`;
 const NEW_BUTTON = `[data-testid="cards-new-space"]`;
 
-const NAME_DIALOG = '[data-slot="tug-workspace-name-dialog"]';
-const NAME_FIELD = '[data-slot="tug-workspace-name-field"]';
+const NAME_DIALOG = '[data-slot="workspace-name-dialog"]';
+const NAME_FIELD = '[data-slot="workspace-name-field"]';
 
 /** How many parked workspaces stand behind the home one — enough to scroll. */
 const PARKED = 20;

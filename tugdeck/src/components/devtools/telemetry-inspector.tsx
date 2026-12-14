@@ -103,8 +103,8 @@ export const TelemetryInspector: React.FC<TelemetryInspectorProps> = ({
   }, [snapshot, internalState, tickAt]);
 
   return (
-    <div className="tug-devpanel-inspector tug-devpanel-inspector-telemetry">
-      <div className="tug-devpanel-inspector-toolbar">
+    <div className="devpanel-inspector devpanel-inspector-telemetry">
+      <div className="devpanel-inspector-toolbar">
         <BlockCopyButton
           size="xs"
           emphasis="outlined"

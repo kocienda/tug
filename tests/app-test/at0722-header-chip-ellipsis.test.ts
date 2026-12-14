@@ -131,7 +131,7 @@ describe.skipIf(!SHOULD_RUN)("AT0722: a long header chip ellipsizes", () => {
                var chip = h.querySelector(".tug-atom-ref");
                var detail = h.querySelector(".tool-call-header-detail");
                var timing = h.querySelector(".tool-call-header-timing");
-               var thumb = h.querySelector(".tug-file-preview-thumbnail");
+               var thumb = h.querySelector(".file-preview-thumbnail");
                var dot = h.querySelector(".tool-call-header-dot");
                var mid = function (el) { var r = el.getBoundingClientRect(); return r.top + r.height / 2; };
                return JSON.stringify({

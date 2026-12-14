@@ -18,7 +18,7 @@ body {
 }
 
 /* @tug-renders-on: --tugx-figure-bullseye-scrim */
-.tug-figure-bullseye-scrim {
+.figure-bullseye-scrim {
   position: fixed;
   inset: 0;
   z-index: var(--tug-z-overlay-dialog);
@@ -31,7 +31,7 @@ body {
 }
 
 /* @tug-renders-on: --tugx-figure-bullseye-bg */
-.tug-figure-bullseye-panel {
+.figure-bullseye-panel {
   max-width: 100%;
   max-height: 100%;
   overflow-x: hidden;

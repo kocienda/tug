@@ -218,7 +218,7 @@ async function offsetProperty(app: App): Promise<string> {
   // card-dom: shell — a slot's published property, on the shell's stand-in frame.
   return app.evalJS<string>(
     `getComputedStyle(
-       document.querySelector('.tug-space-layer[data-space-shown] .tug-pane[data-imposed="0"]')
+       document.querySelector('.space-layer[data-space-shown] .tug-pane[data-imposed="0"]')
      ).getPropertyValue("--tug-slot-0-offset").trim()`,
   );
 }
@@ -238,7 +238,7 @@ async function stripProperties(app: App, count: number): Promise<number[]> {
   return app.evalJS<number[]>(
     `(function () {
       var style = getComputedStyle(
-        document.querySelector('.tug-space-layer[data-space-shown] .tug-pane[data-imposed="0"]'),
+        document.querySelector('.space-layer[data-space-shown] .tug-pane[data-imposed="0"]'),
       );
       var out = [];
       for (var i = 0; i <= ${count}; i += 1) {

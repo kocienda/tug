@@ -137,30 +137,30 @@
  * matching the completion menu's hand-rolled `pointer-events: auto`
  * pattern.
  */
-.tug-canvas-overlay-root {
+.canvas-overlay-root {
   z-index: var(--tug-z-overlay-base);
 }
 
-.tug-canvas-overlay-root > * {
+.canvas-overlay-root > * {
   pointer-events: auto;
 }
 
 /* ---- Resize handles: 8px hit area on each edge/corner ---- */
-.tug-pane-resize { position: absolute; z-index: 1; user-select: none; }
-.tug-pane-resize-n  { top: -4px; left: 8px; right: 8px; height: 8px; cursor: ns-resize; }
-.tug-pane-resize-s  { bottom: -4px; left: 8px; right: 8px; height: 8px; cursor: ns-resize; }
-.tug-pane-resize-e  { right: -4px; top: 8px; bottom: 8px; width: 8px; cursor: ew-resize; }
-.tug-pane-resize-w  { left: -4px; top: 8px; bottom: 8px; width: 8px; cursor: ew-resize; }
-.tug-pane-resize-nw { top: -4px; left: -4px; width: 12px; height: 12px; cursor: nwse-resize; }
-.tug-pane-resize-ne { top: -4px; right: -4px; width: 12px; height: 12px; cursor: nesw-resize; }
-.tug-pane-resize-sw { bottom: -4px; left: -4px; width: 12px; height: 12px; cursor: nesw-resize; }
-.tug-pane-resize-se { bottom: -4px; right: -4px; width: 12px; height: 12px; cursor: nwse-resize; }
+.pane-resize { position: absolute; z-index: 1; user-select: none; }
+.pane-resize-n  { top: -4px; left: 8px; right: 8px; height: 8px; cursor: ns-resize; }
+.pane-resize-s  { bottom: -4px; left: 8px; right: 8px; height: 8px; cursor: ns-resize; }
+.pane-resize-e  { right: -4px; top: 8px; bottom: 8px; width: 8px; cursor: ew-resize; }
+.pane-resize-w  { left: -4px; top: 8px; bottom: 8px; width: 8px; cursor: ew-resize; }
+.pane-resize-nw { top: -4px; left: -4px; width: 12px; height: 12px; cursor: nwse-resize; }
+.pane-resize-ne { top: -4px; right: -4px; width: 12px; height: 12px; cursor: nesw-resize; }
+.pane-resize-sw { bottom: -4px; left: -4px; width: 12px; height: 12px; cursor: nesw-resize; }
+.pane-resize-se { bottom: -4px; right: -4px; width: 12px; height: 12px; cursor: nwse-resize; }
 
 /* The seam between two cards sharing a sidebar rail. It runs the rail's full
  * width rather than stopping 8px short at each end: the corners it would leave
  * clear belong to a corner resize the rail does not offer, so nothing is being
  * made room for. */
-.tug-pane-seam { left: 0; right: 0; }
+.pane-seam { left: 0; right: 0; }
 
 /* ---- Card frame: height transition for window-shade collapse [D07] ----
  *
@@ -316,7 +316,7 @@
  * of the same gesture. Square: the outline marks a PLACE — a slot in the band,
  * a member's run in a rail — and a place has the arrangement's corners, not a
  * card's. */
-.tug-drop-zone-indicator {
+.drop-zone-indicator {
   position: absolute;
   pointer-events: none;
   z-index: var(--tug-z-drop-zone-indicator);
@@ -331,7 +331,7 @@
 
 /* A rail card in the air: its places are the rails, so the outline stands over
    the band rather than under it. See the tier's own comment above. */
-[data-carrying="rail"] .tug-drop-zone-indicator {
+[data-carrying="rail"] .drop-zone-indicator {
   z-index: var(--tug-z-drop-zone-indicator-rail);
 }
 
@@ -339,7 +339,7 @@
    or a ⌘-freed card over another pane's title. Drawn by the overlay
    (`overlay/overlay-indication.ts`), outlined as a zone is, because it is the
    same answer — the place the release goes. */
-.tug-merge-band-indicator {
+.merge-band-indicator {
   position: absolute;
   pointer-events: none;
   box-sizing: border-box;

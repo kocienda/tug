@@ -14,7 +14,7 @@
  * | --tug7-element-tone-icon-normal-agent-rest     | --tug7-surface-global-primary-normal-content-rest | informational | -dot[data-kind="fresh"] (background) |
  * | --tug7-element-tone-border-normal-accent-rest  | --tug7-surface-global-primary-normal-content-rest | decorative    | -seal:focus-visible, -seal[data-reading] (outline) |
  *
- * Every class in the Context column is `.tug-cycle-sketch` plus the suffix
+ * Every class in the Context column is `.cycle-sketch` plus the suffix
  * shown. A seal stands on its host's ground, which both hosts paint as the
  * content surface, and its ring and letter are `TugSeal`'s own. The reading
  * stands on the popover's surface; its text takes the popover's ink, and the
@@ -35,7 +35,7 @@
 
 /* The seal as a control: the ring is the whole of it, and the press area is
    the ring's own box. */
-.tug-cycle-sketch-seal {
+.cycle-sketch-seal {
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -44,20 +44,20 @@
   border-radius: 50%;
 }
 
-.tug-cycle-sketch-seal:hover {
+.cycle-sketch-seal:hover {
   background: var(--tug7-surface-highlight-primary-normal-hover-rest);
 }
 
 /* A seal whose reading is up wears the ring the keyboard's focus does. */
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.tug-cycle-sketch-seal:focus-visible,
-.tug-cycle-sketch-seal[data-reading] {
+.cycle-sketch-seal:focus-visible,
+.cycle-sketch-seal[data-reading] {
   outline: 2px solid var(--tug7-element-tone-border-normal-accent-rest);
   outline-offset: 1px;
 }
 
 /* The corner dot, where the map's seal wears its own. */
-.tug-cycle-sketch-dot {
+.cycle-sketch-dot {
   position: absolute;
   inset-block-start: -2px;
   inset-inline-end: -2px;
@@ -67,19 +67,19 @@
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.tug-cycle-sketch-dot[data-kind="fresh"] {
+.cycle-sketch-dot[data-kind="fresh"] {
   background: var(--tug7-element-tone-icon-normal-agent-rest);
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.tug-cycle-sketch-dot[data-kind="stale"],
-.tug-cycle-sketch-dot[data-kind="proposed"] {
+.cycle-sketch-dot[data-kind="stale"],
+.cycle-sketch-dot[data-kind="proposed"] {
   background: var(--tug7-element-global-text-normal-caution-rest);
 }
 
 /* The reading as a popover: as wide as its measure where the window allows,
    as tall as its text up to its limit, and scrolling past that. */
-.tug-cycle-sketch-pop {
+.cycle-sketch-pop {
   box-sizing: border-box;
   inline-size: min(var(--tugx-cycle-sketch-inline, 420px), calc(100vw - 2 * var(--tug-space-lg)));
   max-block-size: var(--tugx-cycle-sketch-max-block, 60vh);
@@ -88,7 +88,7 @@
 }
 
 /* What is read: its parts in a column, the text first under the head. */
-.tug-cycle-sketch-reading {
+.cycle-sketch-reading {
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -99,7 +99,7 @@
   line-height: 1.5;
 }
 
-.tug-cycle-sketch-head {
+.cycle-sketch-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -108,7 +108,7 @@
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-overlay-rest */
-.tug-cycle-sketch-word {
+.cycle-sketch-word {
   color: var(--tug7-element-global-text-normal-muted-rest);
   font-size: var(--tug-font-size-xs);
   font-weight: var(--tug-font-weight-semibold);
@@ -117,23 +117,23 @@
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-overlay-rest */
-.tug-cycle-sketch-count {
+.cycle-sketch-count {
   color: var(--tug7-element-global-text-normal-muted-rest);
   font-size: var(--tug-font-size-xs);
 }
 
 /* The arcs that came from it, at the head's trailing edge. */
-.tug-cycle-sketch-arcs {
+.cycle-sketch-arcs {
   display: inline-flex;
   margin-inline-start: auto;
 }
 
-.tug-cycle-sketch-text {
+.cycle-sketch-text {
   min-width: 0;
 }
 
 /* Drop, at the reading's trailing edge, last. */
-.tug-cycle-sketch-foot {
+.cycle-sketch-foot {
   display: flex;
   justify-content: flex-end;
 }
@@ -142,7 +142,7 @@
    (`overlay/overlay-side-panel.css`): the popover's width, and three fifths
    of the room the visible canvas leaves, which the panel is told as
    `--tugx-overlay-side-max-block`. The panel scrolls past that. */
-.tug-cycle-sketch-side {
+.cycle-sketch-side {
   inline-size: var(--tugx-cycle-sketch-inline, 420px);
   max-block-size: calc(var(--tugx-overlay-side-max-block, 100vh) * 3 / 5);
 }
@@ -150,7 +150,7 @@
 /* What the overlay draws from: the reading as this page renders it, at the
    drawn panel's width, taking no room, showing nothing and taking no
    pointer. */
-.tug-cycle-sketch-source {
+.cycle-sketch-source {
   position: absolute;
   inset-block-start: 0;
   inset-inline-start: 0;

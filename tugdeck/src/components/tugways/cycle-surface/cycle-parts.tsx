@@ -93,7 +93,7 @@ export function CycleSessionArcLockup({
     pressable && onOpenSession !== undefined && cardId !== null ? () => onOpenSession(session) : undefined;
   return (
     <SessionIdentityView
-      className="tug-cycle-arc-lockup"
+      className="cycle-arc-lockup"
       identity={identity}
       tier="line"
       arc={arc !== undefined ? { name: arc } : false}
@@ -105,10 +105,10 @@ export function CycleSessionArcLockup({
 /** One source of a sketch: who, which turn, and the words said there. */
 export function CycleSourceLine({ source }: { source: CycleReadSource }): React.ReactElement {
   return (
-    <span className="tug-cycle-surface-line">
+    <span className="cycle-surface-line">
       <CycleSessionChip session={source.session} />
-      <span className="tug-cycle-surface-quiet">{`#u${source.turn}`}</span>
-      {source.said !== "" ? <span className="tug-cycle-surface-said">{`“${source.said}”`}</span> : null}
+      <span className="cycle-surface-quiet">{`#u${source.turn}`}</span>
+      {source.said !== "" ? <span className="cycle-surface-said">{`“${source.said}”`}</span> : null}
     </span>
   );
 }
@@ -126,27 +126,27 @@ export function CycleVersionRow({
   onToggle: () => void;
 }): React.ReactElement {
   return (
-    <div className="tug-cycle-surface-related" data-open={open || undefined}>
+    <div className="cycle-surface-related" data-open={open || undefined}>
       <TugFoldHeader
-        className="tug-cycle-surface-related-press"
+        className="cycle-surface-related-press"
         open={open}
         chevron="trailing"
         chevronSize="xs"
         onClick={onToggle}
       >
-        <TugLabel size="2xs" volume="eyebrow" className="tug-cycle-surface-eyebrow">{`Version ${n}`}</TugLabel>
-        <span className="tug-cycle-surface-related-want">{version.want}</span>
+        <TugLabel size="2xs" volume="eyebrow" className="cycle-surface-eyebrow">{`Version ${n}`}</TugLabel>
+        <span className="cycle-surface-related-want">{version.want}</span>
       </TugFoldHeader>
-      <span className="tug-cycle-surface-line">
+      <span className="cycle-surface-line">
         {version.source !== undefined ? (
           <>
             <CycleSessionChip session={version.source.session} />
-            <span className="tug-cycle-surface-quiet">{`#u${version.source.turn}`}</span>
+            <span className="cycle-surface-quiet">{`#u${version.source.turn}`}</span>
           </>
         ) : null}
-        <span className="tug-cycle-surface-quiet">{version.when}</span>
+        <span className="cycle-surface-quiet">{version.when}</span>
       </span>
-      {open ? <div className="tug-cycle-surface-related-body">{recordBody(version.text)}</div> : null}
+      {open ? <div className="cycle-surface-related-body">{recordBody(version.text)}</div> : null}
     </div>
   );
 }
@@ -159,23 +159,23 @@ export function CycleKeeperBlocks({ read, on }: { read: CycleRead; on: string })
   return (
     <>
       {acts.map((act) => (
-        <span key={act.id} className="tug-cycle-surface-block">
-          <TugLabel size="2xs" volume="eyebrow" className="tug-cycle-surface-eyebrow">Keeper</TugLabel>
-          <span className="tug-cycle-surface-line">
+        <span key={act.id} className="cycle-surface-block">
+          <TugLabel size="2xs" volume="eyebrow" className="cycle-surface-eyebrow">Keeper</TugLabel>
+          <span className="cycle-surface-line">
             {act.what}
-            <span className="tug-cycle-surface-quiet">{act.when}</span>
+            <span className="cycle-surface-quiet">{act.when}</span>
           </span>
-          <span className="tug-cycle-surface-line tug-cycle-surface-quiet">{act.why}</span>
+          <span className="cycle-surface-line cycle-surface-quiet">{act.why}</span>
           {act.evidence.map((source) => (
             <CycleSourceLine key={`${source.session}-${source.turn}`} source={source} />
           ))}
         </span>
       ))}
       {pins.map((pin) => (
-        <span key={pin.holds} className="tug-cycle-surface-block">
-          <TugLabel size="2xs" volume="eyebrow" className="tug-cycle-surface-eyebrow">You told the keeper</TugLabel>
+        <span key={pin.holds} className="cycle-surface-block">
+          <TugLabel size="2xs" volume="eyebrow" className="cycle-surface-eyebrow">You told the keeper</TugLabel>
           {pin.source !== undefined ? <CycleSourceLine source={pin.source} /> : null}
-          <span className="tug-cycle-surface-line tug-cycle-surface-quiet">{pin.holds}</span>
+          <span className="cycle-surface-line cycle-surface-quiet">{pin.holds}</span>
         </span>
       ))}
     </>

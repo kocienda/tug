@@ -104,7 +104,7 @@ describe("every refusal points at the composer, or at a wait ([P09])", () => {
       // composer. Any other pairing is a slot on a surface the arc no longer
       // has.
       if (row.where === "time") expect(row.slot).toBeNull();
-      else expect(row.slot).toBe("tug-prompt-entry");
+      else expect(row.slot).toBe("prompt-entry");
     }
   });
 
@@ -129,7 +129,7 @@ describe("every refusal points at the composer, or at a wait ([P09])", () => {
 
   test("the message's control is the composer, which is where it is typed", () => {
     expect(REFUSAL_REACHABILITY["empty-message"]).toEqual({
-      slot: "tug-prompt-entry",
+      slot: "prompt-entry",
       where: "composer",
     });
   });

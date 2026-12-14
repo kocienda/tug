@@ -16,7 +16,7 @@
  * | --tug7-element-tone-icon-normal-agent-rest     | --tug7-surface-global-primary-normal-content-rest | informational | -dot[data-kind="fresh"] (background) |
  * | --tug7-element-tone-border-normal-accent-rest  | --tug7-surface-global-primary-normal-content-rest | decorative    | -line:focus-visible (outline) |
  *
- * Every class in the Context column is `.tug-cycle-arc` plus the suffix
+ * Every class in the Context column is `.cycle-arc` plus the suffix
  * shown. An arc's line stands on its host's ground, which both hosts paint as
  * the content surface. The dot repeats what the opened arc spells out, and
  * the hover wash is the list row's neutral graze.
@@ -34,7 +34,7 @@
    declared; [L19] component authoring guide; [L20] the track, the marks, the
    atoms and the step list keep their own tokens. */
 
-.tug-cycle-arc {
+.cycle-arc {
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -44,7 +44,7 @@
    gutter on both sides, so the number's edge stays the edge everything under
    it starts on. */
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.tug-cycle-arc-line {
+.cycle-arc-line {
   --tugx-cycle-arc-line-bleed: var(--tug-space-xs);
 
   box-sizing: border-box;
@@ -61,12 +61,12 @@
   text-align: start;
 }
 
-.tug-cycle-arc-line:hover {
+.cycle-arc-line:hover {
   background: var(--tug7-surface-highlight-primary-normal-hover-rest);
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.tug-cycle-arc-line:focus-visible {
+.cycle-arc-line:focus-visible {
   outline: 2px solid var(--tug7-element-tone-border-normal-accent-rest);
   outline-offset: -2px;
 }
@@ -74,7 +74,7 @@
 /* On the card the line is the header of the arc's section: the face lays
    out as the shade's line does, and the accordion draws the press, the
    hover and the chevron. */
-.tug-cycle-arc-face {
+.cycle-arc-face {
   display: flex;
   align-items: center;
   gap: var(--tug-space-sm);
@@ -86,7 +86,7 @@
 /* The number, left in its column, so its edge is the line's edge. A dot for
    something that needs the user stands beside it, inside the column. */
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.tug-cycle-arc-number {
+.cycle-arc-number {
   flex: 0 0 var(--tugx-cycle-surface-number, 18px);
   display: inline-flex;
   align-items: center;
@@ -96,7 +96,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.tug-cycle-arc-dot {
+.cycle-arc-dot {
   flex: none;
   inline-size: 6px;
   block-size: 6px;
@@ -104,13 +104,13 @@
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.tug-cycle-arc-dot[data-kind="fresh"] {
+.cycle-arc-dot[data-kind="fresh"] {
   background: var(--tug7-element-tone-icon-normal-agent-rest);
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.tug-cycle-arc-dot[data-kind="stale"],
-.tug-cycle-arc-dot[data-kind="proposed"] {
+.cycle-arc-dot[data-kind="stale"],
+.cycle-arc-dot[data-kind="proposed"] {
   background: var(--tug7-element-global-text-normal-caution-rest);
 }
 
@@ -119,7 +119,7 @@
    start under it: a step centres its 17px dot in a 22px lead box
    (`--tugx-popup-list-leading-width` in `arc-step-list.css`), so the dot's edge
    stands in from the indent by half the difference. */
-.tug-cycle-arc-head {
+.cycle-arc-head {
   flex: 1 1 0;
   display: flex;
   align-items: center;
@@ -132,32 +132,32 @@
    the line's whole width and the track the same width under it. The two
    rows keep a little air between them, and together they centre on the
    tile, standing a little taller than it rather than crowding each other. */
-.tug-cycle-arc-head[data-stacked] {
+.cycle-arc-head[data-stacked] {
   flex-direction: column;
   align-items: stretch;
   gap: var(--tug-space-xs);
   line-height: 1.4;
 }
 
-.tug-cycle-arc-head[data-stacked] .tug-cycle-arc-title {
+.cycle-arc-head[data-stacked] .cycle-arc-title {
   flex: none;
   min-width: 0;
 }
 
-.tug-cycle-arc-head[data-stacked] .tug-cycle-arc-mark[data-kind="track"] {
+.cycle-arc-head[data-stacked] .cycle-arc-mark[data-kind="track"] {
   flex: none;
 }
 
 /* The track's own line sets its reading at 1.6, roomy for a line of its own;
    under a name the head's gap gives it its air, so it takes the head's
    leading. */
-.tug-cycle-arc-head[data-stacked] .tug-arc-lifecycle-line {
+.cycle-arc-head[data-stacked] .arc-lifecycle-line {
   line-height: 1.4;
 }
 
 /* The short name takes what the mark leaves, and keeps five ems of it: past
    that the track's reading is cut instead. */
-.tug-cycle-arc-title {
+.cycle-arc-title {
   flex: 1 1 0;
   min-width: 5em;
   overflow: hidden;
@@ -165,17 +165,17 @@
   white-space: nowrap;
 }
 
-.tug-cycle-arc[data-state="running"] .tug-cycle-arc-title,
-.tug-cycle-arc[data-entry-state="running"] .tug-cycle-arc-title {
+.cycle-arc[data-state="running"] .cycle-arc-title,
+.cycle-arc[data-entry-state="running"] .cycle-arc-title {
   font-weight: var(--tug-font-weight-semibold);
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.tug-cycle-arc[data-state="joined"] .tug-cycle-arc-title,
-.tug-cycle-arc[data-state="waiting"] .tug-cycle-arc-title,
-.tug-cycle-arc[data-entry-state="joined"] .tug-cycle-arc-title,
-.tug-cycle-arc[data-entry-state="waiting"] .tug-cycle-arc-title,
-.tug-cycle-arc[data-muted] .tug-cycle-arc-title {
+.cycle-arc[data-state="joined"] .cycle-arc-title,
+.cycle-arc[data-state="waiting"] .cycle-arc-title,
+.cycle-arc[data-entry-state="joined"] .cycle-arc-title,
+.cycle-arc[data-entry-state="waiting"] .cycle-arc-title,
+.cycle-arc[data-muted] .cycle-arc-title {
   color: var(--tug7-element-global-text-normal-muted-rest);
 }
 
@@ -183,7 +183,7 @@
    track's reading gives way inside the lifecycle line, which cuts it and
    holds the whole sentence as its tooltip. Beside the short name the track
    takes its own width until the name is down to its five ems. */
-.tug-cycle-arc-mark {
+.cycle-arc-mark {
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
@@ -191,19 +191,19 @@
   white-space: nowrap;
 }
 
-.tug-cycle-arc-mark[data-kind="track"] {
+.cycle-arc-mark[data-kind="track"] {
   flex: 0 1 auto;
 }
 
 /* On a line with no title the mark starts after the number and has the rest
    of the line. */
-.tug-cycle-arc-number + .tug-cycle-arc-mark[data-kind="track"] {
+.cycle-arc-number + .cycle-arc-mark[data-kind="track"] {
   flex: 1 1 0;
   max-inline-size: none;
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.tug-cycle-arc-words {
+.cycle-arc-words {
   color: var(--tug7-element-global-text-normal-muted-rest);
   font-size: var(--tug-font-size-xs);
   font-variant-numeric: tabular-nums;
@@ -214,7 +214,7 @@
    is one column, a section's space apart: the work (the session and arc
    lockup on the sidebar card, the steps and the keeper's blocks), the brief
    alone, and the verbs. */
-.tug-cycle-arc-open {
+.cycle-arc-open {
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -228,32 +228,32 @@
 /* An arc's name on its row, led by its lane seal: one run, so a stacked head
    keeps the name and its seal on one line. The seal opens the run, so it
    takes no gap before it. */
-.tug-cycle-arc-name-run {
+.cycle-arc-name-run {
   display: inline-flex;
   align-items: center;
   min-width: 0;
   --tugx-arc-lane-seal-gap: 0;
 }
 
-.tug-cycle-arc-work {
+.cycle-arc-work {
   display: flex;
   flex-direction: column;
   gap: var(--tugx-cycle-surface-gap, var(--tug-space-xs));
   min-width: 0;
 }
 
-.tug-cycle-arc-work:empty {
+.cycle-arc-work:empty {
   display: none;
 }
 
-.tug-cycle-arc-steps {
+.cycle-arc-steps {
   display: flex;
   flex-direction: column;
   min-width: 0;
 }
 
 /* The foot: the brief, and under it the verbs. */
-.tug-cycle-arc-foot {
+.cycle-arc-foot {
   display: flex;
   flex-direction: column;
   gap: var(--tugx-cycle-surface-section, var(--tug-space-md));
@@ -266,7 +266,7 @@
    its word under the pointer or keyboard focus. The host's verb row lays its
    own verbs that way once it has the row's whole width, which it is given
    here. */
-.tug-cycle-arc-verbs {
+.cycle-arc-verbs {
   display: flex;
   justify-content: flex-end;
   align-items: center;
@@ -274,70 +274,70 @@
   min-width: 0;
 }
 
-.tug-cycle-arc-verbs:empty {
+.cycle-arc-verbs:empty {
   display: none;
 }
 
 /* Start's wrapper hosts its menu; the button is what is laid out. It is the
    next step, so it is last, as the host's Stop or Resume is in its own row. */
-.tug-cycle-arc-start {
+.cycle-arc-start {
   display: inline-flex;
 }
 
 /* The host's row fills what is left, so its own next step reaches the
    trailing edge; beside Start it holds only the verbs that stand before it. */
-.tug-cycle-arc-verbs-host {
+.cycle-arc-verbs-host {
   flex: 1 1 auto;
   display: flex;
   flex-direction: column;
   min-width: 0;
 }
 
-.tug-cycle-arc-verbs-host > * {
+.cycle-arc-verbs-host > * {
   flex: 1 1 auto;
   min-width: 0;
 }
 
-.tug-cycle-arc-drop {
+.cycle-arc-drop {
   flex: none;
 }
 
-.tug-cycle-arc-verbs:has(> .tug-cycle-arc-start) > .tug-cycle-arc-verbs-host {
+.cycle-arc-verbs:has(> .cycle-arc-start) > .cycle-arc-verbs-host {
   flex: 0 1 auto;
 }
 
 /* An unbriefed entry's row is led by its next step, Brief, with Brief in a
    new session smaller beside it, and Drop goes to the trailing edge. */
-.tug-cycle-arc-verbs[data-lead] {
+.cycle-arc-verbs[data-lead] {
   justify-content: flex-start;
 }
 
-.tug-cycle-arc-verbs[data-lead] > .tug-cycle-arc-drop {
+.cycle-arc-verbs[data-lead] > .cycle-arc-drop {
   margin-inline-start: auto;
 }
 
-.tug-cycle-arc-brief-verbs {
+.cycle-arc-brief-verbs {
   display: inline-flex;
   align-items: center;
   gap: var(--tug-space-xs);
   min-width: 0;
 }
 
-.tug-cycle-arc-brief-here,
-.tug-cycle-arc-brief-new {
+.cycle-arc-brief-here,
+.cycle-arc-brief-new {
   display: inline-flex;
 }
 
 /* Where an unbriefed entry came from: named rows, name and value, then the
    command that briefs it. */
-.tug-cycle-arc-promise {
+.cycle-arc-promise {
   display: flex;
   flex-direction: column;
   gap: var(--tugx-cycle-surface-gap, var(--tug-space-xs));
   min-width: 0;
 }
 
-.tug-cycle-arc-named {
+.cycle-arc-named {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
   column-gap: var(--tug-space-sm);
@@ -348,11 +348,11 @@
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.tug-cycle-arc-named > dt {
+.cycle-arc-named > dt {
   color: var(--tug7-element-global-text-normal-muted-rest);
 }
 
-.tug-cycle-arc-named > dd {
+.cycle-arc-named > dd {
   margin: 0;
   min-width: 0;
 }
@@ -364,16 +364,16 @@
    session and the arc as one lockup in the title's place, which takes its
    own width and gives way when the line is short, over the arc's track. The
    arc's title is in the shade's head. */
-.tug-cycle-arc[data-host="shade"] .tug-cycle-arc-head > .tug-cycle-arc-lockup,
-.tug-cycle-arc[data-host="shade"] .tug-cycle-arc-head > [data-slot="cycle-arc-name"] {
+.cycle-arc[data-host="shade"] .cycle-arc-head > .cycle-arc-lockup,
+.cycle-arc[data-host="shade"] .cycle-arc-head > [data-slot="cycle-arc-name"] {
   flex: 0 1 auto;
   min-width: 0;
 }
 
 /* Stacked over a track, the lockup keeps its own width rather than
    stretching to the head's. */
-.tug-cycle-arc[data-host="shade"] .tug-cycle-arc-head[data-stacked] > .tug-cycle-arc-lockup,
-.tug-cycle-arc[data-host="shade"] .tug-cycle-arc-head[data-stacked] > [data-slot="cycle-arc-name"] {
+.cycle-arc[data-host="shade"] .cycle-arc-head[data-stacked] > .cycle-arc-lockup,
+.cycle-arc[data-host="shade"] .cycle-arc-head[data-stacked] > [data-slot="cycle-arc-name"] {
   align-self: flex-start;
   max-inline-size: 100%;
 }
@@ -386,11 +386,11 @@
    in by the difference of the two halves. On the shade that also stands it
    clear of the tile. In the line's head, which already stands in by half of
    the lead box's spare width, the lockup steps in by what is left. */
-.tug-cycle-arc-lockup {
+.cycle-arc-lockup {
   margin-inline-start: calc((22px - 16px) / 2);
 }
 
-.tug-cycle-arc-head > .tug-cycle-arc-lockup {
+.cycle-arc-head > .cycle-arc-lockup {
   margin-inline-start: calc((17px - 16px) / 2);
 }
 
@@ -398,12 +398,12 @@
    middle. The measured cut needs the name free to wrap, so an overflow shows
    as a second line for it to cut back to one: the atom's `ellipsis="label"`
    frees it, where the atom is nowrap everywhere else. */
-.tug-cycle-arc-brief {
+.cycle-arc-brief {
   display: flex;
   align-items: center;
   min-width: 0;
 }
 
-.tug-cycle-arc-brief-name.tug-label {
+.cycle-arc-brief-name.tug-label {
   min-width: 0;
 }

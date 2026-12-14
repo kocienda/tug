@@ -47,7 +47,7 @@ export interface CycleMapWellProps {
   wellRef?: React.MutableRefObject<HTMLDivElement | null>;
   /**
    * The map's scale.
-   * @selector .tug-cycle-map[data-size="full" | "compact"]
+   * @selector .cycle-map[data-size="full" | "compact"]
    * @default "compact"
    */
   size?: "compact" | "full";
@@ -82,7 +82,7 @@ export function CycleMapWell({
     const well = ref.current;
     if (well === null) return;
     const place = (): void => {
-      const lefts = [...well.querySelectorAll<HTMLElement>(".tug-cycle-map-tile, .tug-cycle-map-seal")]
+      const lefts = [...well.querySelectorAll<HTMLElement>(".cycle-map-tile, .cycle-map-seal")]
         .map((el) => Number.parseFloat(el.style.left))
         .filter((left) => Number.isFinite(left));
       const lead = `${cycleMapLead(lefts)}px`;
@@ -99,9 +99,9 @@ export function CycleMapWell({
   }, [ref]);
 
   return (
-    <div className="tug-cycle-map-well" data-slot="cycle-map-well" ref={ref}>
+    <div className="cycle-map-well" data-slot="cycle-map-well" ref={ref}>
       <CycleMap
-        className="tug-cycle-surface-map"
+        className="cycle-surface-map"
         tiles={tiles}
         sketches={sketches}
         shelves={shelves}

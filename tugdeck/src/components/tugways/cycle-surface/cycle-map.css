@@ -49,28 +49,28 @@
  * @tug-pairings
  * | Element                                        | Surface                                          | Role          | Context                                                         |
  * |------------------------------------------------|--------------------------------------------------|---------------|-----------------------------------------------------------------|
- * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-raised-rest | content       | .tug-cycle-map-tile (color)                                     |
- * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-raised-rest | content       | .tug-cycle-map-tile[data-state="waiting" | "dropped" | "unbriefed"] (color, border-color), [data-chosen] tile and seal (outline) |
- * | --tug7-element-tone-icon-normal-accent-rest    | --tug7-surface-global-primary-normal-raised-rest | informational | [data-state="ready"] > .tug-cycle-map-tile-mark (color)         |
- * | --tug7-element-tone-icon-normal-success-rest   | --tug7-surface-global-primary-normal-raised-rest | informational | [data-state="joined"] > .tug-cycle-map-tile-mark (color)        |
+ * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-raised-rest | content       | .cycle-map-tile (color)                                     |
+ * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-raised-rest | content       | .cycle-map-tile[data-state="waiting" | "dropped" | "unbriefed"] (color, border-color), [data-chosen] tile and seal (outline) |
+ * | --tug7-element-tone-icon-normal-accent-rest    | --tug7-surface-global-primary-normal-raised-rest | informational | [data-state="ready"] > .cycle-map-tile-mark (color)         |
+ * | --tug7-element-tone-icon-normal-success-rest   | --tug7-surface-global-primary-normal-raised-rest | informational | [data-state="joined"] > .cycle-map-tile-mark (color)        |
  * | --tug7-element-tone-border-normal-accent-rest  | --tug7-surface-global-primary-normal-raised-rest | decorative    | [data-state="ready"] tile (border-color)                        |
  * | --tug7-element-tone-border-normal-active-rest  | --tug7-surface-global-primary-normal-raised-rest | decorative    | [data-state="running"] tile (border-color)                      |
  * | --tug7-element-tone-border-normal-success-rest | --tug7-surface-global-primary-normal-raised-rest | informational | [data-state="joined"] tile (border-color)                       |
- * | --tug7-element-tone-fill-normal-agent-rest     | --tug7-surface-card-primary-normal-well-rest     | decorative    | .tug-cycle-map-tile[data-elsewhere]::after (background)         |
- * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-card-primary-normal-well-rest     | informational | .tug-cycle-map-wire-line (stroke), -wire-head and -wire-origin (fill), .tug-cycle-map-shelf-head (color) |
- * | --tug7-element-tone-border-normal-success-rest | --tug7-surface-card-primary-normal-well-rest     | informational | .tug-cycle-map-wire[data-met] (stroke, fill)                    |
- * | --tug7-element-tone-border-normal-data-rest    | --tug7-surface-card-primary-normal-well-rest     | informational | .tug-cycle-map-wire[data-sketch] (stroke, fill)                 |
- * | --tug7-element-global-text-normal-default-rest | --tug7-surface-card-primary-normal-well-rest     | decorative    | .tug-cycle-map-wire[data-hot] (stroke, fill)                    |
- * | --tug7-element-tone-icon-normal-agent-rest     | --tug7-surface-global-primary-normal-raised-rest | decorative    | .tug-cycle-map-dot[data-kind="fresh"] (background)              |
- * | --tug7-element-global-text-normal-caution-rest | --tug7-surface-global-primary-normal-raised-rest | decorative    | .tug-cycle-map-dot[data-kind="stale" | "proposed"] (background) |
- * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-global-primary-normal-raised-rest | decorative   | .tug-cycle-map-tile-wants > span (background); a seal's edge is `TugSeal`'s |
- * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-card-primary-normal-well-rest     | decorative   | .tug-cycle-map-wire[data-sketch][data-hue] (stroke, fill)       |
- * | --tug7-element-tone-fill-normal-agent-rest     | --tug7-surface-global-primary-normal-content-rest | decorative    | .tug-cycle-map-tile[data-elsewhere]::after (background), on the shade's ground |
- * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | informational | .tug-cycle-map-wire-line (stroke), -wire-head and -wire-origin (fill), .tug-cycle-map-shelf-head (color), on the shade's ground |
- * | --tug7-element-tone-border-normal-success-rest | --tug7-surface-global-primary-normal-content-rest | informational | .tug-cycle-map-wire[data-met] (stroke, fill), on the shade's ground |
- * | --tug7-element-tone-border-normal-data-rest    | --tug7-surface-global-primary-normal-content-rest | informational | .tug-cycle-map-wire[data-sketch] (stroke, fill), on the shade's ground |
- * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-content-rest | decorative    | .tug-cycle-map-wire[data-hot] (stroke, fill), on the shade's ground |
- * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-global-primary-normal-content-rest | decorative | .tug-cycle-map-wire[data-sketch][data-hue] (stroke, fill), on the shade's ground |
+ * | --tug7-element-tone-fill-normal-agent-rest     | --tug7-surface-card-primary-normal-well-rest     | decorative    | .cycle-map-tile[data-elsewhere]::after (background)         |
+ * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-card-primary-normal-well-rest     | informational | .cycle-map-wire-line (stroke), -wire-head and -wire-origin (fill), .cycle-map-shelf-head (color) |
+ * | --tug7-element-tone-border-normal-success-rest | --tug7-surface-card-primary-normal-well-rest     | informational | .cycle-map-wire[data-met] (stroke, fill)                    |
+ * | --tug7-element-tone-border-normal-data-rest    | --tug7-surface-card-primary-normal-well-rest     | informational | .cycle-map-wire[data-sketch] (stroke, fill)                 |
+ * | --tug7-element-global-text-normal-default-rest | --tug7-surface-card-primary-normal-well-rest     | decorative    | .cycle-map-wire[data-hot] (stroke, fill)                    |
+ * | --tug7-element-tone-icon-normal-agent-rest     | --tug7-surface-global-primary-normal-raised-rest | decorative    | .cycle-map-dot[data-kind="fresh"] (background)              |
+ * | --tug7-element-global-text-normal-caution-rest | --tug7-surface-global-primary-normal-raised-rest | decorative    | .cycle-map-dot[data-kind="stale" | "proposed"] (background) |
+ * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-global-primary-normal-raised-rest | decorative   | .cycle-map-tile-wants > span (background); a seal's edge is `TugSeal`'s |
+ * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-card-primary-normal-well-rest     | decorative   | .cycle-map-wire[data-sketch][data-hue] (stroke, fill)       |
+ * | --tug7-element-tone-fill-normal-agent-rest     | --tug7-surface-global-primary-normal-content-rest | decorative    | .cycle-map-tile[data-elsewhere]::after (background), on the shade's ground |
+ * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | informational | .cycle-map-wire-line (stroke), -wire-head and -wire-origin (fill), .cycle-map-shelf-head (color), on the shade's ground |
+ * | --tug7-element-tone-border-normal-success-rest | --tug7-surface-global-primary-normal-content-rest | informational | .cycle-map-wire[data-met] (stroke, fill), on the shade's ground |
+ * | --tug7-element-tone-border-normal-data-rest    | --tug7-surface-global-primary-normal-content-rest | informational | .cycle-map-wire[data-sketch] (stroke, fill), on the shade's ground |
+ * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-content-rest | decorative    | .cycle-map-wire[data-hot] (stroke, fill), on the shade's ground |
+ * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-global-primary-normal-content-rest | decorative | .cycle-map-wire[data-sketch][data-hue] (stroke, fill), on the shade's ground |
  *
  * The wires and the elsewhere dot are drawn on the map's ground, which the
  * host paints: a well where a host boxes the map, and the content surface on the Session card's shade, where the map stands on the shade's own ground. The decorative rows only reinforce what a tile already says in its mark, its tooltip and its accessible name. A want's colour tells one line of sketches from another and carries no meaning of its own: each seal still wears its letter, and a host's rows say the same in words. A corner dot repeats a flag its host's row spells out. The accent on the map means "ready" and nothing else: the chosen mark is a thin ring in the muted ink, and the wires into the chosen or hovered tile are drawn in the text's own ink, so choosing adds no second accent.
@@ -90,12 +90,12 @@
 
 /* ---- The map ------------------------------------------------------------ */
 
-.tug-cycle-map {
+.cycle-map {
   flex: none;
   overflow-x: auto;
 }
 
-.tug-cycle-map[data-size="compact"] {
+.cycle-map[data-size="compact"] {
   --tugx-cycle-map-tile-gap: 2px;
   --tugx-cycle-map-tile-pad: 5px;
   --tugx-cycle-map-tile-radius: 6px;
@@ -108,11 +108,11 @@
 }
 
 /* A plane is always drawn at its geometry's height. On a wrapped map it is a
-   flex item of a column a host may cap (`.tug-cycle-surface-map`), and its
+   flex item of a column a host may cap (`.cycle-surface-map`), and its
    marks are all absolute, so it has no content height to hold it: allowed to
    shrink, the planes would squeeze onto one another instead of letting the
    capped map scroll. */
-.tug-cycle-map-plane {
+.cycle-map-plane {
   position: relative;
   flex: none;
 }
@@ -120,7 +120,7 @@
 /* A block: the quiet frame behind a fan's tiles, the edge its wires end on.
    It is no button, so a press on it is a press on the map's ground. */
 /* @tug-renders-on: --tug7-surface-card-primary-normal-well-rest */
-.tug-cycle-map-block {
+.cycle-map-block {
   position: absolute;
   box-sizing: border-box;
   border: 1px solid var(--tugx-block-hairline);
@@ -131,12 +131,12 @@
 /* A shelf: the entries with no brief, under the graph. It stands as wide as
    the map, so its heading can run past its frame; the heading is one line,
    cut short with an ellipsis where the map is narrower still. */
-.tug-cycle-map-shelf {
+.cycle-map-shelf {
   width: 100%;
 }
 
 /* @tug-renders-on: --tug7-surface-card-primary-normal-well-rest */
-.tug-cycle-map-shelf-head {
+.cycle-map-shelf-head {
   position: absolute;
   right: 0;
   display: flex;
@@ -150,7 +150,7 @@
 }
 
 /* Wrapped: one plane per row of the run, one under another. */
-.tug-cycle-map[data-wrap] {
+.cycle-map[data-wrap] {
   display: flex;
   flex-direction: column;
   gap: var(--tugx-cycle-map-row-gap, var(--tug-space-xs));
@@ -163,39 +163,39 @@
 }
 
 /* A want's colour, by its series number, on whatever wears it. */
-.tug-cycle-map [data-hue="1"] {
+.cycle-map [data-hue="1"] {
   --tugx-cycle-map-hue: var(--tug7-element-chart-fill-normal-series1-rest);
 }
 
-.tug-cycle-map [data-hue="2"] {
+.cycle-map [data-hue="2"] {
   --tugx-cycle-map-hue: var(--tug7-element-chart-fill-normal-series2-rest);
 }
 
-.tug-cycle-map [data-hue="3"] {
+.cycle-map [data-hue="3"] {
   --tugx-cycle-map-hue: var(--tug7-element-chart-fill-normal-series3-rest);
 }
 
-.tug-cycle-map [data-hue="4"] {
+.cycle-map [data-hue="4"] {
   --tugx-cycle-map-hue: var(--tug7-element-chart-fill-normal-series4-rest);
 }
 
-.tug-cycle-map [data-hue="5"] {
+.cycle-map [data-hue="5"] {
   --tugx-cycle-map-hue: var(--tug7-element-chart-fill-normal-series5-rest);
 }
 
-.tug-cycle-map [data-hue="6"] {
+.cycle-map [data-hue="6"] {
   --tugx-cycle-map-hue: var(--tug7-element-chart-fill-normal-series6-rest);
 }
 
-.tug-cycle-map [data-hue="7"] {
+.cycle-map [data-hue="7"] {
   --tugx-cycle-map-hue: var(--tug7-element-chart-fill-normal-series7-rest);
 }
 
-.tug-cycle-map [data-hue="8"] {
+.cycle-map [data-hue="8"] {
   --tugx-cycle-map-hue: var(--tug7-element-chart-fill-normal-series8-rest);
 }
 
-.tug-cycle-map-wires {
+.cycle-map-wires {
   position: absolute;
   inset: 0;
   pointer-events: none;
@@ -207,56 +207,56 @@
    pen gives each wire its width and dash as attributes; a rule here that
    set either would override them. */
 /* @tug-renders-on: --tug7-surface-card-primary-normal-well-rest */
-.tug-cycle-map-wire-line {
+.cycle-map-wire-line {
   fill: none;
   stroke: var(--tugx-block-text-color-muted);
 }
 
 /* @tug-renders-on: --tug7-surface-card-primary-normal-well-rest */
-.tug-cycle-map-wire-head,
-.tug-cycle-map-wire-origin {
+.cycle-map-wire-head,
+.cycle-map-wire-origin {
   fill: var(--tugx-block-text-color-muted);
 }
 
 /* A wire out of an entry that has joined: solid, in the success tone. */
 /* @tug-renders-on: --tug7-surface-card-primary-normal-well-rest */
-.tug-cycle-map-wire[data-met] > .tug-cycle-map-wire-line {
+.cycle-map-wire[data-met] > .cycle-map-wire-line {
   stroke: var(--tug7-element-tone-border-normal-success-rest);
 }
 
 /* @tug-renders-on: --tug7-surface-card-primary-normal-well-rest */
-.tug-cycle-map-wire[data-met] > .tug-cycle-map-wire-head,
-.tug-cycle-map-wire[data-met] > .tug-cycle-map-wire-origin {
+.cycle-map-wire[data-met] > .cycle-map-wire-head,
+.cycle-map-wire[data-met] > .cycle-map-wire-origin {
   fill: var(--tug7-element-tone-border-normal-success-rest);
 }
 
 /* A wire from a sketch to an entry it heads: solid, in the sketch's tone. */
 /* @tug-renders-on: --tug7-surface-card-primary-normal-well-rest */
-.tug-cycle-map-wire[data-sketch] > .tug-cycle-map-wire-line {
+.cycle-map-wire[data-sketch] > .cycle-map-wire-line {
   stroke: var(--tug7-element-tone-border-normal-data-rest);
 }
 
 /* @tug-renders-on: --tug7-surface-card-primary-normal-well-rest */
-.tug-cycle-map-wire[data-sketch] > .tug-cycle-map-wire-head,
-.tug-cycle-map-wire[data-sketch] > .tug-cycle-map-wire-origin {
+.cycle-map-wire[data-sketch] > .cycle-map-wire-head,
+.cycle-map-wire[data-sketch] > .cycle-map-wire-origin {
   fill: var(--tug7-element-tone-border-normal-data-rest);
 }
 
 /* The wires out of a seal that wears its want's colour carry it. */
 /* @tug-renders-on: --tug7-surface-card-primary-normal-well-rest */
-.tug-cycle-map-wire[data-sketch][data-hue] > .tug-cycle-map-wire-line {
+.cycle-map-wire[data-sketch][data-hue] > .cycle-map-wire-line {
   stroke: var(--tugx-cycle-map-hue);
 }
 
 /* @tug-renders-on: --tug7-surface-card-primary-normal-well-rest */
-.tug-cycle-map-wire[data-sketch][data-hue] > .tug-cycle-map-wire-head,
-.tug-cycle-map-wire[data-sketch][data-hue] > .tug-cycle-map-wire-origin {
+.cycle-map-wire[data-sketch][data-hue] > .cycle-map-wire-head,
+.cycle-map-wire[data-sketch][data-hue] > .cycle-map-wire-origin {
   fill: var(--tugx-cycle-map-hue);
 }
 
 /* The link from a sketch to the one that follows it: dotted, so it never
    reads as work waiting on work. */
-.tug-cycle-map-wire[data-lineage] > .tug-cycle-map-wire-line {
+.cycle-map-wire[data-lineage] > .cycle-map-wire-line {
   stroke-dasharray: 1.5 3.5;
   stroke-linecap: round;
 }
@@ -264,31 +264,31 @@
 /* The wires into the tile under the pointer, or the chosen one: the text's
    own ink over the wires' muted one, so the accent stays the ready tile's. */
 /* @tug-renders-on: --tug7-surface-card-primary-normal-well-rest */
-.tug-cycle-map-wire[data-hot] > .tug-cycle-map-wire-line {
+.cycle-map-wire[data-hot] > .cycle-map-wire-line {
   stroke: var(--tugx-block-text-color);
   stroke-width: var(--tugx-cycle-map-wire-hot-width, 2);
 }
 
 /* @tug-renders-on: --tug7-surface-card-primary-normal-well-rest */
-.tug-cycle-map-wire[data-hot] > .tug-cycle-map-wire-head,
-.tug-cycle-map-wire[data-hot] > .tug-cycle-map-wire-origin {
+.cycle-map-wire[data-hot] > .cycle-map-wire-head,
+.cycle-map-wire[data-hot] > .cycle-map-wire-origin {
   fill: var(--tugx-block-text-color);
 }
 
 /* Shift-presses have singled some assets out: the rest of the map draws
    back, and stays pressable so more can be added. */
-.tug-cycle-map-plane[data-filtering] > .tug-cycle-map-wires,
-.tug-cycle-map-plane[data-filtering] > .tug-cycle-map-block,
-.tug-cycle-map-plane[data-filtering] > .tug-cycle-map-shelf-head,
-.tug-cycle-map-plane[data-filtering] > .tug-cycle-map-tile:not([data-chosen]),
-.tug-cycle-map-plane[data-filtering] > .tug-cycle-map-seal:not([data-chosen]) {
+.cycle-map-plane[data-filtering] > .cycle-map-wires,
+.cycle-map-plane[data-filtering] > .cycle-map-block,
+.cycle-map-plane[data-filtering] > .cycle-map-shelf-head,
+.cycle-map-plane[data-filtering] > .cycle-map-tile:not([data-chosen]),
+.cycle-map-plane[data-filtering] > .cycle-map-seal:not([data-chosen]) {
   opacity: var(--tugx-cycle-map-fade, 0.35);
 }
 
 /* ---- Tiles -------------------------------------------------------------- */
 
 /* A tile: the entry's number, and beside it how it stands. */
-.tug-cycle-map-tile {
+.cycle-map-tile {
   position: absolute;
   box-sizing: border-box;
   display: flex;
@@ -302,7 +302,7 @@
   color: var(--tugx-block-text-color);
 }
 
-.tug-cycle-map-tile-number {
+.cycle-map-tile-number {
   flex: none;
   font-size: var(--tugx-cycle-map-number-size, 16px);
   font-weight: var(--tug-font-weight-semibold);
@@ -310,7 +310,7 @@
 }
 
 /* The mark takes the room the number leaves, and nothing past it. */
-.tug-cycle-map-tile-mark {
+.cycle-map-tile-mark {
   display: flex;
   flex: 1 1 auto;
   min-width: 0;
@@ -318,13 +318,13 @@
   align-items: center;
 }
 
-.tug-cycle-map[data-size="compact"] .tug-cycle-map-tile-mark svg {
+.cycle-map[data-size="compact"] .cycle-map-tile-mark svg {
   width: var(--tugx-cycle-map-icon-size, 10px);
   height: var(--tugx-cycle-map-icon-size, 10px);
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
-.tug-cycle-map-tile[data-state="waiting"] {
+.cycle-map-tile[data-state="waiting"] {
   border-color: var(--tugx-block-text-color-muted);
   color: var(--tugx-block-text-color-muted);
 }
@@ -333,7 +333,7 @@
    ink, and no mark. Dotted is no other tile's edge: a dropped one is dashed
    and crossed, and the dotted line elsewhere is a link between seals. */
 /* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
-.tug-cycle-map-tile[data-state="unbriefed"] {
+.cycle-map-tile[data-state="unbriefed"] {
   border-style: dotted;
   border-color: var(--tugx-block-text-color-muted);
   color: var(--tugx-block-text-color-muted);
@@ -341,34 +341,34 @@
 
 /* Given up: the waiting tile's muted ink, on a dashed edge, with a cross. */
 /* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
-.tug-cycle-map-tile[data-state="dropped"] {
+.cycle-map-tile[data-state="dropped"] {
   border-style: dashed;
   border-color: var(--tugx-block-text-color-muted);
   color: var(--tugx-block-text-color-muted);
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
-.tug-cycle-map-tile[data-state="ready"] {
+.cycle-map-tile[data-state="ready"] {
   border-color: var(--tug7-element-tone-border-normal-accent-rest);
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
-.tug-cycle-map-tile[data-state="ready"] > .tug-cycle-map-tile-mark {
+.cycle-map-tile[data-state="ready"] > .cycle-map-tile-mark {
   color: var(--tug7-element-tone-icon-normal-accent-rest);
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
-.tug-cycle-map-tile[data-state="running"] {
+.cycle-map-tile[data-state="running"] {
   border-color: var(--tug7-element-tone-border-normal-active-rest);
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
-.tug-cycle-map-tile[data-state="joined"] {
+.cycle-map-tile[data-state="joined"] {
   border-color: var(--tug7-element-tone-border-normal-success-rest);
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
-.tug-cycle-map-tile[data-state="joined"] > .tug-cycle-map-tile-mark {
+.cycle-map-tile[data-state="joined"] > .cycle-map-tile-mark {
   color: var(--tug7-element-tone-icon-normal-success-rest);
 }
 
@@ -376,14 +376,14 @@
    reach past the shape's edge, width and offset together, is what a wire's
    arrowhead stops short of (`CYCLE_MAP_WIRE_GAP` in the layout). */
 /* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
-.tug-cycle-map-tile[data-chosen],
-.tug-cycle-map-seal[data-chosen] {
+.cycle-map-tile[data-chosen],
+.cycle-map-seal[data-chosen] {
   outline: 1px solid var(--tugx-block-text-color-muted);
   outline-offset: 1px;
 }
 
 /* Running in another session: a dot on the tile's corner, in the agent tone. */
-.tug-cycle-map-tile[data-elsewhere]::after {
+.cycle-map-tile[data-elsewhere]::after {
   content: "";
   position: absolute;
   top: var(--tugx-cycle-map-dot-offset, -5px);
@@ -395,7 +395,7 @@
 }
 
 /* A bar of each want an entry came from, along the tile's foot. */
-.tug-cycle-map-tile-wants {
+.cycle-map-tile-wants {
   position: absolute;
   inset-inline: 5px;
   inset-block-end: 2px;
@@ -406,7 +406,7 @@
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
-.tug-cycle-map-tile-wants > span {
+.cycle-map-tile-wants > span {
   flex: 1 1 0;
   border-radius: 1px;
   background: var(--tugx-cycle-map-hue, transparent);
@@ -415,7 +415,7 @@
 /* The corner dot on a tile or a seal: a change to it nobody has opened, in
    the agent tone, or a brief gone stale, in the caution tone. It is ringed
    in the tile's own ground so it reads over the edge it sits on. */
-.tug-cycle-map-dot {
+.cycle-map-dot {
   position: absolute;
   inset-block-start: var(--tugx-cycle-map-flag-offset, -4px);
   inset-inline-end: var(--tugx-cycle-map-flag-offset, -4px);
@@ -427,13 +427,13 @@
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
-.tug-cycle-map-dot[data-kind="fresh"] {
+.cycle-map-dot[data-kind="fresh"] {
   background: var(--tug7-element-tone-icon-normal-agent-rest);
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
-.tug-cycle-map-dot[data-kind="stale"],
-.tug-cycle-map-dot[data-kind="proposed"] {
+.cycle-map-dot[data-kind="stale"],
+.cycle-map-dot[data-kind="proposed"] {
   background: var(--tug7-element-global-text-normal-caution-rest);
 }
 
@@ -442,7 +442,7 @@
    breathing. It shrinks to the room the tile's number leaves (`fit`): the
    knobs here are the widths its cells take when there is room, and the tile
    never grows to hold it. */
-.tug-cycle-map-tile {
+.cycle-map-tile {
   --tugx-arc-track-cell-w: 6px;
   --tugx-arc-track-steps-w: 36px;
   --tugx-arc-track-cell-h: 9px;
@@ -451,7 +451,7 @@
   --tugx-arc-track-out: 0px;
 }
 
-.tug-cycle-map[data-size="compact"] .tug-cycle-map-tile {
+.cycle-map[data-size="compact"] .cycle-map-tile {
   --tugx-arc-track-cell-w: 4px;
   --tugx-arc-track-steps-w: 26px;
   --tugx-arc-track-cell-h: 6px;
@@ -461,12 +461,12 @@
    size: the root stands inline and cuts nothing, so the ring and the corner
    dot reach past the tile as they do on a map; the tile stands in the flow
    and takes the cursor of the control it stands in. */
-.tug-cycle-map[data-standalone] {
+.cycle-map[data-standalone] {
   display: inline-flex;
   overflow: visible;
 }
 
-.tug-cycle-map-tile[data-standalone] {
+.cycle-map-tile[data-standalone] {
   position: relative;
   flex: none;
   cursor: inherit;
@@ -477,7 +477,7 @@
 /* A sketch's seal: a wire runs from it to each entry it heads. The press is
    placed and chosen; the seal it holds is `TugSeal`'s tile, and the press
    takes exactly its box, round, so the chosen ring hugs it. */
-.tug-cycle-map-seal {
+.cycle-map-seal {
   position: absolute;
   display: flex;
   border-radius: 50%;
@@ -485,6 +485,6 @@
 }
 
 /* The tile fills the box the layout gave its press. */
-.tug-seal.tug-cycle-map-seal-face {
+.tug-seal.cycle-map-seal-face {
   flex: 1 1 auto;
 }

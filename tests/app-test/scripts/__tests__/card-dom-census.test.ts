@@ -82,7 +82,7 @@ describe("an entry", () => {
 
   test("counts a selector an imported constant holds, and the kind an imported deck shape seeds", () => {
     const imported = importedBindings(`import { PROMPT, oneSession } from "./shapes";\n`, () =>
-      `export const PROMPT = '[data-slot="tug-prompt-entry"]';\nexport function oneSession(options: { title?: string } = {}) {\n  return { cards: [{ id: "b", componentId: "session" }] };\n}\n`,
+      `export const PROMPT = '[data-slot="prompt-entry"]';\nexport function oneSession(options: { title?: string } = {}) {\n  return { cards: [{ id: "b", componentId: "session" }] };\n}\n`,
     );
     const entries = census(`await app.seedDeckState({ state: oneSession() });\nawait app.evalJS(\`document.querySelector(\${JSON.stringify(PROMPT)})\`);\n`, imported);
     expect(entries).toHaveLength(1);

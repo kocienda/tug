@@ -85,7 +85,7 @@ describe.skipIf(!SHOULD_RUN)("AT0407: the Arcs card", () => {
                  track.querySelectorAll('[data-slot="tug-arc-track-cell"]'),
                ).map((el) => el.getAttribute("data-phase")),
                note: (
-                 row.querySelector('[data-slot="tug-arc-lifecycle-note"]')?.textContent ?? ""
+                 row.querySelector('[data-slot="arc-lifecycle-note"]')?.textContent ?? ""
                ).trim(),
              };
            })()`;

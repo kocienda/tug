@@ -226,7 +226,7 @@ function count(page: Pick<App, "evalJS">, selector: string): Promise<number> {
 
 async function grip(app: App): Promise<{ x: number; y: number }> {
   // The rail card draws its edge grip in its own page.
-  return chromePoint(app, "J", ".tug-pane-resize-e");
+  return chromePoint(app, "J", ".pane-resize-e");
 }
 
 const readoutWidth = (text: string | null): number =>

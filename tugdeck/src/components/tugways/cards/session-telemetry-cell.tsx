@@ -167,7 +167,7 @@ export function SessionTelemetryCell({
   });
   return (
     <TugPressable
-      data-slot="tug-status-cell"
+      data-slot="status-cell"
       className="session-telemetry-status-cell session-telemetry-status-anchor"
       data-priority={priority}
       data-pressed={pressed ? "true" : undefined}

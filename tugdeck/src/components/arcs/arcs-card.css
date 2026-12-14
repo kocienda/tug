@@ -107,18 +107,18 @@
   --tugx-arcs-worker-floor: 56px;
 }
 
-.arcs-block .tug-arc-lifecycle-eyebrow > .tug-arc-atom {
+.arcs-block .arc-lifecycle-eyebrow > .tug-arc-atom {
   flex: 0 0 auto;
   max-inline-size: calc(100% - var(--tugx-arc-lifecycle-rule-min) - var(--tug-space-sm));
 }
 
-.arcs-block .tug-arc-lifecycle-eyebrow:has(> [data-slot="tug-arc-lifecycle-worker"]) > .tug-arc-atom {
+.arcs-block .arc-lifecycle-eyebrow:has(> [data-slot="arc-lifecycle-worker"]) > .tug-arc-atom {
   max-inline-size: calc(
     100% - var(--tugx-arcs-worker-floor) - var(--tugx-arc-lifecycle-rule-min) - 2 * var(--tug-space-sm)
   );
 }
 
-.arcs-block .tug-arc-lifecycle-eyebrow > [data-slot="tug-arc-lifecycle-worker"] {
+.arcs-block .arc-lifecycle-eyebrow > [data-slot="arc-lifecycle-worker"] {
   flex: 0 1 auto;
   min-inline-size: var(--tugx-arcs-worker-floor);
 }

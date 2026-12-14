@@ -93,7 +93,7 @@ export type CycleAdjustTiming = CycleAdjustOptions;
 
 const OPEN_ROWS = '[data-slot="cycle-surface-asset"][data-open]';
 const AWAITING_ROW = '[data-slot="cycle-surface-asset"][data-open][data-awaiting]';
-const MAP = '[data-slot="tug-cycle-map"]';
+const MAP = '[data-slot="cycle-map"]';
 const PIN = '[data-slot="cycle-surface-pin"]';
 
 /**

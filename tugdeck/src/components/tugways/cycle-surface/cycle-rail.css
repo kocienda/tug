@@ -13,7 +13,7 @@
  * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-content-rest | content    | -kind, -project, -tally, -words (color); -kind (border-color) |
  * | --tug7-element-global-border-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | decorative | the hairline between one cycle and the next (border) |
  *
- * Every class in the Context column is `.tug-cycle-rail` plus the suffix
+ * Every class in the Context column is `.cycle-rail` plus the suffix
  * shown. A cycle stands on the card's own ground, the content surface, and
  * paints that ground under its name line, which holds the top of the card's
  * scroller. The map's tiles and seals paint themselves.
@@ -33,7 +33,7 @@
 /* A cycle, on the card's ground: a section of the card's accordion, with no
    box and a hairline between one cycle and the next. */
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.tug-cycle-rail-section + .tug-cycle-rail-section {
+.cycle-rail-section + .cycle-rail-section {
   border-block-start: 1px solid var(--tug7-element-global-border-normal-muted-rest);
 }
 
@@ -41,7 +41,7 @@
    holds the top of the card's scroller while the cycle passes under it (the
    card's accordion has sticky headers), and it reaches the cycle's edges, so
    a line's hover wash never shows beside it. */
-.tug-cycle-rail-section {
+.cycle-rail-section {
   /* The chevron and the badge stand beside the first of the name line's two
      lines, not between them. */
   --tugx-accordion-header-align: flex-start;
@@ -51,7 +51,7 @@
 }
 
 /* What the cycle shows when open: the keeper's line, the map, its lines. */
-.tug-cycle-rail {
+.cycle-rail {
   position: relative;
   display: flex;
   flex-direction: column;
@@ -65,7 +65,7 @@
    the name and the `…` options button first, so the name has the row to
    itself, then the project and the count. A press on it, off its live parts,
    toggles the cycle. */
-.tug-cycle-rail-head {
+.cycle-rail-head {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   grid-template-areas:
@@ -81,7 +81,7 @@
 /* The ringed CYCLE badge that leads the name line: it says what the row is
    among the card's cycles, loose arcs and folds. */
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.tug-cycle-rail-kind {
+.cycle-rail-kind {
   flex: none;
   padding: 0 6px;
   border: 1.5px solid var(--tug7-element-global-text-normal-muted-rest);
@@ -91,7 +91,7 @@
 
 /* The name gives way first, and is cut. */
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.tug-cycle-rail-name {
+.cycle-rail-name {
   grid-area: name;
   justify-self: start;
   max-width: 100%;
@@ -106,17 +106,17 @@
 
 /* The project takes what is left beside the count. */
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.tug-cycle-rail-project {
+.cycle-rail-project {
   grid-area: project;
   min-width: 0;
 }
 
-.tug-cycle-rail-spacer {
+.cycle-rail-spacer {
   grid-area: project;
   min-width: 0;
 }
 
-.tug-cycle-rail-options {
+.cycle-rail-options {
   grid-area: options;
   display: inline-flex;
   align-items: center;
@@ -125,7 +125,7 @@
 
 /* The count. */
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.tug-cycle-rail-tally {
+.cycle-rail-tally {
   grid-area: tally;
   justify-self: end;
   color: var(--tug7-element-global-text-normal-muted-rest);
@@ -134,18 +134,18 @@
 }
 
 /* The keeper's one caution line, under the name line. */
-.tug-cycle-rail-keeper {
+.cycle-rail-keeper {
   font-size: var(--tug-font-size-xs);
   overflow-wrap: anywhere;
 }
 
 /* The arcs' lines, one under another, below the map. */
-.tug-cycle-rail-lines {
+.cycle-rail-lines {
   min-width: 0;
 }
 
 /* The one quiet sentence of a cycle with no arc left to land. */
-.tug-cycle-rail-rest {
+.cycle-rail-rest {
   padding-block: var(--tug-space-xs);
   font-size: var(--tug-font-size-xs);
 }
@@ -153,7 +153,7 @@
 /* Shelve and Drop All: one quiet row at the cycle's foot, its controls at
    the trailing edge. While Drop All is being confirmed the words for what
    will be dropped lead the row and wrap above the two buttons. */
-.tug-cycle-rail-foot {
+.cycle-rail-foot {
   display: flex;
   flex-direction: column;
   gap: var(--tug-space-2xs);
@@ -161,7 +161,7 @@
   font-size: var(--tug-font-size-xs);
 }
 
-.tug-cycle-rail-foot-row {
+.cycle-rail-foot-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -171,14 +171,14 @@
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.tug-cycle-rail-words {
+.cycle-rail-words {
   flex: 1 1 100%;
   min-width: 0;
   color: var(--tug7-element-global-text-normal-muted-rest);
   overflow-wrap: anywhere;
 }
 
-.tug-cycle-rail-drop-all {
+.cycle-rail-drop-all {
   display: inline-flex;
   align-items: center;
   gap: var(--tug-space-xs);

@@ -70,7 +70,7 @@ const BODY_READY_MS = 30_000;
 
 const BLOCK = `[data-slot="bash-tool-block"][data-tool-use-id="${USE_ID}"]`;
 const STRIP = `${BLOCK} [data-slot="bash-report-strip"]`;
-const PANEL = `${BLOCK} [data-slot="tug-report-panel"]`;
+const PANEL = `${BLOCK} [data-slot="report-panel"]`;
 
 const oneCard = {
   cards: [{ id: CARD, componentId: "session", title: "Hook", closable: true }],
@@ -240,7 +240,7 @@ describe.skipIf(!SHOULD_RUN)("AT0750: the live hook gives a bare node --test its
         expect(strip, "the strip says how the run ended").toContain("PASS");
         expect(
           await card.evalJS<string | null>(
-            `(document.querySelector(${JSON.stringify(`${STRIP} [data-slot="tug-report-panel-fraction"]`)}) || {}).textContent ?? null`,
+            `(document.querySelector(${JSON.stringify(`${STRIP} [data-slot="report-panel-fraction"]`)}) || {}).textContent ?? null`,
           ),
           "two tests, counted",
         ).toBe("2/2tests");
@@ -252,7 +252,7 @@ describe.skipIf(!SHOULD_RUN)("AT0750: the live hook gives a bare node --test its
         );
         expect(
           await card.evalJS<string | null>(
-            `(document.querySelector(${JSON.stringify(`${PANEL} [data-slot="tug-report-panel-verdict"]`)}) || {}).textContent ?? null`,
+            `(document.querySelector(${JSON.stringify(`${PANEL} [data-slot="report-panel-verdict"]`)}) || {}).textContent ?? null`,
           ),
         ).toContain("2");
       } finally {

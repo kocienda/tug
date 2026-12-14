@@ -102,7 +102,7 @@ describe.skipIf(!SHOULD_RUN)("at0730 — a streamed turn drawn from tugcast's re
         await startStreams(app, stubs);
         await app.body(CARD).waitForCondition<boolean>(
           `(function(){
-            var entry = document.querySelector('[data-card-id="${CARD}"] [data-slot="tug-prompt-entry"]');
+            var entry = document.querySelector('[data-card-id="${CARD}"] [data-slot="prompt-entry"]');
             return entry !== null && entry.getAttribute("data-phase") !== "streaming";
           })()`,
           { timeoutMs: TURN_MS },

@@ -121,7 +121,7 @@ describe.skipIf(!SHOULD_RUN)("at0463 — the miniature is live: the drag", () =>
         // The outline is drawn in the overlay, above every card.
         await overlayPage(app).waitForCondition<boolean>(
           `(function () {
-            var el = document.querySelector(".tug-drop-zone-indicator");
+            var el = document.querySelector(".drop-zone-indicator");
             if (el === null) return false;
             var r = el.getBoundingClientRect();
             var key = [r.left, r.top, r.width, r.height].map(Math.round).join(",");
@@ -149,7 +149,7 @@ describe.skipIf(!SHOULD_RUN)("at0463 — the miniature is live: the drag", () =>
             var toBox = ${TO_BOX_JS};
             return {
               drag: null,
-              indicator: toBox(document.querySelector(".tug-drop-zone-indicator")),
+              indicator: toBox(document.querySelector(".drop-zone-indicator")),
             };
           })()`,
         );

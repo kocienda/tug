@@ -125,14 +125,14 @@ describe.skipIf(!SHOULD_RUN)(
           // The Overview holds the LEFT edge, so its one handle is its east
           // one — a rail exposes only its deck-facing edge. The card draws it
           // in its own page.
-          const handle = ".body-chrome-frame .tug-pane-resize";
+          const handle = ".body-chrome-frame .pane-resize";
           expect(
             await app.body("G").evalJS<string[]>(
               `Array.from(document.querySelectorAll(${JSON.stringify(handle)})).map(function (el) { return el.className; })`,
             ),
-          ).toEqual(["tug-pane-resize tug-pane-rail-edge tug-pane-resize-e"]);
+          ).toEqual(["pane-resize tug-pane-rail-edge pane-resize-e"]);
 
-          const grip = await chromePoint(app, "G", ".tug-pane-resize-e");
+          const grip = await chromePoint(app, "G", ".pane-resize-e");
 
           // Drag it well past the comfort measure and past the hard floor too:
           // 300px in from a 580px rail asks for 280, which is under both. The

@@ -36,7 +36,7 @@ const TEST_TIMEOUT_MS = 120_000;
 
 const CODE_OUTPUT_FEED = 0x40; // FeedId.CODE_OUTPUT
 const SID = "test-session-A"; // bindSession default
-const JOBS_CELL = '[data-slot="tug-status-cell"][data-priority="jobs"]';
+const JOBS_CELL = '[data-slot="status-cell"][data-priority="jobs"]';
 
 let projectDir = "";
 

@@ -101,7 +101,7 @@
       tool_work: true,
       awaiting_approval: true,
     };
-    var entries = document.querySelectorAll('[data-slot="tug-prompt-entry"]');
+    var entries = document.querySelectorAll('[data-slot="prompt-entry"]');
     var phases = {};
     var inTurn = 0;
     var streaming = 0;

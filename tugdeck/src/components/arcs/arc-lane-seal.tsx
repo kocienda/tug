@@ -48,10 +48,10 @@ export const ArcLaneSeal = React.forwardRef<HTMLSpanElement, ArcLaneSealProps>(f
   return (
     <TugSeal
       ref={ref}
-      data-slot="tug-arc-lane-seal"
+      data-slot="arc-lane-seal"
       hue={laneHue(n)}
       aria-hidden="true"
-      className={cn("tug-arc-lane-seal", className)}
+      className={cn("arc-lane-seal", className)}
       {...rest}
     >
       {n}

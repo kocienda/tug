@@ -117,8 +117,8 @@ const runUnder = (id: string): string =>
 const MENU_ITEM = "[data-item-action]";
 const NEW_BUTTON = `${SHOWN}[data-testid="cards-new-space"]`;
 /** The naming modal New asks in, drawn in the overlay page. */
-const NAME_FIELD = '[data-slot="tug-workspace-name-field"]';
-const NAME_DIALOG = '[data-slot="tug-workspace-name-dialog"]';
+const NAME_FIELD = '[data-slot="workspace-name-field"]';
+const NAME_DIALOG = '[data-slot="workspace-name-dialog"]';
 const VERBS_BUTTON = `${SHOWN}[data-testid="cards-space-verbs-button"]`;
 /** The inline rename field. Portaled nowhere — it stands in the header row. */
 const RENAME_INPUT = '[data-testid="cards-space-rename"]';

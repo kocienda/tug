@@ -588,7 +588,7 @@ for (const arm of ARMS) describe.skipIf(!SHOULD_RUN || arm.skip)(
             for (const { cardId } of stubs) {
               await app.waitForCondition<boolean>(
                 `(function(){
-                  var entry = document.querySelector('[data-card-id="${cardId}"] [data-slot="tug-prompt-entry"]');
+                  var entry = document.querySelector('[data-card-id="${cardId}"] [data-slot="prompt-entry"]');
                   return entry !== null && entry.getAttribute("data-phase") === "idle";
                 })()`,
                 { timeoutMs: TURNS_END_MS },

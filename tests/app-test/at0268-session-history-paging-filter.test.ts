@@ -438,7 +438,7 @@ describe.skipIf(!SHOULD_RUN)(
             // Expanded, the term is marked inside the real message body — the
             // syntax-highlighted render, where a plain string renderer could
             // not reach and so used to paint nothing at all.
-            await card.click(`${bodyRow} .tug-history-list-row-hit`);
+            await card.click(`${bodyRow} .history-list-row-hit`);
             await card.waitForCondition<boolean>(
               `document.querySelector(${JSON.stringify(bodyRow)} + '' ) !== null && document.querySelector(${JSON.stringify(bodyRow)}).getAttribute("data-expanded") === "true"`,
               { timeoutMs: 5_000 },
@@ -446,7 +446,7 @@ describe.skipIf(!SHOULD_RUN)(
             const bodyMark = await card.evalJS<string>(
               `(function(){
                 var row = document.querySelector(${JSON.stringify(bodyRow)});
-                var msg = row.querySelector('[data-slot="tug-history-list-message"]');
+                var msg = row.querySelector('[data-slot="history-list-message"]');
                 if (!msg) return "";
                 var m = msg.querySelector('mark.tug-filter-mark');
                 return m ? m.textContent.toLowerCase() : "";
@@ -459,7 +459,7 @@ describe.skipIf(!SHOULD_RUN)(
             const wellPainted = await card.evalJS<boolean>(
               `(function(){
                 var row = document.querySelector(${JSON.stringify(bodyRow)});
-                var well = row.querySelector('.tug-history-list-commit-detail');
+                var well = row.querySelector('.history-list-commit-detail');
                 if (!well) return false;
                 var cs = getComputedStyle(well);
                 var bg = cs.backgroundColor;

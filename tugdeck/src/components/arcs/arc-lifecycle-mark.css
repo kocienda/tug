@@ -14,7 +14,7 @@
    Laws: [L06] phase and state are `data-*`; [L20] owns
    `--tugx-arc-lifecycle-mark-*`, defaults at their points of use. */
 
-.tug-arc-lifecycle-mark {
+.arc-lifecycle-mark {
   display: inline-flex;
   align-items: center;
   gap: var(--tugx-arc-lifecycle-mark-gap, 4px);
@@ -24,7 +24,7 @@
 /* The air the reading keeps from whatever is set after it — the same rule the
    track carries, for the same reason: a graphic needs more room from a word
    than two words need from each other. A mark that ends its row claims none. */
-.tug-arc-lifecycle-mark:not(:last-child) {
+.arc-lifecycle-mark:not(:last-child) {
   margin-inline-end: var(--tugx-arc-lifecycle-mark-out, 4px);
 }
 
@@ -36,7 +36,7 @@
    they are not part of the name. Unconditional rather than `:not(:first-child)`
    — one host wraps the mark in a span of its own, where a first-child test
    would always hold and the rule would never fire. */
-.tug-arc-lifecycle-mark {
+.arc-lifecycle-mark {
   margin-inline-start: var(--tugx-arc-lifecycle-mark-in, 5px);
 }
 
@@ -45,13 +45,13 @@
    the glyph and the count keep their boxes. The count is only there while the
    arc walks its plan (`arcWordCountsSteps`), so past the walk the word has the
    count's room and nothing outlives it but the pill and the glyph. */
-.tug-arc-lifecycle-mark[data-worded="true"] {
+.arc-lifecycle-mark[data-worded="true"] {
   flex: 0 1 auto;
   min-width: 0;
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.tug-arc-lifecycle-mark-word {
+.arc-lifecycle-mark-word {
   flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
@@ -62,16 +62,16 @@
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.tug-arc-lifecycle-mark[data-stopped="true"] .tug-arc-lifecycle-mark-word {
+.arc-lifecycle-mark[data-stopped="true"] .arc-lifecycle-mark-word {
   color: var(--tug7-element-tone-icon-normal-danger-rest);
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.tug-arc-lifecycle-mark[data-asked="true"] .tug-arc-lifecycle-mark-word {
+.arc-lifecycle-mark[data-asked="true"] .arc-lifecycle-mark-word {
   color: var(--tug7-element-tone-icon-normal-caution-rest);
 }
 
-.tug-arc-lifecycle-mark-pill {
+.arc-lifecycle-mark-pill {
   display: inline-block;
   flex: 0 0 auto;
   inline-size: var(--tugx-arc-lifecycle-mark-pill-w, 14px);
@@ -80,38 +80,38 @@
   background: var(--tug7-surface-toggle-primary-normal-active-rest);
 }
 
-.tug-arc-lifecycle-mark[data-size="read"] .tug-arc-lifecycle-mark-pill,
-.tug-arc-lifecycle-mark[data-size="row"] .tug-arc-lifecycle-mark-pill {
+.arc-lifecycle-mark[data-size="read"] .arc-lifecycle-mark-pill,
+.arc-lifecycle-mark[data-size="row"] .arc-lifecycle-mark-pill {
   inline-size: var(--tugx-arc-lifecycle-mark-pill-w, 18px);
   block-size: var(--tugx-arc-lifecycle-mark-pill-h, 9px);
 }
 
-.tug-arc-lifecycle-mark-pill[data-phase="join"] {
+.arc-lifecycle-mark-pill[data-phase="join"] {
   background: var(--tug7-surface-control-primary-normal-selected-rest);
 }
 
-.tug-arc-lifecycle-mark-pill[data-state="stopped"] {
+.arc-lifecycle-mark-pill[data-state="stopped"] {
   background: var(--tug7-element-tone-icon-normal-danger-rest);
 }
 
 /* An ask waits on the user: the attention tone, never the stop's danger. */
-.tug-arc-lifecycle-mark-pill[data-state="asked"] {
+.arc-lifecycle-mark-pill[data-state="asked"] {
   background: var(--tug7-element-tone-icon-normal-caution-rest);
 }
 
-.tug-arc-lifecycle-mark[data-size="read"] {
+.arc-lifecycle-mark[data-size="read"] {
   --tugx-step-fraction-font-size: var(--tug-font-size-xs);
 }
 
 /* On a row of text the word and the count are the row's own size, so the
    state reads as part of the line it ends. */
-.tug-arc-lifecycle-mark[data-size="row"] {
+.arc-lifecycle-mark[data-size="row"] {
   --tugx-step-fraction-font-size: var(--tug-font-size-sm);
 }
 
 /* @tug-motion-hold ./arc-lifecycle-mark.tsx */
 @media (prefers-reduced-motion: no-preference) {
-  .tug-arc-lifecycle-mark:not([data-stopped]) .tug-arc-lifecycle-mark-pill {
+  .arc-lifecycle-mark:not([data-stopped]) .arc-lifecycle-mark-pill {
     animation: tug-arc-lifecycle-mark-breath
       var(--tugx-arc-lifecycle-mark-breath-ms, 2000ms)
       ease-in-out var(--tug-loop-iterations, infinite);

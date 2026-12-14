@@ -91,7 +91,7 @@ async function standUp(testName: string): Promise<App> {
   await seedTurn(app);
   try {
     await app.body("A").waitForCondition<boolean>(
-      `document.querySelectorAll('[data-card-id="A"] [data-slot="session-card-status-bar"] [data-slot="tug-status-cell"]').length === 5`,
+      `document.querySelectorAll('[data-card-id="A"] [data-slot="session-card-status-bar"] [data-slot="status-cell"]').length === 5`,
       { timeoutMs: 20_000 },
     );
   } catch (err) {
@@ -166,7 +166,7 @@ async function read(app: App, zoom: number): Promise<ZoomReading> {
   );
   const strip = await app.body("A").evalJS<StripReading>(`(function () {
   var bar = document.querySelector('[data-card-id="A"] [data-slot="session-card-status-bar"]');
-  var all = [].slice.call(bar.querySelectorAll('[data-slot="tug-status-cell"][data-priority]'))
+  var all = [].slice.call(bar.querySelectorAll('[data-slot="status-cell"][data-priority]'))
     .filter(function (c) { return getComputedStyle(c).display !== "none"; });
   var cells = {};
   all.forEach(function (c) { cells[c.getAttribute("data-priority")] = c.offsetWidth; });

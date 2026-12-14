@@ -7,13 +7,13 @@
  * color, like VersionGate.
  */
 
-.tug-restore-gate {
+.restore-gate {
   text-align: left;
 }
 
 /* The bar is the last thing in the message and needs no trailing gap of
    its own — the panel's padding closes the box. */
-.tug-restore-gate-bar {
+.restore-gate-bar {
   display: block;
   width: 100%;
 }
@@ -21,6 +21,6 @@
 /* The fill reaches each step, the last above all, in `GATE_FILL_GLIDE_MS`
    (restore-gate-store.ts): the gate's finished beat counts this glide and
    then holds the full bar 200 ms, so the two figures move together. */
-.tug-restore-gate-bar {
+.restore-gate-bar {
   --tugx-progress-bar-glide: 120ms;
 }

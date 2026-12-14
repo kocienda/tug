@@ -94,7 +94,7 @@ export function ArcJoinRegisterView({
   if (register === null) return null;
   return (
     <div
-      className={["tug-arc-join-register", className].filter(Boolean).join(" ")}
+      className={["arc-join-register", className].filter(Boolean).join(" ")}
       data-slot="arc-join-register"
       data-word={register.word}
     >

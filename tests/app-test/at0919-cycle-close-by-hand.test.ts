@@ -148,7 +148,7 @@ const readHeader = `(() => {
   const slot = document.querySelector(${JSON.stringify(CLOSE_SLOT)});
   return {
     pins: document.querySelectorAll(${JSON.stringify(PIN)}).length,
-    states: Array.from(document.querySelectorAll(${JSON.stringify(`${SURFACE} .tug-cycle-map-tile:not([data-standalone])`)})).map((el) => el.getAttribute("data-state") ?? ""),
+    states: Array.from(document.querySelectorAll(${JSON.stringify(`${SURFACE} .cycle-map-tile:not([data-standalone])`)})).map((el) => el.getAttribute("data-state") ?? ""),
     close: slot ? Array.from(slot.querySelectorAll("button")).map((b) => (b.textContent ?? "").trim()) : [],
     confirming: slot?.getAttribute("data-confirming") === "true",
     words: text(document.querySelector(${JSON.stringify(`${SURFACE} [data-slot="cycle-surface-drop-all-words"]`)})),
@@ -227,7 +227,7 @@ describe.skipIf(!SHOULD_RUN)("AT0919: Drop All on a cycle drops what has not sta
              const line = document.querySelector(${JSON.stringify(`${SURFACE} [data-slot="cycle-surface-asset"][data-entry-state="running"] [data-slot="cycle-arc-line"]`)});
              const head = line?.querySelector('[data-slot="cycle-arc-head"]');
              const name = head?.querySelector('[data-slot="cycle-arc-title"]');
-             const track = head?.querySelector('.tug-cycle-arc-mark[data-kind="track"]');
+             const track = head?.querySelector('.cycle-arc-mark[data-kind="track"]');
              const tile = line?.querySelector('[data-slot="cycle-map-tile-face"]');
              if (!head || !name || !track || !tile) return null;
              const n = name.getBoundingClientRect();

@@ -109,8 +109,8 @@ const DOT_SAYS_READY = `(function () {
   var el = document.querySelector(${JSON.stringify(DOT)});
   return el !== null && el.getAttribute("data-tone") === "success" && el.getAttribute("data-state") === "running";
 })()`;
-const ROUTE_GROUP = `${CARD} .tug-prompt-entry-route-group`;
-const JOIN_BUTTON = `${CARD} .tug-prompt-entry-commit-button[aria-label="Join"]`;
+const ROUTE_GROUP = `${CARD} .prompt-entry-route-group`;
+const JOIN_BUTTON = `${CARD} .prompt-entry-commit-button[aria-label="Join"]`;
 
 /** The checkout whose built binaries the fixture drives. */
 const CHECKOUT = realpathSync(resolve(import.meta.dir, "..", ".."));

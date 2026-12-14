@@ -1039,7 +1039,7 @@ export class CodeSessionStore extends Subscribable {
 
   /**
    * Submit a user message. The route (>, $, :) — when present — is the
-   * leading atom in `atoms`; `tug-prompt-entry` (T3.4.b) owns route
+   * leading atom in `atoms`; `prompt-entry` (T3.4.b) owns route
    * extraction and the store is route-oblivious.
    *
    * Returns the submission's `turnKey` — the key the turn it opens (or the

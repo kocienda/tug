@@ -253,7 +253,7 @@ const POSTS_JS = `Array.from(
     var clock = cell.querySelector(".tug-transcript-entry__timestamp time");
     var strip = cell.querySelector(".overview-post-refs");
     var chip = strip.querySelector(".tug-session-identity");
-    var name = chip.querySelector(".tug-session-identity-name");
+    var name = chip.querySelector(".session-identity-name");
     var callsign = chip.querySelector(".tug-session-identity-callsign");
     return {
       clockLines: clock === null ? 0 : clock.getClientRects().length,
@@ -429,7 +429,7 @@ describe.skipIf(!SHOULD_RUN)("at0368 — sessions named in Overview prose", () =
         await kindBody(app, "overview").waitForCondition<boolean>(
           `(function () {
             var runs = document.querySelectorAll(
-              ${JSON.stringify(`${CARD} .overview-post-refs .tug-session-identity-name`)});
+              ${JSON.stringify(`${CARD} .overview-post-refs .session-identity-name`)});
             return runs.length === 2 && (runs[1].textContent || "").length > 0;
           })()`,
           { timeoutMs: 15_000 },

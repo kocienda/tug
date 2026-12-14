@@ -21,7 +21,8 @@
  * colour, a skeleton's body — or drawn. The host's `picture down` line for
  * the card, which says how long its picture stood, is noted from the log.
  *
- * Asserts that the page said stale for `deckCards.activity` while hidden,
+ * Asserts that the page said stale for its session's turn (`deckCards.turnLatch`
+ * or `deckCards.activity`, whichever moved first) while hidden,
  * that the host heard it, that the cut onto its workspace was made, and that
  * the card arrived as its own live page: its picture at the cut is `live`,
  * no host frame shows a skeleton, and no window frame over it is blank.
@@ -206,7 +207,14 @@ describe.skipIf(!SHOULD_RUN)("at0863 — a card whose session moved while hidden
           .filter((l) => l.includes(`picture down card=${SESSION}`));
         note(`the host's dwell line: ${down.length === 0 ? "none" : down.map((l) => l.slice(l.indexOf("picture down"))).join("; ")}`);
 
-        expect(stale !== null && stale.at >= sent ? stale.parts : [], "the hidden page said stale for its session's activity, after the prompt").toContain("deckCards.activity");
+        // The session's turn moves its latch before its activity, and a page
+        // says stale once in a hidden period, so the report names whichever of
+        // the two moved first.
+        const parts = stale !== null && stale.at >= sent ? stale.parts : [];
+        expect(
+          parts.includes("deckCards.activity") || parts.includes("deckCards.turnLatch") ? "said" : `not said: ${JSON.stringify(parts)}`,
+          "the hidden page said stale for its session's turn, after the prompt",
+        ).toBe("said");
         expect(hostStale, "the host heard the parked page say stale, and kept the page as its picture").toBe(true);
         expect(record?.to, "the cut onto the card's workspace was made").toBe(AWAY.id);
         expect(picture, "the card's picture at the cut is its live page").toBe("live");

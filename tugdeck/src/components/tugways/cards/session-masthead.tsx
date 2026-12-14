@@ -865,7 +865,7 @@ export const SessionMasthead = React.memo(function SessionMasthead({
 
   return (
     <div
-      className="session-masthead tug-masthead-frame"
+      className="session-masthead masthead-frame"
       data-slot="session-masthead"
       ref={rootRef}
     >
@@ -876,7 +876,7 @@ export const SessionMasthead = React.memo(function SessionMasthead({
       */}
       <AnnotationScope value={annotation}>
         <SessionIdentityRow
-          className="session-masthead-row tug-masthead-frame-row"
+          className="session-masthead-row masthead-frame-row"
           /* Seated in chrome: the title bar's ink ladder, the controls'
              reserve and the grab-dot field are the row's under this
              presentation. Forwarded through to `TugSessionRow`. */

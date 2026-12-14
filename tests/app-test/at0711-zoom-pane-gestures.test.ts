@@ -71,7 +71,7 @@ function deckShape(): Record<string, unknown> {
 const FRAME = (id: string) => `.tug-pane[data-pane-id="${id}"]`;
 /** A's grab handle and east grip, drawn in A's own page and read there in the shell's points. */
 const GRAB = ".tug-pane-title-bar .tug-pane-grab-handle";
-const RESIZE_E = ".tug-pane-resize-e";
+const RESIZE_E = ".pane-resize-e";
 
 interface Frame {
   x: number;

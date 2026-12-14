@@ -8,7 +8,7 @@
    Laws: [L19] component authoring guide; [L20] owns `--tugx-arc-lane-seal-*`
    and sets `TugSeal`'s sizing variables on its own element only. */
 
-.tug-arc-lane-seal {
+.arc-lane-seal {
   --tugx-seal-size: var(--tugx-arc-lane-seal-size, 18px);
   --tugx-seal-font-size: var(--tugx-arc-lane-seal-font-size, 10px);
   align-self: center;

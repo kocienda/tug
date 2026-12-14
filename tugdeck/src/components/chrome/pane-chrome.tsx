@@ -171,8 +171,8 @@ export function PaneChrome({
           key={edge}
           className={
             model.railGrip
-              ? `tug-pane-resize tug-pane-rail-edge tug-pane-resize-${edge}`
-              : `tug-pane-resize tug-pane-resize-${edge}`
+              ? `pane-resize tug-pane-rail-edge pane-resize-${edge}`
+              : `pane-resize pane-resize-${edge}`
           }
           onPointerDown={(e) => verbs.onResizeStart(edge, e)}
         />

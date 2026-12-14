@@ -51,7 +51,7 @@ const HOLD_BEATS = 14;
 /** The loop: the turn from its first streaming frame past its end. */
 const LOOP_MS = 9_000;
 const STATUS_BAR = '[data-slot="session-card-status-bar"]';
-const PROMPT_PHASE = `(function(){ var e = document.querySelector('[data-slot="tug-prompt-entry"]'); return e === null ? null : e.getAttribute("data-phase"); })()`;
+const PROMPT_PHASE = `(function(){ var e = document.querySelector('[data-slot="prompt-entry"]'); return e === null ? null : e.getAttribute("data-phase"); })()`;
 const PROJECT_NAME = "tug-site";
 const BOUND_MS = 30_000;
 const STREAMING_MS = 15_000;

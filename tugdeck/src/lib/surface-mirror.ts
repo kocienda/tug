@@ -9,7 +9,7 @@
  * would have drawn it (`overlay/overlay-surface-drawer.ts`).
  *
  * The body goes on rendering the surface exactly as it does in the shell,
- * hidden (`tug-placard-drawn-elsewhere`), so every reading, store and handler
+ * hidden (`placard-drawn-elsewhere`), so every reading, store and handler
  * behind it is the card's own and nothing about it is re-derived. What
  * crosses the bus is the content as the body rendered it: the markup, the
  * title, the panel's class, the line it hangs from and the x it centres on,

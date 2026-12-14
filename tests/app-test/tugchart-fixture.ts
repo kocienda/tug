@@ -94,7 +94,7 @@ export async function launchWithCharts(
   const page = app.body(CARD);
   await page.waitForCondition<boolean>(
     `(function(){
-      var entry = document.querySelector('[data-card-id="${CARD}"] [data-slot="tug-prompt-entry"]');
+      var entry = document.querySelector('[data-card-id="${CARD}"] [data-slot="prompt-entry"]');
       return entry !== null && entry.getAttribute("data-phase") !== "streaming";
     })()`,
     { timeoutMs: TURN_MS },

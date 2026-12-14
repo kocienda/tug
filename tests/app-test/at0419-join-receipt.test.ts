@@ -93,7 +93,7 @@ const RECORD = '[data-slot="join-boundary-record"]';
 const FOLD_CUE = '[data-slot="tool-call-header-disclosure"]';
 const DISCARD_RECEIPT = `${CARD} [data-slot="discard-receipt-block"]`;
 const SHELL_ROWS = `${CARD} [data-slot="session-transcript-shell-row"]`;
-const FILE_LIST = '[data-slot="tug-commit-changes-list"]';
+const FILE_LIST = '[data-slot="commit-changes-list"]';
 
 /**
  * The exact S01 bytes for a squash landing that carries its arc's record —
@@ -496,13 +496,13 @@ describe.skipIf(!SHOULD_RUN)("AT0419: the join and discard receipts", () => {
         // The file rows are in the receipt, mounted without a gesture — no
         // fold to open first.
         await app.body("A").waitForCondition<boolean>(
-          `document.querySelectorAll('[data-path="${realPath}"] .tug-changes-list-row-hit').length === 1`,
+          `document.querySelectorAll('[data-path="${realPath}"] .changes-list-row-hit').length === 1`,
           { timeoutMs: 20000 },
         );
         note(`at0419 expanding ${realPath} at ${realSha.slice(0, 10)}`);
-        await app.body("A").click(`[data-path="${realPath}"] .tug-changes-list-row-hit`);
+        await app.body("A").click(`[data-path="${realPath}"] .changes-list-row-hit`);
         await app.body("A").waitForCondition<boolean>(
-          `document.querySelectorAll('[data-path="${realPath}"] [data-slot="tug-changes-list-file-diff"]').length === 1`,
+          `document.querySelectorAll('[data-path="${realPath}"] [data-slot="changes-list-file-diff"]').length === 1`,
           { timeoutMs: 20000 },
         );
         // The body mounts on the fold with a "Loading diff…" notice and swaps
@@ -513,12 +513,12 @@ describe.skipIf(!SHOULD_RUN)("AT0419: the join and discard receipts", () => {
         await app
           .body("A")
           .waitForCondition<boolean>(
-            `!(document.querySelector('[data-path="${realPath}"] [data-slot="tug-changes-list-file-diff"]')?.textContent ?? "").includes("Loading diff")`,
+            `!(document.querySelector('[data-path="${realPath}"] [data-slot="changes-list-file-diff"]')?.textContent ?? "").includes("Loading diff")`,
             { timeoutMs: 20000 },
           )
           .catch(() => undefined);
         const hunks = await app.body("A").evalJS<string>(
-          `(document.querySelector('[data-path="${realPath}"] [data-slot="tug-changes-list-file-diff"]')?.textContent ?? "").trim()`,
+          `(document.querySelector('[data-path="${realPath}"] [data-slot="changes-list-file-diff"]')?.textContent ?? "").trim()`,
         );
         note(`at0419 expanded diff body: ${JSON.stringify(hunks.slice(0, 300))}`);
         expect(hunks).toContain(realAddedLine);

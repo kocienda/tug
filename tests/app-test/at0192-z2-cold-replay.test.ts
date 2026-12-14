@@ -197,11 +197,11 @@ describe.skipIf(!SHOULD_RUN)(
         // (resident window = used) and a denominator (`/ <max>` from the
         // resolved model).
         const CTX_USED_JS = `(() => {
-          const el = document.querySelector('[data-card-id="A"] [data-slot="tug-status-cell"][data-priority="context"] .session-telemetry-status-context-numerator');
+          const el = document.querySelector('[data-card-id="A"] [data-slot="status-cell"][data-priority="context"] .session-telemetry-status-context-numerator');
           return el ? (el.textContent || '').trim() : '';
         })()`;
         const CTX_MAX_JS = `(() => {
-          const el = document.querySelector('[data-card-id="A"] [data-slot="tug-status-cell"][data-priority="context"] .session-telemetry-status-context-denominator');
+          const el = document.querySelector('[data-card-id="A"] [data-slot="status-cell"][data-priority="context"] .session-telemetry-status-context-denominator');
           return el ? (el.textContent || '').trim() : '';
         })()`;
         // The row's shipped lineup, in DOM order, alongside whether each
@@ -209,7 +209,7 @@ describe.skipIf(!SHOULD_RUN)(
         // collapse rung has no `offsetParent`, so a rung that fires at a
         // width meant to show everything is caught here rather than by eye.
         const LINEUP_JS = `(() => {
-          const cells = document.querySelectorAll('[data-card-id="A"] [data-slot="tug-status-cell"]');
+          const cells = document.querySelectorAll('[data-card-id="A"] [data-slot="status-cell"]');
           return Array.from(cells).map((el) => ({
             priority: el.getAttribute('data-priority'),
             shown: el.offsetParent !== null,
@@ -277,7 +277,7 @@ describe.skipIf(!SHOULD_RUN)(
           // session drives none, so the value is the one dimmed word, in a
           // span that is not the arc's value slot, and the arc shade the cell
           // raises says the same word; a second press lowers it.
-          const ARC_CELL = '[data-card-id="A"] [data-slot="tug-status-cell"][data-priority="arc"]';
+          const ARC_CELL = '[data-card-id="A"] [data-slot="status-cell"][data-priority="arc"]';
           const ARC_NONE = `${ARC_CELL} [data-slot="session-telemetry-arc-none"]`;
           const Z2_PLACARD = '[data-card-id="A"] [data-slot="session-arc-shade"][data-raised="true"]';
           await app.body("A").waitForCondition<boolean>(

@@ -26,15 +26,15 @@ export const FieldSection: React.FC<FieldSectionProps> = ({
   className,
 }) => {
   return (
-    <section className={cn("tug-devpanel-section", className)}>
+    <section className={cn("devpanel-section", className)}>
       <TugSeparator
         label={title}
         capped
-        className="tug-devpanel-section-title"
+        className="devpanel-section-title"
         decorative={false}
         aria-label={title}
       />
-      <div className="tug-devpanel-section-body">{children}</div>
+      <div className="devpanel-section-body">{children}</div>
     </section>
   );
 };

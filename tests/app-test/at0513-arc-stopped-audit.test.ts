@@ -164,9 +164,9 @@ const readRow = (app: App): Promise<RowReading> =>
          phases: Array.from(track.querySelectorAll('[data-slot="tug-arc-track-cell"]'))
            .map((el) => el.getAttribute("data-phase")),
          litCell: lit?.getAttribute("data-phase") ?? null,
-         note: (row.querySelector('[data-slot="tug-arc-lifecycle-note"]')?.textContent ?? "").trim(),
-         phaseMarks: row.querySelectorAll('[data-slot="tug-arc-phase-mark"]').length,
-         markOverrides: row.querySelectorAll(".tug-arc-lifecycle-mark-slot").length,
+         note: (row.querySelector('[data-slot="arc-lifecycle-note"]')?.textContent ?? "").trim(),
+         phaseMarks: row.querySelectorAll('[data-slot="arc-phase-mark"]').length,
+         markOverrides: row.querySelectorAll(".arc-lifecycle-mark-slot").length,
          registers: row.querySelectorAll('[data-slot="arc-join-register"]').length,
          registerWord: register?.getAttribute("data-word") ?? null,
          registerLine: (register?.textContent ?? "").trim(),

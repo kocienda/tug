@@ -62,7 +62,7 @@ const CARD = '[data-card-id="A"]';
 const EDITOR = `${CARD} [data-slot="tug-text-editor"] .cm-content`;
 const SHEET = `${CARD} .session-view-pane[data-view="changes"] [data-slot="tug-sheet"]`;
 const LANE = `${SHEET} [data-slot="session-changes-arc-lane"]`;
-const JOIN_BUTTON = `${CARD} .tug-prompt-entry-commit-button[aria-label="Join"]`;
+const JOIN_BUTTON = `${CARD} .prompt-entry-commit-button[aria-label="Join"]`;
 
 /** The checkout whose built binaries the fixture drives — never the project. */
 const CHECKOUT = realpathSync(resolve(import.meta.dir, "..", ".."));

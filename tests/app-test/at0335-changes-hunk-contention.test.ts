@@ -281,7 +281,7 @@ describe.skipIf(!SHOULD_RUN)("AT0335: hunk-aware contention", () => {
         const sharedBadge = async (row: string): Promise<number> =>
           app.body("A").evalJS<number>(
             `document.querySelectorAll(${JSON.stringify(
-              `${row} .tug-changes-list-badge-shared`,
+              `${row} .changes-list-badge-shared`,
             )}).length`,
           );
         // The contended file is the control: if it is not SHARED, the seeded
@@ -289,7 +289,7 @@ describe.skipIf(!SHOULD_RUN)("AT0335: hunk-aware contention", () => {
         // pass for the wrong reason.
         await app.body("A").waitForCondition<boolean>(
           `document.querySelectorAll(${JSON.stringify(
-            `${sharedRow} .tug-changes-list-badge-shared`,
+            `${sharedRow} .changes-list-badge-shared`,
           )}).length === 1`,
           { timeoutMs: 20000 },
         );
@@ -329,7 +329,7 @@ describe.skipIf(!SHOULD_RUN)("AT0335: hunk-aware contention", () => {
         for (let attempt = 0; attempt < 4; attempt += 1) {
           if (await isExpanded()) break;
           await app.body("A").nativeClickAtElement(
-            `${disjointRow} [data-slot="tug-changes-list-fold"]`,
+            `${disjointRow} [data-slot="changes-list-fold"]`,
           );
           await settle(500);
         }
@@ -380,12 +380,12 @@ describe.skipIf(!SHOULD_RUN)("AT0335: hunk-aware contention", () => {
           // harness clicks an element's rect centre without scrolling to it.
           await app.body("A").evalJS<boolean>(
             `document.querySelector(${JSON.stringify(
-              `${sharedRow} [data-slot="tug-changes-list-fold"]`,
+              `${sharedRow} [data-slot="changes-list-fold"]`,
             )})?.scrollIntoView({ block: "center" }), true`,
           );
           await settle(300);
           await app.body("A").nativeClickAtElement(
-            `${sharedRow} [data-slot="tug-changes-list-fold"]`,
+            `${sharedRow} [data-slot="changes-list-fold"]`,
           );
           await settle(500);
         }

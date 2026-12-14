@@ -119,7 +119,7 @@ const CARD = ".arcs-section";
 const surfaceOf = (cycleId: string): string => `${CARD} [data-slot="cycle-surface"][data-cycle="${cycleId}"]`;
 const pinOf = (cycleId: string): string => `${surfaceOf(cycleId)} > .tug-accordion-header`;
 const tileOf = (cycleId: string, n: number): string =>
-  `${surfaceOf(cycleId)} [data-slot="tug-cycle-map"] .tug-cycle-map-tile[data-key="e${n}"]`;
+  `${surfaceOf(cycleId)} [data-slot="cycle-map"] .cycle-map-tile[data-key="e${n}"]`;
 const entryOf = (cycleId: string, n: number): string =>
   `${surfaceOf(cycleId)} [data-slot="cycle-surface-asset"][data-asset="e${n}"]`;
 const lineOf = (cycleId: string, n: number): string => `${entryOf(cycleId, n)} [data-slot="cycle-arc-line"]`;
@@ -499,9 +499,9 @@ describe.skipIf(!SHOULD_RUN)("AT0915: a press on the Cycles & Arcs card, recorde
         // the name line folds the cycle to that line, and a second unfolds it.
         const nameLine = `${pin} [data-slot="cycle-surface-project"]`;
         const folded = (): Promise<number> =>
-          card.evalJS<number>(`document.querySelectorAll(${JSON.stringify(`${section} [data-slot="tug-cycle-map"]`)}).length`);
+          card.evalJS<number>(`document.querySelectorAll(${JSON.stringify(`${section} [data-slot="cycle-map"]`)}).length`);
         const fold = await record(app, card, nameLine, section, pin, "fold");
-        await card.waitForCondition<boolean>(`document.querySelectorAll(${JSON.stringify(`${section} [data-slot="tug-cycle-map"]`)}).length === 0`, { timeoutMs: 5_000 });
+        await card.waitForCondition<boolean>(`document.querySelectorAll(${JSON.stringify(`${section} [data-slot="cycle-map"]`)}).length === 0`, { timeoutMs: 5_000 });
         expect(fold.section.start, "fold: the section moved in the card's page").not.toBeNull();
         expectOneMotion(fold, "fold");
         const unfold = await record(app, card, nameLine, section, pin, "unfold");

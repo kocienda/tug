@@ -1,5 +1,5 @@
 /**
- * tug-prompt-entry — pure-helper + persistence migration unit tests.
+ * prompt-entry — pure-helper + persistence migration unit tests.
  *
  * Key helpers exposed by `prompt-entry.tsx`:
  *

@@ -38,12 +38,12 @@ import { TugBadge } from "../tug-badge";
 export interface CycleEntryMarkProps extends Omit<React.ComponentPropsWithoutRef<"span">, "children"> {
   /**
    * How the entry stands.
-   * @selector .tug-cycle-entry-mark[data-state="joined" | "running" | "dropped" | "ready"]
+   * @selector .cycle-entry-mark[data-state="joined" | "running" | "dropped" | "ready"]
    */
   state: CycleMapTileState;
   /**
    * The size the state is drawn at: a strip's, or a row of text's.
-   * @selector .tug-cycle-entry-mark[data-size="rail" | "row"]
+   * @selector .cycle-entry-mark[data-size="rail" | "row"]
    * @default "rail"
    */
   size?: "rail" | "row";
@@ -62,8 +62,8 @@ export const CycleEntryMark = React.forwardRef<HTMLSpanElement, CycleEntryMarkPr
     return (
       <span
         ref={ref}
-        data-slot="tug-cycle-entry-mark"
-        className={cn("tug-cycle-entry-mark", className)}
+        data-slot="cycle-entry-mark"
+        className={cn("cycle-entry-mark", className)}
         {...rest}
         data-state={state}
         data-size="row"
@@ -82,8 +82,8 @@ export const CycleEntryMark = React.forwardRef<HTMLSpanElement, CycleEntryMarkPr
   return (
     <span
       ref={ref}
-      data-slot="tug-cycle-entry-mark"
-      className={cn("tug-cycle-entry-mark", className)}
+      data-slot="cycle-entry-mark"
+      className={cn("cycle-entry-mark", className)}
       {...rest}
       data-state={state}
       data-size="rail"

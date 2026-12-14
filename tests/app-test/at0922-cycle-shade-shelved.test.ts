@@ -60,7 +60,7 @@ const BODY = `${SHADE} [data-slot="session-cycle-shade"]`;
 const SHELVE = `${BODY} [data-slot="cycle-surface-shelve"] button`;
 const SHELVED = `${SHADE} [data-slot="session-cycle-shelved"]`;
 const UNSHELVE = `${SHELVED} button`;
-const CELL = `${CARD} [data-slot="tug-status-cell"][data-priority="arc"]`;
+const CELL = `${CARD} [data-slot="status-cell"][data-priority="arc"]`;
 
 /** This checkout — the build under test. */
 const CHECKOUT = realpathSync(resolve(import.meta.dir, "..", ".."));
@@ -145,7 +145,7 @@ const read = `(() => {
           landed: text(shelved.querySelector('[data-slot="session-cycle-shelved-landed"]')) ?? "",
           verbs: Array.from(shelved.querySelectorAll("button")).map((b) => (b.textContent ?? "").trim()),
           rows: shade.querySelectorAll('[data-slot="cycle-surface-asset"]').length,
-          maps: shade.querySelectorAll('[data-slot="tug-cycle-map"], [data-slot="cycle-surface-strip"]').length,
+          maps: shade.querySelectorAll('[data-slot="cycle-map"], [data-slot="cycle-surface-strip"]').length,
         }
       : null,
     refused: text(shade?.querySelector('[data-slot="cycle-surface-refused"], [data-slot="session-cycle-shelved-refused"]') ?? null),

@@ -51,9 +51,9 @@ const T = "r26-t";
 const U = "r26-u";
 /** The turns committed before the TIME shade rises. */
 const TURNS = 8;
-const TIME_CELL = '[data-slot="tug-status-cell"][data-priority="time"]';
+const TIME_CELL = '[data-slot="status-cell"][data-priority="time"]';
 const DRAWN = `[data-overlay-surface="${A}"]`;
-const HIDDEN = ".tug-placard.tug-placard-drawn-elsewhere";
+const HIDDEN = ".placard.placard-drawn-elsewhere";
 const SHADE_UP = '[data-slot="session-reading-shade"][data-raised="true"]';
 const PRESS_TARGET = "[data-r26-target]";
 const BTW_DISMISS = ".side-question-dismiss";

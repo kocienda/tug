@@ -95,8 +95,8 @@ const ARC_NAME = "at0424-line";
 /** The retired fourth line — pinned at zero forever. */
 const ARC_LINE = `${SESSION_ROW} [data-slot="tug-session-row-arcline"]`;
 const PROGRESS = `${SESSION_ROW} [data-slot="session-identity-row-progress"]`;
-const MARK = `${PROGRESS} [data-slot="tug-arc-lifecycle-mark"]`;
-const PILL = `${MARK} [data-slot="tug-arc-lifecycle-mark-pill"]`;
+const MARK = `${PROGRESS} [data-slot="arc-lifecycle-mark"]`;
+const PILL = `${MARK} [data-slot="arc-lifecycle-mark-pill"]`;
 const FRACTION = `${PROGRESS} [data-slot="tug-step-fraction"]`;
 /** The line every Workspaces row carries under its title, and the facts an
  *  unbound row says on it. */
@@ -270,7 +270,7 @@ describe.skipIf(!SHOULD_RUN)("AT0424: arc progress on the session's row", () => 
                fraction: (fraction?.textContent ?? "").trim(),
                phase: mark?.getAttribute("data-phase") ?? null,
                word:
-                 mark?.querySelector('[data-slot="tug-arc-lifecycle-mark-word"]')
+                 mark?.querySelector('[data-slot="arc-lifecycle-mark-word"]')
                    ?.textContent?.trim() ?? null,
                // ONE mark on the row, and it is the bare phase dot.
                monitorDots: document.querySelectorAll(
@@ -325,7 +325,7 @@ describe.skipIf(!SHOULD_RUN)("AT0424: arc progress on the session's row", () => 
              return {
                phase: mark?.getAttribute("data-phase") ?? null,
                word:
-                 mark?.querySelector('[data-slot="tug-arc-lifecycle-mark-word"]')
+                 mark?.querySelector('[data-slot="arc-lifecycle-mark-word"]')
                    ?.textContent?.trim() ?? null,
              };
            })()`,

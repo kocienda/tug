@@ -8,9 +8,9 @@
  * @tug-pairings
  * | Element                                        | Surface                                           | Role       | Context                                    |
  * |------------------------------------------------|---------------------------------------------------|------------|--------------------------------------------|
- * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | content    | .tug-cycle-waits-chip[data-met] (color)    |
- * | --tug7-element-global-border-normal-muted-rest | --tug7-surface-global-primary-normal-content-rest | decorative | .tug-cycle-waits-chip (border-color)       |
- * | --tug7-element-tone-border-normal-success-rest | --tug7-surface-global-primary-normal-content-rest | decorative | .tug-cycle-waits-chip[data-met] (border)   |
+ * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | content    | .cycle-waits-chip[data-met] (color)    |
+ * | --tug7-element-global-border-normal-muted-rest | --tug7-surface-global-primary-normal-content-rest | decorative | .cycle-waits-chip (border-color)       |
+ * | --tug7-element-tone-border-normal-success-rest | --tug7-surface-global-primary-normal-content-rest | decorative | .cycle-waits-chip[data-met] (border)   |
  *
  * A chip's border only frames its number; the number is what the chip says,
  * and a met chip says so again with its check.
@@ -27,7 +27,7 @@
    Laws: [L06] met is `data-met`; [L16] pairings declared; [L19] component
    authoring guide; [L20] owns `--tugx-cycle-waits-*`. */
 
-.tug-cycle-waits {
+.cycle-waits {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
@@ -39,13 +39,13 @@
    kind with; it keeps the host row's ink. It stands further from the
    numbers than they stand from each other, so the word reads as their
    heading rather than as one more chip. */
-.tug-cycle-waits-label {
+.cycle-waits-label {
   margin-inline-end: var(--tugx-cycle-waits-label-gap, var(--tug-space-xs));
   white-space: nowrap;
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.tug-cycle-waits-chip {
+.cycle-waits-chip {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -61,7 +61,7 @@
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.tug-cycle-waits-chip[data-met] {
+.cycle-waits-chip[data-met] {
   border-color: var(--tug7-element-tone-border-normal-success-rest);
   color: var(--tug7-element-global-text-normal-muted-rest);
 }

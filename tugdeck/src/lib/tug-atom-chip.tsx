@@ -19,7 +19,7 @@
  *  - The chip's font-family also flows from the surrounding CSS,
  *    so chips read as part of the transcript prose rather than as
  *    code-surface text borrowed from the editor.
- *  - Layout still uses the shared `.tug-atom-chip` CSS class —
+ *  - Layout still uses the shared `.atom-chip` CSS class —
  *    `display: inline-block; vertical-align: middle; margin: 0 2px`
  *    apply equally to `<img>` and `<svg>` inline-level elements.
  *

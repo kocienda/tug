@@ -56,7 +56,7 @@
  *  - [L11] Delete is the caller's control (it dispatches through the chain
  *    from where the caller lives); Open dispatches `OPEN_FILE`.
  *  - [L19] file pair, module docstring, exported props interfaces,
- *    `data-slot="tug-preview-lightbox"` on the root.
+ *    `data-slot="preview-lightbox"` on the root.
  *  - [L20] composes `useTugSheet`, `TugPushButton`, `BlockCopyButton` and
  *    `PdfView`;
  *    owns the `--tugx-preview-lightbox-*` slot family.
@@ -677,8 +677,8 @@ export function PreviewLightbox({
     <ResponderScope>
       <div
         ref={responderRef}
-        data-slot="tug-preview-lightbox"
-        className="tug-preview-lightbox"
+        data-slot="preview-lightbox"
+        className="preview-lightbox"
         data-density={density === "compact" ? "compact" : undefined}
         // The whole lightbox refuses first-responder promotion: a pointer-down
         // inside must NOT coarsen the key view onto the sheet box and strip
@@ -691,22 +691,22 @@ export function PreviewLightbox({
             item. The sheet runs with `showHeader: false`, so this bar owns it. The
             pager lives here rather than in the footer so the footer's buttons
             never share a row with it. */}
-        <div data-slot="tug-preview-lightbox__bar" className="tug-preview-lightbox__bar">
-          <span className="tug-preview-lightbox__title">{title}</span>
+        <div data-slot="preview-lightbox__bar" className="preview-lightbox__bar">
+          <span className="preview-lightbox__title">{title}</span>
           {verbs.pager ? (
             <div
               ref={pager.attachRoot}
               onKeyDown={pager.onKeyDown}
-              data-slot="tug-preview-lightbox__pager"
-              className="tug-preview-lightbox__pager"
+              data-slot="preview-lightbox__pager"
+              className="preview-lightbox__pager"
               role="tablist"
               aria-label="Item"
             >
               {windowed ? (
                 <span
-                  className="tug-preview-lightbox__count"
+                  className="preview-lightbox__count"
                   data-side="before"
-                  data-slot="tug-preview-lightbox__count-before"
+                  data-slot="preview-lightbox__count-before"
                   aria-hidden="true"
                 >
                   {windowStart > 0 ? windowStart : ""}
@@ -718,7 +718,7 @@ export function PreviewLightbox({
                   ref={(el) => {
                     dotRefs.current[i] = el;
                   }}
-                  className="tug-preview-lightbox__dot"
+                  className="preview-lightbox__dot"
                   data-active={i === index ? "" : undefined}
                   data-off={i < windowStart || i > windowEnd ? "" : undefined}
                   role="tab"
@@ -732,9 +732,9 @@ export function PreviewLightbox({
               ))}
               {windowed ? (
                 <span
-                  className="tug-preview-lightbox__count"
+                  className="preview-lightbox__count"
                   data-side="after"
-                  data-slot="tug-preview-lightbox__count-after"
+                  data-slot="preview-lightbox__count-after"
                   aria-hidden="true"
                 >
                   {windowEnd < count - 1 ? count - 1 - windowEnd : ""}
@@ -745,25 +745,25 @@ export function PreviewLightbox({
         </div>
         <div
           ref={imageAreaRef}
-          data-slot="tug-preview-lightbox__image-area"
+          data-slot="preview-lightbox__image-area"
           data-tug-aspect-region=""
-          className="tug-preview-lightbox__image-area"
+          className="preview-lightbox__image-area"
           data-kind={pdfPath !== null ? "pdf" : "image"}
         >
           {pdfPath !== null ? (
             <div
               ref={pdfAreaRef}
               key={pdfPath}
-              data-slot="tug-preview-lightbox__pdf"
-              className="tug-preview-lightbox__pdf"
+              data-slot="preview-lightbox__pdf"
+              className="preview-lightbox__pdf"
             >
               <PdfView path={pdfPath} cardId={cardId ?? ""} onDocumentInfo={handlePdfInfo} />
             </div>
           ) : imageUrl !== null ? (
             <img
               key={imageUrl}
-              data-slot="tug-preview-lightbox__image"
-              className="tug-preview-lightbox__image"
+              data-slot="preview-lightbox__image"
+              className="preview-lightbox__image"
               src={imageUrl}
               alt={item?.alt ?? title}
               onLoad={handleImageLoad}
@@ -777,8 +777,8 @@ export function PreviewLightbox({
             />
           ) : (
             <div
-              data-slot="tug-preview-lightbox__empty"
-              className="tug-preview-lightbox__empty"
+              data-slot="preview-lightbox__empty"
+              className="preview-lightbox__empty"
               aria-hidden="true"
             />
           )}
@@ -786,8 +786,8 @@ export function PreviewLightbox({
         {/* Footer — Delete at the start, and at the end Open in Tug, Open in
             Default App, Show in Finder, Copy, then Done. Each cell is as wide
             as its buttons, the space between them taking up the slack. */}
-        <div className="tug-preview-lightbox__footer">
-          <div className="tug-preview-lightbox__footer-side">
+        <div className="preview-lightbox__footer">
+          <div className="preview-lightbox__footer-side">
             {verbs.delete ? (
               <TugPushButton
                 emphasis="outlined"
@@ -804,7 +804,7 @@ export function PreviewLightbox({
               </TugPushButton>
             ) : null}
           </div>
-          <div className="tug-preview-lightbox__footer-side tug-preview-lightbox__footer-end">
+          <div className="preview-lightbox__footer-side preview-lightbox__footer-end">
             {item !== undefined ? (
               <>
                 <TugTooltip content="Open in Tug">
@@ -815,7 +815,7 @@ export function PreviewLightbox({
                     role="action"
                     size={CHROME_SIZE[density].button}
                     aria-label="Open in Tug"
-                    data-slot="tug-preview-lightbox__open"
+                    data-slot="preview-lightbox__open"
                     disabled={!verbs.open}
                     onClick={open}
                     focusGroup={focusGroup}
@@ -832,7 +832,7 @@ export function PreviewLightbox({
                     role="action"
                     size={CHROME_SIZE[density].button}
                     aria-label={openInAppLabel}
-                    data-slot="tug-preview-lightbox__open-in-app"
+                    data-slot="preview-lightbox__open-in-app"
                     disabled={!openInAppLive}
                     onClick={() => {
                       if (filePath !== null) openPathInDefaultApp(filePath);
@@ -851,7 +851,7 @@ export function PreviewLightbox({
                     role="action"
                     size={CHROME_SIZE[density].button}
                     aria-label="Show in Finder"
-                    data-slot="tug-preview-lightbox__reveal"
+                    data-slot="preview-lightbox__reveal"
                     disabled={!verbs.reveal}
                     onClick={() => {
                       if (filePath !== null) revealPathInFinder(filePath);
@@ -865,13 +865,13 @@ export function PreviewLightbox({
                 {/* A span carries the tooltip: the copy button forwards no
                     ref for the tooltip's trigger to hold. */}
                 <TugTooltip content={pdfPath !== null ? "Copy PDF" : "Copy Image"}>
-                  <span className="tug-preview-lightbox__tip">
+                  <span className="preview-lightbox__tip">
                     <BlockCopyButton
                       subtype="icon"
                       size={CHROME_SIZE[density].button}
                       emphasis="outlined"
                       aria-label={pdfPath !== null ? "Copy PDF" : "Copy image"}
-                      data-slot="tug-preview-lightbox__copy"
+                      data-slot="preview-lightbox__copy"
                       disabled={!verbs.copy}
                       copyAction={() => copyItemToClipboard(item)}
                       focusGroup={focusGroup}

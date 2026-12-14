@@ -12,7 +12,7 @@
  */
 
 /** The class every workspace wrapper carries. */
-export const SPACE_LAYER_CLASS = "tug-space-layer";
+export const SPACE_LAYER_CLASS = "space-layer";
 
 /** Present on exactly one wrapper: the workspace being rendered. */
 export const SPACE_SHOWN_ATTRIBUTE = "data-space-shown";

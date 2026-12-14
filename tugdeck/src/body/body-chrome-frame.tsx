@@ -309,7 +309,7 @@ export function BodyChromeFrame({
             (`rail-shadow.css`). */}
         {model.role === "sidebar" && railSide !== null ? (
           <div
-            className={`tug-rail-shadow tug-rail-shadow--${railSide}`}
+            className={`rail-shadow rail-shadow--${railSide}`}
             data-rail-shadow={railSide}
             aria-hidden="true"
           />

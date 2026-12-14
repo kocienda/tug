@@ -73,9 +73,9 @@ const CARD = '[data-card-id="A"]';
 const SHADE = `${CARD} [data-slot="session-arc-shade"]`;
 const SLOT = `${CARD} .session-view-slot`;
 const BODY = `${SHADE} [data-slot="session-cycle-shade"]`;
-const MAP = `${BODY} [data-slot="tug-cycle-map"]`;
+const MAP = `${BODY} [data-slot="cycle-map"]`;
 const LIST = `${BODY} [data-slot="cycle-surface-list"]`;
-const SEAL = `${MAP} .tug-cycle-map-seal[aria-label="Sketch A"]`;
+const SEAL = `${MAP} .cycle-map-seal[aria-label="Sketch A"]`;
 const RECORD = '[data-slot="cycle-sketch-reading"] [data-slot="session-arc-record-text"]';
 const BRIEF_ATOM = `${ARC_ENTRY_FOOT} [data-slot="tug-atom-ref"]`;
 const arcVerb = (kind: string): string => `${ARC_ENTRY_VERBS} [data-slot="arc-verb"][data-verb="${kind}"]`;
@@ -160,8 +160,8 @@ const readRest = (app: App): Promise<RestReading> =>
        return {
          form: shade.getAttribute("data-form"),
          name: text(document.querySelector(${JSON.stringify(`${BODY} [data-slot="cycle-surface-name"]`)})),
-         seals: Array.from(map?.querySelectorAll(".tug-cycle-map-seal") ?? []).map(text),
-         tiles: Array.from(map?.querySelectorAll(".tug-cycle-map-tile") ?? []).map((el) => el.getAttribute("aria-label") ?? ""),
+         seals: Array.from(map?.querySelectorAll(".cycle-map-seal") ?? []).map(text),
+         tiles: Array.from(map?.querySelectorAll(".cycle-map-tile") ?? []).map((el) => el.getAttribute("aria-label") ?? ""),
          assets: assets.map((el) => el.getAttribute("data-asset")),
          opened: assets.filter((el) => el.hasAttribute("data-open")).map((el) => el.getAttribute("data-asset")),
          headline: entry ? text(document.querySelector(${JSON.stringify(ARC_SHADE_TITLE)})) : "",

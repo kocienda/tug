@@ -130,10 +130,10 @@ const MASTHEAD_ARC =
   '[data-slot="session-masthead"] [data-slot="session-identity-arc"]';
 /** The Z2 ARC cell. */
 const CELL =
-  '[data-card-id="A"] [data-slot="tug-status-cell"][data-priority="arc"]';
+  '[data-card-id="A"] [data-slot="status-cell"][data-priority="arc"]';
 /** The arc's reading in its open entry in the card's raised shade. */
 const ARC_PLACARD = ARC_ENTRY_BODY;
-const SUBMIT = '[data-card-id="A"] .tug-prompt-entry-submit-button';
+const SUBMIT = '[data-card-id="A"] .prompt-entry-submit-button';
 
 /** This checkout — the build under test, never the tree the fixture cuts in. */
 const CHECKOUT = realpathSync(resolve(import.meta.dir, "..", ".."));

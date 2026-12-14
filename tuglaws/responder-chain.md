@@ -234,7 +234,7 @@ The bundle is intentional. Both behaviors serve one user goal: *"clicking a chro
 
 ### `data-tug-focus="refuse"` is button-class-only
 
-The attribute's semantics are narrow: button-class controls only. Structural markers like `data-slot="tug-canvas-overlay-root"` (which the gesture interpreter reads to classify overlay-tier clicks as `site: "overlay"`, so they drive no pane activation) are deliberately separate attributes for separate concerns. The interpreter's "is this click inside the overlay tier?" check uses `closest('[data-slot="tug-canvas-overlay-root"]')` directly — it does NOT read `data-tug-focus="refuse"`. Adding refuse-attribute semantics to a non-control element would be a mis-match between the attribute name and its actual concern; if you have an element that wants pane-activation-skip behavior, give it a structural marker.
+The attribute's semantics are narrow: button-class controls only. Structural markers like `data-slot="canvas-overlay-root"` (which the gesture interpreter reads to classify overlay-tier clicks as `site: "overlay"`, so they drive no pane activation) are deliberately separate attributes for separate concerns. The interpreter's "is this click inside the overlay tier?" check uses `closest('[data-slot="canvas-overlay-root"]')` directly — it does NOT read `data-tug-focus="refuse"`. Adding refuse-attribute semantics to a non-control element would be a mis-match between the attribute name and its actual concern; if you have an element that wants pane-activation-skip behavior, give it a structural marker.
 
 ### Why this matters
 

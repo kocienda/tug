@@ -301,7 +301,7 @@ describe.skipIf(!SHOULD_RUN)("at0320 — ask dialog round trip", () => {
       const submitMode = await app.body("A").evalJS<string | null>(
         `(function(){
           var el = document.querySelector(
-            '[data-card-id="A"] .tug-prompt-entry-submit-button');
+            '[data-card-id="A"] .prompt-entry-submit-button');
           return el === null ? null : el.getAttribute("data-mode");
         })()`,
       );

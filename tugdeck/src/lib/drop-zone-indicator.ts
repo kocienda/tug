@@ -14,7 +14,7 @@
 
 import type { Rect } from "../snap";
 
-const INDICATOR_CLASS = "tug-drop-zone-indicator";
+const INDICATOR_CLASS = "drop-zone-indicator";
 
 /**
  * How far inside a zone's tile the outline is drawn, in layout px — a feel

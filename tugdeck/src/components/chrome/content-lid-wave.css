@@ -1,6 +1,6 @@
 /* The wave over a lidded content box (`content-lid-wave.tsx`): centred,
    above the body page's own lid (`body-page.css`), answering no point. */
-.tug-content-lid-wave {
+.content-lid-wave {
   position: absolute;
   inset: 0;
   display: flex;
@@ -20,6 +20,6 @@
    switch's commit and the host's snapshot of the departing view lie between
    — and an animation delay ran out unseen in every reading of a switch.
    */
-.tug-content-lid-wave:not([data-lid-wave-armed]) {
+.content-lid-wave:not([data-lid-wave-armed]) {
   opacity: 0;
 }

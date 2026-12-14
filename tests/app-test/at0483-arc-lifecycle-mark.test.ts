@@ -89,10 +89,10 @@ const SESSION_ROW = `${CARDS} [data-session-id="${SID}"]`;
 // holds one card, which is what makes that unambiguous.
 const MASTHEAD_MARK =
   `[data-slot="session-masthead"] [data-slot="session-identity-row-progress"]` +
-  ` [data-slot="tug-arc-lifecycle-mark"]`;
+  ` [data-slot="arc-lifecycle-mark"]`;
 const CARDS_MARK =
   `${SESSION_ROW} [data-slot="session-identity-row-progress"]` +
-  ` [data-slot="tug-arc-lifecycle-mark"]`;
+  ` [data-slot="arc-lifecycle-mark"]`;
 /** The identity's own `^<arc>` run, inside the masthead's row. */
 const MASTHEAD_ARC_RUN =
   `[data-slot="session-masthead"] [data-slot="session-identity-arc"]`;
@@ -162,8 +162,8 @@ const readMark = (page: App | BodyApp, selector: string): Promise<MarkReading> =
            fraction: null, label: "",
          };
        }
-       const glyph = mark.querySelector('[data-slot="tug-arc-phase-mark"]');
-       const pill = mark.querySelector('[data-slot="tug-arc-lifecycle-mark-pill"]');
+       const glyph = mark.querySelector('[data-slot="arc-phase-mark"]');
+       const pill = mark.querySelector('[data-slot="arc-lifecycle-mark-pill"]');
        const fraction = mark.querySelector('[data-slot="tug-step-fraction"]');
        return {
          present: true,

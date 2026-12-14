@@ -114,8 +114,8 @@ const SECTION = ".arcs-section";
 const RAIL_SURFACE = `${SECTION} [data-slot="cycle-surface"]`;
 const SHADE = '[data-slot="session-arc-shade"]';
 const SHADE_BODY = `${SHADE} [data-slot="session-cycle-shade"]`;
-const SHADE_MAP = `${SHADE_BODY} [data-slot="tug-cycle-map"]`;
-const CELL = '[data-slot="tug-status-cell"][data-priority="arc"]';
+const SHADE_MAP = `${SHADE_BODY} [data-slot="cycle-map"]`;
+const CELL = '[data-slot="status-cell"][data-priority="arc"]';
 
 function deck(): Record<string, unknown> {
   return {
@@ -257,7 +257,7 @@ describe.skipIf(!RUNS)("site still: a cycle", () => {
 
         // The rail's map, with every tile in its state.
         const rail = app.body(RAIL);
-        const tiles = `Array.from(document.querySelectorAll(${JSON.stringify(`${RAIL_SURFACE} [data-slot="tug-cycle-map"] .tug-cycle-map-tile`)})).map((el) => el.getAttribute("data-state")).join(",")`;
+        const tiles = `Array.from(document.querySelectorAll(${JSON.stringify(`${RAIL_SURFACE} [data-slot="cycle-map"] .cycle-map-tile`)})).map((el) => el.getAttribute("data-state")).join(",")`;
         const settled = await pollFor(
           () => rail.evalJS<string>(tiles).catch(() => ""),
           (states) => states !== "" && states.split(",").length === ENTRIES.length,

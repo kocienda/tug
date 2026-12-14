@@ -233,7 +233,7 @@ describe.skipIf(!SHOULD_RUN)("at0748 — a grip resize of the largest Session ca
           `idle animation frame median ${fmt(display.measuredMs)}ms, read as ${display.hz}Hz: interval ${fmt(intervalMs)}ms, overrun bar ${fmt(overrunMs)}ms`,
         );
 
-        const handle = await chromeRect(app, CARD, ".tug-pane-resize-e");
+        const handle = await chromeRect(app, CARD, ".pane-resize-e");
         const from = { x: Math.round(handle.x + handle.width / 2), y: Math.round(handle.y + handle.height / 2) };
         const to = { x: from.x - DRAG_PX, y: from.y };
         const before = (await heldRectOf(app, CARD))!;

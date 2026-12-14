@@ -50,6 +50,25 @@ import { codeOf, inLibrary } from "./component-conformance";
 export { inLibrary };
 
 /**
+ * Prefix terms, for the feature-prefix sort ({@link featurePrefixNames}):
+ *
+ *  - A name is **prefixed** when it wears `tug-`, the library's prefix.
+ *  - A class or `data-slot` value is the **library's** when a library
+ *    stylesheet names it in a selector, or a library module writes it as a
+ *    token of code. Every other prefixed class or slot is a feature's, and
+ *    wears a prefix the law keeps for the library.
+ *  - Feature code **writes a class** where the name stands in a class
+ *    context: `className` or a prop that hands one on (`toolbarClassName`),
+ *    `cn(…)`, `classList`, a `class:` key, or after a `.` in a selector
+ *    string. It **writes a slot** where the name is the value of a
+ *    `data-slot` attribute or key, a prop that hands one on (`overlaySlot`,
+ *    `slot`), or a `dataset.slot`.
+ *  - A **stem** is a class written as the head of a template literal,
+ *    `tug-margin-cap--${side}`: the head is renamed with the classes it
+ *    expands to, when one of them is a feature's.
+ */
+
+/**
  * The properties a placement may set: where a library root sits in its
  * parent's layout and how much room it takes, never how it draws inside.
  * Flex-item, grid-item, margin, outer-size and order properties.
@@ -296,7 +315,14 @@ export function allClasses(selector: string): string[] {
   return [...selector.replace(/\[[^\]]*\]/g, "").matchAll(/\.(-?[_a-zA-Z][\w-]*)/g)].map((m) => m[1]);
 }
 
-export type ReachKind = "prefix" | "own" | "placement" | "reach";
+/**
+ * How a feature selector naming a `tug-` class sorts. `own` is the one
+ * not-reach bucket: the selector names only library classes the feature
+ * writes or styles as its own element, or a `tug-` class no library
+ * stylesheet defines. A feature name wearing the prefix is no longer a
+ * bucket here; U04 counts it, and the report states that count.
+ */
+export type ReachKind = "own" | "placement" | "reach";
 
 /** One feature selector that names a `tug-` class, and how it sorts. */
 export interface ReachSite {
@@ -340,7 +366,7 @@ export function classifySelector(
   if (named.length === 0) return null;
   const reached = [...new Set(named.filter((c) => library.has(c) && !own(c)))];
   if (reached.length === 0) {
-    return { kind: named.some((c) => library.has(c)) ? "own" : "prefix", targets: [] };
+    return { kind: "own", targets: [] };
   }
   const targets = [...new Set(reached.map((c) => targetOf(c, primitives)))].sort();
   const compounds = compoundsOf(rule.selector);
@@ -425,28 +451,32 @@ export function reachSites(
 }
 
 const KIND_LABEL: Record<ReachKind, string> = {
-  prefix: "not reach (a tug- class no library stylesheet defines)",
-  own: "not reach (the feature's own class)",
+  own: "not reach (the feature's own element)",
   placement: "placement",
   reach: "true reach",
 };
 
-/** The reach report: totals, the property list, per-file counts, and true reach by target and by file. */
-export function renderReach(sites: ReachSite[], featureStylesheets: number): string {
+/**
+ * The reach report: totals, U04's count of feature names wearing the
+ * prefix, the property list, per-file counts, and true reach by target and
+ * by file.
+ */
+export function renderReach(sites: ReachSite[], featureStylesheets: number, prefixViolations: number): string {
   const count = (k: ReachKind, of = sites) => of.filter((s) => s.kind === k).length;
   const lines: string[] = [];
   const files = new Set(sites.filter((s) => s.kind === "placement" || s.kind === "reach").map((s) => s.file));
   lines.push(
     `reach: ${sites.length} feature selectors name a tug- class, in ${featureStylesheets} feature stylesheets; ${files.size} stylesheets reach the library`,
   );
-  for (const k of ["prefix", "own", "placement", "reach"] as const) lines.push(`  ${KIND_LABEL[k]}: ${count(k)}`);
+  for (const k of ["own", "placement", "reach"] as const) lines.push(`  ${KIND_LABEL[k]}: ${count(k)}`);
+  lines.push(`  feature prefix (U04): ${prefixViolations}`);
   lines.push("", `placement properties: ${PLACEMENT_PROPERTIES.join(", ")}`);
 
   lines.push("", "per file (not reach / placement / true reach):");
   const byFile = new Map<string, ReachSite[]>();
   for (const s of sites) byFile.set(s.file, [...(byFile.get(s.file) ?? []), s]);
   for (const [file, of] of [...byFile].sort((a, b) => count("reach", b[1]) - count("reach", a[1]) || a[0].localeCompare(b[0]))) {
-    lines.push(`  ${file}: ${count("prefix", of) + count("own", of)} / ${count("placement", of)} / ${count("reach", of)}`);
+    lines.push(`  ${file}: ${count("own", of)} / ${count("placement", of)} / ${count("reach", of)}`);
   }
 
   const reach = sites.filter((s) => s.kind === "reach");
@@ -460,5 +490,191 @@ export function renderReach(sites: ReachSite[], featureStylesheets: number): str
 
   lines.push("", "true reach by file:");
   for (const s of reach) lines.push(`  ${s.file}:${s.line}  ${s.selector}`);
+  return lines.join("\n");
+}
+
+/** Where a prefixed feature name is styled or written. */
+export interface PrefixSite {
+  file: string;
+  line: number;
+}
+
+/** One prefixed feature name: a class, a `data-slot` value, or a template stem. */
+export interface PrefixName {
+  name: string;
+  kind: "class" | "slot" | "stem";
+  /** Every site, feature stylesheets first, then feature code, each by file and line. */
+  sites: PrefixSite[];
+}
+
+/**
+ * A prefixed token starts a name: `configure-tug-chooser` is a class built
+ * on the file's own stem and wears no prefix, so `tug-` inside a longer
+ * name is not a match.
+ */
+const PREFIXED = /(?<![\w-])tug-[a-zA-Z0-9][\w-]*/g;
+
+/** The text before an offset that says what a prefixed token is, at most this far back. */
+const LOOKBACK = 120;
+
+const CLASS_CONTEXT =
+  /(?:\b\w*[cC]lassName\s*[=:]\s*\{?\s*|\bcn\([^;)]*|classList\.\w+\([^;)]*|\bclass(?:es)?\s*:\s*\[?\s*|className\s*(?:\+?=)\s*)["'`][^"'`]*$/;
+const SLOT_CONTEXT =
+  /(?:data-slot\s*[=:]\s*\{?\s*|\b\w*[sS]lot\s*=\s*\{?\s*|["']data-slot["']\s*\]?\s*[:,]\s*|dataset\.slot\s*={1,3}\s*)["'`]$/;
+
+function lineOf(text: string, offset: number): number {
+  let n = 1;
+  for (let i = 0; i < offset; i++) if (text.charCodeAt(i) === 10) n++;
+  return n;
+}
+
+/**
+ * Every class a feature stylesheet names, and every class, stem and
+ * `data-slot` value feature code writes, that wears `tug-` and is not the
+ * library's. `sources` holds the `.ts`/`.tsx` files by repo-relative path;
+ * test files are not read, since a test queries what the code writes.
+ *
+ * This is the sort rule U04 counts and the rename table is generated from,
+ * so the two cannot drift.
+ */
+export function featurePrefixNames(
+  stylesheets: { path: string; source: string }[],
+  sources: Map<string, string>,
+): PrefixName[] {
+  const libraryCss = libraryClasses(stylesheets);
+  let libraryText = "";
+  const feature: { file: string; code: string }[] = [];
+  for (const [file, text] of sources) {
+    if (/\.test\.tsx?$/.test(file)) continue;
+    const code = codeOf(text);
+    if (inLibrary(file)) libraryText += `\n${code}`;
+    else feature.push({ file, code });
+  }
+  const libraryWritten = new Set(libraryText.match(PREFIXED) ?? []);
+  const library = (name: string) => libraryCss.has(name) || libraryWritten.has(name);
+
+  const found = new Map<string, PrefixName>();
+  const add = (name: string, kind: PrefixName["kind"], site: PrefixSite) => {
+    const key = `${kind} ${name}`;
+    const entry = found.get(key) ?? { name, kind, sites: [] };
+    if (!entry.sites.some((s) => s.file === site.file && s.line === site.line)) entry.sites.push(site);
+    found.set(key, entry);
+  };
+
+  for (const s of stylesheets) {
+    if (isLibraryStylesheet(s.path)) continue;
+    for (const rule of parseCss(s.source)) {
+      for (const c of allClasses(rule.selector)) {
+        if (c.startsWith("tug-") && !library(c)) add(c, "class", { file: s.path, line: rule.line });
+      }
+    }
+  }
+
+  const stems: { stem: string; site: PrefixSite }[] = [];
+  for (const { file, code } of feature) {
+    for (const m of code.matchAll(PREFIXED)) {
+      const at = m.index ?? 0;
+      const name = m[0];
+      const before = code.slice(Math.max(0, at - LOOKBACK), at);
+      const after = code.slice(at + name.length, at + name.length + 2);
+      if (before.endsWith("--") || before.endsWith("/")) continue;
+      const site = { file, line: lineOf(code, at) };
+      if (after === "${" && (name.endsWith("-") || name.endsWith("_"))) {
+        stems.push({ stem: name, site });
+        continue;
+      }
+      if (library(name)) continue;
+      if (SLOT_CONTEXT.test(before)) add(name, "slot", site);
+      else if (before.endsWith(".") || CLASS_CONTEXT.test(before)) add(name, "class", site);
+    }
+  }
+
+  const featureClasses = [...found.values()].filter((n) => n.kind === "class").map((n) => n.name);
+  for (const { stem, site } of stems) {
+    if (featureClasses.some((c) => c.startsWith(stem)) && ![...libraryCss].some((c) => c.startsWith(stem))) {
+      add(stem, "stem", site);
+    }
+  }
+
+  const order = (n: PrefixName) => ({ class: 0, slot: 1, stem: 2 })[n.kind];
+  const out = [...found.values()];
+  for (const n of out) {
+    n.sites.sort((a, b) => Number(b.file.endsWith(".css")) - Number(a.file.endsWith(".css")) || a.file.localeCompare(b.file) || a.line - b.line);
+  }
+  return out.sort((a, b) => order(a) - order(b) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+}
+
+/** One row of the rename table: a prefixed feature name and the name it takes. */
+export interface PrefixRename {
+  from: string;
+  to: string;
+  kind: PrefixName["kind"];
+  /** The feature directory that owns the name: its first stylesheet's, else its first writer's. */
+  owner: string;
+  /** Set when the bare name was taken, saying what it collided with. */
+  collision?: string;
+}
+
+/**
+ * The rename table: each prefixed feature name loses `tug-`. Where the bare
+ * name is already in use in its own namespace (a class among classes, a slot
+ * among slots; a stem among classes), it takes the stem of the file that
+ * owns it in front instead (`tug-info` in `configure-tug.tsx`
+ * takes `configure-tug-info` when `info` is taken), and the row records
+ * the collision.
+ */
+export function prefixRenames(names: PrefixName[], inUse: NamesInUse): PrefixRename[] {
+  return names.map((n) => {
+    const owner = path.posix.dirname(n.sites[0]?.file ?? "");
+    const bare = n.name.slice("tug-".length);
+    const taken = n.kind === "slot" ? inUse.slots : inUse.classes;
+    if (n.kind === "stem" || !taken.has(bare)) return { from: n.name, to: bare, kind: n.kind, owner };
+    const stem = path.posix.basename(n.sites[0].file).replace(/\.(css|tsx?)$/, "");
+    return { from: n.name, to: `${stem}-${bare}`, kind: n.kind, owner, collision: bare };
+  });
+}
+
+/** The classes and the `data-slot` values in use, each its own namespace. */
+export interface NamesInUse {
+  classes: Set<string>;
+  slots: Set<string>;
+}
+
+/**
+ * Every class and slot in use across the tree, prefixed or not: the classes
+ * any stylesheet names or any code writes in a `className` string, and the
+ * `data-slot` values any code writes. A rename must land on none of its own
+ * namespace.
+ */
+export function namesInUse(
+  stylesheets: { path: string; source: string }[],
+  sources: Map<string, string>,
+): NamesInUse {
+  const classes = new Set<string>();
+  const slots = new Set<string>();
+  for (const s of stylesheets) for (const rule of parseCss(s.source)) for (const c of allClasses(rule.selector)) classes.add(c);
+  for (const [, text] of sources) {
+    const code = codeOf(text);
+    for (const m of code.matchAll(/data-slot\s*[=:]\s*\{?\s*["'`]([\w-]+)["'`]/g)) slots.add(m[1]);
+    for (const m of code.matchAll(/className\s*=\s*["']([^"']+)["']/g)) for (const c of m[1].split(/\s+/)) if (c) classes.add(c);
+  }
+  return { classes, slots };
+}
+
+/** The prefix report: totals, every rename by owner, and every collision. */
+export function renderPrefix(renames: PrefixRename[]): string {
+  const count = (k: PrefixName["kind"]) => renames.filter((r) => r.kind === k).length;
+  const lines = [
+    `prefix: ${renames.length} feature names wear tug- (${count("class")} classes, ${count("slot")} data-slot values, ${count("stem")} stems)`,
+  ];
+  const collisions = renames.filter((r) => r.collision !== undefined);
+  lines.push(`collisions: ${collisions.length}`);
+  for (const r of collisions) lines.push(`  ${r.from} -> ${r.to} (${r.collision} is in use)`);
+  const byOwner = new Map<string, PrefixRename[]>();
+  for (const r of renames) byOwner.set(r.owner, [...(byOwner.get(r.owner) ?? []), r]);
+  for (const [owner, of] of [...byOwner].sort((a, b) => a[0].localeCompare(b[0]))) {
+    lines.push("", `${owner} (${of.length}):`);
+    for (const r of of) lines.push(`  ${r.kind} ${r.from} -> ${r.to}`);
+  }
   return lines.join("\n");
 }

@@ -65,7 +65,7 @@ const ROW = `${SECTION} [data-slot="arc-document-row"][data-arc="${ARC_NAME}"]`;
 const TRANSPORT = `${ROW} [data-slot="arc-verb"]:is([data-verb="start"], [data-verb="stop"], [data-verb="resume"])`;
 const transportWith = (verb: string): string => `${TRANSPORT}[data-verb="${verb}"]`;
 /** The bound card's mini atom in the row's eyebrow. */
-const WORKER = `${ROW} [data-slot="tug-arc-lifecycle-worker"]`;
+const WORKER = `${ROW} [data-slot="arc-lifecycle-worker"]`;
 
 /** This checkout — the build under test, and never the tree an arc is cut in. */
 const CHECKOUT = realpathSync(resolve(import.meta.dir, "..", ".."));

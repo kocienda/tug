@@ -23,6 +23,6 @@ html[data-overlay-page] #deck-container {
   pointer-events: none;
 }
 
-.overlay-margin-caps .tug-margin-cap {
+.overlay-margin-caps .margin-cap {
   pointer-events: none;
 }

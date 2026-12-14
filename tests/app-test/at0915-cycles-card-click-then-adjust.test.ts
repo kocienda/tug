@@ -118,7 +118,7 @@ const surfaceOf = (cycleId: string): string => `${CARD} [data-slot="cycle-surfac
 const pinOf = (cycleId: string): string => `${surfaceOf(cycleId)} > .tug-accordion-header`;
 /** An entry's tile on its cycle's map. */
 const tileOf = (cycleId: string, n: number): string =>
-  `${surfaceOf(cycleId)} [data-slot="tug-cycle-map"] .tug-cycle-map-tile[data-key="e${n}"]`;
+  `${surfaceOf(cycleId)} [data-slot="cycle-map"] .cycle-map-tile[data-key="e${n}"]`;
 const entryOf = (cycleId: string, n: number): string =>
   `${surfaceOf(cycleId)} [data-slot="cycle-surface-asset"][data-asset="e${n}"]`;
 const lineOf = (cycleId: string, n: number): string => `${entryOf(cycleId, n)} [data-slot="cycle-arc-line"]`;

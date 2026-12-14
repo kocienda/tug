@@ -174,20 +174,20 @@ export function CycleArcMark({ entry }: { entry: CycleReadEntry }): React.ReactE
     const current = mark.track.steps?.current ?? null;
     const step = current !== null ? (entry.steps[current - 1]?.title ?? null) : null;
     return (
-      <span className="tug-cycle-arc-mark" data-kind="track">
+      <span className="cycle-arc-mark" data-kind="track">
         <ArcLifecycleLine model={mark.track} stepTitle={step} align="start" />
       </span>
     );
   }
   if (mark.kind === "words") {
     return (
-      <span className="tug-cycle-arc-mark tug-cycle-arc-words" data-kind="words">
+      <span className="cycle-arc-mark cycle-arc-words" data-kind="words">
         {mark.text}
       </span>
     );
   }
   return (
-    <span className="tug-cycle-arc-mark" data-kind="state">
+    <span className="cycle-arc-mark" data-kind="state">
       <CycleEntryMark state={mark.state} size="row" name={entry.arc ?? entry.title} />
     </span>
   );
@@ -221,7 +221,7 @@ export function CycleArcLine({
       : `${entry.n}. ${title}`;
   return (
     <div
-      className="tug-cycle-arc"
+      className="cycle-arc"
       data-slot="cycle-surface-asset"
       data-asset={entry.key}
       data-kind="entry"
@@ -235,7 +235,7 @@ export function CycleArcLine({
       data-awaiting={(open && entry.state !== "running" && arcName !== undefined && record === undefined) || undefined}
     >
       <TugFoldHeader
-        className="tug-cycle-arc-line"
+        className="cycle-arc-line"
         data-slot="cycle-arc-line"
         // A focus stop: a click places the key view here, as it always did.
         stealsFocusOnClick
@@ -288,7 +288,7 @@ export function CycleArcLineFace({
   const atoms = cycleArcFootAtoms(entry);
   return (
     <>
-      <span className="tug-cycle-arc-number">
+      <span className="cycle-arc-number">
         {tile !== undefined ? (
           <CycleMapTileFace
             tile={dot !== undefined ? { ...tile, dot } : tile}
@@ -298,7 +298,7 @@ export function CycleArcLineFace({
         ) : (
           <>
             {entry.n}
-            {dot !== undefined ? <span className="tug-cycle-arc-dot" data-kind={dot} aria-hidden="true" /> : null}
+            {dot !== undefined ? <span className="cycle-arc-dot" data-kind={dot} aria-hidden="true" /> : null}
           </>
         )}
       </span>
@@ -307,20 +307,20 @@ export function CycleArcLineFace({
           whole width. On the card the name is the arc's short title; on the
           shade it is the session running the arc and the arc. */}
       <span
-        className="tug-cycle-arc-head"
+        className="cycle-arc-head"
         data-slot="cycle-arc-head"
         data-stacked={cycleLineMark(entry).kind === "track" || undefined}
       >
         {host !== "shade" ? (
           <TugTooltip content={title}>
-            <span className="tug-cycle-arc-title" data-slot="cycle-arc-title">
+            <span className="cycle-arc-title" data-slot="cycle-arc-title">
               {cycleLineShortTitle(entry)}
             </span>
           </TugTooltip>
         ) : atoms.session !== undefined ? (
           <CycleSessionArcLockup session={atoms.session} {...(atoms.arc !== undefined ? { arc: atoms.arc } : {})} />
         ) : atoms.arc !== undefined ? (
-          <span className="tug-cycle-arc-name-run">
+          <span className="cycle-arc-name-run">
             <ArcLaneSeal n={entry.n} />
             <TugArcSigil name={atoms.arc} data-slot="cycle-arc-name" aria-label={`Arc ${atoms.arc}`} />
           </span>
@@ -355,7 +355,7 @@ export function CycleArcItem({
   return (
     <TugAccordionItem
       value={entry.key}
-      className="tug-cycle-arc"
+      className="cycle-arc"
       data-slot="cycle-surface-asset"
       data-host="rail"
       data-asset={entry.key}
@@ -365,7 +365,7 @@ export function CycleArcItem({
       data-open={open || undefined}
       data-chosen={open || undefined}
       trigger={
-        <span className="tug-cycle-arc-face" data-slot="cycle-arc-line" aria-label={cycleLineNamed(entry)}>
+        <span className="cycle-arc-face" data-slot="cycle-arc-line" aria-label={cycleLineNamed(entry)}>
           <CycleArcLineFace entry={entry} read={read} host="rail" seen={seen} chosen={open} />
         </span>
       }
@@ -412,7 +412,7 @@ export interface CycleArcOpenProps {
   /**
    * The surface drawing the opening. The card leads it with the session and
    * the arc; the shade names them on its line.
-   * @selector .tug-cycle-arc-open[data-host="rail"] | .tug-cycle-arc-open[data-host="shade"]
+   * @selector .cycle-arc-open[data-host="rail"] | .cycle-arc-open[data-host="shade"]
    */
   host: CycleLinesHost;
   /** The arc's steps: a running arc's from the frame, any other's from its record. */
@@ -448,11 +448,11 @@ export function CycleArcVerbs({
   const brief = entry.state === "unbriefed";
   if (!start && !hosted && !drop && !brief) return null;
   return (
-    <div className="tug-cycle-arc-verbs" data-slot="cycle-arc-verbs" data-lead={brief || undefined}>
+    <div className="cycle-arc-verbs" data-slot="cycle-arc-verbs" data-lead={brief || undefined}>
       {brief ? <CycleBriefButtons entry={entry} read={read} /> : null}
-      {hosted ? <div className="tug-cycle-arc-verbs-host">{verbRow}</div> : null}
+      {hosted ? <div className="cycle-arc-verbs-host">{verbRow}</div> : null}
       {drop ? (
-        <span className="tug-cycle-arc-drop" data-slot="cycle-surface-drop">
+        <span className="cycle-arc-drop" data-slot="cycle-surface-drop">
           <TugPushButton size="xs" subtype="text" emphasis="ghost" onClick={() => onDrop(cycleDropName(entry))}>
             Drop
           </TugPushButton>
@@ -488,12 +488,12 @@ export function CycleArcOpen({
   const briefName = "path" in atoms.brief ? (atoms.brief.path.split("/").pop() ?? atoms.brief.path) : null;
   const promised = cycleArcPromiseRows(entry);
   return (
-    <div className="tug-cycle-arc-open" data-slot="cycle-arc-open" data-host={host}>
+    <div className="cycle-arc-open" data-slot="cycle-arc-open" data-host={host}>
       {shows.steps ? (
         <>
           {/* The work: on the card the session and the arc first, as the
               shade's line names them, then the arc's steps. */}
-          <div className="tug-cycle-arc-work">
+          <div className="cycle-arc-work">
             {shade ? null : atoms.session !== undefined ? (
               <CycleSessionArcLockup
                 session={atoms.session}
@@ -501,17 +501,17 @@ export function CycleArcOpen({
                 {...(atoms.arc !== undefined ? { arc: atoms.arc } : {})}
               />
             ) : atoms.arc !== undefined ? (
-              <span className="tug-cycle-arc-name-run">
+              <span className="cycle-arc-name-run">
                 <ArcLaneSeal n={entry.n} />
                 <TugArcSigil name={atoms.arc} data-slot="cycle-arc-name" aria-label={`Arc ${atoms.arc}`} />
               </span>
             ) : null}
             {hasLive ? (
-              <div className="tug-cycle-arc-steps" data-slot="cycle-surface-body">
+              <div className="cycle-arc-steps" data-slot="cycle-surface-body">
                 {live}
               </div>
             ) : steps.length > 0 ? (
-              <div className="tug-cycle-arc-steps" data-slot="cycle-surface-steps">
+              <div className="cycle-arc-steps" data-slot="cycle-surface-steps">
                 {/* The rows stand in the list's scroller, as they do in the
                     shade's live ledger, so both are set in the same face. */}
                 <TugPopupListFrame variant="item" layout="flush">
@@ -521,7 +521,7 @@ export function CycleArcOpen({
                 </TugPopupListFrame>
               </div>
             ) : stands !== null ? (
-              <span className="tug-cycle-surface-quiet" data-slot="cycle-arc-stands">
+              <span className="cycle-surface-quiet" data-slot="cycle-arc-stands">
                 {stands}
               </span>
             ) : null}
@@ -530,7 +530,7 @@ export function CycleArcOpen({
         </>
       ) : null}
       {shows.links || shows.verbs ? (
-        <div className="tug-cycle-arc-foot" data-slot="cycle-arc-foot">
+        <div className="cycle-arc-foot" data-slot="cycle-arc-foot">
           {!shows.links ? null : (
             promised.length > 0 ? (
               <CycleArcPromise entry={entry} read={read} rows={promised} />
@@ -538,7 +538,7 @@ export function CycleArcOpen({
             // The arc and its session are named above, so the brief stands
             // alone, bare: a size smaller, and cut in the middle so its
             // `-brief.md` end stays in view.
-            <div className="tug-cycle-arc-brief" data-slot="cycle-arc-brief">
+            <div className="cycle-arc-brief" data-slot="cycle-arc-brief">
               {"path" in atoms.brief && briefName !== null ? (
                 <TugAtomRef
                   entity={{ kind: "file", path: atoms.brief.path }}
@@ -548,7 +548,7 @@ export function CycleArcOpen({
                       size="xs"
                       maxLines={1}
                       ellipsis="middle"
-                      className="tug-cycle-arc-brief-name"
+                      className="cycle-arc-brief-name"
                     >
                       {briefName}
                     </TugLabel>
@@ -556,7 +556,7 @@ export function CycleArcOpen({
                 />
               ) : (
                 // A brief no longer on disk is named, and is not a link.
-                <span className="tug-cycle-surface-quiet">{"name" in atoms.brief ? atoms.brief.name : ""}</span>
+                <span className="cycle-surface-quiet">{"name" in atoms.brief ? atoms.brief.name : ""}</span>
               )}
             </div>
             )
@@ -568,7 +568,7 @@ export function CycleArcOpen({
       {/* A refused Drop is said under the verbs that pressed it: here where
           the opening draws them, and in the host's foot where it pins them. */}
       {shows.verbs && refusal !== null ? (
-        <span className="tug-cycle-surface-note" data-slot="cycle-surface-drop-refused" role="status">
+        <span className="cycle-surface-note" data-slot="cycle-surface-drop-refused" role="status">
           {refusal}
         </span>
       ) : null}
@@ -578,7 +578,7 @@ export function CycleArcOpen({
 
 /** A file a named row opens, set as an opened arc sets its brief: bare, a size smaller, cut in the middle. */
 function CycleArcFileAtom({ file }: { file: { path: string } | { name: string } }): React.ReactElement {
-  if (!("path" in file)) return <span className="tug-cycle-surface-quiet">{file.name}</span>;
+  if (!("path" in file)) return <span className="cycle-surface-quiet">{file.name}</span>;
   return (
     <TugAtomRef
       entity={{ kind: "file", path: file.path }}
@@ -607,8 +607,8 @@ function CycleArcPromise({
 }): React.ReactElement {
   const command = cycleBriefCommand(read, entry);
   return (
-    <div className="tug-cycle-arc-promise" data-slot="cycle-arc-promise">
-      <dl className="tug-cycle-arc-named">
+    <div className="cycle-arc-promise" data-slot="cycle-arc-promise">
+      <dl className="cycle-arc-named">
         {rows.map((row) => (
           <React.Fragment key={row.name}>
             <dt>{row.name}</dt>
@@ -616,7 +616,7 @@ function CycleArcPromise({
           </React.Fragment>
         ))}
       </dl>
-      <TugLabel className="tug-cycle-arc-command" data-slot="cycle-arc-brief-command" size="xs" mono>
+      <TugLabel className="cycle-arc-command" data-slot="cycle-arc-brief-command" size="xs" mono>
         {command.text}
       </TugLabel>
     </div>

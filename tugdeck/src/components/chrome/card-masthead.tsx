@@ -83,14 +83,14 @@ export function CardMasthead({
   return (
     <>
     <div
-      className="card-masthead tug-masthead-frame"
+      className="card-masthead masthead-frame"
       data-slot="card-masthead"
       data-testid="card-masthead"
       ref={menu.ref as React.Ref<HTMLDivElement>}
       onContextMenuCapture={menu.onContextMenu}
     >
       <TugSessionRow
-        className="card-masthead-row tug-masthead-frame-row"
+        className="card-masthead-row masthead-frame-row"
         /* Seated in chrome: the row takes the title bar's ink ladder and gives
            the name and description lines' end back to the pane's controls,
            both of which the row owns under this presentation. */

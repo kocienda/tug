@@ -892,7 +892,7 @@ const LANDING_TOP_REVEAL_MS = 450;
  * Data attributes written on the root element (all documented below with
  * `@selector` annotations):
  *
- * @selector [data-slot="tug-prompt-entry"]         — stable slot selector
+ * @selector [data-slot="prompt-entry"]         — stable slot selector
  * @selector [data-responder-id]                    — from `id` (written by useResponder)
  * @selector [data-phase="idle" | "submitting" | "awaiting_first_token" |
  *                         "streaming" | "tool_work" | "awaiting_approval" |
@@ -1174,7 +1174,7 @@ export interface PromptEntryProps {
    * Prompt route and submit on Shell). When omitted, the
    * per-route default applies.
    *
-   * Numpad Enter is always "submit" inside `tug-prompt-entry` — the
+   * Numpad Enter is always "submit" inside `prompt-entry` — the
    * underlying `TugTextEditor` keeps both options as a separate
    * prop, but the entry pins it to the typical Dev use case.
    */
@@ -1222,7 +1222,7 @@ export interface PromptEntryProps {
    * session that does not exist yet. Distinct from `deactivated`,
    * which must leave the chips keyboard-reachable for the cycling
    * mode's walk.
-   * @selector [data-slot="tug-prompt-entry"][data-disabled]
+   * @selector [data-slot="prompt-entry"][data-disabled]
    */
   disabled?: boolean;
   /**
@@ -2771,7 +2771,7 @@ export const PromptEntry = React.forwardRef<
       const root = rootRef.current;
       if (root === null) return;
       const button = root.querySelector<HTMLElement>(
-        ".tug-prompt-entry-submit-button",
+        ".prompt-entry-submit-button",
       );
       if (button === null) return;
       // The button's own activity vocabulary (`TugButtonActivity`) — written
@@ -4356,15 +4356,15 @@ export const PromptEntry = React.forwardRef<
     composeImageAtoms.length > 0 ? (
 
             <div
-              className="tug-prompt-entry-attachments"
-              data-slot="tug-prompt-entry-attachments"
+              className="prompt-entry-attachments"
+              data-slot="prompt-entry-attachments"
               // Chrome, like the toolbar: a click on a tile or its ✕ must
               // not steal first-responder / DOM focus from the editor.
               // Descendant controls that need focus (none here — the tile
               // opens a sheet, the ✕ refuses) are unaffected.
               data-tug-focus="refuse"
               // Drops on the strip ride the entry-root drop surface (the
-              // handlers on `.tug-prompt-entry` above) — no zone-local
+              // handlers on `.prompt-entry` above) — no zone-local
               // handlers, one continuous target.
             >
               <AttachmentPreview
@@ -4406,7 +4406,7 @@ export const PromptEntry = React.forwardRef<
   const entryRouteChoice =
     landingMode !== undefined ? (
       <TugSegmentedControl
-        className="tug-prompt-entry-route-group"
+        className="prompt-entry-route-group"
         // The unread dot, painted by CSS off this attribute rather than by a
         // second segment or a label swap ([L06]). It rides the group root
         // because `TugSegmentedControlItem` carries no per-segment attribute hook, and
@@ -4507,7 +4507,7 @@ export const PromptEntry = React.forwardRef<
               // pointer twin — so it says the key.
               <TugTooltip content="Queue prompt" shortcut={submitChordLabel}>
                 <TugPushButton
-                  className="tug-prompt-entry-queue-button"
+                  className="prompt-entry-queue-button"
                   subtype="icon"
                   size="lg"
                   emphasis="filled"
@@ -4534,7 +4534,7 @@ export const PromptEntry = React.forwardRef<
               shortcut={submitTooltipShortcut}
             >
               <TugPushButton
-                className="tug-prompt-entry-submit-button"
+                className="prompt-entry-submit-button"
                 data-mode={submitView.dataMode}
                 // Return's home while the caret is in this composer — the shell
                 // lights the default ring and stands the fill down when the caret
@@ -4631,7 +4631,7 @@ export const PromptEntry = React.forwardRef<
         content={landingDrafting ? "Composing…" : landingWords.autoMessage}
       >
         <TugPushButton
-          className="tug-prompt-entry-commit-auto"
+          className="prompt-entry-commit-auto"
           subtype="icon"
           size="lg"
           // Stays lit for the whole composition ([P06]): the button becomes a
@@ -4690,7 +4690,7 @@ export const PromptEntry = React.forwardRef<
         shortcut={commitCanLand ? submitChordLabel : undefined}
       >
         <TugPushButton
-          className="tug-prompt-entry-commit-button"
+          className="prompt-entry-commit-button"
           subtype="icon"
           size="lg"
           emphasis="filled"
@@ -4733,7 +4733,7 @@ export const PromptEntry = React.forwardRef<
           // rootRef (the substrate's `data-empty` bridge writes through it
           // per [L22]) and the responder-chain registration.
           ref={composedRootRef}
-          data-slot="tug-prompt-entry"
+          data-slot="prompt-entry"
           data-phase={snap.phase}
           data-can-interrupt={String(snap.canInterrupt)}
           data-can-submit={String(snap.canSubmit)}
@@ -4756,7 +4756,7 @@ export const PromptEntry = React.forwardRef<
           // ([L06]).
           inert={disabled || undefined}
           data-disabled={disabled ? "" : undefined}
-          className={cn("tug-prompt-entry", className)}
+          className={cn("prompt-entry", className)}
           // One continuous drop surface (see the handlers above): a file
           // drag anywhere over the entry — chrome included — accepts and
           // lands in the editor. The substrate's own host-level handlers
@@ -4764,14 +4764,14 @@ export const PromptEntry = React.forwardRef<
           {...entryDrop}
           statusRow={
             hasStatusRow ? (
-              <div className="tug-prompt-entry-status">
-                <div className="tug-prompt-entry-status-content">
+              <div className="prompt-entry-status">
+                <div className="prompt-entry-status-content">
                   {statusContent}
                 </div>
                 {cautionContent !== undefined && (
                   <div
-                    className="tug-prompt-entry-status-caution"
-                    data-slot="tug-prompt-entry-status-caution"
+                    className="prompt-entry-status-caution"
+                    data-slot="prompt-entry-status-caution"
                   >
                     {cautionContent}
                   </div>
@@ -4779,16 +4779,16 @@ export const PromptEntry = React.forwardRef<
               </div>
             ) : undefined
           }
-          inputAreaClassName="tug-prompt-entry-input-area"
+          inputAreaClassName="prompt-entry-input-area"
           accessoryRow={entryAccessoryRow}
-          toolbarClassName="tug-prompt-entry-toolbar"
+          toolbarClassName="prompt-entry-toolbar"
           toolbarLeading={toolbarLeadingContent}
           toolbarCenter={indicatorsContent}
           toolbarTrailing={landingActive ? commitToolbarTrailing : entryToolbarTrailing}
         >
             <TugTextEditor
               ref={bindTextEditor}
-              className="tug-prompt-entry-editor"
+              className="prompt-entry-editor"
               variant="flush"
               // Auto-height: opens at the host's `--tug-text-editor-min-height`
               // (the Session card sets 200px), grows with content up to its

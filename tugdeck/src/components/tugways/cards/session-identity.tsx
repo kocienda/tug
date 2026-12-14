@@ -284,7 +284,7 @@ function SessionPrivacyMarker({
   if (!isPrivate) return null;
   return (
     <TugTooltip content="Private — kept out of the Overview">
-      <span className="tug-session-identity-private" data-slot="session-private">
+      <span className="session-identity-private" data-slot="session-private">
         <EyeOff aria-label="Private session" />
       </span>
     </TugTooltip>
@@ -483,7 +483,7 @@ export const SessionIdentityView = React.forwardRef<
           there is nothing truthful to put there. An idle dot would read as
           "asleep", which is a claim about a session this client cannot make. */}
       {(isChip || dot) && !isElsewhere ? (
-        <span className="tug-session-identity-dot">
+        <span className="session-identity-dot">
           {isMissing ? (
             // Forced idle: a reference the ledger cannot find has no liveness
             // to report, and there is no binding to read one from either.
@@ -508,13 +508,13 @@ export const SessionIdentityView = React.forwardRef<
           A citation that resolved to nothing has no live binding to report:
           the ledger does not hold the session, so it holds no arc for it
           either. Same rule as the privacy marker below. */}
-      <span className="tug-session-identity-run">
-        <span className="tug-session-identity-title">
+      <span className="session-identity-run">
+        <span className="session-identity-title">
           {/* One run. A custom name means no callsign beside it ([D141]), and
               an unnamed session's name IS `project/callsign` — so there is
               never a second run to render. */}
           {nameEditor ?? (
-            <span className="tug-session-identity-name">
+            <span className="session-identity-name">
               {renderFilterHighlight(title.name, highlight)}
             </span>
           )}

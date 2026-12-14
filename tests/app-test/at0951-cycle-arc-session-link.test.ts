@@ -46,9 +46,9 @@ const ARC_NAME = "at0951-link";
 const CYCLE_NAME = "at0951 cycle";
 
 const SURFACE = '.arcs-section [data-slot="cycle-surface"]';
-const TILE = `${SURFACE} [data-slot="tug-cycle-map"] .tug-cycle-map-tile[data-key="e2"]`;
+const TILE = `${SURFACE} [data-slot="cycle-map"] .cycle-map-tile[data-key="e2"]`;
 const ENTRY = `${SURFACE} [data-slot="cycle-surface-asset"][data-kind="entry"][data-asset="e2"]`;
-const LINK = `${ENTRY} [data-slot="cycle-arc-open"] .tug-cycle-arc-lockup[data-interactive="true"]`;
+const LINK = `${ENTRY} [data-slot="cycle-arc-open"] .cycle-arc-lockup[data-interactive="true"]`;
 
 /** This checkout — the build under test. */
 const CHECKOUT = realpathSync(resolve(import.meta.dir, "..", ".."));

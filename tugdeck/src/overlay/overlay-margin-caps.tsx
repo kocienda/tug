@@ -30,7 +30,7 @@ export function OverlayMarginCaps(): React.ReactElement {
         return (
           <div
             key={side}
-            className={`tug-margin-cap tug-margin-cap--${side}`}
+            className={`margin-cap margin-cap--${side}`}
             data-margin-cap={side}
             style={{ width: `${width}px`, "--tugx-margin-cap-width": `${width}px` } as React.CSSProperties}
           />

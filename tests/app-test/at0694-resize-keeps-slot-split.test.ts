@@ -103,7 +103,7 @@ async function ownEdgePoint(
 ): Promise<{ x: number; y: number } | null> {
   // The edges are read off the shell's stand-in; the card's page draws them
   // a paint or two later, so the handle is waited for there.
-  const handle = await chromeRect(app, CARD_OF[paneId], `.tug-pane-resize-${edge}`).catch(() => null);
+  const handle = await chromeRect(app, CARD_OF[paneId], `.pane-resize-${edge}`).catch(() => null);
   const pane = await rectOf(app, paneId);
   if (handle === null) return null;
   const x = Math.round(handle.x + handle.width / 2);

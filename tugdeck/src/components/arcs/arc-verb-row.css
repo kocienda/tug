@@ -10,7 +10,7 @@
    Refused and pending are `data-*` and `aria-disabled` alone ([L06]) — a
    refused verb must stay pressable, because its hover is what says why. */
 
-.tug-arc-verb-row {
+.arc-verb-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -18,7 +18,7 @@
   min-width: 0;
 }
 
-.tug-arc-verb-row-housekeeping {
+.arc-verb-row-housekeeping {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
@@ -28,7 +28,7 @@
   min-width: 0;
 }
 
-.tug-arc-verb {
+.arc-verb {
   flex: 0 0 auto;
 }
 
@@ -39,21 +39,21 @@
    keyboard focus: the button's own `showLabel="engaged"`, which the row
    passes. Under `lead-only` at most two verbs are worded at once, the lead
    and the one under the pointer, so the row holds one line and never wraps. */
-.tug-arc-verb-row[data-labels="lead-only"],
-.tug-arc-verb-row[data-labels="lead-only"] .tug-arc-verb-row-housekeeping {
+.arc-verb-row[data-labels="lead-only"],
+.arc-verb-row[data-labels="lead-only"] .arc-verb-row-housekeeping {
   flex-wrap: nowrap;
 }
 
 /* The lead holds the leading edge alone and every other verb rides the
    trailing edge, the view with the housekeeping: a verb opening into its word
    grows into the space between, so the lead never moves under the pointer. */
-.tug-arc-verb-row[data-labels="lead-only"] > .tug-arc-verb:not([data-lead="true"]) {
+.arc-verb-row[data-labels="lead-only"] > .arc-verb:not([data-lead="true"]) {
   margin-inline-start: auto;
 }
 
-.tug-arc-verb-row[data-labels="lead-only"]
-  > .tug-arc-verb:not([data-lead="true"])
-  ~ .tug-arc-verb-row-housekeeping {
+.arc-verb-row[data-labels="lead-only"]
+  > .arc-verb:not([data-lead="true"])
+  ~ .arc-verb-row-housekeeping {
   margin-inline-start: 0;
 }
 
@@ -61,24 +61,24 @@
    housekeeping stand immediately before it, so the row is one cluster at
    the trailing edge. A verb opening into its word grows toward the leading
    edge, so the next step never moves under the pointer. */
-.tug-arc-verb-row[data-lead-at="end"] {
+.arc-verb-row[data-lead-at="end"] {
   justify-content: flex-end;
 }
 
-.tug-arc-verb-row[data-lead-at="end"] > .tug-arc-verb:not([data-lead="true"]),
-.tug-arc-verb-row[data-lead-at="end"] .tug-arc-verb-row-housekeeping,
-.tug-arc-verb-row[data-lead-at="end"] > .tug-arc-verb[data-lead="true"] {
+.arc-verb-row[data-lead-at="end"] > .arc-verb:not([data-lead="true"]),
+.arc-verb-row[data-lead-at="end"] .arc-verb-row-housekeeping,
+.arc-verb-row[data-lead-at="end"] > .arc-verb[data-lead="true"] {
   margin-inline-start: 0;
 }
 
 /* Muted, never hidden: a refused verb that vanished would leave no way to
    find out why the act is unavailable. */
-.tug-arc-verb[data-refused="true"] {
+.arc-verb[data-refused="true"] {
   opacity: 0.55;
 }
 
 /* The frame is out and a second press would be a second act. */
-.tug-arc-verb[data-pending="true"] {
+.arc-verb[data-pending="true"] {
   opacity: 0.4;
   cursor: progress;
 }

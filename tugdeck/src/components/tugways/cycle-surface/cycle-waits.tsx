@@ -30,7 +30,7 @@ export interface CycleWaitsItem {
   n: number;
   /**
    * The entry of this number has joined.
-   * @selector .tug-cycle-waits-chip[data-met]
+   * @selector .cycle-waits-chip[data-met]
    */
   met?: boolean;
 }
@@ -53,10 +53,10 @@ export const CycleWaits = React.forwardRef<HTMLSpanElement, CycleWaitsProps>(fun
 ) {
   if (items.length === 0) return null;
   return (
-    <span ref={ref} data-slot="tug-cycle-waits" className={cn("tug-cycle-waits", className)} {...rest}>
-      <TugLabel size="2xs" volume="eyebrow" className="tug-cycle-waits-label">{label}</TugLabel>
+    <span ref={ref} data-slot="cycle-waits" className={cn("cycle-waits", className)} {...rest}>
+      <TugLabel size="2xs" volume="eyebrow" className="cycle-waits-label">{label}</TugLabel>
       {cycleWaitsRuns(items).map((run) => (
-        <span key={run.from} className="tug-cycle-waits-chip" data-met={run.met ? "" : undefined}>
+        <span key={run.from} className="cycle-waits-chip" data-met={run.met ? "" : undefined}>
           {cycleWaitsRunText(run)}
           {run.met && checks ? <Check size={10} aria-hidden /> : null}
         </span>

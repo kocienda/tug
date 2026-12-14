@@ -45,7 +45,7 @@ const FIXTURE_DIR = join(import.meta.dir, "..", "..", "tugcode", "src", "__tests
 const SEND_BLOCK = `[data-slot="send-message-tool-block"][data-tool-use-id="${SEND_MESSAGE_CALL}"]`;
 const AGENT_BLOCK = `[data-slot="task-tool-block"][data-tool-use-id="${AGENT_CALL}"]`;
 const SEND_SUMMARY = `${SEND_BLOCK} [data-slot="tool-call-header-summary"]`;
-const JOBS_CELL = '[data-slot="tug-status-cell"][data-priority="jobs"]';
+const JOBS_CELL = '[data-slot="status-cell"][data-priority="jobs"]';
 const JOB_ROW = '[data-slot="session-jobs-popover-row"]';
 
 type Raw = Record<string, unknown>;

@@ -45,7 +45,7 @@ const TEST_TIMEOUT_MS = 180_000;
 
 const CARD = '[data-card-id="A"]';
 const MIC = `${CARD} [data-testid="tug-dictation-button"]`;
-const SUBMIT = `${CARD} .tug-prompt-entry-submit-button`;
+const SUBMIT = `${CARD} .prompt-entry-submit-button`;
 const EDITOR = `${CARD} [data-slot="tug-text-editor"] .cm-content`;
 const USER_TURN = `${CARD} [data-testid="session-card-transcript-user-body"]`;
 const OTHER_FIELD = '[data-card-id="B"] input';

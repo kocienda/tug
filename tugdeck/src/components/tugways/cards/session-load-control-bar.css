@@ -124,7 +124,7 @@
   pointer-events: none;
 }
 
-.session-load-overlay .tug-control-bar {
+.session-load-overlay .control-bar {
   pointer-events: auto;
 }
 
@@ -134,7 +134,7 @@
   display: none;
 }
 
-.tug-control-bar[data-mode="loading"] .session-load-control-bar-loading {
+.control-bar[data-mode="loading"] .session-load-control-bar-loading {
   display: flex;
   align-items: center;
   gap: var(--tug-space-md);
@@ -165,8 +165,8 @@
    in the line-box and read as bottom-heavy. Applies in both Z0 homes. */
 .session-transcript-top-row .session-load-control-bar-label,
 .session-transcript-top-row .session-load-control-bar-actions-label,
-.tug-control-bar .session-load-control-bar-label,
-.tug-control-bar .session-load-control-bar-actions-label {
+.control-bar .session-load-control-bar-label,
+.control-bar .session-load-control-bar-actions-label {
   font-size: calc(var(--tugx-control-bar-label-size) + 1px);
   line-height: 1;
   /* `.tug-label` aligns text to flex-start; center it, then nudge up by the

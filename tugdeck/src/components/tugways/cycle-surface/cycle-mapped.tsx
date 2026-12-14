@@ -218,13 +218,13 @@ function CycleShadeFoot({
 }): React.ReactElement {
   const refusal = useCycleDropRefusal(read.id, entry !== null ? cycleDropName(entry) : "");
   return (
-    <div className="tug-cycle-mapped-foot" data-slot="cycle-shade-foot">
-      <div className="tug-cycle-mapped-foot-row">
+    <div className="cycle-mapped-foot" data-slot="cycle-shade-foot">
+      <div className="cycle-mapped-foot-row">
         {pager}
         {entry !== null ? <CycleArcVerbs entry={entry} read={read} /> : null}
       </div>
       {entry !== null && refusal !== null ? (
-        <span className="tug-cycle-surface-note" data-slot="cycle-surface-drop-refused" role="status">
+        <span className="cycle-surface-note" data-slot="cycle-surface-drop-refused" role="status">
           {refusal}
         </span>
       ) : null}
@@ -328,7 +328,7 @@ export function CycleMapped({
   // Another sketch read from the reading hangs from its own seal on the map.
   const readSketch = (letter: string): void => {
     const seal = wellRef.current?.querySelector<HTMLElement>(
-      `.tug-cycle-map-seal[aria-label="Sketch ${letter}"]:not([data-carried])`,
+      `.cycle-map-seal[aria-label="Sketch ${letter}"]:not([data-carried])`,
     );
     if (seal != null) setReading({ letter, anchor: seal });
   };
@@ -483,7 +483,7 @@ export function CycleMapped({
   return (
     <CycleHostPartsContext.Provider value={hostParts}>
       <div
-        className="tug-cycle-mapped"
+        className="cycle-mapped"
         data-slot="cycle-surface"
         data-cycle={read.id}
         data-host="shade"
@@ -491,17 +491,17 @@ export function CycleMapped({
         ref={rootRef}
       >
         {/* What stays put while the page scrolls: the head and its notes. */}
-        <div className="tug-cycle-mapped-pin" data-slot="cycle-surface-pin">
+        <div className="cycle-mapped-pin" data-slot="cycle-surface-pin">
           <div
-            className="tug-cycle-mapped-head"
+            className="cycle-mapped-head"
             data-slot="cycle-surface-header"
             data-confirming={confirming || undefined}
             onClick={pressHeader}
           >
-            <div className="tug-cycle-mapped-head-row">
-            <div className="tug-cycle-mapped-head-lead">
+            <div className="cycle-mapped-head-row">
+            <div className="cycle-mapped-head-lead">
               <CycleNameAtom
-                className="tug-cycle-mapped-name"
+                className="cycle-mapped-name"
                 data-slot="cycle-surface-name"
                 title={read.name}
                 id={read.id}
@@ -512,12 +512,12 @@ export function CycleMapped({
                   CYCLE:ARC cell writes the pair; its whole title on hover. */}
               {line !== null ? (
                 <>
-                  <span className="tug-cycle-mapped-colon" aria-hidden="true">
+                  <span className="cycle-mapped-colon" aria-hidden="true">
                     :
                   </span>
                   <TugTooltip content={cycleLineTitle(line)}>
                     <span
-                      className="tug-cycle-mapped-arc-title"
+                      className="cycle-mapped-arc-title"
                       data-slot="cycle-mapped-arc-title"
                       aria-label={cycleLineTitle(line)}
                     >
@@ -527,17 +527,17 @@ export function CycleMapped({
                 </>
               ) : null}
             </div>
-            <div className="tug-cycle-mapped-head-trail">
+            <div className="cycle-mapped-head-trail">
             {confirming ? (
-              <span className="tug-cycle-mapped-words" data-slot="cycle-surface-drop-all-words" role="status">
+              <span className="cycle-mapped-words" data-slot="cycle-surface-drop-all-words" role="status">
                 {cycleDropAllWords(dropAll)}
               </span>
             ) : (
-              <span className="tug-cycle-mapped-spacer" />
+              <span className="cycle-mapped-spacer" />
             )}
             {/* One press, and the cycle is out of view with nothing dropped. */}
             {shelving ? (
-              <span className="tug-cycle-mapped-control" data-slot="cycle-surface-shelve">
+              <span className="cycle-mapped-control" data-slot="cycle-surface-shelve">
                 <TugPushButton
                   size="2xs"
                   subtype="text"
@@ -552,7 +552,7 @@ export function CycleMapped({
             ) : null}
             {/* Drop All holds its place across the two presses, so the second lands where the first did. */}
             {dropAll !== null ? (
-              <span className="tug-cycle-mapped-control" data-slot="cycle-surface-drop-all" data-confirming={confirming || undefined}>
+              <span className="cycle-mapped-control" data-slot="cycle-surface-drop-all" data-confirming={confirming || undefined}>
                 <TugPushButton
                   size="2xs"
                   subtype="text"
@@ -594,17 +594,17 @@ export function CycleMapped({
             </div>
           </div>
           {refusal !== null ? (
-            <span className="tug-cycle-surface-note" data-slot="cycle-surface-refused" role="status">
+            <span className="cycle-surface-note" data-slot="cycle-surface-refused" role="status">
               {refusal}
             </span>
           ) : null}
           {trouble !== undefined ? (
-            <span className="tug-cycle-surface-note" data-slot="cycle-mapped-keeper" role="status">
+            <span className="cycle-surface-note" data-slot="cycle-mapped-keeper" role="status">
               {trouble}
             </span>
           ) : null}
         </div>
-        <div className="tug-cycle-mapped-line" data-slot="cycle-surface-list">
+        <div className="cycle-mapped-line" data-slot="cycle-surface-list">
           {/* The Cycle page: the map alone, at full scale, in the shade's one
               scroller, so it has the shade's whole height. */}
           {shows.map ? (
@@ -633,7 +633,7 @@ export function CycleMapped({
               {...(lineFocus !== undefined ? { focus: lineFocus } : {})}
             />
           ) : (
-            <span className="tug-cycle-mapped-rest tug-cycle-surface-quiet" data-slot="cycle-mapped-rest">
+            <span className="cycle-mapped-rest cycle-surface-quiet" data-slot="cycle-mapped-rest">
               {cycleNoArcWords(read)}
             </span>
           )}

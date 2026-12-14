@@ -58,7 +58,7 @@ const CYCLE_NAME = "at0950 cycle";
 const BAR = '.body-chrome-frame [data-slot="tug-pane-title-bar"]';
 const MASTHEAD = '[data-slot="session-masthead"]';
 const RUN = `${MASTHEAD} [data-slot="session-identity-arc"]`;
-const SEAL = '[data-slot="tug-arc-lane-seal"]';
+const SEAL = '[data-slot="arc-lane-seal"]';
 
 /** This checkout — the build under test. */
 const CHECKOUT = realpathSync(resolve(import.meta.dir, "..", ".."));

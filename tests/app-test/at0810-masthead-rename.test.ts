@@ -58,7 +58,7 @@ const BY_SLASH = "east quay";
 // The masthead is pane chrome, which a Session card draws in its own page.
 const PANE = ".body-chrome-frame";
 const MASTHEAD = `${PANE} [data-slot="session-masthead"]`;
-const TITLE = `${MASTHEAD} .tug-session-identity-title`;
+const TITLE = `${MASTHEAD} .session-identity-title`;
 const EDITOR = `${MASTHEAD} [data-testid="session-name-editor"]`;
 const PENCIL = `${PANE} [data-testid="session-name-rename"]`;
 const MENU = '[data-slot="tug-editor-context-menu"]';

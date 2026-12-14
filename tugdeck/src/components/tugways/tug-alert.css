@@ -115,7 +115,7 @@ body {
      makes this `animation` 0s, WebKit fires no `animationend` for a 0s
      animation, and the closed overlay stays in the DOM forever — invisible,
      full-canvas, `pointer-events: auto`, swallowing every click. The parent
-     `.tug-canvas-overlay-root` is `pointer-events: none`, but an inline style
+     `.canvas-overlay-root` is `pointer-events: none`, but an inline style
      on the child outranks it.
 
      That is not only an app-test condition: any user whose motion is reduced

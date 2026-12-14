@@ -116,10 +116,13 @@ describe.skipIf(!SHOULD_RUN)("at0469 — the drawing wears its places: the sideb
         }>(
           `(function () {
             var el = document.querySelector('${TOGGLES} [data-key-cursor]');
+            // The mark's look is its glyph's: the stroke resolves inside the
+            // button, from the ground the button sets under the cursor.
             var strokeOf = function (node) {
-              return node === null
+              var glyph = node === null ? null : node.querySelector(".layout-places-glyph");
+              return glyph === null
                 ? ""
-                : getComputedStyle(node)
+                : getComputedStyle(glyph)
                     .getPropertyValue("--tugx-slot-badge-stroke")
                     .trim();
             };

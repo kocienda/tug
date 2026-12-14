@@ -94,14 +94,14 @@ export function CommitMasthead({
   return (
     <>
       <div
-        className="commit-masthead tug-masthead-frame"
+        className="commit-masthead masthead-frame"
         data-slot="commit-masthead"
         data-testid="commit-masthead"
         ref={menu.ref as React.Ref<HTMLDivElement>}
         onContextMenuCapture={menu.onContextMenu}
       >
         <TugSessionRow
-          className="commit-masthead-row tug-masthead-frame-row"
+          className="commit-masthead-row masthead-frame-row"
           /* Seated in chrome, as both mastheads beside this one are. */
           presentation="masthead"
           /* The chrome's one drag surface, on the lead line. A commit card is a

@@ -120,7 +120,7 @@ const COVERS_KINDS: ReadonlyArray<readonly [string, string]> = [
   ["cards/about-card", "about"],
   ["cards/hello-world-card", "hello"],
   ["cards/session-card", "session"],
-  ["tug-prompt-entry", "session"],
+  ["prompt-entry", "session"],
 ];
 
 /** The bindings `file` imports from the corpus's own modules. */

@@ -254,7 +254,7 @@ export interface DropZoneMeasurements {
   draggedAtStart: Rect;
   /**
    * The landing strip a side with no rail holds open while a rail card is
-   * in the air, by side — the `.tug-rail-vacancy` tile's box, at the rail's
+   * in the air, by side — the `.rail-vacancy` tile's box, at the rail's
    * anchor and the width the card would take ([B10]). A side with a rail
    * standing on it has members to measure and is absent here; a side with
    * neither advertises nothing.

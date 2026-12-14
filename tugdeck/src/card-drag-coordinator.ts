@@ -45,11 +45,11 @@ export const GHOST_TAB_ZINDEX = 5000;
  * produce wrong insertion indices during drag.
  *
  * When no tabs have `data-overflow="hidden"` (i.e., overflow is inactive),
- * this selector matches the same set as `.tug-tab`, so it is backward-compatible.
+ * this selector matches the same set as `.tab`, so it is backward-compatible.
  *
  * [D07] CardDragCoordinator selectors exclude hidden overflow tabs
  */
-export const VISIBLE_TAB_SELECTOR = '.tug-tab:not([data-overflow="hidden"])';
+export const VISIBLE_TAB_SELECTOR = '.tab:not([data-overflow="hidden"])';
 
 /** Drag threshold in pixels before drag initiates (from startDrag entry). */
 const DRAG_THRESHOLD_PX = 5;
@@ -295,7 +295,7 @@ class CardDragCoordinator {
     this.containerRect = container?.getBoundingClientRect() ?? null;
 
     // Cache source bar rect for detach threshold detection. [D04]
-    const sourceBar = tabElement.closest(".tug-tab-bar") as HTMLElement | null;
+    const sourceBar = tabElement.closest(".tab-bar") as HTMLElement | null;
     this.sourceBarRect = sourceBar?.getBoundingClientRect() ?? null;
 
     // Compute grab offset: pointer position within the tab element at drag start. []
@@ -364,7 +364,7 @@ class CardDragCoordinator {
   /**
    * Build the two-tier hit-test cache at drag-start.
    *
-   * Tier 1: allTabBarRects -- all visible .tug-tab-bar[data-pane-id] elements
+   * Tier 1: allTabBarRects -- all visible .tab-bar[data-pane-id] elements
    *   excluding the source card.
    * Tier 2: allPaneFrameRects -- all .tug-pane[data-pane-id] elements whose
    *   pane id is NOT present in allTabBarRects (i.e., single-tab panes).
@@ -375,7 +375,7 @@ class CardDragCoordinator {
    */
   private buildHitTestCache(sourcePaneId: string): void {
     // Tier 1: multi-card tab bars (excluding source pane).
-    const barElements = document.querySelectorAll<HTMLElement>(".tug-tab-bar[data-pane-id]");
+    const barElements = document.querySelectorAll<HTMLElement>(".tab-bar[data-pane-id]");
     const tabBarPaneIds = new Set<string>();
     this.allTabBarRects = [];
 
@@ -609,7 +609,7 @@ class CardDragCoordinator {
       if (this.ghostElement) this.ghostElement.style.visibility = "";
 
       // Update reorder insertion indicator.
-      const sourceBar = this.sourceTabElement?.closest(".tug-tab-bar") as HTMLElement | null;
+      const sourceBar = this.sourceTabElement?.closest(".tab-bar") as HTMLElement | null;
       if (sourceBar) {
         this.currentReorderIndex = this.computeReorderIndex(sourceBar, cx);
         this.updateInsertionIndicator(sourceBar, this.currentReorderIndex);
@@ -709,7 +709,7 @@ class CardDragCoordinator {
   /**
    * Compute the insertion index for a tab bar given a pointer X coordinate.
    *
-   * Iterates over all visible .tug-tab children of the bar (excluding tabs
+   * Iterates over all visible .tab children of the bar (excluding tabs
    * with data-overflow="hidden"), comparing pointer X against each tab's
    * midpoint. Returns the index where the tab would be inserted if dropped
    * at this X position.
@@ -753,7 +753,7 @@ class CardDragCoordinator {
     // Create indicator if it doesn't exist.
     if (!this.indicatorElement) {
       const indicator = document.createElement("div");
-      indicator.className = "tug-tab-insert-indicator";
+      indicator.className = "tab-insert-indicator";
       barElement.appendChild(indicator);
       this.indicatorElement = indicator;
       this.indicatorBarElement = barElement;
@@ -798,13 +798,13 @@ class CardDragCoordinator {
    */
   private createGhost(sourceTab: HTMLElement, clientX: number, clientY: number): HTMLDivElement {
     const ghost = document.createElement("div");
-    ghost.className = "tug-tab-ghost";
+    ghost.className = "tab-ghost";
 
     // Clone inner content (icon + title text) but not nested buttons.
     ghost.innerHTML = sourceTab.innerHTML;
 
     // Remove close buttons from the ghost -- they should not be interactive.
-    const closeBtns = ghost.querySelectorAll(".tug-tab-close");
+    const closeBtns = ghost.querySelectorAll(".tab-close");
     closeBtns.forEach((btn) => btn.remove());
 
     // Match source tab dimensions.

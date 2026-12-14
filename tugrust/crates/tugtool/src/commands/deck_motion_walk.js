@@ -146,7 +146,7 @@
   // A column in a parked workspace layer belongs to `parked-absent`, so the
   // Overview arms take only shown columns: no layer ancestor, or a shown one.
   function inShownLayer(el) {
-    var layer = el.closest(".tug-space-layer");
+    var layer = el.closest(".space-layer");
     return layer === null || layer.hasAttribute("data-space-shown");
   }
 
@@ -167,13 +167,13 @@
   }
 
   function parkedLayers() {
-    return all(".tug-space-layer:not([data-space-shown])");
+    return all(".space-layer:not([data-space-shown])");
   }
 
   // The content of every pane in a parked workspace layer: the subject of
   // `parked-content-hidden`, the rule `space-layer.css` would carry.
   function parkedContents() {
-    return all(".tug-space-layer:not([data-space-shown]) .tug-pane-content");
+    return all(".space-layer:not([data-space-shown]) .tug-pane-content");
   }
 
   // The content of every parked rail member in the shown workspace that the
@@ -193,7 +193,7 @@
   function largestTranscript() {
     var best = null;
     var bestCells = -1;
-    all('.tug-space-layer[data-space-shown] [data-slot="tug-list-view"][data-offscreen-skip]').forEach(function (list) {
+    all('.space-layer[data-space-shown] [data-slot="tug-list-view"][data-offscreen-skip]').forEach(function (list) {
       var n = cellsOf(list).length;
       if (n > bestCells) {
         best = list;
@@ -368,7 +368,7 @@
   function withParkedLifted(pending, fn) {
     var lifted = [];
     pending.scrolls.forEach(function (s) {
-      [".tug-space-layer:not([data-space-shown])", ".tug-pane[data-rail-parked]"].forEach(function (selector) {
+      [".space-layer:not([data-space-shown])", ".tug-pane[data-rail-parked]"].forEach(function (selector) {
         var skipped = s.el.closest(selector);
         if (skipped && lifted.indexOf(skipped) < 0) lifted.push(skipped);
       });

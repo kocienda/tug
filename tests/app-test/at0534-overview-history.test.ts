@@ -273,7 +273,7 @@ describe.skipIf(!SHOULD_RUN)("at0534 — the Overview remembers what was asked",
         await kindBody(app, "overview").waitForCondition<boolean>(
           `(function () {
             var img = document.querySelector(${JSON.stringify(
-              `${COMPOSE_STRIP} .tug-attachment-preview__thumb-img`,
+              `${COMPOSE_STRIP} .attachment-preview__thumb-img`,
             )});
             return img !== null && img.complete && img.naturalWidth > 0;
           })()`,
@@ -297,7 +297,7 @@ describe.skipIf(!SHOULD_RUN)("at0534 — the Overview remembers what was asked",
         await kindBody(app, "overview").waitForCondition<boolean>(
           `(function () {
             var img = document.querySelector(${JSON.stringify(
-              `${COMPOSE_STRIP} .tug-attachment-preview__thumb-img`,
+              `${COMPOSE_STRIP} .attachment-preview__thumb-img`,
             )});
             return img !== null && img.complete && img.naturalWidth > 0;
           })()`,
@@ -306,7 +306,7 @@ describe.skipIf(!SHOULD_RUN)("at0534 — the Overview remembers what was asked",
         const recalled = await kindBody(app, "overview").evalJS<{ text: string; width: number }>(
           `(function () {
             var img = document.querySelector(${JSON.stringify(
-              `${COMPOSE_STRIP} .tug-attachment-preview__thumb-img`,
+              `${COMPOSE_STRIP} .attachment-preview__thumb-img`,
             )});
             return { text: ${FIELD_TEXT}, width: img === null ? 0 : img.naturalWidth };
           })()`,
@@ -329,7 +329,7 @@ describe.skipIf(!SHOULD_RUN)("at0534 — the Overview remembers what was asked",
             )});
             var last = rows[rows.length - 1];
             if (last === undefined) return false;
-            var img = last.querySelector(".tug-attachment-preview__thumb-img");
+            var img = last.querySelector(".attachment-preview__thumb-img");
             return img !== null && img.complete && img.naturalWidth > 0;
           })()`,
           { timeoutMs: 30_000 },

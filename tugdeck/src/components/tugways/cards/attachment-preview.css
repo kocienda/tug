@@ -45,7 +45,7 @@
  * Strip
  * ======================================================================== */
 
-[data-slot="tug-attachment-preview"] {
+[data-slot="attachment-preview"] {
   /* Tile dimension slots, declared on the root so every descendant
      reference resolves to one value; the inline `var(…, fallback)` defaults
      below match so a consumer that doesn't inherit still gets the size.
@@ -78,7 +78,7 @@
   align-items: flex-start;
 }
 
-.tug-attachment-preview__cell {
+.attachment-preview__cell {
   /* Sized to the tile. The ✕ delete overlay anchors to the thumbnail
      itself (`__thumb` is the positioned ancestor), not this cell. */
   display: inline-flex;
@@ -86,7 +86,7 @@
   width: var(--tugx-attachment-tile-size, 64px);
 }
 
-.tug-attachment-preview__tile {
+.attachment-preview__tile {
   /* Button reset: strip default chrome so the tile reads purely as the
      thumbnail + caption. */
   appearance: none;
@@ -104,7 +104,7 @@
 
 /* Focus indication is the app-owned focus-ring primitive (focus-ring.css). */
 
-.tug-attachment-preview__thumb {
+.attachment-preview__thumb {
   /* Thumbnail container — TRANSCRIPT (base) layout: fixed width; height
      follows the image's own aspect (the `<img>` below is `width:100%;
      height:auto`), so the whole image is shown — never cropped, never
@@ -123,7 +123,7 @@
    A thin border in the theme body-text color frames the preview as a whole,
    held at 50% opacity so it reads as a quiet frame (not a hard outline) in
    both light and dark themes. */
-.tug-attachment-preview__thumb[data-has-image] {
+.attachment-preview__thumb[data-has-image] {
   border: 1px solid color-mix(in srgb,
     var(--tug7-element-global-text-normal-default-rest) 50%, transparent);
   background: var(--tugx-attachment-thumb-bg,
@@ -136,7 +136,7 @@
    `filter: brightness()`) so it reads the same on a dark or blown-out
    image and can't clip highlights; `pointer-events: none` so it never
    intercepts the tile's own click. */
-.tug-attachment-preview__thumb::after {
+.attachment-preview__thumb::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -146,11 +146,11 @@
   pointer-events: none;
 }
 
-.tug-attachment-preview__tile:hover .tug-attachment-preview__thumb::after {
+.attachment-preview__tile:hover .attachment-preview__thumb::after {
   opacity: 1;
 }
 
-.tug-attachment-preview__thumb-img {
+.attachment-preview__thumb-img {
   /* Render the whole image at the tile's fixed width with its natural
      aspect (`height: auto`), so the container height matches the image
      exactly — no crop, no distortion. The baked thumbnail is sized so this
@@ -161,7 +161,7 @@
   height: auto;
 }
 
-.tug-attachment-preview__placeholder {
+.attachment-preview__placeholder {
   /* No pixels yet (the brief pre-bake drop window) or a failed bake.
      Render an empty, TRANSPARENT slot — never a dark box. The surrounding
      layout (the transcript row, or the compose strip's fixed-height zone)
@@ -174,7 +174,7 @@
   background: transparent;
 }
 
-.tug-attachment-preview__broken {
+.attachment-preview__broken {
   /* Broken image — a framed box with a centred fractured-bone glyph, for a
      recalled image whose bytes are gone and whose durable thumbnail was
      never captured. Framed (unlike the transparent pending placeholder)
@@ -192,12 +192,12 @@
   color: var(--tug7-element-global-text-normal-muted-rest);
 }
 
-.tug-attachment-preview__broken svg {
+.attachment-preview__broken svg {
   width: 45%;
   height: 45%;
 }
 
-.tug-attachment-preview__file {
+.attachment-preview__file {
   /* A non-image attachment — a zip, an archive. It has no pixels by nature,
      so it takes the broken tile's framed footprint with a document glyph
      instead: same slot, same size, and it reads as a thing rather than as an
@@ -214,12 +214,12 @@
   color: var(--tug7-element-global-text-normal-muted-rest);
 }
 
-.tug-attachment-preview__file svg {
+.attachment-preview__file svg {
   width: 45%;
   height: 45%;
 }
 
-.tug-attachment-preview__file[data-failed] {
+.attachment-preview__file[data-failed] {
   /* An attach that did not land. The same tile in the caution tone — the file
      it stands for is named on the caption right below, which is what a banner
      could never do. */
@@ -228,7 +228,7 @@
   color: var(--tug7-element-global-text-normal-caution-rest, currentColor);
 }
 
-.tug-attachment-preview__caption {
+.attachment-preview__caption {
   /* The unified `image-N` label beneath the thumbnail. A single centred
      line, monospaced to match the inline chip's label rendering — readers
      pair an inline chip with its strip tile by label match. */
@@ -265,7 +265,7 @@
      - Hover: solid danger fill.
      - Active (pressed): the brighter danger fill.
    Square (no radius), flush in the corner. */
-.tug-attachment-preview__delete {
+.attachment-preview__delete {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -284,18 +284,18 @@
   transition: background-color 80ms ease;
 }
 
-.tug-attachment-preview__delete svg {
+.attachment-preview__delete svg {
   width: var(--tugx-attachment-delete-glyph, 9px);
   height: var(--tugx-attachment-delete-glyph, 9px);
 }
 
 /* Hover: solid danger fill (glyph stays white). */
-.tug-attachment-preview__delete:hover {
+.attachment-preview__delete:hover {
   background: var(--tug7-surface-control-primary-filled-danger-hover);
 }
 
 /* Active (pressed): the brighter danger fill. */
-.tug-attachment-preview__delete:active {
+.attachment-preview__delete:active {
   background: var(--tug7-surface-control-primary-filled-danger-active);
 }
 
@@ -310,7 +310,7 @@
  * (no hop, no pre-bake gap) and lets the Session card steal exactly that height
  * from the editor's empty floor. Transcript tiles keep the fixed-WIDTH,
  * wrapping grid defined by the base rules above. */
-[data-slot="tug-attachment-preview"][data-deletable] {
+[data-slot="attachment-preview"][data-deletable] {
   /* The app's scrollbars are the classic, space-TAKING kind — `tug.css` gives
      every scroller a 12px `::-webkit-scrollbar`. This box is content-sized, so
      a bar along its bottom does not grow the box; it takes its height out of
@@ -361,7 +361,7 @@
    instead. A preview a step smaller on the rows that scroll is a far better
    trade than a bar that shoves the strip past the height its zone clips at,
    which is what produced the second, vertical scrollbar. */
-[data-slot="tug-attachment-preview"][data-deletable][data-scrolls] {
+[data-slot="attachment-preview"][data-deletable][data-scrolls] {
   /* 44 = 56 − the bar, and that is the whole of it: the box's height is the
      zone's either way, so the height the bar takes is the height the tile has
      to give. Derived rather than written as 44, so retuning either the rest
@@ -372,20 +372,20 @@
   );
 }
 
-[data-slot="tug-attachment-preview"][data-deletable]
-  .tug-attachment-preview__cell {
+[data-slot="attachment-preview"][data-deletable]
+  .attachment-preview__cell {
   /* Width follows the tile, not a fixed column. */
   width: auto;
 }
 
-[data-slot="tug-attachment-preview"][data-deletable]
-  .tug-attachment-preview__tile {
+[data-slot="attachment-preview"][data-deletable]
+  .attachment-preview__tile {
   align-items: center;
   width: auto;
 }
 
-[data-slot="tug-attachment-preview"][data-deletable]
-  .tug-attachment-preview__thumb {
+[data-slot="attachment-preview"][data-deletable]
+  .attachment-preview__thumb {
   /* Shrink-wrap the fixed-height image (or its square loading slot); the
      image's own width drives the tile, so the thumb never stretches and
      can't collapse to a sliver. */
@@ -394,8 +394,8 @@
   height: var(--tugx-attachment-tile-height, 56px);
 }
 
-[data-slot="tug-attachment-preview"][data-deletable]
-  .tug-attachment-preview__thumb-img {
+[data-slot="attachment-preview"][data-deletable]
+  .attachment-preview__thumb-img {
   /* Height drives the tile; width follows the image aspect, capped so a
      panorama can't run away (`contain` keeps aspect — no crop — if the cap
      bites). Sized DIRECTLY, never `height: 100%`, so it can't depend on a
@@ -407,8 +407,8 @@
   object-fit: contain;
 }
 
-[data-slot="tug-attachment-preview"][data-deletable]
-  .tug-attachment-preview__placeholder {
+[data-slot="attachment-preview"][data-deletable]
+  .attachment-preview__placeholder {
   /* Square reservation while pixels are pending — transparent, no 1:1
      aspect box. */
   display: block;
@@ -417,9 +417,9 @@
   aspect-ratio: auto;
 }
 
-[data-slot="tug-attachment-preview"][data-deletable]
-  .tug-attachment-preview__broken,
-  .tug-attachment-preview__file {
+[data-slot="attachment-preview"][data-deletable]
+  .attachment-preview__broken,
+  .attachment-preview__file {
   /* Fixed square in the height-driven compose strip, matching the pending
      placeholder's footprint so a recalled broken tile holds the same slot. */
   width: var(--tugx-attachment-tile-height, 56px);
@@ -442,7 +442,7 @@
  * screenshot — below that a tile is a colored rectangle and the caption is
  * doing all the work. The caption steps down with them so it stays a caption
  * rather than becoming the widest thing in the cell. */
-[data-slot="tug-attachment-preview"][data-density="compact"] {
+[data-slot="attachment-preview"][data-density="compact"] {
   --tugx-attachment-tile-size: 48px;
   --tugx-attachment-tile-height-rest: 42px;
   --tugx-attachment-tile-max-width: 84px;

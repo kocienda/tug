@@ -6,7 +6,7 @@
  * turn. The notice carries the outcome twice — as words the agent reads, and
  * as facts the deck draws. With the facts present, the transcript draws a
  * block with the replay's identity, its counts, its notice band and its
- * files; the quiet `tug-notice` line it used to be is not drawn for that turn.
+ * files; the quiet `notice` line it used to be is not drawn for that turn.
  *
  * The frame is fed to the real deck's session store exactly as tugcast sends
  * it. Whether the engine sends it is pinned in tugcast's own tests, against
@@ -31,7 +31,7 @@ const SID = "at0757-session";
 const CODE_OUTPUT_FEED = 0x40;
 
 const RECEIPT = '[data-slot="base-motion-receipt-replayed"]';
-const NOTICE_LINE = '[data-slot="tug-notice"]';
+const NOTICE_LINE = '[data-slot="notice"]';
 
 const FACTS = {
   kind: "replayed",

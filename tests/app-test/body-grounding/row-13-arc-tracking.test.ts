@@ -59,13 +59,13 @@ const ARC = "row13-run";
 const READ_MS = 30_000;
 
 /** In the body: Z2's ARC reading, present once an arc is bound. */
-const ARC_VALUE = '[data-slot="tug-status-cell"][data-priority="arc"] [data-slot="session-telemetry-arc-value"]';
+const ARC_VALUE = '[data-slot="status-cell"][data-priority="arc"] [data-slot="session-telemetry-arc-value"]';
 /** In the shell: the masthead's lifecycle mark, and its step fraction. */
-const MASTHEAD_MARK = '[data-slot="session-masthead"] [data-slot="session-identity-row-progress"] [data-slot="tug-arc-lifecycle-mark"]';
+const MASTHEAD_MARK = '[data-slot="session-masthead"] [data-slot="session-identity-row-progress"] [data-slot="arc-lifecycle-mark"]';
 const MASTHEAD_FRACTION = `${MASTHEAD_MARK} [data-slot="tug-step-fraction"]`;
 /** In the Arcs body: the arc's row, the bound session's worker on it, and its Bind verb. */
 const ARCS_ROW = `.arcs-section [data-slot="arcs-row"][data-arc="${ARC}"]`;
-const ARCS_WORKER = `${ARCS_ROW} [data-slot="tug-arc-lifecycle-worker"]`;
+const ARCS_WORKER = `${ARCS_ROW} [data-slot="arc-lifecycle-worker"]`;
 const ARCS_BIND = `${ARCS_ROW} [data-slot="arc-verb"][data-verb="bind"]`;
 
 /** This checkout — the build under test, and never the tree an arc is cut in. */

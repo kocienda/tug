@@ -57,7 +57,7 @@ export const PLACEMENT_POLICY_ATTRIBUTE = "data-tug-placement";
 
 const FOCUS_REFUSE_SELECTOR = '[data-tug-focus="refuse"]';
 const FR_PRESERVE_SELECTOR = "[data-tug-fr-preserve]";
-const CANVAS_OVERLAY_SELECTOR = '[data-slot="tug-canvas-overlay-root"]';
+const CANVAS_OVERLAY_SELECTOR = '[data-slot="canvas-overlay-root"]';
 const CARD_MODAL_SCRIM_SELECTOR = '[data-inline-dialog-pending="true"]';
 const DIALOG_ISLAND_SELECTOR =
   ".session-question-dialog, .session-permission-dialog";

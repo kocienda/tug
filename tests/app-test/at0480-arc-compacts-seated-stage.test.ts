@@ -81,7 +81,7 @@ const STAGE_WAIT_MS = 300_000;
 
 const SID = "a7c0d1ea-0000-4000-8000-000000000480";
 const CARD = '[data-card-id="A"]';
-const NOTICE_ROWS = `${CARD} [data-slot="tug-notice"]`;
+const NOTICE_ROWS = `${CARD} [data-slot="notice"]`;
 const STAGE_DIVIDERS = `${CARD} [data-boundary="stage"]`;
 
 const ARC_NAME = "at0480-compact";

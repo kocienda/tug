@@ -76,13 +76,13 @@ const FOOT = `${BODY} [data-slot="cycle-shade-foot"]`;
 /** The shade's head, which names the arc in hand and says how it stands. */
 const HEAD = `${BODY} [data-slot="cycle-surface-header"]`;
 /** Start, which stands last in the foot, after the arc's other verbs. */
-const START = `${FOOT} [data-slot="cycle-arc-verbs"] .tug-cycle-arc-start button`;
-const CELL = `${CARD} [data-slot="tug-status-cell"][data-priority="arc"]`;
+const START = `${FOOT} [data-slot="cycle-arc-verbs"] .cycle-arc-start button`;
+const CELL = `${CARD} [data-slot="status-cell"][data-priority="arc"]`;
 const PROMPT = `${CARD} [data-slot="tug-text-editor"] .cm-content`;
 /** The Cycles & Arcs card's line for the ready entry, and the verbs in its foot. */
 // An open cycle is a section of the card's accordion; a closed one's surface sits in the foot.
-const RAIL_LINE = '.arcs-section .tug-cycle-rail-section[data-slot="cycle-surface"] [data-slot="cycle-arc-line"]';
-const RAIL_START = '.arcs-section .tug-cycle-rail-section[data-slot="cycle-surface"] [data-slot="cycle-arc-verbs"] button';
+const RAIL_LINE = '.arcs-section .cycle-rail-section[data-slot="cycle-surface"] [data-slot="cycle-arc-line"]';
+const RAIL_START = '.arcs-section .cycle-rail-section[data-slot="cycle-surface"] [data-slot="cycle-arc-verbs"] button';
 
 /** This checkout — the build under test. */
 const CHECKOUT = realpathSync(resolve(import.meta.dir, "..", ".."));

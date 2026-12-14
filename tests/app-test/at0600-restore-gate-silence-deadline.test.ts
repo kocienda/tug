@@ -81,7 +81,7 @@ const turnDone = (msgId: string) => ({
 });
 const replayStarted = () => ({ type: "replay_started", tug_session_id: SID });
 
-const GATE_OPEN_JS = `document.querySelector('[data-slot="tug-restore-gate"]') !== null`;
+const GATE_OPEN_JS = `document.querySelector('[data-slot="restore-gate"]') !== null`;
 
 // `TugPaneBanner` portals into the pane chrome, not the card's own
 // subtree, so it is found document-wide — in the card's body, the page

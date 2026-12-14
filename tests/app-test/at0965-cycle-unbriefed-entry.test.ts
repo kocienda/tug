@@ -74,10 +74,10 @@ const BRIEF = "briefs/at0965-roadmap-brief.md";
 
 const CARD = ".arcs-section";
 const SURFACE = `${CARD} [data-slot="cycle-surface"]`;
-const CARD_MAP = `${SURFACE} [data-slot="tug-cycle-map"]`;
+const CARD_MAP = `${SURFACE} [data-slot="cycle-map"]`;
 /** The Session card's shade, and the map it draws. */
 const SHADE_BODY = '[data-card-id="A"] [data-slot="session-cycle-shade"]';
-const SHADE_MAP = `${SHADE_BODY} [data-slot="tug-cycle-map"]`;
+const SHADE_MAP = `${SHADE_BODY} [data-slot="cycle-map"]`;
 
 /** This checkout — the build under test, and never the tree a cycle is cut in. */
 const CHECKOUT = realpathSync(resolve(import.meta.dir, "..", ".."));
@@ -136,7 +136,7 @@ describe.skipIf(!SHOULD_RUN)("AT0965: an unbriefed entry stands on a shelf and o
         await app.dispatchControlAction("toggle-arcs");
         const card = kindBody(app, "dashes");
         await card.waitForCondition<boolean>(
-          `document.querySelectorAll(${JSON.stringify(`${CARD_MAP} .tug-cycle-map-tile[data-state="unbriefed"]`)}).length === 3`,
+          `document.querySelectorAll(${JSON.stringify(`${CARD_MAP} .cycle-map-tile[data-state="unbriefed"]`)}).length === 3`,
           { timeoutMs: 30000 },
         );
 
@@ -155,8 +155,8 @@ describe.skipIf(!SHOULD_RUN)("AT0965: an unbriefed entry stands on a shelf and o
              return {
                count: text(surface.querySelector('[data-slot="cycle-surface-landed"]')),
                rest: text(surface.querySelector('[data-slot="cycle-rail-rest"]')),
-               heads: Array.from(map.querySelectorAll(".tug-cycle-map-shelf-head")).map(text),
-               dotted: Array.from(map.querySelectorAll('.tug-cycle-map-tile[data-state="unbriefed"]')).map((t) => getComputedStyle(t).borderTopStyle),
+               heads: Array.from(map.querySelectorAll(".cycle-map-shelf-head")).map(text),
+               dotted: Array.from(map.querySelectorAll('.cycle-map-tile[data-state="unbriefed"]')).map((t) => getComputedStyle(t).borderTopStyle),
                shelves: map.querySelectorAll('[data-slot="cycle-map-shelf"]').length,
              };
            })()`,
@@ -172,7 +172,7 @@ describe.skipIf(!SHOULD_RUN)("AT0965: an unbriefed entry stands on a shelf and o
         expect(glance.dotted, "every promise is a dotted tile").toEqual(["dotted", "dotted", "dotted"]);
 
         // ── 3. An opened promise ──────────────────────────────────────────
-        await card.click(`${CARD_MAP} .tug-cycle-map-tile[data-key="e2"]`);
+        await card.click(`${CARD_MAP} .cycle-map-tile[data-key="e2"]`);
         const PROMISE = `${SURFACE} [data-asset="e2"] [data-slot="cycle-arc-promise"]`;
         await card.waitForCondition<boolean>(`document.querySelector(${JSON.stringify(PROMISE)}) !== null`, {
           timeoutMs: 10000,
@@ -183,7 +183,7 @@ describe.skipIf(!SHOULD_RUN)("AT0965: an unbriefed entry stands on a shelf and o
              const text = (el) => (el?.textContent ?? "").replace(/\\s+/g, " ").trim();
              return {
                stands: text(line.querySelector('[data-slot="cycle-arc-stands"]')),
-               rows: Array.from(line.querySelectorAll(".tug-cycle-arc-named > dt")).map(text),
+               rows: Array.from(line.querySelectorAll(".cycle-arc-named > dt")).map(text),
                command: text(line.querySelector('[data-slot="cycle-arc-brief-command"]')),
                briefNew: line.querySelector('[data-slot="cycle-arc-brief-new"] button') !== null,
              };
@@ -202,7 +202,7 @@ describe.skipIf(!SHOULD_RUN)("AT0965: an unbriefed entry stands on a shelf and o
           { timeoutMs: 30000 },
         );
         await app.dispatchControlAction("toggle-arc-shade");
-        const SHADE_TILE = `${SHADE_MAP} .tug-cycle-map-tile[data-key="e2"]`;
+        const SHADE_TILE = `${SHADE_MAP} .cycle-map-tile[data-key="e2"]`;
         await shade.waitForCondition<boolean>(`document.querySelector(${JSON.stringify(SHADE_TILE)}) !== null`, {
           timeoutMs: 10000,
         });

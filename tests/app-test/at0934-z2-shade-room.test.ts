@@ -73,7 +73,7 @@ const CARD = '[data-card-id="A"]';
 const PROMPT_INPUT = `${CARD} [data-slot="tug-text-editor"] .cm-content`;
 const READING_SHADE = `${CARD} [data-slot="session-reading-shade"]`;
 const SHADE_BODY = `${READING_SHADE} [data-slot="session-reading-shade-body"]`;
-const STATE_CELL = `${CARD} [data-slot="tug-status-cell"][data-priority="state"]`;
+const STATE_CELL = `${CARD} [data-slot="status-cell"][data-priority="state"]`;
 
 const wait = (ms: number): Promise<void> => new Promise<void>((r) => setTimeout(r, ms));
 

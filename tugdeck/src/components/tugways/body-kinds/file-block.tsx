@@ -60,7 +60,7 @@
  *    §Text content); FileBlock composes the substrate, not bytes.
  *  - Implement its own find / Cmd-F bar. A card has at most one
  *    text-entry surface, and for a session card that is the
- *    `tug-prompt-entry` — never a per-block find widget. The
+ *    `prompt-entry` — never a per-block find widget. The
  *    `TugCodeView` substrate still carries the dormant
  *    `@codemirror/search` plumbing for the future Find redesign,
  *    but FileBlock drives no find UI.

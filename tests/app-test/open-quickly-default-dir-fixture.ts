@@ -80,11 +80,11 @@ import type { App, BodyApp } from "./_harness";
 export const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
 export const TEST_TIMEOUT_MS = 120_000;
 
-export const PANEL = '[data-slot="tug-modal-input-dialog"]';
-export const INPUT = ".tug-modal-input-dialog .tug-modal-input-dialog-input";
+export const PANEL = '[data-slot="modal-input-dialog"]';
+export const INPUT = ".modal-input-dialog .modal-input-dialog-input";
 export const ROWS =
-  '[data-slot="tug-modal-input-dialog-list"] .tug-modal-input-dialog-row';
-export const OVERLAY_ROOT = '[data-slot="tug-canvas-overlay-root"]';
+  '[data-slot="modal-input-dialog-list"] .modal-input-dialog-row';
+export const OVERLAY_ROOT = '[data-slot="canvas-overlay-root"]';
 
 /** The marker file the query narrows to — distinctive enough to be the only hit. */
 export const MARKER = "at0306-marker.txt";
@@ -94,7 +94,7 @@ export const CHOOSER = `${PANEL} input.tug-file-chooser-input`;
 /** The chooser's menu-mode chevron — the scope row's third focus stop. */
 export const CHEVRON = `${PANEL} .tug-combo-box-chevron`;
 export const BROWSE = `${PANEL} [data-slot="tug-file-chooser-browse"]`;
-export const DROPDOWN = '[data-slot="tug-modal-input-dialog-chooser-overlay"]';
+export const DROPDOWN = '[data-slot="modal-input-dialog-chooser-overlay"]';
 export const DROPDOWN_ITEMS = `${DROPDOWN} li`;
 
 /** The marker file in the *second* directory, reached through the scope row. */

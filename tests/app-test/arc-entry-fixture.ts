@@ -29,7 +29,7 @@ export const ARC_ENTRY_HEADLINE = `${ARC_ENTRY} [data-slot="cycle-arc-line"]`;
 export const ARC_SHADE_TITLE = `${RAISED_SHADE} [data-slot="cycle-surface-header"] [data-slot="cycle-mapped-arc-title"]`;
 
 /** How the arc in hand stands, its track while it runs, on its line under its session and arc. */
-export const ARC_SHADE_MARK = `${RAISED_SHADE} [data-slot="cycle-arc-line"] [data-slot="cycle-arc-head"] > .tug-cycle-arc-mark`;
+export const ARC_SHADE_MARK = `${RAISED_SHADE} [data-slot="cycle-arc-line"] [data-slot="cycle-arc-head"] > .cycle-arc-mark`;
 
 /** The arc's entry while it is open: its line, and what the line opens. */
 export const ARC_ENTRY_BODY = `${ARC_ENTRY}[data-open]`;

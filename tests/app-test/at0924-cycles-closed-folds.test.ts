@@ -156,8 +156,8 @@ const readCard = `(() => {
       })),
       ledger: ledger
         ? {
-            states: Array.from(ledger.querySelectorAll(".tug-cycle-map-tile")).map((a) => a.getAttribute("data-state") ?? ""),
-            buttons: Array.from(ledger.querySelectorAll("button:not(.tug-cycle-map-tile):not(.tug-cycle-map-seal)")).map((b) => text(b)),
+            states: Array.from(ledger.querySelectorAll(".cycle-map-tile")).map((a) => a.getAttribute("data-state") ?? ""),
+            buttons: Array.from(ledger.querySelectorAll("button:not(.cycle-map-tile):not(.cycle-map-seal)")).map((b) => text(b)),
             // The options menu stands on the closed cycle's row, its section's header.
             options: el.querySelectorAll('[data-slot="arcs-closed-item"][data-open] [data-slot="cycle-rail-options"]').length,
             lines: ledger.querySelectorAll('[data-slot="cycle-surface-asset"][data-kind="entry"]').length,
@@ -167,7 +167,7 @@ const readCard = `(() => {
     };
   };
   return {
-    cycles: Array.from(rail?.querySelectorAll('.tug-cycle-rail-section[data-slot="cycle-surface"]') ?? []).map((el) => el.getAttribute("data-cycle") ?? ""),
+    cycles: Array.from(rail?.querySelectorAll('.cycle-rail-section[data-slot="cycle-surface"]') ?? []).map((el) => el.getAttribute("data-cycle") ?? ""),
     folds: Array.from(rail?.querySelectorAll('[data-slot="arcs-shelved"], [data-slot="arcs-completed"], [data-slot="arcs-dropped"]') ?? []).map((el) => el.getAttribute("data-slot") ?? ""),
     completed: fold("completed"),
     dropped: fold("dropped"),
@@ -253,7 +253,7 @@ describe.skipIf(!SHOULD_RUN)("AT0924: closed cycles stand in Completed and Dropp
         }
 
         // ── A pressed tile opens its arc's line, still with no control ────
-        await rail.click(`${RAIL} [data-slot="arcs-completed"] [data-slot="arcs-closed-ledger"] .tug-cycle-map-tile[data-key="e1"]`);
+        await rail.click(`${RAIL} [data-slot="arcs-completed"] [data-slot="arcs-closed-ledger"] .cycle-map-tile[data-key="e1"]`);
         await until(`(r.completed?.ledger?.lines ?? 0) === 1`);
         const pressed = await card();
         note("at0924 pressed", JSON.stringify(pressed));

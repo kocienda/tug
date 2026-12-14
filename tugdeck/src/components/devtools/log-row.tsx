@@ -70,21 +70,21 @@ export const LogRow: React.FC<LogRowProps> = ({ entry }) => {
 
   return (
     <div
-      className="tug-devlog-row"
+      className="devlog-row"
       data-level={entry.level}
       data-expanded={expanded ? "true" : "false"}
     >
-      <div className="tug-devlog-row-line">
+      <div className="devlog-row-line">
         <TugLabel
           size="3xs"
           mono
           volume="calm"
-          className="tug-devlog-row-time"
+          className="devlog-row-time"
         >
           {formatTimestamp(entry.timestamp)}
         </TugLabel>
         <TugBadge
-          className="tug-devlog-row-level"
+          className="devlog-row-level"
           size="2xs"
           {...LEVEL_BADGE[entry.level]}
           data-level={entry.level}
@@ -96,16 +96,16 @@ export const LogRow: React.FC<LogRowProps> = ({ entry }) => {
           size="3xs"
           mono
           volume="calm"
-          className="tug-devlog-row-source"
+          className="devlog-row-source"
         >
           {entry.source}
         </TugLabel>
-        <TugLabel size="xs" className="tug-devlog-row-message">
+        <TugLabel size="xs" className="devlog-row-message">
           {entry.message}
         </TugLabel>
         {hasData ? (
           <TugIconButton
-            className="tug-devlog-row-toggle"
+            className="devlog-row-toggle"
             size="2xs"
             onClick={() => setExpanded((v) => !v)}
             aria-expanded={expanded}
@@ -115,7 +115,7 @@ export const LogRow: React.FC<LogRowProps> = ({ entry }) => {
         ) : null}
       </div>
       {expanded && hasData ? (
-        <pre className="tug-devlog-row-data">{formatData(entry.data)}</pre>
+        <pre className="devlog-row-data">{formatData(entry.data)}</pre>
       ) : null}
     </div>
   );

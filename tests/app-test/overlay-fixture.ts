@@ -56,7 +56,7 @@ export async function overlayReady(app: App, timeoutMs = 20_000): Promise<BodyAp
 export async function restoreGateGone(app: App, timeoutMs = 15_000): Promise<void> {
   const overlay = await overlayReady(app);
   await overlay.waitForCondition<boolean>(
-    `document.querySelector('[data-slot="tug-restore-gate"]') === null && document.documentElement.getAttribute("data-overlay-claim-state") !== "all"`,
+    `document.querySelector('[data-slot="restore-gate"]') === null && document.documentElement.getAttribute("data-overlay-claim-state") !== "all"`,
     { timeoutMs },
   );
 }

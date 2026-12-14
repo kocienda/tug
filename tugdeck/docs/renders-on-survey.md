@@ -32,7 +32,7 @@ via class-name guessing (strategies 2-4). This revision uses pure static analysi
 |------|--------------------------|-------|
 | tug-button.css | 25 svg/color rules — all button variants set `color` on SVG sub-selectors without bg | 25 |
 | tug-pane.css | `.tug-pane-loading`, `.tug-pane-title`, `.tug-pane[data-focused="true"] .tug-pane-title`, `.tug-pane[data-focused="true"] .tug-pane-icon`, `.tug-pane[data-focused="false"] .tug-pane-icon` | 5 |
-| tug-tab.css | `.tug-tab`, `.tug-tab-bar .tug-tab-add`, `.tug-tab-bar .tug-tab-overflow-btn` | 3 |
+| tug-tab.css | `.tab`, `.tab-bar .tug-tab-add`, `.tab-bar .tab-overflow-btn` | 3 |
 | tug-menu.css | `.tug-dropdown-item` plus 6 svg sub-selectors for open-state buttons | 7 |
 | tug-badge.css | 10 outlined/ghost variant rules (bg=transparent) | 10 |
 | tug-switch.css | `.tug-switch-label` | 1 |
@@ -156,20 +156,20 @@ Static analysis reveals 3 rules with `background-color: transparent` that set `c
 
 | Selector | Property | Element token | Rendering surface | Notes |
 |----------|----------|---------------|-------------------|-------|
-| `.tug-tab` | `color` | `--tug-tab-fg-rest` → `--tug-base-tab-fg-rest` | `--tug-base-tab-bg-inactive` | Tab bar bg is `--tug-tab-bar-bg` → `--tug-base-tab-bg-inactive`. Tab has `background-color: transparent` in the same rule — transparent does not count as a surface |
-| `.tug-tab-bar .tug-tab-add` | `color` | `--tug-base-fg-muted` | `--tug-base-tab-bg-inactive` | Button has `background-color: transparent`. Renders on tab bar background = `--tug-base-tab-bg-inactive` |
-| `.tug-tab-bar .tug-tab-overflow-btn` | `color` | `--tug-base-fg-muted` | `--tug-base-tab-bg-inactive` | Same: `background-color: transparent`, renders on tab bar = `--tug-base-tab-bg-inactive` |
+| `.tab` | `color` | `--tug-tab-fg-rest` → `--tug-base-tab-fg-rest` | `--tug-base-tab-bg-inactive` | Tab bar bg is `--tug-tab-bar-bg` → `--tug-base-tab-bg-inactive`. Tab has `background-color: transparent` in the same rule — transparent does not count as a surface |
+| `.tab-bar .tug-tab-add` | `color` | `--tug-base-fg-muted` | `--tug-base-tab-bg-inactive` | Button has `background-color: transparent`. Renders on tab bar background = `--tug-base-tab-bg-inactive` |
+| `.tab-bar .tab-overflow-btn` | `color` | `--tug-base-fg-muted` | `--tug-base-tab-bg-inactive` | Same: `background-color: transparent`, renders on tab bar = `--tug-base-tab-bg-inactive` |
 
 > **Already handled by strategy 1:**
-> - `.tug-tab[data-active="true"]` has `background-color: var(--tug-tab-bg-active)` → strategy 1
-> - `.tug-tab:not([data-active="true"]):hover` has `background-color: var(--tug-tab-bg-hover)` → strategy 1
-> - `.tug-tab-close:hover` has `background-color: var(--tug-tab-close-bg-hover)` → strategy 1
-> - `.tug-tab-bar .tug-tab-add[data-state="open"]` has `background-color: var(--tug-base-control-ghost-option-bg-active)` → strategy 1
-> - `.tug-tab-bar .tug-tab-overflow-btn[data-state="open"]` has `background-color: var(--tug-base-control-ghost-option-bg-active)` → strategy 1
-> - `.tug-tab-overflow-badge` has `background-color: var(--tug-tab-badge-bg)` → strategy 1
-> - `.tug-tab-ghost` has `background-color: var(--tug-base-surface-control)` → strategy 1
-> - `.tug-tab-bar[data-drop-target="true"]` has `background-color: var(--tug-base-surface-control)` → strategy 1
-> - `.tug-tab-bar` has `background-color: var(--tug-tab-bar-bg)` (tug-base token via alias) AND `border-bottom` → strategy 1
+> - `.tab[data-active="true"]` has `background-color: var(--tug-tab-bg-active)` → strategy 1
+> - `.tab:not([data-active="true"]):hover` has `background-color: var(--tug-tab-bg-hover)` → strategy 1
+> - `.tab-close:hover` has `background-color: var(--tug-tab-close-bg-hover)` → strategy 1
+> - `.tab-bar .tug-tab-add[data-state="open"]` has `background-color: var(--tug-base-control-ghost-option-bg-active)` → strategy 1
+> - `.tab-bar .tab-overflow-btn[data-state="open"]` has `background-color: var(--tug-base-control-ghost-option-bg-active)` → strategy 1
+> - `.tab-overflow-badge` has `background-color: var(--tug-tab-badge-bg)` → strategy 1
+> - `.tab-ghost` has `background-color: var(--tug-base-surface-control)` → strategy 1
+> - `.tab-bar[data-drop-target="true"]` has `background-color: var(--tug-base-surface-control)` → strategy 1
+> - `.tab-bar` has `background-color: var(--tug-tab-bar-bg)` (tug-base token via alias) AND `border-bottom` → strategy 1
 
 ---
 

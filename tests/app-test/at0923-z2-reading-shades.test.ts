@@ -71,7 +71,7 @@ const ANY_SHADE = `${CARD} .session-arc-shade`;
 const SHADE_BODY = `${READING_SHADE} [data-slot="session-reading-shade-body"]`;
 const READING_FRAME = `${SHADE_BODY} > .tug-popup-list`;
 const TRANSCRIPT_PANE = `${CARD} .session-view-pane[data-view="transcript"]`;
-const CELLS = `${CARD} [data-slot="tug-status-cell"]`;
+const CELLS = `${CARD} [data-slot="status-cell"]`;
 const cell = (kind: string): string => `${CELLS}[data-priority="${kind}"]`;
 
 const READINGS = ["state", "time", "context", "jobs"] as const;

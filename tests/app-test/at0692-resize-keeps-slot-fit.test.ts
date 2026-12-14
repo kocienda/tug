@@ -114,7 +114,7 @@ async function gripOf(
   paneId: string,
   edge: string,
 ): Promise<{ x: number; y: number }> {
-  return chromePoint(app, CARD_OF[paneId], `.tug-pane-resize-${edge}`);
+  return chromePoint(app, CARD_OF[paneId], `.pane-resize-${edge}`);
 }
 
 /**

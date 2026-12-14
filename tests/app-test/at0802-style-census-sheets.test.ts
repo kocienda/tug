@@ -40,7 +40,7 @@ const SID = "at0802-session";
 
 const CARD = '[data-card-id="A"]';
 const PROMPT_INPUT = `${CARD} [data-slot="tug-text-editor"] .cm-content`;
-const SUBMIT_BTN = `${CARD} .tug-prompt-entry-submit-button`;
+const SUBMIT_BTN = `${CARD} .prompt-entry-submit-button`;
 const SHEET = '[data-slot="tug-sheet"]';
 
 const exists = (sel: string): string =>

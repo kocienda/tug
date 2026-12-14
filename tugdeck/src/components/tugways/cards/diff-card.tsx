@@ -124,7 +124,7 @@ function basename(path: string): string {
  * A descriptor's `paths` are repo-relative, which for a file at the repo root
  * is the bare filename — and a masthead whose first line is `notes.md` and
  * whose second line is also `notes.md` has spent a line saying nothing. The
- * descriptor carries the project dir that resolves it (`tug-changes-list`
+ * descriptor carries the project dir that resolves it (`changes-list`
  * builds every scoped pop-out with one), so the line answers *where* with a
  * whole path and falls back to the relative one only when there is no root to
  * resolve against.

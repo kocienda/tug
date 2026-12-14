@@ -73,11 +73,11 @@ export const FieldRow: React.FC<FieldRowProps> = ({
 }) => {
   return (
     <div
-      className={cn("tug-devpanel-field-row", className)}
+      className={cn("devpanel-field-row", className)}
       data-multiline={multiline ? "true" : undefined}
     >
-      <div className="tug-devpanel-field-label">
-        <TugLabel size="xs" className="tug-devpanel-field-label-text">
+      <div className="devpanel-field-label">
+        <TugLabel size="xs" className="devpanel-field-label-text">
           {label}
         </TugLabel>
         <TugLabel
@@ -86,16 +86,16 @@ export const FieldRow: React.FC<FieldRowProps> = ({
           mono
           ellipsis="end"
           maxLines={1}
-          className="tug-devpanel-field-path"
+          className="devpanel-field-path"
         >
           {fieldPath}
         </TugLabel>
       </div>
-      <div className="tug-devpanel-field-value">
+      <div className="devpanel-field-value">
         {multiline ? (
-          <pre className="tug-devpanel-field-value-pre">{value}</pre>
+          <pre className="devpanel-field-value-pre">{value}</pre>
         ) : (
-          <TugLabel size="xs" mono className="tug-devpanel-field-value-text">
+          <TugLabel size="xs" mono className="devpanel-field-value-text">
             {value}
           </TugLabel>
         )}
@@ -103,7 +103,7 @@ export const FieldRow: React.FC<FieldRowProps> = ({
           <TugLabel
             size="3xs"
             volume="calm"
-            className="tug-devpanel-field-hint"
+            className="devpanel-field-hint"
           >
             {hint}
           </TugLabel>

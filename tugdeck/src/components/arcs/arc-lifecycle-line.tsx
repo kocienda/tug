@@ -111,19 +111,19 @@ export function ArcLifecycleLine({
   const word = note ?? reading.word;
   return (
     <span
-      className="tug-arc-lifecycle-line"
-      data-slot="tug-arc-lifecycle-line"
+      className="arc-lifecycle-line"
+      data-slot="arc-lifecycle-line"
       data-stopped={model.stopped !== null ? "true" : undefined}
       data-asked={arcAsked(model) ? "true" : undefined}
       data-align={align === "start" ? "start" : undefined}
     >
       <TugArcTrack model={model} />
-      <span className="tug-arc-lifecycle-reading" data-slot="tug-arc-lifecycle-reading">
+      <span className="arc-lifecycle-reading" data-slot="arc-lifecycle-reading">
         {/* One pixel proud of the 9px cap band the track occupies, so the glyph
           reads as the strip's neighbour rather than as a taller mark set
           beside it — or the host's own mark in its place, on the same band. */}
         {mark !== undefined ? (
-          <span className="tug-arc-lifecycle-mark-slot">{mark}</span>
+          <span className="arc-lifecycle-mark-slot">{mark}</span>
         ) : (
           <ArcPhaseMark model={model} size={11} />
         )}
@@ -132,7 +132,7 @@ export function ArcLifecycleLine({
           for the words the ellipsis took away — `truncated` measures the
           span at the open edge and stays shut when the whole word fits. */}
         <TugTooltip content={word} truncated>
-          <span className="tug-arc-lifecycle-note" data-slot="tug-arc-lifecycle-note">
+          <span className="arc-lifecycle-note" data-slot="arc-lifecycle-note">
             {word}
           </span>
         </TugTooltip>

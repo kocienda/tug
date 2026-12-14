@@ -39,7 +39,7 @@ const HOST: WalkHost = {
   dialog: `${CARD} [data-slot="ask-user-question-tool-block"] [data-slot="session-question-dialog"]`,
 };
 const SUBMIT_MODE = `(function(){var b=document.querySelector(${JSON.stringify(
-  `${CARD} .tug-prompt-entry-submit-button`,
+  `${CARD} .prompt-entry-submit-button`,
 )});return b===null?"":(b.getAttribute("data-mode")||"");})()`;
 
 function frame(decoded: Record<string, unknown>): SessionDriveAction {

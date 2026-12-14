@@ -77,13 +77,18 @@ export function installJsdom(): JsdomSubstrate {
   const g = globalThis as unknown as Record<string, unknown>;
   const replaced = new Set<string>();
   const install = (key: string, value: unknown): void => {
-    if (!originals.has(key)) originals.set(key, g[key]);
+    const before = g[key];
+    g[key] = value; // throws on a read-only global, which is then left alone
+    if (!originals.has(key)) originals.set(key, before);
     replaced.add(key);
-    g[key] = value;
   };
 
   for (const key of Object.getOwnPropertyNames(win)) {
-    if (key in g && !originals.has(key)) continue;
+    // A key the runtime holds is its own and stays. A key present but
+    // undefined is not one: a file that stubbed a global the runtime lacks
+    // restores it by assignment — never by `delete`, which slows every later
+    // file — and so leaves the key behind holding nothing.
+    if (key in g && g[key] !== undefined && !originals.has(key)) continue;
     try {
       install(key, win[key]);
     } catch {

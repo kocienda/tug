@@ -9,7 +9,7 @@
    [L20] owns `--tugx-arc-phase-mark-*`, whose default sits at its point of
    use — so a host with grounds for a tone can set one. */
 
-.tug-arc-phase-mark {
+.arc-phase-mark {
   display: inline-flex;
   align-items: center;
   justify-content: center;

@@ -51,7 +51,7 @@ const TUG_SESSION_ID = "test-session-A"; // bindSession default
  */
 const DEADLINE_WAIT_MS = 20_000;
 
-const SUBMIT_BUTTON = ".tug-prompt-entry-submit-button";
+const SUBMIT_BUTTON = ".prompt-entry-submit-button";
 const STATE_VALUE = ".session-telemetry-status-value";
 const COMPOSER = '[data-slot="tug-text-editor"] .cm-content';
 

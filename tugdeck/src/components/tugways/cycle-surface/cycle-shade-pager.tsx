@@ -61,7 +61,7 @@ export function CycleShadePager({ pages, current, onPick, focus }: CycleShadePag
     <ResponderScope>
       <div
         ref={responderRef as (el: HTMLDivElement | null) => void}
-        className="tug-cycle-shade-pager"
+        className="cycle-shade-pager"
         data-slot="cycle-shade-pager"
         data-page={current}
       >

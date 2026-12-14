@@ -6,18 +6,18 @@
    the trailing cluster, the detail well, and the join
    badge. Appearance only ([L06]); interactions are wired in the component. */
 
-.tug-history-list {
+.history-list {
   display: flex;
   flex-direction: column;
 }
 
-.tug-history-list-commit-block {
+.history-list-commit-block {
   min-width: 0;
 }
 
 /* The whole row is the fold's click target (the sha's copy menu and the
    trailing controls stop their own gestures short of it). */
-.tug-history-list-row-hit {
+.history-list-row-hit {
   cursor: pointer;
 }
 
@@ -27,12 +27,12 @@
    float's `em` below is the same `em` the identity centres its first line by.
    The identity is a block in this flow (it is a span, and no longer a flex
    item), which its hanging indent needs. */
-.tug-history-list-row-flow {
+.history-list-row-flow {
   min-width: 0;
   font-size: var(--tugx-commit-subject-size);
 }
 
-.tug-history-list-row-flow > .tugx-commit-identity {
+.history-list-row-flow > .tugx-commit-identity {
   display: block;
 }
 
@@ -44,7 +44,7 @@
    bottom margin ends the float's reach there (a pixel early, against
    rounding), which is what lets line 2 run the full width. A taller portaled
    control grows the box rather than clipping. */
-.tug-history-list-row-trailing {
+.history-list-row-trailing {
   float: right;
   display: flex;
   align-items: center;
@@ -63,7 +63,7 @@
    text it is explaining rather than off the sha. One entry per line (not a
    wrapping row): a body excerpt is prose-length, so entries side by side would
    read as one run-on sentence. */
-.tug-history-list-matched-context {
+.history-list-matched-context {
   display: flex;
   flex-direction: column;
   padding-left: calc(
@@ -76,12 +76,12 @@
   color: var(--tug7-element-global-text-normal-muted-rest);
 }
 
-.tug-history-list-matched-line {
+.history-list-matched-line {
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
-.tug-history-list-matched-overflow {
+.history-list-matched-overflow {
   font-family: var(--tug-font-family-sans);
   font-style: italic;
 }
@@ -95,7 +95,7 @@
    composed inside (the diff blocks under each file row) read the token rather
    than the background. */
 /* @tug-renders-on: --tugx-block-well-bg */
-.tug-history-list-commit-detail {
+.history-list-commit-detail {
   --tugx-block-bg: var(--tugx-block-well-bg);
   background: var(--tugx-block-well-bg);
   /* Publishes the well for descendants that composite against what they sit on
@@ -112,7 +112,7 @@
 
 /* Committer identity + complete date — the full attribution, right-aligned at
    the bottom of the expanded area. */
-.tug-history-list-commit-meta {
+.history-list-commit-meta {
   margin-top: 2px;
   text-align: right;
 }
@@ -128,7 +128,7 @@
    drawn again at the head of a wrapped line, indenting the mark past the
    column its own subject lines start at — which is the misalignment a reader
    sees as the chip floating right of the text it belongs to. */
-.tug-history-list-session-chip,
-.tug-history-list-join-badge {
+.history-list-session-chip,
+.history-list-join-badge {
   vertical-align: baseline;
 }

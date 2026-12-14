@@ -18,7 +18,7 @@
    code knob is declared on `body{}` (tugx-block.css), so scoping it here
    re-sizes every composed DiffBlock's hunk rows without touching a token the
    child declares on itself. */
-.tug-diff-document {
+.diff-document {
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -37,7 +37,7 @@
    adjacent sections read as `… │ …` with one line between them. The summary is
    the flexible spacer that pushes the controls to the trailing edge; the
    controls never wrap. */
-.tug-diff-document-header {
+.diff-document-header {
   display: flex;
   align-items: center;
   flex-wrap: nowrap;
@@ -50,8 +50,8 @@
    halves: a `sep-gap − row-gap` left margin plus the parent row-gap sum to a
    full `sep-gap` up to the rule, and `padding-left: sep-gap` matches it from
    the rule to the section's content. */
-.tug-diff-document-summary,
-.tug-diff-document-header-section {
+.diff-document-summary,
+.diff-document-header-section {
   margin-left: calc(var(--tug-space-md) - var(--tug-space-sm));
   padding-left: var(--tug-space-md);
   border-left: 1px solid var(--tug7-element-global-border-normal-muted-rest);
@@ -59,7 +59,7 @@
 
 /* The first section (label when present, else summary) leads the line with no
    rule to its left. */
-.tug-diff-document-header > :first-child {
+.diff-document-header > :first-child {
   margin-left: 0;
   padding-left: 0;
   border-left: none;
@@ -76,7 +76,7 @@
    no strut: the wrapper is exactly as tall as the label, so the row's
    `align-items: center` centers the label itself and its baseline lands with
    the summary and the buttons. */
-.tug-diff-document-header-label {
+.diff-document-header-label {
   display: flex;
   align-items: center;
   flex: 0 3 auto;
@@ -88,7 +88,7 @@
 /* The controls sections hold the view toggle / Expand·Collapse / host actions;
    they never wrap or shrink so a narrow header ellipsizes the text sections
    instead. */
-.tug-diff-document-header-section {
+.diff-document-header-section {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
@@ -107,7 +107,7 @@
    like three sizes. The transform and tracking here put the summary on the
    same optical line as the view toggle; the label gets there through
    TugLabel's `shout` emphasis. Quietness comes from opacity, not from size. */
-.tug-diff-document-summary {
+.diff-document-summary {
   flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
@@ -132,8 +132,8 @@
    "Expand All" to a screen reader. Absolute positioning also takes the run out
    of flow, so the segment's icon/label gap collapses with it. */
 @container (max-width: 900px) {
-  .tug-diff-document-header .tug-group-item-label,
-  .tug-diff-document-header-wide {
+  .diff-document-header .tug-group-item-label,
+  .diff-document-header-wide {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -158,7 +158,7 @@
    Hidden the same way as the rung above — clipped, not `display: none`, so a
    screen reader still hears the totals. */
 @container (max-width: 700px) {
-  .tug-diff-document-summary {
+  .diff-document-summary {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -171,7 +171,7 @@
   }
 }
 
-.tug-diff-document-binary-note {
+.diff-document-binary-note {
   margin: 0;
   padding: 0.5rem 0;
   font-size: var(--tug-font-size-xs);
@@ -186,7 +186,7 @@
    no gap between them). No `width: 100%` beside it: this is a block-level flex
    box that already fills its parent, and the explicit 100% made the padding
    overflow the trigger instead of insetting the stat. */
-.tug-diff-document-file-trigger {
+.diff-document-file-trigger {
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -196,27 +196,27 @@
   font-size: var(--tug-font-size-xs);
 }
 
-.tug-diff-document-file-status {
+.diff-document-file-status {
   flex: 0 0 auto;
   width: 1.1em;
   text-align: center;
   font-weight: var(--tug-font-weight-semibold);
 }
 
-.tug-diff-document-file-status[data-status="added"] {
+.diff-document-file-status[data-status="added"] {
   color: var(--tug7-element-tone-text-normal-success-rest);
 }
-.tug-diff-document-file-status[data-status="deleted"] {
+.diff-document-file-status[data-status="deleted"] {
   color: var(--tug7-element-tone-text-normal-danger-rest);
 }
-.tug-diff-document-file-status[data-status="modified"] {
+.diff-document-file-status[data-status="modified"] {
   color: var(--tug7-element-tone-text-normal-caution-rest);
 }
-.tug-diff-document-file-status[data-status="renamed"] {
+.diff-document-file-status[data-status="renamed"] {
   color: var(--tug7-element-tone-text-normal-accent-rest);
 }
 
-.tug-diff-document-file-path {
+.diff-document-file-path {
   flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
@@ -225,14 +225,14 @@
   text-align: left;
 }
 
-.tug-diff-document-file-stat {
+.diff-document-file-stat {
   flex: 0 0 auto;
   display: inline-flex;
   gap: 0.4em;
   font-variant-numeric: tabular-nums;
 }
 
-.tug-diff-document-file-trailing {
+.diff-document-file-trailing {
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
@@ -243,24 +243,24 @@
    tint, so they read as plain metadata. The status LETTERS (A/M/D/R) keep their
    tone colors above: they carry semantic meaning; only the counts go
    monochrome. */
-.tug-diff-document-stat-add,
-.tug-diff-document-stat-remove {
+.diff-document-stat-add,
+.diff-document-stat-remove {
   color: inherit;
 }
-.tug-diff-document-stat-binary {
+.diff-document-stat-binary {
   opacity: 0.6;
 }
 
 /* The per-file DiffBlock sits flush inside its accordion item — the item
    already provides the boundary, so drop DiffBlock's standalone frame to
    avoid a double border. */
-.tug-diff-document-file-diff.tugx-diff {
+.diff-document-file-diff.tugx-diff {
   border: 0;
   border-radius: 0;
 }
 
 /* Long code lines scroll horizontally within their hunk rather than being
    clipped by the document column. */
-.tug-diff-document-file-diff .tugx-diff-hunk-rows {
+.diff-document-file-diff .tugx-diff-hunk-rows {
   overflow-x: auto;
 }

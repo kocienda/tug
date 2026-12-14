@@ -11,6 +11,7 @@ import {
   checkPressCallbacks,
   checkUsageModel,
   checkConsumerCss,
+  checkFeaturePrefix,
   checkNewPrimitiveTests,
   coversOf,
   primitiveOf,
@@ -48,7 +49,7 @@ import {
   restSpreadTags,
   withPropsModule,
 } from "../component-conformance";
-import type { ReachSite } from "../component-reach";
+import type { PrefixName, ReachSite } from "../component-reach";
 import type { TokenSite } from "../component-tokens";
 
 const TW = "tugdeck/src/components/tugways";
@@ -1135,7 +1136,7 @@ describe("U02 reach and U03 library-token", () => {
   });
 
   test("true reach counts, placement and the features' own selectors do not", () => {
-    const found = checkConsumerCss([site("reach", 3), site("placement", 7), site("own", 9), site("prefix", 11)], []);
+    const found = checkConsumerCss([site("reach", 3), site("placement", 7), site("own", 9)], []);
     expect(found).toEqual([
       { rule: "U02", path: `${TW}/cards/some-card.css`, detail: "`.some-card .tug-badge-label` at line 3 reaches into tug-badge" },
     ]);
@@ -1162,6 +1163,30 @@ describe("U02 reach and U03 library-token", () => {
     expect(ratchet(found.slice(1), allowlist)).toEqual([
       `U02 ${file}: 1 violations where the allowlist records 2; lower the count to 1`,
     ]);
+  });
+});
+
+describe("U04 feature-prefix", () => {
+  const CSS = `${TW}/cycle-surface/cycle-map.css`;
+  const TSX = `${TW}/cycle-surface/cycle-map.tsx`;
+  const names: PrefixName[] = [
+    { name: "tug-cycle-map", kind: "class", sites: [{ file: CSS, line: 4 }, { file: CSS, line: 2 }, { file: TSX, line: 9 }] },
+    { name: "tug-cycle-map", kind: "slot", sites: [{ file: TSX, line: 9 }] },
+  ];
+
+  test("each name counts once in each file that styles or writes it, at its first line there", () => {
+    expect(checkFeaturePrefix(names)).toEqual([
+      { rule: "U04", path: CSS, detail: "class `tug-cycle-map` at line 2 wears the library's prefix, and the library neither styles nor writes it" },
+      { rule: "U04", path: TSX, detail: "class `tug-cycle-map` at line 9 wears the library's prefix, and the library neither styles nor writes it" },
+      { rule: "U04", path: TSX, detail: "slot `tug-cycle-map` at line 9 wears the library's prefix, and the library neither styles nor writes it" },
+    ]);
+  });
+
+  test("takes no allowlist", () => {
+    const allowlist = { U04: { [CSS]: { count: 1, reason: "a starting count" } } };
+    expect(ratchet(checkFeaturePrefix(names), allowlist)).toContain(
+      `U04 ${CSS}: a feature name wearing the library's prefix takes no allowlist; drop \`tug-\` and keep the rest of the name`,
+    );
   });
 });
 

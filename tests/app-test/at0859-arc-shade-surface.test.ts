@@ -72,8 +72,8 @@ const TRANSCRIPT_PANE = `${CARD} .session-view-pane[data-view="transcript"]`;
 const STATUS_ROW = `${CARD} [data-slot="session-telemetry-status-row"]`;
 const LOWER_BUTTON = `${SHADE} [data-slot="cycle-surface-header"] button[aria-label="Lower the cycle"]`;
 const COMPOSER = `${CARD} [data-slot="tug-text-editor"] .cm-content`;
-const ARC_CELL = `${CARD} [data-slot="tug-status-cell"][data-priority="arc"]`;
-const STATE_CELL = `${CARD} [data-slot="tug-status-cell"][data-priority="state"]`;
+const ARC_CELL = `${CARD} [data-slot="status-cell"][data-priority="arc"]`;
+const STATE_CELL = `${CARD} [data-slot="status-cell"][data-priority="state"]`;
 
 /** This checkout — the build under test, and never the tree an arc is cut in. */
 const CHECKOUT = realpathSync(resolve(import.meta.dir, "..", ".."));
@@ -381,7 +381,7 @@ describe.skipIf(!SHOULD_RUN)("AT0859: the arc shade over the transcript", () => 
         expect(byCell.cycle, "the cell raises the cycle body").toBe(true);
         expect(
           await app.body("A").evalJS<boolean>(
-            `document.querySelector(${JSON.stringify(`${SHADE} [data-slot="cycle-arc-line"] [data-slot="cycle-arc-head"] [data-slot="tug-arc-lifecycle-line"]`)}) !== null`,
+            `document.querySelector(${JSON.stringify(`${SHADE} [data-slot="cycle-arc-line"] [data-slot="cycle-arc-head"] [data-slot="arc-lifecycle-line"]`)}) !== null`,
           ),
           "the raised shade carries the arc's own reading, on its line",
         ).toBe(true);

@@ -20,7 +20,7 @@ import {
 } from "@/components/tugways/cards/session-command-block-registry";
 import type { ShellExchangeMessage } from "@/lib/code-session-store/types";
 
-describe("the tug-notice row", () => {
+describe("the notice row", () => {
   it("claims the synthetic head and nothing a user could type", () => {
     expect(matchesTugNotice("tug notice arc-resolve")).toBe(true);
     expect(matchesTugNotice("tug notice base-motion")).toBe(true);

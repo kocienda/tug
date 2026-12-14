@@ -61,8 +61,17 @@ describe.skipIf(!SHOULD_RUN)("at0790 — a picture over a painted page has a hor
         await app.bodyDelays({ dormantAfterMs: DORMANT_MS, pageDormantAfterMs: DORMANT_MS });
         await slowConfirm(app, { [SEEN]: SLOW_MS });
         await slowPages(app, { [COLD]: SLOW_MS });
+        const logAt = app.tugappLog().length;
         await switchTo(app, HOME_SPACE);
-        await Bun.sleep(DORMANT_MS + 400);
+        // Until it sleeps, as the host says: the dormant delay counts from the
+        // last frame the card is let go on, so it lands later than the delay
+        // counted from the switch, and a fixed wait read it awake.
+        const slept = await settleFor(
+          async () => app.tugappLog().slice(logAt).includes(`dormant card=${SEEN} dormant=yes`),
+          (yes) => yes,
+          5_000,
+        );
+        expect(slept, `${SEEN}: the host put it to sleep while parked`).toBe(true);
 
         // Back onto the slept card: its picture comes down at the horizon.
         const back = await switchTo(app, AWAY_SPACE);

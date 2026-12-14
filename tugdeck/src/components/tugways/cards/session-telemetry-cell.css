@@ -18,7 +18,7 @@
  *
  * Tuglaw cross-check:
  *  - [L19] component-authoring file pair (`.tsx` + `.css`); the cell
- *    carries `data-slot="tug-status-cell"`.
+ *    carries `data-slot="status-cell"`.
  *  - [L20] the cell owns its own width / anchor / endcap / value scope;
  *    the Z2 row keeps only its flex layout.
  *  - [L16] every color-setting rule sets EITHER both `color` and

@@ -260,7 +260,7 @@ function p95(values: readonly number[]): number {
 
 async function grip(app: App): Promise<{ x: number; y: number }> {
   // The rail card draws its edge grip in its own page.
-  return chromePoint(app, "J", ".tug-pane-resize-e");
+  return chromePoint(app, "J", ".pane-resize-e");
 }
 
 function memberWidths(app: App): Promise<Record<string, number>> {

@@ -1353,13 +1353,16 @@ export const TugButton = React.forwardRef<HTMLButtonElement, TugButtonProps>(fun
         // Width-stabilized icon-text: overlay the *whole* icon+label
         // cluster for both label states in one grid cell so the
         // button width is invariant across the swap AND the active
-        // cluster stays centered (icon tight against its text, slack
-        // split evenly). `wrapLabel` only stabilizes a lone label,
-        // which would leave the cluster jammed to the leading edge.
+        // cluster stays whole (icon tight against its text), centred
+        // with the slack split evenly unless `widthStabilize.align`
+        // puts it at the start. `wrapLabel` only stabilizes a lone
+        // label, which would leave the cluster jammed to the leading
+        // edge.
         if (widthStabilize !== undefined) {
           return (
             <TugStableOverlay
               data-slot="tug-button-stable-label"
+              align={widthStabilize.align}
               active={
                 <span className="tug-button-icon-text">
                   {renderIconTextCluster(iconNode, labelNode)}

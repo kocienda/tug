@@ -38,7 +38,7 @@
  *  - [L06] chip appearance flows from `TugAtomChip` (CSS tokens), not
  *    from React state here.
  *  - [L19] file pair (`.tsx` + `.css`), module docstring, exported
- *    props interface, `data-slot="tug-atom-markdown-body"`, forwardRef
+ *    props interface, `data-slot="atom-markdown-body"`, forwardRef
  *    so the cell can use the root as its menu anchor.
  *
  * @module components/tugways/cards/atom-markdown-body
@@ -315,7 +315,7 @@ export const AtomMarkdownBody = React.forwardRef<
   return (
     <div
       ref={setRefs}
-      data-slot="tug-atom-markdown-body"
+      data-slot="atom-markdown-body"
       className={className}
       data-testid={dataTestid}
       style={hostStyle}
@@ -368,7 +368,7 @@ export const AtomMarkdownBody = React.forwardRef<
             <TugArcAtom name={arcAtomName(atom.value)} {...atomIdentityAttrs(atom)} />
           ) : (
             <TugAtomChip
-              className="tug-atom-chip"
+              className="atom-chip"
               type={atom.type}
               label={decorateChipLabel(atom, address)}
               value={atom.value}

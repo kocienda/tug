@@ -76,10 +76,10 @@ const PARKED = 3;
 
 const HEADER = `[data-testid="cards-space-header"]`;
 const NEW_BUTTON = `[data-testid="cards-new-space"]`;
-const NAME_DIALOG = `[data-slot="tug-workspace-name-dialog"]`;
-const NAME_FIELD = `[data-slot="tug-workspace-name-field"]`;
+const NAME_DIALOG = `[data-slot="workspace-name-dialog"]`;
+const NAME_FIELD = `[data-slot="workspace-name-field"]`;
 const LAYER = `[data-slot="zoom-rects"]`;
-const SCRIM = `[data-slot="tug-workspace-name-scrim"]`;
+const SCRIM = `[data-slot="workspace-name-scrim"]`;
 
 /** How near its figure a frame has to stand: a sample's rounding, and no more. */
 const ARRIVAL_PX = 3;
@@ -237,7 +237,7 @@ async function armCensus(overlay: BodyApp, ms: number): Promise<void> {
            panel: document.querySelector(${JSON.stringify(NAME_DIALOG)}) !== null,
            panelOpacity: opacityOf(${JSON.stringify(NAME_DIALOG)}),
            scrim: opacityOf(${JSON.stringify(SCRIM)}),
-           standIn: document.querySelector('[data-slot="tug-workspace-name-scrim-stand-in"]') !== null,
+           standIn: document.querySelector('[data-slot="workspace-name-scrim-stand-in"]') !== null,
          });
          var c = window.__at0805;
          if (rects.length > 0) c.seen = true;

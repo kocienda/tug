@@ -55,7 +55,13 @@ const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
 
 const NO_AX = { skipAccessibilityPreflight: true } as const;
 
-const TRIGGER = '[data-testid="tug-pane-title-bar-bullseye-button"]';
+/**
+ * The bullseye button's tooltip anchor: an icon button given `tooltip` wraps
+ * itself in the anchor the tooltip opens from, so the hover lands there and
+ * the bubble's `aria-describedby` is written there, not on the button.
+ */
+const TRIGGER =
+  '.tug-icon-button-tooltip-anchor:has(> [data-testid="tug-pane-title-bar-bullseye-button"])';
 const FIELD = '[data-testid="settings-tooltip-delay-field"]';
 
 /**

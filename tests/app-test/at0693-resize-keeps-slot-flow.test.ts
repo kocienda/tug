@@ -117,7 +117,7 @@ async function storedPane(
 }
 
 async function gripOf(app: App, paneId: string): Promise<{ x: number; y: number }> {
-  return chromePoint(app, CARD_OF[paneId], ".tug-pane-resize-e");
+  return chromePoint(app, CARD_OF[paneId], ".pane-resize-e");
 }
 
 /**

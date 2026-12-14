@@ -52,7 +52,7 @@ html[data-body-page][data-chrome-frame] #deck-container {
 /* The lid and its wave stand only until the content paints
    (`content-lid-wave.tsx`). */
 .body-chrome-frame[data-content-painted] .body-content-lid,
-.body-chrome-frame[data-content-painted] .tug-content-lid-wave {
+.body-chrome-frame[data-content-painted] .content-lid-wave {
   display: none;
 }
 

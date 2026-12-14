@@ -14,7 +14,7 @@
  *
  * So the tier packs against the COLUMN instead — air, then a fixed advance,
  * then the text — and the marks centre in it whatever their ink is. That is one
- * inherited pair of custom properties on `.tug-masthead-frame`, and
+ * inherited pair of custom properties on `.masthead-frame`, and
  * `SessionIdentityRow`'s `indicatorPacking="column"` to stop the session tier
  * correcting for ink it no longer measures against.
  *

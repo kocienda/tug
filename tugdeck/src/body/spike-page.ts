@@ -57,23 +57,23 @@ let lineNumber = 0;
 // and its grid, and the spike's reading must be of the spike's own paint.
 document.getElementById("deck-container")?.setAttribute("hidden", "");
 const root = document.createElement("div");
-root.className = "tug-spike-root";
+root.className = "spike-root";
 document.body.appendChild(root);
 
 const style = document.createElement("style");
 style.textContent =
   "html,body{background:#1d2733!important}" +
-  ".tug-spike-root{position:fixed;inset:0;overflow:hidden;font:12px/16px ui-monospace,monospace;color:#cfe3f5}" +
+  ".spike-root{position:fixed;inset:0;overflow:hidden;font:12px/16px ui-monospace,monospace;color:#cfe3f5}" +
   "@keyframes tug-spike-slide{from{transform:translateX(0)}to{transform:translateX(480px)}}" +
-  ".tug-spike-block{position:absolute;top:12px;left:12px;width:80px;height:80px;" +
+  ".spike-block{position:absolute;top:12px;left:12px;width:80px;height:80px;" +
   "background:#f2a541;border-radius:6px;animation:tug-spike-slide 900ms linear infinite alternate}" +
-  ".tug-spike-log{position:absolute;top:104px;left:12px;right:12px;bottom:12px;overflow:hidden}";
+  ".spike-log{position:absolute;top:104px;left:12px;right:12px;bottom:12px;overflow:hidden}";
 document.head.appendChild(style);
 
 const block = document.createElement("div");
-block.className = "tug-spike-block";
+block.className = "spike-block";
 const log = document.createElement("div");
-log.className = "tug-spike-log";
+log.className = "spike-log";
 root.append(block, log);
 
 document.addEventListener(

@@ -69,7 +69,7 @@ export interface ArcLifecycleMarkProps {
    * surface; `row` at the trailing edge of a row of text, where the larger
    * pill is set beside its word and its step count at the row's own text
    * size.
-   * @selector .tug-arc-lifecycle-mark[data-size="rail" | "read" | "row"]
+   * @selector .arc-lifecycle-mark[data-size="rail" | "read" | "row"]
    */
   size?: "rail" | "read" | "row";
   /** The arc's name, for the accessible sentence. */
@@ -137,8 +137,8 @@ export function ArcLifecycleMark({
     <TugTooltip content={sentence}>
       <span
         ref={rootRef}
-        className="tug-arc-lifecycle-mark"
-        data-slot="tug-arc-lifecycle-mark"
+        className="arc-lifecycle-mark"
+        data-slot="arc-lifecycle-mark"
         data-size={size}
         data-phase={model.phase}
         data-stopped={model.stopped !== null ? "true" : undefined}
@@ -147,8 +147,8 @@ export function ArcLifecycleMark({
         aria-label={sentence}
       >
         <span
-          className="tug-arc-lifecycle-mark-pill"
-          data-slot="tug-arc-lifecycle-mark-pill"
+          className="arc-lifecycle-mark-pill"
+          data-slot="arc-lifecycle-mark-pill"
           data-phase={model.phase}
           data-state={state}
         />
@@ -157,8 +157,8 @@ export function ArcLifecycleMark({
         <ArcPhaseMark model={model} size={size === "rail" ? 9 : 11} />
         {showWord ? (
           <span
-            className="tug-arc-lifecycle-mark-word"
-            data-slot="tug-arc-lifecycle-mark-word"
+            className="arc-lifecycle-mark-word"
+            data-slot="arc-lifecycle-mark-word"
             aria-hidden="true"
           >
             {arcCellWord(model)}

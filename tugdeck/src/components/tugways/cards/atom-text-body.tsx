@@ -26,7 +26,7 @@
  *    inline style (verticalAlign / margin). No React state for
  *    appearance, no className-conditional logic.
  *  - [L19] file pair, module docstring, exported props interface,
- *    `data-slot="tug-atom-text-body"` on the root span; forwardRef so
+ *    `data-slot="atom-text-body"` on the root span; forwardRef so
  *    consumers can attach a ref (the transcript cell uses it as a
  *    menu-anchor target).
  *
@@ -148,7 +148,7 @@ export const AtomTextBody = React.forwardRef<
   return (
     <span
       ref={ref}
-      data-slot="tug-atom-text-body"
+      data-slot="atom-text-body"
       className={className}
       data-testid={dataTestid}
       style={hostStyle}
@@ -200,7 +200,7 @@ export const AtomTextBody = React.forwardRef<
         // exactly as they do on a session citation, because the selection
         // serializer reads every chip through them whatever drew it.
         //
-        // The shared `.tug-atom-chip { vertical-align: middle }` class
+        // The shared `.atom-chip { vertical-align: middle }` class
         // centres a chip in the line-box; the line-height floor above
         // guarantees the box is at least atom-tall. The pill takes neither —
         // its baseline is its label's, by the strut, and a `vertical-align`
@@ -224,7 +224,7 @@ export const AtomTextBody = React.forwardRef<
           ) : (
             <TugAtomChip
               key={`a-${i}`}
-              className="tug-atom-chip"
+              className="atom-chip"
               type={seg.atom.type}
               label={displayLabel}
               value={seg.atom.value}

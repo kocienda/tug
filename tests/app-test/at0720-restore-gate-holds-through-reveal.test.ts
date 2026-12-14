@@ -50,7 +50,7 @@ const TEST_TIMEOUT_MS = 120_000;
 const CARDS = ["R1", "R2"] as const;
 const SIDS = CARDS.map(() => randomUUID());
 
-const GATE = '[data-slot="tug-restore-gate"]';
+const GATE = '[data-slot="restore-gate"]';
 
 let projectDir = "";
 let fixtureDir = "";

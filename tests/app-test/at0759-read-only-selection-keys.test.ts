@@ -57,7 +57,7 @@ import {
 const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
 const TEST_TIMEOUT_MS = 120_000;
 
-const COMPOSER = '[data-card-id="A"] .tug-prompt-entry .cm-content';
+const COMPOSER = '[data-card-id="A"] .prompt-entry .cm-content';
 
 /** Minimum characters the probe line needs for a drag across two words. */
 const MIN_PROBE_LENGTH = 60;

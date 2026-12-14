@@ -71,8 +71,8 @@ const PANE_ID = "p1";
 const CARD = '[data-card-id="A"]';
 const EDITOR = `${CARD} [data-slot="tug-text-editor"] .cm-content`;
 const SHEET = `${CARD} .session-view-pane[data-view="changes"] [data-slot="tug-sheet"]`;
-const JOIN_BUTTON = `${CARD} .tug-prompt-entry-commit-button[aria-label="Join"]`;
-const ROUTE_GROUP = `${CARD} .tug-prompt-entry-route-group`;
+const JOIN_BUTTON = `${CARD} .prompt-entry-commit-button[aria-label="Join"]`;
+const ROUTE_GROUP = `${CARD} .prompt-entry-route-group`;
 /** The standing-offer dot rides this attribute ([L06]). */
 const OFFER_DOT = `${ROUTE_GROUP}[data-join-offer]`;
 const TRANSCRIPT = `${CARD} .session-view-pane[data-view="transcript"] [data-slot="tug-list-view"]`;

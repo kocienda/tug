@@ -57,11 +57,11 @@ const SECOND = "at0938-second";
 const SHADE = '[data-card-id="A"] [data-slot="session-arc-shade"]';
 const BODY = `${SHADE} [data-slot="session-cycle-shade"]`;
 const SURFACE = `${BODY} [data-slot="cycle-surface"]`;
-const MAP = `${SURFACE} [data-slot="tug-cycle-map"]`;
+const MAP = `${SURFACE} [data-slot="cycle-map"]`;
 const LIST = `${SURFACE} [data-slot="cycle-surface-list"]`;
 const FOOT = `${SURFACE} [data-slot="cycle-shade-foot"]`;
 /** A tile by its entry's number: the map names a tile "<n>, <where it stands>". */
-const tile = (n: number): string => `${MAP} .tug-cycle-map-tile[aria-label^="${n}, "]`;
+const tile = (n: number): string => `${MAP} .cycle-map-tile[aria-label^="${n}, "]`;
 
 const CHECKOUT = realpathSync(resolve(import.meta.dir, "..", ".."));
 let scratch: ArcScratchRepo | null = null;

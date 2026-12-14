@@ -7,29 +7,29 @@
 /* The wrapper carries the component's data-slot but lays out nothing of its
    own — its children (labels + file lists) participate directly in the host's
    flex column so hosts keep their existing inter-block spacing. */
-.tug-changes-list {
+.changes-list {
   display: contents;
 }
 
-.tug-changes-list-file-list {
+.changes-list-file-list {
   display: flex;
   flex-direction: column;
   padding: 4px 0;
 }
 
-.tug-changes-list-file-block {
+.changes-list-file-block {
   min-width: 0;
 }
 
 /* The whole row is the fold's click target (the path link and trailing
    controls stop their own gestures short of it). */
-.tug-changes-list-row-hit {
+.changes-list-row-hit {
   cursor: pointer;
 }
 
 /* Path + badges own the content column; the row primitive supplies the mono
    family and compact line. */
-.tug-changes-list-file-identity {
+.changes-list-file-identity {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -38,7 +38,7 @@
 
 /* Trailing cluster: ± badges, pop-out, fold cue. Mirrors the row
    primitive's trailing gap so a bare span composes cleanly. */
-.tug-changes-list-row-trailing {
+.changes-list-row-trailing {
   display: inline-flex;
   align-items: center;
   gap: var(--tugx-list-row-trailing-gap);
@@ -49,7 +49,7 @@
    transcript tool blocks; re-declaring them here steps the whole block —
    body rows, header strip, fold cue — down to the compact list's own `xs`
    scale so an expanded diff matches the rows around it. */
-.tug-changes-list-file-diff {
+.changes-list-file-diff {
   min-width: 0;
   padding: 2px 8px 6px;
   --tugx-block-code-font-size: var(--tug-font-size-xs);
@@ -60,17 +60,17 @@
    its own file pair. It rides the row's mono family from the primitive and
    asks nothing of this file. */
 
-.tug-changes-list-file-path {
+.changes-list-file-path {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.tug-changes-list-file-path--link:hover {
+.changes-list-file-path--link:hover {
   text-decoration: underline;
 }
 /* The context-menu anchor around a hovered path — a trigger, not a box. The
    path span must stay the flex item, or its ellipsis stops working. */
-.tug-changes-list-file-path-menu {
+.changes-list-file-path-menu {
   display: contents;
 }
 
@@ -83,7 +83,7 @@
    The provenance run needs no rule of its own any more. Its family, size and
    tone were the run's all along — `0.6875rem` is `--tug-font-size-2xs` spelled
    in rem — and it inherits all three. */
-.tug-changes-list-file-meta {
+.changes-list-file-meta {
   flex-shrink: 0;
 }
 
@@ -95,7 +95,7 @@
 
 /* The bulk affordance closes its section: trailing-aligned under the last
    row of the bucket it acts on, above the next section's rule. */
-.tug-changes-list-section-actions {
+.changes-list-section-actions {
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -105,8 +105,8 @@
 
 /* The bulk affordances sit at the section header's trailing edge: icon+text
    buttons whose casing matches the header's uppercase. */
-.tug-changes-list-claim-all,
-.tug-changes-list-disclaim-all {
+.changes-list-claim-all,
+.changes-list-disclaim-all {
   flex: 0 0 auto;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -114,14 +114,14 @@
 
 /* The per-row Claim icon pins to the row's extreme right; claiming removes it
    and the ± / pop-out / fold shift right to fill. */
-.tug-changes-list-claim,
-.tug-changes-list-disclaim {
+.changes-list-claim,
+.changes-list-disclaim {
   flex: 0 0 auto;
 }
 
 /* Bracket-hint provenance on unattributed rows ([P13]) — the one-glance
    disposition cue; a hint is never an attribution. */
-.tug-changes-list-file-hint {
+.changes-list-file-hint {
   font-size: 0.6875rem;
   font-style: italic;
   color: var(--tug7-element-global-text-normal-muted-rest);
@@ -131,7 +131,7 @@
    the chip beside it is a citation and keeps its own type and color ([L20]), so
    only the alignment between them is stated here. Upright rather than italic:
    the theme's sans has no italic face, and a slanted chip would paint nothing. */
-.tug-changes-list-file-hint-from {
+.changes-list-file-hint-from {
   display: inline-flex;
   align-items: center;
   gap: 4px;

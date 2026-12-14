@@ -106,7 +106,7 @@ async function dropOnVacancy(
   );
   return app.evalJS<DropReading>(
     `(function () {
-      var tile = document.querySelector('.tug-slot-vacancy[data-vacant-slot="${slot}"]');
+      var tile = document.querySelector('.slot-vacancy[data-vacant-slot="${slot}"]');
       if (tile === null) return { found: false, accepted: false, carrying: null };
       var r = tile.getBoundingClientRect();
       var x = r.left + r.width / 2;
@@ -177,8 +177,8 @@ describe.skipIf(!SHOULD_RUN)("at0946 — files dropped on open canvas", () => {
       try {
         await app.seedDeckState({ state: deck(), focusCardId: "A" });
         await app.waitForCondition<boolean>(
-          `document.querySelector('.tug-slot-vacancy[data-vacant-slot="0"]') !== null &&
-           document.querySelector('.tug-slot-vacancy[data-vacant-slot="1"]') !== null`,
+          `document.querySelector('.slot-vacancy[data-vacant-slot="0"]') !== null &&
+           document.querySelector('.slot-vacancy[data-vacant-slot="1"]') !== null`,
           { timeoutMs: 8_000 },
         );
         await wait(AFTER_LAND_MS);

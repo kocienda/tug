@@ -127,7 +127,7 @@ describe.skipIf(!SHOULD_RUN)("at0746: a tab switch shows its own tab", () => {
         const final = reading.frames[reading.frames.length - 1];
         if (!litOf(final, onB.b, onB.a)) {
           const at = (t: Rect) => fillOnRow(final, tabRow(t), ...tabSpan(t));
-          const tabs = await b.evalJS<unknown>(`[...document.querySelectorAll('.tug-tab')].map(function (t) { return [t.getAttribute('data-testid'), t.getAttribute('data-active')]; })`);
+          const tabs = await b.evalJS<unknown>(`[...document.querySelectorAll('.tab')].map(function (t) { return [t.getAttribute('data-testid'), t.getAttribute('data-active')]; })`);
           const focus = await b.evalJS<unknown>(`(function () { var f = document.querySelector('.body-chrome-frame'); return f && f.getAttribute('data-focused'); })()`);
           // card-dom: shell
           const responder = { pane: await app.evalJS<unknown>(`window.tugdeck.diag.getDeckState().activePaneId ?? null`), host: (await app.bodies()).map((s) => [s.cardId, s.firstResponder]) };

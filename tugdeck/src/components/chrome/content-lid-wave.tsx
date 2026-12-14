@@ -58,7 +58,7 @@ export function ContentLidWave(): React.ReactElement {
     return () => cancelAnimationFrame(frame);
   }, []);
   return (
-    <div ref={ref} className="tug-content-lid-wave" aria-hidden="true">
+    <div ref={ref} className="content-lid-wave" aria-hidden="true">
       <TugProgressIndicator variant="wave" size={LID_WAVE_SIZE} state="running" tone="inherit" aria-hidden />
     </div>
   );

@@ -42,7 +42,7 @@
    box and isn't clipped on a message's first line (where there's no line
    above to overflow into). `max(1lh, …)` still defers to the inherited
    line-height when it already clears the chip+room floor. */
-[data-slot="tug-atom-markdown-body"]
+[data-slot="atom-markdown-body"]
   :is(p, li, h1, h2, h3, h4, h5, h6) {
   line-height: max(
     1lh,

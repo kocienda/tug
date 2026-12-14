@@ -160,7 +160,7 @@ async function vacancies(app: App): Promise<Record<string, Rect>> {
   return app.evalJS<Record<string, Rect>>(
     `(function () {
       var out = {};
-      document.querySelectorAll(".tug-slot-vacancy[data-vacant-slot]").forEach(
+      document.querySelectorAll(".slot-vacancy[data-vacant-slot]").forEach(
         function (el) {
           var r = el.getBoundingClientRect();
           out[el.getAttribute("data-vacant-slot")] = {
@@ -271,7 +271,7 @@ describe.skipIf(!SHOULD_RUN)("at0465 — the held-open slot", () => {
           } | null>(
             `(function () {
               var tile = document.querySelector(
-                '.tug-slot-vacancy[data-vacant-slot="0"]');
+                '.slot-vacancy[data-vacant-slot="0"]');
               if (tile === null) return null;
               var el = tile.querySelector('[data-slot="tug-slot"]');
               if (el === null) return null;
@@ -330,7 +330,7 @@ describe.skipIf(!SHOULD_RUN)("at0465 — the held-open slot", () => {
         expect(
           await app.evalJS<string>(
             `window.getComputedStyle(
-               document.querySelector('.tug-slot-vacancy[data-vacant-slot="0"]')
+               document.querySelector('.slot-vacancy[data-vacant-slot="0"]')
                  .querySelector('[data-slot="tug-slot"]')
              ).opacity`,
           ),
@@ -357,7 +357,7 @@ describe.skipIf(!SHOULD_RUN)("at0465 — the held-open slot", () => {
           const carrying = await app.evalJS<{ marked: boolean; opacity: string }>(
             `(function () {
               var tile = document.querySelector(
-                '.tug-slot-vacancy[data-vacant-slot="0"]');
+                '.slot-vacancy[data-vacant-slot="0"]');
               var badge = tile.querySelector('[data-slot="tug-slot"]');
               return {
                 marked: tile.closest("[data-carrying]") !== null,

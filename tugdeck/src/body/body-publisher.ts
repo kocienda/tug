@@ -90,7 +90,7 @@ export interface BodyPublisherSources {
 }
 
 /** The chrome a card draws in its own page that the host carries a press on. */
-const CHROME_PRESS_SURFACES = ".body-chrome-frame .tug-pane-title-bar, .body-chrome-frame .tug-pane-resize";
+const CHROME_PRESS_SURFACES = ".body-chrome-frame .tug-pane-title-bar, .body-chrome-frame .pane-resize";
 
 export class BodyPublisher {
   constructor(

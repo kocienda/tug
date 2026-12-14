@@ -368,14 +368,14 @@ export const LogInspector: React.FC = () => {
     <ResponderScope>
       <div
         ref={responderRef as (el: HTMLDivElement | null) => void}
-        className="tug-devlog-inspector"
+        className="devlog-inspector"
       >
-        <div className="tug-devlog-filters">
-          <div className="tug-devlog-source">
+        <div className="devlog-filters">
+          <div className="devlog-source">
             <TugLabel
               size="3xs"
               volume="calm"
-              className="tug-devlog-source-label"
+              className="devlog-source-label"
             >
               Source
             </TugLabel>
@@ -387,7 +387,7 @@ export const LogInspector: React.FC = () => {
                   size="xs"
                   trailing={<ChevronDown size={10} />}
                   labelCase="plain"
-                  className="tug-devlog-source-trigger"
+                  className="devlog-source-trigger"
                   aria-label="Filter by source"
                   disabled={sources.length === 0}
                 >
@@ -403,13 +403,13 @@ export const LogInspector: React.FC = () => {
             placeholder="Filter text"
             defaultValue={snapshot.filters.text}
             fill
-            className="tug-devlog-text"
+            className="devlog-text"
             aria-label="Free-text filter"
           />
         </div>
 
-        <div className="tug-devlog-toolbar">
-          <div className="tug-devlog-toolbar-left">
+        <div className="devlog-toolbar">
+          <div className="devlog-toolbar-left">
             <TugIconButton
               icon={
                 snapshot.newestFirst ? (
@@ -427,7 +427,7 @@ export const LogInspector: React.FC = () => {
                 tugDevLogStore.setNewestFirst(!snapshot.newestFirst)
               }
               size="sm"
-              className="tug-devlog-order-toggle"
+              className="devlog-order-toggle"
             />
             <TugSegmentedControl selection="multiple"
               size="xs"
@@ -437,10 +437,10 @@ export const LogInspector: React.FC = () => {
               value={activeLevelValues}
               senderId={levelGroupSenderId}
               aria-label="Filter by level"
-              className="tug-devlog-levels"
+              className="devlog-levels"
             />
           </div>
-          <div className="tug-devlog-toolbar-actions">
+          <div className="devlog-toolbar-actions">
             <TugPushButton
               size="xs"
               emphasis="outlined"
@@ -488,14 +488,14 @@ export const LogInspector: React.FC = () => {
 
         <div
           ref={scrollRef}
-          className="tug-devlog-list"
+          className="devlog-list"
           data-empty={visibleOrdered.length === 0 ? "true" : "false"}
         >
           {visibleOrdered.length === 0 ? (
             <TugLabel
               size="xs"
               volume="calm"
-              className="tug-devlog-empty"
+              className="devlog-empty"
             >
               {snapshot.entries.length === 0
                 ? "No log entries yet."

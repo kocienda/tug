@@ -129,7 +129,7 @@ function RegisterRow(): React.ReactElement {
         {REGISTER_ATOMS.map((seg) => (
           <TugAtomChip
             key={seg.type}
-            className="tug-atom-chip"
+            className="atom-chip"
             type={seg.type}
             label={seg.label}
             value={seg.value}

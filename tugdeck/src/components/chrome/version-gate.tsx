@@ -51,14 +51,14 @@ export function VersionGate(): ReactElement {
             Requires macOS {required} or later.
             {host !== null ? ` This Mac is running macOS ${host.version}.` : ""}
           </p>
-          <p className="tug-version-gate-hint">
+          <p className="version-gate-hint">
             Update in System Settings → General → Software Update, then
             reopen Tug.
           </p>
         </>
       }
-      className="tug-version-gate"
-      data-slot="tug-version-gate"
+      className="version-gate"
+      data-slot="version-gate"
     />
   );
 }

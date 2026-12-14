@@ -180,7 +180,7 @@ function pricedRest(port: string, label: string): number {
 /** Start an infinite tween of `property` on the first standing pane. */
 async function tween(app: App, keyframes: string): Promise<void> {
   const ok = await app.evalJS<boolean>(
-    `(() => { const el = document.querySelector('.tug-space-layer[data-space-shown] .tug-pane[data-imposed]');` +
+    `(() => { const el = document.querySelector('.space-layer[data-space-shown] .tug-pane[data-imposed]');` +
       ` if (!el) return false;` +
       ` window.__at0736 = el.animate(${keyframes}, { duration: 600, iterations: Infinity, direction: "alternate", easing: "ease-in-out" });` +
       ` return true; })()`,

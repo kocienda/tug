@@ -72,13 +72,13 @@ describe("ICON_ONLY_TAB_WIDTH", () => {
    * T10a: Assert the constant equals 30 to enforce the CSS dependency chain.
    *
    * CSS dependency chain (tug-tabs.css, pane-tab-bar.css):
-   *   - `.tug-tab` padding: var(--tug-space-md) = 8px each side
-   *   - `.tug-tab-icon` width: var(--tug-icon-size-sm) = 14px
+   *   - `.tab` padding: var(--tug-space-md) = 8px each side
+   *   - `.tab-icon` width: var(--tug-icon-size-sm) = 14px
    *   Total:                      30px
    *
-   * `.tug-tab-title` and `.tug-tab-close` are hidden with `display: none` in
+   * `.tab-title` and `.tab-close` are hidden with `display: none` in
    * collapsed mode, removing them from flex layout so CSS `gap` contributes 0px.
-   * Only `.tug-tab-icon` remains as a flex child.
+   * Only `.tab-icon` remains as a flex child.
    *
    * If this test fails, update ICON_ONLY_TAB_WIDTH and verify the CSS token
    * values still match.

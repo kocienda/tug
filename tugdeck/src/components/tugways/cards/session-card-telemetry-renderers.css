@@ -84,7 +84,7 @@
    follows its body's own cap (the placard is a shrink-to-fit absolute box),
    bounded by the container — the card's width either way — so it never
    paints past the card edge. */
-.tug-placard.session-telemetry-status-placard {
+.placard.session-telemetry-status-placard {
   bottom: calc(var(--tugx-placard-line, 100%) + var(--tug-space-sm));
   max-width: 100%;
 }
@@ -97,7 +97,7 @@
    an appearance change ([L06]). They come back the moment the occupant
    clears. */
 .session-telemetry-status-row[data-occupant]:not([data-face="behind"])
-  [data-slot="tug-status-cell"] {
+  [data-slot="status-cell"] {
   display: none;
 }
 

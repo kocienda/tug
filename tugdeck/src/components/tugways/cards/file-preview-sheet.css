@@ -17,16 +17,16 @@
    its border is the block hairline, and the picture is the file's own pixels.
 */
 
-.tug-file-preview-thumbnail {
+.file-preview-thumbnail {
   --tugx-file-preview-thumb-size: 33px;
 }
 
 /* A header that carries a thumbnail centres its row on it. */
-.tool-call-header:has(.tug-file-preview-thumbnail) {
+.tool-call-header:has(.file-preview-thumbnail) {
   align-items: center;
 }
 
-.tug-file-preview-thumbnail {
+.file-preview-thumbnail {
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -41,7 +41,7 @@
   overflow: hidden;
 }
 
-.tug-file-preview-thumbnail > img {
+.file-preview-thumbnail > img {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -50,24 +50,24 @@
 }
 
 /* The glyph sits under the picture and shows only when there is none. */
-.tug-file-preview-thumbnail-glyph {
+.file-preview-thumbnail-glyph {
   width: var(--tug-icon-size-md);
   height: var(--tug-icon-size-md);
 }
 
-.tug-file-preview-thumbnail[data-status="error"] > img {
+.file-preview-thumbnail[data-status="error"] > img {
   display: none;
 }
 
 /* Until the Read has finished there is nothing to show yet, which is not the
  * same as a file with no picture: the well wears a spinner rather than the
  * file glyph, and opens nothing, so it does not offer to. */
-.tug-file-preview-thumbnail[data-status="pending"] {
+.file-preview-thumbnail[data-status="pending"] {
   cursor: default;
 }
 
 /* A picture hides the glyph beneath it, so a transparent image shows the
  * well rather than a file icon through its clear pixels. */
-.tug-file-preview-thumbnail:not([data-status="error"]):has(> img) .tug-file-preview-thumbnail-glyph {
+.file-preview-thumbnail:not([data-status="error"]):has(> img) .file-preview-thumbnail-glyph {
   display: none;
 }

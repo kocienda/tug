@@ -127,7 +127,7 @@ const READY_MS = 120_000;
 const SETTLE_MS = 2_500;
 
 const arcsRow = (arc: Arc): string => `.arcs-section [data-slot="arcs-row"][data-arc="${arc.name}"]`;
-const MASTHEAD_MARK = '[data-slot="session-masthead"] [data-slot="tug-arc-lifecycle-mark"]';
+const MASTHEAD_MARK = '[data-slot="session-masthead"] [data-slot="arc-lifecycle-mark"]';
 const OVERVIEW_TRANSCRIPT = '[data-testid="overview-card"] .overview-transcript';
 
 interface WirePost {

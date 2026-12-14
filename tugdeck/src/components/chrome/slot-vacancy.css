@@ -37,13 +37,13 @@
  * @tug-pairings
  * | Element                                              | Surface                                            | Role          | Context |
  * |------------------------------------------------------|----------------------------------------------------|---------------|---------|
- * | --tug7-surface-card-primary-normal-titlebar-inactive  | --tug7-surface-global-primary-normal-canvas-rest   | informational | .tug-slot-vacancy badge |
- * | --tug7-element-card-text-normal-title-inactive        | --tug7-surface-card-primary-normal-titlebar-inactive | informational | .tug-slot-vacancy badge number |
- * | --tug7-element-global-border-normal-default-rest      | --tug7-surface-card-primary-normal-titlebar-inactive | informational | .tug-slot-vacancy badge border |
+ * | --tug7-surface-card-primary-normal-titlebar-inactive  | --tug7-surface-global-primary-normal-canvas-rest   | informational | .slot-vacancy badge |
+ * | --tug7-element-card-text-normal-title-inactive        | --tug7-surface-card-primary-normal-titlebar-inactive | informational | .slot-vacancy badge number |
+ * | --tug7-element-global-border-normal-default-rest      | --tug7-surface-card-primary-normal-titlebar-inactive | informational | .slot-vacancy badge border |
  * | --tug7-element-global-border-normal-accent-rest       | --tug7-surface-global-primary-normal-canvas-rest   | control       | .tug-slot-vacancy-flash |
  */
 
-.tug-slot-vacancy {
+.slot-vacancy {
   /* @tug-renders-on: --tug7-surface-global-primary-normal-canvas-rest */
   position: absolute;
   /* Behind every pane. Panes carry their own stacking order from the store's
@@ -90,6 +90,6 @@
  * lights nothing here, because a place reacts to a drag only when the drag
  * could land in it ([B01], [B03]).
  */
-[data-carrying="card"] .tug-slot-vacancy {
+[data-carrying="card"] .slot-vacancy {
   --tugx-slot-vacant-opacity: 1;
 }

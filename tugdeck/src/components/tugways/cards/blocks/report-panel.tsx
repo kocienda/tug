@@ -148,13 +148,13 @@ const STEP_STATUS: Record<RunUnitStatus, TugStepRowState> = {
 
 function Fraction({ done, total, unit }: { done: number; total: number | undefined; unit: string }) {
   return (
-    <span className="tug-report-panel-fraction" data-slot="tug-report-panel-fraction">
+    <span className="report-panel-fraction" data-slot="report-panel-fraction">
       {total !== undefined ? (
         <TugStepFraction current={done} total={total} />
       ) : (
-        <span className="tug-report-panel-count">{done}</span>
+        <span className="report-panel-count">{done}</span>
       )}
-      <span className="tug-report-panel-unit">{unitWord(unit, total ?? done)}</span>
+      <span className="report-panel-unit">{unitWord(unit, total ?? done)}</span>
     </span>
   );
 }
@@ -162,18 +162,18 @@ function Fraction({ done, total, unit }: { done: number; total: number | undefin
 function Tally({ m }: { m: ReportPanelModel }) {
   const failed = m.counts.red - m.counts.stalled;
   return (
-    <span className="tug-report-panel-tally" data-slot="tug-report-panel-tally">
-      <span className="tug-report-panel-tally-word" data-status={m.counts.pass > 0 ? "pass" : undefined}>
+    <span className="report-panel-tally" data-slot="report-panel-tally">
+      <span className="report-panel-tally-word" data-status={m.counts.pass > 0 ? "pass" : undefined}>
         {m.counts.pass} pass
       </span>
       {failed > 0 && (
-        <span className="tug-report-panel-tally-word" data-status="fail">{failed} fail</span>
+        <span className="report-panel-tally-word" data-status="fail">{failed} fail</span>
       )}
       {m.counts.stalled > 0 && (
-        <span className="tug-report-panel-tally-word" data-status="stalled">{m.counts.stalled} stalled</span>
+        <span className="report-panel-tally-word" data-status="stalled">{m.counts.stalled} stalled</span>
       )}
       {m.counts.skipped > 0 && (
-        <span className="tug-report-panel-tally-word">{m.counts.skipped} skipped</span>
+        <span className="report-panel-tally-word">{m.counts.skipped} skipped</span>
       )}
     </span>
   );
@@ -198,8 +198,8 @@ export function ReportTrack({ m }: { m: ReportPanelModel }): React.ReactElement 
   if (m.track === "cells") {
     return (
       <div
-        className="tug-report-panel-track"
-        data-slot="tug-report-panel-track"
+        className="report-panel-track"
+        data-slot="report-panel-track"
         data-many={m.units.length > MANY_CELLS ? "" : undefined}
         role="img"
         aria-label={`${m.done} of ${m.total} ${unitWord(m.unit, m.total ?? 0)} done, ${m.counts.red} red`}
@@ -207,7 +207,7 @@ export function ReportTrack({ m }: { m: ReportPanelModel }): React.ReactElement 
         {m.units.map((u) => (
           <span
             key={`${u.index ?? 0}-${u.name}`}
-            className="tug-report-panel-cell"
+            className="report-panel-cell"
             data-status={u.status}
             title={`${u.name} · ${WORD[u.status]}${u.secs !== undefined ? ` · ${u.secs}s` : ""}`}
           />
@@ -218,22 +218,22 @@ export function ReportTrack({ m }: { m: ReportPanelModel }): React.ReactElement 
   const total = m.total ?? 1;
   return (
     <div
-      className="tug-report-panel-band"
-      data-slot="tug-report-panel-band"
+      className="report-panel-band"
+      data-slot="report-panel-band"
       role="img"
       aria-label={`${m.done} of ${total} ${unitWord(m.unit, total)} done, ${m.counts.red} red`}
     >
-      <span className="tug-report-panel-band-fill" style={{ width: `${m.band.pass * 100}%` }} />
+      <span className="report-panel-band-fill" style={{ width: `${m.band.pass * 100}%` }} />
       {m.band.red > 0 && (
         <span
-          className="tug-report-panel-band-red"
+          className="report-panel-band-red"
           style={{ left: `${m.band.pass * 100}%`, width: `${m.band.red * 100}%` }}
         />
       )}
       {m.band.marks && m.reds.map((u) => (
         <span
           key={`${u.index ?? 0}-${u.name}`}
-          className="tug-report-panel-band-mark"
+          className="report-panel-band-mark"
           data-status={u.status}
           style={{ left: `${Math.min(1, (u.index ?? 0) / total) * 100}%` }}
           title={u.name}
@@ -257,9 +257,9 @@ const MANY_CELLS = 24;
 function SlotRow({ name, unit }: { name: string; unit: RunUnit | undefined }) {
   const status = unit?.status ?? "running";
   return (
-    <div className="tug-report-panel-lane" data-slot="tug-report-panel-lane" data-status={status}>
+    <div className="report-panel-lane" data-slot="report-panel-lane" data-status={status}>
       <UnitDot status={status} />
-      <span className="tug-report-panel-name">{name}</span>
+      <span className="report-panel-name">{name}</span>
     </div>
   );
 }
@@ -274,12 +274,12 @@ function LandedRow({ unit }: { unit: RunUnit }) {
   const slow = unit.median !== undefined && unit.secs !== undefined && unit.secs > unit.median * 1.5;
   const timing = secsOfMedian(unit);
   return (
-    <div className="tug-report-panel-landed" data-slot="tug-report-panel-landed" data-status={unit.status}>
+    <div className="report-panel-landed" data-slot="report-panel-landed" data-status={unit.status}>
       <UnitDot status={unit.status} />
-      <span className="tug-report-panel-name">{unit.name}</span>
+      <span className="report-panel-name">{unit.name}</span>
       <TugMetaRun
         parts={[
-          <span key="w" className="tug-report-panel-word">{WORD[unit.status]}</span>,
+          <span key="w" className="report-panel-word">{WORD[unit.status]}</span>,
           unit.total !== undefined ? <span key="c">{unit.passed ?? 0}/{unit.total}</span> : null,
           timing !== null ? <span key="s" data-over={slow ? "" : undefined}>{timing}</span> : null,
         ]}
@@ -296,16 +296,16 @@ function LandedRow({ unit }: { unit: RunUnit }) {
 function RecoveredRow({ unit }: { unit: RunUnit }) {
   const timing = secsOfMedian(unit);
   return (
-    <div className="tug-report-panel-recovered" data-slot="tug-report-panel-recovered" data-status={unit.status}>
-      <div className="tug-report-panel-red-head">
+    <div className="report-panel-recovered" data-slot="report-panel-recovered" data-status={unit.status}>
+      <div className="report-panel-red-head">
         <UnitDot status={unit.status} />
-        <span className="tug-report-panel-name">{unit.name}</span>
-        <span className="tug-report-panel-word">{WORD[unit.status]}</span>
-        <span className="tug-report-panel-recovered-word">recovered</span>
-        <span className="tug-report-panel-spacer" />
-        {timing !== null && <span className="tug-report-panel-red-secs">{timing}</span>}
+        <span className="report-panel-name">{unit.name}</span>
+        <span className="report-panel-word">{WORD[unit.status]}</span>
+        <span className="report-panel-recovered-word">recovered</span>
+        <span className="report-panel-spacer" />
+        {timing !== null && <span className="report-panel-red-secs">{timing}</span>}
       </div>
-      {unit.history !== undefined && <div className="tug-report-panel-red-history">{unit.history}</div>}
+      {unit.history !== undefined && <div className="report-panel-red-history">{unit.history}</div>}
     </div>
   );
 }
@@ -316,7 +316,7 @@ function RecoveredRow({ unit }: { unit: RunUnit }) {
  */
 function PhaseSteps({ units, nowMs }: { units: readonly RunUnit[]; nowMs: number }) {
   return (
-    <ol className="tug-report-panel-phases" data-slot="tug-report-panel-phases">
+    <ol className="report-panel-phases" data-slot="report-panel-phases">
       {units.map((u) => {
         const elapsed =
           u.status === "running" && u.startedAtMs !== undefined
@@ -356,18 +356,18 @@ function RedCard({ unit, foldKey }: { unit: RunUnit; foldKey: string | undefined
   const timing = secsOfMedian(unit);
   const preview = failurePreview(unit.title, unit.message);
   return (
-    <div className="tug-report-panel-red" data-slot="tug-report-panel-red" data-status={unit.status}>
-      <div className="tug-report-panel-red-head">
+    <div className="report-panel-red" data-slot="report-panel-red" data-status={unit.status}>
+      <div className="report-panel-red-head">
         <UnitDot status={unit.status} />
-        <span className="tug-report-panel-name">{unit.name}</span>
-        <span className="tug-report-panel-word">{WORD[unit.status]}</span>
-        <span className="tug-report-panel-spacer" />
-        {timing !== null && <span className="tug-report-panel-red-secs">{timing}</span>}
+        <span className="report-panel-name">{unit.name}</span>
+        <span className="report-panel-word">{WORD[unit.status]}</span>
+        <span className="report-panel-spacer" />
+        {timing !== null && <span className="report-panel-red-secs">{timing}</span>}
       </div>
       {(preview.title !== undefined || preview.message !== undefined) && (
-        <div className="tug-report-panel-red-preview" data-slot="tug-report-panel-red-preview">
-          {preview.title !== undefined && <div className="tug-report-panel-red-title">{preview.title}</div>}
-          {preview.message !== undefined && <div className="tug-report-panel-red-message">{preview.message}</div>}
+        <div className="report-panel-red-preview" data-slot="report-panel-red-preview">
+          {preview.title !== undefined && <div className="report-panel-red-title">{preview.title}</div>}
+          {preview.message !== undefined && <div className="report-panel-red-message">{preview.message}</div>}
         </div>
       )}
       {preview.cut && (
@@ -375,8 +375,8 @@ function RedCard({ unit, foldKey }: { unit: RunUnit; foldKey: string | undefined
           type="multiple"
           variant="plain"
           density="compact"
-          className="tug-report-panel-red-full"
-          data-slot="tug-report-panel-red-full"
+          className="report-panel-red-full"
+          data-slot="report-panel-red-full"
           {...(foldKey !== undefined
             ? { componentStatePreservationKey: `${foldKey}-red-full-${unit.index ?? 0}-${unit.name}` }
             : {})}
@@ -385,14 +385,14 @@ function RedCard({ unit, foldKey }: { unit: RunUnit; foldKey: string | undefined
             value="full"
             trigger={<FoldTitle label="Full output" count={`${preview.lines} ${unitWord("line", preview.lines)}`} />}
           >
-            <div className="tug-report-panel-red-full-box">
-              {unit.title !== undefined && <div className="tug-report-panel-red-title">{unit.title}</div>}
-              {unit.message !== undefined && <div className="tug-report-panel-red-message">{unit.message}</div>}
+            <div className="report-panel-red-full-box">
+              {unit.title !== undefined && <div className="report-panel-red-title">{unit.title}</div>}
+              {unit.message !== undefined && <div className="report-panel-red-message">{unit.message}</div>}
             </div>
           </TugAccordionItem>
         </TugAccordion>
       )}
-      {unit.history !== undefined && <div className="tug-report-panel-red-history">{unit.history}</div>}
+      {unit.history !== undefined && <div className="report-panel-red-history">{unit.history}</div>}
     </div>
   );
 }
@@ -409,21 +409,21 @@ function Reds({ reds, foldKey }: { reds: readonly RunUnit[]; foldKey: string | u
   if (latest === undefined) return null;
   const earlier = reds.slice(0, -1).reverse();
   return (
-    <div className="tug-report-panel-reds" data-slot="tug-report-panel-reds">
+    <div className="report-panel-reds" data-slot="report-panel-reds">
       <RedCard unit={latest} foldKey={foldKey} />
       {earlier.length > 0 && (
         <TugAccordion
           type="multiple"
           variant="plain"
           density="compact"
-          className="tug-report-panel-folds tug-report-panel-earlier-reds"
+          className="report-panel-folds report-panel-earlier-reds"
           {...(foldKey !== undefined ? { componentStatePreservationKey: `${foldKey}-earlier-reds` } : {})}
         >
           <TugAccordionItem
             value="earlier-reds"
             trigger={<FoldTitle label="Earlier failures" count={String(earlier.length)} />}
           >
-            <div className="tug-report-panel-red-list">
+            <div className="report-panel-red-list">
               {earlier.map((u) => <RedCard key={`${u.index ?? 0}-${u.name}`} unit={u} foldKey={foldKey} />)}
             </div>
           </TugAccordionItem>
@@ -439,8 +439,8 @@ function DurationChart({ units }: { units: readonly RunUnit[] }) {
   const max = Math.max(1, ...landed.map((u) => Math.max(u.secs ?? 0, u.median ?? 0)));
   return (
     <div
-      className="tug-report-panel-durations"
-      data-slot="tug-report-panel-durations"
+      className="report-panel-durations"
+      data-slot="report-panel-durations"
       role="img"
       aria-label="wall time per unit; the ghost tick is the recorded median"
       title="ghost tick: the recorded median"
@@ -448,18 +448,18 @@ function DurationChart({ units }: { units: readonly RunUnit[] }) {
       {landed.map((u) => (
         <div
           key={`${u.index ?? 0}-${u.name}`}
-          className="tug-report-panel-dur"
+          className="report-panel-dur"
           data-status={u.status}
           title={`${u.name} · ${u.secs}s${u.median !== undefined ? ` (median ${u.median}s)` : ""}`}
         >
-          <span className="tug-report-panel-dur-name">{u.name}</span>
-          <span className="tug-report-panel-dur-track">
-            <span className="tug-report-panel-dur-bar" style={{ width: `${((u.secs ?? 0) / max) * 100}%` }} />
+          <span className="report-panel-dur-name">{u.name}</span>
+          <span className="report-panel-dur-track">
+            <span className="report-panel-dur-bar" style={{ width: `${((u.secs ?? 0) / max) * 100}%` }} />
             {u.median !== undefined && (
-              <span className="tug-report-panel-dur-tick" style={{ left: `${(u.median / max) * 100}%` }} />
+              <span className="report-panel-dur-tick" style={{ left: `${(u.median / max) * 100}%` }} />
             )}
           </span>
-          <span className="tug-report-panel-dur-val">{u.secs}s</span>
+          <span className="report-panel-dur-val">{u.secs}s</span>
         </div>
       ))}
     </div>
@@ -468,9 +468,9 @@ function DurationChart({ units }: { units: readonly RunUnit[] }) {
 
 function FoldTitle({ label, count }: { label: string; count?: string }) {
   return (
-    <span className="tug-report-panel-fold-title">
+    <span className="report-panel-fold-title">
       <TugLabel size="2xs" volume="eyebrow">{label}</TugLabel>
-      {count !== undefined && <span className="tug-report-panel-fold-count">{count}</span>}
+      {count !== undefined && <span className="report-panel-fold-count">{count}</span>}
     </span>
   );
 }
@@ -496,7 +496,7 @@ function InFlight({ m, text, nowMs }: { m: ReportPanelModel; text: string | unde
   );
   if (slots.current.length > 0) {
     return (
-      <div className="tug-report-panel-lanes" data-slot="tug-report-panel-lanes">
+      <div className="report-panel-lanes" data-slot="report-panel-lanes">
         {slots.current.map((name, i) => (
           <SlotRow key={i} name={name} unit={m.units.find((u) => u.name === name)} />
         ))}
@@ -505,7 +505,7 @@ function InFlight({ m, text, nowMs }: { m: ReportPanelModel; text: string | unde
   }
   if (text !== undefined && text.length > 0) lastText.current = text;
   return (
-    <div className="tug-report-panel-lanes" data-slot="tug-report-panel-now">
+    <div className="report-panel-lanes" data-slot="report-panel-now">
       <SlotRow name={lastText.current || "starting"} unit={undefined} />
     </div>
   );
@@ -528,8 +528,8 @@ function NestedRun({
   const counted = m.unit === "test";
   return (
     <div
-      className="tug-report-panel-child"
-      data-slot="tug-report-panel-child"
+      className="report-panel-child"
+      data-slot="report-panel-child"
       data-folded="false"
       data-verdict={m.verdict}
       {...(under !== null ? { "data-under": under } : {})}
@@ -554,8 +554,8 @@ function FoldedChild({ child, foldKey }: { child: ChildPanel; foldKey: string | 
   const key = foldKey !== undefined ? `${foldKey}-child-${m.runId}` : undefined;
   return (
     <div
-      className="tug-report-panel-child"
-      data-slot="tug-report-panel-child"
+      className="report-panel-child"
+      data-slot="report-panel-child"
       data-folded="true"
       data-verdict={m.verdict}
       {...(under !== null ? { "data-under": under } : {})}
@@ -564,13 +564,13 @@ function FoldedChild({ child, foldKey }: { child: ChildPanel; foldKey: string | 
         type="multiple"
         variant="plain"
         density="compact"
-        className="tug-report-panel-child-fold"
+        className="report-panel-child-fold"
         {...(key !== undefined ? { componentStatePreservationKey: key } : {})}
       >
         <TugAccordionItem value="child" trigger={<ChildLine m={m} under={under} wallSecs={wallSecs} />}>
-          <div className="tug-report-panel-child-body">
+          <div className="report-panel-child-body">
             <ReportTrack m={m} />
-            <Verdict m={m} slot="tug-report-panel-child-verdict" />
+            <Verdict m={m} slot="report-panel-child-verdict" />
             <Reds reds={m.reds} foldKey={key} />
           </div>
         </TugAccordionItem>
@@ -590,13 +590,13 @@ function ChildLine({
   wallSecs: number | null;
 }): React.ReactElement {
   return (
-    <span className="tug-report-panel-masthead tug-report-panel-child-line">
-      {under !== null && <span className="tug-report-panel-child-under">{under}</span>}
-      <span className="tug-report-panel-verdict-word">{verdictWord(m)}</span>
-      {m.label.length > 0 && <span className="tug-report-panel-label">{m.label}</span>}
+    <span className="report-panel-masthead report-panel-child-line">
+      {under !== null && <span className="report-panel-child-under">{under}</span>}
+      <span className="report-panel-verdict-word">{verdictWord(m)}</span>
+      {m.label.length > 0 && <span className="report-panel-label">{m.label}</span>}
       {m.countWords !== null ? (
-        <span className="tug-report-panel-fraction" data-slot="tug-report-panel-fraction">
-          <span className="tug-report-panel-unit">{m.countWords}</span>
+        <span className="report-panel-fraction" data-slot="report-panel-fraction">
+          <span className="report-panel-unit">{m.countWords}</span>
         </span>
       ) : (
         <>
@@ -604,8 +604,8 @@ function ChildLine({
           <Tally m={m} />
         </>
       )}
-      <span className="tug-report-panel-spacer" />
-      {wallSecs !== null && <span className="tug-report-panel-child-wall">{formatSecs(wallSecs)}</span>}
+      <span className="report-panel-spacer" />
+      {wallSecs !== null && <span className="report-panel-child-wall">{formatSecs(wallSecs)}</span>}
     </span>
   );
 }
@@ -626,7 +626,7 @@ function Children({
 }): React.ReactElement | null {
   if (items.length === 0) return null;
   return (
-    <div className="tug-report-panel-children" data-slot="tug-report-panel-children">
+    <div className="report-panel-children" data-slot="report-panel-children">
       {items.map((c) =>
         c.folded ? (
           <FoldedChild key={c.model.runId} child={c} foldKey={foldKey} />
@@ -677,7 +677,7 @@ function Masthead({
 }): React.ReactElement {
   const facts: React.ReactElement[] = [];
   if (state === "running" && text !== undefined && text.length > 0 && text !== "running") {
-    facts.push(<span key="t" className="tug-report-panel-now-text">{text}</span>);
+    facts.push(<span key="t" className="report-panel-now-text">{text}</span>);
   }
   if (m.jobs !== undefined && m.jobs > 1) facts.push(<span key="j">{m.jobs} jobs</span>);
   const projection = state === "running" ? projectionText(m) : null;
@@ -685,7 +685,7 @@ function Masthead({
     facts.push(
       <span
         key="p"
-        className="tug-report-panel-projection"
+        className="report-panel-projection"
         title="from the recorded medians, over the job count; an unknown unit is taken at the typical median"
       >
         {projection}
@@ -694,12 +694,12 @@ function Masthead({
   }
   if (state === "finished" && wallSecs !== undefined) facts.push(<span key="w">wall {formatSecs(wallSecs)}</span>);
   return (
-    <div className="tug-report-panel-masthead">
-      {state === "finished" && <span className="tug-report-panel-verdict-word">{verdictWord(m)}</span>}
-      {m.label.length > 0 && <span className="tug-report-panel-label">{m.label}</span>}
+    <div className="report-panel-masthead">
+      {state === "finished" && <span className="report-panel-verdict-word">{verdictWord(m)}</span>}
+      {m.label.length > 0 && <span className="report-panel-label">{m.label}</span>}
       {m.countWords !== null ? (
-        <span className="tug-report-panel-fraction" data-slot="tug-report-panel-fraction">
-          <span className="tug-report-panel-unit">{m.countWords}</span>
+        <span className="report-panel-fraction" data-slot="report-panel-fraction">
+          <span className="report-panel-unit">{m.countWords}</span>
         </span>
       ) : (
         <>
@@ -707,7 +707,7 @@ function Masthead({
           <Tally m={m} />
         </>
       )}
-      <span className="tug-report-panel-spacer" />
+      <span className="report-panel-spacer" />
       {facts.length > 0 && <TugMetaRun parts={facts} />}
     </div>
   );
@@ -737,7 +737,7 @@ export function ReportPanel({
   // where arriving moves nothing above, and only the most recent stands open.
   // Once over, the reds lead the body.
   return (
-    <div className="tug-report-panel" data-slot="tug-report-panel" data-state={state} data-verdict={m.verdict}>
+    <div className="report-panel" data-slot="report-panel" data-state={state} data-verdict={m.verdict}>
       <Masthead m={m} state={state} wallSecs={wallSecs} text={counted && m.total === undefined ? m.text : undefined} />
       {m.phases.length > 0 && m.unit !== "phase" && <PhaseSteps units={m.phases} nowMs={nowMs} />}
       <ReportTrack m={m} />
@@ -751,7 +751,7 @@ export function ReportPanel({
 
       {!running && reds}
       {!running && m.recovered.length > 0 && (
-        <div className="tug-report-panel-recovered-list" data-slot="tug-report-panel-recovered-list">
+        <div className="report-panel-recovered-list" data-slot="report-panel-recovered-list">
           {m.recovered.map((u) => <RecoveredRow key={`${u.index ?? 0}-${u.name}`} unit={u} />)}
         </div>
       )}
@@ -761,12 +761,12 @@ export function ReportPanel({
           type="multiple"
           variant="plain"
           density="compact"
-          className="tug-report-panel-folds"
+          className="report-panel-folds"
           {...(foldKey !== undefined ? { componentStatePreservationKey: foldKey } : {})}
         >
           {passedFold && (
             <TugAccordionItem value="passed" trigger={<FoldTitle label="Passed" count={String(m.greens.length)} />}>
-              <div className="tug-report-panel-landed-list">
+              <div className="report-panel-landed-list">
                 {[...m.greens].reverse().map((u) => <LandedRow key={`${u.index ?? 0}-${u.name}`} unit={u} />)}
               </div>
             </TugAccordionItem>
@@ -788,7 +788,7 @@ export function ReportPanel({
           type="multiple"
           variant="plain"
           density="compact"
-          className="tug-report-panel-folds"
+          className="report-panel-folds"
           {...(foldKey !== undefined ? { componentStatePreservationKey: foldKey } : {})}
         >
           <TugAccordionItem value="output" trigger={<FoldTitle label="Output" />}>
@@ -807,17 +807,17 @@ export function ReportPanel({
  */
 function Verdict({
   m,
-  slot = "tug-report-panel-verdict",
+  slot = "report-panel-verdict",
 }: {
   m: ReportPanelModel;
-  /** A child's sentence wears its own slot, so the panel's verdict stays the one `tug-report-panel-verdict`. */
+  /** A child's sentence wears its own slot, so the panel's verdict stays the one `report-panel-verdict`. */
   slot?: string;
 }): React.ReactElement {
   return (
-    <div className="tug-report-panel-verdict" data-slot={slot} data-verdict={m.verdict}>
+    <div className="report-panel-verdict" data-slot={slot} data-verdict={m.verdict}>
       {verdictSentence(m)}
       {m.nextAct !== null && (
-        <span className="tug-report-panel-next" data-slot="tug-report-panel-next">
+        <span className="report-panel-next" data-slot="report-panel-next">
           {m.nextAct.startsWith("tugtool ") ? <code>{m.nextAct}</code> : m.nextAct}
         </span>
       )}
@@ -859,8 +859,8 @@ export function ReportStrip({
 }): React.ReactElement {
   return (
     <div
-      className="tug-report-panel tug-report-strip"
-      data-slot="tug-report-strip"
+      className="report-panel report-strip"
+      data-slot="report-strip"
       data-state="finished"
       data-verdict={m.verdict}
     >

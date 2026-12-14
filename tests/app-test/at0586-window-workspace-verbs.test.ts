@@ -65,8 +65,8 @@ import { kindBody } from "./_harness/card-reach";
 import { overlayReady } from "./overlay-fixture";
 
 /** The naming modal, in the overlay page, and its field. */
-const NAME_DIALOG = '[data-slot="tug-workspace-name-dialog"]';
-const NAME_FIELD = '[data-slot="tug-workspace-name-field"]';
+const NAME_DIALOG = '[data-slot="workspace-name-dialog"]';
+const NAME_FIELD = '[data-slot="workspace-name-field"]';
 
 const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
 const TEST_TIMEOUT_MS = 120_000;

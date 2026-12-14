@@ -48,10 +48,10 @@ const USE_ID = `${SID}-tc1`;
 const TASK_ID = "bbr5s08js";
 const DESCRIPTION = "Run the checks across the move";
 const BLOCK = `[data-slot="bash-tool-block"][data-tool-use-id="${USE_ID}"]`;
-const PANEL = `${BLOCK} [data-slot="tug-report-panel"]`;
+const PANEL = `${BLOCK} [data-slot="report-panel"]`;
 const STRIP = `${BLOCK} [data-slot="bash-report-strip"]`;
 const SUMMARY = `${BLOCK} [data-slot="tool-call-header-summary"]`;
-const JOBS_CELL = '[data-slot="tug-status-cell"][data-priority="jobs"]';
+const JOBS_CELL = '[data-slot="status-cell"][data-priority="jobs"]';
 const JOB_ROW = '[data-slot="session-jobs-popover-row"]';
 
 /** The move sentence verbatim off the 2.1.311 wire, past the output so far. */
@@ -141,7 +141,7 @@ describe.skipIf(!SHOULD_RUN)("AT0754: a moved Bash call is a job", () => {
         await card.waitForCondition<boolean>(`!!document.querySelector(${JSON.stringify(PANEL)})`, {
           timeoutMs: 10_000,
         });
-        expect(await count(card, `${PANEL} .tug-report-panel-cell[data-status="pass"]`), "one check landed").toBe(1);
+        expect(await count(card, `${PANEL} .report-panel-cell[data-status="pass"]`), "one check landed").toBe(1);
         expect(await count(card, JOB_ROW), "no job before the move").toBe(0);
 
         // ── The move: task_started first, then the result's sentence ─────
@@ -180,12 +180,12 @@ describe.skipIf(!SHOULD_RUN)("AT0754: a moved Bash call is a job", () => {
         // block's panel takes every report.
         await checksReport(app, 2);
         await card.waitForCondition<boolean>(
-          `document.querySelectorAll(${JSON.stringify(`${PANEL} .tug-report-panel-cell[data-status="pass"]`)}).length === 2`,
+          `document.querySelectorAll(${JSON.stringify(`${PANEL} .report-panel-cell[data-status="pass"]`)}).length === 2`,
           { timeoutMs: 10_000 },
         );
         await checksReport(app, 3);
         await card.waitForCondition<boolean>(
-          `document.querySelectorAll(${JSON.stringify(`${PANEL} .tug-report-panel-cell[data-status="pass"]`)}).length === 3`,
+          `document.querySelectorAll(${JSON.stringify(`${PANEL} .report-panel-cell[data-status="pass"]`)}).length === 3`,
           { timeoutMs: 10_000 },
         );
 
@@ -210,7 +210,7 @@ describe.skipIf(!SHOULD_RUN)("AT0754: a moved Bash call is a job", () => {
         await card.waitForCondition<boolean>(`!!document.querySelector(${JSON.stringify(STRIP)})`, {
           timeoutMs: 10_000,
         });
-        expect(await count(card, `${STRIP} .tug-report-panel-cell[data-status="pass"]`), "the strip carries the whole run").toBe(3);
+        expect(await count(card, `${STRIP} .report-panel-cell[data-status="pass"]`), "the strip carries the whole run").toBe(3);
         expect(await count(card, `${PANEL}[data-state="running"]`), "nothing still runs").toBe(0);
       } finally {
         await app.close();

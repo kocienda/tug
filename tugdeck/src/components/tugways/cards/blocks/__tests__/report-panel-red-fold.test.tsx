@@ -58,23 +58,23 @@ async function mountPanel(run: Run) {
 describe("a red card's failure", () => {
   test("is drawn whole, with no fold, when it fits the preview", async () => {
     const panel = await mountPanel(finishedRun({ title: "clears", message: "Expected 1\nReceived 0" }));
-    const red = panel.host.querySelector('[data-slot="tug-report-panel-red"]');
-    expect(red?.querySelector(".tug-report-panel-red-title")?.textContent).toBe("clears");
-    expect(red?.querySelector(".tug-report-panel-red-message")?.textContent).toBe("Expected 1\nReceived 0");
-    expect(red?.querySelector(".tug-report-panel-red-full")).toBeNull();
+    const red = panel.host.querySelector('[data-slot="report-panel-red"]');
+    expect(red?.querySelector(".report-panel-red-title")?.textContent).toBe("clears");
+    expect(red?.querySelector(".report-panel-red-message")?.textContent).toBe("Expected 1\nReceived 0");
+    expect(red?.querySelector(".report-panel-red-full")).toBeNull();
     await panel.unmount();
   });
 
   test("is capped, and the rest waits in a fold, when it is long", async () => {
     const message = Array.from({ length: 200 }, (_, i) => `TUG-NOTE: line ${i} ${"x".repeat(80)}`).join("\n");
     const panel = await mountPanel(finishedRun({ title: "(stopped at the 20s budget, unfinished)", message }));
-    const red = panel.host.querySelector('[data-slot="tug-report-panel-red"]');
-    const preview = red?.querySelector(".tug-report-panel-red-preview");
+    const red = panel.host.querySelector('[data-slot="report-panel-red"]');
+    const preview = red?.querySelector(".report-panel-red-preview");
     expect(preview).not.toBeNull();
     const shown = preview?.textContent ?? "";
     expect(shown.length).toBeLessThanOrEqual(FAILURE_PREVIEW_CHARS + 2);
     expect(shown.endsWith("…")).toBe(true);
-    const fold = red?.querySelector(".tug-report-panel-red-full");
+    const fold = red?.querySelector(".report-panel-red-full");
     expect(fold).not.toBeNull();
     expect(fold?.textContent).toContain("Full output");
     expect(fold?.textContent).toContain("201 lines");

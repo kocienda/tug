@@ -63,7 +63,7 @@ export const CODE_OUTPUT_FEED = 0x40;
 export const CARD = '[data-card-id="A"]';
 export const ROW = `${CARD} [data-slot="session-telemetry-status-row"]`;
 export const OCCUPANT = `${CARD} [data-slot="session-telemetry-status-occupant"]`;
-export const CELL = `${CARD} [data-slot="tug-status-cell"]`;
+export const CELL = `${CARD} [data-slot="status-cell"]`;
 export const SHEET = '[data-slot="tug-sheet"]';
 /** The occupant's one action — **Cancel** on a compaction, **Unfold** on an
     arrival's notice. One class, because it is one seat in one row. */

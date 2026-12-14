@@ -33,7 +33,7 @@
  *    layout utility.
  */
 
-.tug-atom-chip {
+.atom-chip {
   /* The chip carries its own `vertical-align: <baselineOffset>px` inline
      (set by `TugAtomChip`, the same offset the editor's `<img>` path uses)
      so its internal text baseline lands on the surrounding prose baseline —

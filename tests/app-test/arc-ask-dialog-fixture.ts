@@ -48,13 +48,13 @@ export const NEW_ONE = "a new one";
 export const ASK = `${CARD} [data-slot="arc-receipt-ask"]`;
 export const DIALOG = `${ASK} [data-slot="session-question-dialog"]`;
 /** The card's own composer, never the dialog's free-text field. */
-export const COMPOSER = `${CARD} [data-slot="tug-prompt-entry"] .cm-content`;
+export const COMPOSER = `${CARD} [data-slot="prompt-entry"] .cm-content`;
 /** The dialog's free-text field. */
 export const FREE_TEXT = `${DIALOG} [data-slot="session-question-dialog-freetext"] .cm-content`;
 /** The line toward the join the asking card shows while the question is up. */
 export const ROUTE = `${ASK} [data-slot="arc-receipt-ask-route"]`;
 /** The card's Z2 ARC cell reading. */
-export const ARC_CELL = `${CARD} [data-slot="tug-status-cell"][data-priority="arc"] [data-slot="session-telemetry-arc-value"]`;
+export const ARC_CELL = `${CARD} [data-slot="status-cell"][data-priority="arc"] [data-slot="session-telemetry-arc-value"]`;
 
 /** Wait until `selector`'s text holds `needle`, and return the text. */
 export async function textOnceItHolds(app: App, selector: string, needle: string): Promise<string> {

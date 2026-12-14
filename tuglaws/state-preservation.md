@@ -52,7 +52,7 @@ Captured payloads land in `bag.components`, keyed by the (scoped) `componentStat
 
 ### Card-level — `useCardStatePreservation`
 
-A card's content factory (the React component rendered inside `CardHost`) opts in by registering an `onSave` / `onRestore` callback pair. This is the right tool when the unit of state is a richer payload that the card-content component itself manages — the document of a dev engine, the route + tools-open chrome of a `tug-prompt-entry`, the cursor + decoration state of a code editor.
+A card's content factory (the React component rendered inside `CardHost`) opts in by registering an `onSave` / `onRestore` callback pair. This is the right tool when the unit of state is a richer payload that the card-content component itself manages — the document of a dev engine, the route + tools-open chrome of a `prompt-entry`, the cursor + decoration state of a code editor.
 
 The hook is implemented in [`use-card-state-preservation.tsx`](../tugdeck/src/components/tugways/use-card-state-preservation.tsx). Usage:
 
@@ -499,7 +499,7 @@ Authors add these attributes; the framework owns capture and replay. There is no
 Whether the assembler accepts that snapshot depends on the card's content-ownership:
 
 - **Non-content-owning cards** (`bag.content === undefined` — form-control cards, markdown-view cards, etc.) accept every variant. `captureFocus` is the sole focus authority for these cards.
-- **Content-owning + engine cards** (`bag.content !== undefined` — every session card is one) have **one text-entry surface**: the engine's editor (`tug-prompt-entry` for a session card). A session card carries no `data-tug-focus-key` / `data-tug-state-key` element of its own, so `captureFocus` only ever returns `engine` or `none` for it — and the assembler leaves `bag.focus` absent in both cases. On restore, `applyBagFocus`'s resolver finds no framework-axis snapshot but an engine-managed card, and routes to the engine resolution. The resolver covers the engine case from the registry tag rather than from the bag; there are no transient in-card framework-axis targets to preserve.
+- **Content-owning + engine cards** (`bag.content !== undefined` — every session card is one) have **one text-entry surface**: the engine's editor (`prompt-entry` for a session card). A session card carries no `data-tug-focus-key` / `data-tug-state-key` element of its own, so `captureFocus` only ever returns `engine` or `none` for it — and the assembler leaves `bag.focus` absent in both cases. On restore, `applyBagFocus`'s resolver finds no framework-axis snapshot but an engine-managed card, and routes to the engine resolution. The resolver covers the engine case from the registry tag rather than from the bag; there are no transient in-card framework-axis targets to preserve.
 
 When the save fires for an INACTIVE card (focus has moved to a sibling card or off-document — common during `visibilitychange`, `beforeunload`, or a debounced save while the user edits elsewhere), `captureFocus` would return `{ kind: "none" }`. The assembler forwards the previously-saved focus instead, subject to the same kind restriction for content-owning cards. The rule is "an internal save must not destroy a user-visible axis just because focus is momentarily elsewhere" ([L23]).
 

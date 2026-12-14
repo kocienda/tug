@@ -52,7 +52,7 @@ const CODE_OUTPUT_FEED = 0x40; // FeedId.CODE_OUTPUT
 const SID = "test-session-A";
 
 const CARD = '[data-card-id="A"]';
-const LIGHTBOX = '[data-slot="tug-preview-lightbox"]';
+const LIGHTBOX = '[data-slot="preview-lightbox"]';
 
 /** A 1×1 PNG, small enough to carry inline. */
 const PNG_1X1 = Buffer.from(
@@ -63,7 +63,7 @@ const PNG_1X1 = Buffer.from(
 type Harness = Awaited<ReturnType<typeof launchTugApp>>;
 
 function thumbOf(toolUseId: string): string {
-  return `${CARD} [data-tool-use-id="${toolUseId}"] .tug-file-preview-thumbnail`;
+  return `${CARD} [data-tool-use-id="${toolUseId}"] .file-preview-thumbnail`;
 }
 
 /** Seed one Session card, bind it, and replay a Read of each file. */
@@ -164,49 +164,49 @@ async function readLightbox(app: Harness): Promise<LightboxReading> {
     await app.body("A").evalJS<string>(
       `(function(){
          var box = document.querySelector(${JSON.stringify(LIGHTBOX)});
-         var area = box.querySelector('[data-slot="tug-preview-lightbox__image-area"]');
+         var area = box.querySelector('[data-slot="preview-lightbox__image-area"]');
          return JSON.stringify({
            kind: area === null ? null : area.getAttribute("data-kind"),
-           copy: box.querySelector('[data-slot="tug-preview-lightbox__copy"]') !== null,
-           pager: box.querySelector(".tug-preview-lightbox__dot") !== null,
-           active: Array.from(box.querySelectorAll(".tug-preview-lightbox__dot"))
+           copy: box.querySelector('[data-slot="preview-lightbox__copy"]') !== null,
+           pager: box.querySelector(".preview-lightbox__dot") !== null,
+           active: Array.from(box.querySelectorAll(".preview-lightbox__dot"))
              .findIndex(function (d) { return d.hasAttribute("data-active"); }),
-           visibleDots: Array.from(box.querySelectorAll(".tug-preview-lightbox__dot"))
+           visibleDots: Array.from(box.querySelectorAll(".preview-lightbox__dot"))
              .filter(function (d) { return getComputedStyle(d).display !== "none"; }).length,
            before: (function () {
-             var c = box.querySelector('[data-slot="tug-preview-lightbox__count-before"]');
+             var c = box.querySelector('[data-slot="preview-lightbox__count-before"]');
              return c === null ? null : (c.textContent || "").trim();
            })(),
            after: (function () {
-             var c = box.querySelector('[data-slot="tug-preview-lightbox__count-after"]');
+             var c = box.querySelector('[data-slot="preview-lightbox__count-after"]');
              return c === null ? null : (c.textContent || "").trim();
            })(),
            pagerOnTop: (function () {
-             var p = box.querySelector('[data-slot="tug-preview-lightbox__pager"]');
-             var a = box.querySelector('[data-slot="tug-preview-lightbox__image-area"]');
+             var p = box.querySelector('[data-slot="preview-lightbox__pager"]');
+             var a = box.querySelector('[data-slot="preview-lightbox__image-area"]');
              if (p === null || a === null) return false;
-             return p.closest('[data-slot="tug-preview-lightbox__bar"]') !== null &&
+             return p.closest('[data-slot="preview-lightbox__bar"]') !== null &&
                p.getBoundingClientRect().bottom <= a.getBoundingClientRect().top;
            })(),
            footerClear: (function () {
-             var rs = Array.from(box.querySelectorAll(".tug-preview-lightbox__footer button"))
+             var rs = Array.from(box.querySelectorAll(".preview-lightbox__footer button"))
                .map(function (b) { return b.getBoundingClientRect(); });
              for (var i = 1; i < rs.length; i += 1) {
                if (rs[i].left < rs[i - 1].right - 0.5) return false;
              }
              return true;
            })(),
-           buttonsWhole: Array.from(box.querySelectorAll(".tug-preview-lightbox__footer-end button"))
+           buttonsWhole: Array.from(box.querySelectorAll(".preview-lightbox__footer-end button"))
              .every(function (b) {
                var r = b.getBoundingClientRect();
                return r.width + 0.5 >= r.height;
              }),
-           pdf: box.querySelector('[data-slot="tug-preview-lightbox__pdf"]') !== null,
-           buttons: Array.from(box.querySelectorAll(".tug-preview-lightbox__footer button"))
+           pdf: box.querySelector('[data-slot="preview-lightbox__pdf"]') !== null,
+           buttons: Array.from(box.querySelectorAll(".preview-lightbox__footer button"))
              .map(function (b) {
                var slot = b.getAttribute("data-slot") || "";
-               var name = slot.indexOf("tug-preview-lightbox__") === 0
-                 ? slot.slice("tug-preview-lightbox__".length)
+               var name = slot.indexOf("preview-lightbox__") === 0
+                 ? slot.slice("preview-lightbox__".length)
                  : (b.textContent || "").trim();
                return b.disabled ? name + " (disabled)" : name;
              })
@@ -248,7 +248,7 @@ describe.skipIf(!SHOULD_RUN)("AT0947: a Read's preview is the lightbox", () => {
         );
         await app.body("A").waitForCondition<boolean>(
           `(function () {
-            var img = document.querySelector('[data-slot="tug-preview-lightbox__image"]');
+            var img = document.querySelector('[data-slot="preview-lightbox__image"]');
             return img !== null && img.complete && img.naturalWidth > 0;
           })()`,
           { timeoutMs: 15_000 },
@@ -271,7 +271,7 @@ describe.skipIf(!SHOULD_RUN)("AT0947: a Read's preview is the lightbox", () => {
         // claims a PNG; the generic words would mean it never answered.
         await app.body("A").waitForCondition<boolean>(
           `(function () {
-            var b = document.querySelector('[data-slot="tug-preview-lightbox__open-in-app"]');
+            var b = document.querySelector('[data-slot="preview-lightbox__open-in-app"]');
             var label = b === null ? "" : (b.getAttribute("aria-label") || "");
             return label.indexOf("Open in ") === 0 && label !== "Open in Default App";
           })()`,
@@ -280,14 +280,14 @@ describe.skipIf(!SHOULD_RUN)("AT0947: a Read's preview is the lightbox", () => {
         note(
           "at0947 open-in-app label",
           await app.body("A").evalJS<string>(
-            `document.querySelector('[data-slot="tug-preview-lightbox__open-in-app"]').getAttribute("aria-label")`,
+            `document.querySelector('[data-slot="preview-lightbox__open-in-app"]').getAttribute("aria-label")`,
           ),
         );
 
         // The arrows walk the transcript: the next asset is the PDF Read.
         await app.nativeKey("ArrowRight");
         await app.body("A").waitForCondition<boolean>(
-          `document.querySelector(${JSON.stringify(`${LIGHTBOX} [data-slot="tug-preview-lightbox__pdf"]`)}) !== null`,
+          `document.querySelector(${JSON.stringify(`${LIGHTBOX} [data-slot="preview-lightbox__pdf"]`)}) !== null`,
           { timeoutMs: 15_000 },
         );
         const walked = await readLightbox(app);
@@ -301,7 +301,7 @@ describe.skipIf(!SHOULD_RUN)("AT0947: a Read's preview is the lightbox", () => {
         await app.nativeKey("ArrowRight");
         await app.body("A").waitForCondition<boolean>(
           `(function () {
-            var c = document.querySelector('[data-slot="tug-preview-lightbox__count-before"]');
+            var c = document.querySelector('[data-slot="preview-lightbox__count-before"]');
             return c !== null && (c.textContent || "").trim() === "1";
           })()`,
           { timeoutMs: 10_000 },
@@ -322,7 +322,7 @@ describe.skipIf(!SHOULD_RUN)("AT0947: a Read's preview is the lightbox", () => {
         // The PDF.
         await clickThumb(app, "tc-pdf");
         await app.body("A").waitForCondition<boolean>(
-          `document.querySelector(${JSON.stringify(`${LIGHTBOX} [data-slot="tug-preview-lightbox__pdf"]`)}) !== null`,
+          `document.querySelector(${JSON.stringify(`${LIGHTBOX} [data-slot="preview-lightbox__pdf"]`)}) !== null`,
           { timeoutMs: 15_000 },
         );
         const pdf = await readLightbox(app);

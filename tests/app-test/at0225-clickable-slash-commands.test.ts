@@ -336,12 +336,12 @@ describe.skipIf(!SHOULD_RUN)("AT0225: clickable slash commands", () => {
         // The envelope rebuilds as a command chip whose host span carries
         // the command tag — no inline `<code>` involved.
         await app.body("A").waitForCondition<boolean>(
-          `document.querySelector('[data-card-id="A"] [data-slot="tug-atom-markdown-body"] span.tug-atom-chip-host.tugx-annotation') !== null`,
+          `document.querySelector('[data-card-id="A"] [data-slot="atom-markdown-body"] span.tug-atom-chip-host.tugx-annotation') !== null`,
           { timeoutMs: 8000 },
         );
         const tagged = JSON.parse(
           await app.body("A").evalJS<string>(`JSON.stringify((function(){
-            var el = document.querySelector('[data-card-id="A"] [data-slot="tug-atom-markdown-body"] span.tug-atom-chip-host.tugx-annotation');
+            var el = document.querySelector('[data-card-id="A"] [data-slot="atom-markdown-body"] span.tug-atom-chip-host.tugx-annotation');
             return {
               cmd: el.getAttribute('data-slash-command'),
               args: el.getAttribute('data-slash-args'),

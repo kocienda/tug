@@ -101,7 +101,7 @@ const CARD = '[data-card-id="A"]';
 const EDITOR = `${CARD} [data-slot="tug-text-editor"] .cm-content`;
 const SHEET = `${CARD} .session-view-pane[data-view="changes"] [data-slot="tug-sheet"]`;
 const LANE = `${SHEET} [data-slot="session-changes-arc-lane"]`;
-const JOIN_BUTTON = `${CARD} .tug-prompt-entry-commit-button[aria-label="Join"]`;
+const JOIN_BUTTON = `${CARD} .prompt-entry-commit-button[aria-label="Join"]`;
 const TRANSCRIPT = `${CARD} .session-view-pane[data-view="transcript"] [data-slot="tug-list-view"]`;
 /** The live-edge narration row — where a landing accounts for itself. */
 const PROGRESS_ROW = `${CARD} [data-slot="session-landing-progress-row"]`;

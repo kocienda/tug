@@ -64,7 +64,7 @@ const REL_PATH = "docs/notes.md";
 const MENTION = "`@" + REL_PATH + "`";
 
 const CHIP_TEXT =
-  '[data-card-id="A"] [data-slot="tug-atom-markdown-body"] .tug-atom-chip-host svg text';
+  '[data-card-id="A"] [data-slot="atom-markdown-body"] .tug-atom-chip-host svg text';
 const WRAPPED_PROSE =
   `[data-card-id="A"] [data-tugx-wrapped][data-tug-annotation="file-path"]`;
 

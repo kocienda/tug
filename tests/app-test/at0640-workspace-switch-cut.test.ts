@@ -43,7 +43,7 @@
  * statement of "the arriving workspace did not move", and it is read here as
  * what a `MutationObserver` sees: installed before the dispatch and read after
  * the epoch closes, it records every attribute mutation on a
- * `.tug-pane[data-pane-id]` under any `.tug-space-layer`, and the GEOMETRY
+ * `.tug-pane[data-pane-id]` under any `.space-layer`, and the GEOMETRY
  * count — a `style` write that changes any box property an imposed frame is
  * actually pinned by (`left`, `right`, `top`, `bottom`, `width`, `height`,
  * `transform`) — is zero. Both ends of every pin, because both ends are live:
@@ -244,7 +244,7 @@ const SAMPLER_START = `(function () {
   function noteMutation(rec) {
     var t = rec.target;
     if (!(t instanceof Element)) return;
-    if (!t.matches(".tug-space-layer .tug-pane[data-pane-id]")) return;
+    if (!t.matches(".space-layer .tug-pane[data-pane-id]")) return;
     var name = rec.attributeName;
     if (name === "style" && boxMoved(rec.oldValue, t.getAttribute("style"))) {
       s.frameGeometryMutations += 1;

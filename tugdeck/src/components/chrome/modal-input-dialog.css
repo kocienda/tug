@@ -10,11 +10,11 @@
  * @tug-pairings
  * | Element                              | Surface                              | Role          | Context                                             |
  * |--------------------------------------|--------------------------------------|---------------|-----------------------------------------------------|
- * | --tugx-modal-input-fg                | --tugx-modal-input-bg                | content       | .tug-modal-input-dialog-field / -row (color)        |
- * | --tugx-modal-input-border            | --tugx-modal-input-bg                | informational | .tug-modal-input-dialog (border-color)              |
- * | --tugx-modal-input-border            | --tugx-modal-input-header-bg         | informational | .tug-modal-input-dialog-header (border-bottom)      |
- * | --tugx-modal-input-row-sel-fg        | --tugx-modal-input-row-sel-bg        | control       | .tug-modal-input-dialog-row[data-selected] (bg+fg)  |
- * | --tugx-modal-input-placeholder       | --tugx-modal-input-bg                | content       | .tug-modal-input-dialog-field .tug-input::placeholder |
+ * | --tugx-modal-input-fg                | --tugx-modal-input-bg                | content       | .modal-input-dialog-field / -row (color)        |
+ * | --tugx-modal-input-border            | --tugx-modal-input-bg                | informational | .modal-input-dialog (border-color)              |
+ * | --tugx-modal-input-border            | --tugx-modal-input-header-bg         | informational | .modal-input-dialog-header (border-bottom)      |
+ * | --tugx-modal-input-row-sel-fg        | --tugx-modal-input-row-sel-bg        | control       | .modal-input-dialog-row[data-selected] (bg+fg)  |
+ * | --tugx-modal-input-placeholder       | --tugx-modal-input-bg                | content       | .modal-input-dialog-field .tug-input::placeholder |
  */
 
 /* ---- Component-tier aliases — resolve to base tier in one hop [L17] ----
@@ -39,7 +39,7 @@ body {
 }
 
 /* ---- Blocking overlay — the modality itself ---- */
-.tug-modal-input-dialog-overlay {
+.modal-input-dialog-overlay {
   /* @tug-renders-on: --tugx-modal-input-overlay-bg */
   background-color: var(--tugx-modal-input-overlay-bg);
   position: fixed;
@@ -57,7 +57,7 @@ body {
  * Under a transform its fixed coordinates would resolve against the panel
  * instead of the viewport, and `overflow: hidden` below would then clip it.
  */
-.tug-modal-input-dialog {
+.modal-input-dialog {
   position: fixed;
   /* Xcode drops the field ~28% down the window rather than dead-center. */
   top: calc(0.22 * var(--tug-viewport-height, 100vh));
@@ -81,14 +81,14 @@ body {
 /* The exit fade is in flight — the surface has answered, so nothing inside it
    takes another press. The attribute is set by the close path (TugAnimator
    runs the fade itself; this only retires the pointer). */
-.tug-modal-input-dialog[data-closing] {
+.modal-input-dialog[data-closing] {
   pointer-events: none;
 }
 
 /* The accessible name Radix requires on every dialog content. The placeholder
    already says what the surface is for on screen, so the title carries the same
    words for assistive technology and takes no space. */
-.tug-modal-input-dialog-title {
+.modal-input-dialog-title {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -113,7 +113,7 @@ body {
  * sits on. Its vertical padding is a notch over the horizontal rhythm for the
  * same reason — the controls in it want a little air off the two seams.
  */
-.tug-modal-input-dialog-header {
+.modal-input-dialog-header {
   display: flex;
   align-items: center;
   gap: var(--tug-space-md);
@@ -125,7 +125,7 @@ body {
 
 /* The header's control takes the full width of the row — it is a peer of the
    query field below it, not an accessory beside it. */
-.tug-modal-input-dialog-header > * {
+.modal-input-dialog-header > * {
   flex: 1;
   min-width: 0;
 }
@@ -134,7 +134,7 @@ body {
  *
  * The row owns the query's type and colour; the field is a ghost `TugInput`,
  * a bare line that takes both from here. */
-.tug-modal-input-dialog-field {
+.modal-input-dialog-field {
   display: flex;
   align-items: center;
   gap: var(--tug-space-md);
@@ -148,7 +148,7 @@ body {
   line-height: 1.2;
 }
 
-.tug-modal-input-dialog-field-icon {
+.modal-input-dialog-field-icon {
   flex-shrink: 0;
   width: var(--tug-icon-size-lg);
   height: var(--tug-icon-size-lg);
@@ -159,7 +159,7 @@ body {
 /* The field takes the rest of the row beside the icon. It is a TugInput —
    it carries the substrate clipboard responders, without which ⌘V in the
    dialog routes to whatever surface sits behind it. */
-.tug-modal-input-dialog-field > .tug-input {
+.modal-input-dialog-field > .tug-input {
   flex: 1;
   width: auto;
   min-width: 0;
@@ -167,12 +167,12 @@ body {
 
 /* The field's placeholder ink is the dialog's, which paints the field's
    ground itself: set through the input's knob, on the field's row. */
-.tug-modal-input-dialog-field {
+.modal-input-dialog-field {
   --tugx-input-placeholder-color: var(--tugx-modal-input-placeholder);
 }
 
 /* ---- Result list ---- */
-.tug-modal-input-dialog-list {
+.modal-input-dialog-list {
   list-style: none;
   margin: 0;
   padding: var(--tug-space-xs) 0;
@@ -180,7 +180,7 @@ body {
   border-top: 1px solid var(--tugx-modal-input-border);
 }
 
-.tug-modal-input-dialog-row {
+.modal-input-dialog-row {
   padding: var(--tug-space-sm) var(--tug-space-xl);
   /* @tug-renders-on: --tugx-modal-input-bg */
   color: var(--tugx-modal-input-fg);
@@ -192,7 +192,7 @@ body {
   cursor: default;
 }
 
-.tug-modal-input-dialog-row[data-selected="true"] {
+.modal-input-dialog-row[data-selected="true"] {
   /* @tug-renders-on: --tugx-modal-input-row-sel-bg */
   background-color: var(--tugx-modal-input-row-sel-bg);
   color: var(--tugx-modal-input-row-sel-fg);
@@ -207,8 +207,8 @@ body {
    text returns to the panel's own colour because the on-colour was chosen
    against the solid fill. `data-query-caret` is written by the panel's
    focusin/focusout sync. */
-.tug-modal-input-dialog:not([data-query-caret])
-  .tug-modal-input-dialog-row[data-selected="true"] {
+.modal-input-dialog:not([data-query-caret])
+  .modal-input-dialog-row[data-selected="true"] {
   /* @tug-renders-on: --tugx-modal-input-bg */
   background-color: color-mix(
     in srgb,
@@ -222,7 +222,7 @@ body {
 
 /* Stands where the list would: same seam and rhythm as a row, but prose rather
    than a path, and unselectable — there is nothing to open. */
-.tug-modal-input-dialog-empty {
+.modal-input-dialog-empty {
   padding: var(--tug-space-md) var(--tug-space-xl);
   border-top: 1px solid var(--tugx-modal-input-border);
   /* @tug-renders-on: --tugx-modal-input-bg */
@@ -233,6 +233,6 @@ body {
 
 /* Matched characters — weight only, no color change (mirrors the composer's
    .tug-completion-match). */
-.tug-modal-input-dialog-match {
+.modal-input-dialog-match {
   font-weight: 700;
 }

@@ -121,7 +121,7 @@ export async function expectStoodDown(app: App, h: WalkHost, when: string): Prom
     `(function(){
   var root = document.querySelector(${JSON.stringify(`${h.card} [data-slot="session-card"]`)});
   var pane = document.querySelector(${JSON.stringify(`${h.card} .session-card-entry-pane`)});
-  var entry = document.querySelector(${JSON.stringify(`${h.card} [data-slot="tug-prompt-entry"]`)});
+  var entry = document.querySelector(${JSON.stringify(`${h.card} [data-slot="prompt-entry"]`)});
   var kv = document.querySelector(${JSON.stringify(`${h.card} [data-key-view]`)});
   var active = document.activeElement;
   return {

@@ -1060,7 +1060,7 @@ describe.skipIf(!SHOULD_RUN)("at0365 — the Overview card", () => {
         await kindBody(app, "overview").waitForCondition<boolean>(
           `(function () {
             var img = document.querySelector(${JSON.stringify(
-              `${COMPOSE_STRIP} .tug-attachment-preview__thumb-img`,
+              `${COMPOSE_STRIP} .attachment-preview__thumb-img`,
             )});
             return img !== null && img.complete && img.naturalWidth > 0;
           })()`,
@@ -1075,13 +1075,13 @@ describe.skipIf(!SHOULD_RUN)("at0365 — the Overview card", () => {
           `(function () {
             var strip = document.querySelector(${JSON.stringify(COMPOSE_STRIP)});
             if (strip === null) return null;
-            var caption = strip.querySelector(".tug-attachment-preview__caption");
-            var img = strip.querySelector(".tug-attachment-preview__thumb-img");
+            var caption = strip.querySelector(".attachment-preview__caption");
+            var img = strip.querySelector(".attachment-preview__thumb-img");
             return {
-              tiles: strip.querySelectorAll(".tug-attachment-preview__cell").length,
+              tiles: strip.querySelectorAll(".attachment-preview__cell").length,
               caption: caption === null ? "" : (caption.textContent || "").trim(),
               deletable:
-                strip.querySelector(".tug-attachment-preview__delete") !== null,
+                strip.querySelector(".attachment-preview__delete") !== null,
               naturalWidth: img === null ? 0 : img.naturalWidth,
             };
           })()`,
@@ -1109,7 +1109,7 @@ describe.skipIf(!SHOULD_RUN)("at0365 — the Overview card", () => {
             // compact — the base declaration on any strip root, before the
             // density block overrides it.
             var probe = document.createElement("div");
-            probe.setAttribute("data-slot", "tug-attachment-preview");
+            probe.setAttribute("data-slot", "attachment-preview");
             document.body.appendChild(probe);
             var comfortable = px(probe, "--tugx-attachment-tile-height-rest");
             probe.remove();
@@ -1156,7 +1156,7 @@ describe.skipIf(!SHOULD_RUN)("at0365 — the Overview card", () => {
         await kindBody(app, "overview").waitForCondition<boolean>(
           `(function () {
             var img = document.querySelector(${JSON.stringify(
-              '[data-testid="overview-post-attachments"] .tug-attachment-preview__thumb-img',
+              '[data-testid="overview-post-attachments"] .attachment-preview__thumb-img',
             )});
             return img !== null && img.complete && img.naturalWidth > 0;
           })()`,
@@ -1174,12 +1174,12 @@ describe.skipIf(!SHOULD_RUN)("at0365 — the Overview card", () => {
             )});
             if (strip === null) return null;
             var cell = strip.closest(".overview-cell");
-            var img = strip.querySelector(".tug-attachment-preview__thumb-img");
+            var img = strip.querySelector(".attachment-preview__thumb-img");
             return {
               author: cell === null ? null : cell.getAttribute("data-author"),
-              tiles: strip.querySelectorAll(".tug-attachment-preview__cell").length,
+              tiles: strip.querySelectorAll(".attachment-preview__cell").length,
               deletable:
-                strip.querySelector(".tug-attachment-preview__delete") !== null,
+                strip.querySelector(".attachment-preview__delete") !== null,
               naturalWidth: img === null ? 0 : img.naturalWidth,
             };
           })()`,
@@ -1197,12 +1197,12 @@ describe.skipIf(!SHOULD_RUN)("at0365 — the Overview card", () => {
         // Session transcript — the strip owns that gesture, so what this
         // proves is that the Overview's rail can host the sheet it opens.
         await kindBody(app, "overview").nativeClickAtElement(
-          '[data-testid="overview-post-attachments"] .tug-attachment-preview__tile',
+          '[data-testid="overview-post-attachments"] .attachment-preview__tile',
         );
         await kindBody(app, "overview").waitForCondition<boolean>(
           `(function () {
             var img = document.querySelector(
-              '[data-slot="tug-preview-lightbox__image"]',
+              '[data-slot="preview-lightbox__image"]',
             );
             return img !== null && img.complete && img.naturalWidth > 0;
           })()`,
@@ -1213,7 +1213,7 @@ describe.skipIf(!SHOULD_RUN)("at0365 — the Overview card", () => {
           await kindBody(app, "overview").evalJS<string>(
             `(function () {
               var img = document.querySelector(
-                '[data-slot="tug-preview-lightbox__image"]',
+                '[data-slot="preview-lightbox__image"]',
               );
               return JSON.stringify({
                 width: img === null ? 0 : img.naturalWidth,
@@ -1237,7 +1237,7 @@ describe.skipIf(!SHOULD_RUN)("at0365 — the Overview card", () => {
         } | null>(
           `(function () {
             var body = document.querySelector(
-              '[data-slot="tug-preview-lightbox"]',
+              '[data-slot="preview-lightbox"]',
             );
             if (body === null) return null;
             var panel = body.closest(".tug-sheet-content");
@@ -1292,7 +1292,7 @@ describe.skipIf(!SHOULD_RUN)("at0365 — the Overview card", () => {
         const chromeSizes = await kindBody(app, "overview").evalJS<string[]>(
           `Array.from(
             document.querySelectorAll(
-              '[data-slot="tug-preview-lightbox"] button',
+              '[data-slot="preview-lightbox"] button',
             ),
           )
             .map(function (b) {
@@ -1314,7 +1314,7 @@ describe.skipIf(!SHOULD_RUN)("at0365 — the Overview card", () => {
         }
         await app.nativeKey("Escape");
         await kindBody(app, "overview").waitForCondition<boolean>(
-          `document.querySelector('[data-slot="tug-preview-lightbox"]') === null`,
+          `document.querySelector('[data-slot="preview-lightbox"]') === null`,
           { timeoutMs: 10_000 },
         );
 

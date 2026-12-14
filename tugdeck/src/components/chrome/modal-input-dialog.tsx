@@ -87,7 +87,7 @@ import type { CompletionItem, CompletionProvider } from "@/lib/tug-text-types";
  * (at an order above {@link MODAL_INPUT_DIALOG_FIELD_ORDER}) to join this
  * dialog's Tab walk.
  */
-export const MODAL_INPUT_DIALOG_FOCUS_GROUP = "tug-modal-input-dialog";
+export const MODAL_INPUT_DIALOG_FOCUS_GROUP = "modal-input-dialog";
 
 /** The query field's order in {@link MODAL_INPUT_DIALOG_FOCUS_GROUP}. */
 export const MODAL_INPUT_DIALOG_FIELD_ORDER = 0;
@@ -184,7 +184,7 @@ export function renderLabel(
     if (s > cursor) parts.push(label.slice(cursor, s));
     if (end > s) {
       parts.push(
-        <strong key={i} className="tug-modal-input-dialog-match">
+        <strong key={i} className="modal-input-dialog-match">
           {label.slice(s, end)}
         </strong>,
       );
@@ -203,8 +203,8 @@ function renderEmpty(
   if (text === null) return null;
   return (
     <div
-      className="tug-modal-input-dialog-empty"
-      data-slot="tug-modal-input-dialog-empty"
+      className="modal-input-dialog-empty"
+      data-slot="modal-input-dialog-empty"
     >
       {text}
     </div>
@@ -355,7 +355,7 @@ export function ModalInputDialog({
     if (panel === null) return;
     const sync = (): void => {
       const field = panel.querySelector<HTMLInputElement>(
-        "input.tug-modal-input-dialog-input",
+        "input.modal-input-dialog-input",
       );
       if (field !== null && document.activeElement === field) {
         panel.setAttribute("data-query-caret", "");
@@ -434,24 +434,24 @@ export function ModalInputDialog({
       outsidePressDismisses={dismissOnOutsideClick}
       // The engine seeds the field as the key view.
       initialFocus={null}
-      overlayClassName="tug-modal-input-dialog-overlay"
-      overlaySlot="tug-modal-input-dialog-overlay"
+      overlayClassName="modal-input-dialog-overlay"
+      overlaySlot="modal-input-dialog-overlay"
       overlayRef={overlayRef}
-      className="tug-modal-input-dialog"
-      data-slot="tug-modal-input-dialog"
+      className="modal-input-dialog"
+      data-slot="modal-input-dialog"
       contentRef={setPanelRef}
     >
       {/* `Dialog.Content` logs a `DialogTitleWarning` for any content
           without a `Title`, and an `aria-label` does not silence it —
           this visually-hidden title is the accessible name. */}
-      <TugModalPanelTitle className="tug-modal-input-dialog-title">
+      <TugModalPanelTitle className="modal-input-dialog-title">
         {placeholder}
       </TugModalPanelTitle>
       <ModalInputDialogPanelContext.Provider value={panel}>
         {header !== undefined ? (
           <div
-            className="tug-modal-input-dialog-header"
-            data-slot="tug-modal-input-dialog-header"
+            className="modal-input-dialog-header"
+            data-slot="modal-input-dialog-header"
           >
             {header}
           </div>
@@ -465,16 +465,16 @@ export function ModalInputDialog({
         `onKeyDown` above runs on the first keystroke.
       */}
       <div
-        className="tug-modal-input-dialog-field"
-        data-slot="tug-modal-input-dialog-field"
+        className="modal-input-dialog-field"
+        data-slot="modal-input-dialog-field"
         {...{ [ATTACHED_LIST_ATTRIBUTE]: "" }}
       >
         <Search
-          className="tug-modal-input-dialog-field-icon"
+          className="modal-input-dialog-field-icon"
           aria-hidden
         />
         <TugInput
-          className="tug-modal-input-dialog-input"
+          className="modal-input-dialog-input"
           emphasis="ghost"
           type="text"
           spellCheck={false}
@@ -489,8 +489,8 @@ export function ModalInputDialog({
       </div>
       {items.length > 0 ? (
         <ul
-          className="tug-modal-input-dialog-list"
-          data-slot="tug-modal-input-dialog-list"
+          className="modal-input-dialog-list"
+          data-slot="modal-input-dialog-list"
           role="listbox"
         >
           {items.map((item, i) => (
@@ -498,8 +498,8 @@ export function ModalInputDialog({
               key={item.label + i}
               data-index={i}
               data-selected={i === selected ? "true" : undefined}
-              className="tug-modal-input-dialog-row"
-              data-slot="tug-modal-input-dialog-row"
+              className="modal-input-dialog-row"
+              data-slot="modal-input-dialog-row"
               role="option"
               aria-selected={i === selected}
               onMouseMove={() => setSelected(i)}

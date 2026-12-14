@@ -43,7 +43,7 @@ const CARD_SIZE = { width: 900, height: 420 };
 const CARD = '[data-card-id="A"]';
 const READING_SHADE = `${CARD} [data-slot="session-reading-shade"]`;
 const SHADE_BODY = `${READING_SHADE} [data-slot="session-reading-shade-body"]`;
-const TIME_CELL = `${CARD} [data-slot="tug-status-cell"][data-priority="time"]`;
+const TIME_CELL = `${CARD} [data-slot="status-cell"][data-priority="time"]`;
 const FOLD = `${SHADE_BODY} [data-slot="session-time-fold"]`;
 
 /** Commit one turn: a prompt, a text reply and its `turn_complete`. */

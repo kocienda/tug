@@ -180,7 +180,7 @@ export const mastheadDot = (): string =>
 
 /** The body's prompt entry's phase. */
 export const promptPhase = `(function () {
-  var entry = document.querySelector('[data-slot="tug-prompt-entry"]');
+  var entry = document.querySelector('[data-slot="prompt-entry"]');
   return entry === null ? null : entry.getAttribute("data-phase");
 })()`;
 

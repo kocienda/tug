@@ -83,7 +83,7 @@ export async function spawnWithTranscript(app: App, stubDir: string, card: strin
 export async function cardAtRest(app: App, card: string): Promise<BodyApp> {
   const body = app.body(card);
   await body.waitForCondition<boolean>(
-    `document.querySelector('[data-slot="tug-prompt-entry"]')?.getAttribute("data-phase") === "idle"`,
+    `document.querySelector('[data-slot="prompt-entry"]')?.getAttribute("data-phase") === "idle"`,
     { timeoutMs: 15_000 },
   );
   await body.waitForCondition<boolean>(`document.querySelector('[data-content-painted]') !== null`, { timeoutMs: 5_000 });

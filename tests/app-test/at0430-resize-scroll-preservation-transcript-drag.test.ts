@@ -127,7 +127,7 @@ describe.skipIf(!SHOULD_RUN)(
           const view = (await app.bodies()).find((b) => b.cardId === "A")!.frame;
           const grip = await page.evalJS<{ x: number; y: number }>(
             `(function () {
-              var h = document.querySelector(".tug-pane-resize-w");
+              var h = document.querySelector(".pane-resize-w");
               if (h === null) throw new Error("west resize handle not found");
               var r = h.getBoundingClientRect();
               return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };

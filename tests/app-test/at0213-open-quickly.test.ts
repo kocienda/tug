@@ -36,10 +36,10 @@ import { overlayReady } from "./overlay-fixture";
 const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
 const TEST_TIMEOUT_MS = 120_000;
 
-const PANEL = '[data-slot="tug-modal-input-dialog"]';
-const INPUT = ".tug-modal-input-dialog .tug-modal-input-dialog-input";
-const OVERLAY = '[data-slot="tug-modal-input-dialog-overlay"]';
-const OVERLAY_ROOT = '[data-slot="tug-canvas-overlay-root"]';
+const PANEL = '[data-slot="modal-input-dialog"]';
+const INPUT = ".modal-input-dialog .modal-input-dialog-input";
+const OVERLAY = '[data-slot="modal-input-dialog-overlay"]';
+const OVERLAY_ROOT = '[data-slot="canvas-overlay-root"]';
 
 const settle = (ms = 300) => new Promise((r) => setTimeout(r, ms));
 
@@ -225,7 +225,7 @@ describe.skipIf(!SHOULD_RUN)("at0213: Open Quickly dialog", () => {
         note(`after ⌥⇥: ${JSON.stringify(engaged)}`);
         expect(engaged.dialog, "⌥⇥ leaves the dialog open").toBe(true);
         expect(engaged.ringed, "⌥⇥ parks the ring on the query field").toBe(
-          "tug-modal-input-dialog:0",
+          "modal-input-dialog:0",
         );
 
         // First Escape: the mode goes, the caret comes back, the dialog stays.

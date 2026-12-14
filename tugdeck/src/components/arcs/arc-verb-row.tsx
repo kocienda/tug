@@ -221,7 +221,7 @@ function VerbButton({
         data-lead={lead ? "true" : undefined}
         data-refused={refused ? "true" : undefined}
         data-pending={pending ? "true" : undefined}
-        className="tug-arc-verb"
+        className="arc-verb"
         size={size}
         subtype="icon-text"
         showLabel={showLabel}
@@ -238,7 +238,7 @@ function VerbButton({
           onPress(ref.current);
         }}
       >
-        <span className="tug-arc-verb-word">{verb.word}</span>
+        <span className="arc-verb-word">{verb.word}</span>
       </TugPushButton>
     </TugTooltip>
   );
@@ -308,7 +308,7 @@ export function ArcVerbRow({
     );
   return (
     <VerbSize value={size}>
-    <div className="tug-arc-verb-row" data-slot="arc-verb-row" data-labels={labels} data-size={size} data-lead-at={leadAt}>
+    <div className="arc-verb-row" data-slot="arc-verb-row" data-labels={labels} data-size={size} data-lead-at={leadAt}>
       {leadAt === "start" ? lead : null}
       {view === null ? null : (
         <VerbButton
@@ -320,7 +320,7 @@ export function ArcVerbRow({
         />
       )}
       {housekeeping.length === 0 ? null : (
-        <span className="tug-arc-verb-row-housekeeping" data-slot="arc-verb-row-housekeeping">
+        <span className="arc-verb-row-housekeeping" data-slot="arc-verb-row-housekeeping">
           {housekeeping.map((verb) => (
             <VerbButton
               key={verb.kind}

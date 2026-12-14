@@ -39,7 +39,7 @@ const FOCUS_MS = 300;
 const TAIL_MS = 1_000;
 /** The window: the session's flow pane, the right rail, and little canvas between. */
 const CONTENT_SIZE = { width: 1160, height: 900 };
-const SESSION_ENTRY = '[data-slot="tug-prompt-entry"]';
+const SESSION_ENTRY = '[data-slot="prompt-entry"]';
 const SESSION_FIELD = `${SESSION_ENTRY} [data-slot="tug-text-editor"] .cm-content`;
 const OVERVIEW_FIELD = '[data-testid="overview-composer-field"]';
 const OVERVIEW_CONTENT = `${OVERVIEW_FIELD} .cm-content`;

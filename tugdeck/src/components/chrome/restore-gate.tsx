@@ -124,7 +124,7 @@ export function RestoreGate(): ReactElement {
               size={8}
               tone="action"
               state="running"
-              className="tug-restore-gate-bar"
+              className="restore-gate-bar"
               aria-label={title}
               value={finished ? 1 : undefined}
               max={1}
@@ -135,7 +135,7 @@ export function RestoreGate(): ReactElement {
               size={8}
               tone="action"
               state="running"
-              className="tug-restore-gate-bar"
+              className="restore-gate-bar"
               aria-label={title}
               value={done}
               max={total}
@@ -147,8 +147,8 @@ export function RestoreGate(): ReactElement {
           )}
         </>
       }
-      className="tug-restore-gate"
-      data-slot="tug-restore-gate"
+      className="restore-gate"
+      data-slot="restore-gate"
       data-sessions-done={done}
       data-sessions-total={total}
     />

@@ -58,7 +58,7 @@ const JOTS = "r27-jots";
 const JOT_ID = "r27-j0";
 const JOT_TEXT = "row27 dragged jot";
 const JOT_LABEL = `.jots-list .jot-row-content[data-jot-id="${JOT_ID}"] .jot-row-label`;
-const ATTACHMENT_TILE = '[data-slot="tug-attachment-preview__tile"]';
+const ATTACHMENT_TILE = '[data-slot="attachment-preview__tile"]';
 /** A 2×2 PNG. */
 const PNG_BASE64 = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAD0lEQVR4nGP4z8DwHwYZAB3xBP0u7gqmAAAAAElFTkSuQmCC";
 /** NSDragOperation.copy. */

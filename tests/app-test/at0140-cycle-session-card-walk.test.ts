@@ -147,7 +147,7 @@ describe.skipIf(!SHOULD_RUN)("AT0140: the session card joins the focus cycle", (
         await app.body("A").waitForCondition<boolean>(
           `(function(){
             var el = document.querySelector(${JSON.stringify(SUBMIT)});
-            return el !== null && el.closest(${JSON.stringify(`${CARD} [data-slot="tug-prompt-entry"]`)})
+            return el !== null && el.closest(${JSON.stringify(`${CARD} [data-slot="prompt-entry"]`)})
               ?.getAttribute("data-empty") === "false";
           })()`,
           { timeoutMs: 6000 },

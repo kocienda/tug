@@ -59,11 +59,11 @@ const USE_ID = `${SID}-tc1`;
 const BLOCK = `[data-slot="bash-tool-block"][data-tool-use-id="${USE_ID}"]`;
 const RUN_ID = `${SID}-tc2`;
 const RUN_BLOCK = `[data-slot="bash-tool-block"][data-tool-use-id="${RUN_ID}"]`;
-const RUN_PANEL = `${RUN_BLOCK} [data-slot="tug-report-panel"]`;
+const RUN_PANEL = `${RUN_BLOCK} [data-slot="report-panel"]`;
 const RUN_STRIP = `${RUN_BLOCK} [data-slot="bash-report-strip"]`;
 const BAND = `${BLOCK} [data-slot="bash-live-band"]`;
 const ELAPSED = `${BLOCK} [data-slot="tool-call-header-elapsed"]`;
-const JOBS_CELL = '[data-slot="tug-status-cell"][data-priority="jobs"]';
+const JOBS_CELL = '[data-slot="status-cell"][data-priority="jobs"]';
 const LIVE_RUN = '[data-slot="session-jobs-popover-live-run"]';
 const GREEN_ID = `${SID}-tc3`;
 const GREEN_STRIP = `[data-slot="bash-tool-block"][data-tool-use-id="${GREEN_ID}"] [data-slot="bash-report-strip"]`;
@@ -213,9 +213,9 @@ describe.skipIf(!SHOULD_RUN)("AT0707: live progress on a running Bash block", ()
           ),
           "the running panel reads while the block is collapsed",
         ).toBe("true");
-        expect(await count(card, `${RUN_PANEL} .tug-report-panel-cell`), "a cell per file").toBe(4);
-        expect(await count(card, `${RUN_PANEL} .tug-report-panel-cell[data-status="fail"]`)).toBe(1);
-        expect(await count(card, `${RUN_PANEL} [data-slot="tug-report-panel-lane"]`), "one file in flight").toBe(1);
+        expect(await count(card, `${RUN_PANEL} .report-panel-cell`), "a cell per file").toBe(4);
+        expect(await count(card, `${RUN_PANEL} .report-panel-cell[data-status="fail"]`)).toBe(1);
+        expect(await count(card, `${RUN_PANEL} [data-slot="report-panel-lane"]`), "one file in flight").toBe(1);
         // The build reported its phases under its own label on the same call:
         // they ride above the files as one panel, the phase band first, and
         // the phase still marked running has landed now the files run.
@@ -232,23 +232,23 @@ describe.skipIf(!SHOULD_RUN)("AT0707: live progress on a running Bash block", ()
             { name: "sign", status: "running", index: 1, started_at_ms: Date.now() - 30_000 },
           ],
         });
-        const PHASES = `${RUN_PANEL} [data-slot="tug-report-panel-phases"]`;
+        const PHASES = `${RUN_PANEL} [data-slot="report-panel-phases"]`;
         await card.waitForCondition<boolean>(`!!document.querySelector(${JSON.stringify(PHASES)})`, {
           timeoutMs: 10_000,
         });
         expect(await text(card, PHASES)).toContain("Xcode build");
         expect(
           await card.evalJS<boolean>(
-            `(function () { const p = document.querySelector(${JSON.stringify(PHASES)}); const t = document.querySelector(${JSON.stringify(`${RUN_PANEL} [data-slot="tug-report-panel-track"]`)}); return !!p && !!t && !!(p.compareDocumentPosition(t) & Node.DOCUMENT_POSITION_FOLLOWING); })()`,
+            `(function () { const p = document.querySelector(${JSON.stringify(PHASES)}); const t = document.querySelector(${JSON.stringify(`${RUN_PANEL} [data-slot="report-panel-track"]`)}); return !!p && !!t && !!(p.compareDocumentPosition(t) & Node.DOCUMENT_POSITION_FOLLOWING); })()`,
           ),
           "the phase band comes before the files' track",
         ).toBe(true);
-        expect(await count(card, `${RUN_PANEL} .tug-report-panel-cell`), "still a cell per file").toBe(4);
+        expect(await count(card, `${RUN_PANEL} .report-panel-cell`), "still a cell per file").toBe(4);
         // The bar carries no pace mark: a tick marching across it read as a stray cursor.
         expect(await count(card, `${RUN_PANEL} [data-slot="tug-report-panel-pace"]`), "no pace mark").toBe(0);
         // The projection is an elapsed reading: with no new report it still
         // counts down, because the running panel reads the shared 1 Hz tick.
-        const PROJECTION = `${RUN_PANEL} .tug-report-panel-projection`;
+        const PROJECTION = `${RUN_PANEL} .report-panel-projection`;
         const projected = await text(card, PROJECTION);
         expect(projected, "a projection from the recorded medians").toContain("left");
         await card.waitForCondition<boolean>(
@@ -282,14 +282,14 @@ describe.skipIf(!SHOULD_RUN)("AT0707: live progress on a running Bash block", ()
           ],
         });
         await card.waitForCondition<boolean>(
-          `!!document.querySelector(${JSON.stringify(`${RUN_PANEL} [data-slot="tug-report-panel-lane"][data-status="pass"]`)})`,
+          `!!document.querySelector(${JSON.stringify(`${RUN_PANEL} [data-slot="report-panel-lane"][data-status="pass"]`)})`,
           { timeoutMs: 10_000 },
         );
-        expect(await count(card, `${RUN_PANEL} [data-slot="tug-report-panel-lane"]`), "the row stands between files").toBe(1);
-        expect(await text(card, `${RUN_PANEL} [data-slot="tug-report-panel-lane"]`)).toContain("at0352-pane-split-restore");
+        expect(await count(card, `${RUN_PANEL} [data-slot="report-panel-lane"]`), "the row stands between files").toBe(1);
+        expect(await text(card, `${RUN_PANEL} [data-slot="report-panel-lane"]`)).toContain("at0352-pane-split-restore");
         expect(await panelHeight(), "nothing in the panel moved").toBe(heightBefore);
-        expect(await text(card, `${RUN_PANEL} [data-slot="tug-report-panel-fraction"]`)).toContain("files");
-        expect(await text(card, `${RUN_PANEL} [data-slot="tug-report-panel-red"]`)).toContain("composer clears after send");
+        expect(await text(card, `${RUN_PANEL} [data-slot="report-panel-fraction"]`)).toContain("files");
+        expect(await text(card, `${RUN_PANEL} [data-slot="report-panel-red"]`)).toContain("composer clears after send");
         expect(await count(card, `${RUN_BLOCK} [data-slot="bash-live-band"]`), "no one-line band beside it").toBe(0);
 
         // A file the recipe stopped at its cap lands `stalled`, a red of its
@@ -312,12 +312,12 @@ describe.skipIf(!SHOULD_RUN)("AT0707: live progress on a running Bash block", ()
             { name: "at0360-session-identity-menu", status: "pending", index: 3, median: 7 },
           ],
         });
-        const STALLED_RED = `${RUN_PANEL} [data-slot="tug-report-panel-red"][data-status="stalled"]`;
+        const STALLED_RED = `${RUN_PANEL} [data-slot="report-panel-red"][data-status="stalled"]`;
         await card.waitForCondition<boolean>(`!!document.querySelector(${JSON.stringify(STALLED_RED)})`, {
           timeoutMs: 10_000,
         });
         expect(await text(card, STALLED_RED), "a stalled file is a red with its own word").toContain("STALLED");
-        expect(await count(card, `${RUN_PANEL} .tug-report-panel-cell[data-status="stalled"]`)).toBe(1);
+        expect(await count(card, `${RUN_PANEL} .report-panel-cell[data-status="stalled"]`)).toBe(1);
 
         await frame(app, {
           type: "report",
@@ -352,14 +352,14 @@ describe.skipIf(!SHOULD_RUN)("AT0707: live progress on a running Bash block", ()
         expect(await shown(card, RUN_STRIP), "collapsed, the settled run is its strip").toBe(true);
         expect(await text(card, RUN_STRIP)).toContain("FAIL");
         expect(
-          await count(card, `${RUN_STRIP} .tug-report-panel-cell`),
+          await count(card, `${RUN_STRIP} .report-panel-cell`),
           "the strip opens on the panel's own track, a cell per file",
         ).toBe(4);
         // A red run's strip carries the failure detail: the most recent red
         // open, the earlier one folded under it.
-        expect(await count(card, `${RUN_STRIP} [data-slot="tug-report-panel-red"]`), "the latest red, open").toBe(1);
-        expect(await text(card, `${RUN_STRIP} [data-slot="tug-report-panel-red"]`)).toContain("stopped at its 120s cap");
-        expect(await text(card, `${RUN_STRIP} .tug-report-panel-earlier-reds`)).toContain("Earlier failures1");
+        expect(await count(card, `${RUN_STRIP} [data-slot="report-panel-red"]`), "the latest red, open").toBe(1);
+        expect(await text(card, `${RUN_STRIP} [data-slot="report-panel-red"]`)).toContain("stopped at its 120s cap");
+        expect(await text(card, `${RUN_STRIP} .report-panel-earlier-reds`)).toContain("Earlier failures1");
         expect(await count(card, `${RUN_BLOCK} [data-slot="tool-block-notice"]`), "the strip, not the error band").toBe(0);
 
         await card.click(`${RUN_BLOCK} [data-slot="tool-call-header-disclosure"]`);
@@ -367,29 +367,29 @@ describe.skipIf(!SHOULD_RUN)("AT0707: live progress on a running Bash block", ()
           `!!document.querySelector(${JSON.stringify(`${RUN_PANEL}[data-state="finished"]`)})`,
           { timeoutMs: 10_000 },
         );
-        expect(await text(card, `${RUN_PANEL} [data-slot="tug-report-panel-verdict"]`)).toContain(
+        expect(await text(card, `${RUN_PANEL} [data-slot="report-panel-verdict"]`)).toContain(
           "1 of 4 files failed, 1 stalled · 1 recovered",
         );
         // A red verdict names where the reds are, so nobody re-runs to see them.
-        expect(await text(card, `${RUN_PANEL} [data-slot="tug-report-panel-next"]`)).toBe("see the Failures section");
+        expect(await text(card, `${RUN_PANEL} [data-slot="report-panel-next"]`)).toBe("see the Failures section");
         // A green file the record had red stands open as a recovery, with its history.
-        const RECOVERED = `${RUN_PANEL} [data-slot="tug-report-panel-recovered"]`;
+        const RECOVERED = `${RUN_PANEL} [data-slot="report-panel-recovered"]`;
         expect(await text(card, RECOVERED)).toContain("at0360-session-identity-menu");
         expect(await text(card, RECOVERED)).toContain("recovered");
         expect(await text(card, RECOVERED)).toContain("red in the last 2 recorded runs");
         // Only the most recent red stands open; the earlier one is folded
         // under it, a tap away.
-        expect(await count(card, `${RUN_PANEL} [data-slot="tug-report-panel-red"]`), "one red open").toBe(1);
-        expect(await text(card, `${RUN_PANEL} [data-slot="tug-report-panel-red"]`)).toContain("at0352-pane-split-restore");
-        const EARLIER = `${RUN_PANEL} .tug-report-panel-earlier-reds`;
+        expect(await count(card, `${RUN_PANEL} [data-slot="report-panel-red"]`), "one red open").toBe(1);
+        expect(await text(card, `${RUN_PANEL} [data-slot="report-panel-red"]`)).toContain("at0352-pane-split-restore");
+        const EARLIER = `${RUN_PANEL} .report-panel-earlier-reds`;
         expect(await text(card, EARLIER)).toContain("Earlier failures1");
         await card.click(`${EARLIER} .tug-accordion-trigger`);
         await card.waitForCondition<boolean>(
-          `document.querySelectorAll(${JSON.stringify(`${RUN_PANEL} [data-slot="tug-report-panel-red"]`)}).length === 2`,
+          `document.querySelectorAll(${JSON.stringify(`${RUN_PANEL} [data-slot="report-panel-red"]`)}).length === 2`,
           { timeoutMs: 5_000 },
         );
-        expect(await text(card, `${EARLIER} [data-slot="tug-report-panel-red"]`)).toContain("red in the last 7 recorded runs");
-        expect(await text(card, `${RUN_PANEL} .tug-report-panel-folds:not(.tug-report-panel-earlier-reds)`), "the output is a fold at the foot").toContain("Output");
+        expect(await text(card, `${EARLIER} [data-slot="report-panel-red"]`)).toContain("red in the last 7 recorded runs");
+        expect(await text(card, `${RUN_PANEL} .report-panel-folds:not(.report-panel-earlier-reds)`), "the output is a fold at the foot").toContain("Output");
         expect(await shown(card, RUN_STRIP), "expanded, the panel says what the strip did").toBe(false);
 
         // A run that ends green folds to one line: the masthead, count and
@@ -421,8 +421,8 @@ describe.skipIf(!SHOULD_RUN)("AT0707: live progress on a running Bash block", ()
           timeoutMs: 10_000,
         });
         expect(await text(card, GREEN_STRIP)).toContain("PASS");
-        expect(await count(card, `${GREEN_STRIP} .tug-report-panel-cell`), "a green strip keeps its completed track").toBe(2);
-        expect(await count(card, `${GREEN_STRIP} [data-slot="tug-report-panel-red"]`)).toBe(0);
+        expect(await count(card, `${GREEN_STRIP} .report-panel-cell`), "a green strip keeps its completed track").toBe(2);
+        expect(await count(card, `${GREEN_STRIP} [data-slot="report-panel-red"]`)).toBe(0);
 
         // A plan that repeats an item: a cell per copy, every one filled by
         // the end, and a late frame cannot take a landed cell back.
@@ -452,8 +452,8 @@ describe.skipIf(!SHOULD_RUN)("AT0707: live progress on a running Bash block", ()
         await repeat(1, ["pending", "pending", "pending"]);
         await repeat(2, ["running", "pending", "pending"]);
         await repeat(3, ["pass", "pending", "pending"]);
-        const REPEAT_PANEL = `${REPEAT_BLOCK} [data-slot="tug-report-panel"]`;
-        const FIRST_CELL = `${REPEAT_PANEL} [data-slot="tug-report-panel-track"] .tug-report-panel-cell`;
+        const REPEAT_PANEL = `${REPEAT_BLOCK} [data-slot="report-panel"]`;
+        const FIRST_CELL = `${REPEAT_PANEL} [data-slot="report-panel-track"] .report-panel-cell`;
         await card.waitForCondition<boolean>(
           `(document.querySelector(${JSON.stringify(FIRST_CELL)}) || { getAttribute: () => null }).getAttribute("data-status") === "pass"`,
           { timeoutMs: 10_000 },
@@ -463,7 +463,7 @@ describe.skipIf(!SHOULD_RUN)("AT0707: live progress on a running Bash block", ()
         await repeat(2, ["running", "pending", "pending"]);
         await repeat(4, ["pass", "running", "pending"]);
         await card.waitForCondition<boolean>(
-          `(document.querySelector(${JSON.stringify(`${REPEAT_PANEL} [data-slot="tug-report-panel-lane"]`)}) || { textContent: "" }).textContent.includes("a #2")`,
+          `(document.querySelector(${JSON.stringify(`${REPEAT_PANEL} [data-slot="report-panel-lane"]`)}) || { textContent: "" }).textContent.includes("a #2")`,
           { timeoutMs: 10_000 },
         );
         expect(
@@ -476,11 +476,11 @@ describe.skipIf(!SHOULD_RUN)("AT0707: live progress on a running Bash block", ()
         await repeat(6, ["pass", "pass", "running"]);
         await repeat(7, ["pass", "pass", "pass"], { finished: true });
         await frame(app, { type: "tool_result", tool_use_id: REPEAT_ID, is_error: false, output: "3 passed" });
-        const REPEAT_STRIP = `${REPEAT_BLOCK} [data-slot="tug-report-strip"]`;
+        const REPEAT_STRIP = `${REPEAT_BLOCK} [data-slot="report-strip"]`;
         await card.waitForCondition<boolean>(`!!document.querySelector(${JSON.stringify(REPEAT_STRIP)})`, {
           timeoutMs: 10_000,
         });
-        const REPEAT_CELLS = `${REPEAT_STRIP} [data-slot="tug-report-panel-track"] .tug-report-panel-cell`;
+        const REPEAT_CELLS = `${REPEAT_STRIP} [data-slot="report-panel-track"] .report-panel-cell`;
         expect(await count(card, REPEAT_CELLS), "a cell per copy, the repeat included").toBe(3);
         expect(
           await count(
@@ -489,7 +489,7 @@ describe.skipIf(!SHOULD_RUN)("AT0707: live progress on a running Bash block", ()
           ),
           "every cell filled",
         ).toBe(0);
-        expect(await text(card, `${REPEAT_STRIP} [data-slot="tug-report-panel-fraction"]`)).toContain("3/3");
+        expect(await text(card, `${REPEAT_STRIP} [data-slot="report-panel-fraction"]`)).toContain("3/3");
         expect(
           await card.evalJS<string | null>(
             `document.querySelector(${JSON.stringify(REPEAT_STRIP)}).getAttribute("data-verdict")`,

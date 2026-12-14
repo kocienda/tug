@@ -122,7 +122,7 @@ import { useSeedKeyView } from "@/components/tugways/use-focusable";
 import "./workspace-name-dialog.css";
 
 /** The focus group the dialog's stops are authored into. */
-const FOCUS_GROUP = "tug-workspace-name-dialog";
+const FOCUS_GROUP = "workspace-name-dialog";
 const FIELD_ORDER = 0;
 const CANCEL_ORDER = 1;
 const COMMIT_ORDER = 2;
@@ -231,10 +231,10 @@ export function WorkspaceNameDialog(): React.ReactElement {
       title={TITLES[shown.verb]}
       headerScale="alert"
       contentRef={contentRef}
-      overlayClassName="tug-workspace-name-scrim"
-      overlaySlot="tug-workspace-name-scrim"
-      className="tug-workspace-name-dialog"
-      data-slot="tug-workspace-name-dialog"
+      overlayClassName="workspace-name-scrim"
+      overlaySlot="workspace-name-scrim"
+      className="workspace-name-dialog"
+      data-slot="workspace-name-dialog"
       data-verb={shown.verb}
       onMouseDown={suppressButtonFocusShift}
       zoom={zoom}
@@ -268,8 +268,8 @@ function NamePanel({ request, waiting, onCommit, onCancel }: NamePanelProps): Re
   return (
     <>
       <TugInput
-        className="tug-workspace-name-field"
-        data-slot="tug-workspace-name-field"
+        className="workspace-name-field"
+        data-slot="workspace-name-field"
         type="text"
         spellCheck={false}
         autoComplete="off"
@@ -293,14 +293,14 @@ function NamePanel({ request, waiting, onCommit, onCancel }: NamePanelProps): Re
         focusGroup={FOCUS_GROUP}
         focusOrder={FIELD_ORDER}
       />
-      <TugModalPanelFooter className="tug-workspace-name-actions" data-waiting={waiting ? "" : undefined}>
+      <TugModalPanelFooter className="workspace-name-actions" data-waiting={waiting ? "" : undefined}>
         <TugPushButton
           size="sm"
           emphasis="outlined"
           onClick={onCancel}
           focusGroup={FOCUS_GROUP}
           focusOrder={CANCEL_ORDER}
-          data-slot="tug-workspace-name-cancel"
+          data-slot="workspace-name-cancel"
         >
           Cancel
         </TugPushButton>
@@ -313,12 +313,12 @@ function NamePanel({ request, waiting, onCommit, onCancel }: NamePanelProps): Re
           onClick={commit}
           focusGroup={FOCUS_GROUP}
           focusOrder={COMMIT_ORDER}
-          data-slot="tug-workspace-name-commit"
+          data-slot="workspace-name-commit"
         >
           {COMMIT_LABELS[request.verb]}
         </TugPushButton>
         {waiting ? (
-          <div className="tug-workspace-name-wave" data-slot="tug-workspace-name-wave" role="status" aria-label="Opening">
+          <div className="workspace-name-wave" data-slot="workspace-name-wave" role="status" aria-label="Opening">
             <TugProgressIndicator variant="wave" size={20} aria-hidden />
           </div>
         ) : null}

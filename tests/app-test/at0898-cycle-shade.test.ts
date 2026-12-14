@@ -112,14 +112,14 @@ const CYCLE_NAME = "at0898 cycle";
 const CARD = '[data-card-id="A"]';
 const SHADE = `${CARD} [data-slot="session-arc-shade"]`;
 const BODY = `${SHADE} [data-slot="session-cycle-shade"]`;
-const MAP = `${BODY} [data-slot="tug-cycle-map"]`;
+const MAP = `${BODY} [data-slot="cycle-map"]`;
 const LIST = `${BODY} [data-slot="cycle-surface-list"]`;
 const LINE = `${LIST} [data-slot="cycle-arc-line"]`;
-const SEAL = `${MAP} .tug-cycle-map-seal[aria-label="Sketch A"]`;
+const SEAL = `${MAP} .cycle-map-seal[aria-label="Sketch A"]`;
 const HERE = `${BODY} [data-slot="session-cycle-shade-here"]`;
 const READING = '[data-slot="cycle-sketch-reading"]';
-const CELL = `${CARD} [data-slot="tug-status-cell"][data-priority="arc"]`;
-const tile = (n: number): string => `${MAP} .tug-cycle-map-tile[aria-label^="${n},"]`;
+const CELL = `${CARD} [data-slot="status-cell"][data-priority="arc"]`;
+const tile = (n: number): string => `${MAP} .cycle-map-tile[aria-label^="${n},"]`;
 
 /** This checkout — the build under test. */
 const CHECKOUT = realpathSync(resolve(import.meta.dir, "..", ".."));
@@ -209,7 +209,7 @@ const read = (app: App): Promise<ShadeReading> =>
        const left = (el) => (el ? round(el.getBoundingClientRect().left) : -1);
        const assets = Array.from(list.querySelectorAll('[data-slot="cycle-surface-asset"]'));
        const keyView = document.querySelector("[data-key-view]");
-       const marks = Array.from(map?.querySelectorAll(".tug-cycle-map-tile, .tug-cycle-map-seal") ?? []);
+       const marks = Array.from(map?.querySelectorAll(".cycle-map-tile, .cycle-map-seal") ?? []);
        const count = (sel) => body.querySelectorAll(sel).length;
        return {
          form: shade.getAttribute("data-form"),
@@ -221,10 +221,10 @@ const read = (app: App): Promise<ShadeReading> =>
          assets: assets.map((el) => el.getAttribute("data-asset")),
          opened: assets.filter((el) => el.hasAttribute("data-open")).map((el) => el.getAttribute("data-asset")),
          title: text(body.querySelector('[data-slot="cycle-surface-header"] [data-slot="cycle-mapped-arc-title"]')),
-         chosenTiles: Array.from(map?.querySelectorAll(".tug-cycle-map-tile[data-chosen]") ?? []).map(
+         chosenTiles: Array.from(map?.querySelectorAll(".cycle-map-tile[data-chosen]") ?? []).map(
            (el) => (el.getAttribute("aria-label") ?? "").split(",")[0],
          ),
-         tileNames: Array.from(map?.querySelectorAll(".tug-cycle-map-tile") ?? []).map((el) => el.getAttribute("aria-label") ?? ""),
+         tileNames: Array.from(map?.querySelectorAll(".cycle-map-tile") ?? []).map((el) => el.getAttribute("aria-label") ?? ""),
          gone: {
            views: Array.from(body.querySelectorAll('[data-slot="tug-segmented-control"]')).filter((el) => el.closest('[data-slot="cycle-shade-pager"]') === null).length,
            footer: count('[data-slot="cycle-surface-footer"]'),
@@ -241,7 +241,7 @@ const read = (app: App): Promise<ShadeReading> =>
          edges: {
            name: left(body.querySelector('[data-slot="cycle-surface-name"]')),
            mark: marks.length > 0 ? Math.min(...marks.map(left)) : -1,
-           number: left(list.querySelector(".tug-cycle-arc-number")),
+           number: left(list.querySelector(".cycle-arc-number")),
          },
        };
      })()`,
@@ -448,9 +448,9 @@ describe.skipIf(!SHOULD_RUN)("AT0898: the cycle shade and the CYCLE cell", () =>
                titles: Array.from(body.querySelectorAll("*")).filter(
                  (el) => el.children.length === 0 && (el.textContent ?? "").trim() === "First brief",
                ).length,
-               lineTracks: list.querySelectorAll('[data-slot="cycle-arc-line"] [data-slot="cycle-arc-head"][data-stacked] > .tug-cycle-arc-mark [data-slot="tug-arc-track"]').length,
+               lineTracks: list.querySelectorAll('[data-slot="cycle-arc-line"] [data-slot="cycle-arc-head"][data-stacked] > .cycle-arc-mark [data-slot="tug-arc-track"]').length,
                headTracks: body.querySelectorAll('[data-slot="cycle-surface-header"] [data-slot="tug-arc-track"]').length,
-               headWord: Math.round(list.querySelector('[data-slot="cycle-arc-head"] [data-slot="tug-arc-lifecycle-note"]')?.getBoundingClientRect().width ?? 0),
+               headWord: Math.round(list.querySelector('[data-slot="cycle-arc-head"] [data-slot="arc-lifecycle-note"]')?.getBoundingClientRect().width ?? 0),
                openTracks: open.querySelectorAll('[data-slot="tug-arc-track"]').length,
                head: body.querySelectorAll('[data-slot="session-arc-popover-head"]').length,
                footVerbs: body.querySelectorAll('[data-slot="cycle-shade-foot"] [data-slot="arc-verb-row"]').length,
@@ -462,15 +462,15 @@ describe.skipIf(!SHOULD_RUN)("AT0898: the cycle shade and the CYCLE cell", () =>
                  return face === null ? null : {
                    state: face.getAttribute("data-state"),
                    chosen: face.hasAttribute("data-chosen"),
-                   number: (face.querySelector(".tug-cycle-map-tile-number")?.textContent ?? "").trim(),
+                   number: (face.querySelector(".cycle-map-tile-number")?.textContent ?? "").trim(),
                    tracks: face.querySelectorAll('[data-slot="tug-arc-track"]').length,
                  };
                })(),
                lockup: (() => {
-                 const lock = list.querySelector('[data-slot="cycle-arc-line"] .tug-cycle-arc-lockup');
+                 const lock = list.querySelector('[data-slot="cycle-arc-line"] .cycle-arc-lockup');
                  const tileBox = list.querySelector('[data-slot="cycle-arc-line"] [data-slot="cycle-map-tile-face"]');
                  return lock === null ? null : {
-                   session: (lock.querySelector(".tug-session-identity-title")?.textContent ?? "").trim(),
+                   session: (lock.querySelector(".session-identity-title")?.textContent ?? "").trim(),
                    arc: (lock.querySelector('[data-slot="session-identity-arc"]')?.textContent ?? "").trim(),
                    clear: tileBox === null ? -1 : Math.round(lock.getBoundingClientRect().left - tileBox.getBoundingClientRect().right),
                  };
@@ -483,7 +483,7 @@ describe.skipIf(!SHOULD_RUN)("AT0898: the cycle shade and the CYCLE cell", () =>
                  const s = steps.getBoundingClientRect();
                  return { below: Math.round(b.top - s.bottom), left: Math.round(b.left), stepsLeft: Math.round(s.left) };
                })(),
-               notes: open.querySelectorAll(".tug-cycle-surface-note").length,
+               notes: open.querySelectorAll(".cycle-surface-note").length,
              };
            })()`,
         );
@@ -494,7 +494,7 @@ describe.skipIf(!SHOULD_RUN)("AT0898: the cycle shade and the CYCLE cell", () =>
           `(() => {
              const list = document.querySelector(${JSON.stringify(LIST)});
              const centre = (el) => { const b = el.getBoundingClientRect(); return Math.round((b.left + b.width / 2) * 2) / 2; };
-             const dot = list.querySelector('[data-slot="cycle-arc-line"] .tug-cycle-arc-lockup .tug-session-identity-dot');
+             const dot = list.querySelector('[data-slot="cycle-arc-line"] .cycle-arc-lockup .session-identity-dot');
              const open = list.querySelector('[data-slot="cycle-arc-open"]');
              return {
                session: dot === null ? null : centre(dot),
@@ -574,7 +574,7 @@ describe.skipIf(!SHOULD_RUN)("AT0898: the cycle shade and the CYCLE cell", () =>
              const one = document.querySelector(${JSON.stringify(tile(1))});
              const two = document.querySelector(${JSON.stringify(tile(2))});
              const ring = getComputedStyle(one);
-             const marks = Array.from(map.querySelectorAll(".tug-cycle-map-tile, .tug-cycle-map-seal"));
+             const marks = Array.from(map.querySelectorAll(".cycle-map-tile, .cycle-map-seal"));
              return {
                size: map.getAttribute("data-size"),
                ringWidth: ring.outlineWidth,
@@ -614,17 +614,17 @@ describe.skipIf(!SHOULD_RUN)("AT0898: the cycle shade and the CYCLE cell", () =>
         await turnTo("cycle");
         expect((await read(app)).chosenTiles, "the pressed tile is selected").toEqual(["3"]);
         await app.body("A").waitForCondition<boolean>(
-          `document.querySelector(${JSON.stringify(`${MAP} .tug-cycle-map-wire[data-to="3"] .tug-cycle-map-wire-head`)}) !== null`,
+          `document.querySelector(${JSON.stringify(`${MAP} .cycle-map-wire[data-to="3"] .cycle-map-wire-head`)}) !== null`,
           { timeoutMs: 10_000 },
         );
         const wire = await app.body("A").evalJS<{ hot: boolean; stroke: string; ink: string; left: number; tip: number }>(
           `(() => {
              const three = document.querySelector(${JSON.stringify(tile(3))});
-             const wire = document.querySelector(${JSON.stringify(`${MAP} .tug-cycle-map-wire[data-to="3"]`)});
-             const head = wire.querySelector(".tug-cycle-map-wire-head").getAttribute("d");
+             const wire = document.querySelector(${JSON.stringify(`${MAP} .cycle-map-wire[data-to="3"]`)});
+             const head = wire.querySelector(".cycle-map-wire-head").getAttribute("d");
              return {
                hot: wire.hasAttribute("data-hot"),
-               stroke: getComputedStyle(wire.querySelector(".tug-cycle-map-wire-line")).stroke,
+               stroke: getComputedStyle(wire.querySelector(".cycle-map-wire-line")).stroke,
                // The text's own ink, as the running tile 1 wears it; tile 3 waits, in the muted ink.
                ink: getComputedStyle(document.querySelector(${JSON.stringify(tile(1))})).color,
                left: Number.parseFloat(three.style.left),
@@ -666,7 +666,7 @@ describe.skipIf(!SHOULD_RUN)("AT0898: the cycle shade and the CYCLE cell", () =>
              const el = document.querySelector(${JSON.stringify(READING)});
              const text = el.querySelector('[data-slot="cycle-sketch-text"]');
              const box = text.getBoundingClientRect();
-             const pop = el.closest(".tug-cycle-sketch-pop")?.getBoundingClientRect();
+             const pop = el.closest(".cycle-sketch-pop")?.getBoundingClientRect();
              return {
                text: (el.querySelector('[data-slot="cycle-sketch-text"]')?.textContent ?? "").replace(/\\s+/g, " ").trim(),
                inShade: document.querySelector(${JSON.stringify(BODY)}).contains(el),
@@ -707,7 +707,7 @@ describe.skipIf(!SHOULD_RUN)("AT0898: the cycle shade and the CYCLE cell", () =>
         const stops = await app.body("A").evalJS<{ marks: number; seated: number }>(
           `(() => {
              const map = document.querySelector(${JSON.stringify(MAP)});
-             const marks = Array.from(map.querySelectorAll(".tug-cycle-map-tile, .tug-cycle-map-seal"));
+             const marks = Array.from(map.querySelectorAll(".cycle-map-tile, .cycle-map-seal"));
              return { marks: marks.length, seated: marks.filter((el) => el.hasAttribute("data-tug-focusable")).length };
            })()`,
         );

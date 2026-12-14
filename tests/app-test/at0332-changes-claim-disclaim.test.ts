@@ -67,7 +67,7 @@ const scratchPath = join(PROJECT_DIR, DIRTY_FILE);
 
 /** The scratch file's block inside the unattributed section of the list. */
 const UNATTRIBUTED_ROW =
-  `${SHEET} .tug-changes-list-file-list[data-entry-kind="unattributed"] ` +
+  `${SHEET} .changes-list-file-list[data-entry-kind="unattributed"] ` +
   `[data-testid="tug-changes-list-file-block"][data-path="${DIRTY_FILE}"]`;
 
 beforeAll(() => {
@@ -146,7 +146,7 @@ describe.skipIf(!SHOULD_RUN)("AT0332: unattributed row chrome in the Changes sha
              const svg = row.querySelector('[data-testid="tug-changes-list-claim"] svg');
              return {
                claimIcon: svg === null ? null : svg.getAttribute("class"),
-               meta: row.querySelectorAll(".tug-changes-list-file-meta").length,
+               meta: row.querySelectorAll(".changes-list-file-meta").length,
              };
            })()`,
         );

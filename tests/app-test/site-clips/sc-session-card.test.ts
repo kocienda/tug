@@ -279,7 +279,7 @@ describe.skipIf(!RUNS)("site still: the session card", () => {
         const crop = await cropFor(app, [CARD], { pad: 0 });
         const { scale } = await stillTo(app, crop, join(outDirFor("session-card"), "still.png"));
         const phase = await app.body(CARD).evalJS<string | null>(
-          `(function(){ var e = document.querySelector('[data-slot="tug-prompt-entry"]'); return e === null ? null : e.getAttribute("data-phase"); })()`,
+          `(function(){ var e = document.querySelector('[data-slot="prompt-entry"]'); return e === null ? null : e.getAttribute("data-phase"); })()`,
         );
         writeFileSync(
           join(outDirFor("session-card"), "reading.json"),

@@ -121,7 +121,7 @@ export function CycleSketchSeal({
       {/* The fold header is the press that carries whether what it opens is
           open; the reading is a dialog, so it draws no chevron. */}
       <TugFoldHeader
-        className="tug-cycle-sketch-seal"
+        className="cycle-sketch-seal"
         data-slot="cycle-sketch-seal"
         data-letter={sketch.letter}
         data-reading={reading || undefined}
@@ -132,7 +132,7 @@ export function CycleSketchSeal({
         onOpenChange={(_open, e) => onPress(sketch.letter, e.currentTarget)}
       >
         <TugSeal hue={read.hues.get(sketch.letter)}>{sketch.letter}</TugSeal>
-        {dot !== undefined ? <span className="tug-cycle-sketch-dot" data-kind={dot} aria-hidden="true" /> : null}
+        {dot !== undefined ? <span className="cycle-sketch-dot" data-kind={dot} aria-hidden="true" /> : null}
       </TugFoldHeader>
     </TugTooltip>
   );
@@ -170,21 +170,21 @@ function Related({
 }): React.ReactElement {
   const inner = (
     <>
-      <TugLabel size="2xs" volume="eyebrow" className="tug-cycle-surface-eyebrow">{word}</TugLabel>
+      <TugLabel size="2xs" volume="eyebrow" className="cycle-surface-eyebrow">{word}</TugLabel>
       <TugSeal hue={read.hues.get(sketch.letter)}>{sketch.letter}</TugSeal>
-      <span className="tug-cycle-surface-related-want">{sketch.want}</span>
+      <span className="cycle-surface-related-want">{sketch.want}</span>
     </>
   );
   return onSketch !== undefined ? (
     <TugPressable
-      className="tug-cycle-surface-related-press"
+      className="cycle-surface-related-press"
       data-slot="cycle-sketch-related"
       onClick={() => onSketch(sketch.letter)}
     >
       {inner}
     </TugPressable>
   ) : (
-    <span className="tug-cycle-surface-line" data-slot="cycle-sketch-related">
+    <span className="cycle-surface-line" data-slot="cycle-sketch-related">
       {inner}
     </span>
   );
@@ -217,31 +217,31 @@ export function CycleSketchReading({
       return next;
     });
   return (
-    <div className="tug-cycle-sketch-reading" data-slot="cycle-sketch-reading" data-sketch={sketch.letter}>
-      <div className="tug-cycle-sketch-head" data-slot="cycle-sketch-head">
+    <div className="cycle-sketch-reading" data-slot="cycle-sketch-reading" data-sketch={sketch.letter}>
+      <div className="cycle-sketch-head" data-slot="cycle-sketch-head">
         <TugSeal hue={read.hues.get(sketch.letter)}>{sketch.letter}</TugSeal>
-        <span className="tug-cycle-sketch-word">Sketch</span>
-        <span className="tug-cycle-sketch-count">{cycleSketchVersionsWords(sketch)}</span>
+        <span className="cycle-sketch-word">Sketch</span>
+        <span className="cycle-sketch-count">{cycleSketchVersionsWords(sketch)}</span>
         {parent !== undefined ? (
-          <span className="tug-cycle-surface-line">
-            <TugLabel size="2xs" volume="eyebrow" className="tug-cycle-surface-eyebrow">Follows</TugLabel>
+          <span className="cycle-surface-line">
+            <TugLabel size="2xs" volume="eyebrow" className="cycle-surface-eyebrow">Follows</TugLabel>
             <TugSeal hue={read.hues.get(parent.letter)}>{parent.letter}</TugSeal>
           </span>
         ) : null}
         {sketch.entries.length > 0 ? (
-          <span className="tug-cycle-sketch-arcs">
+          <span className="cycle-sketch-arcs">
             <CycleWaits label="Arcs" items={sketch.entries.map((n) => ({ n, met: true }))} checks={false} />
           </span>
         ) : null}
       </div>
-      <div className="tug-cycle-sketch-text" data-slot="cycle-sketch-text">
+      <div className="cycle-sketch-text" data-slot="cycle-sketch-text">
         {recordBody(sketch.text)}
       </div>
       {own?.kind === "proposed" ? (
-        <div className="tug-cycle-surface-block" data-slot="cycle-sketch-proposal">
-          <TugLabel size="2xs" volume="eyebrow" className="tug-cycle-surface-eyebrow">Proposed as a want of its own</TugLabel>
-          <span className="tug-cycle-surface-line tug-cycle-surface-quiet">{own.reason}</span>
-          <span className="tug-cycle-surface-line">
+        <div className="cycle-surface-block" data-slot="cycle-sketch-proposal">
+          <TugLabel size="2xs" volume="eyebrow" className="cycle-surface-eyebrow">Proposed as a want of its own</TugLabel>
+          <span className="cycle-surface-line cycle-surface-quiet">{own.reason}</span>
+          <span className="cycle-surface-line">
             <TugPushButton
               size="2xs"
               subtype="text"
@@ -261,22 +261,22 @@ export function CycleSketchReading({
           </span>
         </div>
       ) : own?.kind === "confirmed" ? (
-        <div className="tug-cycle-surface-block" data-slot="cycle-sketch-own">
-          <TugLabel size="2xs" volume="eyebrow" className="tug-cycle-surface-eyebrow">A want of its own because</TugLabel>
-          <span className="tug-cycle-surface-line">{own.reason}</span>
-          <span className="tug-cycle-surface-line tug-cycle-surface-quiet">{own.words}</span>
+        <div className="cycle-surface-block" data-slot="cycle-sketch-own">
+          <TugLabel size="2xs" volume="eyebrow" className="cycle-surface-eyebrow">A want of its own because</TugLabel>
+          <span className="cycle-surface-line">{own.reason}</span>
+          <span className="cycle-surface-line cycle-surface-quiet">{own.words}</span>
         </div>
       ) : null}
       {sketch.sources !== undefined && sketch.sources.length > 0 ? (
-        <div className="tug-cycle-surface-block" data-slot="cycle-sketch-sources">
-          <TugLabel size="2xs" volume="eyebrow" className="tug-cycle-surface-eyebrow">Written from</TugLabel>
+        <div className="cycle-surface-block" data-slot="cycle-sketch-sources">
+          <TugLabel size="2xs" volume="eyebrow" className="cycle-surface-eyebrow">Written from</TugLabel>
           {sketch.sources.map((source) => (
             <CycleSourceLine key={`${source.session}-${source.turn}`} source={source} />
           ))}
         </div>
       ) : null}
       {parent !== undefined || followers.length > 0 ? (
-        <div className="tug-cycle-surface-block">
+        <div className="cycle-surface-block">
           {parent !== undefined ? <Related word="Follows" sketch={parent} read={read} onSketch={onSketch} /> : null}
           {followers.map((s) => (
             <Related key={s.letter} word="Followed by" sketch={s} read={read} onSketch={onSketch} />
@@ -284,8 +284,8 @@ export function CycleSketchReading({
         </div>
       ) : null}
       {versions.length > 0 ? (
-        <div className="tug-cycle-surface-block" data-slot="cycle-sketch-versions">
-          <TugLabel size="2xs" volume="eyebrow" className="tug-cycle-surface-eyebrow">Earlier versions</TugLabel>
+        <div className="cycle-surface-block" data-slot="cycle-sketch-versions">
+          <TugLabel size="2xs" volume="eyebrow" className="cycle-surface-eyebrow">Earlier versions</TugLabel>
           {versions.map((version, i) => (
             <CycleVersionRow
               key={version.id}
@@ -299,19 +299,19 @@ export function CycleSketchReading({
       ) : null}
       <CycleKeeperBlocks read={read} on={sketch.key} />
       {sketch.dropped === true ? (
-        <span className="tug-cycle-surface-line tug-cycle-surface-quiet">
+        <span className="cycle-surface-line cycle-surface-quiet">
           Dropped. No arc will come from it unless an entry names it.
         </span>
       ) : null}
       {cycleMayDrop(sketch) && onDrop !== undefined ? (
-        <span className="tug-cycle-sketch-foot" data-slot="cycle-surface-drop">
+        <span className="cycle-sketch-foot" data-slot="cycle-surface-drop">
           <TugPushButton size="2xs" subtype="text" emphasis="ghost" onClick={() => onDrop(item)}>
             Drop
           </TugPushButton>
         </span>
       ) : null}
       {refusal !== null ? (
-        <span className="tug-cycle-surface-note" data-slot="cycle-surface-drop-refused" role="status">
+        <span className="cycle-surface-note" data-slot="cycle-surface-drop-refused" role="status">
           {refusal}
         </span>
       ) : null}
@@ -408,7 +408,7 @@ export function CycleSketchPopover({
         sticky="always"
         collisionPadding={8}
         collisionBoundary={within !== undefined && within !== null && within.clientHeight > 0 ? within : undefined}
-        className="tug-cycle-sketch-pop"
+        className="cycle-sketch-pop"
       >
         {sketch !== null ? (
           <CycleSketchReading
@@ -431,7 +431,7 @@ export function CycleSketchPopover({
 // ---------------------------------------------------------------------------
 
 /** The class the overlay's panel wears for a sketch's reading: `cycle-sketch.css` sizes it. */
-const SIDE_PANEL_CLASS = "tug-cycle-sketch-side";
+const SIDE_PANEL_CLASS = "cycle-sketch-side";
 
 /**
  * A sketch's reading for a surface too narrow to hold it: drawn by the
@@ -495,7 +495,7 @@ function CycleSketchDrawn({
   // drawn copy takes the keyboard, so it engages no keyboard mode.
   useFocusTrap({ active: sketch !== null, onEscapeDismiss: () => closeRef.current(), kbf: false });
   return (
-    <div className="tug-cycle-sketch-source" data-slot="cycle-sketch-source" ref={sourceRef}>
+    <div className="cycle-sketch-source" data-slot="cycle-sketch-source" ref={sourceRef}>
       {sketch !== null ? (
         <CycleSketchReading
           key={sketch.letter}

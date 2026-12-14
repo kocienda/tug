@@ -39,7 +39,7 @@ const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
 const TEST_TIMEOUT_MS = 120_000;
 
 const CARD = '[data-card-id="A"]';
-const ENTRY = `${CARD} .tug-prompt-entry`;
+const ENTRY = `${CARD} .prompt-entry`;
 const EDITOR_HOST = `${ENTRY} .tug-text-editor`;
 const EDITOR_CONTENT = `${EDITOR_HOST} .cm-content`;
 const SUBMITTED = "at0343-history-entry";

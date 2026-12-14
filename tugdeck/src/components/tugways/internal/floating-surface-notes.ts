@@ -103,7 +103,7 @@
  *   callback handed to the sheet's content is the run's door and is
  *   untouched, so completion and the sheet's own Cancel still work.
  *
- * - **Pinned** (`tug-placard`): non-blocking like a popover, but
+ * - **Pinned** (`placard`): non-blocking like a popover, but
  *   stays open until the user explicitly closes it with the panel's
  *   `×` — no click-outside, no Escape, no card-deactivation dismissal.
  *   Because it does NOT block interaction, it does NOT participate in

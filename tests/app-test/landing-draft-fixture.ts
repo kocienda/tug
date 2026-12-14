@@ -38,7 +38,7 @@ export const MESSAGE = "Land the message that belongs to Changes";
 const CARD = '[data-card-id="A"]';
 export const PROMPT_INPUT = `${CARD} [data-slot="tug-text-editor"] .cm-content`;
 export const COMMIT_BUTTON = `${CARD} [data-testid="tug-prompt-entry-commit-button"]`;
-export const CHANGES_SEGMENT = `${CARD} .tug-prompt-entry-route-group [data-segment-value="changes"]`;
+export const CHANGES_SEGMENT = `${CARD} .prompt-entry-route-group [data-segment-value="changes"]`;
 
 /** This checkout — the build under test, never the tree the fixture dirties. */
 export const CHECKOUT = realpathSync(resolve(import.meta.dir, "..", ".."));

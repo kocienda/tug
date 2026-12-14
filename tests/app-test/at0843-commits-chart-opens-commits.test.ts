@@ -210,7 +210,7 @@ describe.skipIf(!SHOULD_RUN)("AT0843: a commits bar opens the commits behind it"
         // Unfold the first row, then have the figure announce its hosts again,
         // as a verdict landing does. The detail is the report's own: it stays
         // mounted, and no host in the panel gains a second pill.
-        await card.evalJS(click(`${ROW} .tug-history-list-row-hit`));
+        await card.evalJS(click(`${ROW} .history-list-row-hit`));
         await card.waitForCondition<boolean>(`(${LIST_JS}).detail`, { timeoutMs: RESOLVE_MS });
         await card.evalJS(`(function(){
           var figure = document.querySelector(${JSON.stringify(CHART)});
@@ -235,7 +235,7 @@ describe.skipIf(!SHOULD_RUN)("AT0843: a commits bar opens the commits behind it"
         // rows at its top stand under the card's pinned header.
         const PRESSED = 3;
         const STAMP = `${LIST} .tugx-chart-report-row:nth-child(${PRESSED + 1}) .tugx-commit-stamp`;
-        await card.evalJS(click(`${ROW} .tug-history-list-row-hit`));
+        await card.evalJS(click(`${ROW} .history-list-row-hit`));
         await card.waitForCondition<boolean>(`!(${LIST_JS}).detail`, { timeoutMs: RESOLVE_MS });
         expect(await app.evalJS<number>(countByComponent("commit"))).toBe(0);
         // Where the press will land, and what stands there: the stamp has to

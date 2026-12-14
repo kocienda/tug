@@ -84,7 +84,7 @@ describe.skipIf(!SHOULD_RUN)(
             );
             await app.nativeKey("Tab");
             await ui.waitForCondition<boolean>(
-              `${RING} === "tug-modal-input-dialog:1"`,
+              `${RING} === "modal-input-dialog:1"`,
               { timeoutMs: 8000 },
             );
           };

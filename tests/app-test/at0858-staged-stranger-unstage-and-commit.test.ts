@@ -213,7 +213,7 @@ describe.skipIf(!SHOULD_RUN)("AT0858: a staged stranger is named, and one press 
           );
         for (let attempt = 0; attempt < 4; attempt += 1) {
           if (await isExpanded()) break;
-          await app.body("A").nativeClickAtElement(`${WORK_ROW} [data-slot="tug-changes-list-fold"]`);
+          await app.body("A").nativeClickAtElement(`${WORK_ROW} [data-slot="changes-list-fold"]`);
           await settle(500);
         }
         expect(await isExpanded(), "the work file's row opened").toBe(true);

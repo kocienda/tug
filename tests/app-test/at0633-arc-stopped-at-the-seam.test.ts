@@ -92,9 +92,9 @@ const EDITOR = `${CARD} [data-slot="tug-text-editor"] .cm-content`;
 const SHEET = `${CARD} .session-view-pane[data-view="changes"] [data-slot="tug-sheet"]`;
 const LANE = `${SHEET} [data-slot="session-changes-arc-lane"]`;
 const LANE_ROW = `${LANE} [data-slot="session-changes-arc-row"][data-arc="${ARC_NAME}"]`;
-const JOIN_BUTTON = `${CARD} .tug-prompt-entry-commit-button[aria-label="Join"]`;
+const JOIN_BUTTON = `${CARD} .prompt-entry-commit-button[aria-label="Join"]`;
 /** The Z4A route group — the offer rides an attribute on it, never a label. */
-const ROUTE_GROUP = `${CARD} .tug-prompt-entry-route-group`;
+const ROUTE_GROUP = `${CARD} .prompt-entry-route-group`;
 /** The composer's register — the shade, the composer and the Arcs row all
  *  call one derivation, so a `ready` here is a `ready` everywhere. */
 const CARD_REGISTER = `${CARD} [data-slot="arc-join-register"]`;
@@ -215,7 +215,7 @@ const readRow = (app: App): Promise<RowReading> =>
          phase: track.getAttribute("data-phase"),
          stopped: track.getAttribute("data-stopped"),
          litCell: lit?.getAttribute("data-phase") ?? null,
-         note: (row.querySelector('[data-slot="tug-arc-lifecycle-note"]')?.textContent ?? "").trim(),
+         note: (row.querySelector('[data-slot="arc-lifecycle-note"]')?.textContent ?? "").trim(),
          joinWord: row.getAttribute("data-join-word"),
          registerWord: register?.getAttribute("data-word") ?? null,
          registerLine: (register?.textContent ?? "").trim(),

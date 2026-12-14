@@ -53,7 +53,7 @@
  *  - [L11] the ✕ / Delete are controls — they dispatch `REMOVE_ATTACHMENT`
  *    through the chain; the parent responder owns the delete state.
  *  - [L19] file pair, module docstring, exported props interface,
- *    `data-slot="tug-attachment-preview"` on the strip root.
+ *    `data-slot="attachment-preview"` on the strip root.
  *  - [L20] one component-token slot family (`--tugx-attachment-*`).
  *
  * @module components/tugways/cards/attachment-preview
@@ -452,7 +452,7 @@ function useComposeStripScrolls(
     const observer = new ResizeObserver(measure);
     observer.observe(strip);
     for (const cell of strip.querySelectorAll(
-      ".tug-attachment-preview__cell",
+      ".attachment-preview__cell",
     )) {
       observer.observe(cell);
     }
@@ -616,7 +616,7 @@ export const AttachmentPreview = React.forwardRef<
   return (
     <div
       ref={setStripEl}
-      data-slot="tug-attachment-preview"
+      data-slot="attachment-preview"
       data-deletable={deletable ? "" : undefined}
       data-density={density === "compact" ? "compact" : undefined}
       className={className}
@@ -763,8 +763,8 @@ function AttachmentPreviewTile({
 
   return (
     <div
-      data-slot="tug-attachment-preview__cell"
-      className="tug-attachment-preview__cell"
+      data-slot="attachment-preview__cell"
+      className="attachment-preview__cell"
     >
       <div
         ref={focusableRef as (el: HTMLDivElement | null) => void}
@@ -777,8 +777,8 @@ function AttachmentPreviewTile({
         // card focus to the editor (the pane-focus-controller's activate →
         // apply-focus path), matching the Z2 status cells.
         data-no-activate={registered ? "" : undefined}
-        data-slot="tug-attachment-preview__tile"
-        className="tug-attachment-preview__tile"
+        data-slot="attachment-preview__tile"
+        className="attachment-preview__tile"
         onClick={onOpen}
         onKeyDown={(e) => {
           if (e.key === "Enter" || e.key === " ") {
@@ -790,15 +790,15 @@ function AttachmentPreviewTile({
         title={tile.value}
       >
         <span
-          data-slot="tug-attachment-preview__thumb"
-          className="tug-attachment-preview__thumb"
+          data-slot="attachment-preview__thumb"
+          className="attachment-preview__thumb"
           // The frame (border + fill) is gated on this in CSS, so the
           // pre-pixel window shows nothing instead of an empty box.
           data-has-image={src !== undefined || isFile ? "" : undefined}
         >
           {src !== undefined ? (
             <img
-              className="tug-attachment-preview__thumb-img"
+              className="attachment-preview__thumb-img"
               src={src}
               alt={caption}
             />
@@ -809,8 +809,8 @@ function AttachmentPreviewTile({
             // this branch the tile would be an invisible gap with no delete
             // affordance.
             <span
-              data-slot="tug-attachment-preview__file"
-              className="tug-attachment-preview__file"
+              data-slot="attachment-preview__file"
+              className="attachment-preview__file"
               // Appearance via an attribute + CSS, never React state ([L06]).
               // A failed tile is the same tile in the caution tone: the file
               // it stands for is named right below it, which is the whole
@@ -832,8 +832,8 @@ function AttachmentPreviewTile({
             // reads as "this image is broken" rather than a blank slot that
             // looks like it's still loading.
             <span
-              data-slot="tug-attachment-preview__broken"
-              className="tug-attachment-preview__broken"
+              data-slot="attachment-preview__broken"
+              className="attachment-preview__broken"
               aria-label="Image unavailable"
               title="Image unavailable"
             >
@@ -844,8 +844,8 @@ function AttachmentPreviewTile({
             // reserved slot — never a dark box. The fixed-height zone already
             // holds the space, so the image simply pops in when the bake lands.
             <span
-              data-slot="tug-attachment-preview__placeholder"
-              className="tug-attachment-preview__placeholder"
+              data-slot="attachment-preview__placeholder"
+              className="attachment-preview__placeholder"
               aria-hidden="true"
             />
           )}
@@ -857,8 +857,8 @@ function AttachmentPreviewTile({
             // chain — and the press's focus refusal keeps focus on the editor.
             // `stopPropagation` keeps the X from also opening the sheet.
             <TugPressable
-              data-slot="tug-attachment-preview__delete"
-              className="tug-attachment-preview__delete"
+              data-slot="attachment-preview__delete"
+              className="attachment-preview__delete"
               aria-label={`Remove ${tile.value}`}
               onClick={(e) => {
                 e.stopPropagation();
@@ -870,8 +870,8 @@ function AttachmentPreviewTile({
           )}
         </span>
         <span
-          data-slot="tug-attachment-preview__caption"
-          className="tug-attachment-preview__caption"
+          data-slot="attachment-preview__caption"
+          className="attachment-preview__caption"
           // The full name where a reader can still get at it. The visible
           // text is elided; the accessible name on the tile above is not.
           title={caption}

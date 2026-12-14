@@ -66,7 +66,7 @@ const TURNS = 40;
 const LAYERS_MS = 5_000;
 /** The least time an opened gate stays up (`GATE_FLOOR_MS`), ms. */
 const GATE_FLOOR_MS = 1_250;
-const GATE = '[data-slot="tug-restore-gate"]';
+const GATE = '[data-slot="restore-gate"]';
 
 /** One change of the gate's presence, wall-clock ms. */
 interface GateEdge {

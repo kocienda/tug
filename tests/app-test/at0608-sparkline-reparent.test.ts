@@ -66,7 +66,7 @@ function tabSelectorFor(cardId: string): string {
 }
 
 /** A card's page draws its one pane's tab bar. */
-const TAB_BAR = ".body-chrome-frame .tug-tab-bar";
+const TAB_BAR = ".body-chrome-frame .tab-bar";
 
 /** Two multi-tab panes, so the drop resolves against a real tab bar. */
 function deckShape() {

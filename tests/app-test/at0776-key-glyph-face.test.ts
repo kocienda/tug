@@ -43,7 +43,7 @@ const CARD = "at0622-c1";
 
 const GLYPH = "⌘";
 const TRANSCRIPT = `[data-card-id="${CARD}"] [data-testid="session-card-transcript"]`;
-const COMPOSER = `[data-card-id="${CARD}"] [data-slot="tug-prompt-entry"] .cm-content`;
+const COMPOSER = `[data-card-id="${CARD}"] [data-slot="prompt-entry"] .cm-content`;
 const KEYMAP_CHIP = `[data-testid="keymap-row-zoom-out"] .settings-keymap-chord-label`;
 
 /** How long the turn may take to stream and end. */
@@ -162,7 +162,7 @@ describe.skipIf(!SHOULD_RUN)("at0776 — a modifier glyph draws from the key fac
         const page = app.body(CARD);
         await page.waitForCondition<boolean>(
           `(function(){
-            var entry = document.querySelector('[data-card-id="${CARD}"] [data-slot="tug-prompt-entry"]');
+            var entry = document.querySelector('[data-card-id="${CARD}"] [data-slot="prompt-entry"]');
             return entry !== null && entry.getAttribute("data-phase") !== "streaming";
           })()`,
           { timeoutMs: TURN_MS },

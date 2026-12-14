@@ -88,7 +88,7 @@ describe.skipIf(!SHOULD_RUN)("AT0407: the Arcs card", () => {
              const row = document.querySelector(${JSON.stringify(PLAN_ROW)});
              const track = row.querySelector('[data-slot="tug-arc-track"]');
              const fraction = row.querySelector('[data-slot="tug-step-fraction"]');
-             const note = row.querySelector('[data-slot="tug-arc-lifecycle-note"]');
+             const note = row.querySelector('[data-slot="arc-lifecycle-note"]');
              const cell = track?.querySelector(
                '[data-slot="tug-arc-track-cell"][data-phase="implement"]',
              );
@@ -188,12 +188,12 @@ describe.skipIf(!SHOULD_RUN)("AT0407: the Arcs card", () => {
           `(() => {
              const rows = Array.from(document.querySelectorAll(${JSON.stringify(`${SECTION} [data-slot="arcs-row"]`)}));
              const first = rows[0];
-             const line = first.querySelector('[data-slot="tug-arc-lifecycle-line"]');
+             const line = first.querySelector('[data-slot="arc-lifecycle-line"]');
              const box = line.getBoundingClientRect();
              const track = line.querySelector('[data-slot="tug-arc-track"]').getBoundingClientRect();
-             const read = line.querySelector('[data-slot="tug-arc-lifecycle-reading"]').getBoundingClientRect();
+             const read = line.querySelector('[data-slot="arc-lifecycle-reading"]').getBoundingClientRect();
              const rowBox = first.getBoundingClientRect();
-             const block = first.querySelector('[data-slot="tug-arc-lifecycle-block"]').getBoundingClientRect();
+             const block = first.querySelector('[data-slot="arc-lifecycle-block"]').getBoundingClientRect();
              const R = (n) => Math.round(n * 10) / 10;
              return {
                lead: R(track.left - box.left),

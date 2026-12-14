@@ -386,7 +386,7 @@ function ReportRows({ id, emptyText }: { id: string; emptyText?: string }): Reac
         <div className="tugx-chart-report-status">Reading…</div>
       ) : null}
       {body.length > 0 ? (
-        <div className="tugx-chart-report-rows tug-history-list tugx-commit">{body}</div>
+        <div className="tugx-chart-report-rows history-list tugx-commit">{body}</div>
       ) : null}
       {emptyText !== undefined && state.phase === "ready" && rows.length === 0 ? (
         <div className="tugx-chart-report-status" data-slot="chart-report-empty">

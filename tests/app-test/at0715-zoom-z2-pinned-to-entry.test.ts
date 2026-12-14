@@ -96,7 +96,7 @@ async function standUp(): Promise<App> {
     await frame({ type: "turn_complete", seq: 0, msg_id: msgId, result: "success" });
   }
   await app.body("A").waitForCondition<boolean>(
-    `document.querySelector('[data-card-id="A"] [data-slot="session-card-status-bar"] [data-slot="tug-status-cell"]') !== null`,
+    `document.querySelector('[data-card-id="A"] [data-slot="session-card-status-bar"] [data-slot="status-cell"]') !== null`,
     { timeoutMs: 20_000 },
   );
   return app;

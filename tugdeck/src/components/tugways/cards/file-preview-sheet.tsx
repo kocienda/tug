@@ -134,8 +134,8 @@ export function FilePreviewThumbnail({
   return (
     <TugPressable
       tabIndex={-1}
-      className="tug-file-preview-thumbnail"
-      data-slot="tug-file-preview-thumbnail"
+      className="file-preview-thumbnail"
+      data-slot="file-preview-thumbnail"
       data-kind={kind}
       data-status={!ready ? "pending" : src === null ? "empty" : undefined}
       aria-label={`Preview ${basename(path)}`}
@@ -145,7 +145,7 @@ export function FilePreviewThumbnail({
     >
       {src !== null ? <img key={src} src={src} alt="" onError={handleError} /> : null}
       {ready ? (
-        <FileText className="tug-file-preview-thumbnail-glyph" aria-hidden="true" />
+        <FileText className="file-preview-thumbnail-glyph" aria-hidden="true" />
       ) : (
         // Waiting on the Read, which can sit behind a long command: a spinner
         // says so, where an empty well reads as a failed picture.

@@ -33,9 +33,9 @@ import { censusRead, expectCensus, CENSUS_DEFAULT_PROPERTIES, type CensusReading
 const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
 const TEST_TIMEOUT_MS = 120_000;
 
-const PANEL = '[data-slot="tug-modal-input-dialog"]';
-const FIELD = '.tug-modal-input-dialog input[type="text"]';
-const OVERLAY_ROOT = '[data-slot="tug-canvas-overlay-root"]';
+const PANEL = '[data-slot="modal-input-dialog"]';
+const FIELD = '.modal-input-dialog input[type="text"]';
+const OVERLAY_ROOT = '[data-slot="canvas-overlay-root"]';
 
 const PROPERTIES: readonly string[] = [
   ...CENSUS_DEFAULT_PROPERTIES,

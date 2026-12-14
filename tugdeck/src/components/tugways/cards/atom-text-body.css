@@ -34,7 +34,7 @@
  *    (`--tugx-atom-text-body-*`); no global tokens overridden.
  */
 
-[data-slot="tug-atom-text-body"] {
+[data-slot="atom-text-body"] {
   /* Floor every line to atom-height + 4px so a baseline-aligned chip has
      room inside the line box. The chip's `vertical-align` offset lifts its
      box a little above the prose cap line; the +4px reserves that overhang

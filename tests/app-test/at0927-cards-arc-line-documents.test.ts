@@ -55,7 +55,7 @@ const SESSION_ROW_ARC = `${SESSION_ROW} [data-slot="session-identity-arc"]`;
 /** An arc that is only documents — a brief on disk and no branch behind it. */
 const BRIEF_ONLY = "at0927-brief";
 const PROGRESS = `${SESSION_ROW} [data-slot="session-identity-row-progress"]`;
-const MARK = `${PROGRESS} [data-slot="tug-arc-lifecycle-mark"]`;
+const MARK = `${PROGRESS} [data-slot="arc-lifecycle-mark"]`;
 const FRACTION = `${PROGRESS} [data-slot="tug-step-fraction"]`;
 
 /** This checkout — the build under test, and never the tree an arc is cut in. */

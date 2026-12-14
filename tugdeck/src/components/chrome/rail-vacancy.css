@@ -23,10 +23,10 @@
  * @tug-pairings
  * | Element                                          | Surface                                          | Role          | Context |
  * |--------------------------------------------------|--------------------------------------------------|---------------|---------|
- * | --tug7-element-global-border-normal-default-rest | --tug7-surface-global-primary-normal-canvas-rest | informational | .tug-rail-vacancy ring |
+ * | --tug7-element-global-border-normal-default-rest | --tug7-surface-global-primary-normal-canvas-rest | informational | .rail-vacancy ring |
  */
 
-.tug-rail-vacancy {
+.rail-vacancy {
   /* @tug-renders-on: --tug7-surface-global-primary-normal-canvas-rest */
   position: absolute;
   /* Behind every pane, beside the slot vacancies. */
@@ -37,6 +37,6 @@
 
 /* A sidebar card is in the air: the held-open edge shows itself for the
    duration, because that is the drag it is a place for. */
-[data-carrying="rail"] .tug-rail-vacancy {
+[data-carrying="rail"] .rail-vacancy {
   box-shadow: inset 0 0 0 1px var(--tug7-element-global-border-normal-default-rest);
 }

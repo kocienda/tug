@@ -49,12 +49,12 @@ const BOUND_MS = 30_000;
 const STREAMING_MS = 20_000;
 
 const SHEET = '.session-view-pane[data-view="changes"] [data-slot="tug-sheet"]';
-const SESSION_ROWS = `${SHEET} .tug-changes-list-file-list[data-entry-kind="session"] [data-testid="tug-changes-list-file-block"]`;
+const SESSION_ROWS = `${SHEET} .changes-list-file-list[data-entry-kind="session"] [data-testid="tug-changes-list-file-block"]`;
 const ANY_ROWS = `${SHEET} [data-testid="tug-changes-list-file-block"]`;
 const COMMIT_BUTTON = '[data-testid="tug-prompt-entry-commit-button"]';
 const AUTO_BUTTON = '[data-testid="tug-prompt-entry-commit-auto"]';
-const RECEIPT = '[data-slot="tug-commit-changes-list"] [data-testid="tug-changes-list-file-block"]';
-const PROMPT_PHASE = `(function(){ var e = document.querySelector('[data-slot="tug-prompt-entry"]'); return e === null ? null : e.getAttribute("data-phase"); })()`;
+const RECEIPT = '[data-slot="commit-changes-list"] [data-testid="tug-changes-list-file-block"]';
+const PROMPT_PHASE = `(function(){ var e = document.querySelector('[data-slot="prompt-entry"]'); return e === null ? null : e.getAttribute("data-phase"); })()`;
 
 /** The scene's beats: the card at rest, the shade rising, the scribe starting, each delta, the message read, and the receipt held. */
 const REST_MS = 700;

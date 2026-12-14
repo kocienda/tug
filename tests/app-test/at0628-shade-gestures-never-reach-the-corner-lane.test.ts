@@ -150,7 +150,9 @@ const settle = (ms = 400): Promise<void> => new Promise((r) => setTimeout(r, ms)
  * tripwire nobody trusts is not consulted.
  */
 async function enterCommitMode(app: App): Promise<void> {
-  const up = `document.querySelector(${JSON.stringify(SHEET)}) !== null &&
+  // Up means presented: the shade's entrance has finished, so the gestures
+  // after it start from a resting shade rather than one still rolling in.
+  const up = `document.querySelector(${JSON.stringify(SHEET)})?.hasAttribute("data-tug-sheet-presented") === true &&
               document.querySelector(${JSON.stringify(COMMIT_BUTTON)}) !== null`;
   for (let attempt = 1; attempt <= 4; attempt += 1) {
     await app.body("A").nativeClickAtElement(PROMPT_INPUT);

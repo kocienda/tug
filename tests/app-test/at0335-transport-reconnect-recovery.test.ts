@@ -136,7 +136,7 @@ async function bodyIsInert(app: App, cardId: CardId): Promise<boolean | null> {
 function usedSurfaces(cardId: CardId): string {
   const card = `[data-card-id="${cardId}"] `;
   return [
-    `${card}.tug-prompt-entry-submit-button`,
+    `${card}.prompt-entry-submit-button`,
     `${card}.session-card-transcript`,
     `${card}[data-slot="session-card-restoring"]`,
   ].join(", ");
@@ -159,7 +159,7 @@ function submitButtonMode(app: App, cardId: CardId): Promise<string | null> {
   return app.body(cardId).evalJS<string | null>(
     `(function(){
       var el = document.querySelector(
-        '[data-card-id="${cardId}"] .tug-prompt-entry-submit-button');
+        '[data-card-id="${cardId}"] .prompt-entry-submit-button');
       return el ? el.getAttribute("data-mode") : null;
     })()`,
   );
@@ -183,7 +183,7 @@ async function waitForSubmitMode(
   await app.body(cardId).waitForCondition<boolean>(
     `(function(){
       var el = document.querySelector(
-        '[data-card-id="${cardId}"] .tug-prompt-entry-submit-button');
+        '[data-card-id="${cardId}"] .prompt-entry-submit-button');
       return el !== null && el.getAttribute("data-mode") === ${JSON.stringify(mode)};
     })()`,
     { timeoutMs },
