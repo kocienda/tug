@@ -3,9 +3,10 @@
  * card's accordion, whose header is the cycle's name line and whose content
  * is its map and an accordion of lines for the work in hand.
  *
- * The header is a leading chevron, a ringed CYCLE badge, the cycle's name,
- * its project, and how much has landed as a count, then a `…` button for the
- * cycle's options. A press on the header, off its live parts, toggles the
+ * The header is a leading chevron, a ringed CYCLE badge, and beside it two
+ * lines that both start at the badge's trailing edge: the cycle's name and a
+ * `…` button for the cycle's options, then its project and how much has
+ * landed as a count. A press on the header, off its live parts, toggles the
  * cycle open or closed; Option-press does every section of the card at once.
  * The header holds the top of the card's scroller while the cycle passes
  * under it (the card's accordion has sticky headers); the map does not, so a
