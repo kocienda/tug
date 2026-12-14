@@ -165,8 +165,8 @@ export interface AttachmentPreviewProps {
    * Author the strip's tiles into a focus group ([P10]) — when set, **each
    * tile is its own leaf cycle stop** (Tab moves tile-to-tile, no
    * arrow-roving), like the Z2 status cells. The engine drives DOM focus onto
-   * the tile during the walk; the tile's own `role="button"` handles
-   * Return / Space natively to open its preview sheet. Supplied by the
+   * the tile's open press during the walk; the press is a native button, so
+   * Return / Space open its preview sheet. Supplied by the
    * prompt-entry's compose-phase Z4C zone; omitted in the read-only transcript
    * strip, where the tiles are not Tab stops.
    */
@@ -685,11 +685,14 @@ const QUICKLOOK_REQUEST_POINTS = 96;
 /**
  * One attachment thumbnail. A leaf in the focus language ([P10]): when the
  * strip authors a `focusGroup`, the tile registers as a cycle stop and the
- * engine drives DOM focus onto it during the walk; its own `role="button"`
- * handles Return / Space natively to open the preview sheet (the engine leaves
- * a leaf's act keys to the native pipeline — `responder-chain-provider`). Each
- * tile is its own component so the per-tile {@link useFocusable} call is a top-
- * level hook, not a hook inside `.map` ([L19]).
+ * engine drives DOM focus onto its open press during the walk; the press is a
+ * native button, so Return / Space open the preview sheet with no handler of
+ * its own (the engine leaves a leaf's act keys to the native pipeline —
+ * `responder-chain-provider`). The open press is laid over the whole tile
+ * rather than wrapping it, because the compose-phase delete is a press inside
+ * the thumbnail and a button may not hold another. Each tile is its own
+ * component so the per-tile {@link useFocusable} call is a top-level hook, not
+ * a hook inside `.map` ([L19]).
  */
 function AttachmentPreviewTile({
   tile,
@@ -761,33 +764,25 @@ function AttachmentPreviewTile({
           ? blobUrl(tile.path as string)
           : undefined;
 
+  // The tooltip the whole tile shows. The open press is laid over the tile,
+  // so the hover lands on it and never on the thumbnail's glyphs or the
+  // caption beneath: the press carries what they would have said. A failed
+  // file says why and what a click does, a broken image says so, and every
+  // other tile names its value, which holds the full name the caption elides.
+  const tileTitle = isFailed
+    ? `${tile.value} — attach failed. Click to retry.`
+    : src === undefined && !isFile && tile.broken
+      ? "Image unavailable"
+      : tile.value;
+
   return (
     <div
       data-slot="attachment-preview__cell"
       className="attachment-preview__cell"
     >
       <div
-        ref={focusableRef as (el: HTMLDivElement | null) => void}
-        role="button"
-        // The engine drives DOM focus here during the cycle walk (a
-        // `tabIndex=-1` element is programmatically focusable); a native `0`
-        // when the strip is not authored into a cycle (the transcript).
-        tabIndex={registered ? -1 : 0}
-        // A pure preview trigger: a click while focus-cycling must not pull
-        // card focus to the editor (the pane-focus-controller's activate →
-        // apply-focus path), matching the Z2 status cells.
-        data-no-activate={registered ? "" : undefined}
         data-slot="attachment-preview__tile"
         className="attachment-preview__tile"
-        onClick={onOpen}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            onOpen();
-          }
-        }}
-        aria-label={caption}
-        title={tile.value}
       >
         <span
           data-slot="attachment-preview__thumb"
@@ -817,7 +812,6 @@ function AttachmentPreviewTile({
               // reason this reads better than a banner could.
               data-failed={isFailed ? "" : undefined}
               aria-label={isFailed ? `${tile.value} — attach failed` : tile.value}
-              title={isFailed ? `${tile.value} — attach failed. Click to retry.` : tile.value}
             >
               {isFailed ? (
                 <AlertTriangle aria-hidden="true" />
@@ -835,7 +829,6 @@ function AttachmentPreviewTile({
               data-slot="attachment-preview__broken"
               className="attachment-preview__broken"
               aria-label="Image unavailable"
-              title="Image unavailable"
             >
               <ImageOff aria-hidden="true" />
             </span>
@@ -855,7 +848,8 @@ function AttachmentPreviewTile({
             // stays flush regardless of cell/caption width. It is an [L11]
             // control — the click dispatches `REMOVE_ATTACHMENT` through the
             // chain — and the press's focus refusal keeps focus on the editor.
-            // `stopPropagation` keeps the X from also opening the sheet.
+            // It sits above the tile's open press, so its click never reaches
+            // the sheet; `stopPropagation` keeps it out of any strip handler.
             <TugPressable
               data-slot="attachment-preview__delete"
               className="attachment-preview__delete"
@@ -872,12 +866,26 @@ function AttachmentPreviewTile({
         <span
           data-slot="attachment-preview__caption"
           className="attachment-preview__caption"
-          // The full name where a reader can still get at it. The visible
-          // text is elided; the accessible name on the tile above is not.
-          title={caption}
         >
           {elideFileName(caption, CAPTION_MAX_CHARS)}
         </span>
+        <TugPressable
+          ref={focusableRef as (el: HTMLButtonElement | null) => void}
+          // The engine drives DOM focus here during the cycle walk (a
+          // `tabIndex=-1` element is programmatically focusable); a native `0`
+          // when the strip is not authored into a cycle (the transcript).
+          tabIndex={registered ? -1 : 0}
+          // A pure preview trigger: a click while focus-cycling must not pull
+          // card focus to the editor (the pane-focus-controller's activate →
+          // apply-focus path), matching the Z2 status cells.
+          data-no-activate={registered ? "" : undefined}
+          data-slot="attachment-preview__open"
+          className="attachment-preview__open"
+          onClick={onOpen}
+          // The visible caption is elided; the accessible name is not.
+          aria-label={caption}
+          title={tileTitle}
+        />
       </div>
     </div>
   );

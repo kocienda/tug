@@ -32,12 +32,13 @@
  * `action` (chain-routable). The chain path is the canonical [L11] shape:
  *
  *  - **Chain-action mode** (`action` prop): on click, dispatch
- *    `{ action, phase: "discrete" }` via the responder chain. When
- *    `target` is set, route via `manager.sendToTarget(target, …)`;
- *    otherwise, fall through to `useControlDispatch().dispatch`. Future
- *    callers wanting chain dispatch (e.g. a SessionThinkingBlock cue
- *    dispatching `revealThinking` to the card) get it without a custom
- *    handler.
+ *    `{ action, sender, phase: "discrete" }` via the responder chain. The
+ *    cue hands `action`, `target` and its sender to the `TugPressable` it
+ *    composes, so the dispatch is the press's own: routed to `target` when
+ *    one is set, else to the parent responder, and drawn unavailable when
+ *    no responder can handle the action. Future callers wanting chain
+ *    dispatch (e.g. a SessionThinkingBlock cue dispatching `revealThinking`
+ *    to the card) get it without a custom handler.
  *  - **Direct-action mode** (`onClick` prop): callback fires on click.
  *    The existing FileBlock / DiffBlock call sites use this since their
  *    expanded/collapsed state is local React state, not a chain action.
@@ -47,8 +48,10 @@
  *
  * ## Keyboard contract
  *
- * The cue is a real `<button>`, so Tab places focus on it and Enter / Space
- * activate it — handled natively by the browser. `aria-expanded` is
+ * The cue is a `TugPressable` — a real `<button>` with no paint of its own,
+ * the library's focus ring, and the click-time focus refusal every library
+ * press carries — so Tab places focus on it and Enter / Space activate it,
+ * handled natively by the browser. `aria-expanded` is
  * passed through verbatim so screen readers describe the cue accurately
  * when it gates an expand/collapse interaction. `aria-controls` is passed
  * through for the same reason.
@@ -74,6 +77,8 @@
  *
  * Laws:
  *  - [L11] controls emit actions; chain-action mode is the canonical L11 shape.
+ *  - [L43] search first: the press is the library's `TugPressable`, never a
+ *    raw `<button>`; the cue draws only its face.
  *  - [L15] hover, focus-visible, active, disabled all defined.
  *  - [L17] component-tier `--tugx-cue-*` aliases resolve to base-tier
  *    `--tug7-*` tokens in one hop.
@@ -90,8 +95,7 @@ import type { TugDensity, TugRole } from "@/components/tugways/tug-vocabulary";
 
 import React, { useEffect, useId } from "react";
 import { cn } from "@/lib/utils";
-import { useControlDispatch } from "@/components/tugways/use-control-dispatch";
-import { useResponderChain } from "@/components/tugways/responder-chain-provider";
+import { TugPressable } from "@/components/tugways/tug-pressable";
 import type { TugAction } from "@/components/tugways/action-vocabulary";
 
 /* ---------------------------------------------------------------------------
@@ -235,9 +239,6 @@ export const Cue = React.forwardRef<HTMLButtonElement, CueProps>(
     const fallbackSenderId = useId();
     const senderId = senderIdProp ?? fallbackSenderId;
 
-    const manager = useResponderChain();
-    const { dispatch: controlDispatch } = useControlDispatch();
-
     // Mutual-exclusivity dev warnings — same vocabulary as TugButton /
     // TugIconButton so the rules feel uniform to consumers.
     useEffect(() => {
@@ -265,24 +266,10 @@ export const Cue = React.forwardRef<HTMLButtonElement, CueProps>(
       }
     }, [target, action]);
 
-    function handleClick(e?: React.MouseEvent<HTMLButtonElement>) {
-      if (disabled) return;
-      if (action !== undefined) {
-        const event = { action, sender: senderId, phase: "discrete" as const };
-        if (target !== undefined && manager !== null) {
-          manager.sendToTarget(target, event);
-        } else {
-          controlDispatch(event);
-        }
-        return;
-      }
-      onClick?.(e);
-    }
-
     return (
-      <button
+      <TugPressable
         ref={ref}
-        type="button"
+        variant="bare"
         data-slot="cue"
         data-tug-cue-role={role}
         data-tug-cue-density={density}
@@ -293,7 +280,12 @@ export const Cue = React.forwardRef<HTMLButtonElement, CueProps>(
         aria-expanded={ariaExpanded}
         aria-controls={ariaControls}
         aria-label={ariaLabel}
-        onClick={handleClick}
+        // Chain-action mode is the press's own dispatch; `target` rides only
+        // with an `action`, and `onClick` only without one, so `action` wins.
+        action={action}
+        target={action !== undefined ? target : undefined}
+        senderId={senderId}
+        onClick={action === undefined ? onClick : undefined}
       >
         {icon !== undefined ? (
           <span className="cue-icon" aria-hidden="true">
@@ -301,7 +293,7 @@ export const Cue = React.forwardRef<HTMLButtonElement, CueProps>(
           </span>
         ) : null}
         <span className="cue-label">{children}</span>
-      </button>
+      </TugPressable>
     );
   },
 );

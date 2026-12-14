@@ -39,6 +39,8 @@ Baseline [F04] counted 10 raw buttons, 17 raw fields and 4 button roles. Earlier
 
 **[B03] The tile becomes a real button, and its key handler goes.** A native `<button>` presses on Enter and Space, so the hand-written `onKeyDown` is deleted. The cycle walk's ref, the `tabIndex` choice and `data-no-activate` pass through unchanged. A `<button>` may hold the tile's thumbnail and caption, since both are phrasing content.
 
+*Revised in implementing:* the tile also holds the compose-phase delete, itself a `TugPressable` in the thumbnail's corner, and a `<button>` may not hold another button, which is why the tile was a `role="button"` `<div>` in the first place. So the tile stays a plain `<div>` that lays out the thumbnail and caption, and the press is a `TugPressable` (`data-slot="attachment-preview__open"`) laid over the whole tile, carrying the ref, the `tabIndex`, `data-no-activate`, the accessible name and the click. The delete's `z-index` keeps it above the press. The tile's box, its hover and its ring's geometry are unchanged; the delete is now reachable by assistive technology, which it was not inside a button role.
+
 **[B04] The tab's close press refuses focus as it does now, and gains the library's focus ring.** Today it has none. The ring shows only on keyboard focus, and the tab bar's tabs are `tabIndex={-1}`, so the user will not normally see it. If the walk can land on the close press, the ring is the visible change, named here.
 
 **[B05] U01's three entries are removed, and U01 takes no new ones.** With all three converted, U01 stands at zero. `tuglaws/library-use.md` says U01's counts "may only fall", and this stage takes them to the floor.

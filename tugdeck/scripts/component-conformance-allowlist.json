@@ -167,20 +167,7 @@
       "reason": "the sheet's root renders no element and holds only the open state in context, so it has nothing to spread `...rest` onto; the element that takes native props is the content's panel, which spreads them"
     }
   },
-  "U01": {
-    "tugdeck/src/components/chrome/pane-tab-bar.tsx": {
-      "count": 1,
-      "reason": "the tab's close affordance is a bare `<button>` inside the tab, which no icon button draws without its own ring and hit area; a starting count of the library-use law"
-    },
-    "tugdeck/src/components/tugways/body-kinds/cue.tsx": {
-      "count": 1,
-      "reason": "the cue draws its own `<button>` so its whole strip is the press target; a starting count of the library-use law"
-    },
-    "tugdeck/src/components/tugways/cards/attachment-preview.tsx": {
-      "count": 1,
-      "reason": "the attachment tile is a focusable `role=\"button\"` the cycle walk lands on; a starting count of the library-use law"
-    }
-  },
+  "U01": {},
   "U02": {
     "tugdeck/src/components/tugways/cards/diff-document.css": {
       "count": 1,

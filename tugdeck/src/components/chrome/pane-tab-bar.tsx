@@ -40,6 +40,7 @@ import type { CardState } from "@/layout-tree";
 import { getAllRegistrations } from "@/card-registry";
 import { TugButton } from "@/components/tugways/internal/tug-button";
 import { TugPopupMenu } from "@/components/tugways/tug-popup-menu";
+import { TugPressable } from "@/components/tugways/tug-pressable";
 import type { TugPopupMenuEntry, TugPopupMenuItem } from "@/components/tugways/tug-popup-menu";
 import { TugTooltip } from "@/components/tugways/tug-tooltip";
 import { renderTabIcon } from "@/components/tugways/tug-tabs";
@@ -278,16 +279,17 @@ function TabView({
         )}
         <span className="tab-title tug-tabs-tab-label">{displayTitle}</span>
         {tab.closable && (
-          <button
-            type="button"
+          // The library's bare press: it refuses focus on click, as this
+          // close press always has, and draws the library's focus ring on
+          // keyboard focus, which the raw button it replaces never did.
+          <TugPressable
             className="tab-close"
             onClick={handleCloseClick}
-            data-tug-focus="refuse"
             aria-label={`Close ${fullTitle} tab`}
             data-testid={`tug-tab-close-${tab.id}`}
           >
             ×
-          </button>
+          </TugPressable>
         )}
       </div>
     </TugTooltip>

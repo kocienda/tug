@@ -87,19 +87,24 @@
 }
 
 .attachment-preview__tile {
-  /* Button reset: strip default chrome so the tile reads purely as the
-     thumbnail + caption. */
-  appearance: none;
-  background: transparent;
-  border: none;
-  padding: 0;
-  margin: 0;
-  cursor: pointer;
+  /* The frame the open press is laid over (`__open` below): it lays out
+     the thumbnail + caption and is the press's containing block. */
+  position: relative;
   /* Stack thumbnail + caption vertically; fill the cell width. */
   display: inline-flex;
   flex-direction: column;
   align-items: stretch;
   width: 100%;
+}
+
+.attachment-preview__open {
+  /* The tile's press: a bare button over the whole tile, so a click on the
+     thumbnail or the caption opens the sheet and the focus ring draws round
+     the tile. It is laid over rather than wrapped round the content because
+     the compose-phase delete lives in the thumbnail, and a button may not
+     hold another; the delete's `z-index` keeps it above this press. */
+  position: absolute;
+  inset: 0;
 }
 
 /* Focus indication is the app-owned focus-ring primitive (focus-ring.css). */
@@ -251,8 +256,8 @@
 }
 
 /* Delete overlay — compose phase only. A square ✕ button pinned flush to the
-   thumbnail's top-right corner. It is a component-owned element (a plain
-   <button>, NOT a TugButton), so its appearance is defined here outright with
+   thumbnail's top-right corner. It is a bare press (`TugPressable`, with no
+   paint of its own), so its appearance is defined here outright with
    no competing role rules — deterministic, themed, no specificity tricks.
 
    The glyph is ALWAYS white so it stays legible against every state. Every
