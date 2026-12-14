@@ -313,7 +313,7 @@ export function GalleryTugDialogButton(): React.ReactElement {
           <code>aria-checked</code> (<code>role="checkbox"</code>); click
           toggles its row in isolation.
         </div>
-        <div style={stackStyle}>
+        <div style={stackStyle} data-testid="dialog-button-check-choices">
           {CHECK_CHOICES.map((choice) => (
             <TugDialogButton
               key={choice.id}
@@ -327,7 +327,7 @@ export function GalleryTugDialogButton(): React.ReactElement {
             />
           ))}
         </div>
-        <div style={resultStyle}>
+        <div style={resultStyle} data-testid="dialog-button-check-result">
           Selected:{" "}
           <strong>
             {checkSelected.size === 0

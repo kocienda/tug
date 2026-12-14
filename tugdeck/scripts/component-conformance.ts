@@ -1675,6 +1675,22 @@ export function checkNewPrimitiveTests(
     .map((p) => ({ rule: "N01" as const, path: p, detail: "a new primitive no app-test `@covers`" }));
 }
 
+/**
+ * Every primitive no app-test `@covers`, baseline or not, sorted. A cover on a
+ * module under a split primitive's `tug-<name>/` directory counts for the
+ * primitive, as `primitiveOf` reads it; a cover on a stylesheet does not. N01
+ * refuses only the ones outside the baseline; this is the census of all of
+ * them, which the audit prints so the untested remainder stays in view. It is
+ * a count, never a rule.
+ */
+export function uncoveredPrimitives(files: { path: string }[], covered: ReadonlySet<string>): string[] {
+  const owned = new Set([...covered].map(primitiveOf).filter((p): p is string => p !== null));
+  return files
+    .map((f) => f.path)
+    .filter((p) => isPrimitive(p) && !owned.has(p))
+    .sort();
+}
+
 /** The rules that take no allowlist entry, each with what to do instead. */
 const NO_ALLOWLIST = new Map<RuleId, string>([
   ["T04", "the tier rule takes no allowlist; move the file instead"],

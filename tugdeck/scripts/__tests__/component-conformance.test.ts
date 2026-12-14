@@ -15,6 +15,7 @@ import {
   checkNewPrimitiveTests,
   coversOf,
   primitiveOf,
+  uncoveredPrimitives,
   checkPartsStore,
   checkRawControls,
   checkDelegateMethods,
@@ -1267,6 +1268,18 @@ describe("born clean", () => {
     expect(checkNewPrimitiveTests(files, baseline, covered)).toEqual([
       { rule: "N01", path: NEW, detail: "a new primitive no app-test `@covers`" },
     ]);
+  });
+
+  test("the uncovered census names every primitive no app-test covers, baseline or not", () => {
+    const files = [{ path: NEW }, { path: OLD }, { path: `${TW}/tug-widget.tsx` }, { path: `${TW}/cards/gizmo-card.tsx` }];
+    const covered = new Set([`${TW}/tug-widget.tsx`]);
+    expect(uncoveredPrimitives(files, covered)).toEqual([OLD, NEW].sort());
+  });
+
+  test("the uncovered census counts a cover on a split primitive's module, never one on its stylesheet", () => {
+    const files = [{ path: `${TW}/tug-widget.tsx` }, { path: `${TW}/tug-gadget.tsx` }];
+    const covered = new Set([`${TW}/tug-widget/widget-panel.tsx`, `${TW}/tug-gadget.css`]);
+    expect(uncoveredPrimitives(files, covered)).toEqual([`${TW}/tug-gadget.tsx`]);
   });
 
   test("covers are read from a test's @covers lines", () => {

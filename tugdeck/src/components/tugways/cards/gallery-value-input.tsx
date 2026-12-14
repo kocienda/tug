@@ -53,8 +53,8 @@ export function GalleryValueInput() {
         <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Integer Steppers</TugLabel>
         <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
           <div style={rowStyle}>
-            <TugValueInput size="sm" value={tabWidth} senderId={tabWidthId} min={1} max={16} step={1} aria-label="Tab width" />
-            <TugLabel size="2xs" volume="calm">{`Tab width: ${tabWidth}`}</TugLabel>
+            <TugValueInput size="sm" value={tabWidth} senderId={tabWidthId} min={1} max={16} step={1} aria-label="Tab width" data-testid="value-input-tab-width" />
+            <TugLabel size="2xs" volume="calm" data-testid="value-input-tab-width-readout">{`Tab width: ${tabWidth}`}</TugLabel>
           </div>
           <div style={rowStyle}>
             <TugValueInput size="sm" value={pageGap} senderId={pageGapId} min={0} max={64} step={2} aria-label="Page gap" />

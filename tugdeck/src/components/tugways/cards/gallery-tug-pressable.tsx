@@ -32,7 +32,7 @@ export function GalleryTugPressable() {
       <div className="cg-section">
         <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Bare — a hit target that draws its own face</TugLabel>
         <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-          <TugPressable style={TILE} onClick={() => setPressed("the thumbnail")}>
+          <TugPressable style={TILE} onClick={() => setPressed("the thumbnail")} data-testid="gallery-tug-pressable-tile">
             <TugLabel>A thumbnail that opens its preview</TugLabel>
           </TugPressable>
           <TugPressable style={TILE} disabled onClick={() => setPressed("the disabled tile")}>

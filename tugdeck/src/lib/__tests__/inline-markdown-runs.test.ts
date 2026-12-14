@@ -50,6 +50,30 @@ describe("inlineMarkdownRuns", () => {
     ]);
   });
 
+  test("a closing run of three closes strong and the em outside it", () => {
+    expect(inlineMarkdownRuns("*emphasis with **strong***.")).toEqual([
+      {
+        kind: "em",
+        children: [
+          { kind: "text", text: "emphasis with " },
+          { kind: "strong", children: [{ kind: "text", text: "strong" }] },
+        ],
+      },
+      { kind: "text", text: "." },
+    ]);
+    expect(inlineMarkdownRuns("**strong with *em***")).toEqual([
+      {
+        kind: "strong",
+        children: [
+          { kind: "text", text: "strong with " },
+          { kind: "em", children: [{ kind: "text", text: "em" }] },
+        ],
+      },
+    ]);
+    // A run with nothing left to close keeps its spare stars as text.
+    expect(inlineMarkdownPlainText("**a***")).toBe("a*");
+  });
+
   test("emphasis may hold code", () => {
     expect(inlineMarkdownRuns("**Fix `x`** now")).toEqual([
       {

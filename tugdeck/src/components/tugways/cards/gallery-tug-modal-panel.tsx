@@ -32,10 +32,10 @@ export function GalleryTugModalPanel() {
     <div className="cg-content" data-testid="gallery-tug-modal-panel">
       <div className="cg-section">
         <TugLabel className="cg-section-title">App-modal panel</TugLabel>
-        <TugPushButton size="sm" onClick={() => setOpen(true)}>
+        <TugPushButton size="sm" onClick={() => setOpen(true)} data-testid="gallery-modal-panel-show">
           Show Panel
         </TugPushButton>
-        <TugLabel size="2xs">Last answer: {answer}</TugLabel>
+        <TugLabel size="2xs" data-testid="gallery-modal-panel-answer">Last answer: {answer}</TugLabel>
         <TugModalPanel
           open={open}
           cancel={{ via: "trap", onCancel: () => close("cancelled") }}

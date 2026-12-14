@@ -52,6 +52,7 @@ import {
   checkTree,
   coversOf,
   ratchet,
+  uncoveredPrimitives,
 } from "./component-conformance";
 import { census, propNames, renderPropNames, renderSurface, SURFACE_FILE, surfaceStaleness } from "./component-census";
 import {
@@ -160,5 +161,14 @@ if (problems.length > 0) {
   console.log(`audit-components: ${problems.length} problem(s)`);
   process.exit(1);
 }
+// The census of primitives no app-test covers: a count, never a rule. N01
+// refuses only a new one; the baseline's untested remainder is named here so
+// it stays in view until a stage chooses to test it.
+const uncovered = uncoveredPrimitives(files, covered);
+const internal = uncovered.filter((p) => path.posix.basename(path.posix.dirname(p)) === "internal").length;
+console.log(
+  `audit-components: ${uncovered.length} primitive(s) no app-test covers (${uncovered.length - internal} top-level, ${internal} internal)`,
+);
+for (const p of uncovered) console.log(`  ${p}`);
 const pairs = new Set(violations.map((v) => `${v.rule} ${v.path}`)).size;
 console.log(`audit-components: PASS (${pairs} allowlisted file-rule pair(s), ${violations.length} violation(s); surface current)`);

@@ -230,18 +230,22 @@ function foldEmphasis(tokens: Token[]): InlineMarkdownRun[] {
       top.runs.push({ kind: "code", text: tok.text });
       continue;
     }
-    // Close the nearest open frame of the same character and size class.
-    let matched = -1;
-    if (tok.canClose) {
+    // Close the nearest open frame of the same character and size class. A
+    // closing run of three or more spends only its opener's length and
+    // offers the rest to the frame outside it, so `*em **strong***` closes
+    // both.
+    let rest = tok.len;
+    while (tok.canClose && rest > 0) {
+      let matched = -1;
       for (let s = stack.length - 1; s > 0; s--) {
         const o = stack[s].opener;
-        if (o !== null && o.ch === tok.ch && (o.len >= 2) === (tok.len >= 2)) {
+        if (o === null || o.ch !== tok.ch) continue;
+        if (rest >= 3 ? o.len <= rest : (o.len >= 2) === (rest >= 2)) {
           matched = s;
           break;
         }
       }
-    }
-    if (matched > 0) {
+      if (matched <= 0) break;
       // Frames above the match never closed: their delimiters were text.
       while (stack.length - 1 > matched) {
         const dead = stack.pop() as Frame;
@@ -256,10 +260,14 @@ function foldEmphasis(tokens: Token[]): InlineMarkdownRun[] {
       const opener = frame.opener as Extract<Token, { kind: "delim" }>;
       const parent = stack[stack.length - 1].runs;
       if (frame.runs.length === 0) {
-        pushText(parent, literal(opener) + literal(tok));
+        pushText(parent, literal(opener) + literal(opener));
       } else {
         parent.push({ kind: opener.len >= 2 ? "strong" : "em", children: frame.runs });
       }
+      rest -= opener.len;
+    }
+    if (rest < tok.len) {
+      if (rest > 0) pushText(stack[stack.length - 1].runs, tok.ch.repeat(rest));
       continue;
     }
     if (tok.canOpen && (tok.len === 1 || tok.len === 2)) {
