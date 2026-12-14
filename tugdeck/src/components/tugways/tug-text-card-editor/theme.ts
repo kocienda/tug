@@ -10,7 +10,7 @@
  * switches propagate without remount.
  *
  * The caret is PAINTED, the same `tugPaintedCaret` the prompt composer
- * wears (`tug-text-editor/caret-layer.ts`), so a caret reads identically
+ * wears (`editor-kit/caret-layer.ts`), so a caret reads identically
  * across editing surfaces. WebKit's native caret sizes itself to the
  * font's ascent and descent rather than the row, and with the code faces
  * this editor uses it stopped short at the baseline. Selection stays

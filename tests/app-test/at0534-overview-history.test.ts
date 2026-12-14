@@ -42,7 +42,7 @@
  * @covers tugdeck/src/lib/prompt-history-store.ts
  * @covers tugdeck/src/lib/prompt-history-api.ts
  * @covers tugdeck/src/components/tugways/cards/use-session-card-services.ts
- * @covers tugdeck/src/components/tugways/tug-text-editor/keymap.ts
+ * @covers tugdeck/src/components/tugways/editor-kit/keymap.ts
  * @covers tugrust/crates/tugcast/src/prompt_history_api.rs
  */
 

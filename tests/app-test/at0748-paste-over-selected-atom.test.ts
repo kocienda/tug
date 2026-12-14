@@ -17,8 +17,8 @@
  *
  *
  * @covers tugdeck/src/components/tugways/tug-text-editor.tsx
- * @covers tugdeck/src/components/tugways/tug-text-editor/clipboard-filters.ts
- * @covers tugdeck/src/components/tugways/tug-text-editor/atom-decoration.ts
+ * @covers tugdeck/src/components/tugways/editor-kit/clipboard-filters.ts
+ * @covers tugdeck/src/components/tugways/editor-kit/atom-decoration.ts
  */
 
 import { describe, expect, test } from "bun:test";

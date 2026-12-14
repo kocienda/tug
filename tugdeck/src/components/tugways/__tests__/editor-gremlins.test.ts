@@ -11,7 +11,7 @@
 import { describe, it, expect } from "bun:test";
 import { EditorSelection, EditorState } from "@codemirror/state";
 import { undo, history } from "@codemirror/commands";
-import { zapGremlinsSpec } from "../editor-gremlins";
+import { zapGremlinsSpec } from "../editor-kit/editor-gremlins";
 
 function stateWith(doc: string, selection = EditorSelection.single(0), readOnly = false): EditorState {
   return EditorState.create({

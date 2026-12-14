@@ -16,7 +16,7 @@
  * 100 % and 125 % — the first is the reported deck, the last catches a
  * division that only looks right below 1.
  *
- * @covers tugdeck/src/components/tugways/tug-text-editor/caret-layer.ts
+ * @covers tugdeck/src/components/tugways/editor-kit/caret-layer.ts
  * @covers tugdeck/src/components/tugways/tug-text-card-editor.tsx
  * @covers tugdeck/src/components/tugways/tug-text-card-editor/theme.ts
  */

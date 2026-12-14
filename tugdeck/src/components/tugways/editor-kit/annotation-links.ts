@@ -34,7 +34,7 @@
  *
  * Appearance-only via a CM6 mark decoration + CSS ([L06]).
  *
- * @module components/tugways/tug-text-editor/annotation-links
+ * @module components/tugways/editor-kit/annotation-links
  */
 
 import { RangeSetBuilder, StateEffect } from "@codemirror/state";

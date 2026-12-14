@@ -16,7 +16,7 @@ import {
   observeFindView,
   reportFindViewChange,
   type FindChangeScheduler,
-} from "../editor-find-engine";
+} from "../editor-kit/editor-find-engine";
 import {
   FindSession,
   type FindEngineDelegate,

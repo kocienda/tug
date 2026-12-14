@@ -16,7 +16,7 @@
  *  - the **transcript engine** (`lib/transcript-find-engine.ts`) — the Dev
  *    card's store→index search over a virtualized row list, painted by the
  *    Custom-Highlight painter;
- *  - the **editor engine** (`components/tugways/editor-find-engine.ts`) —
+ *  - the **editor engine** (`components/tugways/editor-kit/editor-find-engine.ts`) —
  *    CM6's own search over one editor document, shared by every editable
  *    CM6 surface that hosts the bar.
  *

@@ -15,8 +15,8 @@
 import React, { useCallback, useMemo, useRef, useState } from "react";
 
 import { TugTextEditor } from "@/components/tugways/tug-text-editor";
-import type { TugTextEditorHandle } from "@/components/tugways/tug-text-editor/types";
-import { dictationHandleFor } from "@/components/tugways/tug-text-editor/dictation-span";
+import type { TugTextEditorHandle } from "@/components/tugways/editor-kit/types";
+import { dictationHandleFor } from "@/components/tugways/editor-kit/dictation-span";
 import { TugComposerFindBar } from "@/components/tugways/tug-composer-find-bar";
 import { useFindBarHost } from "@/components/tugways/tug-find-bar";
 import { TugDictationButton } from "@/components/tugways/tug-dictation-button";

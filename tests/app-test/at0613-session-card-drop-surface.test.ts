@@ -49,7 +49,7 @@
  * @covers tugdeck/src/components/tugways/cards/session-card.tsx
  * @covers tugdeck/src/components/tugways/cards/use-session-card-drop.ts
  * @covers tugdeck/src/components/tugways/use-composer-drop.ts
- * @covers tugdeck/src/components/tugways/tug-text-editor/drop-extension.ts
+ * @covers tugdeck/src/components/tugways/editor-kit/drop-extension.ts
  */
 
 import { describe, expect, test } from "bun:test";

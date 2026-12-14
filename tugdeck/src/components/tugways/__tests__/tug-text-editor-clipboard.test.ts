@@ -16,7 +16,7 @@ import {
   planLeadingCommandSidecar,
   rehydrateSidecarBytes,
   serializeClipboard,
-} from "@/components/tugways/tug-text-editor/clipboard-filters";
+} from "@/components/tugways/editor-kit/clipboard-filters";
 import { TUG_ATOM_CHAR, type AtomSegment } from "@/lib/tug-atom-img";
 import {
   createAtomBytesStore,

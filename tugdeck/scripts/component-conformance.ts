@@ -22,6 +22,11 @@
  *    rules that read what a primitive imports and declares (T01, V01–V05,
  *    L11, D01, R01, R02) read it as they read the entry; the
  *    structure rules (C01–C09), G01 and T02 read the entry alone.
+ *  - The **editor kit** is `components/tugways/editor-kit/`: the CodeMirror
+ *    modules every editor and the atoms clipboard share. It is library code
+ *    with no single door, so each module is imported where it is needed;
+ *    the tier rules (T02, T04) read a module in it as they read a top-level
+ *    module, and T05 has no door to hold it to.
  *  - An import specifier is **resolved** before any rule reads it: a relative
  *    specifier against the importing file, `@/` against `tugdeck/src`. A
  *    package specifier resolves to nothing and no rule reads it.
@@ -34,11 +39,12 @@
  *    internal building blocks are reached through the public primitives.
  *  - **T02 library-reach.** Library code — every primitive, top-level or
  *    under `internal/`, a library hook (`use-*` at the top level, or
- *    anything under `hooks/`), and every other top-level module — imports
+ *    anything under `hooks/`), every other top-level module, and every
+ *    module of the editor kit — imports
  *    no domain store (`lib/…-store…`, `deck-store-registry`,
  *    `connection-singleton`), and no primitive or hook imports from a
- *    feature directory ({@link FEATURE_DIRS}; a top-level module's feature
- *    reach is T04's). The environment stores — `page-zoom-store`,
+ *    feature directory ({@link FEATURE_DIRS}; a top-level or kit module's
+ *    feature reach is T04's). The environment stores — `page-zoom-store`,
  *    `tug-dev-log-store/…`, `property-store`, `card-modal-hold-store` — are
  *    not app domain and do not make library code a feature. The fix is to
  *    invert the dependency, so the feature passes in what the library code
@@ -50,7 +56,8 @@
  *    is a primitive. The `tug-` prefix promises a library component, so a
  *    feature file that wears it is in the wrong place or has the wrong name.
  *  - **T04 tier.** A `.ts`/`.tsx` module at the top level of
- *    `components/tugways/`, whatever its name, imports nothing from a
+ *    `components/tugways/`, whatever its name, or in the editor kit,
+ *    imports nothing from a
  *    feature directory ({@link FEATURE_DIRS}: `cards/`, `chrome/`, `blocks/`,
  *    `body-kinds/`, `cycle-surface/`, `components/chrome/`). A module that
  *    does is a feature and lives beside the feature that owns it. A store
@@ -274,13 +281,15 @@ export type Allowlist = Partial<Record<RuleId, Record<string, AllowlistEntry>>>;
 const SRC = "tugdeck/src";
 const TUGWAYS = `${SRC}/components/tugways`;
 const INTERNAL = `${TUGWAYS}/internal`;
+const EDITOR_KIT = `${TUGWAYS}/editor-kit`;
 
-/** Whether a file lives where the library does: top level, `internal/`, or a `tug-<name>/` directory. */
+/** Whether a file lives where the library does: top level, `internal/`, `editor-kit/`, or a `tug-<name>/` directory. */
 export function inLibrary(file: string): boolean {
   const dir = path.posix.dirname(file);
   return (
     dir === TUGWAYS ||
     dir === INTERNAL ||
+    dir === EDITOR_KIT ||
     (path.posix.dirname(dir) === TUGWAYS && path.posix.basename(dir).startsWith("tug-"))
   );
 }
@@ -413,8 +422,8 @@ export function isLibraryHook(file: string): boolean {
 
 /** What T02 charges a file of the given kind with reaching. */
 function reachesFor(file: string): (target: string) => boolean {
-  // A top-level module's feature reach is T04's, which takes no allowlist.
-  if (isTopLevelModule(file)) return isDomainStore;
+  // A top-level or kit module's feature reach is T04's, which takes no allowlist.
+  if (isTopLevelModule(file) || isKitModule(file)) return isDomainStore;
   return (target) => isDomainStore(target) || isFeatureModule(target);
 }
 
@@ -424,7 +433,7 @@ function reachesFor(file: string): (target: string) => boolean {
  * allowlist with its reason.
  */
 export function checkPrimitiveStore(file: string, source: string): Violation[] {
-  if (!isPrimitive(file) && !isTopLevelModule(file) && !isLibraryHook(file)) return [];
+  if (!isPrimitive(file) && !isTopLevelModule(file) && !isKitModule(file) && !isLibraryHook(file)) return [];
   return resolvedImports(file, source)
     .filter(reachesFor(file))
     .map((target) => ({ rule: "T02", path: file, detail: target }));
@@ -466,13 +475,14 @@ export function isFeatureModule(resolved: string): boolean {
 }
 
 /**
- * T04: a top-level `components/tugways/` module that imports from a feature
- * directory. The rule reads what a module imports, never what it is called.
+ * T04: a top-level `components/tugways/` module, or a module of the editor
+ * kit, that imports from a feature directory. The rule reads what a module
+ * imports, never what it is called.
  * A store it reaches is T02's, which takes a reason; primitives and `use-*`
  * hooks are not read here, and tests are not modules.
  */
 export function checkTier(file: string, source: string): Violation[] {
-  if (!isTopLevelModule(file)) return [];
+  if (!isTopLevelModule(file) && !isKitModule(file)) return [];
   const base = path.posix.basename(file);
   return resolvedImports(file, source)
     .filter(isFeatureModule)
@@ -491,6 +501,15 @@ export function isTopLevelModule(file: string): boolean {
   if (path.posix.dirname(file) !== TUGWAYS || !/\.tsx?$/.test(file)) return false;
   const base = path.posix.basename(file);
   return !/\.test\.tsx?$/.test(base) && !isTopLevelPrimitive(file) && !base.startsWith("use-");
+}
+
+/**
+ * A module of the editor kit, `components/tugways/editor-kit/`: the shared
+ * CodeMirror pieces, read by the tier rules as library code.
+ */
+export function isKitModule(file: string): boolean {
+  if (path.posix.dirname(file) !== EDITOR_KIT || !/\.tsx?$/.test(file)) return false;
+  return !/\.test\.tsx?$/.test(path.posix.basename(file));
 }
 
 /**

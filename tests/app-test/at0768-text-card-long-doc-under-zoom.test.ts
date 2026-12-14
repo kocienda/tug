@@ -20,7 +20,7 @@
  * gutter number's top stays on its line's top.
  *
  * @covers tugdeck/patches/@codemirror%2Fview@6.41.1.patch
- * @covers tugdeck/src/components/tugways/tug-text-editor/caret-layer.ts
+ * @covers tugdeck/src/components/tugways/editor-kit/caret-layer.ts
  * @covers tugdeck/src/components/tugways/tug-text-card-editor.tsx
  */
 

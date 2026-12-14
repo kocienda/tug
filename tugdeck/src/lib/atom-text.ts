@@ -30,7 +30,7 @@
 import type {
   TugAtomsClipboardEntry,
   TugAtomsClipboardPayload,
-} from "@/components/tugways/tug-text-editor/clipboard-filters";
+} from "@/components/tugways/editor-kit/clipboard-filters";
 
 import type { AtomBytesEntry } from "./atom-bytes-store";
 import { clipboardOriginFor, withClipboardOrigins } from "./clipboard-origin";

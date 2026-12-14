@@ -30,7 +30,7 @@
 import { EditorState } from "@codemirror/state";
 import type { Extension, TransactionSpec } from "@codemirror/state";
 import type { WidgetType } from "@codemirror/view";
-import { atomDecorationField, AtomWidget } from "./atom-decoration";
+import { atomDecorationField, AtomWidget } from "../editor-kit/atom-decoration";
 import { commandWireText } from "@/lib/command-atom";
 
 /**

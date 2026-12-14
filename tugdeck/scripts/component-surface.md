@@ -2595,7 +2595,7 @@ onOpenPath?: (path: string) => void
 - data-slot: `tug-text-editor`
 - other slots: `tug-completion-menu`
 
-### TugTextEditorHandle (in `tugdeck/src/components/tugways/tug-text-editor/types.ts`)
+### TugTextEditorHandle (in `tugdeck/src/components/tugways/editor-kit/types.ts`)
 
 ```ts
 view(): EditorView | null
@@ -2613,7 +2613,7 @@ paintMirrorAsActive(state?: TugTextEditingState): void
 paintMirrorAsInactive(publish: (range: Range | null) => void, state?: TugTextEditingState): void
 ```
 
-### TugTextEditorProps extends `Omit<React.ComponentPropsWithoutRef<"div">, "onChange">` (in `tugdeck/src/components/tugways/tug-text-editor/types.ts`)
+### TugTextEditorProps extends `Omit<React.ComponentPropsWithoutRef<"div">, "onChange">` (in `tugdeck/src/components/tugways/editor-kit/types.ts`)
 
 ```ts
 className?: string

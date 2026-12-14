@@ -362,7 +362,7 @@ html[data-app-active="false"] .tug-text-editor[data-variant="flush"][data-key-vi
 
 /* ---- Drop active ----
  *
- * Set by `tug-text-editor/drop-extension.ts` while a file drag is hovering
+ * Set by `editor-kit/drop-extension.ts` while a file drag is hovering
  * the editor. Always shows during the drag regardless of focus
  * style, so the user can see at a glance which editor will
  * receive their drop.
@@ -443,7 +443,7 @@ html[data-app-active="false"] .tug-text-editor[data-variant="flush"][data-key-vi
  * for a position the user is no longer placing.
  *
  * Targets the `.tug-text-editor-caret-layer` painted by
- * `tug-text-editor/caret-layer.ts`. The host wrapper carries
+ * `editor-kit/caret-layer.ts`. The host wrapper carries
  * `data-drop-active` (set by `drop-extension.ts` on
  * dragenter/dragover and cleared on dragleave-out / drop /
  * dragend), which is OUTSIDE the CM6 EditorView root, so the
@@ -493,7 +493,7 @@ html[data-app-active="false"] .tug-text-editor[data-variant="flush"][data-key-vi
 
 /* Annotation links — ⌘-click navigation for the file references the content
  * annotator confirms, in a buffer that is still being edited (see
- * `tug-text-editor/annotation-links.ts`). A confirmed reference carries
+ * `editor-kit/annotation-links.ts`). A confirmed reference carries
  * `.cm-annotation-link`; the pointer + underline affordance appears only
  * while the platform accelerator is held (the plugin toggles
  * `.cm-annotation-mod` on the `.cm-editor`), so a plain click still reads as

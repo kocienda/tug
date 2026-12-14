@@ -21,8 +21,8 @@ import { useSyncExternalStore } from "@/lib/gesture-scope";
 import { cardServicesStore, type CardServices } from "@/lib/card-services-store";
 import { sharedPromptHistoryStore } from "@/lib/prompt-history-store";
 import type { CompletionProvider } from "@/lib/tug-text-types";
-import type { ArgumentHintResolver } from "@/components/tugways/tug-text-editor/argument-hint-extension";
-import type { PastedCommandResolver } from "@/components/tugways/tug-text-editor/clipboard-filters";
+import type { ArgumentHintResolver } from "@/components/tugways/editor-kit/argument-hint-extension";
+import type { PastedCommandResolver } from "@/components/tugways/editor-kit/clipboard-filters";
 import type { AtomSegment } from "@/lib/tug-atom-img";
 import {
   resolveInlineGhostName,

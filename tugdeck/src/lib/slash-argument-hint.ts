@@ -7,7 +7,7 @@
  * so the next thing to type is obvious. This module owns the *decision* —
  * given what we know about a command, what hint (if any) to show — kept
  * pure and DOM-free so it is unit-testable; the editor extension
- * (`tug-text-editor/argument-hint-extension.ts`) owns the rendering and the
+ * (`editor-kit/argument-hint-extension.ts`) owns the rendering and the
  * store lookup that feeds this.
  *
  * Hint source, in order:

@@ -30,6 +30,7 @@
  * the editor between cases lands with nobody's screen.
  *
  * @covers tugdeck/src/components/tugways/tug-text-editor/
+ * @covers tugdeck/src/components/tugways/editor-kit/markdown-text-styling.ts
  * @covers tugdeck/src/components/tugways/cards/prompt-entry.tsx
  * @covers tugdeck/src/lib/markdown-text-styling.ts
  */

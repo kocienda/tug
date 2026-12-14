@@ -78,7 +78,7 @@
  * @covers tugdeck/src/components/tugways/tug-text-editor/session-dot-layer.tsx
  * @covers tugdeck/src/components/tugways/use-copyable-text.tsx
  * @covers tugdeck/src/components/tugways/cards/session-masthead.tsx
- * @covers tugdeck/src/components/tugways/tug-text-editor/clipboard-filters.ts
+ * @covers tugdeck/src/components/tugways/editor-kit/clipboard-filters.ts
  */
 
 import { describe, expect, test } from "bun:test";

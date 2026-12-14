@@ -24,6 +24,10 @@
       "count": 1,
       "reason": "shares internal/scroller-context with the primitives"
     },
+    "tugdeck/src/components/tugways/editor-kit/wave-caret.ts": {
+      "count": 1,
+      "reason": "draws internal/tug-progress-wave's three bars as the wave caret, so it imports that stylesheet for their styling"
+    },
     "tugdeck/src/components/tugways/use-inline-dialog-scope.ts": {
       "count": 1,
       "reason": "shares internal/scroller-context with the primitives"
@@ -55,8 +59,24 @@
       "reason": "binds text-card-store, editor-settings-store and editor-stats-store, and reaches deck-store-registry to register its paint-as-active and paint-as-inactive engine hooks with the deck; meeting the deck's engine hooks without the store, and separating the editor from its stores, is a redesign not yet decided"
     },
     "tugdeck/src/components/tugways/tug-text-editor.tsx": {
-      "count": 11,
+      "count": 8,
       "reason": "binds the citation, session and atom-bytes stores its atoms draw from, and reaches deck-store-registry (in tug-text-editor/use-selection-preservation.ts) to register its paint-as-active and paint-as-inactive engine hooks with the deck; meeting the deck's engine hooks without the store, and separating the editor from its stores, is a redesign not yet decided"
+    },
+    "tugdeck/src/components/tugways/editor-kit/atom-decoration.ts": {
+      "count": 5,
+      "reason": "binds the citation and atom-bytes stores its atom widgets draw from; separating the kit from its stores is a redesign not yet decided"
+    },
+    "tugdeck/src/components/tugways/editor-kit/clipboard-filters.ts": {
+      "count": 1,
+      "reason": "names the atom-bytes store type a host hands it for its atoms' bytes; separating the kit from its stores is a redesign not yet decided"
+    },
+    "tugdeck/src/components/tugways/editor-kit/drop-extension.ts": {
+      "count": 1,
+      "reason": "names the atom-bytes store type a host hands it for its atoms' bytes; separating the kit from its stores is a redesign not yet decided"
+    },
+    "tugdeck/src/components/tugways/editor-kit/types.ts": {
+      "count": 1,
+      "reason": "names the atom-bytes store type a host hands it for its atoms' bytes; separating the kit from its stores is a redesign not yet decided"
     },
     "tugdeck/src/components/tugways/tug-session-phase-dot.tsx": {
       "count": 1,
@@ -125,124 +145,6 @@
     "tugdeck/src/components/tugways/use-card-chrome-teardown.ts": {
       "count": 2,
       "reason": "clears what a card published to its pane (card-title-store, pane-title-bar-items-store) when the card goes away; clearing those stores is the hook's purpose"
-    }
-  },
-  "T05": {
-    "tugdeck/src/components/jots/jot-row-menu.tsx": {
-      "count": 1,
-      "reason": "reaches tug-text-editor/ for clipboard-filters: the CodeMirror kit every editor and the atoms clipboard share, which the text editor's entry does not carry"
-    },
-    "tugdeck/src/components/jots/jots-card.tsx": {
-      "count": 1,
-      "reason": "reaches tug-text-editor/ for annotation-links: the CodeMirror kit every editor and the atoms clipboard share, which the text editor's entry does not carry"
-    },
-    "tugdeck/src/components/overview/overview-card.tsx": {
-      "count": 1,
-      "reason": "reaches tug-text-editor/ for atom-decoration: the CodeMirror kit every editor and the atoms clipboard share, which the text editor's entry does not carry"
-    },
-    "tugdeck/src/components/overview/overview-insert-target.ts": {
-      "count": 2,
-      "reason": "reaches tug-text-editor/ for dictation-span, drop-extension: the CodeMirror kit every editor and the atoms clipboard share, which the text editor's entry does not carry"
-    },
-    "tugdeck/src/components/tugways/cards/gallery-text-editor.tsx": {
-      "count": 2,
-      "reason": "reaches tug-text-editor/ for argument-hint-extension, keymap: the CodeMirror kit every editor and the atoms clipboard share, which the text editor's entry does not carry"
-    },
-    "tugdeck/src/components/tugways/cards/gallery-tug-composer-accessories.tsx": {
-      "count": 2,
-      "reason": "reaches tug-text-editor/ for dictation-span, types: the CodeMirror kit every editor and the atoms clipboard share, which the text editor's entry does not carry"
-    },
-    "tugdeck/src/components/tugways/cards/insert-picked-file.ts": {
-      "count": 3,
-      "reason": "reaches tug-text-editor/ for atom-decoration, drop-extension, smart-insert: the CodeMirror kit every editor and the atoms clipboard share, which the text editor's entry does not carry"
-    },
-    "tugdeck/src/components/tugways/cards/prompt-entry.tsx": {
-      "count": 7,
-      "reason": "reaches tug-text-editor/ for argument-hint-extension, atom-decoration, clipboard-filters, drop-extension, landing-message-structure, line-box-metric, wave-caret: the CodeMirror kit every editor and the atoms clipboard share, which the text editor's entry does not carry"
-    },
-    "tugdeck/src/components/tugways/cards/session-card.tsx": {
-      "count": 2,
-      "reason": "reaches tug-text-editor/ for argument-hint-extension, clipboard-filters: the CodeMirror kit every editor and the atoms clipboard share, which the text editor's entry does not carry"
-    },
-    "tugdeck/src/components/tugways/cards/text-card.tsx": {
-      "count": 1,
-      "reason": "reaches tug-text-editor/ for dictation-span: the CodeMirror kit every editor and the atoms clipboard share, which the text editor's entry does not carry"
-    },
-    "tugdeck/src/components/tugways/cards/transcript-host-helpers.ts": {
-      "count": 1,
-      "reason": "reaches tug-text-editor/ for clipboard-filters: the CodeMirror kit every editor and the atoms clipboard share, which the text editor's entry does not carry"
-    },
-    "tugdeck/src/components/tugways/cards/use-session-card-drop.ts": {
-      "count": 1,
-      "reason": "reaches tug-text-editor/ for drop-extension: the CodeMirror kit every editor and the atoms clipboard share, which the text editor's entry does not carry"
-    },
-    "tugdeck/src/components/tugways/cards/use-session-card-services.ts": {
-      "count": 2,
-      "reason": "reaches tug-text-editor/ for argument-hint-extension, clipboard-filters: the CodeMirror kit every editor and the atoms clipboard share, which the text editor's entry does not carry"
-    },
-    "tugdeck/src/components/tugways/prompt-insert-target.ts": {
-      "count": 1,
-      "reason": "reaches tug-text-editor/ for dictation-span: the CodeMirror kit every editor and the atoms clipboard share, which the text editor's entry does not carry"
-    },
-    "tugdeck/src/components/tugways/tug-code-view.tsx": {
-      "count": 1,
-      "reason": "reaches tug-text-editor/ for markdown-text-styling: the CodeMirror kit every editor and the atoms clipboard share, which the text editor's entry does not carry"
-    },
-    "tugdeck/src/components/tugways/tug-message-editor.tsx": {
-      "count": 1,
-      "reason": "reaches tug-text-editor/ for keymap: the CodeMirror kit every editor and the atoms clipboard share, which the text editor's entry does not carry"
-    },
-    "tugdeck/src/components/tugways/tug-text-card-editor.tsx": {
-      "count": 6,
-      "reason": "reaches tug-text-editor/ for caret-layer, clipboard-filters, dictation-span, list-hanging-indent, selection-adapter, undo-menu-state-plugin: the CodeMirror kit every editor and the atoms clipboard share, which the text editor's entry does not carry"
-    },
-    "tugdeck/src/components/tugways/tug-text-card-editor/anchor-links.ts": {
-      "count": 1,
-      "reason": "reaches tug-text-editor/ for follow-accelerator: the CodeMirror kit every editor and the atoms clipboard share, which the text editor's entry does not carry"
-    },
-    "tugdeck/src/components/tugways/tug-text-card-editor/asset-clipboard.ts": {
-      "count": 1,
-      "reason": "reaches tug-text-editor/ for clipboard-filters: the CodeMirror kit every editor and the atoms clipboard share, which the text editor's entry does not carry"
-    },
-    "tugdeck/src/components/tugways/tug-text-card-editor/file-drop.ts": {
-      "count": 2,
-      "reason": "reaches tug-text-editor/ for drop-extension, smart-insert: the CodeMirror kit every editor and the atoms clipboard share, which the text editor's entry does not carry"
-    },
-    "tugdeck/src/components/tugways/use-composer-drop.ts": {
-      "count": 1,
-      "reason": "reaches tug-text-editor/ for drop-extension: the CodeMirror kit every editor and the atoms clipboard share, which the text editor's entry does not carry"
-    },
-    "tugdeck/src/lib/arc-atom.ts": {
-      "count": 1,
-      "reason": "reaches tug-text-editor/ for clipboard-filters: the CodeMirror kit every editor and the atoms clipboard share, which the text editor's entry does not carry"
-    },
-    "tugdeck/src/lib/atom-text.ts": {
-      "count": 1,
-      "reason": "reaches tug-text-editor/ for clipboard-filters: the CodeMirror kit every editor and the atoms clipboard share, which the text editor's entry does not carry"
-    },
-    "tugdeck/src/lib/clipboard-origin.ts": {
-      "count": 1,
-      "reason": "reaches tug-text-editor/ for clipboard-filters: the CodeMirror kit every editor and the atoms clipboard share, which the text editor's entry does not carry"
-    },
-    "tugdeck/src/lib/copy-clipboard.ts": {
-      "count": 1,
-      "reason": "reaches tug-text-editor/ for clipboard-filters: the CodeMirror kit every editor and the atoms clipboard share, which the text editor's entry does not carry"
-    },
-    "tugdeck/src/lib/cycle-atom.ts": {
-      "count": 1,
-      "reason": "reaches tug-text-editor/ for clipboard-filters: the CodeMirror kit every editor and the atoms clipboard share, which the text editor's entry does not carry"
-    },
-    "tugdeck/src/lib/session-atom.ts": {
-      "count": 1,
-      "reason": "reaches tug-text-editor/ for clipboard-filters: the CodeMirror kit every editor and the atoms clipboard share, which the text editor's entry does not carry"
-    },
-    "tugdeck/src/lib/sketch-atom.ts": {
-      "count": 1,
-      "reason": "reaches tug-text-editor/ for clipboard-filters: the CodeMirror kit every editor and the atoms clipboard share, which the text editor's entry does not carry"
-    },
-    "tugdeck/src/test-surface.ts": {
-      "count": 1,
-      "reason": "reaches tug-text-editor/ for clipboard-filters: the CodeMirror kit every editor and the atoms clipboard share, which the text editor's entry does not carry"
     }
   },
   "L11": {

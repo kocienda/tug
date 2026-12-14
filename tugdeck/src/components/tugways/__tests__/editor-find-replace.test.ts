@@ -21,7 +21,7 @@ import { getSearchQuery, search, searchPanelOpen } from "@codemirror/search";
 import { installJsdom, type JsdomSubstrate } from "../../../__tests__/jsdom-deck";
 
 let substrate: JsdomSubstrate;
-let createEditorFindEngine: typeof import("../editor-find-engine").createEditorFindEngine;
+let createEditorFindEngine: typeof import("../editor-kit/editor-find-engine").createEditorFindEngine;
 let FindSession: typeof import("@/lib/find-session").FindSession;
 
 beforeAll(async () => {
@@ -30,7 +30,7 @@ beforeAll(async () => {
     .Range.prototype;
   rangeProto.getClientRects = () => [];
   rangeProto.getBoundingClientRect = () => ({ top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0 });
-  ({ createEditorFindEngine } = await import("../editor-find-engine"));
+  ({ createEditorFindEngine } = await import("../editor-kit/editor-find-engine"));
   ({ FindSession } = await import("@/lib/find-session"));
 });
 

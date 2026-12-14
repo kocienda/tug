@@ -9,7 +9,7 @@
  *
  * Caret and selection rendering:
  *
- *   - **Caret**: a custom layer (`tug-text-editor/caret-layer.ts`) paints a
+ *   - **Caret**: a custom layer (`editor-kit/caret-layer.ts`) paints a
  *     single `tug-text-editor-caret` div at the head of the main selection
  *     when the editor is focused and the selection is collapsed.
  *     Native WebKit contentEditable caret is suppressed via

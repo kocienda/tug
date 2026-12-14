@@ -91,7 +91,7 @@ import {
   useSavedComponentState,
 } from "@/components/tugways/use-component-state-preservation";
 import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
-import { captureEditState } from "@/components/tugways/tug-text-editor/keymap";
+import { captureEditState } from "@/components/tugways/editor-kit/keymap";
 import { useCardWorkspaceKey } from "@/components/tugways/hooks/use-card-workspace-key";
 import { presentWorkspaceKey } from "@/card-registry";
 import { FeedStore, type FeedStoreFilter } from "@/lib/feed-store";
@@ -104,7 +104,7 @@ import {
   type LocalSlashCommandSpec,
 } from "@/lib/slash-commands";
 import { resolveArgumentHint } from "@/lib/slash-argument-hint";
-import type { ArgumentHintResolver } from "@/components/tugways/tug-text-editor/argument-hint-extension";
+import type { ArgumentHintResolver } from "@/components/tugways/editor-kit/argument-hint-extension";
 import type { AtomSegment } from "@/lib/tug-atom-img";
 import type {
   CompletionProvider,

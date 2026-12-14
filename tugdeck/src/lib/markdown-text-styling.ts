@@ -24,7 +24,7 @@
  *    lines; here it is two CSS properties the renderer states directly.
  *
  * The editor keeps its own `Extension` form
- * (`tug-text-editor/markdown-text-styling.ts`) — a live surface needs
+ * (`editor-kit/markdown-text-styling.ts`) — a live surface needs
  * incremental reparsing, which this filter deliberately does not do.
  *
  * @module lib/markdown-text-styling

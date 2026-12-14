@@ -27,7 +27,7 @@ import {
   scanForwardForTokenEnd,
   trimTrailingPunctuation,
   tugCompletionExt,
-} from "../tug-text-editor/completion-extension";
+} from "../editor-kit/completion-extension";
 
 /** Trivial synchronous providers that always offer one item each. */
 const item = (label: string, type: string): CompletionItem => ({

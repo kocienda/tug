@@ -75,7 +75,7 @@ import { copyAtomTextWithOrigins, formatAtomTextForCopy } from "@/lib/atom-text"
 import type { TugTextSubstrate } from "@/lib/tug-text-types";
 import { animate } from "@/components/tugways/tug-animator";
 import { smartScrollForElement } from "@/lib/smart-scroll";
-import { annotationLinkExtension } from "@/components/tugways/tug-text-editor/annotation-links";
+import { annotationLinkExtension } from "@/components/tugways/editor-kit/annotation-links";
 import { TugListView } from "@/components/tugways/tug-list-view";
 import type {
   TugListViewCellProps,

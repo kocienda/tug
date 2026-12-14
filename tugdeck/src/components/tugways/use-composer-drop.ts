@@ -42,7 +42,7 @@ import {
   dropOffsetAtCoords,
   markEditorDropActive,
   paintDropCaret,
-} from "./tug-text-editor/drop-extension";
+} from "./editor-kit/drop-extension";
 import { hasJotDrag, readJotDrag } from "@/lib/jot-drag";
 import { droppedFiles } from "@/lib/dropped-file-paths";
 import type { PromptInsertTarget } from "@/components/tugways/prompt-insert-target";

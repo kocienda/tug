@@ -13,7 +13,7 @@
  * product's own pace whatever a developer's deck last set the multiplier
  * to; and `data-tug-clip` on `<html>`, the hook a stylesheet stills a
  * self-phased loop under — the composer's caret blink, in
- * `tug-text-editor/caret-layer.ts`. The stub's pacing needs no pin: a
+ * `editor-kit/caret-layer.ts`. The stub's pacing needs no pin: a
  * transcript's `paceMs` is a constant the stub reads, so it is already the
  * same in both cuts.
  *

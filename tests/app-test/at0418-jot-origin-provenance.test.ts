@@ -43,7 +43,7 @@
  * @covers tugdeck/src/lib/jots-doc.ts
  * @covers tugdeck/src/lib/jots-store.ts
  * @covers tugdeck/src/lib/annotator/resolve-reference.ts
- * @covers tugdeck/src/components/tugways/tug-text-editor/clipboard-filters.ts
+ * @covers tugdeck/src/components/tugways/editor-kit/clipboard-filters.ts
  * @covers tugdeck/src/components/tugways/cards/transcript-host-helpers.ts
  */
 

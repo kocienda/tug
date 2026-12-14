@@ -15,7 +15,7 @@ import {
   atomDecorationField,
   atomInvertedEffects,
   AtomWidget,
-} from "./atom-decoration";
+} from "../editor-kit/atom-decoration";
 import type { WidgetType } from "@codemirror/view";
 import { commandAtomDemotionFilter } from "./atom-integrity";
 

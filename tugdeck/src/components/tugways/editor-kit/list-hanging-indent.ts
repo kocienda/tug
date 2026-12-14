@@ -1,5 +1,5 @@
 /**
- * tug-text-editor/list-hanging-indent.ts — soft-wrap hanging indent
+ * editor-kit/list-hanging-indent.ts — soft-wrap hanging indent
  * for markdown list items.
  *
  * When soft wrap is on, a long list item wraps its continuation lines
@@ -33,7 +33,7 @@
  * markdown grammar wherever it is installed, so it is live exactly when
  * markdown styling + soft wrap are both on.
  *
- * @module components/tugways/tug-text-editor/list-hanging-indent
+ * @module components/tugways/editor-kit/list-hanging-indent
  */
 
 import { RangeSetBuilder } from "@codemirror/state";

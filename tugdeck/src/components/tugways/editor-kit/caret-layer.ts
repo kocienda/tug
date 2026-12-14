@@ -1,5 +1,5 @@
 /**
- * tug-text-editor/caret-layer.ts — custom CodeMirror 6 layer that paints a
+ * editor-kit/caret-layer.ts — custom CodeMirror 6 layer that paints a
  * single caret stroke at the head of a collapsed, focused selection,
  * plus a `ViewPlugin` that tracks interaction state (mouse drag,
  * typing) and toggles attributes on the editor root so theme.ts can

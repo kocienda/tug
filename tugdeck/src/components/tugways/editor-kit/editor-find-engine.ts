@@ -47,7 +47,7 @@
  * released when the session detaches and when the engine is disposed; [L28]
  * writability is read from the view, never re-derived beside it.
  *
- * @module components/tugways/editor-find-engine
+ * @module components/tugways/editor-kit/editor-find-engine
  */
 
 import { EditorSelection, type Extension } from "@codemirror/state";
@@ -71,8 +71,8 @@ import {
   inferFindGesture,
   type FindGestureSnapshot,
 } from "@/lib/find-trace";
-import { placeFindFlash, type FindFlashHandle } from "./find-flash";
-import { findRevealFor } from "./find-reveal";
+import { placeFindFlash, type FindFlashHandle } from "../find-flash";
+import { findRevealFor } from "../find-reveal";
 import { scheduleAfterPaint, type CancelAfterPaint } from "@/lib/after-paint";
 
 /**

@@ -1,5 +1,5 @@
 /**
- * tug-text-editor/selection-adapter.ts — `TextSelectionAdapter` factory backed
+ * editor-kit/selection-adapter.ts — `TextSelectionAdapter` factory backed
  * by a CodeMirror 6 `EditorView`.
  *
  * Adapts CM6's selection model to the substrate-neutral `TextSelectionAdapter`

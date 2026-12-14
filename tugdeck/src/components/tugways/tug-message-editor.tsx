@@ -63,7 +63,7 @@ import type {
   TugSubstrateAtom,
   TugTextSubstrate,
 } from "@/lib/tug-text-types";
-import { captureSubstrate } from "@/components/tugways/tug-text-editor/keymap";
+import { captureSubstrate } from "@/components/tugways/editor-kit/keymap";
 import {
   TugTextEditor,
   type TugTextEditorHandle,

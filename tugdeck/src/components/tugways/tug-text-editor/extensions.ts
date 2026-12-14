@@ -19,13 +19,13 @@ import {
   historyKeymap,
 } from "@codemirror/commands";
 import { cm6FocusKeepsPlace } from "@/lib/cm6-focus-keeps-place";
-import { undoMenuStatePlugin } from "./undo-menu-state-plugin";
-import { tugTabKeyBinding } from "../editor-tab-key";
+import { undoMenuStatePlugin } from "../editor-kit/undo-menu-state-plugin";
+import { tugTabKeyBinding } from "../editor-kit/editor-tab-key";
 import type { AtomBytesStore } from "@/lib/atom-bytes-store";
 import type { AtomPathRoots } from "@/lib/atom-file-path";
 import { tugTheme } from "./theme";
 import { search } from "@codemirror/search";
-import { findViewObserver } from "../editor-find-engine";
+import { findViewObserver } from "../editor-kit/editor-find-engine";
 import { hostFocusMirror } from "./host-state";
 import { hostClickToCaret } from "./host-click";
 import {
@@ -38,8 +38,8 @@ import {
   selectedAtomSyncPlugin,
   sessionVerdictRegenPlugin,
   regenCaretResync,
-} from "./atom-decoration";
-import { dictationSpanExtension } from "./dictation-span";
+} from "../editor-kit/atom-decoration";
+import { dictationSpanExtension } from "../editor-kit/dictation-span";
 import {
   sessionDotLayer,
 } from "./session-dot-layer";
@@ -50,7 +50,7 @@ import {
   argumentHintTheme,
   type ArgumentHintRefreshSource,
   type ArgumentHintResolver,
-} from "./argument-hint-extension";
+} from "../editor-kit/argument-hint-extension";
 import {
   inlineCommandGhostKeymap,
   inlineCommandGhostPlugin,
@@ -65,16 +65,16 @@ import { atomBindExt } from "./atom-bind";
 import {
   clipboardExtension,
   type PastedCommandResolver,
-} from "./clipboard-filters";
-import { tugDropExtension } from "./drop-extension";
+} from "../editor-kit/clipboard-filters";
+import { tugDropExtension } from "../editor-kit/drop-extension";
 import {
   tugPaintedCaret,
-} from "./caret-layer";
+} from "../editor-kit/caret-layer";
 import { tugLineNumbersGutter } from "./line-numbers-gutter";
 import { pressCollapsesSelection } from "../press-collapses-selection";
 import { tugSelectionLayer } from "./selection-layer";
-import { tugTextEditorKeymap } from "./keymap";
-import type { TugTextEditorKeymapConfig } from "./keymap";
+import { tugTextEditorKeymap } from "../editor-kit/keymap";
+import type { TugTextEditorKeymapConfig } from "../editor-kit/keymap";
 import {
   activeLineGutterCompartment,
   initialTypographyRevTheme,
@@ -89,7 +89,7 @@ import {
 } from "./compartments";
 import {
   tugCompletionExt,
-} from "./completion-extension";
+} from "../editor-kit/completion-extension";
 import { TAB_CONSUME_ATTRIBUTE, TAB_RELEASE_ATTRIBUTE } from "../focus-manager";
 import type {
   CompletionProvider,

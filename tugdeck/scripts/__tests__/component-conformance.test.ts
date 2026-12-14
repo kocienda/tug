@@ -34,6 +34,8 @@ import {
   checkSplitDoor,
   checkTier,
   checkTree,
+  inLibrary,
+  isKitModule,
   checkVocabulary,
   checkVocabularyWinners,
   delegateNoun,
@@ -266,6 +268,38 @@ describe("T04 tier", () => {
     expect(ratchet(violations, { T04: { [`${TW}/entity-tips.tsx`]: { count: 1, reason: "reason" } } })).toEqual([
       `T04 ${TW}/entity-tips.tsx: the tier rule takes no allowlist; move the file instead`,
     ]);
+  });
+});
+
+describe("the editor kit", () => {
+  const KIT = `${TW}/editor-kit`;
+  const STORE = 'import { arcCitationStore } from "@/lib/arc-citation-store";';
+  const FEATURE = 'import { SessionCitation } from "@/components/tugways/cards/session-identity";';
+
+  test("a kit module is library code, and a kit test is not a module", () => {
+    expect(isKitModule(`${KIT}/clipboard-filters.ts`)).toBe(true);
+    expect(isKitModule(`${KIT}/clipboard-filters.test.ts`)).toBe(false);
+    expect(isKitModule(`${KIT}/wave-caret.css`)).toBe(false);
+    expect(isKitModule(`${TW}/tug-text-editor/clipboard-filters.ts`)).toBe(false);
+    expect(inLibrary(`${KIT}/clipboard-filters.ts`)).toBe(true);
+    expect(inLibrary(`${KIT}/wave-caret.css`)).toBe(true);
+  });
+
+  test("a store a kit module reaches is T02's", () => {
+    expect(checkPrimitiveStore(`${KIT}/atom-decoration.ts`, STORE)).toEqual([
+      { rule: "T02", path: `${KIT}/atom-decoration.ts`, detail: "tugdeck/src/lib/arc-citation-store" },
+    ]);
+  });
+
+  test("a feature a kit module reaches is T04's, not T02's", () => {
+    expect(checkPrimitiveStore(`${KIT}/atom-decoration.ts`, FEATURE)).toEqual([]);
+    expect(checkTier(`${KIT}/atom-decoration.ts`, FEATURE).map((v) => v.rule)).toEqual(["T04"]);
+  });
+
+  test("a kit module has no door, so importing one is not T05", () => {
+    const src = 'import { clipboardFilters } from "@/components/tugways/editor-kit/clipboard-filters";';
+    expect(checkSplitDoor(`${TW}/cards/prompt-entry.tsx`, src)).toEqual([]);
+    expect(checkSplitDoor("tugdeck/src/lib/arc-atom.ts", src)).toEqual([]);
   });
 });
 

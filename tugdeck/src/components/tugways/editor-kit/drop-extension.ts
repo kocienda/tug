@@ -1,5 +1,5 @@
 /**
- * tug-text-editor/drop-extension.ts — file-drop atom insertion + live drop
+ * editor-kit/drop-extension.ts — file-drop atom insertion + live drop
  * caret indicator.
  *
  * Wires three concerns into one extension:
@@ -56,7 +56,7 @@
  *        committed via `view.requestMeasure` (CM6's measure-phase
  *        scheduler), the drop is one transaction dispatched
  *        directly from the DOM event handler, [L19] file structure
- *        (`tug-text-editor/drop-extension.ts` paired with
+ *        (`editor-kit/drop-extension.ts` paired with
  *        `tug-text-editor-drop.test.ts`).
  *
  * Third-party notice: CodeMirror 6 (MIT) — see

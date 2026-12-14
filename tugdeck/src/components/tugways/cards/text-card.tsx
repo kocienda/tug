@@ -138,7 +138,7 @@ import {
   useDictationFace,
   useDictationFocusRelease,
 } from "@/lib/dictation-store";
-import { dictationHandleFor } from "../tug-text-editor/dictation-span";
+import { dictationHandleFor } from "../editor-kit/dictation-span";
 
 // ---------------------------------------------------------------------------
 // Keyboard-focus cycle ([P09]/[P10])

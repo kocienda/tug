@@ -22,7 +22,7 @@
 
 import { EditorView } from "@codemirror/view";
 import type { Extension } from "@codemirror/state";
-import { atomDecorationField } from "./atom-decoration";
+import { atomDecorationField } from "../editor-kit/atom-decoration";
 
 /**
  * Extension that registers the atom decoration field as the source of

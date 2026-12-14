@@ -16,7 +16,7 @@ import {
   addAtomsEffect,
   atomDecorationField,
   atomInvertedEffects,
-} from "./atom-decoration";
+} from "../editor-kit/atom-decoration";
 import { typeOverAtomChange } from "./atom-type-over";
 
 /** `⟨/tugplug:implement⟩ foobar` — a command atom leading the doc. */

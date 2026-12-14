@@ -18,7 +18,7 @@ import {
   educateQuotesSpec,
   markdownCodeSpans,
   straightenQuotesSpec,
-} from "../editor-smart-quotes";
+} from "../editor-kit/editor-smart-quotes";
 
 function stateWith(doc: string, selection = EditorSelection.single(0), readOnly = false): EditorState {
   return EditorState.create({

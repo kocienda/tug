@@ -17,10 +17,10 @@ import {
   getCompletionState,
   navigateCompletion,
   subscribeCompletionState,
-} from "./completion-extension";
+} from "../editor-kit/completion-extension";
 import { useCompanionPopupBinding } from "../use-companion-popup-binding";
 import { useTransientDismissal } from "../use-environment";
-import type { TugTextEditorProps } from "./types";
+import type { TugTextEditorProps } from "../editor-kit/types";
 
 // ---------------------------------------------------------------------------
 // Completion overlay (portaled popup shell)

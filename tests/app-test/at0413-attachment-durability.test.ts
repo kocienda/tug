@@ -63,7 +63,7 @@
  * @covers tugdeck/src/lib/atom-bytes-store.ts
  * @covers tugdeck/src/settings-api.ts
  * @covers tugdeck/src/components/tugways/cards/prompt-entry.tsx
- * @covers tugdeck/src/components/tugways/tug-text-editor/drop-extension.ts
+ * @covers tugdeck/src/components/tugways/editor-kit/drop-extension.ts
  * @covers tugrust/crates/tugcast/src/attachments.rs
  */
 

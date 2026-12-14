@@ -24,7 +24,7 @@
  *
  * Each press is one transaction, so ⌘Z reverts it whole.
  *
- * @module components/tugways/editor-line-breaks
+ * @module components/tugways/editor-kit/editor-line-breaks
  */
 
 import { EditorSelection } from "@codemirror/state";

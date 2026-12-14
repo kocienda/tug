@@ -34,7 +34,7 @@
 
 import type { AtomSegment } from "@/lib/tug-text-types";
 import type { CodeSessionStore } from "@/lib/code-session-store";
-import { dictationHandleFor } from "@/components/tugways/tug-text-editor/dictation-span";
+import { dictationHandleFor } from "@/components/tugways/editor-kit/dictation-span";
 
 /** A point in client coordinates — a drop's, resolved to a document offset. */
 export interface PromptInsertPoint {

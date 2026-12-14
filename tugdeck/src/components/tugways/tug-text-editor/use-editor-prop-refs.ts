@@ -16,14 +16,14 @@ import type { AtomPathRoots } from "@/lib/atom-file-path";
 import {
   type ArgumentHintRefreshSource,
   type ArgumentHintResolver,
-} from "./argument-hint-extension";
+} from "../editor-kit/argument-hint-extension";
 import type { InlineCommandMatcher } from "@/lib/inline-command-ghost";
 import {
   type PastedCommandResolver,
-} from "./clipboard-filters";
+} from "../editor-kit/clipboard-filters";
 import type {
   TugTextEditorProps,
-} from "./types";
+} from "../editor-kit/types";
 import type {
   CompletionProvider,
   DropHandler,

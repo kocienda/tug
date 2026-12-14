@@ -17,8 +17,8 @@ import { sessionNameStore } from "@/lib/session-name-store";
 import { subscribeThemeChange } from "@/theme-tokens";
 import {
   regenerateAtomsEffect,
-} from "./atom-decoration";
-import { captureEditState } from "./keymap";
+} from "../editor-kit/atom-decoration";
+import { captureEditState } from "../editor-kit/keymap";
 import {
   paintMirrorAsInactive as paintMirrorAsInactiveImpl,
   restoreEditState,

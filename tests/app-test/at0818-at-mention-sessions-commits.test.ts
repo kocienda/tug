@@ -30,7 +30,7 @@
  * @covers tugdeck/src/components/tugways/cards/completion-providers/mention-merge.ts
  * @covers tugdeck/src/components/tugways/cards/completion-providers/mentions.ts
  * @covers tugdeck/src/components/tugways/cards/use-session-card-services.ts
- * @covers tugdeck/src/components/tugways/tug-text-editor/completion-extension.ts
+ * @covers tugdeck/src/components/tugways/editor-kit/completion-extension.ts
  * @covers tugdeck/src/lib/session-search-answers.ts
  * @covers tugrust/crates/tugcast/src/feeds/session_search.rs
  * @covers tugrust/crates/tugcast/src/feeds/git.rs

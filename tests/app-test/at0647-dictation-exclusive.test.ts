@@ -42,7 +42,7 @@
  * @covers tugdeck/src/components/overview/overview-card.tsx
  * @covers tugdeck/src/components/overview/overview-insert-target.ts
  * @covers tugdeck/src/components/tugways/cards/prompt-entry.tsx
- * @covers tugdeck/src/components/tugways/tug-text-editor/dictation-span.ts
+ * @covers tugdeck/src/components/tugways/editor-kit/dictation-span.ts
  * @covers tugapp/Sources/DictationEngine.swift
  *
  */

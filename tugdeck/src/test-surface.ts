@@ -121,7 +121,7 @@ import {
   shareOfferRuns,
   type ShareToolMode,
 } from "./lib/share-turns";
-import { parseClipboardSidecar } from "./components/tugways/tug-text-editor/clipboard-filters";
+import { parseClipboardSidecar } from "./components/tugways/editor-kit/clipboard-filters";
 import type { ListOverviewPostsOk, RateLimitInfo } from "./protocol";
 import { getTugbankClient } from "./lib/tugbank-singleton";
 import { cutDetector } from "./lib/cut-detector";

@@ -145,7 +145,7 @@ describe("selection-persistence grep contracts (Step 15)", () => {
       "components/tugways/selection-guard.ts",
       "components/tugways/text-selection-adapter.ts",
       "components/tugways/selection-extension.ts",
-      "components/tugways/tug-text-editor/atom-decoration.ts",
+      "components/tugways/editor-kit/atom-decoration.ts",
     ]);
     const hits = scanFor("setBaseAndExtent(", allowlist);
     if (hits.length > 0) {

@@ -21,7 +21,7 @@ import React, { useCallback, useRef, useState } from "react";
 
 import { TugFindBar, useFindBarHost } from "@/components/tugways/tug-find-bar";
 import { TugCodeView, type TugCodeViewHandle } from "@/components/tugways/tug-code-view";
-import { createEditorFindEngine } from "@/components/tugways/editor-find-engine";
+import { createEditorFindEngine } from "@/components/tugways/editor-kit/editor-find-engine";
 import { TugLabel } from "@/components/tugways/tug-label";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { TugSeparator } from "@/components/tugways/tug-separator";

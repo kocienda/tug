@@ -29,7 +29,7 @@
  * key window's first responder by AppKit's own path, and the native pasteboard
  * write and read take the path they take for a user, with nobody's screen.
  *
- * @covers tugdeck/src/components/tugways/tug-text-editor/clipboard-filters.ts
+ * @covers tugdeck/src/components/tugways/editor-kit/clipboard-filters.ts
  * @covers tugdeck/src/components/tugways/tug-text-editor.tsx
  * @covers tugdeck/src/components/tugways/cards/use-session-card-services.ts
  */

@@ -32,7 +32,7 @@
  * (`tug-text-card-editor.tsx`) dispatch these from their responder handlers
  * for `increase-quote-level` / `decrease-quote-level` / `strip-quotes`.
  *
- * @module components/tugways/editor-quote-lines
+ * @module components/tugways/editor-kit/editor-quote-lines
  */
 
 import { EditorSelection } from "@codemirror/state";

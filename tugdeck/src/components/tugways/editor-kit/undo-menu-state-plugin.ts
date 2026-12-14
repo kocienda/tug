@@ -30,7 +30,7 @@
  * `tug-text-card-editor` (the Text card's editing surface) — the plugin has
  * no substrate-specific state.
  *
- * @module components/tugways/tug-text-editor/undo-menu-state-plugin
+ * @module components/tugways/editor-kit/undo-menu-state-plugin
  */
 
 import { Transaction } from "@codemirror/state";

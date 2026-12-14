@@ -50,7 +50,7 @@ import {
   clearDropCaret,
   markEditorDropActive,
   paintDropCaretAt,
-} from "@/components/tugways/tug-text-editor/drop-extension";
+} from "@/components/tugways/editor-kit/drop-extension";
 import type { PromptInsertTarget } from "@/components/tugways/prompt-insert-target";
 import { droppedFiles } from "@/lib/dropped-file-paths";
 

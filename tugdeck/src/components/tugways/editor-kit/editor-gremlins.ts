@@ -20,7 +20,7 @@
  * themselves: a literal gremlin in the source is invisible to a reader and
  * is exactly what a paste, an editor or this command would silently drop.
  *
- * @module components/tugways/editor-gremlins
+ * @module components/tugways/editor-kit/editor-gremlins
  */
 
 import type { ChangeSpec, EditorState, TransactionSpec } from "@codemirror/state";

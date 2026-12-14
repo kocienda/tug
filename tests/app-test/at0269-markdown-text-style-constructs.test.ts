@@ -33,6 +33,7 @@
  * @covers tugdeck/src/lib/markdown-text-style-grammar.ts
  * @covers tugdeck/src/lib/language-registry.ts
  * @covers tugdeck/src/components/tugways/tug-text-editor/
+ * @covers tugdeck/src/components/tugways/editor-kit/markdown-text-styling.ts
  */
 
 import { describe, expect, test } from "bun:test";

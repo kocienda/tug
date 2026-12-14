@@ -38,7 +38,7 @@ import {
   completionField,
   suppressCompletionDetection,
   tugCompletionExt,
-} from "../tug-text-editor/completion-extension";
+} from "../editor-kit/completion-extension";
 import {
   dictationHandleFor,
   dictationSpanExtension,
@@ -46,7 +46,7 @@ import {
   dictationSpanTransaction,
   type DictationSpanAction,
   type DictationSpanValue,
-} from "../tug-text-editor/dictation-span";
+} from "../editor-kit/dictation-span";
 
 // ---------------------------------------------------------------------------
 // Harness

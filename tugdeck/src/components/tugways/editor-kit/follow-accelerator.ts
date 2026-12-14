@@ -21,7 +21,7 @@
  * Appearance only: the observer toggles a class and CSS does the rest
  * ([L06]).
  *
- * @module components/tugways/tug-text-editor/follow-accelerator
+ * @module components/tugways/editor-kit/follow-accelerator
  */
 
 /**

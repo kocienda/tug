@@ -24,6 +24,8 @@ describe("isLibraryStylesheet", () => {
     expect(isLibraryStylesheet(`${TW}/tug-badge.css`)).toBe(true);
     expect(isLibraryStylesheet(`${TW}/internal/tug-button.css`)).toBe(true);
     expect(isLibraryStylesheet(`${TW}/tug-text-editor/wave-caret.css`)).toBe(true);
+    expect(isLibraryStylesheet(`${TW}/editor-kit/wave-caret.css`)).toBe(true);
+    expect(isLibraryStylesheet(`${TW}/editor-kit/nested/x.css`)).toBe(false);
     expect(isLibraryStylesheet(`${TW}/cards/session-card.css`)).toBe(false);
     expect(isLibraryStylesheet("tugdeck/src/components/chrome/pane-tab-bar.css")).toBe(false);
   });

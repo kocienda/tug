@@ -20,7 +20,7 @@ import { describe, expect, test } from "bun:test";
 
 import { atomPlainText } from "@/lib/atom-plain-text";
 import { formatAtomTextForCopy } from "@/lib/atom-text";
-import { serializeClipboard } from "@/components/tugways/tug-text-editor/clipboard-filters";
+import { serializeClipboard } from "@/components/tugways/editor-kit/clipboard-filters";
 import { TUG_ATOM_CHAR, type AtomSegment } from "@/lib/tug-atom-img";
 
 /** An atom of `type`, as the substrate carries it. */

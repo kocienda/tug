@@ -16,7 +16,7 @@
  * Toggle with {@link setWaveCaretActive}; install {@link waveCaretExtension} in
  * the editor's host extensions (inert until the effect turns it on).
  *
- * @module components/tugways/tug-text-editor/wave-caret
+ * @module components/tugways/editor-kit/wave-caret
  */
 
 import "../internal/tug-progress-wave.css";

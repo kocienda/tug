@@ -21,7 +21,7 @@
  * Each character is replaced by exactly one, so the selection keeps its
  * place, and each press is one transaction, so ⌘Z reverts it whole.
  *
- * @module components/tugways/editor-smart-quotes
+ * @module components/tugways/editor-kit/editor-smart-quotes
  */
 
 import type { ChangeSpec, EditorState, TransactionSpec } from "@codemirror/state";

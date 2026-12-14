@@ -1,5 +1,5 @@
 /**
- * tug-text-editor/clipboard-filters.ts — copy / cut / paste DOM event
+ * editor-kit/clipboard-filters.ts — copy / cut / paste DOM event
  * handlers for atom-bearing tug-text-editor selections.
  *
  * ## Wire format

@@ -1,5 +1,5 @@
 /**
- * tug-text-editor/markdown-text-styling.ts — the shared "light markdown
+ * editor-kit/markdown-text-styling.ts — the shared "light markdown
  * formatting" capability for the `TugTextEditor` substrate.
  *
  * Styles markdown *visually* without ever removing or hiding the raw
@@ -22,7 +22,7 @@
  * effect is written around it, and because the bundle is a natural place for
  * a future lazily-loaded piece.
  *
- * @module components/tugways/tug-text-editor/markdown-text-styling
+ * @module components/tugways/editor-kit/markdown-text-styling
  */
 
 import type { Extension } from "@codemirror/state";

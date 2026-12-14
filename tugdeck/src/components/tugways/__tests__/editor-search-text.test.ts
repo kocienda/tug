@@ -12,7 +12,7 @@ import { describe, expect, test } from "bun:test";
 import { EditorState } from "@codemirror/state";
 import { SearchQuery } from "@codemirror/search";
 
-import { editorSearchText } from "../editor-find-engine";
+import { editorSearchText } from "../editor-kit/editor-find-engine";
 
 /** Every `[from, to]` the query matches in `doc`. */
 function matches(doc: string, query: SearchQuery): Array<[number, number]> {

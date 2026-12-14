@@ -615,7 +615,12 @@ const ACCEPTED_SUBTREES: Record<string, number> = {
     // `tug-text-editor.tsx` into this directory, and the tests naming the
     // subtree drive the whole editor through every one of them. Raised in
     // place on the same terms as the raise above.
-    "tugdeck/src/components/tugways/tug-text-editor/": 44,
+    //
+    // 44 → 22: the CodeMirror kit every editor shares left for
+    // `editor-kit/`, which no test claims as a subtree. A test that drives a
+    // kit module names it, as `at0229` and `at0269` name
+    // `editor-kit/markdown-text-styling.ts`.
+    "tugdeck/src/components/tugways/tug-text-editor/": 22,
 
     // The annotator. This is the declaration [F06] was written about: a change to one
     // verdict key selected a slash-command test, because every sibling module here is equal

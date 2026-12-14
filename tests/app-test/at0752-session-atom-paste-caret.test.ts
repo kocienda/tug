@@ -10,7 +10,7 @@
  * verdict has settled and repainted it, because that is the composer a user
  * types into a moment after pasting.
  *
- * @covers tugdeck/src/components/tugways/tug-text-editor/atom-decoration.ts
+ * @covers tugdeck/src/components/tugways/editor-kit/atom-decoration.ts
  * @covers tugdeck/src/components/tugways/tug-text-editor/session-dot-layer.tsx
  * @covers tugdeck/src/components/tugways/tug-text-editor.tsx
  * @covers tugdeck/src/lib/session-atom.ts

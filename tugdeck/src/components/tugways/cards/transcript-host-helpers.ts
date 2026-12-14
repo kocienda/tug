@@ -44,7 +44,7 @@ import {
   TUG_ATOMS_MIME,
   withClipboardOrigins,
   type TugAtomsClipboardPayload,
-} from "@/components/tugways/tug-text-editor/clipboard-filters";
+} from "@/components/tugways/editor-kit/clipboard-filters";
 import { atomTextClipboardPayload, formatAtomTextForCopy } from "@/lib/atom-text";
 import type { SelectionSubstrate } from "@/lib/markdown/serialize-selection";
 import { useCardId } from "@/components/tugways/use-card-state-preservation";

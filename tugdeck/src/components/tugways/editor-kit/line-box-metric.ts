@@ -1,5 +1,5 @@
 /**
- * tug-text-editor/line-box-metric.ts — the height of one line, published for
+ * editor-kit/line-box-metric.ts — the height of one line, published for
  * CSS to count in.
  *
  * A surface that wants to be "ten lines tall" cannot say so in tokens. The
@@ -20,7 +20,7 @@
  * Appearance through the DOM, no React state ([L06]); the write is a property
  * set on an element the plugin already owns, and only when the number changes.
  *
- * @module components/tugways/tug-text-editor/line-box-metric
+ * @module components/tugways/editor-kit/line-box-metric
  */
 
 import { ViewPlugin } from "@codemirror/view";

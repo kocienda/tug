@@ -23,7 +23,7 @@
  * handlers run on them, which is exactly the seam under test (the pipeline runs
  * before CM6, so which of the two takes a press is the behavior being pinned).
  *
- * @covers tugdeck/src/components/tugways/tug-text-editor/keymap.ts
+ * @covers tugdeck/src/components/tugways/editor-kit/keymap.ts
  * @covers tugdeck/src/components/tugways/tug-text-editor.tsx
  * @covers tugdeck/src/components/tugways/cards/prompt-entry.tsx
  * @covers tugdeck/src/components/tugways/responder-chain-provider.tsx

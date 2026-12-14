@@ -74,7 +74,7 @@ import React from "react";
 import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
 import { type TugEditorContextMenuEntry } from "@/components/tugways/tug-editor-context-menu";
 import { usePointMenu } from "@/components/tugways/use-point-menu";
-import { parseClipboardSidecar } from "@/components/tugways/tug-text-editor/clipboard-filters";
+import { parseClipboardSidecar } from "@/components/tugways/editor-kit/clipboard-filters";
 import { useOptionalResponder } from "@/components/tugways/use-responder";
 import { copyAtomTextWithOrigins, formatAtomTextForCopy } from "@/lib/atom-text";
 import { jotAtomSegments, type Jot, type JotAtom } from "@/lib/jots-doc";

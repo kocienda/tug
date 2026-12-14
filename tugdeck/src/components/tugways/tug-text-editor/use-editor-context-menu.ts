@@ -13,7 +13,7 @@ import React, {
 import {
   EditorView,
 } from "@codemirror/view";
-import { createCMSelectionAdapter } from "./selection-adapter";
+import { createCMSelectionAdapter } from "../editor-kit/selection-adapter";
 import type { TextSelectionAdapter } from "../text-selection-adapter";
 import { useTextSurfaceContextMenu } from "../use-text-surface-context-menu";
 import { useAnnotationMenu } from "../use-annotation-menu";

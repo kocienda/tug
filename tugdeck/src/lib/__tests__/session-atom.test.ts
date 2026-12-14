@@ -9,7 +9,7 @@
 
 import { describe, expect, test } from "bun:test";
 
-import { parseClipboardSidecar } from "@/components/tugways/tug-text-editor/clipboard-filters";
+import { parseClipboardSidecar } from "@/components/tugways/editor-kit/clipboard-filters";
 import { wrapAtomMention, parseAtomMentionSegments } from "@/lib/atom-mention-marker";
 import { composeSessionIdentity } from "@/lib/session-identity";
 import {

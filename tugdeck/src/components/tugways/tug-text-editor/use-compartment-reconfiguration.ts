@@ -27,7 +27,7 @@ import {
 } from "./compartments";
 import type {
   TugTextEditorProps,
-} from "./types";
+} from "../editor-kit/types";
 type Props = TugTextEditorProps;
 
 export interface CompartmentReconfigurationArgs {

@@ -21,7 +21,7 @@
  *
  * Gating: `describe.skipIf(!SHOULD_RUN)`.
  *
- * @covers tugdeck/src/components/tugways/editor-line-breaks.ts
+ * @covers tugdeck/src/components/tugways/editor-kit/editor-line-breaks.ts
  * @covers tugdeck/src/components/tugways/tug-text-editor.tsx
  */
 

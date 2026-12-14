@@ -120,7 +120,7 @@ import { cn } from "@/lib/utils";
 import { cm6ScrollAnchor } from "@/lib/cm6-scroll-anchor";
 import { copyTextFrom } from "@/lib/copy-text";
 import { languageForLangId, tugHighlightStyle } from "@/lib/language-registry";
-import { loadMarkdownTextStyling } from "@/components/tugways/tug-text-editor/markdown-text-styling";
+import { loadMarkdownTextStyling } from "@/components/tugways/editor-kit/markdown-text-styling";
 import { gutterLineSelectionHandlers } from "@/components/tugways/gutter-line-selection";
 import { pressCollapsesSelection } from "@/components/tugways/press-collapses-selection";
 import { useOptionalResponder } from "./use-responder";

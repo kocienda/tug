@@ -53,7 +53,7 @@ import type {
   TugAtomsClipboardAssetRange,
   TugAtomsClipboardEntry,
   TugAtomsClipboardPayload,
-} from "../tug-text-editor/clipboard-filters";
+} from "../editor-kit/clipboard-filters";
 
 /** The file's own name from an absolute path. */
 function nameOf(path: string): string {

@@ -13,7 +13,7 @@
  */
 import { describe, it, expect } from "bun:test";
 import { EditorSelection, EditorState } from "@codemirror/state";
-import { addLineBreaksSpec, removeLineBreaksSpec } from "../editor-line-breaks";
+import { addLineBreaksSpec, removeLineBreaksSpec } from "../editor-kit/editor-line-breaks";
 
 function stateWith(doc: string, selection: EditorSelection, readOnly = false): EditorState {
   return EditorState.create({

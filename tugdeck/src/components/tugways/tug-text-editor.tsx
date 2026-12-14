@@ -83,7 +83,7 @@ import {
 } from "@codemirror/view";
 import { cn } from "@/lib/utils";
 import { requestMenuStateRefresh } from "@/lib/host-menu-state";
-import { loadMarkdownTextStyling } from "./tug-text-editor/markdown-text-styling";
+import { loadMarkdownTextStyling } from "./editor-kit/markdown-text-styling";
 import {
   SessionDotPortals,
 } from "./tug-text-editor/session-dot-layer";
@@ -117,13 +117,13 @@ import { useSelectionPreservation } from "./tug-text-editor/use-selection-preser
 import type {
   TugTextEditorHandle,
   TugTextEditorProps,
-} from "./tug-text-editor/types";
+} from "./editor-kit/types";
 export type {
   TugTextEditorFocusStyle,
   TugTextEditorVariant,
   TugTextEditorHandle,
   TugTextEditorProps,
-} from "./tug-text-editor/types";
+} from "./editor-kit/types";
 import { useResponderChain } from "./responder-chain-provider";
 import { useFocusable } from "./use-focusable";
 import type {

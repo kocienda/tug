@@ -9,7 +9,7 @@
  * @family row-12-composer
  * @covers tugdeck/src/body/body-main.ts
  * @covers tugdeck/src/lib/body-shell.ts
- * @covers tugdeck/src/components/tugways/tug-text-editor/clipboard-filters.ts
+ * @covers tugdeck/src/components/tugways/editor-kit/clipboard-filters.ts
  */
 
 import { describe, test } from "bun:test";

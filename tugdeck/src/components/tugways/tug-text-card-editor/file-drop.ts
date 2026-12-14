@@ -59,8 +59,8 @@ import {
   dropOffsetAtCoords,
   paintDropCaret,
   tugDropCaretExtension,
-} from "../tug-text-editor/drop-extension";
-import { padInsert } from "../tug-text-editor/smart-insert";
+} from "../editor-kit/drop-extension";
+import { padInsert } from "../editor-kit/smart-insert";
 import {
   uploadDocAttachment,
   type AssetBaseDescriptor,

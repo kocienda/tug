@@ -27,7 +27,9 @@ Tugways has three tiers, and the directory a file sits in says which one it belo
 - **Building blocks** live in `components/tugways/internal/`. They are composed by primitives and imported only by primitives — never by a card, a feature or app code.
 - **Features** — anything bound to the app's data or to one surface — live outside the top level and do not take the `tug-` prefix: under `cards/`, `chrome/`, `body-kinds/` and their neighbours. The prefix is withheld from their class names and `data-slot` values as well as their files: a feature's element takes the feature's own stem (`cycle-map-block`), and only a class a library stylesheet defines or a library module writes wears `tug-` ([U04](library-use.md#3-a-consumer-may-seat-a-library-root)).
 
-Beside the primitives, the top level holds only library hooks (`use-{name}`) and the infrastructure the library is built on: the responder chain, focus, keybindings, find, editor plumbing, theme machinery, annotation and the like, each named in `INFRASTRUCTURE` in `tugdeck/scripts/component-conformance.ts`. The checker's tier rule refuses any other module there and takes no allowlist, so a feature module that lands at the top level fails the lint until it moves beside the feature that owns it.
+Beside the primitives, the top level holds only library hooks (`use-{name}`) and the infrastructure the library is built on: the responder chain, focus, keybindings, find, theme machinery, annotation and the like. The checker's tier rule (T04 in `tugdeck/scripts/component-conformance.ts`) reads what such a module imports, never what it is called: a module there that imports from a feature directory is refused, and the rule takes no allowlist, so a feature module that lands at the top level fails the lint until it moves beside the feature that owns it.
+
+The library has one shared-kit directory, `components/tugways/editor-kit/`: the CodeMirror pieces every editor and the atoms clipboard share. Anyone may import a module from it directly, and it has no gallery page, no `tug-` prefix and no single entry; the tier rules read it as they read the top level, so it imports no feature and records any domain store it reaches on the allowlist with its reason.
 
 ```
 tugways/
@@ -38,6 +40,8 @@ tugways/
   ...
   internal/
     tug-button.tsx       ← building block: composed by TugPushButton, TugIconButton, TugPopupButton
+  editor-kit/
+    clipboard-filters.ts ← shared kit: imported by every editor and the atoms clipboard
   cards/
     session-card.tsx     ← feature: binds stores, composes primitives
 ```

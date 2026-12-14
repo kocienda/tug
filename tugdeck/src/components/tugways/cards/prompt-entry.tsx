@@ -90,15 +90,15 @@ import {
 import type {
   ArgumentHintRefreshSource,
   ArgumentHintResolver,
-} from "@/components/tugways/tug-text-editor/argument-hint-extension";
-import type { PastedCommandResolver } from "@/components/tugways/tug-text-editor/clipboard-filters";
-import { landingMessageStructure } from "@/components/tugways/tug-text-editor/landing-message-structure";
-import { lineBoxMetric } from "@/components/tugways/tug-text-editor/line-box-metric";
+} from "@/components/tugways/editor-kit/argument-hint-extension";
+import type { PastedCommandResolver } from "@/components/tugways/editor-kit/clipboard-filters";
+import { landingMessageStructure } from "@/components/tugways/editor-kit/landing-message-structure";
+import { lineBoxMetric } from "@/components/tugways/editor-kit/line-box-metric";
 import {
   dropOffsetAtCoords,
   insertSubstrateAt,
   processAttachmentFiles,
-} from "@/components/tugways/tug-text-editor/drop-extension";
+} from "@/components/tugways/editor-kit/drop-extension";
 import {
   insertPickedFiles,
   withInsertFilePath,
@@ -111,11 +111,11 @@ import {
   removeAtomById,
   replaceAtomsEffect,
   type PositionedAtom,
-} from "@/components/tugways/tug-text-editor/atom-decoration";
+} from "@/components/tugways/editor-kit/atom-decoration";
 import {
   setWaveCaretActive,
   waveCaretExtension,
-} from "@/components/tugways/tug-text-editor/wave-caret";
+} from "@/components/tugways/editor-kit/wave-caret";
 import { AttachmentPreview } from "./attachment-preview";
 import { TugSegmentedControl } from "@/components/tugways/tug-segmented-control";
 import { TugProgressIndicator } from "@/components/tugways/tug-progress-indicator";

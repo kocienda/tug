@@ -525,7 +525,7 @@ export type DeckTraceEvent = {
     }
   | {
       // Dev-only invariant probe fired by the CM6 caret layer
-      // (`tug-text-editor/caret-layer.ts`). The caret layer only
+      // (`editor-kit/caret-layer.ts`). The caret layer only
       // paints while `view.hasFocus`, so when it paints the editor
       // genuinely has DOM focus — and the responder chain's first
       // responder MUST then be that editor's responder. When it is

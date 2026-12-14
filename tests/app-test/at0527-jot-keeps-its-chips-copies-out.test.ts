@@ -22,7 +22,7 @@
  * @covers tugdeck/src/lib/jots-doc.ts
  * @covers tugdeck/src/lib/jots-store.ts
  * @covers tugdeck/src/components/tugways/tug-message-editor.tsx
- * @covers tugdeck/src/components/tugways/tug-text-editor/keymap.ts
+ * @covers tugdeck/src/components/tugways/editor-kit/keymap.ts
  * @covers tugdeck/src/lib/atom-text.ts
  * @covers tugdeck/src/lib/atom-plain-text.ts
  * @covers tugrust/crates/tugcast/src/jots.rs

@@ -26,7 +26,7 @@
  * (`tug-text-card-editor.tsx`) bind this, so "Auto-expand tabs" and
  * "Spaces per tab" mean one thing across the app.
  *
- * @module components/tugways/editor-tab-key
+ * @module components/tugways/editor-kit/editor-tab-key
  */
 
 import { indentLess, indentMore } from "@codemirror/commands";

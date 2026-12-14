@@ -1,5 +1,5 @@
 /**
- * tug-text-editor/dictation-span.ts — the region of the document a live
+ * editor-kit/dictation-span.ts — the region of the document a live
  * dictation session owns, and the dimmed tail inside it that is not settled
  * yet.
  *
@@ -37,7 +37,7 @@
  * References: [B04], [B06], [P05], [P10], Spec S05, [L03], [L06],
  * [L22].
  *
- * @module components/tugways/tug-text-editor/dictation-span
+ * @module components/tugways/editor-kit/dictation-span
  */
 
 import { EditorSelection, StateEffect, StateField } from "@codemirror/state";

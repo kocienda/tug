@@ -38,9 +38,9 @@
  *
  * Gating: `describe.skipIf(!SHOULD_RUN)`.
  *
- * @covers tugdeck/src/components/tugways/tug-text-editor/smart-insert.ts
- * @covers tugdeck/src/components/tugways/tug-text-editor/drop-extension.ts
- * @covers tugdeck/src/components/tugways/tug-text-editor/atom-decoration.ts
+ * @covers tugdeck/src/components/tugways/editor-kit/smart-insert.ts
+ * @covers tugdeck/src/components/tugways/editor-kit/drop-extension.ts
+ * @covers tugdeck/src/components/tugways/editor-kit/atom-decoration.ts
  */
 
 import { describe, expect, test } from "bun:test";

@@ -39,7 +39,7 @@ import {
 import {
   createEditorFindEngine,
   type EditorFindEngine,
-} from "@/components/tugways/editor-find-engine";
+} from "@/components/tugways/editor-kit/editor-find-engine";
 import { createFindSession } from "@/lib/create-find-session";
 import type { FindSession } from "@/lib/find-session";
 import { cn } from "@/lib/utils";

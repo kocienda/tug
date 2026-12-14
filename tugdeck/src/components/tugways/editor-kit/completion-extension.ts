@@ -1,5 +1,5 @@
 /**
- * tug-text-editor/completion-extension.ts — typeahead completion engine.
+ * editor-kit/completion-extension.ts — typeahead completion engine.
  *
  * Detects a registered trigger character (`@`, `/`, etc. — supplied by
  * the host via `completionProviders`), opens a popup of matching

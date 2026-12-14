@@ -143,7 +143,7 @@ import { useOverviewWindow } from "./use-overview-window";
 import {
   getAtomsInState,
   removeAtomById,
-} from "@/components/tugways/tug-text-editor/atom-decoration";
+} from "@/components/tugways/editor-kit/atom-decoration";
 import { AnnotationScope } from "@/components/tugways/annotation-scope";
 import { clipboardOriginProps } from "@/lib/clipboard-origin";
 import { useAnnotationPortals } from "@/components/tugways/cards/annotation-portals";

@@ -18,7 +18,7 @@
  * Pure module — no CM6 imports — so the mapping and the sync are
  * unit-testable without an editor.
  *
- * @module components/tugways/tug-text-editor/undo-labels
+ * @module components/tugways/editor-kit/undo-labels
  */
 
 /** Label stacks mirroring CM6's done/undone history events. */

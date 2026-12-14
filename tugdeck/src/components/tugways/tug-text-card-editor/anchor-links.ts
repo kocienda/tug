@@ -43,7 +43,7 @@ import type { DecorationSet, ViewUpdate } from "@codemirror/view";
 import {
   accelHeld,
   FollowAcceleratorObserver,
-} from "@/components/tugways/tug-text-editor/follow-accelerator";
+} from "@/components/tugways/editor-kit/follow-accelerator";
 
 // ---------------------------------------------------------------------------
 // Token grammar

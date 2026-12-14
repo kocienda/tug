@@ -19,7 +19,7 @@
  * @module lib/arc-atom
  */
 
-import type { TugAtomsClipboardPayload } from "@/components/tugways/tug-text-editor/clipboard-filters";
+import type { TugAtomsClipboardPayload } from "@/components/tugways/editor-kit/clipboard-filters";
 import { writeClipboardViaNative } from "@/lib/tug-native-clipboard";
 import type { AtomSegment } from "@/lib/tug-atom-img";
 import { TUG_ATOM_CHAR } from "@/lib/tug-atom-char";

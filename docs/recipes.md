@@ -155,7 +155,7 @@ Press Escape, Command-Period or the Stop button. Each press takes back the newes
 Press Escape or Command-Period, click the red Stop button where the send button was, or choose Session > Stop. An open sheet or popover takes the Escape first, and a queued prompt is taken back before the turn stops. A turn stopped before the model wrote anything returns your prompt to the composer to edit.
 
 ### Recall an earlier prompt
-<!-- source: tugdeck/src/components/tugways/tug-text-editor/keymap.ts (history navigation) -->
+<!-- source: tugdeck/src/components/tugways/editor-kit/keymap.ts (history navigation) -->
 
 Press Option-Up Arrow to step back through your prompts and Option-Down Arrow to step forward, wherever the caret is. Command-Up Arrow does the same with the caret at the very start of the composer, and Command-Down Arrow at the very end. A recalled prompt keeps its atoms.
 

@@ -32,7 +32,7 @@
  * be made to receive.
  *
  * @covers tugdeck/src/components/tugways/tug-text-card-editor/asset-clipboard.ts
- * @covers tugdeck/src/components/tugways/tug-text-editor/clipboard-filters.ts
+ * @covers tugdeck/src/components/tugways/editor-kit/clipboard-filters.ts
  * @covers tugdeck/src/lib/file-kinds.ts
  * @covers tugdeck/src/lib/attachment-upload.ts
  */

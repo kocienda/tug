@@ -213,7 +213,7 @@ function menuChords(): Set<string> {
  * row nor a menu item. Each names the file and the text that establishes it,
  * so the file changing shape fails here too.
  */
-const COMPOSER_KEYMAP = "tugdeck/src/components/tugways/tug-text-editor/keymap.ts";
+const COMPOSER_KEYMAP = "tugdeck/src/components/tugways/editor-kit/keymap.ts";
 const COMPONENT_CHORDS: readonly {
   chords: readonly string[];
   file: string;

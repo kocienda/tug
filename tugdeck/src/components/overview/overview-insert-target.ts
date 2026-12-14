@@ -33,11 +33,11 @@
 import { applyAppendInsertion } from "@/components/tugways/cards/prompt-entry";
 import { getFocusManager } from "@/components/tugways/focus-manager";
 import type { TugTextEditorHandle } from "@/components/tugways/tug-text-editor";
-import { dictationHandleFor } from "@/components/tugways/tug-text-editor/dictation-span";
+import { dictationHandleFor } from "@/components/tugways/editor-kit/dictation-span";
 import {
   dropOffsetAtCoords,
   insertSubstrateAt,
-} from "@/components/tugways/tug-text-editor/drop-extension";
+} from "@/components/tugways/editor-kit/drop-extension";
 import { getCardDeck } from "@/lib/deck-store-registry";
 import { isSidebarStanding } from "@/deck-store-selectors";
 import { OVERVIEW_CARD_ID } from "@/lib/overview-card-id";

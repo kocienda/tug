@@ -32,7 +32,7 @@
  * @covers tugdeck/src/components/tugways/use-annotation-menu.tsx
  * @covers tugdeck/src/components/tugways/entity-menu-items.ts
  * @covers tugdeck/src/lib/copy-clipboard.ts
- * @covers tugdeck/src/components/tugways/tug-text-editor/atom-decoration.ts
+ * @covers tugdeck/src/components/tugways/editor-kit/atom-decoration.ts
  * @covers tugdeck/src/lib/entity-selection-paint.ts
  * @covers tugdeck/src/components/tugways/cards/prompt-entry.tsx
  * @covers tugdeck/src/lib/code-session-store.ts

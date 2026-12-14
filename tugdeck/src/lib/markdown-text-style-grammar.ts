@@ -14,7 +14,7 @@
  *  - the one-shot filter, `applyMarkdownTextStyle` in `lib/markdown-text-styling.ts`,
  *    which backs the read-only `TugMarkdownText`;
  *  - the CM6 extension bundle, `loadMarkdownTextStyling` in
- *    `components/tugways/tug-text-editor/markdown-text-styling.ts`, which backs
+ *    `components/tugways/editor-kit/markdown-text-styling.ts`, which backs
  *    every markdown-styled editing surface.
  *
  * They used to configure a parser each, and drifted — the filter parsed GFM

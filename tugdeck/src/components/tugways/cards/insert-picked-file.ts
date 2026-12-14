@@ -32,12 +32,12 @@ import { bytesUrl } from "@/lib/file-kinds";
 import { pickPaths } from "@/lib/native-path-picker";
 import { TUG_ATOM_CHAR } from "@/lib/tug-atom-img";
 import type { AtomSegment } from "@/lib/tug-text-types";
-import { addAtomsEffect } from "../tug-text-editor/atom-decoration";
+import { addAtomsEffect } from "../editor-kit/atom-decoration";
 import {
   imageMimeForPath,
   processAttachmentFiles,
-} from "../tug-text-editor/drop-extension";
-import { padForInsert } from "../tug-text-editor/smart-insert";
+} from "../editor-kit/drop-extension";
+import { padForInsert } from "../editor-kit/smart-insert";
 
 /**
  * The paths an `INSERT_FILE` action carries, or the host's file panel when it

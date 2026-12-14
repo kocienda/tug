@@ -1,5 +1,5 @@
 /**
- * tug-text-editor/argument-hint-extension.ts — the argument placeholder shown
+ * editor-kit/argument-hint-extension.ts — the argument placeholder shown
  * after an accepted slash-command atom.
  *
  * When the document is exactly one command atom and no arguments have been
@@ -39,7 +39,7 @@
  *  - [L22] the placeholder is a `StateField`-free `ViewPlugin` reading the
  *    live document + the resolver facet; no React, no store round-trip.
  *
- * @module components/tugways/tug-text-editor/argument-hint-extension
+ * @module components/tugways/editor-kit/argument-hint-extension
  */
 
 import { Facet, StateEffect } from "@codemirror/state";

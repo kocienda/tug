@@ -49,7 +49,7 @@
  * @covers tugdeck/src/components/tugways/cards/atom-text-body.tsx
  * @covers tugdeck/src/components/tugways/cards/session-card-transcript.tsx
  * @covers tugdeck/src/components/tugways/cards/session-card-z1b.tsx
- * @covers tugdeck/src/components/tugways/tug-text-editor/clipboard-filters.ts
+ * @covers tugdeck/src/components/tugways/editor-kit/clipboard-filters.ts
  * @covers tugdeck/src/lib/markdown/serialize-selection.ts
  * @covers tugdeck/src/lib/tug-atom-chip.tsx
  * @covers tugdeck/src/components/tugways/cards/transcript-host-helpers.ts

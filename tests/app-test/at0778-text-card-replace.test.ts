@@ -41,7 +41,7 @@
  *
  * Gating: `describe.skipIf(!SHOULD_RUN)`.
  *
- * @covers tugdeck/src/components/tugways/editor-find-engine.ts
+ * @covers tugdeck/src/components/tugways/editor-kit/editor-find-engine.ts
  * @covers tugdeck/src/components/tugways/tug-find-bar.tsx
  * @covers tugdeck/src/components/tugways/tug-find-bar.css
  * @covers tugdeck/src/components/tugways/cards/text-card-find-bar.tsx

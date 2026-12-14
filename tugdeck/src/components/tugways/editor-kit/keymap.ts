@@ -1,5 +1,5 @@
 /**
- * tug-text-editor/keymap.ts — high-precedence keyboard handler for the
+ * editor-kit/keymap.ts — high-precedence keyboard handler for the
  * tug-specific input actions: Enter (submit / newline), numpad Enter,
  * Cmd-Enter (forced submit), history nav (Cmd-Up / Cmd-Down at the
  * document edges, plus Opt-Up / Opt-Down as a position-independent

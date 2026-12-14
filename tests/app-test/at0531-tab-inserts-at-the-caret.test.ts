@@ -30,7 +30,7 @@
  *      deck-wide editor settings to the keymap, on the surface the reader
  *      actually types in.
  *
- * @covers tugdeck/src/components/tugways/editor-tab-key.ts
+ * @covers tugdeck/src/components/tugways/editor-kit/editor-tab-key.ts
  * @covers tugdeck/src/components/tugways/tug-text-card-editor.tsx
  * @covers tugdeck/src/components/tugways/tug-text-editor.tsx
  * @covers tugdeck/src/lib/text-card-settings.ts

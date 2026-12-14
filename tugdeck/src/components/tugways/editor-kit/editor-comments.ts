@@ -18,7 +18,7 @@
  * (`tug-text-card-editor.tsx`) dispatch these from their responder handlers
  * for `toggle-line-comment` / `toggle-block-comment`.
  *
- * @module components/tugways/editor-comments
+ * @module components/tugways/editor-kit/editor-comments
  */
 
 import { toggleBlockComment, toggleLineComment } from "@codemirror/commands";

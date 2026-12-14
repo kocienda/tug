@@ -80,7 +80,7 @@
  * @covers tugdeck/src/lib/tug-atom-img.ts
  * @covers tugdeck/src/lib/atom-register.ts
  * @covers tugdeck/src/components/tugways/tug-text-editor/session-dot-layer.tsx
- * @covers tugdeck/src/components/tugways/tug-text-editor/atom-decoration.ts
+ * @covers tugdeck/src/components/tugways/editor-kit/atom-decoration.ts
  * @covers tugdeck/src/components/tugways/tug-text-editor.tsx
  * @covers tugdeck/src/components/tugways/tug-session-phase-dot.tsx
  * @covers tugdeck/src/lib/code-session-store/use-session-phase.ts

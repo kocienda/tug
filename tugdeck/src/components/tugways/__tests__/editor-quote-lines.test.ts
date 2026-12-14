@@ -18,7 +18,7 @@ import {
   increaseQuoteLevelSpec,
   decreaseQuoteLevelSpec,
   stripQuotesSpec,
-} from "../editor-quote-lines";
+} from "../editor-kit/editor-quote-lines";
 
 function stateWith(doc: string, selection: EditorSelection, readOnly = false) {
   return EditorState.create({

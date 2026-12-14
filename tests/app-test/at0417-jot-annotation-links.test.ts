@@ -33,8 +33,8 @@
  * Runs against an isolated jots file (`TUG_JOTS_PATH`) so the user's
  * machine-global jots.json is never touched.
  *
- * @covers tugdeck/src/components/tugways/tug-text-editor/annotation-links.ts
- * @covers tugdeck/src/components/tugways/tug-text-editor/follow-accelerator.ts
+ * @covers tugdeck/src/components/tugways/editor-kit/annotation-links.ts
+ * @covers tugdeck/src/components/tugways/editor-kit/follow-accelerator.ts
  * @covers tugdeck/src/components/tugways/tug-message-editor.tsx
  * @covers tugdeck/src/components/jots/jots-card.tsx
  */

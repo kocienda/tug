@@ -146,9 +146,9 @@ import {
   type SlashCommandDraft,
 } from "@/lib/slash-commands";
 import { useUsageStore } from "@/lib/usage-context";
-import type { ArgumentHintResolver } from "@/components/tugways/tug-text-editor/argument-hint-extension";
+import type { ArgumentHintResolver } from "@/components/tugways/editor-kit/argument-hint-extension";
 import type { InlineCommandMatcher } from "@/lib/inline-command-ghost";
-import type { PastedCommandResolver } from "@/components/tugways/tug-text-editor/clipboard-filters";
+import type { PastedCommandResolver } from "@/components/tugways/editor-kit/clipboard-filters";
 import { usePermissionMode } from "@/lib/use-permission-mode";
 import { openPathInOS, openUrlInOS } from "@/lib/os-open";
 import { TugPaneBanner } from "../tug-pane-banner";

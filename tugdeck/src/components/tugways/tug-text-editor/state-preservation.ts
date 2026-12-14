@@ -73,7 +73,7 @@ import {
 } from "@/components/tugways/use-card-state-preservation";
 import { deckTrace } from "@/deck-trace";
 import type { TugTextEditingState } from "@/lib/tug-text-types";
-import { buildEditStateTransaction, captureEditState } from "./keymap";
+import { buildEditStateTransaction, captureEditState } from "../editor-kit/keymap";
 
 /**
  * Record an `engine-paint-mirror-inactive` deck-trace event for the

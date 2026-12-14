@@ -1,5 +1,5 @@
 /**
- * tug-text-editor/landing-message-structure.ts — the landing message's
+ * editor-kit/landing-message-structure.ts — the landing message's
  * parts, marked in the editor that holds it.
  *
  * In landing mode the composer's field is the commit message, and a message
@@ -31,7 +31,7 @@
  * vertical motion is geometric and steps over a line with no height, which is
  * the behaviour to want — the reader never arrows into a phantom.
  *
- * @module components/tugways/tug-text-editor/landing-message-structure
+ * @module components/tugways/editor-kit/landing-message-structure
  */
 
 import { RangeSetBuilder } from "@codemirror/state";

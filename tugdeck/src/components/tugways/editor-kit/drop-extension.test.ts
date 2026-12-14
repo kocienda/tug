@@ -32,7 +32,7 @@ const OTHER_ATOM: AtomSegment = {
   kind: "atom",
   type: "file",
   label: "smart-insert.ts",
-  value: "tugdeck/src/components/tugways/tug-text-editor/smart-insert.ts",
+  value: "tugdeck/src/components/tugways/editor-kit/smart-insert.ts",
 };
 
 function editor(doc: string): EditorState {

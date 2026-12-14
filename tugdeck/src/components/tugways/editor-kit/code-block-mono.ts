@@ -1,5 +1,5 @@
 /**
- * tug-text-editor/code-block-mono.ts — the code face for markdown code
+ * editor-kit/code-block-mono.ts — the code face for markdown code
  * blocks.
  *
  * The `monospace` tag carries the face for inline code and for a fence with
@@ -19,7 +19,7 @@
  * The rule rides in an `EditorView.baseTheme` bundled here, so no CSS file
  * needs to know this extension exists.
  *
- * @module components/tugways/tug-text-editor/code-block-mono
+ * @module components/tugways/editor-kit/code-block-mono
  */
 
 import { RangeSetBuilder } from "@codemirror/state";

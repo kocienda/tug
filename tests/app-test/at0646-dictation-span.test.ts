@@ -43,7 +43,7 @@
  *
  * @covers tugdeck/src/components/tugways/tug-dictation-button.tsx
  * @covers tugdeck/src/components/tugways/tug-dictation-button.css
- * @covers tugdeck/src/components/tugways/tug-text-editor/dictation-span.ts
+ * @covers tugdeck/src/components/tugways/editor-kit/dictation-span.ts
  * @covers tugdeck/src/components/tugways/cards/prompt-entry.tsx
  * @covers tugdeck/src/lib/dictation-store.ts
  * @covers tugdeck/src/lib/dictation-bridge.ts

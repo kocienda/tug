@@ -135,18 +135,18 @@ import type { EditorStats } from "@/lib/editor-stats-store";
 import { countWords, selectionCounts, wordCountDelta } from "@/lib/word-count";
 import { languageForExtension, tugEditingHighlightStyle } from "@/lib/language-registry";
 
-import { mdListHangingIndent } from "./tug-text-editor/list-hanging-indent";
-import { tugTabKeyBinding } from "./editor-tab-key";
-import { increaseQuoteLevelSpec, decreaseQuoteLevelSpec, stripQuotesSpec } from "./editor-quote-lines";
-import { educateQuotesSpec, straightenQuotesSpec } from "./editor-smart-quotes";
-import { zapGremlinsSpec } from "./editor-gremlins";
+import { mdListHangingIndent } from "./editor-kit/list-hanging-indent";
+import { tugTabKeyBinding } from "./editor-kit/editor-tab-key";
+import { increaseQuoteLevelSpec, decreaseQuoteLevelSpec, stripQuotesSpec } from "./editor-kit/editor-quote-lines";
+import { educateQuotesSpec, straightenQuotesSpec } from "./editor-kit/editor-smart-quotes";
+import { zapGremlinsSpec } from "./editor-kit/editor-gremlins";
 import {
   hasBlockComment,
   hasLineComment,
   toggleBlockCommentSpec,
   toggleLineCommentSpec,
-} from "./editor-comments";
-import { addLineBreaksSpec, removeLineBreaksSpec, softWrapBreaks } from "./editor-line-breaks";
+} from "./editor-kit/editor-comments";
+import { addLineBreaksSpec, removeLineBreaksSpec, softWrapBreaks } from "./editor-kit/editor-line-breaks";
 import { requestMenuStateRefresh } from "@/lib/host-menu-state";
 import { anchorLinkExtension } from "./tug-text-card-editor/anchor-links";
 import {
@@ -157,7 +157,7 @@ import {
   extractImageFiles,
   parseClipboardSidecar,
   withClipboardOrigins,
-} from "./tug-text-editor/clipboard-filters";
+} from "./editor-kit/clipboard-filters";
 import {
   assetMarkdownForPaste,
   buildAssetSidecar,
@@ -186,20 +186,20 @@ import type { ActionEvent, ActionHandler, ActionHandlerResult } from "./responde
 import { correctedText, isSpellingCorrection } from "@/lib/spelling-guesses";
 import { SPELLING_MEMORY_HANDLERS } from "./spelling-actions";
 import { useTextSurfaceContextMenu } from "./use-text-surface-context-menu";
-import { createCMSelectionAdapter } from "./tug-text-editor/selection-adapter";
+import { createCMSelectionAdapter } from "./editor-kit/selection-adapter";
 import { gutterLineSelectionHandlers } from "./gutter-line-selection";
 import { pressCollapsesSelection } from "./press-collapses-selection";
 import type { TextSelectionAdapter } from "./text-selection-adapter";
-import { undoMenuStatePlugin } from "./tug-text-editor/undo-menu-state-plugin";
+import { undoMenuStatePlugin } from "./editor-kit/undo-menu-state-plugin";
 import { tugTextCardEditorTheme } from "./tug-text-card-editor/theme";
-import { tugPaintedCaret } from "./tug-text-editor/caret-layer";
-import { dictationSpanExtension } from "./tug-text-editor/dictation-span";
+import { tugPaintedCaret } from "./editor-kit/caret-layer";
+import { dictationSpanExtension } from "./editor-kit/dictation-span";
 import { emptyLineSelection } from "./tug-text-card-editor/empty-line-selection";
 import {
   createEditorFindEngine,
   findViewObserver,
   type EditorFindEngine,
-} from "./editor-find-engine";
+} from "./editor-kit/editor-find-engine";
 
 // ---------------------------------------------------------------------------
 // Compartments and annotations
@@ -1118,7 +1118,7 @@ export const TugTextCardEditor = React.forwardRef<
         activeLineCompartment.of(activeLineFor(s)),
         languageCompartment.of([]),
         // The painted caret — the composer's, so carets read the same in
-        // every editing surface. See `tug-text-editor/caret-layer.ts`.
+        // every editing surface. See `editor-kit/caret-layer.ts`.
         tugPaintedCaret,
         // The region a live dictation session owns and its dimmed, unsettled
         // tail — the composer's own span, so the status strip's mic writes

@@ -1,5 +1,5 @@
 /**
- * tug-text-editor/atom-decoration.ts — atom widgets and the decoration field
+ * editor-kit/atom-decoration.ts — atom widgets and the decoration field
  * that holds them.
  *
  * Atoms in the editor's text stream are represented by U+FFFC (the

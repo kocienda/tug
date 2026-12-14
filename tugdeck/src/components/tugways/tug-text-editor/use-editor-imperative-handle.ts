@@ -17,18 +17,18 @@ import {
 import type { AtomSegment } from "@/lib/tug-atom-img";
 import {
   insertAtomAtSelection,
-} from "./atom-decoration";
+} from "../editor-kit/atom-decoration";
 import {
   revealCaret,
-} from "./caret-layer";
-import { captureEditState } from "./keymap";
-import type { TugTextEditorKeymapConfig } from "./keymap";
+} from "../editor-kit/caret-layer";
+import { captureEditState } from "../editor-kit/keymap";
+import type { TugTextEditorKeymapConfig } from "../editor-kit/keymap";
 import {
   acceptCompletionAt,
   cancelCompletion,
   completionPopupIsInteractive,
   getCompletionState,
-} from "./completion-extension";
+} from "../editor-kit/completion-extension";
 import {
   holdSelectionThroughFocus,
   paintMirrorAsActive as paintMirrorAsActiveImpl,
@@ -41,7 +41,7 @@ import {
 import type {
   TugTextEditorHandle,
   TugTextEditorProps,
-} from "./types";
+} from "../editor-kit/types";
 import type { SelectionPreservation } from "./use-selection-preservation";
 import { deckTrace } from "@/deck-trace";
 import { useResponderChain } from "../responder-chain-provider";

@@ -19,7 +19,7 @@ import {
   hasLineComment,
   toggleBlockCommentSpec,
   toggleLineCommentSpec,
-} from "../editor-comments";
+} from "../editor-kit/editor-comments";
 
 function stateWith(
   doc: string,

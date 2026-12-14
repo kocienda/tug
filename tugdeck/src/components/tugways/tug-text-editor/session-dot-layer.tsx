@@ -70,7 +70,7 @@ import {
 import {
   regenerateAtomsEffect,
   replaceAtomsEffect,
-} from "./atom-decoration";
+} from "../editor-kit/atom-decoration";
 
 /** The class the layer element wears, and the store's handle on it. */
 const LAYER_CLASS = "cm-tug-session-dot-layer";

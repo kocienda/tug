@@ -26,16 +26,16 @@ import {
   undoDepth,
 } from "@codemirror/commands";
 import { quoteMarkdown, stripMarkdown } from "@/lib/paste-transforms";
-import { increaseQuoteLevelSpec, decreaseQuoteLevelSpec, stripQuotesSpec } from "../editor-quote-lines";
-import { educateQuotesSpec, straightenQuotesSpec } from "../editor-smart-quotes";
-import { zapGremlinsSpec } from "../editor-gremlins";
+import { increaseQuoteLevelSpec, decreaseQuoteLevelSpec, stripQuotesSpec } from "../editor-kit/editor-quote-lines";
+import { educateQuotesSpec, straightenQuotesSpec } from "../editor-kit/editor-smart-quotes";
+import { zapGremlinsSpec } from "../editor-kit/editor-gremlins";
 import {
   hasBlockComment,
   hasLineComment,
   toggleBlockCommentSpec,
   toggleLineCommentSpec,
-} from "../editor-comments";
-import { addLineBreaksSpec, removeLineBreaksSpec, softWrapBreaks } from "../editor-line-breaks";
+} from "../editor-kit/editor-comments";
+import { addLineBreaksSpec, removeLineBreaksSpec, softWrapBreaks } from "../editor-kit/editor-line-breaks";
 import {
   hasNativeClipboardBridge,
   readClipboardViaNative,
@@ -43,13 +43,13 @@ import {
 } from "@/lib/tug-native-clipboard";
 import {
   getAtomsInRange,
-} from "./atom-decoration";
+} from "../editor-kit/atom-decoration";
 import {
   insertSidecar,
   parseClipboardSidecar,
   serializeClipboard,
   tryInsertLeadingCommandPaste,
-} from "./clipboard-filters";
+} from "../editor-kit/clipboard-filters";
 import type { EditorContextMenu } from "./use-editor-context-menu";
 import type { EditorImperativeHandle } from "./use-editor-imperative-handle";
 import type { EditorPropRefs } from "./use-editor-prop-refs";
@@ -495,7 +495,7 @@ export function useEditorActions({
   // ---- Editing motion / deletion ----
   //
   // The four gap-fill actions (Ctrl-U / Ctrl-W / Alt-F / Alt-B)
-  // are handled at the keymap layer in `tug-text-editor/keymap.ts`
+  // are handled at the keymap layer in `editor-kit/keymap.ts`
   // for the keyboard path, where Shift extends selection idiomatically
   // via CM6's `shift:` slot. These responder handlers cover the chain
   // dispatch path — a future settings UI / menu invokes the same CM6

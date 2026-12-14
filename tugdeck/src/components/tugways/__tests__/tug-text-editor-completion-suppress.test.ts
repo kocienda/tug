@@ -37,7 +37,7 @@ import {
   completionQueryMatchesSelection,
   suppressCompletionDetection,
   tugCompletionExt,
-} from "../tug-text-editor/completion-extension";
+} from "../editor-kit/completion-extension";
 
 /** A trivial synchronous `/` provider that always offers one item. */
 const slashProvider: CompletionProvider = (_query: string): CompletionItem[] => [
