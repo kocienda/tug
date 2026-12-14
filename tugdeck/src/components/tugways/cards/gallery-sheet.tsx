@@ -28,7 +28,7 @@ import type {
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { TugInput } from "@/components/tugways/tug-input";
 import { TugCheckbox } from "@/components/tugways/tug-checkbox";
-import { TugRadioGroup, TugRadioItem } from "@/components/tugways/tug-radio-group";
+import { TugRadioGroup } from "@/components/tugways/tug-radio-group";
 import { rowGridOrder, type SpatialOrder } from "@/components/tugways/spatial-order";
 import { useSpatialOrder } from "@/components/tugways/use-spatial-order";
 import { TugPopupButton } from "@/components/tugways/tug-popup-button";
@@ -426,11 +426,12 @@ function SpatialSheetBody() {
           value={visibility}
           focusGroup={focusGroup}
           focusOrder={SPATIAL_VISIBILITY_ORDER}
-        >
-          <TugRadioItem value="private">Private</TugRadioItem>
-          <TugRadioItem value="team">Team</TugRadioItem>
-          <TugRadioItem value="public">Public</TugRadioItem>
-        </TugRadioGroup>
+          items={[
+            { value: "private", label: "Private" },
+            { value: "team", label: "Team" },
+            { value: "public", label: "Public" },
+          ]}
+        />
         <div className="tug-sheet-actions">
           <TugPushButton
             size="sm"

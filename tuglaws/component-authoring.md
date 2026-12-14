@@ -226,13 +226,14 @@ One spelling per axis, across every primitive. The shared unions live in `compon
 | Grid columns | `columns?: number`, how many items the layout puts on a row | `columns="equal" \| "proportional"` (a segment's width is `widths`) |
 | Item tooltip | `tooltip?: React.ReactNode`, `tooltipShortcut?: string`, and `tooltipAction?: string` (the command whose bound chord the tooltip shows, read from the keymap registry) | `title` as a tooltip (`title` is a heading wherever a primitive takes it); `detail` on `TugEdgePill` |
 | Selection mark | `selectedGlyph?: "check" \| "radio" \| "checkbox" \| "none"` | `selectionStyle` |
-| Collection | `items?: ReadonlyArray<Tug<Name>Item>`, a list of things the user chooses or acts on, its entry type named `Tug<Name>Item`; an array that is not a list of choices keeps the noun that says what it holds (`steps`, `segments`, `parts`, `rows`, `spans`) | `options` and `TugInlineDialogOption` on `TugInlineDialog` |
-| Item identity | `value` on an item whose choice becomes the control's own `value` (segmented control, tabs, inline dialog, combo box), so the control's `value` names the chosen item; `id` on every other item (popup menu item, gauge segment, wizard step). A menu item's `value` is the payload its action carries and a gauge segment's is its magnitude: neither is an identity | `key` on `TugWizardStep`; `selectedOption` on `TugInlineDialog` |
+| Collection | `items?: ReadonlyArray<Tug<Name>Item>`, a list of things the user chooses or acts on, its entry type named `Tug<Name>Item`; an array that is not a list of choices keeps the noun that says what it holds (`steps`, `segments`, `parts`, `rows`, `spans`) | `options` and `TugInlineDialogOption` on `TugInlineDialog`; `TugRadioItem` children on `TugRadioGroup` |
+| Item identity | `value` on an item whose choice becomes the control's own `value` (segmented control, tabs, radio group, inline dialog, combo box), so the control's `value` names the chosen item; `id` on every other item (popup menu item, gauge segment, wizard step). A menu item's `value` is the payload its action carries and a gauge segment's is its magnitude: neither is an identity | `key` on `TugWizardStep`; `selectedOption` on `TugInlineDialog` |
 | Leading and trailing content | `leading?: React.ReactNode` and `trailing?: React.ReactNode`, the two ends of a component's main axis whichever way it runs (a row's start and end, a slider's two ends, the node above a list's first row and after its last); a component with more than one region names the region first (`toolbarLeading`, `headerTrailing`) | `actions`, `accessory`, `controls`, `trailingContent`; `leadingAccessory` on `TugComboBox`, `leadingActions` on `TugInlineDialog`, `leadingContent` on `TugListView`, `leadingIcon` on `TugSlider`, `lead` on `TugWizard`; `trailingIcon` on `TugSlider` and the buttons |
 | Part visibility | `show<Part>?: boolean`, whether a part is drawn, with the default stated per component (`showValue` is shown on `TugSlider` and hidden on `TugProgressIndicator`; `showBorder` is shown on `TugInput` and `TugTextEditor` and hidden on `TugMessageEditor`) | `borderless` on `TugInput`, `TugTextEditor` and `TugMessageEditor`; `hideHeader`, `hideHeaderRule` on the sheet and its `showSheet` options; `hideRule` on `TugSheetHeader`; `hideExternalIcon` on `TugLink`; `arrow` on `TugTooltip`, `TugPopoverContent`, `TugConfirmPopover` and `useTugConfirm`; `lead` on `TugMetaRun` |
 | Notice placement | `placement?`, where a stack of transient notices anchors | `position` |
 | State-preservation key | `componentStatePreservationKey?: string`, the one key a component's saved state is filed under | `persistKey`, `scrollKey`, `heightLedgerKey` |
 | Inline press | `button?: {label, onPress}`, one trailing text press a surface draws itself, as on `TugEdgePill` | `action` as that object |
+| Press | `onPress?: () => void`, a press a component reports by callback; `on<Part>Press` when it has more than one pressable part (`onPress` and `onDismissPress` on `TugEdgePill`, `onPress` on `TugCommitShaText`). A wrapper over a native element keeps `onClick`, the element's own event (`TugPressable`, the base button) | `onOpen` and `onDismiss` on `TugEdgePill`; `onActivate` on `TugCommitShaText` |
 | Middle cell | `middle?: React.ReactNode` and `middleClassName` on `TugKeyValueRow`'s `grid` layout: a column of data between the key and the value, not secondary text | `detail`, `detailClassName` |
 | Caption's second line | `subcaption?: React.ReactNode` and `subcaptionId` on `TugSettingsRow`: a second line of the row's name, at the caption's volume; the sentence under the control is the row's `description` | — |
 | Step detail | `detail?: React.ReactNode`, the line under an item's label: on `TugStepRow` with `detailPlacement`, a node so a host can paint a figure that changes faster than a render (a download's progress) into a span of its own ([L06]), and placeable at the end of the label's line; on `TugQuietLine`, the second line of facts under the row (an exit code, an elapsed time, a token count) | `meta` on `TugQuietLine` |
@@ -256,7 +257,42 @@ One spelling per axis, across every primitive. The shared unions live in `compon
 |--------------|--------------|
 | `TugAlert`, `TugCheckbox`, `TugDialogButton`, `TugInlineDialog`, `TugRadioGroup`, `TugSegmentedControl`, `TugSwitch`, `TugIconButton`, `TugPushButton`, `TugBadge`, `TugLabel` | `TugProgressIndicator`, `TugStepRow`, `TugArcGauge`, `TugLinearGauge`, `TugBanner`, `TugBulletin`, `TugPaneBanner`, `TugPaneBulletin`, `TugInlineAlert`, `TugPopupList`, `TugQuietLine` |
 
-The attribute follows the word: a `role` prop writes `data-role`, a `tone` prop writes `data-tone`, and the component's CSS selects on the one it writes. A prop that colours one part of a component spells the part and the word — `iconTone` (`TugInlineDialog`, `TugSheet`, `TugLabel`), `fillTone` (the gauges), `busyTone` (`TugStepRow`) — so no prop name ends in `Role`. A dialog's confirm button takes its role through an object, `confirm={{ role: "danger" }}`, on `TugAlert`, `TugAlertSheet` and `TugConfirmPopover` (and in `showAlert` options). A categorical palette — a gauge's per-segment data colours — is not semantic colour and keeps its own type.
+The attribute follows the word: a `role` prop writes `data-role`, a `tone` prop writes `data-tone`, and the component's CSS selects on the one it writes. A prop that colours one part of a component spells the part and the word — `iconTone` (`TugInlineDialog`, `TugSheet`, `TugLabel`), `fillTone` (the gauges), `busyTone` (`TugStepRow`) — so no prop name ends in `Role`. A dialog's confirm button takes its role through an object, `confirm={{ role: "danger" }}`, on `TugAlert`, `TugAlertSheet` and `TugConfirmPopover` (and in the options `ask` takes). A categorical palette — a gauge's per-segment data colours — is not semantic colour and keeps its own type.
+
+### Usage models
+
+Similar tasks exercise the library in similar ways: a feature learns one call per task, and the call does not change with the surface it lands on. Five rules, each held by the conformance check where its shape can be read.
+
+**A question asked in passing is a hook that returns `ask`, and awaiting it gives the answer.** `useTugConfirm()` returns `ask(options, where)`. `where` says where the question appears: `"alert"`, a `{ sheet }` host, an `{ anchor }`, or `"trigger"` for a popover that drops from a button the caller wraps in `confirmTrigger(button)`. The hook also returns `confirmPopover`, the element to render when it asks by anchor. A checkbox or a choice among several buttons is an option of the question, and `ask` resolves to its answer. A sheet that presents content of its own keeps `useTugSheet`'s `showSheet`, and a question that is part of the page stays a `TugInlineDialog`. Refused: `presentAlertSheet…` (M01).
+
+```tsx
+const { ask } = useTugConfirm();
+const choice = await ask(
+  { title: "Save changes before closing?", choices: [{ label: "Don’t Save", id: "dont-save", role: "danger" }, { label: "Save", id: "save", isDefault: true }] },
+  { sheet: showSheet },
+);
+```
+
+**A passing notice has one signature: `(message, { tone, … })`, returning an id to dismiss it by.** The app-wide notice is the free function `bulletin`, so a store can raise one. The pane's is the function `useTugPaneBulletin()` returns, since it needs its pane. Each takes `dismiss(id)`. Tone is an option, as it is a prop everywhere else. Refused: `bulletin.success` and its siblings, `TugPaneBulletinApi`, and tone methods on a bulletin interface (M01).
+
+```tsx
+const raise = useTugPaneBulletin();
+const id = raise("Copied the hash", { tone: "success" });
+```
+
+**A flat set of choices is an `items` array, and children are for parts that hold content of their own.** `TugSegmentedControl`, `TugTabs`, `TugPopupButton` and `TugRadioGroup` take `items`, each entry identified by `value` when choosing it sets the control's value. `TugTabView` and `TugAccordion` keep children, because each child holds content of its own. Refused: `TugRadioItem` (M01).
+
+```tsx
+<TugRadioGroup value={scope} senderId={scopeId} items={[{ value: "once", label: "Allow once" }, { value: "session", label: "Allow for this session" }]} />
+```
+
+**A press a component reports by callback is `onPress`, or `on<Part>Press` when it has more than one pressable part.** A wrapper over a native element keeps `onClick`, which is the element's own event. A command still travels the chain ([L11]); this rule names the private presses that may take a callback. Refused: `onActivate`, `onOpen` and `onDismiss` on a primitive's props (P01).
+
+```tsx
+<TugEdgePill label="An update is available" onPress={openWizard} onDismissPress={hide} />
+```
+
+**A hook returns the function it is for, or a named object of values, never a bag of methods.** A library type named `…Api` is the sign of a bag of methods, and the check refuses an exported one (M02).
 
 ### Handles and delegates
 
@@ -351,13 +387,13 @@ When a component has distinct structural parts (e.g., a group wrapper), define t
 
 ```typescript
 /* ---------------------------------------------------------------------------
- * TugRadioItem
+ * TugAccordionItem
  * ---------------------------------------------------------------------------*/
 
-export interface TugRadioItemProps { /* ... */ }
+export interface TugAccordionItemProps { /* ... */ }
 
-export const TugRadioItem = React.forwardRef<HTMLButtonElement, TugRadioItemProps>(
-  function TugRadioItem(props, ref) { /* ... */ }
+export const TugAccordionItem = React.forwardRef<HTMLDivElement, TugAccordionItemProps>(
+  function TugAccordionItem(props, ref) { /* ... */ }
 );
 ```
 

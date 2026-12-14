@@ -22,6 +22,9 @@
  * callback prop — the chain is the sole mechanism for communicating selection
  * changes outward.
  *
+ * Options are data: `items`, an array of `TugRadioGroupItem` identified by
+ * `value`, as every flat set of choices in the library is.
+ *
  * Composed children: TugButton (each item's click target and visual rendering) [L20].
  * Radio indicator appearance is owned by this component via radio-scoped tokens.
  * TugButton keeps its own tokens, tunable independently per theme.
@@ -82,31 +85,42 @@ export type TugRadioRole = TugGroupRole;
  */
 export type TugRadioGroupVariant = "default" | "tile";
 
-// ---- Context ----
-
-interface TugRadioGroupContextValue {
-  size: TugRadioGroupSize;
-  variant: TugRadioGroupVariant;
-  disabled: boolean;
-  /** The currently selected value (drives each item's checked indicator). */
-  selectedValue: string;
-  /** Select an item (click on the item, or the cursor item on Space/Enter). */
-  onSelect: (value: string) => void;
+/** One option of a radio group. */
+export interface TugRadioGroupItem {
+  /** The value this option represents; checking it makes it the group's value. */
+  value: string;
+  /**
+   * The option's label. A node rather than a string, because a `tile` option
+   * renders whatever picture is being chosen.
+   */
+  label: React.ReactNode;
+  /**
+   * Optional secondary line rendered muted below the label — the radio
+   * equivalent of a list row's subtitle. When present the option is a two-line
+   * stack and the dot top-aligns with the label.
+   */
+  description?: React.ReactNode;
+  /**
+   * Disables this option individually.
+   * @selector :disabled | [data-disabled]
+   */
+  disabled?: boolean;
+  /**
+   * Hover/focus tooltip content for this option. Omit for no tooltip. Rendered
+   * by the shared `TugTooltip`.
+   */
+  tooltip?: React.ReactNode;
+  /** Keyboard shortcut badge shown in this option's tooltip. Ignored without `tooltip`. */
+  tooltipShortcut?: string;
 }
-
-const TugRadioGroupContext = React.createContext<TugRadioGroupContextValue>({
-  size: "md",
-  variant: "default",
-  disabled: false,
-  selectedValue: "",
-  onSelect: () => {},
-});
 
 // ---- TugRadioGroupProps ----
 
 /** TugRadioGroup props. */
 export interface TugRadioGroupProps
-  extends Omit<React.ComponentPropsWithoutRef<"div">, "role" | "defaultValue"> {
+  extends Omit<React.ComponentPropsWithoutRef<"div">, "role" | "defaultValue" | "children"> {
+  /** The options, in order. */
+  items: TugRadioGroupItem[];
   /**
    * Current selected value.
    * @selector [data-state="checked"] on items
@@ -242,7 +256,7 @@ export const TugRadioGroup = React.forwardRef<HTMLDivElement, TugRadioGroupProps
       className,
       style,
       "aria-label": ariaLabel,
-      children,
+      items,
       dir,
       componentStatePreservationKey,
       focusGroup,
@@ -323,7 +337,9 @@ export const TugRadioGroup = React.forwardRef<HTMLDivElement, TugRadioGroupProps
     const valueOf = (el: Element | null): string =>
       el?.getAttribute("data-radio-value") ?? "";
 
-    const childCount = React.Children.count(children);
+    // The rendered options, as one key, so the cursor's range re-syncs when
+    // an option is added, removed or disabled.
+    const itemsKey = items.map((it) => `${it.value}${it.disabled ? "!" : ""}`).join("\u0000");
     const { attachRoot, onKeyDown, syncItems, setCursor } =
       useItemGroupKeyboard({
         id: autoFocusId,
@@ -361,7 +377,7 @@ export const TugRadioGroup = React.forwardRef<HTMLDivElement, TugRadioGroupProps
     // Re-sync the cursor's item range whenever the rendered items change.
     useLayoutEffect(() => {
       syncItems();
-    }, [childCount, syncItems]);
+    }, [itemsKey, syncItems]);
 
     const setRootRef = useCallback(
       (node: HTMLDivElement | null) => {
@@ -386,146 +402,124 @@ export const TugRadioGroup = React.forwardRef<HTMLDivElement, TugRadioGroupProps
       [enabledItems, setCursor, handleValueChange],
     );
 
-    const ctx: TugRadioGroupContextValue = {
-      size,
-      variant,
-      disabled: effectiveDisabled,
-      selectedValue: effectiveValue ?? "",
-      onSelect,
-    };
-
     const labelId = `tug-radio-label-${name ?? "group"}`;
 
     return (
-      <TugRadioGroupContext.Provider value={ctx}>
-        <div
-          ref={setRootRef}
-          data-slot="tug-radio-group"
-          className={cn(
-            "tug-radio-group",
-            `tug-radio-group-${size}`,
-            orientation === "horizontal"
-              ? "tug-radio-group-horizontal"
-              : "tug-radio-group-vertical",
-            className,
-          )}
-          dir={dir as "ltr" | "rtl" | undefined}
-          style={{ ...roleStyle, ...style }}
-          tabIndex={focusGroup !== undefined ? 0 : undefined}
-          {...rest}
-          role="radiogroup"
-          aria-label={!label ? ariaLabel : undefined}
-          aria-labelledby={label ? labelId : undefined}
-          aria-disabled={effectiveDisabled || undefined}
-          data-role={role}
-          data-variant={variant}
-          onKeyDown={composeEventHandlers(callerOnKeyDown, onKeyDown)}
-        >
-          {label && (
-            <span id={labelId} className="tug-radio-group-label">
-              {label}
-            </span>
-          )}
-          <div className="tug-radio-group-items">{children}</div>
+      <div
+        ref={setRootRef}
+        data-slot="tug-radio-group"
+        className={cn(
+          "tug-radio-group",
+          `tug-radio-group-${size}`,
+          orientation === "horizontal"
+            ? "tug-radio-group-horizontal"
+            : "tug-radio-group-vertical",
+          className,
+        )}
+        dir={dir as "ltr" | "rtl" | undefined}
+        style={{ ...roleStyle, ...style }}
+        tabIndex={focusGroup !== undefined ? 0 : undefined}
+        {...rest}
+        role="radiogroup"
+        aria-label={!label ? ariaLabel : undefined}
+        aria-labelledby={label ? labelId : undefined}
+        aria-disabled={effectiveDisabled || undefined}
+        data-role={role}
+        data-variant={variant}
+        onKeyDown={composeEventHandlers(callerOnKeyDown, onKeyDown)}
+      >
+        {label && (
+          <span id={labelId} className="tug-radio-group-label">
+            {label}
+          </span>
+        )}
+        <div className="tug-radio-group-items">
+          {items.map((item) => (
+            <RadioOption
+              key={item.value}
+              item={item}
+              size={size}
+              variant={variant}
+              disabled={item.disabled ?? effectiveDisabled}
+              checked={item.value === (effectiveValue ?? "")}
+              onSelect={onSelect}
+            />
+          ))}
         </div>
-      </TugRadioGroupContext.Provider>
+      </div>
     );
   },
 );
 
 /* ---------------------------------------------------------------------------
- * TugRadioItem
+ * RadioOption — one rendered option (private)
  * ---------------------------------------------------------------------------*/
 
-/** TugRadioItem props. */
-export interface TugRadioItemProps {
-  /** The value this item represents. Required. */
-  value: string;
-  /** Label text. */
-  children: React.ReactNode;
-  /**
-   * Optional secondary line rendered muted below the label — the radio
-   * equivalent of a list row's subtitle. When present the item is a two-line
-   * stack and the dot top-aligns with the label.
-   */
-  description?: React.ReactNode;
-  /**
-   * Disables this item individually.
-   * @selector :disabled | [data-disabled]
-   */
-  disabled?: boolean;
-  /**
-   * Hover/focus tooltip content for this option. Omit for no tooltip. Rendered
-   * by the shared `TugTooltip`.
-   */
-  tooltip?: React.ReactNode;
-  /** Keyboard shortcut badge shown in this option's tooltip. Ignored without `tooltip`. */
-  tooltipShortcut?: string;
+interface RadioOptionProps {
+  item: TugRadioGroupItem;
+  size: TugRadioGroupSize;
+  variant: TugRadioGroupVariant;
+  disabled: boolean;
+  checked: boolean;
+  onSelect: (value: string) => void;
 }
 
-export const TugRadioItem = React.forwardRef<HTMLButtonElement, TugRadioItemProps>(
-  function TugRadioItem({ value, children, description, disabled, tooltip, tooltipShortcut }, ref) {
-    const { size, variant, disabled: groupDisabled, selectedValue, onSelect } =
-      React.useContext(TugRadioGroupContext);
+function RadioOption({ item, size, variant, disabled, checked, onSelect }: RadioOptionProps) {
+  const { value, label, description, tooltip, tooltipShortcut } = item;
 
-    const isDisabled = disabled ?? groupDisabled;
-    const isChecked = value === selectedValue;
+  // Map TugRadioGroupSize → TugButtonSize (same union values)
+  const buttonSize = size as TugButtonSize;
 
-    // Map TugRadioGroupSize → TugButtonSize (same union values)
-    const buttonSize = size as TugButtonSize;
-
-    // Hand-rolled radio item: the button carries the ARIA radio semantics
-    // (`role="radio"` flows through TugButton's ARIA-role pass-through, since
-    // "radio" is not one of TugButton's semantic theming roles) and the checked
-    // `data-state` the CSS keys on. The group itself is the single Tab stop;
-    // items are never in the Tab order (`tabIndex={-1}`) — the movement
-    // cursor (`data-key-cursor`) marks the current item, the ring stays on the
-    // group. TugButton already emits `data-tug-focus="refuse"`, so clicking an
-    // item selects without stealing the key view. Click funnels through
-    // `onSelect`; keyboard Space/Enter is carried by the engine's act dispatch.
-    const item = (
-      <TugButton
-        ref={ref}
-        role="radio"
-        aria-checked={isChecked}
-        data-slot="tug-radio-item"
-        data-radio-value={value}
-        data-state={isChecked ? "checked" : "unchecked"}
-        data-has-description={description !== undefined ? "" : undefined}
-        tabIndex={-1}
-        emphasis="ghost"
-        size={buttonSize}
-        subtype="icon-text"
-        disabled={isDisabled}
-        onClick={() => {
-          if (!isDisabled) onSelect(value);
-        }}
-        // A tile carries no dot: the checked state is the tile's own frame and
-        // fill, and the item's content is the picture being chosen.
-        icon={
-          variant === "tile" ? undefined : (
-            <span className="tug-radio-indicator" aria-hidden="true">
-              <span className="tug-radio-dot" />
-            </span>
-          )
-        }
-      >
-        {description !== undefined ? (
-          <span className="tug-radio-item-text">
-            <span className="tug-radio-item-label">{children}</span>
-            <span className="tug-radio-item-description">{description}</span>
+  // Hand-rolled radio option: the button carries the ARIA radio semantics
+  // (`role="radio"` flows through TugButton's ARIA-role pass-through, since
+  // "radio" is not one of TugButton's semantic theming roles) and the checked
+  // `data-state` the CSS keys on. The group itself is the single Tab stop;
+  // options are never in the Tab order (`tabIndex={-1}`) — the movement
+  // cursor (`data-key-cursor`) marks the current option, the ring stays on the
+  // group. TugButton already emits `data-tug-focus="refuse"`, so clicking an
+  // option selects without stealing the key view. Click funnels through
+  // `onSelect`; keyboard Space/Enter is carried by the engine's act dispatch.
+  const button = (
+    <TugButton
+      role="radio"
+      aria-checked={checked}
+      data-slot="tug-radio-item"
+      data-radio-value={value}
+      data-state={checked ? "checked" : "unchecked"}
+      data-has-description={description !== undefined ? "" : undefined}
+      tabIndex={-1}
+      emphasis="ghost"
+      size={buttonSize}
+      subtype="icon-text"
+      disabled={disabled}
+      onClick={() => {
+        if (!disabled) onSelect(value);
+      }}
+      // A tile carries no dot: the checked state is the tile's own frame and
+      // fill, and the option's content is the picture being chosen.
+      icon={
+        variant === "tile" ? undefined : (
+          <span className="tug-radio-indicator" aria-hidden="true">
+            <span className="tug-radio-dot" />
           </span>
-        ) : (
-          children
-        )}
-      </TugButton>
-    );
-    return tooltip !== undefined ? (
-      <TugTooltip content={tooltip} shortcut={tooltipShortcut}>
-        {item}
-      </TugTooltip>
-    ) : (
-      item
-    );
-  },
-);
+        )
+      }
+    >
+      {description !== undefined ? (
+        <span className="tug-radio-item-text">
+          <span className="tug-radio-item-label">{label}</span>
+          <span className="tug-radio-item-description">{description}</span>
+        </span>
+      ) : (
+        label
+      )}
+    </TugButton>
+  );
+  return tooltip !== undefined ? (
+    <TugTooltip content={tooltip} shortcut={tooltipShortcut}>
+      {button}
+    </TugTooltip>
+  ) : (
+    button
+  );
+}

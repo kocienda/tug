@@ -18,14 +18,14 @@ Which mechanism a surface uses depends on what kind of surface it is. All three 
 |---|---|---|
 | A **shade** filling the view slot | `shadeAnchor="bottom"` on the `TugSheetContent` | History (`session-card.tsx`) |
 | A **panel sheet** portaled to the pane frame | `bottomAnchorSelector: MODAL_REST_LINE` plus `presentation: "rise"` | Usage, Help, Rewind, Permissions, and the rest |
-| A **pane-modal alert** raised through a card's `showSheet` | the same pair, once, inside `presentAlertSheet` | `tug-alert-sheet.tsx` |
+| A **pane-modal alert** raised through a card's `showSheet` | the same pair, once, inside `useTugConfirm`'s sheet `ask` | `use-tug-confirm.tsx` |
 | A **canvas-level alert** | the anchor is captured, not resolved — see below | `TugAlert` |
 
 The `rise` entrance goes with the anchor — and it goes with the anchor the sheet actually **resolved**, not with the pair the call site passed. A surface that rests low should arrive with a short settle onto its line rather than a full-height sweep from the top; the two together are what make the geometry read as intentional instead of as a panel that happens to be positioned oddly. Where there is no line to rest on, there is nothing to rise from either, so a surface that asked for the pair and found no line drops from the masthead instead, and the same surface on the same card rises again the moment the line comes back. Call sites keep passing the pair; the sheet decides what the pair means when the line is absent.
 
 ### The alert's anchor is captured, not contextual
 
-There are two alert paths and they take the line by different means. The pane-modal one — `presentAlertSheet`, which composes `TugSheet`'s proven pane-modal substrate rather than Radix's global trap — is an ordinary panel sheet, so it takes the anchor and the `rise` entrance in the one place every caller goes through. The app-modal one cannot.
+There are two alert paths and they take the line by different means. The pane-modal one — `useTugConfirm`'s `ask` on a sheet host, which composes `TugSheet`'s proven pane-modal substrate rather than Radix's global trap — is an ordinary panel sheet, so it takes the anchor and the `rise` entrance in the one place every caller goes through. The app-modal one cannot.
 
 `TugAlert` portals to the **canvas** overlay root rather than to a pane frame, so it has no `TugPanePortalContext` and `bottomAnchorSelector` — which resolves inside `cardEl` — has nothing to resolve against.
 

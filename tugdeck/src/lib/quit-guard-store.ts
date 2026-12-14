@@ -49,7 +49,7 @@ export interface QuitGuardContext {
   quit: () => void;
 }
 
-/** The alert the guard shows, as `useTugAlert()` hands it. */
+/** The alert the guard shows, as `useTugAlert()`'s `ask` takes it. */
 export type QuitAlert = (options: {
   title: string;
   message: string;

@@ -254,7 +254,7 @@ export interface TugButtonProps extends Omit<React.ButtonHTMLAttributes<HTMLButt
    * through to the DOM (`role="radio"`, `role="tab"`, …), while theming falls
    * back to `action`. This matches the runtime disambiguation below — formerly
    * only reachable via a Radix `asChild` Slot merge, now also usable directly by
-   * hand-rolled controls (e.g. TugRadioItem). The `(string & {})` keeps
+   * hand-rolled controls (e.g. TugRadioGroup's options). The `(string & {})` keeps
    * autocomplete for the semantic values.
    */
   role?: TugButtonRole | (string & {});

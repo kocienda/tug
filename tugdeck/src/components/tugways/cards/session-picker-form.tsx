@@ -47,10 +47,6 @@ import { TugPushButton } from "../tug-push-button";
 import { TugSheetActions } from "../tug-sheet-actions";
 import { TugInlineAlert } from "../tug-inline-alert";
 import { TugLabel } from "../tug-label";
-import {
-  TugConfirmPopover,
-  type TugConfirmPopoverHandle,
-} from "../tug-confirm-popover";
 import { useTugConfirm } from "../use-tug-confirm";
 import {
   TugListView,
@@ -556,11 +552,20 @@ export function SessionProjectPickerForm({
     }
   }, [selectedGroup]);
 
-  const trashAllConfirmRef = useRef<TugConfirmPopoverHandle>(null);
+  // Trash All drops its question from its own button, above it.
+  const { ask: askTrashAll, confirmTrigger: trashAllConfirmTrigger } = useTugConfirm({ side: "top" });
   const handleTrashAllClick = useCallback(async (): Promise<void> => {
-    const ok = await trashAllConfirmRef.current?.confirm();
+    const trashableNow = selectedGroup?.trashable ?? 0;
+    const ok = await askTrashAll(
+      {
+        message: trashableNow > 1 ? "Move all sessions to Trash?" : "Move to Trash?",
+        confirmLabel: "Trash",
+        confirm: { role: "danger" },
+      },
+      "trigger",
+    );
     if (ok === true) trashAll();
-  }, [trashAll]);
+  }, [trashAll, selectedGroup, askTrashAll]);
 
   // ---- Where Open goes ----
   const openDir =
@@ -996,15 +1001,7 @@ export function SessionProjectPickerForm({
               >
                 {trashAllLabel}
               </TugLabel>
-              <TugConfirmPopover
-                ref={trashAllConfirmRef}
-                message={
-                  trashable > 1 ? "Move all sessions to Trash?" : "Move to Trash?"
-                }
-                confirmLabel="Trash"
-                confirm={{ role: "danger" }}
-                side="top"
-              >
+              {trashAllConfirmTrigger(
                 <TugPushButton
                   subtype="icon"
                   emphasis="ghost"
@@ -1016,8 +1013,8 @@ export function SessionProjectPickerForm({
                   data-testid="session-card-picker-trash-all"
                   focusGroup={PICKER_CYCLE_GROUP}
                   focusOrder={PICKER_ORDER_TRASH_ALL}
-                />
-              </TugConfirmPopover>
+                />,
+              )}
             </div>
           </div>
         </GroupedPickerCellProvider>

@@ -76,7 +76,7 @@ export function GalleryBulletin() {
       {/* ---- 3. Tone variants ---- */}
       <div className="cg-section">
         <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Tone Variants</TugLabel>
-        <div style={labelStyle}>bulletin(), bulletin.success(), bulletin.danger(), bulletin.caution() — left-border accent</div>
+        <div style={labelStyle}>{"bulletin(message, { tone }) — default, success, danger, caution — left-border accent"}</div>
         <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
           <TugPushButton
             emphasis="outlined"
@@ -89,7 +89,7 @@ export function GalleryBulletin() {
             emphasis="outlined"
             size="sm"
             role="action"
-            onClick={() => bulletin.success("Sync complete")}
+            onClick={() => bulletin("Sync complete", { tone: "success" })}
           >
             Success
           </TugPushButton>
@@ -97,7 +97,7 @@ export function GalleryBulletin() {
             emphasis="outlined"
             size="sm"
             role="danger"
-            onClick={() => bulletin.danger("Upload failed")}
+            onClick={() => bulletin("Upload failed", { tone: "danger" })}
           >
             Danger
           </TugPushButton>
@@ -105,7 +105,7 @@ export function GalleryBulletin() {
             emphasis="outlined"
             size="sm"
             role="danger"
-            onClick={() => bulletin.caution("Low disk space")}
+            onClick={() => bulletin("Low disk space", { tone: "caution" })}
           >
             Caution
           </TugPushButton>
@@ -166,7 +166,7 @@ export function GalleryBulletin() {
             emphasis="outlined"
             size="sm"
             role="action"
-            onClick={() => bulletin.success("Session compacted", { sticky: true })}
+            onClick={() => bulletin("Session compacted", { tone: "success", sticky: true })}
           >
             Sticky (OK)
           </TugPushButton>

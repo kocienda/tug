@@ -3241,8 +3241,7 @@ function createViewSurfaceMethods(deck: ViewSurfaceStore) {
     },
 
     raiseBulletin(message: string, tone: "default" | "success" | "danger" | "caution" = "default"): void {
-      const raise = tone === "default" ? bulletin : bulletin[tone];
-      raise(message, { sticky: true });
+      bulletin(message, { tone, sticky: true });
     },
 
     // ---- list-view probes, answered by the page holding the scroller: a

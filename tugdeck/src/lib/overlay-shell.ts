@@ -72,7 +72,7 @@ export function hostKeepsOverlay(): boolean {
   return hostCapabilitiesStore.get().bodyViews;
 }
 
-/** The options an alert takes, as `useTugAlert()` hands them. */
+/** The options an alert takes, as `useTugAlert()`'s `ask` takes them. */
 export interface RelayedAlertOptions {
   title?: string;
   message?: string | React.ReactNode;
@@ -173,6 +173,7 @@ export function installOverlayShell(deck: CardDeck): () => void {
       {
         tone: relayed.tone,
         message: relayed.message,
+        id: relayed.id,
         description: relayed.description,
         duration: relayed.duration,
         sticky: relayed.sticky,

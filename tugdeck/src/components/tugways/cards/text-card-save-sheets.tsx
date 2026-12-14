@@ -6,8 +6,8 @@
  *
  * `useFileSaveSheets(showSheet)` returns one presenter per sheet, each
  * resolving to the user's decision. The two-button sheets ride
- * `presentAlertSheet`; the three/four-button ones ride
- * `presentAlertSheetChoice`, Cancel drawn alone at the leading edge, so
+ * `useTugConfirm`'s `ask`; the three/four-button ones ask the same way with
+ * a list of `choices`, Cancel drawn alone at the leading edge, so
  * every sheet looks like the rest of the app ([use-tug-components]).
  *
  * Classic button order: destructive-alternative left, Cancel, default
@@ -28,7 +28,6 @@ import React, { useCallback, useMemo } from "react";
 import { TriangleAlert } from "lucide-react";
 
 import { TugPushButton } from "@/components/tugways/tug-push-button";
-import { presentAlertSheetChoice } from "@/components/tugways/tug-alert-sheet";
 import { useTugConfirm } from "@/components/tugways/use-tug-confirm";
 import type { ShowSheetOptions } from "@/components/tugways/tug-sheet";
 import { DiffDocument } from "@/components/tugways/cards/diff-document";
@@ -87,7 +86,7 @@ export function useFileSaveSheets(showSheet: ShowSheet): FileSaveSheets {
   const { ask } = useTugConfirm();
   const presentCloseSheet = useCallback(
     (fileName: string): Promise<CloseSheetChoice> =>
-      presentAlertSheetChoice(showSheet, {
+      ask({
         title: `Save changes to “${fileName}” before closing?`,
         icon: <TriangleAlert />,
         testIdPrefix: "file-save-sheet",
@@ -97,9 +96,9 @@ export function useFileSaveSheets(showSheet: ShowSheet): FileSaveSheets {
           { label: "Cancel", id: "cancel", placement: "leading" },
           { label: "Save", id: "save", isDefault: true },
         ],
-        sheet: { size: "sm" },
-      }).then((result) => (result as CloseSheetChoice | null) ?? "cancel"),
-    [showSheet],
+        placement: { size: "sm" },
+      }, { sheet: showSheet }).then((result) => (result as CloseSheetChoice | null) ?? "cancel"),
+    [ask, showSheet],
   );
 
   const presentConflictSheet = useCallback(
@@ -108,7 +107,7 @@ export function useFileSaveSheets(showSheet: ShowSheet): FileSaveSheets {
       opts?: { defaultChoice?: ConflictSheetChoice },
     ): Promise<ConflictSheetChoice> => {
       const defaultChoice = opts?.defaultChoice ?? "save-anyway";
-      return presentAlertSheetChoice(showSheet, {
+      return ask({
         title: `“${fileName}” was changed by another application.`,
         message: "Your unsaved changes conflict with the version on disk.",
         icon: <TriangleAlert />,
@@ -128,15 +127,15 @@ export function useFileSaveSheets(showSheet: ShowSheet): FileSaveSheets {
         ],
         // Five buttons in one row — neither `sm`'s nor `md`'s content box
         // holds them since Diff… joined the row.
-        sheet: { size: "lg" },
-      }).then((result) => (result as ConflictSheetChoice | null) ?? "cancel");
+        placement: { size: "lg" },
+      }, { sheet: showSheet }).then((result) => (result as ConflictSheetChoice | null) ?? "cancel");
     },
-    [showSheet],
+    [ask, showSheet],
   );
 
   const presentMissingSheet = useCallback(
     (fileName: string): Promise<MissingSheetChoice> =>
-      presentAlertSheetChoice(showSheet, {
+      ask({
         title: `“${fileName}” was deleted by another application.`,
         message: "Save to recreate it, or discard your changes.",
         icon: <TriangleAlert />,
@@ -149,9 +148,9 @@ export function useFileSaveSheets(showSheet: ShowSheet): FileSaveSheets {
           { label: "Save", id: "save", isDefault: true },
         ],
         // Four buttons, same as the conflict sheet — the same width holds them.
-        sheet: { size: "md" },
-      }).then((result) => (result as MissingSheetChoice | null) ?? "cancel"),
-    [showSheet],
+        placement: { size: "md" },
+      }, { sheet: showSheet }).then((result) => (result as MissingSheetChoice | null) ?? "cancel"),
+    [ask, showSheet],
   );
 
   const presentRevertSheet = useCallback(

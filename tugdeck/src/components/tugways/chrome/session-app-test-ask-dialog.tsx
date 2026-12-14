@@ -123,7 +123,7 @@ import { TerminalSquare } from "lucide-react";
 
 import { TugInlineDialog } from "@/components/tugways/tug-inline-dialog";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
-import { TugRadioGroup, TugRadioItem } from "@/components/tugways/tug-radio-group";
+import { TugRadioGroup } from "@/components/tugways/tug-radio-group";
 import { useFocusTrap } from "@/components/tugways/use-focus-trap";
 import { useInlineDialogScope } from "@/components/tugways/use-inline-dialog-scope";
 import { useResponderForm } from "@/components/tugways/use-responder-form";
@@ -508,17 +508,12 @@ export const AppTestAskDialog: React.FC<AppTestAskDialogProps> = ({
                   aria-label={ask.title}
                   focusGroup={focusGroup}
                   focusOrder={OPTIONS_FOCUS_ORDER}
-                >
-                  {ask.options.map((option) => (
-                    <TugRadioItem
-                      key={option.value}
-                      value={option.value}
-                      description={option.description}
-                    >
-                      {option.label}
-                    </TugRadioItem>
-                  ))}
-                </TugRadioGroup>
+                  items={ask.options.map((option) => ({
+                    value: option.value,
+                    label: option.label,
+                    description: option.description,
+                  }))}
+                />
               </div>
             </OptionsResponderScope>
             {countdownSecs !== null ? (

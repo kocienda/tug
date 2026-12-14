@@ -314,7 +314,7 @@ children: React.ReactNode
 ### TugAlertRelayProviderProps
 
 ```ts
-showAlert: TugAlertContextValue["showAlert"]
+showAlert: TugAlertContextValue["ask"]
 children: React.ReactNode
 ```
 
@@ -324,7 +324,7 @@ children: React.ReactNode
 - component: none
 - data-slot: none
 
-### TugAlertSheetChoiceProps extends `Omit<AlertSheetChoiceOptions, "sheet">`
+### TugAlertSheetChoiceProps extends `Omit<AlertSheetChoiceOptions, "placement" | "signal">`
 
 ```ts
 onChoose: (id: string) => void
@@ -679,7 +679,7 @@ word?: boolean
 ```ts
 sha: string
 menu?: boolean
-onActivate?: () => void
+onPress?: () => void
 content?: React.ReactNode
 ```
 
@@ -821,11 +821,11 @@ tone?: TugEdgePillTone
 icon?: React.ReactNode
 label: React.ReactNode
 tooltip?: string
-onOpen?: () => void
+onPress?: () => void
 openLabel?: string
 openTestId?: string
 button?: TugEdgePillButton
-onDismiss?: () => void
+onDismissPress?: () => void
 dismissLabel?: string
 dismissTestId?: string
 anchorSlot?: string
@@ -1813,13 +1813,14 @@ tone?: TugQuietLineTone
 
 - tier: primitive
 - component: `TugRadioGroup`
-- ref: `HTMLButtonElement`, `HTMLDivElement`
+- ref: `HTMLDivElement`
 - data-slot: `tug-radio-group`
 - other slots: `tug-radio-item`
 
-### TugRadioGroupProps extends `Omit<React.ComponentPropsWithoutRef<"div">, "role" | "defaultValue">`
+### TugRadioGroupProps extends `Omit<React.ComponentPropsWithoutRef<"div">, "role" | "defaultValue" | "children">`
 
 ```ts
+items: TugRadioGroupItem[]
 value?: string
 defaultValue?: string
 senderId?: string
@@ -1838,17 +1839,6 @@ focusPolicy?: FocusPolicy
 columns?: number
 commitOnEnter?: TugEnterCommit
 commit?: TugCommit
-```
-
-### TugRadioItemProps
-
-```ts
-value: string
-children: React.ReactNode
-description?: React.ReactNode
-disabled?: boolean
-tooltip?: React.ReactNode
-tooltipShortcut?: string
 ```
 
 ## tug-rail-card-shell

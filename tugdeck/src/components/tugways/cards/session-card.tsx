@@ -166,7 +166,6 @@ import {
   useTugSheet,
   type TugSheetHandle,
 } from "../tug-sheet";
-import { presentAlertSheetWithCheckbox } from "../tug-alert-sheet";
 import {
   awaitDirectoryGrant,
   classifyDirectory,
@@ -346,7 +345,7 @@ import {
 import {
   TugPaneBulletinProvider,
   useTugPaneBulletin,
-  type TugPaneBulletinApi,
+  type TugPaneBulletinRaise,
 } from "../tug-pane-bulletin";
 import { lastAssistantCopyText } from "@/lib/turn-entry-markdown";
 import { compactionOutcome, compactionProgressStore } from "@/lib/compaction-progress-store";
@@ -1778,7 +1777,7 @@ function renderSessionCardBanner(
  * this zero-render child captures the bulletin API onto a ref the handler reads
  * — the same handle-ref pattern the status row uses for `/context`.
  */
-const PaneBulletinAnchor = forwardRef<TugPaneBulletinApi>(
+const PaneBulletinAnchor = forwardRef<TugPaneBulletinRaise>(
   function PaneBulletinAnchor(_props, ref) {
     const paneBulletin = useTugPaneBulletin();
     useImperativeHandle(ref, () => paneBulletin, [paneBulletin]);
@@ -2035,7 +2034,7 @@ export function SessionCardBody({
       // server refuses. The door speaks the register's line instead.
       const refusal = joinModeOpenRefusal(entry);
       if (refusal !== null) {
-        paneBulletinRef.current?.caution(refusal);
+        paneBulletinRef.current?.(refusal, { tone: "caution" });
         return;
       }
       joinModeController.enter(joinTargetFromEntry(entry));
@@ -3742,7 +3741,7 @@ export function SessionCardBody({
   // Pane-scoped bulletin API, captured from inside the provider by
   // `PaneBulletinAnchor` (rendered below) so `/copy` can raise its
   // confirmation toast in this card.
-  const paneBulletinRef = useRef<TugPaneBulletinApi>(null);
+  const paneBulletinRef = useRef<TugPaneBulletinRaise>(null);
 
   // Share mode ([P01]): a shade, like Changes and History, rising from the
   // view slot's bottom edge onto the Z2 status bar, with the composer and Z2
@@ -3872,7 +3871,7 @@ export function SessionCardBody({
       const keys = selectableEntryKeys(codeSessionStore.getSnapshot().transcript);
       const at = keys.indexOf(entryKey);
       if (at === -1) {
-        paneBulletinRef.current?.caution("That turn can't be shared");
+        paneBulletinRef.current?.("That turn can't be shared", { tone: "caution" });
         return;
       }
       enterShare(keys.slice(at), entryKey);
@@ -3885,7 +3884,7 @@ export function SessionCardBody({
   const shareTurn = useCallback(
     (entryKey: string) => {
       if (!selectableEntryKeys(codeSessionStore.getSnapshot().transcript).includes(entryKey)) {
-        paneBulletinRef.current?.caution("That turn can't be shared");
+        paneBulletinRef.current?.("That turn can't be shared", { tone: "caution" });
         return;
       }
       enterShare([entryKey], entryKey, "send");
@@ -3896,7 +3895,7 @@ export function SessionCardBody({
   // transcript has nothing to mark, which is said rather than shown ([L31]).
   const enterShareFromCommand = useCallback(() => {
     if (codeSessionStore.getSnapshot().transcript.length === 0) {
-      paneBulletinRef.current?.caution("Nothing to share yet");
+      paneBulletinRef.current?.("Nothing to share yet", { tone: "caution" });
       return;
     }
     enterShare();
@@ -4024,9 +4023,9 @@ export function SessionCardBody({
     }
     const notify = paneBulletinRef.current;
     if (compactionProgress.outcome === "canceled") {
-      notify?.caution("Compaction canceled — session left intact");
+      notify?.("Compaction canceled — session left intact", { tone: "caution" });
     } else if (compactionProgress.outcome === "failed") {
-      notify?.danger(compactionProgress.failureReason ?? "Compaction failed");
+      notify?.(compactionProgress.failureReason ?? "Compaction failed", { tone: "danger" });
     }
     // "succeeded" → the divider + summary block speak for themselves.
     compactionProgressStore.clear(cardId);
@@ -4080,7 +4079,7 @@ export function SessionCardBody({
     if (restoredCompactThenRef.current === compactThen) return;
     restoredCompactThenRef.current = compactThen;
     codeSessionStore.restoreHeldPrompt(compactThen.content);
-    paneBulletinRef.current?.caution(compactThenReturnLine(compactThen.reason));
+    paneBulletinRef.current?.(compactThenReturnLine(compactThen.reason), { tone: "caution" });
     compactThenStore.dismiss(boundSessionId);
   }, [compactThen, boundSessionId, codeSessionStore]);
 
@@ -4106,8 +4105,8 @@ export function SessionCardBody({
   // Reads `canSubmit` live at invocation time ([L07]).
   const guardTurnIdleForSetting = (noun: string): boolean => {
     if (codeSessionStore.getSnapshot().canSubmit) return true;
-    paneBulletinRef.current?.caution(
-      `Can't change ${noun} while a turn is in flight`,
+    paneBulletinRef.current?.(
+      `Can't change ${noun} while a turn is in flight`, { tone: "caution" },
     );
     return false;
   };
@@ -4120,8 +4119,8 @@ export function SessionCardBody({
   useLayoutEffect(
     () =>
       registerCardNotifier(cardId, {
-        success: (message) => paneBulletinRef.current?.success(message),
-        danger: (message) => paneBulletinRef.current?.danger(message),
+        success: (message) => paneBulletinRef.current?.(message, { tone: "success" }),
+        danger: (message) => paneBulletinRef.current?.(message, { tone: "danger" }),
       }),
     [cardId],
   );
@@ -4212,14 +4211,14 @@ export function SessionCardBody({
     const notify = paneBulletinRef.current;
     const parsed = parseRefsArgs(kind, args);
     if (parsed.unknown.length > 0) {
-      notify?.caution(
+      notify?.(
         `Ignoring unknown ${kind} ${
           parsed.unknown.length === 1 ? "flag" : "flags"
-        }: ${parsed.unknown.join(" ")}`,
+        }: ${parsed.unknown.join(" ")}`, { tone: "caution" },
       );
     }
     if (parsed.needles.length === 0) {
-      notify?.caution(`Usage: /${kind} <needle>…`);
+      notify?.(`Usage: /${kind} <needle>…`, { tone: "caution" });
       return;
     }
     refsSessionStore.run({
@@ -4245,7 +4244,7 @@ export function SessionCardBody({
       targetDir: null,
     });
     if (early !== null) {
-      notify?.caution(early);
+      notify?.(early, { tone: "caution" });
       return;
     }
     const move = (targetDir: string) => {
@@ -4261,7 +4260,7 @@ export function SessionCardBody({
         targetDir,
       });
       if (refusal !== null) {
-        notify?.caution(refusal);
+        notify?.(refusal, { tone: "caution" });
         return;
       }
       beginDirectoryChange({ cardId, binding, targetDir, connection });
@@ -4277,7 +4276,7 @@ export function SessionCardBody({
       return;
     }
     if (!isPathPickerAvailable()) {
-      notify?.caution("Directory picker needs the Tug app");
+      notify?.("Directory picker needs the Tug app", { tone: "caution" });
       return;
     }
     void pickPath("directory").then((dir) => {
@@ -4308,13 +4307,13 @@ export function SessionCardBody({
       ]);
       // No canonical spelling, nothing stored: a raw path never leaves here.
       if (dir === null || projectDir === null) {
-        paneBulletinRef.current?.caution(
-          `Couldn't add the directory: Tug couldn't resolve ${dir === null ? raw : invoked.projectDir}`,
+        paneBulletinRef.current?.(
+          `Couldn't add the directory: Tug couldn't resolve ${dir === null ? raw : invoked.projectDir}`, { tone: "caution" },
         );
         return;
       }
       const home = hostFactsStore.getSnapshot()?.home ?? "";
-      void presentAlertSheetWithCheckbox(cardPickerSheet.showSheet, {
+      void ask({
         title: "Add this directory?",
         message: `${displayPath(dir, home)} becomes readable and writable by this session.`,
         icon: <FolderPlus aria-hidden="true" />,
@@ -4323,14 +4322,14 @@ export function SessionCardBody({
         checkboxLabel: `Include this directory in all ${displayPath(projectDir, home)} sessions in the future`,
         confirmLabel: "Add",
         cancelLabel: "Cancel",
-      }).then(async (answer) => {
+      }, { sheet: cardPickerSheet.showSheet }).then(async (answer) => {
         if (answer === null) return;
         // The dialog is asynchronous: read the binding and the turn again.
         const binding = cardSessionBindingStore.getBinding(cardId);
         if (binding === undefined || getConnection() === null) return;
         if (!guardTurnIdleForSetting("the directories")) return;
         if (answer.checked && !(await rememberDirectory(projectDir, dir))) {
-          paneBulletinRef.current?.caution("Couldn't save the directory to the project's settings");
+          paneBulletinRef.current?.("Couldn't save the directory to the project's settings", { tone: "caution" });
         }
         const granted = awaitDirectoryGrant({
           grants: codeSessionStore,
@@ -4340,8 +4339,8 @@ export function SessionCardBody({
         codeSessionStore.addDirectory(dir);
         const outcome = await granted;
         const shown = displayPath(outcome.directory, hostFactsStore.getSnapshot()?.home ?? "");
-        if (outcome.ok) paneBulletinRef.current?.success(`Directory added: ${shown}`);
-        else paneBulletinRef.current?.caution(`Couldn't add the directory: ${outcome.reason}`);
+        if (outcome.ok) paneBulletinRef.current?.(`Directory added: ${shown}`, { tone: "success" });
+        else paneBulletinRef.current?.(`Couldn't add the directory: ${outcome.reason}`, { tone: "caution" });
       });
     };
     const target = resolveDirectoryTarget({
@@ -4355,7 +4354,7 @@ export function SessionCardBody({
       return;
     }
     if (!isPathPickerAvailable()) {
-      notify?.caution("Directory picker needs the Tug app");
+      notify?.("Directory picker needs the Tug app", { tone: "caution" });
       return;
     }
     void pickPath("directory").then((dir) => {
@@ -4378,7 +4377,7 @@ export function SessionCardBody({
       // holds rather than a closure that is new every render.
       const idle = (): boolean => {
         if (codeSessionStore.getSnapshot().canSubmit) return true;
-        paneBulletinRef.current?.caution("Can't change the directories while a turn is in flight");
+        paneBulletinRef.current?.("Can't change the directories while a turn is in flight", { tone: "caution" });
         return false;
       };
       return registerDirectoryRemover(cardId, {
@@ -4398,8 +4397,8 @@ export function SessionCardBody({
             origin,
           });
           const shown = displayPath(outcome.directory, hostFactsStore.getSnapshot()?.home ?? "");
-          if (outcome.ok) paneBulletinRef.current?.success(`Directory removed: ${shown}`);
-          else paneBulletinRef.current?.caution(`Couldn't remove the directory: ${outcome.reason}`);
+          if (outcome.ok) paneBulletinRef.current?.(`Directory removed: ${shown}`, { tone: "success" });
+          else paneBulletinRef.current?.(`Couldn't remove the directory: ${outcome.reason}`, { tone: "caution" });
         },
       });
     },
@@ -4429,7 +4428,7 @@ export function SessionCardBody({
       home: home === "" ? null : home,
     });
     if (target === null) {
-      if (!openSessionSummary(cardId)) notify?.caution("The Session Summary isn't on screen");
+      if (!openSessionSummary(cardId)) notify?.("The Session Summary isn't on screen", { tone: "caution" });
       return;
     }
     void (async () => {
@@ -4437,7 +4436,7 @@ export function SessionCardBody({
       const rules = new PermissionRulesStore(invoked.projectDir);
       await rules.load();
       if (!rules.isLoaded()) {
-        paneBulletinRef.current?.caution("Couldn't read the project's settings to remove the directory");
+        paneBulletinRef.current?.("Couldn't read the project's settings to remove the directory", { tone: "caution" });
         return;
       }
       const origin = classifyDirectory({
@@ -4449,7 +4448,7 @@ export function SessionCardBody({
       const shown = displayPath(dir, home);
       const refusal = removalRefusal(origin, shown);
       if (refusal !== null) {
-        paneBulletinRef.current?.caution(refusal);
+        paneBulletinRef.current?.(refusal, { tone: "caution" });
         return;
       }
       const confirmed = await ask({
@@ -4509,16 +4508,16 @@ export function SessionCardBody({
       const notify = paneBulletinRef.current;
       switch (failure.kind) {
         case "unknown-tag":
-          notify?.caution(`No session called ${failure.tag}`);
+          notify?.(`No session called ${failure.tag}`, { tone: "caution" });
           break;
         case "already-bound":
-          notify?.caution(`${failure.tag} is already open in this card`);
+          notify?.(`${failure.tag} is already open in this card`, { tone: "caution" });
           break;
         case "live-elsewhere":
-          notify?.caution(`${failure.tag} is open elsewhere`);
+          notify?.(`${failure.tag} is open elsewhere`, { tone: "caution" });
           break;
         case "disconnected":
-          notify?.danger("Not connected");
+          notify?.("Not connected", { tone: "danger" });
           break;
       }
     },
@@ -4538,12 +4537,12 @@ export function SessionCardBody({
       const notify = paneBulletinRef.current;
       const verbs = getChangesetVerbStore();
       if (verbs === null) {
-        notify?.danger("Not connected");
+        notify?.("Not connected", { tone: "danger" });
         return;
       }
       const entryKey = changesController.entryKey;
       if (verbs.pushState(entryKey).phase === "pending") {
-        notify?.caution("A push is in flight");
+        notify?.("A push is in flight", { tone: "caution" });
         return;
       }
       verbs.push(entryKey, changesController.workspaceKey, changesController.tugSessionId);
@@ -4556,7 +4555,7 @@ export function SessionCardBody({
         if (state.phase === "pending") return;
         unsubscribe();
         if (state.phase === "error") {
-          notify?.danger(state.error ?? "git push failed");
+          notify?.(state.error ?? "git push failed", { tone: "danger" });
         }
       });
     },
@@ -4596,12 +4595,12 @@ export function SessionCardBody({
         navigator.clipboard,
       );
       if (text === null || writeText === undefined) {
-        notify?.caution("No message to copy yet");
+        notify?.("No message to copy yet", { tone: "caution" });
         return;
       }
       void writeText(text).then(
-        () => notify?.success("Most recent message copied"),
-        () => notify?.danger("Copy failed"),
+        () => notify?.("Most recent message copied", { tone: "success" }),
+        () => notify?.("Copy failed", { tone: "danger" }),
       );
     },
     help: () => helpSheet.openHelpSheet(),
@@ -4636,18 +4635,18 @@ export function SessionCardBody({
       sessionPrivateStore.setPrivate(binding.tugSessionId, next);
       sessionPrivateStore.awaitSettle(binding.tugSessionId, next, (settle) => {
         if (settle.ok) {
-          notify?.success(
+          notify?.(
             next
               ? "This session is now private — nothing new reaches the Overview"
-              : "This session is public again — the Overview resumes from here",
+              : "This session is public again — the Overview resumes from here", { tone: "success" },
           );
           return;
         }
-        notify?.danger(
+        notify?.(
           next
             ? "This session is still public — the Overview is still listening"
             : "This session is still private — the Overview is still skipping it",
-          { description: privateRefusalDetail(settle.reason), sticky: true },
+          { tone: "danger", description: privateRefusalDetail(settle.reason), sticky: true },
         );
       });
       const frame = encodeSetSessionPrivate(binding.tugSessionId, next);
@@ -4671,7 +4670,7 @@ export function SessionCardBody({
       const notify = paneBulletinRef.current;
       const snap0 = codeSessionStore.getSnapshot();
       if (!snap0.canSubmit) {
-        notify?.caution("Can't compact while a turn is in flight");
+        notify?.("Can't compact while a turn is in flight", { tone: "caution" });
         return;
       }
       const focus = args.trim();
@@ -4679,7 +4678,7 @@ export function SessionCardBody({
       // the composer's send, so the too-old refusal is read here too.
       const compactRefusal = claudeTooOldTurnRefusal(claudeVersionStore.getSnapshot().installed);
       if (compactRefusal !== null) {
-        notify?.caution(compactRefusal);
+        notify?.(compactRefusal, { tone: "caution" });
         return;
       }
       // Sent as a substrate, not a flat line: the command is a leading
@@ -4717,7 +4716,7 @@ export function SessionCardBody({
     "compact-then": (args, draft) => {
       const notify = paneBulletinRef.current;
       const refuse = (line: string): void => {
-        notify?.caution(line);
+        notify?.(line, { tone: "caution" });
         if (draft !== undefined) {
           codeSessionStore.restoreDraft(
             draft.text,
@@ -4791,11 +4790,11 @@ export function SessionCardBody({
       const notify = paneBulletinRef.current;
       const transcript = codeSessionStore.getSnapshot().transcript;
       if (transcript.length === 0) {
-        notify?.caution("Nothing to export yet");
+        notify?.("Nothing to export yet", { tone: "caution" });
         return;
       }
       if (!isExportAvailable()) {
-        notify?.caution("Export needs the Tug app");
+        notify?.("Export needs the Tug app", { tone: "caution" });
         return;
       }
       const sessionId =
@@ -4805,9 +4804,9 @@ export function SessionCardBody({
         markdown: transcriptToMarkdown(transcript),
         jsonl: transcriptToJsonl(transcript),
       }).then((result) => {
-        if (result === "saved") notify?.success("Session exported");
+        if (result === "saved") notify?.("Session exported", { tone: "success" });
         else if (result === "unavailable")
-          notify?.caution("Export needs the Tug app");
+          notify?.("Export needs the Tug app", { tone: "caution" });
         // "canceled" → no bulletin.
       });
     },
@@ -4854,17 +4853,17 @@ export function SessionCardBody({
       const notify = paneBulletinRef.current;
       const word = args.trim().toLowerCase();
       if (word !== "" && word !== "on" && word !== "off") {
-        notify?.caution("/motion-record takes on or off");
+        notify?.("/motion-record takes on or off", { tone: "caution" });
         return;
       }
       const r = recordSwitch(word === "" ? undefined : word === "on");
       if (!r.recording) {
-        notify?.success("Motion recording off");
+        notify?.("Motion recording off", { tone: "success" });
         return;
       }
       const pending =
         r.nextLoad.length === 0 ? "" : ` — ${r.nextLoad.join(" and ")} on the next load`;
-      notify?.success(`Motion recording on: ${r.kinds.length} kinds${pending}`);
+      notify?.(`Motion recording on: ${r.kinds.length} kinds${pending}`, { tone: "success" });
     },
     // `/commit` — enters commit mode ([P03]/[P09]): the commit sheet rises
     // and the prompt entry becomes the message editor. A `/commit <message>`
@@ -4926,7 +4925,7 @@ export function SessionCardBody({
       // emit the arc list is empty for reasons that have nothing to do with
       // the project, and "no arcs in this project" would be a lie.
       if (!snap.composed) {
-        notify?.caution("Still scanning this project — try again in a moment");
+        notify?.("Still scanning this project — try again in a moment", { tone: "caution" });
         return;
       }
       if (name.length === 0) {
@@ -4934,8 +4933,8 @@ export function SessionCardBody({
         // no way to choose is what the shade already did; with exactly one,
         // opening a sheet to confirm the only option is ceremony.
         if (snap.arcs.length === 0) {
-          notify?.caution(
-            "No arcs in this project — /arc-bind <name> starts one",
+          notify?.(
+            "No arcs in this project — /arc-bind <name> starts one", { tone: "caution" },
           );
           return;
         }
@@ -4966,11 +4965,11 @@ export function SessionCardBody({
         return;
       }
       if (!isShellSafeArcName(name)) {
-        notify?.caution(ARC_NAME_CAUTION);
+        notify?.(ARC_NAME_CAUTION, { tone: "caution" });
         return;
       }
       if (shellSessionStore.getSnapshot().inflight !== null) {
-        notify?.caution("A shell command is already running");
+        notify?.("A shell command is already running", { tone: "caution" });
         return;
       }
       shellSessionStore.exec(`tugtool arc create ${name}`);
@@ -4985,7 +4984,7 @@ export function SessionCardBody({
     "arc-review": (args) => {
       const notify = paneBulletinRef.current;
       if (!codeSessionStore.getSnapshot().canSubmit) {
-        notify?.caution("Can't review a plan while a turn is in flight");
+        notify?.("Can't review a plan while a turn is in flight", { tone: "caution" });
         return;
       }
       // The `/diff` precedent: a surface that needs a binding returns silently
@@ -5016,7 +5015,7 @@ export function SessionCardBody({
         boundArc: boundPlan === undefined ? null : { plan: boundPlan },
       });
       if ("refused" in target) {
-        notify?.caution("Name the plan — /arc-review <path>");
+        notify?.("Name the plan — /arc-review <path>", { tone: "caution" });
         return;
       }
       writeLastReviewedPlan(cardId, target.path);
@@ -5024,7 +5023,7 @@ export function SessionCardBody({
       // the composer's send reads.
       const reviewRefusal = claudeTooOldTurnRefusal(claudeVersionStore.getSnapshot().installed);
       if (reviewRefusal !== null) {
-        notify?.caution(reviewRefusal);
+        notify?.(reviewRefusal, { tone: "caution" });
         return;
       }
       const submission = buildCommandSubmission(
@@ -5058,17 +5057,17 @@ export function SessionCardBody({
           ? undefined
           : snap.arcs.find((row) => row.owner_id === binding.arc?.id));
       if (entry === undefined) {
-        notify?.caution(
+        notify?.(
           first.length > 0
             ? `No arc named '${first}' in this project`
-            : "No arc bound — /arc-join <name>",
+            : "No arc bound — /arc-join <name>", { tone: "caution" },
         );
         return;
       }
       const seed = (named === undefined ? rest : tail.join(" ")).trim();
       const refusal = joinModeOpenRefusal(entry);
       if (refusal !== null) {
-        notify?.caution(refusal);
+        notify?.(refusal, { tone: "caution" });
         return;
       }
       joinModeController.enter(
@@ -5086,11 +5085,11 @@ export function SessionCardBody({
       const notify = paneBulletinRef.current;
       const command = args.trim();
       if (command.length === 0) {
-        notify?.caution("Usage: /shell <command>");
+        notify?.("Usage: /shell <command>", { tone: "caution" });
         return;
       }
       if (shellSessionStore.getSnapshot().inflight !== null) {
-        notify?.caution("A shell command is already running");
+        notify?.("A shell command is already running", { tone: "caution" });
         return;
       }
       shellSessionStore.exec(command);
@@ -5119,26 +5118,26 @@ export function SessionCardBody({
       const notify = paneBulletinRef.current;
       const spec = args.trim();
       if (spec === "") {
-        notify?.caution("Usage: /ref 3 | 3-5 | 3 7 9");
+        notify?.("Usage: /ref 3 | 3-5 | 3 7 9", { tone: "caution" });
         return;
       }
       const refs = refsSessionStore.currentRefs();
       if (refs.length === 0) {
-        notify?.caution("No refs yet — run /match or /search first");
+        notify?.("No refs yet — run /match or /search first", { tone: "caution" });
         return;
       }
       const byNumber = new Map(refs.map((r) => [r.index, r]));
       const resolved = resolveRefSpec(spec, (n) => byNumber.has(n));
       if (resolved.invalid.length > 0) {
-        notify?.caution(`Not a ref number: ${resolved.invalid.join(" ")}`);
+        notify?.(`Not a ref number: ${resolved.invalid.join(" ")}`, { tone: "caution" });
       }
       if (resolved.outOfRange.length > 0) {
-        notify?.caution(
-          `No ref ${resolved.outOfRange.join(", ")} — this run has ${refs.length}`,
+        notify?.(
+          `No ref ${resolved.outOfRange.join(", ")} — this run has ${refs.length}`, { tone: "caution" },
         );
       }
       if (resolved.capped) {
-        notify?.caution(`Opening the first ${REF_OPEN_CAP} refs`);
+        notify?.(`Opening the first ${REF_OPEN_CAP} refs`, { tone: "caution" });
       }
       const root = refsSessionStore.root();
       const targets: Array<Record<string, unknown>> = [];
@@ -6355,7 +6354,8 @@ export function SessionCardBody({
                 // ring). A stable id coalesces repeat rejections into one
                 // notice instead of stacking.
                 onAttachmentError={(message) =>
-                  paneBulletinRef.current?.caution(message, {
+                  paneBulletinRef.current?.(message, {
+                    tone: "caution",
                     id: "attachment-error",
                     sticky: true,
                   })

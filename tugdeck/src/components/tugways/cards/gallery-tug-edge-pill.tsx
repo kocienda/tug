@@ -61,8 +61,8 @@ export function GalleryTugEdgePill() {
           tone="accent"
           icon={<ArrowDownToLine size={12} />}
           label="An update is available"
-          onOpen={noop}
-          onDismiss={noop}
+          onPress={noop}
+          onDismissPress={noop}
         />
       </Frame>
     </div>

@@ -14,17 +14,17 @@
  * alert owns the whole panel (icon left, title + message right, actions
  * bottom-right — the classic HIG layout).
  *
- * Two forms:
+ * Asked through `useTugConfirm`'s `ask(options, { sheet: showSheet })`, which
+ * presents this view on the host and resolves the answer. Two forms:
  *
- * - **Confirm** ({@link presentAlertSheet}, {@link presentAlertSheetWithCheckbox}):
- *   a confirm button, an optional Cancel and an optional checkbox. The
- *   confirm button is the sheet's default (Enter); Escape dismisses
- *   (resolves `false`).
- * - **Choices** ({@link presentAlertSheetChoice}): an ordered row of choices,
- *   at most one of them drawn alone at the leading edge, aligned to the text
- *   column, with the rest grouped at the trailing edge. The array is the Tab
- *   order; the arrow ring walks the drawing. Resolves the chosen id, or
- *   `null` on Escape / ⌘.
+ * - **Confirm**: a confirm button, an optional Cancel and an optional
+ *   checkbox. The confirm button is the sheet's default (Enter); Escape
+ *   dismisses. Resolves `true`/`false`, or `{ checked }`/`null` when the
+ *   question carries a checkbox.
+ * - **Choices**: an ordered row of choices, at most one of them drawn alone
+ *   at the leading edge, aligned to the text column, with the rest grouped
+ *   at the trailing edge. The array is the Tab order; the arrow ring walks
+ *   the drawing. Resolves the chosen id, or `null` on Escape / ⌘.
  *
  * Laws: [L11] the buttons are controls whose press closes the sheet with a
  * decision; [L19] component authoring guide; [L20] each composed
@@ -42,7 +42,6 @@ import { TugPushButton } from "@/components/tugways/tug-push-button";
 import type { TugAlertChoice } from "@/components/tugways/tug-alert";
 import type { ShowSheetOptions } from "@/components/tugways/tug-sheet";
 import type { TugConfirmOptions } from "@/components/tugways/use-tug-confirm";
-import { MODAL_REST_LINE } from "./tug-modal-rest-line";
 import { useSeedKeyView } from "@/components/tugways/use-focusable";
 import { useSpatialOrder } from "@/components/tugways/use-spatial-order";
 import type { SpatialOrder } from "@/components/tugways/spatial-order";
@@ -60,7 +59,7 @@ export type AlertSheetOptions = TugConfirmOptions & {
   /**
    * A checkbox under the message, unchecked at open, or `null` for none. It
    * qualifies the confirm rather than adding a choice, so the buttons stay
-   * simple actions. Read through {@link presentAlertSheetWithCheckbox}.
+   * simple actions; the question then resolves `{ checked }` or `null`.
    * @default null
    */
   checkboxLabel?: string | null;
@@ -86,9 +85,11 @@ export interface AlertSheetChoiceOptions {
   /**
    * How the sheet is shown. Replaces the default whole when given.
    * @default { size: "sm", presentation: "rise", bottomAnchorSelector: MODAL_REST_LINE }
-   * (what `presentAlertSheet` passes)
+   * (what a confirm sheet is shown with)
    */
-  sheet?: Pick<ShowSheetOptions, "size" | "presentation" | "bottomAnchorSelector">;
+  placement?: Pick<ShowSheetOptions, "size" | "presentation" | "bottomAnchorSelector">;
+  /** Takes the question back; the promise resolves `null`. */
+  signal?: AbortSignal;
 }
 
 type TugAlertSheetConfirmProps = Omit<AlertSheetOptions, "signal"> & {
@@ -98,7 +99,7 @@ type TugAlertSheetConfirmProps = Omit<AlertSheetOptions, "signal"> & {
 };
 
 interface TugAlertSheetChoiceProps
-  extends Omit<AlertSheetChoiceOptions, "sheet"> {
+  extends Omit<AlertSheetChoiceOptions, "placement" | "signal"> {
   /** Called with the pressed choice's id. */
   onChoose: (id: string) => void;
 }
@@ -370,112 +371,3 @@ export function withdrawOnAbort(signal: AbortSignal | undefined): {
   };
 }
 
-/**
- * Present a pane-modal alert through a card's `showSheet` host. Resolves
- * `true` if confirmed, `false` if cancelled or dismissed (Escape / Cmd+.).
- *
- * The sheet opens at `sm` width with `showHeader: false` so the alert layout owns
- * the panel. The confirm path closes with `"ok"`; everything else resolves
- * `false`.
- *
- * It rests on the host card's modal rest line and settles up onto it like
- * every other modal surface there (`tuglaws/modal-rest-line.md`) — the
- * pane-modal twin of what `TugAlert` does for the app-modal case. A host with
- * no view slot (a text card, an image card) matches nothing and keeps the
- * default top anchor, which is the right answer there.
- */
-export function presentAlertSheet(
-  showSheet: (options: ShowSheetOptions) => Promise<string | undefined>,
-  options: AlertSheetOptions,
-): Promise<boolean> {
-  const { signal, ...shown } = options;
-  if (signal?.aborted) return Promise.resolve(false);
-  const withdraw = withdrawOnAbort(signal);
-  return withdraw
-    .settle(
-      showSheet({
-        title: shown.title,
-        size: "sm",
-        showHeader: false,
-        presentation: "rise",
-        bottomAnchorSelector: MODAL_REST_LINE,
-        content: (close) => {
-          withdraw.bind(close);
-          return (
-            <TugAlertSheetView
-              {...shown}
-              onConfirm={() => close("ok")}
-              onCancel={() => close()}
-            />
-          );
-        },
-      }),
-    )
-    .then((result) => result === "ok");
-}
-
-/**
- * Present a pane-modal alert with a checkbox under its message, and resolve
- * `{ checked }` when confirmed, or `null` when cancelled or dismissed.
- * Presented as {@link presentAlertSheet} is, at `md` width so a long
- * checkbox label sits on one line.
- */
-export function presentAlertSheetWithCheckbox(
-  showSheet: (options: ShowSheetOptions) => Promise<string | undefined>,
-  options: AlertSheetOptions & { checkboxLabel: string },
-): Promise<{ checked: boolean } | null> {
-  const { signal, ...shown } = options;
-  if (signal?.aborted) return Promise.resolve(null);
-  const withdraw = withdrawOnAbort(signal);
-  return withdraw
-    .settle(
-      showSheet({
-        title: shown.title,
-        size: "md",
-        showHeader: false,
-        presentation: "rise",
-        bottomAnchorSelector: MODAL_REST_LINE,
-        content: (close) => {
-          withdraw.bind(close);
-          return (
-            <TugAlertSheetView
-              {...shown}
-              onConfirm={(checked) => close(checked ? "checked" : "unchecked")}
-              onCancel={() => close()}
-            />
-          );
-        },
-      }),
-    )
-    .then((result) =>
-    result === "checked" || result === "unchecked" ? { checked: result === "checked" } : null,
-  );
-}
-
-/**
- * Present a pane-modal alert with a row of choices, and resolve the pressed
- * choice's id, or `null` when dismissed (Escape / ⌘.).
- *
- * Shown as {@link presentAlertSheet} is unless `options.sheet` is given,
- * which replaces the placement whole: a host that wants the default top
- * anchor passes `{ size }` and nothing else.
- */
-export function presentAlertSheetChoice(
-  showSheet: (options: ShowSheetOptions) => Promise<string | undefined>,
-  options: AlertSheetChoiceOptions,
-): Promise<string | null> {
-  const { sheet, ...view } = options;
-  const placement = sheet ?? {
-    size: "sm",
-    presentation: "rise",
-    bottomAnchorSelector: MODAL_REST_LINE,
-  };
-  return showSheet({
-    title: options.title,
-    showHeader: false,
-    ...placement,
-    content: (close) => (
-      <TugAlertSheetView {...view} onChoose={(id) => close(id)} />
-    ),
-  }).then((result) => result ?? null);
-}

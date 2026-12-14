@@ -6,7 +6,10 @@ import { describe, expect, test } from "bun:test";
 import {
   baselineStaleness,
   bornClean,
+  checkApiType,
   checkCallbacks,
+  checkPressCallbacks,
+  checkUsageModel,
   checkConsumerCss,
   checkNewPrimitiveTests,
   coversOf,
@@ -446,6 +449,98 @@ describe("L11 callbacks", () => {
     expect(checkCallbacks(`${TW}/tug-x.tsx`, omitted)).toEqual([]);
     expect(checkCallbacks(`${TW}/tug-x.tsx`, "interface RowProps {\n  onClick: () => void;\n}")).toEqual([]);
     expect(checkCallbacks(`${TW}/cards/x.tsx`, "export interface XProps {\n  onClick: () => void;\n}")).toEqual([]);
+  });
+});
+
+describe("M01 usage model", () => {
+  const SRC_FILE = "tugdeck/src/components/tugways/cards/x.tsx";
+
+  test("each replaced spelling fails, named with its line", () => {
+    const source = [
+      'import { presentAlertSheetChoice } from "../tug-alert-sheet";',
+      'import { TugRadioGroup, TugRadioItem } from "../tug-radio-group";',
+      "let api: TugPaneBulletinApi;",
+      'bulletin.success("Saved");',
+      "bulletin . caution(text);",
+    ].join("\n");
+    expect(checkUsageModel(SRC_FILE, source).map((v) => v.detail.split(";")[0])).toEqual([
+      "`presentAlertSheetChoice` at line 1",
+      "`TugRadioItem` at line 2",
+      "`TugPaneBulletinApi` at line 3",
+      "`bulletin.success` at line 4",
+      "`bulletin . caution` at line 5",
+    ]);
+  });
+
+  test("the one models, comments and files outside the source tree pass", () => {
+    const source = [
+      "// a TugRadioItem used to be a child; presentAlertSheet was a free function",
+      "/* bulletin.success( once raised a notice */",
+      'bulletin("Saved", { tone: "success" });',
+      "const raise = useTugPaneBulletin();",
+      'raise("Copied", { tone: "success" });',
+      "const { ask } = useTugConfirm();",
+      'items.push({ value: "a", label: "Alpha" });',
+    ].join("\n");
+    expect(checkUsageModel(SRC_FILE, source)).toEqual([]);
+    expect(checkUsageModel("tugdeck/scripts/x.ts", "TugRadioItem")).toEqual([]);
+  });
+
+  test("a bulletin primitive's exported interface may not declare a tone method", () => {
+    const methods = "export interface TugPaneBulletinX {\n  success(message: string): string;\n  dismiss(id: string): void;\n}";
+    expect(checkUsageModel(`${TW}/tug-pane-bulletin.tsx`, methods).map((v) => v.detail)).toEqual([
+      "an exported interface declares the tone method `success`; tone is an option",
+    ]);
+    const options = "export interface PaneBulletinOptions {\n  tone?: BulletinTone;\n  sticky?: boolean;\n}";
+    expect(checkUsageModel(`${TW}/tug-pane-bulletin.tsx`, options)).toEqual([]);
+    expect(checkUsageModel(`${TW}/tug-badge.tsx`, methods)).toEqual([]);
+  });
+
+  test("takes no allowlist", () => {
+    const v = checkUsageModel(SRC_FILE, "TugRadioItem");
+    expect(ratchet(v, { M01: { [SRC_FILE]: { count: 1, reason: "reason" } } })).toEqual([
+      `M01 ${SRC_FILE}: a removed usage-model spelling takes no allowlist; move the caller to the one model`,
+    ]);
+  });
+});
+
+describe("M02 api type", () => {
+  test("an exported …Api type or interface in the library fails", () => {
+    const source = "export interface TugPaneBulletinApi {\n  dismiss(id: string): void;\n}\nexport type FooApi = { a(): void };";
+    expect(checkApiType(`${TW}/use-x.ts`, source).map((v) => v.detail)).toEqual([
+      "exports `TugPaneBulletinApi`",
+      "exports `FooApi`",
+    ]);
+  });
+
+  test("a private type, a feature module and a commented mention pass", () => {
+    expect(checkApiType(`${TW}/use-x.ts`, "interface LocalApi {}\n// export type OldApi")).toEqual([]);
+    expect(checkApiType(`${TW}/cards/x.ts`, "export type CardApi = {};")).toEqual([]);
+  });
+
+  test("takes no allowlist", () => {
+    const v = checkApiType(`${TW}/use-x.ts`, "export type FooApi = {};");
+    expect(ratchet(v, { M02: { [`${TW}/use-x.ts`]: { count: 1, reason: "reason" } } })).toEqual([
+      `M02 ${TW}/use-x.ts: an \`…Api\` type takes no allowlist; return the function or name the values`,
+    ]);
+  });
+});
+
+describe("P01 press callback", () => {
+  test("a replaced press name on an exported props interface fails", () => {
+    const source = "export interface TugXProps {\n  onOpen?: () => void;\n  onDismiss?: () => void;\n  onActivate?: () => void;\n}";
+    expect(checkPressCallbacks(`${TW}/tug-x.tsx`, source).map((v) => v.detail.split(";")[0])).toEqual([
+      "a props interface declares `onActivate`",
+      "a props interface declares `onOpen`",
+      "a props interface declares `onDismiss`",
+    ]);
+  });
+
+  test("onPress, on<Part>Press, onClick, onOpenChange, private interfaces and features pass", () => {
+    const source = "export interface TugXProps {\n  onPress?: () => void;\n  onDismissPress?: () => void;\n  onClick?: () => void;\n  onOpenChange?: (open: boolean) => void;\n}";
+    expect(checkPressCallbacks(`${TW}/tug-x.tsx`, source)).toEqual([]);
+    expect(checkPressCallbacks(`${TW}/tug-x.tsx`, "interface RowProps {\n  onActivate: (id: string) => void;\n}")).toEqual([]);
+    expect(checkPressCallbacks(`${TW}/cards/x.tsx`, "export interface XProps {\n  onOpen: () => void;\n}")).toEqual([]);
   });
 });
 

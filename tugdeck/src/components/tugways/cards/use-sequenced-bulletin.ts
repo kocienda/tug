@@ -35,7 +35,7 @@ import { useLayoutEffect, useRef } from "react";
 
 import {
   useTugPaneBulletin,
-  type TugPaneBulletinApi,
+  type TugPaneBulletinRaise,
 } from "../tug-pane-bulletin";
 
 /** What a store holds for one session: an answer, stamped by sequence. */
@@ -73,7 +73,7 @@ export interface SequencedSource<T extends SequencedItem> {
  */
 export type SequencedPost<T extends SequencedItem> = (
   item: T,
-  api: TugPaneBulletinApi,
+  api: TugPaneBulletinRaise,
 ) => string | null;
 
 /**

@@ -79,6 +79,19 @@ function gitOut(args: string[]): string {
  * history moves past whichever commit happened to fit when it was written.
  */
 function bodyOnlyMatch(): { sha: string; word: string } {
+  // The filter matches fuzzily: a term whose letters appear IN ORDER in the
+  // subject matches it ("tugradiogroupitem" against "Give TugRadioGroup an
+  // items array"), and then the subject already explains the row and no
+  // context line is owed. So a word qualifies only when it is not even a
+  // subsequence of the subject.
+  const isSubsequence = (word: string, text: string): boolean => {
+    let at = 0;
+    for (const ch of text) {
+      if (ch === word[at]) at += 1;
+      if (at === word.length) return true;
+    }
+    return false;
+  };
   const records = gitOut([
     "log",
     "-z",
@@ -92,7 +105,7 @@ function bodyOnlyMatch(): { sha: string; word: string } {
     for (const word of body.toLowerCase().match(/[a-z]{8,}/g) ?? []) {
       // Not in the subject, and not in the sha's hex either, so the collapsed
       // row genuinely cannot account for the match on its own.
-      if (subjectLower.includes(word)) continue;
+      if (isSubsequence(word, subjectLower)) continue;
       if (sha.slice(0, 8).includes(word)) continue;
       return { sha, word };
     }

@@ -68,6 +68,7 @@ function mapPosition(placement: TugBulletinProviderProps["placement"]): SonnerPo
 
 function mapOptions(options?: BulletinOptions): Record<string, unknown> {
   const result: Record<string, unknown> = {};
+  if (options?.id !== undefined) result.id = options.id;
   if (options?.description !== undefined) result.description = options.description;
   if (options?.sticky === true) {
     // Persist-until-dismissed: never auto-dismiss, and render an OK button
@@ -204,13 +205,21 @@ export function getBulletinInsets(): BulletinInsets {
  * ---------------------------------------------------------------------------*/
 
 export interface BulletinOptions {
+  /** The bulletin's tone. @default "default" */
+  tone?: BulletinTone;
+  /**
+   * Stable id. A repeat call with the same id updates the bulletin in place
+   * instead of stacking a second, and {@link bulletin.dismiss} takes it down.
+   * Omitted, the bulletin is given one, which `bulletin()` returns.
+   */
+  id?: string;
   description?: string;
   duration?: number;
   action?: { label: string; onClick: () => void };
   /**
    * Persist until the user dismisses it (no auto-dismiss), showing an OK
    * button on its own row. Use for outcomes the user should acknowledge
-   * rather than glance at. Composes with any tone helper. Overrides
+   * rather than glance at. Composes with any tone. Overrides
    * `duration` / `action`.
    */
   sticky?: boolean;
@@ -228,31 +237,44 @@ export interface BulletinOptions {
 /**
  * bulletin() — fire-and-forget non-blocking notification.
  *
- * Maps to Sonner's toast() API. Use bulletin.success(), bulletin.danger(),
- * and bulletin.caution() for tone variants.
+ * Maps to Sonner's toast() API. The tone is an option, as it is a prop
+ * everywhere else in the library, and the call returns the bulletin's id,
+ * which {@link bulletin.dismiss} takes it down by. The pane's notice,
+ * `useTugPaneBulletin()`, takes the same arguments.
  *
  * @example
  * ```ts
  * bulletin("Card saved successfully");
- * bulletin.success("Export complete", { description: "3 cards exported." });
- * bulletin.danger("Upload failed", { action: { label: "Retry", onClick: handleRetry } });
+ * bulletin("Export complete", { tone: "success", description: "3 cards exported." });
+ * bulletin("Upload failed", { tone: "danger", action: { label: "Retry", onClick: handleRetry } });
  * ```
  */
-export function bulletin(message: string, options?: BulletinOptions): void {
-  raise("default", message, options);
+export function bulletin(message: string, options?: BulletinOptions): string {
+  const id = options?.id ?? nextBulletinId();
+  raise(options?.tone ?? "default", message, { ...options, id });
+  return id;
 }
 
-bulletin.success = (message: string, options?: BulletinOptions): void => {
-  raise("success", message, options);
+/**
+ * Take down a bulletin by the id `bulletin()` returned. A bulletin relayed to
+ * the overlay page is shown there and goes when its user closes it or it times
+ * out; it cannot be taken back from this page.
+ */
+bulletin.dismiss = (id: string): void => {
+  if (getBulletinRelay() !== null) {
+    tugDevLogStore.warn("bulletin", "a deck bulletin shown in the overlay cannot be dismissed from here");
+    return;
+  }
+  toast.dismiss(id);
 };
 
-bulletin.danger = (message: string, options?: BulletinOptions): void => {
-  raise("danger", message, options);
-};
+let bulletinSerial = 0;
 
-bulletin.caution = (message: string, options?: BulletinOptions): void => {
-  raise("caution", message, options);
-};
+/** An id for a bulletin raised without one. */
+function nextBulletinId(): string {
+  bulletinSerial += 1;
+  return `bulletin-${bulletinSerial}`;
+}
 
 /* ---------------------------------------------------------------------------
  * The relay — a deck bulletin shown in the overlay page
@@ -266,6 +288,7 @@ export function relayedBulletinOf(
   options?: BulletinOptions,
 ): RelayedBulletin {
   const relayed: RelayedBulletin = { tone, message };
+  if (options?.id !== undefined) relayed.id = options.id;
   if (options?.description !== undefined) relayed.description = options.description;
   if (options?.duration !== undefined && Number.isFinite(options.duration)) relayed.duration = options.duration;
   if (options?.sticky === true) relayed.sticky = true;
@@ -296,6 +319,7 @@ export function showBulletinHere(relayed: RelayedBulletin): void {
     relayed.tone,
     relayed.message,
     mapOptions({
+      id: relayed.id,
       description: relayed.description,
       duration: relayed.duration,
       sticky: relayed.sticky,

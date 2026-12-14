@@ -105,7 +105,7 @@ import { dispatchToolCallState } from "@/components/tugways/cards/session-assist
 import { TugInlineDialog } from "@/components/tugways/tug-inline-dialog";
 import type { TugInlineDialogItem } from "@/components/tugways/tug-inline-dialog";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
-import { TugRadioGroup, TugRadioItem } from "@/components/tugways/tug-radio-group";
+import { TugRadioGroup } from "@/components/tugways/tug-radio-group";
 import { useFocusTrap } from "@/components/tugways/use-focus-trap";
 import { useSpatialOrder } from "@/components/tugways/use-spatial-order";
 import type { SpatialOrder } from "@/components/tugways/spatial-order";
@@ -1053,17 +1053,12 @@ export const PermissionDialog: React.FC<PermissionDialogProps> = ({
                   aria-label="Permission scope"
                   focusGroup={focusGroup}
                   focusOrder={SCOPE_FOCUS_ORDER}
-                >
-                  {allowOptions.map((option) => (
-                    <TugRadioItem
-                      key={option.value}
-                      value={option.value}
-                      description={option.description}
-                    >
-                      {option.label}
-                    </TugRadioItem>
-                  ))}
-                </TugRadioGroup>
+                  items={allowOptions.map((option) => ({
+                    value: option.value,
+                    label: option.label,
+                    description: option.description,
+                  }))}
+                />
               </div>
             </ScopeResponderScope>
           ) : null}

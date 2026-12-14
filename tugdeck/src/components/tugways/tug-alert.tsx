@@ -6,8 +6,8 @@
  * Two usage patterns:
  *
  * - **Singleton via TugAlertProvider.** Mount one `<TugAlertProvider>`
- *   in the root tree, then call `const showAlert = useTugAlert()` from
- *   any descendant. The hook resolves the Promise the provider's
+ *   in the root tree, then call `const { ask } = useTugAlert()` from
+ *   any descendant. `ask` resolves the Promise the provider's
  *   singleton opens.
  * - **Inline with a local ref.** Mount `<TugAlert ref={alertRef} title="..." />`
  *   directly and call `alertRef.current.alert(options)`. Per-call
@@ -927,7 +927,7 @@ function AlertSpatialOrder({ order }: { order: SpatialOrder }): null {
  * ---------------------------------------------------------------------------*/
 
 /**
- * What `useTugAlert()`'s function takes: the one confirmation options type.
+ * What `useTugAlert()`'s `ask` takes: the one confirmation options type.
  * `signal` takes the question back — aborting closes the alert as
  * {@link TugAlertHandle.dismiss} does, and the promise resolves false. The
  * icon defaults to a role-based one.
@@ -936,7 +936,7 @@ export type TugAlertOptions = TugConfirmOptions;
 
 /** Shape of the context value provided by TugAlertProvider. */
 interface TugAlertContextValue {
-  showAlert: (options?: TugAlertOptions) => Promise<boolean>;
+  ask: (options?: TugAlertOptions) => Promise<boolean>;
 }
 
 const TugAlertContext = React.createContext<TugAlertContextValue | null>(null);
@@ -947,8 +947,8 @@ export interface TugAlertProviderProps {
 }
 
 /**
- * TugAlertProvider — mounts a singleton TugAlert and exposes showAlert()
- * via the useTugAlert() hook to all descendant components.
+ * TugAlertProvider — mounts a singleton TugAlert and exposes its `ask`
+ * through the useTugAlert() hook to all descendant components.
  *
  * Mount once in the root render tree, wrapping the main app content.
  */
@@ -970,7 +970,7 @@ export function TugAlertProvider({ children }: TugAlertProviderProps) {
     return answer.finally(() => signal.removeEventListener("abort", withdraw));
   }, []);
 
-  const contextValue = React.useMemo(() => ({ showAlert }), [showAlert]);
+  const contextValue = React.useMemo(() => ({ ask: showAlert }), [showAlert]);
 
   return (
     <TugAlertContext.Provider value={contextValue}>
@@ -989,7 +989,7 @@ export function TugAlertProvider({ children }: TugAlertProviderProps) {
 
 /** Props for TugAlertRelayProvider. */
 export interface TugAlertRelayProviderProps {
-  showAlert: TugAlertContextValue["showAlert"];
+  showAlert: TugAlertContextValue["ask"];
   children: React.ReactNode;
 }
 
@@ -1000,33 +1000,34 @@ export interface TugAlertRelayProviderProps {
  * page, which is the one page nothing covers (`lib/overlay-shell.ts`).
  */
 export function TugAlertRelayProvider({ showAlert, children }: TugAlertRelayProviderProps) {
-  const contextValue = React.useMemo(() => ({ showAlert }), [showAlert]);
+  const contextValue = React.useMemo(() => ({ ask: showAlert }), [showAlert]);
   return <TugAlertContext.Provider value={contextValue}>{children}</TugAlertContext.Provider>;
 }
 
 /**
- * useTugAlert — returns a showAlert function that opens the singleton TugAlert.
+ * useTugAlert — returns `{ ask }`, where `ask` opens the singleton TugAlert
+ * and resolves the answer, as `useTugConfirm`'s `ask` does.
  *
  * Must be used inside a TugAlertProvider.
  *
  * @example
  * ```tsx
- * const showAlert = useTugAlert();
- * const confirmed = await showAlert({ title: "Delete Card", confirm: { role: "danger" } });
+ * const { ask } = useTugAlert();
+ * const confirmed = await ask({ title: "Delete Card", confirm: { role: "danger" } });
  * ```
  */
-export function useTugAlert(): (options?: TugAlertOptions) => Promise<boolean> {
-  const showAlert = useOptionalTugAlert();
-  if (!showAlert) {
+export function useTugAlert(): { ask: (options?: TugAlertOptions) => Promise<boolean> } {
+  const alert = useOptionalTugAlert();
+  if (!alert) {
     throw new Error("useTugAlert must be used within a TugAlertProvider");
   }
-  return showAlert;
+  return alert;
 }
 
 /**
- * The same function, or `null` outside a provider — for a hook that asks
+ * The same `{ ask }`, or `null` outside a provider — for a hook that asks
  * through the alert only sometimes and must not throw where it never does.
  */
-export function useOptionalTugAlert(): ((options?: TugAlertOptions) => Promise<boolean>) | null {
-  return React.useContext(TugAlertContext)?.showAlert ?? null;
+export function useOptionalTugAlert(): { ask: (options?: TugAlertOptions) => Promise<boolean> } | null {
+  return React.useContext(TugAlertContext);
 }

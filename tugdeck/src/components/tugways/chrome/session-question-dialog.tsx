@@ -176,10 +176,7 @@ import {
   formatAtomTextForCopy,
   substrateSegments,
 } from "@/lib/atom-text";
-import {
-  TugConfirmPopover,
-  type TugConfirmPopoverHandle,
-} from "@/components/tugways/tug-confirm-popover";
+import { useTugConfirm } from "@/components/tugways/use-tug-confirm";
 import { TugListRow } from "@/components/tugways/tug-list-row";
 import {
   TugListView,
@@ -2037,22 +2034,27 @@ export const QuestionWizard: React.FC<QuestionWizardProps> = ({
 
   // Cancel guards itself with a confirmation popover: a stray click
   // shouldn't tear the AI's question down without a second beat. The
-  // popover is anchored to the Cancel trigger via `TugConfirmPopover`'s
-  // imperative API (`ref.confirm() → Promise<boolean>`); a `true`
-  // resolution walks the family `Cancel ≡ popInteractive` path.
-  const cancelPopoverRef = React.useRef<TugConfirmPopoverHandle | null>(null);
+  // popover drops from the Cancel trigger, asked through `useTugConfirm`;
+  // a `true` resolution walks the family `Cancel ≡ popInteractive` path.
+  const { ask: askCancel, confirmTrigger: cancelConfirmTrigger } = useTugConfirm({ side: "bottom" });
   const handleCancelClick = React.useCallback(() => {
-    const popover = cancelPopoverRef.current;
-    if (popover === null) {
+    void askCancel(
+      {
+        message: "Cancel this question?",
+        confirmLabel: "Yes, cancel",
+        cancelLabel: "Keep going",
+        confirm: { role: "danger" },
+      },
+      "trigger",
+    ).then(
+      (confirmed) => {
+        if (confirmed) handleCancel();
+      },
       // No popover mounted (defensive — should never happen in the
       // hasQuestions branch). Fall through to the bare cancel.
-      handleCancel();
-      return;
-    }
-    void popover.confirm().then((confirmed) => {
-      if (confirmed) handleCancel();
-    });
-  }, [handleCancel]);
+      () => handleCancel(),
+    );
+  }, [askCancel, handleCancel]);
 
   if (!isPending) return null;
 
@@ -2105,27 +2107,18 @@ export const QuestionWizard: React.FC<QuestionWizardProps> = ({
   // Cancel ≡ Esc ≡ interrupt — shared across wizard and decline mode (a
   // decline is a *resolution*, Cancel a *rejection*; both keep their
   // confirm popover).
-  const cancelControl: React.ReactNode = (
-    <TugConfirmPopover
-      ref={cancelPopoverRef}
-      message="Cancel this question?"
-      confirmLabel="Yes, cancel"
-      cancelLabel="Keep going"
-      confirm={{ role: "danger" }}
-      side="bottom"
+  const cancelControl: React.ReactNode = cancelConfirmTrigger(
+    <TugPushButton
+      minWidth="action"
+      emphasis="outlined"
+      role="danger"
+      size="xs"
+      focusGroup={focusGroup}
+      focusOrder={QUESTION_CANCEL_ORDER}
+      onClick={handleCancelClick}
     >
-      <TugPushButton
-        minWidth="action"
-        emphasis="outlined"
-        role="danger"
-        size="xs"
-        focusGroup={focusGroup}
-        focusOrder={QUESTION_CANCEL_ORDER}
-        onClick={handleCancelClick}
-      >
-        Cancel
-      </TugPushButton>
-    </TugConfirmPopover>
+      Cancel
+    </TugPushButton>,
   );
 
   const dialogActions: React.ReactNode = declineMode ? (

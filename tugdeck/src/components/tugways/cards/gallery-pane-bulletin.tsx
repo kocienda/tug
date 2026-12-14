@@ -63,7 +63,8 @@ function GalleryPaneBulletinControls(): React.ReactElement {
           size="sm"
           role="action"
           onClick={() =>
-            paneBulletin.success("Sync complete", {
+            paneBulletin("Sync complete", {
+              tone: "success",
               description: "All changes saved.",
             })
           }
@@ -74,7 +75,7 @@ function GalleryPaneBulletinControls(): React.ReactElement {
           emphasis="outlined"
           size="sm"
           role="danger"
-          onClick={() => paneBulletin.danger("Copy failed")}
+          onClick={() => paneBulletin("Copy failed", { tone: "danger" })}
         >
           Danger
         </TugPushButton>
@@ -82,7 +83,7 @@ function GalleryPaneBulletinControls(): React.ReactElement {
           emphasis="outlined"
           size="sm"
           role="danger"
-          onClick={() => paneBulletin.caution("Low disk space")}
+          onClick={() => paneBulletin("Low disk space", { tone: "caution" })}
         >
           Caution
         </TugPushButton>
@@ -116,7 +117,7 @@ function GalleryPaneBulletinControls(): React.ReactElement {
           size="sm"
           role="action"
           onClick={() =>
-            paneBulletin.success("Session compacted", { sticky: true })
+            paneBulletin("Session compacted", { tone: "success", sticky: true })
           }
         >
           Sticky (OK)

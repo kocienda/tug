@@ -154,7 +154,7 @@ export function CommitIdentityLine({
   subjectContent,
   badge,
   shaMenu = true,
-  onActivateSha,
+  onShaPress,
   className,
 }: {
   sha: string;
@@ -189,7 +189,7 @@ export function CommitIdentityLine({
    * every surface that knows which repository the commit lives in. Omitted ⇒
    * the pill is inert, which is what a line with no root behind it should be.
    */
-  onActivateSha?: () => void;
+  onShaPress?: () => void;
   className?: string;
 }): React.ReactElement {
   return (
@@ -214,7 +214,7 @@ export function CommitIdentityLine({
           sha={sha}
           content={shaContent}
           menu={shaMenu}
-          onActivate={onActivateSha}
+          onPress={onShaPress}
         />
         {" "}
         {subjectContent ?? subject}

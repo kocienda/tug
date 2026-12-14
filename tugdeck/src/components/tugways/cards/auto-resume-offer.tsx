@@ -32,10 +32,7 @@ import { TimerReset } from "lucide-react";
 
 import { TugInlineDialog } from "@/components/tugways/tug-inline-dialog";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
-import {
-  TugConfirmPopover,
-  type TugConfirmPopoverHandle,
-} from "@/components/tugways/tug-confirm-popover";
+import { useTugConfirm } from "@/components/tugways/use-tug-confirm";
 import { CardIdContext } from "@/lib/card-id-context";
 import { cardSessionBindingStore } from "@/lib/card-session-binding-store";
 import { useSyncExternalStore } from "@/lib/gesture-scope";
@@ -99,7 +96,7 @@ function AutoResumeOfferBody({
   entry: AutoResumeEntry;
 }): React.ReactElement {
   const lineRef = useRef<HTMLSpanElement | null>(null);
-  const confirmRef = useRef<TugConfirmPopoverHandle | null>(null);
+  const { ask, confirmTrigger } = useTugConfirm();
 
   // The countdown: rewrite the line in place while armed ([L06]).
   useEffect(() => {
@@ -122,31 +119,31 @@ function AutoResumeOfferBody({
     autoResumeStore.cancel(session);
   }, [session]);
   const askCancel = useCallback(() => {
-    void confirmRef.current?.confirm().then((confirmed) => {
+    void ask(
+      {
+        message: "Turn off auto-resume? You can resume by hand when the limit resets.",
+        confirmLabel: "Turn off",
+        cancelLabel: "Keep it on",
+      },
+      "trigger",
+    ).then((confirmed) => {
       if (confirmed) autoResumeStore.cancel(session);
     });
-  }, [session]);
+  }, [ask, session]);
 
   let actions: React.ReactNode = null;
   switch (entry.state) {
     case "armed":
-      actions = (
-        <TugConfirmPopover
-          ref={confirmRef}
-          message="Turn off auto-resume? You can resume by hand when the limit resets."
-          confirmLabel="Turn off"
-          cancelLabel="Keep it on"
+      actions = confirmTrigger(
+        <TugPushButton
+          emphasis="outlined"
+          role="action"
+          size="xs"
+          onClick={askCancel}
+          data-testid="auto-resume-cancel"
         >
-          <TugPushButton
-            emphasis="outlined"
-            role="action"
-            size="xs"
-            onClick={askCancel}
-            data-testid="auto-resume-cancel"
-          >
-            Cancel auto-resume
-          </TugPushButton>
-        </TugConfirmPopover>
+          Cancel auto-resume
+        </TugPushButton>,
       );
       break;
     case "off":

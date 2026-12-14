@@ -20,7 +20,7 @@
 import type { CodeSessionSnapshot } from "@/lib/code-session-store";
 import { classifyApiRetry } from "@/lib/api-retry";
 
-/** Maps to a pane bulletin tone helper (`neutral` = the base call). */
+/** Maps to a pane bulletin's `tone` (`neutral` = `"default"`). */
 export type NoticeTone = "neutral" | "caution" | "danger" | "success";
 
 /**

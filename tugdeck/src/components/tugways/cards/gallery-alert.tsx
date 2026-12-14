@@ -37,7 +37,7 @@ const resultStyle: React.CSSProperties = {
 // ---------------------------------------------------------------------------
 
 function GalleryAlertInner() {
-  const showAlert = useTugAlert();
+  const { ask } = useTugAlert();
 
   const [basicResult, setBasicResult] = React.useState("none");
   const [dangerResult, setDangerResult] = React.useState("none");
@@ -63,7 +63,7 @@ function GalleryAlertInner() {
     if (reproNonce === 0) return;
     let cancelled = false;
     void (async () => {
-      const confirmed = await showAlert({
+      const confirmed = await ask({
         title: "Log Out of Claude? (repro)",
         message:
           "Effect-driven confirm on the deck-root singleton — the same path the File menu / /logout use.",
@@ -101,10 +101,10 @@ function GalleryAlertInner() {
     return () => {
       cancelled = true;
     };
-  }, [reproNonce, showAlert, deck]);
+  }, [reproNonce, ask, deck]);
 
   async function handleBasicAlert() {
-    const confirmed = await showAlert({
+    const confirmed = await ask({
       title: "Open 12 Files?",
       message: "Each file opens in its own card.",
     });
@@ -112,7 +112,7 @@ function GalleryAlertInner() {
   }
 
   async function handleDangerAlert() {
-    const confirmed = await showAlert({
+    const confirmed = await ask({
       title: 'Delete \u201cDesign System v3\u201d?',
       message: "This card and all its contents will be permanently removed. You can't undo this action.",
       confirmLabel: "Delete",
@@ -123,7 +123,7 @@ function GalleryAlertInner() {
   }
 
   async function handleCautionAlert() {
-    const confirmed = await showAlert({
+    const confirmed = await ask({
       title: "Discard Unsaved Changes?",
       message: 'You\'ve made changes to \u201cHomepage Copy\u201d that haven\'t been saved. Leaving now will discard them.',
       confirmLabel: "Discard",
@@ -158,7 +158,7 @@ function GalleryAlertInner() {
   }
 
   async function handleOkOnlyAlert() {
-    const confirmed = await showAlert({
+    const confirmed = await ask({
       title: "Export Complete",
       message: 'Your workspace has been exported to \u201ctugtool-export-2026-03-28.zip\u201d and saved to your Downloads folder.',
       confirmLabel: "OK",
@@ -292,7 +292,7 @@ function GalleryAlertInner() {
       <div className="cg-section">
         <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">App-Level Confirm (Logout Repro)</TugLabel>
         <div style={labelStyle}>
-          Effect-driven showAlert on the deck-root singleton + the real
+          Effect-driven ask on the deck-root singleton + the real
           interrupt-loop — the exact Logout path (File menu / /logout).
         </div>
         <div style={{ display: "flex" }}>

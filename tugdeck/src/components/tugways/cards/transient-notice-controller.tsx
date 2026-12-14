@@ -22,7 +22,7 @@ import { useLayoutEffect, useRef } from "react";
 import type { CodeSessionStore } from "@/lib/code-session-store";
 
 import {
-  type TugPaneBulletinApi,
+  type TugPaneBulletinRaise,
   useTugPaneBulletin,
 } from "../tug-pane-bulletin";
 import {
@@ -31,7 +31,7 @@ import {
   reconcileNotices,
 } from "./transient-notice";
 
-function applyShow(api: TugPaneBulletinApi, desc: NoticeDesc): void {
+function applyShow(api: TugPaneBulletinRaise, desc: NoticeDesc): void {
   const options: {
     id: string;
     description?: string;
@@ -47,19 +47,7 @@ function applyShow(api: TugPaneBulletinApi, desc: NoticeDesc): void {
   }
   // `ephemeral` leaves the default duration so it auto-dismisses.
 
-  switch (desc.tone) {
-    case "danger":
-      api.danger(desc.message, options);
-      break;
-    case "success":
-      api.success(desc.message, options);
-      break;
-    case "caution":
-      api.caution(desc.message, options);
-      break;
-    default:
-      api(desc.message, options);
-  }
+  api(desc.message, { ...options, tone: desc.tone === "neutral" ? "default" : desc.tone });
 }
 
 export function TransientNoticeController({

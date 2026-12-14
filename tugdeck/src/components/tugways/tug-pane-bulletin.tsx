@@ -30,6 +30,7 @@ import React, { createContext, useContext, useId, useMemo } from "react";
 import { Toaster, toast } from "sonner";
 
 import { BULLETIN_ICONS } from "./bulletin-icons";
+import type { BulletinTone } from "../../lib/bulletin-relay";
 
 /* ---------------------------------------------------------------------------
  * Options + imperative API
@@ -37,11 +38,13 @@ import { BULLETIN_ICONS } from "./bulletin-icons";
 
 /** Options for a pane bulletin — mirrors the deck `BulletinOptions`. */
 export interface PaneBulletinOptions {
+  /** The bulletin's tone. @default "default" */
+  tone?: BulletinTone;
   /**
    * Stable id. A repeat call with the same id updates the existing bulletin
    * in place (text, tone, options) instead of stacking a second one, and
-   * lets {@link TugPaneBulletinApi.dismiss} target it. Sonner keys toasts by
-   * id; omit for fire-and-forget notices that need no later update.
+   * lets {@link TugPaneBulletinRaise.dismiss} target it. Sonner keys toasts
+   * by id. Omitted, the bulletin is given one, which the call returns.
    */
   id?: string;
   description?: string;
@@ -51,8 +54,8 @@ export interface PaneBulletinOptions {
   /**
    * Persist until the user dismisses it (no auto-dismiss), showing a
    * bottom-right dismiss button. Use for outcomes the user should
-   * acknowledge rather than glance at. Composes with any tone helper
-   * (`success`/`danger`/…). Overrides `duration` / `action`.
+   * acknowledge rather than glance at. Composes with any tone.
+   * Overrides `duration` / `action`.
    */
   sticky?: boolean;
   /**
@@ -122,15 +125,13 @@ export function mapOptions(
 }
 
 /**
- * Fire-and-forget bulletin function returned by {@link useTugPaneBulletin},
- * with tone helpers — the pane-scoped sibling of the deck `bulletin()`.
+ * The bulletin function returned by {@link useTugPaneBulletin} — the
+ * pane-scoped sibling of the deck `bulletin()`, taking the same arguments:
+ * the message, and options carrying the tone. It returns the bulletin's id.
  */
-export interface TugPaneBulletinApi {
-  (message: string, options?: PaneBulletinOptions): void;
-  success: (message: string, options?: PaneBulletinOptions) => void;
-  danger: (message: string, options?: PaneBulletinOptions) => void;
-  caution: (message: string, options?: PaneBulletinOptions) => void;
-  /** Dismiss a bulletin previously raised with `options.id`. */
+export interface TugPaneBulletinRaise {
+  (message: string, options?: PaneBulletinOptions): string;
+  /** Dismiss a bulletin by the id its call returned or was given. */
   dismiss: (id: string) => void;
 }
 
@@ -217,10 +218,10 @@ export function TugPaneBulletinProvider({
  * ```tsx
  * const paneBulletin = useTugPaneBulletin();
  * paneBulletin("Most recent message copied");
- * paneBulletin.danger("Copy failed");
+ * paneBulletin("Copy failed", { tone: "danger" });
  * ```
  */
-export function useTugPaneBulletin(): TugPaneBulletinApi {
+export function useTugPaneBulletin(): TugPaneBulletinRaise {
   const toasterId = useContext(PaneToasterIdContext);
   if (toasterId === null) {
     throw new Error(
@@ -228,16 +229,26 @@ export function useTugPaneBulletin(): TugPaneBulletinApi {
     );
   }
   return useMemo(() => {
-    const fn = ((message: string, options?: PaneBulletinOptions) => {
-      toast(message, mapOptions(toasterId, options));
-    }) as TugPaneBulletinApi;
-    fn.success = (message, options) =>
-      void toast.success(message, mapOptions(toasterId, options));
-    fn.danger = (message, options) =>
-      void toast.error(message, mapOptions(toasterId, options));
-    fn.caution = (message, options) =>
-      void toast.warning(message, mapOptions(toasterId, options));
+    const fn = ((message: string, options?: PaneBulletinOptions): string => {
+      const id = options?.id ?? nextPaneBulletinId();
+      const sonnerOptions = mapOptions(toasterId, { ...options, id });
+      switch (options?.tone) {
+        case "success": toast.success(message, sonnerOptions); break;
+        case "danger":  toast.error(message, sonnerOptions); break;
+        case "caution": toast.warning(message, sonnerOptions); break;
+        default:        toast(message, sonnerOptions); break;
+      }
+      return id;
+    }) as TugPaneBulletinRaise;
     fn.dismiss = (id) => void toast.dismiss(scopedToastId(toasterId, id));
     return fn;
   }, [toasterId]);
+}
+
+let paneBulletinSerial = 0;
+
+/** An id for a pane bulletin raised without one. */
+function nextPaneBulletinId(): string {
+  paneBulletinSerial += 1;
+  return `pane-bulletin-${paneBulletinSerial}`;
 }

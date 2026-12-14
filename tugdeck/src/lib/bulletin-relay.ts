@@ -18,6 +18,8 @@ export type BulletinTone = Extract<TugTone, "default" | "success" | "danger" | "
 export interface RelayedBulletin {
   tone: BulletinTone;
   message: string;
+  /** The bulletin's id; a repeat with the same id updates it in place. */
+  id?: string;
   description?: string;
   duration?: number;
   sticky?: boolean;

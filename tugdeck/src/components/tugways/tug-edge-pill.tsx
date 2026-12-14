@@ -59,14 +59,14 @@ export interface TugEdgePillProps
   /** A tooltip over the label, for what the line has no room to say. */
   tooltip?: string;
   /** When given, the glyph and the label are one press that calls it. */
-  onOpen?: () => void;
+  onPress?: () => void;
   /** The open press's accessible name. */
   openLabel?: string;
   openTestId?: string;
   /** A trailing text press. */
   button?: TugEdgePillButton;
   /** When given, an `x` at the pill's end calls it. */
-  onDismiss?: () => void;
+  onDismissPress?: () => void;
   /** @default "Dismiss" */
   dismissLabel?: string;
   dismissTestId?: string;
@@ -83,11 +83,11 @@ export const TugEdgePill = React.forwardRef<HTMLDivElement, TugEdgePillProps>(
       icon,
       label,
       tooltip,
-      onOpen,
+      onPress,
       openLabel,
       openTestId,
       button,
-      onDismiss,
+      onDismissPress,
       dismissLabel = "Dismiss",
       dismissTestId,
       anchorSlot = "tug-edge-pill-anchor",
@@ -113,9 +113,9 @@ export const TugEdgePill = React.forwardRef<HTMLDivElement, TugEdgePillProps>(
           className={cn("tug-edge-pill", className)}
           {...rest}
           data-tone={tone}
-          data-trailing={button !== undefined || onDismiss !== undefined ? "" : undefined}
+          data-trailing={button !== undefined || onDismissPress !== undefined ? "" : undefined}
         >
-          {onOpen === undefined ? (
+          {onPress === undefined ? (
             <>
               {glyph}
               {line}
@@ -125,7 +125,7 @@ export const TugEdgePill = React.forwardRef<HTMLDivElement, TugEdgePillProps>(
               className="tug-edge-pill-open"
               data-testid={openTestId}
               aria-label={openLabel}
-              onClick={onOpen}
+              onClick={onPress}
             >
               {glyph}
               {line}
@@ -140,13 +140,13 @@ export const TugEdgePill = React.forwardRef<HTMLDivElement, TugEdgePillProps>(
               {button.label}
             </TugPressable>
           )}
-          {onDismiss === undefined ? null : (
+          {onDismissPress === undefined ? null : (
             <TugPressable
               className="tug-edge-pill-dismiss"
               data-testid={dismissTestId}
               aria-label={dismissLabel}
               title={dismissLabel}
-              onClick={onDismiss}
+              onClick={onDismissPress}
             >
               <X size={12} aria-hidden />
             </TugPressable>

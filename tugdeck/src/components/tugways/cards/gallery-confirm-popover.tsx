@@ -4,8 +4,10 @@
  * Shows TugConfirmPopover's two placements: anchored to a trigger (danger
  * confirmation, action confirmation, custom labels, bottom vs top, the
  * Promise API) and anchored to an element it is given — one popover for a
- * list's rows, asked through `useTugConfirm`. Every demo asks through
- * `confirm()` and awaits the answer to update a persistent result indicator.
+ * list's rows. Every demo asks through `useTugConfirm`'s `ask` — `"trigger"`
+ * for a popover dropped from its own button through `confirmTrigger`,
+ * `{ anchor }` for the list — and awaits the answer to update a persistent
+ * result indicator.
  *
  * @shows tug-confirm-popover
  *
@@ -13,10 +15,6 @@
  */
 
 import React from "react";
-import {
-  TugConfirmPopover,
-  type TugConfirmPopoverHandle,
-} from "@/components/tugways/tug-confirm-popover";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { TugLabel } from "@/components/tugways/tug-label";
 import { TugSeparator } from "@/components/tugways/tug-separator";
@@ -46,12 +44,13 @@ export function GalleryConfirmPopover() {
   const [topResult, setTopResult] = React.useState("none");
   const [promiseResult, setPromiseResult] = React.useState("none");
 
-  const dangerRef = React.useRef<TugConfirmPopoverHandle>(null);
-  const actionRef = React.useRef<TugConfirmPopoverHandle>(null);
-  const customRef = React.useRef<TugConfirmPopoverHandle>(null);
-  const bottomRef = React.useRef<TugConfirmPopoverHandle>(null);
-  const topRef = React.useRef<TugConfirmPopoverHandle>(null);
-  const promiseRef = React.useRef<TugConfirmPopoverHandle>(null);
+  // One hook per trigger: each drops its own popover from its own button.
+  const danger = useTugConfirm();
+  const action = useTugConfirm();
+  const custom = useTugConfirm();
+  const bottom = useTugConfirm();
+  const top = useTugConfirm({ side: "top" });
+  const promise = useTugConfirm();
 
   // The anchor placement: one popover serves every row, anchored to the row
   // whose Delete asked.
@@ -66,38 +65,55 @@ export function GalleryConfirmPopover() {
     ).then((ok) => setAnchorResult(ok ? `deleted ${name}` : "cancelled"));
   };
 
-  // Imperative confirm() bridges. Each handler opens the popover and
-  // awaits the result, then updates the local display state. Triggers
-  // go through the popover's Radix trigger (to anchor the positioning)
-  // AND through confirm() (to set the resolver). Both converge on the
-  // same open state.
+  // Each handler asks by trigger and awaits the answer, then updates the
+  // local display state. The press goes through the popover's Radix trigger
+  // (to anchor the positioning) AND through `ask` (to set the resolver).
+  // Both converge on the same open state.
   async function handleDanger() {
-    const confirmed = await dangerRef.current?.confirm();
+    const confirmed = await danger.ask(
+      { message: "Are you sure?", confirmLabel: "Delete", confirm: { role: "danger" } },
+      "trigger",
+    );
     setDangerResult(confirmed ? "confirmed" : "cancelled");
   }
 
   async function handleAction() {
-    const confirmed = await actionRef.current?.confirm();
+    const confirmed = await action.ask(
+      { message: "Are you sure?", confirmLabel: "Publish", confirm: { role: "action" } },
+      "trigger",
+    );
     setActionResult(confirmed ? "confirmed" : "cancelled");
   }
 
   async function handleCustom() {
-    const confirmed = await customRef.current?.confirm();
+    const confirmed = await custom.ask(
+      { message: "Are you sure?", confirmLabel: "Discard", cancelLabel: "Keep Editing" },
+      "trigger",
+    );
     setCustomResult(confirmed ? "discarded" : "kept editing");
   }
 
   async function handleBottom() {
-    const confirmed = await bottomRef.current?.confirm();
+    const confirmed = await bottom.ask(
+      { message: "Are you sure?", confirmLabel: "Confirm", confirm: { role: "action" } },
+      "trigger",
+    );
     setBottomResult(confirmed ? "confirmed" : "cancelled");
   }
 
   async function handleTop() {
-    const confirmed = await topRef.current?.confirm();
+    const confirmed = await top.ask(
+      { message: "Are you sure?", confirmLabel: "Confirm", confirm: { role: "action" } },
+      "trigger",
+    );
     setTopResult(confirmed ? "confirmed" : "cancelled");
   }
 
   async function handlePromise() {
-    const confirmed = await promiseRef.current?.confirm();
+    const confirmed = await promise.ask(
+      { message: "Are you sure?", confirmLabel: "Delete", confirm: { role: "danger" } },
+      "trigger",
+    );
     setPromiseResult(confirmed ? "confirmed" : "cancelled");
   }
 
@@ -109,16 +125,11 @@ export function GalleryConfirmPopover() {
         <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Danger Confirmation</TugLabel>
         <div style={labelStyle}>Default role="danger" — delete action guard</div>
         <div style={{ display: "flex", alignItems: "flex-start" }}>
-          <TugConfirmPopover
-            ref={dangerRef}
-            message="Are you sure?"
-            confirmLabel="Delete"
-            confirm={{ role: "danger" }}
-          >
+          {danger.confirmTrigger(
             <TugPushButton role="danger" emphasis="filled" size="sm" onClick={handleDanger}>
               Delete Item
-            </TugPushButton>
-          </TugConfirmPopover>
+            </TugPushButton>,
+          )}
         </div>
         <div style={resultStyle}>
           Result: <strong>{dangerResult}</strong>
@@ -132,16 +143,11 @@ export function GalleryConfirmPopover() {
         <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Action Confirmation</TugLabel>
         <div style={labelStyle}>confirm.role="action" — non-destructive confirmation</div>
         <div style={{ display: "flex", alignItems: "flex-start" }}>
-          <TugConfirmPopover
-            ref={actionRef}
-            message="Are you sure?"
-            confirmLabel="Publish"
-            confirm={{ role: "action" }}
-          >
+          {action.confirmTrigger(
             <TugPushButton role="action" emphasis="filled" size="sm" onClick={handleAction}>
               Publish
-            </TugPushButton>
-          </TugConfirmPopover>
+            </TugPushButton>,
+          )}
         </div>
         <div style={resultStyle}>
           Result: <strong>{actionResult}</strong>
@@ -155,16 +161,11 @@ export function GalleryConfirmPopover() {
         <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Custom Labels</TugLabel>
         <div style={labelStyle}>Custom confirmLabel and cancelLabel</div>
         <div style={{ display: "flex", alignItems: "flex-start" }}>
-          <TugConfirmPopover
-            ref={customRef}
-            message="Are you sure?"
-            confirmLabel="Discard"
-            cancelLabel="Keep Editing"
-          >
+          {custom.confirmTrigger(
             <TugPushButton emphasis="outlined" size="sm" onClick={handleCustom}>
               Discard Changes
-            </TugPushButton>
-          </TugConfirmPopover>
+            </TugPushButton>,
+          )}
         </div>
         <div style={resultStyle}>
           Result: <strong>{customResult}</strong>
@@ -178,28 +179,17 @@ export function GalleryConfirmPopover() {
         <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Positioning</TugLabel>
         <div style={labelStyle}>side="bottom" (default) vs side="top" — buttons always nearest to trigger</div>
         <div style={{ display: "flex", alignItems: "flex-start", gap: "8px" }}>
-          <TugConfirmPopover
-            ref={bottomRef}
-            message="Are you sure?"
-            confirmLabel="Confirm"
-            confirm={{ role: "action" }}
-          >
+          {bottom.confirmTrigger(
             <TugPushButton emphasis="outlined" size="sm" onClick={handleBottom}>
               Bottom (default)
-            </TugPushButton>
-          </TugConfirmPopover>
+            </TugPushButton>,
+          )}
 
-          <TugConfirmPopover
-            ref={topRef}
-            message="Are you sure?"
-            confirmLabel="Confirm"
-            confirm={{ role: "action" }}
-            side="top"
-          >
+          {top.confirmTrigger(
             <TugPushButton emphasis="outlined" size="sm" onClick={handleTop}>
               Top
-            </TugPushButton>
-          </TugConfirmPopover>
+            </TugPushButton>,
+          )}
         </div>
         <div style={resultStyle}>
           Bottom: <strong>{bottomResult}</strong> | Top: <strong>{topResult}</strong>
@@ -211,14 +201,9 @@ export function GalleryConfirmPopover() {
       {/* ---- 5. Promise API ---- */}
       <div className="cg-section">
         <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Promise API</TugLabel>
-        <div style={labelStyle}>Imperative confirm() via useRef — resolves true/false</div>
+        <div style={labelStyle}>ask(options, "trigger") — resolves true/false</div>
         <div style={{ display: "flex", alignItems: "flex-start" }}>
-          <TugConfirmPopover
-            ref={promiseRef}
-            message="Are you sure?"
-            confirmLabel="Delete"
-            confirm={{ role: "danger" }}
-          >
+          {promise.confirmTrigger(
             <TugPushButton
               role="danger"
               emphasis="filled"
@@ -226,8 +211,8 @@ export function GalleryConfirmPopover() {
               onClick={handlePromise}
             >
               Delete (Promise)
-            </TugPushButton>
-          </TugConfirmPopover>
+            </TugPushButton>,
+          )}
         </div>
         <div style={resultStyle}>
           Result: <strong>{promiseResult}</strong>

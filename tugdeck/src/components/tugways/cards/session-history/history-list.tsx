@@ -359,7 +359,7 @@ export function HistoryCommitRow({
             // A plain click on the row's own pill raises the commit's card;
             // the rest of the row still folds. The row holds the whole header,
             // so the card's masthead paints before its fetch lands.
-            onActivateSha={() =>
+            onShaPress={() =>
               requestCommitCard(
                 { root: projectDir, sha: commit.sha },
                 {

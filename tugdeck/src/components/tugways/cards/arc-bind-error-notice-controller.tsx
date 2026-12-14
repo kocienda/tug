@@ -33,7 +33,8 @@ export function ArcBindErrorNoticeController({
       subscribe: (listener) => arcBindErrorStore.subscribe(listener),
     },
     (error, api) => {
-      api.caution("Couldn't work that arc", {
+      api("Couldn't work that arc", {
+        tone: "caution",
         id: NOTICE_ID,
         description: error.reason,
       });

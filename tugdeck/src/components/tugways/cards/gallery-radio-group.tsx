@@ -14,7 +14,7 @@
  */
 
 import React, { useId, useState } from "react";
-import { TugRadioGroup, TugRadioItem } from "@/components/tugways/tug-radio-group";
+import { TugRadioGroup } from "@/components/tugways/tug-radio-group";
 import { useResponderForm } from "@/components/tugways/use-responder-form";
 import { TugLabel } from "@/components/tugways/tug-label";
 import { TugSeparator } from "@/components/tugways/tug-separator";
@@ -56,11 +56,12 @@ export function GalleryRadioGroup() {
           aria-label="Focus language radio group"
           focusGroup="gallery-radio-focus"
           focusOrder={0}
-        >
-          <TugRadioItem value="a">Alpha</TugRadioItem>
-          <TugRadioItem value="b">Beta</TugRadioItem>
-          <TugRadioItem value="c">Gamma</TugRadioItem>
-        </TugRadioGroup>
+          items={[
+            { value: "a", label: "Alpha" },
+            { value: "b", label: "Beta" },
+            { value: "c", label: "Gamma" },
+          ]}
+        />
       </div>
 
       <TugSeparator />
@@ -69,11 +70,16 @@ export function GalleryRadioGroup() {
       <div className="cg-section" data-testid="radio-descriptions-demo">
         <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Descriptions</TugLabel>
         <TugLabel size="2xs" volume="calm">Each item may carry a muted second line saying what choosing it does.</TugLabel>
-        <TugRadioGroup value={scopeValue} senderId={radioScopeId} aria-label="Permission scope">
-          <TugRadioItem value="once" description="Allow this single invocation. No rule is added.">Allow once</TugRadioItem>
-          <TugRadioItem value="session" description="Allow until this session ends.">Allow for this session</TugRadioItem>
-          <TugRadioItem value="project" description="Add a rule for this project.">Allow for this project</TugRadioItem>
-        </TugRadioGroup>
+        <TugRadioGroup
+          value={scopeValue}
+          senderId={radioScopeId}
+          aria-label="Permission scope"
+          items={[
+            { value: "once", label: "Allow once", description: "Allow this single invocation. No rule is added." },
+            { value: "session", label: "Allow for this session", description: "Allow until this session ends." },
+            { value: "project", label: "Allow for this project", description: "Add a rule for this project." },
+          ]}
+        />
       </div>
 
       <TugSeparator />
@@ -81,11 +87,17 @@ export function GalleryRadioGroup() {
       {/* ---- Disabled ---- */}
       <div className="cg-section">
         <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Disabled</TugLabel>
-        <TugRadioGroup disabled value={disabledValue} senderId={radioDisabledId} aria-label="Disabled group">
-          <TugRadioItem value="a">Alpha</TugRadioItem>
-          <TugRadioItem value="b">Beta (selected)</TugRadioItem>
-          <TugRadioItem value="c">Gamma</TugRadioItem>
-        </TugRadioGroup>
+        <TugRadioGroup
+          disabled
+          value={disabledValue}
+          senderId={radioDisabledId}
+          aria-label="Disabled group"
+          items={[
+            { value: "a", label: "Alpha" },
+            { value: "b", label: "Beta (selected)" },
+            { value: "c", label: "Gamma" },
+          ]}
+        />
       </div>
     </div>
     </ResponderScope>

@@ -33,7 +33,7 @@
  * **A placed pill answers a plain click when its host gives it an act.** The
  * user's rule is that a click on a commit atom shows the commit's card, and a
  * placed pill is still the atom — it is only the annotator's delegated click
- * that does not reach here. So `onActivate` is the host's hook: given one, the
+ * that does not reach here. So `onPress` is the host's hook: given one, the
  * pill takes the skin's pointer cursor and the click calls it INSTEAD of
  * reaching the host's own surface, which is how a History row's remaining
  * ground still folds while the eight characters in it do something else.
@@ -80,7 +80,7 @@ export interface TugCommitShaTextProps
    * swallowed as before, so a host whose ground does something else is not
    * triggered by a press on the hash.
    */
-  onActivate?: () => void;
+  onPress?: () => void;
   /**
    * The short sha rendered with decoration — filter-match `<mark>`s, say.
    * MUST read as the same characters the plain form shows; it replaces how the
@@ -95,7 +95,7 @@ export interface TugCommitShaTextProps
 
 /** A placed commit: the commit's pill, owning every pointer gesture on it. */
 export const TugCommitShaText = React.forwardRef<HTMLSpanElement, TugCommitShaTextProps>(function TugCommitShaText(
-  { sha, content, menu = true, onActivate, className, ...rest },
+  { sha, content, menu = true, onPress, className, ...rest },
   forwardedRef,
 ) {
   const ref = useRef<HTMLElement | null>(null);
@@ -128,9 +128,9 @@ export const TugCommitShaText = React.forwardRef<HTMLSpanElement, TugCommitShaTe
         onMouseUp={(event) => event.stopPropagation()}
         onClick={(event) => {
           // Stopped either way: the pill's click is never also the host's.
-          // What `onActivate` decides is whether it is anything at all.
+          // What `onPress` decides is whether it is anything at all.
           event.stopPropagation();
-          onActivate?.();
+          onPress?.();
         }}
       >
         {/* The word is the pill's, so a decorated sha no longer has to
@@ -139,7 +139,7 @@ export const TugCommitShaText = React.forwardRef<HTMLSpanElement, TugCommitShaTe
         <TugCommitAtom
           sha={sha}
           labelContent={content}
-          interactive={onActivate !== undefined}
+          interactive={onPress !== undefined}
         />
       </span>
       {/* The copy menu's own gestures stop here. A React portal still bubbles

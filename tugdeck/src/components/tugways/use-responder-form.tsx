@@ -52,7 +52,7 @@
  *       <div ref={responderRef}>
  *         <TugCheckbox checked={cb1} senderId={cb1Id} />
  *         <TugCheckbox checked={cb2} senderId={cb2Id} />
- *         <TugRadioGroup value={rg} senderId={rgId}>...</TugRadioGroup>
+ *         <TugRadioGroup value={rg} senderId={rgId} items={...} />
  *       </div>
  *     </ResponderScope>
  *   );

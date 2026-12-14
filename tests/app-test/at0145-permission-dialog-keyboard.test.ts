@@ -64,7 +64,7 @@ const DIALOG = `${CARD} [data-slot="session-permission-dialog"]`;
 const ALLOW = `${DIALOG} .tug-inline-dialog-actions .tug-button-primary-action`;
 const DENY = `${DIALOG} .tug-inline-dialog-actions .tug-button-outlined-danger`;
 const SCOPE = `${DIALOG} [data-slot="tug-radio-group"]`;
-// The checked radio row (a `TugRadioItem` only wraps its label in
+// The checked radio row (a `TugRadioGroup` option only wraps its label in
 // `.tug-radio-item-label` when it carries a description, so match the row itself
 // and assert on its text).
 const SCOPE_CHECKED = `${SCOPE} [data-slot="tug-radio-item"][data-state="checked"]`;

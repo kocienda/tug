@@ -59,9 +59,9 @@ describe("TugEdgePill", () => {
         anchorSlot="update-pill"
         icon={<span>i</span>}
         label="An update"
-        onOpen={onOpen}
+        onPress={onOpen}
         openTestId="open"
-        onDismiss={onDismiss}
+        onDismissPress={onDismiss}
         dismissTestId="hide"
         data-stage="available"
       />,

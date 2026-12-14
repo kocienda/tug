@@ -81,19 +81,22 @@ export function ArcReplayNoticeController({
           });
           return NOTICE_ID;
         case "deferred":
-          api.caution("Couldn't replay that arc", {
+          api("Couldn't replay that arc", {
+            tone: "caution",
             id: NOTICE_ID,
             description: outcome.detail ?? undefined,
           });
           return NOTICE_ID;
         case "conflicted":
-          api.caution(`${outcome.arc} can't replay cleanly`, {
+          api(`${outcome.arc} can't replay cleanly`, {
+            tone: "caution",
             id: NOTICE_ID,
             description: conflictDescription(outcome),
           });
           return NOTICE_ID;
         case "error":
-          api.caution("Couldn't replay that arc", {
+          api("Couldn't replay that arc", {
+            tone: "caution",
             id: NOTICE_ID,
             description: outcome.detail ?? undefined,
           });

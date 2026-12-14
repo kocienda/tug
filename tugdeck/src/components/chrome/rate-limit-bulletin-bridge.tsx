@@ -55,9 +55,9 @@ export function RateLimitBulletinBridge({
       description: "Check usage at claude.ai",
     };
     if (fire.tone === "danger") {
-      bulletin.danger(fire.message, options);
+      bulletin(fire.message, { ...options, tone: "danger" });
     } else {
-      bulletin.caution(fire.message, options);
+      bulletin(fire.message, { ...options, tone: "caution" });
     }
   }, [rateLimit]);
 

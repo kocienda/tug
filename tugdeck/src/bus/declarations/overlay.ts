@@ -370,6 +370,7 @@ export const overlayBulletin = defineAction({
   codec: obj({
     tone: literal("default", "success", "danger", "caution"),
     message: str,
+    id: optional(str),
     description: optional(str),
     duration: optional(num),
     sticky: optional(bool),

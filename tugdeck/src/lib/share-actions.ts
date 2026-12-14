@@ -62,10 +62,7 @@ import { exportBaseName } from "./transcript-export";
 import { shareRichTextHtml } from "./share-rich-text";
 
 /** Where an action's outcome is said. */
-export interface ShareNotify {
-  caution(text: string): void;
-  success(text: string): void;
-}
+export type ShareNotify = (text: string, options: { tone: "caution" | "success" }) => void;
 
 /** What the actions read and drive. */
 export interface ShareActionContext {
@@ -107,7 +104,7 @@ async function makeArtifact(ctx: ShareActionContext): Promise<ShareArtifact | nu
   const state = store.getSnapshot();
   if (state.rendering) return null;
   if (state.selected.size === 0) {
-    ctx.notify()?.caution(NOTHING_MARKED_TEXT);
+    ctx.notify()?.(NOTHING_MARKED_TEXT, { tone: "caution" });
     return null;
   }
   if (ctx.isPrivate() && !state.privateConfirmed) {
@@ -148,7 +145,7 @@ async function makeArtifact(ctx: ShareActionContext): Promise<ShareArtifact | nu
     const appliedCharts =
       scrubbed === null ? null : applyChartShareStrings(charts, scrubbed.slice(turnTexts.length + runTexts.length));
     if (applied === null || appliedRuns === null || appliedCharts === null) {
-      ctx.notify()?.caution(SCRUB_FAILED_TEXT);
+      ctx.notify()?.(SCRUB_FAILED_TEXT, { tone: "caution" });
       return null;
     }
     const markdown = shareDocumentMarkdown({
@@ -167,7 +164,7 @@ async function makeArtifact(ctx: ShareActionContext): Promise<ShareArtifact | nu
       const outcome = await shareRender("rtf", shareRichTextHtml(markdown));
       if (!store.getSnapshot().active) return null;
       if (outcome.result !== "ok") {
-        ctx.notify()?.caution(RENDER_FAILED_TEXT);
+        ctx.notify()?.(RENDER_FAILED_TEXT, { tone: "caution" });
         return null;
       }
       const artifact: ShareArtifact = { format, markdown, path: outcome.path, html: "" };
@@ -177,7 +174,7 @@ async function makeArtifact(ctx: ShareActionContext): Promise<ShareArtifact | nu
     // The walk hands back the header it was given, scrubbed; a share always
     // has one, and an unscrubbed title never renders.
     if (applied.header === null) {
-      ctx.notify()?.caution(SCRUB_FAILED_TEXT);
+      ctx.notify()?.(SCRUB_FAILED_TEXT, { tone: "caution" });
       return null;
     }
     const renderDocument = buildShareRenderDocument({
@@ -194,7 +191,7 @@ async function makeArtifact(ctx: ShareActionContext): Promise<ShareArtifact | nu
     const outcome = await shareRender(format, JSON.stringify(renderDocument));
     if (!store.getSnapshot().active) return null;
     if (outcome.result !== "ok") {
-      ctx.notify()?.caution(RENDER_FAILED_TEXT);
+      ctx.notify()?.(RENDER_FAILED_TEXT, { tone: "caution" });
       return null;
     }
     const artifact: ShareArtifact = { format, markdown, path: outcome.path, html: outcome.html };
@@ -228,8 +225,8 @@ export async function previewShare(ctx: ShareActionContext): Promise<void> {
       ? { format: artifact.format, text: artifact.markdown, path: "" }
       : { format: artifact.format, text: "", path: artifact.path },
   );
-  if (result === "unavailable") ctx.notify()?.caution(SHARE_NEEDS_APP_TEXT);
-  else if (result === "failed") ctx.notify()?.caution("Couldn't show the preview");
+  if (result === "unavailable") ctx.notify()?.(SHARE_NEEDS_APP_TEXT, { tone: "caution" });
+  else if (result === "failed") ctx.notify()?.("Couldn't show the preview", { tone: "caution" });
 }
 
 /**
@@ -245,16 +242,16 @@ export async function copyShare(ctx: ShareActionContext): Promise<boolean> {
   if (artifact === null) return false;
   if (artifact.format !== "markdown") {
     const result = await shareCopyFile(artifact.path, artifact.markdown);
-    if (result === "unavailable") ctx.notify()?.caution(SHARE_NEEDS_APP_TEXT);
-    else if (result !== "done") ctx.notify()?.caution("Couldn't copy the rendering");
-    else ctx.notify()?.success("Copied");
+    if (result === "unavailable") ctx.notify()?.(SHARE_NEEDS_APP_TEXT, { tone: "caution" });
+    else if (result !== "done") ctx.notify()?.("Couldn't copy the rendering", { tone: "caution" });
+    else ctx.notify()?.("Copied", { tone: "success" });
     return result === "done";
   }
   if (!writeClipboardViaNative(artifact.markdown, "", "")) {
-    ctx.notify()?.caution(SHARE_NEEDS_APP_TEXT);
+    ctx.notify()?.(SHARE_NEEDS_APP_TEXT, { tone: "caution" });
     return false;
   }
-  ctx.notify()?.success("Copied");
+  ctx.notify()?.("Copied", { tone: "success" });
   return true;
 }
 
@@ -271,9 +268,9 @@ export async function saveShare(ctx: ShareActionContext): Promise<boolean> {
     path: artifact.path,
     baseName: `${exportBaseName(ctx.tugSessionId)}-turns`,
   });
-  if (result === "done") ctx.notify()?.success("Saved");
-  else if (result === "unavailable") ctx.notify()?.caution(SHARE_NEEDS_APP_TEXT);
-  else if (result === "failed") ctx.notify()?.caution("Couldn't save the turns");
+  if (result === "done") ctx.notify()?.("Saved", { tone: "success" });
+  else if (result === "unavailable") ctx.notify()?.(SHARE_NEEDS_APP_TEXT, { tone: "caution" });
+  else if (result === "failed") ctx.notify()?.("Couldn't save the turns", { tone: "caution" });
   // "canceled" → no bulletin.
   return result === "done";
 }
@@ -297,8 +294,8 @@ export async function pickShare(ctx: ShareActionContext, anchor: () => ShareAnch
     },
     rect,
   );
-  if (result === "unavailable") ctx.notify()?.caution(SHARE_NEEDS_APP_TEXT);
-  else if (result === "failed") ctx.notify()?.caution("Couldn't show the share picker");
+  if (result === "unavailable") ctx.notify()?.(SHARE_NEEDS_APP_TEXT, { tone: "caution" });
+  else if (result === "failed") ctx.notify()?.("Couldn't show the share picker", { tone: "caution" });
   // "shown" → the picker speaks for itself.
   return result === "shown";
 }

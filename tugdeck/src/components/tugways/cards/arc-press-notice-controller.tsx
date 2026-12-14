@@ -64,7 +64,8 @@ export function ArcPressNoticeController({
       // The id carries the refused verb, so the hook's dismissal takes down
       // the notice that is up rather than a sibling's.
       const id = `arc-press-${refusal.verb}`;
-      api.caution(`Couldn't ${REFUSED_PHRASE[refusal.verb]} ${refusal.arc}`, {
+      api(`Couldn't ${REFUSED_PHRASE[refusal.verb]} ${refusal.arc}`, {
+        tone: "caution",
         id,
         description: refusal.reason,
         onGone: () => arcPressStore.clearRefusal(tugSessionId, refusal.seq),

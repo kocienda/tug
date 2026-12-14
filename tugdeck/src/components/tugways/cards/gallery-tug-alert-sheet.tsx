@@ -5,7 +5,8 @@
  * Draws the alert sheet's face in place, with no sheet around it: the
  * default single-button alert, a confirm/cancel pair with a danger confirm,
  * and a custom icon. In the app the face is presented with
- * `presentAlertSheet`, which drives the sheet and resolves the buttons.
+ * `useTugConfirm`'s `ask(options, { sheet: showSheet })`, which drives the
+ * sheet and resolves the buttons.
  *
  * @shows tug-alert-sheet
  *

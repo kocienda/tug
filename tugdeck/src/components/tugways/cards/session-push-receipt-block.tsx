@@ -139,7 +139,7 @@ function PushReceipt({
       <span className="push-receipt-sha">
         <TugCommitShaText
           sha={after}
-          onActivate={() => requestCommitCard({ root: cwd, sha: after }, {}, hostCardId)}
+          onPress={() => requestCommitCard({ root: cwd, sha: after }, {}, hostCardId)}
         />
       </span>
     </ReceiptHeader>

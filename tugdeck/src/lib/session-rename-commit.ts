@@ -21,7 +21,7 @@
  * @module lib/session-rename-commit
  */
 
-import type { TugPaneBulletinApi } from "@/components/tugways/tug-pane-bulletin";
+import type { TugPaneBulletinRaise } from "@/components/tugways/tug-pane-bulletin";
 import { cardSessionBindingStore } from "@/lib/card-session-binding-store";
 import { getConnection } from "@/lib/connection-singleton";
 import {
@@ -40,7 +40,7 @@ import { encodeRenameSession } from "@/protocol";
 export function commitSessionRename(
   cardId: string,
   name: string,
-  notify: () => TugPaneBulletinApi | null,
+  notify: () => TugPaneBulletinRaise | null,
 ): void {
   const binding = cardSessionBindingStore.getBinding(cardId);
   const connection = getConnection();
@@ -58,23 +58,24 @@ export function commitSessionRename(
       const takenFrom = (settle.displaced ?? [])
         .map((holder) => holder.tag)
         .filter((tag) => tag.length > 0);
-      bulletin?.success(
+      bulletin?.(
         trimmed.length === 0
           ? "Session name cleared"
           : `Session renamed to “${trimmed}”`,
-        takenFrom.length === 0
+        { ...takenFrom.length === 0
           ? undefined
           : {
               description: `The name was taken from ${takenFrom.join(", ")}.`,
-            },
+            }, tone: "success" },
       );
       return;
     }
-    bulletin?.danger(
+    bulletin?.(
       previous === null
         ? "The session was not renamed"
         : `The session is still named “${previous}”`,
       {
+        tone: "danger",
         description: renameRefusalDetail(settle.reason),
         sticky: true,
       },

@@ -47,15 +47,15 @@ function iconFromWire(name: string): React.ReactElement | null {
  * aborts the handler's signal, and that takes the alert down.
  */
 function AlertAnswerer(): null {
-  const showAlert = useTugAlert();
+  const { ask } = useTugAlert();
   useLayoutEffect(
     () =>
       overlayAlert.handle(async (options, _from, signal) => {
         const { icon, ...rest } = options;
         const given = Object.fromEntries(Object.entries(rest).filter(([, value]) => value !== undefined));
-        return { confirmed: await showAlert({ ...given, ...(icon === undefined ? {} : { icon: iconFromWire(icon) }), signal }) };
+        return { confirmed: await ask({ ...given, ...(icon === undefined ? {} : { icon: iconFromWire(icon) }), signal }) };
       }),
-    [showAlert],
+    [ask],
   );
   return null;
 }

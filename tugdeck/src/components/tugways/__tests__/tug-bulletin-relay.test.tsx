@@ -33,16 +33,18 @@ describe("the deck bulletin relay", () => {
     const sent: unknown[] = [];
     setBulletinRelay((relayed) => sent.push(relayed));
 
-    bulletin("Plain");
-    bulletin.success("Saved", { duration: 3000 });
-    bulletin.caution("Usage at 85%", { description: "Check usage at claude.ai" });
-    bulletin.danger("Usage limit reached", { sticky: true, okLabel: "Got it" });
+    const plain = bulletin("Plain");
+    const saved = bulletin("Saved", { tone: "success", duration: 3000 });
+    const usage = bulletin("Usage at 85%", { tone: "caution", description: "Check usage at claude.ai" });
+    const limit = bulletin("Usage limit reached", { tone: "danger", sticky: true, okLabel: "Got it", id: "usage-limit" });
 
+    // Each crosses with the id its call returned, so a repeat updates it there.
+    expect(limit).toBe("usage-limit");
     expect(sent).toEqual([
-      { tone: "default", message: "Plain" },
-      { tone: "success", message: "Saved", duration: 3000 },
-      { tone: "caution", message: "Usage at 85%", description: "Check usage at claude.ai" },
-      { tone: "danger", message: "Usage limit reached", sticky: true, okLabel: "Got it" },
+      { tone: "default", message: "Plain", id: plain },
+      { tone: "success", message: "Saved", id: saved, duration: 3000 },
+      { tone: "caution", message: "Usage at 85%", id: usage, description: "Check usage at claude.ai" },
+      { tone: "danger", message: "Usage limit reached", id: limit, sticky: true, okLabel: "Got it" },
     ]);
   });
 

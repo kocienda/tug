@@ -1,21 +1,28 @@
 /**
- * useTugConfirm — ask a yes-or-no question in any of the three containers
- * through one options type and one result channel.
+ * useTugConfirm — ask the user a question in any of the three containers
+ * through one call, `ask`, whose promise resolves to the answer.
  *
- * `ask(options, where)` resolves `true` when the question is confirmed and
- * `false` when it is cancelled, dismissed or taken back. `where` is the
- * container:
+ * `ask(options, where)` resolves `true` when a yes-or-no question is
+ * confirmed and `false` when it is cancelled, dismissed or taken back.
+ * `where` is the container:
  *
- * - `"alert"` — the app-modal `TugAlert` singleton, through `useTugAlert()`.
+ * - `"alert"` — the app-modal `TugAlert` singleton, through `useTugAlert()`'s `ask`.
  *   The alert's own click path (dispatch to the chain, then resolve directly)
  *   is untouched: this hook only calls the function the provider hands out.
  * - `{ sheet: showSheet }` — a pane-modal `TugAlertSheet` on a card's sheet
- *   host, through `presentAlertSheet`.
+ *   host. A sheet question may also carry a `checkboxLabel`, and then resolves
+ *   `{ checked }` when confirmed or `null`; or a list of `choices`, and then
+ *   resolves the chosen id or `null`.
  * - `{ anchor }` — the hook's `TugConfirmPopover`, asked through its handle with an
  *   element or a measured region as the anchor. Pass the placement to
  *   `useTugConfirm(placement)` and render the returned `confirmPopover` once,
  *   anywhere in the caller's tree. The pending question and its anchor live
  *   here, so a caller no longer keeps its own pending-and-anchor pair.
+ * - `"trigger"` — the hook's `TugConfirmPopover` dropped from a trigger the
+ *   caller renders through the returned `confirmTrigger(trigger)`. Radix
+ *   wires the trigger (`aria-expanded`, focus returns to it on close) and the
+ *   box spans it, as a popover around its own button always has. One trigger
+ *   per hook; the trigger's press asks.
  *
  * Each container keeps its own defaults (a popover confirms with a `danger`
  * "Confirm"; an alert with an `action` "OK"), because changing a default
@@ -34,12 +41,18 @@
 import React from "react";
 
 import { useOptionalTugAlert } from "./tug-alert";
-import { presentAlertSheet } from "./tug-alert-sheet";
+import {
+  TugAlertSheetView,
+  withdrawOnAbort,
+  type AlertSheetChoiceOptions,
+  type AlertSheetOptions,
+} from "./tug-alert-sheet";
 import {
   TugConfirmPopover,
   type TugConfirmPopoverHandle,
   type TugConfirmRequest,
 } from "./tug-confirm-popover";
+import { MODAL_REST_LINE } from "./tug-modal-rest-line";
 import type { TugPopoverMeasurable } from "./tug-popover";
 import type { ShowSheetOptions } from "./tug-sheet";
 import type { TugButtonRole } from "./tug-push-button";
@@ -69,9 +82,16 @@ export type TugConfirmAnchorOptions = Omit<TugConfirmOptions, "message" | "confi
 
 export type TugConfirmSheetHost = (options: ShowSheetOptions) => Promise<string | undefined>;
 
+/** A sheet question with a checkbox under its message; answered `{ checked }` or `null`. */
+export type TugConfirmCheckboxOptions = TugConfirmOptions & { checkboxLabel: string };
+
+/** A sheet question answered by one of several buttons; answered the chosen id or `null`. */
+export type TugConfirmChoiceOptions = AlertSheetChoiceOptions;
+
 /** Where a question is asked. */
 export type TugConfirmWhere =
   | "alert"
+  | "trigger"
   | { sheet: TugConfirmSheetHost }
   | { anchor: HTMLElement | TugPopoverMeasurable };
 
@@ -89,23 +109,29 @@ export interface TugConfirmPopoverPlacement {
 }
 
 export interface TugConfirmAsk {
-  (options: TugConfirmAnchorOptions, where: { anchor: HTMLElement | TugPopoverMeasurable }): Promise<boolean>;
+  (options: TugConfirmAnchorOptions, where: { anchor: HTMLElement | TugPopoverMeasurable } | "trigger"): Promise<boolean>;
+  (options: TugConfirmCheckboxOptions, where: { sheet: TugConfirmSheetHost }): Promise<{ checked: boolean } | null>;
+  (options: TugConfirmChoiceOptions, where: { sheet: TugConfirmSheetHost }): Promise<string | null>;
   (options: TugConfirmOptions, where: "alert" | { sheet: TugConfirmSheetHost }): Promise<boolean>;
 }
 
 /**
  * Returns `ask`, and the popover element to render when the caller asks by
- * anchor (`null` unless `popover` placement was given).
+ * anchor (`null` unless `popover` placement was given), and `confirmTrigger`,
+ * which wraps the one trigger a question asked `"trigger"` drops from.
  */
 export function useTugConfirm(popover?: TugConfirmPopoverPlacement): {
   ask: TugConfirmAsk;
   confirmPopover: React.ReactElement | null;
+  confirmTrigger: (trigger: React.ReactElement) => React.ReactElement;
 } {
   const showAlert = useOptionalTugAlert();
   const hasPopover = popover !== undefined;
   // The hook's popover — the pending question and its anchor live inside it,
   // so a caller keeps no pending-and-anchor pair of its own.
   const popoverRef = React.useRef<TugConfirmPopoverHandle | null>(null);
+  // The trigger-placed popover, mounted by `confirmTrigger`.
+  const triggerRef = React.useRef<TugConfirmPopoverHandle | null>(null);
   // A question asked before the popover has mounted — from a layout effect
   // on the caller's first commit, before a deferred subtree renders the
   // popover — waits here and is asked the moment the popover arrives.
@@ -130,15 +156,35 @@ export function useTugConfirm(popover?: TugConfirmPopoverPlacement): {
   );
 
   const ask = React.useCallback(
-    (options: TugConfirmOptions | TugConfirmAnchorOptions, where: TugConfirmWhere): Promise<boolean> => {
+    (
+      options: TugConfirmOptions | TugConfirmAnchorOptions | TugConfirmChoiceOptions,
+      where: TugConfirmWhere,
+    ): Promise<boolean | { checked: boolean } | string | null> => {
       if (where === "alert") {
         if (showAlert === null) {
           return Promise.reject(new Error("useTugConfirm: asking by alert needs a TugAlertProvider"));
         }
-        return showAlert(options);
+        return showAlert.ask(options as TugConfirmOptions);
+      }
+      if (where === "trigger") {
+        const { signal, title: _title, ...asked } = options as TugConfirmAnchorOptions;
+        const triggerHandle = triggerRef.current;
+        if (triggerHandle === null) {
+          return Promise.reject(new Error("useTugConfirm: asking by trigger needs confirmTrigger rendered"));
+        }
+        if (signal?.aborted) return Promise.resolve(false);
+        const answer = triggerHandle.confirm(asked);
+        if (signal === undefined) return answer;
+        const withdraw = (): void => triggerHandle.dismiss();
+        signal.addEventListener("abort", withdraw, { once: true });
+        return answer.finally(() => signal.removeEventListener("abort", withdraw));
       }
       if ("sheet" in where) {
-        return presentAlertSheet(where.sheet, { ...options, title: options.title ?? "" });
+        if ("choices" in options) return askSheetChoice(where.sheet, options);
+        const asked = options as TugConfirmOptions & { checkboxLabel?: string | null };
+        const sheetOptions = { ...asked, title: asked.title ?? "" };
+        if (typeof asked.checkboxLabel === "string") return askSheetCheckbox(where.sheet, sheetOptions);
+        return askSheet(where.sheet, sheetOptions);
       }
       const { signal, title: _title, ...asked } = options as TugConfirmAnchorOptions;
       // A question by anchor is drawn by the hook's popover, which exists only
@@ -182,6 +228,100 @@ export function useTugConfirm(popover?: TugConfirmPopoverPlacement): {
 
   const confirmPopover =
     popover !== undefined ? <TugConfirmPopover ref={setPopover} message="" {...popover} /> : null;
+  const confirmTrigger = (trigger: React.ReactElement): React.ReactElement => (
+    <TugConfirmPopover ref={triggerRef} message="" {...popover}>
+      {trigger}
+    </TugConfirmPopover>
+  );
 
-  return { ask, confirmPopover };
+  return { ask, confirmPopover, confirmTrigger };
+}
+
+/**
+ * A yes-or-no question on a card's sheet host. The sheet opens at `sm` width
+ * with `showHeader: false` so the alert layout owns the panel, and rests on
+ * the host card's modal rest line like every other modal surface there
+ * (`tuglaws/modal-rest-line.md`). A host with no view slot (a text card, an
+ * image card) matches nothing and keeps the default top anchor.
+ */
+function askSheet(showSheet: TugConfirmSheetHost, options: AlertSheetOptions): Promise<boolean> {
+  const { signal, ...shown } = options;
+  if (signal?.aborted) return Promise.resolve(false);
+  const withdraw = withdrawOnAbort(signal);
+  return withdraw
+    .settle(
+      showSheet({
+        title: shown.title,
+        size: "sm",
+        showHeader: false,
+        presentation: "rise",
+        bottomAnchorSelector: MODAL_REST_LINE,
+        content: (close) => {
+          withdraw.bind(close);
+          return <TugAlertSheetView {...shown} onConfirm={() => close("ok")} onCancel={() => close()} />;
+        },
+      }),
+    )
+    .then((result) => result === "ok");
+}
+
+/**
+ * A sheet question with a checkbox, shown as {@link askSheet} is but at `md`
+ * width so a long checkbox label sits on one line.
+ */
+function askSheetCheckbox(
+  showSheet: TugConfirmSheetHost,
+  options: AlertSheetOptions,
+): Promise<{ checked: boolean } | null> {
+  const { signal, ...shown } = options;
+  if (signal?.aborted) return Promise.resolve(null);
+  const withdraw = withdrawOnAbort(signal);
+  return withdraw
+    .settle(
+      showSheet({
+        title: shown.title,
+        size: "md",
+        showHeader: false,
+        presentation: "rise",
+        bottomAnchorSelector: MODAL_REST_LINE,
+        content: (close) => {
+          withdraw.bind(close);
+          return (
+            <TugAlertSheetView
+              {...shown}
+              onConfirm={(checked) => close(checked ? "checked" : "unchecked")}
+              onCancel={() => close()}
+            />
+          );
+        },
+      }),
+    )
+    .then((result) =>
+      result === "checked" || result === "unchecked" ? { checked: result === "checked" } : null,
+    );
+}
+
+/**
+ * A sheet question answered by one of several buttons. Shown as
+ * {@link askSheet} is unless `options.placement` is given, which replaces the
+ * placement whole: a host that wants the default top anchor passes `{ size }`
+ * and nothing else.
+ */
+function askSheetChoice(showSheet: TugConfirmSheetHost, options: AlertSheetChoiceOptions): Promise<string | null> {
+  const { placement, signal, ...view } = options;
+  if (signal?.aborted) return Promise.resolve(null);
+  const withdraw = withdrawOnAbort(signal);
+  return withdraw
+    .settle(
+      showSheet({
+        title: options.title,
+        showHeader: false,
+        ...(placement ?? { size: "sm", presentation: "rise", bottomAnchorSelector: MODAL_REST_LINE }),
+        content: (close) => {
+          withdraw.bind(close);
+          return <TugAlertSheetView {...view} onChoose={(id) => close(id)} />;
+        },
+      }),
+    )
+    .then((result) => result ?? null);
 }

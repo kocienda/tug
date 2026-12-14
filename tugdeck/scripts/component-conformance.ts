@@ -119,6 +119,25 @@
  *    travels the responder chain. `onClick` is not on the list: a press
  *    private to its view may take it, by the guide's chain law. An `Omit` in
  *    the `extends` clause is not a declaration.
+ *  - **M01 usage model.** Each common task has one usage model
+ *    (`tuglaws/component-authoring.md`, *Usage models*), and the spellings
+ *    the models replaced are refused anywhere under `tugdeck/src`, comments
+ *    aside ({@link REMOVED_USAGE}): the `presentAlertSheet…` functions (a
+ *    question is asked through `useTugConfirm`'s `ask`), `TugRadioItem` (a
+ *    radio group takes `items`), `TugPaneBulletinApi` and the app-wide
+ *    `bulletin.success` / `.danger` / `.caution` (a notice takes its tone as
+ *    an option), and in a bulletin primitive an exported interface declaring
+ *    a tone method. M01 takes no allowlist.
+ *  - **M02 api type.** No library module exports a type or interface named
+ *    `…Api`: a hook returns the function it is for, or a named object of
+ *    values, never a bag of methods named for one axis. M02 takes no
+ *    allowlist.
+ *  - **P01 press callback.** A press a primitive reports by callback is
+ *    `onPress`, or `on<Part>Press` for one of several pressable parts, so no
+ *    exported `…Props` interface of a primitive declares the replaced press
+ *    names `onActivate`, `onOpen` or `onDismiss` ({@link PRESS_SPELLINGS}).
+ *    A wrapper over a native element keeps `onClick`, the element's own
+ *    event, and presence keeps `onOpenChange`. P01 takes no allowlist.
  *  - **D01 handle name.** A primitive's `forwardRef` exposes a `…Handle`,
  *    never a `…Delegate`: a delegate is what a consumer supplies.
  *  - **D02 delegate methods.** Every member of an exported `Tug…Delegate`
@@ -213,6 +232,9 @@ export type RuleId =
   | "V04"
   | "V05"
   | "L11"
+  | "M01"
+  | "M02"
+  | "P01"
   | "D01"
   | "D02"
   | "R01"
@@ -1053,6 +1075,77 @@ export function checkCallbacks(file: string, source: string): Violation[] {
 }
 
 /**
+ * M01: the spellings each usage model replaced, as a pattern over code with
+ * its comments blanked, and the model that replaced it.
+ */
+export const REMOVED_USAGE: ReadonlyArray<{ re: RegExp; use: string }> = [
+  { re: /\bpresentAlertSheet\w*/g, use: "ask through `useTugConfirm`'s `ask`" },
+  { re: /\bTugRadioItem\w*/g, use: "give `TugRadioGroup` its `items`" },
+  { re: /\bTugPaneBulletinApi\b/g, use: "`useTugPaneBulletin()` returns a `TugPaneBulletinRaise`" },
+  { re: /\bbulletin\s*\.\s*(?:success|danger|caution)\b/g, use: "`bulletin(message, { tone })`" },
+];
+
+/**
+ * M01's tone methods: a member a bulletin primitive's exported interface may
+ * not declare. {@link interfaceBodies} keeps a method's closing paren and
+ * drops what was inside it, so a method reads `success): string`.
+ */
+const TONE_METHOD = /(^|\n)\s*(success|danger|caution)\??\s*[:()]/;
+
+/** M01: a removed usage-model spelling, anywhere under `tugdeck/src`. */
+export function checkUsageModel(file: string, source: string): Violation[] {
+  if (!file.startsWith(`${SRC}/`)) return [];
+  const code = blankComments(source);
+  const lineAt = (index: number) => code.slice(0, index).split("\n").length;
+  const out: Violation[] = [];
+  for (const { re, use } of REMOVED_USAGE) {
+    for (const m of code.matchAll(re)) {
+      out.push({ rule: "M01", path: file, detail: `\`${m[0]}\` at line ${lineAt(m.index ?? 0)}; ${use}` });
+    }
+  }
+  if (readsAsPrimitive(file) && /bulletin/.test(path.posix.basename(file))) {
+    for (const body of interfaceBodies(code, /\bexport\s+interface\s+\w+\b[^{]*\{/g)) {
+      const m = TONE_METHOD.exec(body);
+      if (m !== null) {
+        out.push({ rule: "M01", path: file, detail: `an exported interface declares the tone method \`${m[2]}\`; tone is an option` });
+      }
+    }
+  }
+  return out;
+}
+
+const API_TYPE = /\bexport\s+(?:type|interface)\s+(\w+Api)\b/g;
+
+/** M02: a library module exports a type or interface named `…Api`. */
+export function checkApiType(file: string, source: string): Violation[] {
+  if (!inLibrary(file) || /\.test\.tsx?$/.test(file)) return [];
+  return [...blankComments(source).matchAll(API_TYPE)].map((m) => ({
+    rule: "M02" as const,
+    path: file,
+    detail: `exports \`${m[1]}\``,
+  }));
+}
+
+/** P01: the press names `onPress` / `on<Part>Press` replaced. */
+export const PRESS_SPELLINGS = ["onActivate", "onOpen", "onDismiss"];
+
+/** P01: an exported props interface of a primitive declares a replaced press name. */
+export function checkPressCallbacks(file: string, source: string): Violation[] {
+  if (!readsAsPrimitive(file)) return [];
+  const found = new Set<string>();
+  for (const body of propsInterfaceBodies(source, true)) {
+    for (const name of PRESS_SPELLINGS) {
+      if (new RegExp(`(^|\\n)\\s*${name}\\??\\s*:`).test(body)) found.add(name);
+    }
+  }
+  return [...found].map((name) => ({
+    rule: "P01" as const,
+    path: file,
+    detail: `a props interface declares \`${name}\`; a press is \`onPress\` or \`on<Part>Press\``,
+  }));
+}
+
+/**
  * The authoring guide's code held to the same [L11] list. A fenced
  * TypeScript block in the guide that declares, in a props interface, a
  * callback the chain carries instead teaches the shape the checker refuses
@@ -1252,6 +1345,9 @@ export function checkFile(file: string, source: string): Violation[] {
     ...checkPartProps(file, source),
     ...checkAttributeNames(file, source),
     ...checkCallbacks(file, source),
+    ...checkUsageModel(file, source),
+    ...checkApiType(file, source),
+    ...checkPressCallbacks(file, source),
     ...checkHandleName(file, source),
     ...checkDelegateMethods(file, source),
     ...checkRootOrder(file, source),
@@ -1447,7 +1543,7 @@ export function checkPartsStore(file: string, sources: Map<string, string>): Vio
 }
 
 /** The rules that read a primitive's props, which {@link withPropsModule} keeps in reach. */
-const PROPS_RULES = new Set<RuleId>(["C01", "C02", "V01", "V02", "V03", "V04", "L11"]);
+const PROPS_RULES = new Set<RuleId>(["C01", "C02", "V01", "V02", "V03", "V04", "L11", "P01"]);
 
 /** Every rule over the whole tree: the per-file rules and G01. */
 export function checkTree(files: { path: string; source: string }[]): Violation[] {
@@ -1526,6 +1622,14 @@ export function checkNewPrimitiveTests(
     .map((p) => ({ rule: "N01" as const, path: p, detail: "a new primitive no app-test `@covers`" }));
 }
 
+/** The rules that take no allowlist entry, each with what to do instead. */
+const NO_ALLOWLIST = new Map<RuleId, string>([
+  ["T04", "the tier rule takes no allowlist; move the file instead"],
+  ["M01", "a removed usage-model spelling takes no allowlist; move the caller to the one model"],
+  ["M02", "an `…Api` type takes no allowlist; return the function or name the values"],
+  ["P01", "a press callback takes no allowlist; name it `onPress` or `on<Part>Press`"],
+]);
+
 /**
  * Hold violations against the allowlist, both ways. An allowlist entry names
  * a file and a rule and records how many violations of that rule the file
@@ -1545,7 +1649,7 @@ export function ratchet(violations: Violation[], allowlist: Allowlist): string[]
   }
   for (const [key, vs] of found) {
     const entry = allowlist[vs[0].rule]?.[vs[0].path];
-    if (entry !== undefined && vs[0].rule === "T04") continue; // refused below
+    if (entry !== undefined && NO_ALLOWLIST.has(vs[0].rule)) continue; // refused below
     if (entry === undefined) {
       for (const v of vs) problems.push(`${key}: ${v.detail}`);
     } else if (!Number.isInteger(entry.count) || entry.count < 1 || typeof entry.reason !== "string" || entry.reason === "") {
@@ -1560,8 +1664,8 @@ export function ratchet(violations: Violation[], allowlist: Allowlist): string[]
   }
   for (const [rule, entries] of Object.entries(allowlist)) {
     for (const file of Object.keys(entries ?? {})) {
-      if (rule === "T04") {
-        problems.push(`T04 ${file}: the tier rule takes no allowlist; move the file instead`);
+      if (NO_ALLOWLIST.has(rule as RuleId)) {
+        problems.push(`${rule} ${file}: ${NO_ALLOWLIST.get(rule as RuleId)}`);
         continue;
       }
       if (!found.has(`${rule} ${file}`)) {

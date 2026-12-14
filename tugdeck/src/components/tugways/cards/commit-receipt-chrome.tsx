@@ -115,7 +115,7 @@ export function CommitReceiptChrome({
         <TugCommitShaText
           sha={sha}
           menu={false}
-          onActivate={() =>
+          onPress={() =>
             requestCommitCard({ root: cwd, sha }, { subject: headline }, hostCardId)
           }
         />

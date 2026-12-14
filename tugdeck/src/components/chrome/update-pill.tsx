@@ -213,10 +213,10 @@ export function UpdatePill(): ReactElement | null {
       tone="accent"
       icon={<ArrowDownToLine size={12} />}
       label={pillLabel(state.version)}
-      onOpen={open}
+      onPress={open}
       openLabel={`${pillLabel(state.version)} — open the update wizard`}
       openTestId="update-pill"
-      onDismiss={() => setHidden(true)}
+      onDismissPress={() => setHidden(true)}
       dismissLabel="Hide the update notice"
       dismissTestId="update-pill-hide"
       data-stage={state.stage}

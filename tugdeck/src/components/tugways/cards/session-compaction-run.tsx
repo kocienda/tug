@@ -60,7 +60,7 @@ import { afterFoldCrossing } from "@/lib/fold-crossing";
 import { isTugMotionEnabled } from "@/lib/scale-timing";
 import type { ShowSheetOptions } from "@/components/tugways/tug-sheet";
 
-import type { TugPaneBulletinApi } from "../tug-pane-bulletin";
+import type { TugPaneBulletinRaise } from "../tug-pane-bulletin";
 import { MODAL_REST_LINE } from "@/components/tugways/tug-modal-rest-line";
 import {
   COMPACTION_REFUSAL_TEXT,
@@ -118,7 +118,7 @@ export interface CompactionRunHost {
    */
   cardRootRef: { readonly current: HTMLElement | null };
   /** The card's pane bulletin, read live at the moment there is something to say. */
-  bulletinRef: { readonly current: TugPaneBulletinApi | null };
+  bulletinRef: { readonly current: TugPaneBulletinRaise | null };
 }
 
 /**
@@ -188,8 +188,8 @@ export function useCompactionRun(host: CompactionRunHost): (turnKey: string) => 
         // The "canceled" bulletin has already fired, so correct the record
         // when the turn commits as a compaction.
         if (verdict.outcome === "succeeded") {
-          bulletinRef.current?.caution(
-            "Compaction finished before it could be canceled",
+          bulletinRef.current?.(
+            "Compaction finished before it could be canceled", { tone: "caution" },
           );
         }
         return;

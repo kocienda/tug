@@ -46,7 +46,7 @@ export function GalleryTugCommitShaText() {
       <div className="cg-section">
         <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">With a host&rsquo;s activation</TugLabel>
         <div style={ROW}>
-          <TugCommitShaText sha={SHA} onActivate={() => setActivated((n) => n + 1)} />
+          <TugCommitShaText sha={SHA} onPress={() => setActivated((n) => n + 1)} />
           <TugLabel size="xs" volume="calm">{`Activated ${activated} time${activated === 1 ? "" : "s"}`}</TugLabel>
         </div>
       </div>

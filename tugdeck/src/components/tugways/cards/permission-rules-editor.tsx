@@ -55,7 +55,7 @@ import { useSeedKeyView } from "@/components/tugways/use-focusable";
 import { TugListRow } from "@/components/tugways/tug-list-row";
 import { TugTabs, renderTabIcon, type TugTabsItem } from "@/components/tugways/tug-tabs";
 import { TugAccordion, TugAccordionItem } from "@/components/tugways/tug-accordion";
-import { TugRadioGroup, TugRadioItem } from "@/components/tugways/tug-radio-group";
+import { TugRadioGroup } from "@/components/tugways/tug-radio-group";
 import { useResponderForm } from "@/components/tugways/use-responder-form";
 import {
   TugListView,
@@ -353,13 +353,12 @@ function AddRuleForm({ placeholder, onAdd, kind, cwd }: AddRuleFormProps): React
           className="permission-rules-scope"
           focusGroup={addFocusGroup}
           focusOrder={SCOPE_ORDER}
-        >
-          {options.map((opt) => (
-            <TugRadioItem key={opt.scope} value={opt.scope} description={opt.description}>
-              {opt.label}
-            </TugRadioItem>
-          ))}
-        </TugRadioGroup>
+          items={options.map((opt) => ({
+            value: opt.scope,
+            label: opt.label,
+            description: opt.description,
+          }))}
+        />
         <div className="permission-rules-add-actions">
           <TugPushButton
             size="sm"
