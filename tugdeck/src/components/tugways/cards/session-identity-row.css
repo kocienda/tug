@@ -69,8 +69,10 @@
   max-inline-size: 100%;
 }
 
-.tug-session-row-standing .session-identity-row-progress {
-  flex: 0 0 auto;
+/* On the standing line the cluster ends the line, so the step into trailing
+   furniture it keeps on the title line has nothing to step into. The row says
+   which line it placed the cluster on, so this reads its own element. */
+.session-identity-row-progress[data-line="standing"] {
   margin-inline-end: 0;
 }
 
@@ -87,8 +89,9 @@
    a wall is scanned by does not change height because a turn started.
 
    The run is set to `block` rather than left inline so it takes the width
-   before it wraps. The clamp that holds it at two lines and the tier that was
-   widened for the second are `session-masthead.css`'s and `tug-pane.css`'s.
+   before it wraps. The clamp that holds it at two lines is `TugActivityLine`'s
+   `maxLines`, which the masthead passes, and the tier that was widened for the
+   second is `tug-pane.css`'s.
 
    `[data-register="wall"]` rather than a class, so the register the row was
    asked for and the register it drew are the same fact wherever it is read —

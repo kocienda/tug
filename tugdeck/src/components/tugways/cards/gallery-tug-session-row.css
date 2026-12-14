@@ -1,0 +1,15 @@
+/* ============================================================================
+   Gallery: TugSessionRow
+   ========================================================================= */
+
+/* @tug-pairings: none — the masthead case's ground only; the ink on it is the
+   row's own, paired in `tug-session-row.css`. */
+
+/* The masthead case's ground: the pane's active title bar, the band a
+   masthead row is seated on, so the row's chrome ink is read on the surface
+   it was authored for. The gallery paints the ground; the ink is the row's. */
+.gsr-masthead-ground {
+  background-color: var(--tug7-surface-card-primary-normal-titlebar-active);
+  padding: var(--tug-space-sm) var(--tug-space-md);
+  border-radius: var(--tug-radius-sm);
+}

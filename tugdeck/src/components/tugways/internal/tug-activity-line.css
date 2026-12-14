@@ -24,12 +24,14 @@
  *
  * @tug-pairings {
  *   --tug7-element-global-text-normal-muted-rest            | --tugx-pane-bg | content
+ *   --tug7-element-card-text-normal-title-active            | --tug7-surface-card-primary-normal-titlebar-active | content
  * }
  *
  * @tug-pairings
  * | Element                                               | Surface        | Role    | Context                            |
  * |-------------------------------------------------------|----------------|---------|------------------------------------|
  * | --tug7-element-global-text-normal-muted-rest           | --tugx-pane-bg | content | .tug-activity-line-activity (color)        |
+ * | --tug7-element-card-text-normal-title-active           | --tug7-surface-card-primary-normal-titlebar-active | content | [data-presentation="masthead"]: the run at 65%, the trailing tape (color) |
  */
 
 body {
@@ -149,7 +151,7 @@ body {
 /* `None` and `Done` are activity strings like any other, and set exactly like
    any other — there is no placeholder voice. A lifecycle word that wore its
    own weight or tone would be the reader's ONE inconsistent run. */
-/* @tug-renders-on var(--tugx-pane-bg) */
+/* @tug-renders-on: --tugx-pane-bg */
 .tug-activity-line-activity {
   flex: 1 1 auto;
   font-family: var(--tugx-activity-line-activity-font);
@@ -191,6 +193,32 @@ body {
   white-space: nowrap;
 }
 
+/* ── A line that wraps (`maxLines` above one) ────────────────────────────
+   The run gives up its `nowrap` and is clamped at the limit. Its
+   `text-overflow: ellipsis` stays: a clamped box wants the same mark at the
+   end of its last line that the one-line form puts at the end of its first,
+   so a run over the budget is cut either way. The middle truncation still
+   measures and still reads honestly: a run that wraps never overflows its
+   width, so it finds nothing to elide and `data-truncated` is never written. */
+.tug-activity-line[data-max-lines] .tug-activity-line-activity {
+  min-inline-size: 0;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--tugx-activity-line-max-lines, 2);
+  overflow: hidden;
+}
+
+/* The line's box is one baseline step tall, which is right wherever the run
+   is one line. Wrapping, the step is the floor rather than the height: the
+   box grows to the lines the clamp allows and no further, so the strut still
+   fixes the first baseline and the lines after it hang under it at the run's
+   own leading. */
+.tug-activity-line[data-max-lines] .tug-activity-line-line {
+  block-size: auto;
+  min-block-size: var(--tugx-activity-line-stacked-baseline-step);
+}
+
 /* The accessory is centered on its line, never baseline-aligned. A boxy flex
    item with no text of its own synthesizes its baseline at its BOTTOM edge,
    so a 16px sparkline left in the baseline group would out-ascend the strut
@@ -212,4 +240,33 @@ body {
   transform: translateY(
     calc(-1 * var(--tugx-activity-line-stacked-trailing-rise, 0px))
   );
+}
+
+/* ── The masthead presentation ─────────────────────────────────────────────
+   A line seated in a pane's title bar (`presentation="masthead"`) rides the
+   tinted chrome band, so it paints from the chrome title ink: the run at 65%,
+   the third step of the ladder its row stands on, and the trailing tape at
+   the full title ink, so the instrument (which draws in `currentColor`) sits
+   on the band's own ink rather than a muted default authored for another
+   ground. It tracks the band in both polarities: the light themes' pale lid
+   gets a dark tape from the same rule that gives the dark themes a light one.
+
+   Each resolves to the chrome title token in one hop ([L17]): the run's
+   colour is the line's own colour token, re-pointed on its own element, and
+   the tape's is an alias of its own. */
+body {
+  --tugx-activity-line-masthead-trailing-color: var(--tug7-element-card-text-normal-title-active);
+}
+
+.tug-activity-line[data-presentation="masthead"] {
+  --tugx-activity-line-activity-color: color-mix(
+    in oklab,
+    var(--tug7-element-card-text-normal-title-active) 65%,
+    transparent
+  );
+}
+
+/* @tug-renders-on: --tug7-surface-card-primary-normal-titlebar-active */
+.tug-activity-line[data-presentation="masthead"] .tug-activity-line-trailing {
+  color: var(--tugx-activity-line-masthead-trailing-color);
 }

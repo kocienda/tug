@@ -66,9 +66,13 @@
    bundles IBM Plex Sans Italic at 400, which is the weight this line inherits.
    A rule that lands on a weight with no italic face paints NOTHING in the
    app's WKWebView — no synthesized oblique — so the guard for this is pixels:
-   at0212 screenshots the line and counts ink in it. */
-.card-masthead-row .tug-session-row-description[data-stamp="true"] {
-  font-style: italic;
+   at0212 screenshots the line and counts ink in it.
+
+   Set through the row's own knob, on the row's own element, so the italic
+   lands on the description line the row stamps and this file reaches into
+   none of the row's parts. */
+.card-masthead-row {
+  --tugx-session-row-stand-in-font-style: italic;
 }
 
 /* ── The path line ─────────────────────────────────────────────────────────

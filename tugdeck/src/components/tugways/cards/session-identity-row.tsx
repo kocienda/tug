@@ -1402,6 +1402,7 @@ export function SessionIdentityRow({
       <span
         className="session-identity-row-progress"
         data-slot="session-identity-row-progress"
+        data-line={standingLine ? "standing" : undefined}
       >
         <ArcLifecycleMark
           model={arcModel}

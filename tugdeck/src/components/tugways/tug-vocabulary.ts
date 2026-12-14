@@ -91,11 +91,15 @@ export type TugDensity = "regular" | "compact";
 export type TugSizing = "fill" | "content";
 
 /**
- * How a list presents itself. `default` is the free-standing list;
- * `rail` is a sidebar card's list, standing at its rows' height inside the
- * card root that scrolls it, edge to edge, with its row hairlines always on.
+ * Where a component is seated, and the look that place asks of it. `default`
+ * is the free-standing component. `rail` is a sidebar card's list, standing at
+ * its rows' height inside the card root that scrolls it, edge to edge, with
+ * its row hairlines always on. `masthead` is a row seated in a pane's title
+ * bar: chrome ink on the tinted band, and none of a list row's hover, press or
+ * leading gutter. Each component takes the `Extract<>` of the places it can
+ * be seated in.
  */
-export type TugPresentation = "default" | "rail";
+export type TugPresentation = "default" | "rail" | "masthead";
 
 /**
  * A row's standing among its neighbours. `struck` is spent — legible but

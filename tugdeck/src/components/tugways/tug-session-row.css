@@ -26,11 +26,15 @@
  * token a feature assigns is an override (tuglaws/library-use.md).
  * @knob --tugx-session-row-leading-inset — the indicator's inset, set against the host's own furniture
  * @knob --tugx-session-identity-row-pad — the block padding of a row that carries a description
+ * @knob --tugx-session-row-end-reserve — under the masthead presentation, the width the name and description lines leave at their end for the host's furniture (a title bar's control cluster, plus its air)
+ * @knob --tugx-session-row-trailing-inset — how far the trailing furniture (the slot, the tape) stands off the row's end; a host whose own furniture stands there seats the tape against it
+ * @knob --tugx-session-row-stand-in-font-style — the face of a description standing in for one nobody has written (normal, unless the host's real descriptions read differently)
  */
 
 /* @tug-pairings {
   --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-default-rest | content
   --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-default-rest | informational
+  --tug7-element-card-text-normal-title-active   | --tug7-surface-card-primary-normal-titlebar-active | content
 } */
 
 /**
@@ -39,6 +43,7 @@
  * |------------------------------------------------|---------------------------------------------------|---------------|-------------------------------------------------------------------------|
  * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-default-rest | content       | .tug-session-row-description (color)                                    |
  * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-default-rest | informational | .tug-session-row-arcline, -standing, [data-stamp] descriptions (color)  |
+ * | --tug7-element-card-text-normal-title-active   | --tug7-surface-card-primary-normal-titlebar-active | content      | [data-presentation="masthead"]: the title, and the 85/60/45% steps below it (color) |
  */
 
 body {
@@ -447,7 +452,7 @@ body {
   min-block-size: var(--tugx-session-row-description-line);
 }
 
-/* @tug-renders-on var(--tug7-surface-global-primary-normal-default-rest) */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
 .tug-session-row-description {
   color: var(--tug7-element-global-text-normal-default-rest);
   font-size: var(--tugx-session-row-description-size);
@@ -531,7 +536,7 @@ body {
    by a descendant appearing — such a rule would paint on first render and then
    silently stop matching. Whatever the line's presence must change is
    expressed here, on the line itself ([L06]). */
-/* @tug-renders-on var(--tug7-surface-global-primary-normal-default-rest) */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
 .tug-session-row-arcline {
   display: flex;
   min-inline-size: 0;
@@ -550,16 +555,20 @@ body {
 
 /* A description standing in for itself — the session's own first prompt, or its
    creation stamp — is painted a step quieter, to say it is a fact standing in
-   for a line nobody has written yet. */
-/* @tug-renders-on var(--tug7-surface-global-primary-normal-default-rest) */
+   for a line nobody has written yet. Its face is a knob: a host whose real
+   descriptions are a different kind of text (a document's path) can set the
+   stand-in apart as type as well as ink. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
 .tug-session-row-description[data-stamp="true"] {
   color: var(--tug7-element-global-text-normal-muted-rest);
+  font-style: var(--tugx-session-row-stand-in-font-style, normal);
 }
 
 /* The activity run's stand-in — the turn's ask, shown until the Observer's
    first post lands — takes the same step down. It is the user's own words
    standing in for a line nobody has written yet, which is exactly what the
    description's prompt rung is, so it wears the prompt rung's tone. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
 .tug-session-row .tug-activity-line-activity [data-stamp="true"] {
   color: var(--tug7-element-global-text-normal-muted-rest);
 }
@@ -749,4 +758,179 @@ body {
 
 .tug-session-row[data-prose="wrap"] .tug-activity-line-trailing {
   align-self: flex-end;
+}
+
+/* ── An activity that wraps, beside a description ─────────────────────────
+   A row whose activity line wraps (`activityMaxLines` above one) cannot ride
+   the tape on the activity's flex line and lift it, as every one-line row
+   does: that line is one line tall or two depending on what the post says,
+   and a tape riding it moves with the sentence.
+
+   So the tape comes out of the line and is placed against the pulse box, the
+   positioning ancestor, but against a BAND of it, `--tugx-session-row-spark-band`,
+   and not its height. `inset-block: 0` would centre on the box, and the box is
+   content: a wrapped post would drop the graph half a line and a one-line
+   post raise it again, so two rows side by side would wear one instrument at
+   two heights. The band is composed from the bands the lines are SET in, so
+   the answer is the same on every row and in every state. The lift is
+   cancelled rather than re-tuned.
+
+   Scoped to the pulse box: a row with no description has no group to stand
+   in, and keeps the in-flow placement. */
+.tug-session-row-pulse .tug-activity-line[data-max-lines] .tug-activity-line-trailing {
+  position: absolute;
+  inset-block-start: 0;
+  block-size: var(--tugx-session-row-spark-band);
+  inset-inline-end: 0;
+  align-items: center;
+  transform: none;
+}
+
+/* With the tape out of the line, the run keeps its distance the way the lines
+   above it already do: the line's own reserve knob, applied to the tape's line
+   too, which in flow did not need it because the tape was a flex item
+   stopping the run by layout. */
+.tug-session-row-pulse .tug-activity-line[data-max-lines] .tug-activity-line-line {
+  padding-inline-end: var(--tugx-activity-line-stacked-trailing-reserve);
+}
+
+/* ── The masthead presentation ─────────────────────────────────────────────
+   A row seated in a pane's title bar (`presentation="masthead"`). Its ground
+   is the tinted chrome band, so its text paints from the chrome title ink at
+   stepped strengths rather than the rail's gray muted tokens: the title full,
+   the description 85%, a stand-in description 60%, and the activity's
+   stand-in 45% (the activity itself, 65%, is the line's own, in
+   `tug-activity-line.css`). Mixed rather than made translucent, so a filter
+   highlight inside a run keeps its own paint. Ink only; the type is the
+   row's, stated once above.
+
+   Each step is a component-tier alias that resolves to the chrome title
+   token in one hop ([L17]). The pane's title colour is the same token, so the
+   row's title and every other card's title read as one ink. */
+body {
+  --tugx-session-row-masthead-title-color: var(--tug7-element-card-text-normal-title-active);
+  --tugx-session-row-masthead-description-color: color-mix(
+    in oklab,
+    var(--tug7-element-card-text-normal-title-active) 85%,
+    transparent
+  );
+  --tugx-session-row-masthead-stand-in-color: color-mix(
+    in oklab,
+    var(--tug7-element-card-text-normal-title-active) 60%,
+    transparent
+  );
+  --tugx-session-row-masthead-activity-stand-in-color: color-mix(
+    in oklab,
+    var(--tug7-element-card-text-normal-title-active) 45%,
+    transparent
+  );
+}
+
+/* A masthead is not a list. The row's hover wash, its press pose and its
+   leading accessory gutter all belong to a rail: the title bar is the pane's
+   activation and drag surface, so a press there picks up the card rather than
+   acting on the row, and an accent press layer the width of the tier would
+   fill the whole bar on every click that starts a drag. The gutter holds a
+   rail row's focus accessory, which chrome has none of, and 3px of it would
+   push the mark off the vertical the pane's own title sits on. The row sets
+   these on its own element, through the knobs its list row reads ([L20]). */
+.tug-session-row[data-presentation="masthead"] {
+  --tugx-list-row-indicator-gutter: 0px;
+  --tugx-list-row-flush-hover-bg: transparent;
+  --tugx-list-row-pressed-bg: transparent;
+  --tugx-list-row-selected-pressed-bg: transparent;
+}
+
+/* @tug-renders-on: --tug7-surface-card-primary-normal-titlebar-active */
+.tug-session-row[data-presentation="masthead"] .tug-list-row-title {
+  color: var(--tugx-session-row-masthead-title-color);
+}
+
+/* @tug-renders-on: --tug7-surface-card-primary-normal-titlebar-active */
+.tug-session-row[data-presentation="masthead"] .tug-session-row-description {
+  color: var(--tugx-session-row-masthead-description-color);
+}
+
+/* @tug-renders-on: --tug7-surface-card-primary-normal-titlebar-active */
+.tug-session-row[data-presentation="masthead"] .tug-session-row-description[data-stamp="true"] {
+  color: var(--tugx-session-row-masthead-stand-in-color);
+}
+
+/* @tug-renders-on: --tug7-surface-card-primary-normal-titlebar-active */
+.tug-session-row[data-presentation="masthead"] .tug-activity-line-activity [data-stamp="true"] {
+  color: var(--tugx-session-row-masthead-activity-stand-in-color);
+}
+
+/* ── Reserving the host's furniture ────────────────────────────────────────
+   A title bar's control cluster stands at the end of its first band, and the
+   pane measures it at run time, so how wide it is is not the row's to know.
+   The row offers the reserve as a knob, `--tugx-session-row-end-reserve`,
+   and the host sets it: the cluster's width plus the air it wants. The name
+   and the description share that band, so both reserve it; the activity
+   below runs the full width, which is what a host pulling the row out from
+   under its cluster is buying. 0px by default, so a masthead row whose host
+   says nothing reserves nothing. */
+body {
+  --tugx-session-row-end-reserve: 0px;
+}
+
+.tug-session-row[data-presentation="masthead"] .tug-session-row-name-line,
+.tug-session-row[data-presentation="masthead"] .tug-session-row-description {
+  padding-inline-end: var(--tugx-session-row-end-reserve);
+}
+
+/* A row with a tape adjusts both, because the tape is the row's own.
+
+   The name line gives back the trailing inset the lines column already
+   charges every line: that inset exists to seat the tape under the host's
+   furniture, and the name's stop is measured from the furniture it must
+   clear, so left uncompensated the two would compound and the name would
+   truncate a whole inset early. Floored at zero, since a host reserving
+   less than the inset has nothing to give back.
+
+   The description clears the tape instead of the furniture. The tape is
+   lifted into the description's band, so the graph is the one thing standing
+   on that line; the host's cluster sits in the band above, with daylight
+   between them, and charging the description for it would end the line far
+   short of an edge it has every right to reach. So the tape's reserve
+   replaces the host's rather than adding to it. */
+.tug-session-row[data-presentation="masthead"][data-tape="true"] .tug-session-row-name-line {
+  padding-inline-end: max(
+    0px,
+    var(--tugx-session-row-end-reserve) - var(--tugx-session-row-trailing-inset)
+  );
+}
+
+.tug-session-row[data-presentation="masthead"][data-tape="true"] .tug-session-row-description {
+  padding-inline-end: var(--tugx-session-row-spark-reserve, 0px);
+}
+
+/* ── The grab-dot field ──────────────────────────────────────────────────
+   A masthead row given a `grabHandle` puts the bar's drag field in the slack
+   between the name and the controls. The field itself is drawn in
+   `tug-pane.css`; what belongs here is what it costs the name line. That run
+   is slack inside the title's own box, held open by a growing title, so
+   putting the field in it means handing the grow from the title to the
+   handle, with a gap before it. A long name elides against what the field
+   leaves it, at rest as much as on hover; the handle's `min-inline-size` in
+   `tug-pane.css` is the floor it elides against.
+
+   Only the NAME line: the field is a drag affordance for the bar, and the
+   bar's lead line is where a reader looks for the card's own furniture.
+
+   Whether the bar is a sidebar's is the pane's fact, read as an attribute on
+   the title bar the row is seated in. A sidebar is not dragged by its bar, so
+   there the title keeps its grow. */
+.tug-pane-title-bar:not([data-role="sidebar"])
+  .tug-session-row[data-presentation="masthead"][data-grab-handle="true"]
+  .tug-session-row-name-line
+  .tug-list-row-title {
+  flex: 0 1 auto;
+}
+
+.tug-pane-title-bar:not([data-role="sidebar"])
+  .tug-session-row[data-presentation="masthead"][data-grab-handle="true"]
+  .tug-session-row-name-line
+  .tug-pane-grab-handle {
+  margin-inline-start: var(--tug-space-md);
 }

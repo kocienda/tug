@@ -57,6 +57,7 @@ import { sparklineCurves } from "./tug-sparkline";
 import { TugListRow, TugListRowTitle, type TugListRowProps } from "./tug-list-row";
 import { TugActivityLine } from "./internal/tug-activity-line";
 import { TugTooltip } from "./tug-tooltip";
+import type { TugPresentation } from "./tug-vocabulary";
 
 /**
  * How a session row packs its furniture — the one fit that ships.
@@ -316,6 +317,19 @@ export interface TugSessionRowProps
    */
   subAlign?: TugSessionRowSubAlign;
 
+  /**
+   * Where the row is seated. `masthead` is a pane's title bar, where the
+   * three mastheads seat a session row: the title takes the chrome title ink
+   * and the lines under it step down from it (description 85%, a stand-in
+   * 60%, the activity 65%, the activity's stand-in 45%), and a list row's
+   * hover wash, press pose and leading gutter are nothing, because the bar is
+   * the pane's drag surface rather than a list. The activity line is seated
+   * the same way.
+   * @selector [data-presentation="masthead"]
+   * @default "default"
+   */
+  presentation?: Extract<TugPresentation, "default" | "masthead">;
+
   /** Phase indicator — the caller's progress dot. */
   indicator?: React.ReactNode;
 
@@ -394,6 +408,11 @@ export interface TugSessionRowProps
    * placed before would be squeezed to nothing. The styling — and the reason the
    * dots are a real element rather than the pseudo they began as — lives with
    * the pane's chrome in `tug-pane.css`.
+   *
+   * Under the masthead presentation, on a bar that is not a sidebar's, the
+   * row hands the name line's grow from the title to the handle, so the dot
+   * field takes the slack between the name and the controls.
+   * @selector [data-grab-handle="true"]
    */
   grabHandle?: boolean;
 
@@ -453,7 +472,21 @@ export interface TugSessionRowProps
    */
   activity?: React.ReactNode;
 
-  /** The activity sparkline. */
+  /**
+   * The most lines the activity may wrap to, forwarded as
+   * `TugActivityLine`'s `maxLines`. Above one, and with a description to
+   * group with, the tape leaves the activity's flex line and is placed in the
+   * row's band, centred on the pair, so a post that wraps does not move the
+   * graph; the run then keeps its own distance from the tape. Omitted, the
+   * activity is one line.
+   */
+  activityMaxLines?: number;
+
+  /**
+   * The activity sparkline. Given, the row carries `data-tape`, which is
+   * what the lines that must clear the tape select on.
+   * @selector [data-tape="true"]
+   */
   sparkline?: React.ReactNode;
 
   /**
@@ -536,6 +569,7 @@ export const TugSessionRow = React.forwardRef<
   {
     fit = TUG_SESSION_ROW_DEFAULT_FIT,
     subAlign = "title",
+    presentation = "default",
     indicator,
     indicatorSize,
     name,
@@ -549,6 +583,7 @@ export const TugSessionRow = React.forwardRef<
     descriptionElided = false,
     descriptionStandIn = false,
     activity,
+    activityMaxLines,
     sparkline,
     stageProps,
     arcLine,
@@ -570,24 +605,23 @@ export const TugSessionRow = React.forwardRef<
   // its own, and inside the pulse group a description opens below.
   const activityLine = drawActivity ? (
     <TugActivityLine
+      presentation={presentation}
+      maxLines={activityMaxLines}
       activity={activity}
       trailing={sparkline}
       stageProps={stageProps}
     />
   ) : null;
   // With no activity line to ride, the tape rides the standing line's end.
+  const hasTape = sparkline !== undefined && sparkline !== null;
   const standingTape =
-    !drawActivity && sparkline !== undefined && sparkline !== null
-      ? sparkline
-      : null;
+    !drawActivity && hasTape ? sparkline : null;
   return (
     <TugListRow
       ref={ref}
       className={cn("tug-session-row", className)}
       style={{
-        ...(sparkline !== undefined && sparkline !== null
-          ? SPARK_RESERVE_STYLE
-          : NO_SPARK_RESERVE_STYLE),
+        ...(hasTape ? SPARK_RESERVE_STYLE : NO_SPARK_RESERVE_STYLE),
         ...(indicatorSize !== undefined
           ? {
               ["--tugx-session-row-dot-slack" as string]: `${dotInkSlack(
@@ -614,6 +648,9 @@ export const TugSessionRow = React.forwardRef<
       {...rest}
       data-fit={fit}
       data-sub-align={subAlign}
+      data-presentation={presentation === "masthead" ? "masthead" : undefined}
+      data-tape={hasTape ? "true" : undefined}
+      data-grab-handle={grabHandle ? "true" : undefined}
       data-prose={proseLines !== undefined ? "wrap" : undefined}
     >
       <span className="tug-session-row-lines">

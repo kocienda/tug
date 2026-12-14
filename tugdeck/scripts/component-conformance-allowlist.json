@@ -304,10 +304,6 @@
       "count": 8,
       "reason": "true reach present when the library-use law was laid in; a starting count, paid down by closing each want in its primitive"
     },
-    "tugdeck/src/components/chrome/card-masthead.css": {
-      "count": 1,
-      "reason": "the document tier's italic stand-in on the description line; its shared reserve and grab-dot rules are masthead-frame.css's"
-    },
     "tugdeck/src/components/chrome/card-slot-badge.css": {
       "count": 1,
       "reason": "true reach present when the library-use law was laid in; a starting count, paid down by closing each want in its primitive"
@@ -319,10 +315,6 @@
     "tugdeck/src/components/chrome/connection-pill.css": {
       "count": 2,
       "reason": "true reach present when the library-use law was laid in; a starting count, paid down by closing each want in its primitive"
-    },
-    "tugdeck/src/components/chrome/masthead-frame.css": {
-      "count": 9,
-      "reason": "the masthead reach every tier shares, gathered here from the card, commit and session stylesheets: the ink ladder, the control-cluster reserve and the grab-dot field; paid down by closing each want in its primitive"
     },
     "tugdeck/src/components/chrome/modal-input-dialog.css": {
       "count": 1,
@@ -440,16 +432,8 @@
       "count": 1,
       "reason": "true reach present when the library-use law was laid in; a starting count, paid down by closing each want in its primitive"
     },
-    "tugdeck/src/components/tugways/cards/session-identity-row.css": {
-      "count": 1,
-      "reason": "true reach present when the library-use law was laid in; a starting count, paid down by closing each want in its primitive"
-    },
     "tugdeck/src/components/tugways/cards/session-load-control-bar.css": {
       "count": 4,
-      "reason": "true reach present when the library-use law was laid in; a starting count, paid down by closing each want in its primitive"
-    },
-    "tugdeck/src/components/tugways/cards/session-masthead.css": {
-      "count": 7,
       "reason": "true reach present when the library-use law was laid in; a starting count, paid down by closing each want in its primitive"
     },
     "tugdeck/src/components/tugways/cards/session-name-editor.css": {
@@ -526,10 +510,6 @@
       "count": 2,
       "reason": "library tokens overridden when the library-use law was laid in; a starting count, paid down by a prop or a ruled knob on the owner"
     },
-    "tugdeck/src/components/chrome/masthead-frame.css": {
-      "count": 6,
-      "reason": "library tokens overridden when the library-use law was laid in; a starting count, paid down by a prop or a ruled knob on the owner"
-    },
     "tugdeck/src/components/chrome/pane-tab-bar.css": {
       "count": 3,
       "reason": "library tokens overridden when the library-use law was laid in; a starting count, paid down by a prop or a ruled knob on the owner"
@@ -559,10 +539,6 @@
       "reason": "library tokens overridden when the library-use law was laid in; a starting count, paid down by a prop or a ruled knob on the owner"
     },
     "tugdeck/src/components/tugways/cards/session-changes/session-changes-arc-fold.css": {
-      "count": 1,
-      "reason": "library tokens overridden when the library-use law was laid in; a starting count, paid down by a prop or a ruled knob on the owner"
-    },
-    "tugdeck/src/components/tugways/cards/session-masthead.css": {
       "count": 1,
       "reason": "library tokens overridden when the library-use law was laid in; a starting count, paid down by a prop or a ruled knob on the owner"
     },

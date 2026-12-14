@@ -91,6 +91,10 @@ export function CardMasthead({
     >
       <TugSessionRow
         className="card-masthead-row tug-masthead-frame-row"
+        /* Seated in chrome: the row takes the title bar's ink ladder and gives
+           the name and description lines' end back to the pane's controls,
+           both of which the row owns under this presentation. */
+        presentation="masthead"
         /* The chrome's one drag surface, on the lead line. See the prop's own
            note: it renders last and takes the line's grow. */
         grabHandle

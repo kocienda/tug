@@ -211,7 +211,7 @@ One spelling per axis, across every primitive. The shared unions live in `compon
 | `data-slot` override | `"data-slot"` through `...rest` | `slot`, `dataSlot` props |
 | Banner kind | `kind?: "status" \| "error"` on `TugBanner` / `TugPaneBanner` | `variant` on banners |
 | List sizing | `sizing?: TugSizing = "fill" \| "content"`, default `fill` | `height: auto` overrides on the list root |
-| List presentation | `presentation?: TugPresentation = "default" \| "rail"` | per-card `flex`/`height`/`overflow` overrides on rail lists |
+| Presentation | `presentation?: TugPresentation = "default" \| "rail" \| "masthead"`, each component taking the `Extract<>` of the places it is seated in: `rail` on `TugListView`, `masthead` on `TugSessionRow` and `TugActivityLine` | per-card `flex`/`height`/`overflow` overrides on rail lists; a masthead frame restyling the row it seats |
 | Row state | `state?: TugRowState = "struck" \| "dimmed"`, as `data-row-state` | feature attributes restyling the row's content or title |
 | Transcript density | `density?: TugDensity` on `TugTranscriptEntry` (`compact` is the rail's attribution line) | per-card restyles of the entry's identifier, timestamp, glyph and gutter |
 | Notice accent | `accent?: boolean` on `TugInlineAlert` | feature rules rewriting the alert's border, icon and body |

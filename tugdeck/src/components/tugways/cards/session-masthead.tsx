@@ -877,6 +877,10 @@ export const SessionMasthead = React.memo(function SessionMasthead({
       <AnnotationScope value={annotation}>
         <SessionIdentityRow
           className="session-masthead-row tug-masthead-frame-row"
+          /* Seated in chrome: the title bar's ink ladder, the controls'
+             reserve and the grab-dot field are the row's under this
+             presentation. Forwarded through to `TugSessionRow`. */
+          presentation="masthead"
           /* The chrome's one drag surface, on the lead line. Forwarded through
              to `TugSessionRow`, which is where the prop is documented. */
           grabHandle
@@ -925,6 +929,10 @@ export const SessionMasthead = React.memo(function SessionMasthead({
           // tier is the same height in both forms, so a register that changed
           // with the form would be the one thing left that did.
           activityRegister="wall"
+          // The tier's spare line is the account run's: it wraps to two and is
+          // cut there, and the tape stays in the row's band beside the pair
+          // rather than riding a line whose height the post decides.
+          activityMaxLines={2}
           /*
             Right-click ANYWHERE on the three lines offers the session's copies —
             the atom, the citation, the id, the description, the newest beat.

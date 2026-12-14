@@ -5,7 +5,8 @@
  *
  * The row the Cards card, the masthead and the new-session picker wear: a
  * phase dot, a name line, a description, and the selected and disabled
- * states. The dots here are keyed to sessions no card holds, so each reads
+ * states, and the row seated in a pane's title bar (`presentation="masthead"`)
+ * on the bar's own ground. The dots here are keyed to sessions no card holds, so each reads
  * the quiet `idle` a closed session reads, which is the dot's answer for a
  * session whose live state cannot be reached.
  *
@@ -14,9 +15,15 @@
  * @module components/tugways/cards/gallery-tug-session-row
  */
 
+import "./gallery-tug-session-row.css";
+
 import React from "react";
 
-import { TugSessionRow, TUG_SESSION_ROW_INDICATOR_SIZE } from "@/components/tugways/tug-session-row";
+import {
+  TugSessionRow,
+  TUG_SESSION_ROW_INDICATOR_SIZE,
+  TUG_SESSION_ROW_STACK_DOT_SIZE,
+} from "@/components/tugways/tug-session-row";
 import { TugSessionPhaseDot } from "@/components/tugways/tug-session-phase-dot";
 import { TugLabel } from "@/components/tugways/tug-label";
 import { TugSeparator } from "@/components/tugways/tug-separator";
@@ -55,6 +62,30 @@ export function GalleryTugSessionRow() {
             name={SESSIONS[1]!.name}
             description="Disabled"
             disabled
+          />
+        </div>
+      </div>
+
+      <TugSeparator />
+
+      <div className="cg-section">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">In a title bar — presentation="masthead"</TugLabel>
+        <div className="gsr-masthead-ground" style={{ maxWidth: "420px" }}>
+          <TugSessionRow
+            presentation="masthead"
+            indicator={<Dot sessionId={SESSIONS[0]!.id} size={TUG_SESSION_ROW_STACK_DOT_SIZE} />}
+            indicatorSize={TUG_SESSION_ROW_STACK_DOT_SIZE}
+            name={SESSIONS[0]!.name}
+            description={SESSIONS[0]!.description}
+            activity="Reading tug-session-row.css"
+          />
+          <TugSessionRow
+            presentation="masthead"
+            indicator={<Dot sessionId={SESSIONS[1]!.id} size={TUG_SESSION_ROW_STACK_DOT_SIZE} />}
+            indicatorSize={TUG_SESSION_ROW_STACK_DOT_SIZE}
+            name={SESSIONS[1]!.name}
+            description="Created Dec 13, 10:42"
+            descriptionStandIn
           />
         </div>
       </div>

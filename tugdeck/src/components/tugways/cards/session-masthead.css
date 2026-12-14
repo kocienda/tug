@@ -47,46 +47,6 @@
   );
 }
 
-/* The title line's reserve is the frame's (`masthead-frame.css`): the cluster
-   and its start margin. This is the session tier's own addition to it.
-
-   The telemetry widget used to be a third term — a hand-typed 28px box and a
-   gap, for a control absolutely positioned beside the cluster. The widget now
-   stands INSIDE the cluster, so the pane's own measurement of it covers the
-   widget too and the literal is gone. A measured width beats a typed one for
-   the usual reason: it cannot be left behind when the box it describes moves.
-
-   Less the trailing inset, which the column above already charges every line:
-   the inset exists to seat the TAPE under the controls' ink, and the title's
-   stop is measured from the cluster it must clear. Left uncompensated the two
-   would compound and the name would truncate a whole inset early. */
-.session-masthead-row.tug-masthead-frame-row .tug-session-row-name-line {
-  padding-inline-end: calc(
-    var(--tugx-pane-controls-width, 0px) + var(--tug-space-xs) -
-      var(--tugx-session-row-trailing-inset)
-  );
-}
-
-/* The description clears the TAPE and nothing else.
-
-   The tape is LIFTED into this band — that is the whole point of the lift, so
-   it reads centered on rows two and three together rather than seated on row
-   three alone — so the graph is the one thing standing on this line.
-
-   The control cluster is not. It sits in the first chrome band, a 28px box
-   centered in 36px; the description's ink starts a full band below that, with
-   daylight between them. Reserving the cluster's width here charged the line
-   for a collision that cannot happen, and the charge grew with the cluster:
-   with the badge, the telemetry dot, the folder, the info, the width control
-   and the close box in the row, a description ended some 375px short of an
-   edge it had every right to reach. The title line above shares the band and
-   reserves the cluster for itself; this one does not share it, so it replaces
-   the frame's reserve rather than adding to it. The compound selector is what
-   makes it win, whatever order the two stylesheets are bundled in. */
-.session-masthead-row.tug-masthead-frame-row .tug-session-row-description {
-  padding-inline-end: var(--tugx-session-row-spark-reserve, 0px);
-}
-
 /* The title run inherits the pane's title color, exactly as every other card's
    title does — the row's own list-row ink is a rail's. */
 /* @tug-renders-on: --tugx-pane-title-bar-bg-active */
@@ -94,68 +54,6 @@
   display: inline-flex;
   min-width: 0;
   color: var(--tugx-pane-title-fg-active);
-}
-
-/* ── The tape's INK on the chrome band ──────────────────────────────────
-   Ink only. WHERE the tape sits is the row's, derived there from the pair it
-   centers on, and this file states no lift of its own: a second offset here
-   is how the masthead came to sit 4px above the vertical the Cards card was 5px
-   below. The instrument's own defaults wash out against the tinted chrome band
-   — which is not the pane background the tape was tuned on — so the line is
-   pinned to the chrome foreground (the instrument draws in `currentColor`).
-
-   The COLOR is the whole adjustment. The weights are the instrument's, at the
-   same values the Cards card's rows draw: a heavier line over a heavier fill is a
-   different mark, and two marks of the same session's work standing a card
-   apart read as two different graphs even when the box and the numbers behind
-   them are identical. Pinning to the chrome foreground puts the tape on the
-   band's own ink at full strength rather than a muted default authored for a
-   different ground, which is what the band needed — and it tracks the band in
-   both directions, so the light themes' pale lid gets a dark tape from the
-   same rule that gives the dark themes a light one. */
-/* @tug-renders-on: --tugx-pane-title-bar-bg-active */
-.session-masthead-row .tug-activity-line-trailing {
-  color: var(--tugx-pane-title-fg-active);
-}
-
-/* ── Where the tape sits: in the row's BAND, never in the measured box ───
-   Every other mount rides the tape on the beat's own flex line and lifts it.
-   This tier cannot: its account run is a two-line clamp, so the line the tape
-   would ride is one line tall or two depending on what the Observer wrote,
-   and a tape riding it moves with the sentence.
-
-   So here the tape comes out of the flex line and is placed against the pulse
-   box — but against a BAND of it, `--tugx-session-row-spark-band`, and not
-   against its height. That distinction is the whole rule. `inset-block: 0`
-   centres on the box, and the box is content: a wrapped post made the group
-   three lines and dropped the graph half a line, a one-line post raised it
-   again, and two cards side by side wore the same instrument at two different
-   heights — which is the report this rule is written against. The band is
-   composed from the bands the lines are SET in rather than the height they
-   came out at, so the answer is the same on every card, in every state, and
-   the row mount below derives its own lift from that same number.
-
-   Scoped to the pulse box, which is also the positioning ancestor: a row with
-   no description has no group to stand in, and must keep the in-flow placement
-   rather than centre itself over the whole three-line column.
-
-   The lift is cancelled rather than re-tuned — a transform on top of a placed
-   box is the second hand-tuned number this file used to carry. */
-.session-masthead-row .tug-session-row-pulse .tug-activity-line-trailing {
-  position: absolute;
-  inset-block-start: 0;
-  block-size: var(--tugx-session-row-spark-band);
-  inset-inline-end: 0;
-  align-items: center;
-  transform: none;
-}
-
-/* With the tape out of the line, the beat's own run has to keep its distance
-   the way the lines above it already do — the reserve is `TugActivityLine`'s
-   own knob, applied here to the accessory's line too, which in flow it did
-   not need because the accessory was a flex item stopping the run by layout. */
-.session-masthead-row .tug-activity-line .tug-activity-line-line {
-  padding-inline-end: var(--tugx-activity-line-stacked-trailing-reserve);
 }
 
 /* ── The beat line's two controls ──────────────────────────────────────
@@ -489,72 +387,14 @@
 /* The bound arc has no rules here: it rides the title's own grammar, beside
    the project the callsign names, and `session-identity.css` styles it. */
 
-/* ============================================================================
-   The account run takes a second line, in every form ([D185], [D187])
-   ========================================================================= */
-
-/* One run on the Session card's masthead is given two lines, and it is the
-   ACCOUNT run — the activity line. Folded, the masthead is the whole of what
-   the reader gets — it, the Z2 row and the control at its trailing edge — so
-   a run has to become the reading rather than a caption. Open, nothing
-   beneath carries the post, which is written to be read on this line and
-   nowhere else on the card. Hence in EVERY form, and keyed on neither the
-   fold nor the turn: a tier that changed height with either would move every
-   card in a packed column whenever one of them did.
-
-   The account run, and not the standing sentence, because the two lines do
-   different jobs. The sentence is the IDENTITY: the line a wall is scanned
-   by and the line that tells one session from another, and it holds through
-   a turn, so it keeps the one line it reads in on every other surface. The
-   account is what the session is doing — during a turn the Observer's newest
-   post, whole, budgeted at 200 characters against a slot that holds some 70
-   and refreshed once a minute; at rest the rest sentence — so it is the
-   longest and slowest thing on the tier, and the one a second line finishes
-   a sentence for. The beat, which once read on this line, is off the
-   masthead altogether: a digest line of the "Editing foo.ts, 37 lines" kind
-   is too low-level to tell one session from another, and at one a second a
-   two-line box holding it would have flickered at its own rate.
-
-   TWO lines at most, and the box takes only the lines it has ink for, so at
-   rest the tier's spare line falls to the foot of the band, under the run,
-   where it reads as the edge of the tier. What must never move is the TIER,
-   and the tier's height is declared on the pane (`tug-pane.css`,
-   `--tugx-session-masthead-extra-line`) whatever this box measures.
-
-   The run arrives here set to `nowrap` with an end ellipsis, which is the
-   one thing this rule takes back. Its `text-overflow: ellipsis` STAYS: a
-   clamped box wants the same mark at the end of its second line that the
-   one-line form puts at the end of its first, and a post over the budget is
-   cut either way. */
-.session-masthead-row .tug-activity-line-activity {
-  min-inline-size: 0;
-  white-space: normal;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-}
-
-/* The line box that holds the run is declared one baseline-step tall by the
-   primitive, which is right everywhere the run is one line. Here the step is
-   the floor rather than the height: the box grows to the two lines the clamp
-   allows and no further, so the strut still fixes the first baseline and the
-   second line hangs under it at the run's own leading. */
-.session-masthead-row .tug-activity-line .tug-activity-line-line {
-  block-size: auto;
-  min-block-size: var(--tugx-activity-line-stacked-baseline-step);
-}
-
-/* The description and the title keep their single-line ellipsis. Only the
-   account run wraps: the title and the sentence are IDENTITY, and identity
-   that reflowed would move the callsign a wall is scanned by.
-
-   The run's middle-truncation measurer still reads on this form, and reads
-   honestly. It compares `scrollWidth` against `clientWidth`, and a run that
-   WRAPS never overflows its width — the clamp cuts the second line with the
-   CSS ellipsis instead — so the measurer finds nothing to elide and
-   `data-truncated` is never written here. A wrapped two-line run is not a
-   truncated one, and the attribute says so ([R04]). */
+/* The account run's second line ([D185], [D187]) is `TugActivityLine`'s
+   `maxLines`, which the masthead passes as the row's `activityMaxLines`: the
+   clamp, the line box that grows to it, and the tape held in the row's band
+   beside the wrapped pair are the primitive's. The ink on the chrome band, the
+   reserve for the pane's controls and the tape's distance from them are the
+   row's under `presentation="masthead"`; the one number this file still sets
+   is the trailing inset above, which is the pane's furniture and not the
+   row's. */
 
 /* The span the summary button's tooltip hangs from, around the popover that
    claims the button as its trigger. A tooltip anchor needs a rect — a

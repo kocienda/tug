@@ -102,6 +102,8 @@ export function CommitMasthead({
       >
         <TugSessionRow
           className="commit-masthead-row tug-masthead-frame-row"
+          /* Seated in chrome, as both mastheads beside this one are. */
+          presentation="masthead"
           /* The chrome's one drag surface, on the lead line. A commit card is a
              CONTENT card — it is dragged between panes like any other — so it
              wears the handle; only a rail goes without. */

@@ -4,9 +4,15 @@
  *
  * Every masthead in the deck wears the SAME three lines, because every one of
  * them mounts the same component: `TugSessionRow`. What this file adds is the
- * part that is not the row's — the chrome tier's geometry, the row's list-row
- * furniture zeroed out, and the ink ladder the tinted band calls for — stated
- * ONCE so a second masthead cannot arrive with its own answer.
+ * part that is not the row's — the chrome tier's geometry and the row's seat in
+ * it — stated ONCE so a second masthead cannot arrive with its own answer.
+ *
+ * The rest is the row's own. A masthead mounts it with
+ * `presentation="masthead"`, and under that presentation `TugSessionRow` owns
+ * the title bar's ink ladder, the list-row furniture a chrome row goes without,
+ * the reserve its lines keep for the pane's controls, and the grab-dot field on
+ * the name line. This file only seats it ([L43]): it sets the knobs the row
+ * publishes, and reaches into none of its parts.
  *
  * It arrived with one anyway. The document masthead was authored beside this
  * geometry rather than on it: its own paired size/line-height ladder, its own
@@ -20,10 +26,7 @@
  * is what is genuinely its own — the session's telemetry widget and its tape,
  * the document's path affordance — and those live in the two files beside this.
  *
- * @tug-pairings
- * | Element                     | Surface                          | Role          | Context                          |
- * |-----------------------------|----------------------------------|---------------|----------------------------------|
- * | --tugx-pane-title-fg-active | --tugx-pane-title-bar-bg-active  | informational | the description and third lines  |
+ * @tug-pairings: none
  */
 
 /**
@@ -85,15 +88,16 @@
   block-size: 100%;
   justify-content: flex-start;
   /* ── The leading column ──────────────────────────────────────────────
-     The tier's two leading numbers, stated on the FRAME rather than on the row
-     inside it, so both mastheads receive one answer whichever of them mounts.
-     Custom properties inherit, and the row's own defaults are declared on
-     `body`, so an ancestor saying it here is what the row inside receives.
+     The tier's leading air, stated on the FRAME rather than on the row inside
+     it, so every masthead receives one answer whichever of them mounts. Custom
+     properties inherit, and the row's own defaults are declared on `body`, so
+     an ancestor saying it here is what the row inside receives.
 
      A masthead packs against a COLUMN, not against ink — the rest of that
      argument is on `SessionIdentityRow`'s `indicatorPacking`. What it means
-     here is that these two numbers are the whole of the tier's leading: air
-     before the column, and the column's own width. Everything that stands in
+     here is that two numbers are the whole of the tier's leading: this air
+     before the column, and the column's own width, which is the row's own
+     `--tugx-session-row-dot-advance` at its default. Everything that stands in
      it — a phase dot, a step ring, a document glyph — centres on one axis
      whatever its ink is, and everything after it starts at the column's far
      edge plus the row's name gap. The document glyph is sized to FILL this
@@ -104,7 +108,6 @@
      on this edge and no column of other rows to line up with, so the tier gives
      the column a couple of pixels and spends the rest on the text. */
   --tugx-session-row-leading-inset: 2px;
-  --tugx-session-row-dot-advance: 20px;
   padding-block-start: calc(
     (
         var(--tug-chrome-height) - var(--tug-font-size-sm) *
@@ -117,7 +120,7 @@
      last line runs the full card width. The width is the pane's own
      measurement, published as `--tugx-pane-controls-width`; the space-xs term
      is the cluster's own start margin. Each line above reserves the cluster
-     back for itself. */
+     back for itself, through the row's `--tugx-session-row-end-reserve`. */
   margin-inline-end: calc(
     -1 * (var(--tugx-pane-controls-width, 0px) + var(--tug-space-xs))
   );
@@ -126,36 +129,30 @@
 /**
  * The composed row, seated in chrome.
  *
- * `TugSessionRow` is a LIST ROW, and a masthead is not a list: the row's own
- * block and inline padding, its hover wash, its press pose, and its leading
- * accessory gutter all belong to a rail. They are zeroed HERE — on the row's own
- * element, through the knobs its primitive publishes ([L20]) — rather than by
- * reaching into its rules. Everything the row decides about the three lines
- * (which one truncates, the type, the leading between them) it keeps deciding.
+ * `TugSessionRow` is a LIST ROW, and a masthead is not a list. What a chrome
+ * row goes without — the hover wash, the press pose, the accessory gutter — the
+ * row drops itself under `presentation="masthead"`. What is left here is the
+ * tier's own geometry, set through the knobs the row publishes ([L20]): no
+ * block or inline padding, no stack padding, and the reserve the name and
+ * description lines keep for the pane's controls. Everything the row decides
+ * about the three lines (which one truncates, the type, the ink, the leading
+ * between them) it keeps deciding.
  */
 .tug-masthead-frame-row {
   --tugx-list-row-padding-block: 0px;
   --tugx-list-row-padding-inline: 0px;
-  /* The gutter holds a rail row's leading focus accessory; chrome has none, and
-     3px of it would push the mark off the vertical the pane's own title sits
-     on. */
-  --tugx-list-row-indicator-gutter: 0px;
-  --tugx-list-row-flush-hover-bg: transparent;
-  /* And the PRESS pose goes with the hover wash, for the same reason and one
-     more. A list row paints an accent press layer on pointer-down because a row
-     whose click acts without leaving a selection behind would answer the press
-     with nothing. This row's click does not act: the title bar is the pane's
-     ACTIVATION/DRAG surface, so the press belongs to the card being picked up.
-     Left on, the layer is the width of the chrome tier — every click anywhere
-     in the title bar, including the one that starts a drag, filled the whole
-     bar accent-blue and let it fade. */
-  --tugx-list-row-pressed-bg: transparent;
-  --tugx-list-row-selected-pressed-bg: transparent;
   /* The three-level stack's block padding stands its block off the RULES
      between rail rows. Chrome has no rules, and the tier's own top padding is
      what seats the block — 12px on top of it drops the title line clear of the
      band the pane's controls sit in. */
   --tugx-session-identity-row-pad: 0px;
+  /* The control cluster the frame pulls itself under, reserved back by the
+     lines that share its band: the name and the description. The third line
+     runs the full width, which is the whole point of the pull. The cluster the
+     pane measures, plus the one gap of air that is its start margin. */
+  --tugx-session-row-end-reserve: calc(
+    var(--tugx-pane-controls-width, 0px) + var(--tug-space-xs)
+  );
   min-width: 0;
   /* The frame's column STRETCHES its children, and a list row is
      `align-items: center` — so a stretched row would center its three lines in
@@ -164,102 +161,4 @@
      tier's own top padding seats it. */
   flex: 0 0 auto;
 }
-
-/* ── The ink ladder on the tinted band ──────────────────────────────────
-   A masthead's ground is the tinted chrome band, so its text paints from the
-   chrome foreground at stepped strengths rather than the gray muted token the
-   rail rows use — title full, description 85%, third line 65%. Mixed rather
-   than made translucent so a filter highlight inside a run keeps its own paint.
-
-   Ink only. The SIZE of all three lines is the row's, stated once there — a
-   mount that restates it is how the three surfaces drifted apart in the first
-   place. */
-
-/* @tug-renders-on var(--tugx-pane-title-bar-bg-active) */
-.tug-masthead-frame-row .tug-session-row-description {
-  color: color-mix(in oklab, var(--tugx-pane-title-fg-active) 85%, transparent);
-}
-
-/* A fact STANDING IN for a line nobody has written yet drops one more step. */
-/* @tug-renders-on var(--tugx-pane-title-bar-bg-active) */
-.tug-masthead-frame-row .tug-session-row-description[data-stamp="true"] {
-  color: color-mix(in oklab, var(--tugx-pane-title-fg-active) 60%, transparent);
-}
-
-/* The account run's stand-in — the turn's ask, until the first post lands —
-   drops the same step off the third line's 65%. */
-/* @tug-renders-on var(--tugx-pane-title-bar-bg-active) */
-.tug-masthead-frame-row .tug-activity-line-activity [data-stamp="true"] {
-  color: color-mix(in oklab, var(--tugx-pane-title-fg-active) 45%, transparent);
-}
-
-/* The title run inherits the pane's title color, exactly as every other card's
-   title does — the row's own list-row ink is a rail's. */
-/* @tug-renders-on var(--tugx-pane-title-bar-bg-active) */
-.tug-masthead-frame-row .tug-list-row-title {
-  color: var(--tugx-pane-title-fg-active);
-}
-
-/* The third line rides the chrome band too: chrome foreground at 65%, the last
-   step of the ladder. `TugActivityLine` is composed through its published knob. [L20] */
-/* @tug-renders-on var(--tugx-pane-title-bar-bg-active) */
-.tug-masthead-frame-row .tug-activity-line {
-  --tugx-activity-line-activity-color: color-mix(
-    in oklab,
-    var(--tugx-pane-title-fg-active) 65%,
-    transparent
-  );
-}
-
-/* ── Reserving the control cluster ─────────────────────────────────────────
-   The frame above pulls itself out from under the pane's controls with a
-   negative trailing margin, because the cluster occupies only the FIRST chrome
-   band and the lines below it should have the full run. These are the lines
-   that reserve the cluster back: the name and the description, which share
-   its band. The third runs the full width, which is the whole point of the
-   pull.
-
-   The reserve is the cluster the pane measures plus one gap of air. Stated
-   once for every masthead; the session tier adds its two terms in
-   `session-masthead.css` — the name line gives back the trailing inset that
-   seats its tape, and the description clears the tape rather than the
-   cluster. */
-.tug-masthead-frame-row .tug-session-row-name-line,
-.tug-masthead-frame-row .tug-session-row-description {
-  padding-inline-end: calc(
-    var(--tugx-pane-controls-width, 0px) + var(--tug-space-xs)
-  );
-}
-
-/* ── Making room for the grab-dot field ────────────────────────────────────
-   The field itself is drawn in `tug-pane.css`; what belongs here is what it
-   costs the name line, beside the reserve it interacts with.
-
-   The run between the name and the `…` is slack INSIDE the title's own box,
-   held open by a `flex: 1 1 auto` title, so putting the field in it means
-   handing the grow from the title to the field. Scoped to the masthead's row
-   and never to `.tug-session-row-name-line` at large: that class is
-   `TugSessionRow`'s, and the Cards rail mounts the same component for its
-   session cells. A rail is not dragged by its bar, so a sidebar title bar is
-   left out.
-
-   Only the NAME line. The description shares the reserve but not the mark —
-   the field is a drag affordance for the bar, and the bar's lead line is where
-   a reader looks for the card's own furniture. A long name elides against what
-   the field leaves it, at rest as much as on hover; the handle's
-   `min-inline-size` in `tug-pane.css` is the floor it elides against. */
-.tug-pane-title-bar:not([data-role="sidebar"])
-  .tug-masthead-frame-row
-  .tug-session-row-name-line
-  .tug-list-row-title {
-  flex: 0 1 auto;
-}
-
-.tug-pane-title-bar:not([data-role="sidebar"])
-  .tug-masthead-frame-row
-  .tug-session-row-name-line
-  .tug-pane-grab-handle {
-  margin-inline-start: var(--tug-space-md);
-}
-
 

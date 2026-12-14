@@ -39,6 +39,7 @@ import React from "react";
 import { textMeasurer, whenFaceLoaded } from "@/lib/font-metrics";
 import { heldResizeObserver } from "@/lib/gesture-scope";
 import { cn } from "@/lib/utils";
+import type { TugPresentation } from "../tug-vocabulary";
 
 /**
  * What the activity level says when it has nothing to say. The level ALWAYS
@@ -72,6 +73,15 @@ const MIN_ELIDED = 3;
 export interface TugActivityLineProps
   extends Omit<React.ComponentPropsWithoutRef<"div">, "children"> {
   /**
+   * Where the line is seated. `masthead` is a pane's title bar: the run takes
+   * the chrome title ink at the ladder's third-line step and the trailing
+   * accessory the full title ink, so the line reads on the tinted band
+   * without its host restyling it.
+   * @selector [data-presentation="masthead"]
+   * @default "default"
+   */
+  presentation?: Extract<TugPresentation, "default" | "masthead">;
+  /**
    * Where the activity gives way when it does not fit. `middle` keeps both
    * ends of the string — what is running and what it is running on; `end` is
    * the plain CSS ellipsis.
@@ -79,6 +89,16 @@ export interface TugActivityLineProps
    * @default "middle"
    */
   truncate?: "middle" | "end";
+  /**
+   * The most lines the activity may wrap to. Omitted (or 1), the run is one
+   * line and gives way by {@link truncate}. Above one, the run wraps and is
+   * clamped at this many lines with an end ellipsis, and the line's box grows
+   * to what the run has ink for, the declared baseline step its floor, so the
+   * first baseline stays where a one-line run puts it. A wrapped run never
+   * overflows its width, so the middle truncation finds nothing to elide.
+   * @selector [data-max-lines]
+   */
+  maxLines?: number;
   /**
    * The operation running now. Omitting it does not drop the level — the run
    * reads `None`, set exactly like any other activity string.
@@ -99,10 +119,13 @@ export const TugActivityLine = React.forwardRef<HTMLDivElement, TugActivityLineP
   function TugActivityLine(
     {
       truncate = "middle",
+      presentation = "default",
+      maxLines,
       activity,
       trailing,
       stageProps,
       className,
+      style,
       ...rest
     },
     ref,
@@ -113,12 +136,23 @@ export const TugActivityLine = React.forwardRef<HTMLDivElement, TugActivityLineP
     // sessions come and go quiet.
     const activityNode =
       activity !== undefined && activity !== null ? activity : ACTIVITY_FALLBACK;
+    const wraps = maxLines !== undefined && maxLines > 1;
     return (
       <div
         ref={ref}
         data-slot="tug-activity-line"
         className={cn("tug-activity-line", className)}
+        style={
+          wraps
+            ? ({
+                ["--tugx-activity-line-max-lines" as string]: String(maxLines),
+                ...style,
+              } as React.CSSProperties)
+            : style
+        }
         {...rest}
+        data-presentation={presentation === "masthead" ? "masthead" : undefined}
+        data-max-lines={wraps ? String(maxLines) : undefined}
       >
         <span className="tug-activity-line-line">
           <Run activity={activityNode} truncate={truncate} stageProps={stageProps} />

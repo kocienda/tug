@@ -649,5 +649,5 @@ export type TugListViewFrame = "none" | "muted" | "field";
 export type TugListViewInset = "default" | "none";
 
 /** How a list presents itself — see `TugPresentation`. */
-export type TugListViewPresentation = TugPresentation;
+export type TugListViewPresentation = Extract<TugPresentation, "default" | "rail">;
 
