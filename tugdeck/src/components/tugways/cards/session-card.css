@@ -604,62 +604,17 @@
   font-size: 14px;
 }
 
-/* [DT10] transcript-replay paint gate — NARROWED to the inline
-   (non-windowed) class. `SessionTranscriptHost` sets `data-replaying`
-   only when a replay window is open AND the transcript is below the
-   windowed-mounting thresholds: there the whole window is
-   sub-perceptual and a single reveal avoids the accumulation FOUC.
-   Windowed transcripts paint PROGRESSIVELY at fold flushes instead
-   (the resume-performance progressive reveal), so the attribute never
-   appears on them.
-
-   The rule hides the LIST, not the host root, so the replay progress
-   strip above it stays visible through the gated window.
-
-   `visibility: hidden`, not `display: none`: the subtree keeps its
-   layout box, so the inner list view's `ResizeObserver` still measures
-   cells as they commit and the height index is final by the time the
-   gate lifts — the scroll restore then resolves once against a settled
-   transcript height. The subtree is never unmounted ([L06] — paint is
-   gated via a data-attr + CSS, never by conditional rendering; [L26] —
-   the host keeps its mount identity across the window). */
-.session-card-transcript[data-replaying] .tug-list-view[data-tug-scroll-key="session-card-transcript"] {
-  visibility: hidden;
-}
-
-/* ---- Scoped to the transcript's OWN scroller, never a nested list ----
-   These rules describe the transcript scroller: its reserved scrollbar track,
-   the gap BETWEEN transcript entries, and the breathing room above the first
-   entry / below the last. A descendant selector (`.session-card-transcript
+/* ---- The transcript's OWN scroller, by its own class ----
+   The gap BETWEEN transcript entries and the breathing room above the first
+   entry / below the last, set as `TugListView` knobs on the class the
+   transcript passes to its list, `.session-card-transcript-list`. Never set
+   on an ancestor: a descendant selector (`.session-card-transcript
    .tug-list-view`) also matched every `TugListView` a transcript row renders
    INSIDE itself — a tool block's result list, the AskUserQuestion options —
    handing each of them entry-sized spacing meant for the column that holds
-   them. The nested consumers each grew a higher-specificity re-assertion to
-   push the values back off, and the one that didn't win outright showed it:
-   the option list's top breathing spacer stayed 8px tall on a `data-no-z0`
-   session, so the cursor bar on the first option started 8px below the row it
-   marks. `data-tug-scroll-key` is the scroller's own identity (written by
-   `TugListView` from the consumer's `scrollKey`), so the tokens now reach the
-   one list they were written for and stop at every list inside it. */
-.tug-list-view[data-tug-scroll-key="session-card-transcript"] {
-  /* Never let the scrollbar's arrival reflow the column. `overflow-y:
-     scroll` reserves the classic-scrollbar track at all times (works on
-     every WebKit), so the content width is constant whether or not the bar
-     is showing — the bar never "appears," it is always there. On
-     overlay-scrollbar systems the bar overlays and reserves nothing either
-     way, so no shift in that case too. `overflow-y: scroll` alone is the
-     complete no-reflow guarantee in BOTH scrollbar modes.
-
-     Do NOT add `scrollbar-gutter: stable` here. It is redundant with the
-     above, and on overlay-scrollbar Macs it FORCES a reserved gutter that
-     contradicts overlay's "reserve nothing" — a gutter WebKit re-evaluates
-     during rapid streaming reflow, flickering the column by one
-     scrollbar-width (content jumps right, the reserved bar shoves off-edge,
-     then snaps back). The flicker is worst with a second pane snapped
-     immediately to the right, whose left edge repaints against this
-     scroller's gutter at the same x. Dropping it restores a rock-steady
-     column under streaming. */
-  overflow-y: scroll;
+   them. The reserved scrollbar track and the replay paint gate are the list's
+   own props (`reserveScrollbar`, `concealed`). */
+.session-card-transcript-list {
   --tugx-list-view-row-gap: 24px;
   --tugx-list-view-padding-block: var(--tug-space-md);
   /* Start side ZEROED: the permanent Z0 row is the list's leading content,
@@ -693,42 +648,36 @@
    `margin-block-end` was carrying comes back to the list itself here, or the
    first entry butts against the masthead. The host mirrors the strip's
    absence onto the transcript root as `data-no-z0` ([L06]). */
-.session-card-transcript[data-no-z0] .tug-list-view[data-tug-scroll-key="session-card-transcript"] {
+.session-card-transcript[data-no-z0] .session-card-transcript-list {
   --tugx-list-view-padding-block-start: var(--tug-space-md);
 }
 
-/* Tighten the gap between an entry's body and its trailing controls
-   (e.g. the per-entry copy button). The base token reads as standard
-   editorial spacing for transcript-style rows; in this consumer the
-   controls are a small ghost icon button that reads better hugging
-   the body than at the default distance. The companion adjustment is
-   `--tugx-list-view-row-gap` above, which puts the saved space back
-   between entries instead of inside one. */
-.session-card-transcript .tug-transcript-entry {
+/* The transcript's scale, set through the knobs `TugTranscriptEntry` offers
+   rather than by restyling its parts. Sizes are `em` against the
+   `.session-card-transcript` nominal 14px root, and each resolves at the part
+   that reads it:
+     - identifier 0.95em ≈ 13.3px, a hair under body text; the 600 weight
+       and the larger glyph do the landmark work.
+     - timestamp and turn address 0.85em ≈ 11.9px, a clear step below the
+       identifier and still readable without squinting.
+     - glyph 1.2em ≈ 16.8px on a 2.5em gutter, nudged 1px down so its optical
+       centre meets the identifier's after the 0.95em / 1.2em proportion.
+       1px rather than em because the nudge corrects the font's leading, not
+       the content's scale.
+     - controls hugging the body (`2xs`): the row's controls are a small
+       ghost icon button, and `--tugx-list-view-row-gap` puts the saved space
+       back between entries instead of inside one.
+   Set on the transcript root, not on an entry, because the surfaces at the
+   transcript's live edge (an arc-note quiet line, the landing progress row)
+   sum the same gutter to line up with the body column. */
+.session-card-transcript {
+  --tugx-transcript-identifier-font-size: 0.95em;
+  --tugx-transcript-timestamp-font-size: 0.85em;
+  --tugx-transcript-sequence-font-size: 0.85em;
+  --tugx-transcript-icon-column-width: 2.5em;
+  --tugx-transcript-icon-size: 1.2em;
+  --tugx-transcript-icon-nudge: 1px;
   --tugx-transcript-controls-margin-top: var(--tug-space-2xs);
-}
-
-/* Identifier + timestamp + sequence-badge sized in `em` against the
-   `.session-card-transcript` nominal 14px root:
-     - identifier 0.95em ≈ 13.3px — a small bump above the
-       original 0.875em ≈ 12.25px (which sat *below* body) and a
-       touch below body text (14px). The 600 font-weight + larger
-       icon do the visual landmark work; the identifier itself
-       stays a hair compact.
-     - timestamp + sequence both 0.85em ≈ 11.9px. Above the earlier
-       0.75em (≈ 10.5px) so the metadata reads without the user
-       needing to squint, but still a clear step below the
-       identifier. Both carry tabular-nums so the digit cells
-       match — important now that the sequence is right-aligned
-       (see below) and grows from `#001` to `#999`+ over a session.
-*/
-.session-card-transcript .tug-transcript-entry__identifier {
-  font-size: 0.95em;
-}
-
-.session-card-transcript .tug-transcript-entry__timestamp {
-  font-size: 0.85em;
-  font-variant-numeric: tabular-nums;
 }
 
 /* Shell row's `• cwd` clause, trailing the exec timestamp in the
@@ -746,67 +695,6 @@
 
 .session-card-transcript .session-card-transcript-shell-cwd:hover {
   text-decoration: underline;
-}
-
-/* Sequence — right-aligned within the header row so the badge
-   becomes a fixed marker at the trailing edge regardless of how
-   long the identifier or timestamp is. `margin-left: auto` absorbs
-   the residual flex space between the timestamp and the sequence.
-   Tabular figures keep `#003` and `#012` aligned in the same
-   character cells, which is the standard "right-aligned counter
-   stays put as digits grow" treatment. */
-.session-card-transcript .tug-transcript-entry__sequence {
-  font-size: 0.85em;
-  font-variant-numeric: tabular-nums;
-  margin-left: auto;
-}
-
-/* Gutter icons (User / Bot / Shell / Command). Lucide renders SVGs
-   with width / height pixel attributes — override via CSS so the
-   icon sits at an em-relative size against the transcript root
-   (1.2em ≈ 16.8px at the 14px root) AND slightly above the
-   identifier. `margin-block-start: 0` overrides the primitive's
-   0.125em baseline-correction nudge — that nudge was sized for the
-   original 1em icon paired with smaller body text. With the icon
-   now bigger and the identifier slightly smaller, the nudge
-   pushes the glyph visibly below the text baseline; setting it to
-   0 puts the icon and text top edges back into alignment. */
-/* Declared on the transcript root rather than on the entry, and this is
-   load-bearing. `--tugx-transcript-body-inset` is the primitive's arithmetic
-   for where the body column begins, and it is the value a surface sitting at
-   the transcript's live edge — an arc-note quiet line, the landing progress
-   row — reads to line up with that column without an entry's grid to inherit.
-   A custom property's `var()`s resolve where the property is DECLARED, so
-   with the override scoped to the entry, the inset went on computing from the
-   primitive's own 36px and every edge surface landed a pixel to the right of
-   the column it was aligning to. Re-deriving it here, beside the override,
-   keeps the two in step for every reader; the entries inherit both. `em`
-   resolves identically either way — neither this root nor the entry sets a
-   font-size, so both sit on the same inherited value. */
-.session-card-transcript {
-  --tugx-transcript-icon-column-width: 2.5em;
-  --tugx-transcript-body-inset:
-    calc(var(--tugx-transcript-icon-column-width) + var(--tugx-transcript-icon-column-gap));
-}
-
-.session-card-transcript .tug-transcript-entry__icon svg {
-  width: 1.2em;
-  height: 1.2em;
-  /* 1px nudge down — visually aligns the icon's optical center
-   * with the identifier text after the 0.95em / 1.2em proportion
-   * shift. Was 0 (which left the icon a hair too high), originally
-   * 0.125em (left it a hair too low). 1px is a fixed pixel rather
-   * than em because the nudge is a baseline-correction artifact of
-   * the font/icon rendering, not a content-scaled offset. */
-  margin-block-start: 1px;
-}
-
-/* Per-entry control row icons (the trailing copy button). The
-   TugPushButton's `icon` SVG is sized in pixels via the lucide
-   `size` prop; override here so the button glyph scales too. */
-.session-card-transcript .tug-transcript-entry__controls .lucide {
-  width: 1em;
-  height: 1em;
 }
 
 /* Ghost-row body — the plain-text preview of a queued send awaiting
@@ -831,27 +719,6 @@
    pre-wrap body where a blank source line cost a full line-height. */
 .session-card-transcript-user-markdown {
   width: 100%;
-}
-
-/* Ghost row — a queued send awaiting dispatch. Painted as an ordinary
-   user row, then de-emphasized so it reads as "not yet sent." Opacity
-   alone — no token-governed color property — carries the ghosting; the
-   row carries a per-row ✕ that un-sends that one queued message. The
-   dimming lands on the icon/header/body, NOT the controls — opacity on
-   the whole row would scrim the ✕ too (a child can't exceed its parent's
-   opacity), and the un-send button stays full-strength and live.
-
-   The held row — the `/compact-then` prompt tugcast sends after its
-   compaction — is the same "not yet sent" prompt, so it shares these rules
-   by selector. It has no controls: the compaction cover's Cancel is its
-   one way out. */
-.session-card-transcript-ghost-row .tug-transcript-entry__icon,
-.session-card-transcript-ghost-row .tug-transcript-entry__header,
-.session-card-transcript-ghost-row .tug-transcript-entry__body,
-.session-card-transcript-held-row .tug-transcript-entry__icon,
-.session-card-transcript-held-row .tug-transcript-entry__header,
-.session-card-transcript-held-row .tug-transcript-entry__body {
-  opacity: 0.5;
 }
 
 /* The compaction point is a [SessionBoundary] and carries its own seat, rule
@@ -1415,8 +1282,10 @@
  * The dialog restates its own subject (the description names the command /
  * file; an Edit shows its diff in the body), so the single bright island is the
  * transcript row holding the dialog; everything else dims — the other
- * transcript rows, the Z2 status bar, and the prompt-entry pane. The dialog row
- * is excepted via `:has()` ([Q09] option (a)).
+ * transcript rows, the Z2 status bar, and the prompt-entry pane. The rows are
+ * the transcript's list's to dim: the transcript names the dialog's row as the
+ * list's `modalCell`, and the list dims and inerts every other row of its own
+ * and hides the jump-to-bottom button. The rules here are the card's own parts.
  */
 /* The scrim is also a MODAL BARRIER, not just a dim: each scrimmed region drops
    `pointer-events` so the pending dialog truly owns interaction — no hovering the
@@ -1432,36 +1301,6 @@
   transition: opacity 0.15s ease;
 }
 
-/* Transcript turns dim except the one holding the pending dialog. Transcript
-   rows are TugListView cells (`.tug-list-view-cell`), so the dim is keyed there
-   — the user-message turns and every prior turn fade and go inert. */
-.session-card[data-inline-dialog-pending="true"]
-  .session-card-transcript
-  .tug-list-view-cell:not(:has(.session-permission-dialog)):not(:has(.session-question-dialog)) {
-  opacity: 0.45;
-  pointer-events: none;
-  transition: opacity 0.15s ease;
-}
-
-/* …but the dialog's OWN option rows are a nested `TugListView`, so its cells are
-   also `.tug-list-view-cell` descendants of the transcript that don't *contain* a
-   dialog — the rule above would dim AND inert them too. Re-light + re-enable any
-   list cell that lives INSIDE the bright-island dialog. Compound depth matches
-   the dim rule's specificity and, declared after it, wins on source order. */
-.session-card[data-inline-dialog-pending="true"]
-  .session-card-transcript
-  .session-permission-dialog
-  .tug-list-view
-  .tug-list-view-cell,
-.session-card[data-inline-dialog-pending="true"]
-  .session-card-transcript
-  .session-question-dialog
-  .tug-list-view
-  .tug-list-view-cell {
-  opacity: 1;
-  pointer-events: auto;
-}
-
 /* The dialog lives in the LIVE assistant turn, alongside that turn's prose
    (the `.session-card-transcript-code-body`). Dim + inert that prose so the dialog
    is the single bright, interactive island — the dialog restates its own
@@ -1470,10 +1309,10 @@
    own tool block (`.tool-block-chrome:has(.session-question-dialog)`) and stays
    bright while its sibling tool blocks dim (next rule). */
 .session-card[data-inline-dialog-pending="true"]
-  .tug-list-view-cell:has(.session-permission-dialog)
+  .session-card-transcript-assistant-turn:has(.session-permission-dialog)
   .session-card-transcript-code-body,
 .session-card[data-inline-dialog-pending="true"]
-  .tug-list-view-cell:has(.session-question-dialog)
+  .session-card-transcript-assistant-turn:has(.session-question-dialog)
   .session-card-transcript-code-body {
   opacity: 0.45;
   pointer-events: none;
@@ -1482,27 +1321,17 @@
 
 /* The QUESTION wizard now renders IN PLACE inside its own tool block, mid-turn,
    so the live turn's OTHER tool blocks must dim to leave the question block the
-   single bright island. The live cell is excepted from the whole-cell dim
-   above; here we dim every tool block in that cell EXCEPT the one holding the
+   single bright island. The live cell is the list's modal cell, so it is
+   not dimmed whole; here we dim every tool block in that cell EXCEPT the one holding the
    wizard (`:not(:has(.session-question-dialog))`). No common dimmed ancestor sits
    over the question block (the cell + body wrapper are never opacity-dimmed),
    so the group-opacity rule can't trap it dark. */
 .session-card[data-inline-dialog-pending="true"]
-  .tug-list-view-cell:has(.session-question-dialog)
+  .session-card-transcript-assistant-turn:has(.session-question-dialog)
   .tool-block-chrome:not(:has(.session-question-dialog)) {
   opacity: 0.45;
   pointer-events: none;
   transition: opacity 0.15s ease;
-}
-
-/* The jump-to-bottom affordance is follow-bottom chrome for free reading; while a
-   dialog is pending it's both off-topic and part of the scrimmed surround, and a
-   tall inline dialog spuriously disengages follow-bottom and pops it up. Hide it
-   for the duration (wins over its own `[data-visible="true"]` reveal). */
-.session-card[data-inline-dialog-pending="true"] .tug-jump-to-bottom-button {
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
 }
 
 /* Diagnostic tail in the session-dead detail panel: the crashed

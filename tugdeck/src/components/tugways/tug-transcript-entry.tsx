@@ -216,6 +216,33 @@ export interface TugTranscriptEntryProps
    * @default "regular"
    */
   density?: TugTranscriptEntryDensity;
+  /**
+   * The condition of the prompt the row shows. `"queued"` is a prompt not
+   * yet sent — a send waiting its turn, or one held behind a compaction —
+   * and draws the icon, the attribution and the body at half ink while the
+   * controls stay at full strength, so a row's un-send control stays live.
+   * Omitted, the row draws at full ink.
+   * @selector [data-state="queued"]
+   */
+  state?: TugTranscriptEntryState;
+  /**
+   * Whether the icon and attribution pin to the top of the nearest scroller
+   * while a long body scrolls past. `false` sets the pin in flow, for a host
+   * that draws its own pinned header or has no scroller (a page). The pin
+   * stays registered with the pin-stack controller either way, so a code
+   * block's sticky header still pins under it.
+   * @selector [data-pin-header="false"]
+   * @default true
+   */
+  pinHeader?: boolean;
+  /**
+   * How the controls slot lays out what it holds. `"row"` (default) sets its
+   * items side by side; `"column"` stacks them full width with no gap, for a
+   * host whose controls slot holds rows of its own.
+   * @selector .tug-transcript-entry__controls[data-layout="column"]
+   * @default "row"
+   */
+  controlsLayout?: TugTranscriptEntryControlsLayout;
 }
 
 /**
@@ -720,6 +747,12 @@ export const TugTranscriptEntryPin = React.forwardRef<
 /** The attribution line's scale — see {@link TugTranscriptEntryProps.density}. */
 export type TugTranscriptEntryDensity = TugDensity;
 
+/** The condition of the row's prompt — see {@link TugTranscriptEntryProps.state}. */
+export type TugTranscriptEntryState = "queued";
+
+/** The controls slot's arrangement — see {@link TugTranscriptEntryProps.controlsLayout}. */
+export type TugTranscriptEntryControlsLayout = "row" | "column";
+
 export const TugTranscriptEntry = React.forwardRef<HTMLDivElement, TugTranscriptEntryProps>(function TugTranscriptEntry(
   {
     participant,
@@ -733,6 +766,9 @@ export const TugTranscriptEntry = React.forwardRef<HTMLDivElement, TugTranscript
     trailing,
     className,
     density = "regular",
+    state,
+    pinHeader = true,
+    controlsLayout = "row",
     ...rest
   },
   ref,
@@ -776,6 +812,8 @@ export const TugTranscriptEntry = React.forwardRef<HTMLDivElement, TugTranscript
       {...rest}
       data-participant={participant}
       data-density={density === "compact" ? "compact" : undefined}
+      data-state={state}
+      data-pin-header={pinHeader ? undefined : "false"}
       role="article"
       aria-labelledby={labelledById}
     >
@@ -802,7 +840,12 @@ export const TugTranscriptEntry = React.forwardRef<HTMLDivElement, TugTranscript
             </div>
           )}
           {trailing !== undefined && (
-            <div className="tug-transcript-entry__controls">{trailing}</div>
+            <div
+              className="tug-transcript-entry__controls"
+              data-layout={controlsLayout === "column" ? "column" : undefined}
+            >
+              {trailing}
+            </div>
           )}
         </div>
       </div>

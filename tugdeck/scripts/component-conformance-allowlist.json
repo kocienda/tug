@@ -345,7 +345,7 @@
       "reason": "true reach present when the library-use law was laid in; a starting count, paid down by closing each want in its primitive"
     },
     "tugdeck/src/components/overview/overview-card.css": {
-      "count": 5,
+      "count": 3,
       "reason": "true reach present when the library-use law was laid in; a starting count, paid down by closing each want in its primitive"
     },
     "tugdeck/src/components/tugways/blocks/block-chrome.css": {
@@ -417,7 +417,7 @@
       "reason": "true reach present when the library-use law was laid in; a starting count, paid down by closing each want in its primitive"
     },
     "tugdeck/src/components/tugways/cards/session-card.css": {
-      "count": 31,
+      "count": 9,
       "reason": "true reach present when the library-use law was laid in; a starting count, paid down by closing each want in its primitive"
     },
     "tugdeck/src/components/tugways/cards/session-changes/session-changes-arc-fold.css": {
@@ -484,10 +484,6 @@
       "count": 1,
       "reason": "true reach present when the library-use law was laid in; a starting count, paid down by closing each want in its primitive"
     },
-    "tugdeck/src/share/share-page.css": {
-      "count": 1,
-      "reason": "true reach present when the library-use law was laid in; a starting count, paid down by closing each want in its primitive"
-    },
     "tugdeck/src/spikes/spike-session-emblems.css": {
       "count": 5,
       "reason": "true reach present when the library-use law was laid in; a starting count, paid down by closing each want in its primitive"
@@ -523,7 +519,7 @@
       "reason": "library tokens overridden when the library-use law was laid in; a starting count, paid down by a prop or a ruled knob on the owner"
     },
     "tugdeck/src/components/tugways/cards/session-card.css": {
-      "count": 4,
+      "count": 1,
       "reason": "library tokens overridden when the library-use law was laid in; a starting count, paid down by a prop or a ruled knob on the owner"
     },
     "tugdeck/src/components/tugways/cards/text-card.css": {

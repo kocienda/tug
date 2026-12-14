@@ -51,18 +51,19 @@
  * `"session-card-transcript-heights"` in `bag.components`, so a reopened
  * or relaunched transcript windows against real heights.
  *
- * Token sovereignty: `.session-card-transcript .tug-list-view { ... }`
- * cascade-scoped overrides live in `session-card.css` per [D12]. The
- * primitive's token surface stays untouched.
+ * Token sovereignty: the list's knobs are set on the class the transcript
+ * passes it, `.session-card-transcript-list`, in `session-card.css` per
+ * [D12]; never on an ancestor, where every nested list would inherit them.
+ * The primitive's token surface stays untouched.
  *
  * Tuglaws:
  *  - [L02] `AssistantTurnCell` reads `pendingApproval` / `pendingQuestion`
  *    via `useSyncExternalStore`; the host reads its lifecycle `state`
  *    via `useLifecycleState`.
  *  - [L06] the [DT10] transcript-replay paint gate suppresses the
- *    host's visible render across the JSONL replay window via a
- *    `data-replaying` attribute + a `visibility: hidden` CSS rule —
- *    the subtree is never unmounted, only painted dark.
+ *    host's visible render across the JSONL replay window via the
+ *    list's `concealed` prop (mirrored as `data-replaying` on the host
+ *    root) — the subtree is never unmounted, only painted dark.
  *  - [L22] `TugMarkdownBlock` observes the `PropertyStore` directly
  *    and writes the DOM imperatively per delta.
  *  - [L23] preserves scroll position across what was previously a
@@ -86,6 +87,7 @@ import React, {
   useState,
 } from "react";
 import { useSyncExternalStore } from "@/lib/gesture-scope";
+import { PendingArcQuestionContext } from "@/lib/arc-pending-question";
 import {
   AlarmClock,
   Milestone,
@@ -219,6 +221,7 @@ import {
 } from "@/lib/code-session-store/stages";
 import { TugTranscriptEntry } from "@/components/tugways/tug-transcript-entry";
 import {
+  SharePictureContext,
   ShareTurnsContext,
   shareEntryKeyForRow,
   useShareFromHereEntries,
@@ -601,6 +604,8 @@ const UserMessageCell = React.memo(function UserMessageCell({
   // In share mode every entry row carries its turn's share mark ([L02]).
   const shareMark = useShareTurnMark(row);
   const shareFromHere = useShareFromHereEntries(row);
+  // A shared page has no scroller, so its entries set the attribution in flow.
+  const inSharePicture = React.useContext(SharePictureContext);
   // The data source resolves the specific `user_message` this row
   // renders (the turn opener, or a merged/steered mid-turn message —
   // never re-derived from `messages[0]`, Spec S01/[P04]). It is set on
@@ -735,6 +740,7 @@ const UserMessageCell = React.memo(function UserMessageCell({
       <div {...cellProps}>
         <TugTranscriptEntry
           participant={wheel ? "wheel" : "user"}
+          pinHeader={!inSharePicture}
           identifier={wheel ? WHEEL_IDENTIFIER : USER_IDENTIFIER}
           timestamp={timestamp === "" ? undefined : timestamp}
           address={address}
@@ -878,6 +884,7 @@ const GhostRowCell = React.memo(function GhostRowCell({
       data-withdrawing={withdrawing ? "true" : undefined}
     >
       <TugTranscriptEntry
+        state="queued"
         participant="user"
         identifier={USER_IDENTIFIER}
         timestamp={waiting ? "Waiting" : undefined}
@@ -958,6 +965,7 @@ const HeldPromptCell = React.memo(function HeldPromptCell({
       data-slot="session-transcript-held-row"
     >
       <TugTranscriptEntry
+        state="queued"
         participant="user"
         identifier={USER_IDENTIFIER}
         timestamp="After compaction"
@@ -1053,6 +1061,8 @@ const ShellTurnCell = React.memo(function ShellTurnCell({
   // In share mode the row carries its turn's share mark ([L02]).
   const shareMark = useShareTurnMark(row);
   const shareFromHere = useShareFromHereEntries(row);
+  // A shared page has no scroller, so its entries set the attribution in flow.
+  const inSharePicture = React.useContext(SharePictureContext);
   // ⌘C / ⌘A / the right-click text menu for this row — the same cell menu the
   // user and assistant cells mount. Without a COPY handler on the chain, Edit ▸
   // Copy validates dark (its enablement IS `validateAction(COPY)`) and ⌘C, its
@@ -1146,6 +1156,7 @@ const ShellTurnCell = React.memo(function ShellTurnCell({
     >
       <TugTranscriptEntry
         participant={isArcRow ? "wheel" : isGitRow ? "git" : "shell"}
+        pinHeader={!inSharePicture}
         identifier={isArcRow ? ARC_IDENTIFIER : isGitRow ? GIT_IDENTIFIER : SHELL_IDENTIFIER}
         // Time • cwd — the exec time paired with the directory the
         // command ran in (`message.cwd`, the per-exchange cwd, not the
@@ -1288,6 +1299,8 @@ const RefsTurnCell = React.memo(function RefsTurnCell({
   // In share mode the row carries its turn's share mark ([L02]).
   const shareMark = useShareTurnMark(row);
   const shareFromHere = useShareFromHereEntries(row);
+  // A shared page has no scroller, so its entries set the attribution in flow.
+  const inSharePicture = React.useContext(SharePictureContext);
   // ⌘C / ⌘A / the right-click text menu for this row — the same cell menu
   // every other transcript cell mounts. Without a COPY handler on the chain,
   // Edit ▸ Copy validates dark and ⌘C dies in the menu bar before the web
@@ -1331,6 +1344,7 @@ const RefsTurnCell = React.memo(function RefsTurnCell({
     >
       <TugTranscriptEntry
         participant="refs"
+        pinHeader={!inSharePicture}
         identifier={REFS_IDENTIFIER}
         timestamp={timestamp}
         address={address}
@@ -2022,6 +2036,8 @@ const AssistantTurnCell = React.memo(function AssistantTurnCell({
   };
   const shareMark = useShareTurnMark(row);
   const shareFromHere = useShareFromHereEntries(row);
+  // A shared page has no scroller, so its entries set the attribution in flow.
+  const inSharePicture = React.useContext(SharePictureContext);
   // On a share page the card's own figures win, as the turn number does.
   const sharedTokens = useContext(ShareTurnTokensContext)?.get(row.turnKey ?? "");
   // `turnKey` is set for every assistant row by `rowAt`. The fallback
@@ -2258,13 +2274,14 @@ const AssistantTurnCell = React.memo(function AssistantTurnCell({
   return (
     <ResponderScope>
       <AnnotationScope value={annotation}>
-      <div {...cellProps}>
+      <div {...cellProps} className="session-card-transcript-assistant-turn">
         {/* Foot height-reservation floor [L22/L06/L23] — wraps the whole
             entry so the inflight footer (thinking indicator) is held
             inside the floor, not below the reserved gap. */}
         <div ref={footFloorRef}>
           <TugTranscriptEntry
             participant="assistant"
+            pinHeader={!inSharePicture}
             identifier={
               modelName ? formatModelLabel(modelName) : ASSISTANT_DEFAULT_IDENTIFIER
             }
@@ -2605,9 +2622,9 @@ export const SessionTranscriptHost = forwardRef<
   // `replay_started` / `replay_complete` — the reducer keeps
   // committing replayed turns to the data source one `turn_complete`
   // at a time, and the inner `TugListView` re-renders as usual. What
-  // changes is purely visual: a `data-replaying` attribute on the
-  // host root drives a `visibility: hidden` CSS rule that holds the
-  // pane's paint dark across the whole window, so the user never
+  // changes is purely visual: the list's `concealed` prop (and a
+  // `data-replaying` attribute on the host root) holds the list's
+  // paint dark across the whole window, so the user never
   // watches the transcript accumulate turn-by-turn while the viewport
   // chases the live edge (the restore FOUC). At `replay_complete` the
   // state leaves `replaying`, the attribute drops, and the
@@ -2620,6 +2637,22 @@ export const SessionTranscriptHost = forwardRef<
   // lifecycle hook, never `phase` directly ([L02]).
   const lifecycle = useLifecycleState(codeSessionStore);
   const isReplaying = lifecycle.state === "replaying";
+
+  // The row holding the dialog the session waits on — a permission or
+  // question in the live turn, or an arc's question on its stop receipt —
+  // is the list's modal cell: every other row dims and goes inert, and the
+  // jump-to-bottom affordance stands down. The arc's question is the card's
+  // reading (`PendingArcQuestionContext`), the same one its composer stands
+  // down on, so the two cannot disagree.
+  const heldArcQuestion = useContext(PendingArcQuestionContext);
+  const heldArcExchangeId = heldArcQuestion?.exchangeId ?? null;
+  const modalCell = useSyncExternalStore(
+    codeSessionStore.subscribe,
+    useCallback(
+      () => dataSource.modalRowId(heldArcExchangeId),
+      [dataSource, heldArcExchangeId],
+    ),
+  );
 
   // A load-previous bracket is also `replaying`, but the existing
   // content must stay visible (older turns prepend above it) — so the
@@ -3683,10 +3716,17 @@ export const SessionTranscriptHost = forwardRef<
             <TranscriptPreviewsContext.Provider value={transcriptPreviews}>
             <TugListView
               ref={listViewRef}
+              className="session-card-transcript-list"
               dataSource={dataSource}
               cellRenderers={cellRenderers}
               componentStatePreservationKey="session-card-transcript"
               followBottom
+              // The column never reflows when the scrollbar arrives.
+              reserveScrollbar
+              // [DT10] paint gate: the list keeps its layout and measures its
+              // cells while a replay window is open, then reveals settled.
+              concealed={isReplaying && !loadingPrevious}
+              modalCell={modalCell}
               onRenderedRangeChange={handleFindRenderedRangeChange}
               // Z0 ([D97]) is the list's permanent leading row — it scrolls
               // with the content (off-screen when scrolled down, first at the
@@ -3753,7 +3793,7 @@ export const SessionTranscriptHost = forwardRef<
           </ToolBlockExpansionContext.Provider>
           {/* Its press dispatches `last-turn`, which the session card answers
               with this transcript's `scrollToBottom` — the same jump End makes. */}
-          <TugJumpToBottomButton ref={jumpButtonRef} />
+          <TugJumpToBottomButton ref={jumpButtonRef} suppressed={modalCell !== null} />
         </div>
       ) : null}
       {/* Z0 load overlay ([D97]/[P09]): the determinate restore /

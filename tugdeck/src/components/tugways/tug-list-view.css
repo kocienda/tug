@@ -16,6 +16,7 @@
  * @knob --tugx-list-view-section-heading-wash — the same for a `section-heading` band, the outer and quieter level
  * @knob --tugx-list-view-heading-rule — the line that rules both edges of a heading band
  * @knob --tugx-list-view-heading-ground — the opaque surface a heading band's wash is mixed against, the host's own surface
+ * @knob --tugx-list-view-modal-dim — the opacity every cell but the modal one falls to while `modalCell` is set
  */
 
 /**
@@ -95,6 +96,7 @@ body {
   --tugx-list-view-padding-inline:     var(--tug-space-md);
   --tugx-list-view-row-gap:            var(--tug-space-sm);
   --tugx-list-view-scroll-padding-end: var(--tug-space-lg);
+  --tugx-list-view-modal-dim:          0.45;
 
   /* Optional self-frame. When a consumer sets these, the list draws its OWN
      border + rounded corners and clips its rows to them — it is the scroll
@@ -221,6 +223,38 @@ body {
      the container's edge (e.g. against an entry pane below). */
   scroll-padding-block-end: var(--tugx-list-view-scroll-padding-end);
 
+}
+
+/* ---- Reserved track (`reserveScrollbar`) ----
+   `overflow-y: scroll` reserves the classic-scrollbar track at all times, so
+   the content width is constant whether or not the bar is showing. On
+   overlay-scrollbar systems the bar overlays and reserves nothing either way.
+
+   Not `scrollbar-gutter: stable`: on overlay-scrollbar Macs it forces a
+   reserved gutter that WebKit re-evaluates during rapid streaming reflow,
+   flickering the column by one scrollbar-width. `overflow-y: scroll` alone is
+   the complete no-reflow guarantee in both scrollbar modes. */
+.tug-list-view[data-reserve-scrollbar] {
+  overflow-y: scroll;
+}
+
+/* ---- Concealed (`concealed`) ----
+   `visibility: hidden`, not `display: none`: the subtree keeps its layout
+   box, so the list's own measurement and scroll restore proceed while its
+   host waits, and the list is revealed settled. */
+.tug-list-view[data-concealed] {
+  visibility: hidden;
+}
+
+/* ---- Modal cell (`modalCell`) ----
+   While one cell holds a pending interaction, every other cell of this list
+   dims and drops the pointer; the scroller is untouched, so the list still
+   scrolls. The child combinators keep the rule to this list's own cells: a
+   nested list inside the modal cell has no `data-modal-cell` of its own. */
+.tug-list-view-window[data-modal-cell] > .tug-list-view-cell:not([data-modal]) {
+  opacity: var(--tugx-list-view-modal-dim);
+  pointer-events: none;
+  transition: opacity 0.15s ease;
 }
 
 /* ---- Sizing (`sizing`) ----

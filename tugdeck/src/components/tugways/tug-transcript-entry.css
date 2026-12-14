@@ -48,18 +48,37 @@
 
 /* ---- Component-tier aliases — resolve to base tier in one hop [L17] ---- */
 
+/* Knobs a host sets on its own class to tune one transcript's scale. Each is
+ * read where it is used, so a host's `em` resolves against the part it sizes.
+ *
+ * @knob --tugx-transcript-identifier-font-size — the identifier's size, for a transcript set in a smaller or larger type
+ * @knob --tugx-transcript-timestamp-font-size — the timestamp's size
+ * @knob --tugx-transcript-sequence-font-size — the turn address's size
+ * @knob --tugx-transcript-icon-size — the gutter glyph's side, for a host whose type is not the primitive's
+ * @knob --tugx-transcript-icon-nudge — how far the gutter glyph sits below the header's top, to meet a host's type
+ * @knob --tugx-transcript-controls-icon-size — the glyph size of an icon in the controls row
+ * @knob --tugx-transcript-icon-column-width — the gutter's width, which also moves where the body column begins
+ * @knob --tugx-transcript-controls-margin-top — the gap between the body and the controls row
+ */
+
 body {
   --tugx-transcript-row-gap:            var(--tug-space-xl);
   --tugx-transcript-icon-column-width:  36px;
   --tugx-transcript-icon-column-gap:    var(--tug-space-xs);
-  /* Where the body column begins, measured from the entry's own left edge —
-   * the gutter plus the gap that follows it. Declared here, beside the two
-   * values it composes, because a surface that sits at the transcript's live
-   * edge rather than inside an entry has no grid to inherit and must line up
-   * with the body column by arithmetic. Reading this token is how it does that
-   * without hardcoding a number that stops tracking the gutter. */
-  --tugx-transcript-body-inset:
-    calc(var(--tugx-transcript-icon-column-width) + var(--tugx-transcript-icon-column-gap));
+  /* Where the body column begins is the gutter plus the gap after it, and it
+   * is never declared as a token of its own. A surface at the transcript's
+   * live edge, with no entry grid to inherit, lines up with the body column by
+   * writing `calc(var(--tugx-transcript-icon-column-width) +
+   * var(--tugx-transcript-icon-column-gap))` where it reads it: a `var()`
+   * resolves where the property holding it is declared, so a sum declared
+   * here would keep this rule's 36px after a host set the gutter knob. */
+  /* The gutter glyph's side. Matches `ICON_PIXEL_SIZE` in the .tsx pair,
+   * which sizes the SVG's own attributes; this rule is what a host's knob
+   * overrides. */
+  --tugx-transcript-icon-size:          20px;
+  --tugx-transcript-icon-nudge:         0.125em;
+  /* Icons in the controls row scale with the row's type. */
+  --tugx-transcript-controls-icon-size: 1em;
   --tugx-transcript-header-gap:         var(--tug-space-sm);
   /* Gap between the attribution header and the body. Tight by default —
    * a user prompt, a paragraph, a tool block, or thinking sits close
@@ -189,6 +208,15 @@ body {
   background: var(--tugx-transcript-header-bg);
 }
 
+/* `pinHeader={false}`: the pin sits in flow, for a host that draws its own
+ * pinned header or has no scroller. It stays registered with the pin-stack
+ * controller, whose `--tugx-pin-stack-top` a code block's sticky header pins
+ * against; a static pin never reads as displaced, so `data-stuck` never lands
+ * on one in flow. The child combinator keeps a nested entry's pin its own. */
+.tug-transcript-entry[data-pin-header="false"] > .tug-transcript-entry__pin {
+  position: static;
+}
+
 /* Body row — mirrors the pin wrapper's column geometry (empty gutter
  * cell under the icon, body column under the header) so the two rows
  * read as one two-column grid. */
@@ -228,7 +256,9 @@ body {
  * per-participant knob below overrides it; larger pushes the glyph
  * down. */
 .tug-transcript-entry__icon > svg {
-  margin-block-start: var(--tugx-transcript-icon-nudge, 0.125em);
+  width: var(--tugx-transcript-icon-size);
+  height: var(--tugx-transcript-icon-size);
+  margin-block-start: var(--tugx-transcript-icon-nudge);
   filter: var(--tugx-transcript-icon-shadow);
 }
 
@@ -344,21 +374,27 @@ body {
 .tug-transcript-entry__timestamp {
   font-size: var(--tugx-transcript-timestamp-font-size);
   color: var(--tugx-transcript-timestamp-color);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
-/* Sequence-number badge (e.g. `#042`) — same muted color AND same
- * proportional digit rendering as the timestamp so the two read as
- * paired metadata of matched visual weight. An earlier draft used
- * `font-variant-numeric: tabular-nums` for jitter-stable digit
- * widths as the count grows; that produced a heavier-looking badge
- * than the adjacent proportional-digit timestamp ("1:21 PM"). The
- * width-jitter cost is minor (the badge sits at the end of the
- * header row, no siblings depend on its width), so the visual
- * parity with the timestamp wins. */
+/* Turn address (e.g. `#a42`) — the same muted color and the same tabular
+ * figures as the timestamp, so the two read as paired metadata. Every
+ * transcript counts upward, so the address sits at the header's trailing
+ * edge, where `margin-inline-start: auto` holds it as a fixed marker however
+ * long the identifier or timestamp runs, and tabular figures keep its digits
+ * in the same cells as the count grows. */
 .tug-transcript-entry__sequence {
   font-size: var(--tugx-transcript-sequence-font-size);
   color: var(--tugx-transcript-sequence-color);
+  font-variant-numeric: tabular-nums;
+  margin-inline-start: auto;
+}
+
+/* With a turn address present the address takes the free space, and the
+ * trailing slot follows it at the gap rather than splitting the space. */
+.tug-transcript-entry__sequence ~ .tug-transcript-entry__header-trailing {
+  margin-inline-start: 0;
 }
 
 /* A control at the header's trailing edge, just after the turn address — the
@@ -462,6 +498,32 @@ body {
   gap: var(--tugx-transcript-controls-gap);
 }
 
+/* `controlsLayout="column"`: the slot holds rows of its own (a provenance
+   strip above a footer), stacked full width with no gap between them. */
+.tug-transcript-entry__controls[data-layout="column"] {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+}
+
+/* A control's glyph is sized in pixels by the `size` its button passes; the
+ * row scales it with its own type instead. */
+.tug-transcript-entry__controls .lucide {
+  width: var(--tugx-transcript-controls-icon-size);
+  height: var(--tugx-transcript-controls-icon-size);
+}
+
+/* ---- State: queued (`state="queued"`) ----
+   A prompt not yet sent — a send waiting its turn, or one held behind a
+   compaction. The icon, the attribution and the body draw at half ink; the
+   controls stay at full strength, because opacity on the whole row would
+   scrim a live control too (a child cannot exceed its parent's opacity). */
+.tug-transcript-entry[data-state="queued"] .tug-transcript-entry__icon,
+.tug-transcript-entry[data-state="queued"] .tug-transcript-entry__header,
+.tug-transcript-entry[data-state="queued"] .tug-transcript-entry__body {
+  opacity: 0.5;
+}
+
 /* ---- Density: compact (`density="compact"`) ----
    The transcript type a narrow rail reads (the Overview), sized in `em`
    against the host's 14px root: identifier 0.95em (≈13.3px — a hair under
@@ -479,21 +541,10 @@ body {
   --tugx-transcript-controls-margin-top: var(--tug-space-2xs);
   --tugx-transcript-icon-column-width: 2.2em;
   --tugx-transcript-icon-column-gap: 2px;
-}
-
-.tug-transcript-entry[data-density="compact"] .tug-transcript-entry__identifier {
-  font-size: 0.95em;
-}
-
-.tug-transcript-entry[data-density="compact"] .tug-transcript-entry__timestamp {
-  font-size: 0.85em;
-  font-variant-numeric: tabular-nums;
-}
-
-.tug-transcript-entry[data-density="compact"] .tug-transcript-entry__icon svg {
-  width: 1.2em;
-  height: 1.2em;
-  margin-block-start: var(--tugx-transcript-icon-nudge, 1px);
+  --tugx-transcript-identifier-font-size: 0.95em;
+  --tugx-transcript-timestamp-font-size: 0.85em;
+  --tugx-transcript-icon-size: 1.2em;
+  --tugx-transcript-icon-nudge: 1px;
 }
 
 /* Optical corrections to that one box, per voice. The size above is the side
@@ -502,30 +553,19 @@ body {
    above it; the `operator` sprite carries margin inside its own viewBox, so
    at the same number it read a size below everything else. Nudged until the
    three sit at one weight down a column of posts. Here rather than on the
-   icon registry: the `size` that registry sets is overridden by the `em`
-   rule above, so a number written there governs nothing. Judged by eye,
+   icon registry: the `size` that registry sets is overridden by
+   `--tugx-transcript-icon-size`, so a number written there governs nothing.
+   Judged by eye,
    because "reads the same size" is a perceptual claim and nothing computes
    it; `at0365` measures that the pair is applied at all. */
-.tug-transcript-entry[data-density="compact"][data-participant="observer"]
-  .tug-transcript-entry__icon
-  svg {
-  width: 1.08em;
-  height: 1.08em;
+.tug-transcript-entry[data-density="compact"][data-participant="observer"] {
+  --tugx-transcript-icon-size: 1.08em;
   /* Vertical offset from the header's text top; larger reads lower. */
   --tugx-transcript-icon-nudge: 2px;
 }
 
-.tug-transcript-entry[data-density="compact"][data-participant="operator"]
-  .tug-transcript-entry__icon
-  svg {
-  width: 1.34em;
-  height: 1.34em;
+.tug-transcript-entry[data-density="compact"][data-participant="operator"] {
+  --tugx-transcript-icon-size: 1.34em;
   /* Vertical offset from the header's text top; smaller reads higher. */
   --tugx-transcript-icon-nudge: 0.25px;
-}
-
-/* Per-entry control-row icons (the copy button's glyph) scale with the row. */
-.tug-transcript-entry[data-density="compact"] .tug-transcript-entry__controls .lucide {
-  width: 1em;
-  height: 1em;
 }

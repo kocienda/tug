@@ -50,7 +50,7 @@
    column's width short at the right. `auto` resolves the width from the
    margins instead, which is how the row reaches both edges. */
 .session-boundary[data-in-turn] {
-  margin-inline-start: calc(-1 * var(--tugx-transcript-body-inset));
+  margin-inline-start: calc(-1 * (var(--tugx-transcript-icon-column-width) + var(--tugx-transcript-icon-column-gap)));
   width: auto;
 }
 

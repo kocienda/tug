@@ -34,12 +34,12 @@
  *     as discrete events rather than one welded block.
  *
  * (3) is the assertion that earned its keep. The two seats came out a pixel
- * apart, because the session card narrows the transcript's gutter on the
- * ENTRY while `--tugx-transcript-body-inset` — the arithmetic an edge surface
- * reads to reach the body column — was declared on `body`, where a custom
- * property's `var()`s resolve and the narrowing is not in scope. The override
- * now sits on the transcript root with the inset re-derived beside it
- * (`session-card.css`), so every edge surface tracks the real column.
+ * apart, because the session card narrowed the transcript's gutter on the
+ * ENTRY while the body-column inset an edge surface reads was a sum declared
+ * on `body`, where a custom property's `var()`s resolve and the narrowing is
+ * not in scope. The gutter knob now sits on the transcript root and each edge
+ * surface sums the gutter and its gap where it reads them, so every edge
+ * surface tracks the real column.
  *
  * `session-card-transcript.tsx` is deliberately not among the `@covers`
  * lines below. This file's subject is the row itself, which lives entirely in

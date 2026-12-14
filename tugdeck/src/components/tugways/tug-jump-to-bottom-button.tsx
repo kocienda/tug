@@ -44,7 +44,16 @@ import { TUG_ACTIONS } from "./action-vocabulary";
  * latest content and re-engages follow-bottom.
  */
 export interface TugJumpToBottomButtonProps
-  extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "onClick" | "children" | "role"> {}
+  extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "onClick" | "children" | "role"> {
+  /**
+   * Keep the button hidden whatever the host's `data-visible` says, for as
+   * long as the surface it serves is held by something the user must answer
+   * first (a pending dialog). Appearance only ([L06]).
+   * @selector .tug-jump-to-bottom-button[data-suppressed]
+   * @default false
+   */
+  suppressed?: boolean;
+}
 
 /**
  * Round jump-to-latest button. The host owns visibility via the
@@ -55,13 +64,17 @@ export interface TugJumpToBottomButtonProps
 export const TugJumpToBottomButton = React.forwardRef<
   HTMLButtonElement,
   TugJumpToBottomButtonProps
->(function TugJumpToBottomButton({ className, "aria-label": ariaLabel = "Scroll to latest", ...rest }, ref) {
+>(function TugJumpToBottomButton(
+  { className, "aria-label": ariaLabel = "Scroll to latest", suppressed = false, ...rest },
+  ref,
+) {
   return (
     <TugPushButton
       ref={ref}
       data-slot="tug-jump-to-bottom-button"
       className={cn("tug-jump-to-bottom-button", className)}
       {...rest}
+      data-suppressed={suppressed ? "" : undefined}
       subtype="icon"
       emphasis="filled"
       role="action"

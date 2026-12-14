@@ -71,12 +71,6 @@ html[data-share-page] .session-share-transcript {
   flex: none;
 }
 
-/* An entry's header pins to its scroller's top in a live card; a page has no
-   scroller, so it sits in flow, heading what it heads. */
-html[data-share-page] .tug-transcript-entry__pin {
-  position: static;
-}
-
 /* A diagram wider than the column scrolls sideways in a live card once it
    has scaled to its floor. A page that is photographed has no scrolling, so
    here the figure scales as far as the column needs and is drawn whole. */

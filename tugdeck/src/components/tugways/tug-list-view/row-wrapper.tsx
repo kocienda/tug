@@ -23,6 +23,8 @@ interface TugListRowWrapperProps {
   parity: TugListViewStripeParity;
   cellRole: string | undefined;
   selected: boolean;
+  /** True on the list's modal cell ({@link TugListViewProps.modalCell}). */
+  modal: boolean;
   enabled: boolean;
   live: boolean;
   itemRole: string;
@@ -54,6 +56,7 @@ export const TugListRowWrapper = React.memo(function TugListRowWrapper({
   parity,
   cellRole,
   selected,
+  modal,
   enabled,
   live,
   itemRole,
@@ -81,6 +84,7 @@ export const TugListRowWrapper = React.memo(function TugListRowWrapper({
         data-row-parity={parity}
         data-list-cell-role={cellRole}
         data-selected={selectedAttr}
+        data-modal={modal ? "" : undefined}
         data-disabled={disabledAttr}
         aria-disabled={enabled ? undefined : true}
         role="listitem"
@@ -110,6 +114,7 @@ export const TugListRowWrapper = React.memo(function TugListRowWrapper({
       data-row-parity={parity}
       data-list-cell-role={cellRole}
       data-selected={selectedAttr}
+      data-modal={modal ? "" : undefined}
       data-disabled={disabledAttr}
       data-cv-live={live ? "" : undefined}
       aria-disabled={enabled ? undefined : true}

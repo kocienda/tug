@@ -700,6 +700,12 @@ function withdrawAnsweredOffers(
 const HELD_ROW_ID = "compact-then-held";
 
 /**
+ * The modal row id of a dialog held outside the transcript (a pending
+ * `/api/ask`): no row carries it, so the list dims every row.
+ */
+export const MODAL_OUTSIDE_ROW_ID = "modal-outside-transcript";
+
+/**
  * The pending (not-yet-committed) submissions, in submission order: the
  * in-flight turn first, then one entry per queued send. Each carries the
  * wall-clock the user posted it, which is what a trailing committed shell
@@ -1377,6 +1383,43 @@ export class SessionTranscriptDataSource implements TugListViewDataSource {
   liveForIndex(index: number): boolean {
     const slot = this.layout(this._codeSessionStore.getSnapshot()).slots[index];
     return slot.active && slot.cellKind === "assistant" && slot.isLastAssistantOfTurn;
+  }
+
+  /**
+   * The id of the row holding the dialog the session waits on, for the
+   * list's `modalCell`; `null` when nothing waits.
+   *
+   * A permission or question dialog is mounted by the in-flight turn's last
+   * assistant row, and an arc's question by the stop receipt whose exchange
+   * `arcExchangeId` names. A pending `/api/ask` belongs to no row, so it
+   * answers {@link MODAL_OUTSIDE_ROW_ID}, an id no row carries, and every row
+   * dims. Read through `useSyncExternalStore`: the answer is a string, so an
+   * unchanged reading is no change.
+   */
+  modalRowId(arcExchangeId: string | null): string | null {
+    const snap = this._codeSessionStore.getSnapshot();
+    const turnDialog = snap.pendingApproval !== null || snap.pendingQuestion !== null;
+    if (!turnDialog && arcExchangeId === null && snap.pendingAsk === null) return null;
+    const slots = this.layout(snap).slots;
+    if (turnDialog) {
+      for (let i = slots.length - 1; i >= 0; i--) {
+        if (this.liveForIndex(i)) return this.idForIndex(i);
+      }
+    }
+    if (arcExchangeId !== null) {
+      for (let i = slots.length - 1; i >= 0; i--) {
+        const slot = slots[i];
+        if (slot.cellKind !== "shell" || slot.group === undefined) continue;
+        const messages = slot.active
+          ? snap.activeTurn!.messages
+          : snap.transcript[slot.turnIndex].messages;
+        const message = messages[slot.group.start];
+        if (message?.kind === "shell_exchange" && message.exchangeId === arcExchangeId) {
+          return this.idForIndex(i);
+        }
+      }
+    }
+    return MODAL_OUTSIDE_ROW_ID;
   }
 
   /**

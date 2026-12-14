@@ -68,6 +68,8 @@ A library token a feature stylesheet assigns is one of two things.
 
 `bun run census:tokens` lists both. `audit:components` refuses a stale knob, one whose stylesheet neither assigns nor reads the token it tags, so a knob cannot outlive the token it offers. Offering a new knob is a change to the primitive, under clause 2: the tag goes in the owner's stylesheet, beside the rule that reads it.
 
+**A host sets a knob on its own class.** A host that tunes one instance passes its own class through the primitive's `className` and sets the knob there, so the selector names no library class and is not reach. Setting the knob by naming the library root (`.tug-list-view[data-tug-scroll-key=…]`) is counted as reach by U02 even when the rule holds only custom properties, and setting it on an ancestor is wrong wherever a nested instance would inherit it.
+
 ---
 
 ## What each check proves

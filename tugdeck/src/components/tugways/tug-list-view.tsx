@@ -626,6 +626,39 @@ export interface TugListViewProps<
   sizing?: TugListViewSizing;
 
   /**
+   * Keep the scrollbar's track reserved at all times, so the content width
+   * never changes when the bar arrives. With classic scrollbars the track is
+   * always laid out; with overlay scrollbars nothing is reserved either way,
+   * so the column is still for both.
+   * @selector [data-reserve-scrollbar]
+   * @default false
+   */
+  reserveScrollbar?: boolean;
+
+  /**
+   * Hide the list's paint while keeping its layout. Cells still mount and are
+   * measured and the scroll restore still resolves, so a host waiting on a
+   * replay can reveal a settled list in one frame. The subtree is never
+   * unmounted ([L06], [L26]).
+   * @selector [data-concealed]
+   * @default false
+   */
+  concealed?: boolean;
+
+  /**
+   * The id of the one cell holding a pending interaction, such as a dialog
+   * the user must answer. While set, every other cell of this list (never a
+   * nested list's) dims and stops taking the pointer, so the modal cell is
+   * the one live island; the scroller still scrolls. An id that names no
+   * row of the list dims every row, for an interaction held outside it.
+   * `null` or absent, no cell is modal ([L06]: the wash is CSS over
+   * attributes, and only the modal row's wrapper re-renders).
+   * @selector .tug-list-view-window[data-modal-cell] > .tug-list-view-cell:not([data-modal])
+   * @default null
+   */
+  modalCell?: string | null;
+
+  /**
    * How the list presents itself. `"rail"` is a sidebar card's list: it
    * stands at its rows' height and hands its overflow to the card root (no
    * scroller of its own, on either axis), and under `rowVariant="flush"` its
@@ -1182,6 +1215,9 @@ const TugListViewInner = React.forwardRef<TugListViewHandle, TugListViewProps>(
       interactive = true,
       rowVariant,
       sizing,
+      reserveScrollbar = false,
+      concealed = false,
+      modalCell = null,
       presentation,
       frame,
       inset,
@@ -2495,6 +2531,8 @@ const TugListViewInner = React.forwardRef<TugListViewHandle, TugListViewProps>(
         data-tug-scroll-key={componentStatePreservationKey ?? "tug-list-view"}
         data-row-variant={rowVariant}
         data-sizing={sizing === "content" ? "content" : undefined}
+        data-reserve-scrollbar={reserveScrollbar ? "" : undefined}
+        data-concealed={concealed ? "" : undefined}
         data-presentation={presentation === "rail" ? "rail" : undefined}
         data-frame={frame === undefined || frame === "none" ? undefined : frame}
         data-inset={inset === "none" ? "none" : undefined}
@@ -2589,7 +2627,11 @@ const TugListViewInner = React.forwardRef<TugListViewHandle, TugListViewProps>(
         <OuterScrollportProvider scrollport={scrollportEl}>
         <ScrollerProvider scroller={scrollerFacadeRef.current}>
         <TugListRowLayoutProvider value={rowLayoutValue}>
-        <div className="tug-list-view-window" ref={listWindowElRef}>
+        <div
+          className="tug-list-view-window"
+          ref={listWindowElRef}
+          data-modal-cell={modalCell !== null ? "" : undefined}
+        >
           {withMiddleSpacer(renderedRange.map(({ index, id, kind, role, enabled, live }) => {
             // Role-aware wrapper attributes:
             //  - `tabIndex` is `0` for cells (focusable, in tab order)
@@ -2660,6 +2702,7 @@ const TugListViewInner = React.forwardRef<TugListViewHandle, TugListViewProps>(
                 parity={parityForIndex(index)}
                 cellRole={wrapperRoleAttr}
                 selected={cellSelected}
+                modal={modalCell !== null && modalCell === id}
                 enabled={enabled}
                 live={live}
                 itemRole={itemRole}

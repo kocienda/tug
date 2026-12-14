@@ -12,18 +12,19 @@
  * begin one gutter in. This row renders into `TugListView`'s `trailingContent`
  * slot, which is a bare div outside that grid, and so began at zero: a register
  * sitting a gutter's width to the left of every tool block it appears beneath.
- * `--tugx-transcript-body-inset` is the entry's own arithmetic for where its
- * body column starts; consuming it here is what keeps the two aligned when the
- * gutter is retuned.
+ * The entry's body column starts at its gutter plus the gap after it
+ * (`--tugx-transcript-icon-column-width` and `-gap`); summing the two here,
+ * where they are read, is what keeps the two aligned when the gutter is
+ * retuned.
  *
  * [L20] — nothing here reaches into `--tugx-toolheader-*` or the register's
- * own tokens. `--tugx-transcript-body-inset` is read rather than redefined; it
- * belongs to `tug-transcript-entry.css`, which declares it for this purpose.
+ * own tokens. The gutter tokens are read rather than redefined; they belong to
+ * `tug-transcript-entry.css`.
  */
 
 .session-landing-progress-row {
   padding-block: var(--tug-space-sm);
-  padding-inline-start: var(--tugx-transcript-body-inset);
+  padding-inline-start: calc(var(--tugx-transcript-icon-column-width) + var(--tugx-transcript-icon-column-gap));
   display: flex;
   flex-direction: column;
   gap: var(--tug-space-sm);

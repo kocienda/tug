@@ -34,7 +34,8 @@
  * transcript, not to a speaker's column. The hoisted seats are already at the
  * edge; the in-turn seat (a boundary that caught a turn open) renders in
  * document order inside the body column and pulls to the edge with a negative
- * inline-start margin equal to `--tugx-transcript-body-inset`. That pull sets
+ * inline-start margin equal to the entry's gutter plus its gap
+ * (`--tugx-transcript-icon-column-width` and `-gap`). That pull sets
  * no `z-index` and no non-static `position`, so the entry's sticky attribution
  * pin keeps winning the icon column during scroll.
  *

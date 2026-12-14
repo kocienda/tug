@@ -63,3 +63,11 @@
     transform var(--tugx-jump-fade-ms) ease,
     visibility 0s linear 0s;
 }
+
+/* Suppressed (`suppressed`): hidden for as long as the host's surface is held
+   by a pending interaction, winning over the `data-visible` reveal. */
+.tug-jump-to-bottom-button[data-suppressed] {
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+}

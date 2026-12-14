@@ -90,13 +90,10 @@
    post, re-tested by WebKit on every rendering update; this is one for the
    column. `OverviewContent` writes its width, offset and visibility ([L06]).
 
-   The pin stays registered with the entry's pin-stack controller, static: its
-   `--tugx-pin-stack-top` on the scroller is what a code block's sticky header
-   pins against, which now puts that header directly under this one. A static
-   pin never reads as displaced, so `data-stuck` never lands on one in flow. */
-.overview-transcript .tug-transcript-entry__pin {
-  position: static;
-}
+   So every post passes `pinHeader={false}`. The pin stays registered with the
+   entry's pin-stack controller, static: its `--tugx-pin-stack-top` on the
+   scroller is what a code block's sticky header pins against, which now puts
+   that header directly under this one. */
 
 /* Over the scroller, in the region it fills: the region is the positioned
    ancestor. The column's own em anchor, so the copy draws at the post's size.
@@ -238,15 +235,8 @@
 }
 
 /* The controls slot holds TWO stacked rows here, not one: the provenance
-   strip, and under it the Z1B. The primitive lays its controls out in a
-   row (`tug-transcript-entry.css`), which is right for a card whose Z1B is
-   the whole slot; per [D12] a consumer that needs otherwise says so in its
-   own sheet. */
-.overview-transcript .tug-transcript-entry__controls {
-  flex-direction: column;
-  align-items: stretch;
-  gap: 0;
-}
+   strip, and under it the Z1B. So every post passes `controlsLayout="column"`
+   to the entry, which stacks them full width. */
 
 /* The provenance strip — refs the prose never named.
 

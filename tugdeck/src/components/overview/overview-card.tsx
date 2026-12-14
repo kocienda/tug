@@ -953,6 +953,8 @@ function OverviewPostRowBody({
           <TugTranscriptEntry
             className="overview-post"
             density="compact"
+            pinHeader={false}
+            controlsLayout="column"
             {...overviewAttribution(post, formats)}
             body={<OverviewPostBody post={post} bodyRef={bodyRef} />}
             trailing={
@@ -1757,6 +1759,8 @@ export function OverviewContent({
                 <TugTranscriptEntry
                   className="overview-post"
                   density="compact"
+                  pinHeader={false}
+                  controlsLayout="column"
                   participant="operator"
                   identifier={AUTHOR_LABEL.operator}
                   // The transcript's in-flight wave, not a sentence: "working" is

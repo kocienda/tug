@@ -1121,7 +1121,9 @@ focusBehavior?: () => KeyViewBehavior | null
 
 ### TugJumpToBottomButtonProps extends `Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "onClick" | "children" | "role">`
 
-(no members of its own)
+```ts
+suppressed?: boolean
+```
 
 ## tug-key-value-row
 
@@ -1316,6 +1318,9 @@ evictOffscreen?: boolean
 interactive?: boolean
 rowVariant?: TugListRowVariant
 sizing?: TugListViewSizing
+reserveScrollbar?: boolean
+concealed?: boolean
+modalCell?: string | null
 presentation?: TugListViewPresentation
 frame?: TugListViewFrame
 inset?: TugListViewInset
@@ -2703,6 +2708,9 @@ inflightFooter?: React.ReactNode
 trailing?: React.ReactNode
 className?: string
 density?: TugTranscriptEntryDensity
+state?: TugTranscriptEntryState
+pinHeader?: boolean
+controlsLayout?: TugTranscriptEntryControlsLayout
 ```
 
 ## tug-value-input

@@ -18,6 +18,7 @@
 import { describe, expect, test } from "bun:test";
 
 import {
+  MODAL_OUTSIDE_ROW_ID,
   SessionTranscriptDataSource,
   assistantRowIndexForTurn,
   buildRowLayout,
@@ -1535,5 +1536,53 @@ describe("persistentIdForIndex", () => {
       expect(replayDs.persistentIdForIndex(i)).toBe(liveDs.persistentIdForIndex(i));
       expect(replayDs.idForIndex(i)).not.toBe(liveDs.idForIndex(i));
     }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// modalRowId: the row the list holds modal while a dialog waits
+// ---------------------------------------------------------------------------
+
+describe("modalRowId names the row holding the pending dialog", () => {
+  test("nothing pending answers null", () => {
+    const ds = new SessionTranscriptDataSource(
+      storeWith(snapshotWith({ activeTurn: activeTurn({ turnKey: "T", isWake: false, withText: "hi" }) })),
+    );
+    expect(ds.modalRowId(null)).toBeNull();
+  });
+
+  test("a permission waiting in the live turn names its last assistant row", () => {
+    const snap = {
+      ...snapshotWith({
+        transcript: [normalTurn("A", "earlier", "done")],
+        activeTurn: activeTurn({ turnKey: "T", isWake: false, withText: "hi" }),
+      }),
+      pendingApproval: { request_id: "r1" },
+    } as unknown as CodeSessionSnapshot;
+    const ds = new SessionTranscriptDataSource(storeWith(snap));
+    expect(ds.modalRowId(null)).toBe("T-assistant");
+  });
+
+  test("an arc's question names the stop receipt's row", () => {
+    const ds = new SessionTranscriptDataSource(
+      storeWith(
+        snapshotWith({
+          transcript: [normalTurn("A", "earlier", "done"), shellTurn("s1", "/arc-run", 1)],
+        }),
+      ),
+    );
+    const index = ds.numberOfItems() - 1;
+    expect(ds.modalRowId("s1")).toBe(ds.idForIndex(index));
+  });
+
+  test("an ask held outside the transcript names no row, so every row dims", () => {
+    const snap = {
+      ...snapshotWith({ transcript: [normalTurn("A", "earlier", "done")] }),
+      pendingAsk: { requestId: "q1" },
+    } as unknown as CodeSessionSnapshot;
+    const ds = new SessionTranscriptDataSource(storeWith(snap));
+    const ids = Array.from({ length: ds.numberOfItems() }, (_, i) => ds.idForIndex(i));
+    expect(ds.modalRowId(null)).toBe(MODAL_OUTSIDE_ROW_ID);
+    expect(ids).not.toContain(MODAL_OUTSIDE_ROW_ID);
   });
 });
