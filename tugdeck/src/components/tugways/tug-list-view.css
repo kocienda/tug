@@ -514,9 +514,18 @@ body {
    shell row run after submit, lands after the in-flight row and takes
    `:last-child` from it — and the wave judders for as long as the send
    is held. So a row the data source names live (`liveForIndex`) opts
-   out by identity, wherever it sits. */
+   out by identity, wherever it sits.
+
+   The same holds for a loop in ANY row, not only the in-flight one: a session
+   chip's breathing dot in a Wheel turn or a prompt was smooth while its row
+   was the tail and juddered from the moment the next message arrived. So a
+   figure running a loop on screen marks its own row `data-cv-motion` and the
+   row opts out for as long as it does (`lib/motion-guard/cell-hold.ts`). The
+   figure drops the mark when the off-screen gate stills it, so a row scrolled
+   away is skippable again. */
 .tug-list-view[data-offscreen-skip] .tug-list-view-cell[data-cv-ready]:last-child,
-.tug-list-view[data-offscreen-skip] .tug-list-view-cell[data-cv-ready][data-cv-live] {
+.tug-list-view[data-offscreen-skip] .tug-list-view-cell[data-cv-ready][data-cv-live],
+.tug-list-view[data-offscreen-skip] .tug-list-view-cell[data-cv-ready][data-cv-motion] {
   content-visibility: visible;
 }
 

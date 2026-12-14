@@ -171,6 +171,7 @@ import React from "react";
 
 import { cn } from "@/lib/utils";
 import { acquireMotionHold } from "@/lib/motion-guard/registry";
+import { holdCellRendered } from "@/lib/motion-guard/cell-hold";
 import { observeOffscreen } from "@/lib/motion-guard/offscreen";
 import type {
   TugProgressIndicatorShape,
@@ -1123,6 +1124,13 @@ export const TugProgressPulsingDot = React.forwardRef<
   // figure re-welds them itself (`weldLoops`), so the return is the dot's own
   // start-time weld rather than three loops created on three frames.
   const offscreenRef = React.useRef<(() => void) | null>(null);
+  // The list-row hold ([cell-hold]): while the figure is live AND on screen,
+  // its `TugListView` row stays out of `content-visibility: auto`, under which
+  // a compositor loop judders. Taken when the off-screen watch starts — the
+  // observer reports only crossings, and a figure begins on screen — dropped
+  // when the watch reports it gone, retaken when it returns, and released by
+  // the same two paths that release the watch.
+  const cellHoldRef = React.useRef<(() => void) | null>(null);
 
   const setRootRef = React.useCallback(
     (node: HTMLSpanElement | null) => {
@@ -1193,6 +1201,8 @@ export const TugProgressPulsingDot = React.forwardRef<
       motionHoldRef.current = null;
       offscreenRef.current?.();
       offscreenRef.current = null;
+      cellHoldRef.current?.();
+      cellHoldRef.current = null;
       // Static mode has no script: the render IS the settled pose. What
       // happens here is arrival bookkeeping and the exit.
       if (well.style.transform !== "") {
@@ -1223,7 +1233,16 @@ export const TugProgressPulsingDot = React.forwardRef<
       motionHoldRef.current = acquireMotionHold();
     }
     if (offscreenRef.current === null) {
+      cellHoldRef.current = holdCellRendered(root);
       offscreenRef.current = observeOffscreen(root, (visible) => {
+        if (visible) {
+          if (cellHoldRef.current === null) {
+            cellHoldRef.current = holdCellRendered(root);
+          }
+        } else {
+          cellHoldRef.current?.();
+          cellHoldRef.current = null;
+        }
         // Only a breathing figure has loops to weld; a crossing in flight
         // has its own choreography and is left to it.
         if (visible && root.dataset.breathing !== undefined) weldLoops(root, 0);
@@ -1443,6 +1462,8 @@ export const TugProgressPulsingDot = React.forwardRef<
       motionHoldRef.current = null;
       offscreenRef.current?.();
       offscreenRef.current = null;
+      cellHoldRef.current?.();
+      cellHoldRef.current = null;
     },
     [],
   );
