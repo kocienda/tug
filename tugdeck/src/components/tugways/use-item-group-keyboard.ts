@@ -47,6 +47,7 @@ import type { FocusPolicy, KeyViewBehavior, SpatialCursorHandle } from "./focus-
 import type { CommitMode } from "./focus-act";
 import { useFocusable } from "./use-focusable";
 import { useFocusCursor } from "./use-focus-cursor";
+import type { TugEnterCommit } from "./tug-vocabulary";
 
 const LAST_INDEX = Number.MAX_SAFE_INTEGER;
 
@@ -85,12 +86,12 @@ export interface ItemGroupKeyboardOptions {
   /** Whether the current item descends on Enter (accordion section / list row). */
   currentItemDescendable?: () => boolean;
   /**
-   * Whether Enter commits the ringed item like Space — for a commit-advances
-   * primary group with no separate scope default (the question wizard's
-   * single-select options). Default `false`: Enter bubbles to the scope default
-   * ([P24]).
+   * What Enter does on the ringed item: `"commit"` commits it like Space, for a
+   * commit-advances primary group with no separate scope default (the question
+   * wizard's single-select options); `"act"` sends it to {@link onAct}. Absent,
+   * Enter bubbles to the scope default ([P24]).
    */
-  commitOnEnter?: boolean;
+  commitOnEnter?: TugEnterCommit;
   /** Space: commit the current item. Enter commits too only when {@link commitOnEnter}. */
   onSelect: (element: Element | null, index: number) => void;
   /** Enter act on a non-descendable item. Defaults to {@link onSelect}. */
@@ -173,7 +174,7 @@ export function useItemGroupKeyboard(
       container: "item",
       commit: o.commit ?? "deferred",
       currentItemDescendable: o.currentItemDescendable?.() ?? false,
-      commitOnEnter: o.commitOnEnter ?? false,
+      commitOnEnter: o.commitOnEnter === undefined ? false : o.commitOnEnter === "act" ? "act" : true,
       onSelect: () => commit(cursor.cursorElement(), cursor.cursorIndex(), "select"),
       onAct: () => commit(cursor.cursorElement(), cursor.cursorIndex(), "act"),
       onDescend: () => o.onDescend?.(cursor.cursorElement(), cursor.cursorIndex()),

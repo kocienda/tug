@@ -64,7 +64,7 @@
  *       [L06] appearance via CSS/DOM, never React state;
  *       [L09] chrome is the pane's — the pane mounts this into a slot it owns;
  *       [L19] `.tsx`/`.css` pair with `data-slot`;
- *       [L20] `TugActivityLine` is composed through its published knobs only.
+ *       [L43] `TugActivityLine` is composed through its `@knob`s only.
  */
 
 import "../../chrome/masthead-frame.css";

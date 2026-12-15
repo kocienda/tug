@@ -3,7 +3,7 @@
    which is decorative and theme-agnostic (no foreground-on-background
    contrast pairing of its own). */
 
-.clamp {
+.session-changes-clamp {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -14,13 +14,13 @@
 /* The clamped content box. `overflow: hidden` is what makes the cap
    actually clip; `--tug-clamp-cap` is the measured pixel height written by
    `useClampOverflow` (lines × the content's resolved line-height). */
-.clamp-content {
+.session-changes-clamp-content {
   width: 100%;
   min-width: 0;
   overflow: hidden;
 }
 
-.clamp[data-expanded="false"] .clamp-content {
+.session-changes-clamp[data-expanded="false"] .session-changes-clamp-content {
   max-height: var(--tug-clamp-cap);
 }
 
@@ -28,7 +28,7 @@
    block that fits keeps crisp edges and an expanded one shows in full. A
    mask (not a colored overlay) fades the content to whatever surface sits
    behind it, so the cue is correct on any background. */
-.clamp[data-expanded="false"][data-overflows="true"] .clamp-content {
+.session-changes-clamp[data-expanded="false"][data-overflows="true"] .session-changes-clamp-content {
   mask-image: linear-gradient(
     to bottom,
     rgb(0 0 0) 0,
@@ -44,6 +44,6 @@
 }
 
 /* The reveal control sits below the content, quiet and left-aligned. */
-.clamp-toggle {
+.session-changes-clamp-toggle {
   flex: none;
 }

@@ -28,7 +28,7 @@ import type { SavedRegionScroll } from "../use-component-state-preservation";
 import type { HeightIndex } from "./list-view-height-index";
 import type { PersistedHeightLedger } from "./list-view-height-persist";
 import { detectPrepend } from "./list-view-prepend";
-import type { TugListViewStripeParity } from "./list-view-striping";
+import type { TugListViewHeadingBand, TugListViewStripeParity } from "./list-view-striping";
 import {
   computeWindow,
   EVICT_MOUNT_MARGIN_VIEWPORTS,
@@ -99,6 +99,7 @@ export interface ListViewWindowOutputs {
   medianEstimateRef: React.RefObject<number | null>;
   middleSpacer: { beforeIndex: number; height: number } | null;
   parityForIndex: (index: number) => TugListViewStripeParity;
+  headingBandForIndex: (index: number) => TugListViewHeadingBand | null;
   renderedItemCount: number;
   segment: RowRun | null;
   windowResult: ComputeWindowResult;
@@ -259,10 +260,17 @@ export function useListViewWindow(inputs: ListViewWindowInputs): ListViewWindowO
   // sections each count from their own top; a flat list has nothing to say
   // and gets the row's index parity.
   const stripeParityForIndex = delegate?.listViewStripeParityForIndex;
+  const headingBandOfIndex = delegate?.listViewHeadingBandForIndex;
+  const headingBandForIndex = React.useCallback(
+    (index: number): TugListViewHeadingBand | null => headingBandOfIndex?.(index) ?? null,
+    [headingBandOfIndex],
+  );
   const parityForIndex = React.useCallback(
     (index: number): TugListViewStripeParity =>
-      stripeParityForIndex?.(index) ?? (index % 2 === 0 ? "even" : "odd"),
-    [stripeParityForIndex],
+      headingBandForIndex(index) !== null
+        ? "none"
+        : (stripeParityForIndex?.(index) ?? (index % 2 === 0 ? "even" : "odd")),
+    [stripeParityForIndex, headingBandForIndex],
   );
 
   const estimatedHeightForKind = delegate?.listViewEstimatedHeightForKind;
@@ -597,6 +605,7 @@ export function useListViewWindow(inputs: ListViewWindowInputs): ListViewWindowO
     medianEstimateRef,
     middleSpacer,
     parityForIndex,
+    headingBandForIndex,
     renderedItemCount,
     segment,
     windowResult,

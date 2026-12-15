@@ -228,7 +228,6 @@ const read = (app: App): Promise<ShadeReading> =>
          gone: {
            views: Array.from(body.querySelectorAll('[data-slot="tug-segmented-control"]')).filter((el) => el.closest('[data-slot="cycle-shade-pager"]') === null).length,
            footer: count('[data-slot="cycle-surface-footer"]'),
-           back: count('[data-slot="tug-cycle-only-bar"]'),
            sketchRows: count('[data-slot="cycle-surface-asset"][data-kind="sketch"]'),
            sketchText: count('[data-slot="cycle-sketch-text"], [data-slot="cycle-surface-sketch-body"], [data-slot="session-arc-record-text"]'),
            head: count('[data-slot="session-arc-popover-head"]'),
@@ -385,10 +384,9 @@ describe.skipIf(!SHOULD_RUN)("AT0898: the cycle shade and the CYCLE cell", () =>
         expect(rest.assets, "one line stands on the page: the session's own arc").toEqual(["e1"]);
         expect(rest.opened, "and, running, it rises open to its steps").toEqual(["e1"]);
         expect(rest.title, "the head names the arc in hand by its brief's title").toBe("First brief");
-        expect(rest.gone, "no view, no footer, no Back bar, no sketch row and no sketch text").toEqual({
+        expect(rest.gone, "no view, no footer, no sketch row and no sketch text").toEqual({
           views: 0,
           footer: 0,
-          back: 0,
           sketchRows: 0,
           sketchText: 0,
           head: 0,
@@ -651,7 +649,6 @@ describe.skipIf(!SHOULD_RUN)("AT0898: the cycle shade and the CYCLE cell", () =>
         const second = await read(app);
         note("at0898 a second tile, shift held", JSON.stringify(second));
         expect(second.assets, "the line is the second arc alone").toEqual(["e2"]);
-        expect(second.gone.back, "nothing is narrowed, so there is no Back bar").toBe(0);
         await turnTo("cycle");
         expect((await read(app)).chosenTiles, "the second tile takes the first one's place").toEqual(["2"]);
 

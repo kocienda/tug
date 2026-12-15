@@ -4,13 +4,25 @@ import path from "path";
 import { describe, expect, test } from "bun:test";
 
 import {
+  allowlistBaseline,
   baselineStaleness,
   bornClean,
+  checkTopLevelPlace,
+  heldCovers,
+  LIBRARY_MACHINERY,
+  LOOK_WORDS,
+  machineryStaleness,
+  patternWinner,
+  reachesPrimitive,
+  uncoveredFloor,
+  kitDoorFloor,
+  kitDoorReaches,
   checkApiType,
   checkCallbacks,
   checkPressCallbacks,
   checkUsageModel,
   checkConsumerCss,
+  checkFeatureBare,
   checkFeaturePrefix,
   checkNewPrimitiveTests,
   coversOf,
@@ -52,7 +64,7 @@ import {
   restSpreadTags,
   withPropsModule,
 } from "../component-conformance";
-import type { PrefixName, ReachSite } from "../component-reach";
+import type { BareName, PrefixName, ReachSite } from "../component-reach";
 import type { TokenSite } from "../component-tokens";
 
 const TW = "tugdeck/src/components/tugways";
@@ -169,8 +181,8 @@ describe("T02 primitive-store", () => {
 
   test("a top-level module's feature reach is T04's, not T02's", () => {
     const feature = 'import { SessionCitation } from "@/components/tugways/cards/session-identity";';
-    expect(checkPrimitiveStore(`${TW}/entity-tips.tsx`, feature)).toEqual([]);
-    expect(checkTier(`${TW}/entity-tips.tsx`, feature)).toHaveLength(1);
+    expect(checkPrimitiveStore(`${TW}/annotation-scope.tsx`, feature)).toEqual([]);
+    expect(checkTier(`${TW}/annotation-scope.tsx`, feature)).toHaveLength(1);
   });
 
   test("a feature module a primitive's part imports is charged to the primitive", () => {
@@ -239,17 +251,17 @@ describe("T04 tier", () => {
   ].join("\n");
 
   test("a top-level module importing a feature directory fails, whatever its name", () => {
-    expect(checkTier(`${TW}/entity-tips.tsx`, FEATURE).map((v) => `${v.rule} ${v.detail.split(";")[0]}`)).toEqual([
-      "T04 entity-tips.tsx imports tugdeck/src/components/tugways/cards/session-identity",
-      "T04 entity-tips.tsx imports tugdeck/src/components/tugways/blocks/diff-summary-badges",
-      "T04 entity-tips.tsx imports tugdeck/src/components/chrome/tug-pane",
+    expect(checkTier(`${TW}/annotation-scope.tsx`, FEATURE).map((v) => `${v.rule} ${v.detail.split(";")[0]}`)).toEqual([
+      "T04 annotation-scope.tsx imports tugdeck/src/components/tugways/cards/session-identity",
+      "T04 annotation-scope.tsx imports tugdeck/src/components/tugways/blocks/diff-summary-badges",
+      "T04 annotation-scope.tsx imports tugdeck/src/components/chrome/tug-pane",
     ]);
     expect(checkTier(`${TW}/tug-vocabulary.ts`, FEATURE)).toHaveLength(3);
   });
 
   test("a top-level module importing only library code passes, whatever its name", () => {
     const source = 'import { TugTooltip } from "./tug-tooltip";\nimport { parse } from "@/lib/markdown/parse";';
-    expect(checkTier(`${TW}/session-masthead.tsx`, source)).toEqual([]);
+    expect(checkTier(`${TW}/find-wrap-overlay.tsx`, source)).toEqual([]);
   });
 
   test("a store is T02's, not T04's", () => {
@@ -265,9 +277,9 @@ describe("T04 tier", () => {
   });
 
   test("an allowlist entry for it is refused", () => {
-    const violations = checkTier(`${TW}/entity-tips.tsx`, FEATURE);
-    expect(ratchet(violations, { T04: { [`${TW}/entity-tips.tsx`]: { count: 1, reason: "reason" } } })).toEqual([
-      `T04 ${TW}/entity-tips.tsx: the tier rule takes no allowlist; move the file instead`,
+    const violations = checkTier(`${TW}/annotation-scope.tsx`, FEATURE);
+    expect(ratchet(violations, { T04: { [`${TW}/annotation-scope.tsx`]: { count: 1, reason: "reason" } } })).toEqual([
+      `T04 ${TW}/annotation-scope.tsx: the tier rule takes no allowlist; move the file instead`,
     ]);
   });
 });
@@ -532,6 +544,28 @@ describe("M01 usage model", () => {
     expect(checkUsageModel(`${TW}/tug-badge.tsx`, methods)).toEqual([]);
   });
 
+  test("a feature file may not import the handles the ask door is built from", () => {
+    const source = [
+      'import { TugAlertProvider, useTugAlert } from "../tug-alert";',
+      "import {",
+      "  TugConfirmPopover,",
+      "  type TugConfirmPopoverHandle,",
+      '} from "../tug-confirm-popover";',
+      'import type { TugAlertHandle } from "@/components/tugways/tug-alert";',
+      "// useOptionalTugAlert is not imported, only named",
+    ].join("\n");
+    expect(checkUsageModel(SRC_FILE, source).map((v) => v.detail.split(";")[0])).toEqual([
+      "imports `useTugAlert` at line 1",
+      "imports `TugConfirmPopoverHandle` at line 2",
+      "imports `TugAlertHandle` at line 6",
+    ]);
+    // The library, its tests and the gallery build the door, so they may.
+    expect(checkUsageModel(`${TW}/use-tug-confirm.tsx`, source)).toEqual([]);
+    expect(checkUsageModel(`${TW}/__tests__/tug-alert.test.tsx`, source)).toEqual([]);
+    expect(checkUsageModel(`${TW}/cards/gallery-alert.tsx`, source)).toEqual([]);
+    expect(checkUsageModel(SRC_FILE, 'import { useTugConfirm } from "../use-tug-confirm";')).toEqual([]);
+  });
+
   test("takes no allowlist", () => {
     const v = checkUsageModel(SRC_FILE, "TugRadioItem");
     expect(ratchet(v, { M01: { [SRC_FILE]: { count: 1, reason: "reason" } } })).toEqual([
@@ -645,9 +679,10 @@ describe("V02 vocabulary winners", () => {
       expect(checkVocabularyWinners(`${TW}/${file}`, source).map((v) => v.detail)).toEqual([
         `a props interface declares \`${name}\` where the vocabulary says \`variant\``,
       ]);
-      // The word stays where it is not the frame: `kind` on the state line,
-      // `shape` on the progress indicator, `state` on a list row.
-      expect(checkVocabularyWinners(`${TW}/tug-x.tsx`, source)).toEqual([]);
+      // A look word is refused on every component; the word stays where it
+      // is not the look: `kind` on the state line, `shape` on the progress
+      // indicator, `state` on a list row.
+      expect(checkVocabularyWinners(`${TW}/tug-x.tsx`, source)).toHaveLength(LOOK_WORDS.includes(name) ? 1 : 0);
     }
     const layout = "export interface TugSlotLayoutProps {\n  states?: Record<string, string>;\n}";
     expect(checkVocabularyWinners(`${TW}/tug-slot-layout.tsx`, layout).map((v) => v.detail)).toEqual([
@@ -950,7 +985,7 @@ describe("R01–R03 root order", () => {
 
 describe("G01 gallery", () => {
   const page = (shows: string[], body = "") =>
-    `/**\n * A gallery page.\n *\n${shows.map((s) => ` * @shows ${s}\n`).join("")} */\n${body}`;
+    `/**\n * A gallery page.\n *\n${shows.map((s) => ` * @shows ${s}\n`).join("")} */\n${shows.map((s) => `import "../${s}";\n`).join("")}${body}`;
 
   test("a primitive one page shows passes; importing it is not showing it", () => {
     const files = [
@@ -1127,7 +1162,7 @@ export const X = () => <button />;`;
     expect(checkRawControls(FEATURE, "const x = <buttonish /> && <inputs />;")).toEqual([]);
   });
 
-  test("the library, a gallery card, a test and a .ts file are not feature code", () => {
+  test("the library, a gallery card and a test are not feature code", () => {
     const source = "export const X = () => <button />;";
     for (const file of [
       `${TW}/tug-button.tsx`,
@@ -1137,10 +1172,66 @@ export const X = () => <button />;`;
       `${TW}/cards/gallery-tug-button.tsx`,
       `${TW}/cards/__tests__/some-card.test.tsx`,
       `${TW}/cards/some-card.test.tsx`,
-      `${TW}/cards/some-card.ts`,
     ]) {
       expect(checkRawControls(file, source)).toEqual([]);
     }
+    const dom = 'const b = document.createElement("button");';
+    expect(checkRawControls("tugdeck/src/lib/pressable-dom.ts", dom)).toEqual([]);
+    expect(checkRawControls("tugdeck/src/lib/markdown/__tests__/x.test.ts", dom)).toEqual([]);
+  });
+
+  test("a .ts file is feature code: a control made in the DOM counts, JSX is not read", () => {
+    const source = `export function build() {
+  const b = document.createElement("button");
+  const i = el.ownerDocument.createElement('input');
+  const d = document.createElement("div");
+  const x = "<button>";
+}`;
+    expect(checkRawControls("tugdeck/src/lib/markdown/enhance-x.ts", source).map((v) => v.detail)).toEqual([
+      'createElement("button") at line 2',
+      'createElement("input") at line 3',
+    ]);
+  });
+
+  test("React.createElement of a control counts in a .tsx", () => {
+    expect(checkRawControls(FEATURE, 'React.createElement("select", props)').map((v) => v.detail)).toEqual([
+      'createElement("select") at line 1',
+    ]);
+  });
+
+  test("a role set by script counts when it is a button or cannot be read", () => {
+    const source = `el.setAttribute("role", "dialog");
+el.setAttribute("role", "button");
+el.setAttribute("role", kind);
+el.setAttribute("role", open ? "dialog" : "group");`;
+    expect(checkRawControls("tugdeck/src/lib/chart/x.ts", source).map((v) => v.detail)).toEqual([
+      'hand-made role="button" at line 2',
+      "non-literal role at line 3",
+    ]);
+  });
+
+  test("a role on an element counts when it cannot be read; on a component it is the component's prop", () => {
+    const source = `<>
+  <div role={kind} />
+  <div role={open ? "group" : "radiogroup"} />
+  <section role={a?.b ? "alert" : "status"} />
+  <li role={open ? "button" : "listitem"} />
+  <TugButton role={tone} />
+</>`;
+    expect(checkRawControls(FEATURE, source).map((v) => v.detail)).toEqual([
+      "non-literal role on <div> at line 2",
+      'hand-made role="button" at line 5',
+    ]);
+  });
+
+  test("onClick beside a tabIndex counts on a non-interactive element only", () => {
+    const source = `<>
+  <div className="x" tabIndex={0} onClick={() => go(a > b)} />
+  <span onClick={go} />
+  <a href="#" tabIndex={0} onClick={go} />
+  <TugBox tabIndex={0} onClick={go} />
+</>`;
+    expect(checkRawControls(FEATURE, source).map((v) => v.detail)).toEqual(["onClick with tabIndex on <div> at line 2"]);
   });
 
   test("feature directories outside tugways are feature code", () => {
@@ -1152,7 +1243,7 @@ export const X = () => <button />;`;
   });
 });
 
-describe("U02 reach and U03 library-token", () => {
+describe("U02 reach, U03 library-token and U05 library-restyle", () => {
   const site = (kind: ReachSite["kind"], line: number): ReachSite => ({
     file: `${TW}/cards/some-card.css`,
     line,
@@ -1160,14 +1251,15 @@ describe("U02 reach and U03 library-token", () => {
     kind,
     targets: kind === "reach" || kind === "placement" ? ["tug-badge"] : [],
   });
-  const token = (library: boolean, knob: boolean, line: number): TokenSite => ({
+  const token = (library: boolean, knob: boolean, line: number, value = "red"): TokenSite => ({
     file: `${TW}/cards/some-card.css`,
     line,
     selector: ".some-card",
     token: "--tugx-list-row-pressed-bg",
-    value: "red",
+    value,
     library,
     knob,
+    alias: value.includes("var(--tugx-"),
   });
 
   test("true reach counts, placement and the features' own selectors do not", () => {
@@ -1181,6 +1273,30 @@ describe("U02 reach and U03 library-token", () => {
     const found = checkConsumerCss([], [token(true, false, 2), token(true, true, 4), token(false, false, 6)]);
     expect(found.map((v) => [v.rule, v.detail])).toEqual([
       ["U03", "`--tugx-list-row-pressed-bg` at line 2 overrides a library token that is no knob"],
+    ]);
+  });
+
+  test("a knob set through another --tugx- token counts as U03", () => {
+    const found = checkConsumerCss([], [token(true, true, 4, "var(--tugx-some-card-wash)"), token(true, true, 6, "4px")]);
+    expect(found.map((v) => [v.rule, v.detail])).toEqual([
+      ["U03", "knob `--tugx-list-row-pressed-bg` at line 4 is set through an alias (`var(--tugx-some-card-wash)`); set it to a value"],
+    ]);
+  });
+
+  test("each library restyle counts as U05", () => {
+    const restyle: ReachSite = {
+      file: `${TW}/tug-session-row.css`,
+      line: 12,
+      selector: ".tug-session-row .tug-list-row-title",
+      kind: "reach",
+      targets: ["tug-list-row"],
+    };
+    expect(checkConsumerCss([], [], [restyle])).toEqual([
+      {
+        rule: "U05",
+        path: `${TW}/tug-session-row.css`,
+        detail: "`.tug-session-row .tug-list-row-title` at line 12 restyles tug-list-row",
+      },
     ]);
   });
 
@@ -1220,8 +1336,30 @@ describe("U04 feature-prefix", () => {
   test("takes no allowlist", () => {
     const allowlist = { U04: { [CSS]: { count: 1, reason: "a starting count" } } };
     expect(ratchet(checkFeaturePrefix(names), allowlist)).toContain(
-      `U04 ${CSS}: a feature name wearing the library's prefix takes no allowlist; drop \`tug-\` and keep the rest of the name`,
+      `U04 ${CSS}: a feature name wearing the library's prefix, or of one segment, takes no allowlist; drop \`tug-\` and keep the rest of the name, or put the owner's stem in front`,
     );
+  });
+});
+
+describe("U04 one segment", () => {
+  const CSS = "tugdeck/src/components/chrome/pane-tab-bar.css";
+  const TSX = "tugdeck/src/components/chrome/pane-tab-bar.tsx";
+  const names: BareName[] = [
+    { name: "tab", kind: "class", sites: [{ file: CSS, line: 7 }, { file: CSS, line: 3 }, { file: TSX, line: 12 }] },
+    { name: "notice", kind: "slot", sites: [{ file: TSX, line: 20 }] },
+  ];
+
+  test("each name counts once in each file that styles or writes it, at its first line there", () => {
+    expect(checkFeatureBare(names)).toEqual([
+      { rule: "U04", path: CSS, detail: "class `tab` at line 3 is one segment; a feature name carries its owner's stem" },
+      { rule: "U04", path: TSX, detail: "class `tab` at line 12 is one segment; a feature name carries its owner's stem" },
+      { rule: "U04", path: TSX, detail: "slot `notice` at line 20 is one segment; a feature name carries its owner's stem" },
+    ]);
+  });
+
+  test("takes no allowlist", () => {
+    const allowlist = { U04: { [CSS]: { count: 1, reason: "a starting count" } } };
+    expect(ratchet(checkFeatureBare(names), allowlist)).toContain(`U04 ${CSS}: a feature name wearing the library's prefix, or of one segment, takes no allowlist; drop \`tug-\` and keep the rest of the name, or put the owner's stem in front`);
   });
 });
 
@@ -1354,5 +1492,193 @@ describe("checkGuide — the authoring guide's code against [L11]", () => {
   test("the guide in the tree is clean", () => {
     const guide = fs.readFileSync(path.resolve(import.meta.dir, "../../../tuglaws/component-authoring.md"), "utf8");
     expect(checkGuide(guide)).toEqual([]);
+  });
+});
+
+describe("the baseline closes the feature rules' allowlist", () => {
+  const entry = { count: 1, reason: "reason" };
+
+  test("an entry for a file the baseline does not permit is refused, under U01 too", () => {
+    const allowlist = { U01: { "tugdeck/src/a.ts": entry, "tugdeck/src/b.ts": entry }, U02: { "tugdeck/src/c.css": entry } };
+    expect(allowlistBaseline(allowlist, { U01: ["tugdeck/src/a.ts"], U02: ["tugdeck/src/c.css"] })).toEqual([
+      "U01 tugdeck/src/b.ts: not on the baseline, so it takes no allowlist entry; fix the violation",
+    ]);
+  });
+
+  test("a permitted file whose entry is gone must leave the baseline", () => {
+    expect(allowlistBaseline({ U05: {} }, { U05: ["tugdeck/src/d.css"] })).toEqual([
+      "U05 tugdeck/src/d.css: on the baseline with no allowlist entry; remove it from component-baseline.json",
+    ]);
+  });
+
+  test("other rules are not read", () => {
+    expect(allowlistBaseline({ T02: { "tugdeck/src/e.ts": entry } }, {})).toEqual([]);
+  });
+
+  test("the baseline in the tree agrees with the allowlist in the tree", () => {
+    const read = (name: string) => JSON.parse(fs.readFileSync(path.resolve(import.meta.dir, "..", name), "utf8"));
+    expect(allowlistBaseline(read("component-conformance-allowlist.json"), read("component-baseline.json").allowlisted)).toEqual([]);
+  });
+});
+
+describe("the uncovered floor", () => {
+  test("a rise fails, a fall asks for the floor to be lowered, and the floor itself passes", () => {
+    expect(uncoveredFloor(5, 4)).toHaveLength(1);
+    expect(uncoveredFloor(3, 4)).toEqual([
+      "N01: 3 primitive(s) no app-test reaches by name where the baseline records 4; lower `uncovered` to 3",
+    ]);
+    expect(uncoveredFloor(4, 4)).toEqual([]);
+  });
+});
+
+describe("K01 kit door", () => {
+  const KIT = "tugdeck/src/components/tugways/editor-kit";
+  test("an import past the front door is counted; the door, the kit and tests are not", () => {
+    const feature = [
+      'import { tugCompletionExt } from "@/components/tugways/editor-kit/completion-extension";',
+      'import { padInsert } from "@/components/tugways/editor-kit";',
+      'import { revealCaret } from "../editor-kit/index";',
+      "import {",
+      "  lineBoxMetric,",
+      '} from "../editor-kit/line-box-metric";',
+      'export { waveCaretExtension } from "./editor-kit/wave-caret";',
+      "// import { x } from \"./editor-kit/keymap\" is prose",
+    ].join("\n");
+    expect(
+      kitDoorReaches([
+        { path: "tugdeck/src/components/tugways/cards/x.tsx", source: feature },
+        { path: `${KIT}/keymap.ts`, source: 'import { padInsert } from "./smart-insert";\nimport { x } from "../editor-kit/types";' },
+        { path: "tugdeck/src/components/tugways/__tests__/x.test.ts", source: feature },
+        { path: "tugdeck/scripts/x.ts", source: feature },
+      ]),
+    ).toEqual([
+      "tugdeck/src/components/tugways/cards/x.tsx: ../editor-kit/line-box-metric",
+      "tugdeck/src/components/tugways/cards/x.tsx: ./editor-kit/wave-caret",
+      "tugdeck/src/components/tugways/cards/x.tsx: @/components/tugways/editor-kit/completion-extension",
+    ]);
+  });
+
+  test("a rise fails, a fall asks for the floor to be lowered, and the floor itself passes", () => {
+    expect(kitDoorFloor(92, 91)).toHaveLength(1);
+    expect(kitDoorFloor(90, 91)).toEqual([
+      "K01: 90 import(s) reach past editor-kit/index.ts where the baseline records 91; lower `kitPastDoor` to 90",
+    ]);
+    expect(kitDoorFloor(91, 91)).toEqual([]);
+  });
+});
+
+describe("a cover is held by what the test reaches", () => {
+  const PRIMS = new Set(["tug-popup", "tug-popup-menu", "tug-switch"]);
+  const test_ = (body: string) => `/**\n * @covers ${TW}/tug-popup.tsx\n * @covers ${TW}/tug-popup.css\n */\n${body}`;
+
+  test("a docblock line alone covers nothing; a stylesheet cover is held as written", () => {
+    expect(heldCovers(test_("const x = 1;"), PRIMS)).toEqual([`${TW}/tug-popup.css`]);
+  });
+
+  test("the root slot, a part slot and a gallery test id each reach the primitive", () => {
+    for (const body of ['q("[data-slot=\\"tug-popup\\"]")', 'q(".tug-popup-row")', 'q("gallery-tug-popup-tile")']) {
+      expect(heldCovers(test_(body), PRIMS)).toContain(`${TW}/tug-popup.tsx`);
+    }
+  });
+
+  test("another primitive's longer name is not a reach of the shorter", () => {
+    expect(reachesPrimitive('q("tug-popup-menu")', "tug-popup", PRIMS)).toBe(false);
+    expect(reachesPrimitive('q("tug-popup-menu-item")', "tug-popup", PRIMS)).toBe(false);
+    expect(reachesPrimitive('q("my-tug-switch")', "tug-switch", PRIMS)).toBe(true);
+  });
+
+  test("a helper the test imports counts as the test's code", () => {
+    expect(heldCovers(test_("import { open } from './popup-fixture';"), PRIMS, ['export const S = "tug-popup";'])).toContain(
+      `${TW}/tug-popup.tsx`,
+    );
+  });
+});
+
+describe("G01 holds what a page draws", () => {
+  const page = (shows: string, body: string) => `/**\n * A gallery page.\n *\n * @shows ${shows}\n */\n${body}`;
+
+  test("a page that declares a primitive its code never draws fails", () => {
+    const files = [
+      { path: `${TW}/tug-x.tsx`, source: CONFORMING },
+      { path: `${TW}/cards/gallery-x.tsx`, source: page("tug-x", "export const P = 1;") },
+    ];
+    expect(checkGallery(files).map((v) => `${v.path} ${v.detail}`)).toEqual([
+      `${TW}/cards/gallery-x.tsx declares it shows tug-x but neither imports it nor names its slot`,
+      `${TW}/tug-x.tsx no gallery page shows it`,
+    ]);
+  });
+
+  test("a page built from a section it imports holds what the section draws", () => {
+    const files = [
+      { path: `${TW}/tug-x.tsx`, source: CONFORMING },
+      { path: `${TW}/cards/gallery-x.tsx`, source: page("tug-x", 'import { Section } from "./gallery-x-section";') },
+      { path: `${TW}/cards/gallery-x-section.tsx`, source: 'import { TugX } from "../tug-x";' },
+    ];
+    expect(checkGallery(files)).toEqual([]);
+  });
+});
+
+describe("T04 from the other side", () => {
+  test("a top-level module that is neither a primitive, a hook nor named machinery is refused", () => {
+    expect(checkTopLevelPlace(`${TW}/session-masthead.tsx`).map((v) => v.rule)).toEqual(["T04"]);
+    expect(checkTier(`${TW}/session-masthead.tsx`, "")).toHaveLength(1);
+  });
+
+  test("a primitive, a prefixed helper, a hook, named machinery, a test and a nested file stand", () => {
+    for (const file of ["tug-badge.tsx", "tug-animator.ts", "use-responder.tsx", "focus-manager.ts", "x.test.ts", "cards/x.tsx"]) {
+      expect(checkTopLevelPlace(`${TW}/${file}`)).toEqual([]);
+    }
+  });
+
+  test("a named module the tree has lost must leave the list", () => {
+    const files = LIBRARY_MACHINERY.filter((n) => n !== "tugcolor.ts").map((n) => ({ path: `${TW}/${n}` }));
+    expect(machineryStaleness(files)).toEqual([
+      `T04 ${TW}/tugcolor.ts: named library machinery that is not in the tree; remove it from LIBRARY_MACHINERY`,
+    ]);
+  });
+
+  test("every components/ directory and the one-surface lib/ directories are feature code", () => {
+    for (const dir of ["components/overview", "components/jots", "components/devtools", "components/cards", "lib/diff"]) {
+      expect(checkTier(`${TW}/focus-manager.ts`, `import { x } from "@/${dir}/x";`)).toHaveLength(1);
+    }
+    expect(checkTier(`${TW}/focus-manager.ts`, 'import { x } from "@/lib/markdown/x";')).toEqual([]);
+    expect(checkTier(`${TW}/focus-manager.ts`, 'import { x } from "@/lib/motion-guard";')).toEqual([]);
+  });
+});
+
+describe("the vocabulary held by pattern", () => {
+  test("a hiding boolean, an end node and a look word each name their winner", () => {
+    expect(patternWinner("hideFooter", "boolean")).toBe("showFooter");
+    expect(patternWinner("noDivider", "boolean")).toBe("showDivider");
+    expect(patternWinner("withoutIcon", "boolean")).toBe("showIcon");
+    expect(patternWinner("leadingBadge", "React.ReactNode")).toBe("leading");
+    expect(patternWinner("trailingMeta", "ReactNode")).toBe("trailing");
+    expect(patternWinner("appearance", '"a" | "b"')).toBe("variant");
+  });
+
+  test("a part prop, a non-boolean and a plain word are not refused", () => {
+    expect(patternWinner("trailingClassName", "string")).toBeNull();
+    expect(patternWinner("noticeText", "string")).toBeNull();
+    expect(patternWinner("nodeId", "string")).toBeNull();
+    expect(patternWinner("kind", '"a" | "b"')).toBeNull();
+  });
+
+  test("a type alias of props is read beside the interfaces", () => {
+    const source = "export type TugXProps = Omit<Base, \"y\"> & {\n  hideFooter?: boolean;\n};";
+    expect(checkVocabularyWinners(`${TW}/tug-x.tsx`, source).map((v) => v.detail)).toEqual([
+      "a props interface declares `hideFooter` where the vocabulary says `showFooter`",
+    ]);
+  });
+
+  test("a library hook's exported options are read; a feature's are not", () => {
+    const source = "export interface UseXOptions {\n  hideHeader?: boolean;\n}";
+    expect(checkVocabularyWinners(`${TW}/use-x.ts`, source)).toHaveLength(1);
+    expect(checkVocabularyWinners(`${TW}/hooks/x.ts`, source)).toHaveLength(1);
+    expect(checkVocabularyWinners(`${TW}/cards/use-x.ts`, source)).toEqual([]);
+  });
+
+  test("a declaration a table entry already names is reported once", () => {
+    const source = "export interface TugXProps {\n  hideHeader?: boolean;\n}";
+    expect(checkVocabularyWinners(`${TW}/tug-x.tsx`, source)).toHaveLength(1);
   });
 });

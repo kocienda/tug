@@ -5,7 +5,12 @@
 } */
 
 /* Knobs — the tokens this component offers a host to set; any other library
- * token a feature assigns is an override (tuglaws/library-use.md).
+ * token a feature assigns is an override (tuglaws/library-use.md). A list
+ * nests (a tool block's result list inside a transcript entry), so every knob
+ * here is scoped to its instance: registered non-inheriting below, set on the
+ * list's own root (the class a host passes it), and copied there to a private
+ * `--tugx-list-view-own-*` token its parts read. A knob a host sets on one
+ * list never reaches a list nested inside it.
  * @knob --tugx-list-view-padding-block — the list's block inset
  * @knob --tugx-list-view-padding-block-start — the list's top inset alone
  * @knob --tugx-list-view-padding-block-end — the list's bottom inset alone
@@ -16,7 +21,6 @@
  * @knob --tugx-list-view-section-heading-wash — the same for a `section-heading` band, the outer and quieter level
  * @knob --tugx-list-view-heading-rule — the line that rules both edges of a heading band
  * @knob --tugx-list-view-heading-ground — the opaque surface a heading band's wash is mixed against, the host's own surface
- * @knob --tugx-list-view-modal-dim — the opacity every cell but the modal one falls to while `modalCell` is set
  */
 
 /**
@@ -63,15 +67,28 @@
 
 /* ---- Component-tier aliases — resolve to base tier in one hop [L17] ---- */
 
-/* The inline-padding token participates in ring-overlay arithmetic below
-   (`inset-inline: calc(-1 * var(--tugx-list-view-padding-inline))`), and
-   several consumers set it to a unitless `0` — valid as a literal length for
-   `padding`, but a NUMBER inside `calc()`, which invalidates the expression at
-   computed-value time and collapses the ring overlay to a zero-width box (the
-   insets fall back to `auto`). Registering the property types every
-   substituted value as a real length, so a consumer's `0` is `0px` wherever
-   the token is consumed. */
-@property --tugx-list-view-padding-inline {
+/* ---- Knobs scoped to the instance ----
+   Each knob is registered non-inheriting with no initial value, so it holds a
+   value only on the element a rule sets it on, and a `var()` of it anywhere
+   else takes its fallback. The list's root copies each into its private
+   `--tugx-list-view-own-*` token with the default as the fallback, and every
+   part reads the private token, which inherits to the parts as usual and is
+   copied afresh on any list nested inside. */
+@property --tugx-list-view-padding-block { syntax: "*"; inherits: false; }
+@property --tugx-list-view-padding-block-start { syntax: "*"; inherits: false; }
+@property --tugx-list-view-padding-block-end { syntax: "*"; inherits: false; }
+@property --tugx-list-view-padding-inline { syntax: "*"; inherits: false; }
+@property --tugx-list-view-row-gap { syntax: "*"; inherits: false; }
+@property --tugx-list-view-scroll-padding-end { syntax: "*"; inherits: false; }
+@property --tugx-list-view-heading-wash { syntax: "*"; inherits: false; }
+@property --tugx-list-view-section-heading-wash { syntax: "*"; inherits: false; }
+@property --tugx-list-view-heading-rule { syntax: "*"; inherits: false; }
+@property --tugx-list-view-heading-ground { syntax: "*"; inherits: false; }
+
+/* Several hosts set the inline inset to a unitless `0`, a length for
+   `padding` but a NUMBER inside `calc()`. Typing the private copy as a length
+   makes a host's `0` read `0px` wherever it is consumed. */
+@property --tugx-list-view-own-padding-inline {
   syntax: "<length>";
   inherits: true;
   initial-value: 0px;
@@ -92,12 +109,6 @@
 }
 
 body {
-  --tugx-list-view-padding-block:      var(--tug-space-md);
-  --tugx-list-view-padding-inline:     var(--tug-space-md);
-  --tugx-list-view-row-gap:            var(--tug-space-sm);
-  --tugx-list-view-scroll-padding-end: var(--tug-space-lg);
-  --tugx-list-view-modal-dim:          0.45;
-
   /* Optional self-frame. When a consumer sets these, the list draws its OWN
      border + rounded corners and clips its rows to them — it is the scroll
      container, so its overflow already clips to the radius. The focus-ring
@@ -163,17 +174,6 @@ body {
      already nearly is, so only the odd rows' wash moves and the same percent
      bands at under half the strength it has on a dark theme. */
   --tugx-list-view-stripe-gain: 1;
-
-  /* Heading bands (`listViewStripeParityForIndex` answering `"heading"` or
-     `"section-heading"`). Each is a mix of the stripe tint into the ground,
-     well past any row's band: below about 6% a heading stops reading as a
-     level and starts reading as a third stripe. The section heading is the
-     container, so it recedes toward the ground; the heading naming what is
-     in it stands further off. */
-  --tugx-list-view-heading-wash: 16%;
-  --tugx-list-view-section-heading-wash: 9%;
-  --tugx-list-view-heading-rule: var(--tug7-element-global-border-normal-muted-rest);
-  --tugx-list-view-heading-ground: var(--tug7-surface-global-primary-normal-default-rest);
 }
 
 [data-theme-mode="light"] body {
@@ -183,6 +183,26 @@ body {
 /* ---- Scroll container ---- */
 
 .tug-list-view {
+  /* The knobs, copied to the private tokens the parts read, each with its
+     default. The block inset's two sides fall back to the symmetric one.
+
+     Heading bands (`listViewHeadingBandForIndex` answering `"heading"` or
+     `"section-heading"`) are each a mix of the stripe tint into the ground,
+     well past any row's band: below about 6% a heading stops reading as a
+     level and starts reading as a third stripe. The section heading is the
+     container, so it recedes toward the ground; the heading naming what is
+     in it stands further off. */
+  --tugx-list-view-own-padding-block: var(--tugx-list-view-padding-block, var(--tug-space-md));
+  --tugx-list-view-own-padding-block-start: var(--tugx-list-view-padding-block-start, var(--tugx-list-view-own-padding-block));
+  --tugx-list-view-own-padding-block-end: var(--tugx-list-view-padding-block-end, var(--tugx-list-view-own-padding-block));
+  --tugx-list-view-own-padding-inline: var(--tugx-list-view-padding-inline, var(--tug-space-md));
+  --tugx-list-view-own-row-gap: var(--tugx-list-view-row-gap, var(--tug-space-sm));
+  --tugx-list-view-own-scroll-padding-end: var(--tugx-list-view-scroll-padding-end, var(--tug-space-lg));
+  --tugx-list-view-own-heading-wash: var(--tugx-list-view-heading-wash, 16%);
+  --tugx-list-view-own-section-heading-wash: var(--tugx-list-view-section-heading-wash, 9%);
+  --tugx-list-view-own-heading-rule: var(--tugx-list-view-heading-rule, var(--tug7-element-global-border-normal-muted-rest));
+  --tugx-list-view-own-heading-ground: var(--tugx-list-view-heading-ground, var(--tug7-surface-global-primary-normal-default-rest));
+
   /* Scroll container owns overflow + scroll position. */
   overflow-y: auto;
   overflow-x: hidden;
@@ -207,7 +227,7 @@ body {
      cascade as usual. Block-axis breathing room is restored below via
      `::before` / `::after` pseudo-element spacers; see the comment on
      `padding-block: 0` for the reason. */
-  padding-inline: var(--tugx-list-view-padding-inline);
+  padding-inline: var(--tugx-list-view-own-padding-inline);
 
   /* `padding-block: 0` is deliberate. Sticky descendants pin against
      this scroll container's content-box edge (CSS Position 3 §6.5.1),
@@ -221,7 +241,7 @@ body {
 
   /* Scroll-padding-end keeps the last cell from sitting flush against
      the container's edge (e.g. against an entry pane below). */
-  scroll-padding-block-end: var(--tugx-list-view-scroll-padding-end);
+  scroll-padding-block-end: var(--tugx-list-view-own-scroll-padding-end);
 
 }
 
@@ -252,7 +272,7 @@ body {
    scrolls. The child combinators keep the rule to this list's own cells: a
    nested list inside the modal cell has no `data-modal-cell` of its own. */
 .tug-list-view-window[data-modal-cell] > .tug-list-view-cell:not([data-modal]) {
-  opacity: var(--tugx-list-view-modal-dim);
+  opacity: 0.45;
   pointer-events: none;
   transition: opacity 0.15s ease;
 }
@@ -318,16 +338,6 @@ body {
   overflow: visible;
 }
 
-/* A rail list's row dividers ALWAYS show — re-assert the hairline the
-   "clean selected block" rule drops around a selected / cursor row ([L06]).
-   `!important` deliberately overrides that rule's `:has()` suppression, whose
-   specificity would otherwise win. Inert while the list is striped, which
-   draws no hairlines at all. */
-.tug-list-view[data-presentation="rail"][data-row-variant="flush"]
-  .tug-list-view-cell:not(:last-child) {
-  border-bottom-color: var(--tugx-list-view-divider-color) !important;
-}
-
 /* ---- Focus language — item-group treatment ----
    The list is ONE item-container stop, and the WHOLE of its keyboard mark is
    the leading-edge bar on the cursor row (below, at full accent). The scroller
@@ -371,7 +381,7 @@ body {
   position: sticky;
   top: 0;
   display: block;
-  height: var(--tugx-list-view-padding-block-start, var(--tugx-list-view-padding-block));
+  height: var(--tugx-list-view-own-padding-block-start);
   pointer-events: none;
 }
 
@@ -423,7 +433,7 @@ body {
 .tug-list-view::after {
   content: "";
   display: block;
-  height: var(--tugx-list-view-padding-block-end, var(--tugx-list-view-padding-block));
+  height: var(--tugx-list-view-own-padding-block-end);
 }
 
 /* ---- Spacers ---- */
@@ -474,7 +484,7 @@ body {
 .tug-list-view-window {
   display: flex;
   flex-direction: column;
-  row-gap: var(--tugx-list-view-row-gap);
+  row-gap: var(--tugx-list-view-own-row-gap);
 }
 
 /* ---- Cell wrapper ---- */
@@ -766,25 +776,22 @@ body {
    than a row that happens to be tinted: the line above closes the run before
    it, the line below opens its own. The top line is an inset shadow rather
    than a border, because a border would make the heading a pixel taller than
-   its wash says it is. The bottom colour is `!important`, and the list class
-   is doubled, to outrank the rail list's own `!important` divider colour
-   above, which a hairline kept around a selection would otherwise wear. A
-   selected heading drops its band like any selected row (the rule below
-   outranks this one). */
+   its wash says it is. A selected heading drops its band like any selected
+   row (the rule below outranks this one). */
 /* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.tug-list-view.tug-list-view[data-row-striping="on"]
-  .tug-list-view-cell:is([data-row-parity="heading"], [data-row-parity="section-heading"]) {
+.tug-list-view[data-row-striping="on"]
+  .tug-list-view-cell:is([data-heading-band="heading"], [data-heading-band="section-heading"]) {
   background-color: color-mix(
     in oklab,
-    var(--tugx-list-view-stripe-tint) var(--tugx-list-view-heading-wash),
-    var(--tugx-list-view-heading-ground)
+    var(--tugx-list-view-stripe-tint) var(--tugx-list-view-own-heading-wash),
+    var(--tugx-list-view-own-heading-ground)
   );
-  border-bottom-color: var(--tugx-list-view-heading-rule) !important;
-  box-shadow: inset 0 1px 0 0 var(--tugx-list-view-heading-rule);
+  border-bottom-color: var(--tugx-list-view-own-heading-rule);
+  box-shadow: inset 0 1px 0 0 var(--tugx-list-view-own-heading-rule);
 }
 .tug-list-view[data-row-striping="on"]
-  .tug-list-view-cell[data-row-parity="section-heading"] {
-  --tugx-list-view-heading-wash: var(--tugx-list-view-section-heading-wash);
+  .tug-list-view-cell[data-heading-band="section-heading"] {
+  --tugx-list-view-own-heading-wash: var(--tugx-list-view-own-section-heading-wash);
 }
 
 /* A row that PAINTS a selection fill drops its band. The fill is a translucent

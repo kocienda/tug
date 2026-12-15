@@ -52,7 +52,7 @@ describe("the deck bulletin relay", () => {
     const { relayedBulletinOf } = await import("../tug-bulletin");
     const relayed = relayedBulletinOf("default", "Exported", {
       duration: Infinity,
-      action: { label: "View", onClick: () => {} },
+      button: { label: "View", onPress: () => {} },
     });
     expect(relayed).toEqual({ tone: "default", message: "Exported" });
     // What crosses survives the bus's JSON whole.

@@ -56,7 +56,7 @@
  *
  * Laws: [L06] appearance via CSS and DOM attributes, never React state;
  *       [L15] token-driven ink; [L16] pairings declared; [L19] component
- *       authoring guide; [L20] token sovereignty — the ink is knobbed so a
+ *       authoring guide; [L20] token sovereignty, and the ink is an `@knob` so a
  *       consumer re-pairs it to the surface it renders on rather than this
  *       file guessing.
  * Decisions: [D121] layout imposition.
@@ -79,7 +79,10 @@ export { slotBadgeCharacter, type TugSlotBadgeKind };
  * ---------------------------------------------------------------------------*/
 
 /** Whose paint the badge wears — see {@link TugSlotBadgeProps.tone}. */
-export type TugSlotBadgeTone = Extract<TugTone, "default" | "action">;
+export type TugSlotBadgeTone = Extract<TugTone, "default" | "action" | "inherit">;
+
+/** Which drawing a bare glyph shows — see {@link StackGlyph}'s `variant`. */
+export type TugSlotBadgeGlyphVariant = "outline" | "solid";
 
 /** Which end of the glyph's run is lit — the region, not the ordinal. */
 export type TugSlotBadgeLit = "top" | "middle" | "bottom";
@@ -157,8 +160,10 @@ export interface TugSlotBadgeProps
    * pane's title bar, beside grey chrome chips. `"action"` paints it chip for
    * chip as the slot run beside it — the tinted family at rest and the
    * selection fill on the element the card occupies — for a run whose chips
-   * carry a selection state (a Cards card row).
-   * @selector [data-tone="action"]
+   * carry a selection state. `"inherit"` draws it in its host's ink
+   * (`currentColor`), the element the card occupies filled solid in that ink,
+   * for a row whose chips are the row's own ink (a Cards card row).
+   * @selector [data-tone="action"] | [data-tone="inherit"]
    * @default "default"
    */
   tone?: TugSlotBadgeTone;
@@ -229,12 +234,21 @@ export const TugSlotBadge = React.forwardRef<HTMLSpanElement, TugSlotBadgeProps>
  */
 export function StackGlyph({
   lit,
+  variant = "outline",
   className,
 }: {
   /** `null` marks no slice at all — the surface draws the run, not the depth. */
   lit: TugSlotBadgeLit | null;
-  /** The host's own class on the glyph, where it sets the badge's knobs when
-   *  they must resolve inside the control the glyph is mounted in. */
+  /**
+   * Which drawing it shows. `"outline"` is the badge's own; `"solid"` fills
+   * every element with the host's ink and draws the seams between them in the
+   * ground it stands on (a button's engaged ground when it is a button's icon),
+   * for a glyph that names an arrangement on a toggle.
+   * @selector [data-variant="solid"]
+   * @default "outline"
+   */
+  variant?: TugSlotBadgeGlyphVariant;
+  /** The host's own class on the glyph, for its size. */
   className?: string;
 }): React.ReactElement {
   const slices: ReadonlyArray<{ key: TugSlotBadgeLit; dy: number }> = [
@@ -246,6 +260,7 @@ export function StackGlyph({
   return (
     <svg
       className={cn("tug-slot-badge-glyph", className)}
+      data-variant={variant === "outline" ? undefined : variant}
       viewBox="0 0 16 20"
       aria-hidden="true"
       focusable="false"
@@ -285,11 +300,14 @@ export function StackGlyph({
  */
 export function SplitGlyph({
   lit,
+  variant = "outline",
   className,
 }: {
   /** `null` marks no band at all — the surface draws the run, not the band. */
   lit: TugSlotBadgeLit | null;
-  /** The host's own class on the glyph; see {@link StackGlyph}. */
+  /** Which drawing it shows; see {@link StackGlyph}. */
+  variant?: TugSlotBadgeGlyphVariant;
+  /** The host's own class on the glyph, for its size. */
   className?: string;
 }): React.ReactElement {
   const bands: ReadonlyArray<{ key: TugSlotBadgeLit; y: number }> = [
@@ -301,6 +319,7 @@ export function SplitGlyph({
   return (
     <svg
       className={cn("tug-slot-badge-glyph", className)}
+      data-variant={variant === "outline" ? undefined : variant}
       viewBox="0 0 16 20"
       aria-hidden="true"
       focusable="false"

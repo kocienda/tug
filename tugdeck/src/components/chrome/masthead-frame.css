@@ -132,7 +132,7 @@
  * `TugSessionRow` is a LIST ROW, and a masthead is not a list. What a chrome
  * row goes without — the hover wash, the press pose, the accessory gutter — the
  * row drops itself under `presentation="masthead"`. What is left here is the
- * tier's own geometry, set through the knobs the row publishes ([L20]): no
+ * tier's own geometry, set through the knobs the row offers (its `@knob`s): no
  * block or inline padding, no stack padding, and the reserve the name and
  * description lines keep for the pane's controls. Everything the row decides
  * about the three lines (which one truncates, the type, the ink, the leading

@@ -69,7 +69,7 @@ const MARKS: Readonly<Record<string, readonly string[]>> = {
   dashes: ['[data-testid="arcs-', ".arcs-"],
   cards: ['[data-testid="cards-', ".cards-"],
   layout: ['[data-testid="layout-card', ".layout-card"],
-  devtools: [".devtools-card", ".tug-devpanel-", ".tug-devlog-", '[data-testid="devtools-'],
+  devtools: [".devtools-card", ".devpanel-", ".devlog-", '[data-testid="devtools-'],
   settings: [
     ".settings-card",
     ".settings-general",

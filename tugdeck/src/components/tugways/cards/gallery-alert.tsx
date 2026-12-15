@@ -2,7 +2,9 @@
  * gallery-alert.tsx -- TugAlert demo tab for the Component Gallery.
  *
  * Shows TugAlert in all modes: basic alert, danger confirmation, caution warning,
- * OK-only (no cancel), and the ref-based imperative API.
+ * OK-only (no cancel), each asked through `useTugConfirm`'s `ask(…, "alert")`,
+ * and the multi-action chooser on a standalone instance, which the door does
+ * not ask through.
  * All demos show a persistent result indicator.
  *
  * @shows tug-alert
@@ -12,8 +14,8 @@
 
 import { Compass, FileText, MessageSquareText, Trash2, TriangleAlert } from "lucide-react";
 import React from "react";
-import { TugAlert, useTugAlert } from "@/components/tugways/tug-alert";
-import type { TugAlertHandle } from "@/components/tugways/tug-alert";
+import { TugAlert, type TugAlertHandle } from "@/components/tugways/tug-alert";
+import { useTugConfirm, type TugConfirmOptions } from "@/components/tugways/use-tug-confirm";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { TugLabel } from "@/components/tugways/tug-label";
 import { TugSeparator } from "@/components/tugways/tug-separator";
@@ -33,11 +35,12 @@ const resultStyle: React.CSSProperties = {
 };
 
 // ---------------------------------------------------------------------------
-// GalleryAlertInner — uses useTugAlert hook (must be inside TugAlertProvider)
+// GalleryAlertInner — asks by alert (the deck root mounts TugAlertProvider)
 // ---------------------------------------------------------------------------
 
 function GalleryAlertInner() {
-  const { ask } = useTugAlert();
+  const { ask: askWhere } = useTugConfirm();
+  const ask = React.useCallback((options: TugConfirmOptions) => askWhere(options, "alert"), [askWhere]);
 
   const [basicResult, setBasicResult] = React.useState("none");
   const [dangerResult, setDangerResult] = React.useState("none");
@@ -45,10 +48,8 @@ function GalleryAlertInner() {
   const [okOnlyResult, setOkOnlyResult] = React.useState("none");
   const [chooserResult, setChooserResult] = React.useState("none");
 
-  // Ref-based section
-  const alertRef = React.useRef<TugAlertHandle>(null);
+  // The chooser preview's standalone instance.
   const chooseRef = React.useRef<TugAlertHandle>(null);
-  const [refResult, setRefResult] = React.useState("none");
 
   // App-level repro (Logout's exact shape): an effect-driven confirm on the
   // deck-root singleton, followed by the real interrupt-loop over deck cards.
@@ -167,23 +168,13 @@ function GalleryAlertInner() {
     setOkOnlyResult(confirmed ? "confirmed" : "cancelled");
   }
 
-  async function handleRefAlert() {
-    if (!alertRef.current) return;
-    const confirmed = await alertRef.current.alert({
-      title: "Send Feedback?",
-      message: "This will share your last session log with the Tug team to help diagnose the issue you reported.",
-      confirmLabel: "Send",
-    });
-    setRefResult(confirmed ? "confirmed" : "cancelled");
-  }
-
   return (
     <div className="cg-content" data-testid="gallery-alert">
 
-      {/* ---- 1. Basic Alert (useTugAlert hook) ---- */}
+      {/* ---- 1. Basic Alert (ask by alert) ---- */}
       <div className="cg-section">
         <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Basic Alert</TugLabel>
-        <div style={labelStyle}>useTugAlert() hook — default action role, default info icon</div>
+        <div style={labelStyle}>ask(options, "alert") — default action role, default info icon</div>
         <div style={{ display: "flex" }}>
           <TugPushButton emphasis="outlined" size="sm" onClick={handleBasicAlert}>
             Open Files
@@ -270,25 +261,7 @@ function GalleryAlertInner() {
 
       <TugSeparator />
 
-      {/* ---- 5. Ref-Based Imperative API ---- */}
-      <div className="cg-section">
-        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Ref-Based Imperative API</TugLabel>
-        <div style={labelStyle}>useRef&lt;TugAlertHandle&gt; + alertRef.current.alert() — alternative to provider pattern</div>
-        {/* Standalone TugAlert instance for this section */}
-        <TugAlert ref={alertRef} title="Send Feedback?" />
-        <div style={{ display: "flex" }}>
-          <TugPushButton emphasis="outlined" size="sm" onClick={handleRefAlert}>
-            Send Feedback
-          </TugPushButton>
-        </div>
-        <div style={resultStyle}>
-          Result: <strong>{refResult}</strong>
-        </div>
-      </div>
-
-      <TugSeparator />
-
-      {/* ---- 6. App-level effect-driven confirm (logout repro) ---- */}
+      {/* ---- 5. App-level effect-driven confirm (logout repro) ---- */}
       <div className="cg-section">
         <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">App-Level Confirm (Logout Repro)</TugLabel>
         <div style={labelStyle}>
@@ -321,8 +294,8 @@ function GalleryAlertInner() {
 /**
  * GalleryAlert — TugAlert demo tab.
  *
- * Delegates to GalleryAlertInner which uses useTugAlert(). The TugAlertProvider
- * is already in the root render tree (added in Arc 2), so the hook works here.
+ * Delegates to GalleryAlertInner, which asks by alert. The TugAlertProvider
+ * is already in the root render tree, so asking by alert works here.
  */
 export function GalleryAlert() {
   return <GalleryAlertInner />;

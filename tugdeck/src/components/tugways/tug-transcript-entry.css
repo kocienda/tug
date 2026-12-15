@@ -50,15 +50,18 @@
 
 /* Knobs a host sets on its own class to tune one transcript's scale. Each is
  * read where it is used, so a host's `em` resolves against the part it sizes.
+ * Every one is the inheriting kind, `(inherits)`: a transcript's scale is meant
+ * for every entry under the host that sets it, once on the transcript's root,
+ * and the surfaces at the transcript's live edge read the same gutter to line
+ * up with the body column.
  *
- * @knob --tugx-transcript-identifier-font-size — the identifier's size, for a transcript set in a smaller or larger type
- * @knob --tugx-transcript-timestamp-font-size — the timestamp's size
- * @knob --tugx-transcript-sequence-font-size — the turn address's size
- * @knob --tugx-transcript-icon-size — the gutter glyph's side, for a host whose type is not the primitive's
- * @knob --tugx-transcript-icon-nudge — how far the gutter glyph sits below the header's top, to meet a host's type
- * @knob --tugx-transcript-controls-icon-size — the glyph size of an icon in the controls row
- * @knob --tugx-transcript-icon-column-width — the gutter's width, which also moves where the body column begins
- * @knob --tugx-transcript-controls-margin-top — the gap between the body and the controls row
+ * @knob --tugx-transcript-identifier-font-size (inherits) — the identifier's size, for a transcript set in a smaller or larger type
+ * @knob --tugx-transcript-timestamp-font-size (inherits) — the timestamp's size
+ * @knob --tugx-transcript-sequence-font-size (inherits) — the turn address's size
+ * @knob --tugx-transcript-icon-size (inherits) — the gutter glyph's side, for a host whose type is not the primitive's
+ * @knob --tugx-transcript-icon-nudge (inherits) — how far the gutter glyph sits below the header's top, to meet a host's type
+ * @knob --tugx-transcript-icon-column-width (inherits) — the gutter's width, which also moves where the body column begins
+ * @knob --tugx-transcript-controls-margin-top (inherits) — the gap between the body and the controls row
  */
 
 body {
@@ -78,7 +81,6 @@ body {
   --tugx-transcript-icon-size:          20px;
   --tugx-transcript-icon-nudge:         0.125em;
   /* Icons in the controls row scale with the row's type. */
-  --tugx-transcript-controls-icon-size: 1em;
   --tugx-transcript-header-gap:         var(--tug-space-sm);
   /* Gap between the attribution header and the body. Tight by default —
    * a user prompt, a paragraph, a tool block, or thinking sits close
@@ -509,8 +511,8 @@ body {
 /* A control's glyph is sized in pixels by the `size` its button passes; the
  * row scales it with its own type instead. */
 .tug-transcript-entry__controls .lucide {
-  width: var(--tugx-transcript-controls-icon-size);
-  height: var(--tugx-transcript-controls-icon-size);
+  width: 1em;
+  height: 1em;
 }
 
 /* ---- State: queued (`state="queued"`) ----

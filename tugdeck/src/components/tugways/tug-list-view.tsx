@@ -256,6 +256,7 @@ export type {
 export type {
   TugListViewRowStriping,
   TugListViewRowStripingConfig,
+  TugListViewHeadingBand,
   TugListViewStripeParity,
   TugListViewStripeStrength,
 } from "./tug-list-view/list-view-striping";
@@ -2024,6 +2025,7 @@ const TugListViewInner = React.forwardRef<TugListViewHandle, TugListViewProps>(
       medianEstimateRef,
       middleSpacer,
       parityForIndex,
+      headingBandForIndex,
       renderedItemCount,
       segment,
       windowResult,
@@ -2700,6 +2702,7 @@ const TugListViewInner = React.forwardRef<TugListViewHandle, TugListViewProps>(
                 id={id}
                 kind={kind}
                 parity={parityForIndex(index)}
+                headingBand={headingBandForIndex(index)}
                 cellRole={wrapperRoleAttr}
                 selected={cellSelected}
                 modal={modalCell !== null && modalCell === id}

@@ -57,7 +57,7 @@ const SETUP = '[data-slot="configure-tug"]';
 const GIT_ROW = `${SETUP} .configure-tug-step[data-step-key="host-tools"]`;
 const GIT_LABEL = `${GIT_ROW} .tug-step-row-label`;
 const GIT_DETAIL = `${GIT_ROW} .tug-step-row-detail`;
-const GIT_ACTION = `${GIT_ROW} .tug-step-row-action`;
+const GIT_ACTION = `${GIT_ROW} .tug-step-row-trailing`;
 // The secondary CTA renders before the primary, so the first button in the
 // action slot is Skip / Recheck and the last is Install / Retry.
 const GIT_SECONDARY = `${GIT_ACTION} [data-slot="tug-push-button"]:first-child`;

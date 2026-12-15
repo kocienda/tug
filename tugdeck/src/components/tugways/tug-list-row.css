@@ -47,19 +47,25 @@
  */
 
 /* Knobs — the tokens this component offers a host to set; any other library
- * token a feature assigns is an override (tuglaws/library-use.md).
- * @knob --tugx-list-row-padding-block — the rows' density, block axis
- * @knob --tugx-list-row-padding-inline — the rows' density, inline axis
- * @knob --tugx-list-row-padding-inline-end — the rows' trailing padding, for a host whose trailing accessories carry their own standoff (the inline padding when unset)
- * @knob --tugx-list-row-indicator-gutter — the standing leading gutter; zero for a list whose rows line up with a header's edge
- * @knob --tugx-list-row-leading-width — a fixed width for the leading cell, so different glyphs centre on one column (the glyph's own width when unset)
- * @knob --tugx-list-row-trailing-gap — the air between trailing accessories
- * @knob --tugx-list-row-glyph-margin-inline — the selection glyph column's inline margins (reclaims the gutter and adds a step before the text when unset)
- * @knob --tugx-list-row-glyph-column — the leading glyph column, for a host whose options are the control
- * @knob --tugx-list-row-glyph-size — the radio and checkbox glyph's size
- * @knob --tugx-list-row-radio-dot-size — the radio's center dot
- * @knob --tugx-list-row-checkmark-size — the checkbox's mark
- * @knob --tugx-ambient-surface — the surface a host paints, published for rows that composite against it
+ * token a feature assigns is an override (tuglaws/library-use.md). Every one
+ * is the inheriting kind, `(inherits)`: a list's density and glyph metrics are
+ * meant for every row in the list, so a host sets them once on the list's own
+ * class and they reach each row, and a sibling beside the rows reads the same
+ * measure to line up with them. A list nested inside a row stands on its own
+ * list's knobs, which do not inherit.
+ * @knob --tugx-list-row-padding-block (inherits) — the rows' density, block axis
+ * @knob --tugx-list-row-padding-inline (inherits) — the rows' density, inline axis
+ * @knob --tugx-list-row-padding-inline-end (inherits) — the rows' trailing padding, for a host whose trailing accessories carry their own standoff (the inline padding when unset)
+ * @knob --tugx-list-row-indicator-gutter (inherits) — the standing leading gutter; zero for a list whose rows line up with a header's edge
+ * @knob --tugx-list-row-leading-width (inherits) — a fixed width for the leading cell, so different glyphs centre on one column (the glyph's own width when unset)
+ * @knob --tugx-list-row-trailing-gap (inherits) — the air between trailing accessories
+ * @knob --tugx-list-row-indent (inherits) — the content column's step in, for a host whose nesting step is its own geometry rather than a scale size (the `indent` prop's size when set)
+ * @knob --tugx-list-row-glyph-margin-inline (inherits) — the selection glyph column's inline margins (reclaims the gutter and adds a step before the text when unset)
+ * @knob --tugx-list-row-glyph-column (inherits) — the leading glyph column, for a host whose options are the control
+ * @knob --tugx-list-row-glyph-size (inherits) — the radio and checkbox glyph's size
+ * @knob --tugx-list-row-radio-dot-size (inherits) — the radio's center dot
+ * @knob --tugx-list-row-checkmark-size (inherits) — the checkbox's mark
+ * @knob --tugx-ambient-surface (inherits) — the surface a host paints, published for rows that composite against it
  */
 
 /* @tug-pairings {
@@ -307,6 +313,14 @@ body {
   --tugx-list-row-flush-hover-bg: var(--tugx-key-cursor-surface);
 }
 
+/* `none` is for a row seated where a press is its host's, not the row's: no
+   wash under the pointer and no press pose, selected or not. */
+.tug-list-row[data-hover="none"] {
+  --tugx-list-row-flush-hover-bg: transparent;
+  --tugx-list-row-pressed-bg: transparent;
+  --tugx-list-row-selected-pressed-bg: transparent;
+}
+
 /* ---- Slots ---- */
 
 .tug-list-row-leading {
@@ -452,17 +466,23 @@ body {
 .tug-list-row-content {
   flex: 1 1 auto;
   min-width: 0;
+  padding-inline-start: var(--tugx-list-row-indent, 0px);
   display: flex;
   flex-direction: column;
   gap: var(--tugx-list-row-content-gap);
 }
 
 /* ---- Nesting (`indent`) ----
-   The content column's step in from the leading cells, written by the prop as
-   `--tugx-list-row-indent` on the row. */
-.tug-list-row[data-indent] .tug-list-row-content {
-  padding-inline-start: var(--tugx-list-row-indent);
-}
+   The content column's step in from the leading cells: a scale size from the
+   prop, or a host's own measure through the knob. The content column reads
+   the knob above. */
+.tug-list-row[data-indent="2xs"] { --tugx-list-row-indent: var(--tug-space-2xs); }
+.tug-list-row[data-indent="xs"] { --tugx-list-row-indent: var(--tug-space-xs); }
+.tug-list-row[data-indent="sm"] { --tugx-list-row-indent: var(--tug-space-sm); }
+.tug-list-row[data-indent="md"] { --tugx-list-row-indent: var(--tug-space-md); }
+.tug-list-row[data-indent="lg"] { --tugx-list-row-indent: var(--tug-space-lg); }
+.tug-list-row[data-indent="xl"] { --tugx-list-row-indent: var(--tug-space-xl); }
+.tug-list-row[data-indent="2xl"] { --tugx-list-row-indent: var(--tug-space-2xl); }
 
 .tug-list-row-trailing {
   flex: 0 0 auto;

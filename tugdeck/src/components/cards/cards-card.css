@@ -83,8 +83,8 @@
   /* The two header levels are the list's heading bands (the delegate answers
      `heading` and `section-heading` for them), tuned from the knobs below and
      washed against the well this list stands on. */
-  --tugx-list-view-heading-wash: var(--tugx-group-header-wash);
-  --tugx-list-view-section-heading-wash: var(--tugx-space-header-wash);
+  --tugx-list-view-heading-wash: 16%;
+  --tugx-list-view-section-heading-wash: 9%;
   --tugx-list-view-heading-rule: var(--tugx-group-header-rule);
   --tugx-list-view-heading-ground: var(--tug7-surface-card-primary-normal-well-rest);
 }
@@ -99,8 +99,11 @@
    rule, so the two are kept equal by hand rather than by the cascade. Scoped
    to the one-line rows on purpose: the session monitor rows are three lines
    and keep the row default's air, and the group headers keep theirs so a
-   group reads as separated from the one above it. */
-.cards-list .cards-oneline {
+   group reads as separated from the one above it. The row's own pair of
+   classes makes the selector outrank the library's density rule
+   (`.tug-list-row[data-density="compact"]`), which it would otherwise tie and
+   leave to bundle order. */
+.cards-list .cards-oneline:is(.cards-row, .cards-subrow) {
   --tugx-list-row-padding-block: 2px;
 }
 
@@ -245,9 +248,9 @@ body {
      the place the rows are IN, so it sits nearest the well, and the group
      header naming what is in it sits furthest. The rows' own bands are ±4%;
      below about 6 a header stops reading as a level and starts reading as a
-     third stripe. TUNE HERE. */
-  --tugx-group-header-wash: 16%;
-  --tugx-space-header-wash: 9%;
+     third stripe. The two washes are the list view's heading knobs, set where
+     the list is (`.cards-list`): 16% for a group header, 9% for a space
+     header. TUNE THERE. */
   /* The two lines that close the band. Subtle by default — the wash is what
      separates the levels, and the rules only draw where one ends; the strong
      border tone (`--tug7-element-global-border-normal-strong-rest`) is the
@@ -558,8 +561,12 @@ body {
   gap: var(--tug-space-xs);
   flex: 0 0 auto;
   margin-inline-end: auto;
-  /* The popup's face sits at the level of its calm `View:` label: the
-     button's face-ink knob takes the card's secondary-text ink at rest. */
+}
+
+/* The popup's face sits at the level of its calm `View:` label: the button's
+   face-ink knob takes the card's secondary-text ink at rest, set on the popup
+   button's own class. */
+.cards-view-menu {
   --tugx-button-option-face-ink: var(--tug7-element-global-text-normal-subtle-rest);
 }
 

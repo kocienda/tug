@@ -58,11 +58,15 @@
  *  - **T04 tier.** A `.ts`/`.tsx` module at the top level of
  *    `components/tugways/`, whatever its name, or in the editor kit,
  *    imports nothing from a
- *    feature directory ({@link FEATURE_DIRS}: `cards/`, `chrome/`, `blocks/`,
- *    `body-kinds/`, `cycle-surface/`, `components/chrome/`). A module that
- *    does is a feature and lives beside the feature that owns it. A store
- *    it reaches is T02's, recorded with a reason. T04 takes no allowlist:
- *    {@link ratchet} refuses an entry for it.
+ *    feature directory ({@link FEATURE_DIRS}: the library's `cards/`,
+ *    `chrome/`, `blocks/`, `body-kinds/`, `cycle-surface/`, every other
+ *    `components/` directory, and the one-surface `lib/` directories). A
+ *    module that does is a feature and lives beside the feature that owns
+ *    it. From the other side, a module at the top of `components/tugways/`
+ *    that is neither a primitive, a hook, nor named on
+ *    {@link LIBRARY_MACHINERY} is refused its place ({@link checkTopLevelPlace}).
+ *    A store it reaches is T02's, recorded with a reason. T04 takes no
+ *    allowlist: {@link ratchet} refuses an entry for it.
  *  - **T05 split-door.** A primitive split into `components/tugways/tug-<name>/`
  *    has one door, its entry `tug-<name>.tsx`. Code outside the directory —
  *    the entry aside, and tests, which read a part to test it — imports the
@@ -85,7 +89,8 @@
  *    opening the module (C07) that carries no history — `Phase `, `Spec S`, `[tugplan`, `A2.`,
  *    a backticked commit hash (C08) — and no appearance held in `useState`
  *    (C09), read as a named setter from {@link APPEARANCE_STATE}.
- *  - **V02 vocabulary winners.** No `…Props` interface of a primitive
+ *  - **V02 vocabulary winners.** No `…Props` interface or `type …Props`
+ *    alias of a primitive, and no exported option type of a library hook,
  *    declares a spelling the guide's Prop Vocabulary table removed in favour
  *    of a winner ({@link VOCABULARY_WINNERS}): `selectionStyle` for
  *    `selectedGlyph`, `position` for `placement`, `subject`/`meta`/`hint` for
@@ -97,7 +102,11 @@
  *    boolean `commitOnEnter`, a literal `columns`, a label's or radio
  *    group's `emphasis`, `title` as an icon button's tooltip, an
  *    array `options` for `items`, `selectedOption` for `value` and
- *    `iconSlot` for `icon`. An
+ *    `iconSlot` for `icon`.
+ *    The table is held by pattern too ({@link patternWinner}), on every
+ *    component: a boolean `hide…`/`no…`/`without…` for `show<Part>`, a node
+ *    `leading…`/`trailing…` for `leading`/`trailing`, and a look word
+ *    ({@link LOOK_WORDS}) for `variant`. An
  *    exported item type (`Tug…Item`, `…Step`, `…Segment`) is read the same
  *    way ({@link ITEM_VOCABULARY_WINNERS}): `hint` for `description`, `key`
  *    for `id`, `status` for `state`, and a `Tug…Option` name for `Tug…Item`.
@@ -135,7 +144,11 @@
  *    radio group takes `items`), `TugPaneBulletinApi` and the app-wide
  *    `bulletin.success` / `.danger` / `.caution` (a notice takes its tone as
  *    an option), and in a bulletin primitive an exported interface declaring
- *    a tone method. M01 takes no allowlist.
+ *    a tone method. A feature file importing the alert's or the confirm
+ *    popover's own handles ({@link LIBRARY_ASK_HANDLES}) is refused too: a
+ *    question goes through `useTugConfirm`, and those handles are what it is
+ *    built from. The library, its tests and the gallery are not feature
+ *    files. M01 takes no allowlist.
  *  - **M02 api type.** No library module exports a type or interface named
  *    `…Api`: a hook returns the function it is for, or a named object of
  *    values, never a bag of methods named for one axis. M02 takes no
@@ -167,37 +180,65 @@
  *    report its state after the spread, so a caller cannot falsify them; one
  *    written before it is silently replaced by a caller's attribute of the
  *    same name.
- *  - **U01 raw-control.** Feature code — a `.tsx` outside the library
- *    ({@link inLibrary}), a gallery card and a test — writes no raw control
- *    the library draws: no `<button>`, `<input>`, `<textarea>` or `<select>`
- *    element and no hand-made `role="button"`. A need a primitive answers is
- *    met by composing it (`tuglaws/library-use.md`, search first).
- *  - **U02 reach.** No feature stylesheet holds a selector of true reach, as
+ *  - **U01 raw-control.** Feature code — a `.ts` or `.tsx` outside the
+ *    library ({@link inLibrary}), a gallery card and a test — makes no raw
+ *    control the library draws, however it makes one: no `<button>`,
+ *    `<input>`, `<textarea>` or `<select>` element in JSX, no
+ *    `createElement` of one on `React` or on a document, no hand-made
+ *    `role="button"` (in JSX or by `setAttribute`), no `role` on an element
+ *    whose value is not a literal, and no `onClick` beside a `tabIndex` on a
+ *    non-interactive element. A need a primitive answers is met by composing
+ *    it (`tuglaws/library-use.md`, search first); chrome built outside
+ *    React takes the press from `buildPressable` (`lib/pressable-dom.ts`,
+ *    re-exported by `TugPressable`), which U01 reads as the library's.
+ *  - **U02 reach.** No feature stylesheet — under `tugdeck/src` or among the
+ *    deck's global stylesheets — holds a selector of true reach, as
  *    `component-reach.ts` sorts them: one that styles a library component's
- *    inside rather than seating its root. Placement is not counted. A gap is
- *    closed in the primitive, never around it.
+ *    inside rather than seating its root, whether it lands there by a `tug-`
+ *    class, a library `data-slot`, a CodeMirror class or a bare library
+ *    element. Placement is not counted. A gap is closed in the primitive,
+ *    never around it.
  *  - **U03 library-token.** No feature stylesheet assigns a library token
  *    that is not a knob, as `component-tokens.ts` rules them: a knob is one
  *    its owner offers with an `@knob` line, and any other library token set
- *    from outside is an override of a value the library sets for itself.
- *    U02 and U03 read stylesheets, so they are {@link checkConsumerCss}'s.
+ *    from outside is an override of a value the library sets for itself. Nor
+ *    does it set a knob through an alias: a knob's value reads no other
+ *    `--tugx-*` token.
+ *  - **U05 library-restyle.** No library stylesheet restyles another
+ *    primitive than its own, as `component-reach.ts`'s `libraryReachSites`
+ *    sorts them; a parent styling the parts it draws is composition.
+ *    U02, U03 and U05 read stylesheets, so they are {@link checkConsumerCss}'s.
  *  - **U04 feature-prefix.** No feature stylesheet styles, and no feature
  *    code writes, a class or a `data-slot` value that wears `tug-` and is
  *    not the library's, as `component-reach.ts`'s `featurePrefixNames`
  *    sorts them: the prefix says the library drew it. A feature's class
  *    takes the feature's own stem. One violation per name per file that
  *    styles or writes it ({@link checkFeaturePrefix}). It takes no allowlist.
+ *    Its second clause: a feature name has at least two segments. A class
+ *    or `data-slot` value of one word (`.tab`, `data-slot="notice"`) carries
+ *    no stem to say whose it is, so it takes its owner's, as
+ *    `featureBareNames` sorts them; a name the library draws, a foreign
+ *    renderer writes, or a shadow root scopes is not a feature's
+ *    ({@link checkFeatureBare}). It stands at zero.
  *  - **N01 new-primitive-test.** A primitive outside the baseline
  *    ({@link primitiveOf}, `component-baseline.json`) is named by an
- *    `@covers` line in at least one real-app test under `tests/app-test/`.
- *    That is the whole of what a checker can honestly verify of "a test that
- *    mounts it": a pure-logic test has no DOM to mount anything in, and
- *    whether the covering app-test really mounts the primitive, rather than
- *    passing near it, is the reviewer's, not the checker's.
+ *    `@covers` line in at least one real-app test under `tests/app-test/`,
+ *    and that test's code, or a helper it imports, reaches the primitive by
+ *    a name headed with its `tug-<name>` ({@link heldCovers}): a docblock
+ *    line alone covers nothing. Whether the test exercises what it reaches
+ *    is the reviewer's. The baseline's primitives no test reaches so are a
+ *    count, `uncovered`, that may only fall ({@link uncoveredFloor}).
+ *  - **K01 kit door.** The editor kit's front door is `editor-kit/index.ts`.
+ *    Every import outside the kit and its tests that names one of the kit's
+ *    modules instead is counted ({@link kitDoorReaches}), and the count is
+ *    held against `component-baseline.json`'s `kitPastDoor`, a number that
+ *    may only fall ({@link kitDoorFloor}).
  *  - **G01 gallery.** Every top-level primitive has exactly one gallery page:
  *    one `cards/gallery-*.tsx` whose header docblock declares it with an
- *    `@shows tug-<name>` line ({@link showsOf}). A primitive no page shows,
- *    one two pages show, and an `@shows` naming no top-level primitive fail.
+ *    `@shows tug-<name>` line ({@link showsOf}) and whose code, or a module
+ *    it imports, names `tug-<name>` ({@link namesSlot}). A primitive no page
+ *    shows, one two pages show, an `@shows` naming no top-level primitive,
+ *    and an `@shows` the page's code never draws fail.
  *    It reads the whole tree, so it is {@link checkTree}'s, not
  *    {@link checkFile}'s.
  *
@@ -213,6 +254,11 @@
  * (`component-surface.md`) is not the baseline: it is regenerated whenever a
  * primitive changes, so a new primitive would enter it on its first commit.
  *
+ * The baseline closes the feature rules' allowlist too: under U01, U02, U03
+ * and U05 it names the files permitted an entry when those checks were
+ * widened, and {@link allowlistBaseline} refuses an entry for any other file,
+ * so a count may only fall and a new debt is never written down.
+ *
  * A primitive split into parts may declare its `Tug<Name>Props` in a module
  * it re-exports them from; {@link checkTree} reads that module as part of the
  * primitive ({@link withPropsModule}), so the props rules still reach them.
@@ -222,7 +268,7 @@
 
 import path from "path";
 
-import type { PrefixName, ReachSite } from "./component-reach";
+import type { BareName, PrefixName, ReachSite } from "./component-reach";
 import type { TokenSite } from "./component-tokens";
 
 export type RuleId =
@@ -258,6 +304,7 @@ export type RuleId =
   | "U02"
   | "U03"
   | "U04"
+  | "U05"
   | "N01"
   | "G01";
 
@@ -459,6 +506,12 @@ export function checkPrefixPlacement(file: string): Violation[] {
 /**
  * The feature directories: under them is code that serves one surface. A
  * library module that imports from one has taken on a feature's dependency.
+ * Every `components/` directory but the library's own is one, and so is each
+ * `lib/` directory that serves one surface. The flat `lib/` modules are not,
+ * nor are `lib/markdown/` and `lib/chart/`: they are the machinery the
+ * library is built on (the motion guard, the gesture scope, the environment
+ * stores, the renderer `TugMarkdownBlock` draws with), and a card's id
+ * module among them is a name, not a surface.
  */
 export const FEATURE_DIRS: readonly string[] = [
   `${TUGWAYS}/cards/`,
@@ -466,7 +519,17 @@ export const FEATURE_DIRS: readonly string[] = [
   `${TUGWAYS}/blocks/`,
   `${TUGWAYS}/body-kinds/`,
   `${TUGWAYS}/cycle-surface/`,
+  `${SRC}/components/arcs/`,
+  `${SRC}/components/cards/`,
   `${SRC}/components/chrome/`,
+  `${SRC}/components/devtools/`,
+  `${SRC}/components/jots/`,
+  `${SRC}/components/layout/`,
+  `${SRC}/components/overview/`,
+  `${SRC}/lib/beat-line/`,
+  `${SRC}/lib/code-session-store/`,
+  `${SRC}/lib/diff/`,
+  `${SRC}/lib/ingest/`,
 ];
 
 /** Whether a resolved module lives under a feature directory. */
@@ -482,15 +545,67 @@ export function isFeatureModule(resolved: string): boolean {
  * hooks are not read here, and tests are not modules.
  */
 export function checkTier(file: string, source: string): Violation[] {
+  const stray = checkTopLevelPlace(file);
   if (!isTopLevelModule(file) && !isKitModule(file)) return [];
   const base = path.posix.basename(file);
-  return resolvedImports(file, source)
+  return [...stray, ...resolvedImports(file, source)
     .filter(isFeatureModule)
     .map((target) => ({
       rule: "T04" as const,
       path: file,
       detail: `${base} imports ${target}; a library module may not reach a feature, so move it beside the feature that owns it`,
-    }));
+    }))];
+}
+
+/**
+ * The library machinery at the top of `components/tugways/`: the modules
+ * that are neither a primitive (`tug-*`) nor a hook (`use-*`) and may stand
+ * there. The list may only shrink: a new module at the top level is a
+ * primitive, a hook, or a feature that lives beside its feature, and an
+ * addition here is a review's to refuse.
+ */
+export const LIBRARY_MACHINERY: readonly string[] = [
+  "action-vocabulary.ts", "annotation-scope.tsx", "attached-filter.ts", "block-reorder.ts",
+  "bulletin-icons.tsx", "chord-format.ts", "command-registry.ts", "component-state-preservation-registry.ts",
+  "compose-refs.ts", "document-find-engine.ts", "entity-menu-items.ts", "filter-highlight.tsx",
+  "find-flash.ts", "find-reveal.ts", "find-target-registry.tsx", "find-wrap-overlay.tsx",
+  "focus-act.ts", "focus-manager.ts", "focus-marks.ts", "focus-reveal.ts",
+  "followed-card.ts", "forwarded-keydown.ts", "gauge-math.ts", "gutter-line-selection.ts",
+  "keybinding-map.ts", "keymap-registry.ts", "list-multi-select.ts", "modifier-latch.ts",
+  "overlay-motion.ts", "pane-raise.ts", "press-collapses-selection.ts", "prompt-insert-target.ts",
+  "rail-list-presentation.ts", "responder-chain-provider.tsx", "responder-chain.ts", "seed-command-in-card.ts",
+  "selection-extension.ts", "selection-guard.ts", "shade-height.ts", "spatial-order.ts",
+  "spelling-actions.ts", "static-list-data-source.ts", "text-editing-keybindings.ts", "text-editing-menu.ts",
+  "text-selection-adapter.ts", "theme-accessibility.ts", "theme-live-snapshot.ts", "theme-pairings.ts",
+  "transcript-find-highlighter.ts", "tugcolor.ts",
+];
+
+/**
+ * T04, from the other side: a `.ts`/`.tsx` module at the top of
+ * `components/tugways/` that wears neither the library's prefix nor a
+ * hook's, and is not named on {@link LIBRARY_MACHINERY}. Its directory
+ * would read it as library code whatever it does, so its place is refused.
+ */
+export function checkTopLevelPlace(file: string): Violation[] {
+  if (path.posix.dirname(file) !== TUGWAYS || !/\.tsx?$/.test(file)) return [];
+  const base = path.posix.basename(file);
+  if (/\.test\.tsx?$/.test(base) || base.startsWith("tug-") || base.startsWith("use-")) return [];
+  if (LIBRARY_MACHINERY.includes(base)) return [];
+  return [
+    {
+      rule: "T04",
+      path: file,
+      detail: `${base} stands at the top of the library and is neither a primitive, a hook, nor named library machinery; move it beside the feature that owns it`,
+    },
+  ];
+}
+
+/** Each {@link LIBRARY_MACHINERY} name no module in the tree answers to, which the list must lose. */
+export function machineryStaleness(files: { path: string }[]): string[] {
+  const present = new Set(files.filter((f) => path.posix.dirname(f.path) === TUGWAYS).map((f) => path.posix.basename(f.path)));
+  return LIBRARY_MACHINERY.filter((name) => !present.has(name)).map(
+    (name) => `T04 ${TUGWAYS}/${name}: named library machinery that is not in the tree; remove it from LIBRARY_MACHINERY`,
+  );
 }
 
 /**
@@ -571,12 +686,27 @@ function literalMembers(text: string): string[] | null {
 }
 
 /**
- * The bodies of the `interface …Props` blocks, at their top level only;
- * with `exportedOnly`, of the exported ones.
+ * The bodies of the `interface …Props` blocks and the `type …Props = {…}`
+ * aliases, at their top level only; with `exportedOnly`, of the exported
+ * ones. An alias is read from its first object literal, so
+ * `type XProps = Omit<Y, "z"> & { … }` gives the braces it adds.
  */
 function propsInterfaceBodies(source: string, exportedOnly = false): string[] {
   const re = exportedOnly ? /\bexport\s+interface\s+\w*Props\b[^{]*\{/g : /\binterface\s+\w*Props\b[^{]*\{/g;
-  return interfaceBodies(source, re);
+  const alias = exportedOnly ? /\bexport\s+type\s+\w*Props\b[^=;]*=[^;{]*\{/g : /\btype\s+\w*Props\b[^=;]*=[^;{]*\{/g;
+  return [...interfaceBodies(source, re), ...interfaceBodies(source, alias)];
+}
+
+/**
+ * The bodies of a library hook's exported option types: an
+ * `interface …Options`, `…Config` or `…Params`, or a `type` of those names
+ * given as an object literal. They are a hook's props.
+ */
+function hookOptionBodies(source: string): string[] {
+  return [
+    ...interfaceBodies(source, /\bexport\s+interface\s+\w*(?:Options|Config|Params)\b[^{]*\{/g),
+    ...interfaceBodies(source, /\bexport\s+type\s+\w*(?:Options|Config|Params)\b[^=;]*=[^;{]*\{/g),
+  ];
 }
 
 /** The top-level bodies of every interface block `re` (global) opens. */
@@ -717,10 +847,14 @@ const ITEM_INTERFACE = /\bexport\s+interface\s+(Tug\w*(?:Item|Step|Segment|Optio
 /** Every spelling of a saved-state key but the winner. */
 export const STATE_KEY_SPELLINGS = ["persistKey", "scrollKey", "heightLedgerKey"];
 
-/** Each `name?: type` declared at a props interface's top level. */
-function propsDeclarations(source: string): { name: string; type: string }[] {
+/**
+ * Each `name?: type` declared at a props interface's top level, and in a
+ * library hook ({@link isLibraryHook}), at its option types' too.
+ */
+function propsDeclarations(source: string, file = ""): { name: string; type: string }[] {
   const out: { name: string; type: string }[] = [];
-  for (const body of propsInterfaceBodies(source)) {
+  const bodies = isLibraryHook(file) ? [...propsInterfaceBodies(source), ...hookOptionBodies(source)] : propsInterfaceBodies(source);
+  for (const body of bodies) {
     for (const m of body.matchAll(/(?:^|\n)\s*(?:readonly\s+)?(\w+)\??\s*:\s*([^\n;]*)/g)) {
       out.push({ name: m[1], type: m[2].trim() });
     }
@@ -728,18 +862,46 @@ function propsDeclarations(source: string): { name: string; type: string }[] {
   return out;
 }
 
-/** V02: a primitive declares a spelling a vocabulary winner replaced. */
+/**
+ * The words for a component's look that the vocabulary table removed: the
+ * look is `variant` (the treatment) and `layout` (the arrangement), on every
+ * component, so these are refused wherever they are declared. `kind` (what
+ * the content is) and `shape` (a mark's geometry) are not look words.
+ */
+export const LOOK_WORDS = ["look", "face", "chrome", "appearance", "skin", "treatment", "flavor"];
+
+/**
+ * The vocabulary held by pattern, for a declaration no
+ * {@link VOCABULARY_WINNERS} entry matched: a boolean that hides a part
+ * (`hide…`, `no…`, `without…`) is `show<Part>`; a node at an end of the main
+ * axis (`leading…`, `trailing…`) is `leading` or `trailing`; and a look word
+ * is `variant`. Returns the winner, or `null`.
+ */
+export function patternWinner(name: string, type: string): string | null {
+  const hide = /^(?:hide|no|without)([A-Z]\w*)$/.exec(name);
+  if (hide !== null && /^boolean\b/.test(type)) return `show${hide[1]}`;
+  const end = /^(leading|trailing)[A-Z]\w*$/.exec(name);
+  if (end !== null && /ReactNode/.test(type)) return end[1];
+  if (LOOK_WORDS.includes(name)) return "variant";
+  return null;
+}
+
+/** V02: a primitive, or a library hook's options, declares a spelling a vocabulary winner replaced. */
 export function checkVocabularyWinners(file: string, source: string): Violation[] {
-  if (!readsAsPrimitive(file)) return [];
+  if (!readsAsPrimitive(file) && !isLibraryHook(file)) return [];
   const found = new Set<string>();
-  for (const decl of propsDeclarations(source)) {
+  for (const decl of propsDeclarations(source, file)) {
+    let matched = false;
     for (const w of VOCABULARY_WINNERS) {
       if (w.name !== decl.name) continue;
       if (w.file !== undefined && w.file !== file) continue;
       if (w.except !== undefined && w.except === file) continue;
       if (w.type !== undefined && !w.type.test(decl.type)) continue;
+      matched = true;
       found.add(`a props interface declares \`${w.name}\` where the vocabulary says \`${w.winner}\``);
     }
+    const winner = matched ? null : patternWinner(decl.name, decl.type);
+    if (winner !== null) found.add(`a props interface declares \`${decl.name}\` where the vocabulary says \`${winner}\``);
   }
   for (const m of source.matchAll(ITEM_INTERFACE)) {
     const name = m[1];
@@ -1123,6 +1285,27 @@ export const REMOVED_USAGE: ReadonlyArray<{ re: RegExp; use: string }> = [
  */
 const TONE_METHOD = /(^|\n)\s*(success|danger|caution)\??\s*[:()]/;
 
+/**
+ * M01: what `useTugConfirm` is built from, which a feature file may not import.
+ * A question is asked through `ask(…, "alert")` or a sheet or an anchor.
+ */
+export const LIBRARY_ASK_HANDLES = ["useTugAlert", "useOptionalTugAlert", "TugAlertHandle", "TugConfirmPopoverHandle"] as const;
+
+const IMPORT_CLAUSE_RE = /^[ \t]*(?:import|export)\b([^;"'`]*?)\bfrom\s*["'][^"']+["']/gm;
+const ASK_HANDLE_RE = new RegExp(`\\b(${LIBRARY_ASK_HANDLES.join("|")})\\b`, "g");
+
+/** Whether a file is feature code: under `tugdeck/src`, outside the library, the gallery and the tests. */
+function isFeatureFile(file: string): boolean {
+  return (
+    file.startsWith(`${SRC}/`) &&
+    /\.tsx?$/.test(file) &&
+    !inLibrary(file) &&
+    !isGalleryCard(file) &&
+    !file.split("/").includes("__tests__") &&
+    !/\.test\.tsx?$/.test(file)
+  );
+}
+
 /** M01: a removed usage-model spelling, anywhere under `tugdeck/src`. */
 export function checkUsageModel(file: string, source: string): Violation[] {
   if (!file.startsWith(`${SRC}/`)) return [];
@@ -1132,6 +1315,17 @@ export function checkUsageModel(file: string, source: string): Violation[] {
   for (const { re, use } of REMOVED_USAGE) {
     for (const m of code.matchAll(re)) {
       out.push({ rule: "M01", path: file, detail: `\`${m[0]}\` at line ${lineAt(m.index ?? 0)}; ${use}` });
+    }
+  }
+  if (isFeatureFile(file)) {
+    for (const clause of code.matchAll(IMPORT_CLAUSE_RE)) {
+      for (const m of clause[1].matchAll(ASK_HANDLE_RE)) {
+        out.push({
+          rule: "M01",
+          path: file,
+          detail: `imports \`${m[1]}\` at line ${lineAt(clause.index ?? 0)}; ask through \`useTugConfirm\`'s \`ask\``,
+        });
+      }
     }
   }
   if (readsAsPrimitive(file) && /bulletin/.test(path.posix.basename(file))) {
@@ -1386,40 +1580,166 @@ export function checkFile(file: string, source: string): Violation[] {
   ];
 }
 
-// A raw control's opening tag, and a hand-made button role in any of the
-// spellings JSX takes.
-const RAW_CONTROL_RE = /<(button|input|textarea|select)(?=[\s/>])/g;
-const BUTTON_ROLE_RE = /\brole\s*=\s*(?:"button"|'button'|\{\s*["']button["']\s*\})/g;
+/** The controls the library draws, which feature code never makes raw. */
+const CONTROLS = new Set(["button", "input", "textarea", "select"]);
+// The library's DOM press: it lives in `lib/` only because `lib/` may not
+// import components, and `TugPressable` re-exports it.
+const DOM_PRESS = `${SRC}/lib/pressable-dom.ts`;
+// The intrinsic elements a press with a `tabIndex` belongs on already.
+const INTERACTIVE = new Set([...CONTROLS, "a", "summary", "option"]);
+// A JSX opening tag: its name, intrinsic (lowercase) or a component.
+const TAG_RE = /<([A-Za-z][\w.-]*)(?=[\s/>])/g;
+// `createElement` of a control on `React` or on a document.
+const CREATE_CONTROL_RE =
+  /\b(?:React|document|[\w$]*[dD]ocument)\s*\.\s*createElement\(\s*(["'`])(button|input|textarea|select)\1/g;
+// A role set from script.
+const SET_ROLE_RE = /\.setAttribute\(\s*["']role["']\s*,\s*([^)]*?)\s*\)/g;
+const LITERAL_RE = /^(?:"([^"]*)"|'([^']*)'|`([^`$]*)`)$/;
+
+/** The text a string literal holds, or null when the expression is not one. */
+function literalOf(expression: string): string | null {
+  const m = LITERAL_RE.exec(expression.trim());
+  return m === null ? null : (m[1] ?? m[2] ?? m[3] ?? "");
+}
 
 /**
- * U01: the raw controls a feature `.tsx` writes, one violation per element,
- * each named with its line. Comments are blanked line for line first, so
- * prose that names a `<button>` is not one and the lines still count true.
+ * The literals an expression can take: one literal, or a conditional
+ * (`cond ? "a" : "b"`, chained) whose every branch is one. Null when the
+ * expression can take a value that cannot be read.
+ */
+function literalsOf(expression: string): string[] | null {
+  const one = literalOf(expression);
+  if (one !== null) return [one];
+  const split = splitTop(expression, "?");
+  if (split.length < 2) return null;
+  const branches = splitTop(split.slice(1).join("?"), ":");
+  if (branches.length !== 2) return null;
+  const first = literalOf(branches[0]);
+  const rest = literalsOf(branches[1]);
+  return first === null || rest === null ? null : [first, ...rest];
+}
+
+/** Split on a character outside brackets and quotes; a `?` of `?.` or `??` is no conditional. */
+function splitTop(text: string, sep: string): string[] {
+  const out: string[] = [];
+  let depth = 0;
+  let quote: string | null = null;
+  let start = 0;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quote !== null) {
+      if (c === "\\") i++;
+      else if (c === quote) quote = null;
+    } else if (c === '"' || c === "'" || c === "`") quote = c;
+    else if (c === "(" || c === "[" || c === "{") depth++;
+    else if (c === ")" || c === "]" || c === "}") depth--;
+    else if (depth === 0 && c === sep && !(sep === "?" && (text[i + 1] === "." || text[i + 1] === "?" || text[i - 1] === "?"))) {
+      out.push(text.slice(start, i));
+      start = i + 1;
+    }
+  }
+  out.push(text.slice(start));
+  return out;
+}
+
+/** The attributes of the JSX tag opened at `from`: the text to its closing `>`, braces and quotes skipped. */
+function tagAttributes(code: string, from: number): string {
+  let depth = 0;
+  let quote: string | null = null;
+  for (let i = from; i < code.length; i++) {
+    const c = code[i];
+    if (quote !== null) {
+      if (c === "\\") i++;
+      else if (c === quote) quote = null;
+    } else if (c === '"' || c === "'" || c === "`") quote = c;
+    else if (c === "{") depth++;
+    else if (c === "}") depth--;
+    else if (c === ">" && depth === 0) return code.slice(from, i);
+  }
+  return "";
+}
+
+/** A top-level attribute's value as written: `"…"`, `'…'`, or the expression inside `{…}`; null when absent. */
+function attributeValue(attributes: string, name: string): string | null {
+  const m = new RegExp(`(?:^|\\s)${name}\\s*=\\s*`).exec(attributes);
+  if (m === null) return null;
+  const at = m.index + m[0].length;
+  const open = attributes[at];
+  if (open === '"' || open === "'") {
+    const end = attributes.indexOf(open, at + 1);
+    return end < 0 ? null : attributes.slice(at, end + 1);
+  }
+  if (open !== "{") return null;
+  let depth = 0;
+  for (let i = at; i < attributes.length; i++) {
+    if (attributes[i] === "{") depth++;
+    else if (attributes[i] === "}" && --depth === 0) return attributes.slice(at + 1, i).trim();
+  }
+  return null;
+}
+
+/** Whether a tag's attributes name one, by itself or with a value. */
+function hasAttribute(attributes: string, name: string): boolean {
+  return new RegExp(`(?:^|\\s)${name}(?=[\\s=/]|$)`).test(attributes);
+}
+
+/**
+ * U01: the raw controls a feature `.ts` or `.tsx` makes, one violation per
+ * site, each named with its line. Comments are blanked line for line first,
+ * so prose that names a `<button>` is not one and the lines still count true.
+ * The JSX shapes are read in a `.tsx` alone; `createElement` and a role set
+ * by `setAttribute` in either. A `role` on a component is the component's
+ * own prop (a tone, as on `TugButton`), so only `role="button"` is read there;
+ * on an intrinsic element any role that is not a literal is counted, since
+ * what it makes the element cannot be read.
  */
 export function checkRawControls(file: string, source: string): Violation[] {
-  if (!file.endsWith(".tsx") || inLibrary(file) || isGalleryCard(file)) return [];
-  if (file.split("/").includes("__tests__") || file.endsWith(".test.tsx")) return [];
+  if (!/\.tsx?$/.test(file) || inLibrary(file) || isGalleryCard(file) || file === DOM_PRESS) return [];
+  if (file.split("/").includes("__tests__") || /\.test\.tsx?$/.test(file)) return [];
   const code = source
     .replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, " "))
     .replace(/(^|\s)\/\/.*$/gm, (m, lead: string) => lead + " ".repeat(m.length - lead.length));
   const lineAt = (index: number) => code.slice(0, index).split("\n").length;
-  const out: Violation[] = [];
-  for (const m of code.matchAll(RAW_CONTROL_RE)) {
-    out.push({ rule: "U01", path: file, detail: `raw <${m[1]}> at line ${lineAt(m.index ?? 0)}` });
+  const out: { at: number; detail: string }[] = [];
+  if (file.endsWith(".tsx")) {
+    for (const m of code.matchAll(TAG_RE)) {
+      const at = m.index ?? 0;
+      const tag = m[1];
+      const intrinsic = /^[a-z]/.test(tag);
+      if (intrinsic && CONTROLS.has(tag)) out.push({ at, detail: `raw <${tag}>` });
+      const attributes = tagAttributes(code, at + m[0].length);
+      const role = attributeValue(attributes, "role");
+      if (role !== null) {
+        const literals = role.startsWith('"') || role.startsWith("'") ? [role.slice(1, -1)] : literalsOf(role);
+        if (literals?.includes("button")) out.push({ at, detail: 'hand-made role="button"' });
+        else if (literals === null && intrinsic) out.push({ at, detail: `non-literal role on <${tag}>` });
+      }
+      if (intrinsic && !INTERACTIVE.has(tag) && hasAttribute(attributes, "onClick") && hasAttribute(attributes, "tabIndex")) {
+        out.push({ at, detail: `onClick with tabIndex on <${tag}>` });
+      }
+    }
   }
-  for (const m of code.matchAll(BUTTON_ROLE_RE)) {
-    out.push({ rule: "U01", path: file, detail: `hand-made role="button" at line ${lineAt(m.index ?? 0)}` });
+  for (const m of code.matchAll(CREATE_CONTROL_RE)) {
+    out.push({ at: m.index ?? 0, detail: `createElement("${m[2]}")` });
   }
-  return out;
+  for (const m of code.matchAll(SET_ROLE_RE)) {
+    const literals = literalsOf(m[1]);
+    if (literals?.includes("button")) out.push({ at: m.index ?? 0, detail: 'hand-made role="button"' });
+    else if (literals === null) out.push({ at: m.index ?? 0, detail: "non-literal role" });
+  }
+  return out
+    .sort((a, b) => a.at - b.at)
+    .map(({ at, detail }) => ({ rule: "U01" as const, path: file, detail: `${detail} at line ${lineAt(at)}` }));
 }
 
 /**
- * U02 and U03 over the feature stylesheets, from the sites the reach and
- * token reports already sort: each true-reach selector is a U02, each
- * assignment of a library token that is not a knob a U03. The sites are
- * passed in, so this module reads no stylesheet and imports neither report.
+ * U02, U03 and U05 over the stylesheets, from the sites the reach and token
+ * reports already sort: each true-reach feature selector is a U02, each
+ * assignment of a library token that is not a knob, or of a knob through an
+ * alias, a U03, and each library restyle a U05. The sites are passed in, so
+ * this module reads no stylesheet and imports neither report.
  */
-export function checkConsumerCss(reach: ReachSite[], tokens: TokenSite[]): Violation[] {
+export function checkConsumerCss(reach: ReachSite[], tokens: TokenSite[], libraryReach: ReachSite[] = []): Violation[] {
   return [
     ...reach
       .filter((s) => s.kind === "reach")
@@ -1429,12 +1749,19 @@ export function checkConsumerCss(reach: ReachSite[], tokens: TokenSite[]): Viola
         detail: `\`${s.selector}\` at line ${s.line} reaches into ${s.targets.join(", ")}`,
       })),
     ...tokens
-      .filter((s) => s.library && !s.knob)
+      .filter((s) => s.library && (!s.knob || s.alias))
       .map((s) => ({
         rule: "U03" as const,
         path: s.file,
-        detail: `\`${s.token}\` at line ${s.line} overrides a library token that is no knob`,
+        detail: s.knob
+          ? `knob \`${s.token}\` at line ${s.line} is set through an alias (\`${s.value}\`); set it to a value`
+          : `\`${s.token}\` at line ${s.line} overrides a library token that is no knob`,
       })),
+    ...libraryReach.map((s) => ({
+      rule: "U05" as const,
+      path: s.file,
+      detail: `\`${s.selector}\` at line ${s.line} restyles ${s.targets.join(", ")}`,
+    })),
   ];
 }
 
@@ -1454,6 +1781,27 @@ export function checkFeaturePrefix(names: PrefixName[]): Violation[] {
         rule: "U04",
         path: file,
         detail: `${n.kind} \`${n.name}\` at line ${line} wears the library's prefix, and the library neither styles nor writes it`,
+      });
+    }
+  }
+  return out.sort((a, b) => a.path.localeCompare(b.path) || a.detail.localeCompare(b.detail));
+}
+
+/**
+ * U04's second clause over the one-segment feature names `featureBareNames`
+ * sorts: one violation for each name in each file that styles or writes it,
+ * at the first line it stands on there.
+ */
+export function checkFeatureBare(names: BareName[]): Violation[] {
+  const out: Violation[] = [];
+  for (const n of names) {
+    const lines = new Map<string, number>();
+    for (const s of n.sites) if (!lines.has(s.file) || s.line < (lines.get(s.file) ?? 0)) lines.set(s.file, s.line);
+    for (const [file, line] of lines) {
+      out.push({
+        rule: "U04",
+        path: file,
+        detail: `${n.kind} \`${n.name}\` at line ${line} is one segment; a feature name carries its owner's stem`,
       });
     }
   }
@@ -1481,20 +1829,35 @@ export function showsOf(source: string): string[] {
 /**
  * G01: every top-level primitive has exactly one gallery page. A page is
  * "of" a primitive when its header docblock carries `@shows tug-<name>` for
- * it; importing a primitive is not showing it. A primitive no page declares,
- * one two pages declare, and a page declaring a name that is no top-level
- * primitive each fail.
+ * it, and holds it when its code or a module it imports names the primitive;
+ * importing a primitive alone is not showing it. A primitive no page
+ * declares, one two pages declare, a page declaring a name that is no
+ * top-level primitive, and a page declaring one it never draws each fail.
  */
 export function checkGallery(files: { path: string; source: string }[]): Violation[] {
   const primitives = new Set(files.filter((f) => isTopLevelPrimitive(f.path)).map((f) => f.path));
+  const codes = new Map(files.map((f) => [f.path, codeOf(f.source)]));
   const pagesOf = new Map<string, string[]>();
   const out: Violation[] = [];
   for (const f of files) {
     if (!isGalleryCard(f.path)) continue;
+    // What the page draws: its own code and the code of each module it
+    // imports, so a page built from gallery sections, or one that draws a
+    // primitive through its hook, still holds what it declares.
+    const drawn = [
+      codes.get(f.path) ?? "",
+      ...resolvedImports(f.path, f.source).map(
+        (r) => codes.get(`${r}.tsx`) ?? codes.get(`${r}.ts`) ?? codes.get(`${r}/index.ts`) ?? "",
+      ),
+    ];
     for (const name of showsOf(f.source)) {
       const target = `${TUGWAYS}/${name}.tsx`;
       if (!primitives.has(target)) {
         out.push({ rule: "G01", path: f.path, detail: `shows ${name}, which is no top-level primitive` });
+        continue;
+      }
+      if (!drawn.some((code) => namesSlot(code, name))) {
+        out.push({ rule: "G01", path: f.path, detail: `declares it shows ${name} but neither imports it nor names its slot` });
         continue;
       }
       const pages = pagesOf.get(target) ?? [];
@@ -1660,8 +2023,55 @@ export function coversOf(source: string): string[] {
 }
 
 /**
+ * Whether code names `tug-<name>` as a whole word: the primitive's root
+ * `data-slot`, or its module in an import. A part slot (`tug-<name>-row`)
+ * is another name, and so is a longer primitive's.
+ */
+export function namesSlot(code: string, name: string): boolean {
+  return new RegExp(`(?<![\\w-])${name}(?![\\w-])`).test(code);
+}
+
+/**
+ * Whether code reaches `tug-<name>` by any name headed with it: its root
+ * slot, a part slot (`tug-<name>-row`), its gallery page's test ids
+ * (`gallery-tug-<name>-tile`), or its module in an import. A longer name that
+ * is itself another primitive's (`tug-popup-menu` for `tug-popup`) is not a
+ * reach of the shorter.
+ */
+export function reachesPrimitive(code: string, name: string, primitives: ReadonlySet<string>): boolean {
+  for (const m of code.matchAll(new RegExp(`(?<![a-z0-9])${name}((?:-[a-z0-9]+)*)`, "g"))) {
+    let longer = name;
+    let other = false;
+    for (const part of m[1].split("-").slice(1)) {
+      longer = `${longer}-${part}`;
+      if (primitives.has(longer)) other = true;
+    }
+    if (!other) return true;
+  }
+  return false;
+}
+
+/**
+ * The covers a test makes good on. A cover of a primitive, or of a module
+ * under a split primitive's directory, holds only when the test's code
+ * (its comments, and so its own `@covers` lines, removed) reaches the
+ * primitive by name ({@link reachesPrimitive}); a docblock line alone covers
+ * nothing. A cover of any other file is held as written. `primitives` is the
+ * set of every primitive's `tug-<name>`, and `helpers` the source of each
+ * module the test imports, whose code counts as the test's.
+ */
+export function heldCovers(source: string, primitives: ReadonlySet<string> = new Set(), helpers: string[] = []): string[] {
+  const code = [source, ...helpers].map(codeOf).join("\n");
+  return coversOf(source).filter((p) => {
+    const primitive = primitiveOf(p);
+    return primitive === null || reachesPrimitive(code, path.posix.basename(primitive, ".tsx"), primitives);
+  });
+}
+
+/**
  * N01: every primitive outside the baseline is named by an `@covers` line
- * in a real-app test. `covered` holds every path the app-tests cover.
+ * in a real-app test. `covered` holds every path the app-tests hold a cover
+ * of ({@link heldCovers}).
  */
 export function checkNewPrimitiveTests(
   files: { path: string }[],
@@ -1679,9 +2089,8 @@ export function checkNewPrimitiveTests(
  * Every primitive no app-test `@covers`, baseline or not, sorted. A cover on a
  * module under a split primitive's `tug-<name>/` directory counts for the
  * primitive, as `primitiveOf` reads it; a cover on a stylesheet does not. N01
- * refuses only the ones outside the baseline; this is the census of all of
- * them, which the audit prints so the untested remainder stays in view. It is
- * a count, never a rule.
+ * refuses the ones outside the baseline; this is the census of all of them,
+ * which the audit prints and holds against the baseline's `uncovered`.
  */
 export function uncoveredPrimitives(files: { path: string }[], covered: ReadonlySet<string>): string[] {
   const owned = new Set([...covered].map(primitiveOf).filter((p): p is string => p !== null));
@@ -1691,13 +2100,97 @@ export function uncoveredPrimitives(files: { path: string }[], covered: Readonly
     .sort();
 }
 
+/** The checked-in baseline, `component-baseline.json`. */
+export interface Baseline {
+  primitives: string[];
+  /** Per rule of {@link BASELINED_RULES}, the files permitted an allowlist entry. */
+  allowlisted: Partial<Record<RuleId, string[]>>;
+  /** How many primitives no app-test holds a cover of; it may only fall. */
+  uncovered: number;
+  /** How many imports outside the editor kit reach past its front door; it may only fall. */
+  kitPastDoor: number;
+}
+
+/**
+ * The rules whose allowlist is closed to new files: a feature file's raw
+ * control, reach, library token or restyle is a debt only where the baseline
+ * says it was one when the checks were widened. Every other U rule takes no
+ * allowlist at all.
+ */
+export const BASELINED_RULES: readonly RuleId[] = ["U01", "U02", "U03", "U05"];
+
+/**
+ * One problem for each allowlist entry under a {@link BASELINED_RULES} rule
+ * whose file the baseline does not permit, and one for each permitted file
+ * that has no entry any more, which the baseline must lose. The list only
+ * shrinks.
+ */
+export function allowlistBaseline(allowlist: Allowlist, allowlisted: Baseline["allowlisted"]): string[] {
+  const problems: string[] = [];
+  for (const rule of BASELINED_RULES) {
+    const permitted = new Set(allowlisted[rule] ?? []);
+    const entries = Object.keys(allowlist[rule] ?? {});
+    for (const file of entries) {
+      if (!permitted.has(file)) {
+        problems.push(`${rule} ${file}: not on the baseline, so it takes no allowlist entry; fix the violation`);
+      }
+    }
+    for (const file of permitted) {
+      if (!entries.includes(file)) {
+        problems.push(`${rule} ${file}: on the baseline with no allowlist entry; remove it from component-baseline.json`);
+      }
+    }
+  }
+  return problems.sort();
+}
+
+/** The uncovered count held against its floor: a rise fails, and a fall fails until the floor is lowered. */
+export function uncoveredFloor(count: number, floor: number): string[] {
+  if (count > floor) {
+    return [`N01: ${count} primitive(s) no app-test reaches by name where the baseline records ${floor}; cover what was added`];
+  }
+  if (count < floor) {
+    return [`N01: ${count} primitive(s) no app-test reaches by name where the baseline records ${floor}; lower \`uncovered\` to ${count}`];
+  }
+  return [];
+}
+
+const KIT_PAST_DOOR_RE = /^[ \t]*(?:import|export)\b[^;"'`]*?\bfrom\s*["']([^"']*\beditor-kit\/(?!index["'])[\w-]+)["']|^[ \t]*import\s*["']([^"']*\beditor-kit\/(?!index["'])[\w-]+)["']/gm;
+
+/**
+ * K01: every import outside the editor kit that names one of its modules
+ * rather than its front door, `editor-kit/index.ts`, as `path: specifier`.
+ * The kit's own modules and every test read the modules by name.
+ */
+export function kitDoorReaches(files: readonly { path: string; source: string }[]): string[] {
+  const out: string[] = [];
+  for (const f of files) {
+    if (!f.path.startsWith(`${SRC}/`) || !/\.tsx?$/.test(f.path)) continue;
+    if (f.path.startsWith(`${EDITOR_KIT}/`)) continue;
+    if (f.path.split("/").includes("__tests__") || /\.test\.tsx?$/.test(f.path)) continue;
+    for (const m of f.source.matchAll(KIT_PAST_DOOR_RE)) out.push(`${f.path}: ${m[1] ?? m[2]}`);
+  }
+  return out.sort();
+}
+
+/** The kit-door count held against its floor: a rise fails, and a fall fails until the floor is lowered. */
+export function kitDoorFloor(count: number, floor: number): string[] {
+  if (count > floor) {
+    return [`K01: ${count} import(s) reach past editor-kit/index.ts where the baseline records ${floor}; import from the kit's front door`];
+  }
+  if (count < floor) {
+    return [`K01: ${count} import(s) reach past editor-kit/index.ts where the baseline records ${floor}; lower \`kitPastDoor\` to ${count}`];
+  }
+  return [];
+}
+
 /** The rules that take no allowlist entry, each with what to do instead. */
 const NO_ALLOWLIST = new Map<RuleId, string>([
   ["T04", "the tier rule takes no allowlist; move the file instead"],
   ["M01", "a removed usage-model spelling takes no allowlist; move the caller to the one model"],
   ["M02", "an `…Api` type takes no allowlist; return the function or name the values"],
   ["P01", "a press callback takes no allowlist; name it `onPress` or `on<Part>Press`"],
-  ["U04", "a feature name wearing the library's prefix takes no allowlist; drop `tug-` and keep the rest of the name"],
+  ["U04", "a feature name wearing the library's prefix, or of one segment, takes no allowlist; drop `tug-` and keep the rest of the name, or put the owner's stem in front"],
 ]);
 
 /**

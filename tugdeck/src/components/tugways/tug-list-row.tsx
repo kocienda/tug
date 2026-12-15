@@ -75,7 +75,7 @@
  */
 
 import "./tug-list-row.css";
-import type { TugDensity, TugRowState } from "./tug-vocabulary";
+import type { TugDensity, TugRowState, TugSize } from "./tug-vocabulary";
 
 import React from "react";
 import { Check } from "lucide-react";
@@ -109,9 +109,6 @@ export type TugListRowTrailingReveal = "always" | "engaged" | "claim";
  *  block padding to a hairline — the treatment for long enumerations (a
  *  commit's file list) where vertical economy is the point. */
 export type TugListRowDensity = TugDensity;
-
-/** A row's standing among its neighbours — see `TugRowState`. */
-export type TugListRowState = TugRowState;
 
 /** Leading selection-indicator column mode.
  *  - `"check"` — a bare checkmark (shown when selected, blank otherwise);
@@ -174,12 +171,13 @@ export interface TugListRowProps
 
   /**
    * How far the content column stands in from the row's leading cells — the
-   * step of a nested row under the row it belongs to. Any CSS length, a token
-   * reference included; written to `--tugx-list-row-indent` and spent as the
-   * content column's leading padding.
-   * @selector [data-indent]
+   * step of a nested row under the row it belongs to — as a size from the
+   * spacing scale, spent as the content column's leading padding. A host
+   * whose step is its own geometry rather than a scale step sets the
+   * `--tugx-list-row-indent` knob on the row instead.
+   * @selector [data-indent="<size>"]
    */
-  indent?: string;
+  indent?: TugSize;
 
   /**
    * The row's inline inset. `"none"` stands the row's content on its host's
@@ -289,7 +287,7 @@ export interface TugListRowProps
    * content column a step. Omitted ⇒ full strength.
    * @selector [data-row-state="struck"] | [data-row-state="dimmed"]
    */
-  state?: TugListRowState;
+  state?: TugRowState;
 
   /**
    * Where the leading, content and trailing columns sit on the block axis.
@@ -303,8 +301,11 @@ export interface TugListRowProps
   /**
    * The wash under the pointer. `"graze"` is the quiet neutral wash of a row
    * the mouse merely crosses; `"raised"` is the clearly visible wash of a row
-   * whose whole body is a click target. Flush rows only.
-   * @selector [data-hover="raised"]
+   * whose whole body is a click target. Flush rows only. `"none"` answers no
+   * pointer at all, neither the wash nor the press pose, for a row seated
+   * where a press belongs to its host (a pane's title bar, whose press picks
+   * up the card).
+   * @selector [data-hover="raised"] | [data-hover="none"]
    * @default "graze"
    */
   hover?: TugListRowHover;
@@ -368,7 +369,7 @@ export type TugListRowSelectionSurface = "fill" | "control";
 export type TugListRowAlign = "center" | "start";
 
 /** The wash under the pointer — see {@link TugListRowProps.hover}. */
-export type TugListRowHover = "graze" | "raised";
+export type TugListRowHover = "graze" | "raised" | "none";
 
 /** A floor under a row's height — see {@link TugListRowProps.minHeight}. */
 export type TugListRowMinHeight = "auto" | "two-line" | "control" | "field";
@@ -570,12 +571,8 @@ export const TugListRow = React.forwardRef<HTMLDivElement, TugListRowProps>(
         data-slot="tug-list-row"
         className={cn("tug-list-row", className)}
         {...rest}
-        style={
-          indent === undefined
-            ? style
-            : ({ ...style, "--tugx-list-row-indent": indent } as React.CSSProperties)
-        }
-        data-indent={indent === undefined ? undefined : ""}
+        style={style}
+        data-indent={indent}
         data-inset={inset === "none" ? "none" : undefined}
         data-variant={resolvedVariant}
         data-density={resolvedDensity === "compact" ? "compact" : undefined}
@@ -588,7 +585,7 @@ export const TugListRow = React.forwardRef<HTMLDivElement, TugListRowProps>(
         data-mono={mono ? "true" : undefined}
         data-row-state={state}
         data-align={align === "start" ? "start" : undefined}
-        data-hover={hover === "raised" ? "raised" : undefined}
+        data-hover={hover === "graze" ? undefined : hover}
         data-min-height={
           minHeight === undefined || minHeight === "auto" ? undefined : minHeight
         }

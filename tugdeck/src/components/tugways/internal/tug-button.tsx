@@ -73,8 +73,17 @@ const DEFAULT_CONFIRMATION_DURATION_MS = 1500;
  * rest reads as a labeled chip / marker rather than a pressed control. That
  * linkage is enshrined — keep `primary`-at-rest and `TugBadge tinted`
  * as one visual language. See the primary section in `tug-button.css`.
+ *
+ * `inverse` is a `ghost` whose engaged look swaps the two colours of the page
+ * it stands on: at rest the icon is the page's text ink, and under the hand or
+ * the keyboard cursor the ground becomes an opaque chip of that ink with the
+ * icon in the page's surface, and the keyboard ring rides the accent axis. It
+ * is drawn as the ghost of its role plus `.tug-button-inverse`, so every ghost
+ * rule holds and only the colours move. For a glyph-only toggle that stands
+ * among filled marks, where a ghost wash would not read (the Layout card's
+ * place toggles).
  */
-export type TugButtonEmphasis = "filled" | "outlined" | "ghost" | "tinted" | "primary";
+export type TugButtonEmphasis = "filled" | "outlined" | "ghost" | "tinted" | "primary" | "inverse";
 
 /** TugButton role values — controls color domain [D02] */
 export type TugButtonRole = Extract<TugRole, "accent" | "action" | "agent" | "data" | "danger" | "option">;
@@ -92,6 +101,7 @@ export function tugButtonEmphasisClass(
   emphasis: TugButtonEmphasis,
   role: TugButtonRole,
 ): string {
+  if (emphasis === "inverse") return `tug-button-ghost-${role} tug-button-inverse`;
   return `tug-button-${emphasis}-${role}`;
 }
 
@@ -595,7 +605,7 @@ export interface TugButtonProps extends Omit<React.ButtonHTMLAttributes<HTMLButt
    * button inside a `TugPopoverTrigger` reads its own open state and needs
    * nothing; pass this for a popover anchored to the button from outside,
    * such as a confirm opened by the chain action the button dispatched.
-   * @selector .tug-button[data-open="true"]
+   * @selector .tug-button[data-popover-open="true"]
    * @default false
    */
   popoverOpen?: boolean;
@@ -655,7 +665,7 @@ function Spinner() {
  * use TugPushButton instead.
  *
  * Styling is controlled by the emphasis x role system [D02]:
- *   emphasis: "filled" | "outlined" | "ghost" | "tinted" | "primary" (default: "outlined")
+ *   emphasis: "filled" | "outlined" | "ghost" | "tinted" | "primary" | "inverse" (default: "outlined")
  *   role:     "accent" | "action" | "data" | "danger" (default: "action")
  *
  * All colors use var(--tug-*) semantic tokens for zero-re-render theme switching. [L06]
@@ -1442,7 +1452,7 @@ export const TugButton = React.forwardRef<HTMLButtonElement, TugButtonProps>(fun
       {...styledAttributes}
       aria-label={ariaLabel}
       data-tug-activity={activity}
-      data-open={popoverOpen ? "true" : undefined}
+      data-popover-open={popoverOpen ? "true" : undefined}
       aria-busy={activity !== undefined ? "true" : undefined}
       data-tug-focus={stealsFocusOnClick ? undefined : "refuse"}
       role={htmlRole}

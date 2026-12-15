@@ -7,7 +7,7 @@
 
 /* The Share shade's content ([P01]). The shade itself — its surface, its
    borders, its rise from the slot's bottom edge — is `TugSheetContent
-   presentation="shade"`; this sheet only lays out what sits inside it.
+   entrance="shade"`; this sheet only lays out what sits inside it.
 
    The header is the modal header convention (`styles/tugx-header.css`), drawn
    with the sheet's own `.tug-sheet-*` classes, so the title and the

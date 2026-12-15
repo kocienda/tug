@@ -17,7 +17,7 @@ Which mechanism a surface uses depends on what kind of surface it is. All three 
 | Surface kind | How it takes the line | Example |
 |---|---|---|
 | A **shade** filling the view slot | `shadeAnchor="bottom"` on the `TugSheetContent` | History (`session-card.tsx`) |
-| A **panel sheet** portaled to the pane frame | `bottomAnchorSelector: MODAL_REST_LINE` plus `presentation: "rise"` | Usage, Help, Rewind, Permissions, and the rest |
+| A **panel sheet** portaled to the pane frame | `bottomAnchorSelector: MODAL_REST_LINE` plus `entrance: "rise"` | Usage, Help, Rewind, Permissions, and the rest |
 | A **pane-modal alert** raised through a card's `showSheet` | the same pair, once, inside `useTugConfirm`'s sheet `ask` | `use-tug-confirm.tsx` |
 | A **canvas-level alert** | the anchor is captured, not resolved — see below | `TugAlert` |
 

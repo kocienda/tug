@@ -283,7 +283,7 @@ export function usePreviewLightbox(): {
         showHeader: false,
         // Every lightbox fades in place, resting on the modal rest line. A
         // host with no view slot matches nothing and keeps the top anchor.
-        presentation: "scale-fade",
+        entrance: "scale-fade",
         bottomAnchorSelector: MODAL_REST_LINE,
         size: SHEET_GEOMETRY[density].size,
         resizable: true,

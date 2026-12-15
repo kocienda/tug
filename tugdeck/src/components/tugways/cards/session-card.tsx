@@ -1277,7 +1277,7 @@ function SessionProjectPicker({ cardId }: SessionProjectPickerProps) {
       // being late. The card arrives hidden and this panel reports its height
       // before the reveal ([B01]), so the frame is seen to arrive at the
       // picker's height with the picker in it.
-      presentation: "none",
+      entrance: "none",
       // The picker seeds its own focus via the engine (`SessionProjectPickerForm`'s
       // smart-latch places the key view on the Sessions list, or the path field
       // when Open is disabled). Suppress Radix's mount-autofocus so it can't ALSO
@@ -4947,7 +4947,7 @@ export function SessionCardBody({
           title: "Work on an arc",
           icon: <GitBranch />,
           iconTone: "agent",
-          presentation: "rise",
+          entrance: "rise",
           bottomAnchorSelector: MODAL_REST_LINE,
           content: (close) => (
             <ArcPickerSheet
@@ -6030,7 +6030,7 @@ export function SessionCardBody({
                       own content moves. */}
                     <TugSheetContent
                       title="History"
-                      presentation="shade"
+                      entrance="shade"
                       shadeAnchor="bottom"
                       shadeHeightKey="session-card"
                       shadeAutoSize
@@ -6058,7 +6058,7 @@ export function SessionCardBody({
                       presses its action button. */}
                     <TugSheetContent
                       title="Share Turns"
-                      presentation="shade"
+                      entrance="shade"
                       shadeAnchor="bottom"
                       shadeHeightKey="session-card"
                       shadeAutoSize
@@ -6205,7 +6205,7 @@ export function SessionCardBody({
             >
               <TugSheetContent
                 title="Changes"
-                presentation="shade"
+                entrance="shade"
                 shadeHeightKey="session-card"
                 shadeAutoSize
                 shadeAnchor="bottom"

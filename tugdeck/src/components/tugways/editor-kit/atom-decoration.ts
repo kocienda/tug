@@ -48,26 +48,17 @@ import {
   TUG_ATOM_CHAR,
   type AtomSegment,
 } from "@/lib/tug-atom-img";
-import type { AtomBytesStore } from "@/lib/atom-bytes-store";
+import type { AtomBytesStore } from "@/lib/atom-bytes";
 import { acquireMotionHold } from "@/lib/motion-guard";
 import type { AtomPathRoots } from "@/lib/atom-file-path";
 import { stampAnnotation } from "@/lib/annotator/annotation-element";
 import { payloadForAtom } from "@/lib/annotator/payloads";
-import { isSessionAtomType, sessionVerdictAskKey } from "@/lib/session-atom-shape";
+import { isSessionAtomType } from "@/lib/session-atom-shape";
 import {
   HOST_SELECTED_ATTR,
   dotHostForChip,
   readDotWell,
 } from "@/lib/session-dot-overlay";
-import { sessionCitationStore } from "@/lib/session-citation-store";
-import { sessionChipVerdict } from "@/lib/session-chip-verdict";
-import { arcCitationStore } from "@/lib/arc-citation-store";
-import { sketchCitationStore } from "@/lib/sketch-citation-store";
-import { arcChipVerdict, requestArcChipVerdict } from "@/lib/arc-atom";
-import { requestSketchChipVerdict, sketchChipVerdict } from "@/lib/sketch-atom";
-import { cycleCitationStore } from "@/lib/cycle-citation-store";
-import { cycleChipVerdict, requestCycleChipVerdict } from "@/lib/cycle-atom";
-import { isArcAtomType, isCycleAtomType, isSketchAtomType } from "@/lib/record-atom-shape";
 import { padInsert } from "./smart-insert";
 
 // ---------------------------------------------------------------------------
@@ -132,6 +123,27 @@ export const atomPathRootsFacet = Facet.define<
   () => AtomPathRoots | null
 >({
   combine: (values) => (values.length > 0 ? values[0]! : () => null),
+});
+
+/**
+ * What an atom chip's verdict is read from: whether the session, arc, sketch
+ * or cycle it names is still findable. The answers live in app stores the kit
+ * does not bind, so the host hands them in (`lib/atom-chip-verdicts.ts` is
+ * the one the text editor hands in). With none, every chip bakes its resting
+ * face and nothing is asked.
+ */
+export interface AtomChipVerdicts {
+  /** Ask after the atom's verdict. Idempotent and batched; an atom that names no reference asks nothing. */
+  request(atom: AtomSegment): void;
+  /** The face to bake now: `missing` once the reference is known gone. */
+  verdict(atom: AtomSegment): "default" | "missing";
+  /** Called whenever any answer arrives; returns the unsubscribe. */
+  subscribe(listener: () => void): () => void;
+}
+
+/** CM6 facet carrying the host's {@link AtomChipVerdicts}; `null` when none is registered. */
+export const atomChipVerdictsFacet = Facet.define<AtomChipVerdicts, AtomChipVerdicts | null>({
+  combine: (values) => values[0] ?? null,
 });
 
 // ---------------------------------------------------------------------------
@@ -216,21 +228,11 @@ export class AtomWidget extends WidgetType {
     // `sessionVerdictRegenPlugin` below, which is the only door a baked
     // bitmap has.
     const isSession = isSessionAtomType(this.segment.type);
-    if (isSession) {
-      sessionCitationStore.request(sessionVerdictAskKey(this.segment));
-    }
-    // An arc, a sketch or a cycle chip asks its own store the same way, under
-    // the directory the atom recorded, and bakes `missing` when the answer is.
-    requestArcChipVerdict(this.segment);
-    requestSketchChipVerdict(this.segment);
-    requestCycleChipVerdict(this.segment);
-    const variant = isArcAtomType(this.segment.type)
-      ? arcChipVerdict(this.segment)
-      : isSketchAtomType(this.segment.type)
-        ? sketchChipVerdict(this.segment)
-        : isCycleAtomType(this.segment.type)
-          ? cycleChipVerdict(this.segment)
-          : sessionChipVerdict(this.segment);
+    // An arc, a sketch or a cycle chip asks the same way, under the directory
+    // the atom recorded, and bakes `missing` when the answer is.
+    const verdicts = view.state.facet(atomChipVerdictsFacet);
+    verdicts?.request(this.segment);
+    const variant = verdicts?.verdict(this.segment) ?? "default";
     const img = createAtomImgElement(
       this.segment.type,
       this.segment.label,
@@ -946,17 +948,9 @@ class SessionVerdictRegenPlugin implements PluginValue {
         this.view.dispatch({ effects: regenerateAtomsEffect.of(null) });
       });
     };
-    // Session, arc, sketch and cycle chips all bake their verdict, so an
-    // answer from any of the four stores is a reason to rebuild.
-    const offs = [
-      sessionCitationStore.subscribe(regen),
-      arcCitationStore.subscribe(regen),
-      sketchCitationStore.subscribe(regen),
-      cycleCitationStore.subscribe(regen),
-    ];
-    this.unsubscribe = () => {
-      for (const off of offs) off();
-    };
+    // Session, arc, sketch and cycle chips all bake their verdict, so any
+    // answer the host's verdicts report is a reason to rebuild.
+    this.unsubscribe = view.state.facet(atomChipVerdictsFacet)?.subscribe(regen) ?? (() => {});
   }
 
   destroy(): void {

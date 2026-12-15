@@ -310,7 +310,7 @@ function wizardStep({
   // dot already says "done", and a check next to an Update button would be two
   // answers to the same question. A secondary CTA is not an answer — the
   // logged-in row's Log Out… — so it rides to the left of the check.
-  const action =
+  const trailing =
     status === "done" && !cta ? (
       <>
         {secondary}
@@ -343,7 +343,7 @@ function wizardStep({
     label,
     description: detail,
     body: body?.(returnHome),
-    action,
+    trailing,
     edge,
     className: "configure-tug-step",
   };

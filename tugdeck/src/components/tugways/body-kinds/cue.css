@@ -87,7 +87,7 @@ body {
 
 /* ---- Base shape ---- */
 
-.cue {
+.tugx-cue {
   display: flex;
   width: 100%;
   align-items: center;
@@ -107,47 +107,47 @@ body {
 
 /* ---- Alignment ---- */
 
-.cue[data-tug-cue-align="start"] {
+.tugx-cue[data-tug-cue-align="start"] {
   justify-content: flex-start;
   text-align: left;
 }
 
 /* ---- Monospace label ---- */
 
-.cue[data-tug-cue-mono="true"] .cue-label {
+.tugx-cue[data-tug-cue-mono="true"] .tugx-cue-label {
   font-family: var(--tug-font-family-mono);
 }
 
 /* ---- Density variants ---- */
 
-.cue[data-tug-cue-density="compact"] {
+.tugx-cue[data-tug-cue-density="compact"] {
   padding: var(--tugx-cue-padding-compact);
 }
-.cue[data-tug-cue-density="regular"] {
+.tugx-cue[data-tug-cue-density="regular"] {
   padding: var(--tugx-cue-padding-regular);
 }
 
 /* ---- Role variants — rebind --tugx-cue-* slots per role ---- */
 
-.cue[data-tug-cue-role="active"] {
+.tugx-cue[data-tug-cue-role="active"] {
   --tugx-cue-bg:      var(--tug7-surface-tone-primary-normal-active-rest);
   --tugx-cue-fg:      var(--tug7-element-global-text-normal-muted-rest);
   --tugx-cue-icon-fg: var(--tug7-element-global-fill-normal-accentCool-rest);
 }
 
-.cue[data-tug-cue-role="accent"] {
+.tugx-cue[data-tug-cue-role="accent"] {
   --tugx-cue-bg:      var(--tug7-surface-tone-primary-normal-accent-rest);
   --tugx-cue-fg:      var(--tug7-element-global-text-normal-muted-rest);
   --tugx-cue-icon-fg: var(--tug7-element-global-fill-normal-accent-rest);
 }
 
-.cue[data-tug-cue-role="agent"] {
+.tugx-cue[data-tug-cue-role="agent"] {
   --tugx-cue-bg:      var(--tug7-surface-tone-primary-normal-agent-rest);
   --tugx-cue-fg:      var(--tug7-element-global-text-normal-muted-rest);
   --tugx-cue-icon-fg: var(--tug7-element-global-text-normal-muted-rest);
 }
 
-.cue[data-tug-cue-role="caution"] {
+.tugx-cue[data-tug-cue-role="caution"] {
   --tugx-cue-bg:      var(--tug7-surface-tone-primary-normal-caution-rest);
   --tugx-cue-fg:      var(--tug7-element-global-text-normal-caution-rest);
   --tugx-cue-icon-fg: var(--tug7-element-global-text-normal-caution-rest);
@@ -156,25 +156,25 @@ body {
   filter: var(--tug7-element-global-shadow-normal-glyphHalo-rest);
 }
 
-.cue[data-tug-cue-role="danger"] {
+.tugx-cue[data-tug-cue-role="danger"] {
   --tugx-cue-bg:      var(--tug7-surface-tone-primary-normal-danger-rest);
   --tugx-cue-fg:      var(--tug7-element-global-text-normal-danger-rest);
   --tugx-cue-icon-fg: var(--tug7-element-global-text-normal-danger-rest);
 }
 
-.cue[data-tug-cue-role="data"] {
+.tugx-cue[data-tug-cue-role="data"] {
   --tugx-cue-bg:      var(--tug7-surface-tone-primary-normal-data-rest);
   --tugx-cue-fg:      var(--tug7-element-global-text-normal-muted-rest);
   --tugx-cue-icon-fg: var(--tug7-element-global-text-normal-muted-rest);
 }
 
-.cue[data-tug-cue-role="success"] {
+.tugx-cue[data-tug-cue-role="success"] {
   --tugx-cue-bg:      var(--tug7-surface-tone-primary-normal-success-rest);
   --tugx-cue-fg:      var(--tug7-element-global-text-normal-success-rest);
   --tugx-cue-icon-fg: var(--tug7-element-global-text-normal-success-rest);
 }
 
-.cue[data-tug-cue-role="muted"] {
+.tugx-cue[data-tug-cue-role="muted"] {
   /* Neutral inset surface — same gray scrim the diff hunk header was
    * approximating with rgba(0, 0, 0, 0.03), but now token-backed. */
   --tugx-cue-bg:      var(--tug7-surface-global-primary-normal-sunken-rest);
@@ -184,21 +184,24 @@ body {
 
 /* ---- Hover / focus / disabled per [L15] ---- */
 
-.cue:hover:not(:disabled) {
+.tugx-cue:hover:not(:disabled):not([aria-disabled="true"]) {
   /* @tug-renders-on: --tugx-cue-bg */
   box-shadow: inset 0 0 0 9999px var(--tugx-cue-hover-overlay);
 }
 
 /* Focus indication is the app-owned focus-ring primitive (focus-ring.css). */
 
-.cue:disabled {
+/* Unavailable draws one way however it arrives: `disabled`, or an `action`
+   no responder answers, which the press marks `aria-disabled` and swallows. */
+.tugx-cue:disabled,
+.tugx-cue[aria-disabled="true"] {
   cursor: default;
   opacity: 0.5;
 }
 
 /* ---- Icon slot ---- */
 
-.cue-icon {
+.tugx-cue-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -210,7 +213,7 @@ body {
 
 /* ---- Label ---- */
 
-.cue-label {
+.tugx-cue-label {
   display: inline-block;
   min-width: 0;
 }

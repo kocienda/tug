@@ -77,7 +77,7 @@ function NoGitNotice(): ReactElement {
       kind="no-git"
       title={copy.title}
       detail={copy.detail}
-      action={
+      trailing={
         copy.action !== undefined ? (
           <TugPushButton
             size="sm"
@@ -107,7 +107,7 @@ function NonRepoNotice({
       kind="non-repo"
       title={NON_REPO_NOTICE_COPY.title}
       detail={NON_REPO_NOTICE_COPY.detail}
-      action={
+      trailing={
         <TugPushButton
           size="sm"
           emphasis="filled"
@@ -130,13 +130,13 @@ function RepoNoticeAlert({
   kind,
   title,
   detail,
-  action,
+  trailing,
   error = null,
 }: {
   kind: RepoNoticeProps["kind"];
   title: string;
   detail: string;
-  action: ReactNode;
+  trailing: ReactNode;
   error?: string | null;
 }): ReactElement {
   return (
@@ -150,7 +150,7 @@ function RepoNoticeAlert({
       description={error ?? undefined}
       tone={error !== null ? "danger" : "muted"}
       live={error !== null ? "alert" : "status"}
-      trailing={action ?? undefined}
+      trailing={trailing ?? undefined}
     />
   );
 }

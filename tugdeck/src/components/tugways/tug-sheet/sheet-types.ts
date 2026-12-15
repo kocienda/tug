@@ -1,5 +1,5 @@
 /**
- * The sheet's exported vocabulary: the presentation and fold tiers, the
+ * The sheet's exported vocabulary: the entrance and fold tiers, the
  * width scale, the header icon's tone, and what an exclusive sheet declares.
  *
  * Types only, plus the one dismissal token the sheet's content and its
@@ -17,7 +17,7 @@ export type TugSheetPanelElementProps = Omit<
 >;
 
 /* ---------------------------------------------------------------------------
- * Presentation styles
+ * Entrance styles
  * ---------------------------------------------------------------------------*/
 
 /**
@@ -56,7 +56,7 @@ export type TugSheetPanelElementProps = Omit<
  *                    rather than an ending: the compaction cover standing
  *                    down into the folded card's row, where the panel, the
  *                    card's sweeping edge and the row's arriving occupant all
- *                    have to land on one line at one moment. A presentation
+ *                    have to land on one line at one moment. An entrance
  *                    whose two halves differ because its two halves are
  *                    different events — it rises when the card opens and
  *                    settles when the card folds.
@@ -72,12 +72,12 @@ export type TugSheetPanelElementProps = Omit<
  *                    exits with the `top` window-shade motion.
  *
  * The resting (pre-enter / post-exit) state for each style is declared
- * in `tug-sheet.css` keyed on `data-tug-sheet-presentation` so the
+ * in `tug-sheet.css` keyed on `data-tug-sheet-entrance` so the
  * panel is correctly positioned before the JS enter animation runs —
  * no first-paint flash. The keyframes in `sheet-motion.ts` must stay in
  * sync with those resting states.
  */
-export type TugSheetPresentation =
+export type TugSheetEntrance =
   | "top"
   | "bottom"
   | "rise"

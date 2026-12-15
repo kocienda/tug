@@ -31,7 +31,7 @@
  * @module lib/clipboard-origin
  */
 
-import type { TugAtomsClipboardPayload } from "@/components/tugways/editor-kit/clipboard-filters";
+import type { TugAtomsClipboardPayload } from "./tug-atoms-mime";
 
 /**
  * The attribute a surface stamps with the absolute project root its text is

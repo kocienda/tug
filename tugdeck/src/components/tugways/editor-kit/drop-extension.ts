@@ -91,7 +91,7 @@ import {
   type DownsampleError,
   type DownsampleResult,
 } from "@/lib/image-downsample";
-import type { AtomBytesStore } from "@/lib/atom-bytes-store";
+import type { AtomBytesStore } from "@/lib/atom-bytes";
 import { uploadDraftAttachment } from "@/lib/attachment-upload";
 import { hasJotDrag, readJotDrag } from "@/lib/jot-drag";
 import {

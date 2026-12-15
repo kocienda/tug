@@ -44,8 +44,8 @@ import { useOptionalTugAlert } from "./tug-alert";
 import {
   TugAlertSheetView,
   withdrawOnAbort,
-  type AlertSheetChoiceOptions,
-  type AlertSheetOptions,
+  type TugAlertSheetChoiceOptions,
+  type TugAlertSheetOptions,
 } from "./tug-alert-sheet";
 import {
   TugConfirmPopover,
@@ -86,7 +86,7 @@ export type TugConfirmSheetHost = (options: ShowSheetOptions) => Promise<string 
 export type TugConfirmCheckboxOptions = TugConfirmOptions & { checkboxLabel: string };
 
 /** A sheet question answered by one of several buttons; answered the chosen id or `null`. */
-export type TugConfirmChoiceOptions = AlertSheetChoiceOptions;
+export type TugConfirmChoiceOptions = TugAlertSheetChoiceOptions;
 
 /** Where a question is asked. */
 export type TugConfirmWhere =
@@ -244,7 +244,7 @@ export function useTugConfirm(popover?: TugConfirmPopoverPlacement): {
  * (`tuglaws/modal-rest-line.md`). A host with no view slot (a text card, an
  * image card) matches nothing and keeps the default top anchor.
  */
-function askSheet(showSheet: TugConfirmSheetHost, options: AlertSheetOptions): Promise<boolean> {
+function askSheet(showSheet: TugConfirmSheetHost, options: TugAlertSheetOptions): Promise<boolean> {
   const { signal, ...shown } = options;
   if (signal?.aborted) return Promise.resolve(false);
   const withdraw = withdrawOnAbort(signal);
@@ -254,7 +254,7 @@ function askSheet(showSheet: TugConfirmSheetHost, options: AlertSheetOptions): P
         title: shown.title,
         size: "sm",
         showHeader: false,
-        presentation: "rise",
+        entrance: "rise",
         bottomAnchorSelector: MODAL_REST_LINE,
         content: (close) => {
           withdraw.bind(close);
@@ -271,7 +271,7 @@ function askSheet(showSheet: TugConfirmSheetHost, options: AlertSheetOptions): P
  */
 function askSheetCheckbox(
   showSheet: TugConfirmSheetHost,
-  options: AlertSheetOptions,
+  options: TugAlertSheetOptions,
 ): Promise<{ checked: boolean } | null> {
   const { signal, ...shown } = options;
   if (signal?.aborted) return Promise.resolve(null);
@@ -282,7 +282,7 @@ function askSheetCheckbox(
         title: shown.title,
         size: "md",
         showHeader: false,
-        presentation: "rise",
+        entrance: "rise",
         bottomAnchorSelector: MODAL_REST_LINE,
         content: (close) => {
           withdraw.bind(close);
@@ -307,7 +307,7 @@ function askSheetCheckbox(
  * placement whole: a host that wants the default top anchor passes `{ size }`
  * and nothing else.
  */
-function askSheetChoice(showSheet: TugConfirmSheetHost, options: AlertSheetChoiceOptions): Promise<string | null> {
+function askSheetChoice(showSheet: TugConfirmSheetHost, options: TugAlertSheetChoiceOptions): Promise<string | null> {
   const { placement, signal, ...view } = options;
   if (signal?.aborted) return Promise.resolve(null);
   const withdraw = withdrawOnAbort(signal);
@@ -316,10 +316,10 @@ function askSheetChoice(showSheet: TugConfirmSheetHost, options: AlertSheetChoic
       showSheet({
         title: options.title,
         showHeader: false,
-        ...(placement ?? { size: "sm", presentation: "rise", bottomAnchorSelector: MODAL_REST_LINE }),
+        ...(placement ?? { size: "sm", entrance: "rise", bottomAnchorSelector: MODAL_REST_LINE }),
         content: (close) => {
           withdraw.bind(close);
-          return <TugAlertSheetView {...view} onChoose={(id) => close(id)} />;
+          return <TugAlertSheetView {...view} onSelect={(id) => close(id)} />;
         },
       }),
     )

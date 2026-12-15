@@ -27,7 +27,7 @@
   /* A shade tighter than a standalone list's rows. Every option shows at once
      here — the list's height IS its content — so the rows' vertical padding is
      the sheet's height, and buying that height back is what keeps the sheet
-     off a scrollbar. The row's own density knob, not a restyle ([L20]). */
+     off a scrollbar. The row's own density knob (its `@knob`), not a restyle. */
   --tugx-list-row-padding-block: 6px;
   /* The glyph column is exactly a check mark wide, with no margin on either
      side of it, through the row's glyph knobs. */

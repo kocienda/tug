@@ -42,6 +42,7 @@ import {
 } from "@/lib/run-liveness";
 import { runOfferStatus, type RunOfferRun } from "@/lib/run-offer-store";
 import { terminalNeed, terminalNeedNote } from "@/lib/run-offer-terminal";
+import { buildPressable } from "@/lib/pressable-dom";
 
 /** The fence language that declares a runnable offer. */
 export const RUN_OFFER_LANG = "tugrun";
@@ -166,9 +167,7 @@ export const RUN_OFFER_KEEP_CLASS = "tugx-md-run-keep";
  * carry the same control.
  */
 export function buildPlayButton(): HTMLButtonElement {
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = `tugx-md-chrome-btn ${RUN_OFFER_PLAY_CLASS}`;
+  const button = buildPressable({ className: `tugx-md-chrome-btn ${RUN_OFFER_PLAY_CLASS}` });
   button.setAttribute("aria-label", "Run command");
   button.dataset.pose = "play";
   button.disabled = true;
@@ -432,9 +431,7 @@ function drawRunOfferResult(result: HTMLElement, run: RunOfferRun, canAdd: boole
   cwd.title = run.cwd;
   footer.appendChild(cwd);
   if (canAdd && run.status === "settled" && !run.refused) {
-    const add = document.createElement("button");
-    add.type = "button";
-    add.className = `tugx-md-chrome-btn ${RUN_OFFER_ADD_CLASS}`;
+    const add = buildPressable({ className: `tugx-md-chrome-btn ${RUN_OFFER_ADD_CLASS}` });
     add.appendChild(buildIcon(ADD_ICON, "tugx-md-run-add-icon", "add"));
     add.appendChild(buildIcon(STAGED_ICON, "tugx-md-run-add-icon", "staged"));
     footer.appendChild(add);
@@ -477,9 +474,7 @@ function drawQuietBand(result: HTMLElement, footer: HTMLElement, run: RunOfferRu
 }
 
 function buildQuietButton(className: string, label: string): HTMLButtonElement {
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = `tugx-md-run-quiet-btn ${className}`;
+  const button = buildPressable({ className: `tugx-md-run-quiet-btn ${className}` });
   button.textContent = label;
   return button;
 }

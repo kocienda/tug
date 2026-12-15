@@ -84,7 +84,7 @@ export function useHooksSheet({
       title: "Hooks",
       icon: <Webhook />,
       size: "lg",
-      presentation: "rise",
+      entrance: "rise",
       bottomAnchorSelector: MODAL_REST_LINE,
       content: (close) => (
         <HooksSheetBody hooksInventoryStore={hooksInventoryStore} onClose={close} />

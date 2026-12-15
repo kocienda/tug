@@ -70,7 +70,7 @@ import {
 import {
   SHADE_BOTTOM_MOTION,
   SHADE_SCRIM_EXIT_MS,
-  SHEET_PRESENTATION_MOTION,
+  SHEET_ENTRANCE_MOTION,
   clearPresented,
   markPresented,
   readShadeAlpha,
@@ -160,14 +160,14 @@ export interface TugSheetContentProps extends TugSheetFaceProps {
    */
   onCommitDisposition?: "retain" | "relinquish";
   /**
-   * Tugbank key the `shade` presentation's height fraction persists under
+   * Tugbank key the `shade` entrance's height fraction persists under
    * (shades sharing a key share a height). Required for
-   * `presentation="shade"`; ignored otherwise.
+   * `entrance="shade"`; ignored otherwise.
    */
   shadeHeightKey?: string;
   /**
    * Pixel floor for the shade's height — it can never be dragged shorter.
-   * Shade presentation only. @default 160
+   * Shade entrance only. @default 160
    */
   shadeMinHeight?: number;
   /**
@@ -175,16 +175,16 @@ export interface TugSheetContentProps extends TugSheetFaceProps {
    * sizes to its content (`fit-content`) and may grow to the full slot height
    * (the transcript, capped at the Z2 status bar); a short body sizes small.
    * The drag grabber and the `shadeMinHeight` floor are dropped — the content
-   * owns the height. Shade presentation only. @default false
+   * owns the height. Shade entrance only. @default false
    */
   shadeAutoSize?: boolean;
   /**
-   * Which edge of the slot the `shade` presentation anchors to.
+   * Which edge of the slot the `shade` entrance anchors to.
    * `"top"` (default) is the window-shade drop from the header; `"bottom"`
    * mirrors it — the shade is pinned to the slot's bottom edge (the top of
    * the Z2 status bar) and rises upward over the transcript, with a
    * `border-top` and an upward shadow. Bottom-anchored shades carry no
-   * grabber (they pair with `shadeAutoSize`). Shade presentation only.
+   * grabber (they pair with `shadeAutoSize`). Shade entrance only.
    * @default "top"
    */
   shadeAnchor?: "top" | "bottom";
@@ -194,7 +194,7 @@ export interface TugSheetContentProps extends TugSheetFaceProps {
    * focus trap, does not auto-focus its content on open, and restores nothing
    * on close — focus stays wherever it was (the live prompt entry below the
    * shade). For the commit route, where the composer is the message editor and
-   * the rising changes sheet is a passive display beside it. Shade presentation
+   * the rising changes sheet is a passive display beside it. Shade entrance
    * only. @default false
    */
   shadePassive?: boolean;
@@ -206,7 +206,7 @@ export interface TugSheetContentProps extends TugSheetFaceProps {
    * can stand at the card's bottom like every other shade. It still takes
    * the keyboard as any sheet does — its focus mode, its key view, its
    * default button's Return — unless it is `shadePassive` too. Shade
-   * presentation only.
+   * entrance only.
    * @default false
    */
   shadeModeless?: boolean;
@@ -214,7 +214,7 @@ export interface TugSheetContentProps extends TugSheetFaceProps {
    * Whether the shade shows its bottom resize grabber. Default `true`. A plain,
    * non-resizable shade (e.g. History) passes `false` — the shade keeps its
    * fixed-fraction height with no drag handle. Ignored under `shadeAutoSize`
-   * (which never shows a grabber). Shade presentation only.
+   * (which never shows a grabber). Shade entrance only.
    */
   shadeGrabber?: boolean;
   /** Accessible label for the shade's resize grabber. @default "Resize" */
@@ -226,7 +226,7 @@ export interface TugSheetContentProps extends TugSheetFaceProps {
    * and takes its bottom from the measured anchor edge, so the panel rests just
    * above that edge and grows upward — the placement the Z4B picker sheets use
    * to sit above the Session card's Z2 status bar, near the chips that open
-   * them. Pair with `presentation="bottom"` so the panel rises from the anchor
+   * them. Pair with `entrance="bottom"` so the panel rises from the anchor
    * rather than dropping from the title bar.
    *
    * A selector that matches nothing (a host without the anchor element) falls
@@ -258,7 +258,7 @@ export interface TugSheetContentProps extends TugSheetFaceProps {
   /**
    * Selector (queried within the host pane chrome) for the element that goes
    * `inert` while the sheet is open. Defaults to `.tug-pane-body` — the
-   * whole-pane-body modal contract. The `shade` presentation passes a
+   * whole-pane-body modal contract. The `shade` entrance passes a
    * narrower region (the shade's carve-out: the transcript slot, leaving the
    * prompt entry live).
    */
@@ -282,7 +282,7 @@ export type TugSheetSharedOptions = Pick<
   | "icon"
   | "iconTone"
   | "description"
-  | "presentation"
+  | "entrance"
   | "size"
   | "resizable"
   | "bodyScroll"
@@ -321,7 +321,7 @@ export function TugSheetContent({
   getResult,
   exclusive,
   senderId: senderIdProp,
-  presentation = "scale-fade",
+  entrance = "scale-fade",
   size = "sm",
   resizable = false,
   bodyScroll = false,
@@ -819,7 +819,7 @@ export function TugSheetContent({
   useLayoutEffect(() => {
     // The shade's height is fraction-driven CSS against its slot — no
     // canvas clamp applies.
-    if (presentation === "shade") return;
+    if (entrance === "shade") return;
     // A bottom-anchored clip is bounded on both edges, so CSS caps the panel
     // against the clip itself — there is no canvas bottom to measure toward.
     //
@@ -952,7 +952,7 @@ export function TugSheetContent({
       window.removeEventListener("resize", measure);
       canvas.removeEventListener(IMPOSER_SETTLE_END, measure);
     };
-  }, [paneFrameEl, mounted, maxHostFraction, aspectLockContent, presentation, bottomAnchorEl, layerShown]);
+  }, [paneFrameEl, mounted, maxHostFraction, aspectLockContent, entrance, bottomAnchorEl, layerShown]);
 
   // Report the panel's NATURAL height to a caller that declared its content
   // bounds it ([B02]). The measure is the bottom-anchor effect's own —
@@ -1202,7 +1202,7 @@ export function TugSheetContent({
   //
   // `paneFrameEl` is a dependency for a specific reason: the panel's *visible*
   // state is held imperatively by this WAAPI animation (the CSS resting state
-  // for every presentation is the pre-enter / hidden geometry — opacity 0 for
+  // for every entrance is the pre-enter / hidden geometry — opacity 0 for
   // `scale-fade`, off-screen for `top`/`bottom` — so the panel is invisible
   // until this runs). When the host card is re-hosted into another pane (e.g.
   // dragged onto its tab bar), `createPortal`'s target changes and React
@@ -1222,7 +1222,7 @@ export function TugSheetContent({
     // presented geometry — so there is no entrance to run and nothing to wait
     // for. `sheetDidShow` fires here rather than off an animation's promise,
     // which is the same moment in the sequence: the sheet is fully presented.
-    if (presentation === "none") {
+    if (entrance === "none") {
       markPresented(contentEl);
       if (cardIdForLifecycle !== null && sheetLifecycle !== null) {
         sheetLifecycle.notifySheetDidShow(cardIdForLifecycle);
@@ -1239,13 +1239,13 @@ export function TugSheetContent({
     let live = true;
 
     const g = group({ duration: OVERLAY_DURATION });
-    const isShade = presentation === "shade";
+    const isShade = entrance === "shade";
     const motion =
       isShade && shadeAnchor === "bottom"
         ? SHADE_BOTTOM_MOTION
-        : SHEET_PRESENTATION_MOTION[presentation];
+        : SHEET_ENTRANCE_MOTION[entrance];
     // The shade fades from transparent to its resting alpha as it rolls; other
-    // presentations use their keyframes as-is.
+    // entrances use their keyframes as-is.
     const enterFrames = isShade
       ? withShadeOpacity(motion.enter, 0, readShadeAlpha(contentEl))
       : motion.enter;
@@ -1254,7 +1254,7 @@ export function TugSheetContent({
       easing: "ease-out",
     });
     // The shade's own scrim dims in step with the roll (the pane scrim, used by
-    // the other presentations, fades via its own CSS transition).
+    // the other entrances, fades via its own CSS transition).
     if (isShade && shadeScrimRef.current) {
       g.animate(shadeScrimRef.current, [{ opacity: 0 }, { opacity: 1 }], {
         key: "shade-scrim",
@@ -1304,7 +1304,7 @@ export function TugSheetContent({
     return () => {
       live = false;
     };
-  }, [open, mounted, cardIdForLifecycle, sheetLifecycle, presentation, shadeAnchor, paneFrameEl]);
+  }, [open, mounted, cardIdForLifecycle, sheetLifecycle, entrance, shadeAnchor, paneFrameEl]);
 
   // Exit animation: runs when !open && mounted (DOM still present for animation).
   useLayoutEffect(() => {
@@ -1327,7 +1327,7 @@ export function TugSheetContent({
     // is untouched: `mounted → false` is still what carries the panel out of
     // the DOM, and `sheetDidHide` / `sheetDidReturnResult` still fire off that
     // transition, one tick earlier than a tier with a motion to finish.
-    if (presentation === "none") {
+    if (entrance === "none") {
       setMounted(false);
       return;
     }
@@ -1336,7 +1336,7 @@ export function TugSheetContent({
     // ([B05]): it is a handoff to the card's Z2 row, and the row is arriving on
     // the IMPOSER's settle duration because the card's fold is one of that
     // settle's crossings. Two clocks would mean the panel and the edge landing
-    // at two different moments, which is the whole of what this presentation is
+    // at two different moments, which is the whole of what this entrance is
     // for. `readSettleMs` resolves `--tugx-imposer-settle-duration` off the
     // panel, so an override anywhere up the tree retimes this with everything
     // else it retimes; the animator applies `--tug-timing` once on top, exactly
@@ -1345,12 +1345,12 @@ export function TugSheetContent({
     // Measured against the crossing that is already running, when there is
     // one, so the lowering lands with the edge (`settleExitTiming`).
     const settle =
-      presentation === "settle" ? settleExitTiming(contentEl) : null;
-    const isShade = presentation === "shade";
+      entrance === "settle" ? settleExitTiming(contentEl) : null;
+    const isShade = entrance === "shade";
     const motion =
       isShade && shadeAnchor === "bottom"
         ? SHADE_BOTTOM_MOTION
-        : SHEET_PRESENTATION_MOTION[presentation];
+        : SHEET_ENTRANCE_MOTION[entrance];
     // The shade fades from its resting alpha to transparent as it rolls out, so
     // it dismisses as a fade rather than popping when the DOM unmounts.
     //
@@ -1395,7 +1395,7 @@ export function TugSheetContent({
       ],
       finish: () => setMounted(false),
     });
-  }, [open, mounted, presentation, shadeAnchor]);
+  }, [open, mounted, entrance, shadeAnchor]);
 
   // Scrim show/hide: raise the host pane's built-in scrim while the
   // sheet is open. The cleanup return guarantees a balanced decrement
@@ -1407,7 +1407,7 @@ export function TugSheetContent({
   useLayoutEffect(() => {
     // The shade owns its own scrim element scoped to its slot —
     // raising the whole-pane scrim would dim the live prompt entry.
-    if (!open || presentation === "shade") return;
+    if (!open || entrance === "shade") return;
     paneScrim.show();
     // The `settle` cover's scrim rides the same closing window as its panel
     // ([B07]): the dimming holds through the crossing's opening portion and
@@ -1429,7 +1429,7 @@ export function TugSheetContent({
       // to ride where there is no exit.
       const contentEl = sheetContentRef.current;
       if (
-        presentation === "settle" &&
+        entrance === "settle" &&
         !openRef.current &&
         contentEl !== null &&
         isTugMotionEnabled()
@@ -1442,7 +1442,7 @@ export function TugSheetContent({
       }
       paneScrim.hide();
     };
-  }, [open, paneScrim, presentation]);
+  }, [open, paneScrim, entrance]);
 
   // And raise the host pane itself above its peers for as long as the panel is
   // in the DOM ([B03]). Keyed on `mounted` rather than on `open`, which is the
@@ -1454,9 +1454,9 @@ export function TugSheetContent({
   // rendered in place at a fraction of its slot, not portaled into the clip —
   // so there is nothing for a peer to occlude.
   useLayoutEffect(() => {
-    if (!mounted || presentation === "shade" || paneFrameEl === null) return;
+    if (!mounted || entrance === "shade" || paneFrameEl === null) return;
     return raisePaneAbovePeers(paneFrameEl);
-  }, [mounted, presentation, paneFrameEl]);
+  }, [mounted, entrance, paneFrameEl]);
 
   // Dev warning: aria-labelledby requires a target.
   if (process.env.NODE_ENV !== "production" && !title) {
@@ -1630,7 +1630,7 @@ export function TugSheetContent({
 
   if (!mounted) return null;
 
-  // ---- Shade presentation — rendered in place, no portal ----
+  // ---- Shade entrance — rendered in place, no portal ----
   //
   // The consumer mounts this inside a positioned wrapper over the region
   // the shade covers (the Session card's view slot pane). The scrim fills
@@ -1638,7 +1638,7 @@ export function TugSheetContent({
   // to match — everything outside (the prompt entry) stays live. The
   // modal machinery is the sheet's own: focus trap, chain-native
   // `cancelDialog` close (Escape / Cmd-.), lifecycle events.
-  if (presentation === "shade") {
+  if (entrance === "shade") {
     return (
       <TugSheetStackingContext.Provider value={true}>
         {shadeModeless ? null : (
@@ -1662,7 +1662,7 @@ export function TugSheetContent({
             aria-label={title}
             aria-describedby={description ? descriptionId : undefined}
             data-slot="tug-sheet"
-            data-tug-sheet-presentation="shade"
+            data-tug-sheet-entrance="shade"
             data-shade-anchor={shadeAnchor}
             data-autosize={shadeAutoSize ? "true" : undefined}
             style={{
@@ -1677,7 +1677,7 @@ export function TugSheetContent({
             <ResponderScope>
               {/* The consumer owns the shade's chrome (its BlockStrip
                   header row) and content — the panel is a flex column;
-                  the grabber is the only chrome this presentation adds. */}
+                  the grabber is the only chrome this entrance adds. */}
               <div className="tug-sheet-shade-body">
                 <FocusModeScope>{children}</FocusModeScope>
               </div>
@@ -1754,7 +1754,7 @@ export function TugSheetContent({
             description={description}
             titleId={titleId}
             descriptionId={descriptionId}
-            presentation={presentation}
+            entrance={entrance}
             size={size}
             resizable={resizable}
             bodyScroll={bodyScroll}

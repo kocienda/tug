@@ -649,6 +649,7 @@ export const TugSessionRow = React.forwardRef<
       }}
       data-slot="tug-session-row"
       selected={selected}
+      hover={presentation === "masthead" ? "none" : undefined}
       trailing={trailing}
       trailingReveal={trailingReveal}
       trailingOpen={trailingOpen}
@@ -668,7 +669,7 @@ export const TugSessionRow = React.forwardRef<
           {indicator !== undefined && indicator !== null ? (
             <span className="tug-session-row-dot">{indicator}</span>
           ) : null}
-          <TugListRowTitle>{name}</TugListRowTitle>
+          <TugListRowTitle className="tug-session-row-title">{name}</TugListRowTitle>
           {slots !== undefined && slots !== null ? (
             <span className="tug-session-row-slots">{slots}</span>
           ) : null}
@@ -679,7 +680,7 @@ export const TugSessionRow = React.forwardRef<
                of a card's title line would be noise about a gesture its user
                cannot make. */
             <span
-              className="tug-pane-grab-handle"
+              className="tug-pane-grab-handle tug-session-row-grab-handle"
               data-slot="tug-pane-grab-handle"
               data-testid="tug-pane-grab-handle"
               aria-hidden="true"

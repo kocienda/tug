@@ -83,7 +83,7 @@
  *  - [L17] component-tier `--tugx-cue-*` aliases resolve to base-tier
  *    `--tug7-*` tokens in one hop.
  *  - [L19] component-authoring guide: file pair, module docstring,
- *    `data-slot="cue"`, exported props interface.
+ *    `data-slot="tugx-cue"`, exported props interface.
  *  - [L20] every visible declaration in the .css file consumes a
  *    `--tugx-cue-*` token.
  *
@@ -270,12 +270,12 @@ export const Cue = React.forwardRef<HTMLButtonElement, CueProps>(
       <TugPressable
         ref={ref}
         variant="bare"
-        data-slot="cue"
+        data-slot="tugx-cue"
         data-tug-cue-role={role}
         data-tug-cue-density={density}
         data-tug-cue-align={align}
         data-tug-cue-mono={mono ? "true" : undefined}
-        className={cn("cue", className)}
+        className={cn("tugx-cue", className)}
         disabled={disabled}
         aria-expanded={ariaExpanded}
         aria-controls={ariaControls}
@@ -288,11 +288,11 @@ export const Cue = React.forwardRef<HTMLButtonElement, CueProps>(
         onClick={action === undefined ? onClick : undefined}
       >
         {icon !== undefined ? (
-          <span className="cue-icon" aria-hidden="true">
+          <span className="tugx-cue-icon" aria-hidden="true">
             {icon}
           </span>
         ) : null}
-        <span className="cue-label">{children}</span>
+        <span className="tugx-cue-label">{children}</span>
       </TugPressable>
     );
   },

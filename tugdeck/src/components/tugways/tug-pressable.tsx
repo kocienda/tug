@@ -6,9 +6,19 @@
  * inherited, a pointer), the library's focus ring, and the click-time focus
  * refusal every library button carries. The composing site draws the face —
  * a hit target that paints its own, or a run of text that reads as a link —
- * and owns its hover. Nothing about the press itself differs from a raw
- * `<button>`: `onClick`, `type`, `tabIndex`, `aria-*` and a site's own
- * `data-slot` pass through as written.
+ * and owns its hover. `onClick`, `type`, `tabIndex`, `aria-*` and a site's
+ * own `data-slot` pass through as written. Where it differs from a raw
+ * `<button>`, it differs as every library button does:
+ *
+ *  - A Control-click is a secondary gesture on macOS, and WebKit still sends
+ *    it a `click`; the press ignores it, so a Control-click raises the
+ *    context menu and nothing else.
+ *  - Given an `action`, the press asks the chain whether its target answers
+ *    it; when nothing does, it writes `aria-disabled="true"` and swallows the
+ *    click. The site draws that state as it draws `disabled`.
+ *  - Its children are set inside one `span` (`tug-button-rest-content`), so
+ *    a site's selector for the content names that span or a class of its own,
+ *    never the button's direct child.
  *
  * Two variants:
  *  - `bare` (default) — a hit target that draws its own face; the reset and
@@ -29,8 +39,14 @@
  *    no other component's tokens.
  *
  * Built on the internal `TugButton` with its paint dropped (`unstyled`), so
- * the press keeps everything the base owns: chain dispatch when given an
- * `action`, focus refusal, `disabled` and `refused`.
+ * the press keeps everything the base owns that is not paint: chain dispatch
+ * when given an `action`, focus refusal, `disabled` and `refused`. The base's
+ * painted surface (its icon slot, label and layouts, subtypes, the activity
+ * and confirmation swaps, its trailing glyph) is not on the press's props,
+ * since an unstyled base draws none of it.
+ *
+ * Chrome built in the DOM outside React takes the same press from
+ * `buildPressable`, re-exported here from `lib/pressable-dom.ts`.
  *
  * @module components/tugways/tug-pressable
  */
@@ -42,11 +58,36 @@ import React from "react";
 import { cn } from "@/lib/utils";
 import { TugButton, type TugButtonProps } from "./internal/tug-button";
 
+export { buildPressable, type BuildPressableOptions } from "@/lib/pressable-dom";
+
 /** How a press sits in its surroundings — see the module docstring. */
 export type TugPressableVariant = "bare" | "link";
 
+/**
+ * The base's props that paint: a press draws none of them, so it takes none.
+ */
+type TugButtonPaint =
+  | "emphasis"
+  | "size"
+  | "rounded"
+  | "minWidth"
+  | "subtype"
+  | "icon"
+  | "iconSize"
+  | "label"
+  | "labelSize"
+  | "showLabel"
+  | "layout"
+  | "activity"
+  | "activityIcon"
+  | "trailing"
+  | "confirmation"
+  | "isConfirming"
+  | "widthStabilize"
+  | "fillFollowsFocus";
+
 export interface TugPressableProps
-  extends Omit<TugButtonProps, "unstyled" | "emphasis" | "size" | "rounded" | "minWidth" | "onClick"> {
+  extends Omit<TugButtonProps, TugButtonPaint | "unstyled" | "onClick"> {
   /**
    * The press's variant: `bare` for a hit target that draws its own face, `link`
    * for a press set in running text.

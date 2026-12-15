@@ -34,6 +34,7 @@
  */
 
 import { acquireMotionHold } from "@/lib/motion-guard/registry";
+import { buildPressable } from "@/lib/pressable-dom";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -125,9 +126,7 @@ export function buildCopyButton(
   getText: () => string,
   ariaLabel: string,
 ): HTMLButtonElement {
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = "tugx-md-chrome-btn tugx-md-chrome-copy";
+  const button = buildPressable({ className: "tugx-md-chrome-btn tugx-md-chrome-copy" });
   button.setAttribute("aria-label", ariaLabel);
   button.appendChild(buildIcon(COPY_ICON, "tugx-md-chrome-copy-icon", "default"));
   button.appendChild(buildIcon(CHECK_ICON, "tugx-md-chrome-copy-icon", "copied"));
@@ -183,9 +182,7 @@ function onPress(button: HTMLButtonElement, action: () => Promise<void>): void {
  * resolves `true`, as {@link buildCopyButton} does.
  */
 export function buildAsyncCopyButton(copy: () => Promise<boolean>, ariaLabel: string): HTMLButtonElement {
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = "tugx-md-chrome-btn tugx-md-chrome-copy";
+  const button = buildPressable({ className: "tugx-md-chrome-btn tugx-md-chrome-copy" });
   button.setAttribute("aria-label", ariaLabel);
   button.appendChild(buildIcon(COPY_ICON, "tugx-md-chrome-copy-icon", "default"));
   button.appendChild(buildIcon(CHECK_ICON, "tugx-md-chrome-copy-icon", "copied"));
@@ -214,9 +211,7 @@ export function buildAsyncButton(opts: {
   ariaLabel: string;
   action: () => Promise<void>;
 }): HTMLButtonElement {
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = `tugx-md-chrome-btn ${opts.name}`;
+  const button = buildPressable({ className: `tugx-md-chrome-btn ${opts.name}` });
   button.setAttribute("aria-label", opts.ariaLabel);
   button.appendChild(buildIcon(opts.icon, `${opts.name}-icon`, "default"));
   onPress(button, opts.action);
@@ -237,9 +232,7 @@ export function buildFoldButton(
   labels: { ariaExpand: string; ariaCollapse: string },
   startCollapsed: boolean = false,
 ): HTMLButtonElement {
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = "tugx-md-chrome-btn tugx-md-chrome-fold";
+  const button = buildPressable({ className: "tugx-md-chrome-btn tugx-md-chrome-fold" });
   if (startCollapsed) frame.setAttribute("data-collapsed", "");
   button.setAttribute("aria-expanded", startCollapsed ? "false" : "true");
   button.setAttribute("aria-label", startCollapsed ? labels.ariaExpand : labels.ariaCollapse);

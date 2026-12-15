@@ -21,8 +21,9 @@ import {
 import { cm6FocusKeepsPlace } from "@/lib/cm6-focus-keeps-place";
 import { undoMenuStatePlugin } from "../editor-kit/undo-menu-state-plugin";
 import { tugTabKeyBinding } from "../editor-kit/editor-tab-key";
-import type { AtomBytesStore } from "@/lib/atom-bytes-store";
+import type { AtomBytesStore } from "@/lib/atom-bytes";
 import type { AtomPathRoots } from "@/lib/atom-file-path";
+import { atomChipVerdicts } from "@/lib/atom-chip-verdicts";
 import { tugTheme } from "./theme";
 import { search } from "@codemirror/search";
 import { findViewObserver } from "../editor-kit/editor-find-engine";
@@ -30,6 +31,7 @@ import { hostFocusMirror } from "./host-state";
 import { hostClickToCaret } from "./host-click";
 import {
   atomBytesStoreFacet,
+  atomChipVerdictsFacet,
   atomPathRootsFacet,
   atomDecorationField,
   atomInvertedEffects,
@@ -415,6 +417,9 @@ export function buildExtensions(
     // Path-roots facet — read by `AtomWidget.toDOM` so the chip it mounts
     // can be stamped with an annotation payload naming a real target.
     atomPathRootsFacet.of(getAtomPathRoots),
+    // Chip-verdicts facet — the citation stores the editor binds, handed to
+    // the kit's atom widget, which asks after and bakes each chip's verdict.
+    atomChipVerdictsFacet.of(atomChipVerdicts),
     // Subscribes to the bytes-store; on bytes-arrival, walks atom
     // widgets in `view.contentDOM` and toggles `data-pending` via
     // direct DOM mutation ([L06]). No-op when no bytes-store is

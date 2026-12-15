@@ -84,7 +84,7 @@
    follows its body's own cap (the placard is a shrink-to-fit absolute box),
    bounded by the container — the card's width either way — so it never
    paints past the card edge. */
-.placard.session-telemetry-status-placard {
+.session-placard.session-telemetry-status-placard {
   bottom: calc(var(--tugx-placard-line, 100%) + var(--tug-space-sm));
   max-width: 100%;
 }

@@ -59,24 +59,8 @@
       "reason": "binds text-card-store, editor-settings-store and editor-stats-store, and reaches deck-store-registry to register its paint-as-active and paint-as-inactive engine hooks with the deck; meeting the deck's engine hooks without the store, and separating the editor from its stores, is a redesign not yet decided"
     },
     "tugdeck/src/components/tugways/tug-text-editor.tsx": {
-      "count": 8,
-      "reason": "binds the citation, session and atom-bytes stores its atoms draw from, and reaches deck-store-registry (in tug-text-editor/use-selection-preservation.ts) to register its paint-as-active and paint-as-inactive engine hooks with the deck; meeting the deck's engine hooks without the store, and separating the editor from its stores, is a redesign not yet decided"
-    },
-    "tugdeck/src/components/tugways/editor-kit/atom-decoration.ts": {
-      "count": 5,
-      "reason": "binds the citation and atom-bytes stores its atom widgets draw from; separating the kit from its stores is a redesign not yet decided"
-    },
-    "tugdeck/src/components/tugways/editor-kit/clipboard-filters.ts": {
-      "count": 1,
-      "reason": "names the atom-bytes store type a host hands it for its atoms' bytes; separating the kit from its stores is a redesign not yet decided"
-    },
-    "tugdeck/src/components/tugways/editor-kit/drop-extension.ts": {
-      "count": 1,
-      "reason": "names the atom-bytes store type a host hands it for its atoms' bytes; separating the kit from its stores is a redesign not yet decided"
-    },
-    "tugdeck/src/components/tugways/editor-kit/types.ts": {
-      "count": 1,
-      "reason": "names the atom-bytes store type a host hands it for its atoms' bytes; separating the kit from its stores is a redesign not yet decided"
+      "count": 6,
+      "reason": "binds the session citation, name, line and tag stores its session chips and dot layer draw from, and reaches deck-store-registry (in tug-text-editor/use-selection-preservation.ts) to register its paint-as-active and paint-as-inactive engine hooks with the deck; the chip verdicts the editor kit reads come from lib/atom-chip-verdicts, which this editor hands in; meeting the deck's engine hooks without the store, and separating the editor from its stores, is a redesign not yet decided"
     },
     "tugdeck/src/components/tugways/tug-session-phase-dot.tsx": {
       "count": 1,
@@ -167,17 +151,180 @@
       "reason": "the sheet's root renders no element and holds only the open state in context, so it has nothing to spread `...rest` onto; the element that takes native props is the content's panel, which spreads them"
     }
   },
-  "U01": {},
+  "U01": {
+    "tugdeck/src/components/chrome/pane-tab-bar.tsx": {
+      "count": 1,
+      "reason": "draws each pane tab as a `<div role=\"tab\">` that takes the click and refuses keyboard focus, with its own drag on pointer-down; the tabs primitive's tab does not carry a pane tab's drag"
+    },
+    "tugdeck/src/dev-error-overlay.ts": {
+      "count": 1,
+      "reason": "the build-error overlay's Close must draw when the app's own modules have failed to load, so it imports nothing from the library"
+    },
+    "tugdeck/src/lib/chart/render-chart.ts": {
+      "count": 2,
+      "reason": "a chart's set atom is a span in a run of table text that becomes a `role=\"button\"` only when the recipe can be asked, and the figure's own keydown answers Enter and Space on it; a real button would answer them twice"
+    }
+  },
   "U02": {
+    "tugdeck/src/components/cards/cards-card.css": {
+      "count": 1,
+      "reason": "sets the filter field's knobs through its `data-slot` from the rail toolbar; the field needs a prop or a knob on its own class for the toolbar's fit"
+    },
     "tugdeck/src/components/tugways/cards/diff-document.css": {
       "count": 1,
-      "reason": "the header's segmented group labels hide below a container width; no prop can carry a container query without measuring, so the reach stays counted"
+      "reason": "the header's segmented group labels hide below a container width; the answer is a knob the header sets inside its own container query and the segmented control reads in a style query, which waits until style queries are confirmed drawing on the macOS 15.0 floor"
+    },
+    "tugdeck/src/components/tugways/cards/permission-rules-editor.css": {
+      "count": 2,
+      "reason": "sizes the search and add fields by their bare `input` element; the fields' own size props or knobs answer it"
+    },
+    "tugdeck/src/components/tugways/cards/prompt-entry.css": {
+      "count": 6,
+      "reason": "marks the route group's changes segment by its bare `button` for the join offer, and styles the landing draft's CodeMirror lines (`.cm-line.cm-landing-…`) inside the text editor; the segment and the editor need a vocabulary prop or a line decoration the editor draws itself"
     },
     "tugdeck/src/spikes/spike-session-emblems.css": {
       "count": 5,
       "reason": "the emblems spike sizes and grounds the seal it is still trying out; held out until the emblems work rules the seal's wants"
+    },
+    "tugdeck/styles/chrome.css": {
+      "count": 12,
+      "reason": "the deck chrome draws the pane's frame, focus wash and gesture states on `.tug-pane` from the global stylesheet rather than from the pane's own stylesheet"
+    },
+    "tugdeck/styles/tug-annotation.css": {
+      "count": 15,
+      "reason": "the annotation layer restyles the atom ref's label, the session identity chip's selection and the session row's description chips from the global stylesheet"
+    },
+    "tugdeck/styles/tugx-md.css": {
+      "count": 1,
+      "reason": "markdown task-list checkboxes are styled by their bare `input`; the markdown renderer draws them outside React"
     }
   },
   "U03": {
+    "tugdeck/src/components/cards/cards-card.css": {
+      "count": 1,
+      "reason": "sets the list view's heading rule knob from the group header's rule, a token the card also draws a band's edge with, named once for both"
+    },
+    "tugdeck/src/components/tugways/blocks/block-chrome.css": {
+      "count": 1,
+      "reason": "sets the ambient surface knob from the deck's block well token, which seven rules read to paint the same well"
+    },
+    "tugdeck/src/components/tugways/blocks/block-notice.css": {
+      "count": 1,
+      "reason": "sets the line box knob from the notice's line token, which the icon's box also reads, named once for both"
+    },
+    "tugdeck/src/components/tugways/cards/chart-ref-report.css": {
+      "count": 1,
+      "reason": "sets the line box knob from the commit line, the one-line box seven rules share across the commit surfaces"
+    },
+    "tugdeck/src/components/tugways/cards/commit-presentation.css": {
+      "count": 2,
+      "reason": "sets the line box knob from the commit line, the one-line box seven rules share across the commit surfaces"
+    },
+    "tugdeck/src/components/tugways/cards/session-card.css": {
+      "count": 1,
+      "reason": "computes the text editor's max height from the landing subject's extra height, named in the prompt entry where its rule is drawn and read here as its third reader"
+    },
+    "tugdeck/src/components/tugways/cards/session-history/history-list.css": {
+      "count": 1,
+      "reason": "sets the ambient surface knob from the deck's block well token, which seven rules read to paint the same well"
+    },
+    "tugdeck/src/components/tugways/cards/session-load-control-bar.css": {
+      "count": 2,
+      "reason": "sets the progress indicator's label size and nudge knobs from the strip's tuned label numbers, which the strip's own labels also read"
+    },
+    "tugdeck/src/components/tugways/cards/settings-keymap-body.css": {
+      "count": 2,
+      "reason": "sets the badge height knob from the keymap's badge height, derived from its accessory height and read at both badge sites"
+    },
+    "tugdeck/src/components/tugways/cycle-surface/cycle-rail.css": {
+      "count": 2,
+      "reason": "sets the accordion header's padding knobs from the cycle surface's gutter and gap, the measures every cycle surface's rows stand on"
+    }
+  },
+  "U05": {
+    "tugdeck/src/components/tugways/internal/tug-find-cluster.css": {
+      "count": 1,
+      "reason": "sizes the icons inside the segmented control the cluster draws"
+    },
+    "tugdeck/src/components/tugways/internal/tug-progress-bar.css": {
+      "count": 2,
+      "reason": "paints the indeterminate bar differently inside a painted progress indicator, by the indicator's slot"
+    },
+    "tugdeck/src/components/tugways/internal/tug-progress-pulsing-dot.css": {
+      "count": 1,
+      "reason": "tones the running dot by the progress indicator's tone"
+    },
+    "tugdeck/src/components/tugways/tug-alert.css": {
+      "count": 3,
+      "reason": "restyles the list rows and their leading glyphs that draw an alert's choices"
+    },
+    "tugdeck/src/components/tugways/tug-confirm-popover.css": {
+      "count": 2,
+      "reason": "restyles the label the popover draws as its message"
+    },
+    "tugdeck/src/components/tugways/tug-entry-shell.css": {
+      "count": 4,
+      "reason": "draws the text editor's focused and unfocused frames from the shell, by the editor's class"
+    },
+    "tugdeck/src/components/tugways/tug-filter-field.css": {
+      "count": 4,
+      "reason": "restyles the input the field draws, at rest, under the hand and disabled"
+    },
+    "tugdeck/src/components/tugways/tug-find-bar.css": {
+      "count": 3,
+      "reason": "restyles the entry shell's input area and the replace row's text editor"
+    },
+    "tugdeck/src/components/tugways/tug-list-row.css": {
+      "count": 4,
+      "reason": "restyles the label inside the row's title and content, and reveals the trailing part under the list view's key cursor"
+    },
+    "tugdeck/src/components/tugways/tug-list-view.css": {
+      "count": 6,
+      "reason": "restyles the rows it holds for a non-interactive list, striping and row text size, and reads a text editor's focus inside a cell"
+    },
+    "tugdeck/src/components/tugways/tug-menu.css": {
+      "count": 1,
+      "reason": "styles the popup menu's tooltip anchor from the menu's stylesheet"
+    },
+    "tugdeck/src/components/tugways/tug-pane.css": {
+      "count": 2,
+      "reason": "reads the tabs' orientation from the title bar and colours the selection of an input in the title bar"
+    },
+    "tugdeck/src/components/tugways/tug-progress-indicator.css": {
+      "count": 1,
+      "reason": "restyles the label's proposal volume as the indicator's active label"
+    },
+    "tugdeck/src/components/tugways/tug-session-row.css": {
+      "count": 5,
+      "reason": "restyles the text box of the label inside its title, the sparkline, and the markdown inside the description and activity line; the label, the sparkline and the markdown block need a prop or knob for each"
+    },
+    "tugdeck/src/components/tugways/tug-settings-group.css": {
+      "count": 2,
+      "reason": "restyles the box it is drawn as, and the box's body in the inline layout"
+    },
+    "tugdeck/src/components/tugways/tug-sheet-scaffold.css": {
+      "count": 2,
+      "reason": "reshapes the sheet's content and body when a scaffold is inside it"
+    },
+    "tugdeck/src/components/tugways/tug-sheet.css": {
+      "count": 13,
+      "reason": "the sheet header's and the sheet actions' styles live in the sheet's stylesheet rather than their own"
+    },
+    "tugdeck/src/components/tugways/tug-slider.css": {
+      "count": 1,
+      "reason": "restyles the value input the slider draws beside its track"
+    },
+    "tugdeck/src/components/tugways/tug-text-card-editor.css": {
+      "count": 1,
+      "reason": "restyles the text editor's caret layer while a drop is over the card editor"
+    },
+    "tugdeck/src/components/tugways/tug-transcript-entry.css": {
+      "count": 2,
+      "reason": "reads whether the markdown block opens on a heading to trim the entry body's top"
+    },
+    "tugdeck/src/components/tugways/tug-wizard.css": {
+      "count": 1,
+      "reason": "restyles the alert's actions row the wizard draws its buttons in"
+    }
   }
 }

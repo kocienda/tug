@@ -2,18 +2,25 @@ import { describe, expect, test } from "bun:test";
 
 import {
   allClasses,
+  CODEMIRROR_TARGET,
   compoundsOf,
+  featureBareNames,
   featurePrefixNames,
+  FOREIGN_BARE_NAMES,
   isLibraryStylesheet,
   libraryClasses,
+  libraryReachSites,
   namesInUse,
+  ownerOf,
   parseCss,
   PLACEMENT_PROPERTIES,
   prefixRenames,
   reachSites,
   renderPrefix,
   renderReach,
+  slotsAsClasses,
   splitTop,
+  subjectElement,
   targetOf,
 } from "../component-reach";
 
@@ -175,14 +182,121 @@ describe("reachSites over real selectors", () => {
   test("the report states its totals and the property list", () => {
     const report = renderReach(sites, FEATURES.length, 4);
     expect(report.split("\n").slice(0, 5)).toEqual([
-      "reach: 7 feature selectors name a tug- class, in 7 feature stylesheets; 5 stylesheets reach the library",
+      "reach: 7 feature selectors land on the library, in 7 feature stylesheets; 5 stylesheets reach the library",
       "  not reach (the feature's own element): 2",
       "  placement: 3",
       "  true reach: 2",
-      "  feature prefix (U04): 4",
+      "  feature names, prefixed or one segment (U04): 4",
     ]);
     expect(report).toContain(`placement properties: ${PLACEMENT_PROPERTIES.join(", ")}`);
     expect(report).toContain("  tug-badge (1): session-cycle-shade.css");
+  });
+});
+
+describe("what else lands on the library", () => {
+  const library = [
+    ...LIBRARY,
+    { path: `${TW}/tug-filter-field.css`, source: ".tug-filter-field { display: flex }" },
+    { path: `${TW}/tug-pane.css`, source: ".tug-pane { display: flex }" },
+  ];
+  const sources = new Map([
+    ...SOURCES,
+    [`${TW}/tug-filter-field.tsx`, '<div data-slot="tug-filter-field" />'],
+  ]);
+  const features = [
+    // A knob set through a library slot, from the rail toolbar.
+    {
+      path: "tugdeck/src/components/cards/cards-card.css",
+      source: '.cards-toolbar > [data-slot="tug-filter-field"] {\n  --tugx-filter-field-width: 12rem;\n}\n',
+    },
+    // A slot placed and sized, joined to the consumer's class, is placement still.
+    {
+      path: `${TW}/cards/rail.css`,
+      source: '.rail-toolbar > [data-slot="tug-filter-field"] {\n  flex: 1;\n}\n',
+    },
+    // The editor's CodeMirror lines, from a feature.
+    {
+      path: `${TW}/cards/prompt-entry.css`,
+      source: ".prompt-entry[data-landing] .cm-line.cm-landing-gap {\n  height: 4px;\n}\n",
+    },
+    // A segmented control's inner button, and an input by its element.
+    {
+      path: `${TW}/cards/route.css`,
+      source:
+        '.route-group button[data-segment-value="changes"] {\n  color: red;\n}\ninput.route-search {\n  width: 10rem;\n}\n.route-group .route-label {\n  color: red;\n}\n',
+    },
+    // A deck global stylesheet styling the pane.
+    { path: "tugdeck/styles/chrome.css", source: ".tug-pane[data-focused] {\n  outline: none;\n}\n" },
+  ];
+  const sites = reachSites([...library, ...features], sources, [...PRIMITIVES, "tug-filter-field"]);
+  const of = (file: string) => sites.filter((s) => s.file.endsWith(file)).map((s) => [s.kind, s.targets]);
+
+  test("a library slot by attribute is read as its class", () => {
+    expect(slotsAsClasses('.a > [data-slot="tug-filter-field"]:hover')).toBe(".a > .tug-filter-field:hover");
+    expect(of("cards-card.css")).toEqual([["reach", ["tug-filter-field"]]]);
+    expect(of("rail.css")).toEqual([["placement", ["tug-filter-field"]]]);
+  });
+
+  test("a CodeMirror class is reach into the editor kit", () => {
+    expect(of("prompt-entry.css")).toEqual([["reach", [CODEMIRROR_TARGET]]]);
+  });
+
+  test("a bare library element as the subject is reach; a feature's own class is not counted", () => {
+    expect(subjectElement('.a button[data-x="y"]::after')).toBe("button");
+    expect(subjectElement(".a button .b")).toBeNull();
+    expect(subjectElement(".a buttons")).toBeNull();
+    expect(of("route.css")).toEqual([
+      ["reach", ["<button>"]],
+      ["reach", ["<input>"]],
+    ]);
+  });
+
+  test("the deck's global stylesheets are feature stylesheets", () => {
+    expect(of("chrome.css")).toEqual([["reach", ["tug-pane"]]]);
+  });
+});
+
+describe("libraryReachSites", () => {
+  const sheets = [
+    { path: `${TW}/tug-list-row.css`, source: ".tug-list-row { display: flex }\n.tug-list-row-title { color: red }" },
+    { path: `${TW}/tug-label.css`, source: ".tug-label { display: inline }" },
+    { path: `${TW}/internal/tug-button.css`, source: ".tug-button { display: inline-flex }" },
+    {
+      path: `${TW}/tug-session-row.css`,
+      source: [
+        // Restyles a public primitive's part: counted.
+        ".tug-session-row .tug-list-row-title { color: blue }",
+        // Places the list row it holds: placement.
+        ".tug-session-row > .tug-list-row { flex: 1 }",
+        // Its own parts: composition.
+        ".tug-session-row-name { color: green }",
+        // An internal primitive is a part the library composes.
+        ".tug-session-row .tug-button { color: green }",
+        // A class the row's own module writes is its own.
+        ".tug-session-row .tug-label-row-mark { color: green }",
+      ].join("\n"),
+    },
+  ];
+  const sources = new Map([[`${TW}/tug-session-row.tsx`, 'className="tug-label-row-mark"']]);
+  const sites = libraryReachSites(
+    sheets,
+    sources,
+    ["tug-list-row", "tug-label", "tug-button", "tug-session-row"],
+    ["tug-list-row", "tug-label", "tug-session-row"],
+  );
+
+  test("a library stylesheet restyling another public primitive is counted, and nothing else", () => {
+    expect(sites.map((s) => [s.file.split("/").pop(), s.selector, s.targets])).toEqual([
+      ["tug-session-row.css", ".tug-session-row .tug-list-row-title", ["tug-list-row"]],
+    ]);
+  });
+
+  test("a stylesheet belongs to the primitive it is named for, or its split directory", () => {
+    expect(ownerOf(`${TW}/tug-session-row.css`)).toBe("tug-session-row");
+    expect(ownerOf(`${TW}/internal/tug-button.css`)).toBe("tug-button");
+    expect(ownerOf(`${TW}/tug-sheet/sheet-parts.css`)).toBe("tug-sheet");
+    expect(ownerOf(`${TW}/editor-kit/wave-caret.css`)).toBeNull();
+    expect(ownerOf(`${TW}/document-find.css`)).toBeNull();
   });
 });
 
@@ -237,6 +351,46 @@ describe("featurePrefixNames over real shapes", () => {
   test("each name carries its sites, stylesheets first", () => {
     expect(names.find((n) => n.name === "tug-cycle-map-seal-face")?.sites).toEqual([
       { file: `${TW}/cycle-surface/cycle-map.css`, line: 2 },
+    ]);
+  });
+});
+
+describe("featureBareNames over real shapes", () => {
+  const CHROME = "tugdeck/src/components/chrome";
+  const sheets = [
+    { path: `${TW}/internal/tug-button.css`, source: ".tug-petals > .petal { opacity: 0; }" },
+    { path: `${CHROME}/pane-tab-bar.css`, source: ".tab[data-active=\"true\"] .pane-tab-close { color: red; }" },
+    { path: `${TW}/cards/pdf-text-layer.css`, source: ".textLayer .highlight.selected { color: red; }" },
+  ];
+  const sources = new Map([
+    // The library writes a bare name: it is the library's, wherever a feature copies it.
+    [`${TW}/internal/tug-button.tsx`, '<span className="petal" />'],
+    [`${TW}/cards/gallery-scale-timing.tsx`, '<span className="petal" /><div className="pole" />'],
+    [`${CHROME}/pane-tab-bar.tsx`, '<div className={cn("tab", active && "pane-tab-active")} data-slot="notice" />'],
+    // A prop named `slot` hands a fragment on; only `data-slot` is a slot.
+    [`${CHROME}/arcs-card.tsx`, '<SectionTitle slot="arcs" /> type ResizeSlot = "keep";'],
+    // A data object's `class:` key is no class.
+    [`${CHROME}/opening-placement.ts`, 'const s = { class: "empty" as const };'],
+    // A shadow root's names are its own.
+    [`${CHROME}/error-overlay.ts`, 'host.attachShadow({ mode: "open" }); el.className = "backdrop";'],
+    [`${CHROME}/pane-tab-bar.test.tsx`, 'q(".only-in-a-test")'],
+  ]);
+  const names = featureBareNames(sheets, sources);
+  const of = (kind: string) => names.filter((n) => n.kind === kind).map((n) => n.name);
+
+  test("a one-segment class a feature styles or writes is counted, the library's and a foreign renderer's are not", () => {
+    expect(of("class")).toEqual(["pole", "tab"]);
+    expect(Object.keys(FOREIGN_BARE_NAMES)).toContain("textLayer");
+  });
+
+  test("a one-segment data-slot value is counted, a prop named slot is not", () => {
+    expect(of("slot")).toEqual(["notice"]);
+  });
+
+  test("each name carries its sites, stylesheets first", () => {
+    expect(names.find((n) => n.name === "tab")?.sites).toEqual([
+      { file: `${CHROME}/pane-tab-bar.css`, line: 1 },
+      { file: `${CHROME}/pane-tab-bar.tsx`, line: 1 },
     ]);
   });
 });

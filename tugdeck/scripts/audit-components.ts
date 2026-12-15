@@ -41,75 +41,39 @@
 import fs from "fs";
 import path from "path";
 
+import { gather } from "./component-audit-gather";
 import {
   type Allowlist,
+  allowlistBaseline,
+  type Baseline,
   baselineStaleness,
   bornClean,
-  checkConsumerCss,
+  checkFeatureBare,
   checkFeaturePrefix,
   checkGuide,
-  checkNewPrimitiveTests,
-  checkTree,
-  coversOf,
+  kitDoorFloor,
+  kitDoorReaches,
+  machineryStaleness,
   ratchet,
+  uncoveredFloor,
   uncoveredPrimitives,
 } from "./component-conformance";
-import { census, propNames, renderPropNames, renderSurface, SURFACE_FILE, surfaceStaleness } from "./component-census";
-import {
-  featurePrefixNames,
-  isLibraryStylesheet,
-  namesInUse,
-  prefixRenames,
-  reachSites,
-  renderPrefix,
-  renderReach,
-} from "./component-reach";
-import { libraryTokens, renderTokens, staleKnobs, tokenSites } from "./component-tokens";
+import { callerCounts, propNames, renderPropNames, renderSurface, SURFACE_FILE, surfaceStaleness } from "./component-census";
+import { isLibraryStylesheet, namesInUse, prefixRenames, renderPrefix, renderReach } from "./component-reach";
+import { knobInheritance, libraryTokens, renderTokens, staleKnobs, stateWordKnobs } from "./component-tokens";
 
 const TUGDECK = path.resolve(import.meta.dir, "..");
 const REPO = path.dirname(TUGDECK);
-const SRC = path.join(TUGDECK, "src");
-const STYLES = path.join(TUGDECK, "styles");
 const ALLOWLIST = path.join(import.meta.dir, "component-conformance-allowlist.json");
 const BASELINE = path.join(import.meta.dir, "component-baseline.json");
-const APP_TESTS = path.join(REPO, "tests/app-test");
 const GUIDE = path.join(REPO, "tuglaws/component-authoring.md");
 const SURFACE = path.join(TUGDECK, SURFACE_FILE);
 
-function walk(dir: string, out: string[], ext = /\.tsx?$/): string[] {
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) {
-      if (entry.name !== "node_modules") walk(full, out, ext);
-    } else if (ext.test(entry.name)) {
-      out.push(full);
-    }
-  }
-  return out;
-}
-
-/** A file under `tugdeck/src`, by repo-relative path. */
-function read(full: string): { path: string; source: string } {
-  return { path: path.relative(REPO, full).split(path.sep).join("/"), source: fs.readFileSync(full, "utf8") };
-}
-
 const allowlist = JSON.parse(fs.readFileSync(ALLOWLIST, "utf8")) as Allowlist;
-const files = walk(SRC, []).map(read);
-const primitives = census(files);
-const surface = renderSurface(primitives);
-const stylesheets = walk(SRC, [], /\.css$/).map(read);
-// The deck's global stylesheets (`tugdeck/styles/*.css`, not the themes) are
-// feature stylesheets too: they style classes feature code writes, so the
-// prefix sort reads them beside `tugdeck/src`.
-const globalStylesheets = fs
-  .readdirSync(STYLES, { withFileTypes: true })
-  .filter((e) => e.isFile() && e.name.endsWith(".css"))
-  .map((e) => read(path.join(STYLES, e.name)));
-const names = primitives.map((p) => path.posix.basename(p.path, ".tsx"));
-const sources = new Map(files.map((f) => [f.path, f.source]));
-const reach = reachSites(stylesheets, sources, names);
-const tokens = tokenSites(stylesheets);
-const prefixNames = featurePrefixNames([...stylesheets, ...globalStylesheets], sources);
+const baselineFile = JSON.parse(fs.readFileSync(BASELINE, "utf8")) as Baseline;
+const baseline = new Set(baselineFile.primitives);
+const { files, primitives, stylesheets, sources, reach, tokens, prefixNames, bareNames, covered, violations } = gather(REPO, baseline);
+const surface = renderSurface(primitives, callerCounts(primitives, files));
 
 if (process.argv.includes("--props")) {
   console.log(renderPropNames(propNames(primitives)));
@@ -117,7 +81,7 @@ if (process.argv.includes("--props")) {
 }
 
 if (process.argv.includes("--reach")) {
-  console.log(renderReach(reach, stylesheets.filter((s) => !isLibraryStylesheet(s.path)).length, checkFeaturePrefix(prefixNames).length));
+  console.log(renderReach(reach, stylesheets.filter((s) => !isLibraryStylesheet(s.path)).length, checkFeaturePrefix(prefixNames).length + checkFeatureBare(bareNames).length));
   process.exit(0);
 }
 
@@ -127,7 +91,7 @@ if (process.argv.includes("--tokens")) {
 }
 
 if (process.argv.includes("--prefix")) {
-  const renames = prefixRenames(prefixNames, namesInUse([...stylesheets, ...globalStylesheets], sources));
+  const renames = prefixRenames(prefixNames, namesInUse(stylesheets, sources));
   console.log(process.argv.includes("--json") ? JSON.stringify(renames, null, 2) : renderPrefix(renames));
   process.exit(0);
 }
@@ -138,22 +102,24 @@ if (process.argv.includes("--write-surface")) {
   process.exit(0);
 }
 
-const baseline = new Set((JSON.parse(fs.readFileSync(BASELINE, "utf8")) as { primitives: string[] }).primitives);
-const covered = new Set(walk(APP_TESTS, [], /\.test\.ts$/).flatMap((f) => coversOf(fs.readFileSync(f, "utf8"))));
-const violations = [
-  ...checkTree(files),
-  ...checkConsumerCss(reach, tokens),
-  ...checkFeaturePrefix(prefixNames),
-  ...checkNewPrimitiveTests(files, baseline, covered),
-];
 const checkedIn = fs.existsSync(SURFACE) ? fs.readFileSync(SURFACE, "utf8") : null;
+// The census of primitives no app-test reaches by name: N01 refuses a new one, and the
+// baseline's untested remainder is a number that may only fall.
+const uncovered = uncoveredPrimitives(files, covered);
 const problems = [
   ...ratchet(violations, allowlist),
   ...bornClean(allowlist, baseline),
+  ...allowlistBaseline(allowlist, baselineFile.allowlisted ?? {}),
   ...baselineStaleness(baseline, files),
+  ...uncoveredFloor(uncovered.length, baselineFile.uncovered ?? 0),
+  // The imports that reach past the editor kit's front door: a count that may only fall.
+  ...kitDoorFloor(kitDoorReaches(files).length, baselineFile.kitPastDoor ?? 0),
+  ...machineryStaleness(files),
   ...checkGuide(fs.readFileSync(GUIDE, "utf8")),
   ...surfaceStaleness(checkedIn, surface),
   ...staleKnobs(stylesheets),
+  ...stateWordKnobs(stylesheets),
+  ...knobInheritance(stylesheets),
 ];
 
 if (problems.length > 0) {
@@ -161,13 +127,9 @@ if (problems.length > 0) {
   console.log(`audit-components: ${problems.length} problem(s)`);
   process.exit(1);
 }
-// The census of primitives no app-test covers: a count, never a rule. N01
-// refuses only a new one; the baseline's untested remainder is named here so
-// it stays in view until a stage chooses to test it.
-const uncovered = uncoveredPrimitives(files, covered);
 const internal = uncovered.filter((p) => path.posix.basename(path.posix.dirname(p)) === "internal").length;
 console.log(
-  `audit-components: ${uncovered.length} primitive(s) no app-test covers (${uncovered.length - internal} top-level, ${internal} internal)`,
+  `audit-components: ${uncovered.length} primitive(s) no app-test reaches by name (${uncovered.length - internal} top-level, ${internal} internal)`,
 );
 for (const p of uncovered) console.log(`  ${p}`);
 const pairs = new Set(violations.map((v) => `${v.rule} ${v.path}`)).size;

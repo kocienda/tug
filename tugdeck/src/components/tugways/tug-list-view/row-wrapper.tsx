@@ -4,7 +4,7 @@
 
 import React from "react";
 import { FocusModeContext } from "../focus-manager";
-import type { TugListViewStripeParity } from "./list-view-striping";
+import type { TugListViewHeadingBand, TugListViewStripeParity } from "./list-view-striping";
 import type { TugListViewCellRenderer, TugListViewDataSource } from "./types";
 
 /** The wrapper callbacks for one row index, cached for the list's life. */
@@ -21,6 +21,8 @@ interface TugListRowWrapperProps {
   id: string;
   kind: string;
   parity: TugListViewStripeParity;
+  /** The heading band the delegate answered, or `null` for a row. */
+  headingBand: TugListViewHeadingBand | null;
   cellRole: string | undefined;
   selected: boolean;
   /** True on the list's modal cell ({@link TugListViewProps.modalCell}). */
@@ -54,6 +56,7 @@ export const TugListRowWrapper = React.memo(function TugListRowWrapper({
   id,
   kind,
   parity,
+  headingBand,
   cellRole,
   selected,
   modal,
@@ -82,6 +85,7 @@ export const TugListRowWrapper = React.memo(function TugListRowWrapper({
         data-tug-list-cell-index={index}
         data-tug-list-cell-kind={kind}
         data-row-parity={parity}
+        data-heading-band={headingBand ?? undefined}
         data-list-cell-role={cellRole}
         data-selected={selectedAttr}
         data-modal={modal ? "" : undefined}
@@ -112,6 +116,7 @@ export const TugListRowWrapper = React.memo(function TugListRowWrapper({
       data-tug-list-cell-index={index}
       data-tug-list-cell-kind={kind}
       data-row-parity={parity}
+      data-heading-band={headingBand ?? undefined}
       data-list-cell-role={cellRole}
       data-selected={selectedAttr}
       data-modal={modal ? "" : undefined}

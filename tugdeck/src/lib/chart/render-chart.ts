@@ -141,6 +141,7 @@ import {
 import { closeFigureBullseye, requestFigureBullseye } from "@/lib/figure-bullseye-store";
 import { isShareAvailable } from "@/lib/os-share";
 import { SPACE_LAYER_CLASS, SPACE_SHOWN_ATTRIBUTE } from "@/lib/pane-frame-selectors";
+import { buildPressable } from "@/lib/pressable-dom";
 
 /** The figure's class on every door. */
 export const CHART_CLASS = "tugx-chart";
@@ -407,9 +408,7 @@ function buildLinkIcon(): SVGSVGElement {
  * all move together. In the Table view already, it does nothing more.
  */
 function buildLinksButton(figure: HTMLElement, toggle: HTMLButtonElement): HTMLButtonElement {
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = "tugx-md-chrome-btn tugx-chart-links";
+  const button = buildPressable({ className: "tugx-md-chrome-btn tugx-chart-links" });
   button.setAttribute("aria-label", "Show links as table");
   button.appendChild(buildLinkIcon());
   button.addEventListener("click", (e) => {
@@ -481,9 +480,7 @@ function chartForm(source: string): string {
  * does the showing ([L06]).
  */
 function buildViewToggle(figure: HTMLElement, hash: string): HTMLButtonElement {
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = "tugx-md-chrome-btn tugx-chart-view-toggle";
+  const button = buildPressable({ className: "tugx-md-chrome-btn tugx-chart-view-toggle" });
   button.setAttribute("aria-label", "Show as table");
   button.appendChild(buildTableIcon());
   const reflect = (view: ChartView): void => {
@@ -948,9 +945,7 @@ async function drawChartInto(el: HTMLElement, source: string, options: RenderCha
  * the figure down, as a pane's target does for the pane ([D131]).
  */
 function buildBullseyeButton(figure: { source: string; layers: ChartLayers }, presented: boolean): HTMLButtonElement {
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = "tugx-md-chrome-btn tugx-chart-bullseye";
+  const button = buildPressable({ className: "tugx-md-chrome-btn tugx-chart-bullseye" });
   button.setAttribute("aria-label", presented ? "Take this diagram out of bullseye" : "Show this diagram at full size");
   button.setAttribute("aria-pressed", presented ? "true" : "false");
   if (presented) button.setAttribute("data-on", "");

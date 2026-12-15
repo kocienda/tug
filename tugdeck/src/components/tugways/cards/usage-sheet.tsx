@@ -115,7 +115,7 @@ export function useUsageSheet({
       // Two fixed columns (a 200px meter column and a 170px-min label column)
       // plus their values, so the table needs more than a single-column form.
       size: "lg",
-      presentation: "rise",
+      entrance: "rise",
       bottomAnchorSelector: MODAL_REST_LINE,
       content: (close) => (
         <UsageSheetBody

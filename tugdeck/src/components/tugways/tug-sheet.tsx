@@ -90,7 +90,7 @@ export type {
   TugSheetSize,
   TugSheetFoldPresentation,
   TugSheetIconTone,
-  TugSheetPresentation,
+  TugSheetEntrance,
 } from "./tug-sheet/sheet-types";
 export { TugSheet, TugSheetTrigger } from "./tug-sheet/sheet-root";
 export type {

@@ -50,6 +50,7 @@ import {
   type TugListViewRowSeparator,
 } from "@/components/tugways/tug-list-view";
 import { TugSeparator } from "@/components/tugways/tug-separator";
+import type { TugSize } from "@/components/tugways/tug-vocabulary";
 
 // ---------------------------------------------------------------------------
 // Local demo styles
@@ -247,8 +248,8 @@ class OutlineDemoDataSource implements TugListViewDataSource {
 
 const outlineDataSource = new OutlineDemoDataSource();
 
-/** The step one level spends — a gallery value, as a host states its own. */
-const OUTLINE_LEVEL_STEP = "12px";
+/** The step each level stands in, from the spacing scale. */
+const OUTLINE_LEVEL_INDENT: Record<number, TugSize | undefined> = { 1: "lg", 2: "2xl" };
 
 const OutlineDemoCell: TugListViewCellRenderer<OutlineDemoDataSource> =
   function OutlineDemoCell({
@@ -265,7 +266,7 @@ const OutlineDemoCell: TugListViewCellRenderer<OutlineDemoDataSource> =
     return (
       <TugListRow
         title={row.title}
-        indent={`calc(${row.depth ?? 0} * ${OUTLINE_LEVEL_STEP})`}
+        indent={OUTLINE_LEVEL_INDENT[row.depth ?? 0]}
       />
     );
   };
@@ -276,11 +277,11 @@ const OUTLINE_CELL_RENDERERS: Record<
 > = { row: OutlineDemoCell };
 
 const OUTLINE_DELEGATE: TugListViewDelegate = {
-  listViewStripeParityForIndex: (index) => {
+  listViewHeadingBandForIndex: (index) => {
     const kind = OUTLINE_ROWS[index]?.kind;
     if (kind === "section") return "section-heading";
     if (kind === "heading") return "heading";
-    return index % 2 === 0 ? "even" : "odd";
+    return null;
   },
 };
 

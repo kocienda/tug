@@ -115,7 +115,7 @@ export function presentCardSettingsSheet(
   return showSheet({
     title,
     size: "md",
-    presentation: "rise",
+    entrance: "rise",
     bottomAnchorSelector: MODAL_REST_LINE,
     content: (close) => (
       <>

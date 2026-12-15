@@ -41,6 +41,7 @@ import { buildCopyButton, buildIcon, type IconChild } from "./enhance-block-chro
 import { parseMarkdownToSanitizedBlocks } from "./parse-markdown-to-sanitized-blocks";
 import { PROMPT_OFFER_LANG, PROMPT_PROJECT_ATTR } from "./block-transformers/tugprompt";
 import { reflowPrompt } from "@/lib/prompt-offer-text";
+import { buildPressable } from "@/lib/pressable-dom";
 
 export { PROMPT_OFFER_LANG };
 
@@ -98,9 +99,7 @@ const HERE_ICON: ReadonlyArray<IconChild> = [
 
 /** Build a control that waits for a surface to adopt the frame. */
 function buildOfferButton(className: string, label: string, icon: ReadonlyArray<IconChild>): HTMLButtonElement {
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = `tugx-md-chrome-btn ${className}`;
+  const button = buildPressable({ className: `tugx-md-chrome-btn ${className}` });
   button.setAttribute("aria-label", label);
   button.title = label;
   button.disabled = true;

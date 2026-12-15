@@ -32,7 +32,7 @@ export const ZONE_CLASS = "drop-zone-indicator";
 export const BAND_CLASS = "merge-band-indicator";
 const GUIDE_X_CLASS = "snap-guide-line snap-guide-line-x";
 const GUIDE_Y_CLASS = "snap-guide-line snap-guide-line-y";
-const GHOST_CLASS = "tab-ghost";
+const GHOST_CLASS = "pane-tab-ghost";
 /** The rail width readout's class. */
 export const READOUT_CLASS = "tug-rail-readout";
 /** How long the readout takes to fade once the hand lets go, at a timing of

@@ -248,7 +248,7 @@ export function useAiConfigSheet({
         // more than the decision width.
         size: "sm",
         onCommitDisposition: commitDisposition,
-        presentation: "rise",
+        entrance: "rise",
         bottomAnchorSelector: MODAL_REST_LINE,
         content: (close) => (
           <AiConfigSheetBody

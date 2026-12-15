@@ -21,6 +21,7 @@ import { TugSlot } from "../tug-slot";
 import { TugEdgePill } from "../tug-edge-pill";
 import { TugStableOverlay } from "../internal/tug-stable-overlay";
 import { TugInput } from "../tug-input";
+import { SplitGlyph, StackGlyph, TugSlotBadge } from "../tug-slot-badge";
 
 describe("TugBadge — mono, iconSize", () => {
   it("writes nothing at the defaults", () => {
@@ -98,5 +99,18 @@ describe("TugInput — layout", () => {
   it("marks inline and leaves block bare", () => {
     expect(renderToStaticMarkup(<TugInput defaultValue="x" />)).not.toContain("data-layout");
     expect(renderToStaticMarkup(<TugInput defaultValue="x" layout="inline" />)).toContain('data-layout="inline"');
+  });
+});
+
+describe("TugSlotBadge — tone, and a bare glyph's variant", () => {
+  it("writes the inherit tone, and nothing at the default", () => {
+    expect(renderToStaticMarkup(<TugSlotBadge kind="stack" count={3} tone="inherit" />)).toContain('data-tone="inherit"');
+    expect(renderToStaticMarkup(<TugSlotBadge kind="stack" count={3} />)).not.toContain("data-tone");
+  });
+
+  it("writes the solid variant on a bare glyph, and nothing at the default", () => {
+    expect(renderToStaticMarkup(<StackGlyph lit={null} variant="solid" />)).toContain('data-variant="solid"');
+    expect(renderToStaticMarkup(<SplitGlyph lit={null} variant="solid" />)).toContain('data-variant="solid"');
+    expect(renderToStaticMarkup(<SplitGlyph lit={null} />)).not.toContain("data-variant");
   });
 });

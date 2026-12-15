@@ -430,9 +430,9 @@ export function LayoutPlaces({
  *  the glyph is naming the arrangement, not a position within it. */
 function PlaceGlyph({ mode }: { mode: SlotMode }): React.ReactElement {
   return mode === "split" ? (
-    <SplitGlyph lit={null} className="layout-places-glyph" />
+    <SplitGlyph lit={null} variant="solid" className="layout-places-glyph" />
   ) : (
-    <StackGlyph lit={null} className="layout-places-glyph" />
+    <StackGlyph lit={null} variant="solid" className="layout-places-glyph" />
   );
 }
 
@@ -482,7 +482,7 @@ const PlaceMark = memo(function PlaceMark({
         aria-label={describePlace(place)}
         tooltip={describePlace(place)}
         size="xs"
-        emphasis="ghost"
+        emphasis="inverse"
         senderId={place.senderId}
         action={TUG_ACTIONS.SELECT_VALUE}
         value={proposed}

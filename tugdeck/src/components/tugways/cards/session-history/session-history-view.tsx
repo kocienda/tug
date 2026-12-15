@@ -355,7 +355,7 @@ export function SessionHistoryView({
   // The view fills the sheet's shade body ([P17]): the header strip pinned
   // above, the scrolling view below. The shade panel (geometry, scrim,
   // grabber, modality, Escape close) is `TugSheetContent
-  // presentation="shade"` — mounted by the Session card around this view.
+  // entrance="shade"` — mounted by the Session card around this view.
   const shell = (children: React.ReactNode): React.ReactElement => (
     <ResponderScope>
       <div className="tug-sheet-shade-header">

@@ -128,7 +128,7 @@ export function useHelpSheet({
       title: "Help",
       icon: <CircleQuestionMark />,
       size: "xl",
-      presentation: "rise",
+      entrance: "rise",
       bottomAnchorSelector: MODAL_REST_LINE,
       content: (close) => (
         <HelpSheetBody

@@ -72,7 +72,7 @@ export function hostKeepsOverlay(): boolean {
   return hostCapabilitiesStore.get().bodyViews;
 }
 
-/** The options an alert takes, as `useTugAlert()`'s `ask` takes them. */
+/** The options an alert takes, as `useTugConfirm`'s `ask(…, "alert")` takes them. */
 export interface RelayedAlertOptions {
   title?: string;
   message?: string | React.ReactNode;

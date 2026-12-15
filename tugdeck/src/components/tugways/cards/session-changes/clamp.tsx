@@ -88,19 +88,19 @@ export const Clamp = React.forwardRef<HTMLDivElement, ClampProps>(
     return (
       <div
         ref={ref}
-        data-slot="clamp"
+        data-slot="session-changes-clamp"
         data-expanded={windowed ? "false" : "true"}
         data-overflows={overflows ? "true" : undefined}
-        className={cn("clamp", className)}
+        className={cn("session-changes-clamp", className)}
         {...rest}
       >
-        <div ref={contentRef} className="clamp-content">
+        <div ref={contentRef} className="session-changes-clamp-content">
           {children}
         </div>
         {overflows ? (
           <TugPushButton
-            data-slot="clamp-toggle"
-            className="clamp-toggle"
+            data-slot="session-changes-clamp-toggle"
+            className="session-changes-clamp-toggle"
             subtype="icon-text"
             emphasis="ghost"
             role="action"

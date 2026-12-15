@@ -59,14 +59,6 @@ const ROWS: ReadonlyArray<Row> = [
 
 const SIZES = ["2xs", "xs", "sm"] as const;
 
-/** The places mark's knobs, set on the row as a host sets them on its class. */
-const GHOST_KNOBS = {
-  "--tugx-button-ink": "var(--tug7-element-global-text-normal-default-rest)",
-  "--tugx-button-engaged-ink": "var(--tug7-surface-global-primary-normal-default-rest)",
-  "--tugx-button-engaged-fill": "var(--tug7-element-global-text-normal-default-rest)",
-  "--tugx-button-focus-ring": "var(--tug7-element-global-fill-normal-accent-rest)",
-} as React.CSSProperties;
-
 export function GalleryIconButton() {
   const [lastRemoved, setLastRemoved] = useState<string>("none yet");
   const [starredId, setStarredId] = useState<string | null>(null);
@@ -194,17 +186,16 @@ export function GalleryIconButton() {
 
         <TugSeparator />
 
-        {/* ---- Ghost engaged knobs ---- */}
+        {/* ---- Inverse ---- */}
         <div className="cg-section" style={sectionStyle}>
-          <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Ghost Knobs</TugLabel>
+          <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Inverse</TugLabel>
           <TugLabel size="xs" volume="calm">
-            A ghost button whose host sets its ink at rest, its ink and ground under the hand and
-            the keyboard cursor, and its ring colour: the page's two colours, swapping into an
-            opaque chip, with an accent ring.
+            A ghost whose engaged look swaps the page's two colours: the text ink at rest, an
+            opaque chip of that ink under the hand and the keyboard cursor, and an accent ring.
           </TugLabel>
-          <div style={{ ...swatchRowStyle, ...GHOST_KNOBS }}>
-            <TugIconButton size="xs" emphasis="ghost" icon={<Star />} aria-label="Ghost on knobs" />
-            <TugIconButton size="sm" emphasis="ghost" icon={<Pencil />} aria-label="Ghost on knobs, small" />
+          <div style={swatchRowStyle}>
+            <TugIconButton size="xs" emphasis="inverse" icon={<Star />} aria-label="Inverse" />
+            <TugIconButton size="sm" emphasis="inverse" icon={<Pencil />} aria-label="Inverse, small" />
           </div>
         </div>
       </div>

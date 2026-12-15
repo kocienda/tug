@@ -348,7 +348,7 @@ export const TugRadioGroup = React.forwardRef<HTMLDivElement, TugRadioGroupProps
         policy: focusPolicy,
         register: focusGroup !== undefined,
         commit,
-        commitOnEnter: commitOnEnter !== undefined,
+        commitOnEnter,
         collectItems: enabledItems,
         // The layout's column count, so a vertical arrow steps a row of tiles
         // rather than the next tile along.

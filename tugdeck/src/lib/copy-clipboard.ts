@@ -12,7 +12,7 @@
  * @module lib/copy-clipboard
  */
 
-import type { TugAtomsClipboardPayload } from "@/components/tugways/editor-kit/clipboard-filters";
+import type { TugAtomsClipboardPayload } from "./tug-atoms-mime";
 import { TUG_ATOMS_MIME } from "./tug-atoms-mime";
 import { withClipboardOrigins } from "./clipboard-origin";
 import {

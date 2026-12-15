@@ -695,8 +695,9 @@
    kept the two from reading as one column. The head now leads with a strip
    rather than a mark, and a strip forced into a 16px box would be clipped —
    so the box stays with the rows, which are the only things still lining a
-   mark up. */
-[data-slot="session-arc-popover-body"] {
+   mark up. Set on the placard's own class, on the popup list it passes the
+   class to, rather than on the scroller inside it. */
+.session-arc-popover {
   --tugx-popup-list-leading-width: 22px;
   /* Step rows at the reading size. Its rows are a plan's step titles — the
      thing a reader opens this popup to read — and at the frame's tabular 11px

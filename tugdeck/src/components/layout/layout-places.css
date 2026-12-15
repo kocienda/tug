@@ -270,21 +270,17 @@
    with seams in the page's surface, which is what it stands on; under the hand
    and under the keyboard cursor the two swap, the text ink becoming an OPAQUE
    chip and the glyph the page's surface. The most legible pair the theme has,
-   in every theme, by construction. The button carries the swap through its
-   ghost knobs, so the glyph needs only to follow the button's ink and stand
-   its seams in the button's ground.
+   in every theme, by construction. That is the button's `inverse` emphasis,
+   so the glyph needs only to follow the button's ink and stand its seams in
+   the button's ground.
 
    Its keyboard ring rides the Accent axis, like every keyboard mark in the
-   app. It has to be said because a toggle is a `ghost`/`action` button, whose
-   ring is the action role's blue — the hue the flow window and the filled pill
-   above already spend on "what you are looking at". One hue per fact: orange
-   is the keyboard. */
+   app, which `inverse` gives it too: a ghost action button's ring is the
+   action role's blue — the hue the flow window and the filled pill above
+   already spend on "what you are looking at". One hue per fact: orange is the
+   keyboard. */
 .layout-places-mark {
   display: flex;
-  --tugx-button-ink: var(--tug7-element-global-text-normal-default-rest);
-  --tugx-button-engaged-ink: var(--tug7-surface-global-primary-normal-default-rest);
-  --tugx-button-engaged-fill: var(--tug7-element-global-text-normal-default-rest);
-  --tugx-button-focus-ring: var(--tug7-element-global-fill-normal-accent-rest);
 }
 
 /* The glyph's paint, declared on the glyph so the button's ground resolves
@@ -293,12 +289,6 @@
    `.tug-button svg { width: 1rem }` — one specificity step above a bare
    class. */
 .layout-places-mark .layout-places-glyph {
-  --tugx-slot-badge-fill: currentcolor;
-  --tugx-slot-badge-accent: currentcolor;
-  --tugx-slot-badge-stroke: var(
-    --tugx-button-ground,
-    var(--tug7-surface-global-primary-normal-default-rest)
-  );
   inline-size: var(--tugx-layout-places-glyph-width, 13px);
   block-size: var(--tugx-layout-places-glyph-height, 16px);
   flex: none;

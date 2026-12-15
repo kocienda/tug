@@ -207,8 +207,6 @@ export interface TugFilterFieldProps
   focusPolicy?: FocusPolicy;
   /** Accessible name for the field. Defaults to the placeholder. */
   "aria-label"?: string;
-  /** Test hook on the wrapper. */
-  "data-testid"?: string;
 }
 
 /**
@@ -229,7 +227,6 @@ export const TugFilterField = React.forwardRef<HTMLDivElement, TugFilterFieldPro
     focusOrder,
     focusPolicy,
     "aria-label": ariaLabel,
-    "data-testid": dataTestid,
     className,
     ...rest
   },
@@ -469,7 +466,6 @@ export const TugFilterField = React.forwardRef<HTMLDivElement, TugFilterFieldPro
       {...(delegate.filterFieldMoveAttachedListCursor !== undefined
         ? { [ATTACHED_LIST_ATTRIBUTE]: "" }
         : {})}
-      data-testid={dataTestid}
     >
       <ResponderScope>
         <TugInput

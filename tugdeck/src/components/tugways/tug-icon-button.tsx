@@ -180,8 +180,10 @@ export interface TugIconButtonProps
    *    surrounding margins.
    *  - `"filled"` — a solid fill, for a destructive affordance that should
    *    read as a deliberate button (e.g. a queued-row un-send ✕).
+   *  - `"inverse"` — a ghost whose engaged look swaps the page's two colours,
+   *    for a glyph toggle among filled marks (see `TugButtonEmphasis`).
    */
-  emphasis?: Extract<TugButtonEmphasis, "ghost" | "outlined" | "filled">;
+  emphasis?: Extract<TugButtonEmphasis, "ghost" | "outlined" | "filled" | "inverse">;
   /**
    * Corner radius — forwarded to the underlying `TugButton`. Omit for the
    * size-proportional default (a rounded square); pass `"none"` for a

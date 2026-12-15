@@ -37,20 +37,20 @@ describe("mapOptions", () => {
     });
   });
 
-  test("sticky honors a custom okLabel and ignores duration/action", () => {
+  test("sticky honors a custom okLabel and ignores duration/button", () => {
     const result = mapOptions("pane-1", {
       sticky: true,
       okLabel: "Got it",
       duration: 4000,
-      action: { label: "Retry", onClick: () => {} },
+      button: { label: "Retry", onPress: () => {} },
     });
     expect(result.duration).toBe(Infinity);
     expect((result.action as { label: string }).label).toBe("Got it");
   });
 
-  test("a plain action is forwarded when not sticky", () => {
-    const onClick = () => {};
-    const result = mapOptions("pane-1", { action: { label: "Undo", onClick } });
-    expect(result.action).toEqual({ label: "Undo", onClick });
+  test("a plain button is forwarded as Sonner's action when not sticky", () => {
+    const onPress = () => {};
+    const result = mapOptions("pane-1", { button: { label: "Undo", onPress } });
+    expect(result.action).toEqual({ label: "Undo", onClick: onPress });
   });
 });

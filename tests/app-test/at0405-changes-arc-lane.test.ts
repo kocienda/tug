@@ -172,7 +172,7 @@ const FOREIGN_TYPE_SCALES = [
   // the primitive's type, not the fold's.
   ".tug-inline-dialog",
   // The escalation's surface is the shipped question wizard, mounted whole.
-  ".tug-question-wizard",
+  ".session-question-dialog",
 ];
 
 /** This checkout — the build under test, and never the tree an arc is cut in. */

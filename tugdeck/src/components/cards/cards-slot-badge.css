@@ -7,7 +7,8 @@
  *
  * The row keeps the mark the masthead drops: the element the card occupies is
  * filled solid in the same ink, so three sharers of one place still say which
- * of them each row is, without spending an accent to say it.
+ * of them each row is, without spending an accent to say it. Both are the
+ * badge's `tone="inherit"`.
  *
  * @tug-pairings: none of its own. The ink is `currentColor`, the row's, whose
  * pairs are declared where the row is authored.
@@ -17,8 +18,6 @@
   /* The slot badge and this one are one coordinate read left to right, so
      they stand closer to each other than either stands to the title. */
   margin-inline-start: var(--tug-space-2xs);
-  --tugx-slot-badge-fg: currentcolor;
-  --tugx-slot-badge-lit-fill: currentcolor;
   --tugx-slot-badge-width: 16px;
   --tugx-slot-badge-height: 20px;
 }

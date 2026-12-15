@@ -37,11 +37,14 @@
   flex: 1 1 auto;
   min-height: 0;
   overflow: hidden;
+}
 
-  /* Room past the last row, so arming the bottom-most command has somewhere
-     to put the capture strip. Without it the list is already at its scroll
-     end when the row grows, and the only way to show the new height is to
-     scroll — which moves every row the user was looking at. */
+/* Room past the last row, so arming the bottom-most command has somewhere to
+   put the capture strip. Without it the list is already at its scroll end when
+   the row grows, and the only way to show the new height is to scroll — which
+   moves every row the user was looking at. Set on the list's own root, since a
+   list's knobs stop at the list they are set on. */
+.settings-keymap-list-view {
   --tugx-list-view-padding-block-end: 4rem;
 }
 

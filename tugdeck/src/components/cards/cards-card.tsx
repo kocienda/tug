@@ -152,6 +152,7 @@ import { cardsSpaceVerbRequest } from "./cards-space-verb-request";
 import {
   CARDS_PANE_ROW_INDENT,
   CARDS_SUBROW_INDENT,
+  cardsIndentStyle,
   GROUP_TITLES,
   groupOfRunKey,
   groupRunKey,
@@ -390,13 +391,13 @@ function OneLineRow({
       data-cards-group-run={groupRunKey(spaceId, group)}
       {...spaceRowAttrs(spaceId, spaceActive)}
       state={spaceActive ? undefined : "dimmed"}
-      indent={
+      style={cardsIndentStyle(
         subrow
           ? CARDS_SUBROW_INDENT
           : rowId !== null
             ? CARDS_PANE_ROW_INDENT
-            : undefined
-      }
+            : undefined,
+      )}
       {...(rowId !== null
         ? { "data-cards-row-id": rowId, "data-cards-row-group": group }
         : {})}
@@ -900,12 +901,13 @@ function CardsViewPicker(): React.ReactElement {
           View:
         </TugLabel>
         <TugPopupButton
+          className="cards-view-menu"
           size="sm"
           label={CARDS_VIEW_LABEL[view]}
           items={CARDS_VIEW_ITEMS}
           stableWidth
           senderId={senderId}
-          data-testid="cards-view-menu"
+          menuTestId="cards-view-menu"
           data-cards-view={view}
         />
       </div>
@@ -1579,11 +1581,11 @@ export function CardsContent({ cardId }: CardsContentProps): React.ReactElement 
       // The two header levels take the list's heading bands; every other row
       // keeps its index parity, so the rows band across the headers as they
       // always have.
-      listViewStripeParityForIndex: (index) => {
+      listViewHeadingBandForIndex: (index) => {
         const row = dataSource.rowAt(index);
         if (row?.type === "space-header") return "section-heading";
         if (row?.type === "group-header") return "heading";
-        return index % 2 === 0 ? "even" : "odd";
+        return null;
       },
     };
   }, [dataSource, onToggleGroup]);

@@ -43,9 +43,10 @@ export type TugFoldHeaderChevron = "leading" | "trailing" | "none";
 
 /**
  * A fold header toggles its fold; it takes no chain `action`, because a base
- * button given one takes its chain branch and never runs the toggle.
+ * button given one takes its chain branch and never runs the toggle, and no
+ * `variant`, because a header is always a bare press that draws its own face.
  */
-export interface TugFoldHeaderProps extends Omit<TugPressableProps, "look" | "onToggle" | "action"> {
+export interface TugFoldHeaderProps extends Omit<TugPressableProps, "variant" | "action"> {
   /** The fold's state, when the owner holds it. */
   open?: boolean;
   /**

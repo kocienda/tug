@@ -5,7 +5,7 @@
 
 /* Knobs — the tokens this component offers a host to set; any other library
  * token a feature assigns is an override (tuglaws/library-use.md).
- * @knob --tugx-session-masthead-extra-line — the height a session masthead adds to the pane's chrome
+ * @knob --tugx-session-masthead-extra-line (inherits) — the height a session masthead adds to the pane's chrome, set once on the document for every pane
  */
 
 /* @tug-pairings {

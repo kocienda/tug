@@ -11,15 +11,13 @@
  *     control-bar.css (surface, scrim, `data-visible` show/hide); this
  *     file only positions the overlay and lays out the progress row.
  *
- * Two tunable knobs live here:
- *   --tugx-control-bar-track-width  — the progress track length.
+ * One tunable number lives here, beside the track length the bar sets below:
  *   --tugx-control-bar-label-size   — the strip's label text size.
  */
 
 .session-transcript-top-row,
 .session-load-control-bar-loading {
   /* ▼▼ TUNE ▼▼ */
-  --tugx-control-bar-track-width: 220px;
   --tugx-control-bar-label-size: var(--tug-font-size-md);
   --tugx-control-bar-label-nudge: -1px;
   /* ▲▲ TUNE ▲▲ */
@@ -153,7 +151,8 @@
    tuned width, and the label at the strip labels' size, nudged as they are so
    the small caps sit optically centred. */
 .session-load-control-bar-bar {
-  --tugx-progress-indicator-track-width: var(--tugx-control-bar-track-width);
+  /* The progress track's length. TUNE HERE. */
+  --tugx-progress-indicator-track-width: 220px;
   --tugx-progress-indicator-label-font-size: calc(var(--tugx-control-bar-label-size) + 1px);
   --tugx-progress-indicator-label-nudge: var(--tugx-control-bar-label-nudge);
 }

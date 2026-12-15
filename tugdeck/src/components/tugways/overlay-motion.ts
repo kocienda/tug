@@ -40,7 +40,7 @@
  * Laws: [L06] appearance via CSS/DOM, [L13] TugAnimator for programmatic
  *       motion, [L14] the Radix exit is never a CSS animation Presence waits on.
  *
- * @see ../tug-sheet.tsx `SHEET_PRESENTATION_MOTION`, built on these shapes
+ * @see ../tug-sheet.tsx `SHEET_ENTRANCE_MOTION`, built on these shapes
  * @see ../tug-alert.css, whose closed-state comment records why the deadline exists
  */
 

@@ -80,7 +80,7 @@ export const CHROME_SELECTORS = [
   "card-masthead",
   "tug-tab-close-",
   "pane-resize",
-  "tab-bar",
+  "pane-tab-bar",
   "session-masthead",
   "tug-session-row-",
 ] as const;

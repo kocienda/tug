@@ -96,6 +96,24 @@ function tileCaptions(app: App): Promise<string[]> {
   );
 }
 
+/**
+ * What each tile announces: the accessible names in it that the
+ * accessibility tree exposes. The open press laid over the tile carries the
+ * one name, with the tile's state; the caption and the thumbnail's glyphs
+ * are hidden, so a tile is announced once. The delete press is its own
+ * control and is left out.
+ */
+function tileNames(app: App): Promise<string[][]> {
+  return app.body("A").evalJS<string[][]>(
+    `Array.from(document.querySelectorAll(${JSON.stringify(`${STRIP_SELECTOR} [data-slot="attachment-preview__tile"]`)})).map(function(tile){
+      var named = Array.from(tile.querySelectorAll("[aria-label], img[alt]:not([alt='']), [data-slot='attachment-preview__caption']"));
+      return named.filter(function(el){
+        return el.closest("[aria-hidden='true']") === null && el.getAttribute("data-slot") !== "attachment-preview__delete";
+      }).map(function(el){ return el.getAttribute("aria-label") || el.getAttribute("alt") || el.textContent || ""; });
+    })`,
+  );
+}
+
 /** A condition that holds once the strip shows exactly `n` tiles. */
 function tileCountIs(n: number): string {
   return `document.querySelectorAll(${JSON.stringify(TILE_SELECTOR)}).length === ${n}`;
@@ -493,6 +511,7 @@ describe.skipIf(!SHOULD_RUN)(
               { timeoutMs: 20_000 },
             );
             expect(await tileCaptions(app)).toEqual(["photo.png"]);
+            expect(await tileNames(app), "the failed tile is announced once, with its state").toEqual([["photo.png — attach failed"]]);
 
             // And no modal: no banner, and the pane body is not `inert` — the
             // defect where two banners fought over one `inert` flag cannot
@@ -570,6 +589,7 @@ describe.skipIf(!SHOULD_RUN)(
               { timeoutMs: 20_000 },
             );
             expect(await tileCaptions(app)).toEqual(["gone.png"]);
+            expect(await tileNames(app), "the broken tile is announced once, with its state").toEqual([["gone.png — image unavailable"]]);
           } finally {
             await app.close();
           }

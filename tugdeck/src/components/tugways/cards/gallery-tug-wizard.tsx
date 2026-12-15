@@ -27,14 +27,14 @@ export function GalleryTugWizard() {
       state: "done",
       label: "Install the tools",
       description: "Version 2.4 is installed.",
-      action: <TugWizardStepCheck />,
+      trailing: <TugWizardStepCheck />,
     },
     {
       id: "connect",
       state: connected ? "done" : "active",
       label: "Connect your account",
       description: connected ? "Connected." : "Opens a browser to sign in.",
-      action: connected ? (
+      trailing: connected ? (
         <TugWizardStepCheck />
       ) : (
         <TugPushButton size="sm" emphasis="filled" role="action" onClick={() => setConnected(true)}>

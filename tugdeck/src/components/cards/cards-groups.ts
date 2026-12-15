@@ -103,7 +103,9 @@ export function groupRunKey(spaceId: string, group: CardsGroup): string {
  * itself one level in from the workspace header. `data-cards-row-id` rows
  * all take it — the session monitor rows and the one-line rows alike — so
  * their leading edges stay equal to each other while both move in from the
- * group header. Written as the row's `indent`.
+ * group header. Set as the row's `--tugx-list-row-indent` knob through
+ * {@link cardsIndentStyle}, since the step is the rail's own geometry rather
+ * than a scale size.
  */
 export const CARDS_PANE_ROW_INDENT =
   "calc(var(--tugx-group-header-inset) + 2 * var(--tugx-cards-level-indent))";
@@ -117,6 +119,11 @@ export const CARDS_PANE_ROW_INDENT =
  */
 export const CARDS_SUBROW_INDENT =
   "calc(var(--tugx-group-header-inset) + 2 * var(--tugx-cards-level-indent) + 20px)";
+
+/** The inline style that sets a row's indent knob to one of the steps above. */
+export function cardsIndentStyle(indent: string | undefined): Record<string, string> | undefined {
+  return indent === undefined ? undefined : { "--tugx-list-row-indent": indent };
+}
 
 /** The group half of a {@link groupRunKey}. */
 export function groupOfRunKey(runKey: string): CardsGroup {

@@ -327,7 +327,7 @@ export function useCompactionRun(host: CompactionRunHost): (turnKey: string) => 
       // and a fold is an imposer crossing, so a panel standing down on the
       // sheet's own duration would land at a different moment than the card's
       // edge and the row it is handing the run to.
-      presentation: "settle",
+      entrance: "settle",
       // The one surface small enough to BE the Z2 row ([B04]): on a folded card
       // no panel rises and the fold stands, and the row itself reads
       // "Compacting…" with its mark and its Cancel, drawn off

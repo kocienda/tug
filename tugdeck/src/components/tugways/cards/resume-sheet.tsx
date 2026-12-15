@@ -129,7 +129,7 @@ export function useResumeSheet({
       description: "Pick a session to resume in this card.",
       // The same row shape as the Choose Session picker, so the same width.
       size: "lg",
-      presentation: "rise",
+      entrance: "rise",
       bottomAnchorSelector: MODAL_REST_LINE,
       content: (close) => (
         <ResumeSheetBody cardId={cardId} projectDir={projectDir} onClose={close} />

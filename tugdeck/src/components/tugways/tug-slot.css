@@ -15,12 +15,6 @@
  * @knob --tugx-slot-rest-bg — the resting fill, re-paired for a mount off a control surface
  * @knob --tugx-slot-rest-fg — the resting ink
  * @knob --tugx-slot-rest-border — the resting border
- * @knob --tugx-slot-rest-bg-hover — the re-paired fill under the pointer
- * @knob --tugx-slot-rest-fg-hover — the re-paired ink under the pointer
- * @knob --tugx-slot-rest-border-hover — the re-paired border under the pointer
- * @knob --tugx-slot-rest-bg-active — the re-paired fill when pressed
- * @knob --tugx-slot-rest-fg-active — the re-paired ink when pressed
- * @knob --tugx-slot-rest-border-active — the re-paired border when pressed
  * @knob --tugx-slot-width-sm — the small slot's width
  * @knob --tugx-slot-height-sm — the small slot's height
  * @knob --tugx-slot-font-size-sm — the small slot's type
@@ -117,39 +111,21 @@
   );
 }
 
-/* The two responses, knobbed for the same reason and carrying one more: a
-   re-paired slot that answered the pointer in its ORIGINAL palette would flash
-   the control tint it was moved off — on the strip, the accent that mount is
-   specifically forbidden. An exemplar never matches these; it has no pointer
-   states to begin with. */
-.tug-slot[data-variant="rest"]:hover:not(:disabled):not([aria-disabled="true"]) {
-  background-color: var(
-    --tugx-slot-rest-bg-hover,
-    var(--tug7-surface-control-primary-tinted-action-hover)
-  );
-  color: var(
-    --tugx-slot-rest-fg-hover,
-    var(--tug7-element-control-text-tinted-action-hover)
-  );
-  border-color: var(
-    --tugx-slot-rest-border-hover,
-    var(--tug7-element-control-border-tinted-action-hover)
-  );
+/* The two responses, the control form's alone: an exemplar is an inert mark
+   with no pointer states, so a host that re-pairs its resting colours (a chip
+   drawn as a button's icon) never sees it answer the hand in the control tint
+   it was moved off. A state colour is the slot's own answer to the state, so
+   these name their tokens and offer no knob. */
+.tug-slot[data-variant="rest"]:not([data-exemplar]):hover:not(:disabled):not([aria-disabled="true"]) {
+  background-color: var(--tug7-surface-control-primary-tinted-action-hover);
+  color: var(--tug7-element-control-text-tinted-action-hover);
+  border-color: var(--tug7-element-control-border-tinted-action-hover);
 }
 
-.tug-slot[data-variant="rest"]:is(:active, [data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) {
-  background-color: var(
-    --tugx-slot-rest-bg-active,
-    var(--tug7-surface-control-primary-tinted-action-active)
-  );
-  color: var(
-    --tugx-slot-rest-fg-active,
-    var(--tug7-element-control-text-tinted-action-active)
-  );
-  border-color: var(
-    --tugx-slot-rest-border-active,
-    var(--tug7-element-control-border-tinted-action-active)
-  );
+.tug-slot[data-variant="rest"]:not([data-exemplar]):is(:active, [data-pressing="true"]):not(:disabled):not([aria-disabled="true"]) {
+  background-color: var(--tug7-surface-control-primary-tinted-action-active);
+  color: var(--tug7-element-control-text-tinted-action-active);
+  border-color: var(--tug7-element-control-border-tinted-action-active);
 }
 
 /* ---------------------------------------------------------------------------

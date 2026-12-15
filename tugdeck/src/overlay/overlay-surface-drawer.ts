@@ -226,7 +226,7 @@ export class OverlaySurfaceDrawer {
     drawn.entry = entry;
     // A surface that stands beside its pane is a panel of its own: no
     // placard class and no growth off a line.
-    drawn.panel.className = `${beside ? "overlay-side-panel" : "placard"} ${surface.className}`;
+    drawn.panel.className = `${beside ? "overlay-side-panel" : "session-placard"} ${surface.className}`;
     if (!beside) drawn.panel.dataset.growth = surface.growth;
     drawn.panel.setAttribute("aria-label", surface.title);
     drawn.title.textContent = surface.title;
@@ -271,7 +271,7 @@ export class OverlaySurfaceDrawer {
   private create(cardId: string, root: HTMLElement, entry: OverlaySurfaceEntry): Drawn {
     // A panel beside its pane has no placard header: its content is the whole of it.
     const beside = entry.surface.placement === "beside";
-    const slot = beside ? "overlay-side-panel" : "placard";
+    const slot = beside ? "overlay-side-panel" : "session-placard";
     const panel = document.createElement("div");
     panel.dataset.slot = slot;
     panel.dataset.overlaySurface = cardId;
@@ -282,10 +282,10 @@ export class OverlaySurfaceDrawer {
     // The overlay root passes the pointer through; a surface opts back in.
     panel.style.pointerEvents = "auto";
     const header = document.createElement("div");
-    header.className = "placard-header";
-    header.dataset.slot = "placard-header";
+    header.className = "session-placard-header";
+    header.dataset.slot = "session-placard-header";
     const title = document.createElement("span");
-    title.className = "placard-title";
+    title.className = "session-placard-title";
     header.appendChild(title);
     const content = document.createElement("div");
     content.className = `${slot}-body`;

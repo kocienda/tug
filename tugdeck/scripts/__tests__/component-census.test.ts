@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test";
 
 import {
+  callerCounts,
   census,
+  jsxAttributes,
   normalizeType,
   parseMembers,
   propNames,
@@ -208,6 +210,53 @@ describe("rendering and staleness", () => {
       "tugdeck/scripts/component-surface.md: stale (+tug-other, tug-widget); run `bun run census:write` in tugdeck and review the diff",
     ]);
     expect(surfaceStaleness(changed, text)[0]).toContain("(tug-widget, -tug-other)");
+  });
+});
+
+describe("caller counts", () => {
+  test("a tag's attributes are read past type arguments, values, spreads and comments", () => {
+    const source = `
+      <TugWidget<Row> size="sm" {...rest} onWidgetChange={(v) => { if (v > 1) go(); }} />
+      <TugWidget
+        // it's a comment with an apostrophe
+        tone={x ? "quiet" : "loud"}
+        label='a > b'
+      >child</TugWidget>
+      <TugWidgetHandle />`;
+    expect(jsxAttributes(source, "TugWidget")).toEqual([
+      ["size", "onWidgetChange"],
+      ["tone", "label"],
+    ]);
+  });
+
+  test("each props member counts the tags outside the gallery and the tests that pass it, extenders included", () => {
+    const surface = census([{ path: `${TW}/tug-widget.tsx`, source: BUTTON }]);
+    const files = [
+      { path: `${TW}/tug-widget.tsx`, source: BUTTON },
+      { path: "tugdeck/src/components/cards/a.tsx", source: `<TugWidget size="sm" label="a" /><TugWidget label="b" />` },
+      {
+        path: "tugdeck/src/components/cards/b.tsx",
+        source: `export interface FancyWidgetProps extends Omit<TugWidgetProps, "tone"> { x?: number }\n<FancyWidget size="md" />`,
+      },
+      { path: `${TW}/cards/gallery-tug-widget.tsx`, source: `<TugWidget tone="loud" />` },
+      { path: "tugdeck/src/components/cards/__tests__/a.test.tsx", source: `<TugWidget tone="loud" />` },
+    ];
+    const counts = callerCounts(surface, files);
+    const key = (m: string) => `${TW}/tug-widget.tsx TugWidgetProps.${m}`;
+    expect(counts.get(key("size"))).toBe(2);
+    expect(counts.get(key("label"))).toBe(2);
+    expect(counts.get(key("tone"))).toBe(0);
+    expect(renderSurface(surface, counts)).toContain('size?: "sm" | "md" // 2 callers');
+  });
+
+  test("a snapshot whose counts alone moved is current", () => {
+    const surface = census([{ path: `${TW}/tug-widget.tsx`, source: BUTTON }]);
+    const key = `${TW}/tug-widget.tsx TugWidgetProps.size`;
+    const one = renderSurface(surface, new Map([[key, 1]]));
+    const five = renderSurface(surface, new Map([[key, 5]]));
+    expect(one).toContain("// 1 caller\n");
+    expect(surfaceStaleness(one, five)).toEqual([]);
+    expect(surfaceStaleness(one, renderSurface(surface))).toEqual([]);
   });
 });
 

@@ -54,6 +54,14 @@ describe("tugButtonEmphasisClass", () => {
   });
 });
 
+describe("the inverse emphasis", () => {
+  test("is the ghost of its role plus the inverse class, so every ghost rule holds", () => {
+    for (const role of ROLES) {
+      expect(tugButtonEmphasisClass("inverse", role)).toBe(`tug-button-ghost-${role} tug-button-inverse`);
+    }
+  });
+});
+
 describe("tugSlotLookClass", () => {
   test("the exemplar form wears TugSlot's own vocabulary", () => {
     expect(tugSlotLookClass("rest", "exemplar")).toBe("tug-slot-exemplar-rest");

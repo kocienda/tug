@@ -70,8 +70,6 @@ const PROMPT_INPUT = `${CARD} [data-slot="tug-text-editor"] .cm-content`;
 const PANE_ID = "p1";
 const PANE_FRAME = `.tug-pane[data-pane-id="${PANE_ID}"]`;
 
-/** The Z4-lead seat, retired with the control's move into Z2 ([B03]). */
-const LEAD = `${CARD} .tug-prompt-entry-lead`;
 /** The control's one seat: the leading edge of the Z2 status row. */
 const STATUS_BAR = `${CARD} [data-slot="session-card-status-bar"]`;
 const FOLD_BUTTON = `${STATUS_BAR} [data-slot="session-fold-control"] button`;
@@ -176,7 +174,6 @@ async function waitMenuTitle(
  * viewport space so the assertions read as the rows read.
  */
 async function toolbarGeometry(app: App): Promise<{
-  leadPresent: boolean;
   controlLeft: number;
   controlRight: number;
   stripLeft: number;
@@ -200,7 +197,6 @@ async function toolbarGeometry(app: App): Promise<{
       var center = rect(${JSON.stringify(`${CARD} [data-slot="entry-shell-indicators"]`)});
       var submit = rect(${JSON.stringify(`${CARD} .prompt-entry-toolbar button[data-mode]`)});
       return {
-        leadPresent: document.querySelector(${JSON.stringify(LEAD)}) !== null,
         controlLeft: control === null ? -1 : control.left,
         controlRight: control === null ? -1 : control.right,
         stripLeft: strip === null ? -1 : strip.left,
@@ -329,10 +325,6 @@ describe.skipIf(!SHOULD_RUN)("AT0550: the card fold's doors", () => {
         // The seat is in the Z2 strip ([B03]). Where in the row it sits is
         // hand-tuned layout and is not pinned here.
         expect(geo.controlLeft).toBeGreaterThan(0);
-
-        // And the Z4-lead seat it came from is gone rather than empty ([B03]):
-        // the composer's toolbar has the shape it had before the seat existed.
-        expect(geo.leadPresent).toBe(false);
 
         // Z4B is still centred between the route group's right edge and Z5's
         // left — the retired seat was a leading-fixed occupant rather than a

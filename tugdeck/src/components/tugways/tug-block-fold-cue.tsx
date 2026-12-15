@@ -91,7 +91,6 @@ export interface TugBlockFoldCueProps
     | "icon"
     | "emphasis"
     | "onClick"
-    | "onToggle"
     | "widthStabilize"
     | "disabled"
     | "focusGroup"

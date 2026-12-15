@@ -124,7 +124,7 @@ export function GalleryBulletin() {
             size="sm"
             onClick={() =>
               bulletin("File uploaded", {
-                action: { label: "View", onClick: () => {} },
+                button: { label: "View", onPress: () => {} },
               })
             }
           >

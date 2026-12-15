@@ -96,7 +96,7 @@ export function useDataVisualizationSheet({
       title: "Visualize Data",
       icon: <ChartColumn />,
       size: "xl",
-      presentation: "rise",
+      entrance: "rise",
       bottomAnchorSelector: MODAL_REST_LINE,
       content: (close) => (
         <DataVisualizationSheetBody projectDir={dir} onClose={close} registerClose={closeRef} />

@@ -42,12 +42,12 @@ export interface TugSettingsGroupProps
   /** The group's name, painted on its top border. */
   label: string;
   /**
-   * How the group lays out its controls: `"stack"` (default) down a
+   * How the group lays out its controls: `"stacked"` (default) down a
    * left-packed column, `"inline"` along one line that wraps when the
    * group is too narrow to hold it.
    * @selector [data-layout="inline"]
    */
-  layout?: "stack" | "inline";
+  layout?: "stacked" | "inline";
   /** `data-slot` on the root; defaults to `"tug-settings-group"`. */
   "data-slot"?: string;
 }
@@ -55,7 +55,7 @@ export interface TugSettingsGroupProps
 /** A bordered settings group with its legend on the border. */
 export const TugSettingsGroup = React.forwardRef<HTMLFieldSetElement, TugSettingsGroupProps>(
   function TugSettingsGroup(
-    { "data-slot": dataSlot = "tug-settings-group", layout = "stack", className, children, ...rest },
+    { "data-slot": dataSlot = "tug-settings-group", layout = "stacked", className, children, ...rest },
     ref,
   ) {
     return (

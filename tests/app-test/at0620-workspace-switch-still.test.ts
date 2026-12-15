@@ -330,7 +330,6 @@ const SCROLLER_CANDIDATES = [
   ".cm-scroller",
   "[data-scroll-region]",
   ".tug-list-view",
-  ".tug-list-view-scroller",
   ".session-card-transcript",
   ".tug-pane-content",
   "[class*='scroll']",

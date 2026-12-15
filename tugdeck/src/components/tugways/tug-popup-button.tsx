@@ -223,8 +223,8 @@ export interface TugPopupButtonProps<V extends TugPopupButtonPayload = never>
    * never changes the button's width. Default: false.
    */
   stableWidth?: boolean;
-  /** data-testid forwarded to the menu content element. */
-  "data-testid"?: string;
+  /** The menu content's test id. */
+  menuTestId?: string;
 
   // ---- Focus engine ----
 
@@ -274,7 +274,7 @@ function TugPopupButtonImpl<V extends TugPopupButtonPayload = never>(
     size = "md",
     stableWidth = false,
     className,
-    "data-testid": dataTestId,
+    menuTestId,
     focusGroup,
     focusOrder,
     focusPolicy,
@@ -319,7 +319,7 @@ function TugPopupButtonImpl<V extends TugPopupButtonPayload = never>(
       trigger={trigger}
       items={menuItems}
       senderId={senderId}
-      data-testid={dataTestId}
+      data-testid={menuTestId}
     />
   );
 

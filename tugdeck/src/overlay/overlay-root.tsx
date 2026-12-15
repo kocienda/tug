@@ -24,7 +24,8 @@ import { OverlayMarginCaps } from "./overlay-margin-caps";
 import { ErrorBoundary } from "../components/chrome/error-boundary";
 import { AppGates } from "../components/chrome/app-gates";
 import { ResponderChainProvider } from "../components/tugways/responder-chain-provider";
-import { TugAlertProvider, useTugAlert } from "../components/tugways/tug-alert";
+import { TugAlertProvider } from "../components/tugways/tug-alert";
+import { useTugConfirm } from "../components/tugways/use-tug-confirm";
 import { setBulletinInsets, showBulletinHere, TugBulletinProvider } from "../components/tugways/tug-bulletin";
 import { TugTooltipProvider } from "../components/tugways/tug-tooltip";
 import { TugThemeProvider } from "../contexts/theme-provider";
@@ -47,13 +48,13 @@ function iconFromWire(name: string): React.ReactElement | null {
  * aborts the handler's signal, and that takes the alert down.
  */
 function AlertAnswerer(): null {
-  const { ask } = useTugAlert();
+  const { ask } = useTugConfirm();
   useLayoutEffect(
     () =>
       overlayAlert.handle(async (options, _from, signal) => {
         const { icon, ...rest } = options;
         const given = Object.fromEntries(Object.entries(rest).filter(([, value]) => value !== undefined));
-        return { confirmed: await ask({ ...given, ...(icon === undefined ? {} : { icon: iconFromWire(icon) }), signal }) };
+        return { confirmed: await ask({ ...given, ...(icon === undefined ? {} : { icon: iconFromWire(icon) }), signal }, "alert") };
       }),
     [ask],
   );

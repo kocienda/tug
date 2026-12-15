@@ -80,7 +80,7 @@ export function useMemorySheet({
       title: "Memory",
       icon: <Brain />,
       size: "md",
-      presentation: "rise",
+      entrance: "rise",
       bottomAnchorSelector: MODAL_REST_LINE,
       content: (close) => (
         <MemorySheetBody

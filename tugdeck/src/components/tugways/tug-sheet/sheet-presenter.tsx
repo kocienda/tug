@@ -542,7 +542,7 @@ export function useTugSheet(): {
           onOpenAutoFocus={options.onOpenAutoFocus}
           getResult={getResultForContent}
           senderId={senderId}
-          presentation={options.presentation}
+          entrance={options.entrance}
           size={options.size}
           resizable={options.resizable}
           bodyScroll={options.bodyScroll}

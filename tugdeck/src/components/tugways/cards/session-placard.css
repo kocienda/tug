@@ -18,7 +18,7 @@
  * other edge.
  */
 
-.placard {
+.session-placard {
   --tugx-placard-bg: var(--tug7-surface-global-primary-normal-overlay-rest);
   --tugx-placard-fg: var(--tug7-element-global-text-normal-default-rest);
   --tugx-placard-border: var(--tug7-element-global-border-normal-default-rest);
@@ -50,7 +50,7 @@
 
 /* A downward placard enters from the other side, so the motion still travels
    away from the anchor it hangs off rather than toward it. */
-.placard[data-growth="down"] {
+.session-placard[data-growth="down"] {
   animation-name: tug-placard-enter-down;
 }
 
@@ -62,7 +62,7 @@
 /* A placard a body has the overlay draw (`lib/surface-mirror.ts`): the body
    keeps it rendered, since what the overlay draws is its content, but nothing
    of it shows or takes the pointer here. */
-.placard.placard-drawn-elsewhere {
+.session-placard.session-placard-drawn-elsewhere {
   visibility: hidden;
   pointer-events: none;
   animation: none;
@@ -75,7 +75,7 @@
    card-titlebar token). Clipped to the top corners so its fill bleeds to the
    placard's rounded top edge. `position: relative` so the close `×` can
    absolutely pin to the right without shifting the centered title. */
-.placard-header {
+.session-placard-header {
   position: relative;
   display: flex;
   flex: 0 0 auto;
@@ -90,12 +90,12 @@
 }
 
 /* Only a repositionable placard's header is a drag handle. */
-.placard-header[data-reposition] {
+.session-placard-header[data-reposition] {
   cursor: grab;
   touch-action: none;
 }
 
-.placard[data-dragging] .placard-header[data-reposition] {
+.session-placard[data-dragging] .session-placard-header[data-reposition] {
   cursor: grabbing;
 }
 
@@ -106,7 +106,7 @@
    WORK placard's muted subheaders NOT by size (it runs compact, ~10px — a hair
    under the 11px subheaders) but by the bright default text color, the centered
    placement alone on the tinted header strip, and the caps register. */
-.placard-title {
+.session-placard-title {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -122,7 +122,7 @@
    so the centered title never shifts; the shared ghost/icon TugButton keeps its
    rest/hover/active treatment from tug-button.css. Its class names the box
    that sits in the header, whether or not a tooltip wraps it. */
-.placard-close {
+.session-placard-close {
   position: absolute;
   right: var(--tug-space-2xs);
   top: 50%;
@@ -131,7 +131,7 @@
 
 /* Body — clipped to the bottom corners so caller content (scroller, footer)
    respects the panel's rounded lower edge. */
-.placard-body {
+.session-placard-body {
   display: flex;
   flex-direction: column;
   min-height: 0;

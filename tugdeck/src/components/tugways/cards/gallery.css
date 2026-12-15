@@ -141,13 +141,13 @@
  * Width fills 100% of its container.
  *
  * Usage:
- *   <div class="pole" style="--tug-pole-height: 8px">
- *     <div class="pole-inner"/>
+ *   <div class="gallery-pole" style="--tug-pole-height: 8px">
+ *     <div class="gallery-pole-inner"/>
  *   </div>
  */
 
 /* @tug-motion-hold ./gallery-scale-timing.tsx */
-.pole {
+.gallery-pole {
   --tug-pole-height: 12px;
   height: var(--tug-pole-height);
   width: 100%;
@@ -157,14 +157,14 @@
   position: relative;
 }
 
-.pole-inner {
+.gallery-pole-inner {
   position: absolute;
   /* Translated rather than scrolled by `background-position`, which is a
      paint property and puts the loop on the main thread for as long as the
      pole is up (`tuglaws/animation-doctrine.md`; the same shape
      `tug-progress-bar-scroll` takes in `internal/tug-progress-bar.css`). The
      stripe layer overhangs one tile to the left so the translate never
-     reveals an edge, and `.pole`'s `overflow: hidden` clips it. */
+     reveals an edge, and `.gallery-pole`'s `overflow: hidden` clips it. */
   top: 0;
   bottom: 0;
   left: calc(-1 * var(--tug-pole-stripe, 28.28px));

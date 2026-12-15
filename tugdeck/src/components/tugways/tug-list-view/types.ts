@@ -5,7 +5,7 @@
 
 import type React from "react";
 import type { TugPresentation, TugSizing } from "../tug-vocabulary";
-import type { TugListViewStripeParity } from "./list-view-striping";
+import type { TugListViewHeadingBand, TugListViewStripeParity } from "./list-view-striping";
 
 // ---------------------------------------------------------------------------
 // Row roles — structural classification of an item in the list
@@ -255,6 +255,14 @@ export interface TugListViewDelegate {
    * Ignored entirely when the list is not striped.
    */
   listViewStripeParityForIndex?(index: number): TugListViewStripeParity;
+
+  /**
+   * Whether the row at an index heads the rows under it, and at which level:
+   * `"heading"` or `"section-heading"` draws the list's heading band, and
+   * `null` (or no answer) leaves the row a row. A heading takes no stripe
+   * band. Ignored entirely when the list is not striped.
+   */
+  listViewHeadingBandForIndex?(index: number): TugListViewHeadingBand | null;
 
   /**
    * Fires when a cell becomes part of the rendered window. Useful for

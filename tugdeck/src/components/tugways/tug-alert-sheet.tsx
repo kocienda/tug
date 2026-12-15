@@ -54,7 +54,7 @@ import { useResponderForm } from "@/components/tugways/use-responder-form";
  * and `cancelLabel` is `null` (a single-button alert). `signal` closes the
  * sheet this presenter opened, and the promise resolves as a dismissal.
  */
-export type AlertSheetOptions = TugConfirmOptions & {
+export type TugAlertSheetOptions = TugConfirmOptions & {
   title: string;
   /**
    * A checkbox under the message, unchecked at open, or `null` for none. It
@@ -71,7 +71,7 @@ export interface TugAlertSheetChoice extends TugAlertChoice {
   placement?: "leading";
 }
 
-export interface AlertSheetChoiceOptions {
+export interface TugAlertSheetChoiceOptions {
   title: string;
   message?: React.ReactNode;
   /** @default an Info glyph; null for none. */
@@ -84,24 +84,24 @@ export interface AlertSheetChoiceOptions {
   slot?: string;
   /**
    * How the sheet is shown. Replaces the default whole when given.
-   * @default { size: "sm", presentation: "rise", bottomAnchorSelector: MODAL_REST_LINE }
+   * @default { size: "sm", entrance: "rise", bottomAnchorSelector: MODAL_REST_LINE }
    * (what a confirm sheet is shown with)
    */
-  placement?: Pick<ShowSheetOptions, "size" | "presentation" | "bottomAnchorSelector">;
+  placement?: Pick<ShowSheetOptions, "size" | "entrance" | "bottomAnchorSelector">;
   /** Takes the question back; the promise resolves `null`. */
   signal?: AbortSignal;
 }
 
-type TugAlertSheetConfirmProps = Omit<AlertSheetOptions, "signal"> & {
+type TugAlertSheetConfirmProps = Omit<TugAlertSheetOptions, "signal"> & {
   /** Called with the checkbox's state; `false` when there is none. */
   onConfirm: (checked: boolean) => void;
   onCancel: () => void;
 };
 
 interface TugAlertSheetChoiceProps
-  extends Omit<AlertSheetChoiceOptions, "placement" | "signal"> {
+  extends Omit<TugAlertSheetChoiceOptions, "placement" | "signal"> {
   /** Called with the pressed choice's id. */
-  onChoose: (id: string) => void;
+  onSelect: (id: string) => void;
 }
 
 export type TugAlertSheetViewProps = TugAlertSheetConfirmProps | TugAlertSheetChoiceProps;
@@ -258,7 +258,7 @@ function AlertSheetChoiceForm({
   choices,
   testIdPrefix = "alert-choice",
   slot = "tug-alert-sheet",
-  onChoose,
+  onSelect,
 }: TugAlertSheetChoiceProps): React.ReactElement {
   const iconNode =
     icon === undefined ? <Info aria-hidden="true" /> : icon;
@@ -301,7 +301,7 @@ function AlertSheetChoiceForm({
         key={choice.id}
         emphasis={emphasis}
         role={role}
-        onClick={() => onChoose(choice.id)}
+        onClick={() => onSelect(choice.id)}
         data-testid={`${testIdPrefix}-${choice.id}`}
         focusGroup={focusGroup}
         focusOrder={index}

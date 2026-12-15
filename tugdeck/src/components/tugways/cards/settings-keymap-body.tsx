@@ -123,7 +123,7 @@ import type {
   TugListViewHandle,
 } from "../tug-list-view";
 import { useAttachedFilter } from "../attached-filter";
-import { TugAlert, type TugAlertHandle } from "../tug-alert";
+import { useTugConfirm } from "../use-tug-confirm";
 import { TugBadge } from "../tug-badge";
 import { TugPushButton } from "../tug-push-button";
 import { useChordCapture } from "./use-chord-capture";
@@ -835,7 +835,7 @@ export function SettingsKeymapBody(): React.ReactElement {
   const [verdict, setVerdict] = useState<ChordProbeVerdict | null>(null);
   const [filterEpoch, setFilterEpoch] = useState(0);
   const [armed, setArmed] = useState<string | null>(null);
-  const alertRef = useRef<TugAlertHandle>(null);
+  const { ask } = useTugConfirm();
   const focusGroup = useId();
 
   const overridden = useMemo(
@@ -967,19 +967,20 @@ export function SettingsKeymapBody(): React.ReactElement {
   );
 
   const resetAll = useCallback(() => {
-    void alertRef.current
-      ?.alert({
+    void ask(
+      {
         title: "Reset every keyboard shortcut?",
         message:
           "Every command goes back to the chord it ships with. Shortcuts you have not changed are unaffected.",
         confirmLabel: "Reset All",
         confirm: { role: "danger" },
         cancelLabel: "Cancel",
-      })
-      .then((confirmed) => {
-        if (confirmed) keymapOverrideStore.resetAll();
-      });
-  }, []);
+      },
+      "alert",
+    ).then((confirmed) => {
+      if (confirmed) keymapOverrideStore.resetAll();
+    });
+  }, [ask]);
 
   return (
     <div className="settings-keymap" data-testid="settings-keymap">
@@ -1008,6 +1009,7 @@ export function SettingsKeymapBody(): React.ReactElement {
         <KeymapCellContextValue.Provider value={ctx}>
           <TugListView<KeymapDataSource>
             ref={listRef}
+            className="settings-keymap-list-view"
             dataSource={dataSource.current}
             delegate={delegate}
             cellRenderers={CELL_RENDERERS}
@@ -1046,7 +1048,6 @@ export function SettingsKeymapBody(): React.ReactElement {
           </TugLabel>
         </div>
       ) : null}
-      <TugAlert ref={alertRef} title="Reset every keyboard shortcut?" />
     </div>
   );
 }

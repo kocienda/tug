@@ -85,21 +85,13 @@
      Accent marks a live thing, and where a card is standing is the deck's
      resting fact — the argument that took the accent off the chip at rest
      applies exactly as well under the hand. What the hand should get is what
-     every other control in the row gives it: the row's own hover box.
-
-     The three pointer knobs are pinned to `currentColor` rather than left
-     unset, because a knob nobody sets falls back to the tinted-action family
-     the primitive ships — a control tint on a chip that is no longer a
-     control. The BUTTON is the control now, and it is already answering. */
+     every other control in the row gives it: the row's own hover box. The
+     chip is the slot's inert exemplar, which has no pointer states of its
+     own, so the resting pair is the whole of what is set here. The BUTTON is
+     the control, and it is already answering. */
   --tugx-slot-rest-bg: transparent;
-  --tugx-slot-rest-bg-hover: transparent;
-  --tugx-slot-rest-bg-active: transparent;
   --tugx-slot-rest-fg: currentcolor;
-  --tugx-slot-rest-fg-hover: currentcolor;
-  --tugx-slot-rest-fg-active: currentcolor;
   --tugx-slot-rest-border: currentcolor;
-  --tugx-slot-rest-border-hover: currentcolor;
-  --tugx-slot-rest-border-active: currentcolor;
 }
 
 /* ── The wings ─────────────────────────────────────────────────────────────

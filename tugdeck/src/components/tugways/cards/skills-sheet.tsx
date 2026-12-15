@@ -93,7 +93,7 @@ export function useSkillsSheet({
       title: "Skills",
       icon: <Wrench />,
       size: "lg",
-      presentation: "rise",
+      entrance: "rise",
       bottomAnchorSelector: MODAL_REST_LINE,
       content: (close) => (
         <SkillsSheetBody

@@ -22,12 +22,12 @@
  * @tug-pairings
  * | Element                                          | Surface                                          | Role         | Context                              |
  * |--------------------------------------------------|--------------------------------------------------|--------------|--------------------------------------|
- * | --tugx-tab-close-fg-hover                        | --tugx-tab-close-bg-hover                        | content      | .tab-close:hover (color)         |
- * | --tug7-element-global-text-normal-muted-rest      | --tug7-surface-tab-primary-normal-plain-inactive | informational | .tab-bar .tug-tab-add (color)    |
- * | --tug7-element-control-text-ghost-option-active   | --tug7-surface-control-primary-ghost-option-active | control    | .tab-bar .tug-tab-add[data-state="open"] (color) |
- * | --tug7-element-global-border-normal-default-rest  | --tug7-surface-global-primary-normal-control-rest | informational | .tab-ghost (border)             |
- * | --tug7-element-global-text-normal-default-rest    | --tug7-surface-global-primary-normal-control-rest | content     | .tab-ghost (color)               |
- * | --tug7-element-global-fill-normal-accent-rest     | --tug7-surface-global-primary-normal-control-rest | content     | .tab-bar[data-drop-target="true"] (border-bottom-color) |
+ * | --tugx-tab-close-fg-hover                        | --tugx-tab-close-bg-hover                        | content      | .pane-tab-close:hover (color)         |
+ * | --tug7-element-global-text-normal-muted-rest      | --tug7-surface-tab-primary-normal-plain-inactive | informational | .pane-tab-bar .tug-tab-add (color)    |
+ * | --tug7-element-control-text-ghost-option-active   | --tug7-surface-control-primary-ghost-option-active | control    | .pane-tab-bar .tug-tab-add[data-state="open"] (color) |
+ * | --tug7-element-global-border-normal-default-rest  | --tug7-surface-global-primary-normal-control-rest | informational | .pane-tab-ghost (border)             |
+ * | --tug7-element-global-text-normal-default-rest    | --tug7-surface-global-primary-normal-control-rest | content     | .pane-tab-ghost (color)               |
+ * | --tug7-element-global-fill-normal-accent-rest     | --tug7-surface-global-primary-normal-control-rest | content     | .pane-tab-bar[data-drop-target="true"] (border-bottom-color) |
  */
 
 body {
@@ -44,7 +44,7 @@ body {
 /* The collapse and the hidden tab are the tab look's, in `tug-tabs.css`; the
    close button is the pane's, so it leaves a collapsed tab here, keeping the
    collapsed width at ICON_ONLY_TAB_WIDTH (see tab-overflow.ts). [D01] */
-.tab[data-overflow="collapsed"] .tab-close {
+.pane-tab[data-overflow="collapsed"] .pane-tab-close {
   display: none;
 }
 
@@ -52,7 +52,7 @@ body {
    Close Button
    ============================================================================ */
 
-.tab-close {
+.pane-tab-close {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -74,17 +74,17 @@ body {
 }
 
 /* Close button always visible on active tab */
-.tab[data-active="true"] .tab-close {
+.pane-tab[data-active="true"] .pane-tab-close {
   opacity: 1;
 }
 
 /* Close button visible on hover for inactive tabs */
-.tab:not([data-active="true"]):hover .tab-close {
+.pane-tab:not([data-active="true"]):hover .pane-tab-close {
   opacity: 1;
 }
 
 /* Close button hover state */
-.tab-close:hover {
+.pane-tab-close:hover {
   background-color: var(--tugx-tab-close-bg-hover);
   color: var(--tugx-tab-close-fg-hover);
 }
@@ -102,7 +102,7 @@ body {
  * border-radius uses !important because TugButton applies it via inline style.
  */
 /* @tug-renders-on: --tug7-surface-tab-primary-normal-plain-inactive */
-.tab-bar .tug-tab-add {
+.pane-tab-bar .tug-tab-add {
   width: var(--tug-chrome-height);
   height: 100%;
   flex-shrink: 0;
@@ -116,7 +116,7 @@ body {
 }
 
 /* Open-state: let ghost-option active tokens show through when the menu is open. */
-.tab-bar .tug-tab-add[data-state="open"] {
+.pane-tab-bar .tug-tab-add[data-state="open"] {
   background-color: var(--tug7-surface-control-primary-ghost-option-active);
   color: var(--tug7-element-control-text-ghost-option-active);
 }
@@ -128,7 +128,7 @@ body {
 /* Ghost tab -- imperatively created DOM element appended to #deck-container.
    Follows the pointer during drag. z-index 5000 = GHOST_TAB_ZINDEX, above
    GALLERY_ZINDEX (1000), below DisconnectBanner (9999). [D02] */
-.tab-ghost {
+.pane-tab-ghost {
   position: absolute;
   z-index: 5000;
   display: inline-flex;
@@ -151,7 +151,7 @@ body {
 /* The ghost carries a copy of its tab's icon and title, outside any strip, so
    the tab look's icon and label rules do not reach them; it sizes them here as
    the tab does. */
-.tab-ghost .tab-icon {
+.pane-tab-ghost .pane-tab-icon {
   display: inline-flex;
   align-items: center;
   flex-shrink: 0;
@@ -159,7 +159,7 @@ body {
   height: var(--tug-icon-size-sm);
 }
 
-.tab-ghost .tab-title {
+.pane-tab-ghost .pane-tab-title {
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -169,7 +169,7 @@ body {
 
 /* Insertion indicator -- thin vertical bar injected into the targeted tab bar.
    Positioned via style.left during drag. */
-.tab-insert-indicator {
+.pane-tab-insert-indicator {
   position: absolute;
   top: 0;
   width: 2px;
@@ -180,7 +180,7 @@ body {
 }
 
 /* Drop-target highlight on multi-tab card tab bars. */
-.tab-bar[data-drop-target="true"] {
+.pane-tab-bar[data-drop-target="true"] {
   background-color: var(--tug7-surface-global-primary-normal-control-rest);
   border-bottom-color: var(--tug7-element-highlight-stroke-normal-drop-rest);
 }
@@ -199,7 +199,7 @@ body {
 
 /* Dim the source tab during drag so the user sees the ghost as the dragged item.
    Applied via data-dragging="true" by the drag coordinator. [D03] */
-.tab[data-dragging="true"] {
+.pane-tab[data-dragging="true"] {
   opacity: 0.3;
 }
 
@@ -211,7 +211,7 @@ body {
    ============================================================================ */
 
 /* Highlight the target tab bar when a pane frame is dragged over it. */
-.tab-bar[data-card-drag-target="true"] {
+.pane-tab-bar[data-card-drag-target="true"] {
   background-color: var(--tug7-surface-global-primary-normal-control-rest);
   border-bottom-color: var(--tug7-element-highlight-stroke-normal-drop-rest);
   outline: var(--tugx-drop-ring-width) solid var(--tug7-element-highlight-stroke-normal-drop-rest);

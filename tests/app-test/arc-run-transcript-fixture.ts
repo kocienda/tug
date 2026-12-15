@@ -35,7 +35,7 @@ export const CONTINUE_PROMPT =
   "/tugplug:arc-implement foo implement Step 4 and end your turn; Steps 4-13 remain on this run";
 export const CONTINUE_PROMPT_ARGS = "implement Step 4 and end your turn; Steps 4-13 remain on this run";
 /** The quiet-line row a nameless subsystem's notice gets. The wheel has a name. */
-export const NOTICE_ROW = '[data-slot="notice"]';
+export const NOTICE_ROW = '[data-slot="session-card-transcript-notice"]';
 /** An arc gesture's quiet line, absorbed into the turn it narrated ([P12]). */
 export const ARC_NOTE_IN_TURN = '[data-slot="arc-note"]';
 /** The same line stranded between turns — the seat a row with no turn takes. */

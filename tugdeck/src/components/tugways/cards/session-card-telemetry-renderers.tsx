@@ -1129,8 +1129,8 @@ export const SessionTelemetryStatusRow = React.forwardRef<
   // that opened it.
   useLayoutEffect(() => {
     if (placard === null || !drawnElsewhere || surfaceHost === null || paneFrameEl === null) return;
-    const panel = paneFrameEl.querySelector<HTMLElement>(".placard.placard-drawn-elsewhere");
-    const content = panel?.querySelector<HTMLElement>('[data-slot="placard-body"]') ?? null;
+    const panel = paneFrameEl.querySelector<HTMLElement>(".session-placard.session-placard-drawn-elsewhere");
+    const content = panel?.querySelector<HTMLElement>('[data-slot="session-placard-body"]') ?? null;
     const statusBar = rowRef.current?.closest<HTMLElement>('[data-slot="session-card-status-bar"]') ?? null;
     if (content === null || statusBar === null) return;
     return surfaceHost.show(
@@ -1721,7 +1721,7 @@ export const SessionTelemetryStatusRow = React.forwardRef<
         // The visible canvas is what bounds an overhanging panel —
         // never the card, whose masthead the open form paints over ([B06]).
         boundEl={overhangForm && paneFrameEl !== null ? paneCanvasOf(paneFrameEl) : null}
-        className={drawnElsewhere ? "session-telemetry-status-placard placard-drawn-elsewhere" : "session-telemetry-status-placard"}
+        className={drawnElsewhere ? "session-telemetry-status-placard session-placard-drawn-elsewhere" : "session-telemetry-status-placard"}
         style={placardLineStyle}
         title={SIDE_QUESTION_TITLE}
         aria-label={SIDE_QUESTION_TITLE}

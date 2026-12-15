@@ -33,6 +33,8 @@
  *      nothing composed for it simply has two lines that say true things and no
  *      third that says a word. Never an invented goal, and never a line that
  *      quietly fabricates one from the activity beside it.
+ *      The activity line draws no headline run of any kind now, so there is no
+ *      element to count; what is pinned is the word.
  *   2. Typing lines that open with a PATH executable — `make test`, `git
  *      status` — leaves the composer holding plain text: no routing chip, no
  *      atom of any kind. Routing is a submit-time decision over the whole
@@ -40,6 +42,7 @@
  *   3. The Cards row for the same session shows no goal line either. The
  *      card's strip and the Cards row read the same state through two
  *      separate call sites, so absence has to be pinned on both.
+ *      As in the first claim, what can be pinned is the stand-in word.
  *
  * **Typing only — this test never submits a turn.** A real send into a
  * replay-backed harness session is out of bounds.
@@ -83,12 +86,10 @@ const ATOM = `${CARD} [data-slot="tug-text-editor"] img[data-atom-type]`;
 const PANE = ".body-chrome-frame";
 const MASTHEAD = `${PANE} [data-slot="session-masthead"]`;
 const STRIP = `${MASTHEAD} .tug-activity-line`;
-const HEADLINE = `${PANE} [data-slot="tug-activity-line-headline"]`;
 
 // The Cards card's own row for the same session. Addressed the way
 // `at0257-cards-session-reorder.test.ts` addresses Sessions rows.
 const CARDS_ROW = `.cards-list .session-row-content[data-session-id="${SID}"]`;
-const CARDS_INTENT = `${CARDS_ROW} [data-slot="tug-activity-line-headline"]`;
 
 let projectDir = "";
 
@@ -183,7 +184,6 @@ describe.skipIf(!SHOULD_RUN)(
             `document.querySelector(${JSON.stringify(STRIP)}) !== null`,
             { timeoutMs: 20_000 },
           );
-          expect(await count(app.body("A"), HEADLINE)).toBe(0);
           // `PULSE` is a retired word ([D186]) and never was ink ([D132]);
           // this is the guard against it coming back as a stand-in.
           expect(await mastheadText(app)).not.toContain("PULSE");
@@ -197,7 +197,6 @@ describe.skipIf(!SHOULD_RUN)(
           expect(await count(app.body("A"), ATOM)).toBe(0);
 
           // Still no composed goal after all that activity.
-          expect(await count(app.body("A"), HEADLINE)).toBe(0);
           expect(await mastheadText(app)).not.toContain("PULSE");
 
           // 3. The Cards card says the same thing. The strip and the Cards row are
@@ -210,7 +209,6 @@ describe.skipIf(!SHOULD_RUN)(
             { timeoutMs: 10_000 },
           );
           // No goal line in the rail either, and no word standing in for one.
-          expect(await count(kindBody(app, "cards"), CARDS_INTENT)).toBe(0);
           expect(
             await kindBody(app, "cards").evalJS<string>(
               `(document.querySelector(${JSON.stringify(CARDS_ROW)})

@@ -471,14 +471,14 @@ body {
   opacity: 0.75;
 }
 
-/* ---- Presentation resting states ----
+/* ---- Entrance resting states ----
  *
- * Each presentation style ([data-tug-sheet-presentation]) declares the
+ * Each entrance style ([data-tug-sheet-entrance]) declares the
  * panel's pre-enter / post-exit resting transform here so the panel is
  * already in its "off" position before the JS enter animation takes
  * over — no first-paint flash. TugAnimator's fill:forwards holds the
  * fully-presented position once the enter animation completes. The
- * first/last keyframes in `SHEET_PRESENTATION_MOTION` (tug-sheet.tsx)
+ * first/last keyframes in `SHEET_ENTRANCE_MOTION` (tug-sheet.tsx)
  * must match these resting states.
  *
  * All of them land in the identical presented geometry — the resting
@@ -497,26 +497,26 @@ body {
  *                 to be off for: the panel is carried in by whatever it stands
  *                 in, and no JS animation ever holds it.
  *
- * `data-tug-sheet-presentation` is always set by TugSheetContent, so
+ * `data-tug-sheet-entrance` is always set by TugSheetContent, so
  * the `top` rule below is the effective default. */
-.tug-sheet-content[data-tug-sheet-presentation="top"] {
+.tug-sheet-content[data-tug-sheet-entrance="top"] {
   transform: translateY(-100%);
 }
 
-.tug-sheet-content[data-tug-sheet-presentation="bottom"] {
+.tug-sheet-content[data-tug-sheet-entrance="bottom"] {
   transform: translateY(100%);
 }
 
 /* Nudged a short fixed distance below its resting spot and transparent — the
    offset must match `SHEET_ROLL_PX` in tug-sheet.tsx. `settle` shares the rule
    because it shares the entrance; the two part company only on the way out. */
-.tug-sheet-content[data-tug-sheet-presentation="rise"],
-.tug-sheet-content[data-tug-sheet-presentation="settle"] {
+.tug-sheet-content[data-tug-sheet-entrance="rise"],
+.tug-sheet-content[data-tug-sheet-entrance="settle"] {
   transform: translateY(28px);
   opacity: 0;
 }
 
-.tug-sheet-content[data-tug-sheet-presentation="scale-fade"] {
+.tug-sheet-content[data-tug-sheet-entrance="scale-fade"] {
   transform: scale(0.96);
   opacity: 0;
 }
@@ -526,7 +526,7 @@ body {
    is in the DOM. Declared rather than left to the cascade so the rule is
    visible beside the others — and so a future default that moved the panel
    would have to take this one out on purpose. */
-.tug-sheet-content[data-tug-sheet-presentation="none"] {
+.tug-sheet-content[data-tug-sheet-entrance="none"] {
   transform: none;
   opacity: 1;
 }
@@ -550,7 +550,7 @@ body {
  *
  * It sits after the resting states and carries one attribute more than they
  * do, so it wins on both counts.  */
-.tug-sheet-content[data-tug-sheet-presentation][data-tug-sheet-presented] {
+.tug-sheet-content[data-tug-sheet-entrance][data-tug-sheet-presented] {
   transform: none;
   opacity: 1;
 }
@@ -560,19 +560,19 @@ body {
  * TugAnimator strips spatial properties (translate/scale) under
  * reduced motion and substitutes a short opacity fade, but it cannot
  * touch the CSS resting transforms above — left intact, a sheet would
- * stay slid-off or shrunk-and-invisible. Reset every presentation to
+ * stay slid-off or shrunk-and-invisible. Reset every entrance to
  * its fully-presented geometry so the fade lands somewhere visible.
  * Placed after the resting-state rules to win on source order; the
  * `body[data-tug-motion="off"]` form carries extra specificity for the
  * JS-driven toggle. [L06] */
 @media (prefers-reduced-motion: reduce) {
-  .tug-sheet-content[data-tug-sheet-presentation] {
+  .tug-sheet-content[data-tug-sheet-entrance] {
     transform: none;
     opacity: 1;
   }
 }
 
-body[data-tug-motion="off"] .tug-sheet-content[data-tug-sheet-presentation] {
+body[data-tug-motion="off"] .tug-sheet-content[data-tug-sheet-entrance] {
   transform: none;
   opacity: 1;
 }
@@ -600,8 +600,8 @@ body[data-tug-motion="off"] .tug-sheet-content[data-tug-sheet-presentation] {
 }
 
 /* `showRule={false}` (the sheet's `showHeaderRule: false`) is a no-op: the header
-   carries no rule either way, and the class stays for call-site compatibility. */
-.tug-sheet-header-no-rule {
+   carries no rule either way; it keeps only the header's bottom margin. */
+.tug-sheet-header[data-show-rule="false"] {
   margin-bottom: var(--tugx-header-margin);
 }
 
@@ -708,7 +708,7 @@ body[data-tug-motion="off"] .tug-sheet-content[data-tug-sheet-presentation] {
   min-width: 5rem;
 }
 
-/* ---- Shade presentation — ported from the retired TugShade ----
+/* ---- Shade entrance — ported from the retired TugShade ----
  *
  * The shade shares the pane's content surface so its body reads as card
  * ground, not a floating dialog; the scrim behind it (and its 1px edge
@@ -861,25 +861,25 @@ body[data-tug-motion="off"] .tug-sheet-shade-scrim {
    full-height sweep). The offset here must match `SHADE_ROLL_PX` in
    tug-sheet.tsx; the JS enter fades opacity up to `--tugx-shade-alpha`. Reduced
    motion / motion-off reset to the presented geometry and alpha. */
-.tug-sheet-shade[data-tug-sheet-presentation="shade"] {
+.tug-sheet-shade[data-tug-sheet-entrance="shade"] {
   transform: translateY(-28px);
   opacity: 0;
 }
 
 /* Bottom-anchored resting state — the mirror roll, nudged down from below its
    resting spot. */
-.tug-sheet-shade[data-tug-sheet-presentation="shade"][data-shade-anchor="bottom"] {
+.tug-sheet-shade[data-tug-sheet-entrance="shade"][data-shade-anchor="bottom"] {
   transform: translateY(28px);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .tug-sheet-shade[data-tug-sheet-presentation="shade"] {
+  .tug-sheet-shade[data-tug-sheet-entrance="shade"] {
     transform: none;
     opacity: var(--tugx-shade-alpha);
   }
 }
 
-body[data-tug-motion="off"] .tug-sheet-shade[data-tug-sheet-presentation="shade"] {
+body[data-tug-motion="off"] .tug-sheet-shade[data-tug-sheet-entrance="shade"] {
   transform: none;
   opacity: var(--tugx-shade-alpha);
 }
@@ -887,7 +887,7 @@ body[data-tug-motion="off"] .tug-sheet-shade[data-tug-sheet-presentation="shade"
 /* The shade's presented state, on the same terms as the panel's above — its
    presented opacity is its own translucency rather than 1, which is why it
    needs a rule of its own rather than inheriting the panel's. */
-.tug-sheet-shade[data-tug-sheet-presentation="shade"][data-tug-sheet-presented] {
+.tug-sheet-shade[data-tug-sheet-entrance="shade"][data-tug-sheet-presented] {
   transform: none;
   opacity: var(--tugx-shade-alpha);
 }

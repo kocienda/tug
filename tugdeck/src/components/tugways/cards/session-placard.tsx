@@ -372,9 +372,9 @@ export function SessionPlacard({
   return (
     <div
       ref={panelRef}
-      className={cn("placard", className)}
+      className={cn("session-placard", className)}
       style={style}
-      data-slot="placard"
+      data-slot="session-placard"
       // Which way the panel opens, for the caller's anchor rule and for the
       // enter animation, which travels away from the anchor either way ([L06]).
       data-growth={growth}
@@ -385,19 +385,19 @@ export function SessionPlacard({
       aria-label={ariaLabel}
     >
       <div
-        className="placard-header"
-        data-slot="placard-header"
+        className="session-placard-header"
+        data-slot="session-placard-header"
         data-reposition={reposition ? "" : undefined}
         {...headerDragProps}
       >
-        <span className="placard-title">{title}</span>
+        <span className="session-placard-title">{title}</span>
         {dismiss === "explicit" ? (
           // The shared ghost icon button ([use-Tug-components]), absolutely
           // positioned by CSS so it never shifts the centered title.
           <TugIconButton
             size="sm"
             icon={<X />}
-            className="placard-close"
+            className="session-placard-close"
             data-placard-close=""
             tabIndex={-1}
             aria-label={closeLabel}
@@ -407,7 +407,7 @@ export function SessionPlacard({
         ) : null}
       </div>
 
-      <div className="placard-body" data-slot="placard-body">
+      <div className="session-placard-body" data-slot="session-placard-body">
         {children}
       </div>
     </div>

@@ -4,20 +4,15 @@
 
 /* Knobs — the tokens this component offers a host to set; any other library
  * token a feature assigns is an override (tuglaws/library-use.md). The
- * palette is not a knob: `tone` is its door.
+ * palette is not a knob: `tone` is its door, and a bare glyph's `variant`.
  * @knob --tugx-slot-badge-width — the badge's width in its host
  * @knob --tugx-slot-badge-height — the badge's height in its host
  * @knob --tugx-slot-badge-fg — the badge's own ink, which every other colour falls back to
- * @knob --tugx-slot-badge-fill — an element's fill: the resting chip beside it
- * @knob --tugx-slot-badge-stroke — an element's border: the resting chip's line
- * @knob --tugx-slot-badge-lit-fill — the occupied element's fill: the selected chip
- * @knob --tugx-slot-badge-accent — the occupied element's border: the selected chip's line
  *
- * The badge is a glyph meant to be inked by its host, so its colours are knobs
- * rather than a palette of its own; `tone` names the one host look the library
- * ships. A host whose ink has to resolve inside a control the glyph is mounted
- * in (a button's engaged ground) sets them on its own class on the glyph,
- * which `StackGlyph` and `SplitGlyph` take as `className`.
+ * The badge is a glyph meant to be inked by its host, so its ink is a knob;
+ * the colours of its elements (`--tugx-slot-badge-fill`, `-stroke`,
+ * `-lit-fill`, `-accent`) are its own, given by `tone` on the badge and by
+ * `variant` on a bare `StackGlyph` or `SplitGlyph`.
  */
 
 /**
@@ -271,5 +266,25 @@
      colour is a halo. */
   --tugx-slot-badge-knockout: var(
     --tug7-surface-control-primary-tinted-action-rest
+  );
+}
+
+/* `tone="inherit"`: the badge in its host's ink. An unlit element is outlined
+   in it, and the element the card occupies is filled solid in it, so a row
+   whose chips are the row's own ink still says which of three sharers it is
+   without spending an accent. */
+.tug-slot-badge[data-tone="inherit"] {
+  --tugx-slot-badge-fg: currentcolor;
+  --tugx-slot-badge-lit-fill: currentcolor;
+}
+
+/* A bare glyph's `variant="solid"`: every element filled with the host's ink,
+   its seams drawn in the ground the glyph stands on. Inside a button that is
+   the ground the button hands its icon while engaged; elsewhere, the page. */
+.tug-slot-badge-glyph[data-variant="solid"] {
+  --tugx-slot-badge-fill: currentcolor;
+  --tugx-slot-badge-stroke: var(
+    --tugx-button-ground,
+    var(--tug7-surface-global-primary-normal-default-rest)
   );
 }

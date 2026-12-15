@@ -1,5 +1,5 @@
 {
-  "about": "The primitives the component library held when the library-use law (tuglaws/library-use.md) was laid in, 2026-12-13. A primitive not listed here is new and born clean: audit-components refuses an allowlist entry for it under any rule, and an app-test must @covers it. The list may only shrink; an entry whose primitive is gone is removed, and an addition is refused in review.",
+  "about": "The primitives the component library held when the library-use law (tuglaws/library-use.md) was laid in, 2026-12-13. A primitive not listed here is new and born clean: audit-components refuses an allowlist entry for it under any rule, and an app-test must @covers it. The list may only shrink; an entry whose primitive is gone is removed, and an addition is refused in review. `allowlisted` names, per rule U01, U02, U03 and U05, the files permitted an allowlist entry when those checks were widened (2026-12-14): an entry for any other file is refused, and a file whose entry is gone leaves the list. `uncovered` is how many primitives no app-test reaches by name, a number that may only fall. `kitPastDoor` is how many imports outside the editor kit name one of its modules rather than its front door, `editor-kit/index.ts` (K01), a number that may only fall.",
   "primitives": [
     "tugdeck/src/components/tugways/internal/tug-activity-line.tsx",
     "tugdeck/src/components/tugways/internal/tug-box-context.tsx",
@@ -108,5 +108,59 @@
     "tugdeck/src/components/tugways/tug-transcript-entry.tsx",
     "tugdeck/src/components/tugways/tug-value-input.tsx",
     "tugdeck/src/components/tugways/tug-wizard.tsx"
-  ]
+  ],
+  "allowlisted": {
+    "U01": [
+      "tugdeck/src/components/chrome/pane-tab-bar.tsx",
+      "tugdeck/src/dev-error-overlay.ts",
+      "tugdeck/src/lib/chart/render-chart.ts"
+    ],
+    "U02": [
+      "tugdeck/src/components/cards/cards-card.css",
+      "tugdeck/src/components/tugways/cards/diff-document.css",
+      "tugdeck/src/components/tugways/cards/permission-rules-editor.css",
+      "tugdeck/src/components/tugways/cards/prompt-entry.css",
+      "tugdeck/src/spikes/spike-session-emblems.css",
+      "tugdeck/styles/chrome.css",
+      "tugdeck/styles/tug-annotation.css",
+      "tugdeck/styles/tugx-md.css"
+    ],
+    "U03": [
+      "tugdeck/src/components/cards/cards-card.css",
+      "tugdeck/src/components/tugways/blocks/block-chrome.css",
+      "tugdeck/src/components/tugways/blocks/block-notice.css",
+      "tugdeck/src/components/tugways/cards/chart-ref-report.css",
+      "tugdeck/src/components/tugways/cards/commit-presentation.css",
+      "tugdeck/src/components/tugways/cards/session-card.css",
+      "tugdeck/src/components/tugways/cards/session-history/history-list.css",
+      "tugdeck/src/components/tugways/cards/session-load-control-bar.css",
+      "tugdeck/src/components/tugways/cards/settings-keymap-body.css",
+      "tugdeck/src/components/tugways/cycle-surface/cycle-rail.css"
+    ],
+    "U05": [
+      "tugdeck/src/components/tugways/internal/tug-find-cluster.css",
+      "tugdeck/src/components/tugways/internal/tug-progress-bar.css",
+      "tugdeck/src/components/tugways/internal/tug-progress-pulsing-dot.css",
+      "tugdeck/src/components/tugways/tug-alert.css",
+      "tugdeck/src/components/tugways/tug-confirm-popover.css",
+      "tugdeck/src/components/tugways/tug-entry-shell.css",
+      "tugdeck/src/components/tugways/tug-filter-field.css",
+      "tugdeck/src/components/tugways/tug-find-bar.css",
+      "tugdeck/src/components/tugways/tug-list-row.css",
+      "tugdeck/src/components/tugways/tug-list-view.css",
+      "tugdeck/src/components/tugways/tug-menu.css",
+      "tugdeck/src/components/tugways/tug-pane.css",
+      "tugdeck/src/components/tugways/tug-progress-indicator.css",
+      "tugdeck/src/components/tugways/tug-session-row.css",
+      "tugdeck/src/components/tugways/tug-settings-group.css",
+      "tugdeck/src/components/tugways/tug-sheet-scaffold.css",
+      "tugdeck/src/components/tugways/tug-sheet.css",
+      "tugdeck/src/components/tugways/tug-slider.css",
+      "tugdeck/src/components/tugways/tug-text-card-editor.css",
+      "tugdeck/src/components/tugways/tug-transcript-entry.css",
+      "tugdeck/src/components/tugways/tug-wizard.css"
+    ]
+  },
+  "uncovered": 43,
+  "kitPastDoor": 91
 }

@@ -3,7 +3,7 @@
  * alert header, an optional leading node, a list of `TugStepRow`s, and a footer row.
  *
  * The setup wizards (Configure Tug, Update Tug) draw on it. Each step is a row
- * with a status dot, a label, a description line or a body control, an action
+ * with a status dot, a label, a description line or a body control, a trailing
  * slot on the trailing edge (the step's call to action, or
  * {@link TugWizardStepCheck} on a settled step), and an optional edge strip
  * along the plinth's bottom (a download's bar). The wizard owns the list's
@@ -38,7 +38,7 @@ export interface TugWizardStep {
   /** A control in the description's slot. */
   body?: React.ReactNode;
   /** The step's call to action, or `<TugWizardStepCheck />` on a settled step. */
-  action?: React.ReactNode;
+  trailing?: React.ReactNode;
   /** A strip along the plinth's bottom (a progress bar). */
   edge?: React.ReactNode;
   /** The surface's own class on the row (a test hook). */
@@ -77,7 +77,7 @@ export const TugWizard = React.forwardRef<TugModalPanelHandle, TugWizardProps>(
               label={step.label}
               detail={step.description}
               body={step.body}
-              action={step.action}
+              trailing={step.trailing}
               edge={step.edge}
             />
           ))}
@@ -87,7 +87,7 @@ export const TugWizard = React.forwardRef<TugModalPanelHandle, TugWizardProps>(
   },
 );
 
-/** The green check that takes a settled step's action slot. */
+/** The green check that takes a settled step's trailing slot. */
 export function TugWizardStepCheck({
   className,
   ...rest

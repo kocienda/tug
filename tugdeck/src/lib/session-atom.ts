@@ -30,7 +30,7 @@
  * @module lib/session-atom
  */
 
-import type { TugAtomsClipboardPayload } from "@/components/tugways/editor-kit/clipboard-filters";
+import type { TugAtomsClipboardPayload } from "./tug-atoms-mime";
 import {
   sessionCitation,
   sessionIdentityLine,

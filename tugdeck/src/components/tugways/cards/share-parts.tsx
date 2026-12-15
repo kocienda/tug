@@ -150,7 +150,7 @@ export function ShareActionRow({
             focusGroup={focusGroup}
             focusOrder={focusOrder.action}
             aria-label="Action"
-            data-testid={`${testId}-action-menu`}
+            menuTestId={`${testId}-action-menu`}
           />
         </span>
         <TugPushButton

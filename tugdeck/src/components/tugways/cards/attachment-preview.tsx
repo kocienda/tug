@@ -774,6 +774,14 @@ function AttachmentPreviewTile({
     : src === undefined && !isFile && tile.broken
       ? "Image unavailable"
       : tile.value;
+  // The tile's one accessible name, carried by the open press laid over it:
+  // the thumbnail's glyphs and the elided caption are hidden from the
+  // accessibility tree, so the tile is announced once, with its state.
+  const tileName = isFailed
+    ? `${caption} — attach failed`
+    : src === undefined && !isFile && tile.broken
+      ? `${caption} — image unavailable`
+      : caption;
 
   return (
     <div
@@ -795,7 +803,7 @@ function AttachmentPreviewTile({
             <img
               className="attachment-preview__thumb-img"
               src={src}
-              alt={caption}
+              alt=""
             />
           ) : isFile ? (
             // A non-image attachment — a zip, an archive, a spreadsheet. It
@@ -811,7 +819,7 @@ function AttachmentPreviewTile({
               // it stands for is named right below it, which is the whole
               // reason this reads better than a banner could.
               data-failed={isFailed ? "" : undefined}
-              aria-label={isFailed ? `${tile.value} — attach failed` : tile.value}
+              aria-hidden="true"
             >
               {isFailed ? (
                 <AlertTriangle aria-hidden="true" />
@@ -828,7 +836,7 @@ function AttachmentPreviewTile({
             <span
               data-slot="attachment-preview__broken"
               className="attachment-preview__broken"
-              aria-label="Image unavailable"
+              aria-hidden="true"
             >
               <ImageOff aria-hidden="true" />
             </span>
@@ -866,6 +874,7 @@ function AttachmentPreviewTile({
         <span
           data-slot="attachment-preview__caption"
           className="attachment-preview__caption"
+          aria-hidden="true"
         >
           {elideFileName(caption, CAPTION_MAX_CHARS)}
         </span>
@@ -882,8 +891,8 @@ function AttachmentPreviewTile({
           data-slot="attachment-preview__open"
           className="attachment-preview__open"
           onClick={onOpen}
-          // The visible caption is elided; the accessible name is not.
-          aria-label={caption}
+          // The visible caption is elided and hidden; this name is whole.
+          aria-label={tileName}
           title={tileTitle}
         />
       </div>

@@ -231,8 +231,6 @@ export interface TugMessageEditorProps
   extensions?: Extension | readonly Extension[];
   /** Forwarded to the host wrapper. */
   className?: string;
-  /** Test hook, forwarded to the host wrapper. */
-  "data-testid"?: string;
   /** Accessible label, forwarded to the host wrapper. */
   "aria-label"?: string;
 }
@@ -266,7 +264,6 @@ export const TugMessageEditor = React.forwardRef<
     extensions,
     className,
     style,
-    "data-testid": dataTestid,
     "aria-label": ariaLabel,
     ...rest
   },
@@ -378,7 +375,6 @@ export const TugMessageEditor = React.forwardRef<
       className={cn("tug-message-editor", className)}
       data-slot="tug-message-editor"
       {...rest}
-      data-testid={dataTestid}
       aria-label={ariaLabel}
       variant={variant}
       showFocusRing={showFocusRing}

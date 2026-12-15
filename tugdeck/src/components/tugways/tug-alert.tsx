@@ -3,16 +3,14 @@
  *
  * Draws on `TugModalPanel`, the app-modal shell. Exposes a single ergonomic entry
  * point: the imperative Promise API via `TugAlertHandle.alert(options)`.
- * Two usage patterns:
  *
- * - **Singleton via TugAlertProvider.** Mount one `<TugAlertProvider>`
- *   in the root tree, then call `const { ask } = useTugAlert()` from
- *   any descendant. `ask` resolves the Promise the provider's
- *   singleton opens.
- * - **Inline with a local ref.** Mount `<TugAlert ref={alertRef} title="..." />`
- *   directly and call `alertRef.current.alert(options)`. Per-call
- *   overrides stack on top of the props for title, message, labels,
- *   icon, and confirm role.
+ * Feature code never reaches it directly. One `<TugAlertProvider>` in the
+ * root tree mounts the singleton, and a question is asked through
+ * `useTugConfirm`'s `ask(options, "alert")`, which resolves the Promise the
+ * singleton opens. `useTugAlert`, `TugAlertHandle` and a ref-held `TugAlert`
+ * are the library's own: the conformance check refuses a feature file that
+ * imports them (M01). A standalone instance's per-call overrides stack on
+ * top of its props for title, message, labels, icon, and confirm role.
  *
  * ## Chain-native button wiring
  *
@@ -756,8 +754,8 @@ export const TugAlert = React.forwardRef<TugAlertHandle, TugAlertProps>(
             focusGroup={buttonFocusGroup}
             order={RICH_ROWS_ORDER}
             selectedId={selectedChoiceId}
-            onSelect={handleSelectChoice}
-            onActivate={handleActivateChoice}
+            onHighlight={handleSelectChoice}
+            onSelect={handleActivateChoice}
           />
         )}
       </TugModalPanel>
@@ -778,9 +776,9 @@ interface AlertChoiceListProps {
   /** The highlighted row's id (owned by TugAlert), or null. */
   selectedId: string | null;
   /** Highlight a row without committing (click / arrow). */
-  onSelect: (id: string) => void;
+  onHighlight: (id: string) => void;
   /** Commit a row directly (double-click). */
-  onActivate: (id: string) => void;
+  onSelect: (id: string) => void;
 }
 
 /**
@@ -799,8 +797,8 @@ function AlertChoiceList({
   focusGroup,
   order,
   selectedId,
+  onHighlight,
   onSelect,
-  onActivate,
 }: AlertChoiceListProps): React.ReactElement {
   const rowsId = React.useId();
   const rootRef = React.useRef<HTMLDivElement | null>(null);
@@ -834,11 +832,11 @@ function AlertChoiceList({
     },
     onSelect: (el) => {
       const id = idOf(el);
-      if (id !== "") onSelect(id);
+      if (id !== "") onHighlight(id);
     },
     onMove: (el) => {
       const id = idOf(el);
-      if (id !== "") onSelect(id);
+      if (id !== "") onHighlight(id);
     },
   });
 
@@ -881,9 +879,9 @@ function AlertChoiceList({
                 (el) => idOf(el) === choice.id,
               );
               if (idx >= 0) setCursor(idx);
-              onSelect(choice.id);
+              onHighlight(choice.id);
             }}
-            onDoubleClick={() => onActivate(choice.id)}
+            onDoubleClick={() => onSelect(choice.id)}
           >
             <TugListRow
               variant="flush"
@@ -948,14 +946,14 @@ export interface TugAlertProviderProps {
 
 /**
  * TugAlertProvider — mounts a singleton TugAlert and exposes its `ask`
- * through the useTugAlert() hook to all descendant components.
+ * to `useTugConfirm`'s `ask(…, "alert")` in every descendant.
  *
  * Mount once in the root render tree, wrapping the main app content.
  */
 export function TugAlertProvider({ children }: TugAlertProviderProps) {
   const alertRef = React.useRef<TugAlertHandle>(null);
 
-  const showAlert = React.useCallback((options: TugAlertOptions = {}) => {
+  const ask = React.useCallback((options: TugAlertOptions = {}) => {
     const alert = alertRef.current;
     const { signal, ...shown } = options;
     if (!alert || signal?.aborted) {
@@ -970,7 +968,7 @@ export function TugAlertProvider({ children }: TugAlertProviderProps) {
     return answer.finally(() => signal.removeEventListener("abort", withdraw));
   }, []);
 
-  const contextValue = React.useMemo(() => ({ ask: showAlert }), [showAlert]);
+  const contextValue = React.useMemo(() => ({ ask }), [ask]);
 
   return (
     <TugAlertContext.Provider value={contextValue}>
@@ -989,7 +987,7 @@ export function TugAlertProvider({ children }: TugAlertProviderProps) {
 
 /** Props for TugAlertRelayProvider. */
 export interface TugAlertRelayProviderProps {
-  showAlert: TugAlertContextValue["ask"];
+  ask: TugAlertContextValue["ask"];
   children: React.ReactNode;
 }
 
@@ -999,8 +997,8 @@ export interface TugAlertRelayProviderProps {
  * overlay above the cards: an alert the shell raises is shown in the overlay
  * page, which is the one page nothing covers (`lib/overlay-shell.ts`).
  */
-export function TugAlertRelayProvider({ showAlert, children }: TugAlertRelayProviderProps) {
-  const contextValue = React.useMemo(() => ({ ask: showAlert }), [showAlert]);
+export function TugAlertRelayProvider({ ask, children }: TugAlertRelayProviderProps) {
+  const contextValue = React.useMemo(() => ({ ask }), [ask]);
   return <TugAlertContext.Provider value={contextValue}>{children}</TugAlertContext.Provider>;
 }
 

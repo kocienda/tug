@@ -23,7 +23,7 @@
  * control the moment it does. Accent is left to the two places something is
  * actually live: the hovered chip, and the `filled` slot inside the popup.
  * The paint is in `card-slot-badge.css`, written through the primitive's own
- * knobs ([L20]).
+ * resting knobs (its `@knob`s; `tuglaws/library-use.md`).
  *
  * **Absent, not dimmed, when there is no slot to name.** A one-up imposition,
  * a pane with no `slot`, a sidebar, and the Cards card all render nothing at all.

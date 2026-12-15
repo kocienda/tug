@@ -34,7 +34,7 @@ export function SessionNoticeLine({
   return (
     <div
       className="session-card-transcript-notice"
-      data-slot="notice"
+      data-slot="session-card-transcript-notice"
       data-notice-origin={origin}
       {...(title !== undefined && title !== "" ? { title } : {})}
     >

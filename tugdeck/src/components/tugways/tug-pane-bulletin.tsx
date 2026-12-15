@@ -36,8 +36,8 @@ import type { BulletinTone } from "../../lib/bulletin-relay";
  * Options + imperative API
  * ---------------------------------------------------------------------------*/
 
-/** Options for a pane bulletin — mirrors the deck `BulletinOptions`. */
-export interface PaneBulletinOptions {
+/** Options for a pane bulletin — mirrors the deck `TugBulletinOptions`. */
+export interface TugPaneBulletinOptions {
   /** The bulletin's tone. @default "default" */
   tone?: BulletinTone;
   /**
@@ -50,12 +50,12 @@ export interface PaneBulletinOptions {
   description?: string;
   /** Auto-dismiss delay in ms (Sonner default when omitted). */
   duration?: number;
-  action?: { label: string; onClick: () => void };
+  button?: { label: string; onPress: () => void };
   /**
    * Persist until the user dismisses it (no auto-dismiss), showing a
    * bottom-right dismiss button. Use for outcomes the user should
    * acknowledge rather than glance at. Composes with any tone.
-   * Overrides `duration` / `action`.
+   * Overrides `duration` / `button`.
    */
   sticky?: boolean;
   /**
@@ -88,13 +88,13 @@ export function scopedToastId(toasterId: string, id: string): string {
 }
 
 /**
- * Pure mapping from `PaneBulletinOptions` to the Sonner `toast` options bag.
+ * Pure mapping from `TugPaneBulletinOptions` to the Sonner `toast` options bag.
  * Exported for unit testing the option seam (id threading, sticky lifecycle)
  * without a mounted Toaster — the toast *behavior* is covered by app-tests.
  */
 export function mapOptions(
   toasterId: string,
-  options?: PaneBulletinOptions,
+  options?: TugPaneBulletinOptions,
 ): Record<string, unknown> {
   const result: Record<string, unknown> = { toasterId };
   if (options?.id !== undefined)
@@ -114,10 +114,10 @@ export function mapOptions(
     result.action = { label: options.okLabel ?? "OK", onClick: () => {} };
   } else {
     if (options?.duration !== undefined) result.duration = options.duration;
-    if (options?.action !== undefined) {
+    if (options?.button !== undefined) {
       result.action = {
-        label: options.action.label,
-        onClick: options.action.onClick,
+        label: options.button.label,
+        onClick: options.button.onPress,
       };
     }
   }
@@ -130,7 +130,7 @@ export function mapOptions(
  * the message, and options carrying the tone. It returns the bulletin's id.
  */
 export interface TugPaneBulletinRaise {
-  (message: string, options?: PaneBulletinOptions): string;
+  (message: string, options?: TugPaneBulletinOptions): string;
   /** Dismiss a bulletin by the id its call returned or was given. */
   dismiss: (id: string) => void;
 }
@@ -229,7 +229,7 @@ export function useTugPaneBulletin(): TugPaneBulletinRaise {
     );
   }
   return useMemo(() => {
-    const fn = ((message: string, options?: PaneBulletinOptions): string => {
+    const fn = ((message: string, options?: TugPaneBulletinOptions): string => {
       const id = options?.id ?? nextPaneBulletinId();
       const sonnerOptions = mapOptions(toasterId, { ...options, id });
       switch (options?.tone) {

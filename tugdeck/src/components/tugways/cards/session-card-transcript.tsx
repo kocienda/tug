@@ -2624,8 +2624,9 @@ export const SessionTranscriptHost = forwardRef<
   // committing replayed turns to the data source one `turn_complete`
   // at a time, and the inner `TugListView` re-renders as usual. What
   // changes is purely visual: the list's `concealed` prop (and a
-  // `data-replaying` attribute on the host root) holds the list's
-  // paint dark across the whole window, so the user never
+  // `data-replaying` attribute on the host root, which no stylesheet reads:
+  // it is the mark the app-tests wait on for the replay's end) holds the
+  // list's paint dark across the whole window, so the user never
   // watches the transcript accumulate turn-by-turn while the viewport
   // chases the live edge (the restore FOUC). At `replay_complete` the
   // state leaves `replaying`, the attribute drops, and the

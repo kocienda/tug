@@ -1247,7 +1247,13 @@
    pane behind the dialog. `pointer-events: none` on a cell leaves it transparent
    to hit-testing, so wheel events still reach the scroll container and the
    transcript scrolls normally; only the controls inside the faded regions go
-   inert. The dialog subtree (the bright island) keeps `pointer-events: auto`. */
+   inert. The dialog subtree (the bright island) keeps `pointer-events: auto`.
+
+   The fade is the literal 0.45 the list view's modal cell dims to, here and
+   in the two rules below, and not a knob: written as `var()`, these rules,
+   though they match nothing until a dialog is pending, cost the transcript
+   its reading position through a page-zoom step
+   (`at0330-eviction-zoom.test.ts` loses the reader's line). */
 .session-card[data-inline-dialog-pending="true"] .session-card-status-bar,
 .session-card[data-inline-dialog-pending="true"] .session-card-entry-pane {
   opacity: 0.45;

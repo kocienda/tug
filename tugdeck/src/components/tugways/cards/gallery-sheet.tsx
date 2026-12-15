@@ -640,7 +640,7 @@ export function GallerySheet() {
               void showSheet({
                 title: "Top",
                 description: "Window-shade drop from the title bar.",
-                presentation: "top",
+                entrance: "top",
                 content: (close) => <PresentationSheetBody close={close} />,
               })
             }
@@ -654,7 +654,7 @@ export function GallerySheet() {
               void showSheet({
                 title: "Bottom",
                 description: "Slides up into place from below.",
-                presentation: "bottom",
+                entrance: "bottom",
                 content: (close) => <PresentationSheetBody close={close} />,
               })
             }
@@ -669,7 +669,7 @@ export function GallerySheet() {
                 title: "Rise",
                 description:
                   "Rolls a short fixed distance up while fading in — the shade's motion in panel geometry.",
-                presentation: "rise",
+                entrance: "rise",
                 content: (close) => <PresentationSheetBody close={close} />,
               })
             }
@@ -683,7 +683,7 @@ export function GallerySheet() {
               void showSheet({
                 title: "Scale / Fade (default)",
                 description: "Fades in while scaling up — no directional slide. The default.",
-                presentation: "scale-fade",
+                entrance: "scale-fade",
                 content: (close) => <PresentationSheetBody close={close} />,
               })
             }

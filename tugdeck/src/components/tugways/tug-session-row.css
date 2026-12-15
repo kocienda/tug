@@ -208,7 +208,7 @@ body {
   min-inline-size: 0;
 }
 
-.tug-session-row-name-line .tug-list-row-title {
+.tug-session-row-name-line .tug-session-row-title {
   flex: 1 1 auto;
   min-inline-size: 0;
 }
@@ -245,7 +245,7 @@ body {
    element a mount puts here is the box that must carry the row's measure. Text
    nodes are untouched, so a plain STRING title still elides by `text-overflow`
    above. */
-.tug-session-row-name-line .tug-list-row-title .tug-label-text {
+.tug-session-row-name-line .tug-session-row-title .tug-label-text {
   display: block;
   flex: 1 1 auto;
   min-inline-size: 0;
@@ -254,7 +254,7 @@ body {
   white-space: nowrap;
 }
 
-.tug-session-row-name-line .tug-list-row-title .tug-label-text > * {
+.tug-session-row-name-line .tug-session-row-title .tug-label-text > * {
   display: flex;
   /* Its own ink, clamped at the row. `max-content` is what an inline box would
      have taken anyway, so a mark that fits keeps its exact width — the box does
@@ -831,19 +831,18 @@ body {
    leading accessory gutter all belong to a rail: the title bar is the pane's
    activation and drag surface, so a press there picks up the card rather than
    acting on the row, and an accent press layer the width of the tier would
-   fill the whole bar on every click that starts a drag. The gutter holds a
-   rail row's focus accessory, which chrome has none of, and 3px of it would
-   push the mark off the vertical the pane's own title sits on. The row sets
-   these on its own element, through the knobs its list row reads ([L20]). */
+   fill the whole bar on every click that starts a drag. The wash and the pose
+   go with the list row's `hover="none"`, which the row passes under this
+   presentation. The gutter holds a rail row's focus accessory, which chrome
+   has none of, and 3px of it would push the mark off the vertical the pane's
+   own title sits on; the row sets it on its own element, through the knob its
+   list row offers. */
 .tug-session-row[data-presentation="masthead"] {
   --tugx-list-row-indicator-gutter: 0px;
-  --tugx-list-row-flush-hover-bg: transparent;
-  --tugx-list-row-pressed-bg: transparent;
-  --tugx-list-row-selected-pressed-bg: transparent;
 }
 
 /* @tug-renders-on: --tug7-surface-card-primary-normal-titlebar-active */
-.tug-session-row[data-presentation="masthead"] .tug-list-row-title {
+.tug-session-row[data-presentation="masthead"] .tug-session-row-title {
   color: var(--tugx-session-row-masthead-title-color);
 }
 
@@ -925,13 +924,13 @@ body {
 .tug-pane-title-bar:not([data-role="sidebar"])
   .tug-session-row[data-presentation="masthead"][data-grab-handle="true"]
   .tug-session-row-name-line
-  .tug-list-row-title {
+  .tug-session-row-title {
   flex: 0 1 auto;
 }
 
 .tug-pane-title-bar:not([data-role="sidebar"])
   .tug-session-row[data-presentation="masthead"][data-grab-handle="true"]
   .tug-session-row-name-line
-  .tug-pane-grab-handle {
+  .tug-session-row-grab-handle {
   margin-inline-start: var(--tug-space-md);
 }

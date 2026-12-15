@@ -2,8 +2,9 @@
  * component-reach — how feature CSS reaches into the component library.
  *
  * A mode of the component checker, run by `audit-components.ts --reach`. It
- * reads every stylesheet under `tugdeck/src` and sorts each feature selector
- * that names a `tug-` class three ways:
+ * reads every stylesheet under `tugdeck/src` and the deck's global
+ * stylesheets under `tugdeck/styles` (the themes excepted), and sorts each
+ * feature selector that lands on the library three ways:
  *
  *  - **not reach**: every `tug-` class it names is one no library stylesheet
  *    defines (the prefix alone), or is the feature's own;
@@ -33,6 +34,21 @@
  *  - A **library root** is a class that is a primitive's name, `tug-<name>`.
  *  - A selector's **target** is the primitive a library class belongs to: the
  *    longest primitive name the class begins with, else the class itself.
+ *  - A selector **lands on the library** when it names a `tug-` class; when
+ *    it names a `data-slot` value by attribute (`[data-slot="tug-…"]`), read
+ *    as the class of that name, which is the library's when the library
+ *    styles or writes it; when it names a class CodeMirror writes (`.cm-…`),
+ *    which is reach into the editor kit's text editor, whose target is
+ *    {@link CODEMIRROR_TARGET}; or, in a feature stylesheet, when its subject
+ *    is a bare `button`, `input`, `textarea` or `select` — U01 keeps those
+ *    out of feature code, so every one in the tree is one the library drew,
+ *    and the target is the element (`<button>`).
+ *  - A **library restyle** is a selector in a library stylesheet that
+ *    reaches another primitive than its own: it names a library class that
+ *    is neither the stylesheet's own primitive's (by target) nor one the
+ *    module named for the stylesheet writes, and is not placement. A parent
+ *    styling its own parts is composition and not counted
+ *    ({@link libraryReachSites}).
  *
  * Sorting by want stays a person's reading; the report sorts true reach by
  * target and by file, which is what a want is found from.
@@ -355,21 +371,64 @@ export function targetOf(cls: string, primitives: readonly string[]): string {
   return best === "" ? cls : best;
 }
 
-/** What one feature selector does with the library, given the classes in reach. */
+/** The target CodeMirror's classes (`.cm-…`) are counted against: the editor kit's text editor. */
+export const CODEMIRROR_TARGET = "codemirror (editor-kit)";
+
+/** The elements U01 keeps out of feature code: a bare one a feature selector lands on is the library's. */
+export const LIBRARY_ELEMENTS: readonly string[] = ["button", "input", "textarea", "select"];
+
+const SLOT_ATTR = /\[\s*data-slot\s*[~|^$*]?=\s*(["']?)(tug-[\w-]+)\1(?:\s+[iIsS])?\s*\]/g;
+
+/** The `tug-` `data-slot` values a selector names by attribute. */
+export function slotsOf(selector: string): string[] {
+  return [...selector.matchAll(SLOT_ATTR)].map((m) => m[2]);
+}
+
+/** A selector with each `[data-slot="tug-…"]` read as the class it names, `.tug-…`. */
+export function slotsAsClasses(selector: string): string {
+  return selector.replace(SLOT_ATTR, ".$2");
+}
+
+/** The element a selector's subject is, when it is one the library draws ({@link LIBRARY_ELEMENTS}). */
+export function subjectElement(selector: string): string | null {
+  const compounds = compoundsOf(selector);
+  const last = compounds[compounds.length - 1];
+  const m = last === undefined ? null : /^([a-zA-Z]+)(?![\w-])/.exec(last.compound);
+  if (m === null) return null;
+  const element = m[1].toLowerCase();
+  return LIBRARY_ELEMENTS.includes(element) ? element : null;
+}
+
+/** Whether a class is one the library owns, for one selector. */
+export interface LibraryNames {
+  has(cls: string): boolean;
+}
+
+/**
+ * What one selector does with the library, given the names in reach. A
+ * `[data-slot="tug-…"]` is read as its class; a `.cm-…` class reaches
+ * {@link CODEMIRROR_TARGET}; with `elements`, a bare library element as the
+ * subject is true reach whatever else the selector names.
+ */
 export function classifySelector(
   rule: CssRule,
-  library: Set<string>,
+  library: LibraryNames,
   own: (cls: string) => boolean,
   primitives: readonly string[],
+  elements = true,
 ): { kind: ReachKind; targets: string[] } | null {
-  const named = allClasses(rule.selector).filter((c) => c.startsWith("tug-"));
-  if (named.length === 0) return null;
+  const selector = slotsAsClasses(rule.selector);
+  const named = allClasses(selector).filter((c) => c.startsWith("tug-") || c.startsWith("cm-"));
+  const element = elements ? subjectElement(selector) : null;
+  if (named.length === 0 && element === null) return null;
   const reached = [...new Set(named.filter((c) => library.has(c) && !own(c)))];
-  if (reached.length === 0) {
+  if (reached.length === 0 && element === null) {
     return { kind: "own", targets: [] };
   }
-  const targets = [...new Set(reached.map((c) => targetOf(c, primitives)))].sort();
-  const compounds = compoundsOf(rule.selector);
+  const targetFor = (c: string) => (c.startsWith("cm-") ? CODEMIRROR_TARGET : targetOf(c, primitives));
+  const targets = [...new Set([...reached.map(targetFor), ...(element === null ? [] : [`<${element}>`])])].sort();
+  if (element !== null) return { kind: "reach", targets };
+  const compounds = compoundsOf(selector);
   const last = compounds[compounds.length - 1];
   const roots = new Set(primitives);
   const consumer = (c: string) => !library.has(c) || own(c);
@@ -397,9 +456,41 @@ export function classifySelector(
 }
 
 /**
- * Every feature selector that names a `tug-` class, sorted. `sources` holds
- * the `.ts`/`.tsx` files, by path, that say which classes are each feature's
- * own; `primitives` is the primitives' names, `tug-<name>`.
+ * Whether code writes a name: the name stands as a token of code, not after
+ * a `.` (a selector that queries it) or a `/` (an import path that names a
+ * module after it).
+ */
+function writes(text: string, cls: string): boolean {
+  return new RegExp(`(?<![\\w./-])${cls.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w-])`).test(text);
+}
+
+/** The code of every non-test `.ts`/`.tsx`, by directory, and of the library's modules together. */
+function codeByDir(sources: Map<string, string>): { byDir: Map<string, string>; library: string } {
+  const byDir = new Map<string, string>();
+  let library = "";
+  for (const [file, text] of sources) {
+    if (/\.test\.tsx?$/.test(file)) continue;
+    const code = codeOf(text);
+    if (inLibrary(file)) library += `\n${code}`;
+    const dir = path.posix.dirname(file);
+    byDir.set(dir, `${byDir.get(dir) ?? ""}\n${code}`);
+  }
+  return { byDir, library };
+}
+
+/** The code of the module named for a stylesheet (`x.tsx` or `x.ts` beside `x.css`). */
+function namedModule(sheet: string, sources: Map<string, string>): string {
+  const stem = sheet.replace(/\.css$/, "");
+  return codeOf(sources.get(`${stem}.tsx`) ?? sources.get(`${stem}.ts`) ?? "");
+}
+
+/**
+ * Every feature selector that lands on the library, sorted. `stylesheets`
+ * holds the library's stylesheets beside the features' (the deck's global
+ * ones included), since the library's say which classes it defines;
+ * `sources` holds the `.ts`/`.tsx` files, by path, that say which classes
+ * are each feature's own; `primitives` is the primitives' names,
+ * `tug-<name>`.
  */
 export function reachSites(
   stylesheets: { path: string; source: string }[],
@@ -407,20 +498,10 @@ export function reachSites(
   primitives: readonly string[],
 ): ReachSite[] {
   const library = libraryClasses(stylesheets);
-  const textByDir = new Map<string, string>();
-  let libraryText = "";
-  for (const [file, text] of sources) {
-    if (/\.test\.tsx?$/.test(file)) continue;
-    const code = codeOf(text);
-    if (inLibrary(file)) libraryText += `\n${code}`;
-    const dir = path.posix.dirname(file);
-    textByDir.set(dir, `${textByDir.get(dir) ?? ""}\n${code}`);
-  }
-  // A class is written when its name stands as a token of code: not after a
-  // `.` (a selector that queries it) or a `/` (an import path that names a
-  // module after it).
-  const writes = (text: string, cls: string) =>
-    new RegExp(`(?<![\\w./-])${cls.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w-])`).test(text);
+  const librarySlots = new Set(
+    stylesheets.filter((s) => isLibraryStylesheet(s.path)).flatMap((s) => parseCss(s.source).flatMap((r) => slotsOf(r.selector))),
+  );
+  const { byDir, library: libraryText } = codeByDir(sources);
   const libraryMemo = new Map<string, boolean>();
   const libraryWrites = (cls: string) => {
     let v = libraryMemo.get(cls);
@@ -430,9 +511,8 @@ export function reachSites(
   const out: ReachSite[] = [];
   for (const s of stylesheets) {
     if (isLibraryStylesheet(s.path)) continue;
-    const beside = textByDir.get(path.posix.dirname(s.path)) ?? "";
-    const stem = s.path.replace(/\.css$/, "");
-    const named = codeOf(sources.get(`${stem}.tsx`) ?? sources.get(`${stem}.ts`) ?? "");
+    const beside = byDir.get(path.posix.dirname(s.path)) ?? "";
+    const named = namedModule(s.path, sources);
     const memo = new Map<string, boolean>();
     const own = (cls: string) => {
       let v = memo.get(cls);
@@ -443,8 +523,69 @@ export function reachSites(
       return v;
     };
     for (const rule of parseCss(s.source)) {
-      const sorted = classifySelector(rule, library, own, primitives);
+      const slots = new Set(slotsOf(rule.selector));
+      const names: LibraryNames = {
+        has: (c) =>
+          library.has(c) || c.startsWith("cm-") || (slots.has(c) && (librarySlots.has(c) || libraryWrites(c))),
+      };
+      const sorted = classifySelector(rule, names, own, primitives);
       if (sorted !== null) out.push({ file: s.path, line: rule.line, selector: rule.selector, ...sorted });
+    }
+  }
+  return out.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
+}
+
+/**
+ * The primitive a library stylesheet belongs to: `tug-<name>.css` at the top
+ * level or under `internal/` is `tug-<name>`'s, a stylesheet under a split
+ * directory `tug-<name>/` is `tug-<name>`'s, and any other (the editor kit's,
+ * a top-level helper's) belongs to none.
+ */
+export function ownerOf(sheet: string): string | null {
+  const dir = path.posix.dirname(sheet);
+  const base = path.posix.basename(sheet, ".css");
+  if (path.posix.basename(dir).startsWith("tug-")) return path.posix.basename(dir);
+  return base.startsWith("tug-") && !dir.endsWith("/editor-kit") ? base : null;
+}
+
+/**
+ * Every library restyle: a selector in a library stylesheet that reaches a
+ * public primitive other than the stylesheet's own and is not placement. A
+ * class is the stylesheet's own — a parent styling the parts it draws — when
+ * its target is the owner ({@link ownerOf}), when the module named for the
+ * stylesheet writes it, or when it belongs to no public primitive: an
+ * internal primitive (`internal/tug-button`) is a part the library composes
+ * and no host's surface, and a shared library class (`.tug-syn-keyword`) is
+ * no primitive's. Only `tug-` names count: CodeMirror's classes are the
+ * editor kit's own to style, and a bare element in a library stylesheet is
+ * the library's element. `primitives` is every primitive's name;
+ * `publicPrimitives` the top-level ones.
+ */
+export function libraryReachSites(
+  stylesheets: { path: string; source: string }[],
+  sources: Map<string, string>,
+  primitives: readonly string[],
+  publicPrimitives: readonly string[],
+): ReachSite[] {
+  const publics = new Set(publicPrimitives);
+  const library = libraryClasses(stylesheets);
+  const { byDir } = codeByDir(sources);
+  const names: LibraryNames = { has: (c) => library.has(c) };
+  const out: ReachSite[] = [];
+  for (const s of stylesheets) {
+    if (!isLibraryStylesheet(s.path)) continue;
+    const owner = ownerOf(s.path);
+    const dir = path.posix.dirname(s.path);
+    const split = path.posix.basename(dir).startsWith("tug-");
+    const named = split ? (byDir.get(dir) ?? "") : namedModule(s.path, sources);
+    const known = owner === null ? primitives : [...primitives, owner];
+    const own = (cls: string) => {
+      const target = targetOf(cls, known);
+      return target === owner || !publics.has(target) || writes(named, cls);
+    };
+    for (const rule of parseCss(s.source)) {
+      const sorted = classifySelector(rule, names, own, primitives, false);
+      if (sorted?.kind === "reach") out.push({ file: s.path, line: rule.line, selector: rule.selector, ...sorted });
     }
   }
   return out.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
@@ -466,10 +607,10 @@ export function renderReach(sites: ReachSite[], featureStylesheets: number, pref
   const lines: string[] = [];
   const files = new Set(sites.filter((s) => s.kind === "placement" || s.kind === "reach").map((s) => s.file));
   lines.push(
-    `reach: ${sites.length} feature selectors name a tug- class, in ${featureStylesheets} feature stylesheets; ${files.size} stylesheets reach the library`,
+    `reach: ${sites.length} feature selectors land on the library, in ${featureStylesheets} feature stylesheets; ${files.size} stylesheets reach the library`,
   );
   for (const k of ["own", "placement", "reach"] as const) lines.push(`  ${KIND_LABEL[k]}: ${count(k)}`);
-  lines.push(`  feature prefix (U04): ${prefixViolations}`);
+  lines.push(`  feature names, prefixed or one segment (U04): ${prefixViolations}`);
   lines.push("", `placement properties: ${PLACEMENT_PROPERTIES.join(", ")}`);
 
   lines.push("", "per file (not reach / placement / true reach):");
@@ -602,6 +743,110 @@ export function featurePrefixNames(
     n.sites.sort((a, b) => Number(b.file.endsWith(".css")) - Number(a.file.endsWith(".css")) || a.file.localeCompare(b.file) || a.line - b.line);
   }
   return out.sort((a, b) => order(a) - order(b) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+}
+
+/**
+ * Names a renderer outside the deck's own code writes, each with its writer:
+ * a feature stylesheet styles them as they come, so their one segment is
+ * the writer's choice and not a feature's.
+ */
+export const FOREIGN_BARE_NAMES: Readonly<Record<string, string>> = {
+  textLayer: "pdf.js text layer",
+  highlighting: "pdf.js text layer",
+  markedContent: "pdf.js text layer",
+  highlight: "pdf.js text layer",
+  appended: "pdf.js text layer",
+  begin: "pdf.js text layer",
+  end: "pdf.js text layer",
+  middle: "pdf.js text layer",
+  selected: "pdf.js text layer",
+  selectionRendering: "pdf.js text layer",
+  endOfContent: "pdf.js text layer",
+  selecting: "pdf.js text layer",
+  katex: "KaTeX",
+  footnotes: "the markdown renderer's GFM footnotes",
+  tgh: "the chart compiler's hit mark",
+  tgl: "the chart compiler's label",
+};
+
+/** A one-segment feature name: a class or a `data-slot` value with no hyphen. */
+export interface BareName {
+  name: string;
+  kind: "class" | "slot";
+  /** Every site, feature stylesheets first, then feature code, each by file and line. */
+  sites: PrefixSite[];
+}
+
+/** A name of one segment: no hyphen, so no stem says whose it is. */
+const BARE = /^[a-zA-Z][a-zA-Z0-9_]*$/;
+const BARE_CLASS_CONTEXT =
+  /(?:\b\w*[cC]lassName\s*(?:[=:]|\+?=)\s*\{?\s*|\bcn\([^;)]*|classList\.(?:add|toggle|replace)\([^;)]*)["'`][^"'`]*$/;
+const BARE_SLOT_CONTEXT = /(?:data-slot\s*[=:]\s*\{?\s*|["']data-slot["']\s*\]?\s*[:,]\s*|dataset\.slot\s*={1,3}\s*)["'`]$/;
+
+/** Every one-segment word a string literal in a class or slot context writes. */
+function bareWrites(code: string): { name: string; kind: BareName["kind"]; offset: number }[] {
+  const out: { name: string; kind: BareName["kind"]; offset: number }[] = [];
+  for (const m of code.matchAll(/(["'`])([^"'`\n]*)\1/g)) {
+    const at = m.index ?? 0;
+    const before = code.slice(Math.max(0, at - LOOKBACK), at + 1);
+    const kind = BARE_SLOT_CONTEXT.test(before) ? "slot" : BARE_CLASS_CONTEXT.test(before) ? "class" : null;
+    if (kind === null) continue;
+    for (const word of m[2].replace(/\$\{[^}]*\}/g, " ").split(/\s+/)) {
+      if (BARE.test(word)) out.push({ name: word, kind, offset: at });
+    }
+  }
+  return out;
+}
+
+/**
+ * Every class a feature stylesheet names, and every class and `data-slot`
+ * value feature code writes, that is one segment long: `.tab`, `.cue`,
+ * `data-slot="notice"`. A feature's name carries its owner's stem, so a
+ * bare word says nothing about whose it is and collides with the next
+ * feature to want it. A name the library styles or writes is the library's,
+ * as with the prefix; a name in {@link FOREIGN_BARE_NAMES} is its writer's;
+ * and a shadow root's names are its own, so a module that attaches one is
+ * not read. Test files are not read.
+ */
+export function featureBareNames(
+  stylesheets: { path: string; source: string }[],
+  sources: Map<string, string>,
+): BareName[] {
+  const library = new Set<string>();
+  for (const s of stylesheets) {
+    if (!isLibraryStylesheet(s.path)) continue;
+    for (const rule of parseCss(s.source)) for (const c of allClasses(rule.selector)) if (BARE.test(c)) library.add(c);
+  }
+  const feature: { file: string; code: string }[] = [];
+  for (const [file, text] of sources) {
+    if (/\.test\.tsx?$/.test(file)) continue;
+    const code = codeOf(text);
+    if (inLibrary(file)) for (const w of bareWrites(code)) library.add(w.name);
+    else if (!/\battachShadow\(/.test(code)) feature.push({ file, code });
+  }
+  const exempt = (name: string) => library.has(name) || Object.hasOwn(FOREIGN_BARE_NAMES, name);
+
+  const found = new Map<string, BareName>();
+  const add = (name: string, kind: BareName["kind"], site: PrefixSite) => {
+    const key = `${kind} ${name}`;
+    const entry = found.get(key) ?? { name, kind, sites: [] };
+    if (!entry.sites.some((s) => s.file === site.file && s.line === site.line)) entry.sites.push(site);
+    found.set(key, entry);
+  };
+  for (const s of stylesheets) {
+    if (isLibraryStylesheet(s.path)) continue;
+    for (const rule of parseCss(s.source)) {
+      for (const c of allClasses(rule.selector)) if (BARE.test(c) && !exempt(c)) add(c, "class", { file: s.path, line: rule.line });
+    }
+  }
+  for (const { file, code } of feature) {
+    for (const w of bareWrites(code)) if (!exempt(w.name)) add(w.name, w.kind, { file, line: lineOf(code, w.offset) });
+  }
+  const out = [...found.values()];
+  for (const n of out) {
+    n.sites.sort((a, b) => Number(b.file.endsWith(".css")) - Number(a.file.endsWith(".css")) || a.file.localeCompare(b.file) || a.line - b.line);
+  }
+  return out.sort((a, b) => (a.kind === b.kind ? 0 : a.kind === "class" ? -1 : 1) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 }
 
 /** One row of the rename table: a prefixed feature name and the name it takes. */

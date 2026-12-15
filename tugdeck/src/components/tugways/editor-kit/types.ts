@@ -8,7 +8,7 @@ import React from "react";
 import type { Extension } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import type { AtomSegment } from "@/lib/tug-atom-img";
-import type { AtomBytesStore } from "@/lib/atom-bytes-store";
+import type { AtomBytesStore } from "@/lib/atom-bytes";
 import type { AtomPathRoots } from "@/lib/atom-file-path";
 import type { HistoryProvider, InputAction } from "@/lib/tug-text-types";
 import {

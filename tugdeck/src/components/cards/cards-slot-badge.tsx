@@ -46,6 +46,7 @@ export function CardsSlotBadge({
   return (
     <TugSlotBadge
       className="cards-slot-badge"
+      tone="inherit"
       data-testid="cards-slot-badge"
       kind={facts.kind}
       count={facts.count}

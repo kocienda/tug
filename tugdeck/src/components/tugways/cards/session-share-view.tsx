@@ -6,7 +6,7 @@
  * transcript up by its own height, while the composer and Z2 stay where they
  * are. Unlike them it is modeless — the transcript above it stays live,
  * because that is where the turns are selected. The shade itself
- * (`TugSheetContent presentation="shade" shadeModeless`) is mounted by the
+ * (`TugSheetContent entrance="shade" shadeModeless`) is mounted by the
  * Session card around this view; this is what sits inside it.
  *
  * The shade works in two steps, each made of the share family's own rows,

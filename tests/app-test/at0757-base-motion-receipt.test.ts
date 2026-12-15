@@ -31,7 +31,7 @@ const SID = "at0757-session";
 const CODE_OUTPUT_FEED = 0x40;
 
 const RECEIPT = '[data-slot="base-motion-receipt-replayed"]';
-const NOTICE_LINE = '[data-slot="notice"]';
+const NOTICE_LINE = '[data-slot="session-card-transcript-notice"]';
 
 const FACTS = {
   kind: "replayed",

@@ -14,7 +14,7 @@ import type {
   TugSheetSize,
   TugSheetIconTone,
   TugSheetPanelElementProps,
-  TugSheetPresentation,
+  TugSheetEntrance,
 } from "./sheet-types";
 
 /**
@@ -49,9 +49,9 @@ export interface TugSheetFaceProps extends TugSheetPanelElementProps {
    * Visual entrance/exit style. All styles share the identical
    * fully-presented geometry — only the animated transition differs
    * [L06]. Defaults to `"scale-fade"` (fade in while scaling up). See
-   * {@link TugSheetPresentation}.
+   * {@link TugSheetEntrance}.
    */
-  presentation?: TugSheetPresentation;
+  entrance?: TugSheetEntrance;
   /**
    * Resting width of the panel within the host pane. Defaults to `"sm"`.
    * See {@link TugSheetSize}.
@@ -221,7 +221,7 @@ export function TugSheetPanel({
   description,
   titleId,
   descriptionId,
-  presentation,
+  entrance,
   size,
   resizable = false,
   bodyScroll = false,
@@ -281,7 +281,7 @@ export function TugSheetPanel({
       aria-labelledby={showHeader ? titleId : undefined}
       aria-label={showHeader ? undefined : title}
       aria-describedby={description ? descriptionId : undefined}
-      data-tug-sheet-presentation={presentation}
+      data-tug-sheet-entrance={entrance}
       data-size={size}
       data-resizable={resizable ? "true" : undefined}
       data-body-scroll={bodyScroll ? "true" : undefined}

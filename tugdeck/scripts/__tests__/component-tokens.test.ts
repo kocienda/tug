@@ -6,7 +6,17 @@
 
 import { describe, expect, test } from "bun:test";
 
-import { knobTokens, libraryTokens, renderTokens, staleKnobs, tokenSites } from "../component-tokens";
+import {
+  isDeckWideDefinition,
+  knobInheritance,
+  knobTokens,
+  libraryTokens,
+  publishedTokens,
+  renderTokens,
+  staleKnobs,
+  stateWordKnobs,
+  tokenSites,
+} from "../component-tokens";
 
 const T = "tugdeck/src/components/tugways";
 
@@ -94,6 +104,38 @@ describe("tokenSites", () => {
   });
 });
 
+describe("knobs set through an alias, and deck-wide definitions", () => {
+  const sheets = [
+    ...STYLESHEETS,
+    // A host that routes a knob through a token of its own.
+    { path: `${T}/cards/commit-presentation.css`, source: `.commit-row { --tugx-line-box: var(--tugx-commit-line); }` },
+    // The deck's global stylesheet defines a token the library reads, on the document.
+    { path: "tugdeck/styles/focus-ring.css", source: `:root { --tugx-line-box: 1.25; }\n.deck-thing { --tugx-line-box: 2; }` },
+  ];
+  const sites = tokenSites(sheets);
+
+  test("a knob whose value reads another --tugx- token is set through an alias", () => {
+    const routed = sites.find((s) => s.file.endsWith("commit-presentation.css"));
+    expect(routed).toMatchObject({ knob: true, alias: true });
+    expect(sites.find((s) => s.file.endsWith("arcs-card.css"))?.alias).toBe(false);
+  });
+
+  test("a global stylesheet's assignment on the document is the deck's own, elsewhere in it a library one", () => {
+    const global = sites.filter((s) => s.file.endsWith("focus-ring.css")).map((s) => [s.selector, s.library]);
+    expect(global).toEqual([
+      [":root", false],
+      [".deck-thing", true],
+    ]);
+  });
+
+  test("only the document itself, and only in a global stylesheet, defines deck-wide", () => {
+    expect(isDeckWideDefinition("tugdeck/styles/x.css", ':root[data-theme-mode="light"]')).toBe(true);
+    expect(isDeckWideDefinition("tugdeck/styles/x.css", "body")).toBe(true);
+    expect(isDeckWideDefinition("tugdeck/styles/x.css", "body .x")).toBe(false);
+    expect(isDeckWideDefinition(`${T}/cards/x.css`, ":root")).toBe(false);
+  });
+});
+
 describe("renderTokens", () => {
   test("totals, then each library token with its owners and sites", () => {
     const report = renderTokens(tokenSites(STYLESHEETS), libraryTokens(STYLESHEETS)).split("\n");
@@ -147,5 +189,87 @@ describe("renderTokens sections", () => {
     expect(knobs).toBeGreaterThan(overrides);
     expect(report.findIndex((l) => l.startsWith("  --tugx-line-box"))).toBeGreaterThan(knobs);
     expect(report.findIndex((l) => l.startsWith("  --tugx-slot-rest-bg"))).toBeLessThan(knobs);
+  });
+});
+
+describe("what a knob may be set to", () => {
+  const sheets = [
+    ...STYLESHEETS,
+    { path: `${T}/cards/a.css`, source: ".a { --tugx-line-box: var(--tugx-list-row-padding-block); }" },
+    { path: `${T}/cards/b.css`, source: ".b { --tugx-line-box: calc(var(--tugx-pane-width, 0px) + 2px); }" },
+    { path: `${T}/cards/c.css`, source: ".c { --tugx-line-box: var(--tugx-c-line, 1.25rem); }" },
+  ];
+
+  test("a library token is the library's number, and a published measurement has none to restate", () => {
+    const sites = tokenSites(sheets, new Set(["--tugx-pane-width"]));
+    const alias = (file: string) => sites.find((s) => s.file.endsWith(file))?.alias;
+    expect(alias("a.css")).toBe(false);
+    expect(alias("b.css")).toBe(false);
+    expect(alias("c.css")).toBe(true);
+    expect(tokenSites(sheets).find((s) => s.file.endsWith("b.css"))?.alias).toBe(true);
+  });
+
+  test("a token code writes by name, as a quoted string, is published", () => {
+    expect([...publishedTokens(['el.style.setProperty("--tugx-pane-width", w);', "const K = `--tugx-k`;", "// --tugx-bare"])]).toEqual([
+      "--tugx-pane-width",
+      "--tugx-k",
+    ]);
+  });
+});
+
+describe("stateWordKnobs", () => {
+  test("a knob whose name carries a state word is refused; a word inside a part is not one", () => {
+    const sheet = {
+      path: `${T}/tug-x.css`,
+      source: `/*
+ * @knob --tugx-x-bg-hover — no
+ * @knob --tugx-x-engaged-fill — no
+ * @knob --tugx-x-interactive-gap — yes
+ */
+.tug-x { color: var(--tugx-x-bg-hover); background: var(--tugx-x-engaged-fill); gap: var(--tugx-x-interactive-gap); }`,
+    };
+    expect(stateWordKnobs([sheet])).toEqual([
+      `knob: ${T}/tug-x.css offers --tugx-x-bg-hover, a state colour (\`hover\`); the state is the component's to answer, so offer a prop instead`,
+      `knob: ${T}/tug-x.css offers --tugx-x-engaged-fill, a state colour (\`engaged\`); the state is the component's to answer, so offer a prop instead`,
+    ]);
+  });
+});
+
+describe("knobInheritance", () => {
+  test("a stylesheet that scopes one knob says the kind of every other", () => {
+    const sheet = {
+      path: `${T}/tug-x.css`,
+      source: `/*
+ * @knob --tugx-x-gap — scoped
+ * @knob --tugx-x-size (inherits) — meant for every instance
+ * @knob --tugx-x-pad — unsaid
+ */
+@property --tugx-x-gap { syntax: "*"; inherits: false; }
+.tug-x { gap: var(--tugx-x-gap, 0); width: var(--tugx-x-size); padding: var(--tugx-x-pad); }`,
+    };
+    expect(knobInheritance([sheet])).toEqual([
+      `knob: ${T}/tug-x.css scopes its knobs to the instance but leaves --tugx-x-pad unsaid; register it inherits: false, or tag it (inherits)`,
+    ]);
+  });
+
+  test("a knob tagged (inherits) and registered non-inheriting is refused", () => {
+    const sheet = {
+      path: `${T}/tug-x.css`,
+      source: `/* @knob --tugx-x-gap (inherits) — both */
+@property --tugx-x-gap { syntax: "*"; inherits: false; }
+.tug-x { gap: var(--tugx-x-gap, 0); }`,
+    };
+    expect(knobInheritance([sheet])).toEqual([
+      `knob: ${T}/tug-x.css tags --tugx-x-gap (inherits) and registers it inherits: false; it is one kind or the other`,
+    ]);
+  });
+
+  test("a stylesheet that scopes none of its knobs, and a feature stylesheet, are left alone", () => {
+    const library = { path: `${T}/tug-x.css`, source: `/* @knob --tugx-x-gap — inherits */\n.tug-x { gap: var(--tugx-x-gap); }` };
+    const feature = {
+      path: "tugdeck/src/components/cards/x.css",
+      source: `/* @knob --tugx-y-gap — not a library sheet */\n@property --tugx-y-gap { syntax: "*"; inherits: false; }`,
+    };
+    expect(knobInheritance([library, feature])).toEqual([]);
   });
 });

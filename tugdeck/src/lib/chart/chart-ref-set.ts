@@ -116,6 +116,7 @@ import {
 } from "@/lib/chart/chart-table-refs";
 import type { ChartRefSlot, ChartTable } from "@/lib/lazy/load-tuggraphics";
 import { openCitedSession } from "@/lib/session-open";
+import { buildPressable } from "@/lib/pressable-dom";
 
 /** The list's class, excluded from Find ([P04]) and from the prose scan ([P05]). */
 export const SET_LIST_CLASS = "tugx-chart-set-list";
@@ -162,9 +163,7 @@ function slotOf(anchor: Element, table: ChartTable): ChartRefSlot | null {
 
 /** The panel's own Close, for a panel no React component stands in. */
 function buildCloseButton(onClose: () => void): HTMLButtonElement {
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = "tugx-md-chrome-btn tugx-chart-set-close";
+  const button = buildPressable({ className: "tugx-md-chrome-btn tugx-chart-set-close" });
   button.setAttribute("aria-label", "Close");
   const svg = document.createElementNS(SVG_NS, "svg");
   svg.setAttribute("viewBox", "0 0 24 24");

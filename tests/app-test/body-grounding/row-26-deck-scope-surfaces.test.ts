@@ -53,7 +53,7 @@ const U = "r26-u";
 const TURNS = 8;
 const TIME_CELL = '[data-slot="status-cell"][data-priority="time"]';
 const DRAWN = `[data-overlay-surface="${A}"]`;
-const HIDDEN = ".placard.placard-drawn-elsewhere";
+const HIDDEN = ".session-placard.session-placard-drawn-elsewhere";
 const SHADE_UP = '[data-slot="session-reading-shade"][data-raised="true"]';
 const PRESS_TARGET = "[data-r26-target]";
 const BTW_DISMISS = ".side-question-dismiss";

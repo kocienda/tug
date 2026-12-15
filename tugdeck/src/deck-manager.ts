@@ -2644,7 +2644,7 @@ export class DeckManager implements IDeckManagerStore {
           [BannerLifecycleContext.Provider, { value: this.bannerLifecycle }],
           // Where the host keeps an overlay above the cards, an alert the
           // shell raises is shown there, the one page nothing covers ([B07]).
-          overlay ? [TugAlertRelayProvider, { showAlert: overlayShowAlert }] : [TugAlertProvider, null],
+          overlay ? [TugAlertRelayProvider, { ask: overlayShowAlert }] : [TugAlertProvider, null],
           [TugBulletinProvider, null],
         ],
         React.createElement(

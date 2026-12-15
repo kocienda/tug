@@ -143,7 +143,7 @@ describe("OverlaySurfaceDrawer — a surface beside its pane", () => {
       const panel = root.querySelector<HTMLElement>('[data-overlay-surface="A"]')!;
       expect(panel.className).toBe("overlay-side-panel cycle-sketch-side");
       expect(panel.dataset.slot).toBe("overlay-side-panel");
-      expect(panel.querySelector(".placard-header")).toBeNull();
+      expect(panel.querySelector(".session-placard-header")).toBeNull();
       expect(panel.querySelector('[data-slot="overlay-side-panel-body"]')!.innerHTML).toBe(READING);
       expect(panel.dataset.side).toBe("right");
       expect(panel.style.left).toBe("246px");
@@ -173,11 +173,11 @@ describe("OverlaySurfaceDrawer — a surface beside its pane", () => {
     try {
       drawer.draw("A", entryOf({ className: "session-telemetry-status-placard", growth: "up" }));
       const panel = root.querySelector<HTMLElement>('[data-overlay-surface="A"]')!;
-      expect(panel.className).toBe("placard session-telemetry-status-placard");
-      expect(panel.dataset.slot).toBe("placard");
+      expect(panel.className).toBe("session-placard session-telemetry-status-placard");
+      expect(panel.dataset.slot).toBe("session-placard");
       expect(panel.dataset.growth).toBe("up");
-      expect(panel.querySelector(".placard-header")).not.toBeNull();
-      expect(panel.querySelector('[data-slot="placard-body"]')).not.toBeNull();
+      expect(panel.querySelector(".session-placard-header")).not.toBeNull();
+      expect(panel.querySelector('[data-slot="session-placard-body"]')).not.toBeNull();
       expect(panel.style.top).toBe("");
     } finally {
       done();

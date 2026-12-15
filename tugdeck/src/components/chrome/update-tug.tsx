@@ -607,7 +607,7 @@ export function UpdateTug(): ReactElement {
     description: row.detail,
     body: row.body,
     edge: row.edge,
-    action: row.cta ? (
+    trailing: row.cta ? (
       <TugPushButton
         size="sm"
         emphasis={row.status === "error" ? "outlined" : "filled"}

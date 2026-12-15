@@ -11,7 +11,7 @@ import {
   useRef,
 } from "react";
 import type { Extension } from "@codemirror/state";
-import type { AtomBytesStore } from "@/lib/atom-bytes-store";
+import type { AtomBytesStore } from "@/lib/atom-bytes";
 import type { AtomPathRoots } from "@/lib/atom-file-path";
 import {
   type ArgumentHintRefreshSource,

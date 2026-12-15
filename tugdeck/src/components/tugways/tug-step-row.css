@@ -100,7 +100,7 @@
   margin-top: var(--tugx-step-row-body-space-above, 0);
 }
 
-.tug-step-row-action {
+.tug-step-row-trailing {
   flex: 0 0 auto;
   display: flex;
   align-items: center;

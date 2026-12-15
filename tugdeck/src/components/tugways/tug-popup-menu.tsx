@@ -277,8 +277,6 @@ export interface TugPopupMenuProps
   open?: boolean;
   /** Reports every open-state transition when {@link open} is supplied. */
   onOpenChange?: (open: boolean) => void;
-  /** data-testid for the menu content element. */
-  "data-testid"?: string;
   /**
    * The phrase a `TugTooltip` shows over the trigger. With it set, the
    * trigger stands inside a `.tug-popup-menu-tooltip-anchor` span the tooltip
@@ -398,7 +396,6 @@ export const TugPopupMenu = React.forwardRef<HTMLDivElement, TugPopupMenuProps>(
     defaultOpen = false,
     open: openProp,
     onOpenChange,
-    "data-testid": dataTestId,
     tooltip,
     tooltipShortcut,
     tooltipAction,
@@ -732,7 +729,6 @@ export const TugPopupMenu = React.forwardRef<HTMLDivElement, TugPopupMenuProps>(
           align={align}
           {...(side !== undefined ? { side } : {})}
           sideOffset={sideOffset}
-          data-testid={dataTestId}
           onCloseAutoFocus={onCloseAutoFocus}
           // Suppress Radix's own Escape — the engine's Escape ladder owns
           // it via the trap's `onEscapeDismiss` (controlled close).

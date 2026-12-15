@@ -21,7 +21,7 @@
  * What the row does NOT decide is what rides in the trailing slot. ConfigureTug
  * puts a CTA there, or a green check on a settled step; the update surface puts
  * a smaller check and nothing else. That is a host's concern, so it arrives as
- * `action` and the row only gives it a place to stand.
+ * `trailing` and the row only gives it a place to stand.
  *
  * Three knobs fit the row to a denser host without a second row: `density`
  * (`compact` is a one-line row with a smaller dot, for a list of many steps
@@ -121,7 +121,7 @@ export interface TugStepRowProps extends Omit<React.ComponentPropsWithoutRef<"li
   /** Content in the detail line's slot — a control rather than prose. */
   body?: ReactNode;
   /** The trailing slot: a CTA cluster, a check, or nothing. */
-  action?: ReactNode;
+  trailing?: ReactNode;
   /**
    * A strip along the bottom of the plinth — a progress bar, typically. It is
    * chrome rather than content: absolutely positioned, out of the content
@@ -143,7 +143,7 @@ export const TugStepRow = React.forwardRef<HTMLLIElement, TugStepRowProps>(funct
     label,
     detail,
     body,
-    action,
+    trailing,
     edge,
     className,
     density = "regular",
@@ -180,7 +180,7 @@ export const TugStepRow = React.forwardRef<HTMLLIElement, TugStepRowProps>(funct
         {detail && <span className="tug-step-row-detail">{detail}</span>}
         {body && <div className="tug-step-row-body">{body}</div>}
       </div>
-      {action ? <div className="tug-step-row-action">{action}</div> : null}
+      {trailing ? <div className="tug-step-row-trailing">{trailing}</div> : null}
       {edge ? <div className="tug-step-row-edge">{edge}</div> : null}
     </li>
   );

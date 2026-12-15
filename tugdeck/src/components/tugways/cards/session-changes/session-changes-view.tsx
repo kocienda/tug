@@ -364,7 +364,7 @@ export function SessionChangesView({
   // above, the scrolling view below. The passive shade seeds no key view and
   // carries no action row — landing a commit lives in the composer's Z5. The
   // shade panel (geometry, scrim, grabber, modality) is
-  // `TugSheetContent presentation="shade"` — mounted by the Session card.
+  // `TugSheetContent entrance="shade"` — mounted by the Session card.
   const shell = (
     children: React.ReactNode,
     actions?: React.ReactNode,

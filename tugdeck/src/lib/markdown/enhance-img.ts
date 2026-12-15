@@ -36,6 +36,7 @@
 
 import { isCancelChordEvent } from "@/lib/keymap-source";
 import { deckRootElement } from "@/lib/page-zoom-store";
+import { buildPressable } from "@/lib/pressable-dom";
 
 const ENHANCED_ATTR = "data-tugx-img-enhanced";
 
@@ -106,9 +107,7 @@ function buildOverlay(src: string, alt: string): void {
   });
   document.addEventListener("keydown", onKey);
 
-  const button = document.createElement("button");
-  button.type = "button";
-  button.className = "tugx-md-img-overlay-close";
+  const button = buildPressable({ className: "tugx-md-img-overlay-close" });
   button.setAttribute("aria-label", "Close image preview");
   button.textContent = "×";
   button.addEventListener("click", close);

@@ -37,7 +37,7 @@ describe("paintIndication", () => {
     expect(box(root.querySelector(`.${BAND_CLASS}`))).toEqual({ left: "400px", top: "40px", width: "200px", height: "28px" });
     expect(root.querySelector<HTMLElement>(".snap-guide-line-x")?.style.left).toBe("120px");
     expect(root.querySelector<HTMLElement>(".snap-guide-line-y")?.style.top).toBe("80px");
-    const ghost = root.querySelector<HTMLElement>(".tab-ghost");
+    const ghost = root.querySelector<HTMLElement>(".pane-tab-ghost");
     expect(box(ghost)).toEqual({ left: "500px", top: "60px", width: "90px", height: "28px" });
     expect(ghost?.textContent).toBe("Session");
     // The band is its own element: a reader of the zone never finds it.

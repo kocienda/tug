@@ -244,8 +244,6 @@ describe.skipIf(!SHOULD_RUN)("AT0707: live progress on a running Bash block", ()
           "the phase band comes before the files' track",
         ).toBe(true);
         expect(await count(card, `${RUN_PANEL} .report-panel-cell`), "still a cell per file").toBe(4);
-        // The bar carries no pace mark: a tick marching across it read as a stray cursor.
-        expect(await count(card, `${RUN_PANEL} [data-slot="tug-report-panel-pace"]`), "no pace mark").toBe(0);
         // The projection is an elapsed reading: with no new report it still
         // counts down, because the running panel reads the shared 1 Hz tick.
         const PROJECTION = `${RUN_PANEL} .report-panel-projection`;

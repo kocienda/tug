@@ -23,6 +23,14 @@
  * a changed union or a changed callback signature is a changed surface and
  * shows as a diff of the snapshot.
  *
+ * Each member of a `…Props` interface whose component is drawn as JSX
+ * somewhere in the tree also carries its **caller count**: how many JSX tags
+ * of that component outside the gallery and the tests pass the prop by name
+ * (`size?: TugSize // 12 callers`). A prop passed only through a spread is
+ * not counted. The counts move with every feature that draws a primitive, so
+ * the staleness check reads the snapshot without them: they are refreshed
+ * each time the snapshot is written, and a stale count never fails the audit.
+ *
  * The snapshot is one file, one block per primitive sorted by path, each block
  * opening on its own `## ` heading. Two arcs that change different primitives
  * change disjoint blocks, and a conflict in the file is resolved by
@@ -369,6 +377,140 @@ export function census(files: { path: string; source: string }[]): PrimitiveSurf
   return out.sort((a, b) => a.id.localeCompare(b.id));
 }
 
+/**
+ * The attribute names of each JSX opening tag of `component` in `source`, one
+ * list per tag. A spread (`{...rest}`) names nothing, and a type argument
+ * (`<TugListView<Source>`) is skipped.
+ */
+export function jsxAttributes(source: string, component: string): string[][] {
+  const out: string[][] = [];
+  const head = new RegExp(`<${component.replace(/\$/g, "\\$")}(?![\\w$.])`, "g");
+  for (const m of source.matchAll(head)) {
+    let i = (m.index ?? 0) + m[0].length;
+    if (source[i] === "<") {
+      let angle = 0;
+      for (; i < source.length; i++) {
+        if (source[i] === "<") angle++;
+        else if (source[i] === ">" && --angle === 0) {
+          i++;
+          break;
+        }
+      }
+    }
+    const names: string[] = [];
+    let depth = 0;
+    let quote: string | null = null;
+    for (; i < source.length; i++) {
+      const c = source[i];
+      if (quote !== null) {
+        if (c === "\\") i++;
+        else if (c === quote) quote = null;
+        continue;
+      }
+      // A comment inside the tag (`{/* … */}`, `// …` in a handler) is skipped
+      // whole, so an apostrophe in it opens no string.
+      if (c === "/" && source[i + 1] === "/") {
+        const end = source.indexOf("\n", i);
+        i = end === -1 ? source.length : end;
+        continue;
+      }
+      if (c === "/" && source[i + 1] === "*") {
+        const end = source.indexOf("*/", i + 2);
+        i = end === -1 ? source.length : end + 1;
+        continue;
+      }
+      if (c === '"' || c === "'" || c === "`") {
+        quote = c;
+        continue;
+      }
+      if (c === "{" || c === "(" || c === "[") depth++;
+      else if (c === "}" || c === ")" || c === "]") depth--;
+      else if (depth === 0 && c === ">") break;
+      else if (depth === 0 && /[A-Za-z_$]/.test(c) && /\s/.test(source[i - 1] ?? "")) {
+        const name = /^[\w$:-]+/.exec(source.slice(i))![0];
+        names.push(name);
+        i += name.length - 1;
+      }
+    }
+    out.push(names);
+  }
+  return out;
+}
+
+/** Whether a file's JSX is a caller the counts read: not the gallery, not a test. */
+function countsAsCaller(file: string): boolean {
+  return !/\/__tests__\/|\.test\.tsx?$|\/cards\/gallery-[^/]*$/.test(file);
+}
+
+/**
+ * Every `…Props` member's caller count, keyed `<declaredIn> <Type>.<member>`:
+ * the JSX tags of the type's component (`TugBadgeProps` → `<TugBadge`)
+ * outside the gallery and the tests that pass the member by name, and the
+ * tags of every component whose props interface extends it, at any remove
+ * (`TugPushButton` passes the button's props, and a feature's
+ * `SessionIdentityRow` the session row's). A type whose components no file in
+ * the tree draws as JSX has no counts.
+ */
+export function callerCounts(surface: PrimitiveSurface[], files: { path: string; source: string }[]): Map<string, number> {
+  const out = new Map<string, number>();
+  const tagsOf = new Map<string, { anywhere: boolean; callers: string[][] }>();
+  const readTags = (component: string) => {
+    const known = tagsOf.get(component);
+    if (known !== undefined) return known;
+    let anywhere = false;
+    const callers: string[][] = [];
+    for (const f of files) {
+      if (!f.source.includes(`<${component}`)) continue;
+      const tags = jsxAttributes(f.source, component);
+      if (tags.length > 0) anywhere = true;
+      if (countsAsCaller(f.path)) callers.push(...tags);
+    }
+    const read = { anywhere, callers };
+    tagsOf.set(component, read);
+    return read;
+  };
+  const propsTypes = [
+    ...surface.flatMap((p) => p.types),
+    ...files.filter((f) => countsAsCaller(f.path) && !isPrimitive(f.path)).flatMap((f) => surfaceTypesOf(f.path, f.source)),
+  ].filter((t) => t.kind === "interface" && t.name.endsWith("Props"));
+  const extendersOf = (name: string): string[] => {
+    const out = new Set<string>([name]);
+    for (let grew = true; grew; ) {
+      grew = false;
+      for (const t of propsTypes) {
+        if (out.has(t.name)) continue;
+        if ([...out].some((n) => new RegExp(`\\b${n}\\b`).test(t.heritage))) {
+          out.add(t.name);
+          grew = true;
+        }
+      }
+    }
+    return [...out];
+  };
+  for (const p of surface) {
+    for (const t of p.types) {
+      if (t.kind !== "interface" || !t.name.endsWith("Props")) continue;
+      const reads = extendersOf(t.name).map((n) => readTags(n.slice(0, -"Props".length)));
+      if (!reads.some((r) => r.anywhere)) continue;
+      const callers = reads.flatMap((r) => r.callers);
+      for (const m of t.members) {
+        out.set(`${t.declaredIn} ${t.name}.${m.name}`, callers.filter((tag) => tag.includes(m.name)).length);
+      }
+    }
+  }
+  return out;
+}
+
+/** A count's annotation on a member line. */
+function callerNote(n: number): string {
+  return ` // ${n} caller${n === 1 ? "" : "s"}`;
+}
+
+/** A snapshot with its caller counts taken out, which is what staleness compares. */
+function withoutCallerCounts(text: string): string {
+  return text.replace(/ \/\/ \d+ callers?$/gm, "");
+}
+
 /** The snapshot's opening, above the first primitive's block. */
 const SURFACE_HEADER = [
   "# Component library surface",
@@ -378,7 +520,7 @@ const SURFACE_HEADER = [
 ];
 
 /** One primitive's block of the snapshot, from its heading to its last line. */
-export function renderPrimitive(p: PrimitiveSurface): string {
+export function renderPrimitive(p: PrimitiveSurface, counts: ReadonlyMap<string, number> = new Map()): string {
   const lines = [`## ${p.id}`, ""];
   lines.push(`- tier: ${p.tier}`);
   lines.push(`- component: ${p.component === null ? "none" : `\`${p.component}\``}`);
@@ -395,14 +537,20 @@ export function renderPrimitive(p: PrimitiveSurface): string {
     const heritage = t.heritage === "" ? "" : ` extends \`${t.heritage}\``;
     lines.push(`### ${t.name}${heritage}${where}`, "");
     if (t.members.length === 0) lines.push("(no members of its own)");
-    else lines.push("```ts", ...t.members.map((m) => m.text), "```");
+    else {
+      const note = (m: SurfaceMember) => {
+        const n = counts.get(`${t.declaredIn} ${t.name}.${m.name}`);
+        return n === undefined ? "" : callerNote(n);
+      };
+      lines.push("```ts", ...t.members.map((m) => m.text + note(m)), "```");
+    }
   }
   return lines.join("\n");
 }
 
 /** The whole snapshot. */
-export function renderSurface(surface: PrimitiveSurface[]): string {
-  return [...SURFACE_HEADER, ...surface.map((p) => `${renderPrimitive(p)}\n`)].join("\n");
+export function renderSurface(surface: PrimitiveSurface[], counts: ReadonlyMap<string, number> = new Map()): string {
+  return [...SURFACE_HEADER, ...surface.map((p) => `${renderPrimitive(p, counts)}\n`)].join("\n");
 }
 
 /** One prop name and the props interfaces that declare it. */
@@ -471,11 +619,11 @@ function blocksOf(text: string): Map<string, string> {
  * the primitives whose blocks were added, removed or changed.
  */
 export function surfaceStaleness(checkedIn: string | null, current: string): string[] {
-  if (checkedIn === current) return [];
   const where = `tugdeck/${SURFACE_FILE}`;
   if (checkedIn === null) return [`${where}: missing; run \`${SURFACE_WRITE_COMMAND}\` in tugdeck`];
-  const before = blocksOf(checkedIn);
-  const after = blocksOf(current);
+  if (withoutCallerCounts(checkedIn) === withoutCallerCounts(current)) return [];
+  const before = blocksOf(withoutCallerCounts(checkedIn));
+  const after = blocksOf(withoutCallerCounts(current));
   const changed: string[] = [];
   for (const [id, block] of after) {
     if (!before.has(id)) changed.push(`+${id}`);

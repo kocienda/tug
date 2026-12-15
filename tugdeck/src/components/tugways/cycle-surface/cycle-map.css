@@ -101,7 +101,6 @@
   --tugx-cycle-map-tile-radius: 6px;
   /* At the scale of the text it stands among: the shade's lines are `sm`. */
   --tugx-cycle-map-number-size: var(--tug-font-size-sm);
-  --tugx-cycle-map-seal-size: var(--tug-font-size-xs);
   --tugx-cycle-map-dot-offset: -4px;
   --tugx-cycle-map-dot-size: 7px;
   --tugx-cycle-map-block-radius: 8px;
@@ -481,7 +480,12 @@
   position: absolute;
   display: flex;
   border-radius: 50%;
-  --tugx-seal-font-size: var(--tugx-cycle-map-seal-size, var(--tug-font-size-sm));
+  --tugx-seal-font-size: var(--tug-font-size-sm);
+}
+
+/* In the compact map, the seal's figure at the scale of the shade's lines. */
+.cycle-map[data-size="compact"] .cycle-map-seal {
+  --tugx-seal-font-size: var(--tug-font-size-xs);
 }
 
 /* The tile fills the box the layout gave its press. */

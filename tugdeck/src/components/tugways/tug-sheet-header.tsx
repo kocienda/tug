@@ -41,7 +41,7 @@ export interface TugSheetHeaderProps
   /**
    * Draw the rule under the header. Defaults to `true`. The shared
    * modal-header convention draws no rule, so today both values look the
-   * same; `false` only adds `.tug-sheet-header-no-rule`.
+   * same; `false` only writes `data-show-rule="false"`.
    */
   showRule?: boolean;
   /** Element id for the title heading (a dialog's `aria-labelledby`). */
@@ -70,13 +70,10 @@ export const TugSheetHeader = React.forwardRef<HTMLDivElement, TugSheetHeaderPro
     return (
       <div
         ref={ref}
-        className={cn(
-          "tug-sheet-header",
-          !showRule && "tug-sheet-header-no-rule",
-          className,
-        )}
+        className={cn("tug-sheet-header", className)}
         data-slot="tug-sheet-header"
         {...rest}
+        data-show-rule={showRule ? undefined : "false"}
         data-icon-tone={icon ? iconTone : undefined}
         data-has-description={description ? "true" : undefined}
       >

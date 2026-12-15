@@ -1,5 +1,5 @@
 /**
- * The sheet's motion: the enter/exit keyframes for each presentation, the
+ * The sheet's motion: the enter/exit keyframes for each entrance, the
  * `settle` exit's timing, the shade scrim's exit, and the presented mark and
  * shade translucency the enter and exit effects in `TugSheetContent` apply.
  *
@@ -16,15 +16,15 @@ import {
   OVERLAY_SCALE_FADE,
   type OverlayMotion,
 } from "@/components/tugways/overlay-motion";
-import type { TugSheetPresentation } from "./sheet-types";
+import type { TugSheetEntrance } from "./sheet-types";
 
-/** Enter/exit keyframe pair for one presentation style. */
-type SheetPresentationMotion = OverlayMotion;
+/** Enter/exit keyframe pair for one entrance style. */
+type SheetEntranceMotion = OverlayMotion;
 
 /**
- * Keyframes per presentation style. The first enter frame (and last
+ * Keyframes per entrance style. The first enter frame (and last
  * exit frame) must match the resting state declared in `tug-sheet.css`
- * for the same `data-tug-sheet-presentation` value, so the panel does
+ * for the same `data-tug-sheet-entrance` value, so the panel does
  * not jump when the JS animation takes over from the CSS resting state.
  *
  * Under reduced motion TugAnimator strips the spatial properties and
@@ -32,7 +32,7 @@ type SheetPresentationMotion = OverlayMotion;
  * the presented geometry in that mode (see `tug-sheet.css`).
  */
 /**
- * The roll distance shared by the `shade` and `rise` presentations — a short
+ * The roll distance shared by the `shade` and `rise` entrances — a short
  * fixed nudge (px, so a tall surface rolls the same light distance as a short
  * one) in place of a full-height `translateY(±100%)` sweep.
  *
@@ -112,7 +112,7 @@ export function settleExitTiming(
   };
 }
 
-export const SHEET_PRESENTATION_MOTION: Record<TugSheetPresentation, SheetPresentationMotion> = {
+export const SHEET_ENTRANCE_MOTION: Record<TugSheetEntrance, SheetEntranceMotion> = {
   // Empty both ways. Nothing reads these — the enter and exit effects return
   // before they resolve a motion for `none` — and they are here because the
   // record is total over the union and a tier with no entry would be a second
@@ -170,10 +170,10 @@ export const SHEET_PRESENTATION_MOTION: Record<TugSheetPresentation, SheetPresen
 /**
  * Motion for a bottom-anchored shade (`shadeAnchor="bottom"`) — the mirror of
  * the `shade` entry above: the panel rolls up from just below its resting spot
- * and settles back down on dismiss. Kept beside {@link SHEET_PRESENTATION_MOTION}
+ * and settles back down on dismiss. Kept beside {@link SHEET_ENTRANCE_MOTION}
  * so the enter/exit resolver picks it when the shade is bottom-anchored.
  */
-export const SHADE_BOTTOM_MOTION: SheetPresentationMotion = {
+export const SHADE_BOTTOM_MOTION: SheetEntranceMotion = {
   enter: [
     { transform: `translateY(${SHEET_ROLL_PX}px)` },
     { transform: "translateY(0)" },
@@ -196,7 +196,7 @@ export const SHADE_SCRIM_EXIT_MS = 150;
  * The mark that says a panel is PRESENTED — a state it is in, rather than the
  * residue of an animation that happened to finish.
  *
- * Every presentation's CSS resting state is an "off" position, and until this
+ * Every entrance's CSS resting state is an "off" position, and until this
  * existed the only thing that ever took a panel out of one was the enter
  * animation committing its final values inline. `commitStyles()` throws when
  * the target is not being rendered, which a `display: none` workspace layer

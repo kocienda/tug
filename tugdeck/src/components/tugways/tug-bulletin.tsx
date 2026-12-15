@@ -13,7 +13,7 @@
  * There the shell installs a relay ({@link setBulletinRelay}) and every
  * deck bulletin is shown in the overlay page above the cards instead
  * (`overlay.bulletin`); the overlay's own provider shows it with
- * {@link showBulletinHere}. Only text crosses, so an `action` callback is
+ * {@link showBulletinHere}. Only text crosses, so a `button` callback is
  * dropped there with a warning. Where the host keeps no overlay — a plain
  * browser — the shell's own provider shows it, as before.
  *
@@ -66,7 +66,7 @@ function mapPosition(placement: TugBulletinProviderProps["placement"]): SonnerPo
   }
 }
 
-function mapOptions(options?: BulletinOptions): Record<string, unknown> {
+function mapOptions(options?: TugBulletinOptions): Record<string, unknown> {
   const result: Record<string, unknown> = {};
   if (options?.id !== undefined) result.id = options.id;
   if (options?.description !== undefined) result.description = options.description;
@@ -79,10 +79,10 @@ function mapOptions(options?: BulletinOptions): Record<string, unknown> {
     result.action = { label: options.okLabel ?? "OK", onClick: () => {} };
   } else {
     if (options?.duration !== undefined) result.duration = options.duration;
-    if (options?.action !== undefined) {
+    if (options?.button !== undefined) {
       result.action = {
-        label: options.action.label,
-        onClick: options.action.onClick,
+        label: options.button.label,
+        onClick: options.button.onPress,
       };
     }
   }
@@ -201,10 +201,10 @@ export function getBulletinInsets(): BulletinInsets {
 }
 
 /* ---------------------------------------------------------------------------
- * BulletinOptions
+ * TugBulletinOptions
  * ---------------------------------------------------------------------------*/
 
-export interface BulletinOptions {
+export interface TugBulletinOptions {
   /** The bulletin's tone. @default "default" */
   tone?: BulletinTone;
   /**
@@ -215,12 +215,12 @@ export interface BulletinOptions {
   id?: string;
   description?: string;
   duration?: number;
-  action?: { label: string; onClick: () => void };
+  button?: { label: string; onPress: () => void };
   /**
    * Persist until the user dismisses it (no auto-dismiss), showing an OK
    * button on its own row. Use for outcomes the user should acknowledge
    * rather than glance at. Composes with any tone. Overrides
-   * `duration` / `action`.
+   * `duration` / `button`.
    */
   sticky?: boolean;
   /**
@@ -246,10 +246,10 @@ export interface BulletinOptions {
  * ```ts
  * bulletin("Card saved successfully");
  * bulletin("Export complete", { tone: "success", description: "3 cards exported." });
- * bulletin("Upload failed", { tone: "danger", action: { label: "Retry", onClick: handleRetry } });
+ * bulletin("Upload failed", { tone: "danger", button: { label: "Retry", onPress: handleRetry } });
  * ```
  */
-export function bulletin(message: string, options?: BulletinOptions): string {
+export function bulletin(message: string, options?: TugBulletinOptions): string {
   const id = options?.id ?? nextBulletinId();
   raise(options?.tone ?? "default", message, { ...options, id });
   return id;
@@ -285,7 +285,7 @@ function nextBulletinId(): string {
 export function relayedBulletinOf(
   tone: BulletinTone,
   message: string,
-  options?: BulletinOptions,
+  options?: TugBulletinOptions,
 ): RelayedBulletin {
   const relayed: RelayedBulletin = { tone, message };
   if (options?.id !== undefined) relayed.id = options.id;
@@ -296,14 +296,14 @@ export function relayedBulletinOf(
   return relayed;
 }
 
-function raise(tone: BulletinTone, message: string, options?: BulletinOptions): void {
+function raise(tone: BulletinTone, message: string, options?: TugBulletinOptions): void {
   const bulletinRelay = getBulletinRelay();
   if (bulletinRelay === null) {
     showWithSonner(tone, message, mapOptions(options));
     return;
   }
-  if (options?.action !== undefined && options.sticky !== true) {
-    tugDevLogStore.warn("bulletin", "a deck bulletin's action cannot cross to the overlay; shown without it");
+  if (options?.button !== undefined && options.sticky !== true) {
+    tugDevLogStore.warn("bulletin", "a deck bulletin's button cannot cross to the overlay; shown without it");
   }
   bulletinRelay(relayedBulletinOf(tone, message, options));
 }

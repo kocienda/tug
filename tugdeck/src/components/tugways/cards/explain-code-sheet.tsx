@@ -109,7 +109,7 @@ export function useExplainCodeSheet({
       title: "Explain Code",
       icon: <Shapes />,
       size: "xl",
-      presentation: "rise",
+      entrance: "rise",
       bottomAnchorSelector: MODAL_REST_LINE,
       content: (close) => <ExplainCodeSheetBody onClose={close} registerClose={closeRef} />,
     }).then((chosen) => {
