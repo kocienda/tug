@@ -252,7 +252,7 @@ done < <(tugrust/target/debug/tugtool host instance list 2>/dev/null | tail -n +
 reap_orphan_apps() {
     local pid
     for pid in $(pgrep -f "$APP_BIN" 2>/dev/null); do
-        if ps -E -ww -o command= -p "$pid" 2>/dev/null | grep -q 'TUG_INSTANCE_ID=apptest-shoot-'; then
+        if grep -q 'TUG_INSTANCE_ID=apptest-shoot-' <<<"$(ps -E -ww -o command= -p "$pid" 2>/dev/null)"; then
             continue
         fi
         kill "$pid" 2>/dev/null || true

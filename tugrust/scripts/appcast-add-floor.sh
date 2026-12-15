@@ -52,7 +52,7 @@ if [ ! -f "$FLOOR_FILE" ]; then
 fi
 
 FLOOR="$(tr -d '[:space:]' < "$FLOOR_FILE")"
-if ! printf '%s' "$FLOOR" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+if ! [[ "$FLOOR" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
     echo "error: $FLOOR_FILE holds '$FLOOR', not a version like 2.1.285" >&2
     exit 1
 fi

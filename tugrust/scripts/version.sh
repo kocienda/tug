@@ -80,7 +80,7 @@ do_set() {
     local ver="$1"
 
     # Validate format
-    if ! echo "$ver" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+    if ! [[ "$ver" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
         echo "error: version must be in M.m.p format (e.g., 0.8.0)" >&2
         exit 1
     fi

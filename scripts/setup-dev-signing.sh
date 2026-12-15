@@ -31,8 +31,8 @@ set -euo pipefail
 # Match the cert with a real (Apple-signed) chain via `-v`. Unlike
 # the prior self-signed flow, Developer ID certs DO chain to a
 # system-trusted root, so `-v` filters them in correctly.
-if security find-identity -v -p codesigning 2>/dev/null \
-    | grep -q "Developer ID Application:"; then
+if grep -q "Developer ID Application:" \
+    <<<"$(security find-identity -v -p codesigning 2>/dev/null)"; then
     IDENTITY="$(
         security find-identity -v -p codesigning 2>/dev/null \
             | awk -F'"' '/Developer ID Application:/ {print $2; exit}'
