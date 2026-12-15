@@ -11,7 +11,9 @@
  * The plate is the showcase's own component, not a tugways primitive: it
  * draws in the folio's fixed inks, and the paper changes by `data-paper`
  * alone. What stands in the window is `plate-window.tsx`'s: a live gallery
- * page on its theme's surface, with the menu that themes it, or a still.
+ * piece its caller draws through `renderPiece`, with the menu that themes it,
+ * or a still. The plate never loads the gallery itself, so one plate can be
+ * bundled with one piece and nothing else.
  *
  * **It reflows by its own width**, not the screen's: the article is a size
  * container and its grid is the sheet inside it, so a plate set in a narrow
@@ -47,9 +49,11 @@ function ColumnItem({ item, spaced }: { item: PlateColumnItem; spaced: boolean }
 
 export interface FolioPlateProps {
   plate: Plate;
+  /** Draws what stands in a live window for `page`, the window's gallery page id. */
+  renderPiece: (page: string) => React.ReactNode;
 }
 
-export function FolioPlate({ plate }: FolioPlateProps) {
+export function FolioPlate({ plate, renderPiece }: FolioPlateProps) {
   const spacing = columnSpacing(plate.column);
   return (
     <article className="folio-plate" data-paper={plate.paper}>
@@ -64,7 +68,7 @@ export function FolioPlate({ plate }: FolioPlateProps) {
             )}
           </div>
           <PlateWindowFrame callouts={plate.window.callouts}>
-            <PlateWindowContent window={plate.window} />
+            <PlateWindowContent window={plate.window} renderPiece={renderPiece} />
           </PlateWindowFrame>
           <figcaption className="folio-plate-words">
             <span className="folio-plate-caption folio-voice-caption">{plate.window.caption}</span>

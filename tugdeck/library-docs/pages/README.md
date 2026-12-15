@@ -94,3 +94,7 @@ A page source missing `page.md` or `plate.json`, a `plate.json` that does not pa
 ### The coverage list
 
 `tugdeck/library-docs/coverage.txt` names the primitives the showcase covers, one census id per line, with `#` comments. It only grows: a page is added to it in the change that writes the page, and once a primitive is on it, its page may not be removed while the primitive lives. A public primitive that is not listed yet is not a failure. When the list reaches every public primitive, the gate is to read the census's tier in its place.
+
+## Export
+
+`just library-docs-export [<site-dir>]` carries the finished pages to the web site: it refuses while the gate is red, builds the showcase bundle (each page's live plate loads alone, in a frame), and replaces the two directories it owns in a `tug-site` checkout, the base checkout's sibling unless a path is given. Committing and publishing the site stay by hand. What it writes there, and the contract the site reads, is `library-docs/export/README.md`, which the export copies into both directories.

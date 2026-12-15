@@ -56,7 +56,8 @@ export function loadThemeLink(themeName: string): Promise<boolean> {
   const existing = links.get(themeName);
   if (existing !== undefined) return existing.loaded;
 
-  const href = `/assets/themes/${themeName}.css`;
+  // The build's base, so a bundle served below the root finds its sheets; `/` in the app.
+  const href = `${import.meta.env.BASE_URL}assets/themes/${themeName}.css`;
   const link = document.createElement("link");
   link.rel = "stylesheet";
   link.media = MEDIA_HELD;

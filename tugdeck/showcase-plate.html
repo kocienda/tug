@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- The component showcase's plate page: one page's plate, in a frame on
+       the site. Built by vite.showcase.config.ts, which injects the font
+       stylesheet; library-docs/export/plate-page.tsx says what it draws. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self' ws: wss:; font-src 'self' data:;">
+  <title>Tug live plate</title>
+</head>
+<body>
+  <div id="plate-root"></div>
+  <script type="module" src="/library-docs/export/plate-page.tsx"></script>
+</body>
+</html>

@@ -543,6 +543,13 @@ library-docs *primitive:
 library-docs-stamp primitive:
     cd tugdeck && bun run scripts/library-docs-stamp.ts {{primitive}}
 
+# Carry the component showcase into a tug-site checkout (the base checkout's sibling, or <site>); refuses while the gate is red.
+[group('generate')]
+[no-cd]
+[positional-arguments]
+library-docs-export *site:
+    bun run "{{justfile_directory()}}/tugdeck/scripts/library-docs-export.ts" "$@"
+
 # Format Rust code
 [group('lint')]
 fmt:

@@ -17,23 +17,29 @@
  *
  * A description that does not read is shown as its errors, each with its
  * path, in place of the plate.
+ *
+ * The window's piece is a registered gallery page (`RegistryPiece`): this
+ * page loads the whole gallery, which is what lets it draw any page's plate.
+ * The showcase export hands the plate one piece instead.
  */
 
 import "@/css-imports";
 import "../../styles/tugx-md.css";
 import "./plate-sample.css";
 
-import React from "react";
+import React, { useMemo } from "react";
 import { createRoot } from "react-dom/client";
 import initTugmark from "../../crates/tugmark-wasm/pkg/tugmark_wasm.js";
 import wasmUrl from "../../crates/tugmark-wasm/pkg/tugmark_wasm_bg.wasm?url";
 
 import { applyTheme } from "@/contexts/theme-provider";
+import { GalleryMount, galleryPages, type GalleryStandaloneReadings } from "@/gallery-mount";
 import { flushSync, installGestureScope } from "@/lib/gesture-scope";
 import { BASE_THEME_NAME } from "@/theme-constants";
 
 import { FolioPlate } from "./folio-plate";
 import { readPlate, type PlatePaper } from "./plate";
+import { PieceStage } from "./plate-window";
 import sample from "./sample-plate.json";
 import stillSample from "./sample-still.json";
 import stillPicture from "./sample-still.svg?url";
@@ -50,6 +56,27 @@ function pagePlate(id: string): unknown {
   const picture = plate.window.picture;
   if (picture === undefined) return plate;
   return { ...plate, window: { ...plate.window, picture: PICTURES[`../pages/${id}/${picture}`] ?? picture } };
+}
+
+/** A registered gallery page, mounted live on its theme's surface. */
+function RegistryPiece({ page }: { page: string }) {
+  const known = useMemo(() => galleryPages().some((p) => p.componentId === page), [page]);
+  const readings = useMemo<GalleryStandaloneReadings>(
+    () => ({ pages: galleryPages(), page, mounted: false, error: null, deckAsked: [] }),
+    [page],
+  );
+  if (!known) {
+    return (
+      <p role="alert" className="folio-voice-statement">
+        No gallery page is called {page}
+      </p>
+    );
+  }
+  return (
+    <PieceStage page={page}>
+      <GalleryMount componentId={page} readings={readings} fit="width" />
+    </PieceStage>
+  );
 }
 
 function SamplePage({ paper, still, page }: { paper: string | null; still: boolean; page: string | null }) {
@@ -73,7 +100,7 @@ function SamplePage({ paper, still, page }: { paper: string | null; still: boole
   }
   const asked: PlatePaper | null = paper === "cream" || paper === "brown" ? paper : null;
   const plate = asked ? { ...reading.plate, paper: asked } : reading.plate;
-  return <FolioPlate plate={plate} />;
+  return <FolioPlate plate={plate} renderPiece={(id) => <RegistryPiece page={id} />} />;
 }
 
 async function boot(): Promise<void> {

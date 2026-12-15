@@ -1,0 +1,12 @@
+/* plate-page.css — the showcase plate page's own frame. The deck's globals
+   clip the body to the window, as a card host wants; a plate in a frame is
+   sized by its content, so the page scrolls and nothing sizes the plate from
+   the viewport (a frame sized from its content must not size its content
+   from the frame). */
+
+html,
+body {
+  height: auto;
+  overflow: auto;
+  margin: 0;
+}

@@ -62,6 +62,7 @@ tugdeck/dist.building/
 tugdeck/dist.previous/
 # The standalone gallery's build (vite.gallery.config.ts)
 tugdeck/dist-gallery/
+tugdeck/dist-showcase/
 
 # Distribution artifacts produced by tugrust/scripts/build-app.sh land in
 # products/ (tracked via products/.gitkeep so the dir persists). The DMGs
