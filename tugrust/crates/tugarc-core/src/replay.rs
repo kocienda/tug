@@ -54,15 +54,58 @@ pub(crate) enum ReplayWalk {
     Unavailable,
 }
 
+/// One commit a replay brought into the arc: on the base, not on the arc
+/// before the move.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub struct BroughtIn {
+    pub sha: String,
+    pub subject: String,
+}
+
+/// The commits on the base's own line from the arc's tip to `base_head`,
+/// oldest first: the joins and commits a replay onto `base_head` brings in.
+/// First-parent, so a merge on the base reads as the one commit that landed
+/// it. Empty when git cannot say, which costs the report and nothing else.
+pub fn brought_in(repo: &Path, arc_tip: &str, base_head: &str) -> Vec<BroughtIn> {
+    let Ok(out) = git_stdout(
+        repo,
+        &[
+            "log",
+            "--first-parent",
+            "--reverse",
+            "--format=%H%x1f%s",
+            &format!("{arc_tip}..{base_head}"),
+        ],
+    ) else {
+        return Vec::new();
+    };
+    out.lines()
+        .filter_map(|line| {
+            let (sha, subject) = line.split_once('\u{1f}')?;
+            Some(BroughtIn {
+                sha: sha.to_string(),
+                subject: subject.to_string(),
+            })
+        })
+        .collect()
+}
+
 /// What `replay_onto` did — or declined to do, having touched nothing.
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[serde(tag = "outcome", rename_all = "snake_case")]
 pub enum ReplayOutcome {
     /// The branch moved. `mapping` pairs each old round with its replayed
-    /// commit, oldest first.
+    /// commit, oldest first. `brought_in` is what the base gained that the
+    /// arc did not have: every check run on the arc before the move ran on a
+    /// tree without it.
     Replayed {
         base_head: String,
         mapping: Vec<(String, String)>,
+        brought_in: Vec<BroughtIn>,
+        /// Paths a round conflicted on that the shared rerere cache's recorded
+        /// resolution settled, in the order it settled them. Each is a
+        /// resolution nobody looked at on this tree: something to check.
+        recalled: Vec<String>,
     },
     /// The branch already descends from the base tip and the record needed
     /// repair — after a rebase made by hand or by an agent.
@@ -77,6 +120,17 @@ pub enum ReplayOutcome {
         round: String,
         round_subject: String,
         paths: Vec<String>,
+    },
+    /// The verb's own replay stopped on a conflict and left the rebase in the
+    /// worktree for the session to resolve: `paths` are still unresolved,
+    /// `recalled` were settled by the shared cache and are staged, to be
+    /// checked. `tugtool arc replay --continue` finishes it.
+    Stopped {
+        base_head: String,
+        round: String,
+        round_subject: String,
+        paths: Vec<String>,
+        recalled: Vec<String>,
     },
     /// The base has not moved past the arc's merge-base. Nothing to do.
     Current,
@@ -101,12 +155,12 @@ impl ReplayOutcome {
 /// rounds. An arm that turns out to refuse abandons the record, which removes
 /// it: a replay that declined did not happen, and the log must not claim it
 /// did.
-struct OpenOp {
-    seq: u64,
+pub(crate) struct OpenOp {
+    pub(crate) seq: u64,
 }
 
 impl OpenOp {
-    fn begin(paths: &Paths, repo: &Path, name: &str) -> Result<Self, ArcError> {
+    pub(crate) fn begin(paths: &Paths, repo: &Path, name: &str) -> Result<Self, ArcError> {
         let before = crate::oplog::capture_before(repo, name)?;
         let tips = crate::oplog::tips_of(&before);
         let seq = crate::oplog::record_begin(
@@ -122,7 +176,13 @@ impl OpenOp {
 
     /// The branch moved: read the tip back rather than trusting what was
     /// computed.
-    fn complete(&self, paths: &Paths, repo: &Path, branch: &str, mapping: Vec<(String, String)>) {
+    pub(crate) fn complete(
+        &self,
+        paths: &Paths,
+        repo: &Path,
+        branch: &str,
+        mapping: Vec<(String, String)>,
+    ) {
         let after = crate::oplog::OpAfter {
             arc_tip: git_stdout(repo, &["rev-parse", branch]).ok(),
             mapping,
@@ -131,7 +191,7 @@ impl OpenOp {
         let _ = crate::oplog::record_complete(paths, repo, self.seq, after);
     }
 
-    fn abandon(&self, paths: &Paths, repo: &Path) {
+    pub(crate) fn abandon(&self, paths: &Paths, repo: &Path) {
         crate::oplog::abandon(paths, repo, self.seq);
     }
 }
@@ -254,6 +314,9 @@ pub fn replay_watched(
         }),
         ReplayWalk::Clean(replayed) => {
             phase(2);
+            // Read before the move, while the arc's old tip still says what
+            // the arc had.
+            let brought_in = brought_in(repo, &tip_at_probe, &base_head);
             // Before the compare-and-swap, because that is the moment the
             // pre-replay rounds stop being reachable from any branch.
             let op = OpenOp::begin(paths, repo, name)?;
@@ -272,6 +335,8 @@ pub fn replay_watched(
             Ok(ReplayOutcome::Replayed {
                 base_head,
                 mapping: replayed.mapping,
+                brought_in,
+                recalled: replayed.recalled,
             })
         }
     }
@@ -732,14 +797,19 @@ fn abbreviate(repo: &Path, commit: &str, width: usize) -> String {
 
 /// The arc log's record of a replay (Spec S02) — the one thing git cannot say
 /// for itself, since the rounds it names no longer exist under that branch.
-fn log_replay(paths: &Paths, repo: &Path, name: &str, note: &str) -> Result<(), ArcError> {
+pub(crate) fn log_replay(
+    paths: &Paths,
+    repo: &Path,
+    name: &str,
+    note: &str,
+) -> Result<(), ArcError> {
     append_arc_log(paths, repo, name, "replayed", note)
         .map_err(|e| ArcError::arc_log(paths, repo, e))
 }
 
 /// `onto <base>: <old>-><new>[, …][; recalled <path> …]` — an engine replay's
 /// note, naming the paths rerere's recorded resolution settled on the way.
-fn replayed_note(repo: &Path, base_head: &str, replayed: &ReplayedRounds) -> String {
+pub(crate) fn replayed_note(repo: &Path, base_head: &str, replayed: &ReplayedRounds) -> String {
     let pairs: Vec<String> = replayed
         .mapping
         .iter()
@@ -913,6 +983,53 @@ mod tests {
             f.path(),
             &["worktree", "remove", "--force", at.to_str().unwrap()],
         );
+    }
+
+    /// **A replay names what it brought in.** The base gained two joins while
+    /// the arc worked; the replay lists both, oldest first, by sha and
+    /// subject, and nothing the arc already had. The JSON form carries the
+    /// same list.
+    #[test]
+    fn a_replay_names_each_join_it_brought_in() {
+        let f = init(&[("g.txt", "arc\n", "arc adds g")]);
+        f.advance_base("h.txt", "series\n", "Join series-measures");
+        let first = f.tip("main");
+        f.advance_base("i.txt", "forecast\n", "Join forecast-calibration");
+        let second = f.tip("main");
+
+        let outcome = replay_onto(&f.paths, f.path(), "demo").unwrap();
+        let ReplayOutcome::Replayed { brought_in, .. } = &outcome else {
+            panic!("expected a replay, got {outcome:?}");
+        };
+        assert_eq!(
+            brought_in,
+            &vec![
+                BroughtIn {
+                    sha: first,
+                    subject: "Join series-measures".to_string()
+                },
+                BroughtIn {
+                    sha: second.clone(),
+                    subject: "Join forecast-calibration".to_string()
+                },
+            ]
+        );
+        let json = serde_json::to_value(&outcome).unwrap();
+        assert_eq!(json["brought_in"][1]["sha"], second.as_str());
+        assert_eq!(
+            json["brought_in"][1]["subject"],
+            "Join forecast-calibration"
+        );
+
+        // Replayed again after one more join, it names that join alone.
+        f.advance_base("j.txt", "later\n", "Join later");
+        f.round("g.txt", "arc again\n", "arc edits g");
+        let outcome = replay_onto(&f.paths, f.path(), "demo").unwrap();
+        let ReplayOutcome::Replayed { brought_in, .. } = &outcome else {
+            panic!("expected a replay, got {outcome:?}");
+        };
+        let subjects: Vec<&str> = brought_in.iter().map(|c| c.subject.as_str()).collect();
+        assert_eq!(subjects, ["Join later"], "only what the arc did not have");
     }
 
     /// A round that conflicts on a hunk the cache already holds is replayed

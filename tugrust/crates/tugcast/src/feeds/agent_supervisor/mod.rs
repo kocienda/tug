@@ -100,6 +100,41 @@ pub use spawn_state::*;
 /// the entry's mutable fields.
 pub type Ledger = Arc<Mutex<HashMap<TugSessionId, Arc<Mutex<LedgerEntry>>>>>;
 
+/// The supervisor entry running a session segment, and the card address it is
+/// keyed by.
+///
+/// The map is keyed by the **tug session id**, the card's address, which a
+/// rotation never changes. A rotation mints a *segment* under claude's own id
+/// and moves the arc binding onto it, so a reader holding the binding's id
+/// holds a name no entry is keyed by. The walk goes by `claude_session_id`,
+/// the entry's own record of the segment it is running, after the direct key,
+/// since before any rotation the two are one string.
+///
+/// `None` when no entry answers. An entry another task is mid-write on is
+/// skipped (`try_lock`, because the map lock is held), so a caller reading
+/// `None` as "not running" can be wrong for one tick: a caller deciding
+/// whether it may touch the session's files reads `None` as unknown, never as
+/// idle.
+pub(crate) async fn entry_for_segment(
+    ledger: &Ledger,
+    segment: &str,
+) -> Option<(TugSessionId, Arc<Mutex<LedgerEntry>>)> {
+    let direct = TugSessionId::new(segment.to_string());
+    let map = ledger.lock().await;
+    if let Some(entry) = map.get(&direct) {
+        return Some((direct, Arc::clone(entry)));
+    }
+    for (key, entry) in map.iter() {
+        let Ok(held) = entry.try_lock() else {
+            continue;
+        };
+        if held.claude_session_id.as_deref() == Some(segment) {
+            return Some((key.clone(), Arc::clone(entry)));
+        }
+    }
+    None
+}
+
 /// What a headless sweep did: the sessions it trashed, and the ones it left
 /// with the reason each stayed.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
@@ -4898,6 +4933,7 @@ impl AgentSupervisor {
         write_turn_latch(&self.sessions_recorder, &entry_arc, |entry| {
             closed = entry.open_jobs.len();
             entry.open_jobs.clear();
+            entry.queued_commands.clear();
             entry.close_turn();
             entry.quiesced.notify_waiters();
         })
@@ -5060,6 +5096,35 @@ impl AgentSupervisor {
                         self.activity_tapes
                             .record_payload(&frame.payload, std::time::SystemTime::now());
                         continue;
+                    }
+                    // A submission's move through claude's input queue. A
+                    // prompt sent into a running turn is held there and, unless
+                    // claude steers it into that turn, run as a turn of its own
+                    // once the running one ends — after the `turn_complete`
+                    // below has closed the latch. Holding it keeps the session
+                    // from reading quiet in that gap, and its `started` opens
+                    // the latch for the turn it runs, so nothing that waits on
+                    // a quiet session moves under the second turn. Outside a
+                    // replay bracket only, as the turn edges are.
+                    if let Some((submission, state)) =
+                        super::session_metadata::command_lifecycle(&frame.payload)
+                    {
+                        let entry_arc = {
+                            let ledger = self.ledger.lock().await;
+                            ledger.get(&id).cloned()
+                        };
+                        if let Some(entry_arc) = entry_arc {
+                            let mut opened = false;
+                            edit_turn_latch(&entry_arc, |entry| {
+                                if entry.replay_brackets_open == 0 {
+                                    opened = entry.command_moved(&submission, &state);
+                                }
+                            })
+                            .await;
+                            if opened {
+                                publish_turn_latch(&self.sessions_recorder, &entry_arc).await;
+                            }
+                        }
                     }
                     // The turn latch moves *before* the frame that moves it is
                     // forwarded ([P03]). A card that hears `turn_complete` may
@@ -6529,6 +6594,7 @@ pub(crate) async fn end_session_after_bridge_panic(
         entry.child_start_time = None;
         entry.close_turn();
         entry.open_jobs.clear();
+        entry.queued_commands.clear();
         // The relay that would have closed an open bracket is gone with the
         // task, and nothing will respawn it.
         entry.replay_brackets_open = 0;

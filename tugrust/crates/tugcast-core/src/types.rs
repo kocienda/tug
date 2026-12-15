@@ -1039,11 +1039,10 @@ pub struct ArcRestampSurface {
 /// it did, and an older server sends none, which parses as "nothing to say".
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct ArcJoinState {
-    /// `blocked` | `previewed`. A `conflicted` phase still parses, because
-    /// older servers sent it and the shared golden fixture carries it, but the
-    /// board no longer emits one: a ready arc's fit was verified by its audit,
-    /// and a hand arc whose replay conflicted is `blocked` with a
-    /// `conflicted` blocker.
+    /// `blocked` | `previewed` | `conflicted`. `conflicted` is a ready arc
+    /// whose live merge onto the base tip conflicts: the board runs that
+    /// merge before it offers, and names the paths in `conflicts`. An arc
+    /// whose replay conflicted is `blocked` with a `conflicted` blocker.
     ///
     /// **Derived on every recompute, never stored.** The board reads git and
     /// assembles; there is no state machine holding a phase that reality could
@@ -1056,8 +1055,8 @@ pub struct ArcJoinState {
     /// state, which moves without moving a commit.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub blockers: Vec<ArcJoinBlocker>,
-    /// Conflicted paths the join itself answered with. The board sends none —
-    /// it runs no merge probe — and the field stays for the join's own reply.
+    /// The paths a ready arc's live merge onto the base tip conflicts in;
+    /// empty when the merge is clean or was not asked.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub conflicts: Vec<String>,
     /// What is running on this arc right now — `"join"` or `"resolve-base"`

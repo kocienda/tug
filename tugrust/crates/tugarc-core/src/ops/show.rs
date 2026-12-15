@@ -2108,7 +2108,9 @@ mod tests {
     /// **A re-stamp makes a stale done arc ready again with no turn.** The
     /// mark carries the live pair, so the stage derives from it as it would
     /// from the first audit; an arc whose audit stands, or that is not done,
-    /// is not written to.
+    /// is not written to. The caller replays the arc onto the moved base
+    /// before it re-stamps, and a re-stamp of a head left on the old fork is
+    /// refused rather than stamped onto a base it never held.
     #[test]
     fn a_restamped_audit_stands_on_the_live_tips() {
         let (_temp, root, paths) = wheeled_arc("restamp-arc");
@@ -2136,6 +2138,18 @@ mod tests {
         assert_eq!(Some(pair.head), tips.head);
         assert_ne!(Some(pair.base), tips.base);
 
+        let refused = crate::ops::restamp_audit(&paths, &root, "restamp-arc")
+            .expect_err("a head on the old fork is not stamped onto the new tip")
+            .to_string();
+        assert!(
+            refused.contains("does not contain the base tip"),
+            "{refused}"
+        );
+
+        git(
+            &worktree_path(&root, "restamp-arc"),
+            &["rebase", "-q", "main"],
+        );
         assert!(crate::ops::restamp_audit(&paths, &root, "restamp-arc").unwrap());
         let feed = arc_detail_entry_in(&paths, &root, "restamp-arc").unwrap();
         assert_ne!(

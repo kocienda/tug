@@ -558,6 +558,11 @@ pub struct ArcDeclarations {
     /// [`audit_current`] reads as stale, since an audit that cannot say what
     /// it was relative to is not one readiness can be derived from.
     pub audited_at: Option<AuditedPair>,
+    /// When this generation was first audited: the timestamp of its first
+    /// `audited` line. A re-stamp writes later marks and leaves this alone,
+    /// so it is when the arc finished, which is what orders a line of arcs
+    /// waiting to re-audit against one base when no cycle orders them.
+    pub first_audited: Option<String>,
     /// The timestamp of the newest surviving line for this arc's current
     /// generation — when the arc was last touched at all, by any writer. Reset
     /// with everything else at a terminal line, so a reused name reports its own
@@ -1068,6 +1073,9 @@ pub fn read_declarations(paths: &Paths, repo_root: &Path, arc: &str) -> ArcDecla
             "audited" => {
                 found.latest = Some(ArcDeclaration::Audited);
                 found.audited_at = parse_audited_note(note);
+                if found.first_audited.is_none() {
+                    found.first_audited = Some(timestamp.to_owned());
+                }
             }
             "replayed" => found.last_replay = Some(note.to_owned()),
             "verified" => found.last_verified = Some(note.to_owned()),

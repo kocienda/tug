@@ -75,6 +75,9 @@ pub mod oplog;
 /// Base-motion replay — keeping a live arc current with a base that moved:
 /// the preconditions, the branch move, and the record of where rounds went.
 pub mod replay;
+/// A replay a session resolves: stopped on a conflict in the arc's worktree,
+/// finished or abandoned by the tool, with every recalled resolution named.
+pub mod replay_resume;
 
 /// The per-file merge rungs a crossing settle runs over two live arcs' tips —
 /// rerere, merge-file, a structured-merge driver, the AI seam — and the
@@ -142,7 +145,9 @@ pub use ops::{
     ledger_file, ledger_steps, list_in, mark_in, open_arc, plan_file, show_in, show_record_in,
     sketch_file, status_in, step_done_in, step_start_in, tasks_file, worktree_path,
 };
-pub use replay::{REPLAY_PHASES, ReplayOutcome, ReplayedRounds, replay_onto, replay_watched};
+pub use replay::{
+    BroughtIn, REPLAY_PHASES, ReplayOutcome, ReplayedRounds, replay_onto, replay_watched,
+};
 pub use residue::{forget_join_residue, sweep_join_residue};
 pub use resolve::{
     FileMergeRequest, FileMerger, ONE_SHOT_MERGE_CAP_CHARS, ResolvedBy, TOO_LARGE_FOR_ONE_SHOT,

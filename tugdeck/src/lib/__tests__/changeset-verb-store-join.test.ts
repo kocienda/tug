@@ -124,7 +124,7 @@ describe("the landing round trip", () => {
     expect(state.error).toBe("base moved under the candidate");
   });
 
-  test("an execute that aborted names the paths it aborted on", () => {
+  test("an ok frame that landed nothing settles as a refusal naming the paths", () => {
     h.store.join(ENTRY, PROJECT, ARC, { preview: false });
     h.reply({
       action: "changeset_join_ok",
@@ -135,8 +135,26 @@ describe("the landing round trip", () => {
       commit_hash: null,
     });
     const state = h.store.joinState(ENTRY);
-    expect(state.phase).toBe("conflict");
+    expect(state.phase).toBe("error");
     expect(state.conflicts).toEqual(["a.rs", "b.rs"]);
+  });
+
+  test("a join refused over a conflicting merge carries its paths and its receipt", () => {
+    h.store.join(ENTRY, PROJECT, ARC, { preview: false });
+    h.reply({
+      action: "changeset_join_err",
+      project_dir: PROJECT,
+      arc: ARC,
+      detail: "Cannot join: arc 'demo' conflicts with 'main' in 1 path (a.rs), and nothing landed.",
+      conflicts: ["a.rs"],
+      summary: "join refused · demo → main · conflicts in 1 path: a.rs",
+      receipt_id: 7,
+    });
+    const state = h.store.joinState(ENTRY);
+    expect(state.phase).toBe("error");
+    expect(state.conflicts).toEqual(["a.rs"]);
+    expect(state.summary).toBe("join refused · demo → main · conflicts in 1 path: a.rs");
+    expect(state.receiptId).toBe(7);
   });
 
   test("a preview reply settles to idle rather than outranking the feed", () => {

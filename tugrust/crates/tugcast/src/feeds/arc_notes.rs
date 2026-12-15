@@ -208,6 +208,14 @@ async fn probe_on_round(ctx: &ArcNotesContext, root: &Path, line: &str) {
     let Some((_timestamp, arc, marker, note)) = tugarc_core::log::split_log_line(line) else {
         return;
     };
+    // An arc that ends leaves its base's join line, and the arc behind it is
+    // the head now. A join moves the base and wakes the engine on its own; a
+    // discard moves nothing, and without this the next arc in line waited
+    // for some unrelated wake to learn it was first.
+    if tugarc_core::log::is_terminal(marker, note) {
+        super::base_motion::wake_on_round();
+        return;
+    }
     if !is_round(marker, note) {
         return;
     }

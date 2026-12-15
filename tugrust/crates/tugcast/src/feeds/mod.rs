@@ -68,3 +68,4 @@ pub mod walk;
 pub mod work_log;
 pub mod work_statement;
 pub mod workspace_registry;
+pub mod worktree_lease;

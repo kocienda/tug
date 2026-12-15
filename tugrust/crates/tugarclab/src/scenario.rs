@@ -49,6 +49,13 @@ pub enum Act {
         arc: &'static str,
         says: &'static str,
     },
+    /// Press `tugtool arc join` on an arc whose merge onto the base
+    /// conflicts, and expect it refused by name: the refusal is the
+    /// conflict's, it names `path`, and the base does not move.
+    LandConflicted {
+        arc: &'static str,
+        path: &'static str,
+    },
     /// Discard the arc through `tugtool arc discard`: its worktree and branch
     /// gone without merging, the crossing it stood in forgotten, and the arc
     /// dropped from the run so a later act may cut one of the same name
@@ -71,6 +78,13 @@ pub enum Act {
     /// `tugtool arc mark <arc> audited`: what a re-audit leaves when the work
     /// is in good shape.
     MarkAudited(&'static str),
+    /// `tugtool arc mark <arc> audited`, expected refused with a refusal that
+    /// carries this text: a mark that would vouch for a base the arc's checks
+    /// never ran on.
+    MarkRefused {
+        arc: &'static str,
+        says: &'static str,
+    },
     /// `tugtool arc stop`: end the stage a re-audit seated before its model
     /// does work the scenario does not need.
     Stop(&'static str),
@@ -1151,6 +1165,118 @@ fn stale_wake_during_join() -> LabScenario {
     }
 }
 
+/// The rows of the shared table the buckaroo-shaped scenario's arcs edit.
+fn table() -> String {
+    lines(12)
+}
+
+/// One arc's round on the shared table: row `row` rewritten.
+fn table_row(row: usize, text: &str) -> Vec<(&'static str, Edit)> {
+    vec![("table.txt", Edit::Write(edit(&table(), row, text)))]
+}
+
+/// buckaroo's day, on a lab project: four arcs edit one shared table, three
+/// of them finish, and they are joined in turn. It pins what that day broke.
+///
+/// - **No mark vouches for an unchecked base.** The base rewrites the
+///   fourth arc's row; that arc cannot replay, and its `audited` mark is
+///   refused, because its head does not contain the base it would vouch
+///   for. Each finished sibling reads `audit-stale` the moment a join
+///   moves the base under it.
+/// - **No worktree moves under a live turn.** The second arc's session is
+///   mid-turn when the first lands, and its worktree is not replayed until
+///   the turn ends.
+/// - **Only the head of the line re-audits.** After the first join the
+///   second arc is the head and re-audits; the third waits behind it, and
+///   re-audits only once the second has joined.
+/// - **A conflicting join is refused by name.** The fourth arc's join is
+///   refused as a conflict naming the table, and the base does not move.
+fn four_joined_in_turn() -> LabScenario {
+    let finished_then =
+        |arc: &'static str, marker: &'static str| Probe::after(arc, "arc-done", marker);
+    LabScenario {
+        name: "four_joined_in_turn",
+        why: "four arcs on one table joined in turn: one re-audit per join, none under a turn, a conflict refused",
+        files: vec![("table.txt", table())],
+        surfaces: vec![Surface {
+            name: "lab",
+            paths: &["docs/", "table.txt"],
+            check: &["true"],
+        }],
+        acts: vec![
+            Act::Arc("r1"),
+            Act::Arc("r2"),
+            Act::Arc("r3"),
+            Act::Arc("r4"),
+            Act::Round {
+                arc: "r1",
+                subject: "r1 fills row two of the table",
+                edits: table_row(2, "row two by r1"),
+            },
+            Act::Round {
+                arc: "r2",
+                subject: "r2 fills row five of the table",
+                edits: table_row(5, "row five by r2"),
+            },
+            Act::Round {
+                arc: "r3",
+                subject: "r3 fills row eight of the table",
+                edits: table_row(8, "row eight by r3"),
+            },
+            Act::Round {
+                arc: "r4",
+                subject: "r4 fills row eleven of the table",
+                edits: table_row(11, "row eleven by r4"),
+            },
+            // The base rewrites r4's row, with no crossing settled first. The
+            // other three replay onto it cleanly; r4 cannot, and a mark on it
+            // would vouch for a base its checks never saw.
+            Act::BaseCommit {
+                subject: "the base rewrites row eleven",
+                edits: table_row(11, "row eleven by the base"),
+            },
+            Act::Expect(Probe::arc_log_marker("r1", "replayed")),
+            Act::Expect(Probe::arc_log_marker("r2", "replayed")),
+            Act::Expect(Probe::arc_log_marker("r3", "replayed")),
+            Act::MarkRefused {
+                arc: "r4",
+                says: "does not contain the base tip",
+            },
+            Act::Finish("r1"),
+            Act::Finish("r2"),
+            Act::Finish("r3"),
+            Act::Expect(Probe::stage("r3", "audited")),
+            // r2 is handed a turn and r1 lands under it: the base moves while
+            // r2's session is working, and nothing replays r2 until it ends.
+            Act::Say {
+                arc: "r2",
+                text: "Write three paragraphs about how git records a merge, then stop.",
+            },
+            Act::Land("r1"),
+            Act::Expect(Probe::base_log("lab lands r1")),
+            Act::Expect(Probe::stage("r3", "audit-stale")),
+            Act::Expect(Probe::absent(finished_then("r2", "replayed"), 5)),
+            Act::Expect(Probe::transcript("r2", "[arc-lab] Write three paragraphs")),
+            // r2 heads the line: once its turn ends it re-audits with no
+            // turn spent, and r3 waits behind it, untouched.
+            Act::Expect(finished_then("r2", "replayed")),
+            Act::Expect(Probe::stage("r2", "audited")),
+            Act::Expect(Probe::absent(finished_then("r3", "replayed"), 10)),
+            Act::Land("r2"),
+            Act::Expect(Probe::base_log("lab lands r2")),
+            Act::Expect(finished_then("r3", "replayed")),
+            Act::Expect(Probe::stage("r3", "audited")),
+            Act::Land("r3"),
+            Act::Expect(Probe::base_log("lab lands r3")),
+            Act::LandConflicted {
+                arc: "r4",
+                path: "table.txt",
+            },
+            Act::Expect(Probe::absent(Probe::base_log("lab lands r4"), 1)),
+        ],
+    }
+}
+
 /// Every scenario, in the order `--list` prints them.
 pub fn scenarios() -> Vec<LabScenario> {
     vec![
@@ -1182,6 +1308,7 @@ pub fn scenarios() -> Vec<LabScenario> {
         join_waits_for_done(),
         tick_during_join(),
         stale_wake_during_join(),
+        four_joined_in_turn(),
     ]
 }
 
@@ -1229,6 +1356,8 @@ mod tests {
                     Act::Round { arc, .. }
                     | Act::Say { arc, .. }
                     | Act::LandRefused { arc, .. }
+                    | Act::LandConflicted { arc, .. }
+                    | Act::MarkRefused { arc, .. }
                     | Act::Dirty { arc, .. }
                     | Act::Clean { arc, .. }
                     | Act::ReauditRefused { arc, .. } => {

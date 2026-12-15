@@ -1875,6 +1875,18 @@ impl AgentSupervisor {
 
         match result {
             Ok(Ok(outcome)) => {
+                // A join that made no commit did not happen, whatever the
+                // verb's `Ok` says: it stopped on a conflict the press's own
+                // merge found under the base's gate, and the base is as it
+                // was. It is a refusal the user sees in the shade and in the
+                // transcript, and the log says so. Once it rode the landing
+                // path and was written `completed`, with no line in the
+                // transcript to say the arc had not joined.
+                if !outcome.previewed && outcome.commit_hash.is_none() {
+                    self.refuse_unlanded_join(request, project_dir, &outcome)
+                        .await;
+                    return false;
+                }
                 // One line per landing, so a join is attributable afterwards
                 // without archaeology. The two joins of 2026-08-15 left no
                 // trace in any log, which is why the next incident report was
@@ -1894,8 +1906,7 @@ impl AgentSupervisor {
                     "arc-join: completed"
                 );
                 // A real join that landed a commit shrinks the changeset set —
-                // refresh the card. A preview (or a conflict-aborted join)
-                // mutated nothing, so no bump. The landed arc's join draft
+                // refresh the card. A preview mutated nothing, so no bump. The landed arc's join draft
                 // dies with it ([P14]).
                 let landed = !outcome.previewed && outcome.commit_hash.is_some();
                 if landed {
@@ -2017,6 +2028,55 @@ impl AgentSupervisor {
                 false
             }
         }
+    }
+
+    /// Refuse a join that landed nothing: log it as refused, record its
+    /// receipt in the transcript, and answer the press with
+    /// `changeset_join_err` carrying the sentence, the conflicting paths and
+    /// the receipt, so the shade says why and the transcript keeps the row.
+    async fn refuse_unlanded_join(
+        &self,
+        request: &ChangesetJoinPayload,
+        project_dir: &str,
+        outcome: &tugarc_core::JoinOutcome,
+    ) {
+        tracing::info!(
+            arc = %outcome.name,
+            base = %outcome.base_branch,
+            conflicts = outcome.conflicts.len(),
+            paths = %outcome.conflicts.join(","),
+            "arc-join: refused, nothing landed"
+        );
+        let summary = crate::feeds::changeset::format_join_refused_summary(
+            &outcome.name,
+            &outcome.base_branch,
+            &outcome.conflicts,
+        );
+        let receipt_id = self
+            .record_landing_receipt_off_worker(
+                request.session_id.as_deref(),
+                "/arc-join",
+                &summary,
+                project_dir,
+            )
+            .await;
+        let detail = crate::feeds::changeset::join_refused_detail(
+            &outcome.name,
+            &outcome.base_branch,
+            &outcome.conflicts,
+        );
+        send_control(
+            &self.control_tx,
+            serde_json::json!({
+                "action": "changeset_join_err",
+                "project_dir": project_dir,
+                "arc": request.arc,
+                "detail": detail,
+                "conflicts": outcome.conflicts,
+                "summary": summary,
+                "receipt_id": receipt_id,
+            }),
+        );
     }
 
     /// Write a landing's commit fact off the worker. A failed write warns and

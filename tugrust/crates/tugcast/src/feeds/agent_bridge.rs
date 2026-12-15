@@ -1027,6 +1027,8 @@ pub async fn run_session_bridge(
             // coming back from one that is not.
             entry.child_gone_at = Some(std::time::Instant::now());
             entry.close_turn();
+            // Claude's input queue died with it.
+            entry.queued_commands.clear();
             // No relay, no bracket. The in-band close above settles the
             // count for a merger still working through its queue; this
             // settles it for one that had already counted the open, and for

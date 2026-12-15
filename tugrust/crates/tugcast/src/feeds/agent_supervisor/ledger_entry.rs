@@ -379,6 +379,13 @@ pub struct LedgerEntry {
     /// launched inside — [`AgentSupervisor::end_step_jobs`], because a job
     /// whose step is over has nothing left to report to (brief [B01]).
     pub open_jobs: std::collections::BTreeMap<String, OpenJob>,
+    /// The submissions claude holds in its input queue: reported `queued`
+    /// by a `command_lifecycle` frame and not yet `started` or ended. A
+    /// prompt sent into a running turn is either steered into it or held
+    /// here and run as a turn of its own once the running one ends, and
+    /// only claude knows which; a session whose turn just ended with one
+    /// held here is about to start another, so it is not quiet.
+    pub queued_commands: std::collections::BTreeSet<String>,
     /// The launching calls' `tool_use_id`s whose provisional jobs a step
     /// close ended before their `task_started` arrived. That confirmation,
     /// when it comes, is consumed here and opens nothing — even when it says
@@ -584,6 +591,7 @@ impl LedgerEntry {
             turn_cancelled: false,
             step_closed_this_turn: None,
             open_jobs: std::collections::BTreeMap::new(),
+            queued_commands: std::collections::BTreeSet::new(),
             ended_launches: std::collections::BTreeSet::new(),
             open_runs: std::collections::BTreeMap::new(),
             report_marks: std::collections::HashMap::new(),
@@ -613,6 +621,14 @@ impl LedgerEntry {
     /// state. Production writes go through [`write_turn_latch`].
     #[cfg(test)]
     pub fn stage_turn_active(&mut self, active: bool) {
+        self.turn_active = active;
+    }
+
+    /// Set the latch and the id of the turn it names, for a test that stages
+    /// a turn opening and ending.
+    #[cfg(test)]
+    pub fn stage_turn(&mut self, id: Option<&str>, active: bool) {
+        self.turn_id = id.map(str::to_owned);
         self.turn_active = active;
     }
 
@@ -658,7 +674,7 @@ impl LedgerEntry {
     /// answer here has to be *busy* from the launch and not from the
     /// `task_started` that confirms it.
     pub fn is_quiet(&self) -> bool {
-        !self.turn_active && self.open_jobs.is_empty()
+        !self.turn_active && self.open_jobs.is_empty() && self.queued_commands.is_empty()
     }
 
     /// Whether `report` moved since the last report under its label — its
@@ -1027,6 +1043,28 @@ impl TurnLatchEdit<'_> {
     pub(crate) fn close_turn(&mut self) {
         self.entry.turn_active = false;
     }
+
+    /// One submission's move through claude's input queue. `queued` holds
+    /// it; any other state lets it go. A submission claude `started` while
+    /// the latch is closed is a turn of its own that claude ran from its
+    /// queue after the turn it waited behind ended, so it opens the latch,
+    /// named by the submission as a dispatched prompt's turn is. Started
+    /// into an open latch, it was steered into the running turn and changes
+    /// nothing. Returns whether the latch opened.
+    pub(crate) fn command_moved(&mut self, submission: &str, state: &str) -> bool {
+        if state == "queued" {
+            self.entry.queued_commands.insert(submission.to_owned());
+            return false;
+        }
+        self.entry.queued_commands.remove(submission);
+        if state != "started" || self.entry.turn_active {
+            return false;
+        }
+        self.open_turn(Some(submission.to_owned()));
+        self.entry.turn_opener = Some(TurnOpener::Prompt);
+        self.entry.touch_turn();
+        true
+    }
 }
 
 impl std::ops::Deref for TurnLatchEdit<'_> {
@@ -1155,6 +1193,62 @@ mod tests {
             Some("t2"),
             "the next open names the next turn"
         );
+    }
+
+    /// **A prompt claude holds in its queue keeps the session busy, and the
+    /// turn it runs opens the latch.** A prompt sent into a running turn is
+    /// `queued`; when the running turn ends and closes the latch, the session
+    /// is still not quiet, and the queued prompt's `started` opens the latch
+    /// for its own turn. A prompt steered into an open turn opens nothing,
+    /// and a queued prompt claude drops lets the session go quiet.
+    #[test]
+    fn a_queued_prompt_is_a_turn_still_to_run() {
+        let mut entry = LedgerEntry::new(
+            TugSessionId::new("s1".to_owned()),
+            WorkspaceKey::from_test_str("/proj"),
+            std::path::PathBuf::from("/proj"),
+            SessionMode::New,
+            CrashBudget::new(3, Duration::from_secs(60)),
+        );
+        let mut latch = TurnLatchEdit { entry: &mut entry };
+        latch.open_turn(Some("notice".to_owned()));
+        assert!(!latch.command_moved("notice", "started"), "already open");
+        assert!(!latch.command_moved("say", "queued"));
+        latch.close_turn();
+        assert!(!latch.turn_active());
+        assert!(
+            !latch.is_quiet(),
+            "the turn ended with a prompt still to run"
+        );
+
+        assert!(
+            latch.command_moved("say", "started"),
+            "its turn opens the latch"
+        );
+        assert!(latch.turn_active());
+        assert_eq!(latch.turn_id(), Some("say"));
+        latch.close_turn();
+        assert!(!latch.command_moved("say", "completed"));
+        assert!(latch.is_quiet());
+
+        // Steered: queued and started inside the open turn, ending with it.
+        latch.open_turn(Some("t3".to_owned()));
+        latch.command_moved("steer", "queued");
+        assert!(!latch.command_moved("steer", "started"));
+        assert_eq!(
+            latch.turn_id(),
+            Some("t3"),
+            "steering does not rename the turn"
+        );
+        latch.close_turn();
+        latch.command_moved("steer", "completed");
+        assert!(latch.is_quiet());
+
+        // A queued prompt claude drops is no turn to wait for.
+        latch.command_moved("gone", "queued");
+        assert!(!latch.is_quiet());
+        assert!(!latch.command_moved("gone", "discarded"));
+        assert!(latch.is_quiet());
     }
 
     /// A replayed frame that renamed the latch's turn is put back at the

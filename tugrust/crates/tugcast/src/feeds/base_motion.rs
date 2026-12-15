@@ -30,6 +30,19 @@
 //! card: an arc nobody holds waits, and the bind that gives it one is the
 //! moment to seat the re-audit.
 //!
+//! ## One re-audit per join
+//!
+//! A join moves the base under every finished sibling at once, and each one
+//! re-auditing on its own spends a re-audit per sibling per join: N arcs
+//! joined in turn cost N² re-audits, most of them made stale by the next
+//! join before anybody read them. So the finished arcs on one base stand in a
+//! line ([`join_line`]), in their cycle's order, or in the order they were
+//! first audited when no cycle orders them, and only the head of the line is
+//! replayed and re-audited. The others publish a wait reading "behind <arc>"
+//! and cost nothing until the arc ahead joins or leaves. The line orders the
+//! machine's work and nothing else: the user may join any arc whose live
+//! check is clean.
+//!
 //! ## The decision is separate from the wiring
 //!
 //! [`decide_for_arc`] is pure — the gate and the choice of action expressed
@@ -49,7 +62,7 @@ use tokio::sync::{Notify, broadcast, mpsc};
 use tokio_util::sync::CancellationToken;
 use tracing::{debug, info, warn};
 
-use tugcast_core::protocol::{FeedId, Frame, TugSessionId};
+use tugcast_core::protocol::{FeedId, Frame};
 use tugcast_core::types::GitHeadSignal;
 
 use super::agent_supervisor::Ledger;
@@ -71,6 +84,10 @@ pub struct BoundSession {
     /// Not the turn flag alone. A turn ends the moment the model stops
     /// speaking, and a test sweep it backgrounded goes on reading the worktree
     /// this engine is about to rewrite.
+    ///
+    /// A bound session no supervisor entry answers for, by its own id or as
+    /// the segment an entry is running, is busy: the engine cannot read it,
+    /// and a worktree is never moved on a guess that nobody is in it.
     pub busy: bool,
 }
 
@@ -98,6 +115,15 @@ pub struct ArcInputs {
     pub mid_plan: bool,
     /// The live session bound to this arc — one arc, one card.
     pub session: Option<BoundSession>,
+    /// A stage turn the arc runner sent holds the arc's worktree
+    /// ([`super::worktree_lease`]). Read apart from `session`, so a turn the
+    /// binding cannot name still keeps the worktree its own.
+    pub leased: bool,
+    /// The arc ahead of this one in its base's join line ([`join_line`]),
+    /// when this one is not the line's head. A stale audit behind another
+    /// waits: only the head re-audits, so a join costs one re-audit, not one
+    /// per sibling.
+    pub ahead: Option<String>,
     /// A replay for this arc is already running — an ordinary one, or a
     /// quiet re-stamp the board publishes as `restamping`.
     pub in_flight: bool,
@@ -163,6 +189,12 @@ pub fn decide_for_arc(inputs: &ArcInputs) -> Decision {
     if inputs.in_flight {
         return Decision::Skip("in-flight");
     }
+    // Nothing but the turn that holds a worktree moves it, whatever else
+    // the arc owes: a replay, a re-stamp and a seated audit all wait for
+    // the turn's end, which wakes this engine.
+    if inputs.leased {
+        return Decision::Skip("worktree-leased");
+    }
     // Above `current`: an audit goes stale on a new round as well as on a
     // base move, and an arc whose head moved is not behind. Above the replay
     // gates too: a stale audit's replay is either the quiet path's own, or
@@ -170,6 +202,11 @@ pub fn decide_for_arc(inputs: &ArcInputs) -> Decision {
     if inputs.audit_stale_done {
         if inputs.join_journal {
             return Decision::Skip("join-journal");
+        }
+        // Behind another finished arc on the same base: that one re-audits
+        // first, and this one waits for it to join or leave the line.
+        if inputs.ahead.is_some() {
+            return Decision::Skip("behind-in-line");
         }
         let idle = match &inputs.session {
             Some(session) if session.busy => return Decision::Skip("session-busy"),
@@ -260,6 +297,86 @@ pub fn quiet_end(replay: QuietReplay, verdict: Option<&str>) -> QuietEnd {
             _ => QuietEnd::Seat,
         },
     }
+}
+
+// MARK: - The join line
+
+/// One finished arc on a base, as the join line orders it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LineMember {
+    pub name: String,
+    /// The base branch the arc joins onto. A line is per base.
+    pub base: String,
+    /// When the arc was first audited (`ArcDeclarations::first_audited`).
+    pub finished: String,
+}
+
+/// The arc ahead of each member in its base's join line, `None` for the
+/// line's head.
+///
+/// The order is the cycle's where the arcs share one, and the order they
+/// were first audited where they do not. Both hold at once: the members are
+/// laid out by when they finished, and then the slots a cycle's members
+/// occupy are refilled in the cycle's own order. So two arcs of one cycle
+/// keep the cycle's order between them, and an arc of no cycle keeps its
+/// place by its finish. An arc no cycle names, or two arcs that finished in
+/// the same instant, fall back to the name, so a wake always reads the same
+/// line from the same records.
+pub fn join_line(
+    members: &[LineMember],
+    cycles: &[tugarc_core::cycle::CycleRecord],
+) -> HashMap<String, Option<String>> {
+    // Each arc's place in the first cycle that holds it: the cycle's id and
+    // the entry's index. A dropped entry orders nothing.
+    let mut place: HashMap<&str, (&str, usize)> = HashMap::new();
+    for record in cycles {
+        for (index, entry) in record.entries.iter().enumerate() {
+            if entry.dropped.is_some() {
+                continue;
+            }
+            if let Some(name) = entry.arc_name.as_deref() {
+                place.entry(name).or_insert((record.id.as_str(), index));
+            }
+        }
+    }
+
+    let mut ahead = HashMap::new();
+    let mut bases: Vec<&str> = members.iter().map(|m| m.base.as_str()).collect();
+    bases.sort_unstable();
+    bases.dedup();
+    for base in bases {
+        let mut line: Vec<&LineMember> = members.iter().filter(|m| m.base == base).collect();
+        line.sort_by(|a, b| {
+            a.finished
+                .cmp(&b.finished)
+                .then_with(|| a.name.cmp(&b.name))
+        });
+        let mut cycle_ids: Vec<&str> = line
+            .iter()
+            .filter_map(|m| place.get(m.name.as_str()).map(|(id, _)| *id))
+            .collect();
+        cycle_ids.sort_unstable();
+        cycle_ids.dedup();
+        for id in cycle_ids {
+            let slots: Vec<usize> = (0..line.len())
+                .filter(|&i| {
+                    place
+                        .get(line[i].name.as_str())
+                        .is_some_and(|(c, _)| *c == id)
+                })
+                .collect();
+            let mut held: Vec<&LineMember> = slots.iter().map(|&i| line[i]).collect();
+            held.sort_by_key(|m| place[m.name.as_str()].1);
+            for (slot, member) in slots.into_iter().zip(held) {
+                line[slot] = member;
+            }
+        }
+        let mut before: Option<String> = None;
+        for member in line {
+            ahead.insert(member.name.clone(), before.replace(member.name.clone()));
+        }
+    }
+    ahead
 }
 
 // MARK: - Per-arc state
@@ -543,6 +660,9 @@ pub enum QuietWaitReason {
     Deferred(String),
     /// The replay could not run at all.
     ReplayFailed,
+    /// Another finished arc on the same base stands ahead of this one in the
+    /// join line, and re-audits first.
+    Behind(String),
 }
 
 /// Whether this wake's decision leaves a re-audit waiting, and on what. Only
@@ -555,9 +675,10 @@ pub fn quiet_wait(inputs: &ArcInputs, decision: &Decision) -> Option<QuietWaitRe
         return None;
     }
     match decision {
-        Decision::Skip("session-busy") => Some(QuietWaitReason::SessionBusy),
+        Decision::Skip("session-busy" | "worktree-leased") => Some(QuietWaitReason::SessionBusy),
         Decision::Skip("dirty-worktree") => Some(QuietWaitReason::DirtyWorktree),
         Decision::Skip("join-journal") => Some(QuietWaitReason::JoinJournal),
+        Decision::Skip("behind-in-line") => inputs.ahead.clone().map(QuietWaitReason::Behind),
         _ => None,
     }
 }
@@ -578,6 +699,7 @@ pub fn wait_sentence(reason: &QuietWaitReason, callsign: Option<&str>) -> String
         QuietWaitReason::ReplayFailed => {
             "waiting to try again: the replay could not run".to_string()
         }
+        QuietWaitReason::Behind(arc) => format!("behind {arc}, which re-audits first"),
     }
 }
 
@@ -1689,29 +1811,48 @@ async fn evaluate_workspace(
     // top of each arc's turn in the loop below, so a join that opens after
     // this enumeration is caught there.
     let dir = repo_dir.clone();
-    let Ok((autoreplay, cache_learned, arcs)) = tokio::task::spawn_blocking(move || {
+    let Ok((autoreplay, cache_learned, arcs, cycles)) = tokio::task::spawn_blocking(move || {
         let autoreplay = read_autoreplay(&dir);
         let cache_learned = tugarc_core::resolve::rr_cache_learned(&dir);
         let paths = Paths::from_env();
         let arcs: Vec<ArcReading> = tugarc_core::arc_detail_entries_in(&paths, &dir)
             .into_iter()
             .filter(|detail| !tugarc_core::join_in_flight(&paths, &dir, &detail.name))
-            .map(|detail| ArcReading {
-                base_tip: rev_parse(&dir, &detail.base),
-                arc_autoreplay: read_arc_autoreplay(&dir, &detail.name),
-                audit_base_only: tugarc_core::log::audit_stale_on_base_only(
-                    &tugarc_core::read_declarations(&paths, &dir, &detail.name),
-                    &tugarc_core::ops::live_tips(&dir, &detail.name),
-                ),
-                detail,
+            .map(|detail| {
+                let decls = tugarc_core::read_declarations(&paths, &dir, &detail.name);
+                ArcReading {
+                    base_tip: rev_parse(&dir, &detail.base),
+                    arc_autoreplay: read_arc_autoreplay(&dir, &detail.name),
+                    audit_base_only: tugarc_core::log::audit_stale_on_base_only(
+                        &decls,
+                        &tugarc_core::ops::live_tips(&dir, &detail.name),
+                    ),
+                    first_audited: decls.first_audited,
+                    detail,
+                }
             })
             .collect();
-        (autoreplay, cache_learned, arcs)
+        let cycles = tugarc_core::cycle::cycles(&paths, &dir);
+        (autoreplay, cache_learned, arcs, cycles)
     })
     .await
     else {
         return;
     };
+    // The finished arcs on each base, in line. An arc this engine never
+    // moves stands in no line, since nothing would ever take it to the head.
+    let members: Vec<LineMember> = arcs
+        .iter()
+        .filter(|reading| reading.arc_autoreplay)
+        .filter_map(|reading| {
+            Some(LineMember {
+                name: reading.detail.name.clone(),
+                base: reading.detail.base.clone(),
+                finished: reading.first_audited.clone()?,
+            })
+        })
+        .collect();
+    let line = join_line(&members, &cycles);
 
     for reading in arcs {
         let detail = &reading.detail;
@@ -1726,6 +1867,8 @@ async fn evaluate_workspace(
         }
         let owner_key = detail.owner_key.clone();
         let session = bound_session(&ctx.supervisor_ledger, &bound_by_arc, &owner_key).await;
+        let leased =
+            super::worktree_lease::held(&ctx.supervisor_ledger, &repo_dir, &detail.name).await;
 
         let inject = InjectHandles {
             code_input_tx: ctx.code_input_tx.clone(),
@@ -1774,6 +1917,8 @@ async fn evaluate_workspace(
             join_journal: false,
             mid_plan: detail.stage_word == tugarc_core::ops::ArcStageWord::Implementing,
             session,
+            leased,
+            ahead: line.get(&detail.name).cloned().flatten(),
             in_flight,
             conflicted,
             audit_stale_done: detail.stage_word == tugarc_core::ops::ArcStageWord::AuditStale
@@ -1971,6 +2116,9 @@ struct ArcReading {
     arc_autoreplay: bool,
     /// The audit went stale on the base alone (`audit_stale_on_base_only`).
     audit_base_only: bool,
+    /// When this generation was first audited, which places a finished arc
+    /// in its base's join line; `None` for an arc never audited.
+    first_audited: Option<String>,
 }
 
 /// Everything one replay needs, gathered on the async side so the spawned work
@@ -2171,6 +2319,13 @@ fn spawn_replay(
                     debug!(arc = %arc, reason = %reason, detail = %detail, "base-motion: deferred");
                     deferred = Some(detail);
                     (false, QuietReplay::Deferred, None)
+                }
+                // Only a session's own `arc replay` stops mid-rebase; the
+                // engine's replay touches nothing on a conflict. Read as a
+                // replay that could not run, so nothing is recorded over it.
+                Ok(Ok(tugarc_core::ReplayOutcome::Stopped { .. })) => {
+                    warn!(arc = %arc, "base-motion: the engine's replay reported a stopped rebase");
+                    (false, QuietReplay::Failed, None)
                 }
                 Ok(Err(err)) => {
                     warn!(arc = %arc, error = %err, "base-motion: replay failed");
@@ -2582,22 +2737,25 @@ fn clear_arc(
 /// The live bound session of one arc, carrying whether it is mid-turn.
 ///
 /// The binding comes from the persisted ledger, which names one holder per arc
-/// and no more; busyness comes from the supervisor's in-memory ledger,
-/// where a session the supervisor is not running simply has no entry and reads
-/// as idle.
+/// and no more; busyness comes from the supervisor's in-memory ledger.
+///
+/// The binding names a *segment*, and the supervisor keys its entries by the
+/// card's address, which a rotation or a resume does not move while the
+/// binding moves to the new segment. So the entry is found the way the arc
+/// runner finds it ([`super::agent_supervisor::entry_for_segment`]), and a
+/// session no entry answers for reads as **busy**: a card tugcast has not
+/// spawned since it started, one closing, or one mid-write this tick. Reading
+/// it idle was the gap a resumed audit's worktree was replayed through.
 async fn bound_session(
     supervisor: &Ledger,
     bound_by_arc: &HashMap<String, String>,
     owner_key: &str,
 ) -> Option<BoundSession> {
     let id = bound_by_arc.get(owner_key)?;
-    let entry = {
-        let ledger = supervisor.lock().await;
-        ledger.get(&TugSessionId::new(id.clone())).cloned()
-    };
+    let entry = super::agent_supervisor::entry_for_segment(supervisor, id).await;
     let busy = match entry {
-        Some(entry) => !entry.lock().await.is_quiet(),
-        None => false,
+        Some((_, entry)) => !entry.lock().await.is_quiet(),
+        None => true,
     };
     Some(BoundSession {
         id: id.clone(),
@@ -2751,6 +2909,8 @@ mod tests {
             join_journal: false,
             mid_plan: false,
             session: None,
+            leased: false,
+            ahead: None,
             in_flight: false,
             conflicted: false,
             audit_stale_done: false,
@@ -3408,6 +3568,41 @@ mod tests {
         assert_eq!(decide_for_arc(&inputs), Decision::Skip("session-busy"));
     }
 
+    /// A worktree leased to a stage turn is moved by nothing else: not an
+    /// ordinary replay, not a quiet re-stamp, and no audit is seated over it,
+    /// even when its bound card reads idle.
+    #[test]
+    fn a_leased_worktree_is_never_moved_under() {
+        let leased = |inputs: ArcInputs| ArcInputs {
+            leased: true,
+            session: Some(idle("s1")),
+            ..inputs
+        };
+        assert_eq!(
+            decide_for_arc(&leased(behind())),
+            Decision::Skip("worktree-leased")
+        );
+        let stale = ArcInputs {
+            audit_stale_done: true,
+            ..behind()
+        };
+        assert_eq!(
+            decide_for_arc(&leased(stale.clone())),
+            Decision::Skip("worktree-leased")
+        );
+        let base_only = ArcInputs {
+            audit_base_only: true,
+            ..stale
+        };
+        let decision = decide_for_arc(&leased(base_only.clone()));
+        assert_eq!(decision, Decision::Skip("worktree-leased"));
+        assert_eq!(
+            quiet_wait(&leased(base_only), &decision),
+            Some(QuietWaitReason::SessionBusy),
+            "the quiet path publishes the lease as a wait on the turn"
+        );
+    }
+
     #[test]
     fn a_landing_in_flight_defers() {
         let inputs = ArcInputs {
@@ -3886,18 +4081,76 @@ mod tests {
     }
 
     /// `test_context`, with the fixture arc bound to `sess-1` in a session
-    /// ledger, so a wake finds the card that holds it. With no supervisor
-    /// entry for `sess-1`, the card reads idle.
+    /// ledger, so a wake finds the card that holds it, and the supervisor
+    /// running `sess-1` quiet, so the card reads idle.
     fn bound_context(
         registry: &Arc<WorkspaceRegistry>,
         bump: &Arc<Notify>,
         cancel: &CancellationToken,
         repo: &Repo,
     ) -> BaseMotionContext {
+        bound_on(
+            registry,
+            bump,
+            cancel,
+            repo,
+            "sess-1",
+            supervisor_with(&[("sess-1", card_entry(None, None, false))]),
+        )
+    }
+
+    /// One supervisor entry: the card running `segment` (its own address
+    /// when `None`), its latch naming `turn`, open or closed.
+    fn card_entry(
+        segment: Option<&str>,
+        turn: Option<&str>,
+        active: bool,
+    ) -> Arc<AsyncMutex<super::super::agent_supervisor::LedgerEntry>> {
+        let mut entry = super::super::agent_supervisor::LedgerEntry::new(
+            tugcast_core::protocol::TugSessionId::new("unused".to_string()),
+            super::super::workspace_registry::WorkspaceKey::from_test_str("ws"),
+            PathBuf::from("/proj"),
+            super::super::agent_bridge::SessionMode::New,
+            super::super::agent_bridge::CrashBudget::new(3, Duration::from_secs(60)),
+        );
+        entry.claude_session_id = segment.map(str::to_owned);
+        entry.stage_turn(turn, active);
+        Arc::new(AsyncMutex::new(entry))
+    }
+
+    /// The supervisor's map, keyed by card address.
+    fn supervisor_with(
+        entries: &[(
+            &str,
+            Arc<AsyncMutex<super::super::agent_supervisor::LedgerEntry>>,
+        )],
+    ) -> Ledger {
+        let map = entries
+            .iter()
+            .map(|(address, entry)| {
+                (
+                    tugcast_core::protocol::TugSessionId::new(address.to_string()),
+                    Arc::clone(entry),
+                )
+            })
+            .collect();
+        Arc::new(AsyncMutex::new(map))
+    }
+
+    /// `test_context`, with the fixture arc bound to `segment` and the
+    /// supervisor's map as given.
+    fn bound_on(
+        registry: &Arc<WorkspaceRegistry>,
+        bump: &Arc<Notify>,
+        cancel: &CancellationToken,
+        repo: &Repo,
+        segment: &str,
+        supervisor: Ledger,
+    ) -> BaseMotionContext {
         let ledger = SessionLedger::open_in_memory().expect("an in-memory ledger");
         ledger
             .record_spawn(
-                "sess-1",
+                segment,
                 "ws",
                 &repo.path().to_string_lossy(),
                 "card-1",
@@ -3908,11 +4161,12 @@ mod tests {
             .unwrap();
         assert!(
             ledger
-                .set_arc_binding("sess-1", Some(("tugarc/demo", "demo")))
+                .set_arc_binding(segment, Some(("tugarc/demo", "demo")))
                 .unwrap()
         );
         BaseMotionContext {
             session_ledger: Some(Arc::new(ledger)),
+            supervisor_ledger: supervisor,
             ..test_context(registry, bump, cancel)
         }
     }
@@ -4558,6 +4812,437 @@ mod tests {
         assert!(
             record.done && record.resume.is_none(),
             "no audit was seated"
+        );
+        cancel.cancel();
+    }
+
+    /// **A stale audit behind another in its base's line waits, and says
+    /// whom for.** Neither the quiet path nor a seated audit runs for it, on
+    /// a base-only staleness or a head one, and the wait it publishes names
+    /// the arc ahead.
+    #[test]
+    fn a_stale_audit_behind_another_waits_its_turn() {
+        let waiting = |audit_base_only| ArcInputs {
+            audit_stale_done: true,
+            audit_base_only,
+            ahead: Some("table-rows".to_string()),
+            session: Some(idle("sess-1")),
+            ..behind()
+        };
+        for base_only in [true, false] {
+            assert_eq!(
+                decide_for_arc(&waiting(base_only)),
+                Decision::Skip("behind-in-line")
+            );
+        }
+        let inputs = waiting(true);
+        let reason = quiet_wait(&inputs, &decide_for_arc(&inputs)).expect("a published wait");
+        assert_eq!(reason, QuietWaitReason::Behind("table-rows".to_string()));
+        assert_eq!(
+            wait_sentence(&reason, Some("calm-otter")),
+            "behind table-rows, which re-audits first"
+        );
+        // The head of the line is decided as it always was.
+        let head = ArcInputs {
+            ahead: None,
+            ..waiting(true)
+        };
+        assert_eq!(
+            decide_for_arc(&head),
+            Decision::Restamp(Some("sess-1".to_string()))
+        );
+    }
+
+    fn member(name: &str, base: &str, finished: &str) -> LineMember {
+        LineMember {
+            name: name.to_string(),
+            base: base.to_string(),
+            finished: finished.to_string(),
+        }
+    }
+
+    /// A cycle record holding `arcs` as its entries, in that order.
+    fn cycle_of(id: &str, arcs: &[&str]) -> tugarc_core::cycle::CycleRecord {
+        let entries: Vec<serde_json::Value> = arcs
+            .iter()
+            .enumerate()
+            .map(|(i, arc)| {
+                serde_json::json!({
+                    "n": i + 1,
+                    "brief": format!("briefs/{arc}.md"),
+                    "brief_id": format!("brief-{arc}"),
+                    "arc_name": arc,
+                    "listed": true,
+                    "added": "2026-12-01T00:00:00Z",
+                })
+            })
+            .collect();
+        serde_json::from_value(serde_json::json!({
+            "id": id,
+            "name": id,
+            "created": "2026-12-01T00:00:00Z",
+            "updated": "2026-12-01T00:00:00Z",
+            "project_dir": "/proj",
+            "entries": entries,
+            "sketches": [],
+            "next_n": arcs.len() + 1,
+            "acts": [],
+        }))
+        .expect("a cycle record")
+    }
+
+    /// **The line is the cycle's order where arcs share one, and the order
+    /// they finished where they do not.** Each base has a line of its own,
+    /// an arc of no cycle keeps its place by its finish, and a tie in the
+    /// finish falls to the name.
+    #[test]
+    fn the_join_line_takes_the_cycles_order_and_then_the_finish() {
+        // No cycle: the order they finished.
+        let members = [
+            member("late", "main", "2026-12-03T00:00:00Z"),
+            member("early", "main", "2026-12-01T00:00:00Z"),
+            member("middle", "main", "2026-12-02T00:00:00Z"),
+        ];
+        let line = join_line(&members, &[]);
+        assert_eq!(line["early"], None);
+        assert_eq!(line["middle"].as_deref(), Some("early"));
+        assert_eq!(line["late"].as_deref(), Some("middle"));
+
+        // A cycle orders its own arcs against their finish, in the slots
+        // they hold; `loose` belongs to no cycle and keeps its place.
+        let members = [
+            member("rows", "main", "2026-12-01T00:00:00Z"),
+            member("loose", "main", "2026-12-02T00:00:00Z"),
+            member("schema", "main", "2026-12-03T00:00:00Z"),
+        ];
+        let cycles = [cycle_of("c1", &["schema", "rows"])];
+        let line = join_line(&members, &cycles);
+        assert_eq!(line["schema"], None, "first in its cycle, first in line");
+        assert_eq!(line["loose"].as_deref(), Some("schema"));
+        assert_eq!(line["rows"].as_deref(), Some("loose"));
+
+        // One line per base; a tie in the finish goes to the name.
+        let members = [
+            member("b", "main", "2026-12-01T00:00:00Z"),
+            member("a", "main", "2026-12-01T00:00:00Z"),
+            member("x", "release", "2026-12-09T00:00:00Z"),
+        ];
+        let line = join_line(&members, &[]);
+        assert_eq!(line["a"], None);
+        assert_eq!(line["b"].as_deref(), Some("a"));
+        assert_eq!(line["x"], None, "the other base's line has its own head");
+    }
+
+    /// Three finished sibling arcs, `a`, `b` and `c`, each with a round on
+    /// a file of its own, audited in that order on an unmoved base. The base
+    /// declares one surface whose check passes, so every quiet re-audit
+    /// re-stamps.
+    fn repo_with_three_finished_siblings() -> Repo {
+        let home = tempfile::tempdir().unwrap();
+        // SAFETY: every test that calls this is #[serial]; no other thread
+        // reads the environment while this runs.
+        unsafe {
+            std::env::set_var("TUG_DATA_DIR", home.path());
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let repo = dir.path();
+        GitFixture::init(repo);
+        std::fs::write(repo.join("f.txt"), "A\n").unwrap();
+        std::fs::create_dir_all(repo.join(".tugtool")).unwrap();
+        std::fs::write(
+            repo.join(".tugtool/config.toml"),
+            "[[tugtool.arc.surface]]\nname = \"all\"\n\
+             paths = [\".tugtool/\", \"a.txt\", \"b.txt\", \"c.txt\"]\ncheck = [\"true\"]\n",
+        )
+        .unwrap();
+        git(repo, &["add", "-A"]);
+        git(repo, &["commit", "-q", "-m", "base"]);
+        let paths = Paths::from_env();
+        for name in ["a", "b", "c"] {
+            let branch = format!("tugarc/{name}");
+            git(repo, &["branch", &branch]);
+            git(
+                repo,
+                &["config", &format!("branch.{branch}.tugbase"), "main"],
+            );
+            let wt = repo.join(".tug/worktrees").join(name);
+            git(
+                repo,
+                &["worktree", "add", "-q", wt.to_str().unwrap(), &branch],
+            );
+            std::fs::write(wt.join(format!("{name}.txt")), format!("{name}\n")).unwrap();
+            git(&wt, &["add", "-A"]);
+            git(&wt, &["commit", "-q", "-m", &format!("add {name}")]);
+            let plan = format!(".tug/arcs/{name}/plan.md");
+            tugarc_core::append_arc_start(&paths, repo, name, &plan).unwrap();
+            tugarc_core::mark_in(&paths, repo, name, tugarc_core::MarkStage::Audited, None)
+                .unwrap();
+            tugarc_core::append_arc_done(&paths, repo, name).unwrap();
+        }
+        Repo { _home: home, dir }
+    }
+
+    /// Each arc's last quiet run, by owner key.
+    fn last_runs(board: &ConflictBoard) -> Vec<(String, String)> {
+        ["a", "b", "c"]
+            .iter()
+            .filter_map(|name| {
+                let owner = format!("tugarc/{name}");
+                let run = board.quiet_fact(&owner)?.last?.run_id;
+                Some((owner, run))
+            })
+            .collect()
+    }
+
+    /// **Two joins cost two re-audits, not one per sibling.** Three
+    /// finished siblings stand in line by their finish. Joining the first
+    /// moves the base under the other two, and the wake re-audits only the
+    /// head of the line; the third waits behind it, untouched. Joining the
+    /// second makes the third the head, and the next wake re-audits it and
+    /// nothing else.
+    #[tokio::test]
+    #[serial]
+    async fn each_join_re_audits_only_the_head_of_the_line() {
+        let repo = repo_with_three_finished_siblings();
+        let paths = Paths::from_env();
+        let audit_current = |name: &str| {
+            tugarc_core::log::audit_current(
+                &tugarc_core::read_declarations(&paths, repo.path(), name),
+                &tugarc_core::ops::live_tips(repo.path(), name),
+            )
+        };
+        let join = |name: &str| {
+            let joined = tugarc_core::ops::join_in(
+                &paths,
+                repo.path(),
+                name,
+                tugarc_core::ops::JoinOptions {
+                    preview: false,
+                    ..Default::default()
+                },
+            )
+            .expect("the join runs");
+            assert!(
+                joined.blockers.is_empty() && joined.conflicts.is_empty(),
+                "{name} lands: {:?} {:?}",
+                joined.blockers,
+                joined.conflicts
+            );
+        };
+        INK_LOG.lock().clear();
+        let cancel = CancellationToken::new();
+        let registry = Arc::new(WorkspaceRegistry::new_for_test());
+        register(&registry, repo.path(), &cancel);
+        let bump = Arc::new(Notify::new());
+        let ctx = test_context(&registry, &bump, &cancel);
+        let board = Arc::new(ConflictBoard::default());
+        let state: Arc<Mutex<HashMap<String, ArcState>>> = Arc::new(Mutex::new(HashMap::new()));
+
+        // The first join: `b` is the head, `c` waits behind it.
+        join("a");
+        let c_before = repo.tip("tugarc/c");
+        evaluate_workspace(&ctx, &board, &state, repo.path().to_path_buf()).await;
+        assert!(
+            settles(|| board
+                .quiet_fact("tugarc/b")
+                .is_some_and(|fact| fact.last.is_some()))
+            .await,
+            "the head of the line re-audits"
+        );
+        let first = last_runs(&board);
+        assert_eq!(first.len(), 1, "one re-audit for one join: {first:?}");
+        assert_eq!(first[0].0, "tugarc/b");
+        assert!(audit_current("b"), "the head re-stamped on the moved base");
+        assert!(!audit_current("c"), "the arc behind it was not re-audited");
+        assert_eq!(repo.tip("tugarc/c"), c_before, "nor replayed");
+        let wait = board
+            .quiet_fact("tugarc/c")
+            .and_then(|fact| fact.waiting)
+            .expect("the arc behind publishes its wait");
+        assert_eq!(wait.why, "behind b, which re-audits first");
+        assert!(!board.restamping("tugarc/c"));
+
+        // The second join: `c` is the head now, and the only re-audit.
+        join("b");
+        evaluate_workspace(&ctx, &board, &state, repo.path().to_path_buf()).await;
+        assert!(
+            settles(|| board
+                .quiet_fact("tugarc/c")
+                .is_some_and(|fact| fact.last.is_some()))
+            .await,
+            "the new head re-audits"
+        );
+        let second = last_runs(&board);
+        assert_eq!(
+            second.len(),
+            2,
+            "one more re-audit for one more join: {second:?}"
+        );
+        assert_eq!(second[0], first[0], "the joined arc ran nothing more");
+        assert_eq!(second[1].0, "tugarc/c");
+        assert_eq!(second[1].1, wait.run_id, "the run took the wait's run id");
+        assert!(audit_current("c"));
+        cancel.cancel();
+    }
+
+    /// A stale audit the quiet path would re-stamp at once, evaluated once
+    /// under `ctx`: whether the wake left the arc alone, and the wait it
+    /// published when it did.
+    async fn one_wake(
+        ctx: &BaseMotionContext,
+        board: &Arc<ConflictBoard>,
+        state: &Arc<Mutex<HashMap<String, ArcState>>>,
+        repo: &Repo,
+    ) -> Option<String> {
+        evaluate_workspace(ctx, board, state, repo.path().to_path_buf()).await;
+        if board.restamping("tugarc/demo") {
+            return None;
+        }
+        Some(
+            board
+                .quiet_fact("tugarc/demo")
+                .and_then(|fact| fact.waiting)
+                .map(|wait| wait.why)
+                .unwrap_or_default(),
+        )
+    }
+
+    /// **A resumed audit is found by the segment it runs, and is not moved
+    /// under.** A resume or a rotation mints a segment under claude's own id
+    /// and moves the arc binding onto it, while the supervisor keeps the
+    /// card's entry under the card's address. The wake used to look the
+    /// binding up by its own id, find no entry, and read the working audit as
+    /// idle, so a base moving under it re-stamped the worktree mid-turn. It
+    /// now finds the entry running the segment, waits out the turn, and
+    /// re-stamps once the turn has ended.
+    #[tokio::test]
+    #[serial]
+    async fn a_resumed_audit_is_found_by_its_segment_and_waited_out() {
+        let repo = repo_with_a_stale_audit("true", false);
+        INK_LOG.lock().clear();
+        let before = repo.tip("tugarc/demo");
+        let cancel = CancellationToken::new();
+        let registry = Arc::new(WorkspaceRegistry::new_for_test());
+        register(&registry, repo.path(), &cancel);
+        let bump = Arc::new(Notify::new());
+        let card = card_entry(Some("segment-2"), Some("audit-turn"), true);
+        let ctx = bound_on(
+            &registry,
+            &bump,
+            &cancel,
+            &repo,
+            "segment-2",
+            supervisor_with(&[("card-address", Arc::clone(&card))]),
+        );
+        let board = Arc::new(ConflictBoard::default());
+        let state: Arc<Mutex<HashMap<String, ArcState>>> = Arc::new(Mutex::new(HashMap::new()));
+
+        let wait = one_wake(&ctx, &board, &state, &repo)
+            .await
+            .expect("nothing runs under the resumed audit's turn");
+        assert!(wait.contains("turn to end"), "{wait}");
+        assert_eq!(
+            repo.tip("tugarc/demo"),
+            before,
+            "the worktree was not moved"
+        );
+
+        card.lock().await.stage_turn(Some("audit-turn"), false);
+        evaluate_workspace(&ctx, &board, &state, repo.path().to_path_buf()).await;
+        assert!(
+            settles(|| board
+                .quiet_fact("tugarc/demo")
+                .and_then(|fact| fact.last)
+                .is_some_and(|last| last.state == "verified"))
+            .await,
+            "the turn's end lets the re-stamp run"
+        );
+        cancel.cancel();
+    }
+
+    /// **A bound card no supervisor entry answers for is busy.** A card
+    /// tugcast has not spawned since it started holds the binding, and the
+    /// engine cannot read what it is doing, so it moves nothing.
+    #[tokio::test]
+    #[serial]
+    async fn a_bound_card_nobody_can_read_is_never_moved_under() {
+        let repo = repo_with_a_stale_audit("true", false);
+        INK_LOG.lock().clear();
+        let before = repo.tip("tugarc/demo");
+        let cancel = CancellationToken::new();
+        let registry = Arc::new(WorkspaceRegistry::new_for_test());
+        register(&registry, repo.path(), &cancel);
+        let bump = Arc::new(Notify::new());
+        let ctx = bound_on(
+            &registry,
+            &bump,
+            &cancel,
+            &repo,
+            "segment-2",
+            supervisor_with(&[]),
+        );
+        let board = Arc::new(ConflictBoard::default());
+        let state: Arc<Mutex<HashMap<String, ArcState>>> = Arc::new(Mutex::new(HashMap::new()));
+
+        assert!(one_wake(&ctx, &board, &state, &repo).await.is_some());
+        assert_eq!(repo.tip("tugarc/demo"), before);
+        let record = tugarc_core::read_arc(&Paths::from_env(), repo.path(), "demo").unwrap();
+        assert!(record.resume.is_none(), "no audit was seated on it");
+        cancel.cancel();
+    }
+
+    /// **A leased worktree waits for the turn that holds it.** The bound card
+    /// reads quiet: the stage turn the runner just sent has not opened yet.
+    /// The lease, taken before that send, keeps the worktree until the turn
+    /// has opened and ended.
+    #[tokio::test]
+    #[serial]
+    async fn a_leased_worktree_waits_for_its_turn_to_open_and_end() {
+        let repo = repo_with_a_stale_audit("true", false);
+        INK_LOG.lock().clear();
+        let before = repo.tip("tugarc/demo");
+        let cancel = CancellationToken::new();
+        let registry = Arc::new(WorkspaceRegistry::new_for_test());
+        register(&registry, repo.path(), &cancel);
+        let bump = Arc::new(Notify::new());
+        let card = card_entry(None, Some("last-turn"), false);
+        let ctx = bound_on(
+            &registry,
+            &bump,
+            &cancel,
+            &repo,
+            "sess-1",
+            supervisor_with(&[("sess-1", Arc::clone(&card))]),
+        );
+        super::super::worktree_lease::take_for_test(
+            repo.path(),
+            "demo",
+            "sess-1",
+            Some("last-turn"),
+        );
+        let board = Arc::new(ConflictBoard::default());
+        let state: Arc<Mutex<HashMap<String, ArcState>>> = Arc::new(Mutex::new(HashMap::new()));
+
+        assert!(
+            one_wake(&ctx, &board, &state, &repo).await.is_some(),
+            "a lease whose turn has not opened holds the worktree"
+        );
+        card.lock().await.stage_turn(Some("stage-turn"), true);
+        assert!(
+            one_wake(&ctx, &board, &state, &repo).await.is_some(),
+            "nor while the turn runs"
+        );
+        assert_eq!(repo.tip("tugarc/demo"), before);
+
+        card.lock().await.stage_turn(Some("stage-turn"), false);
+        evaluate_workspace(&ctx, &board, &state, repo.path().to_path_buf()).await;
+        assert!(
+            settles(|| board
+                .quiet_fact("tugarc/demo")
+                .and_then(|fact| fact.last)
+                .is_some_and(|last| last.state == "verified"))
+            .await,
+            "the turn's end gives the lease up"
         );
         cancel.cancel();
     }

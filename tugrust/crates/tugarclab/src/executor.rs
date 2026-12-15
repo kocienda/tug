@@ -242,6 +242,44 @@ impl Lab {
         }
     }
 
+    /// Press `tugtool arc join` on an arc whose merge onto the base
+    /// conflicts, and require the press refused as a conflict naming `path`,
+    /// with the base where it stood — a press that lands, or one refused for
+    /// any other reason, is the failure.
+    fn land_conflicted(&mut self, name: &str, path: &str) -> Result<(), String> {
+        self.seat(name)?;
+        let root = self.project.root.clone();
+        let tip = || crate::project::git(&root, &["rev-parse", "HEAD"]);
+        let before = tip()?;
+        let mut cmd = self.tugtool(&root);
+        cmd.args([
+            "arc",
+            "join",
+            name,
+            "--message",
+            &format!("lab lands {name}"),
+            "--json",
+        ]);
+        let outcome = run_capturing(&mut cmd);
+        let after = tip()?;
+        match outcome {
+            Ok(out) => Err(format!(
+                "the join of {name} was expected refused as a conflict and went through: {out}"
+            )),
+            Err(_) if after != before => Err(format!(
+                "the join of {name} was refused, but the base moved from {before} to {after}"
+            )),
+            Err(refusal) if refusal.contains("arc_conflicted") && refusal.contains(path) => {
+                self.timeline
+                    .act(name, format!("join refused: conflicts in {path}"));
+                Ok(())
+            }
+            Err(refusal) => Err(format!(
+                "the join of {name} was refused, but not as a conflict naming {path}: {refusal}"
+            )),
+        }
+    }
+
     /// Discard the arc: `tugtool arc discard`, deleting its worktree and
     /// branch without merging, and drop it from the run's seats so a later
     /// act may cut an arc of the same name afresh.
@@ -336,6 +374,26 @@ impl Lab {
         run_capturing(&mut cmd)?;
         self.timeline.act(name, "marked audited".to_string());
         Ok(())
+    }
+
+    /// `tugtool arc mark <arc> audited`, required refused with a refusal
+    /// that says `says`.
+    pub fn mark_refused(&mut self, name: &str, says: &str) -> Result<(), String> {
+        self.seat(name)?;
+        let mut cmd = self.tugtool(&self.project.root);
+        cmd.args(["arc", "mark", name, "audited"]);
+        match run_capturing(&mut cmd) {
+            Ok(out) => Err(format!(
+                "the audited mark on {name} was expected refused and was written: {out}"
+            )),
+            Err(refusal) if refusal.contains(says) => {
+                self.timeline.act(name, "audited mark refused".to_string());
+                Ok(())
+            }
+            Err(refusal) => Err(format!(
+                "the audited mark on {name} was refused, but not with \"{says}\": {refusal}"
+            )),
+        }
     }
 
     /// `tugtool arc stop` on the arc's own session: the stage a re-audit
@@ -514,10 +572,12 @@ impl Lab {
                 Act::Land(arc) => self.land(arc)?,
                 Act::LandUnaudited(arc) => self.land_with(arc, true)?,
                 Act::LandRefused { arc, says } => self.land_refused(arc, says)?,
+                Act::LandConflicted { arc, path } => self.land_conflicted(arc, path)?,
                 Act::Discard(arc) => self.discard(arc)?,
                 Act::Finish(arc) => self.finish(arc)?,
                 Act::Audit(arc) => self.audit(arc)?,
                 Act::MarkAudited(arc) => self.mark_audited(arc)?,
+                Act::MarkRefused { arc, says } => self.mark_refused(arc, says)?,
                 Act::Stop(arc) => self.stop(arc)?,
                 Act::Unbind(arc) => self.unbind(arc)?,
                 Act::Rebind(arc) => self.rebind(arc)?,

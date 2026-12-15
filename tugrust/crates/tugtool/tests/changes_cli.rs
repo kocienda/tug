@@ -1190,6 +1190,35 @@ fn arc_replay_moves_a_behind_arc_onto_the_new_base_tip() {
     );
 }
 
+/// The text a session reads after `arc replay` names each commit the base
+/// brought in, and says the checks it ran before no longer count.
+#[test]
+fn arc_replay_says_what_it_brought_in() {
+    let (_dir, root) = init_repo();
+    let db = seed_ledger(&root);
+    let state = tempfile::tempdir().unwrap();
+    arc_with_a_round(&root, "demo");
+    std::fs::write(root.join("series.rs"), "series\n").unwrap();
+    git(&root, &["add", "series.rs"]);
+    git(&root, &["commit", "-q", "-m", "Join series-measures"]);
+    std::fs::write(root.join("forecast.rs"), "forecast\n").unwrap();
+    git(&root, &["add", "forecast.rs"]);
+    git(&root, &["commit", "-q", "-m", "Join forecast-calibration"]);
+
+    let mut cmd = tug_arc(db.path(), state.path(), &root);
+    cmd.args(["arc", "replay", "demo"]);
+    let (code, stdout, stderr) = run(cmd);
+    assert_eq!(code, 0, "stderr: {stderr}");
+    assert!(
+        stdout.contains("Brought in from the base (2 commits):"),
+        "{stdout}"
+    );
+    let series = stdout.find("Join series-measures").expect(&stdout);
+    let forecast = stdout.find("Join forecast-calibration").expect(&stdout);
+    assert!(series < forecast, "oldest first: {stdout}");
+    assert!(stdout.contains("no longer count"), "{stdout}");
+}
+
 #[test]
 fn arc_replay_records_a_rebase_the_agent_already_made() {
     let (_dir, root) = init_repo();
@@ -1236,8 +1265,11 @@ fn arc_replay_records_a_rebase_the_agent_already_made() {
     );
 }
 
+/// A conflict stops the replay in the arc's worktree, names the paths, and
+/// exits one; the branch has not moved, and `--abort` puts the worktree back
+/// on the round it was on. Replayed again and resolved, `--continue` lands it.
 #[test]
-fn arc_replay_reports_a_conflict_and_exits_one_without_moving_anything() {
+fn arc_replay_stops_on_a_conflict_and_the_continue_lands_it() {
     let (_dir, root) = init_repo();
     let db = seed_ledger(&root);
     let state = tempfile::tempdir().unwrap();
@@ -1261,19 +1293,48 @@ fn arc_replay_reports_a_conflict_and_exits_one_without_moving_anything() {
     let (code, stdout, stderr) = run(cmd);
     assert_eq!(code, 1, "a conflict is not success; stderr: {stderr}");
     let v = parse(&stdout);
-    assert_eq!(v["data"]["outcome"], "conflicted");
+    assert_eq!(v["data"]["outcome"], "stopped");
     assert_eq!(v["data"]["round_subject"], "the arc rewrites base");
     assert_eq!(v["data"]["paths"][0], "base.rs");
 
-    let after = tugcore::test_fixtures::git::command()
-        .arg("-C")
-        .arg(&worktree)
-        .args(["rev-parse", "HEAD"])
-        .output()
-        .unwrap();
+    let rev = |at: &Path, what: &str| {
+        let out = tugcore::test_fixtures::git::command()
+            .arg("-C")
+            .arg(at)
+            .args(["rev-parse", what])
+            .output()
+            .unwrap();
+        String::from_utf8_lossy(&out.stdout).trim().to_string()
+    };
     assert_eq!(
-        String::from_utf8_lossy(&after.stdout).trim(),
+        rev(&root, "tugarc/demo"),
         before,
-        "nothing moved"
+        "the branch has not moved"
+    );
+
+    let mut cmd = tug_arc(db.path(), state.path(), &root);
+    cmd.args(["arc", "replay", "demo", "--abort"]);
+    let (code, _, stderr) = run(cmd);
+    assert_eq!(code, 0, "stderr: {stderr}");
+    assert_eq!(rev(&worktree, "HEAD"), before, "the abort put it back");
+
+    let mut cmd = tug_arc(db.path(), state.path(), &root);
+    cmd.args(["arc", "replay", "demo"]);
+    let (code, stdout, _) = run(cmd);
+    assert_eq!(code, 1);
+    assert!(stdout.contains("--continue"), "{stdout}");
+    std::fs::write(worktree.join("base.rs"), "base-moved\narc\n").unwrap();
+    git(&worktree, &["add", "base.rs"]);
+
+    let mut cmd = tug_arc(db.path(), state.path(), &root);
+    cmd.args(["arc", "replay", "demo", "--continue", "--json"]);
+    let (code, stdout, stderr) = run(cmd);
+    assert_eq!(code, 0, "stderr: {stderr}");
+    let v = parse(&stdout);
+    assert_eq!(v["data"]["outcome"], "replayed");
+    assert_eq!(rev(&worktree, "HEAD"), rev(&root, "tugarc/demo"));
+    assert_eq!(
+        std::fs::read_to_string(worktree.join("base.rs")).unwrap(),
+        "base-moved\narc\n"
     );
 }

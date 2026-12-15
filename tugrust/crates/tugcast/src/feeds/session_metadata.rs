@@ -105,6 +105,31 @@ pub fn is_wake_started(payload: &[u8]) -> bool {
         .any(|w| w == WAKE_STARTED_NEEDLE)
 }
 
+/// Needle bytes for `command_lifecycle`, one submission's progress through
+/// claude's input queue as tugcode forwards it.
+const COMMAND_LIFECYCLE_NEEDLE: &[u8] = b"\"type\":\"command_lifecycle\"";
+
+/// A `command_lifecycle` frame's submission id and state (`queued`,
+/// `started`, `completed`, `cancelled`, `discarded`, `refused`), or `None`
+/// for any other frame. The needle is checked first, so the frames that are
+/// not one cost a byte scan and no parse.
+pub fn command_lifecycle(payload: &[u8]) -> Option<(String, String)> {
+    if !payload
+        .windows(COMMAND_LIFECYCLE_NEEDLE.len())
+        .any(|w| w == COMMAND_LIFECYCLE_NEEDLE)
+    {
+        return None;
+    }
+    let value: serde_json::Value = serde_json::from_slice(payload).ok()?;
+    if value.get("type")?.as_str()? != "command_lifecycle" {
+        return None;
+    }
+    Some((
+        value.get("submissionId")?.as_str()?.to_owned(),
+        value.get("state")?.as_str()?.to_owned(),
+    ))
+}
+
 /// Needle bytes for `replay_complete` — a replay bracket's close, at which the
 /// supervisor puts back the turn latch the bracket opened over.
 const REPLAY_COMPLETE_NEEDLE: &[u8] = b"\"type\":\"replay_complete\"";

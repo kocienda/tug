@@ -1795,9 +1795,20 @@ pub enum ArcCommands {
     /// branch that already descends from the base tip it makes no motion and
     /// only repairs the record, which is how an agent finishes a rebase it did
     /// by hand.
+    ///
+    /// On a conflict it leaves the rebase stopped in the arc's worktree and
+    /// names the paths to resolve, with every path the shared resolution cache
+    /// recalled listed apart, to be checked. Resolve them, `git add` them,
+    /// and run `--continue`; `--abort` puts the arc back where it was.
     Replay {
         /// Arc name.
         name: String,
+        /// Finish a stopped replay once its paths are resolved.
+        #[arg(long = "continue", conflicts_with = "abort")]
+        cont: bool,
+        /// Abandon a stopped replay and put the arc back where it was.
+        #[arg(long)]
+        abort: bool,
     },
     /// Clear the base-side work that is blocking this arc's join.
     ///

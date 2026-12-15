@@ -9,17 +9,22 @@
 //! The board reads readiness and runs no derivation of its own. Whether the
 //! join is offered is `tugarc-core`'s `join_ready`, carried on the detail, and
 //! what refuses it is `join_blockers_from_detail`, read live on every
-//! recompute. A ready arc's audit verified the fit against exactly this base,
-//! so there is no conflict probe here: a second, weaker answer to a settled
-//! question would only be one more thing that could disagree with it. The
-//! race between a base move and the next recompute is closed at press time,
-//! where the join compares the audited pair before it lands.
+//! recompute. Readiness is necessary and not sufficient: before a ready arc
+//! is offered, a `merge-tree` of its head against the live base tip has to
+//! come back clean, and a conflict withdraws the offer and names its paths.
+//! The audit's word was once trusted alone, and an audit mark stamped onto a
+//! base its head never held offered a join the press could only fail; the
+//! probe is what keeps an offer from vouching for a merge nobody ran. The
+//! press runs the same `merge-tree` again under the base's gate before it
+//! writes anything, so the race between a base move and the next recompute
+//! is closed there.
 //!
-//! **Nothing here is cached.** Blockers answer to working-tree dirt, to which
+//! **No blocker is cached.** Blockers answer to working-tree dirt, to which
 //! branch the base checkout has out, and to whether a teardown is under way;
 //! none of those move a SHA, so a blocker set cached against the two heads
 //! would keep refusing a join whose real answer changed the moment the user
-//! cleaned their checkout.
+//! cleaned their checkout. The conflict probe is the one answer that is a pure
+//! function of the two heads, so it alone is remembered, keyed by both.
 
 use parking_lot::Mutex;
 use std::collections::HashMap;
@@ -136,6 +141,17 @@ pub fn join_state_for(
     } else {
         None
     };
+    // The live merge, asked only of an arc that would otherwise be offered:
+    // an arc that is not ready, or that a run holds, has no offer for a
+    // conflict to withdraw, and the probe is not paid for.
+    let (conflicts, withheld) = match withheld {
+        Some(reason) => (Vec::new(), Some(reason)),
+        None => match live_conflicts(repo_root, detail) {
+            Some(conflicts) if conflicts.is_empty() => (conflicts, None),
+            Some(conflicts) => (conflicts, Some("conflicted")),
+            None => (Vec::new(), Some("unprobed")),
+        },
+    };
     let offer = standing_offer(repo_root, detail, withheld.is_none());
     let attention = offer.as_ref().map(|_| ArcJoinAttention {
         kind: "offer".to_string(),
@@ -152,11 +168,15 @@ pub fn join_state_for(
     );
 
     ArcJoinState {
-        phase: "previewed".to_string(),
+        phase: if conflicts.is_empty() {
+            "previewed".to_string()
+        } else {
+            "conflicted".to_string()
+        },
         blockers,
-        // The audit verified the fit, so a standing offer has no conflicts to
-        // show; the field stays on the wire for the join's own answer.
-        conflicts: Vec::new(),
+        // What the live merge refused, so the face names the paths rather
+        // than reading an empty list as clean.
+        conflicts,
         run,
         offer,
         attention,
@@ -164,21 +184,19 @@ pub fn join_state_for(
     }
 }
 
-/// What refuses a hand arc whose last replay onto the base conflicted.
+/// What refuses an arc whose last replay onto the base conflicted.
 ///
-/// A Wheel arc needs nothing here: a conflicted replay seats its audit, so the
-/// derivation already reads it not ready and the readiness blocker says why.
-/// A hand arc has no audit to go stale, so before the board read the
-/// derivation alone it would offer a join the press then failed with a
-/// conflict. The engine knows the replay conflicted ([`conflict_paths_for`]),
-/// and it clears the paths on the next clean replay, so the blocker stands
-/// exactly as long as the conflict does.
+/// Any arc, Wheel or hand: the engine knows the replay conflicted
+/// ([`conflict_paths_for`]), and it clears the paths on the next clean replay,
+/// so the blocker stands exactly as long as the conflict does. A Wheel arc
+/// was once left to its readiness alone, on the grounds that a conflicted
+/// replay seats its audit; but an audit mark that still read current over
+/// the conflict kept the offer standing, so the recorded conflict now
+/// withdraws the offer whatever the mark says, and the engine's seat sends
+/// the arc back to its audit.
 ///
 /// [`conflict_paths_for`]: crate::feeds::base_motion::conflict_paths_for
 fn replay_conflict_blocker(detail: &ArcDetail) -> Option<ArcJoinBlocker> {
-    if detail.arc.is_some() {
-        return None;
-    }
     let paths = crate::feeds::base_motion::conflict_paths_for(&detail.owner_key);
     if paths.is_empty() {
         return None;
@@ -190,11 +208,54 @@ fn replay_conflict_blocker(detail: &ArcDetail) -> Option<ArcJoinBlocker> {
         kind: "conflicted".to_string(),
         title: "The arc conflicts with its base".to_string(),
         detail: format!(
-            "Cannot join: arc '{name}' conflicts with '{base}' in {count} {noun}; replay it in its worktree with `tugtool arc replay {name}` and resolve them as a round."
+            "Cannot join: arc '{name}' conflicts with '{base}' in {count} {noun}; replay it with `tugtool arc replay {name}`, resolve the paths it stops on, and finish with `--continue`."
         ),
         paths,
         remedy: None,
     })
+}
+
+/// The paths a join of `detail` onto its live base tip would conflict in, or
+/// `None` when the merge could not be asked.
+///
+/// A `merge-tree` of the two heads, remembered under exactly those two heads
+/// (and the repository), because it is a pure function of them: the feed
+/// recomposes on every movement in the workspace, and a ready arc that sits
+/// unjoined would otherwise pay a merge on each. A head or a base that moves
+/// is a new key, so nothing remembered can answer for a pair it was not
+/// computed from. An unaskable merge withholds the offer rather than raising
+/// it unchecked: doubt resolves to the refusal the press would reach anyway.
+fn live_conflicts(repo_root: &Path, detail: &ArcDetail) -> Option<Vec<String>> {
+    type Key = (std::path::PathBuf, String, String);
+    static PROBES: OnceLock<Mutex<HashMap<Key, Vec<String>>>> = OnceLock::new();
+    const REMEMBERED: usize = 256;
+
+    let head = ops::rev_parse(repo_root, &detail.branch).ok()?;
+    let base = ops::rev_parse(repo_root, &detail.base).ok()?;
+    let probes = PROBES.get_or_init(|| Mutex::new(HashMap::new()));
+    let key = (repo_root.to_path_buf(), base, head);
+    if let Some(conflicts) = probes.lock().get(&key) {
+        return Some(conflicts.clone());
+    }
+    match ops::join_conflicts_in(repo_root, &detail.name) {
+        Ok(probe) => {
+            // Remembered only under the heads the merge actually read: a
+            // move between the reads above and the probe is answered on the
+            // next recompute, under its own key.
+            if probe.base_sha == key.1 && probe.arc_sha == key.2 {
+                let mut probes = probes.lock();
+                if probes.len() >= REMEMBERED {
+                    probes.clear();
+                }
+                probes.insert(key, probe.conflicts.clone());
+            }
+            Some(probe.conflicts)
+        }
+        Err(e) => {
+            tracing::warn!(arc = %detail.name, error = %e, "join-board: the live merge could not be asked");
+            None
+        }
+    }
 }
 
 /// Every arc's standing fold receipt, from one walk of the op log.
@@ -437,16 +498,36 @@ mod tests {
         detail
     }
 
-    /// The board shows the base as it is, with no conflict probe of its own:
-    /// the fixture's arc and base disagree over `f.txt`, and the face says
-    /// nothing about it, because the audit is what verified the fit.
+    /// A ready arc is offered only while a live merge of its head onto the
+    /// base tip is clean. The fixture's arc and base disagree over `f.txt`:
+    /// read ready, it is not offered and the face names the path; once the
+    /// base takes the arc's side, the same arc is offered with nothing to
+    /// show. Readiness alone was once the whole gate, and an arc whose audit
+    /// mark read current over a conflicting base was offered a join the press
+    /// could only fail.
     #[test]
-    fn the_board_runs_no_conflict_probe() {
+    fn a_ready_arc_whose_live_merge_conflicts_is_not_offered() {
         let temp = fixture();
         let repo = temp.path();
-        let state = compose(repo);
-        assert_eq!(state.phase, "previewed");
-        assert!(state.conflicts.is_empty(), "{:?}", state.conflicts);
+        let ready = |repo: &Path| {
+            let mut detail = detail_for(repo);
+            detail.join_ready = true;
+            detail
+        };
+        let conflicted = compose_with(repo, &ready(repo));
+        assert_eq!(conflicted.phase, "conflicted");
+        assert_eq!(conflicted.conflicts, vec!["f.txt".to_string()]);
+        assert!(
+            conflicted.offer.is_none(),
+            "a conflicting merge offers nothing"
+        );
+        assert!(conflicted.attention.is_none(), "and summons nobody");
+
+        reconciled(repo);
+        let clean = compose_with(repo, &ready(repo));
+        assert_eq!(clean.phase, "previewed");
+        assert!(clean.conflicts.is_empty(), "{:?}", clean.conflicts);
+        assert!(clean.offer.is_some(), "a clean merge is offered");
     }
 
     /// A hand arc whose last replay conflicted is blocked, not offered: no
@@ -456,6 +537,8 @@ mod tests {
     fn a_hand_arc_whose_replay_conflicted_is_blocked_until_it_replays_clean() {
         let temp = fixture();
         let repo = temp.path();
+        // The live merge is clean, so only the recorded conflict refuses.
+        reconciled(repo);
         let detail = detail_for(repo);
         assert!(detail.arc.is_none(), "precondition: a hand arc");
 
@@ -485,6 +568,39 @@ mod tests {
         );
     }
 
+    /// A Wheel arc's recorded replay conflict withdraws its offer too, even
+    /// while its detail reads ready: an audit mark that still reads current
+    /// over the conflict is exactly the reading that once kept the offer up.
+    #[test]
+    fn a_wheel_arc_whose_replay_conflicted_is_blocked_even_while_ready() {
+        let temp = fixture();
+        let repo = temp.path();
+        reconciled(repo);
+        tugarc_core::arc::append_arc_start(
+            &Paths::from_env(),
+            repo,
+            "demo",
+            ".tug/arcs/demo/tasks.md",
+        )
+        .unwrap();
+        let mut detail = detail_for(repo);
+        assert!(detail.arc.is_some(), "precondition: a Wheel arc");
+        detail.join_ready = true;
+
+        crate::feeds::base_motion::publish_conflicts_for_test(
+            &detail.owner_key,
+            vec!["f.txt".to_string()],
+        );
+        let blocked = compose_with(repo, &detail);
+        crate::feeds::base_motion::publish_conflicts_for_test(&detail.owner_key, Vec::new());
+        assert_eq!(blocked.phase, "blocked");
+        assert!(
+            blocked.offer.is_none(),
+            "a recorded conflict offers nothing"
+        );
+        assert!(blocked.blockers.iter().any(|b| b.kind == "conflicted"));
+    }
+
     /// Readiness is the derivation's: an arc it does not call ready offers
     /// nothing and needs nobody, and the same arc read ready offers.
     #[test]
@@ -505,6 +621,8 @@ mod tests {
     fn blockers_are_read_live_on_every_compose() {
         let temp = fixture();
         let repo = temp.path();
+        // A clean merge, so the phase answers to the blockers alone.
+        reconciled(repo);
         assert!(compose(repo).blockers.is_empty(), "precondition: unblocked");
 
         // Now dirty the base over a path the arc also changes. NO sha moves —
@@ -517,7 +635,7 @@ mod tests {
             )
         };
         let pinned = heads(repo);
-        std::fs::write(repo.join("f.txt"), "C\nlocal edit\n").unwrap();
+        std::fs::write(repo.join("f.txt"), "B\nlocal edit\n").unwrap();
 
         let blocked = compose(repo);
         assert_eq!(pinned, heads(repo), "precondition: no sha moved");

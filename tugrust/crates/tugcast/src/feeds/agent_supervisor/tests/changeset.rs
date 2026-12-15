@@ -401,10 +401,21 @@ fn every_replay_outcome_serializes_its_word_and_its_fields() {
     let replayed = serde_json::to_value(ReplayOutcome::Replayed {
         base_head: "abc123".to_string(),
         mapping: vec![("old".to_string(), "new".to_string())],
+        brought_in: vec![tugarc_core::BroughtIn {
+            sha: "def456".to_string(),
+            subject: "Join the series measures".to_string(),
+        }],
+        recalled: vec!["src/table.rs".to_string()],
     })
     .unwrap();
     assert_eq!(replayed["outcome"], "replayed");
     assert_eq!(replayed["mapping"][0][1], "new");
+    assert_eq!(replayed["brought_in"][0]["sha"], "def456");
+    assert_eq!(replayed["recalled"][0], "src/table.rs");
+    assert_eq!(
+        replayed["brought_in"][0]["subject"],
+        "Join the series measures"
+    );
 
     let recorded = serde_json::to_value(ReplayOutcome::Recorded {
         base_head: "abc123".to_string(),
@@ -904,6 +915,83 @@ async fn a_press_on_a_stale_wheel_arc_is_refused_with_why() {
         .output()
         .unwrap();
     assert!(branch.status.success(), "the arc is still there");
+    cancel.cancel();
+}
+
+/// **A join that lands nothing is a refusal, by name.** The base gained an
+/// edit to the file the arc's round also edits, so the press's merge
+/// conflicts: the answer is `changeset_join_err` naming the path, with the
+/// receipt the transcript keeps, and never a `changeset_join_ok` that reads
+/// as a landing. The base and the arc are as they were.
+#[tokio::test]
+async fn a_press_whose_merge_conflicts_is_refused_naming_the_paths() {
+    use tugcore::test_fixtures::git::{GitFixture, git};
+
+    let (sup, _state_rx, _meta_rx, mut control_rx) = make_supervisor_with_store();
+
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().canonicalize().unwrap();
+    GitFixture::init(&root);
+    std::fs::write(root.join("shared.txt"), "base\n").unwrap();
+    git(&root, &["add", "-A"]);
+    git(&root, &["commit", "-m", "base"]);
+    git(&root, &["branch", "tugarc/demo"]);
+    git(&root, &["config", "branch.tugarc/demo.tugbase", "main"]);
+    let wt = root.join(".tug/worktrees/demo");
+    git(
+        &root,
+        &["worktree", "add", wt.to_str().unwrap(), "tugarc/demo"],
+    );
+    std::fs::write(wt.join("shared.txt"), "the arc's side\n").unwrap();
+    git(&wt, &["commit", "-qam", "round 1"]);
+    // A sibling lands on the base, over the same lines.
+    std::fs::write(root.join("shared.txt"), "a sibling's side\n").unwrap();
+    git(&root, &["commit", "-qam", "a sibling joins"]);
+    let rev = |rev: &str| {
+        let out = tugcore::test_fixtures::git::command()
+            .arg("-C")
+            .arg(&root)
+            .args(["rev-parse", rev])
+            .output()
+            .unwrap();
+        String::from_utf8_lossy(&out.stdout).trim().to_string()
+    };
+    let (base_before, arc_before) = (rev("main"), rev("tugarc/demo"));
+
+    let cancel = CancellationToken::new();
+    let _entry = sup.registry.get_or_create(&root, cancel.clone()).unwrap();
+    let payload = serde_json::to_vec(&serde_json::json!({
+        "action": "changeset_join",
+        "project_dir": root.to_string_lossy(),
+        "arc": "demo",
+        "preview": false,
+    }))
+    .unwrap();
+    sup.handle_control("changeset_join", &payload, 1).await;
+
+    let refusal = loop {
+        let frame = tokio::time::timeout(std::time::Duration::from_secs(10), control_rx.recv())
+            .await
+            .expect("a control frame")
+            .expect("sender alive");
+        let body: serde_json::Value = serde_json::from_slice(&frame.payload).unwrap();
+        match body["action"].as_str() {
+            Some("changeset_join_err") => break body,
+            Some("changeset_join_ok") => panic!("a join that landed nothing read as ok: {body}"),
+            _ => {}
+        }
+    };
+    let detail = refusal["detail"].as_str().unwrap_or_default();
+    assert!(detail.contains("shared.txt"), "{refusal}");
+    assert!(detail.contains("nothing landed"), "{refusal}");
+    assert_eq!(refusal["conflicts"], serde_json::json!(["shared.txt"]));
+    let summary = refusal["summary"].as_str().unwrap_or_default();
+    assert!(
+        summary.starts_with("join refused · demo → main · conflicts in 1 path: shared.txt"),
+        "{summary}"
+    );
+    assert_eq!(rev("main"), base_before, "the base is as it was");
+    assert_eq!(rev("tugarc/demo"), arc_before, "and so is the arc");
     cancel.cancel();
 }
 

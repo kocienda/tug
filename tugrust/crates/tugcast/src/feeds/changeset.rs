@@ -3297,6 +3297,74 @@ pub(crate) fn format_join_summary(summary: &JoinSummary<'_>) -> String {
     lines.join("\n")
 }
 
+/// How many conflicting paths a refused join's receipt header names before it
+/// counts the rest.
+const REFUSED_PATHS_SHOWN: usize = 6;
+
+/// The conflicting paths, named up to [`REFUSED_PATHS_SHOWN`] and counted
+/// after: `a, b (+3 more)`.
+fn refused_paths(conflicts: &[String]) -> String {
+    let shown: Vec<&str> = conflicts
+        .iter()
+        .take(REFUSED_PATHS_SHOWN)
+        .map(String::as_str)
+        .collect();
+    let mut out = shown.join(", ");
+    if conflicts.len() > REFUSED_PATHS_SHOWN {
+        out.push_str(&format!(
+            " (+{} more)",
+            conflicts.len() - REFUSED_PATHS_SHOWN
+        ));
+    }
+    out
+}
+
+/// The durable receipt of a join that landed nothing.
+///
+/// The header names the conflicting paths itself, because the header is what
+/// the model's `tug:landings` line carries for it: a refused join is the one
+/// `/arc-join` row whose header does not start `joined`, so it reads as that
+/// line whole. The body says what did not happen and the one act that clears
+/// it.
+pub(crate) fn format_join_refused_summary(arc: &str, base: &str, conflicts: &[String]) -> String {
+    let header = if conflicts.is_empty() {
+        format!("join refused · {arc} → {base} · it made no commit")
+    } else {
+        let noun = if conflicts.len() == 1 {
+            "path"
+        } else {
+            "paths"
+        };
+        format!(
+            "join refused · {arc} → {base} · conflicts in {} {noun}: {}",
+            conflicts.len(),
+            refused_paths(conflicts)
+        )
+    };
+    format!(
+        "{header}\nNothing landed on {base}; the arc's worktree and branch are unchanged. Replay it with `tugtool arc replay {arc}`, resolve the paths it stops on, finish with `tugtool arc replay {arc} --continue`, and join again."
+    )
+}
+
+/// The sentence the shade shows for a join that landed nothing.
+pub(crate) fn join_refused_detail(arc: &str, base: &str, conflicts: &[String]) -> String {
+    if conflicts.is_empty() {
+        return format!(
+            "Cannot join: the join of arc '{arc}' onto '{base}' made no commit, and nothing landed."
+        );
+    }
+    let noun = if conflicts.len() == 1 {
+        "path"
+    } else {
+        "paths"
+    };
+    format!(
+        "Cannot join: arc '{arc}' conflicts with '{base}' in {} {noun} ({}), and nothing landed. Replay it with `tugtool arc replay {arc}`, resolve the paths it stops on, and finish with `--continue`.",
+        conflicts.len(),
+        refused_paths(conflicts)
+    )
+}
+
 /// The per-file stats for a landing commit — the receipt's file list.
 ///
 /// Read with the **same flags the row expansion fetches with** — the
@@ -7911,6 +7979,25 @@ Some context.
 
     fn modified(path: &str) -> tugchanges_core::FileStat {
         file_stat(path, "modified", Some(1), Some(0))
+    }
+
+    /// A refused join's receipt reads as what it is, to the user and to the
+    /// model: its header names the paths and never starts `joined`, so the
+    /// `tug:landings` line carries it whole with no consequence that says
+    /// the arc's worktree is gone.
+    #[test]
+    fn a_refused_join_receipt_names_its_paths_and_never_reads_as_joined() {
+        let conflicts: Vec<String> = (1..=8).map(|n| format!("src/f{n}.rs")).collect();
+        let summary = format_join_refused_summary("series", "main", &conflicts);
+        let header = summary.lines().next().unwrap();
+        assert_eq!(
+            header,
+            "join refused · series → main · conflicts in 8 paths: src/f1.rs, src/f2.rs, src/f3.rs, src/f4.rs, src/f5.rs, src/f6.rs (+2 more)"
+        );
+        assert!(summary.contains("Nothing landed on main"), "{summary}");
+        let line = landing_model_line("/arc-join", &summary).expect("a told landing");
+        assert_eq!(line, format!("- {header}"));
+        assert!(!line.contains("gone"), "{line}");
     }
 
     #[test]

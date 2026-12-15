@@ -138,8 +138,9 @@ export type JoinGate = { ok: true } | { ok: false; reason: JoinGateReason };
  * being joined, then the message — because the reasons map to the button's
  * disable-and-hint precedence and the two gates must not disagree.
  *
- * `outcome` passes on a clean preview and nothing else: a ready arc's audit
- * verified the fit of exactly the tree the join lands.
+ * `outcome` passes on a clean preview and nothing else: the board offers a
+ * ready arc only while a live merge of its head onto the base tip is clean,
+ * and a conflicting one arrives here as `conflicted`, naming its paths.
  */
 export function evaluateJoinGate(input: JoinGateInput): JoinGate {
   if (input.turnInProgress) return { ok: false, reason: "turn" };

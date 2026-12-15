@@ -153,20 +153,24 @@ const PUSH_IDLE: PushState = Object.freeze({
  * describe only a landing the user pressed for.
  *
  * `pending` is an execute in flight; `done` means a commit was made and the
- * entry will drop on the next aggregate recompute; `conflict` means the join
- * cleanly aborted on the listed paths; `error` carries a verb-level refusal
- * (e.g. "Nothing to join").
+ * entry will drop on the next aggregate recompute; `error` carries a refusal
+ * (e.g. "Nothing to join"), including a join that landed nothing because its
+ * merge conflicted — that one names the paths and carries the receipt the
+ * transcript keeps.
  */
-export type JoinPhase = "idle" | "pending" | "done" | "conflict" | "error";
+export type JoinPhase = "idle" | "pending" | "done" | "error";
 
 export interface JoinState {
   phase: JoinPhase;
   error: string | null;
-  /** Conflicting paths an execute aborted on; empty otherwise. */
+  /** Conflicting paths a refused join named; empty otherwise. */
   conflicts: readonly string[];
   /** The landing commit sha when `phase === "done"`. */
   commitHash: string | null;
-  /** The server-formatted landing summary (Spec S01) when `phase === "done"`. */
+  /**
+   * The server-formatted receipt (Spec S01): the landing's when `done`, and a
+   * refused join's when the server recorded one for it.
+   */
   summary: string | null;
   /** The persisted receipt's ledger row id — see {@link CommitState.receiptId}. */
   receiptId: number | null;
@@ -764,10 +768,13 @@ export class ChangesetVerbStore extends Subscribable {
           receiptId: receiptIdOf(body),
         });
       } else {
-        // A real join that cleanly aborted on conflicts.
+        // A real join that landed nothing. The server answers that with a
+        // `changeset_join_err` naming the paths, so this frame is not one it
+        // sends; it settles as the refusal it would be rather than as a
+        // landing.
         this._setJoin(entryKey, {
-          phase: "conflict",
-          error: null,
+          phase: "error",
+          error: "The join landed nothing.",
           conflicts,
           commitHash: null,
           summary: null,
@@ -785,10 +792,13 @@ export class ChangesetVerbStore extends Subscribable {
       this._setJoin(entryKey, {
         phase: "error",
         error: detail,
-        conflicts: [],
+        // A join refused over a conflicting merge names its paths and carries
+        // the receipt the server recorded for it, so the transcript keeps the
+        // row the shade's sentence is about.
+        conflicts: readStringArray(body.conflicts),
         commitHash: null,
-        summary: null,
-        receiptId: null,
+        summary: typeof body.summary === "string" ? body.summary : null,
+        receiptId: receiptIdOf(body),
       });
     } else if (body.action === "changeset_discard_ok") {
       const arc = typeof body.arc === "string" ? body.arc : null;

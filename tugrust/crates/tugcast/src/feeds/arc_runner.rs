@@ -775,20 +775,10 @@ async fn bound_arcs(ctx: &ArcContext) -> Vec<BoundArc> {
 /// the sweep runs at least once a minute, and a wrong answer here costs an arc
 /// its whole run.
 async fn card_session_for_segment(ctx: &ArcContext, segment: &str) -> TugSessionId {
-    let direct = TugSessionId::new(segment.to_string());
-    let map = ctx.supervisor.ledger.lock().await;
-    if map.contains_key(&direct) {
-        return direct;
+    match super::agent_supervisor::entry_for_segment(&ctx.supervisor.ledger, segment).await {
+        Some((address, _)) => address,
+        None => TugSessionId::new(segment.to_string()),
     }
-    for (key, entry) in map.iter() {
-        let Ok(entry) = entry.try_lock() else {
-            continue;
-        };
-        if entry.claude_session_id.as_deref() == Some(segment) {
-            return key.clone();
-        }
-    }
-    direct
 }
 
 /// A key that separates two arcs of the same name in different projects.
@@ -824,6 +814,9 @@ pub(crate) fn arc_key_for(project: &Path, name: &str) -> String {
 /// not read one — the "a stop this process did not watch" case `evaluate`
 /// already declines to invent a baseline for.
 pub(crate) async fn evict_for_stop(state: &ArcMemory, key: &str, marks: Option<StopMarks>) {
+    // A stopped arc is asked for no more turns, so nothing it sent holds
+    // its worktree from here.
+    super::worktree_lease::release(key);
     let mut map = state.lock().await;
     map.remove(key);
     map.insert(
@@ -2942,6 +2935,13 @@ async fn deliver_prompt(
     // One id for the notice and the prompt it opens, so the card's cycle and
     // the turn latch name the same turn.
     let submission_id = uuid::Uuid::new_v4().to_string();
+    super::worktree_lease::take(
+        &ctx.supervisor.ledger,
+        &arc.project,
+        &arc.name,
+        &arc.session,
+    )
+    .await;
     ctx.supervisor.code_output.publish_tagged(Frame::new(
         FeedId::CODE_OUTPUT,
         super::base_motion::notice_payload(
@@ -3339,6 +3339,13 @@ async fn rotate(
         stage = rotation.stage.as_str(),
         road = "rotate",
     );
+    super::worktree_lease::take(
+        &ctx.supervisor.ledger,
+        &arc.project,
+        &arc.name,
+        &arc.session,
+    )
+    .await;
     let outcome = wheel::rotate(&ctx.supervisor, &request).await;
     {
         let mut map = state.lock().await;
@@ -3825,6 +3832,13 @@ async fn continue_stage(
         road = "continue",
     );
     let submission_id = uuid::Uuid::new_v4().to_string();
+    super::worktree_lease::take(
+        &ctx.supervisor.ledger,
+        &arc.project,
+        &arc.name,
+        &arc.session,
+    )
+    .await;
     ctx.supervisor.code_output.publish_tagged(Frame::new(
         FeedId::CODE_OUTPUT,
         super::base_motion::notice_payload(

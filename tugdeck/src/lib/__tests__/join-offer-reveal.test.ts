@@ -112,7 +112,7 @@ describe("isLandingInFlight", () => {
 
   test("a pending join verb is in flight, a settled one is not", () => {
     expect(isLandingInFlight({ ...idle, joinPhase: "pending" })).toBe(true);
-    for (const phase of ["done", "conflict", "error"]) {
+    for (const phase of ["done", "error"]) {
       expect(isLandingInFlight({ ...idle, joinPhase: phase })).toBe(false);
     }
   });

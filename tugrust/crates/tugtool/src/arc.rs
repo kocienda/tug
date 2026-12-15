@@ -83,7 +83,15 @@ pub fn dispatch(cmd: ArcCommands, json: bool, quiet: bool) -> ExitCode {
             json,
             quiet,
         ),
-        ArcCommands::Replay { name } => return run_replay(paths, &name, json, quiet),
+        ArcCommands::Replay { name, cont, abort } => {
+            return run_replay(
+                paths,
+                &name,
+                ReplayMode::from_flags(cont, abort),
+                json,
+                quiet,
+            );
+        }
         ArcCommands::ResolveBase { name } => return run_resolve_base(paths, &name, json, quiet),
         ArcCommands::Verify {
             name,
@@ -1105,7 +1113,7 @@ fn replay_exit_status(outcome: &ReplayOutcome) -> u8 {
         | ReplayOutcome::Recorded { .. }
         | ReplayOutcome::Current
         | ReplayOutcome::Deferred { .. } => 0,
-        ReplayOutcome::Conflicted { .. } => 1,
+        ReplayOutcome::Conflicted { .. } | ReplayOutcome::Stopped { .. } => 1,
     }
 }
 
@@ -1149,7 +1157,36 @@ fn run_resolve_base(paths: &Paths, name: &str, json: bool, quiet: bool) -> ExitC
 
 /// `arc replay` owns its exit code rather than borrowing the dispatcher's;
 /// [`replay_exit_status`] states which outcome means what.
-fn run_replay(paths: &Paths, name: &str, json: bool, quiet: bool) -> ExitCode {
+fn run_replay(paths: &Paths, name: &str, mode: ReplayMode, json: bool, quiet: bool) -> ExitCode {
+    match mode {
+        ReplayMode::Start => {}
+        ReplayMode::Continue => {
+            let outcome = arc_repo_root()
+                .and_then(|repo| tugarc_core::replay_resume::replay_continue(paths, &repo, name));
+            return finish_replay(name, outcome, json, quiet);
+        }
+        ReplayMode::Abort => {
+            let aborted = arc_repo_root()
+                .and_then(|repo| tugarc_core::replay_resume::replay_abort(paths, &repo, name));
+            return match aborted {
+                Err(e) => engine_failed("arc replay", json, e),
+                Ok(aborted) => {
+                    if json {
+                        print_ok("arc replay", serde_json::json!({ "aborted": aborted }));
+                    } else if !quiet {
+                        if aborted {
+                            println!(
+                                "{name}'s stopped replay was abandoned; the arc stands where it stood"
+                            );
+                        } else {
+                            println!("{name} has no stopped replay to abandon");
+                        }
+                    }
+                    ExitCode::SUCCESS
+                }
+            };
+        }
+    }
     // The replay draws its phases on the block it runs under; with no calling
     // session there is nothing to draw on and nothing is kept.
     let reporting = crate::session_identity::have_calling_session();
@@ -1160,7 +1197,7 @@ fn run_replay(paths: &Paths, name: &str, json: bool, quiet: bool) -> ExitCode {
         .collect();
     let mut run: Option<PhaseRun> = None;
     let outcome = arc_repo_root().and_then(|repo| {
-        replay::replay_watched(paths, &repo, name, &mut |n| {
+        tugarc_core::replay_resume::replay_resolving(paths, &repo, name, &mut |n| {
             if !reporting {
                 return;
             }
@@ -1200,7 +1237,8 @@ fn run_replay(paths: &Paths, name: &str, json: bool, quiet: bool) -> ExitCode {
                 needles,
                 now_ms(),
             ),
-            ReplayOutcome::Conflicted { round_subject, .. } => run.stopped_report(
+            ReplayOutcome::Conflicted { round_subject, .. }
+            | ReplayOutcome::Stopped { round_subject, .. } => run.stopped_report(
                 label,
                 &format!("conflicts at {round_subject}"),
                 "fail",
@@ -1210,6 +1248,37 @@ fn run_replay(paths: &Paths, name: &str, json: bool, quiet: bool) -> ExitCode {
         };
         let _ = post_report(&report);
     }
+    finish_replay(name, Ok(outcome), json, quiet)
+}
+
+/// Which form of `arc replay` ran.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ReplayMode {
+    Start,
+    Continue,
+    Abort,
+}
+
+impl ReplayMode {
+    fn from_flags(cont: bool, abort: bool) -> Self {
+        match (cont, abort) {
+            (true, _) => ReplayMode::Continue,
+            (_, true) => ReplayMode::Abort,
+            _ => ReplayMode::Start,
+        }
+    }
+}
+
+fn finish_replay(
+    name: &str,
+    outcome: Result<ReplayOutcome, tugarc_core::ArcError>,
+    json: bool,
+    quiet: bool,
+) -> ExitCode {
+    let outcome = match outcome {
+        Ok(o) => o,
+        Err(e) => return engine_failed("arc replay", json, e),
+    };
     if json {
         print_ok("arc replay", &outcome);
     } else if !quiet {
@@ -1701,9 +1770,47 @@ fn short(sha: &str) -> &str {
     &sha[..sha.len().min(9)]
 }
 
+/// What a replay brought in, and what that does to the checks already run.
+/// A session that replays onto a base it has not seen learns here what
+/// arrived, so it can say so rather than report its old verdict as current.
+fn print_brought_in(brought_in: &[tugarc_core::BroughtIn]) {
+    if brought_in.is_empty() {
+        return;
+    }
+    println!(
+        "Brought in from the base ({} commit{}):",
+        brought_in.len(),
+        if brought_in.len() == 1 { "" } else { "s" }
+    );
+    for commit in brought_in {
+        println!("  {} {}", short(&commit.sha), commit.subject);
+    }
+    println!(
+        "Checks run before this replay ran on a tree without these, so they no longer count: run them again here."
+    );
+}
+
+/// The paths the shared cache resolved, as things to check: a recalled
+/// resolution was right for some earlier merge, and nobody has looked at it
+/// on this tree.
+fn print_recalled(recalled: &[String]) {
+    if recalled.is_empty() {
+        return;
+    }
+    println!("Recalled from the resolution cache — check each before you trust it:");
+    for path in recalled {
+        println!("  recalled  {path}");
+    }
+}
+
 fn print_replay(name: &str, outcome: &ReplayOutcome) {
     match outcome {
-        ReplayOutcome::Replayed { base_head, mapping } => {
+        ReplayOutcome::Replayed {
+            base_head,
+            mapping,
+            brought_in,
+            recalled,
+        } => {
             println!(
                 "Replayed {} round{} of {} onto {}",
                 mapping.len(),
@@ -1714,6 +1821,8 @@ fn print_replay(name: &str, outcome: &ReplayOutcome) {
             for (old, new) in mapping {
                 println!("  {} → {}", short(old), short(new));
             }
+            print_recalled(recalled);
+            print_brought_in(brought_in);
         }
         ReplayOutcome::Recorded {
             base_head,
@@ -1748,10 +1857,33 @@ fn print_replay(name: &str, outcome: &ReplayOutcome) {
             for path in paths {
                 println!("  {}", path);
             }
+            println!("Run `tugtool arc replay {name}` to stop the replay there and resolve them.");
+        }
+        ReplayOutcome::Stopped {
+            base_head,
+            round,
+            round_subject,
+            paths,
+            recalled,
+        } => {
             println!(
-                "Rebase it in the arc worktree (`git rebase <base>`), then run \
-                 `tugtool arc replay {}` to record the moved rounds.",
-                name
+                "{} stopped replaying onto {} at round {} \"{}\".",
+                name,
+                short(base_head),
+                short(round),
+                round_subject
+            );
+            if paths.is_empty() {
+                println!("Nothing is left to resolve.");
+            } else {
+                println!("Resolve these in the arc worktree, then `git add` them:");
+                for path in paths {
+                    println!("  {}", path);
+                }
+            }
+            print_recalled(recalled);
+            println!(
+                "Then run `tugtool arc replay {name} --continue`, or `tugtool arc replay {name} --abort` to put the arc back."
             );
         }
         ReplayOutcome::Deferred { reason, detail } => {
@@ -3818,6 +3950,8 @@ mod tests {
             replay_exit_status(&ReplayOutcome::Replayed {
                 base_head: "abc".into(),
                 mapping: Vec::new(),
+                brought_in: Vec::new(),
+                recalled: Vec::new(),
             }),
             0
         );
@@ -3847,6 +3981,17 @@ mod tests {
             }),
             1,
             "a conflict stops mid-application and demands a person"
+        );
+        assert_eq!(
+            replay_exit_status(&ReplayOutcome::Stopped {
+                base_head: "abc".into(),
+                round: "def".into(),
+                round_subject: "a round".into(),
+                paths: vec!["src/a.rs".into()],
+                recalled: Vec::new(),
+            }),
+            1,
+            "a stopped replay is waiting on a person"
         );
     }
 

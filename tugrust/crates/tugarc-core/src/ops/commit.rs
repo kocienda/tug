@@ -102,14 +102,19 @@ pub fn mark_in(
         });
     }
     let note = note.unwrap_or_default();
-    // An audit is relative to the tree it read: the arc head and the base tip
-    // it stood on when it marked. Both go into the mark, because readiness is
-    // derived from whether they still stand. They are read live, and the last
-    // `verified` line is cross-checked against them: a verify that ran at
-    // another head or onto another base refuses the mark, because the mark
-    // would otherwise vouch for a tree no verify saw. A generation that never
-    // verified has nothing to cross-check. A tip that cannot be read writes
-    // the mark pair-less, which reads stale.
+    // An audit is relative to the tree it read: the arc head and the fork that
+    // head sits on. Both go into the mark, because readiness is derived from
+    // whether they still stand. They are read live, and the mark vouches only
+    // for a head that already contains the live base tip, so the fork *is*
+    // that tip: a head left on an older base is refused, whether or not the
+    // project declares surfaces, because a project that declares none never
+    // writes a `verified` line and the cross-check below would otherwise let
+    // the mark stamp a base nobody tested onto a head that never held it.
+    // The last `verified` line is then cross-checked against the pair: a
+    // verify that ran at another head or onto another base refuses the mark,
+    // because the mark would otherwise vouch for a tree no verify saw. A
+    // generation that never verified has nothing to cross-check. A tip that
+    // cannot be read writes the mark pair-less, which reads stale.
     let note = match stage {
         MarkStage::Audited => {
             let branch = branch_name(name);
@@ -120,6 +125,9 @@ pub fn mark_in(
             match (head, base) {
                 (Some(head), Some(base)) => {
                     let pair = AuditedPair { head, base };
+                    if let Some(refusal) = off_the_base(repo_root, name, &pair) {
+                        return Err(ArcError::Refused(refusal));
+                    }
                     if let Some(refusal) = verified_elsewhere(paths, repo_root, name, &pair) {
                         return Err(ArcError::Refused(refusal));
                     }
@@ -143,6 +151,9 @@ pub fn mark_in(
 
 /// The sentence that refuses an `audited` mark over a tree the last verify did
 /// not see, or `None` when the verify saw exactly `live` or nothing verified.
+///
+/// It runs after [`off_the_base`], so the live head always contains the live
+/// base here, and a fresh verify on this tree is the whole remedy.
 fn verified_elsewhere(
     paths: &Paths,
     repo_root: &Path,
@@ -158,23 +169,39 @@ fn verified_elsewhere(
         (true, true) => "the head and the base both moved since",
     };
     let short = |sha: &str| sha.chars().take(9).collect::<String>();
-    // The remedy is the act that clears the refusal. A verify records the
-    // arc's fork as its base, so when the arc no longer stands on the base
-    // tip no verify can match the mark until the arc is replayed onto it; only
-    // when it does stand there is a fresh verify the whole answer.
-    let on_base = git_stdout(repo_root, &["merge-base", &live.base, &live.head])
-        .is_ok_and(|fork| fork == live.base);
-    let remedy = if on_base {
-        format!("Run `tugtool arc verify {name}` on this tree first.")
-    } else {
-        format!(
-            "Replay it onto the base first (`tugtool arc replay {name}`), then run `tugtool arc verify {name}`."
-        )
-    };
     Some(format!(
-        "Cannot mark '{name}' audited: the last verify ran at {} onto {}, and {moved} (now {} onto {}). {remedy}",
+        "Cannot mark '{name}' audited: the last verify ran at {} onto {}, and {moved} (now {} onto {}). Run `tugtool arc verify {name}` on this tree first.",
         short(&head),
         short(&base),
+        short(&live.head),
+        short(&live.base),
+    ))
+}
+
+/// The sentence that refuses an `audited` mark over a head that does not
+/// contain the live base tip, or `None` when it does.
+///
+/// The mark records the head and the fork it sits on, and readiness reads that
+/// pair against the live tips. A head forked from an older base tip would be
+/// stamped onto the new one — a pair whose base the head never held, and a
+/// tree nobody checked — so the only way to that mark is to replay the arc
+/// onto the base and check it there. A base that cannot be compared refuses
+/// too: doubt resolves to the act that clears it, never to the stamp.
+fn off_the_base(repo_root: &Path, name: &str, live: &AuditedPair) -> Option<String> {
+    let contains = git_output(
+        repo_root,
+        &["merge-base", "--is-ancestor", &live.base, &live.head],
+    )
+    .is_ok_and(|o| o.status.success());
+    if contains {
+        return None;
+    }
+    let short = |sha: &str| sha.chars().take(9).collect::<String>();
+    let fork = git_stdout(repo_root, &["merge-base", &live.base, &live.head])
+        .map(|fork| format!("sits on {}", short(&fork)))
+        .unwrap_or_else(|_| "shares no fork with it".to_string());
+    Some(format!(
+        "Cannot mark '{name}' audited: its head {} does not contain the base tip {}; it {fork}, so its checks ran on a tree without what the base gained since. Replay it onto the base (`tugtool arc replay {name}`), check it again there, then mark.",
         short(&live.head),
         short(&live.base),
     ))
@@ -879,6 +906,94 @@ mod tests {
         let audited = declarations.audited_at.expect("the mark carries its pair");
         assert_eq!((fit.head, fit.base), (audited.head, audited.base));
         assert!(fit.current);
+    }
+
+    /// An `audited` mark vouches only for a head that contains the live base
+    /// tip. An arc forked from an older tip, with the base since moved by a
+    /// sibling's join, is refused with the replay as its remedy — in a project
+    /// that declares no surfaces and so never verified (nothing to cross-check)
+    /// as in one whose verify ran on the old fork — and once the arc is
+    /// replayed onto the tip, the mark goes through carrying the tip as its
+    /// fork.
+    #[test]
+    fn an_audit_mark_refuses_a_head_the_base_moved_past() {
+        let (_temp, root, paths) = stepped_arc("behind-arc");
+        let worktree = worktree_path(&root, "behind-arc");
+        author_round(&worktree, 1);
+        let base_branch = arc_base(&root, "behind-arc").unwrap();
+        let old_fork = git(&root, &["rev-parse", &base_branch]).trim().to_string();
+
+        // A sibling joins: the base gains a commit the arc's head never held.
+        fs::write(root.join("sibling.txt"), "joined\n").unwrap();
+        commit_all(&root, "sibling joins");
+
+        let audited = |root: &Path| {
+            matches!(
+                crate::log::read_declarations(&paths, root, "behind-arc").latest,
+                Some(crate::log::ArcDeclaration::Audited)
+            )
+        };
+
+        // No surfaces declared, no `verified` line: refused all the same.
+        let sentence = mark_in(&paths, &root, "behind-arc", MarkStage::Audited, None)
+            .expect_err("a head on an older fork cannot be stamped onto the new tip")
+            .to_string();
+        assert!(
+            sentence.contains("does not contain the base tip"),
+            "{sentence}"
+        );
+        assert!(
+            sentence.contains("tugtool arc replay behind-arc"),
+            "{sentence}"
+        );
+        assert!(!audited(&root), "a refused mark writes nothing");
+
+        // A verify that ran on the old fork does not let it through either.
+        let head = git(&worktree, &["rev-parse", "HEAD"]).trim().to_string();
+        crate::log::append_arc_log(
+            &paths,
+            &root,
+            "behind-arc",
+            "verified",
+            &format!("{head} onto {old_fork} · 1 surfaces checked"),
+        )
+        .unwrap();
+        let sentence = mark_in(&paths, &root, "behind-arc", MarkStage::Audited, None)
+            .expect_err("a verify of the old fork vouches for nothing on the new tip")
+            .to_string();
+        assert!(
+            sentence.contains("does not contain the base tip"),
+            "{sentence}"
+        );
+        assert!(!audited(&root), "a refused mark writes nothing");
+
+        // Replayed onto the tip and checked there, the arc is marked, and the
+        // pair's base is the fork its head now sits on.
+        git(&worktree, &["rebase", "-q", &base_branch]);
+        let tip = git(&root, &["rev-parse", &base_branch]).trim().to_string();
+        let head = git(&worktree, &["rev-parse", "HEAD"]).trim().to_string();
+        crate::log::append_arc_log(
+            &paths,
+            &root,
+            "behind-arc",
+            "verified",
+            &format!("{head} onto {tip} · 1 surfaces checked"),
+        )
+        .unwrap();
+        let marked = mark_in(&paths, &root, "behind-arc", MarkStage::Audited, None);
+        assert!(marked.is_ok(), "{marked:?}");
+        let pair = crate::log::read_declarations(&paths, &root, "behind-arc")
+            .audited_at
+            .expect("the mark carries its pair");
+        assert_eq!(
+            (pair.head.as_str(), pair.base.as_str()),
+            (head.as_str(), tip.as_str())
+        );
+        assert_eq!(
+            git(&root, &["merge-base", &pair.base, &pair.head]).trim(),
+            tip,
+            "the recorded base is the fork the recorded head sits on",
+        );
     }
 
     /// `mark` says when it is claiming more than the ledger does.

@@ -154,9 +154,14 @@ export function useLandingReceipts(
       prevPush = pushed.phase;
 
       // Join: the same edge, on the arc lane's landing. A preview settles in
-      // `preview` and never here, so only a real land leaves ink.
+      // `preview` and never here, so only a real land leaves ink — and a
+      // refused join, when the server recorded a receipt for it, so a join
+      // that landed nothing says so in the transcript rather than nowhere.
       const joined = verbStore.joinState(commitKey);
       if (joined.phase === "done" && prevJoin !== "done" && joined.summary !== null) {
+        append("/arc-join", joined.summary, joined.receiptId);
+      }
+      if (joined.phase === "error" && prevJoin !== "error" && joined.summary !== null) {
         append("/arc-join", joined.summary, joined.receiptId);
       }
       prevJoin = joined.phase;
