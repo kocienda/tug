@@ -9,8 +9,9 @@
  * sketch's seal stands beside the entries it heads, bad input never hangs,
  * the two sizes come out at their measures, a graph too deep for its host
  * folds into bands of one layout with one tile per entry and a port for each
- * wait across a fold, a sketch that follows another is linked to it, and the
- * selection rule is the one both hosts apply.
+ * wait across a fold, seated beside what reads it, each entry with a wire
+ * still waited on has a tint of its own, a sketch that follows another is
+ * linked to it, and the selection rule is the one both hosts apply.
  */
 
 import { describe, expect, it } from "bun:test";
@@ -33,6 +34,7 @@ import {
   cycleMapPortEntry,
   cycleMapShelfGeometry,
   cycleMapShelves,
+  cycleMapTints,
   cycleMapWidthOf,
   cycleMapWireScale,
   cycleMapWireSource,
@@ -748,6 +750,81 @@ describe("cycle-map-layout — the fold", () => {
         expect(strokes.some((s) => s.toAll.includes(CYCLE_MAP_PORT + port))).toBe(false);
       }
     }
+  });
+
+  /** Research bench (`a65e30f4`) as recorded on 2026-12-15, less its unbriefed entries. */
+  const bench: CycleMapSource[] = [
+    [1, []], [2, [1]], [3, [2]], [4, []], [5, [3, 4]], [6, [3, 4]], [7, [3, 4]], [8, [3, 4]], [9, []], [10, []],
+    [11, []], [12, []], [13, []], [14, [13]], [15, [8, 10]], [16, [8, 9]], [17, [8, 11, 12]], [18, [8, 14]],
+  ].map(([n, waits]) => ({ n: n as number, waits: waits as number[], from: ["A"] }));
+  bench.push({ n: 23, waits: [], from: ["B"] }, { n: 24, waits: [13, 23], from: ["B"] });
+  const benchJoined = new Set([1, 4, 9, 10, 23]);
+
+  it("a port stands in the column just before the first entry on its band that waits on it", () => {
+    const cases: [readonly CycleMapSource[], readonly string[], "full" | "compact"][] = [
+      [CHAIN, letters, "compact"],
+      [mixed, mixedLetters, "compact"],
+      [bench, letters, "full"],
+    ];
+    let seen = 0;
+    for (const [sources, sketches, size] of cases) {
+      for (const cols of [2, 3, 4, 5, 6]) {
+        for (const band of cycleMapBands(sources, sketches, follows, cols, size)) {
+          const layout = layoutOf(band, cols, size);
+          const colOf = new Map(layout.nodes.map((node) => [node.n, node.col]));
+          for (const port of band.ports) {
+            const readers = band.sources.filter((s) => s.waits.includes(CYCLE_MAP_PORT + port)).map((s) => colOf.get(s.n)!);
+            expect(colOf.get(CYCLE_MAP_PORT + port)).toBe(Math.min(...readers) - 1);
+            seen += 1;
+          }
+        }
+      }
+    }
+    expect(seen).toBeGreaterThan(0);
+  });
+
+  it("on Research bench at the sidebar's width no wire out of a port runs below the band's tiles", () => {
+    // Seated in the first column, the ports for 11, 12 and 14 sent their wires
+    // past the column of 5 to 8 and down under the band before they turned up.
+    const bands = cycleMapBands(bench, letters, follows, cycleMapCols(400, "full"), "full");
+    expect(bands).toHaveLength(2);
+    const lower = bands[1]!;
+    expect([...lower.ports].sort((a, b) => a - b)).toEqual([3, 4, 9, 10, 11, 12, 14]);
+    const geometry = cycleMapGeometry(layoutOf(lower, cycleMapCols(400, "full"), "full"), "full");
+    const floor = Math.max(...geometry.boxes.map((box) => box.top + box.height));
+    for (const stroke of geometry.strokes) {
+      for (const [, y] of stroke.points) expect(y).toBeLessThanOrEqual(floor);
+    }
+  });
+
+  it("each entry with a wire still waited on has one tint for the whole map, never a want's", () => {
+    const bands = cycleMapBands(bench, letters, follows, cycleMapCols(400, "full"), "full");
+    const tints = cycleMapTints(bands, (n) => benchJoined.has(n), [1, 2]);
+    // Every entry waited on that has not joined, and nothing else.
+    expect([...tints.keys()].sort((a, b) => a - b)).toEqual([2, 3, 8, 11, 12, 13, 14]);
+    for (const tint of tints.values()) expect([3, 4, 5, 6, 7, 8]).toContain(tint);
+    // Six series for seven entries: the first six differ, and the seventh comes round again.
+    expect(new Set(tints.values()).size).toBe(6);
+    // A port and the exit mark it continues read the one tint by the one entry.
+    for (const band of bands) {
+      for (const port of band.ports) if (!benchJoined.has(port)) expect(tints.has(port)).toBe(true);
+      for (const exit of band.exits.keys()) if (!benchJoined.has(exit)) expect(tints.has(exit)).toBe(true);
+    }
+  });
+
+  it("a map with no fold tints from its own waits, skips a number not on it, and has no tints with every series taken", () => {
+    const flat: CycleMapSource[] = [
+      { n: 1, waits: [], from: ["A"] },
+      { n: 2, waits: [1, 99], from: ["A"] },
+      { n: 3, waits: [2], from: ["A"] },
+    ];
+    const bands = cycleMapBands(flat, ["A"], new Map(), null);
+    expect([...cycleMapTints(bands, () => false)]).toEqual([
+      [1, 1],
+      [2, 2],
+    ]);
+    expect([...cycleMapTints(bands, (n) => n === 1, [undefined, 1])]).toEqual([[2, 2]]);
+    expect(cycleMapTints(bands, () => false, [1, 2, 3, 4, 5, 6, 7, 8]).size).toBe(0);
   });
 
   it("a port stands for each wait across a fold, once per entry waited on, and every exit is waited on below", () => {

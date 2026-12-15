@@ -64,13 +64,13 @@
  * | --tug7-element-tone-icon-normal-agent-rest     | --tug7-surface-global-primary-normal-raised-rest | decorative    | .cycle-map-dot[data-kind="fresh"] (background)              |
  * | --tug7-element-global-text-normal-caution-rest | --tug7-surface-global-primary-normal-raised-rest | decorative    | .cycle-map-dot[data-kind="stale" | "proposed"] (background) |
  * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-global-primary-normal-raised-rest | decorative   | .cycle-map-tile-wants > span (background); a seal's edge is `TugSeal`'s |
- * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-card-primary-normal-well-rest     | decorative   | .cycle-map-wire[data-sketch][data-hue] (stroke, fill)       |
+ * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-card-primary-normal-well-rest     | decorative   | .cycle-map-wire[data-sketch][data-hue] (stroke, fill); .cycle-map-wire[data-tint] (stroke, fill), .cycle-map-port-chip[data-tint] (border-color), .cycle-map-exit[data-tint] (color) |
  * | --tug7-element-tone-fill-normal-agent-rest     | --tug7-surface-global-primary-normal-content-rest | decorative    | .cycle-map-tile[data-elsewhere]::after (background), on the shade's ground |
  * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | informational | .cycle-map-wire-line (stroke), -wire-head and -wire-origin (fill), .cycle-map-shelf-head (color), on the shade's ground |
  * | --tug7-element-tone-border-normal-success-rest | --tug7-surface-global-primary-normal-content-rest | informational | .cycle-map-wire[data-met] (stroke, fill), on the shade's ground |
  * | --tug7-element-tone-border-normal-data-rest    | --tug7-surface-global-primary-normal-content-rest | informational | .cycle-map-wire[data-sketch] (stroke, fill), on the shade's ground |
  * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-content-rest | decorative    | .cycle-map-wire[data-hot] (stroke, fill), on the shade's ground |
- * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-global-primary-normal-content-rest | decorative | .cycle-map-wire[data-sketch][data-hue] (stroke, fill), on the shade's ground |
+ * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-global-primary-normal-content-rest | decorative | .cycle-map-wire[data-sketch][data-hue] and [data-tint] (stroke, fill), .cycle-map-port-chip[data-tint] (border-color), .cycle-map-exit[data-tint] (color), on the shade's ground |
  * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-card-primary-normal-well-rest     | informational | .cycle-map-port-chip (color, border-color), .cycle-map-exit (color) |
  * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | informational | .cycle-map-port-chip (color, border-color), .cycle-map-exit (color), on the shade's ground |
  *
@@ -201,6 +201,40 @@
   --tugx-cycle-map-hue: var(--tug7-element-chart-fill-normal-series8-rest);
 }
 
+/* The tint an entry with a wire still waited on wears, by its series
+   number (`cycleMapTints`), on those wires, its port and its exit mark. */
+.cycle-map [data-tint="1"] {
+  --tugx-cycle-map-tint: var(--tug7-element-chart-fill-normal-series1-rest);
+}
+
+.cycle-map [data-tint="2"] {
+  --tugx-cycle-map-tint: var(--tug7-element-chart-fill-normal-series2-rest);
+}
+
+.cycle-map [data-tint="3"] {
+  --tugx-cycle-map-tint: var(--tug7-element-chart-fill-normal-series3-rest);
+}
+
+.cycle-map [data-tint="4"] {
+  --tugx-cycle-map-tint: var(--tug7-element-chart-fill-normal-series4-rest);
+}
+
+.cycle-map [data-tint="5"] {
+  --tugx-cycle-map-tint: var(--tug7-element-chart-fill-normal-series5-rest);
+}
+
+.cycle-map [data-tint="6"] {
+  --tugx-cycle-map-tint: var(--tug7-element-chart-fill-normal-series6-rest);
+}
+
+.cycle-map [data-tint="7"] {
+  --tugx-cycle-map-tint: var(--tug7-element-chart-fill-normal-series7-rest);
+}
+
+.cycle-map [data-tint="8"] {
+  --tugx-cycle-map-tint: var(--tug7-element-chart-fill-normal-series8-rest);
+}
+
 .cycle-map-wires {
   position: absolute;
   inset: 0;
@@ -258,6 +292,20 @@
 .cycle-map-wire[data-sketch][data-hue] > .cycle-map-wire-head,
 .cycle-map-wire[data-sketch][data-hue] > .cycle-map-wire-origin {
   fill: var(--tugx-cycle-map-hue);
+}
+
+/* A wire still waited on, out of one entry: in that entry's tint, so the
+   wires of one entry read as one among a run of them. A met wire keeps the
+   success tone, since it never takes a tint. */
+/* @tug-renders-on: --tug7-surface-card-primary-normal-well-rest */
+.cycle-map-wire[data-tint] > .cycle-map-wire-line {
+  stroke: var(--tugx-cycle-map-tint);
+}
+
+/* @tug-renders-on: --tug7-surface-card-primary-normal-well-rest */
+.cycle-map-wire[data-tint] > .cycle-map-wire-head,
+.cycle-map-wire[data-tint] > .cycle-map-wire-origin {
+  fill: var(--tugx-cycle-map-tint);
 }
 
 /* The link from a sketch to the one that follows it: dotted, so it never
@@ -355,7 +403,7 @@
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
-.cycle-map-tile[data-state="ready"] > .cycle-map-tile-mark {
+.cycle-map-tile[data-state="ready"] .cycle-map-tile-mark {
   color: var(--tug7-element-tone-icon-normal-accent-rest);
 }
 
@@ -370,7 +418,7 @@
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
-.cycle-map-tile[data-state="joined"] > .cycle-map-tile-mark {
+.cycle-map-tile[data-state="joined"] .cycle-map-tile-mark {
   color: var(--tug7-element-tone-icon-normal-success-rest);
 }
 
@@ -468,7 +516,9 @@
   color: var(--tugx-block-text-color-muted);
 }
 
-.cycle-map-port-chip > svg {
+/* The chip is a `TugPressable`, which sets its children inside a
+   `display: contents` span, so the icon is a descendant and not a child. */
+.cycle-map-port-chip svg {
   flex: none;
   width: var(--tugx-cycle-map-port-icon, 12px);
   height: var(--tugx-cycle-map-port-icon, 12px);
@@ -490,6 +540,20 @@
 .cycle-map-exit > svg {
   width: var(--tugx-cycle-map-exit-size, 10px);
   height: var(--tugx-cycle-map-exit-size, 10px);
+}
+
+/* A port whose entry is still waited on wears its tint on its dashed edge
+   alone, its arrow and number staying in the muted ink, and the exit mark
+   above wears the same tint, so a port below reads as the tile above whose
+   wires it continues. */
+/* @tug-renders-on: --tug7-surface-card-primary-normal-well-rest */
+.cycle-map-port-chip[data-tint] {
+  border-color: var(--tugx-cycle-map-tint);
+}
+
+/* @tug-renders-on: --tug7-surface-card-primary-normal-well-rest */
+.cycle-map-exit[data-tint] {
+  color: var(--tugx-cycle-map-tint);
 }
 
 /* A tile drawn on its own (`CycleMapTileFace`), in a map root of its own

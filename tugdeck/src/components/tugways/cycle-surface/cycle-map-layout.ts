@@ -542,6 +542,10 @@ export function headsOf(letter: string, sources: readonly CycleMapSource[]): num
  * `follows` says which sketch each sketch follows, by letter. A sketch that
  * follows another on the map waits on that one's seal, so it is seated after
  * it and a wire runs between the two: the lineage link.
+ *
+ * A port of a folded band (`isCycleMapPort`) is seated as a seal is, in the
+ * column just before the first entry that waits on it, so its wire is one
+ * gap long and never passes a column of tiles.
  */
 export function sealCycleMap(
   sources: readonly CycleMapSource[],
@@ -564,7 +568,11 @@ export function sealCycleMap(
         const seal = parent !== undefined && parent !== letter ? sealOf.get(parent) : undefined;
         return { n: sealOf.get(letter)!, waits: seal !== undefined ? [seal] : [], late: true };
       }),
-      ...sources.map((s) => ({ n: s.n, waits: [...s.waits, ...(headed.get(s.n) ?? [])] })),
+      ...sources.map((s) => ({
+        n: s.n,
+        waits: [...s.waits, ...(headed.get(s.n) ?? [])],
+        ...(isCycleMapPort(s.n) ? { late: true } : {}),
+      })),
     ],
     letters: new Map(order.map((letter) => [sealOf.get(letter)!, letter])),
   };
@@ -637,8 +645,9 @@ export interface CycleMapBand {
  * on exactly one band, as one tile, and never again on another.
  *
  * A wait on an entry of an earlier band is drawn on the later band as a
- * port, a mark that is not a tile, seated in the band's first column: one
- * port per entry waited on, however many of the band's entries wait on it.
+ * port, a mark that is not a tile, seated just before the first of the
+ * band's entries that waits on it (`sealCycleMap`): one port per entry
+ * waited on, however many of the band's entries wait on it.
  * The entry it stands for is an exit of its own band. Only drawn waits
  * (`reducedWaits`) cross a fold, so a wait another implies makes no port.
  *
@@ -747,6 +756,40 @@ export function cycleMapBands(
     ...b.band,
     exits: new Map(b.members.filter((s) => exitsOf.has(s.n)).map((s) => [s.n, exitsOf.get(s.n)!])),
   }));
+}
+
+/**
+ * A tint for each entry with a wire still waited on, for the whole map, so a
+ * reader can follow one entry's wires through a run of them: the chart
+ * series in number order, less every series a want wears (`taken`), so a
+ * tint never reads as a want's colour, and around again when there are
+ * more entries than series. Entries are met in the order the bands give
+ * them, each band's ports and then its entries, each by its waits in order.
+ * An entry keeps its tint on every band, so its exit mark above and its
+ * port below wear the one tint its wires do. An entry that has joined
+ * (`joined`) takes none: its wires are met, and wear the success tone, and
+ * a wait on a number not on the map takes none. With every series taken
+ * there are no tints.
+ */
+export function cycleMapTints(
+  bands: readonly CycleMapBand[],
+  joined: (n: number) => boolean,
+  taken: readonly (number | undefined)[] = [],
+): ReadonlyMap<number, number> {
+  const free = [1, 2, 3, 4, 5, 6, 7, 8].filter((h) => !taken.includes(h));
+  const out = new Map<number, number>();
+  if (free.length === 0) return out;
+  const known = new Set(bands.flatMap((band) => band.sources.map((s) => s.n)));
+  for (const band of bands) {
+    for (const s of band.sources) {
+      for (const w of s.waits) {
+        const n = cycleMapPortEntry(w);
+        if (out.has(n) || !known.has(n) || joined(n)) continue;
+        out.set(n, free[out.size % free.length]!);
+      }
+    }
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------------------

@@ -8,8 +8,11 @@
  * and draws. It derives no state, and the one store it reads is the lazy
  * graphics engine, whose diagram pen draws the wires: until the engine has
  * loaded the map draws its marks alone. A wire is met when the tile it
- * leaves has joined, and wears the success tone; one still waited on is
- * solid too, in the wires' muted ink.
+ * leaves has joined, and wears the success tone. One still waited on is
+ * solid too, in a tint of the entry it leaves (`cycleMapTints`): each such
+ * entry takes one of the chart series no want wears, so a reader can follow
+ * one entry's wires through a run of them. A wire out of a fan block speaks
+ * for several entries and stays in the wires' muted ink.
  *
  * A host may ask for more, and a map asked for none of it draws as it always
  * has:
@@ -17,11 +20,15 @@
  *   - **Fold.** The whole graph is laid out once and its columns are broken
  *     into bands the host's measured width holds, so a graph that fits is
  *     drawn whole. Every entry has exactly one tile, on one band. A wait on an
- *     entry of an earlier band is drawn as a port in the later band's first
- *     column: a dashed pill in the muted ink holding a corner arrow and the
- *     entry's number, with no state mark, which is not a tile. The tile a
- *     later band waits on wears an exit mark, a corner arrow under its lower
- *     right corner, so the band says where its work continues.
+ *     entry of an earlier band is drawn as a port, seated just before the
+ *     first entry on the later band that waits on it, so its wire is one gap
+ *     long: a dashed pill holding a corner arrow and the entry's number, with
+ *     no state mark, which is not a tile. The tile a later band waits on
+ *     wears an exit mark, a corner arrow under its lower right corner, so the
+ *     band says where its work continues. A port's dashed edge and an exit
+ *     mark wear their entry's tint while it is waited on, and the muted ink
+ *     once it has joined, so a port reads as the tile it stands for; the
+ *     port's arrow and number stay in the muted ink.
  *   - **A want's colour.** A sketch given a `hue` wears it on its seal, on the
  *     wires out of it, and as a bar along the foot of each tile that came
  *     from it.
@@ -99,6 +106,7 @@ import {
   cycleMapGeometry,
   cycleMapPortEntry,
   cycleMapShelfGeometry,
+  cycleMapTints,
   drawCycleMapWires,
   entryKey,
   isCycleMapPort,
@@ -312,21 +320,37 @@ export const CycleMap = React.forwardRef<HTMLDivElement, CycleMapProps>(function
   );
   const byN = useMemo(() => new Map(tiles.map((t) => [t.n, t])), [tiles]);
 
+  const folded = useMemo(
+    () =>
+      cycleMapBands(
+        graphed,
+        sketches.map((s) => s.letter),
+        follows,
+        cols,
+        size,
+      ),
+    [graphed, sketches, follows, cols, size],
+  );
   const bands = useMemo(() => {
     const byLetter = new Map(sketches.map((s) => [s.letter, s]));
-    return cycleMapBands(
-      graphed,
-      sketches.map((s) => s.letter),
-      follows,
-      cols,
-      size,
-    ).map((band) => ({
+    return folded.map((band) => ({
       sources: band.sources,
       sketches: band.sketches.map((letter) => byLetter.get(letter)!),
       carried: new Set(band.carried),
       exits: band.exits,
     }));
-  }, [graphed, sketches, follows, cols, size]);
+  }, [folded, sketches]);
+  // Each entry with a wire still waited on wears a tint of its own on those
+  // wires, its port and its exit mark, from the series no want wears.
+  const tints = useMemo(
+    () =>
+      cycleMapTints(
+        folded,
+        (n) => byN.get(n)?.state === "joined",
+        sketches.map((s) => seriesOf(s.hue)),
+      ),
+    [folded, byN, sketches],
+  );
 
   // The bar along a tile's foot: each want the entry came from, once. It is
   // read off the whole cycle's record of the entry, since a band seals only
@@ -411,6 +435,7 @@ export const CycleMap = React.forwardRef<HTMLDivElement, CycleMapProps>(function
           follows={follows}
           carried={band.carried}
           exits={band.exits}
+          tints={tints}
           cols={cols}
           size={size}
           chosen={chosen}
@@ -450,6 +475,7 @@ function CycleMapPlane({
   follows,
   carried,
   exits,
+  tints,
   cols,
   size,
   chosen,
@@ -475,6 +501,8 @@ function CycleMapPlane({
   carried: ReadonlySet<string>;
   /** Each entry on this plane a later band waits on, to the entries that wait on it. */
   exits: ReadonlyMap<number, readonly number[]>;
+  /** Each entry's tint, by its number, for an entry with a wire still waited on (`cycleMapTints`). */
+  tints: ReadonlyMap<number, number>;
   /** The columns the host holds, so a fan can be drawn as a block; null on a map that does not fold. */
   cols: number | null;
   size: CycleMapSize;
@@ -548,6 +576,13 @@ function CycleMapPlane({
               data-lineage={stroke.to < 0 || undefined}
               data-met={met[i] || undefined}
               data-hue={stroke.from < 0 ? seriesOf(byLetter.get(letters.get(stroke.from)!)?.hue) : undefined}
+              data-tint={
+                // A wire waited on wears the tint of the one entry it leaves; one
+                // out of a block speaks for several, and stays in the muted ink.
+                !met[i] && stroke.from >= 0 && stroke.fromAll.length === 1
+                  ? tints.get(cycleMapPortEntry(stroke.from))
+                  : undefined
+              }
             >
               <circle className="cycle-map-wire-origin" cx={cx} cy={cy} r={r} />
               <path
@@ -605,6 +640,7 @@ function CycleMapPlane({
               key={box.n}
               n={n}
               label={byN.get(n)?.label}
+              tint={tints.get(n)}
               place={place}
               onPress={onPressPort}
               onPoint={(on) => onPoint(on ? box.n : null)}
@@ -620,6 +656,7 @@ function CycleMapPlane({
             chosen={chosen}
             bars={barsOf.get(tile.n) ?? []}
             exit={exits.has(tile.n)}
+            tint={tints.get(tile.n)}
             stop={stopOf(entryKey(tile.n))}
             group={stops?.group}
             onPress={onPress}
@@ -724,6 +761,7 @@ function MapTile({
   chosen,
   bars,
   exit = false,
+  tint,
   stop,
   group,
   onPress,
@@ -735,6 +773,8 @@ function MapTile({
   bars: readonly number[];
   /** A later band of a folded map waits on it: the exit mark under its corner. */
   exit?: boolean;
+  /** The tint its wires still waited on wear, which its exit mark wears too. */
+  tint?: number;
   /** Its stop's id and order, when the host seats the map. */
   stop: { id: string; order: number } | undefined;
   /** The focus group its stop joins. */
@@ -775,7 +815,7 @@ function MapTile({
         ) : null}
         {tile.dot !== undefined ? <span className="cycle-map-dot" data-kind={tile.dot} aria-hidden="true" /> : null}
         {exit ? (
-          <span className="cycle-map-exit" data-slot="cycle-map-exit" aria-hidden="true">
+          <span className="cycle-map-exit" data-slot="cycle-map-exit" data-tint={tint} aria-hidden="true">
             <CornerRightDown aria-hidden />
           </span>
         ) : null}
@@ -803,6 +843,7 @@ function MapTile({
 function MapPort({
   n,
   label,
+  tint,
   place,
   onPress,
   onPoint,
@@ -810,6 +851,8 @@ function MapPort({
   n: number;
   /** The entry's label, read off its tile. */
   label: string | undefined;
+  /** The tint the entry's wires still waited on wear, which its port wears too. */
+  tint: number | undefined;
   place: React.CSSProperties;
   onPress: (n: number, shift: boolean, el: HTMLElement) => void;
   /** Whether the pointer is on the port. */
@@ -821,6 +864,7 @@ function MapPort({
       <TugTooltip content={`Waits on ${name}`}>
         <TugPressable
           className="cycle-map-port-chip"
+          data-tint={tint}
           tabIndex={-1}
           aria-label={`Waits on ${name}`}
           onClick={(e) => onPress(n, e.shiftKey, e.currentTarget)}

@@ -1,0 +1,158 @@
+/**
+ * @tug-pairings
+ * | Element                                          | Surface                                           | Role          | Context                                   |
+ * |--------------------------------------------------|---------------------------------------------------|---------------|-------------------------------------------|
+ * | --tug7-element-global-text-normal-default-rest (element-global-text-normal-default-rest) | --tug7-surface-global-primary-normal-default-rest (surface-global-primary-normal-default-rest) | content | .sp-fold-caption-title (color) |
+ * | --tug7-element-global-text-normal-muted-rest (element-global-text-normal-muted-rest) | --tug7-surface-global-primary-normal-default-rest (surface-global-primary-normal-default-rest) | informational | .sp-fold-caption-note (color) |
+ * | --tug7-element-global-text-normal-muted-rest (element-global-text-normal-muted-rest) | --tug7-surface-global-primary-normal-content-rest (surface-global-primary-normal-content-rest) | informational | .sp-fold-port-chip, .sp-fold-exit (color) |
+ * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-global-primary-normal-content-rest (surface-global-primary-normal-content-rest) | informational | .sp-fold-map [data-tint] wires (stroke, fill), .sp-fold-port-chip and .sp-fold-exit (color, border-color) |
+ * | --tug7-element-global-border-normal-muted-rest (element-global-border-normal-muted-rest) | --tug7-surface-global-primary-normal-content-rest (surface-global-primary-normal-content-rest) | decorative | .sp-fold-host, .sp-fold-port-chip, .sp-fold-band (border) |
+ */
+
+/* spike-cycle-map-fold.css — the frames the maps are compared in, and the
+   marks the proposals add: the folded band, the port, the exit and the
+   tint a port, its wires and its exit mark share. The tiles, seals and
+   wires are `cycle-map.css`'s own. */
+
+.sp-fold-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 28px;
+}
+
+.sp-fold-frame {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+}
+
+.sp-fold-caption {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.sp-fold-caption-title {
+  font-size: var(--tug-font-size-sm);
+  font-weight: var(--tug-font-weight-semibold);
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.sp-fold-caption-note {
+  font-size: var(--tug-font-size-xs);
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* The host: the sidebar's content ground, at the frame's width exactly, so
+   the map inside measures the width the caption names. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.sp-fold-host {
+  box-sizing: content-box;
+  border: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+  border-radius: var(--tug-radius-md);
+  background: var(--tug7-surface-global-primary-normal-content-rest);
+}
+
+/* The proposals' map: its bands one under another. */
+.sp-fold-map {
+  display: flex;
+  flex-direction: column;
+  overflow-x: hidden;
+}
+
+.sp-fold-band {
+  position: relative;
+  flex: none;
+}
+
+.sp-fold-band > .cycle-map-plane {
+  position: absolute;
+}
+
+/* A band after the first: a rule over it, so the fold reads as a fold. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-fold-band + .sp-fold-band {
+  border-block-start: 1px dashed var(--tug7-element-global-border-normal-muted-rest);
+}
+
+.sp-fold-tile {
+  position: absolute;
+  display: flex;
+}
+
+/* A port: a wait on an entry of the band above. It fills the seat the layout
+   gave it and stands at the seat's right edge, where its wire leaves. It is
+   no tile: a pill on a dashed edge, in the muted ink, with no state mark. */
+.sp-fold-port {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-fold-port-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 8px 3px 6px;
+  border: 1px dashed var(--tug7-element-global-border-normal-muted-rest);
+  border-radius: 999px;
+  font-size: var(--tug-font-size-sm);
+  font-weight: var(--tug-font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* The exit: under the corner of a tile a later band waits on. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-fold-exit {
+  position: absolute;
+  display: flex;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* The tint an entry's wires waited on, its port and its exit mark wear: one
+   of the chart series no want wears, by number. */
+.sp-fold-map [data-tint="1"] { --sp-tint: var(--tug7-element-chart-fill-normal-series1-rest); }
+.sp-fold-map [data-tint="2"] { --sp-tint: var(--tug7-element-chart-fill-normal-series2-rest); }
+.sp-fold-map [data-tint="3"] { --sp-tint: var(--tug7-element-chart-fill-normal-series3-rest); }
+.sp-fold-map [data-tint="4"] { --sp-tint: var(--tug7-element-chart-fill-normal-series4-rest); }
+.sp-fold-map [data-tint="5"] { --sp-tint: var(--tug7-element-chart-fill-normal-series5-rest); }
+.sp-fold-map [data-tint="6"] { --sp-tint: var(--tug7-element-chart-fill-normal-series6-rest); }
+.sp-fold-map [data-tint="7"] { --sp-tint: var(--tug7-element-chart-fill-normal-series7-rest); }
+.sp-fold-map [data-tint="8"] { --sp-tint: var(--tug7-element-chart-fill-normal-series8-rest); }
+
+/* The ink a tint is drawn in: the series itself, or, softened, mixed
+   halfway toward the wires' muted ink. */
+.sp-fold-map [data-tint] {
+  --sp-ink: var(--sp-tint);
+}
+
+.sp-fold-map[data-soft] [data-tint] {
+  --sp-ink: color-mix(in srgb, var(--sp-tint) 50%, var(--tug7-element-global-text-normal-muted-rest));
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-fold-map .cycle-map-wire[data-tint] > .cycle-map-wire-line {
+  stroke: var(--sp-ink);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-fold-map .cycle-map-wire[data-tint] > .cycle-map-wire-head,
+.sp-fold-map .cycle-map-wire[data-tint] > .cycle-map-wire-origin {
+  fill: var(--sp-ink);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-fold-map .sp-fold-port-chip[data-tint],
+.sp-fold-map .sp-fold-exit[data-tint] {
+  border-color: var(--sp-ink);
+  color: var(--sp-ink);
+}
