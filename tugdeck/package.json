@@ -16,6 +16,8 @@
     "census:write": "bun run scripts/audit-components.ts --write-surface",
     "census:json": "bun run scripts/audit-components.ts --census-json",
     "docs:generate": "bun run scripts/library-docs-generate.ts",
+    "docs:stamp": "bun run scripts/library-docs-stamp.ts",
+    "docs:gate": "bun run scripts/library-docs-gate.ts",
     "census:props": "bun run scripts/audit-components.ts --props",
     "census:reach": "bun run scripts/audit-components.ts --reach",
     "census:tokens": "bun run scripts/audit-components.ts --tokens",

@@ -538,6 +538,11 @@ gen-session-tag-lexicon:
 library-docs *primitive:
     cd tugdeck && bun run scripts/library-docs-generate.ts {{primitive}}
 
+# Record that a showcase page's prose was read against its primitive's census entry, and regenerate its page.
+[group('generate')]
+library-docs-stamp primitive:
+    cd tugdeck && bun run scripts/library-docs-stamp.ts {{primitive}}
+
 # Format Rust code
 [group('lint')]
 fmt:

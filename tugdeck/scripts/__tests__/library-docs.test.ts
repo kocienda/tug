@@ -19,9 +19,12 @@ import {
   pageDocument,
   pageInputHash,
   parsePageMd,
+  readStamp,
   type Plate,
   type PlateGallery,
   registeredComponentIds,
+  stampLine,
+  stampPage,
   validatePlate,
 } from "../library-docs";
 
@@ -163,6 +166,34 @@ function pushLike(heritage: string): PrimitiveSurface {
     { slots: ["tug-push-label"], refs: ["HTMLButtonElement"] },
   );
 }
+
+describe("the prose stamp", () => {
+  const A = `sha256:${"a".repeat(64)}`;
+  const B = `sha256:${"b".repeat(64)}`;
+
+  test("reads the stamp among the leading comment lines", () => {
+    expect(readStamp(`<!-- note -->\n${stampLine(A)}\n\nTugThing.\n`)).toBe(A);
+  });
+
+  test("an unstamped page, or a stamp below the description, reads as none", () => {
+    expect(readStamp("<!-- note -->\nTugThing.\n")).toBeNull();
+    expect(readStamp(`TugThing.\n\n${stampLine(A)}\n`)).toBeNull();
+    expect(readStamp("<!-- census: sha256:short -->\nTugThing.\n")).toBeNull();
+  });
+
+  test("stamping an unstamped page puts the stamp first and moves nothing else", () => {
+    const text = "<!-- note -->\nTugThing.\n";
+    expect(stampPage(text, A)).toBe(`${stampLine(A)}\n${text}`);
+  });
+
+  test("re-stamping replaces the stamp in place", () => {
+    expect(stampPage(`<!-- note -->\n${stampLine(A)}\nTugThing.\n`, B)).toBe(`<!-- note -->\n${stampLine(B)}\nTugThing.\n`);
+  });
+
+  test("a stamped page parses as the page it was, the stamp skipped", () => {
+    expect(page(stampPage("TugThing.\n", A))).toEqual(page("TugThing.\n"));
+  });
+});
 
 describe("apiTable", () => {
   const PAGE = "tugdeck/library-docs/pages/tug-push/page.md";

@@ -34,7 +34,7 @@ import {
 } from "./library-docs";
 
 /** The ids of the page source directories under `repo`, sorted. */
-function pageIds(repo: string): string[] {
+export function pageIds(repo: string): string[] {
   const dir = path.join(repo, PAGES_DIR);
   if (!fs.existsSync(dir)) return [];
   return fs

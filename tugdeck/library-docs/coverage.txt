@@ -1,0 +1,7 @@
+# The primitives the component showcase covers, one census id per line.
+#
+# This list only grows. Once a primitive is on it, `just lint` fails while the
+# primitive lives and its page source under `pages/<id>/` is missing, so a page
+# is added here in the same change that writes it. A public primitive that is
+# not listed yet is not a failure. See pages/README.md.
+tug-badge

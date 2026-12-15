@@ -46,6 +46,7 @@ audit() {
     check audit-type-alignment "cd tugdeck && bun run audit:type-alignment"
     check audit-tokens "cd tugdeck && bun run audit:tokens lint"
     check audit-components "cd tugdeck && bun run audit:components && bun test $guard ./scripts/__tests__/component-conformance.test.ts ./scripts/__tests__/component-census.test.ts ./scripts/__tests__/component-reach.test.ts ./scripts/__tests__/component-tokens.test.ts"
+    check library-docs-gate "cd tugdeck && bun run docs:gate && bun test $guard ./scripts/__tests__/library-docs-gate.test.ts ./scripts/__tests__/library-docs-stamp.test.ts"
     check theme-token-refs "cd tugdeck && bun run audit:theme-token-refs && bun test $guard ./scripts/__tests__/theme-token-refs.test.ts"
     check verify-pairings "cd tugdeck && bun run verify:pairings"
     check audit-theme-contrast "cd tugdeck && bun run audit:theme-contrast"

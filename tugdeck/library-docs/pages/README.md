@@ -16,6 +16,7 @@ The `tug-badge` page source is a worked example of the layout. Its words are pla
 ## `page.md`
 
 ```markdown
+<!-- census: sha256:… -->
 <!-- optional comment lines, each a whole line -->
 TugBadge is a small pill that labels a thing with a short word or number.
 
@@ -27,7 +28,7 @@ It may run to several paragraphs of Markdown.
 - `size`: The badge's text size.
 ```
 
-- Leading lines that are a whole one-line HTML comment are skipped.
+- Leading lines that are a whole one-line HTML comment are skipped. One of them is the **census stamp**, which `just library-docs-stamp <id>` writes; never write it by hand (see *The gate* below).
 - The **description** is everything up to the `## Props` heading, or the end of the file. It must not be empty. `#` and `###` headings inside it are prose.
 - `## Props` is optional. Under it, every non-blank line is `` - `<name>`: <sentence> ``, and a name is given once. The name is a member of one of the primitive's surface types, or of a parent the table expands; a sentence for a prop no row carries is an error.
 - No other `## ` heading is allowed.
@@ -64,3 +65,22 @@ The plate description: what the live plate's window holds, and the column beside
 - Each `column` item has exactly one of `heading`, `legend`, `key`, `param` (each a non-empty string) or `notes` (`{ "head": "…", "lines": ["…"] }`, at least one line).
 
 What reading checks, and what it cannot. A callout's slot is checked against the census, which lists every slot the primitive's file and its parts can write; whether the chosen piece actually draws that slot is only known in a browser. The `tug-badge` plate calls out `tug-badge` and not `tug-badge-copy` for that reason: the census lists the copy slot, but no badge on the gallery page has copy text, so the live plate would find nothing to point at. The gallery page is checked by reading the gallery's registrations.
+
+## The gate
+
+`just lint` runs the `library-docs-gate` check (`bun run docs:gate` in `tugdeck`), which refuses a page that has fallen behind the library. It launches no browser and regenerates nothing: it reads the generated documents, the page sources, the coverage list and the census. Every failure is one line, `<file>: <field>: <message> — repair: <what to run>`. It fails on:
+
+- **a stale output**: a generated document whose recorded `inputs` hash is not the hash its page source, its census entries and the generator give now, a page source with no generated document, or a generated document with no page source. Repair: `just library-docs <id>`, or `just library-docs` to remove an orphan.
+- **unreviewed prose**: a `page.md` whose census stamp is missing or is not its primitive's census entry hash now. The stamp covers the primitive's census entry alone (its props, parts and types), so a change inside a component that leaves those alone does not touch it. Repair: read the prose against the change, then `just library-docs-stamp <id>`.
+- **a missing or orphaned page**: a primitive on the coverage list with no page source, a page source whose primitive is gone from the census, or a page source the coverage list does not name.
+- **a dead callout**: a live callout naming a slot the census no longer lists for its primitive.
+
+A page source missing `page.md` or `plate.json`, a `plate.json` that does not parse, and a malformed coverage list fail too. Whether the gallery piece really draws a listed slot is not the gate's to check, since only a browser knows.
+
+### Re-stamping is the review
+
+`just library-docs-stamp <id>` (`bun run docs:stamp <id>` in `tugdeck`) is the recorded act of reading a page's prose against its primitive. It prints what changed in the census entry since the last stamp, read from the census snapshot at the newest commit whose `page.md` carries the old stamp, or says it cannot show the change when no commit does. Then it writes the current stamp and regenerates the page, so a re-stamp never leaves the page stale. Read the prose against what it printed, edit the prose if it no longer holds, and commit the stamp with the edit.
+
+### The coverage list
+
+`tugdeck/library-docs/coverage.txt` names the primitives the showcase covers, one census id per line, with `#` comments. It only grows: a page is added to it in the change that writes the page, and once a primitive is on it, its page may not be removed while the primitive lives. A public primitive that is not listed yet is not a failure. When the list reaches every public primitive, the gate is to read the census's tier in its place.

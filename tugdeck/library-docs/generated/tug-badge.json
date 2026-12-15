@@ -2,7 +2,7 @@
   "tugpage": 1,
   "id": "tug-badge",
   "component": "TugBadge",
-  "inputs": "sha256:afcde1910326d442f3589f18d2943507a7c416f0221105e559f02b6326b4f9cc",
+  "inputs": "sha256:2d478d8a99f8bf125b5399095fd9d36cab9ec50f58ebbd52972d0f96f2ea7ee1",
   "source": "tugdeck/library-docs/pages/tug-badge",
   "description": "TugBadge is a small pill that labels a thing with a short word or number: a status, a role, a count. It is a label and never a control: the one thing it does besides being read is copy its own text.",
   "plate": {

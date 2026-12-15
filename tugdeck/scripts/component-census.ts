@@ -517,7 +517,7 @@ function callerNote(n: number): string {
 }
 
 /** A snapshot with its caller counts taken out, which is what staleness compares. */
-function withoutCallerCounts(text: string): string {
+export function withoutCallerCounts(text: string): string {
   return text.replace(/ \/\/ \d+ callers?$/gm, "");
 }
 
@@ -667,7 +667,7 @@ export function censusEntryHash(p: PrimitiveSurface): string {
 }
 
 /** A snapshot's blocks by primitive id. */
-function blocksOf(text: string): Map<string, string> {
+export function blocksOf(text: string): Map<string, string> {
   const out = new Map<string, string>();
   for (const block of text.split(/\n(?=## )/).slice(1)) {
     const id = /^## (\S+)/.exec(block)?.[1];

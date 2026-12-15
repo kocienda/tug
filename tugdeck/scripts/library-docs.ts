@@ -152,6 +152,52 @@ export function parsePageMd(text: string, file: string): { page: PageMd } | { er
   return { page: { description: desc, props } };
 }
 
+// ---------------------------------------------------------------------------
+// The prose stamp.
+//
+// A page's prose is reviewed by stamping it: `page.md` carries, as one of its
+// leading comment lines, the `censusEntryHash` of its primitive as it stood
+// when the prose was last read against it. The gate fails a page whose stamp
+// is missing or not the current hash; the re-stamp command writes the current
+// one, and running it is the recorded act of review.
+// ---------------------------------------------------------------------------
+
+const STAMP_LINE = /^<!-- census: (sha256:[0-9a-f]{64}) -->$/;
+
+/** The stamp line for a census entry hash. */
+export function stampLine(hash: string): string {
+  return `<!-- census: ${hash} -->`;
+}
+
+/** How many leading lines of a `page.md` are blank or a whole one-line comment. */
+function leadingLines(lines: string[]): number {
+  let i = 0;
+  while (i < lines.length && (lines[i].trim() === "" || COMMENT_LINE.test(lines[i].trim()))) i++;
+  return i;
+}
+
+/** The census hash a `page.md` is stamped with, or `null` when its leading lines carry none. */
+export function readStamp(text: string): string | null {
+  const lines = text.replace(/\r\n/g, "\n").split("\n");
+  for (const line of lines.slice(0, leadingLines(lines))) {
+    const m = STAMP_LINE.exec(line.trim());
+    if (m !== null) return m[1];
+  }
+  return null;
+}
+
+/**
+ * A `page.md` stamped with `hash`: its stamp line replaced where it has one
+ * among its leading lines, else a stamp line put first. Nothing else moves.
+ */
+export function stampPage(text: string, hash: string): string {
+  const lines = text.replace(/\r\n/g, "\n").split("\n");
+  const at = lines.slice(0, leadingLines(lines)).findIndex((l) => STAMP_LINE.test(l.trim()));
+  if (at >= 0) lines[at] = stampLine(hash);
+  else lines.unshift(stampLine(hash));
+  return lines.join("\n");
+}
+
 /** One row of the API table: a member of a surface type, with the page's sentence for it. */
 export interface ApiRow {
   name: string;
@@ -678,7 +724,7 @@ export function readPageSource(repo: string, id: string): PageSource {
 }
 
 /** The primitive a page source documents: the census entry of tier `primitive` whose id names it. */
-function primitiveFor(id: string, surface: PrimitiveSurface[]): PrimitiveSurface | null {
+export function primitiveFor(id: string, surface: PrimitiveSurface[]): PrimitiveSurface | null {
   return surface.find((p) => p.id === id && p.tier === "primitive") ?? null;
 }
 
@@ -731,17 +777,24 @@ export function buildPage(
 }
 
 /**
- * The input hash the page for `id` would be written with now, read from the
- * checkout at `repo` (running the census once): what a reader compares with a
- * page document's recorded `inputs` to tell whether it is stale. `null` when
- * there is no such primitive or a page source file is missing. The hash does
- * not depend on the page source being valid, so a broken page still has one.
+ * The input hash a page source's document would be written with, over the
+ * census `surface` and the generator hash `generator`: what a reader compares
+ * with a page document's recorded `inputs` to tell whether it is stale. `null`
+ * when there is no such primitive or a page source file is missing. The hash
+ * does not depend on the page source being valid, so a broken page still has
+ * one.
  */
-export function currentInputHash(repo: string, id: string): string | null {
-  const surface = gather(repo, new Set()).primitives;
-  const entry = primitiveFor(id, surface);
-  const source = readPageSource(repo, id);
+export function sourceInputHash(source: PageSource, surface: PrimitiveSurface[], generator: string): string | null {
+  const entry = primitiveFor(source.id, surface);
   if (entry === null || source.page === null || source.plate === null) return null;
   const { expanded } = apiTable(entry, surface, [], `${source.dir}/page.md`);
-  return pageInputHash({ generator: generatorHash(), census: [entry, ...expanded], page: source.page, plate: source.plate });
+  return pageInputHash({ generator, census: [entry, ...expanded], page: source.page, plate: source.plate });
+}
+
+/**
+ * {@link sourceInputHash} for the page of `id`, read from the checkout at
+ * `repo` (running the census once) with this module's own generator hash.
+ */
+export function currentInputHash(repo: string, id: string): string | null {
+  return sourceInputHash(readPageSource(repo, id), gather(repo, new Set()).primitives, generatorHash());
 }
