@@ -1541,13 +1541,24 @@ fn an_arc_opened_in_another_project_fills_its_briefs_entry_and_its_join_lands_it
     let (id, abs) = brief_queued_here(&s, "folio-site");
 
     open_with_a_round(&s, &site, "folio-site");
-    let placed = json_in(&s, &site, &["cycle", "place", "folio-site", "--brief", &abs]);
+    let placed = json_in(
+        &s,
+        &site,
+        &["cycle", "place", "folio-site", "--brief", &abs],
+    );
     assert_eq!(placed["cycle"], id.as_str(), "{placed}");
     assert_eq!(placed["n"], 1);
     assert_eq!(placed["outcome"], "filled");
-    assert_eq!(s.json(&["cycle", "show", &id])["entries"][0]["state"], "running");
     assert_eq!(
-        json_in(&s, &site, &["cycle", "place", "folio-site", "--brief", &abs])["outcome"],
+        s.json(&["cycle", "show", &id])["entries"][0]["state"],
+        "running"
+    );
+    assert_eq!(
+        json_in(
+            &s,
+            &site,
+            &["cycle", "place", "folio-site", "--brief", &abs]
+        )["outcome"],
         "already"
     );
     assert_eq!(
@@ -1574,10 +1585,17 @@ fn an_arc_opened_in_another_project_fills_its_briefs_entry_and_its_join_lands_it
         joined_as.len() >= 7 && head.trim().starts_with(&joined_as),
         "joined_as {joined_as:?} names the site's head {head}: {shown}"
     );
-    assert_eq!(entry["arc"]["project"], site.to_string_lossy().as_ref(), "{shown}");
+    assert_eq!(
+        entry["arc"]["project"],
+        site.to_string_lossy().as_ref(),
+        "{shown}"
+    );
     let line = s.ok(&["cycle", "show", &id]);
     assert!(
-        line.contains(&format!("arc folio-site  in {}  as {joined_as}", site.display())),
+        line.contains(&format!(
+            "arc folio-site  in {}  as {joined_as}",
+            site.display()
+        )),
         "{line}"
     );
 }
@@ -1616,14 +1634,25 @@ fn a_cycle_of_its_own_started_before_the_briefs_cycle_was_found_is_released_to_i
 
     // Placed again on the brief it was handed, it goes where that brief is
     // queued, and the cycle of its own is emptied.
-    let placed = json_in(&s, &site, &["cycle", "place", "folio-site", "--brief", &abs]);
+    let placed = json_in(
+        &s,
+        &site,
+        &["cycle", "place", "folio-site", "--brief", &abs],
+    );
     assert_eq!(placed["cycle"], id.as_str(), "{placed}");
     assert_eq!(placed["outcome"], "filled");
     let released = json_in(&s, &site, &["cycle", "show", &stray]);
-    assert_eq!(released["entries"].as_array().unwrap().len(), 0, "{released}");
+    assert_eq!(
+        released["entries"].as_array().unwrap().len(),
+        0,
+        "{released}"
+    );
     assert_eq!(released["closed"], true, "{released}");
     assert_eq!(
-        s.json(&["cycle", "show", &id])["sketches"].as_array().unwrap().len(),
+        s.json(&["cycle", "show", &id])["sketches"]
+            .as_array()
+            .unwrap()
+            .len(),
         1,
         "the entry keeps the sketch it came from; the door's is not added"
     );

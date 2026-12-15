@@ -1,0 +1,235 @@
+{
+  "tugpage": 1,
+  "id": "tug-file-chooser",
+  "component": "TugFileChooser",
+  "inputs": "sha256:ad0ca817fec7a1a36ee19afafd40cbbf315c507c79010e57aaaeac0f31bbb44e",
+  "source": "tugdeck/library-docs/pages/tug-file-chooser",
+  "description": "TugFileChooser is a field for a path on disk. As the person types, it offers the folders and files that complete what they have typed; beside the field, a Browse button opens the Mac's own open panel.\n\nThe keys are those of a completion list. The up and down arrows move the highlight, Return takes the highlighted path, and Tab takes it too, going on into a folder to list what is inside it. Escape closes the list, and Return with the list closed submits the field.\n\nEverything the field does is reported up the responder chain under its `senderId`. A `set-value` in its `change` phase carries each edit, and the owner sets `value` from it; a `set-value` in its `commit` phase says the field has come to rest on a path, once a completion is taken, Return is pressed, focus leaves, or the open panel returns. That commit is where a path that is kept, such as a setting, is written. `useFileChooserHost` answers all three reports for an owner that wants plain callbacks.\n\nThe completions come from the app's server, and the open panel from the Mac, so outside Tug.app the field draws and takes typing but offers no completions, and the Browse button is hidden.",
+  "plate": {
+    "tugplate": 1,
+    "paper": "cream",
+    "title": "A file chooser completes a path from the disk the app can see",
+    "window": {
+      "piece": {
+        "page": "gallery-file-chooser"
+      },
+      "caption": "TugFileChooser",
+      "statement": "Type a path and the field takes it; inside Tug.app it would also list the folders that complete it and show a Browse button",
+      "callouts": [
+        {
+          "slot": "tug-file-chooser",
+          "name": "Path field",
+          "note": "completes from the app's server",
+          "side": "left"
+        }
+      ]
+    },
+    "column": [
+      {
+        "heading": "What it offers"
+      },
+      {
+        "legend": "directory: folders only"
+      },
+      {
+        "legend": "file: files, and folders to go down"
+      },
+      {
+        "param": "kind"
+      },
+      {
+        "heading": "Reports"
+      },
+      {
+        "legend": "change on each edit, commit at rest"
+      },
+      {
+        "param": "senderId"
+      },
+      {
+        "notes": {
+          "head": "Outside Tug.app",
+          "lines": [
+            "The field draws and takes typing,",
+            "but no completions arrive and the",
+            "Browse button is hidden."
+          ]
+        }
+      }
+    ],
+    "colophon": "Tug component library"
+  },
+  "api": {
+    "dataSlot": "tug-file-chooser",
+    "slots": [
+      "tug-file-chooser-browse"
+    ],
+    "refs": [
+      "HTMLDivElement"
+    ],
+    "types": [
+      {
+        "name": "TugFileChooserProps",
+        "kind": "interface",
+        "extends": "TugComboFieldProps",
+        "rows": [
+          {
+            "name": "base",
+            "optional": false,
+            "type": "string",
+            "declaration": "base: string",
+            "sentence": "The folder a relative path is completed and opened under."
+          },
+          {
+            "name": "kind",
+            "optional": true,
+            "type": "CompletionKind",
+            "declaration": "kind?: CompletionKind",
+            "sentence": "`directory` offers only folders; `file` offers files too, with folders kept in the list so the person can go down toward a file."
+          },
+          {
+            "name": "showBrowse",
+            "optional": true,
+            "type": "boolean",
+            "declaration": "showBrowse?: boolean",
+            "sentence": "Whether the Browse button is shown; it is hidden outside Tug.app whatever this says."
+          },
+          {
+            "name": "browseFocusOrder",
+            "optional": true,
+            "type": "number",
+            "declaration": "browseFocusOrder?: number",
+            "sentence": "Gives the Browse button a Tab stop of its own in the field's `focusGroup`, at this place; without it the button is outside the Tab order."
+          }
+        ],
+        "inherited": [
+          {
+            "from": "TugComboFieldProps",
+            "omit": [],
+            "rows": [
+              {
+                "name": "value",
+                "optional": false,
+                "type": "string",
+                "declaration": "value: string",
+                "sentence": "The path in the field; the owner sets it from each `change` report."
+              },
+              {
+                "name": "senderId",
+                "optional": true,
+                "type": "string",
+                "declaration": "senderId?: string",
+                "sentence": "A fixed id every report from the field carries, so its owner can tell it from other fields."
+              },
+              {
+                "name": "seed",
+                "optional": true,
+                "type": "(query: string) => TugComboBoxItem[]",
+                "declaration": "seed?: (query: string) => TugComboBoxItem[]",
+                "sentence": "Items of the owner's own, such as recent projects, listed above the completions from disk."
+              },
+              {
+                "name": "menuMode",
+                "optional": true,
+                "type": "boolean",
+                "declaration": "menuMode?: boolean",
+                "sentence": "Lets a click, the arrow key or a chevron open the list on the `seed` before anything is typed."
+              },
+              {
+                "name": "onOpenChange",
+                "optional": true,
+                "type": "(open: boolean) => void",
+                "declaration": "onOpenChange?: (open: boolean) => void",
+                "sentence": "Called when the list opens or closes."
+              },
+              {
+                "name": "placeholder",
+                "optional": true,
+                "type": "string",
+                "declaration": "placeholder?: string",
+                "sentence": "The faint text the empty field shows."
+              },
+              {
+                "name": "aria-label",
+                "optional": true,
+                "type": "string",
+                "declaration": "\"aria-label\"?: string",
+                "sentence": "The name assistive technology reads for the field."
+              },
+              {
+                "name": "size",
+                "optional": true,
+                "type": "Extract<TugSize, \"sm\" | \"md\" | \"lg\">",
+                "declaration": "size?: Extract<TugSize, \"sm\" | \"md\" | \"lg\">",
+                "sentence": "The field's size, `sm`, `md` or `lg`, with its Browse button sized to match."
+              },
+              {
+                "name": "autoFocus",
+                "optional": true,
+                "type": "boolean",
+                "declaration": "autoFocus?: boolean",
+                "sentence": "Puts the caret in the field when it first appears."
+              },
+              {
+                "name": "className",
+                "optional": true,
+                "type": "string",
+                "declaration": "className?: string",
+                "sentence": "Extra class names for the field's outer element."
+              },
+              {
+                "name": "overlaySlot",
+                "optional": true,
+                "type": "string",
+                "declaration": "overlaySlot?: string",
+                "sentence": "The `data-slot` of the completion list, for styling it apart from other lists."
+              },
+              {
+                "name": "portalContainer",
+                "optional": true,
+                "type": "HTMLElement | null",
+                "declaration": "portalContainer?: HTMLElement | null",
+                "sentence": "The element the completion list is drawn into, for a field inside a modal dialog, where a list drawn elsewhere could not be clicked."
+              },
+              {
+                "name": "disabled",
+                "optional": true,
+                "type": "boolean",
+                "declaration": "disabled?: boolean",
+                "sentence": "The field takes no typing and draws itself unavailable."
+              },
+              {
+                "name": "focusGroup",
+                "optional": true,
+                "type": "string",
+                "declaration": "focusGroup?: string",
+                "sentence": "Joins the field to a surface's own Tab order under this group name; while its list is open Tab takes the highlight, and while it is closed Tab leaves."
+              },
+              {
+                "name": "focusOrder",
+                "optional": true,
+                "type": "number",
+                "declaration": "focusOrder?: number",
+                "sentence": "The field's place within its `focusGroup`."
+              },
+              {
+                "name": "chevronFocusOrder",
+                "optional": true,
+                "type": "number",
+                "declaration": "chevronFocusOrder?: number",
+                "sentence": "Gives the `menuMode` chevron a Tab stop of its own in the `focusGroup`, at this place."
+              },
+              {
+                "name": "inputRef",
+                "optional": true,
+                "type": "React.Ref<HTMLInputElement>",
+                "declaration": "inputRef?: React.Ref<HTMLInputElement>",
+                "sentence": "A ref to the field's text input, for an owner that focuses or measures it."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "tugplate": 1,
+  "paper": "cream",
+  "title": "A box turns off everything inside it with one switch",
+  "window": {
+    "piece": { "page": "gallery-box" },
+    "caption": "TugBox",
+    "statement": "Turn on Session errored and the prompt, the checkbox, the switch, the segmented control and Send all go unavailable together",
+    "callouts": [
+      { "slot": "tug-box", "name": "Box", "note": "draws nothing; holds the prompt through Send", "side": "left" }
+    ]
+  },
+  "column": [
+    { "heading": "Cascade" },
+    { "legend": "disabled reaches every control inside" },
+    { "legend": "and every box nested within it" },
+    { "param": "disabled" },
+    { "heading": "Chrome" },
+    { "legend": "plain, bordered, filled, group, separator" },
+    { "param": "variant" }
+  ],
+  "colophon": "Tug component library"
+}

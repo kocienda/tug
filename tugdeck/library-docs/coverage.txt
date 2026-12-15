@@ -5,3 +5,8 @@
 # is added here in the same change that writes it. A public primitive that is
 # not listed yet is not a failure. See pages/README.md.
 tug-badge
+tug-push-button
+tug-switch
+tug-box
+tug-tabs
+tug-file-chooser

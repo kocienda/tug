@@ -1,0 +1,25 @@
+{
+  "tugplate": 1,
+  "paper": "cream",
+  "title": "A tab strip shows one view of a fixed set, and its owner says which",
+  "window": {
+    "piece": { "page": "gallery-tug-tabs" },
+    "caption": "TugTabs and TugTabView",
+    "statement": "Press a tab and its view comes up; the same strip runs across a set of views, or down beside them as a section list",
+    "callouts": [
+      { "slot": "tug-tabs", "name": "Tab strip", "note": "one stop; arrows move between tabs", "side": "left" }
+    ]
+  },
+  "column": [
+    { "heading": "Parts" },
+    { "legend": "a tab: value, label, icon, tooltip" },
+    { "legend": "the +N menu, when the strip runs out of room" },
+    { "param": "items" },
+    { "heading": "Owner" },
+    { "legend": "a pick sends selectTab with the tab's value" },
+    { "param": "value" },
+    { "heading": "Direction" },
+    { "param": "orientation" }
+  ],
+  "colophon": "Tug component library"
+}

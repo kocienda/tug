@@ -1,0 +1,126 @@
+{
+  "tugpage": 1,
+  "id": "tug-tabs",
+  "component": "TugTabs",
+  "inputs": "sha256:974dd8da0bf470b83a7205e0c4f5b493e05355c3632b9629b4eabc485eff205b",
+  "source": "tugdeck/library-docs/pages/tug-tabs",
+  "description": "TugTabs is a strip of tabs over a fixed set of views: a press on a tab shows its view. The strip runs across the top of its views, or down their side as a section list.\n\nThe strip holds no selection of its own. Picking a tab, by a press or from the keyboard, sends a `selectTab` action up the responder chain carrying the tab's `value`, and the owner of the views shows that view and passes the new `value` back down.\n\nEach tab is an entry in `items`: a `value`, a `label`, and optionally an `icon`, a `tooltip`, and `disabled`, which dims the tab and keeps both presses and the keyboard off it. A tab with no icon is given a plain diamond, so every tab draws one.\n\nAuthored into a focus group, the strip is a single stop in the Tab order: the arrow keys move between tabs and switch the view as they go, so the selected tab is always the one under the keyboard.\n\nA strip too narrow for its tabs gives way in two stages. First the tabs that are not selected shrink to their icons, each showing its label as a tooltip; then tabs leave the strip from the right, and a \"+N\" menu at its end reaches them. The selected tab always stays whole.",
+  "plate": {
+    "tugplate": 1,
+    "paper": "cream",
+    "title": "A tab strip shows one view of a fixed set, and its owner says which",
+    "window": {
+      "piece": {
+        "page": "gallery-tug-tabs"
+      },
+      "caption": "TugTabs and TugTabView",
+      "statement": "Press a tab and its view comes up; the same strip runs across a set of views, or down beside them as a section list",
+      "callouts": [
+        {
+          "slot": "tug-tabs",
+          "name": "Tab strip",
+          "note": "one stop; arrows move between tabs",
+          "side": "left"
+        }
+      ]
+    },
+    "column": [
+      {
+        "heading": "Parts"
+      },
+      {
+        "legend": "a tab: value, label, icon, tooltip"
+      },
+      {
+        "legend": "the +N menu, when the strip runs out of room"
+      },
+      {
+        "param": "items"
+      },
+      {
+        "heading": "Owner"
+      },
+      {
+        "legend": "a pick sends selectTab with the tab's value"
+      },
+      {
+        "param": "value"
+      },
+      {
+        "heading": "Direction"
+      },
+      {
+        "param": "orientation"
+      }
+    ],
+    "colophon": "Tug component library"
+  },
+  "api": {
+    "dataSlot": "tug-tabs",
+    "slots": [
+      "tug-tabs-overflow"
+    ],
+    "refs": [
+      "HTMLDivElement"
+    ],
+    "types": [
+      {
+        "name": "TugTabsProps",
+        "kind": "interface",
+        "extends": "Omit<React.ComponentPropsWithoutRef<\"div\">, \"role\">",
+        "rows": [
+          {
+            "name": "items",
+            "optional": false,
+            "type": "readonly TugTabsItem[]",
+            "declaration": "items: readonly TugTabsItem[]",
+            "sentence": "The tabs, in strip order; each gives the `value` it selects, its `label`, and optionally an `icon`, a `tooltip` and `disabled`."
+          },
+          {
+            "name": "value",
+            "optional": false,
+            "type": "string",
+            "declaration": "value: string",
+            "sentence": "The `value` of the selected tab; the owner changes it in answer to `selectTab`."
+          },
+          {
+            "name": "senderId",
+            "optional": true,
+            "type": "string",
+            "declaration": "senderId?: string",
+            "sentence": "A fixed id each `selectTab` action carries, so an owner of several strips can tell them apart."
+          },
+          {
+            "name": "orientation",
+            "optional": true,
+            "type": "\"horizontal\" | \"vertical\"",
+            "declaration": "orientation?: \"horizontal\" | \"vertical\"",
+            "sentence": "`horizontal` lays the strip across the top of its views; `vertical` runs it down their side."
+          },
+          {
+            "name": "focusGroup",
+            "optional": true,
+            "type": "string",
+            "declaration": "focusGroup?: string",
+            "sentence": "Joins the strip to a surface's own Tab order as one stop, inside which the arrow keys move between tabs; without it the strip takes no keyboard stop."
+          },
+          {
+            "name": "focusOrder",
+            "optional": true,
+            "type": "number",
+            "declaration": "focusOrder?: number",
+            "sentence": "The strip's place within its `focusGroup`."
+          },
+          {
+            "name": "focusPolicy",
+            "optional": true,
+            "type": "FocusPolicy",
+            "declaration": "focusPolicy?: FocusPolicy",
+            "sentence": "`accept` makes the strip an ordinary Tab stop; `skip` reaches it only in accessibility mode."
+          }
+        ],
+        "inherited": []
+      }
+    ]
+  }
+}

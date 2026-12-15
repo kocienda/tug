@@ -1,0 +1,27 @@
+{
+  "tugplate": 1,
+  "paper": "cream",
+  "title": "A switch changes a setting the moment it is pressed",
+  "window": {
+    "piece": { "page": "gallery-switch" },
+    "caption": "TugSwitch",
+    "statement": "Press a switch or its label and the track fills; the owner of the setting holds the value and hands it back",
+    "callouts": [
+      { "slot": "tug-switch", "name": "Off", "note": "the thumb at the start, the track empty", "side": "left" },
+      { "slot": "tug-switch", "nth": 2, "name": "On", "note": "the thumb across, the track filled", "side": "left" }
+    ]
+  },
+  "column": [
+    { "heading": "States" },
+    { "legend": "on: the track fills with colour" },
+    { "legend": "off: the track is empty" },
+    { "param": "checked" },
+    { "heading": "Meaning" },
+    { "legend": "the colour says what on means" },
+    { "param": "role" },
+    { "heading": "Owner" },
+    { "legend": "each press sends toggle with its sender" },
+    { "param": "senderId" }
+  ],
+  "colophon": "Tug component library"
+}

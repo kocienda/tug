@@ -6,6 +6,7 @@ import path from "path";
 import type { PrimitiveSurface, SurfaceType } from "../component-census";
 import { gather } from "../component-audit-gather";
 import { run } from "../library-docs-generate";
+import { readPlate } from "../../library-docs/live-plate/plate";
 import {
   apiTable,
   type ApiType,
@@ -72,6 +73,12 @@ describe("parsePageMd", () => {
       { name: "size", sentence: "How big it is." },
       { name: "onThingChange", sentence: "Called when it changes." },
     ]);
+  });
+
+  test("takes a hyphenated prop name, as an ARIA attribute is spelled", () => {
+    const p = page("TugThing.\n\n## Props\n\n- `aria-label`: The name assistive technology reads.\n");
+    expect(p.props).toEqual([{ name: "aria-label", sentence: "The name assistive technology reads." }]);
+    expect(errors("TugThing.\n\n## Props\n\n- `aria-`: Dangling.\n")[0].field).toBe("Props: line 5");
   });
 
   test("skips leading comment lines, and needs no Props heading", () => {
@@ -343,12 +350,28 @@ export function registerGalleryCards(): void {
     contentFactory: (_cardId) => <ThingDemo />,
     defaultMeta: { title: "Demo", closable: true },
   });
+
+  const CARDS = [
+    { componentId: "gallery-tabled", title: "TugTabled", icon: "Tag", category: CATEGORIES.layout, render: () => <GalleryTabled /> },
+  ];
+  for (const card of CARDS) {
+    registerCard({ componentId: card.componentId, contentFactory: (_cardId) => card.render() });
+  }
 }
 `;
 
 describe("registeredComponentIds", () => {
-  test("reads the componentId of each registerCard block, and nothing else", () => {
-    expect(registeredComponentIds(REGISTRATIONS)).toEqual(["gallery-thing", "gallery-thing-demo"]);
+  test("reads the componentId of each registerCard block and each table entry it renders, and nothing else", () => {
+    expect(registeredComponentIds(REGISTRATIONS)).toEqual(["gallery-thing", "gallery-thing-demo", "gallery-tabled"]);
+  });
+
+  test("reads every page the real gallery registers", () => {
+    const real = fs.readFileSync(path.join(import.meta.dir, "../../src/components/tugways/cards/gallery-registrations.tsx"), "utf8");
+    const ids = registeredComponentIds(real);
+    expect(ids).toContain("gallery-buttons");
+    expect(ids).toContain("gallery-tug-tabs");
+    expect(ids).not.toContain("gallery-template-only");
+    expect(new Set(ids).size).toBe(ids.length);
   });
 });
 
@@ -400,6 +423,20 @@ describe("validatePlate", () => {
     if ("errors" in out) throw new Error(out.errors.map(formatDocsError).join("\n"));
     expect(Object.keys(out.plate.window)).toEqual(["picture", "caption", "statement", "callouts"]);
     expect(out.plate.window.callouts[0]).toEqual({ at: [0.5, 1], name: "Edge", side: "right" });
+  });
+
+  test("a live callout may count which part wearing its slot it names, as the live plate reads it", () => {
+    const text = edit((d) => (((d.window.callouts as Doc[])[1]).nth = 3));
+    const out = validatePlate(text, PLATE_FILE, THING, GALLERY);
+    if ("errors" in out) throw new Error(out.errors.map(formatDocsError).join("\n"));
+    expect(out.plate.window.callouts[1]).toEqual({ slot: "tug-thing-label", nth: 3, name: "Label", side: "right" });
+    expect(readPlate(out.plate).plate?.window.callouts[1].nth).toBe(3);
+    expect(fields(edit((d) => (((d.window.callouts as Doc[])[1]).nth = 0)))).toEqual(["window.callouts[1].nth"]);
+    expect(fields(edit((d) => (((d.window.callouts as Doc[])[1]).nth = 1.5)))).toEqual(["window.callouts[1].nth"]);
+    const still = edit((d) => {
+      d.window = { picture: "still.png", caption: "Still", statement: "It holds still.", callouts: [{ at: [0.5, 1], nth: 2, name: "Edge", side: "right" }] };
+    });
+    expect(fields(still)).toEqual(["window.callouts[0].nth"]);
   });
 
   test("callouts are optional", () => {

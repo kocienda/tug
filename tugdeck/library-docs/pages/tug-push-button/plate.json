@@ -1,0 +1,26 @@
+{
+  "tugplate": 1,
+  "paper": "cream",
+  "title": "A push button names one act, and says how loudly it asks",
+  "window": {
+    "piece": { "page": "gallery-buttons" },
+    "caption": "TugPushButton",
+    "statement": "Each emphasis asks at its own volume and each role takes its own colour; press one and focus stays where it was",
+    "callouts": [
+      { "slot": "tug-push-button", "name": "Push button", "note": "a press acts and moves no focus", "side": "left" }
+    ]
+  },
+  "column": [
+    { "heading": "Emphasis" },
+    { "legend": "ghost and outlined for ordinary acts" },
+    { "legend": "primary for the one Return presses" },
+    { "param": "emphasis" },
+    { "heading": "Role" },
+    { "legend": "the kind of act, and its colour" },
+    { "param": "role" },
+    { "heading": "In flight" },
+    { "legend": "busy stays pressable; loading does not" },
+    { "param": "activity" }
+  ],
+  "colophon": "Tug component library"
+}

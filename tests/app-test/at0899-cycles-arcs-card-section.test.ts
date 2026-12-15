@@ -476,16 +476,17 @@ describe.skipIf(!SHOULD_RUN)("AT0899: a cycle is its name line, its map and its 
 
         // ── Show Whole Map lifts the map's cap; Limit Map Height puts it back ──
         const WELL = `${SURFACE} [data-slot="cycle-map-well"]`;
+        type MapCap = { height: string | null; cap: string; grip: number } | null;
         const capOf = `(() => { const w = document.querySelector(${JSON.stringify(WELL)}); const m = w?.querySelector('[data-slot="cycle-map"]'); return w && m ? { height: w.dataset.height ?? null, cap: getComputedStyle(m).maxBlockSize, grip: w.querySelectorAll('[data-slot="cycle-map-well-grip"]').length } : null; })()`;
-        expect(await card.evalJS(capOf), "the map stands at its own cap, with a grip under it").toEqual({ height: null, cap: "320px", grip: 1 });
+        expect(await card.evalJS<MapCap>(capOf), "the map stands at its own cap, with a grip under it").toEqual({ height: null, cap: "320px", grip: 1 });
         await chooseCycleOption(card, SURFACE, "whole-map");
         await card.waitForCondition<boolean>(`${capOf}?.height === "whole"`, { timeoutMs: 10000 });
-        expect(await card.evalJS(capOf), "Show Whole Map lifts the cap").toEqual({ height: "whole", cap: "none", grip: 1 });
+        expect(await card.evalJS<MapCap>(capOf), "Show Whole Map lifts the cap").toEqual({ height: "whole", cap: "none", grip: 1 });
         await openCycleOptions(card, SURFACE);
         expect((await cycleOptions(card))[1], "and the menu offers the cap back").toEqual({ id: "whole-map", label: "Limit Map Height" });
         await card.nativeClickAtElement(cycleOptionItem("whole-map"));
         await card.waitForCondition<boolean>(`${capOf}?.height === null`, { timeoutMs: 10000 });
-        expect(await card.evalJS(capOf), "Limit Map Height puts the map's own cap back").toEqual({ height: null, cap: "320px", grip: 1 });
+        expect(await card.evalJS<MapCap>(capOf), "Limit Map Height puts the map's own cap back").toEqual({ height: null, cap: "320px", grip: 1 });
 
         const NAME_LINE = `${PIN} [data-slot="cycle-surface-project"]`;
         await card.click(NAME_LINE);

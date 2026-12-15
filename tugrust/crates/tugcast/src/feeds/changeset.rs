@@ -6360,7 +6360,9 @@ Some context.
     /// and its project, from that project's arc log.
     #[test]
     fn an_entry_carried_by_an_arc_in_another_project_reads_that_projects_log() {
-        use tugarc_core::cycle::{NewEntry, PlaceArc, add_entry, add_sketch, create_cycle, place_arc};
+        use tugarc_core::cycle::{
+            NewEntry, PlaceArc, add_entry, add_sketch, create_cycle, place_arc,
+        };
         let data = tempfile::tempdir().unwrap();
         let paths = Paths::under(data.path());
         let (_home_dir, home) = init_repo();
@@ -6393,7 +6395,10 @@ Some context.
 
         // The arc is the site's: its branch identity is in the site's repo.
         tugarc_core::append_arc_start(&paths, &site, "ss", ".tug/arcs/ss/brief.md").unwrap();
-        git(&site, &["config", "branch.tugarc/ss.tugid", "1723500000000-a1b2c3"]);
+        git(
+            &site,
+            &["config", "branch.tugarc/ss.tugid", "1723500000000-a1b2c3"],
+        );
         let brief = home.join("briefs/site.md").to_string_lossy().into_owned();
         let by = tugarc_core::work_log::By::none();
         let placed = place_arc(

@@ -119,9 +119,9 @@ fn folio_render_writes_an_svg_and_a_png_of_both_specimens() {
             count(&png, names, 800, 60, 2060, 110) > 500,
             "{paper}: no title drawn"
         );
-        // The callouts' cyan, leaders and dots both, over the picture.
+        // The callouts' magenta, leaders and dots both, over the picture.
         assert!(
-            count(&png, [0x00, 0xb8, 0xd9], 100, 185, 1410, 905) > 2000,
+            count(&png, [0xd1, 0x00, 0x6f], 100, 185, 1410, 905) > 2000,
             "{paper}: no leaders drawn"
         );
     }

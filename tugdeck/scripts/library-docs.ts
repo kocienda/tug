@@ -76,7 +76,7 @@ export interface PageMd {
 }
 
 const PROPS_HEADING = "## Props";
-const PROP_LINE = /^- `([A-Za-z_$][\w$]*)`: (.+)$/;
+const PROP_LINE = /^- `([A-Za-z_$][\w$]*(?:-[\w$]+)*)`: (.+)$/;
 const COMMENT_LINE = /^<!--.*-->$/;
 const FENCE = /^(```|~~~)/;
 
@@ -376,6 +376,8 @@ export interface PlatePiece {
 export interface PlateCallout {
   /** The `data-slot` of the part, in a live window. */
   slot?: string;
+  /** Which part wearing `slot`, counting from 1 in the page's order; the first when absent. */
+  nth?: number;
   /** The part's place in a still picture, `[x, y]` fractions from its top left. */
   at?: [number, number];
   name: string;
@@ -423,8 +425,10 @@ export interface PlateGallery {
 
 /**
  * Every `componentId` the gallery registers: the one in each
- * `registerCard({ … })` block of the registrations source. A `componentId`
- * outside such a block (a tab template's) is not a page.
+ * `registerCard({ … })` block of the registrations source, and the one in
+ * each entry of a table a loop hands to `registerCard`, an object literal
+ * that names its page by `componentId` and draws it with `render`. A
+ * `componentId` in neither (a tab template's) is not a page.
  */
 export function registeredComponentIds(registrations: string): string[] {
   const code = blankComments(registrations);
@@ -447,6 +451,9 @@ export function registeredComponentIds(registrations: string): string[] {
     const block = code.slice(m.index ?? 0, i);
     const id = /\bcomponentId:\s*["']([^"']+)["']/.exec(block);
     if (id !== null) out.push(id[1]);
+  }
+  for (const m of code.matchAll(/\{\s*componentId:\s*["']([^"']+)["'][^{}]*?\brender:/g)) {
+    if (!out.includes(m[1])) out.push(m[1]);
   }
   return out;
 }
@@ -547,10 +554,11 @@ export function validatePlate(
           fail(at, "must be an object");
           return;
         }
-        only(c, at, ["slot", "at", "name", "note", "side"]);
+        only(c, at, ["slot", "nth", "at", "name", "note", "side"]);
         const callout: PlateCallout = { name: "", side: "left" };
         if (still) {
           if (c.slot !== undefined) fail(`${at}.slot`, "names a live part; a picture's callout places its dot by `at`");
+          if (c.nth !== undefined) fail(`${at}.nth`, "counts live parts; a picture's callout places its dot by `at`");
           const ok = Array.isArray(c.at) && c.at.length === 2 && c.at.every((n) => typeof n === "number" && Number.isFinite(n) && n >= 0 && n <= 1);
           if (c.at === undefined) fail(`${at}.at`, "is required on a picture's callout");
           else if (!ok) fail(`${at}.at`, "must be [x, y], each a fraction from 0 to 1");
@@ -562,6 +570,10 @@ export function validatePlate(
             fail(`${at}.slot`, `\`${slot}\` is not a slot the census lists for ${entry.id}`);
           }
           callout.slot = slot;
+          if (c.nth !== undefined) {
+            if (typeof c.nth === "number" && Number.isInteger(c.nth) && c.nth >= 1) callout.nth = c.nth;
+            else fail(`${at}.nth`, "must be a whole number from 1");
+          }
         }
         callout.name = words(c, at, "name");
         if (c.note !== undefined) {
@@ -573,6 +585,7 @@ export function validatePlate(
         // Rebuilt so the keys run in the description's own order.
         window.callouts.push({
           ...(callout.slot !== undefined ? { slot: callout.slot } : {}),
+          ...(callout.nth !== undefined ? { nth: callout.nth } : {}),
           ...(callout.at !== undefined ? { at: callout.at } : {}),
           name: callout.name,
           ...(callout.note !== undefined ? { note: callout.note } : {}),

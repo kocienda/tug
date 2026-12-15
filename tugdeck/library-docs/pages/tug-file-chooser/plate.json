@@ -1,0 +1,24 @@
+{
+  "tugplate": 1,
+  "paper": "cream",
+  "title": "A file chooser completes a path from the disk the app can see",
+  "window": {
+    "piece": { "page": "gallery-file-chooser" },
+    "caption": "TugFileChooser",
+    "statement": "Type a path and the field takes it; inside Tug.app it would also list the folders that complete it and show a Browse button",
+    "callouts": [
+      { "slot": "tug-file-chooser", "name": "Path field", "note": "completes from the app's server", "side": "left" }
+    ]
+  },
+  "column": [
+    { "heading": "What it offers" },
+    { "legend": "directory: folders only" },
+    { "legend": "file: files, and folders to go down" },
+    { "param": "kind" },
+    { "heading": "Reports" },
+    { "legend": "change on each edit, commit at rest" },
+    { "param": "senderId" },
+    { "notes": { "head": "Outside Tug.app", "lines": ["The field draws and takes typing,", "but no completions arrive and the", "Browse button is hidden."] } }
+  ],
+  "colophon": "Tug component library"
+}

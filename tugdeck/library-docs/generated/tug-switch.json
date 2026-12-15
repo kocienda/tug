@@ -1,0 +1,197 @@
+{
+  "tugpage": 1,
+  "id": "tug-switch",
+  "component": "TugSwitch",
+  "inputs": "sha256:7249343837a188c6be235519dcb8cbbdd286baf6dc78b01f1c83ddd877e2b107",
+  "source": "tugdeck/library-docs/pages/tug-switch",
+  "description": "TugSwitch turns one setting on or off, and the change takes effect at once. It is a track with a thumb that slides across it; the track fills with colour while the switch is on.\n\nA switch does not hold its own answer. Pressing it sends a `toggle` action up the responder chain carrying the new value and the switch's `senderId`, and whatever owns the setting changes it and passes `checked` back down. One owner can hold a whole form of switches and tell them apart by sender.\n\nReach for a switch when the change happens as soon as it is pressed, as in a settings row. When the choice is only applied later, by a button such as Save, a checkbox says that better.\n\nA switch inside a disabled TugBox is disabled with it.",
+  "plate": {
+    "tugplate": 1,
+    "paper": "cream",
+    "title": "A switch changes a setting the moment it is pressed",
+    "window": {
+      "piece": {
+        "page": "gallery-switch"
+      },
+      "caption": "TugSwitch",
+      "statement": "Press a switch or its label and the track fills; the owner of the setting holds the value and hands it back",
+      "callouts": [
+        {
+          "slot": "tug-switch",
+          "name": "Off",
+          "note": "the thumb at the start, the track empty",
+          "side": "left"
+        },
+        {
+          "slot": "tug-switch",
+          "nth": 2,
+          "name": "On",
+          "note": "the thumb across, the track filled",
+          "side": "left"
+        }
+      ]
+    },
+    "column": [
+      {
+        "heading": "States"
+      },
+      {
+        "legend": "on: the track fills with colour"
+      },
+      {
+        "legend": "off: the track is empty"
+      },
+      {
+        "param": "checked"
+      },
+      {
+        "heading": "Meaning"
+      },
+      {
+        "legend": "the colour says what on means"
+      },
+      {
+        "param": "role"
+      },
+      {
+        "heading": "Owner"
+      },
+      {
+        "legend": "each press sends toggle with its sender"
+      },
+      {
+        "param": "senderId"
+      }
+    ],
+    "colophon": "Tug component library"
+  },
+  "api": {
+    "dataSlot": "tug-switch",
+    "slots": [],
+    "refs": [
+      "HTMLButtonElement"
+    ],
+    "types": [
+      {
+        "name": "TugSwitchProps",
+        "kind": "interface",
+        "extends": "Omit<React.ComponentPropsWithoutRef<typeof SwitchPrimitive.Root>, \"checked\" | \"defaultChecked\" | \"onCheckedChange\" | \"role\" | \"asChild\" | \"children\">",
+        "rows": [
+          {
+            "name": "checked",
+            "optional": true,
+            "type": "boolean",
+            "declaration": "checked?: boolean",
+            "sentence": "Whether the switch is on, when its owner holds the value."
+          },
+          {
+            "name": "defaultChecked",
+            "optional": true,
+            "type": "boolean",
+            "declaration": "defaultChecked?: boolean",
+            "sentence": "Whether the switch starts on, when it holds its own value."
+          },
+          {
+            "name": "senderId",
+            "optional": true,
+            "type": "string",
+            "declaration": "senderId?: string",
+            "sentence": "A fixed id each `toggle` action carries, so the owner can tell this switch from the others in its form."
+          },
+          {
+            "name": "label",
+            "optional": true,
+            "type": "string",
+            "declaration": "label?: string",
+            "sentence": "Text beside the switch; pressing the text presses the switch too."
+          },
+          {
+            "name": "size",
+            "optional": true,
+            "type": "TugSwitchSize",
+            "declaration": "size?: TugSwitchSize",
+            "sentence": "The switch's size, from `xs` to `lg`, matching the checkbox, input and button sizes."
+          },
+          {
+            "name": "disabled",
+            "optional": true,
+            "type": "boolean",
+            "declaration": "disabled?: boolean",
+            "sentence": "The switch cannot be pressed and draws itself unavailable."
+          },
+          {
+            "name": "name",
+            "optional": true,
+            "type": "string",
+            "declaration": "name?: string",
+            "sentence": "The field name the switch submits under in a form."
+          },
+          {
+            "name": "value",
+            "optional": true,
+            "type": "string",
+            "declaration": "value?: string",
+            "sentence": "The value the switch submits in a form while it is on."
+          },
+          {
+            "name": "required",
+            "optional": true,
+            "type": "boolean",
+            "declaration": "required?: boolean",
+            "sentence": "Marks the switch as required when its form is validated."
+          },
+          {
+            "name": "className",
+            "optional": true,
+            "type": "string",
+            "declaration": "className?: string",
+            "sentence": "Extra class names for the switch element."
+          },
+          {
+            "name": "aria-label",
+            "optional": true,
+            "type": "string",
+            "declaration": "\"aria-label\"?: string",
+            "sentence": "The name assistive technology reads, for a switch with no visible `label`."
+          },
+          {
+            "name": "role",
+            "optional": true,
+            "type": "TugSwitchRole",
+            "declaration": "role?: TugSwitchRole",
+            "sentence": "The colour the track fills with while on; left out, it takes the selection colour, and a role such as `success` or `danger` says what being on means."
+          },
+          {
+            "name": "componentStatePreservationKey",
+            "optional": true,
+            "type": "string",
+            "declaration": "componentStatePreservationKey?: string",
+            "sentence": "Keeps the switch's state when its card is saved and restored, under this key."
+          },
+          {
+            "name": "focusGroup",
+            "optional": true,
+            "type": "string",
+            "declaration": "focusGroup?: string",
+            "sentence": "Joins the switch to a surface's own Tab order under this group name; the surface that owns the order sets it."
+          },
+          {
+            "name": "focusOrder",
+            "optional": true,
+            "type": "number",
+            "declaration": "focusOrder?: number",
+            "sentence": "The switch's place within its `focusGroup`."
+          },
+          {
+            "name": "focusPolicy",
+            "optional": true,
+            "type": "FocusPolicy",
+            "declaration": "focusPolicy?: FocusPolicy",
+            "sentence": "`accept` makes the switch an ordinary Tab stop; `skip` reaches it only in accessibility mode."
+          }
+        ],
+        "inherited": []
+      }
+    ]
+  }
+}

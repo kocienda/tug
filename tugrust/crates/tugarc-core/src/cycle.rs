@@ -1705,9 +1705,12 @@ fn place_arc_held(paths: &Paths, repo: &Path, req: PlaceArc) -> Result<Placed, A
         ..Default::default()
     };
     let all = cycles(paths, repo);
-    let here = all
-        .iter()
-        .find_map(|r| r.entries.iter().find(|e| e.arc.as_ref() == Some(&link)).map(|e| (r, e.n)));
+    let here = all.iter().find_map(|r| {
+        r.entries
+            .iter()
+            .find(|e| e.arc.as_ref() == Some(&link))
+            .map(|e| (r, e.n))
+    });
 
     if let Some((home, there)) = &elsewhere {
         // A cycle of its own that this checkout started for the arc, before
@@ -1724,10 +1727,12 @@ fn place_arc_held(paths: &Paths, repo: &Path, req: PlaceArc) -> Result<Placed, A
         };
         let home_log = arc_log_text(paths, home);
         let home_cycles = cycles(paths, home);
-        let found = match home_cycles
-            .iter()
-            .find_map(|r| r.entries.iter().find(|e| e.arc.as_ref() == Some(&link)).map(|e| (r, e.n)))
-        {
+        let found = match home_cycles.iter().find_map(|r| {
+            r.entries
+                .iter()
+                .find(|e| e.arc.as_ref() == Some(&link))
+                .map(|e| (r, e.n))
+        }) {
             Some((record, n)) => Some(placed(record, Some(n), Outcome::Already)),
             None => {
                 let brief = crate::brief::ensure(paths, home, there, req.by)?;
@@ -1882,8 +1887,7 @@ fn place_on_brief_cycle(
                 None => continue,
             },
         };
-        return add_carried(paths, repo, &record.id, &brief.path, from, link, false, log)
-            .map(Some);
+        return add_carried(paths, repo, &record.id, &brief.path, from, link, false, log).map(Some);
     }
     Ok(None)
 }
@@ -3688,7 +3692,9 @@ pub fn view_cycle_with(log: &str, record: &CycleRecord, outside: &Outside) -> Cy
             let stages = entry
                 .arc
                 .as_ref()
-                .filter(|link| generation_started_at(link_log(log, link), &link.name) == link.created)
+                .filter(|link| {
+                    generation_started_at(link_log(log, link), &link.name) == link.created
+                })
                 .and_then(|link| read_arc_in(link_log(log, link), &link.name))
                 .map(|arc| arc.stages)
                 .unwrap_or_default();
@@ -5684,11 +5690,20 @@ mod tests {
             ..Default::default()
         };
         let opened = format!("{T0}  a  arc-start  briefs/a.md\n");
-        assert_eq!(link_join_commit(&opened, &link), None, "an open arc has no commit");
+        assert_eq!(
+            link_join_commit(&opened, &link),
+            None,
+            "an open arc has no commit"
+        );
         let joined = format!("{opened}2026-11-01T01:00:00Z  a  02e09cd  joined via card\n");
         assert_eq!(link_join_commit(&joined, &link), Some("02e09cd"));
-        let undone = format!("{joined}2026-11-01T02:00:00Z  a  undone  reversed join (operation 3)\n");
-        assert_eq!(link_join_commit(&undone, &link), None, "an undone join names nothing");
+        let undone =
+            format!("{joined}2026-11-01T02:00:00Z  a  undone  reversed join (operation 3)\n");
+        assert_eq!(
+            link_join_commit(&undone, &link),
+            None,
+            "an undone join names nothing"
+        );
         let redone =
             format!("{undone}2026-11-01T03:00:00Z  a  redone  re-applied join (operation 3)\n");
         assert_eq!(link_join_commit(&redone, &link), Some("02e09cd"));

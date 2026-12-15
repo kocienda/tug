@@ -1,0 +1,134 @@
+{
+  "tugpage": 1,
+  "id": "tug-box",
+  "component": "TugBox",
+  "inputs": "sha256:16b95e3249353f3c1638361f42cf2c68ae78721d0644e52a7fdd3484509f9ed4",
+  "source": "tugdeck/library-docs/pages/tug-box",
+  "description": "TugBox groups controls, and can turn them all off at once. Set `disabled` on a box and every control inside it is disabled, including the controls inside any box nested within it; the controls themselves need to know nothing about it.\n\nA box may draw nothing at all, which is its default: a `plain` box is only the grouping. It may also draw a border, a border with a sunken fill, the labelled frame of a settings group, or, as a `separator`, a single rule with no contents.\n\nIts contents are laid out inside the box's body, never on the box itself. Give the body a flex or grid layout with a class on the box, as `.my-row > .tug-box-body`; a layout set on the box element itself makes its height jump by one gap when styles are recalculated.",
+  "plate": {
+    "tugplate": 1,
+    "paper": "cream",
+    "title": "A box turns off everything inside it with one switch",
+    "window": {
+      "piece": {
+        "page": "gallery-box"
+      },
+      "caption": "TugBox",
+      "statement": "Turn on Session errored and the prompt, the checkbox, the switch, the segmented control and Send all go unavailable together",
+      "callouts": [
+        {
+          "slot": "tug-box",
+          "name": "Box",
+          "note": "draws nothing; holds the prompt through Send",
+          "side": "left"
+        }
+      ]
+    },
+    "column": [
+      {
+        "heading": "Cascade"
+      },
+      {
+        "legend": "disabled reaches every control inside"
+      },
+      {
+        "legend": "and every box nested within it"
+      },
+      {
+        "param": "disabled"
+      },
+      {
+        "heading": "Chrome"
+      },
+      {
+        "legend": "plain, bordered, filled, group, separator"
+      },
+      {
+        "param": "variant"
+      }
+    ],
+    "colophon": "Tug component library"
+  },
+  "api": {
+    "dataSlot": "tug-box",
+    "slots": [
+      "tug-box-body"
+    ],
+    "refs": [
+      "HTMLFieldSetElement"
+    ],
+    "types": [
+      {
+        "name": "TugBoxProps",
+        "kind": "interface",
+        "extends": "Omit<React.FieldsetHTMLAttributes<HTMLFieldSetElement>, \"disabled\">",
+        "rows": [
+          {
+            "name": "label",
+            "optional": true,
+            "type": "string",
+            "declaration": "label?: string",
+            "sentence": "Words that name the group, drawn in the border or above the contents."
+          },
+          {
+            "name": "labelPosition",
+            "optional": true,
+            "type": "TugBoxLabelPosition",
+            "declaration": "labelPosition?: TugBoxLabelPosition",
+            "sentence": "`legend` draws the label in the border line; `above` draws it as a heading over the contents."
+          },
+          {
+            "name": "variant",
+            "optional": true,
+            "type": "TugBoxVariant",
+            "declaration": "variant?: TugBoxVariant",
+            "sentence": "How much the box draws: `plain` nothing, `bordered` a border, `filled` a border and a sunken fill, `group` the labelled frame of a settings group, and `separator` a horizontal rule in place of a box."
+          },
+          {
+            "name": "inset",
+            "optional": true,
+            "type": "boolean",
+            "declaration": "inset?: boolean",
+            "sentence": "Whether the contents are held off the border by padding that follows the size; by default bordered and filled boxes are inset and plain ones are not."
+          },
+          {
+            "name": "rounded",
+            "optional": true,
+            "type": "TugBoxRounded",
+            "declaration": "rounded?: TugBoxRounded",
+            "sentence": "The corner radius of a bordered or filled box, from `none` to `full`."
+          },
+          {
+            "name": "disabled",
+            "optional": true,
+            "type": "boolean",
+            "declaration": "disabled?: boolean",
+            "sentence": "Disables every control inside the box, and inside every box nested within it."
+          },
+          {
+            "name": "size",
+            "optional": true,
+            "type": "TugBoxSize",
+            "declaration": "size?: TugBoxSize",
+            "sentence": "The label's type and the inset's padding together, from `sm` to `lg`."
+          },
+          {
+            "name": "resize",
+            "optional": true,
+            "type": "TugBoxResize",
+            "declaration": "resize?: TugBoxResize",
+            "sentence": "Lets the person drag a bordered or filled box larger or smaller, `horizontal`, `vertical` or `both`."
+          },
+          {
+            "name": "children",
+            "optional": true,
+            "type": "React.ReactNode",
+            "declaration": "children?: React.ReactNode",
+            "sentence": "The controls and content the box groups; a `separator` takes none."
+          }
+        ],
+        "inherited": []
+      }
+    ]
+  }
+}

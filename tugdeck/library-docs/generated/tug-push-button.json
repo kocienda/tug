@@ -1,0 +1,367 @@
+{
+  "tugpage": 1,
+  "id": "tug-push-button",
+  "component": "TugPushButton",
+  "inputs": "sha256:08c1ebcc17428425c244d44dbc0281cbc6d41b031033f3097779b49ae6376606",
+  "source": "tugdeck/library-docs/pages/tug-push-button",
+  "description": "TugPushButton is the button that does something: Save, Cancel, Join, Delete. Its label is set in capitals and spaced a little apart, so it reads as a call to act rather than as a piece of text.\n\nHow loudly it asks is its `emphasis`, and what kind of act it is, its `role`. An ordinary act is outlined; the one act a surface recommends is `primary`, and Return presses it; an act that destroys something takes the `danger` role. The two are chosen apart, so a quiet button can still be a dangerous one.\n\nA press either calls `onClick` or sends an `action` up the responder chain. A chain button asks the chain whether anything can take its action, and when nothing can it draws itself unavailable rather than disappearing.\n\nA button never steals focus when it is clicked: the caret and the selection stay where they were. While its work is in flight it says so with `activity` instead of being disabled, and when it is given `pressed` it becomes a toggle that stays lit while it is on.",
+  "plate": {
+    "tugplate": 1,
+    "paper": "cream",
+    "title": "A push button names one act, and says how loudly it asks",
+    "window": {
+      "piece": {
+        "page": "gallery-buttons"
+      },
+      "caption": "TugPushButton",
+      "statement": "Each emphasis asks at its own volume and each role takes its own colour; press one and focus stays where it was",
+      "callouts": [
+        {
+          "slot": "tug-push-button",
+          "name": "Push button",
+          "note": "a press acts and moves no focus",
+          "side": "left"
+        }
+      ]
+    },
+    "column": [
+      {
+        "heading": "Emphasis"
+      },
+      {
+        "legend": "ghost and outlined for ordinary acts"
+      },
+      {
+        "legend": "primary for the one Return presses"
+      },
+      {
+        "param": "emphasis"
+      },
+      {
+        "heading": "Role"
+      },
+      {
+        "legend": "the kind of act, and its colour"
+      },
+      {
+        "param": "role"
+      },
+      {
+        "heading": "In flight"
+      },
+      {
+        "legend": "busy stays pressable; loading does not"
+      },
+      {
+        "param": "activity"
+      }
+    ],
+    "colophon": "Tug component library"
+  },
+  "api": {
+    "dataSlot": "tug-push-button",
+    "slots": [],
+    "refs": [
+      "HTMLButtonElement"
+    ],
+    "types": [
+      {
+        "name": "TugPushButtonProps",
+        "kind": "interface",
+        "extends": "Omit<TugButtonProps, \"unstyled\">",
+        "rows": [
+          {
+            "name": "pressed",
+            "optional": true,
+            "type": "boolean",
+            "declaration": "pressed?: boolean",
+            "sentence": "Makes the button a toggle and says whether it is on; the button lights while it is on, and with `pressed` left out it is an ordinary action button."
+          },
+          {
+            "name": "labelCase",
+            "optional": true,
+            "type": "TugPushButtonLabelCase",
+            "declaration": "labelCase?: TugPushButtonLabelCase",
+            "sentence": "`caps` sets the label in spaced capitals, the call-to-action voice; `plain` keeps the label's own case, for a button that names a thing as it is written."
+          }
+        ],
+        "inherited": [
+          {
+            "from": "TugButtonProps",
+            "omit": [
+              "unstyled"
+            ],
+            "rows": [
+              {
+                "name": "subtype",
+                "optional": true,
+                "type": "TugButtonSubtype",
+                "declaration": "subtype?: TugButtonSubtype",
+                "sentence": "`text` for a label alone, `icon` for a square glyph alone, `icon-text` for a glyph before a label."
+              },
+              {
+                "name": "emphasis",
+                "optional": true,
+                "type": "TugButtonEmphasis",
+                "declaration": "emphasis?: TugButtonEmphasis",
+                "sentence": "How loudly the button asks, from `ghost` through `outlined` and `tinted` to `filled`; `primary` marks the act the surface recommends, and `inverse` is a ghost that swaps the page's two colours under the hand, for a glyph among filled marks."
+              },
+              {
+                "name": "role",
+                "optional": true,
+                "type": "TugButtonRole | (string & {})",
+                "declaration": "role?: TugButtonRole | (string & {})",
+                "sentence": "Which kind of act it is, and so which colour it takes: `action` for an ordinary act, `accent` for the one the eye should find first, `danger` for one that destroys, and `agent`, `data` and `option` for those domains."
+              },
+              {
+                "name": "size",
+                "optional": true,
+                "type": "TugButtonSize",
+                "declaration": "size?: TugButtonSize",
+                "sentence": "The button's height, padding and type together, from `2xs` in a dense row to `lg`."
+              },
+              {
+                "name": "labelSize",
+                "optional": true,
+                "type": "TugButtonSize",
+                "declaration": "labelSize?: TugButtonSize",
+                "sentence": "Sets the label in another size's type while the button keeps the box of its `size`."
+              },
+              {
+                "name": "iconSize",
+                "optional": true,
+                "type": "TugButtonSize",
+                "declaration": "iconSize?: TugButtonSize",
+                "sentence": "Draws the glyph at another size's glyph while the button keeps the box of its `size`."
+              },
+              {
+                "name": "fillFollowsFocus",
+                "optional": true,
+                "type": "boolean",
+                "declaration": "fillFollowsFocus?: boolean",
+                "sentence": "In a row of filled buttons that the keyboard cycles through, only the focused one keeps its fill, so the one lit stop is the one Return will press."
+              },
+              {
+                "name": "showLabel",
+                "optional": true,
+                "type": "boolean | \"engaged\"",
+                "declaration": "showLabel?: boolean | \"engaged\"",
+                "sentence": "On an `icon-text` button, `false` hides the label so the button is its glyph alone, and `engaged` shows the label only while the button is hovered or focused."
+              },
+              {
+                "name": "layout",
+                "optional": true,
+                "type": "TugButtonLayout",
+                "declaration": "layout?: TugButtonLayout",
+                "sentence": "`single` for one line; `label-top` and `content-top` stack a small caption and the content as two lines."
+              },
+              {
+                "name": "label",
+                "optional": true,
+                "type": "React.ReactNode",
+                "declaration": "label?: React.ReactNode",
+                "sentence": "The small caption a two-line layout shows beside its content."
+              },
+              {
+                "name": "onClick",
+                "optional": true,
+                "type": "(e?: React.MouseEvent<HTMLButtonElement>) => void",
+                "declaration": "onClick?: (e?: React.MouseEvent<HTMLButtonElement>) => void",
+                "sentence": "Called when the button is pressed; use it or `action`, never both."
+              },
+              {
+                "name": "action",
+                "optional": true,
+                "type": "TugAction",
+                "declaration": "action?: TugAction",
+                "sentence": "The action the button sends up the responder chain when pressed; while nothing on the chain can take it, the button draws itself unavailable."
+              },
+              {
+                "name": "target",
+                "optional": true,
+                "type": "string",
+                "declaration": "target?: string",
+                "sentence": "Sends the `action` to the responder with this id instead of the button's own parent."
+              },
+              {
+                "name": "value",
+                "optional": true,
+                "type": "unknown",
+                "declaration": "value?: unknown",
+                "sentence": "The payload an `action` carries to whatever handles it."
+              },
+              {
+                "name": "senderId",
+                "optional": true,
+                "type": "string",
+                "declaration": "senderId?: string",
+                "sentence": "A fixed id the sent action carries, so a handler can tell apart two buttons that send the same action."
+              },
+              {
+                "name": "disabled",
+                "optional": true,
+                "type": "boolean",
+                "declaration": "disabled?: boolean",
+                "sentence": "The button cannot be pressed and draws itself unavailable."
+              },
+              {
+                "name": "refused",
+                "optional": true,
+                "type": "boolean",
+                "declaration": "refused?: boolean",
+                "sentence": "The button draws itself unavailable but can still be pressed, so the surface can say why it refused."
+              },
+              {
+                "name": "children",
+                "optional": true,
+                "type": "React.ReactNode",
+                "declaration": "children?: React.ReactNode",
+                "sentence": "The label."
+              },
+              {
+                "name": "icon",
+                "optional": true,
+                "type": "React.ReactNode",
+                "declaration": "icon?: React.ReactNode",
+                "sentence": "The glyph an `icon` or `icon-text` button shows."
+              },
+              {
+                "name": "activity",
+                "optional": true,
+                "type": "TugButtonActivity",
+                "declaration": "activity?: TugButtonActivity",
+                "sentence": "What the button shows while its work is in flight: `busy` keeps it pressable and swaps in the `activityIcon`, and `loading` blanks it under a spinner and takes no press until the work returns."
+              },
+              {
+                "name": "activityIcon",
+                "optional": true,
+                "type": "React.ReactNode",
+                "declaration": "activityIcon?: React.ReactNode",
+                "sentence": "The glyph shown in place of `icon` while an `activity` is on."
+              },
+              {
+                "name": "trailing",
+                "optional": true,
+                "type": "React.ReactNode",
+                "declaration": "trailing?: React.ReactNode",
+                "sentence": "Something drawn after the label, such as the chevron of a button that opens a list."
+              },
+              {
+                "name": "aria-label",
+                "optional": true,
+                "type": "string",
+                "declaration": "\"aria-label\"?: string",
+                "sentence": "The name assistive technology reads, required on an `icon` button, which has no visible label."
+              },
+              {
+                "name": "confirmation",
+                "optional": true,
+                "type": "TugButtonConfirmation",
+                "declaration": "confirmation?: TugButtonConfirmation",
+                "sentence": "After a press the button shows this glyph or label for a moment, then returns to rest, the way a Copy button reads Copied."
+              },
+              {
+                "name": "isConfirming",
+                "optional": true,
+                "type": "boolean",
+                "declaration": "isConfirming?: boolean",
+                "sentence": "Lets the owner say when the `confirmation` shows, for an act whose success is only known after it returns."
+              },
+              {
+                "name": "widthStabilize",
+                "optional": true,
+                "type": "{alternateLabel: React.ReactNode; align?: TugStableOverlayAlign}",
+                "declaration": "widthStabilize?: {alternateLabel: React.ReactNode; align?: TugStableOverlayAlign}",
+                "sentence": "Gives the button the width of its longer label as well, so a label that changes does not shift the buttons beside it."
+              },
+              {
+                "name": "rounded",
+                "optional": true,
+                "type": "TugButtonRounded",
+                "declaration": "rounded?: TugButtonRounded",
+                "sentence": "The corner radius; by default it follows the size."
+              },
+              {
+                "name": "minWidth",
+                "optional": true,
+                "type": "TugButtonMinWidth",
+                "declaration": "minWidth?: TugButtonMinWidth",
+                "sentence": "A floor on the width, so a short label like OK holds a target as wide as its neighbours in an action row."
+              },
+              {
+                "name": "className",
+                "optional": true,
+                "type": "string",
+                "declaration": "className?: string",
+                "sentence": "Extra class names for the button element."
+              },
+              {
+                "name": "asChild",
+                "optional": true,
+                "type": "boolean",
+                "declaration": "asChild?: boolean",
+                "sentence": "Renders the button's behaviour onto its single child element instead of a button of its own."
+              },
+              {
+                "name": "focusGroup",
+                "optional": true,
+                "type": "string",
+                "declaration": "focusGroup?: string",
+                "sentence": "Joins the button to a surface's own Tab order under this group name; the surface that owns the order sets it, not the call site."
+              },
+              {
+                "name": "focusOrder",
+                "optional": true,
+                "type": "number",
+                "declaration": "focusOrder?: number",
+                "sentence": "The button's place within its `focusGroup`."
+              },
+              {
+                "name": "focusPolicy",
+                "optional": true,
+                "type": "FocusPolicy",
+                "declaration": "focusPolicy?: FocusPolicy",
+                "sentence": "`accept` makes the button an ordinary Tab stop; `skip` reaches it only in accessibility mode."
+              },
+              {
+                "name": "persistentDefaultRing",
+                "optional": true,
+                "type": "boolean",
+                "declaration": "persistentDefaultRing?: boolean",
+                "sentence": "Keeps the default button's ring lit the whole time it is shown, for a surface where Return always presses this button."
+              },
+              {
+                "name": "neverDefaultButton",
+                "optional": true,
+                "type": "boolean",
+                "declaration": "neverDefaultButton?: boolean",
+                "sentence": "Keeps a filled or primary button from becoming the target of Return, for a button that only borrows the filled look."
+              },
+              {
+                "name": "stealsFocusOnClick",
+                "optional": true,
+                "type": "boolean",
+                "declaration": "stealsFocusOnClick?: boolean",
+                "sentence": "Lets a click move focus onto the button, for the rare button that should itself become the focused control."
+              },
+              {
+                "name": "menuTrigger",
+                "optional": true,
+                "type": "boolean",
+                "declaration": "menuTrigger?: boolean",
+                "sentence": "Marks a button that opens a menu, so the arrow keys and typed letters open it as they do a popup button."
+              },
+              {
+                "name": "popoverOpen",
+                "optional": true,
+                "type": "boolean",
+                "declaration": "popoverOpen?: boolean",
+                "sentence": "Draws the button active while a popover it opened from outside a popover trigger is showing."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
