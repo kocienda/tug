@@ -17,9 +17,11 @@ The user asked for "a *simple* way to audit" the folios and content "as the unde
 
 **[F01] The library already has gates of this kind.** `bun run audit:components` refuses a census snapshot that has fallen behind the tree, and holds per-file counts that may only fall (`tuglaws/library-use.md`). `tug-site` has `themes:check`, which exits 1 when a generated stylesheet is stale. **(verified, read)**
 
-**[F02] The generator records each output's input hash**, and resolves callouts by part name (`library-docs-generator-brief.md` [B04], [B08]). **(settled there, not yet built)**
+**[F02] The generator records each output's input hash**, and a plate's callouts name parts by `data-slot` (`library-docs-generator-brief.md` [B04], [B05]). **(settled there, not yet built)**
 
-**[F03] The census marks each primitive's tier**, so "every public primitive" is a list a script can read (direction [F05]). **(verified, read)**
+**[F03] The census marks each primitive's tier and lists its slots**, so "every public primitive" and "this part exists" are both things a script can read (direction [F05]). **(verified, read)**
+
+**[F04] A live plate holds the real component** (direction [B02]), so there is no screenshot to fall behind: a restyled component is restyled on its page at the next export. What can go stale is what was generated or written: the API table, the prose, the callouts.
 
 ---
 
@@ -34,9 +36,9 @@ The user asked for "a *simple* way to audit" the folios and content "as the unde
 
 **[B02] Prose is reviewed by stamping it.** A page's prose carries the hash of its primitive's census entry as it stood when the prose was last read against it. When the API changes, the hash changes and the page fails. A command re-stamps the page, and running it is the recorded act of review. That is how hand-written words come under a mechanical gate: the gate cannot judge the prose, but it can refuse a page nobody has looked at since its subject changed.
 
-**[B03] The prose stamp is the census entry alone**, not the primitive's source. A change inside a component that leaves its props and parts alone does not demand that its description be re-read; it does make the generated outputs stale, which [B01]'s first clause catches and the regenerate recipe repairs.
+**[B03] The prose stamp is the census entry alone**, not the primitive's source. A change inside a component that leaves its props and parts alone does not demand that its description be re-read.
 
-**[B04] The gate launches no browser.** It reads hashes, the census and the page sources, so it is fast enough for `just lint`. A dead callout is caught against the census's list of slots; a callout that names a live slot the gallery page does not draw is the generator's error, at regenerate time.
+**[B04] The gate launches no browser.** It reads hashes, the census and the page sources, so it is fast enough for `just lint`. A callout whose part the census lists but the chosen gallery piece does not draw is caught where a browser runs: the live plate does not draw it, and the standing browser check, when it exists, reports it.
 
 **[B05] Coverage is a list that only grows.** The gate reads which primitives the showcase covers from one list. Until the remaining pages are written, a public primitive outside that list is not a failure; once a primitive is on it, its page may not be removed while the primitive lives. When the list reaches every public primitive, the gate reads the census's tier in its place.
 

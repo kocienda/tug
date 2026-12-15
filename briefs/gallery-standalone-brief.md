@@ -25,7 +25,7 @@ The user: "I understand that we might run into some trouble about how tied to We
 
 ## Decisions {#decisions}
 
-**[B01] The standalone gallery is one build of the existing gallery pages with no deck and no tugcast** (direction [B03]). It mounts each page under the smallest set of providers that page needs, with the real theme stylesheets and fonts. The gallery pages themselves are not rewritten for it.
+**[B01] The standalone gallery is one build of the existing gallery pages with no deck and no tugcast** (direction [B04]). It mounts each page under the smallest set of providers that page needs, with the real theme stylesheets and fonts. The gallery pages themselves are not rewritten for it.
 
 **[B02] Its first job is the measurement.** The arc loads every gallery page in Chromium, Firefox and WebKit and records, per page and per engine, whether it mounts, what it logs, and what a scripted press or keystroke does where the page has one.
 
