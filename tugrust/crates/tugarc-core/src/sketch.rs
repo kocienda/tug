@@ -60,7 +60,8 @@ pub struct SketchArc {
     /// record's own checkout, which is every link written before this field.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub project: Option<String>,
-    /// The arc log of `project`, read when the record holding the link was
+    /// The arc log of `project`, split by name ([`crate::log::ArcLogIndex`])
+    /// when the record holding the link was
     /// read, so a reader deriving the link's state from its own checkout's
     /// log reads this one instead ([`crate::cycle::link_status`]). Never
     /// stored, and never part of the link's identity.
@@ -68,10 +69,11 @@ pub struct SketchArc {
     pub log: ElsewhereLog,
 }
 
-/// An arc log read from another checkout for one link. Two links are the
-/// same link whatever was read for them, so this compares equal always.
+/// An arc log read from another checkout for one link, split by name once
+/// per checkout and shared by every link into it. Two links are the same
+/// link whatever was read for them, so this compares equal always.
 #[derive(Debug, Clone, Default)]
-pub struct ElsewhereLog(pub Option<std::sync::Arc<str>>);
+pub struct ElsewhereLog(pub Option<std::sync::Arc<crate::log::ArcLogIndex>>);
 
 impl PartialEq for ElsewhereLog {
     fn eq(&self, _: &Self) -> bool {
@@ -881,6 +883,17 @@ pub fn find_sketch(paths: &Paths, id: &str) -> Vec<(PathBuf, SketchRecord)> {
     record_store::find_in_projects(paths, "sketches", id, read_record)
 }
 
+/// Every project's sketch ids, listed once, for a reader that will find many
+/// sketches ([`find_sketch_in`]).
+pub fn sketch_ids(paths: &Paths) -> record_store::StoreIds {
+    record_store::StoreIds::list(paths, "sketches")
+}
+
+/// [`find_sketch`] over a listing from [`sketch_ids`].
+pub fn find_sketch_in(ids: &record_store::StoreIds, id: &str) -> Vec<(PathBuf, SketchRecord)> {
+    ids.find(id, read_record)
+}
+
 /// One version's text, verbatim; `None` reads the latest.
 pub fn read_version(record: &SketchRecord, n: Option<u32>) -> Result<String, ArcError> {
     let n = n.unwrap_or_else(|| record.latest());
@@ -911,6 +924,22 @@ pub fn latest_text(paths: &Paths, repo: &Path, id: &str) -> Option<String> {
     }
     let record = read_record(&sketch_root(paths, repo).join(id))
         .or_else(|| find_sketch(paths, id).into_iter().next().map(|(_, r)| r))?;
+    read_version(&record, None).ok()
+}
+
+/// [`latest_text`], finding a sketch elsewhere through a listing from
+/// [`sketch_ids`].
+pub fn latest_text_in(
+    paths: &Paths,
+    repo: &Path,
+    ids: &record_store::StoreIds,
+    id: &str,
+) -> Option<String> {
+    if !valid_id(id) {
+        return None;
+    }
+    let record = read_record(&sketch_root(paths, repo).join(id))
+        .or_else(|| find_sketch_in(ids, id).into_iter().next().map(|(_, r)| r))?;
     read_version(&record, None).ok()
 }
 

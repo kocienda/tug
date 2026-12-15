@@ -39,7 +39,8 @@ use crate::arc::{ArcStageLine, read_arc_in};
 use crate::error::ArcError;
 use crate::keeper::{KeeperAct, KeeperPin, KeeperRun, StaleNote, TakenOff};
 use crate::log::{
-    ArcFate, arc_fates, generation_started_at, is_terminal, split_log_line, validate_arc_name,
+    ArcFate, ArcLogIndex, ArcLogLines, arc_fates, generation_started_at, is_terminal,
+    split_log_line, validate_arc_name,
 };
 use crate::ops::main_repo_root;
 use crate::record_lock::{LockMode, hold};
@@ -2965,13 +2966,16 @@ fn still_open(running: &[String]) -> String {
 /// Every record of `id` under the data root, each with the project state dir
 /// it was found in. More than one is an ambiguity the caller reports.
 pub fn find_cycle(paths: &Paths, id: &str) -> Vec<(PathBuf, CycleRecord)> {
-    record_store::find_in_projects(paths, "cycles", id, |dir| read_current(paths, dir))
+    let logs = ElsewhereLogs::default();
+    record_store::find_in_projects(paths, "cycles", id, |dir| read_current(paths, dir, &logs))
 }
 
 /// This checkout's cycles, the most recently changed first.
 pub fn cycles(paths: &Paths, repo: &Path) -> Vec<CycleRecord> {
-    let mut all =
-        record_store::records_in(&cycle_root(paths, repo), |dir| read_current(paths, dir));
+    let logs = ElsewhereLogs::default();
+    let mut all = record_store::records_in(&cycle_root(paths, repo), |dir| {
+        read_current(paths, dir, &logs)
+    });
     all.sort_by(|a, b| b.updated.cmp(&a.updated).then_with(|| a.id.cmp(&b.id)));
     all
 }
@@ -2983,10 +2987,13 @@ pub fn all_cycles(paths: &Paths) -> Vec<CycleRecord> {
     let Ok(read) = fs::read_dir(&projects) else {
         return Vec::new();
     };
+    let logs = ElsewhereLogs::default();
     let mut all: Vec<CycleRecord> = read
         .filter_map(|e| e.ok())
         .flat_map(|e| {
-            record_store::records_in(&e.path().join("cycles"), |dir| read_current(paths, dir))
+            record_store::records_in(&e.path().join("cycles"), |dir| {
+                read_current(paths, dir, &logs)
+            })
         })
         .collect();
     all.sort_by(|a, b| {
@@ -3292,7 +3299,7 @@ pub enum LinkStatus {
 /// the join changes how the generation reads, after which a later discard
 /// reads as discarded again. This is what `arc show` reads too, so the cycle
 /// and the arc agree on a log where a stage was seated after the join.
-pub fn link_status(log_text: &str, link: &CycleArc) -> LinkStatus {
+pub fn link_status<L: ArcLogLines + ?Sized>(log_text: &L, link: &CycleArc) -> LinkStatus {
     link_ending(log_text, link).0
 }
 
@@ -3301,7 +3308,10 @@ pub fn link_status(log_text: &str, link: &CycleArc) -> LinkStatus {
 /// redo re-applies the join an undo reversed, so it answers with that join's
 /// sha. `None` while the generation is open, discarded or not started, and
 /// for a join whose line named no commit.
-pub fn link_join_commit<'a>(log_text: &'a str, link: &'a CycleArc) -> Option<&'a str> {
+pub fn link_join_commit<'a, L: ArcLogLines + ?Sized>(
+    log_text: &'a L,
+    link: &'a CycleArc,
+) -> Option<&'a str> {
     let reading = link_reading(log_text, link);
     (reading.status == LinkStatus::Joined)
         .then_some(reading.commit)
@@ -3320,7 +3330,10 @@ struct LinkReading<'a> {
 /// [`link_status`] with the time its ending was written: the timestamp of
 /// the terminal line, or of the redo that re-applied it, while the
 /// generation reads joined or discarded, and `None` otherwise.
-fn link_ending<'a>(log_text: &'a str, link: &'a CycleArc) -> (LinkStatus, Option<&'a str>) {
+fn link_ending<'a, L: ArcLogLines + ?Sized>(
+    log_text: &'a L,
+    link: &'a CycleArc,
+) -> (LinkStatus, Option<&'a str>) {
     let reading = link_reading(log_text, link);
     (reading.status, reading.at)
 }
@@ -3330,11 +3343,15 @@ fn link_ending<'a>(log_text: &'a str, link: &'a CycleArc) -> (LinkStatus, Option
 /// checkout's log, which the record's read loaded onto the link
 /// ([`load_elsewhere_logs`]). A link elsewhere whose log was not read has
 /// nothing to be read against, since its own checkout's log never holds it.
-pub fn link_log<'a>(log_text: &'a str, link: &'a CycleArc) -> &'a str {
+///
+/// The answer holds every line naming the link's arc, in log order: the whole
+/// log when `log_text` is plain text, and the arc's own lines when it is an
+/// [`ArcLogIndex`], as a link elsewhere always is.
+pub fn link_log<'a, L: ArcLogLines + ?Sized>(log_text: &'a L, link: &'a CycleArc) -> &'a str {
     match (&link.project, &link.log.0) {
-        (Some(_), Some(elsewhere)) => elsewhere,
+        (Some(_), Some(elsewhere)) => elsewhere.lines_of(&link.name),
         (Some(_), None) => "",
-        (None, _) => log_text,
+        (None, _) => log_text.lines_of(&link.name),
     }
 }
 
@@ -3344,7 +3361,10 @@ pub fn link_log<'a>(log_text: &'a str, link: &'a CycleArc) -> &'a str {
 /// log, which the record's read loaded onto the link
 /// ([`load_elsewhere_logs`]), never against `log_text`, which is the log of
 /// the record's own checkout.
-fn link_reading<'a>(log_text: &'a str, link: &'a CycleArc) -> LinkReading<'a> {
+fn link_reading<'a, L: ArcLogLines + ?Sized>(
+    log_text: &'a L,
+    link: &'a CycleArc,
+) -> LinkReading<'a> {
     let log_text = link_log(log_text, link);
     let Some(want) = link.created.as_deref() else {
         return LinkReading {
@@ -3449,7 +3469,10 @@ fn link_reading<'a>(log_text: &'a str, link: &'a CycleArc) -> LinkReading<'a> {
 /// unbriefed until a brief is recorded for it, so it never reads ready. It
 /// reads nothing outside the cycle, so an entry waiting on a record reads
 /// waiting: [`entry_states_with`] reads those.
-pub fn entry_states(log_text: &str, record: &CycleRecord) -> Vec<(u32, EntryState)> {
+pub fn entry_states<L: ArcLogLines + ?Sized>(
+    log_text: &L,
+    record: &CycleRecord,
+) -> Vec<(u32, EntryState)> {
     entry_states_with(log_text, record, &Outside::default())
 }
 
@@ -3468,8 +3491,8 @@ pub struct Outside {
 /// arc that carries the entry, or a hand drop, outranks the spike. An entry
 /// is ready only when every record it waits on is in `outside.met` as well
 /// as every entry it waits on by number is joined.
-pub fn entry_states_with(
-    log_text: &str,
+pub fn entry_states_with<L: ArcLogLines + ?Sized>(
+    log_text: &L,
     record: &CycleRecord,
     outside: &Outside,
 ) -> Vec<(u32, EntryState)> {
@@ -3568,7 +3591,11 @@ pub fn cycle_closed(record: &CycleRecord, states: &[(u32, EntryState)]) -> bool 
 /// closed itself is. `None` for an open cycle, and for a closed one nothing
 /// on it carries a time for, which is the record the keeper emptied by
 /// moving its one entry away.
-pub fn cycle_closed_at(log_text: &str, record: &CycleRecord, closed: bool) -> Option<String> {
+pub fn cycle_closed_at<L: ArcLogLines + ?Sized>(
+    log_text: &L,
+    record: &CycleRecord,
+    closed: bool,
+) -> Option<String> {
     if !closed {
         return None;
     }
@@ -3660,8 +3687,7 @@ pub struct CycleView {
 /// another checkout reads its own arcs, not this one's.
 pub fn view_cycle(paths: &Paths, record: &CycleRecord) -> CycleView {
     let repo = Path::new(&record.project_dir);
-    let log_path = tugtool_core::paths::arc_log_path_at(paths, repo);
-    let log = fs::read_to_string(&log_path).unwrap_or_default();
+    let log = ArcLogIndex::read(paths, repo);
     let outside = crate::waits::OutsideReader::for_checkout(paths, repo).outside(record);
     view_cycle_with(&log, record, &outside)
 }
@@ -3673,13 +3699,22 @@ pub fn view_cycle(paths: &Paths, record: &CycleRecord) -> CycleView {
 /// it once and passes it to each; [`view_cycle`] is this over a fresh read.
 /// It reads nothing outside the cycle, no spike and no named wait:
 /// [`view_cycle_with`] does.
-pub fn view_cycle_in(log: &str, record: &CycleRecord) -> CycleView {
+pub fn view_cycle_in<L: ArcLogLines + ?Sized>(log: &L, record: &CycleRecord) -> CycleView {
     view_cycle_with(log, record, &Outside::default())
 }
 
 /// [`view_cycle_in`], with what lies outside the cycle read
 /// ([`crate::waits::OutsideReader::outside`]).
-pub fn view_cycle_with(log: &str, record: &CycleRecord, outside: &Outside) -> CycleView {
+///
+/// `log` is the log as plain text or split by name ([`ArcLogIndex`]); the
+/// view is the same either way. A caller reading many cycles of one checkout
+/// splits the log once and passes the index to each, so every reader walks
+/// only the lines of the arc it asks about.
+pub fn view_cycle_with<L: ArcLogLines + ?Sized>(
+    log: &L,
+    record: &CycleRecord,
+    outside: &Outside,
+) -> CycleView {
     let spikes = &outside.spikes;
     let states = entry_states_with(log, record, outside);
     let closed = cycle_closed(record, &states);
@@ -3811,7 +3846,7 @@ pub(crate) fn load(paths: &Paths, repo: &Path, id: &str) -> Result<CycleRecord, 
     if needs_bring_forward(&record) && bring_forward(paths, &mut record) {
         write_record(&record)?;
     }
-    load_elsewhere_logs(paths, &mut record);
+    load_elsewhere_logs(paths, &mut record, &ElsewhereLogs::default());
     Ok(record)
 }
 
@@ -3880,10 +3915,10 @@ fn bring_forward(paths: &Paths, record: &mut CycleRecord) -> bool {
 /// each waiting on the other. When the lock is free the record is read again
 /// under it, brought forward and written; when it is not, the record is
 /// brought forward in memory and the write is left to its writer.
-fn read_current(paths: &Paths, dir: &Path) -> Option<CycleRecord> {
+fn read_current(paths: &Paths, dir: &Path, logs: &ElsewhereLogs) -> Option<CycleRecord> {
     let mut record = read_record(dir)?;
     if !needs_bring_forward(&record) {
-        load_elsewhere_logs(paths, &mut record);
+        load_elsewhere_logs(paths, &mut record, logs);
         return Some(record);
     }
     if let Ok(Some(_held)) = hold(dir, CYCLE_LOCK, LockMode::Try) {
@@ -3893,31 +3928,42 @@ fn read_current(paths: &Paths, dir: &Path) -> Option<CycleRecord> {
                 eprintln!("could not write cycle {} brought forward: {e}", fresh.id);
             }
         }
-        load_elsewhere_logs(paths, &mut fresh);
+        load_elsewhere_logs(paths, &mut fresh, logs);
         return Some(fresh);
     }
     bring_forward(paths, &mut record);
-    load_elsewhere_logs(paths, &mut record);
+    load_elsewhere_logs(paths, &mut record, logs);
     Some(record)
 }
 
 /// Read onto every link of `record` to an arc in another checkout that
 /// checkout's arc log, once per checkout, so the link's state is derived
 /// from the log that holds the arc ([`link_ending`]).
-fn load_elsewhere_logs(paths: &Paths, record: &mut CycleRecord) {
-    let mut read: std::collections::BTreeMap<String, std::sync::Arc<str>> =
-        std::collections::BTreeMap::new();
+///
+/// Each checkout's log is read and split by name ([`ArcLogIndex`]) once per
+/// `logs`, which a read of many records shares, so a checkout whose cycles
+/// link a hundred arcs elsewhere reads that log once rather than once per
+/// record, and each link walks only its own arc's lines.
+fn load_elsewhere_logs(paths: &Paths, record: &mut CycleRecord, logs: &ElsewhereLogs) {
     for link in record.entries.iter_mut().filter_map(|e| e.arc.as_mut()) {
         let Some(project) = link.project.as_deref() else {
             continue;
         };
-        let log = read
+        let log = logs
+            .0
+            .borrow_mut()
             .entry(project.to_string())
-            .or_insert_with(|| arc_log_text(paths, Path::new(project)).into())
+            .or_insert_with(|| std::sync::Arc::new(ArcLogIndex::read(paths, Path::new(project))))
             .clone();
         link.log = crate::sketch::ElsewhereLog(Some(log));
     }
 }
+
+/// The logs of other checkouts one read of records has split, by checkout.
+#[derive(Default)]
+struct ElsewhereLogs(
+    std::cell::RefCell<std::collections::BTreeMap<String, std::sync::Arc<ArcLogIndex>>>,
+);
 
 /// Append a work-log line, saying so on stderr rather than failing when it
 /// cannot: the record is the decision, the line is evidence.
@@ -5368,6 +5414,160 @@ mod tests {
         assert!(find_by_sketch(&paths, &repo, " ").is_none());
     }
 
+    /// Every reader answers the same over the arc log split by name as over
+    /// its whole text: each generation of a reused name, a join's sha, a
+    /// stray discard after a join, an undo and a redo of each ending, the
+    /// historical `released` spelling and a first line that is not
+    /// `arc-start`, a name the log never mentions, and a link to an arc in
+    /// another checkout's log.
+    #[test]
+    fn the_indexed_log_reads_as_the_whole_text_does() {
+        use crate::log::{arc_generations, generation_sketch_id};
+        let own = "\
+2026-11-01T00:00:00Z  alpha  arc-start  briefs/alpha.md
+2026-11-01T00:00:10Z  beta  created  briefs/beta.md
+2026-11-01T00:01:00Z  alpha  arc-stage  devise s-alpha-1 opus
+2026-11-01T00:02:00Z  gamma  arc-start  briefs/gamma.md
+2026-11-01T00:03:00Z  alpha  arc-sketch  3f9a1c2e
+2026-11-01T00:04:00Z  alpha  302d43b5d1  joined
+2026-11-01T00:05:00Z  beta  released
+2026-11-01T00:06:00Z  alpha  undone  reversed join 302d43b5d1
+2026-11-01T00:07:00Z  gamma  arc-stage  implement s-gamma-1 -
+2026-11-01T00:08:00Z  alpha  redone  re-applied join 302d43b5d1
+2026-11-01T00:09:00Z  alpha  discarded
+2026-11-02T00:00:00Z  alpha  arc-start  briefs/alpha.md
+2026-11-02T00:01:00Z  alpha  arc-stage  review s-alpha-2 sonnet
+2026-11-02T00:02:00Z  alpha  discarded
+2026-11-02T00:03:00Z  alpha  undone  reversed discard
+2026-11-02T00:04:00Z  delta  arc-start  briefs/delta.md
+2026-11-02T00:05:00Z  alpha  redone  re-applied discard
+2026-11-02T00:06:00Z  delta  9ac1e0f2aa  joined via card
+2026-11-03T00:00:00Z  alpha  arc-start  briefs/alpha.md
+2026-11-03T00:00:30Z  alpha  arc-stage  implement s-alpha-3 opus
+";
+        let foreign = "\
+2026-11-01T00:00:00Z  epsilon  arc-start  briefs/eps.md
+2026-11-01T00:00:05Z  other  arc-start  x.md
+2026-11-01T00:01:00Z  epsilon  arc-stage  audit s-eps opus
+2026-11-01T00:02:00Z  epsilon  02e09cd  joined
+";
+        let index = ArcLogIndex::new(own);
+        let link = |name: &str, created: Option<&str>| CycleArc {
+            name: name.into(),
+            created: created.map(str::to_owned),
+            ..Default::default()
+        };
+        let links = [
+            link("alpha", Some("2026-11-01T00:00:00Z")),
+            link("alpha", Some("2026-11-02T00:00:00Z")),
+            link("alpha", Some("2026-11-03T00:00:00Z")),
+            link("alpha", Some("2026-10-01T00:00:00Z")),
+            link("alpha", None),
+            link("beta", Some("2026-11-01T00:00:10Z")),
+            link("gamma", Some("2026-11-01T00:02:00Z")),
+            link("delta", Some("2026-11-02T00:04:00Z")),
+            link("zeta", Some("2026-11-01T00:00:00Z")),
+        ];
+        for l in &links {
+            let at = format!("{} {:?}", l.name, l.created);
+            assert_eq!(link_status(own, l), link_status(&index, l), "{at}");
+            assert_eq!(link_ending(own, l), link_ending(&index, l), "{at}");
+            assert_eq!(
+                link_join_commit(own, l),
+                link_join_commit(&index, l),
+                "{at}"
+            );
+            let (whole, split) = (link_log(own, l), link_log(&index, l));
+            assert_eq!(
+                generation_started_at(whole, &l.name),
+                generation_started_at(split, &l.name),
+                "{at}"
+            );
+            assert_eq!(
+                read_arc_in(whole, &l.name),
+                read_arc_in(split, &l.name),
+                "{at}"
+            );
+            assert_eq!(
+                arc_generations(whole, &l.name),
+                arc_generations(split, &l.name)
+            );
+            assert_eq!(
+                generation_sketch_id(whole, &l.name),
+                generation_sketch_id(split, &l.name)
+            );
+        }
+        // The log exercises what it claims to.
+        let status = |l: &CycleArc| link_status(&index, l);
+        assert_eq!(
+            status(&links[0]),
+            LinkStatus::Joined,
+            "a join stands a stray discard"
+        );
+        assert_eq!(link_join_commit(&index, &links[0]), Some("302d43b5d1"));
+        assert_eq!(status(&links[1]), LinkStatus::Discarded, "redone discard");
+        assert_eq!(status(&links[2]), LinkStatus::Open);
+        assert_eq!(status(&links[3]), LinkStatus::NotStarted);
+        assert_eq!(status(&links[5]), LinkStatus::Discarded, "released");
+        assert_eq!(status(&links[6]), LinkStatus::Open);
+        assert_eq!(link_join_commit(&index, &links[7]), Some("9ac1e0f2aa"));
+        assert_eq!(status(&links[8]), LinkStatus::NotStarted);
+        assert_eq!(
+            read_arc_in(index.lines_of("alpha"), "alpha")
+                .unwrap()
+                .stages
+                .len(),
+            1
+        );
+
+        // A link elsewhere reads that checkout's log, split, as the link read
+        // the whole of it when it carried the text.
+        let elsewhere = CycleArc {
+            project: Some("/elsewhere".into()),
+            log: crate::sketch::ElsewhereLog(Some(std::sync::Arc::new(ArcLogIndex::new(foreign)))),
+            ..link("epsilon", Some("2026-11-01T00:00:00Z"))
+        };
+        let at_home = link("epsilon", Some("2026-11-01T00:00:00Z"));
+        assert_eq!(link_status(own, &elsewhere), link_status(foreign, &at_home));
+        assert_eq!(link_status(&index, &elsewhere), LinkStatus::Joined);
+        assert_eq!(link_join_commit(&index, &elsewhere), Some("02e09cd"));
+        assert_eq!(
+            link_ending(&index, &elsewhere),
+            link_ending(foreign, &at_home)
+        );
+        assert_eq!(
+            read_arc_in(link_log(&index, &elsewhere), "epsilon"),
+            read_arc_in(foreign, "epsilon")
+        );
+
+        // A whole cycle reads the same, view for view.
+        let mut entries: Vec<CycleEntry> = links
+            .iter()
+            .chain([&elsewhere])
+            .enumerate()
+            .map(|(i, l)| CycleEntry {
+                arc: Some(l.clone()),
+                ..linked(i as u32 + 1, &[], None)
+            })
+            .collect();
+        entries.push(linked(20, &[1, 8], None));
+        let record = of(entries);
+        let outside = Outside::default();
+        assert_eq!(
+            entry_states_with(own, &record, &outside),
+            entry_states_with(&index, &record, &outside)
+        );
+        assert_eq!(
+            cycle_closed_at(own, &record, true),
+            cycle_closed_at(&index, &record, true)
+        );
+        assert_eq!(
+            view_cycle_with(own, &record, &outside),
+            view_cycle_with(&index, &record, &outside)
+        );
+        assert_eq!(view_cycle_in(own, &record), view_cycle_in(&index, &record));
+    }
+
     fn linked(n: u32, waits: &[u32], arc: Option<(&str, &str)>) -> CycleEntry {
         CycleEntry {
             n,
@@ -5714,7 +5914,7 @@ mod tests {
         // never the one it is handed.
         let elsewhere = CycleArc {
             project: Some("/elsewhere".into()),
-            log: crate::sketch::ElsewhereLog(Some(joined.as_str().into())),
+            log: crate::sketch::ElsewhereLog(Some(std::sync::Arc::new(ArcLogIndex::new(&joined)))),
             ..link.clone()
         };
         assert_eq!(link_join_commit("", &elsewhere), Some("02e09cd"));

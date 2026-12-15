@@ -55,7 +55,8 @@ fn moves_a_cycle(path: &Path) -> bool {
 /// blocks — a wake already pending covers this event.
 fn on_event(event: notify::Result<notify::Event>, wake: &Sender<()>) {
     let Ok(event) = event else { return };
-    if event.paths.iter().any(|path| moves_a_cycle(path)) {
+    if let Some(path) = event.paths.iter().find(|path| moves_a_cycle(path)) {
+        debug!(target: "tugcast::bump", path = %path.display(), "cycle watch event");
         let _ = wake.try_send(());
     }
 }
@@ -102,7 +103,7 @@ async fn forward(
                 if received.is_none() {
                     return;
                 }
-                bump.notify_one();
+                super::changeset_all::bump(bump, "cycle_watch");
             }
         }
     }

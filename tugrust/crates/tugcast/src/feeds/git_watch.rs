@@ -5,10 +5,14 @@
 //! batches flow unfiltered — including `.git` writes. Consuming that single
 //! stream, a debounced batch drives two things:
 //!
-//!  - the account-global CHANGESET_ALL recompute (`bump`): any change under the
-//!    workspace root can alter `git status`, so every batch pings the
-//!    process-global recompute signal — this is what replaced the aggregate
-//!    feed's periodic poll.
+//!  - the account-global CHANGESET_ALL recompute (`bump`): any change under a
+//!    root in a git working tree can alter `git status`, so every batch there
+//!    pings the process-global recompute signal — this is what replaced the
+//!    aggregate feed's periodic poll. A root in no working tree has no status
+//!    to alter: its section is the "Initialize git" offer, which only a
+//!    `.git` write changes, so only a `.git`-touching batch bumps there. A
+//!    workspace opened on the home directory otherwise recomposed every
+//!    project on each Spotlight, mail or browser write under `~/Library`.
 //!  - the GIT_HEAD signal (`gh_tx`): only when a batch touched the `.git` dir
 //!    (a commit / checkout / reset / merge / rebase, from ANY source) do we
 //!    re-read HEAD; if it actually moved, a `GitHeadSignal` is broadcast so a
@@ -42,6 +46,75 @@ fn batch_touches_git(batch: &[FsEvent]) -> bool {
         }
         FsEvent::Renamed { from, to } => is_git(from) || is_git(to),
     })
+}
+
+/// The path an event names, for the bump reading; a rename names its target.
+fn event_path(ev: &FsEvent) -> String {
+    match ev {
+        FsEvent::Created { path } | FsEvent::Modified { path } | FsEvent::Removed { path } => {
+            path.clone()
+        }
+        FsEvent::Renamed { to, .. } => to.clone(),
+    }
+}
+
+/// Whether git ignores every path in `batch`, so nothing in it can alter
+/// `git status`.
+///
+/// Asked of git itself (`check-ignore`), so the answer is git's: nested
+/// `.gitignore` files, `info/exclude` and the global excludes all count, and
+/// a tracked file is never reported ignored, since a write to one shows in
+/// status wherever it lives. An empty batch, a failed check, or any path git
+/// does not ignore reads `false`, which bumps as before.
+async fn all_ignored(repo_dir: &Path, batch: &[FsEvent]) -> bool {
+    use std::collections::BTreeSet;
+    use tokio::io::AsyncWriteExt;
+    let paths: BTreeSet<&str> = batch
+        .iter()
+        .flat_map(|ev| match ev {
+            FsEvent::Created { path } | FsEvent::Modified { path } | FsEvent::Removed { path } => {
+                vec![path.as_str()]
+            }
+            FsEvent::Renamed { from, to } => vec![from.as_str(), to.as_str()],
+        })
+        .collect();
+    if paths.is_empty() {
+        return false;
+    }
+    let mut cmd = tokio::process::Command::from(tugcore::git_command_for_check_ignore());
+    cmd.arg("-C")
+        .arg(repo_dir)
+        .args(["check-ignore", "-z", "--stdin"])
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null());
+    let Ok(mut child) = cmd.spawn() else {
+        return false;
+    };
+    let mut input = Vec::new();
+    for path in &paths {
+        input.extend_from_slice(path.as_bytes());
+        input.push(0);
+    }
+    if let Some(mut stdin) = child.stdin.take() {
+        if stdin.write_all(&input).await.is_err() {
+            return false;
+        }
+    }
+    let Ok(output) = child.wait_with_output().await else {
+        return false;
+    };
+    // Exit 0 means at least one path is ignored; anything else is none, or
+    // an error.
+    if !output.status.success() {
+        return false;
+    }
+    let ignored: BTreeSet<&[u8]> = output
+        .stdout
+        .split(|b| *b == 0)
+        .filter(|p| !p.is_empty())
+        .collect();
+    paths.iter().all(|p| ignored.contains(p.as_bytes()))
 }
 
 /// Read the workspace's current HEAD sha, or `""` when unborn / not a repo.
@@ -89,27 +162,40 @@ pub async fn run_git_workspace_watch(
     // Read by the caller before it armed the watch — see
     // [`read_head_blocking`] for why that order is the whole point.
     let mut last_head = baseline_head;
+    // Whether the root is in a git working tree. Read again only when a
+    // batch touches `.git`, which `git init` and removing `.git` both do.
+    let mut in_repo = super::git::is_within_git_worktree(&repo_dir).await;
 
     loop {
         // `check_git` is set when we must re-read HEAD: a batch that touched
         // `.git`, or a lag (we may have dropped a git op — re-read to be safe).
-        let check_git = tokio::select! {
+        let (check_git, first_path, batch) = tokio::select! {
             _ = cancel.cancelled() => {
                 debug!(dir = ?repo_dir, "git watch shutting down");
                 break;
             }
             recv = fs_rx.recv() => match recv {
-                Ok(batch) => batch_touches_git(&batch),
+                Ok(batch) => (batch_touches_git(&batch), batch.first().map(event_path), batch),
                 Err(broadcast::error::RecvError::Lagged(n)) => {
                     debug!(dir = ?repo_dir, dropped = n, "git watch lagged; re-checking HEAD");
-                    true
+                    (true, None, Vec::new())
                 }
                 Err(broadcast::error::RecvError::Closed) => break,
             }
         };
 
-        // Any change under the root may alter git status → recompute.
-        bump.notify_one();
+        // Any change under a root in a working tree may alter git status →
+        // recompute. Outside one, only a `.git` write can change the section.
+        if check_git {
+            in_repo = super::git::is_within_git_worktree(&repo_dir).await;
+        }
+        // A batch of paths git ignores alone — a build's output, a cache —
+        // cannot alter `git status` either.
+        let quiet = !check_git && in_repo && all_ignored(&repo_dir, &batch).await;
+        if (in_repo || check_git) && !quiet {
+            debug!(target: "tugcast::bump", dir = ?repo_dir, first = ?first_path, "git watch batch");
+            super::changeset_all::bump(&bump, &format!("git_watch {}", repo_dir.display()));
+        }
 
         if check_git {
             let head = read_head(&repo_dir).await;
@@ -220,6 +306,121 @@ mod tests {
         let signal: GitHeadSignal = serde_json::from_slice(&frame.payload).unwrap();
         assert_eq!(signal.workspace_key, "ws");
         assert_eq!(signal.head, head2);
+
+        cancel.cancel();
+        let _ = handle.await;
+    }
+
+    /// A root in no git working tree recomposes nothing on a plain write —
+    /// a home directory's `~/Library` churns all day — and still bumps on the
+    /// `.git` write a `git init` makes, so its "Initialize git" offer clears.
+    #[tokio::test]
+    async fn a_root_outside_any_repo_bumps_only_on_a_git_write() {
+        let temp = tempfile::TempDir::new().unwrap();
+        let root = temp.path().to_path_buf();
+        assert!(!super::super::git::is_within_git_worktree(&root).await);
+
+        let bump = Arc::new(Notify::new());
+        let (gh_tx, _gh_rx) = broadcast::channel::<Frame>(16);
+        let (fs_tx, fs_rx) = broadcast::channel::<Vec<FsEvent>>(16);
+        let cancel = CancellationToken::new();
+        let handle = tokio::spawn(run_git_workspace_watch(
+            root.clone(),
+            "ws".to_string(),
+            String::new(),
+            Arc::clone(&bump),
+            gh_tx,
+            fs_rx,
+            cancel.clone(),
+        ));
+
+        fs_tx
+            .send(vec![FsEvent::Modified {
+                path: "Library/Metadata/CoreSpotlight/index".to_string(),
+            }])
+            .unwrap();
+        let quiet = tokio::time::timeout(Duration::from_millis(500), bump.notified()).await;
+        assert!(
+            quiet.is_err(),
+            "a plain write outside any repo must not bump"
+        );
+
+        std::fs::create_dir(root.join(".git")).unwrap();
+        fs_tx
+            .send(vec![FsEvent::Created {
+                path: ".git".to_string(),
+            }])
+            .unwrap();
+        tokio::time::timeout(Duration::from_secs(2), bump.notified())
+            .await
+            .expect("a .git write bumps");
+
+        // Now in a repo, a plain write bumps again.
+        fs_tx
+            .send(vec![FsEvent::Modified {
+                path: "a.txt".to_string(),
+            }])
+            .unwrap();
+        tokio::time::timeout(Duration::from_secs(2), bump.notified())
+            .await
+            .expect("a working-tree write bumps once the root is a repo");
+
+        cancel.cancel();
+        let _ = handle.await;
+    }
+
+    /// A batch git ignores whole — a build writing `target/` — recomposes
+    /// nothing; one that names a tracked or an unignored path still bumps.
+    #[tokio::test]
+    async fn a_batch_of_ignored_paths_does_not_bump() {
+        let temp = spawn_committed_repo();
+        let repo = temp.path().to_path_buf();
+        GitFixture::init(&repo);
+        std::fs::write(repo.join(".gitignore"), "target/\n").unwrap();
+        std::fs::write(repo.join("a.txt"), "one\n").unwrap();
+        git(&repo, &["add", "-A"]);
+        git(&repo, &["commit", "-m", "first"]);
+        let head = run_git_line(&repo, &["rev-parse", "HEAD"]).await.unwrap();
+
+        let ignored = vec![
+            FsEvent::Created {
+                path: "target/debug/deps/x.o".to_string(),
+            },
+            FsEvent::Modified {
+                path: "target/debug/x".to_string(),
+            },
+        ];
+        assert!(all_ignored(&repo, &ignored).await);
+        let mixed = [
+            ignored.clone(),
+            vec![FsEvent::Modified {
+                path: "a.txt".to_string(),
+            }],
+        ]
+        .concat();
+        assert!(!all_ignored(&repo, &mixed).await);
+        assert!(!all_ignored(&repo, &[]).await);
+
+        let bump = Arc::new(Notify::new());
+        let (gh_tx, _gh_rx) = broadcast::channel::<Frame>(16);
+        let (fs_tx, fs_rx) = broadcast::channel::<Vec<FsEvent>>(16);
+        let cancel = CancellationToken::new();
+        let handle = tokio::spawn(run_git_workspace_watch(
+            repo.clone(),
+            "ws".to_string(),
+            head,
+            Arc::clone(&bump),
+            gh_tx,
+            fs_rx,
+            cancel.clone(),
+        ));
+        fs_tx.send(ignored).unwrap();
+        let quiet = tokio::time::timeout(Duration::from_millis(500), bump.notified()).await;
+        assert!(quiet.is_err(), "a build's ignored output must not bump");
+        fs_tx.send(mixed).unwrap();
+        tokio::time::timeout(Duration::from_secs(2), bump.notified())
+            .await
+            .expect("a batch naming a tracked file bumps");
 
         cancel.cancel();
         let _ = handle.await;

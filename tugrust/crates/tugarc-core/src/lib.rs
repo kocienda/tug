@@ -33,6 +33,7 @@ pub mod record_lock;
 /// What the cycle, brief and sketch stores share: ids, finding, listing and
 /// the one spelling of a checkout a record persists.
 pub(crate) mod record_store;
+pub use record_store::StoreIds;
 
 /// The version every work record carries, and the fields a binary does not
 /// know, kept across a save.

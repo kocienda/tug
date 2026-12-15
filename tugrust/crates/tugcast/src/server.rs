@@ -711,7 +711,7 @@ async fn draft_handler(
     // commit draft refreshing the feed is harmless, and a condition here is a
     // branch nobody would maintain.
     if response.status().is_success() {
-        registry.changeset_all_bump().notify_one();
+        crate::feeds::changeset_all::bump(&registry.changeset_all_bump(), "server draft");
     }
     response
 }
@@ -981,7 +981,7 @@ async fn arc_handler(
         )
             .into_response(),
         crate::arc_api::ArcApiOutcome::LeftStopped { arc } => {
-            registry.changeset_all_bump().notify_one();
+            crate::feeds::changeset_all::bump(&registry.changeset_all_bump(), "server arc");
             (
                 StatusCode::OK,
                 axum::Json(serde_json::json!({ "status": "ok", "arc": arc, "left_stopped": true })),
@@ -993,7 +993,7 @@ async fn arc_handler(
             arc_id,
             arc_name,
         } => {
-            registry.changeset_all_bump().notify_one();
+            crate::feeds::changeset_all::bump(&registry.changeset_all_bump(), "server arc");
             // The same announcement the `bind_arc` CONTROL verb makes: a bind
             // is one fact, and the card wearing the arc must not depend on
             // which door it came through.
@@ -1019,7 +1019,7 @@ async fn arc_handler(
                 .into_response()
         }
         crate::arc_api::ArcApiOutcome::Unbound { session_id } => {
-            registry.changeset_all_bump().notify_one();
+            crate::feeds::changeset_all::bump(&registry.changeset_all_bump(), "server arc");
             crate::feeds::agent_supervisor::broadcast_unbind_arc_ok(&control_tx, &session_id);
             (
                 StatusCode::OK,
@@ -1029,7 +1029,7 @@ async fn arc_handler(
         }
         crate::arc_api::ArcApiOutcome::Cleared { cleared, seated } => {
             if cleared > 0 {
-                registry.changeset_all_bump().notify_one();
+                crate::feeds::changeset_all::bump(&registry.changeset_all_bump(), "server arc");
             }
             // A card whose stage this arc's run was seated on is told the
             // arc ended, and gets its model back at that stage's turn end.

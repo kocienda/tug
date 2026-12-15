@@ -57,6 +57,12 @@ pub fn git_command() -> Command {
 /// question about the literal string `.tug/`, a pattern Tug authored rather
 /// than a path it read back from git. There is no name for the setting to
 /// protect.
+///
+/// The one other caller is tugcast's git watch, which asks whether a batch
+/// of changed paths is ignored whole before recomposing the changes feed.
+/// There a path git read as pathspec magic would come back unmatched, which
+/// reads as not ignored and recomposes as before, so the scrub can only cost
+/// a recompose, never skip one.
 pub fn git_command_for_check_ignore() -> Command {
     let mut cmd = git_command();
     cmd.env_remove(GIT_LITERAL_PATHSPECS.0);

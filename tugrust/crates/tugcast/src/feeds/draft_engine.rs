@@ -464,7 +464,7 @@ async fn generate_for_entry(deps: &EngineDeps, key: &EntryKey, target: &DraftTar
             }
             send_state(deps, key, "ready", None);
             // Fire the global aggregate bump so the next frame carries the draft.
-            deps.registry.changeset_all_bump().notify_one();
+            super::changeset_all::bump(&deps.registry.changeset_all_bump(), "draft_engine");
         }
         Err(detail) => {
             warn!(detail = %detail, owner = %key.owner_id, "draft-engine: scribe failed");

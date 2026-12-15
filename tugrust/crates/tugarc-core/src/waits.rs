@@ -237,7 +237,7 @@ pub struct OutsideReader<'a> {
 impl<'a> OutsideReader<'a> {
     pub fn for_checkout(paths: &'a Paths, repo: &Path) -> Self {
         let spikes = SpikeReader::for_checkout(paths, repo);
-        let log = crate::cycle::arc_log_text(paths, repo);
+        let log = crate::log::ArcLogIndex::read(paths, repo);
         let landed = cycles(paths, repo)
             .into_iter()
             .map(|c| {
@@ -324,7 +324,7 @@ impl<'a> OutsideReader<'a> {
         }
         let (_, record) = find_cycle(self.paths, id).into_iter().next()?;
         let repo = Path::new(&record.project_dir);
-        let log = crate::cycle::arc_log_text(self.paths, repo);
+        let log = crate::log::ArcLogIndex::read(self.paths, repo);
         let outside = Outside {
             spikes: SpikeReader::for_checkout(self.paths, repo).entries(&record),
             met: BTreeSet::new(),

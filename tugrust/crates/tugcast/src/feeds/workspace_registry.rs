@@ -556,7 +556,7 @@ impl WorkspaceRegistry {
             let entry = Arc::clone(existing);
             drop(map);
             if promoted {
-                self.changeset_all_bump.notify_one();
+                super::changeset_all::bump(&self.changeset_all_bump, "registry promote");
                 if let Some(tx) = self.semantic_open_tx.get() {
                     let _ = tx.try_send(workspace_key.as_ref().to_string());
                 }
@@ -581,7 +581,7 @@ impl WorkspaceRegistry {
         // so its section shows immediately instead of after the poll. A
         // browse-only entry is not in that set, so it skips the bump.
         if !browse_only {
-            self.changeset_all_bump.notify_one();
+            super::changeset_all::bump(&self.changeset_all_bump, "registry open");
             // Tell the base-motion engine to sweep this workspace's arcs: the
             // git watch it just started baselined HEAD, so it will never signal
             // about motion that happened before now. A full channel means a
@@ -879,7 +879,7 @@ impl WorkspaceRegistry {
             // its section drops immediately instead of after the poll. A
             // browse-only entry was never in that set, so it skips the bump.
             if !was_browse_only {
-                self.changeset_all_bump.notify_one();
+                super::changeset_all::bump(&self.changeset_all_bump, "registry close");
             }
         }
         Ok(())
@@ -913,7 +913,7 @@ impl WorkspaceRegistry {
         // A project left the open set — same recompute `release`'s zero path
         // asks for, once for the whole sweep.
         if bump {
-            self.changeset_all_bump.notify_one();
+            super::changeset_all::bump(&self.changeset_all_bump, "registry sweep");
         }
     }
 }

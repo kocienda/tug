@@ -1129,6 +1129,18 @@ pub fn find_brief(paths: &Paths, id: &str) -> Vec<(PathBuf, BriefRecord)> {
     record_store::find_in_projects(paths, "briefs", id, read_following)
 }
 
+/// Every project's brief ids, listed once, for a reader that will find many
+/// briefs ([`find_brief_in`]).
+pub fn brief_ids(paths: &Paths) -> record_store::StoreIds {
+    record_store::StoreIds::list(paths, "briefs")
+}
+
+/// [`find_brief`] over a listing from [`brief_ids`]: the same records, with
+/// no probe of a project that holds no record of `id`.
+pub fn find_brief_in(ids: &record_store::StoreIds, id: &str) -> Vec<(PathBuf, BriefRecord)> {
+    ids.find(id, read_following)
+}
+
 /// This checkout's briefs, the most recently changed first.
 pub fn briefs(paths: &Paths, repo: &Path) -> Vec<BriefRecord> {
     let mut all = records_in(&brief_root(paths, repo));
@@ -2217,6 +2229,9 @@ mod tests {
         assert_eq!(theirs.len(), 1);
         assert_eq!(theirs[0].1.path, "briefs/x-brief.md");
         assert_eq!(theirs[0].1.project_dir, project_dir_of(&other));
+        let ids = brief_ids(&paths);
+        assert_eq!(find_brief_in(&ids, &foreign.id), theirs);
+        assert_eq!(find_brief_in(&ids, &here.id), find_brief(&paths, &here.id));
     }
 
     #[test]
@@ -2516,6 +2531,10 @@ mod tests {
             "briefs/frames-brief.md",
             "the current path stays last"
         );
+        let ids = brief_ids(&paths);
+        for id in [stray, keep.as_str(), "0badf00d", "not-an-id"] {
+            assert_eq!(find_brief_in(&ids, id), find_brief(&paths, id), "{id}");
+        }
         assert_eq!(briefs(&paths, &repo).len(), 1);
         assert!(stray_briefs(&paths).is_empty());
         let merged = merged_into(&brief_root(&paths, &repo).join(stray)).unwrap();

@@ -52,6 +52,45 @@ use crate::session_ledger::SessionLedger;
 /// the same scale as the debounce the file watchers already apply.
 const BUMP_FLOOR: std::time::Duration = std::time::Duration::from_millis(150);
 
+/// How many times the last recompute's own cost a bump waits before the
+/// next, when that is longer than [`BUMP_FLOOR`]: a recompute of every open
+/// project spawns `git` per project and per arc, and on a busy machine took
+/// half a second, so a steady trickle of writes — a fetch job filling a
+/// repo, a build — kept a core busy recomputing back to back. Waiting three
+/// times the cost caps the feed at a quarter of a core however busy the
+/// disk is, and the frame still follows within a couple of seconds.
+const BUMP_COST_FACTOR: u32 = 3;
+
+/// The wait after a bump, given what the last recompute cost.
+fn bump_wait(last_cost: std::time::Duration) -> std::time::Duration {
+    BUMP_FLOOR.max(last_cost * BUMP_COST_FACTOR)
+}
+
+/// How often the feed logs, at `debug`, which sources bumped it and what the
+/// recomputes cost since the last such line.
+const BUMP_READING_EVERY: std::time::Duration = std::time::Duration::from_secs(60);
+
+/// Bumps since the last reading, by source.
+static BUMP_COUNTS: parking_lot::Mutex<std::collections::BTreeMap<String, u64>> =
+    parking_lot::Mutex::new(std::collections::BTreeMap::new());
+
+/// Fire the aggregate's recompute signal on behalf of `source`, and count it.
+///
+/// Every bump goes through here so the feed can say, at `debug`, what keeps
+/// it recomposing: `source` names the site (`git_watch <root>`, `probe
+/// drafts`, `cycle_watch`, …). The count is read and reset by the feed's
+/// minute reading; nothing else reads it.
+pub(crate) fn bump(signal: &Notify, source: &str) {
+    debug!(target: "tugcast::bump", source, "aggregate changeset bumped");
+    *BUMP_COUNTS.lock().entry(source.to_owned()).or_default() += 1;
+    signal.notify_one();
+}
+
+/// Take the bump counts since the last reading.
+fn take_bump_counts() -> std::collections::BTreeMap<String, u64> {
+    std::mem::take(&mut *BUMP_COUNTS.lock())
+}
+
 /// The account-global CHANGESET_ALL feed.
 pub struct ChangesetAllFeed {
     /// The set of open projects to enumerate each recompute.
@@ -108,6 +147,8 @@ impl SnapshotFeed for ChangesetAllFeed {
         probe.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
         let mut last_drafts_version = drafts_version(self.ledger.as_deref());
         let mut last_arc_log_stamps = arc_log_stamps(&self.registry);
+        let mut reading_since = std::time::Instant::now();
+        let (mut composes, mut compose_millis) = (0u64, 0u64);
 
         // Compose the initial snapshot immediately, then recompute only when the
         // bump fires — every recompute is driven by a real event (an attributed
@@ -117,11 +158,26 @@ impl SnapshotFeed for ChangesetAllFeed {
             let started = std::time::Instant::now();
             let snapshot =
                 compose_aggregate(&self.registry, self.ledger.as_deref(), &self.busy).await;
+            let millis = started.elapsed().as_millis() as u64;
+            let last_cost = started.elapsed();
+            composes += 1;
+            compose_millis += millis;
             debug!(
                 projects = snapshot.projects.len(),
-                millis = started.elapsed().as_millis() as u64,
-                "aggregate changeset recomputed"
+                millis, "aggregate changeset recomputed"
             );
+            if reading_since.elapsed() >= BUMP_READING_EVERY {
+                debug!(
+                    target: "tugcast::bump",
+                    secs = reading_since.elapsed().as_secs(),
+                    composes,
+                    compose_millis,
+                    bumps = ?take_bump_counts(),
+                    "aggregate changeset bump reading"
+                );
+                reading_since = std::time::Instant::now();
+                (composes, compose_millis) = (0, 0);
+            }
 
             if previous.as_ref() != Some(&snapshot) {
                 let json = serde_json::to_vec(&snapshot).unwrap_or_default();
@@ -151,7 +207,7 @@ impl SnapshotFeed for ChangesetAllFeed {
                                 info!("aggregate changeset feed shutting down");
                                 return;
                             }
-                            _ = tokio::time::sleep(BUMP_FLOOR) => {}
+                            _ = tokio::time::sleep(bump_wait(last_cost)) => {}
                         }
                         // Nothing awaited `notified()` during the sleep, so a
                         // bump that landed there left a stored permit. Consume
@@ -173,12 +229,12 @@ impl SnapshotFeed for ChangesetAllFeed {
                         let version = drafts_version(self.ledger.as_deref());
                         if self.ledger.is_some() && version != last_drafts_version {
                             last_drafts_version = version;
-                            self.bump.notify_one();
+                            bump(&self.bump, "probe drafts");
                         }
                         let stamps = arc_log_stamps(&self.registry);
                         if stamps != last_arc_log_stamps {
                             last_arc_log_stamps = stamps;
-                            self.bump.notify_one();
+                            bump(&self.bump, "probe arc-log");
                         }
                     }
                 }
@@ -481,6 +537,18 @@ mod tests {
     use std::path::Path;
     use std::time::Duration;
     use tugcast_core::spawn_snapshot_feed;
+
+    /// A cheap recompute waits the floor; a costly one waits three times its
+    /// cost, so recomputing can never take more than a quarter of the time.
+    #[test]
+    fn the_bump_wait_scales_with_what_the_last_recompute_cost() {
+        assert_eq!(bump_wait(Duration::ZERO), BUMP_FLOOR);
+        assert_eq!(bump_wait(Duration::from_millis(20)), BUMP_FLOOR);
+        assert_eq!(
+            bump_wait(Duration::from_millis(550)),
+            Duration::from_millis(1650)
+        );
+    }
 
     use tugcore::test_fixtures::git::{GitFixture, git};
 

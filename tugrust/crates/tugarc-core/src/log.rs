@@ -795,6 +795,96 @@ pub fn arc_logs(log_text: &str) -> Vec<(&str, String)> {
     order
 }
 
+/// Arc log text a per-name reader walks: text holding at least every line
+/// that names `arc`, in log order.
+///
+/// Every per-name walk ([`generation_started_at`], [`arc_generations`],
+/// `cycle::link_status`, `arc::read_arc_in`, …) skips the lines of every
+/// other name, so it answers the same over the whole log as over the name's
+/// own lines. Plain text answers with itself, which is the whole log; an
+/// [`ArcLogIndex`] answers with the name's own lines alone, so a reader that
+/// asks about many arcs walks each one's lines rather than the whole log
+/// once per question.
+pub trait ArcLogLines {
+    fn lines_of(&self, arc: &str) -> &str;
+}
+
+impl ArcLogLines for str {
+    fn lines_of(&self, _arc: &str) -> &str {
+        self
+    }
+}
+
+impl ArcLogLines for String {
+    fn lines_of(&self, _arc: &str) -> &str {
+        self
+    }
+}
+
+impl<T: ArcLogLines + ?Sized> ArcLogLines for &T {
+    fn lines_of(&self, arc: &str) -> &str {
+        (**self).lines_of(arc)
+    }
+}
+
+/// An arc log split once by arc name: each name's lines, in log order, as
+/// [`arc_logs`] splits them. A name the log never mentions has no lines.
+///
+/// Build one per read of a log and ask it everything: a cycle with a hundred
+/// entries asks the log about each entry's arc several times over, and on a
+/// long-lived checkout a walk of the whole log per question cost seconds a
+/// compose.
+#[derive(Debug, Clone, Default)]
+pub struct ArcLogIndex {
+    by_name: std::collections::HashMap<String, String>,
+}
+
+impl ArcLogIndex {
+    /// Split `log_text` by arc name.
+    pub fn new(log_text: &str) -> Self {
+        Self::split(log_text, |_| true)
+    }
+
+    /// Split `log_text`, keeping only the names `keep` accepts: the index a
+    /// reader builds when it will ask about a few names of a long log.
+    pub fn of_names(log_text: &str, keep: impl Fn(&str) -> bool) -> Self {
+        Self::split(log_text, keep)
+    }
+
+    /// Read this checkout's arc log and split it. A missing or unreadable
+    /// log is an empty index, as it is empty text to every reader.
+    pub fn read(paths: &Paths, repo_root: &Path) -> Self {
+        let path = tugtool_core::paths::arc_log_path_at(paths, repo_root);
+        Self::new(&fs::read_to_string(path).unwrap_or_default())
+    }
+
+    fn split(log_text: &str, keep: impl Fn(&str) -> bool) -> Self {
+        let mut by_name: std::collections::HashMap<String, String> =
+            std::collections::HashMap::new();
+        for line in log_text.lines() {
+            let Some((_, name, _, _)) = split_log_line(line) else {
+                continue;
+            };
+            if !keep(name) {
+                continue;
+            }
+            let text = match by_name.get_mut(name) {
+                Some(text) => text,
+                None => by_name.entry(name.to_owned()).or_default(),
+            };
+            text.push_str(line);
+            text.push('\n');
+        }
+        ArcLogIndex { by_name }
+    }
+}
+
+impl ArcLogLines for ArcLogIndex {
+    fn lines_of(&self, arc: &str) -> &str {
+        self.by_name.get(arc).map_or("", String::as_str)
+    }
+}
+
 /// [`generation_started_at`] over this checkout's arc log. A missing or
 /// unreadable log is `None`, as a name the log never mentions is.
 pub fn generation_start(paths: &Paths, repo_root: &Path, arc: &str) -> Option<String> {

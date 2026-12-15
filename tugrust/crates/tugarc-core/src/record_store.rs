@@ -70,6 +70,64 @@ pub(crate) fn find_in_projects<R>(
     found
 }
 
+/// Which project state dirs hold a directory for each id in one store, listed
+/// once across the data root.
+///
+/// [`find_in_projects`] probes every project for the one id it is asked
+/// about, two failed opens a project for a brief, and a reader asking about
+/// hundreds of ids — one compose of a checkout's cycles — made that the
+/// bulk of its time. A listing answers each id from the dirs that hold it,
+/// and [`StoreIds::find`] answers exactly as [`find_in_projects`] does: a
+/// record is only ever read from `<state>/<store>/<id>`, so a project
+/// without that directory can hold none. Take one per read of many ids; it
+/// is a snapshot, and a record made after it is found by the next.
+#[derive(Debug, Clone, Default)]
+pub struct StoreIds {
+    store: &'static str,
+    by_id: std::collections::HashMap<String, Vec<PathBuf>>,
+}
+
+impl StoreIds {
+    pub(crate) fn list(paths: &Paths, store: &'static str) -> Self {
+        let mut by_id: std::collections::HashMap<String, Vec<PathBuf>> =
+            std::collections::HashMap::new();
+        let projects = paths.base_data_dir.join("projects");
+        if let Ok(dirs) = fs::read_dir(&projects) {
+            for state in dirs.filter_map(|e| e.ok()).map(|e| e.path()) {
+                let Ok(ids) = fs::read_dir(state.join(store)) else {
+                    continue;
+                };
+                for id in ids.filter_map(|e| e.ok()) {
+                    let id = id.file_name().to_string_lossy().into_owned();
+                    if valid_id(&id) {
+                        by_id.entry(id).or_default().push(state.clone());
+                    }
+                }
+            }
+        }
+        StoreIds { store, by_id }
+    }
+
+    /// [`find_in_projects`] over the listing.
+    pub(crate) fn find<R>(&self, id: &str, read: impl Fn(&Path) -> Option<R>) -> Vec<(PathBuf, R)> {
+        if !valid_id(id) {
+            return Vec::new();
+        }
+        let mut found: Vec<(PathBuf, R)> = self
+            .by_id
+            .get(id)
+            .into_iter()
+            .flatten()
+            .filter_map(|state| {
+                let record = read(&state.join(self.store).join(id))?;
+                Some((state.clone(), record))
+            })
+            .collect();
+        found.sort_by(|a, b| a.0.cmp(&b.0));
+        found
+    }
+}
+
 /// Every record under store root `root`, read by `read` from each directory
 /// named by a valid id, in no order.
 pub(crate) fn records_in<R>(root: &Path, read: impl Fn(&Path) -> Option<R>) -> Vec<R> {

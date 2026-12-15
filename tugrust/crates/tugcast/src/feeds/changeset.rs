@@ -60,9 +60,12 @@ impl ChangesetBumper {
     /// registered write triggers one recompute; `project_dir` no longer
     /// scopes the bump (the per-workspace feed was retired). Notifications
     /// coalesce (a permit, not a queue), so bursts cost one recompute.
-    pub fn bump(&self, _project_dir: &Path) {
+    pub fn bump(&self, project_dir: &Path) {
         if let Some(registry) = &self.registry {
-            registry.changeset_all_bump().notify_one();
+            super::changeset_all::bump(
+                &registry.changeset_all_bump(),
+                &format!("attribution {}", project_dir.display()),
+            );
         }
     }
 }
@@ -2206,8 +2209,9 @@ fn cycle_lists_in(
     if records.is_empty() {
         return CycleLists::default();
     }
-    let log_path = tugtool_core::paths::arc_log_path_at(paths, root);
-    let log = std::fs::read_to_string(&log_path).unwrap_or_default();
+    // Split once by arc name, so each entry's readers walk only its arc's
+    // lines rather than the whole log several times over.
+    let log = tugarc_core::log::ArcLogIndex::read(paths, root);
     let outside = tugarc_core::waits::OutsideReader::for_checkout(paths, root);
     let (closed, open): (Vec<_>, Vec<_>) = records
         .iter()
@@ -2215,7 +2219,8 @@ fn cycle_lists_in(
         .partition(|view| view.closed);
     let closed = newest_closed_first(closed);
     let closed_more = closed.len().saturating_sub(MAX_WIRE_CLOSED_CYCLES) as u32;
-    let wire = |view| cycle_wire(paths, root, view, bound_by_arc, callsign_by_arc);
+    let stores = RecordStores::list(paths);
+    let wire = |view| cycle_wire(paths, root, &stores, view, bound_by_arc, callsign_by_arc);
     CycleLists {
         open: open.into_iter().map(wire).collect(),
         closed: closed
@@ -2256,8 +2261,7 @@ pub(crate) fn closed_cycles_page(
         return (Vec::new(), 0);
     }
     let records = tugarc_core::cycle::cycles(paths, root);
-    let log_path = tugtool_core::paths::arc_log_path_at(paths, root);
-    let log = std::fs::read_to_string(&log_path).unwrap_or_default();
+    let log = tugarc_core::log::ArcLogIndex::read(paths, root);
     let outside = tugarc_core::waits::OutsideReader::for_checkout(paths, root);
     let closed = newest_closed_first(
         records
@@ -2270,11 +2274,12 @@ pub(crate) fn closed_cycles_page(
     );
     let total = closed.len();
     let none = HashMap::new();
+    let stores = RecordStores::list(paths);
     let page: Vec<CycleWire> = closed
         .into_iter()
         .skip(offset)
         .take(limit)
-        .map(|view| cycle_wire(paths, root, view, &none, &none))
+        .map(|view| cycle_wire(paths, root, &stores, view, &none, &none))
         .collect();
     let after = total.saturating_sub(offset.saturating_add(page.len())) as u32;
     (page, after)
@@ -2292,6 +2297,7 @@ pub(crate) fn closed_cycles_page(
 fn cycle_wire(
     paths: &Paths,
     root: &Path,
+    stores: &RecordStores,
     view: tugarc_core::cycle::CycleView,
     bound_by_arc: &HashMap<String, String>,
     callsign_by_arc: &HashMap<String, String>,
@@ -2335,7 +2341,7 @@ fn cycle_wire(
             // The record answers for the brief's path, so a renamed brief
             // travels under its new one; the entry's cached path stands in
             // when no record answers.
-            let brief = brief_of(paths, &view.project_dir, &entry.entry.brief_id)
+            let brief = brief_of(stores, &view.project_dir, &entry.entry.brief_id)
                 .unwrap_or_else(|| entry.entry.brief.clone());
             let brief_file = project.join(&brief);
             let (brief_path, brief_title) = if brief_file.is_file() {
@@ -2349,7 +2355,7 @@ fn cycle_wire(
             // The promising brief is read the same way, so the deck can name
             // and open it.
             let promise = entry.entry.promise.map(|p| {
-                let brief = brief_of(paths, &view.project_dir, &p.brief_id).unwrap_or(p.brief);
+                let brief = brief_of(stores, &view.project_dir, &p.brief_id).unwrap_or(p.brief);
                 let file = project.join(&brief);
                 let (brief_path, brief_title) = if file.is_file() {
                     let title = std::fs::read_to_string(&file)
@@ -2440,7 +2446,7 @@ fn cycle_wire(
         briefs: note
             .briefs
             .iter()
-            .filter_map(|id| brief_of(paths, &view.project_dir, id))
+            .filter_map(|id| brief_of(stores, &view.project_dir, id))
             .collect(),
     });
     let corrections = view
@@ -2471,8 +2477,9 @@ fn cycle_wire(
             .sketches
             .into_iter()
             .map(|s| {
-                let stored = tugarc_core::sketch::latest_text(paths, root, &s.id);
-                let record = sketch_of(paths, &project_dir, &s.id);
+                let stored =
+                    tugarc_core::sketch::latest_text_in(paths, root, &stores.sketches, &s.id);
+                let record = sketch_of(stores, &project_dir, &s.id);
                 // Every version but the newest, which `text` already is.
                 let versions = record
                     .iter()
@@ -2558,14 +2565,32 @@ fn cycle_wire(
 /// The most of a cycle's log the wire carries.
 const MAX_WIRE_ACTS: usize = 50;
 
+/// The brief and sketch ids every project's store holds, listed once per
+/// compose. A cycle's wire looks up each entry's brief and each sketch, and
+/// a lookup that probed every project on the machine for its one id was most
+/// of a compose's time.
+struct RecordStores {
+    briefs: tugarc_core::StoreIds,
+    sketches: tugarc_core::StoreIds,
+}
+
+impl RecordStores {
+    fn list(paths: &Paths) -> Self {
+        RecordStores {
+            briefs: tugarc_core::brief::brief_ids(paths),
+            sketches: tugarc_core::sketch::sketch_ids(paths),
+        }
+    }
+}
+
 /// Sketch record `id`: the one in `project_dir` when there is one, else the
 /// first that answers.
 fn sketch_of(
-    paths: &Paths,
+    stores: &RecordStores,
     project_dir: &str,
     id: &str,
 ) -> Option<tugarc_core::sketch::SketchRecord> {
-    let mut found = tugarc_core::sketch::find_sketch(paths, id);
+    let mut found = tugarc_core::sketch::find_sketch_in(&stores.sketches, id);
     let at = found
         .iter()
         .position(|(_, r)| r.project_dir == project_dir)
@@ -2583,11 +2608,11 @@ fn written_name(written: tugarc_core::sketch::Written) -> &'static str {
 
 /// The current path of brief record `id`, relative to its checkout: the
 /// record in `project_dir` when there is one, else the first that answers.
-fn brief_of(paths: &Paths, project_dir: &str, id: &str) -> Option<String> {
+fn brief_of(stores: &RecordStores, project_dir: &str, id: &str) -> Option<String> {
     if id.is_empty() {
         return None;
     }
-    let mut found = tugarc_core::brief::find_brief(paths, id);
+    let mut found = tugarc_core::brief::find_brief_in(&stores.briefs, id);
     let at = found
         .iter()
         .position(|(_, r)| r.project_dir == project_dir)
@@ -6755,7 +6780,14 @@ Some context.
             )],
         });
 
-        let wire = cycle_wire(&paths, &root, view, &none, &none);
+        let wire = cycle_wire(
+            &paths,
+            &root,
+            &RecordStores::list(&paths),
+            view,
+            &none,
+            &none,
+        );
         assert_eq!(wire.acts.len(), 50);
         assert_eq!(wire.acts[0].what, "act 59");
         assert_eq!(wire.acts[0].why.as_deref(), Some("the list named it"));
