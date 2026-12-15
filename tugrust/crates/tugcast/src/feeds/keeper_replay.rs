@@ -25,9 +25,7 @@ use std::sync::Arc;
 use parking_lot::Mutex;
 
 use serde::Deserialize;
-use tugarc_core::cycle::{
-    CycleView, PlaceArc, PlaceBrief, cycles, place_arc, place_brief, view_cycle,
-};
+use tugarc_core::cycle::{CycleView, PlaceArc, PlaceBrief, cycles, place_arc, place_brief};
 use tugarc_core::keeper::Subject;
 use tugarc_core::sketch::{Written, find_sketch, record_arc_sketch, record_free_sketch};
 use tugarc_core::statement::{read_answer, state_arcs};
@@ -323,7 +321,8 @@ pub async fn replay(
     }
 
     let records = cycles(&paths, &project);
-    let views: Vec<CycleView> = records.iter().map(|r| view_cycle(&paths, r)).collect();
+    let reader = tugarc_core::waits::CycleViews::for_checkout(&paths, &project);
+    let views: Vec<CycleView> = records.iter().map(|r| reader.view(r)).collect();
     let run = views
         .iter()
         .max_by_key(|v| v.entries.iter().filter(|e| e.entry.listed).count());

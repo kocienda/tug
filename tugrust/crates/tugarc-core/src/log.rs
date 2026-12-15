@@ -842,32 +842,12 @@ pub struct ArcLogIndex {
 impl ArcLogIndex {
     /// Split `log_text` by arc name.
     pub fn new(log_text: &str) -> Self {
-        Self::split(log_text, |_| true)
-    }
-
-    /// Split `log_text`, keeping only the names `keep` accepts: the index a
-    /// reader builds when it will ask about a few names of a long log.
-    pub fn of_names(log_text: &str, keep: impl Fn(&str) -> bool) -> Self {
-        Self::split(log_text, keep)
-    }
-
-    /// Read this checkout's arc log and split it. A missing or unreadable
-    /// log is an empty index, as it is empty text to every reader.
-    pub fn read(paths: &Paths, repo_root: &Path) -> Self {
-        let path = tugtool_core::paths::arc_log_path_at(paths, repo_root);
-        Self::new(&fs::read_to_string(path).unwrap_or_default())
-    }
-
-    fn split(log_text: &str, keep: impl Fn(&str) -> bool) -> Self {
         let mut by_name: std::collections::HashMap<String, String> =
             std::collections::HashMap::new();
         for line in log_text.lines() {
             let Some((_, name, _, _)) = split_log_line(line) else {
                 continue;
             };
-            if !keep(name) {
-                continue;
-            }
             let text = match by_name.get_mut(name) {
                 Some(text) => text,
                 None => by_name.entry(name.to_owned()).or_default(),
@@ -876,6 +856,13 @@ impl ArcLogIndex {
             text.push('\n');
         }
         ArcLogIndex { by_name }
+    }
+
+    /// Read this checkout's arc log and split it. A missing or unreadable
+    /// log is an empty index, as it is empty text to every reader.
+    pub fn read(paths: &Paths, repo_root: &Path) -> Self {
+        let path = tugtool_core::paths::arc_log_path_at(paths, repo_root);
+        Self::new(&fs::read_to_string(path).unwrap_or_default())
     }
 }
 

@@ -898,12 +898,11 @@ fn run_list(paths: &Paths, all: bool, json: bool) -> Result<(), AppError> {
     let records = cycle::cycles(paths, &repo);
     // Every record here is this checkout's, so its log is split and what
     // lies outside its cycles is read once for all of them.
-    let log = tugarc_core::log::ArcLogIndex::read(paths, &repo);
-    let outside = tugarc_core::waits::OutsideReader::for_checkout(paths, &repo);
+    let views = tugarc_core::waits::CycleViews::for_checkout(paths, &repo);
     let rows: Vec<ListRow> = records
         .iter()
         .map(|record| {
-            let view = cycle::view_cycle_with(&log, record, &outside.outside(record));
+            let view = views.view(record);
             ListRow {
                 total: view.entries.len() - view.unbriefed,
                 unbriefed: view.unbriefed,

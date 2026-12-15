@@ -207,7 +207,7 @@ impl WorkspaceEntry {
         workspace_key: WorkspaceKey,
         parent_cancel: CancellationToken,
         ft_response_tx: tokio::sync::broadcast::Sender<crate::pages::AddressedFrame>,
-        changeset_all_bump: Arc<tokio::sync::Notify>,
+        changeset_scoped: Arc<super::changeset_all::ScopedBump>,
         gh_response_tx: tokio::sync::broadcast::Sender<Frame>,
         fs_event_tx: tokio::sync::broadcast::Sender<Frame>,
         browse_only: bool,
@@ -295,7 +295,7 @@ impl WorkspaceEntry {
             gw_dir,
             gw_key,
             baseline_head,
-            changeset_all_bump,
+            changeset_scoped,
             gh_response_tx,
             git_fs_rx,
             gw_cancel,
@@ -371,6 +371,9 @@ pub struct WorkspaceRegistry {
     /// aggregate feed's poll backstop. Shared (cloned) with the feed and the
     /// `ChangesetBumper`.
     changeset_all_bump: Arc<tokio::sync::Notify>,
+    /// The aggregate's per-root recompute signal, cloned into each
+    /// workspace's git watch, which marks its own root on a write under it.
+    changeset_scoped: Arc<super::changeset_all::ScopedBump>,
     /// Shared GIT_HEAD-signal broadcast channel. Cloned into each workspace's
     /// git watch, which broadcasts a `GitHeadSignal` when that workspace's HEAD
     /// moves. The router subscribes once at the process level (see `main.rs`).
@@ -416,6 +419,7 @@ impl WorkspaceRegistry {
             read_holds: Mutex::new(HashMap::new()),
             ft_response_tx,
             changeset_all_bump,
+            changeset_scoped: Arc::default(),
             gh_response_tx,
             fs_event_tx,
             workspace_open_tx: OnceLock::new(),
@@ -452,6 +456,12 @@ impl WorkspaceRegistry {
     /// the `ChangesetAllFeed` (which awaits it).
     pub fn changeset_all_bump(&self) -> Arc<tokio::sync::Notify> {
         Arc::clone(&self.changeset_all_bump)
+    }
+
+    /// The aggregate's per-root recompute signal, for the
+    /// `ChangesetAllFeed`, which awaits it beside the plain one.
+    pub(crate) fn changeset_scoped(&self) -> Arc<super::changeset_all::ScopedBump> {
+        Arc::clone(&self.changeset_scoped)
     }
 
     /// Test-only constructor that creates its own throwaway broadcast
@@ -570,7 +580,7 @@ impl WorkspaceRegistry {
             workspace_key.clone(),
             cancel,
             self.ft_response_tx.clone(),
-            Arc::clone(&self.changeset_all_bump),
+            Arc::clone(&self.changeset_scoped),
             self.gh_response_tx.clone(),
             self.fs_event_tx.clone(),
             browse_only,

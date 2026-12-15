@@ -3687,9 +3687,7 @@ pub struct CycleView {
 /// another checkout reads its own arcs, not this one's.
 pub fn view_cycle(paths: &Paths, record: &CycleRecord) -> CycleView {
     let repo = Path::new(&record.project_dir);
-    let log = ArcLogIndex::read(paths, repo);
-    let outside = crate::waits::OutsideReader::for_checkout(paths, repo).outside(record);
-    view_cycle_with(&log, record, &outside)
+    crate::waits::CycleViews::for_checkout(paths, repo).view(record)
 }
 
 /// Read `record` against arc log text already in hand.

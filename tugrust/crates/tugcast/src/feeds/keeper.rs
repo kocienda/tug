@@ -490,6 +490,9 @@ fn compose_sketches(m: &Material<'_>, record: &CycleRecord, shown: &mut Shown, o
 fn compose_elsewhere(m: &Material<'_>, shown: &mut Shown) -> String {
     let mut out = String::new();
     let all = cycles(m.paths, m.repo);
+    // Read on the first candidate: the log and the checkout's cycles, once
+    // for every candidate viewed.
+    let mut views = None;
     for (concern, _) in m
         .concerns
         .iter()
@@ -511,7 +514,9 @@ fn compose_elsewhere(m: &Material<'_>, shown: &mut Shown) -> String {
         }) else {
             continue;
         };
-        let view = view_cycle(m.paths, other);
+        let view = views
+            .get_or_insert_with(|| tugarc_core::waits::CycleViews::for_checkout(m.paths, m.repo))
+            .view(other);
         let Some(entry) = view.entries.first() else {
             continue;
         };
@@ -1119,15 +1124,19 @@ pub fn subjects_for(paths: &Paths, root: &Path, line: &WorkLine) -> Vec<(Subject
         _ => Vec::new(),
     };
     let mut out = Vec::new();
+    // Read on the first id: a join or a discard names every cycle of the
+    // checkout, and each is viewed against the one reading.
+    let mut views = None;
     for id in ids {
         let Some(record) = all.iter().find(|r| r.id == id) else {
             continue;
         };
         let subject = Subject::Cycle(id);
-        if view_cycle(paths, record).closed
-            || record.shelved.is_some()
-            || out.iter().any(|(s, _)| *s == subject)
-        {
+        let closed = views
+            .get_or_insert_with(|| tugarc_core::waits::CycleViews::for_checkout(paths, root))
+            .view(record)
+            .closed;
+        if closed || record.shelved.is_some() || out.iter().any(|(s, _)| *s == subject) {
             continue;
         }
         out.push((subject, asked.clone()));

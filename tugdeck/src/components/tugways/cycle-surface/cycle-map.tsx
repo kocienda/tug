@@ -24,7 +24,7 @@
  *     first entry on the later band that waits on it, so its wire is one gap
  *     long: a dashed pill holding a corner arrow and the entry's number, with
  *     no state mark, which is not a tile. The tile a later band waits on
- *     wears an exit mark, a corner arrow under its lower right corner, so the
+ *     wears an exit mark, a corner arrow just past its lower right corner, so the
  *     band says where its work continues. A port's dashed edge and an exit
  *     mark wear their entry's tint while it is waited on, and the muted ink
  *     once it has joined, so a port reads as the tile it stands for; the
@@ -771,7 +771,7 @@ function MapTile({
   place: React.CSSProperties;
   chosen: ReadonlySet<string>;
   bars: readonly number[];
-  /** A later band of a folded map waits on it: the exit mark under its corner. */
+  /** A later band of a folded map waits on it: the exit mark past its corner. */
   exit?: boolean;
   /** The tint its wires still waited on wear, which its exit mark wears too. */
   tint?: number;

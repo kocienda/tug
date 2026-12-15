@@ -52,18 +52,34 @@ use crate::session_ledger::SessionLedger;
 /// the same scale as the debounce the file watchers already apply.
 const BUMP_FLOOR: std::time::Duration = std::time::Duration::from_millis(150);
 
-/// How many times the last recompute's own cost a bump waits before the
-/// next, when that is longer than [`BUMP_FLOOR`]: a recompute of every open
-/// project spawns `git` per project and per arc, and on a busy machine took
-/// half a second, so a steady trickle of writes — a fetch job filling a
-/// repo, a build — kept a core busy recomputing back to back. Waiting three
-/// times the cost caps the feed at a quarter of a core however busy the
-/// disk is, and the frame still follows within a couple of seconds.
+/// How many times its own cost a recompute is followed by before the next
+/// may start: a recompute spawns `git` per project and per arc, so a steady
+/// trickle of writes — a fetch job filling a repo, a build — kept a core
+/// busy recomputing back to back. Resting three times the cost caps the feed
+/// at a quarter of a core however busy the disk is.
 const BUMP_COST_FACTOR: u32 = 3;
 
-/// The wait after a bump, given what the last recompute cost.
-fn bump_wait(last_cost: std::time::Duration) -> std::time::Duration {
-    BUMP_FLOOR.max(last_cost * BUMP_COST_FACTOR)
+/// The least a recompute is followed by before the next may start, however
+/// cheap it was. A recompute of one small project costs a fraction of a
+/// second, nearly all of it in the `git` processes it spawns, so resting by
+/// its cost alone let a fetch job drive more than one a second, each
+/// spawning a dozen `git`s. Once a second is as live as a list of changed
+/// files needs to be while the disk is busy.
+const BUMP_REST_FLOOR: std::time::Duration = std::time::Duration::from_secs(1);
+
+/// The wait after a bump, given what the last recompute cost and how long
+/// ago it ended.
+///
+/// The rest is counted from the last recompute's end, not from the bump, so
+/// it is only ever paid by a bump that follows another closely: a write
+/// after a quiet spell waits [`BUMP_FLOOR`] alone, and the frame follows it
+/// as fast as it ever did.
+fn bump_wait(
+    last_cost: std::time::Duration,
+    since_end: std::time::Duration,
+) -> std::time::Duration {
+    let rest = BUMP_REST_FLOOR.max(last_cost * BUMP_COST_FACTOR);
+    BUMP_FLOOR.max(rest.saturating_sub(since_end))
 }
 
 /// How often the feed logs, at `debug`, which sources bumped it and what the
@@ -89,6 +105,42 @@ pub(crate) fn bump(signal: &Notify, source: &str) {
 /// Take the bump counts since the last reading.
 fn take_bump_counts() -> std::collections::BTreeMap<String, u64> {
     std::mem::take(&mut *BUMP_COUNTS.lock())
+}
+
+/// The aggregate's second recompute signal: a bump that names the project
+/// root it is about, fired by that workspace's git watch and by nothing
+/// else.
+///
+/// The plain signal ([`bump`], or a bare `notify_one` on the shared
+/// `Notify`) composes every open project. A write under one project's root
+/// can only change that project's repository on the frame, so it is marked
+/// here instead, and the feed composes that repository alone
+/// ([`Scope::Dirs`]). The two never mix: a plain bump pending beside a
+/// marked one composes everything.
+#[derive(Default)]
+pub(crate) struct ScopedBump {
+    dirs: parking_lot::Mutex<std::collections::BTreeSet<std::path::PathBuf>>,
+    notify: Notify,
+}
+
+impl ScopedBump {
+    /// Mark `dir` for recompute on behalf of `source`, and count it.
+    pub(crate) fn mark(&self, dir: &std::path::Path, source: &str) {
+        debug!(target: "tugcast::bump", source, "aggregate changeset bumped");
+        *BUMP_COUNTS.lock().entry(source.to_owned()).or_default() += 1;
+        self.dirs.lock().insert(dir.to_path_buf());
+        self.notify.notify_one();
+    }
+
+    /// Wait for a mark.
+    pub(crate) async fn notified(&self) {
+        self.notify.notified().await;
+    }
+
+    /// Take the roots marked since the last take.
+    fn take(&self) -> std::collections::BTreeSet<std::path::PathBuf> {
+        std::mem::take(&mut *self.dirs.lock())
+    }
 }
 
 /// The account-global CHANGESET_ALL feed.
@@ -149,6 +201,9 @@ impl SnapshotFeed for ChangesetAllFeed {
         let mut last_arc_log_stamps = arc_log_stamps(&self.registry);
         let mut reading_since = std::time::Instant::now();
         let (mut composes, mut compose_millis) = (0u64, 0u64);
+        let scoped = self.registry.changeset_scoped();
+        let mut cache = AggregateCache::default();
+        let mut scope = Scope::All;
 
         // Compose the initial snapshot immediately, then recompute only when the
         // bump fires — every recompute is driven by a real event (an attributed
@@ -156,10 +211,17 @@ impl SnapshotFeed for ChangesetAllFeed {
         // probed draft write). The probe tick itself never recomputes.
         loop {
             let started = std::time::Instant::now();
-            let snapshot =
-                compose_aggregate(&self.registry, self.ledger.as_deref(), &self.busy).await;
-            let millis = started.elapsed().as_millis() as u64;
+            let snapshot = compose_scoped(
+                &mut cache,
+                &self.registry,
+                self.ledger.as_deref(),
+                &self.busy,
+                &scope,
+            )
+            .await;
             let last_cost = started.elapsed();
+            let ended = std::time::Instant::now();
+            let millis = last_cost.as_millis() as u64;
             composes += 1;
             compose_millis += millis;
             debug!(
@@ -173,6 +235,7 @@ impl SnapshotFeed for ChangesetAllFeed {
                     composes,
                     compose_millis,
                     bumps = ?take_bump_counts(),
+                    costs = ?std::mem::take(&mut cache.costs),
                     "aggregate changeset bump reading"
                 );
                 reading_since = std::time::Instant::now();
@@ -189,6 +252,9 @@ impl SnapshotFeed for ChangesetAllFeed {
                 previous = Some(snapshot);
             }
 
+            // Whether a plain bump is among what woke the feed: it composes
+            // every project, where marks alone compose what they name.
+            let mut whole = false;
             'wait: loop {
                 tokio::select! {
                     _ = cancel.cancelled() => {
@@ -196,31 +262,10 @@ impl SnapshotFeed for ChangesetAllFeed {
                         return;
                     }
                     _ = self.bump.notified() => {
-                        // Coalescing floor. `git_watch` bumps on every
-                        // filesystem batch under any workspace root, so
-                        // sustained activity (a build, a save burst) would
-                        // otherwise drive full recomputes of every project
-                        // back to back, rate-limited only by how long a
-                        // recompute takes.
-                        tokio::select! {
-                            _ = cancel.cancelled() => {
-                                info!("aggregate changeset feed shutting down");
-                                return;
-                            }
-                            _ = tokio::time::sleep(bump_wait(last_cost)) => {}
-                        }
-                        // Nothing awaited `notified()` during the sleep, so a
-                        // bump that landed there left a stored permit. Consume
-                        // it — its work is already folded into the recompute
-                        // about to run, and leaving it would spend a second
-                        // full compose on an identical snapshot.
-                        let _ = tokio::time::timeout(
-                            std::time::Duration::ZERO,
-                            self.bump.notified(),
-                        )
-                        .await;
+                        whole = true;
                         break 'wait;
                     }
+                    _ = scoped.notified() => break 'wait,
                     // Deliberately ungated: the arc-log half must run in a
                     // harness with no ledger too, and gating the whole tick on
                     // `ledger.is_some()` (as the drafts probe alone once did)
@@ -239,6 +284,35 @@ impl SnapshotFeed for ChangesetAllFeed {
                     }
                 }
             }
+            // Coalescing wait. `git_watch` marks on every filesystem batch
+            // under a workspace root, so sustained activity (a build, a save
+            // burst) would otherwise drive recomputes back to back,
+            // rate-limited only by how long a recompute takes.
+            tokio::select! {
+                _ = cancel.cancelled() => {
+                    info!("aggregate changeset feed shutting down");
+                    return;
+                }
+                _ = tokio::time::sleep(bump_wait(last_cost, ended.elapsed())) => {}
+            }
+            // Nothing awaited either signal during the sleep, so a bump that
+            // landed there left a stored permit. Consume both — their work
+            // is folded into the recompute about to run, and leaving one
+            // would spend a second compose on an identical snapshot.
+            let zero = std::time::Duration::ZERO;
+            if tokio::time::timeout(zero, self.bump.notified())
+                .await
+                .is_ok()
+            {
+                whole = true;
+            }
+            let _ = tokio::time::timeout(zero, scoped.notified()).await;
+            let marked = scoped.take();
+            scope = if whole {
+                Scope::All
+            } else {
+                Scope::Dirs(marked)
+            };
         }
     }
 }
@@ -290,93 +364,265 @@ pub(crate) async fn compose_aggregate(
     ledger: Option<&SessionLedger>,
     busy: &BusyProbe,
 ) -> WorkspacesChangesetSnapshot {
-    let open = registry.project_dirs();
-    let mut projects = Vec::with_capacity(open.len());
-    // What owner election needs about each open project, parallel to
-    // `projects`: its dir, whether it is a repo, and whether this cycle's
-    // `compose_snapshot` actually succeeded (a transient `git status`
-    // failure degrades to an empty repo element, which must not be elected
-    // to carry the repo's arc list — a sibling that composed should).
-    let mut compose_facts: Vec<(std::path::PathBuf, bool, bool)> =
-        Vec::with_capacity(projects.capacity());
+    compose_scoped(
+        &mut AggregateCache::default(),
+        registry,
+        ledger,
+        busy,
+        &Scope::All,
+    )
+    .await
+}
+
+/// What one recompute has to compose again.
+pub(crate) enum Scope {
+    /// Every open project: any bump that does not name a directory.
+    All,
+    /// The projects whose roots these are, and the projects that share a
+    /// repository with one of them: writes under those roots and nothing else.
+    Dirs(std::collections::BTreeSet<std::path::PathBuf>),
+}
+
+/// The `(device, inode)` of a project's git common dir and whether the project
+/// is the base checkout; `None` for a non-repo or a failed probe.
+type RepoIdentity = Option<((u64, u64), bool)>;
+
+/// One open project as the last recompute left it.
+struct Composed {
+    /// The project's element, its repo's arc lists attached when it carries
+    /// them.
+    project: ProjectChangeset,
+    no_repo: bool,
+    /// Whether `compose_snapshot` succeeded: a transient `git status` failure
+    /// degrades to an empty repo element, which must not be elected to carry
+    /// the repo's arc list while a sibling that composed could.
+    composed: bool,
+    identity: RepoIdentity,
+}
+
+/// Every open project's last composition, kept by the feed between
+/// recomputes so a write under one project's root composes that project's
+/// repository alone.
+///
+/// A project's element is read from its own working tree, its repository,
+/// the ledger, the arc log and the record stores. Only the first two are
+/// scoped to a directory, and only a workspace's git watch reports them
+/// ([`ScopedBump`]); every other source bumps the whole aggregate, which
+/// composes every project as it always did. So an element kept here is
+/// stale only in what a write under *another* open project's root could
+/// have changed in it, which is nothing its own composition reads.
+#[derive(Default)]
+pub(crate) struct AggregateCache {
+    by_dir: std::collections::BTreeMap<std::path::PathBuf, Composed>,
+    /// Per project since the last reading: how many times it was composed,
+    /// then the milliseconds spent on its files, its arcs, its document arcs
+    /// and its cycle lists.
+    costs: std::collections::BTreeMap<String, [u64; 5]>,
+}
+
+/// One project in a recompute: kept from the cache, or composed afresh.
+struct Entry {
+    dir: std::path::PathBuf,
+    composed: Composed,
+    fresh: bool,
+}
+
+/// Compose the aggregate, composing afresh only what `scope` names and
+/// keeping every other project's element from `cache`.
+///
+/// Anything that changes which projects there are, or how they group into
+/// repositories, composes everything: a first compose, a project opened,
+/// closed or gone from disk, a scoped root that is not an open project, and a
+/// scoped project whose repository came or went.
+pub(crate) async fn compose_scoped(
+    cache: &mut AggregateCache,
+    registry: &WorkspaceRegistry,
+    ledger: Option<&SessionLedger>,
+    busy: &BusyProbe,
+    scope: &Scope,
+) -> WorkspacesChangesetSnapshot {
+    use std::collections::{BTreeMap, BTreeSet};
     // Entries whose directory is gone from disk: they compose nothing this
     // cycle and are swept from the registry below — a deleted project's open
     // card holds its refcount forever, so nothing else can ever reap them.
     let mut gone: Vec<String> = Vec::new();
-
-    for (project_dir, workspace_key) in open {
-        if !project_dir.is_dir() {
+    let mut live = Vec::new();
+    for (project_dir, workspace_key) in registry.project_dirs() {
+        if project_dir.is_dir() {
+            live.push((project_dir, workspace_key));
+        } else {
             tracing::warn!(
                 project = %project_dir.display(),
                 "workspace directory no longer exists; sweeping its registry entry"
             );
             gone.push(workspace_key);
-            continue;
         }
-        let display_name = project_dir
-            .file_name()
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_else(|| project_dir.to_string_lossy().into_owned());
-        let dir_str = project_dir.to_string_lossy().into_owned();
+    }
 
-        let (no_repo, composed, mut snapshot) = if is_within_git_worktree(&project_dir).await {
-            match compose_snapshot(&project_dir, ledger).await {
-                Some(mut snapshot) => {
-                    snapshot.workspace_key = workspace_key;
-                    (false, true, snapshot)
+    let mut kept = std::mem::take(&mut cache.by_dir);
+    let mut fresh: BTreeMap<std::path::PathBuf, Composed> = BTreeMap::new();
+    let mut all = !gone.is_empty()
+        || live.len() != kept.len()
+        || live.iter().any(|(dir, key)| {
+            kept.get(dir)
+                .is_none_or(|c| c.project.snapshot.workspace_key != *key)
+        });
+    match scope {
+        Scope::All => all = true,
+        Scope::Dirs(_) if all => {}
+        Scope::Dirs(dirs) if dirs.iter().any(|dir| !kept.contains_key(dir)) => all = true,
+        Scope::Dirs(dirs) => {
+            let repos: BTreeSet<(u64, u64)> = dirs
+                .iter()
+                .filter_map(|dir| kept[dir].identity.map(|(repo, _)| repo))
+                .collect();
+            for (dir, key) in &live {
+                let was = &kept[dir];
+                let named = dirs.contains(dir)
+                    || was.identity.is_some_and(|(repo, _)| repos.contains(&repo));
+                if !named {
+                    continue;
                 }
-                // Within a worktree but `git status` failed this cycle —
-                // keep the project as a repo, empty until it recovers.
-                None => (false, false, empty_snapshot(workspace_key)),
-            }
-        } else {
-            (true, false, empty_snapshot(workspace_key))
-        };
-
-        if let Some(ledger) = ledger {
-            match ledger.list_for_workspace(&snapshot.workspace_key) {
-                Ok(rows) => {
-                    apply_session_rows(&mut snapshot, &rows);
-                    super::changeset::attach_live_session_drafts(&mut snapshot, ledger);
+                let now = compose_files(dir, key.clone(), ledger, &mut cache.costs).await;
+                if (now.no_repo, now.identity) != (was.no_repo, was.identity) {
+                    all = true;
                 }
-                Err(err) => {
-                    crate::ledger_integrity::health::note_error("sessions", &err);
-                    tracing::warn!(error = %err, "session-row join failed; session titles unavailable this cycle");
-                }
+                fresh.insert(dir.clone(), now);
             }
         }
+    }
 
-        // The unattributed bucket's maintained draft (Spec S10), attached only
-        // when the bucket has files. Keyed by `workspace_key` — the spelling
-        // every draft row is written under — so there is one lookup and no
-        // spelling to reconcile.
-        let unattributed_draft = if snapshot.unattributed.is_empty() {
-            None
-        } else {
-            ledger
-                .and_then(|l| {
-                    l.changeset_draft("unattributed", "", snapshot.workspace_key.as_ref())
-                        .ok()
-                        .flatten()
-                })
-                .as_ref()
-                .map(super::changeset::draft_from_row)
+    let mut entries: Vec<Entry> = Vec::with_capacity(live.len());
+    for (dir, key) in live {
+        let (composed, is_fresh) = match (fresh.remove(&dir), all) {
+            (Some(composed), _) => (composed, true),
+            (None, true) => (
+                compose_files(&dir, key, ledger, &mut cache.costs).await,
+                true,
+            ),
+            (None, false) => match kept.remove(&dir) {
+                Some(composed) => (composed, false),
+                None => (
+                    compose_files(&dir, key, ledger, &mut cache.costs).await,
+                    true,
+                ),
+            },
         };
+        entries.push(Entry {
+            dir,
+            composed,
+            fresh: is_fresh,
+        });
+    }
 
-        // Per-project compose trace: what this cycle produced for each open
-        // project. The load-bearing diagnostic for a stale/empty Changes view —
-        // `unattributed=N` here is ground truth against the deck's "No changes".
-        debug!(
-            project = %dir_str,
-            no_repo,
-            changesets = snapshot.changesets.len(),
-            unattributed = snapshot.unattributed.len(),
-            orphaned = snapshot.orphaned.len(),
-            "changeset compose"
-        );
+    attach_arcs_per_repo(&mut entries, ledger, busy, &mut cache.costs).await;
 
-        compose_facts.push((project_dir, no_repo, composed));
-        projects.push(ProjectChangeset {
+    if !gone.is_empty() {
+        registry.sweep_missing(&gone);
+    }
+
+    let projects = entries.iter().map(|e| e.composed.project.clone()).collect();
+    cache.by_dir = entries.into_iter().map(|e| (e.dir, e.composed)).collect();
+    WorkspacesChangesetSnapshot {
+        projects,
+        ledger_degraded: crate::ledger_integrity::health::is_degraded(),
+    }
+}
+
+/// Add `since`'s elapsed milliseconds to slot `slot` of `project`'s costs.
+fn add_cost(
+    costs: &mut std::collections::BTreeMap<String, [u64; 5]>,
+    project: &std::path::Path,
+    slot: usize,
+    since: std::time::Instant,
+) {
+    let cost = costs.entry(project.display().to_string()).or_default();
+    cost[slot] += since.elapsed().as_millis() as u64;
+    if slot == 1 {
+        cost[0] += 1;
+    }
+}
+
+/// One project's element from its own working tree and the ledger, with no
+/// arc lists yet: a git working tree goes through [`compose_snapshot`], a
+/// non-repo dir is a `no_repo` element.
+async fn compose_files(
+    project_dir: &std::path::Path,
+    workspace_key: String,
+    ledger: Option<&SessionLedger>,
+    costs: &mut std::collections::BTreeMap<String, [u64; 5]>,
+) -> Composed {
+    let started = std::time::Instant::now();
+    let display_name = project_dir
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| project_dir.to_string_lossy().into_owned());
+    let dir_str = project_dir.to_string_lossy().into_owned();
+
+    let (no_repo, composed, mut snapshot) = if is_within_git_worktree(project_dir).await {
+        match compose_snapshot(project_dir, ledger).await {
+            Some(mut snapshot) => {
+                snapshot.workspace_key = workspace_key;
+                (false, true, snapshot)
+            }
+            // Within a worktree but `git status` failed this cycle —
+            // keep the project as a repo, empty until it recovers.
+            None => (false, false, empty_snapshot(workspace_key)),
+        }
+    } else {
+        (true, false, empty_snapshot(workspace_key))
+    };
+
+    if let Some(ledger) = ledger {
+        match ledger.list_for_workspace(&snapshot.workspace_key) {
+            Ok(rows) => {
+                apply_session_rows(&mut snapshot, &rows);
+                super::changeset::attach_live_session_drafts(&mut snapshot, ledger);
+            }
+            Err(err) => {
+                crate::ledger_integrity::health::note_error("sessions", &err);
+                tracing::warn!(error = %err, "session-row join failed; session titles unavailable this cycle");
+            }
+        }
+    }
+
+    // The unattributed bucket's maintained draft (Spec S10), attached only
+    // when the bucket has files. Keyed by `workspace_key` — the spelling
+    // every draft row is written under — so there is one lookup and no
+    // spelling to reconcile.
+    let unattributed_draft = if snapshot.unattributed.is_empty() {
+        None
+    } else {
+        ledger
+            .and_then(|l| {
+                l.changeset_draft("unattributed", "", snapshot.workspace_key.as_ref())
+                    .ok()
+                    .flatten()
+            })
+            .as_ref()
+            .map(super::changeset::draft_from_row)
+    };
+
+    // Per-project compose trace: what this cycle produced for each open
+    // project. The load-bearing diagnostic for a stale/empty Changes view —
+    // `unattributed=N` here is ground truth against the deck's "No changes".
+    debug!(
+        project = %dir_str,
+        no_repo,
+        changesets = snapshot.changesets.len(),
+        unattributed = snapshot.unattributed.len(),
+        orphaned = snapshot.orphaned.len(),
+        "changeset compose"
+    );
+
+    let identity = if no_repo {
+        None
+    } else {
+        repo_group_identity(project_dir).await
+    };
+    add_cost(costs, project_dir, 1, started);
+    Composed {
+        project: ProjectChangeset {
             project_dir: dir_str,
             display_name,
             no_repo,
@@ -386,18 +632,10 @@ pub(crate) async fn compose_aggregate(
             cycles: Vec::new(),
             closed_cycles: Vec::new(),
             closed_more: 0,
-        });
-    }
-
-    attach_arcs_per_repo(&mut projects, &compose_facts, ledger, busy).await;
-
-    if !gone.is_empty() {
-        registry.sweep_missing(&gone);
-    }
-
-    WorkspacesChangesetSnapshot {
-        projects,
-        ledger_degraded: crate::ledger_integrity::health::is_degraded(),
+        },
+        no_repo,
+        composed,
+        identity,
     }
 }
 
@@ -421,69 +659,74 @@ pub(crate) async fn compose_aggregate(
 /// every project did before grouping existed. `join_board::sweep_residue_once`
 /// rides inside `arc_entries`, so under this grouping it runs once per repo,
 /// on the owner.
+///
+/// Only a project composed afresh this recompute is attached to: a kept one
+/// still carries what its last composition gave it, and a repository's
+/// projects are always composed afresh together.
 async fn attach_arcs_per_repo(
-    projects: &mut [ProjectChangeset],
-    compose_facts: &[(std::path::PathBuf, bool, bool)],
+    entries: &mut [Entry],
     ledger: Option<&SessionLedger>,
     busy: &BusyProbe,
+    costs: &mut std::collections::BTreeMap<String, [u64; 5]>,
 ) {
     use std::collections::HashMap;
 
-    // (group key, is the base checkout) per project; `None` for a non-repo
-    // or a failed probe.
-    let mut identities: Vec<Option<((u64, u64), bool)>> = Vec::with_capacity(compose_facts.len());
-    for (project_dir, no_repo, _composed) in compose_facts {
-        identities.push(if *no_repo {
-            None
-        } else {
-            repo_group_identity(project_dir).await
-        });
-    }
-
     let mut groups: HashMap<(u64, u64), Vec<usize>> = HashMap::new();
-    for (index, identity) in identities.iter().enumerate() {
-        if let Some((key, _)) = identity {
-            groups.entry(*key).or_default().push(index);
+    for (index, entry) in entries.iter().enumerate() {
+        if let Some((key, _)) = entry.composed.identity {
+            groups.entry(key).or_default().push(index);
         }
     }
 
-    for (index, (project_dir, no_repo, composed)) in compose_facts.iter().enumerate() {
-        if *no_repo {
+    for index in 0..entries.len() {
+        if entries[index].composed.no_repo || !entries[index].fresh {
             continue;
         }
-        let owns_arcs = match &identities[index] {
+        let owns_arcs = match entries[index].composed.identity {
             // Probe failed — the project composes its own list, as it always
             // did before grouping existed.
             None => true,
             Some((key, _)) => {
-                let members = &groups[key];
+                let members = &groups[&key];
+                let composed = |i: usize| entries[i].composed.composed;
                 let owner = members
                     .iter()
                     .copied()
-                    .filter(|&i| compose_facts[i].2)
-                    .find(|&i| identities[i].is_some_and(|(_, is_base)| is_base))
-                    .or_else(|| members.iter().copied().find(|&i| compose_facts[i].2));
+                    .filter(|&i| composed(i))
+                    .find(|&i| {
+                        entries[i]
+                            .composed
+                            .identity
+                            .is_some_and(|(_, is_base)| is_base)
+                    })
+                    .or_else(|| members.iter().copied().find(|&i| composed(i)));
                 owner == Some(index)
             }
         };
         if !owns_arcs {
             continue;
         }
-        if *composed {
+        let Entry { dir, composed, .. } = &mut entries[index];
+        if composed.composed {
+            let started = std::time::Instant::now();
             super::changeset::attach_arc_composition(
-                project_dir,
+                dir,
                 ledger,
                 busy,
-                &mut projects[index].snapshot,
+                &mut composed.project.snapshot,
             )
             .await;
+            add_cost(costs, dir, 2, started);
         }
-        projects[index].document_arcs =
-            super::changeset::document_arc_entries(project_dir, ledger).await;
-        let lists = super::changeset::cycle_entries(project_dir, ledger).await;
-        projects[index].cycles = lists.open;
-        projects[index].closed_cycles = lists.closed;
-        projects[index].closed_more = lists.closed_more;
+        let started = std::time::Instant::now();
+        composed.project.document_arcs = super::changeset::document_arc_entries(dir, ledger).await;
+        add_cost(costs, dir, 3, started);
+        let started = std::time::Instant::now();
+        let lists = super::changeset::cycle_entries(dir, ledger).await;
+        add_cost(costs, dir, 4, started);
+        composed.project.cycles = lists.open;
+        composed.project.closed_cycles = lists.closed;
+        composed.project.closed_more = lists.closed_more;
     }
 }
 
@@ -542,11 +785,34 @@ mod tests {
     /// cost, so recomputing can never take more than a quarter of the time.
     #[test]
     fn the_bump_wait_scales_with_what_the_last_recompute_cost() {
-        assert_eq!(bump_wait(Duration::ZERO), BUMP_FLOOR);
-        assert_eq!(bump_wait(Duration::from_millis(20)), BUMP_FLOOR);
+        let just_ended = Duration::ZERO;
+        // A cheap recompute still rests a second before the next.
+        assert_eq!(bump_wait(Duration::ZERO, just_ended), BUMP_REST_FLOOR);
         assert_eq!(
-            bump_wait(Duration::from_millis(550)),
+            bump_wait(Duration::from_millis(20), just_ended),
+            BUMP_REST_FLOOR
+        );
+        assert_eq!(
+            bump_wait(Duration::from_millis(20), Duration::from_millis(400)),
+            Duration::from_millis(600)
+        );
+        assert_eq!(
+            bump_wait(Duration::from_millis(20), Duration::from_secs(2)),
+            BUMP_FLOOR
+        );
+        assert_eq!(
+            bump_wait(Duration::from_millis(550), just_ended),
             Duration::from_millis(1650)
+        );
+        // The rest runs from the recompute's end: a bump part-way through it
+        // waits out the remainder, and one after it waits the floor alone.
+        assert_eq!(
+            bump_wait(Duration::from_millis(550), Duration::from_millis(1000)),
+            Duration::from_millis(650)
+        );
+        assert_eq!(
+            bump_wait(Duration::from_millis(550), Duration::from_secs(60)),
+            BUMP_FLOOR
         );
     }
 
@@ -746,6 +1012,136 @@ mod tests {
         }
     }
 
+    /// [`attach_arcs_per_repo`] over bare projects and their compose facts
+    /// (dir, no repo, composed), every one composed afresh.
+    async fn attach(projects: &mut [ProjectChangeset], facts: &[(std::path::PathBuf, bool, bool)]) {
+        let mut entries = Vec::new();
+        for (project, (dir, no_repo, composed)) in projects.iter().zip(facts) {
+            let identity = if *no_repo {
+                None
+            } else {
+                repo_group_identity(dir).await
+            };
+            entries.push(Entry {
+                dir: dir.clone(),
+                composed: Composed {
+                    project: project.clone(),
+                    no_repo: *no_repo,
+                    composed: *composed,
+                    identity,
+                },
+                fresh: true,
+            });
+        }
+        let mut costs = Default::default();
+        attach_arcs_per_repo(&mut entries, None, &BusyProbe::default(), &mut costs).await;
+        for (project, entry) in projects.iter_mut().zip(entries) {
+            *project = entry.composed.project;
+        }
+    }
+
+    /// How many unattributed files the project at `dir` shows.
+    fn unattributed_in(snapshot: &WorkspacesChangesetSnapshot, dir: &Path) -> usize {
+        snapshot
+            .projects
+            .iter()
+            .find(|p| Path::new(&p.project_dir) == dir)
+            .expect("the project is on the frame")
+            .snapshot
+            .unattributed
+            .len()
+    }
+
+    /// A recompute scoped to one project's root composes that project afresh
+    /// and keeps every other project as its last composition left it; a
+    /// whole recompute composes them all, and so does a scope naming a root
+    /// that is not an open project.
+    #[tokio::test]
+    async fn a_scoped_recompute_composes_only_the_named_project() {
+        let a_dir = tempfile::tempdir().unwrap();
+        let a = a_dir.path().canonicalize().unwrap();
+        init_repo(&a);
+        let b_dir = tempfile::tempdir().unwrap();
+        let b = b_dir.path().canonicalize().unwrap();
+        init_repo(&b);
+
+        let cancel = CancellationToken::new();
+        let registry = Arc::new(WorkspaceRegistry::new_for_test());
+        let _a_entry = registry.get_or_create(&a, cancel.clone()).unwrap();
+        let _b_entry = registry.get_or_create(&b, cancel.clone()).unwrap();
+        let busy = BusyProbe::default();
+        let only = |dir: &Path| Scope::Dirs([dir.to_path_buf()].into());
+
+        let mut cache = AggregateCache::default();
+        let first = compose_scoped(&mut cache, &registry, None, &busy, &Scope::All).await;
+        assert_eq!(first, compose_aggregate(&registry, None, &busy).await);
+        assert_eq!(unattributed_in(&first, &a), 0);
+        assert_eq!(unattributed_in(&first, &b), 0);
+
+        std::fs::write(a.join("new-a.txt"), "a\n").unwrap();
+        std::fs::write(b.join("new-b.txt"), "b\n").unwrap();
+
+        let scoped = compose_scoped(&mut cache, &registry, None, &busy, &only(&a)).await;
+        assert_eq!(
+            unattributed_in(&scoped, &a),
+            1,
+            "the named project is fresh"
+        );
+        assert_eq!(unattributed_in(&scoped, &b), 0, "the other is kept");
+
+        // A root that is no open project cannot be scoped to: compose all.
+        let elsewhere = tempfile::tempdir().unwrap();
+        let stray =
+            compose_scoped(&mut cache, &registry, None, &busy, &only(elsewhere.path())).await;
+        assert_eq!(unattributed_in(&stray, &b), 1);
+        assert_eq!(stray, compose_aggregate(&registry, None, &busy).await);
+
+        // An empty scope composes nothing and repeats the frame.
+        std::fs::write(b.join("newer-b.txt"), "b\n").unwrap();
+        let none = Scope::Dirs(Default::default());
+        let kept = compose_scoped(&mut cache, &registry, None, &busy, &none).await;
+        assert_eq!(kept, stray);
+        let whole = compose_scoped(&mut cache, &registry, None, &busy, &Scope::All).await;
+        assert_eq!(unattributed_in(&whole, &b), 2);
+    }
+
+    /// A repository's open projects are composed together: a recompute
+    /// scoped to a linked worktree composes the base beside it, so the arc
+    /// list the base carries for the repository is fresh too.
+    #[tokio::test]
+    async fn a_scoped_recompute_composes_the_whole_repository() {
+        let base_dir = tempfile::tempdir().unwrap();
+        let base = base_dir.path().canonicalize().unwrap();
+        init_repo(&base);
+        add_arc(&base, "demo");
+        let wt_parent = tempfile::tempdir().unwrap();
+        let wt = wt_parent.path().canonicalize().unwrap().join("wt");
+        git(
+            &base,
+            &["worktree", "add", "-q", wt.to_str().unwrap(), "tugarc/demo"],
+        );
+
+        let cancel = CancellationToken::new();
+        let registry = Arc::new(WorkspaceRegistry::new_for_test());
+        let _base_entry = registry.get_or_create(&base, cancel.clone()).unwrap();
+        let _wt_entry = registry.get_or_create(&wt, cancel.clone()).unwrap();
+        let busy = BusyProbe::default();
+
+        let mut cache = AggregateCache::default();
+        let first = compose_scoped(&mut cache, &registry, None, &busy, &Scope::All).await;
+        let arcs =
+            |s: &WorkspacesChangesetSnapshot| -> usize { s.projects.iter().map(arc_count).sum() };
+        assert_eq!(arcs(&first), 1);
+
+        add_arc(&base, "second");
+        std::fs::write(base.join("new-base.txt"), "base\n").unwrap();
+        let scope = Scope::Dirs([wt.clone()].into());
+        let scoped = compose_scoped(&mut cache, &registry, None, &busy, &scope).await;
+        assert_eq!(arcs(&scoped), 2, "the repository's arc list is fresh");
+        assert_eq!(unattributed_in(&scoped, &base), 1, "and so is the base");
+        assert_eq!(scoped, compose_aggregate(&registry, None, &busy).await);
+    }
+
     /// Two spellings of one checkout — same `(device, inode)`, different path
     /// strings — group as one repo and compose one copy. A symlinked spelling
     /// gives the shape under test without depending on the machine's firmlink
@@ -763,7 +1159,7 @@ mod tests {
 
         let mut projects = vec![bare_project(&base), bare_project(&link)];
         let facts = vec![(base.clone(), false, true), (link.clone(), false, true)];
-        attach_arcs_per_repo(&mut projects, &facts, None, &BusyProbe::default()).await;
+        attach(&mut projects, &facts).await;
 
         assert_eq!(
             arc_count(&projects[0]) + arc_count(&projects[1]),
@@ -791,7 +1187,7 @@ mod tests {
         let mut projects = vec![bare_project(&base), bare_project(&wt)];
         // The base is open but its `compose_snapshot` failed this cycle.
         let facts = vec![(base.clone(), false, false), (wt.clone(), false, true)];
-        attach_arcs_per_repo(&mut projects, &facts, None, &BusyProbe::default()).await;
+        attach(&mut projects, &facts).await;
 
         assert_eq!(arc_count(&projects[0]), 0, "a failed compose cannot own");
         assert_eq!(arc_count(&projects[1]), 1, "the sibling carries the list");

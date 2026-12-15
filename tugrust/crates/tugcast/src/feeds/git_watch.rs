@@ -26,7 +26,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use tokio::sync::{Notify, broadcast};
+use tokio::sync::broadcast;
 use tokio_util::sync::CancellationToken;
 use tracing::{debug, warn};
 
@@ -197,7 +197,7 @@ pub async fn run_git_workspace_watch(
     repo_dir: PathBuf,
     workspace_key: String,
     baseline_head: String,
-    bump: Arc<Notify>,
+    bump: Arc<super::changeset_all::ScopedBump>,
     gh_tx: broadcast::Sender<Frame>,
     mut fs_rx: broadcast::Receiver<Vec<FsEvent>>,
     cancel: CancellationToken,
@@ -238,7 +238,7 @@ pub async fn run_git_workspace_watch(
         let quiet = !check_git && in_repo && all_ignored(&repo_dir, &batch).await;
         if (in_repo || check_git) && !quiet {
             debug!(target: "tugcast::bump", dir = ?repo_dir, first = ?first_path, "git watch batch");
-            super::changeset_all::bump(&bump, &format!("git_watch {}", repo_dir.display()));
+            bump.mark(&repo_dir, &format!("git_watch {}", repo_dir.display()));
         }
 
         if check_git {
@@ -304,7 +304,7 @@ mod tests {
         git(&repo, &["commit", "-m", "first"]);
         let head1 = run_git_line(&repo, &["rev-parse", "HEAD"]).await.unwrap();
 
-        let bump = Arc::new(Notify::new());
+        let bump = Arc::new(super::super::changeset_all::ScopedBump::default());
         let (gh_tx, mut gh_rx) = broadcast::channel::<Frame>(16);
         let (fs_tx, fs_rx) = broadcast::channel::<Vec<FsEvent>>(16);
         let cancel = CancellationToken::new();
@@ -364,7 +364,7 @@ mod tests {
         let root = temp.path().to_path_buf();
         assert!(!super::super::git::is_within_git_worktree(&root).await);
 
-        let bump = Arc::new(Notify::new());
+        let bump = Arc::new(super::super::changeset_all::ScopedBump::default());
         let (gh_tx, _gh_rx) = broadcast::channel::<Frame>(16);
         let (fs_tx, fs_rx) = broadcast::channel::<Vec<FsEvent>>(16);
         let cancel = CancellationToken::new();
@@ -457,7 +457,7 @@ mod tests {
             .expect("a large batch is answered");
         assert!(answered);
 
-        let bump = Arc::new(Notify::new());
+        let bump = Arc::new(super::super::changeset_all::ScopedBump::default());
         let (gh_tx, _gh_rx) = broadcast::channel::<Frame>(16);
         let (fs_tx, fs_rx) = broadcast::channel::<Vec<FsEvent>>(16);
         let cancel = CancellationToken::new();
@@ -538,7 +538,7 @@ mod tests {
         git(&repo, &["commit", "-m", "first"]);
         let head1 = run_git_line(&repo, &["rev-parse", "HEAD"]).await.unwrap();
 
-        let bump = Arc::new(Notify::new());
+        let bump = Arc::new(super::super::changeset_all::ScopedBump::default());
         let (gh_tx, mut first_rx) = broadcast::channel::<Frame>(16);
         // The second subscription, taken exactly as `main.rs` takes the
         // base-motion engine's: off the shared sender, before the watch runs.

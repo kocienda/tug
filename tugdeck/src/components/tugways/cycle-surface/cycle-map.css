@@ -106,9 +106,10 @@
   --tugx-cycle-map-block-radius: 8px;
   --tugx-cycle-map-port-size: var(--tug-font-size-xs);
   --tugx-cycle-map-port-icon: 10px;
-  /* The exit mark fits the compact row's 10 px gap. */
-  --tugx-cycle-map-exit-size: 8px;
-  --tugx-cycle-map-exit-gap: 1px;
+  /* The exit mark stands in the compact column's 24 px gap, below the
+     wire that leaves the tile's middle. */
+  --tugx-cycle-map-exit-size: 14px;
+  --tugx-cycle-map-exit-drop: 6px;
 }
 
 /* A plane is always drawn at its geometry's height. On a folded map it is a
@@ -524,22 +525,25 @@
   height: var(--tugx-cycle-map-port-icon, 12px);
 }
 
-/* The exit: a corner arrow under the lower right corner of a tile a later
-   band waits on, so the band says where its work continues. It takes no
-   pointer: the tile's own hover and press are the whole of it. */
+/* The exit: a corner arrow just past the lower right corner of a tile a
+   later band waits on, so the band says where its work continues. It stands
+   in the column gap, which is wide enough to draw it at a size that reads,
+   and drops a little into the row gap below; the row gap alone is too
+   short for it. It takes no pointer: the tile's own hover and press are the
+   whole of it. */
 /* @tug-renders-on: --tug7-surface-card-primary-normal-well-rest */
 .cycle-map-exit {
   position: absolute;
-  right: 2px;
-  top: calc(100% + var(--tugx-cycle-map-exit-gap, 2px));
+  left: calc(100% + 1px);
+  bottom: calc(-1 * var(--tugx-cycle-map-exit-drop, 8px));
   display: flex;
   pointer-events: none;
   color: var(--tugx-block-text-color-muted);
 }
 
 .cycle-map-exit > svg {
-  width: var(--tugx-cycle-map-exit-size, 10px);
-  height: var(--tugx-cycle-map-exit-size, 10px);
+  width: var(--tugx-cycle-map-exit-size, 16px);
+  height: var(--tugx-cycle-map-exit-size, 16px);
 }
 
 /* A port whose entry is still waited on wears its tint on its dashed edge

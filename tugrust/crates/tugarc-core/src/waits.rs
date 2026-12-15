@@ -223,6 +223,31 @@ pub fn add_waits(
     Ok(true)
 }
 
+/// One checkout's cycles, viewed against one reading of its arc log and of
+/// what lies outside them.
+///
+/// [`crate::cycle::view_cycle`] reads the log and every cycle of the
+/// checkout to view one record, so a reader viewing many of a checkout's
+/// records through it reads all of that once per record. This reads it once
+/// and gives each record the same view.
+pub struct CycleViews<'a> {
+    log: crate::log::ArcLogIndex,
+    outside: OutsideReader<'a>,
+}
+
+impl<'a> CycleViews<'a> {
+    pub fn for_checkout(paths: &'a Paths, repo: &Path) -> Self {
+        let log = crate::log::ArcLogIndex::read(paths, repo);
+        let outside = OutsideReader::with_log(paths, repo, &log);
+        CycleViews { log, outside }
+    }
+
+    /// [`crate::cycle::view_cycle`] of a record of this checkout.
+    pub fn view(&self, record: &CycleRecord) -> crate::cycle::CycleView {
+        crate::cycle::view_cycle_with(&self.log, record, &self.outside.outside(record))
+    }
+}
+
 /// One checkout's reading of what lies outside each of its cycles: its spike
 /// reader, and every landing the waits it holds can name. Built once and
 /// asked of each cycle, as the views and the feeds do.
@@ -236,8 +261,12 @@ pub struct OutsideReader<'a> {
 
 impl<'a> OutsideReader<'a> {
     pub fn for_checkout(paths: &'a Paths, repo: &Path) -> Self {
+        Self::with_log(paths, repo, &crate::log::ArcLogIndex::read(paths, repo))
+    }
+
+    /// [`Self::for_checkout`] over the checkout's arc log already split.
+    fn with_log(paths: &'a Paths, repo: &Path, log: &crate::log::ArcLogIndex) -> Self {
         let spikes = SpikeReader::for_checkout(paths, repo);
-        let log = crate::log::ArcLogIndex::read(paths, repo);
         let landed = cycles(paths, repo)
             .into_iter()
             .map(|c| {
@@ -245,7 +274,7 @@ impl<'a> OutsideReader<'a> {
                     spikes: spikes.entries(&c),
                     met: BTreeSet::new(),
                 };
-                let states = entry_states_with(&log, &c, &outside);
+                let states = entry_states_with(log, &c, &outside);
                 (c, states)
             })
             .collect();

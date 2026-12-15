@@ -2211,11 +2211,10 @@ fn cycle_lists_in(
     }
     // Split once by arc name, so each entry's readers walk only its arc's
     // lines rather than the whole log several times over.
-    let log = tugarc_core::log::ArcLogIndex::read(paths, root);
-    let outside = tugarc_core::waits::OutsideReader::for_checkout(paths, root);
+    let views = tugarc_core::waits::CycleViews::for_checkout(paths, root);
     let (closed, open): (Vec<_>, Vec<_>) = records
         .iter()
-        .map(|record| tugarc_core::cycle::view_cycle_with(&log, record, &outside.outside(record)))
+        .map(|record| views.view(record))
         .partition(|view| view.closed);
     let closed = newest_closed_first(closed);
     let closed_more = closed.len().saturating_sub(MAX_WIRE_CLOSED_CYCLES) as u32;
@@ -2261,14 +2260,11 @@ pub(crate) fn closed_cycles_page(
         return (Vec::new(), 0);
     }
     let records = tugarc_core::cycle::cycles(paths, root);
-    let log = tugarc_core::log::ArcLogIndex::read(paths, root);
-    let outside = tugarc_core::waits::OutsideReader::for_checkout(paths, root);
+    let views = tugarc_core::waits::CycleViews::for_checkout(paths, root);
     let closed = newest_closed_first(
         records
             .iter()
-            .map(|record| {
-                tugarc_core::cycle::view_cycle_with(&log, record, &outside.outside(record))
-            })
+            .map(|record| views.view(record))
             .filter(|view| view.closed)
             .collect(),
     );
