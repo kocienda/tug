@@ -1,13 +1,18 @@
 /**
- * Load every page of the standalone gallery in one browser engine and record
- * what each does.
+ * The cross-engine check: load every page of the standalone gallery in
+ * WebKit, Chromium and Firefox, drive it, and hold each to the same bar.
  *
- *   bun run scripts/gallery-engines.ts <webkit|chromium|firefox> --out <file.json> [--page <componentId>]
+ *   bun run scripts/gallery-engines.ts [--engines webkit,chromium,firefox] [--page <componentId>] [--out <file.json>]
+ *   bun run scripts/gallery-engines.ts --check-browsers
+ *
+ * `just test-gallery-engines` builds the gallery and runs this under
+ * `tugtool test run --kind tap`, which records it to the test ledger; it is
+ * a lane of `just ci-full`.
  *
  * Serves `dist-gallery/` (built by `vite.gallery.config.ts`) on a loopback
- * port, drives the engine through Playwright, and loads each page alone
- * (`gallery.html?page=<componentId>`), so a page that throws takes no other
- * page with it. For each page it records:
+ * port, launches every engine through Playwright, and loads each page alone
+ * (`gallery.html?page=<componentId>`) in all of them at once, so a page that
+ * throws takes no other page with it. For each page and engine it reads:
  *
  * - **mount** — what the page reported on `window.__galleryStandalone`:
  *   whether it mounted, the error that stopped it if one did, and which deck
@@ -15,67 +20,55 @@
  *   appeared (the page did not boot);
  * - **logs** — every console error and warning, every uncaught page error,
  *   and every response with an error status, from load until the scripted
- *   gestures have settled;
- * - **press** — the first enabled button in the card: whether the click
- *   landed, and whether the card's markup changed after it;
- * - **keys** — the first text field in the card (an input, a textarea or an
- *   editable region): whether typing into it changed what it holds.
+ *   gestures have settled, and every request that got no response at all;
+ * - **keys** — the first field in the card that takes text (a text-like
+ *   input, a textarea, or an editable region that is not read-only):
+ *   whether the letters typed into it arrived;
+ * - **press** — the first button a person could press: shown, enabled, and
+ *   not covered or inert, as Playwright's trial click finds it: whether the
+ *   press reached the button, and whether the card's markup changed after it.
+ *
+ * Typing comes first, because a press can take the field away (a find bar's
+ * Close) and typing is what arms some buttons (a filter's Clear, a prompt's
+ * Send). Typing can also open a popup over the card (a completion menu); a
+ * person closes it with Escape before reaching for a button, and so does the
+ * driver, so the press is read on the page and not on a menu over it. Each
+ * gesture waits for the change it expects, up to
+ * `CHANGE_TIMEOUT_MS`, rather than reading the page after a fixed pause, so a
+ * slow engine is not read as one that did nothing.
  *
  * A page with no button or no text field records `null` for that reading.
- * One line per page goes to stdout as it finishes — `ok <id>` for a page that
- * mounted, `FAIL <id>: <why>` for one that did not — and the readings are
- * written whole to `--out`. The exit status is 0 when every page was loaded
- * and read, whatever the pages did; a page that fails to mount is a reading,
- * not a failure of the run.
+ *
+ * **The verdict** is `gallery-engines-verdict.ts`'s: a page passes in an
+ * engine when it mounts, throws nothing, logs no console error, has no
+ * request fail and every gesture lands, and only when every engine did the
+ * same thing. The output is TAP, one unit per engine and page
+ * (`ok 7 - firefox gallery-text-editor`), written as each page finishes, with
+ * a red unit's reasons in its YAML block. The exit status is 1 when any unit
+ * is red, 2 when the run could not start. `--out` writes the raw readings,
+ * for looking into a red; nothing keeps them otherwise.
+ *
+ * **The browsers** are Playwright's own downloads. `--check-browsers` exits
+ * 0 when every engine's binary is present and 1, naming the command that
+ * installs them, when one is not; the recipe installs them on that answer,
+ * so the check never fails quietly for want of a browser.
  */
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "fs";
 import path from "path";
 import { chromium, firefox, webkit, type Browser, type BrowserType, type Page } from "playwright";
-
-interface PageMount {
-  booted: boolean;
-  mounted: boolean;
-  error: { message: string; stack: string; componentStack: string } | null;
-  deckAsked: string[];
-}
-
-interface PressReading {
-  label: string;
-  clicked: boolean;
-  changed: boolean;
-  error: string | null;
-}
-
-interface KeysReading {
-  kind: string;
-  typed: boolean;
-  changed: boolean;
-  error: string | null;
-}
-
-interface PageReading {
-  componentId: string;
-  title: string;
-  category: string;
-  mount: PageMount;
-  logs: { kind: string; text: string }[];
-  press: PressReading | null;
-  keys: KeysReading | null;
-  ms: number;
-}
-
-interface EngineReadings {
-  engine: string;
-  browserVersion: string;
-  takenAt: string;
-  pages: PageReading[];
-}
+import { verdicts, type KeysReading, type PageReading, type PressReading } from "./gallery-engines-verdict";
 
 const ENGINES: Record<string, BrowserType> = { webkit, chromium, firefox };
+const ALL_ENGINES = ["webkit", "chromium", "firefox"];
 const DIST = path.resolve(import.meta.dir, "../dist-gallery");
 const LOAD_TIMEOUT_MS = 15_000;
-const SETTLE_MS = 300;
+/** How long a gesture's expected change may take before it is read as no change. */
+const CHANGE_TIMEOUT_MS = 2_000;
+/** How long a trial click may take to find a button actionable. */
+const TRIAL_TIMEOUT_MS = 500;
+/** What the driver types: a gesture lands when the field holds it. */
+const TYPED = "tug";
 
 function arg(name: string): string | null {
   const at = process.argv.indexOf(name);
@@ -109,54 +102,151 @@ function cardMarkup(page: Page): Promise<string> {
   return page.evaluate(() => document.querySelector("[data-slot=gallery-standalone-card]")?.innerHTML ?? "");
 }
 
-async function press(page: Page): Promise<PressReading | null> {
-  const button = page.locator("[data-slot=gallery-standalone-card] button:not([disabled])").first();
-  if ((await button.count()) === 0) return null;
-  const label = ((await button.getAttribute("aria-label")) ?? (await button.textContent()) ?? "").trim().slice(0, 60);
-  const before = await cardMarkup(page);
+/** Wait until `test` holds in the page, or until the timeout; resolves whether it held. */
+// The test runs in the page, so its argument is whatever the caller sends;
+// Playwright's generic signature cannot follow a generic one through.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function waitFor(page: Page, test: (arg: any) => boolean, arg: unknown): Promise<boolean> {
   try {
-    await button.click({ timeout: 3_000 });
-    await page.waitForTimeout(SETTLE_MS);
-    return { label, clicked: true, changed: (await cardMarkup(page)) !== before, error: null };
-  } catch (err) {
-    return { label, clicked: false, changed: false, error: err instanceof Error ? err.message.split("\n")[0]! : String(err) };
+    await page.waitForFunction(test, arg, { timeout: CHANGE_TIMEOUT_MS });
+    return true;
+  } catch {
+    return false;
   }
+}
+
+/** Let the page's commit settle: two animation frames, so effects and the first paint have run. */
+function settle(page: Page): Promise<void> {
+  return page.evaluate(
+    () => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))),
+  );
+}
+
+async function press(page: Page): Promise<PressReading | null> {
+  const buttons = page.locator(
+    "[data-slot=gallery-standalone-card] button:not([disabled]):not([aria-disabled=true])",
+  );
+  const count = await buttons.count();
+  for (let i = 0; i < count; i++) {
+    const button = buttons.nth(i);
+    if (!(await button.isVisible())) continue;
+    try {
+      // A trial click runs every actionability check — attached, visible,
+      // stable, enabled, and receiving the pointer — and clicks nothing.
+      await button.click({ trial: true, timeout: TRIAL_TIMEOUT_MS });
+    } catch {
+      continue;
+    }
+    const label = ((await button.getAttribute("aria-label")) ?? (await button.textContent()) ?? "").trim().slice(0, 60);
+    const before = await cardMarkup(page);
+    // Landing is the press reaching the button: a listener ahead of every
+    // other (the window, capturing) records whether the pointer-down's
+    // target is inside it. Pointer-down, not click, because a popup trigger
+    // opens its menu on pointer-down, as a Mac menu does, and the click then
+    // lands on the menu. Whether the card then changed is a reading the
+    // engines are compared on, not a requirement: a selected option or a
+    // demo button with no action rightly changes nothing.
+    await button.evaluate((el) => {
+      const w = window as unknown as { __pressLanded: boolean };
+      w.__pressLanded = false;
+      window.addEventListener(
+        "pointerdown",
+        (e) => {
+          if (e.target instanceof Node && el.contains(e.target)) w.__pressLanded = true;
+        },
+        { capture: true, once: true },
+      );
+    });
+    try {
+      await button.click({ timeout: CHANGE_TIMEOUT_MS });
+    } catch (err) {
+      return { label, clicked: false, landed: false, changed: false, error: err instanceof Error ? err.message.split("\n")[0]! : String(err) };
+    }
+    const landed = await page.evaluate(() => (window as unknown as { __pressLanded: boolean }).__pressLanded);
+    const changed = await waitFor(
+      page,
+      (was: string) => (document.querySelector("[data-slot=gallery-standalone-card]")?.innerHTML ?? "") !== was,
+      before,
+    );
+    return { label, clicked: true, landed, changed, error: null };
+  }
+  return null;
+}
+
+/** A popup typing opened — a list or a menu on screen. */
+const POPUP_SELECTOR = "[role=listbox], [role=menu]";
+
+/** Close a popup typing left open, as a person would, and wait for it to go. */
+async function dismissPopup(page: Page): Promise<void> {
+  const popups = page.locator(POPUP_SELECTOR);
+  const open = async (): Promise<boolean> => {
+    const n = await popups.count();
+    for (let i = 0; i < n; i++) if (await popups.nth(i).isVisible()) return true;
+    return false;
+  };
+  if (!(await open())) return;
+  await page.keyboard.press("Escape");
+  await waitFor(
+    page,
+    (selector: string) =>
+      [...document.querySelectorAll(selector)].every((el) => (el as HTMLElement).getClientRects().length === 0),
+    POPUP_SELECTOR,
+  );
 }
 
 async function keys(page: Page): Promise<KeysReading | null> {
   const field = page
     .locator(
-      "[data-slot=gallery-standalone-card] :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([disabled]), textarea:not([disabled]), [contenteditable=true])",
+      "[data-slot=gallery-standalone-card] :is(" +
+        "input:is(:not([type]), [type=text], [type=search], [type=email], [type=url], [type=tel], [type=password]):not([disabled]):not([readonly]), " +
+        "textarea:not([disabled]):not([readonly]), " +
+        "[contenteditable=true]:not([aria-readonly=true]))",
     )
     .first();
   if ((await field.count()) === 0) return null;
   const kind = await field.evaluate((el) =>
     el instanceof HTMLInputElement ? `input[${el.type}]` : el instanceof HTMLTextAreaElement ? "textarea" : "contenteditable",
   );
-  const read = (): Promise<string> =>
-    field.evaluate((el) => (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement ? el.value : el.textContent ?? ""));
   try {
-    const before = await read();
-    await field.click({ timeout: 3_000 });
-    await page.keyboard.type("tug", { delay: 10 });
-    await page.waitForTimeout(SETTLE_MS);
-    return { kind, typed: true, changed: (await read()) !== before, error: null };
+    await field.click({ timeout: CHANGE_TIMEOUT_MS });
+    await page.keyboard.type(TYPED, { delay: 10 });
+    const handle = await field.elementHandle();
+    const changed = await waitFor(
+      page,
+      ({ el, typed }: { el: Element | null; typed: string }) =>
+        el !== null &&
+        (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement ? el.value : el.textContent ?? "").includes(typed),
+      { el: handle as unknown as Element | null, typed: TYPED },
+    );
+    return { kind, typed: true, changed, error: null };
   } catch (err) {
     return { kind, typed: false, changed: false, error: err instanceof Error ? err.message.split("\n")[0]! : String(err) };
   }
 }
 
-async function readPage(browser: Browser, base: string, entry: { componentId: string; title: string; category: string }): Promise<PageReading> {
+async function readPage(browser: Browser, engineName: string, base: string, entry: { componentId: string; title: string; category: string }): Promise<PageReading> {
   const started = performance.now();
-  const context = await browser.newContext({ viewport: { width: 1200, height: 1100 } });
+  // A person's Chrome lets a click write the clipboard; headless Chromium
+  // under Playwright refuses unless the context is granted it, which would
+  // read every Copy button as one that does nothing. WebKit and Firefox
+  // allow the write on a click and name no such permission.
+  const permissions = engineName === "chromium" ? ["clipboard-read", "clipboard-write"] : [];
+  const context = await browser.newContext({ viewport: { width: 1200, height: 1100 }, permissions });
   const page = await context.newPage();
   const logs: { kind: string; text: string }[] = [];
+  let live = true;
   page.on("console", (msg) => {
     if (msg.type() === "error" || msg.type() === "warning") logs.push({ kind: msg.type(), text: msg.text().slice(0, 2000) });
   });
   page.on("pageerror", (err) => logs.push({ kind: "pageerror", text: `${err.name}: ${err.message}`.slice(0, 2000) }));
   page.on("response", (res) => {
-    if (res.status() >= 400) logs.push({ kind: "http", text: `${res.status()} ${new URL(res.url()).pathname}` });
+    if (live && res.status() >= 400) logs.push({ kind: "http", text: `${res.status()} ${new URL(res.url()).pathname}` });
+  });
+  // A request that never got a response (refused, blocked, reset) failed as
+  // surely as one answered 404. Closing the context aborts whatever is still
+  // in flight, so only what fails while the page is being read counts.
+  page.on("requestfailed", (req) => {
+    if (live) logs.push({ kind: "http", text: `${req.failure()?.errorText ?? "failed"} ${new URL(req.url()).pathname}` });
   });
 
   const reading: PageReading = {
@@ -170,15 +260,16 @@ async function readPage(browser: Browser, base: string, entry: { componentId: st
   try {
     await page.goto(`${base}/gallery.html?page=${encodeURIComponent(entry.componentId)}`, { timeout: LOAD_TIMEOUT_MS });
     await page.waitForFunction(() => window.__galleryStandalone?.page != null, null, { timeout: LOAD_TIMEOUT_MS });
-    await page.waitForTimeout(SETTLE_MS);
+    await settle(page);
     const mount = await page.evaluate(() => {
       const r = window.__galleryStandalone!;
       return { mounted: r.mounted, error: r.error, deckAsked: [...r.deckAsked] };
     });
     reading.mount = { booted: true, ...mount };
     if (mount.mounted && mount.error === null) {
-      reading.press = await press(page);
       reading.keys = await keys(page);
+      await dismissPopup(page);
+      reading.press = await press(page);
       const after = await page.evaluate(() => window.__galleryStandalone!);
       reading.mount.error = after.error;
       reading.mount.mounted = after.error === null;
@@ -187,6 +278,7 @@ async function readPage(browser: Browser, base: string, entry: { componentId: st
   } catch (err) {
     logs.push({ kind: "driver", text: err instanceof Error ? err.message.split("\n")[0]! : String(err) });
   } finally {
+    live = false;
     await context.close();
   }
   reading.ms = Math.round(performance.now() - started);
@@ -205,46 +297,93 @@ declare global {
   }
 }
 
+/** The engines whose browser binary Playwright has not downloaded. */
+function missingBrowsers(names: string[]): string[] {
+  return names.filter((name) => !existsSync(ENGINES[name]!.executablePath()));
+}
+
+/** A TAP diagnostic string: one line, quoted for YAML. */
+function yamlString(text: string): string {
+  return JSON.stringify(text.replace(/\s+/g, " "));
+}
+
 async function main(): Promise<void> {
-  const engineName = process.argv[2] ?? "";
-  const engine = ENGINES[engineName];
-  const out = arg("--out");
-  const only = arg("--page");
-  if (engine === undefined || out === null) {
-    console.error("usage: gallery-engines.ts <webkit|chromium|firefox> --out <file.json> [--page <componentId>]");
+  const engineNames = (arg("--engines") ?? ALL_ENGINES.join(",")).split(",").filter((n) => n !== "");
+  const unknown = engineNames.filter((n) => ENGINES[n] === undefined);
+  if (engineNames.length === 0 || unknown.length > 0) {
+    console.error(`gallery-engines: unknown engine ${unknown.join(", ") || "(none given)"}; the engines are ${ALL_ENGINES.join(", ")}`);
+    process.exit(2);
+  }
+  const missing = missingBrowsers(engineNames);
+  if (process.argv.includes("--check-browsers")) {
+    if (missing.length === 0) process.exit(0);
+    console.error(`gallery-engines: Playwright's ${missing.join(", ")} not installed; \`cd tugdeck && bunx playwright install ${missing.join(" ")}\` installs them`);
+    process.exit(1);
+  }
+  if (missing.length > 0) {
+    console.error(`gallery-engines: Playwright's ${missing.join(", ")} not installed; \`cd tugdeck && bunx playwright install ${missing.join(" ")}\` installs them (\`just test-gallery-engines\` does it for you)`);
     process.exit(2);
   }
   if (!existsSync(path.join(DIST, "gallery.html"))) {
-    console.error(`no build at ${DIST}: run \`bunx vite build --config vite.gallery.config.ts\` first`);
+    console.error(`gallery-engines: no build at ${DIST}: run \`bunx vite build --config vite.gallery.config.ts\` first`);
     process.exit(2);
   }
+  const out = arg("--out");
+  const only = arg("--page");
 
   const server = serve();
-  const browser = await engine.launch();
+  const browsers = new Map<string, Browser>();
+  let red = 0;
   try {
-    const listPage = await browser.newPage();
+    for (const name of engineNames) browsers.set(name, await ENGINES[name]!.launch());
+    const first = browsers.get(engineNames[0]!)!;
+    const listPage = await first.newPage();
     await listPage.goto(`${server.url}/gallery.html`, { timeout: LOAD_TIMEOUT_MS });
     await listPage.waitForFunction(() => window.__galleryStandalone !== undefined, null, { timeout: LOAD_TIMEOUT_MS });
     let entries = await listPage.evaluate(() => window.__galleryStandalone!.pages);
     await listPage.close();
     if (only !== null) entries = entries.filter((e) => e.componentId === only);
-    console.log(`${engineName}: ${entries.length} pages`);
-
-    const readings: EngineReadings = { engine: engineName, browserVersion: browser.version(), takenAt: new Date().toISOString(), pages: [] };
-    for (const entry of entries) {
-      const r = await readPage(browser, server.url, entry);
-      readings.pages.push(r);
-      const why = r.mount.error?.message ?? (r.mount.booted ? "did not mount" : (r.logs.at(-1)?.text ?? "did not boot"));
-      console.log(r.mount.mounted ? `ok ${entry.componentId}` : `FAIL ${entry.componentId}: ${why.split("\n")[0]}`);
+    if (entries.length === 0) {
+      console.error(`gallery-engines: no page ${only === null ? "in the gallery" : `named ${only}`}`);
+      process.exit(2);
     }
-    mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
-    writeFileSync(out, `${JSON.stringify(readings, null, 2)}\n`);
-    const mounted = readings.pages.filter((p) => p.mount.mounted).length;
-    console.log(`${engineName} ${readings.browserVersion}: ${mounted}/${readings.pages.length} mounted; readings in ${out}`);
+
+    console.log("TAP version 13");
+    console.log(`1..${entries.length * engineNames.length}`);
+    console.log(`# ${engineNames.map((n) => `${n} ${browsers.get(n)!.version()}`).join(", ")}; ${entries.length} pages`);
+    const kept: Record<string, PageReading[]> = Object.fromEntries(engineNames.map((n) => [n, []]));
+    let unit = 0;
+    for (const entry of entries) {
+      const read = await Promise.all(
+        engineNames.map(async (name) => [name, await readPage(browsers.get(name)!, name, server.url, entry)] as const),
+      );
+      for (const [name, r] of read) kept[name]!.push(r);
+      for (const v of verdicts(new Map(read))) {
+        unit += 1;
+        if (v.ok) {
+          console.log(`ok ${unit} - ${v.engine} ${entry.componentId}`);
+          continue;
+        }
+        red += 1;
+        console.log(`not ok ${unit} - ${v.engine} ${entry.componentId}`);
+        console.log("  ---");
+        console.log(`  message: ${yamlString(v.reasons[0]!)}`);
+        console.log("  reasons:");
+        for (const reason of v.reasons) console.log(`    - ${yamlString(reason)}`);
+        console.log("  ...");
+      }
+    }
+    if (out !== null) {
+      mkdirSync(path.dirname(path.resolve(out)), { recursive: true });
+      const doc = engineNames.map((n) => ({ engine: n, browserVersion: browsers.get(n)!.version(), pages: kept[n] }));
+      writeFileSync(out, `${JSON.stringify({ takenAt: new Date().toISOString(), engines: doc }, null, 2)}\n`);
+    }
+    console.log(`# ${unit - red}/${unit} green${red > 0 ? `; ${red} red` : ""}${out !== null ? `; readings in ${out}` : ""}`);
   } finally {
-    await browser.close();
+    for (const b of browsers.values()) await b.close();
     server.stop();
   }
+  process.exit(red > 0 ? 1 : 0);
 }
 
 await main();

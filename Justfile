@@ -109,7 +109,7 @@ ci: lint test-fast
 ci-full:
     #!/usr/bin/env bash
     red=()
-    lanes=(lint-audit lint-ts lint-rust test-rust test-ts test-swift test-standalone test-rust-slow test-ts-slow)
+    lanes=(lint-audit lint-ts lint-rust test-rust test-ts test-swift test-standalone test-rust-slow test-ts-slow test-gallery-engines)
     n=0
     for recipe in "${lanes[@]}"; do
         if [ "$n" -eq 0 ]; then
@@ -263,6 +263,30 @@ test-ts-slow:
         exec bun test --timeout {{BUN_HANG_GUARD_MS}} ./full-lane
     fi
     exec "$TUGTOOL_BIN" test run --suite tugdeck-full-lane --kind bun --label "bun test · tugdeck-full-lane" --needle "just test" --needle "bun test" -- bun test --timeout {{BUN_HANG_GUARD_MS}} ./full-lane
+
+# The cross-engine check: every page of the standalone component gallery,
+# driven in WebKit, Chromium and Firefox at once, each held to mounting
+# cleanly with no console error or failed request and to its typing and
+# press landing, and every engine held to doing what the others did. One
+# ledger unit per engine and page (`tugdeck/scripts/gallery-engines.ts`).
+# A full-lane check, not a fast one: three engines over every page is
+# minutes, and it needs Playwright's browser downloads, which this recipe
+# installs, saying so, when any is absent rather than failing on them.
+[group('test')]
+test-gallery-engines:
+    #!/usr/bin/env bash
+    TUGTOOL_BIN="$(bash tugrust/scripts/tugtool-recorder.sh)"
+    cd tugdeck || exit 1
+    if ! bun run scripts/gallery-engines.ts --check-browsers; then
+        echo "test-gallery-engines: installing Playwright's browsers" >&2
+        bunx playwright install webkit chromium firefox || exit 1
+    fi
+    bunx vite build --config vite.gallery.config.ts --logLevel warn || exit 1
+    if [ -z "$TUGTOOL_BIN" ]; then
+        echo "[test] not recorded: no tugtool that knows test run" >&2
+        exec bun run scripts/gallery-engines.ts
+    fi
+    exec "$TUGTOOL_BIN" test run --suite gallery-engines --kind tap --label "gallery · three engines" --needle "just test-gallery-engines" --needle "gallery-engines" -- bun run scripts/gallery-engines.ts
 
 # Run the Swift unit tests.
 #

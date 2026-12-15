@@ -6,10 +6,13 @@
  * the child directories of the partial's parent whose names prefix-match — the
  * graphical equivalent of the terminal's `Tab to complete`. Best-effort: any
  * transport or shape error yields `[]` so the form degrades to plain text
- * entry rather than throwing.
+ * entry rather than throwing. A page with no host behind it (`lib/page-host`)
+ * asks nothing and gets `[]`.
  *
  * @module lib/fs-complete
  */
+
+import { pageHasHost } from "@/lib/page-host";
 
 /** What to complete: directories only, or files too (dirs still appear to descend). */
 export type CompletionKind = "directory" | "file";
@@ -42,6 +45,7 @@ export async function fetchPathCompletions(
   partial: string,
   kind: CompletionKind = "directory",
 ): Promise<PathCompletion[]> {
+  if (!pageHasHost()) return [];
   try {
     const res = await fetch(
       `/api/fs/complete?base=${encodeURIComponent(base)}&partial=${encodeURIComponent(partial)}&kind=${encodeURIComponent(kind)}`,

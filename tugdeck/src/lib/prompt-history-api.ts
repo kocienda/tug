@@ -24,6 +24,13 @@
  * the fast rungs are spent, the failure is published to `subscribeAppendFailures`
  * so the card can say which prompt has not persisted yet ([L31]).
  *
+ * **A page with no host has no ledger.** On a page that declares no host
+ * behind it (`lib/page-host`) — the component showcase in an ordinary browser
+ * tab — there is nowhere to persist to, so nothing here makes a request: an
+ * append resolves `null` without queueing, a page read is an empty page, and
+ * an atom-path patch reports `false`. Prompt history is absent on the web by
+ * decision, not lost.
+ *
  * **Laws:** [L23] durable state — a submitted prompt reaches the ledger or the
  *           user is told it hasn't.
  *           [L31] a gesture produces the act or a visible reason, never silence.
@@ -32,6 +39,7 @@
  */
 
 import type { HistoryEntry, SerializedAtom } from "./prompt-history-store";
+import { pageHasHost } from "./page-host";
 import { tugDevLogStore } from "./tug-dev-log-store/tug-dev-log-store";
 
 // ── Wire shapes ───────────────────────────────────────────────────────────────
@@ -247,9 +255,11 @@ async function drain(sessionId: string): Promise<void> {
  * Append a submitted prompt to the ledger, resolving its row id.
  *
  * Resolves `null` only when the ledger accepted the row but answered without
- * an id — never as a "gave up" signal, because this function does not give up.
+ * an id — never as a "gave up" signal, because this function does not give up
+ * — or at once on a page with no host, which has no ledger to append to.
  */
 export function appendPromptHistory(entry: HistoryEntry): Promise<number | null> {
+  if (!pageHasHost()) return Promise.resolve(null);
   return new Promise<number | null>((resolve) => {
     queueFor(entry.sessionId).push({ entry, resolve, attempts: 0, noticed: false });
     void drain(entry.sessionId);
@@ -322,6 +332,7 @@ export async function fetchPromptHistoryPage(
   before?: number,
   limit?: number,
 ): Promise<PromptHistoryPage> {
+  if (!pageHasHost()) return { entries: [], hasMore: false, before: null };
   const params = new URLSearchParams({ session: sessionId });
   if (before !== undefined) params.set("before", String(before));
   if (limit !== undefined) params.set("limit", String(limit));
@@ -356,6 +367,7 @@ export async function patchPromptAtomPath(
   atomId: string,
   path: string,
 ): Promise<boolean> {
+  if (!pageHasHost()) return false;
   try {
     const response = await fetch(ATOM_PATH_URL, {
       method: "POST",

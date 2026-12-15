@@ -51,6 +51,7 @@ import type { CompletionProvider } from "@/lib/tug-text-types";
 import { useCardWorkspaceKey } from "@/components/tugways/hooks/use-card-workspace-key";
 import { getFixtureSessionMetadataStore } from "./completion-fixtures/system-metadata-fixture";
 import { wrapPositionZero } from "./completion-providers/position-zero";
+import { pageHasHost } from "@/lib/page-host";
 
 import "./gallery-prompt-entry.css";
 
@@ -146,7 +147,10 @@ export function GalleryPromptEntry({ cardId }: GalleryPromptEntryProps) {
       const fileTreeStore = new FileTreeStore(feedStore, FeedId.FILETREE);
       const provider = fileTreeStore.getFileCompletionProvider();
       fileTreeStackRef.current = { feedStore, fileTreeStore, provider };
-    } else {
+    } else if (pageHasHost()) {
+      // On a page with no host (the standalone gallery) there is never a
+      // connection, and file completion is absent by decision; only a page
+      // that should have one is told it is missing.
       console.warn("GalleryPromptEntry: connection not available at render");
     }
   }

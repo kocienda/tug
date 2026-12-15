@@ -143,6 +143,10 @@ match = "just test-ts-slow"
 unit  = "test"
 
 [[tugtool.report.runner]]
+match = "just test-gallery-engines"
+unit  = "test"
+
+[[tugtool.report.runner]]
 match = "just ci"
 unit  = "test"
 

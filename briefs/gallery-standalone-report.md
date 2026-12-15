@@ -149,3 +149,14 @@ The gallery's demos are not primitives, so they are listed apart. All ten mount 
 
   Each is either a capability a web host supplies, or a control the web build leaves out.
 - **Nothing here is held by a standing check.** A standing check in `just ci` is a non-goal of this arc and belongs with the fixes.
+
+---
+
+## Since this report (2026-12-15) {#since}
+
+The cross-engine work answered what this report left open. The sections above stand as they were measured; this note says what changed.
+
+- **The three editors now run on the web.** TugTextEditor, TugMessageEditor and TugTextCardEditor move from [does not run](#does-not) to [runs on the web](#runs), and the prompt surfaces with them. The break was not Firefox's and not CodeMirror's: real typing failed in every engine, because the standalone mount named no key card, so the focus engine never granted a clicked editor its focus and parked the keyboard one task later. Playwright's synthesized keys in WebKit and Chromium landed a letter before the park and read as typing. The mount's card frame is now the page's key card, and typing reaches all five editor pages in all three engines.
+- **A page with no app behind it asks the app for nothing.** The gallery pages mark themselves as having no host, and host facts, path completion and prompt history make no request there, so the `/api/host`, `/api/fs/complete` and `/api/prompt-history` 404s and the prompt entry's connection warning are gone. TugFileChooser and TugDictationButton stay in the second pile: what they lack on the web is the host itself.
+- **The markdown engine's deprecation warning is gone**, and so is the noise in the readings: the Chromium markdown-block press was a clipboard permission headless Chromium refuses, and the presses and typing that changed nothing were the driver typing after it pressed and into fields that take no letters.
+- **The readings are now held by a check.** `just test-gallery-engines`, in `just ci-full`, mounts every page in WebKit, Chromium and Firefox, types and presses on it, and fails a page that throws, logs an error, makes a failed request, takes no typing, or whose press does not land, or on which the engines do different things. It records to the test ledger as one unit per engine and page, 294 units, all green when this note was written.

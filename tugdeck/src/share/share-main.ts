@@ -253,7 +253,7 @@ async function render(json: string): Promise<void> {
 }
 
 (async () => {
-  await initTugmark(wasmUrl);
+  await initTugmark({ module_or_path: wasmUrl });
   onHostMessage(shareDocumentToPage, ({ id, document: json }) => {
     if (id !== shareId || rendered) return;
     rendered = true;

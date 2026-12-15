@@ -22,7 +22,8 @@
  *   readings and throws, naming itself, so a page that needs more of the
  *   deck fails where the reading can see it.
  * - A card responder around the piece, as `BodyPane` registers one, so an
- *   action a control sends has a card to reach.
+ *   action a control sends has a card to reach. It is also the page's key
+ *   card, so a text surface keeps the focus a click gives it.
  * - The canvas overlay root, which popups portal into.
  *
  * Every other card context — the card, app, sheet and banner lifecycles,
@@ -42,6 +43,7 @@ import { CanvasOverlayRoot } from "./components/chrome/canvas-overlay-root";
 import { ResponderChainProvider } from "./components/tugways/responder-chain-provider";
 import { TugAlertProvider } from "./components/tugways/tug-alert";
 import { TugTooltipProvider } from "./components/tugways/tug-tooltip";
+import { useFocusManager } from "./components/tugways/use-focusable";
 import { useResponder } from "./components/tugways/use-responder";
 import { TugThemeProvider } from "./contexts/theme-provider";
 
@@ -138,16 +140,43 @@ class PageBoundary extends React.Component<
   }
 }
 
-/** The piece's card frame: a card responder around the piece. */
+/**
+ * The piece's card frame: a card responder around the piece, and the page's
+ * key card.
+ *
+ * The frame is the one card on the page, so it is always the key card, as a
+ * body page's one card is. That is what lets a text surface keep the focus a
+ * click gives it: the focus engine grants DOM focus to a text surface only in
+ * the key card, and treats any other holder as a steal its watchdog parks on
+ * the key sink a task later. Without a key card every CodeMirror editor lost
+ * its caret before a person could type a second letter.
+ *
+ * The key card is named in a passive effect on purpose. The provider names it
+ * in its own layout effect, from the registered deck's first responder, and a
+ * page with no deck registered gives it `null`; a parent's layout effect runs
+ * after its children's, so naming it here in a layout effect would be undone
+ * at once. A passive effect runs after every layout effect of the commit, and
+ * the mount's synchronous first render flushes it before the render returns,
+ * so the key card is named before any input can reach the page.
+ */
 function CardFrame({ piece, fit }: { piece: GalleryPiece; fit: GalleryFrameFit }): React.ReactElement {
   const cardId = `standalone-${piece.componentId}`;
   const { ResponderScope, responderRef } = useResponder({ id: cardId, kind: "card", actions: {} });
+  const focusManager = useFocusManager();
+  React.useEffect(() => {
+    if (focusManager === null) return;
+    focusManager.setKeyCard(cardId);
+    return () => {
+      if (focusManager.keyCard() === cardId) focusManager.setKeyCard(null);
+    };
+  }, [focusManager, cardId]);
   const width = fit === "width" ? "100%" : piece.size.width;
   return (
     <ResponderScope>
       <div
         ref={responderRef as (el: HTMLDivElement | null) => void}
         data-slot="gallery-standalone-card"
+        data-card-id={cardId}
         data-component-id={piece.componentId}
         style={{ width, height: piece.size.height, overflow: "auto", position: "relative" }}
       >

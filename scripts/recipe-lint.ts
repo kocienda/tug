@@ -51,6 +51,7 @@ export const LONG_RECIPES = [
   "test-slow",
   "test-rust-slow",
   "test-ts-slow",
+  "test-gallery-engines",
   "lint",
   "lint-audit",
   "lint-ts",

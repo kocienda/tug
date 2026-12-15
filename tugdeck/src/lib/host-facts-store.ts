@@ -9,7 +9,8 @@
  * and caches the result.
  *
  * The store starts empty and resolves asynchronously; a failed fetch
- * leaves it empty. Consumers treat an empty (`null`) snapshot as "not
+ * leaves it empty, and a page with no host behind it (`lib/page-host`)
+ * makes no fetch and stays empty. Consumers treat an empty (`null`) snapshot as "not
  * yet known" and render nothing for the affected route ([D04]).
  *
  * Reads enter React through `useSyncExternalStore` only — [L02].
@@ -19,6 +20,7 @@
 
 import { Subscribable } from "@/lib/subscribable";
 import { useSyncExternalStore } from "@/lib/gesture-scope";
+import { pageHasHost } from "@/lib/page-host";
 
 
 /** The host facts served by `GET /api/host` (Spec S01). */
@@ -130,6 +132,8 @@ export class HostFactsStore extends Subscribable {
   getSnapshot = (): HostFacts | null => this.snapshot;
 
   private async load(fetchImpl: HostFactsFetch): Promise<void> {
+    // A page with no host has no `/api/host` to ask; empty is its answer.
+    if (!pageHasHost()) return;
     let facts: HostFacts | null = null;
     try {
       const response = await fetchImpl(HOST_ENDPOINT);
