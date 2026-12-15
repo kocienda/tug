@@ -1292,6 +1292,9 @@ export interface CycleArcWire {
   name: string;
   /** The generation's start, ISO; absent when the log never recorded the arc. */
   created?: string;
+  /** The checkout whose arc log holds the arc, when it is not the cycle's
+   *  own: an arc opened in another project on this cycle's brief. */
+  project?: string;
 }
 
 /** One stage rotation of an entry's arc. The session id travels bare. */
@@ -1347,6 +1350,9 @@ export interface CycleEntryWire {
   group?: string;
   added: string;
   state: CycleEntryState;
+  /** The commit the linked arc joined as, in the arc log's short spelling;
+   *  present exactly while the entry reads joined. */
+  joined_as?: string;
   /** Every stage rotation of the linked arc's current generation, oldest first. */
   stages?: CycleStageWire[];
   /**
@@ -1591,7 +1597,8 @@ export function isCycleEntryWire(value: unknown): value is CycleEntryWire {
     (value.arc === undefined ||
       (isRecord(value.arc) &&
         typeof value.arc.name === "string" &&
-        isOptionalString(value.arc.created))) &&
+        isOptionalString(value.arc.created) &&
+        isOptionalString(value.arc.project))) &&
     Array.isArray(value.waits) &&
     value.waits.every((w) => typeof w === "number") &&
     isOptionalStringArray(value.from) &&
@@ -1612,7 +1619,8 @@ export function isCycleEntryWire(value: unknown): value is CycleEntryWire {
     isOptionalString(value.bound_session) &&
     isOptionalString(value.bound_callsign) &&
     isOptionalString(value.listed_as) &&
-    isOptionalString(value.adopted_from)
+    isOptionalString(value.adopted_from) &&
+    isOptionalString(value.joined_as)
   );
 }
 

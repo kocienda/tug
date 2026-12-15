@@ -1119,6 +1119,12 @@ fn render(view: &CycleView) -> String {
         }
         if let Some(arc) = &e.entry.arc {
             line.push_str(&format!("  arc {}", arc.name));
+            if let Some(project) = &arc.project {
+                line.push_str(&format!("  in {project}"));
+            }
+            if let Some(sha) = &e.joined_as {
+                line.push_str(&format!("  as {sha}"));
+            }
         }
         if let Some(group) = &e.entry.group {
             line.push_str(&format!("  group {group}"));

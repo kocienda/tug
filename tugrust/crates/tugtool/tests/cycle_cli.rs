@@ -1567,6 +1567,19 @@ fn an_arc_opened_in_another_project_fills_its_briefs_entry_and_its_join_lands_it
     assert_eq!(entry["state"], "joined", "{shown}");
     assert_eq!(entry["arc"]["name"], "folio-site", "{shown}");
     assert_eq!(shown["closed"], true, "{shown}");
+    // The entry names the commit the arc landed as, in its own project.
+    let head = git(&site, &["rev-parse", "HEAD"]);
+    let joined_as = entry["joined_as"].as_str().unwrap_or_default().to_string();
+    assert!(
+        joined_as.len() >= 7 && head.trim().starts_with(&joined_as),
+        "joined_as {joined_as:?} names the site's head {head}: {shown}"
+    );
+    assert_eq!(entry["arc"]["project"], site.to_string_lossy().as_ref(), "{shown}");
+    let line = s.ok(&["cycle", "show", &id]);
+    assert!(
+        line.contains(&format!("arc folio-site  in {}  as {joined_as}", site.display())),
+        "{line}"
+    );
 }
 
 #[test]

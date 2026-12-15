@@ -1599,6 +1599,10 @@ pub struct CycleEntryWire {
     /// given up by hand; `unbriefed` is an entry a brief promised and no
     /// brief has been written for.
     pub state: String,
+    /// The commit the linked arc joined as, in the arc log's short
+    /// spelling, present exactly while the entry reads joined.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub joined_as: Option<String>,
     /// Every stage rotation of the linked arc's current generation, oldest
     /// first: the history of the sessions that worked the entry.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -1663,6 +1667,10 @@ pub struct CycleArcWire {
     /// never recorded the arc.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub created: Option<String>,
+    /// The checkout whose arc log holds the arc, when that is not the
+    /// cycle's own: an arc opened in another project on this cycle's brief.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project: Option<String>,
 }
 
 /// One stage rotation of an entry's arc. The session id travels bare; the

@@ -246,6 +246,12 @@
   display: none;
 }
 
+/* A joined arc's commit pill keeps its own width in the column. */
+.cycle-arc-joined {
+  display: flex;
+  align-self: flex-start;
+}
+
 .cycle-arc-steps {
   display: flex;
   flex-direction: column;

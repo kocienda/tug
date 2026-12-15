@@ -2319,7 +2319,12 @@ fn cycle_wire(
                 .arc
                 .as_ref()
                 .filter(|_| entry.state == EntryState::Running)
-                .map(|link| tugarc_core::ops::arc_owner_key(root, &link.name));
+                // An arc opened in another project on this cycle's brief is
+                // keyed in that project's repository, where its branch is.
+                .map(|link| {
+                    let repo = link.project.as_deref().map_or(root, Path::new);
+                    tugarc_core::ops::arc_owner_key(repo, &link.name)
+                });
             let bound_session = owner_id.as_ref().and_then(|k| bound_by_arc.get(k)).cloned();
             // Absent exactly when the binding is, as on the arc row.
             let bound_callsign = owner_id
@@ -2377,6 +2382,7 @@ fn cycle_wire(
                 arc: entry.entry.arc.map(|link| CycleArcWire {
                     name: link.name,
                     created: link.created,
+                    project: link.project,
                 }),
                 waits: entry.entry.waits,
                 from: entry.entry.from,
@@ -2385,6 +2391,7 @@ fn cycle_wire(
                 group: entry.entry.group,
                 added: entry.entry.added,
                 state: entry.state.as_str().to_owned(),
+                joined_as: entry.joined_as,
                 stages: entry
                     .stages
                     .into_iter()
@@ -6345,6 +6352,85 @@ Some context.
         );
         assert_eq!(lists.closed[0].entries[0].state, "joined");
         assert_eq!(lists.closed[0].landed, 1);
+    }
+
+    /// An arc opened in another project on this cycle's brief travels in
+    /// this project's frame: running under the owner key its own repository
+    /// gives it, so its bound card is found, then joined, naming its commit
+    /// and its project, from that project's arc log.
+    #[test]
+    fn an_entry_carried_by_an_arc_in_another_project_reads_that_projects_log() {
+        use tugarc_core::cycle::{NewEntry, PlaceArc, add_entry, add_sketch, create_cycle, place_arc};
+        let data = tempfile::tempdir().unwrap();
+        let paths = Paths::under(data.path());
+        let (_home_dir, home) = init_repo();
+        let (_site_dir, site) = init_repo();
+        let id = create_cycle(&paths, &home, "Folio", None).unwrap().id;
+        let sketch = tugarc_core::sketch::record_free_sketch(
+            &paths,
+            &home,
+            "# Sketch\n\nPut a sheet on the site.\n\nSource: session s, turns 1–1\n",
+            None,
+            &tugarc_core::work_log::By::none(),
+            tugarc_core::sketch::Written::AtTheTime,
+        )
+        .unwrap()
+        .id;
+        add_sketch(&paths, &home, &id, &sketch, None).unwrap();
+        std::fs::create_dir_all(home.join("briefs")).unwrap();
+        std::fs::write(home.join("briefs/site.md"), "# Site\n").unwrap();
+        add_entry(
+            &paths,
+            &home,
+            &id,
+            NewEntry {
+                brief: "briefs/site.md".into(),
+                from: vec!["A".into()],
+                ..NewEntry::default()
+            },
+        )
+        .unwrap();
+
+        // The arc is the site's: its branch identity is in the site's repo.
+        tugarc_core::append_arc_start(&paths, &site, "ss", ".tug/arcs/ss/brief.md").unwrap();
+        git(&site, &["config", "branch.tugarc/ss.tugid", "1723500000000-a1b2c3"]);
+        let brief = home.join("briefs/site.md").to_string_lossy().into_owned();
+        let by = tugarc_core::work_log::By::none();
+        let placed = place_arc(
+            &paths,
+            &site,
+            PlaceArc {
+                arc: "ss",
+                brief: &brief,
+                sketch: None,
+                name: None,
+                by: &by,
+            },
+        )
+        .unwrap();
+        assert_eq!(placed.cycle, id);
+
+        let key = "tugarc/ss#1723500000000-a1b2c3".to_string();
+        let bound = HashMap::from([(key.clone(), "sess-1".to_string())]);
+        let none = HashMap::new();
+        let open = cycle_lists_in(&paths, &home, &bound, &none).open;
+        let entry = &open[0].entries[0];
+        assert_eq!(entry.state, "running");
+        assert_eq!(entry.owner_id.as_deref(), Some(key.as_str()));
+        assert_eq!(entry.bound_session.as_deref(), Some("sess-1"));
+        assert_eq!(entry.joined_as, None);
+
+        tugarc_core::append_arc_log(&paths, &site, "ss", "02e09cd", "joined via card").unwrap();
+        let lists = cycle_lists_in(&paths, &home, &bound, &none);
+        assert!(lists.open.is_empty(), "its one entry landed");
+        let entry = &lists.closed[0].entries[0];
+        assert_eq!(entry.state, "joined");
+        assert_eq!(entry.joined_as.as_deref(), Some("02e09cd"));
+        assert_eq!(
+            entry.arc.as_ref().and_then(|a| a.project.as_deref()),
+            Some(site.to_string_lossy().as_ref())
+        );
+        assert_eq!(entry.owner_id, None, "a landed entry names no live card");
     }
 
     /// A cycle whose work is finished is left out of the list, and comes

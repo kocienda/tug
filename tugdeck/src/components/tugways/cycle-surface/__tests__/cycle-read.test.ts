@@ -212,6 +212,19 @@ describe("here and elsewhere", () => {
     expect(shelve(cycle([entry(1, "joined"), entry(2, "dropped")]))).toBe(false);
   });
 
+  test("an arc in another project carries its project and the commit it joined as", () => {
+    const landed = entry(1, "joined", {
+      name: "folio-site",
+      arc: { name: "folio-site", created: "2026-12-14T23:36:24.765Z", project: "/work/tug-site" },
+      joined_as: "02e09cd",
+    });
+    const read = readCycle(cycle([landed, entry(2, "ready")]), away()).entries;
+    expect(read[0]!.arcProject).toBe("/work/tug-site");
+    expect(read[0]!.joinedAs).toBe("02e09cd");
+    expect(read[1]!.arcProject).toBeUndefined();
+    expect(read[1]!.joinedAs).toBeUndefined();
+  });
+
   test("an entry that is not running is nowhere", () => {
     expect(readCycle(GOLDEN, ctx()).entries[0]!.where).toBeNull();
   });

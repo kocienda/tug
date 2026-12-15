@@ -104,6 +104,8 @@ import { TugArcSigil } from "@/components/tugways/tug-arc-sigil";
 import { ArcLaneSeal } from "@/components/arcs/arc-lane-seal";
 import { arcReading } from "@/components/tugways/tug-arc-track";
 import { TugAtomRef } from "@/components/tugways/tug-atom-ref";
+import { TugCommitShaText } from "@/components/tugways/tug-commit-sha-text";
+import { requestCommitCard } from "@/lib/open-commit-in-card";
 import { TugLabel } from "@/components/tugways/tug-label";
 import { TugPopupListFrame, TugPopupListScroller } from "@/components/tugways/tug-popup-list";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
@@ -211,7 +213,7 @@ export function CycleArcLine({
   // other asks for its record, which for an ended arc is its archive. It is
   // asked for at the pick, so it is usually in hand when the opening shows.
   const arcName = cycleArcRecordName(entry);
-  const record = useArcRead(read.projectDir, arcName, entry.arcCreated, (open || picked) && entry.state !== "running");
+  const record = useArcRead(entry.arcProject ?? read.projectDir, arcName, entry.arcCreated, (open || picked) && entry.state !== "running");
   const steps = entry.state === "running" ? entry.steps : (record?.steps ?? []);
   // The line is named by its number and its whole title, and a running line
   // by how its track reads too.
@@ -382,7 +384,7 @@ export function CycleArcItem({
  * archive.
  */
 function CycleArcItemOpen({ entry, read }: { entry: CycleReadEntry; read: CycleRead }): React.ReactElement {
-  const record = useArcRead(read.projectDir, cycleArcRecordName(entry), entry.arcCreated, entry.state !== "running");
+  const record = useArcRead(entry.arcProject ?? read.projectDir, cycleArcRecordName(entry), entry.arcCreated, entry.state !== "running");
   const steps = entry.state === "running" ? entry.steps : (record?.steps ?? []);
   return <CycleArcOpen entry={entry} read={read} host="rail" steps={steps} record={record} />;
 }
@@ -504,6 +506,18 @@ export function CycleArcOpen({
               <span className="cycle-arc-name-run">
                 <ArcLaneSeal n={entry.n} />
                 <TugArcSigil name={atoms.arc} data-slot="cycle-arc-name" aria-label={`Arc ${atoms.arc}`} />
+              </span>
+            ) : null}
+            {/* A joined arc names the commit it landed as, in the repository
+                it landed in: the arc's project, which may not be the cycle's. */}
+            {entry.joinedAs !== undefined ? (
+              <span className="cycle-arc-joined" data-slot="cycle-arc-joined">
+                <TugCommitShaText
+                  sha={entry.joinedAs}
+                  onPress={() =>
+                    requestCommitCard({ root: entry.arcProject ?? read.projectDir, sha: entry.joinedAs as string })
+                  }
+                />
               </span>
             ) : null}
             {hasLive ? (

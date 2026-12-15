@@ -3292,30 +3292,70 @@ pub fn link_status(log_text: &str, link: &CycleArc) -> LinkStatus {
     link_ending(log_text, link).0
 }
 
+/// The commit the link's generation joined as, while it reads joined: the
+/// sha the join wrote as its line's marker, in the log's short spelling. A
+/// redo re-applies the join an undo reversed, so it answers with that join's
+/// sha. `None` while the generation is open, discarded or not started, and
+/// for a join whose line named no commit.
+pub fn link_join_commit<'a>(log_text: &'a str, link: &'a CycleArc) -> Option<&'a str> {
+    let reading = link_reading(log_text, link);
+    (reading.status == LinkStatus::Joined)
+        .then_some(reading.commit)
+        .flatten()
+}
+
+/// How a link's generation ended, read from its log ([`link_reading`]).
+struct LinkReading<'a> {
+    status: LinkStatus,
+    /// When the ending was written.
+    at: Option<&'a str>,
+    /// The commit a join wrote, while the generation reads joined.
+    commit: Option<&'a str>,
+}
+
 /// [`link_status`] with the time its ending was written: the timestamp of
 /// the terminal line, or of the redo that re-applied it, while the
 /// generation reads joined or discarded, and `None` otherwise.
+fn link_ending<'a>(log_text: &'a str, link: &'a CycleArc) -> (LinkStatus, Option<&'a str>) {
+    let reading = link_reading(log_text, link);
+    (reading.status, reading.at)
+}
+
+/// The arc log `link` is read against: `log_text`, the log of the record's
+/// own checkout, or for a link to an arc in another checkout that
+/// checkout's log, which the record's read loaded onto the link
+/// ([`load_elsewhere_logs`]). A link elsewhere whose log was not read has
+/// nothing to be read against, since its own checkout's log never holds it.
+pub fn link_log<'a>(log_text: &'a str, link: &'a CycleArc) -> &'a str {
+    match (&link.project, &link.log.0) {
+        (Some(_), Some(elsewhere)) => elsewhere,
+        (Some(_), None) => "",
+        (None, _) => log_text,
+    }
+}
+
+/// The walk behind [`link_status`], [`link_ending`] and [`link_join_commit`].
 ///
 /// A link to an arc in another checkout is read against that checkout's
 /// log, which the record's read loaded onto the link
 /// ([`load_elsewhere_logs`]), never against `log_text`, which is the log of
 /// the record's own checkout.
-fn link_ending<'a>(log_text: &'a str, link: &'a CycleArc) -> (LinkStatus, Option<&'a str>) {
-    let log_text: &'a str = match (&link.project, &link.log.0) {
-        (Some(_), Some(elsewhere)) => elsewhere,
-        // A link elsewhere whose log was not read has nothing to be read
-        // against: its own checkout's log never holds it.
-        (Some(_), None) => "",
-        (None, _) => log_text,
-    };
+fn link_reading<'a>(log_text: &'a str, link: &'a CycleArc) -> LinkReading<'a> {
+    let log_text = link_log(log_text, link);
     let Some(want) = link.created.as_deref() else {
-        return (LinkStatus::NotStarted, None);
+        return LinkReading {
+            status: LinkStatus::NotStarted,
+            at: None,
+            commit: None,
+        };
     };
     // (start of the generation being walked, whether a terminal line ended
-    // it, how it stands now and when that ending was written)
+    // it, how it stands now and when that ending was written, and the commit
+    // of its latest join line, which an undo leaves for a redo to restore)
     type Ending<'a> = Option<(LinkStatus, &'a str)>;
-    let mut generation: Option<(&str, bool, Ending)> = None;
-    let mut found: Option<Ending> = None;
+    type Walked<'a> = (&'a str, bool, Ending<'a>, Option<&'a str>);
+    let mut generation: Option<Walked> = None;
+    let mut found: Option<(Ending, Option<&str>)> = None;
     for line in log_text.lines() {
         let Some((timestamp, name, marker, note)) = split_log_line(line) else {
             continue;
@@ -3325,17 +3365,17 @@ fn link_ending<'a>(log_text: &'a str, link: &'a CycleArc) -> (LinkStatus, Option
         }
         let opens = match generation {
             None => true,
-            Some((_, terminated, _)) => terminated && marker == "arc-start",
+            Some((_, terminated, _, _)) => terminated && marker == "arc-start",
         };
         if opens {
-            if let Some((start, _, ending)) = generation {
+            if let Some((start, _, ending, commit)) = generation {
                 if start == want {
-                    found = Some(ending);
+                    found = Some((ending, commit));
                 }
             }
-            generation = Some((timestamp, false, None));
+            generation = Some((timestamp, false, None, None));
         }
-        let Some((_, terminated, ending)) = generation.as_mut() else {
+        let Some((_, terminated, ending, commit)) = generation.as_mut() else {
             continue;
         };
         if is_terminal(marker, note) {
@@ -3348,6 +3388,11 @@ fn link_ending<'a>(log_text: &'a str, link: &'a CycleArc) -> (LinkStatus, Option
             let joined = matches!(*ending, Some((LinkStatus::Joined, _)));
             if !(joined && status == LinkStatus::Discarded) {
                 *ending = Some((status, timestamp));
+            }
+            if status == LinkStatus::Joined {
+                // The join writes its squash's sha as the marker.
+                *commit = (!marker.is_empty() && marker.bytes().all(|b| b.is_ascii_hexdigit()))
+                    .then_some(marker);
             }
         } else if marker == "undone" {
             let reverses = match *ending {
@@ -3366,15 +3411,27 @@ fn link_ending<'a>(log_text: &'a str, link: &'a CycleArc) -> (LinkStatus, Option
             }
         }
     }
-    if let Some((start, _, ending)) = generation {
+    if let Some((start, _, ending, commit)) = generation {
         if start == want {
-            found = Some(ending);
+            found = Some((ending, commit));
         }
     }
     match found {
-        None => (LinkStatus::NotStarted, None),
-        Some(None) => (LinkStatus::Open, None),
-        Some(Some((status, at))) => (status, Some(at)),
+        None => LinkReading {
+            status: LinkStatus::NotStarted,
+            at: None,
+            commit: None,
+        },
+        Some((None, _)) => LinkReading {
+            status: LinkStatus::Open,
+            at: None,
+            commit: None,
+        },
+        Some((Some((status, at)), commit)) => LinkReading {
+            status,
+            at: Some(at),
+            commit: (status == LinkStatus::Joined).then_some(commit).flatten(),
+        },
     }
 }
 
@@ -3535,6 +3592,10 @@ pub struct EntryView {
     #[serde(flatten)]
     pub entry: CycleEntry,
     pub state: EntryState,
+    /// The commit the entry's arc joined as, while it reads joined
+    /// ([`link_join_commit`]), in the arc log's short spelling.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub joined_as: Option<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub stages: Vec<ArcStageLine>,
     /// The spike that carries the entry, when its brief's Exit is a spike
@@ -3627,13 +3688,18 @@ pub fn view_cycle_with(log: &str, record: &CycleRecord, outside: &Outside) -> Cy
             let stages = entry
                 .arc
                 .as_ref()
-                .filter(|link| generation_started_at(log, &link.name) == link.created)
-                .and_then(|link| read_arc_in(log, &link.name))
+                .filter(|link| generation_started_at(link_log(log, link), &link.name) == link.created)
+                .and_then(|link| read_arc_in(link_log(log, link), &link.name))
                 .map(|arc| arc.stages)
                 .unwrap_or_default();
             EntryView {
                 entry: entry.clone(),
                 state,
+                joined_as: entry
+                    .arc
+                    .as_ref()
+                    .and_then(|link| link_join_commit(log, link))
+                    .map(str::to_string),
                 stages,
                 spike: spikes
                     .get(&entry.n)
@@ -5611,6 +5677,36 @@ mod tests {
     }
 
     #[test]
+    fn a_joined_link_names_its_commit_and_a_redo_restores_it() {
+        let link = CycleArc {
+            name: "a".into(),
+            created: Some(T0.into()),
+            ..Default::default()
+        };
+        let opened = format!("{T0}  a  arc-start  briefs/a.md\n");
+        assert_eq!(link_join_commit(&opened, &link), None, "an open arc has no commit");
+        let joined = format!("{opened}2026-11-01T01:00:00Z  a  02e09cd  joined via card\n");
+        assert_eq!(link_join_commit(&joined, &link), Some("02e09cd"));
+        let undone = format!("{joined}2026-11-01T02:00:00Z  a  undone  reversed join (operation 3)\n");
+        assert_eq!(link_join_commit(&undone, &link), None, "an undone join names nothing");
+        let redone =
+            format!("{undone}2026-11-01T03:00:00Z  a  redone  re-applied join (operation 3)\n");
+        assert_eq!(link_join_commit(&redone, &link), Some("02e09cd"));
+        let discarded = format!("{opened}2026-11-01T01:00:00Z  a  discarded  via card\n");
+        assert_eq!(link_join_commit(&discarded, &link), None);
+
+        // A link to an arc in another project reads that project's log,
+        // never the one it is handed.
+        let elsewhere = CycleArc {
+            project: Some("/elsewhere".into()),
+            log: crate::sketch::ElsewhereLog(Some(joined.as_str().into())),
+            ..link.clone()
+        };
+        assert_eq!(link_join_commit("", &elsewhere), Some("02e09cd"));
+        assert_eq!(link_status(&opened, &elsewhere), LinkStatus::Joined);
+    }
+
+    #[test]
     fn a_join_stands_against_a_later_discard_in_its_generation() {
         // The Liven arc log: a stage seated 300 ms after the join, and the
         // user discarding what it left ten minutes later. The work is on the
@@ -5633,6 +5729,11 @@ mod tests {
         };
         assert_eq!(link_status(&log, &link), LinkStatus::Joined);
         assert_eq!(link_ending(&log, &link).1, Some("2026-12-03T17:17:48.503Z"));
+        assert_eq!(
+            link_join_commit(&log, &link),
+            Some("559bc7e7"),
+            "the discard after the join leaves the join's commit"
+        );
         let one = of(vec![linked(
             1,
             &[],

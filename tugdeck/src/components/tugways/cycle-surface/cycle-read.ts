@@ -82,6 +82,12 @@ export interface CycleReadEntry {
   arc?: string;
   /** When that arc's generation started: with its name, what its record is asked for by. */
   arcCreated?: string;
+  /** The project whose arc log holds that arc, when it is not the cycle's
+   *  own: what its record and its commit are read from. */
+  arcProject?: string;
+  /** The commit that arc joined as, in the log's short spelling; present
+   *  exactly while the entry reads joined. */
+  joinedAs?: string;
   /** The name the entry was queued under, or its arc's: what an arc command names. */
   name?: string;
   /** Its brief's path, relative to the project. */
@@ -447,6 +453,8 @@ function readEntry(
     title: titleOf(entry),
     ...(entry.arc !== undefined ? { arc: entry.arc.name } : {}),
     ...(entry.arc?.created !== undefined ? { arcCreated: entry.arc.created } : {}),
+    ...(entry.arc?.project !== undefined ? { arcProject: entry.arc.project } : {}),
+    ...(entry.joined_as !== undefined ? { joinedAs: entry.joined_as } : {}),
     ...(name !== undefined ? { name } : {}),
     brief: entry.brief,
     ...(entry.brief_path !== undefined ? { briefPath: entry.brief_path } : {}),
