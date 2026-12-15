@@ -11,6 +11,11 @@
  * carries (`data-tug-focus="refuse"`). The site adds its own class, its
  * children and its listeners, exactly as it did on the raw button.
  *
+ * What it does not give: a focus ring. The ring paints on the element the
+ * focus engine marks as the key view, and a press built here registers with
+ * nothing, so it draws no ring of its own. Nor does it swallow a Control-click
+ * or carry an `aria-disabled` path, as `TugPressable` does.
+ *
  * It lives in `lib/` because `lib/` may not import components, and
  * `TugPressable` re-exports it, so it is the library's press: U01 counts no
  * raw control where feature code calls it, and reads this module as the

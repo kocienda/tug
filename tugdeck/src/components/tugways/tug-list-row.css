@@ -51,8 +51,9 @@
  * is the inheriting kind, `(inherits)`: a list's density and glyph metrics are
  * meant for every row in the list, so a host sets them once on the list's own
  * class and they reach each row, and a sibling beside the rows reads the same
- * measure to line up with them. A list nested inside a row stands on its own
- * list's knobs, which do not inherit.
+ * measure to line up with them. The cost of inheriting is that a list nested
+ * inside a row takes these row knobs from the outer list too, unless it sets
+ * its own; only the list view's knobs stop at their instance.
  * @knob --tugx-list-row-padding-block (inherits) — the rows' density, block axis
  * @knob --tugx-list-row-padding-inline (inherits) — the rows' density, inline axis
  * @knob --tugx-list-row-padding-inline-end (inherits) — the rows' trailing padding, for a host whose trailing accessories carry their own standoff (the inline padding when unset)

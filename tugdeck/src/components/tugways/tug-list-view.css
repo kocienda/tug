@@ -61,11 +61,12 @@
  * ([L20]). Base `--tug-*` tokens are referenced from those component
  * tokens via `var()`, never redefined here.
  *
- * Per [L17] the `--tugx-list-view-*` slots are component-local; they
- * resolve to base-tier `--tug-*` tokens in one hop.
+ * Per [L17] the `--tugx-list-view-*` slots are component-local. A slot
+ * that is not a knob resolves to a base-tier `--tug-*` token in one hop; a
+ * knob is read through its private `-own-` copy, which adds a hop.
  */
 
-/* ---- Component-tier aliases — resolve to base tier in one hop [L17] ---- */
+/* ---- Component-tier aliases — resolve to base tier [L17] ---- */
 
 /* ---- Knobs scoped to the instance ----
    Each knob is registered non-inheriting with no initial value, so it holds a
