@@ -42,6 +42,7 @@ import {
   questionDialogPreservationKey,
   rowStatus,
   seedQuestionDialogState,
+  snapToLayoutUnit,
   type ParsedQuestion,
   type QuestionDialogPreservedState,
 } from "./session-question-dialog";
@@ -836,5 +837,20 @@ describe("seedQuestionDialogState", () => {
     const seeded = seedQuestionDialogState(bad, twoQuestions);
     expect(seeded.declineAtoms).toEqual([]);
     expect(seeded.declineText).toBe("");
+  });
+});
+
+describe("snapToLayoutUnit — the panel floor reads whole layout units", () => {
+  it("drops the float noise a zoom transform leaves on a height", () => {
+    // 396 layout px drawn at 80 % and read back: the round trip is not exact.
+    const noisy = Math.fround(396 * 0.8 + 1e-4) / 0.8;
+    expect(noisy).toBeGreaterThan(396);
+    expect(Math.ceil(snapToLayoutUnit(noisy))).toBe(396);
+    expect(Math.ceil(snapToLayoutUnit(395.99997))).toBe(396);
+  });
+
+  it("keeps a real fractional height, so the floor still covers it", () => {
+    expect(snapToLayoutUnit(379.203125)).toBe(379.203125);
+    expect(Math.ceil(snapToLayoutUnit(379.203125))).toBe(380);
   });
 });

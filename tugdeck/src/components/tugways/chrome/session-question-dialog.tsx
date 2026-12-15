@@ -1048,6 +1048,18 @@ function QuestionOptionsSizer({
   );
 }
 
+/** WebKit's layout unit, in px: every laid-out length is a whole multiple. */
+const LAYOUT_UNIT_PX = 1 / 64;
+
+/**
+ * A measured length snapped to the nearest layout unit — strips the float
+ * noise a zoom transform adds to a `getBoundingClientRect` read divided back
+ * by the factor, so a ratchet that rounds up never mistakes it for growth.
+ */
+export function snapToLayoutUnit(px: number): number {
+  return Math.round(px / LAYOUT_UNIT_PX) * LAYOUT_UNIT_PX;
+}
+
 /** Placeholder for the free-text answer field — shared by the live
  *  field and its inert sizer so both reserve the same box. Lowercase and
  *  rendered a notch smaller than the typing font (see the `.css`). */
@@ -2002,6 +2014,16 @@ export const QuestionWizard: React.FC<QuestionWizardProps> = ({
   // the row, the row stretches the face, and the next measurement reads the
   // stretched box — a +padding-per-frame runaway. `start` decouples row
   // sizing from the container's min-height, making the ratchet idempotent.
+  //
+  // DEPENDS too on reading the height in whole layout units. Under the deck's
+  // zoom transform a `getBoundingClientRect` height divided back by the
+  // factor carries float noise of a few hundred-thousandths of a pixel, up or
+  // down by where the panel sits on screen. A bare `Math.ceil` turns every
+  // upward wobble into a whole pixel the floor keeps, and the transcript
+  // following the grown dialog moves the panel and rolls the noise again:
+  // at 80 % zoom the panel grew with every keystroke, the face unchanged.
+  // Layout heights are whole multiples of 1/64 px, so snapping to that unit
+  // first drops the noise and keeps every real change.
   const panelRef = React.useRef<HTMLDivElement | null>(null);
   const panelFloorRef = React.useRef(0);
   const panelFloorWidthRef = React.useRef(-1);
@@ -2010,16 +2032,17 @@ export const QuestionWizard: React.FC<QuestionWizardProps> = ({
     if (panel === null) return;
     // Layout px: the floor is written back as `min-height`.
     const rect = layoutRectOf(panel);
+    const height = snapToLayoutUnit(rect.height);
     if (Math.abs(rect.width - panelFloorWidthRef.current) > 0.5) {
       panelFloorWidthRef.current = rect.width;
       panel.style.minHeight = "";
-      const natural = layoutRectOf(panel).height;
+      const natural = snapToLayoutUnit(layoutRectOf(panel).height);
       panelFloorRef.current = Math.ceil(natural);
       panel.style.minHeight = `${panelFloorRef.current}px`;
       return;
     }
-    if (rect.height > panelFloorRef.current) {
-      panelFloorRef.current = Math.ceil(rect.height);
+    if (height > panelFloorRef.current) {
+      panelFloorRef.current = Math.ceil(height);
       panel.style.minHeight = `${panelFloorRef.current}px`;
     }
   }, []);
