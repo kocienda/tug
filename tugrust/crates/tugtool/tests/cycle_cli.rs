@@ -1465,3 +1465,158 @@ fn a_brief_promises_unbriefed_entries_and_a_brief_for_one_fills_it() {
             .success()
     );
 }
+
+/// A second project beside `s`, a checkout of its own that shares `s`'s
+/// data dir, as two projects on one machine share one: the TempDir that
+/// keeps it, and its root.
+fn another_project() -> (tempfile::TempDir, PathBuf) {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().canonicalize().unwrap();
+    GitFixture::init(&root);
+    std::fs::create_dir_all(root.join(".tugtool")).unwrap();
+    std::fs::write(root.join(".tugtool/config.toml"), "").unwrap();
+    std::fs::write(root.join("index.html"), "site\n").unwrap();
+    git(&root, &["add", "-A"]);
+    git(&root, &["commit", "-q", "-m", "base"]);
+    (dir, root)
+}
+
+/// Run `tugtool <args…>` in `cwd`, with the machine-global session index
+/// redirected into the scratch state too, and return its stdout; a failure
+/// fails the test.
+fn ok_in(s: &Scratch, cwd: &Path, args: &[&str]) -> String {
+    let out = s
+        .tug_in(cwd)
+        .env("TUG_SESSION_INDEX_DB", s.state.join("session_index.db"))
+        .args(args)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "tugtool {args:?} in {} failed: {}{}",
+        cwd.display(),
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    String::from_utf8_lossy(&out.stdout).trim().to_string()
+}
+
+fn json_in(s: &Scratch, cwd: &Path, args: &[&str]) -> serde_json::Value {
+    let mut all = args.to_vec();
+    all.push("--json");
+    let envelope: serde_json::Value = serde_json::from_str(&ok_in(s, cwd, &all)).unwrap();
+    envelope["data"].clone()
+}
+
+/// A cycle in `s` whose one entry holds a recorded brief, queued for arc
+/// `arc`: the cycle's id and the brief's absolute path.
+fn brief_queued_here(s: &Scratch, arc: &str) -> (String, String) {
+    let id = s.ok(&["cycle", "create", "--name", "Folio"]);
+    let sketch = record_on_stdin(s, &[], "# Sketch\n\nPut a sheet on the site.\n");
+    let sketch_id = sketch["id"].as_str().unwrap().to_string();
+    assert_eq!(s.ok(&["cycle", "add-sketch", &id, &sketch_id]), "A");
+    let brief = write_brief(s, "folio-site");
+    s.ok(&["brief", "record", &brief, "--sketch", &sketch_id]);
+    s.ok(&["cycle", "queue", arc, "--brief", &brief, "--cycle", &id]);
+    let shown = s.json(&["cycle", "show", &id]);
+    assert_eq!(shown["entries"].as_array().unwrap().len(), 1, "{shown}");
+    assert_eq!(shown["entries"][0]["state"], "ready");
+    let abs = s.root.join(&brief).to_string_lossy().into_owned();
+    (id, abs)
+}
+
+/// Open arc `arc` in checkout `site` and commit one round on it.
+fn open_with_a_round(s: &Scratch, site: &Path, arc: &str) {
+    ok_in(s, site, &["arc", "create", arc]);
+    let worktree = site.join(".tug/worktrees").join(arc);
+    std::fs::write(worktree.join("folio.astro"), "<figure/>\n").unwrap();
+    git(&worktree, &["add", "-A"]);
+    git(&worktree, &["commit", "-q", "-m", "round"]);
+}
+
+#[test]
+fn an_arc_opened_in_another_project_fills_its_briefs_entry_and_its_join_lands_it() {
+    let s = Scratch::new();
+    let (_site_dir, site) = another_project();
+    let (id, abs) = brief_queued_here(&s, "folio-site");
+
+    open_with_a_round(&s, &site, "folio-site");
+    let placed = json_in(&s, &site, &["cycle", "place", "folio-site", "--brief", &abs]);
+    assert_eq!(placed["cycle"], id.as_str(), "{placed}");
+    assert_eq!(placed["n"], 1);
+    assert_eq!(placed["outcome"], "filled");
+    assert_eq!(s.json(&["cycle", "show", &id])["entries"][0]["state"], "running");
+    assert_eq!(
+        json_in(&s, &site, &["cycle", "place", "folio-site", "--brief", &abs])["outcome"],
+        "already"
+    );
+    assert_eq!(
+        ok_in(&s, &site, &["cycle", "list", "--all"]),
+        "",
+        "the arc's own project starts no cycle of its own"
+    );
+    assert_eq!(
+        s.ok(&["brief", "list"]).lines().count(),
+        1,
+        "and the brief keeps its one record"
+    );
+
+    ok_in(&s, &site, &["arc", "join", "folio-site", "--unaudited"]);
+    let shown = s.json(&["cycle", "show", &id]);
+    let entry = &shown["entries"][0];
+    assert_eq!(entry["state"], "joined", "{shown}");
+    assert_eq!(entry["arc"]["name"], "folio-site", "{shown}");
+    assert_eq!(shown["closed"], true, "{shown}");
+}
+
+#[test]
+fn a_cycle_of_its_own_started_before_the_briefs_cycle_was_found_is_released_to_it() {
+    let s = Scratch::new();
+    let (_site_dir, site) = another_project();
+    let (id, abs) = brief_queued_here(&s, "folio-site");
+
+    // The door as it ran before: no cycle in the arc's project held the
+    // arc's copy of the brief, so it started one from a sketch of its own.
+    open_with_a_round(&s, &site, "folio-site");
+    let copy = site.join(".tug/arcs/folio-site");
+    std::fs::create_dir_all(&copy).unwrap();
+    std::fs::write(copy.join("sketch.md"), "# Sketch\n\nFrom the brief.\n").unwrap();
+    let fresh = json_in(&s, &site, &["sketch", "record", "folio-site"]);
+    let fresh = fresh["id"].as_str().unwrap().to_string();
+    let stray = json_in(
+        &s,
+        &site,
+        &[
+            "cycle",
+            "place",
+            "folio-site",
+            "--brief",
+            ".tug/arcs/folio-site/brief.md",
+            "--sketch",
+            &fresh,
+            "--name",
+            "Folio",
+        ],
+    );
+    assert_eq!(stray["outcome"], "started", "{stray}");
+    let stray = stray["cycle"].as_str().unwrap().to_string();
+
+    // Placed again on the brief it was handed, it goes where that brief is
+    // queued, and the cycle of its own is emptied.
+    let placed = json_in(&s, &site, &["cycle", "place", "folio-site", "--brief", &abs]);
+    assert_eq!(placed["cycle"], id.as_str(), "{placed}");
+    assert_eq!(placed["outcome"], "filled");
+    let released = json_in(&s, &site, &["cycle", "show", &stray]);
+    assert_eq!(released["entries"].as_array().unwrap().len(), 0, "{released}");
+    assert_eq!(released["closed"], true, "{released}");
+    assert_eq!(
+        s.json(&["cycle", "show", &id])["sketches"].as_array().unwrap().len(),
+        1,
+        "the entry keeps the sketch it came from; the door's is not added"
+    );
+
+    ok_in(&s, &site, &["arc", "join", "folio-site", "--unaudited"]);
+    let shown = s.json(&["cycle", "show", &id]);
+    assert_eq!(shown["entries"][0]["state"], "joined", "{shown}");
+    assert_eq!(shown["closed"], true, "{shown}");
+}

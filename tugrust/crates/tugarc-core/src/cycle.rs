@@ -1476,7 +1476,6 @@ fn attach_held(
     arc: &str,
     log: &str,
 ) -> Result<(CycleArc, bool), ArcError> {
-    let id = record.id.clone();
     let Some(start) = generation_started_at(log, arc) else {
         return Err(ArcError::Refused(format!(
             "the arc log has no arc named {arc}"
@@ -1485,7 +1484,24 @@ fn attach_held(
     let link = CycleArc {
         name: arc.to_string(),
         created: Some(start),
+        ..Default::default()
     };
+    attach_link_held(paths, repo, record, n, link, log)
+}
+
+/// [`attach_held`] for a link already made, which may name an arc in
+/// another checkout. `log` is the arc log of `record`'s own checkout, which
+/// any link the entry already holds is read against.
+fn attach_link_held(
+    paths: &Paths,
+    repo: &Path,
+    record: &mut CycleRecord,
+    n: u32,
+    link: CycleArc,
+    log: &str,
+) -> Result<(CycleArc, bool), ArcError> {
+    let id = record.id.clone();
+    let arc = link.name.clone();
     for other in cycles(paths, repo) {
         let held = other
             .entries
@@ -1503,7 +1519,7 @@ fn attach_held(
     };
     match &entry.arc {
         Some(held) if *held == link && entry.dropped.is_none() => {
-            let named = entry.arc_name.as_deref() != Some(arc);
+            let named = entry.arc_name.as_deref() != Some(arc.as_str());
             entry.arc_name = Some(arc.to_string());
             return Ok((link, named));
         }
@@ -1659,10 +1675,23 @@ pub fn place_arc(paths: &Paths, repo: &Path, req: PlaceArc) -> Result<Placed, Ar
 /// returns.
 fn place_arc_held(paths: &Paths, repo: &Path, req: PlaceArc) -> Result<Placed, ArcError> {
     validate_arc_name(req.arc).map_err(ArcError::InvalidName)?;
+    // A brief named by its path in another checkout whose store records it
+    // is that checkout's brief, and its cycle is there.
+    let elsewhere = crate::brief::home_elsewhere(paths, repo, req.brief);
     // Every placement decides under the checkout's placement lock and writes
     // before it lets go, so two doors placing at once cannot both read a
-    // cycle as free and both write to it.
-    let _placing = hold_placement(paths, repo)?;
+    // cycle as free and both write to it. A placement reaching another
+    // checkout holds that checkout's lock too, the two always taken in the
+    // same order.
+    let mut checkouts = vec![repo.to_path_buf()];
+    if let Some((home, _)) = &elsewhere {
+        checkouts.push(home.clone());
+    }
+    checkouts.sort_by_key(|c| project_dir_of(c));
+    let _placing = checkouts
+        .iter()
+        .map(|c| hold_placement(paths, c))
+        .collect::<Result<Vec<_>, _>>()?;
     let log = arc_log_text(paths, repo);
     let Some(start) = generation_started_at(&log, req.arc) else {
         return Err(ArcError::Refused(format!(
@@ -1673,16 +1702,54 @@ fn place_arc_held(paths: &Paths, repo: &Path, req: PlaceArc) -> Result<Placed, A
     let link = CycleArc {
         name: req.arc.to_string(),
         created: Some(start),
+        ..Default::default()
     };
     let all = cycles(paths, repo);
-    for record in &all {
-        if let Some(e) = record
-            .entries
+    let here = all
+        .iter()
+        .find_map(|r| r.entries.iter().find(|e| e.arc.as_ref() == Some(&link)).map(|e| (r, e.n)));
+
+    if let Some((home, there)) = &elsewhere {
+        // A cycle of its own that this checkout started for the arc, before
+        // it could find the brief's cycle, is released to it; an arc on a
+        // cycle of this checkout's with other work is where it was put.
+        let stray = match here {
+            Some((record, _)) if alone_with(record, &link) => Some(record.id.clone()),
+            Some((record, n)) => return Ok(placed(record, Some(n), Outcome::Already)),
+            None => None,
+        };
+        let link = CycleArc {
+            project: Some(project_dir_of(repo)),
+            ..link.clone()
+        };
+        let home_log = arc_log_text(paths, home);
+        let home_cycles = cycles(paths, home);
+        let found = match home_cycles
             .iter()
-            .find(|e| e.arc.as_ref() == Some(&link))
+            .find_map(|r| r.entries.iter().find(|e| e.arc.as_ref() == Some(&link)).map(|e| (r, e.n)))
         {
-            return Ok(placed(record, Some(e.n), Outcome::Already));
+            Some((record, n)) => Some(placed(record, Some(n), Outcome::Already)),
+            None => {
+                let brief = crate::brief::ensure(paths, home, there, req.by)?;
+                refresh_brief(paths, home, &brief.id);
+                if crate::spike::brief_is_spike(paths, &brief.id) {
+                    return Err(ArcError::Refused(crate::spike::refusal(&brief.path)));
+                }
+                place_on_brief_cycle(paths, home, &home_cycles, &home_log, &brief, &link)?
+            }
+        };
+        if let Some(found) = found {
+            if let Some(stray) = stray {
+                release_to(paths, repo, &stray, &link, &found.cycle)?;
+            }
+            return Ok(found);
         }
+        // No cycle there holds the brief: it is placed as one of this
+        // checkout's would be.
+    }
+
+    if let Some((record, n)) = here {
+        return Ok(placed(record, Some(n), Outcome::Already));
     }
 
     let brief = crate::brief::ensure(paths, repo, req.brief, req.by)?;
@@ -1692,76 +1759,8 @@ fn place_arc_held(paths: &Paths, repo: &Path, req: PlaceArc) -> Result<Placed, A
         return Err(ArcError::Refused(crate::spike::refusal(&brief.path)));
     }
 
-    // An entry dropped, or whose arc was a generation since discarded, is
-    // history: the name it was queued under is free for any brief.
-    for record in &all {
-        let queued = record.entries.iter().find(|e| {
-            e.arc_name.as_deref() == Some(req.arc)
-                && e.dropped.is_none()
-                && !is_carried(&log, e)
-                && !is_discarded(&log, e)
-        });
-        if let Some(e) = queued {
-            if e.brief_id != brief.id {
-                return Err(ArcError::Refused(format!(
-                    "entry {} of cycle {} is queued for arc {} with the brief {}, not {}",
-                    e.n, record.id, req.arc, e.brief, brief.path
-                )));
-            }
-            return fill(paths, repo, &record.id, e.n, req.arc, &log);
-        }
-    }
-
-    // An arc opened again on the brief its discarded generation was queued
-    // with is the same planned work run again: it refills that entry, which
-    // stays listed, rather than leaving it to read dropped beside a new
-    // unlisted one.
-    for record in &all {
-        let retried = record.entries.iter().find(|e| {
-            e.arc_name.as_deref() == Some(req.arc)
-                && e.dropped.is_none()
-                && e.brief_id == brief.id
-                && is_discarded(&log, e)
-        });
-        if let Some(e) = retried {
-            return fill(paths, repo, &record.id, e.n, req.arc, &log);
-        }
-    }
-
-    for record in &all {
-        let holding: Vec<&CycleEntry> = record
-            .entries
-            .iter()
-            .filter(|e| e.brief_id == brief.id)
-            .collect();
-        let free = holding
-            .iter()
-            .filter(|e| e.arc_name.is_none() && !is_carried(&log, e))
-            .min_by_key(|e| e.n);
-        if let Some(e) = free {
-            return fill(paths, repo, &record.id, e.n, req.arc, &log);
-        }
-        let from = match holding.iter().max_by_key(|e| e.n) {
-            Some(last) => last.from.clone(),
-            None => match record
-                .sketches
-                .iter()
-                .find(|s| s.brief_id.as_deref() == Some(brief.id.as_str()))
-            {
-                Some(s) => vec![s.letter.clone()],
-                None => continue,
-            },
-        };
-        return add_carried(
-            paths,
-            repo,
-            &record.id,
-            &brief.path,
-            from,
-            req.arc,
-            false,
-            &log,
-        );
+    if let Some(found) = place_on_brief_cycle(paths, repo, &all, &log, &brief, &link)? {
+        return Ok(found);
     }
 
     if let Some(found) = req.sketch.and_then(|s| find_by_sketch(paths, repo, s)) {
@@ -1772,7 +1771,7 @@ fn place_arc_held(paths: &Paths, repo: &Path, req: PlaceArc) -> Result<Placed, A
             &found.id,
             &brief.path,
             from,
-            req.arc,
+            &link,
             false,
             &log,
         );
@@ -1805,9 +1804,131 @@ fn place_arc_held(paths: &Paths, repo: &Path, req: PlaceArc) -> Result<Placed, A
         },
         &By::none(),
     )?;
-    attach_held(paths, repo, &mut record, n, req.arc, &log)?;
+    attach_link_held(paths, repo, &mut record, n, link, &log)?;
     save(&mut record)?;
     Ok(placed(&record, Some(n), Outcome::Started))
+}
+
+/// [`place_arc`]'s rules 2 to 4, over `all`, the cycles of checkout `repo`
+/// whose arc log is `log`: the entry queued under the arc's name, the entry
+/// its discarded generation left, or an entry the brief already holds.
+/// `None` when no cycle there holds the brief.
+fn place_on_brief_cycle(
+    paths: &Paths,
+    repo: &Path,
+    all: &[CycleRecord],
+    log: &str,
+    brief: &crate::brief::BriefOutcome,
+    link: &CycleArc,
+) -> Result<Option<Placed>, ArcError> {
+    let arc = link.name.as_str();
+    // An entry dropped, or whose arc was a generation since discarded, is
+    // history: the name it was queued under is free for any brief.
+    for record in all {
+        let queued = record.entries.iter().find(|e| {
+            e.arc_name.as_deref() == Some(arc)
+                && e.dropped.is_none()
+                && !is_carried(log, e)
+                && !is_discarded(log, e)
+        });
+        if let Some(e) = queued {
+            if e.brief_id != brief.id {
+                return Err(ArcError::Refused(format!(
+                    "entry {} of cycle {} is queued for arc {arc} with the brief {}, not {}",
+                    e.n, record.id, e.brief, brief.path
+                )));
+            }
+            return fill(paths, repo, &record.id, e.n, link, log).map(Some);
+        }
+    }
+
+    // An arc opened again on the brief its discarded generation was queued
+    // with is the same planned work run again: it refills that entry, which
+    // stays listed, rather than leaving it to read dropped beside a new
+    // unlisted one.
+    for record in all {
+        let retried = record.entries.iter().find(|e| {
+            e.arc_name.as_deref() == Some(arc)
+                && e.dropped.is_none()
+                && e.brief_id == brief.id
+                && is_discarded(log, e)
+        });
+        if let Some(e) = retried {
+            return fill(paths, repo, &record.id, e.n, link, log).map(Some);
+        }
+    }
+
+    for record in all {
+        let holding: Vec<&CycleEntry> = record
+            .entries
+            .iter()
+            .filter(|e| e.brief_id == brief.id)
+            .collect();
+        let free = holding
+            .iter()
+            .filter(|e| e.arc_name.is_none() && !is_carried(log, e))
+            .min_by_key(|e| e.n);
+        if let Some(e) = free {
+            return fill(paths, repo, &record.id, e.n, link, log).map(Some);
+        }
+        let from = match holding.iter().max_by_key(|e| e.n) {
+            Some(last) => last.from.clone(),
+            None => match record
+                .sketches
+                .iter()
+                .find(|s| s.brief_id.as_deref() == Some(brief.id.as_str()))
+            {
+                Some(s) => vec![s.letter.clone()],
+                None => continue,
+            },
+        };
+        return add_carried(paths, repo, &record.id, &brief.path, from, link, false, log)
+            .map(Some);
+    }
+    Ok(None)
+}
+
+/// Whether `record` holds nothing but the entry carrying `link` and the
+/// sketches it came from: a cycle of its own, which a placement on the
+/// cycle the work belongs to may empty.
+fn alone_with(record: &CycleRecord, link: &CycleArc) -> bool {
+    let [entry] = record.entries.as_slice() else {
+        return false;
+    };
+    entry.arc.as_ref() == Some(link)
+        && record
+            .sketches
+            .iter()
+            .all(|s| s.dropped.is_some() || entry.from.contains(&s.letter))
+}
+
+/// Empty cycle `id` of this checkout, a cycle of its own for the arc
+/// `link` names, now that the arc is on cycle `to` in another checkout: its
+/// entry and sketches are taken off and it names where the work went, so it
+/// reads closed ([`cycle_closed`]) and the arc is carried once. The sketches
+/// stay in their store; the entry the arc filled says where the work came
+/// from.
+fn release_to(
+    paths: &Paths,
+    repo: &Path,
+    id: &str,
+    link: &CycleArc,
+    to: &str,
+) -> Result<(), ArcError> {
+    let _held = hold_cycle(paths, repo, id)?;
+    let mut record = load(paths, repo, id)?;
+    let local = CycleArc {
+        project: None,
+        ..link.clone()
+    };
+    if !alone_with(&record, &local) {
+        return Ok(());
+    }
+    let n = record.entries[0].n;
+    remove_entry(&mut record, n);
+    record.sketches.clear();
+    record.moved_to = Some(to.to_string());
+    save(&mut record)
 }
 
 /// Record a brief the brief skill wrote, and put it on its cycle as listed
@@ -2459,18 +2580,19 @@ fn letters_of(record: &CycleRecord, brief_id: &str) -> Vec<String> {
         .unwrap_or_default()
 }
 
-/// Attach `arc` to entry `n` of cycle `id` under the cycle's lock.
+/// Attach the arc `link` names to entry `n` of cycle `id` under the cycle's
+/// lock.
 fn fill(
     paths: &Paths,
     repo: &Path,
     id: &str,
     n: u32,
-    arc: &str,
+    link: &CycleArc,
     log: &str,
 ) -> Result<Placed, ArcError> {
     let _held = hold_cycle(paths, repo, id)?;
     let mut record = load(paths, repo, id)?;
-    let (_, changed) = attach_held(paths, repo, &mut record, n, arc, log)?;
+    let (_, changed) = attach_link_held(paths, repo, &mut record, n, link.clone(), log)?;
     if changed {
         save(&mut record)?;
     }
@@ -2487,7 +2609,7 @@ fn add_carried(
     id: &str,
     brief: &str,
     from: Vec<String>,
-    arc: &str,
+    link: &CycleArc,
     listed: bool,
     log: &str,
 ) -> Result<Placed, ArcError> {
@@ -2500,13 +2622,13 @@ fn add_carried(
         NewEntry {
             brief: brief.to_string(),
             from,
-            arc_name: Some(arc.to_string()),
+            arc_name: Some(link.name.clone()),
             listed: Some(listed),
             ..NewEntry::default()
         },
         &By::none(),
     )?;
-    attach_held(paths, repo, &mut record, n, arc, log)?;
+    attach_link_held(paths, repo, &mut record, n, link.clone(), log)?;
     save(&mut record)?;
     Ok(placed(&record, Some(n), Outcome::Added))
 }
@@ -3006,8 +3128,8 @@ pub fn unattached_arcs(paths: &Paths) -> Vec<UnattachedArc> {
         .flat_map(|dir| {
             let log_path = tugtool_core::paths::arc_log_path_at(paths, Path::new(dir));
             let log = fs::read_to_string(&log_path).unwrap_or_default();
-            let here: Vec<&CycleRecord> = records.iter().filter(|r| r.project_dir == dir).collect();
-            unattached_arcs_in(&log, dir, &here)
+            let all: Vec<&CycleRecord> = records.iter().collect();
+            unattached_arcs_in(&log, dir, &all)
         })
         .collect()
 }
@@ -3015,7 +3137,8 @@ pub fn unattached_arcs(paths: &Paths) -> Vec<UnattachedArc> {
 /// The live arcs in `log`, the arc log of `project_dir`, that no entry of
 /// `records` carries. An entry carries an arc when it links the arc's name
 /// and the open generation's start; a link with no start answers for the
-/// name alone.
+/// name alone. A link answers only for the checkout whose log holds its arc:
+/// its `project` when it names one, else its record's own checkout.
 pub fn unattached_arcs_in(
     log: &str,
     project_dir: &str,
@@ -3026,9 +3149,13 @@ pub fn unattached_arcs_in(
         .filter(|(_, fate)| *fate == ArcFate::Live)
         .filter_map(|(name, _)| {
             let created = generation_started_at(log, &name);
-            let carried = records.iter().flat_map(|r| &r.entries).any(|e| {
-                e.arc.as_ref().is_some_and(|link| {
-                    link.name == name && (link.created.is_none() || link.created == created)
+            let carried = records.iter().any(|r| {
+                r.entries.iter().any(|e| {
+                    e.arc.as_ref().is_some_and(|link| {
+                        link.project.as_deref().unwrap_or(&r.project_dir) == project_dir
+                            && link.name == name
+                            && (link.created.is_none() || link.created == created)
+                    })
                 })
             });
             (!carried).then(|| UnattachedArc {
@@ -3168,7 +3295,19 @@ pub fn link_status(log_text: &str, link: &CycleArc) -> LinkStatus {
 /// [`link_status`] with the time its ending was written: the timestamp of
 /// the terminal line, or of the redo that re-applied it, while the
 /// generation reads joined or discarded, and `None` otherwise.
-fn link_ending<'a>(log_text: &'a str, link: &CycleArc) -> (LinkStatus, Option<&'a str>) {
+///
+/// A link to an arc in another checkout is read against that checkout's
+/// log, which the record's read loaded onto the link
+/// ([`load_elsewhere_logs`]), never against `log_text`, which is the log of
+/// the record's own checkout.
+fn link_ending<'a>(log_text: &'a str, link: &'a CycleArc) -> (LinkStatus, Option<&'a str>) {
+    let log_text: &'a str = match (&link.project, &link.log.0) {
+        (Some(_), Some(elsewhere)) => elsewhere,
+        // A link elsewhere whose log was not read has nothing to be read
+        // against: its own checkout's log never holds it.
+        (Some(_), None) => "",
+        (None, _) => log_text,
+    };
     let Some(want) = link.created.as_deref() else {
         return (LinkStatus::NotStarted, None);
     };
@@ -3600,6 +3739,7 @@ pub(crate) fn load(paths: &Paths, repo: &Path, id: &str) -> Result<CycleRecord, 
     if needs_bring_forward(&record) && bring_forward(paths, &mut record) {
         write_record(&record)?;
     }
+    load_elsewhere_logs(paths, &mut record);
     Ok(record)
 }
 
@@ -3671,6 +3811,7 @@ fn bring_forward(paths: &Paths, record: &mut CycleRecord) -> bool {
 fn read_current(paths: &Paths, dir: &Path) -> Option<CycleRecord> {
     let mut record = read_record(dir)?;
     if !needs_bring_forward(&record) {
+        load_elsewhere_logs(paths, &mut record);
         return Some(record);
     }
     if let Ok(Some(_held)) = hold(dir, CYCLE_LOCK, LockMode::Try) {
@@ -3680,10 +3821,30 @@ fn read_current(paths: &Paths, dir: &Path) -> Option<CycleRecord> {
                 eprintln!("could not write cycle {} brought forward: {e}", fresh.id);
             }
         }
+        load_elsewhere_logs(paths, &mut fresh);
         return Some(fresh);
     }
     bring_forward(paths, &mut record);
+    load_elsewhere_logs(paths, &mut record);
     Some(record)
+}
+
+/// Read onto every link of `record` to an arc in another checkout that
+/// checkout's arc log, once per checkout, so the link's state is derived
+/// from the log that holds the arc ([`link_ending`]).
+fn load_elsewhere_logs(paths: &Paths, record: &mut CycleRecord) {
+    let mut read: std::collections::BTreeMap<String, std::sync::Arc<str>> =
+        std::collections::BTreeMap::new();
+    for link in record.entries.iter_mut().filter_map(|e| e.arc.as_mut()) {
+        let Some(project) = link.project.as_deref() else {
+            continue;
+        };
+        let log = read
+            .entry(project.to_string())
+            .or_insert_with(|| arc_log_text(paths, Path::new(project)).into())
+            .clone();
+        link.log = crate::sketch::ElsewhereLog(Some(log));
+    }
 }
 
 /// Append a work-log line, saying so on stderr rather than failing when it
@@ -5143,6 +5304,7 @@ mod tests {
             arc: arc.map(|(name, created)| CycleArc {
                 name: name.into(),
                 created: Some(created.into()),
+                ..Default::default()
             }),
             waits: waits.to_vec(),
             ..CycleEntry::default()
@@ -5218,6 +5380,7 @@ mod tests {
             arc: arc.map(|a| CycleArc {
                 name: a.into(),
                 created: Some(T0.into()),
+                ..Default::default()
             }),
             ..CycleEntry::default()
         }
@@ -5376,21 +5539,25 @@ mod tests {
         let old = CycleArc {
             name: "a".into(),
             created: Some(T0.into()),
+            ..Default::default()
         };
         let new = CycleArc {
             name: "a".into(),
             created: Some(T2.into()),
+            ..Default::default()
         };
         assert_eq!(link_status(log, &old), LinkStatus::Discarded);
         assert_eq!(link_status(log, &new), LinkStatus::Joined);
         let stale = CycleArc {
             name: "a".into(),
             created: Some("2026-10-01T00:00:00Z".into()),
+            ..Default::default()
         };
         assert_eq!(link_status(log, &stale), LinkStatus::NotStarted);
         let unstamped = CycleArc {
             name: "a".into(),
             created: None,
+            ..Default::default()
         };
         assert_eq!(link_status(log, &unstamped), LinkStatus::NotStarted);
 
@@ -5399,6 +5566,7 @@ mod tests {
         let newest = CycleArc {
             name: "a".into(),
             created: Some("2026-11-03T00:00:00Z".into()),
+            ..Default::default()
         };
         assert_eq!(link_status(&open_again, &newest), LinkStatus::Open);
     }
@@ -5408,6 +5576,7 @@ mod tests {
         let link = CycleArc {
             name: "a".into(),
             created: Some(T0.into()),
+            ..Default::default()
         };
         // Undoing a join rebuilds the arc's branch and worktree, so the work
         // is off the base and the arc is live again.
@@ -5460,6 +5629,7 @@ mod tests {
         let link = CycleArc {
             name: "liven-script-refinements".into(),
             created: Some(start.into()),
+            ..Default::default()
         };
         assert_eq!(link_status(&log, &link), LinkStatus::Joined);
         assert_eq!(link_ending(&log, &link).1, Some("2026-12-03T17:17:48.503Z"));
@@ -5488,6 +5658,7 @@ mod tests {
         let a = CycleArc {
             name: "a".into(),
             created: Some(T0.into()),
+            ..Default::default()
         };
         assert_eq!(link_status(undone, &a), LinkStatus::Discarded);
         let one_a = of(vec![linked(1, &[], Some(("a", T0)))]);

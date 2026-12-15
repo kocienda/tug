@@ -422,6 +422,7 @@ fn open_arcs(log: &str) -> Vec<String> {
             let link = CycleArc {
                 name: name.to_string(),
                 created: crate::log::generation_started_at(own_log, name),
+                ..Default::default()
             };
             crate::cycle::link_status(own_log, &link) == LinkStatus::Open
         })

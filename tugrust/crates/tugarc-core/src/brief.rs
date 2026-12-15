@@ -441,6 +441,34 @@ fn still_holds(root: &Path, path: &str, id: &str) -> bool {
         .is_some_and(|text| id_line(&text) == Some(id))
 }
 
+/// The other checkout the brief at `path` belongs to, with its path there,
+/// when `path` lies outside `repo`'s checkout, inside another, and that
+/// checkout's own store records it.
+///
+/// An id line is honoured only from the store of the checkout the file is
+/// in ([`resolve`]), so a brief named by its absolute path in another
+/// project is that project's brief, while a copy of it in this one is a
+/// brief of its own. `None` for a path in this checkout, a file in no
+/// checkout, and a brief the other checkout has no record of.
+pub fn home_elsewhere(paths: &Paths, repo: &Path, path: &str) -> Option<(PathBuf, String)> {
+    let rel = relative_path(repo, path).ok()?;
+    let file = Path::new(&rel);
+    if !file.is_absolute() {
+        return None;
+    }
+    let top = file.ancestors().skip(1).find(|d| d.join(".git").exists())?;
+    let home = main_repo_root(top);
+    if project_dir_of(&home) == project_dir_of(repo) {
+        return None;
+    }
+    let there = relative_path(&home, &rel).ok()?;
+    if Path::new(&there).is_absolute() {
+        return None;
+    }
+    resolve(paths, &home, &there)?;
+    Some((home, there))
+}
+
 /// Find the record of the brief at `path`, without minting one: by the
 /// file's id line, then by the record's current path, then by following a
 /// rename from a record whose path is gone from disk. A record found at a

@@ -47,14 +47,39 @@ const SKETCH_LOCK: &str = "sketch.json.lock";
 const MINT_LOCK: &str = "mint.lock";
 
 /// The arc a sketch was recorded for: its name and its generation's start.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SketchArc {
     pub name: String,
     /// The generation's start in the arc log's ISO form; `None` when the log
     /// never recorded the arc.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub created: Option<String>,
+    /// The checkout whose arc log holds the arc, canonical ([L29]), when
+    /// that is not the checkout of the record that links it: an arc opened
+    /// in one project on a brief whose cycle is in another. `None` is the
+    /// record's own checkout, which is every link written before this field.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project: Option<String>,
+    /// The arc log of `project`, read when the record holding the link was
+    /// read, so a reader deriving the link's state from its own checkout's
+    /// log reads this one instead ([`crate::cycle::link_status`]). Never
+    /// stored, and never part of the link's identity.
+    #[serde(skip)]
+    pub log: ElsewhereLog,
 }
+
+/// An arc log read from another checkout for one link. Two links are the
+/// same link whatever was read for them, so this compares equal always.
+#[derive(Debug, Clone, Default)]
+pub struct ElsewhereLog(pub Option<std::sync::Arc<str>>);
+
+impl PartialEq for ElsewhereLog {
+    fn eq(&self, _: &Self) -> bool {
+        true
+    }
+}
+
+impl Eq for ElsewhereLog {}
 
 /// One kept version of a sketch's text.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -222,6 +247,7 @@ pub(crate) fn record_arc_sketch_in(
     let link = SketchArc {
         name: arc.to_string(),
         created: start.clone(),
+        ..Default::default()
     };
 
     let known = generation_sketch_id(&log, arc).or_else(|| {
@@ -1035,6 +1061,7 @@ mod tests {
             Some(SketchArc {
                 name: "sk".into(),
                 created: Some("2026-11-01T00:00:00Z".into()),
+                ..Default::default()
             })
         );
         assert_eq!(
