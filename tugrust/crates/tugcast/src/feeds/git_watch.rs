@@ -59,16 +59,22 @@ fn event_path(ev: &FsEvent) -> String {
 }
 
 /// Whether git ignores every path in `batch`, so nothing in it can alter
-/// `git status`.
+/// what the aggregate shows.
 ///
 /// Asked of git itself (`check-ignore`), so the answer is git's: nested
 /// `.gitignore` files, `info/exclude` and the global excludes all count, and
 /// a tracked file is never reported ignored, since a write to one shows in
 /// status wherever it lives. An empty batch, a failed check, or any path git
 /// does not ignore reads `false`, which bumps as before.
+///
+/// `.tug/` is ignored by the checkout and read by the aggregate all the
+/// same: an arc's documents (`.tug/arcs/<name>/`) carry its stages, and its
+/// worktree (`.tug/worktrees/<name>/`) carries the dirty state its row
+/// shows. So a path under `.tug/` is never quiet on the checkout's word. One
+/// inside an arc's worktree is asked of that worktree instead, where a
+/// build's output is ignored and a source file is not; any other bumps.
 async fn all_ignored(repo_dir: &Path, batch: &[FsEvent]) -> bool {
-    use std::collections::BTreeSet;
-    use tokio::io::AsyncWriteExt;
+    use std::collections::{BTreeMap, BTreeSet};
     let paths: BTreeSet<&str> = batch
         .iter()
         .flat_map(|ev| match ev {
@@ -81,9 +87,39 @@ async fn all_ignored(repo_dir: &Path, batch: &[FsEvent]) -> bool {
     if paths.is_empty() {
         return false;
     }
+    // Each directory to ask, with the paths to ask it about.
+    let mut asks: BTreeMap<PathBuf, BTreeSet<&str>> = BTreeMap::new();
+    for path in paths {
+        if path != ".tug" && !path.starts_with(".tug/") {
+            asks.entry(repo_dir.to_path_buf()).or_default().insert(path);
+            continue;
+        }
+        let inside = path
+            .strip_prefix(".tug/worktrees/")
+            .and_then(|rest| rest.split_once('/'))
+            .filter(|(name, rest)| !name.is_empty() && !rest.is_empty());
+        let Some((name, rest)) = inside else {
+            return false;
+        };
+        asks.entry(repo_dir.join(".tug/worktrees").join(name))
+            .or_default()
+            .insert(rest);
+    }
+    for (dir, paths) in &asks {
+        if !check_ignore_all(dir, paths).await {
+            return false;
+        }
+    }
+    true
+}
+
+/// Whether `git check-ignore`, run in `dir`, reports every one of `paths`
+/// ignored. A failed spawn, a failed write or a non-zero exit reads `false`.
+async fn check_ignore_all(dir: &Path, paths: &std::collections::BTreeSet<&str>) -> bool {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
     let mut cmd = tokio::process::Command::from(tugcore::git_command_for_check_ignore());
     cmd.arg("-C")
-        .arg(repo_dir)
+        .arg(dir)
         .args(["check-ignore", "-z", "--stdin"])
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
@@ -92,25 +128,33 @@ async fn all_ignored(repo_dir: &Path, batch: &[FsEvent]) -> bool {
         return false;
     };
     let mut input = Vec::new();
-    for path in &paths {
+    for path in paths {
         input.extend_from_slice(path.as_bytes());
         input.push(0);
     }
-    if let Some(mut stdin) = child.stdin.take() {
-        if stdin.write_all(&input).await.is_err() {
-            return false;
-        }
-    }
-    let Ok(output) = child.wait_with_output().await else {
+    let (Some(mut stdin), Some(mut stdout)) = (child.stdin.take(), child.stdout.take()) else {
+        return false;
+    };
+    // Written and read at once: git answers each path as it reads it, so a
+    // batch larger than a pipe's buffer, written whole before anything was
+    // read, left both sides blocked on a full pipe and this watch stopped
+    // for good.
+    let write = async move {
+        let wrote = stdin.write_all(&input).await.is_ok();
+        drop(stdin);
+        wrote
+    };
+    let mut printed = Vec::new();
+    let (wrote, read) = tokio::join!(write, stdout.read_to_end(&mut printed));
+    let Ok(status) = child.wait().await else {
         return false;
     };
     // Exit 0 means at least one path is ignored; anything else is none, or
     // an error.
-    if !output.status.success() {
+    if !wrote || read.is_err() || !status.success() {
         return false;
     }
-    let ignored: BTreeSet<&[u8]> = output
-        .stdout
+    let ignored: std::collections::BTreeSet<&[u8]> = printed
         .split(|b| *b == 0)
         .filter(|p| !p.is_empty())
         .collect();
@@ -401,6 +445,18 @@ mod tests {
         assert!(!all_ignored(&repo, &mixed).await);
         assert!(!all_ignored(&repo, &[]).await);
 
+        // A build's worth of ignored paths, far past a pipe's buffer, is
+        // still answered: the check reads git's answers as it writes.
+        let many: Vec<FsEvent> = (0..6000)
+            .map(|i| FsEvent::Created {
+                path: format!("target/debug/deps/some_crate-{i:016x}.rcgu.o"),
+            })
+            .collect();
+        let answered = tokio::time::timeout(Duration::from_secs(20), all_ignored(&repo, &many))
+            .await
+            .expect("a large batch is answered");
+        assert!(answered);
+
         let bump = Arc::new(Notify::new());
         let (gh_tx, _gh_rx) = broadcast::channel::<Frame>(16);
         let (fs_tx, fs_rx) = broadcast::channel::<Vec<FsEvent>>(16);
@@ -424,6 +480,47 @@ mod tests {
 
         cancel.cancel();
         let _ = handle.await;
+    }
+
+    /// `.tug/` is ignored by the checkout and shown by the aggregate anyway,
+    /// so the checkout's ignore rules never quiet it: an arc document bumps,
+    /// and a path in an arc's worktree is judged by that worktree's rules.
+    #[tokio::test]
+    async fn a_write_under_dot_tug_is_judged_by_what_the_aggregate_reads() {
+        let temp = spawn_committed_repo();
+        let repo = temp.path().to_path_buf();
+        GitFixture::init(&repo);
+        std::fs::write(repo.join(".gitignore"), "target/\n.tug/\n").unwrap();
+        std::fs::write(repo.join("a.txt"), "one\n").unwrap();
+        git(&repo, &["add", "-A"]);
+        git(&repo, &["commit", "-m", "first"]);
+        git(
+            &repo,
+            &[
+                "worktree",
+                "add",
+                "-q",
+                "-b",
+                "tugarc/demo",
+                ".tug/worktrees/demo",
+            ],
+        );
+        let modified = |path: &str| {
+            vec![FsEvent::Modified {
+                path: path.to_string(),
+            }]
+        };
+
+        // The checkout ignores all of these; only the worktree's own build
+        // output is quiet.
+        assert!(all_ignored(&repo, &modified(".tug/worktrees/demo/target/debug/x")).await);
+        assert!(!all_ignored(&repo, &modified(".tug/worktrees/demo/a.txt")).await);
+        assert!(!all_ignored(&repo, &modified(".tug/worktrees/demo/new.txt")).await);
+        assert!(!all_ignored(&repo, &modified(".tug/worktrees/demo")).await);
+        assert!(!all_ignored(&repo, &modified(".tug/arcs/demo/plan.md")).await);
+        assert!(!all_ignored(&repo, &modified(".tug")).await);
+        // A worktree that is gone cannot answer, which bumps.
+        assert!(!all_ignored(&repo, &modified(".tug/worktrees/gone/target/x")).await);
     }
 
     /// The channel is a broadcast, and a second subscriber may stand on it
