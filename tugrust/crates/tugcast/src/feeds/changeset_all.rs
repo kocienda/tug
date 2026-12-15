@@ -65,19 +65,35 @@ const BUMP_COST_FACTOR: u32 = 3;
 /// its cost alone let a fetch job drive more than one a second, each
 /// spawning a dozen `git`s. Once a second is as live as a list of changed
 /// files needs to be while the disk is busy.
+///
+/// Only a write under a project's root rests at all ([`ScopedBump`]): the
+/// disk is what bumps without end. A plain bump is an act of the app or the
+/// user (a session spawned, a deck seated, a draft set, a commit landed) and
+/// its frame is awaited. A resumed session's row goes live a few
+/// milliseconds after the recompute its project's opening asked for, and the
+/// composer seeds the commit message once, from the frame it holds when
+/// Changes opens: resting that bump behind the recompute it just missed
+/// delivered the draft after the user was already there, and it never
+/// showed.
 const BUMP_REST_FLOOR: std::time::Duration = std::time::Duration::from_secs(1);
 
-/// The wait after a bump, given what the last recompute cost and how long
-/// ago it ended.
+/// The wait after a bump, given what the last recompute cost, how long ago
+/// it ended, and whether a plain bump (`whole`) is among what is waiting.
 ///
 /// The rest is counted from the last recompute's end, not from the bump, so
 /// it is only ever paid by a bump that follows another closely: a write
 /// after a quiet spell waits [`BUMP_FLOOR`] alone, and the frame follows it
-/// as fast as it ever did.
+/// as fast as it ever did. A plain bump never rests: it waits
+/// [`BUMP_FLOOR`], whatever the last recompute cost and however lately it
+/// ended.
 fn bump_wait(
     last_cost: std::time::Duration,
     since_end: std::time::Duration,
+    whole: bool,
 ) -> std::time::Duration {
+    if whole {
+        return BUMP_FLOOR;
+    }
     let rest = BUMP_REST_FLOOR.max(last_cost * BUMP_COST_FACTOR);
     BUMP_FLOOR.max(rest.saturating_sub(since_end))
 }
@@ -287,13 +303,18 @@ impl SnapshotFeed for ChangesetAllFeed {
             // Coalescing wait. `git_watch` marks on every filesystem batch
             // under a workspace root, so sustained activity (a build, a save
             // burst) would otherwise drive recomputes back to back,
-            // rate-limited only by how long a recompute takes.
-            tokio::select! {
-                _ = cancel.cancelled() => {
-                    info!("aggregate changeset feed shutting down");
-                    return;
+            // rate-limited only by how long a recompute takes. A plain bump
+            // that lands while marks are resting cuts the rest to its own,
+            // so an act of the app never waits out a busy disk's second.
+            loop {
+                tokio::select! {
+                    _ = cancel.cancelled() => {
+                        info!("aggregate changeset feed shutting down");
+                        return;
+                    }
+                    _ = tokio::time::sleep(bump_wait(last_cost, ended.elapsed(), whole)) => break,
+                    _ = self.bump.notified(), if !whole => whole = true,
                 }
-                _ = tokio::time::sleep(bump_wait(last_cost, ended.elapsed())) => {}
             }
             // Nothing awaited either signal during the sleep, so a bump that
             // landed there left a stored permit. Consume both — their work
@@ -781,39 +802,73 @@ mod tests {
     use std::time::Duration;
     use tugcast_core::spawn_snapshot_feed;
 
-    /// A cheap recompute waits the floor; a costly one waits three times its
-    /// cost, so recomputing can never take more than a quarter of the time.
+    /// Marks alone rest a second at least and three times the last cost at
+    /// most, so recomputing can never take more than a quarter of the time.
     #[test]
     fn the_bump_wait_scales_with_what_the_last_recompute_cost() {
         let just_ended = Duration::ZERO;
         // A cheap recompute still rests a second before the next.
-        assert_eq!(bump_wait(Duration::ZERO, just_ended), BUMP_REST_FLOOR);
         assert_eq!(
-            bump_wait(Duration::from_millis(20), just_ended),
+            bump_wait(Duration::ZERO, just_ended, false),
             BUMP_REST_FLOOR
         );
         assert_eq!(
-            bump_wait(Duration::from_millis(20), Duration::from_millis(400)),
+            bump_wait(Duration::from_millis(20), just_ended, false),
+            BUMP_REST_FLOOR
+        );
+        assert_eq!(
+            bump_wait(Duration::from_millis(20), Duration::from_millis(400), false),
             Duration::from_millis(600)
         );
         assert_eq!(
-            bump_wait(Duration::from_millis(20), Duration::from_secs(2)),
+            bump_wait(Duration::from_millis(20), Duration::from_secs(2), false),
             BUMP_FLOOR
         );
         assert_eq!(
-            bump_wait(Duration::from_millis(550), just_ended),
+            bump_wait(Duration::from_millis(550), just_ended, false),
             Duration::from_millis(1650)
         );
         // The rest runs from the recompute's end: a bump part-way through it
         // waits out the remainder, and one after it waits the floor alone.
         assert_eq!(
-            bump_wait(Duration::from_millis(550), Duration::from_millis(1000)),
+            bump_wait(
+                Duration::from_millis(550),
+                Duration::from_millis(1000),
+                false
+            ),
             Duration::from_millis(650)
         );
         assert_eq!(
-            bump_wait(Duration::from_millis(550), Duration::from_secs(60)),
+            bump_wait(Duration::from_millis(550), Duration::from_secs(60), false),
             BUMP_FLOOR
         );
+    }
+
+    /// A plain bump is an act of the app, and its frame is awaited. A
+    /// resumed session's row goes live just after the recompute its
+    /// project's opening asked for has read the ledger, so the bump that
+    /// says so always follows a recompute closely; resting it by that
+    /// recompute's cost delivered the row, and the commit draft that rides
+    /// it, after Changes had opened and seeded an empty message (at0024's
+    /// relaunch: a 171 ms recompute ended 7 ms before the spawn was
+    /// recorded).
+    #[test]
+    fn a_plain_bump_never_rests_behind_the_last_recompute() {
+        assert_eq!(
+            bump_wait(Duration::from_millis(171), Duration::from_millis(7), true),
+            BUMP_FLOOR
+        );
+        // The same bump as a mark would rest out the second.
+        assert_eq!(
+            bump_wait(Duration::from_millis(171), Duration::from_millis(7), false),
+            Duration::from_millis(993)
+        );
+        for cost in [0, 20, 200, 550, 2000] {
+            for since in [0, 100, 400, 1000, 5000] {
+                let (cost, since) = (Duration::from_millis(cost), Duration::from_millis(since));
+                assert_eq!(bump_wait(cost, since, true), BUMP_FLOOR);
+            }
+        }
     }
 
     use tugcore::test_fixtures::git::{GitFixture, git};
