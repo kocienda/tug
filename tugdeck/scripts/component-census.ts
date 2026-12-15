@@ -36,12 +36,17 @@
  * change disjoint blocks, and a conflict in the file is resolved by
  * regenerating it rather than by hand.
  *
+ * Beside the snapshot the census has a canonical JSON form (`surfaceJson`)
+ * and a per-entry hash (`censusEntryHash`), both without caller counts, for
+ * programs that read the surface rather than people.
+ *
  * Every function here is a pure function of paths and source text, so the
  * tests drive them over fixture strings.
  *
  * @module scripts/component-census
  */
 
+import { createHash } from "node:crypto";
 import path from "path";
 
 import {
@@ -143,7 +148,12 @@ function closeOf(text: string, from: number): number {
   return text.length;
 }
 
-const MEMBER_HEAD = /^(readonly\s+)?(\[[^\]]*\]|"[^"]*"|'[^']*'|[\w$]+)(\?)?\s*([:(<])/;
+/**
+ * The head of a member declaration: an optional `readonly`, the name (bare,
+ * quoted or computed), an optional `?`, and the `:` of a property or the
+ * `(`/`<` of a method signature.
+ */
+export const MEMBER_HEAD = /^(readonly\s+)?(\[[^\]]*\]|"[^"]*"|'[^']*'|[\w$]+)(\?)?\s*([:(<])/;
 
 /**
  * The members of an interface body (the text between its braces, comments
@@ -601,6 +611,59 @@ export function renderPropNames(uses: PropNameUse[]): string {
   ];
   for (const u of uses) lines.push(`${u.name} (${u.interfaces.length}): ${u.interfaces.join(", ")}`);
   return lines.join("\n");
+}
+
+/**
+ * One census entry rebuilt with its keys in a fixed order — the primitive's
+ * `id, path, tier, component, refs, rootSlot, slots, types`, each type's
+ * `name, kind, declaredIn, heritage, members, alias`, and each member's
+ * `name, optional, text` — so its serialization does not depend on how the
+ * object was built. Arrays keep the census's own order, which is already
+ * sorted.
+ *
+ * Caller counts are left out: they move with every feature that draws a
+ * primitive, so a reading keyed on them would go stale each time a feature
+ * passed a prop, and nothing that reads this form — the page generator, its
+ * input hash, the docs gate's prose stamp — is about the callers.
+ */
+export function censusEntryJson(p: PrimitiveSurface): PrimitiveSurface {
+  return {
+    id: p.id,
+    path: p.path,
+    tier: p.tier,
+    component: p.component,
+    refs: [...p.refs],
+    rootSlot: p.rootSlot,
+    slots: [...p.slots],
+    types: p.types.map((t) => ({
+      name: t.name,
+      kind: t.kind,
+      declaredIn: t.declaredIn,
+      heritage: t.heritage,
+      members: t.members.map((m) => ({ name: m.name, optional: m.optional, text: m.text })),
+      alias: t.alias,
+    })),
+  };
+}
+
+/**
+ * The whole census in its canonical JSON form: `{ census: 1, primitives }`,
+ * each primitive rebuilt by `censusEntryJson`, two-space indented with a
+ * trailing newline. The machine-readable twin of the Markdown snapshot, and
+ * like `censusEntryJson` it carries no caller counts.
+ */
+export function surfaceJson(surface: PrimitiveSurface[]): string {
+  return JSON.stringify({ census: 1, primitives: surface.map(censusEntryJson) }, null, 2) + "\n";
+}
+
+/**
+ * One census entry's hash: `sha256:` and the hex SHA-256 of its
+ * `censusEntryJson` serialized with no indent. It changes when anything the
+ * entry records changes and on nothing else — not on another primitive, and
+ * not on a caller count.
+ */
+export function censusEntryHash(p: PrimitiveSurface): string {
+  return `sha256:${createHash("sha256").update(JSON.stringify(censusEntryJson(p))).digest("hex")}`;
 }
 
 /** A snapshot's blocks by primitive id. */

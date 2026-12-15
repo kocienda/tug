@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 import {
   callerCounts,
   census,
+  censusEntryHash,
   jsxAttributes,
   normalizeType,
   parseMembers,
@@ -12,6 +13,7 @@ import {
   renderSurface,
   slotLiterals,
   surfaceId,
+  surfaceJson,
   surfaceStaleness,
   surfaceTypesOf,
 } from "../component-census";
@@ -292,5 +294,45 @@ describe("propNames", () => {
       "prop names: 4 distinct across 4 Tug…Props interfaces; 2 declared by one interface only",
       "layout (3): TugAlphaItemProps, TugAlphaProps, TugBetaProps",
     ]);
+  });
+});
+
+describe("census JSON and entry hash", () => {
+  const OTHER = `export interface TugOtherProps {\n  quiet?: boolean;\n}\nexport const TugOther = () => <span data-slot="tug-other" />;\n`;
+  const build = (button: string, other: string) =>
+    census([
+      { path: `${TW}/tug-widget.tsx`, source: button },
+      { path: `${TW}/tug-other.tsx`, source: other },
+    ]);
+
+  test("parses, keeps its keys in a fixed order, and is stable across calls", () => {
+    const surface = build(BUTTON, OTHER);
+    const text = surfaceJson(surface);
+    expect(text.endsWith("}\n")).toBe(true);
+    expect(surfaceJson(surface)).toBe(text);
+    const doc = JSON.parse(text);
+    expect(Object.keys(doc)).toEqual(["census", "primitives"]);
+    expect(doc.census).toBe(1);
+    expect(doc.primitives.map((p: { id: string }) => p.id)).toEqual(["tug-other", "tug-widget"]);
+    const widget = doc.primitives[1];
+    expect(Object.keys(widget)).toEqual(["id", "path", "tier", "component", "refs", "rootSlot", "slots", "types"]);
+    expect(Object.keys(widget.types[0])).toEqual(["name", "kind", "declaredIn", "heritage", "members", "alias"]);
+    const props = widget.types.find((t: { name: string }) => t.name === "TugWidgetProps");
+    expect(Object.keys(props.members[0])).toEqual(["name", "optional", "text"]);
+  });
+
+  test("carries no caller counts", () => {
+    expect(surfaceJson(build(BUTTON, OTHER))).not.toMatch(/caller/);
+  });
+
+  test("an entry's hash moves with its own member's type and not with another primitive", () => {
+    const [, widget] = build(BUTTON, OTHER);
+    const hash = censusEntryHash(widget);
+    expect(hash).toMatch(/^sha256:[0-9a-f]{64}$/);
+    expect(censusEntryHash(build(BUTTON, OTHER)[1])).toBe(hash);
+    const [, retyped] = build(BUTTON.replace(`size?: "sm" | "md";`, `size?: "sm" | "md" | "lg";`), OTHER);
+    expect(censusEntryHash(retyped)).not.toBe(hash);
+    const [, beside] = build(BUTTON, OTHER.replace("quiet?: boolean;", "quiet?: boolean;\n  loud?: boolean;"));
+    expect(censusEntryHash(beside)).toBe(hash);
   });
 });

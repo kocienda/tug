@@ -1,0 +1,20 @@
+{
+  "tugplate": 1,
+  "paper": "cream",
+  "title": "A badge says one short thing, and says it quietly",
+  "window": {
+    "piece": { "page": "gallery-badge" },
+    "caption": "Badges",
+    "statement": "Each emphasis reads at its own volume, and each role in its own colour.",
+    "callouts": [
+      { "slot": "tug-badge", "name": "Badge", "note": "the whole mark", "side": "left" }
+    ]
+  },
+  "column": [
+    { "heading": "Emphasis" },
+    { "legend": "filled reads loudest, ghost quietest" },
+    { "param": "emphasis" },
+    { "param": "role" }
+  ],
+  "colophon": "Tug component library"
+}

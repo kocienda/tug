@@ -533,6 +533,11 @@ gen-session-tag-lexicon:
     cd tugdeck && bun run scripts/generate-session-tag-lexicon.ts
     cd tugrust && cargo fmt -p tugcast
 
+# Write the component showcase's page documents from their page sources (one primitive, or all).
+[group('generate')]
+library-docs *primitive:
+    cd tugdeck && bun run scripts/library-docs-generate.ts {{primitive}}
+
 # Format Rust code
 [group('lint')]
 fmt:

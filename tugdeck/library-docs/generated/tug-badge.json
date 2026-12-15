@@ -1,0 +1,175 @@
+{
+  "tugpage": 1,
+  "id": "tug-badge",
+  "component": "TugBadge",
+  "inputs": "sha256:afcde1910326d442f3589f18d2943507a7c416f0221105e559f02b6326b4f9cc",
+  "source": "tugdeck/library-docs/pages/tug-badge",
+  "description": "TugBadge is a small pill that labels a thing with a short word or number: a status, a role, a count. It is a label and never a control: the one thing it does besides being read is copy its own text.",
+  "plate": {
+    "tugplate": 1,
+    "paper": "cream",
+    "title": "A badge says one short thing, and says it quietly",
+    "window": {
+      "piece": {
+        "page": "gallery-badge"
+      },
+      "caption": "Badges",
+      "statement": "Each emphasis reads at its own volume, and each role in its own colour.",
+      "callouts": [
+        {
+          "slot": "tug-badge",
+          "name": "Badge",
+          "note": "the whole mark",
+          "side": "left"
+        }
+      ]
+    },
+    "column": [
+      {
+        "heading": "Emphasis"
+      },
+      {
+        "legend": "filled reads loudest, ghost quietest"
+      },
+      {
+        "param": "emphasis"
+      },
+      {
+        "param": "role"
+      }
+    ],
+    "colophon": "Tug component library"
+  },
+  "api": {
+    "dataSlot": "tug-badge",
+    "slots": [
+      "tug-badge-copy",
+      "tug-badge-stable"
+    ],
+    "refs": [
+      "HTMLSpanElement"
+    ],
+    "types": [
+      {
+        "name": "TugBadgeProps",
+        "kind": "interface",
+        "extends": "Omit<React.ComponentPropsWithoutRef<\"span\">, \"role\">",
+        "rows": [
+          {
+            "name": "emphasis",
+            "optional": true,
+            "type": "TugBadgeEmphasis",
+            "declaration": "emphasis?: TugBadgeEmphasis",
+            "sentence": "How loudly the badge reads against its surface, from `filled` (loudest) through `tinted` and `outlined` to `ghost`."
+          },
+          {
+            "name": "role",
+            "optional": true,
+            "type": "TugBadgeRole",
+            "declaration": "role?: TugBadgeRole",
+            "sentence": "Which colour domain the badge draws from; `inherit` takes the colour of the surrounding text instead."
+          },
+          {
+            "name": "size",
+            "optional": true,
+            "type": "TugBadgeSize",
+            "declaration": "size?: TugBadgeSize",
+            "sentence": "The badge's text size, from `2xs` in dense rows to `2xl`."
+          },
+          {
+            "name": "layout",
+            "optional": true,
+            "type": "TugBadgeLayout",
+            "declaration": "layout?: TugBadgeLayout",
+            "sentence": "`single` for one line, or `label-top` for a small caption above the content."
+          },
+          {
+            "name": "label",
+            "optional": true,
+            "type": "string",
+            "declaration": "label?: string",
+            "sentence": "The caption a `label-top` badge shows above its content."
+          },
+          {
+            "name": "children",
+            "optional": false,
+            "type": "React.ReactNode",
+            "declaration": "children: React.ReactNode",
+            "sentence": null
+          },
+          {
+            "name": "icon",
+            "optional": true,
+            "type": "React.ReactNode",
+            "declaration": "icon?: React.ReactNode",
+            "sentence": null
+          },
+          {
+            "name": "iconGap",
+            "optional": true,
+            "type": "number",
+            "declaration": "iconGap?: number",
+            "sentence": null
+          },
+          {
+            "name": "iconSize",
+            "optional": true,
+            "type": "number",
+            "declaration": "iconSize?: number",
+            "sentence": null
+          },
+          {
+            "name": "disabled",
+            "optional": true,
+            "type": "boolean",
+            "declaration": "disabled?: boolean",
+            "sentence": null
+          },
+          {
+            "name": "widthStabilize",
+            "optional": true,
+            "type": "{alternateLabel?: React.ReactNode; alternateContent?: React.ReactNode}",
+            "declaration": "widthStabilize?: {alternateLabel?: React.ReactNode; alternateContent?: React.ReactNode}",
+            "sentence": null
+          },
+          {
+            "name": "copyText",
+            "optional": true,
+            "type": "string",
+            "declaration": "copyText?: string",
+            "sentence": "The text a right-click Copy puts on the clipboard."
+          },
+          {
+            "name": "copyOnClick",
+            "optional": true,
+            "type": "boolean",
+            "declaration": "copyOnClick?: boolean",
+            "sentence": null
+          },
+          {
+            "name": "copyLabel",
+            "optional": true,
+            "type": "string",
+            "declaration": "copyLabel?: string",
+            "sentence": null
+          },
+          {
+            "name": "numeric",
+            "optional": true,
+            "type": "boolean",
+            "declaration": "numeric?: boolean",
+            "sentence": null
+          },
+          {
+            "name": "mono",
+            "optional": true,
+            "type": "boolean",
+            "declaration": "mono?: boolean",
+            "sentence": null
+          }
+        ],
+        "inherited": []
+      }
+    ]
+  }
+}

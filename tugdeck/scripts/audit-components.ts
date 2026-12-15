@@ -34,8 +34,11 @@
  * report: every class and `data-slot` value a feature styles or writes that
  * wears `tug-` and is not the library's, with the name it takes without the
  * prefix and any collision; `--prefix --json` prints the same as a table.
+ * `--census-json` prints the census in its canonical JSON form
+ * (`surfaceJson` of `component-census.ts`): every primitive's surface with
+ * its keys in a fixed order and no caller counts, for programs to read.
  *
- * Usage: bun run scripts/audit-components.ts [--write-surface | --props | --reach | --tokens | --prefix [--json]]
+ * Usage: bun run scripts/audit-components.ts [--write-surface | --census-json | --props | --reach | --tokens | --prefix [--json]]
  */
 
 import fs from "fs";
@@ -58,7 +61,7 @@ import {
   uncoveredFloor,
   uncoveredPrimitives,
 } from "./component-conformance";
-import { callerCounts, propNames, renderPropNames, renderSurface, SURFACE_FILE, surfaceStaleness } from "./component-census";
+import { callerCounts, propNames, renderPropNames, renderSurface, SURFACE_FILE, surfaceJson, surfaceStaleness } from "./component-census";
 import { isLibraryStylesheet, namesInUse, prefixRenames, renderPrefix, renderReach } from "./component-reach";
 import { knobInheritance, libraryTokens, renderTokens, staleKnobs, stateWordKnobs } from "./component-tokens";
 
@@ -74,6 +77,12 @@ const baselineFile = JSON.parse(fs.readFileSync(BASELINE, "utf8")) as Baseline;
 const baseline = new Set(baselineFile.primitives);
 const { files, primitives, stylesheets, sources, reach, tokens, prefixNames, bareNames, covered, violations } = gather(REPO, baseline);
 const surface = renderSurface(primitives, callerCounts(primitives, files));
+
+if (process.argv.includes("--census-json")) {
+  // Synchronous, so the whole document reaches a pipe before the exit.
+  fs.writeSync(1, surfaceJson(primitives));
+  process.exit(0);
+}
 
 if (process.argv.includes("--props")) {
   console.log(renderPropNames(propNames(primitives)));
