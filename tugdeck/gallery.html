@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- The standalone gallery: the gallery pages in an ordinary browser tab,
+       with no deck, no tugcast and no host. Built by vite.gallery.config.ts;
+       src/gallery-standalone.tsx says what it mounts and what it stubs. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; connect-src 'self' ws: wss:; font-src 'self' data:;">
+  <title>Tug component gallery</title>
+  <link rel="stylesheet" href="/fonts.css">
+  <link rel="stylesheet" href="/fonts-cjk.css">
+</head>
+<body style="margin:0;padding:0">
+  <div id="deck-container"></div>
+  <script type="module" src="/src/gallery-standalone.tsx"></script>
+</body>
+</html>

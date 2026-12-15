@@ -99,6 +99,7 @@
     "fake-indexeddb": "^6.0.0",
     "jsdom": "^28.1.0",
     "oxlint": "^1.87.0",
+    "playwright": "^1.66.0",
     "postcss": "^8.5.8",
     "typescript": "^5.9.3",
     "vite": "^7.3.1"
