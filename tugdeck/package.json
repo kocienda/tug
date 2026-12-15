@@ -10,6 +10,7 @@
     "dev": "vite",
     "extract:tug-token-names": "bun run scripts/extract-tug-token-names.ts",
     "extract:chart-palette": "bun run scripts/extract-chart-palette.ts",
+    "generate:folio-plate": "bun run scripts/generate-folio-plate-styles.ts",
     "audit:tokens": "bun run scripts/audit-tokens.ts",
     "audit:components": "bun run scripts/audit-components.ts",
     "census:write": "bun run scripts/audit-components.ts --write-surface",

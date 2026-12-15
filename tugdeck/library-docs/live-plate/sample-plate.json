@@ -1,0 +1,28 @@
+{
+  "tugplate": 1,
+  "paper": "cream",
+  "title": "A checkbox says yes, no, or some of both",
+  "window": {
+    "piece": { "page": "gallery-checkbox" },
+    "caption": "TugCheckbox",
+    "statement": "A press moves the mark between its states, and the label presses it too",
+    "callouts": [
+      { "name": "Box", "note": "A press moves the mark", "side": "left", "slot": "tug-checkbox" },
+      { "name": "Eyebrow", "note": "Names the demo above it", "side": "left", "slot": "tug-label" },
+      { "name": "Checked", "note": "The mark drawn in the box", "side": "right", "slot": "tug-checkbox", "nth": 2 }
+    ]
+  },
+  "column": [
+    { "heading": "States" },
+    { "legend": "Checked: the mark is drawn" },
+    { "legend": "Unchecked: the box is empty" },
+    { "legend": "Indeterminate: a bar for some of a group" },
+    { "heading": "Props" },
+    { "legend": "Whether it is checked, when its owner holds it" },
+    { "param": "checked" },
+    { "legend": "Where it starts, when it holds itself" },
+    { "param": "defaultChecked" },
+    { "notes": { "head": "14 December 2026, the live window", "lines": ["The checkbox in the window is the", "gallery's own page: press it, and", "the theme menu restyles it alone."] } }
+  ],
+  "colophon": "Tug component library · live plate"
+}

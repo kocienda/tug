@@ -1,0 +1,25 @@
+{
+  "tugplate": 1,
+  "paper": "cream",
+  "title": "A gauge shows how full something is",
+  "window": {
+    "picture": "sample-still.svg",
+    "caption": "Gauge",
+    "statement": "The level fills the track from the left; the needle and the reading say the same amount",
+    "callouts": [
+      { "name": "Track", "note": "the whole range", "side": "left", "at": [0.217, 0.611] },
+      { "name": "Reading", "side": "left", "at": [0.45, 0.8] },
+      { "name": "Level", "note": "the part filled", "side": "right", "at": [0.7, 0.278] },
+      { "name": "Needle", "side": "right", "at": [0.64, 0.378] }
+    ]
+  },
+  "column": [
+    { "heading": "States" },
+    { "legend": "Empty, filling, full" },
+    { "heading": "Props" },
+    { "param": "value" },
+    { "param": "max" },
+    { "notes": { "head": "Why a picture", "lines": ["The gauge draws on the GPU, which a web page cannot host, so its plate shows a still."] } }
+  ],
+  "colophon": "14 December 2026, the still window"
+}

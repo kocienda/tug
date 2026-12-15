@@ -1,0 +1,14 @@
+/* plate-sample.css — the sample page's own frame. The deck's globals clip
+   the body to the window, as a card host wants; a plate page scrolls. */
+
+html,
+body {
+  height: auto;
+  overflow: auto;
+}
+
+/* The plate is the whole page: its paper reaches the foot of the window,
+   so the theme's canvas never shows under a short plate. */
+#plate-root > .folio-plate {
+  min-height: 100vh;
+}

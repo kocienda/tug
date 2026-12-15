@@ -1,0 +1,293 @@
+/* folio-plate-layout.css — how a live plate lays out on a page.
+ *
+ * Written by hand: the inks, voices and measures it reads are the generated
+ * folio-plate.css. A folio sheet places its parts on a 3600 × 2100 grid;
+ * the plate reflows instead and keeps the sheet's order: the title over the
+ * window, the column at the right, the colophon along the foot. The leaf
+ * and column keep the sheet's proportions (2700 to 720) until the column
+ * reaches its widest.
+ *
+ * The plate reflows by its own width: the article is a size container and
+ * the grid is the sheet inside it. Narrow, the column drops under the
+ * figure and the callouts become a keyed list under the window, which
+ * `--folio-plate-layout` tells the callout pass. */
+
+/* The keyed dot's size, registered so the pass reads it in pixels. */
+@property --folio-plate-key-disc {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+.folio-plate {
+  box-sizing: border-box;
+  container: folio-plate / inline-size;
+  --folio-plate-key-disc: calc(40px * var(--folio-scale));
+  padding: calc(80px * var(--folio-scale));
+  background: var(--folio-ink-paper);
+  line-height: 1.35;
+  /* Every word is page text: selectable, whatever the host page says. */
+  user-select: text;
+  cursor: auto;
+}
+
+.folio-plate * {
+  box-sizing: border-box;
+}
+
+.folio-plate-sheet {
+  --folio-plate-layout: wide;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(14rem, 27%, 22rem);
+  grid-template-areas:
+    "title    column"
+    "figure   column"
+    "colophon colophon";
+  grid-template-rows: auto 1fr auto;
+  column-gap: calc(100px * var(--folio-scale));
+  row-gap: calc(60px * var(--folio-scale));
+}
+
+.folio-plate h1,
+.folio-plate h2,
+.folio-plate p,
+.folio-plate figure {
+  margin: 0;
+}
+
+.folio-plate-title {
+  grid-area: title;
+}
+
+.folio-plate-figure {
+  grid-area: figure;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* The window stands on putty, the drawing a pad inside it, with a margin
+   of callout words either side that has any, `gap` from the drawing. */
+.folio-plate-window {
+  position: relative;
+  display: flex;
+  gap: var(--folio-callout-gap);
+  min-height: calc(600px * var(--folio-scale));
+  padding: var(--folio-window-pad);
+  border-radius: var(--folio-window-radius);
+  background: var(--folio-ink-putty);
+}
+
+.folio-plate-drawing {
+  flex: 1;
+  min-width: 0;
+}
+
+/* A margin is as wide as its widest callout, up to a limit; its words all
+   stand in one cell, each moved down to its place by the layout pass. */
+.folio-plate-margin {
+  flex: none;
+  display: grid;
+  max-width: calc(480px * var(--folio-scale));
+}
+
+.folio-plate-callout {
+  grid-area: 1 / 1;
+  justify-self: center;
+  align-self: start;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 100%;
+  visibility: hidden;
+}
+
+.folio-plate-callout .folio-voice-callout-note {
+  margin-top: calc(var(--folio-callout-note-dy) - 1.2em);
+}
+
+/* The leaders and dots: one bright ink, in front of the component, taking
+   no pointer events so the component under them stays pressable. */
+.folio-plate-leaders {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.folio-plate-leaders line {
+  stroke: var(--folio-leader-ink);
+  stroke-width: var(--folio-leader-width);
+  stroke-linecap: round;
+}
+
+.folio-plate-leaders circle {
+  fill: var(--folio-leader-ink);
+}
+
+/* A keyed dot's number, in the paper's ink on the leader's. */
+.folio-plate-leaders text {
+  fill: var(--folio-ink-paper);
+  font-family: "IBMPlexSans-Medium";
+  font-size: calc(24px * var(--folio-scale));
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+/* The keyed list stands under the window, and only in the narrow layout. */
+.folio-plate-key-list {
+  display: none;
+  list-style: none;
+  margin: 0;
+  padding: var(--folio-window-caption-dy) 0 0;
+  gap: calc(16px * var(--folio-scale));
+}
+
+.folio-plate-key-item {
+  display: flex;
+  align-items: baseline;
+  gap: calc(20px * var(--folio-scale));
+}
+
+.folio-plate-key-number {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: var(--folio-plate-key-disc);
+  height: var(--folio-plate-key-disc);
+  border-radius: 50%;
+  background: var(--folio-leader-ink);
+  color: var(--folio-ink-paper);
+  font-family: "IBMPlexSans-Medium";
+  font-size: calc(24px * var(--folio-scale));
+  line-height: 1;
+}
+
+.folio-plate-key-words {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Compound, so it outranks the voices' centring. */
+.folio-plate .folio-plate-key-words > * {
+  text-align: left;
+}
+
+@container folio-plate (max-width: 760px) {
+  .folio-plate-sheet {
+    --folio-plate-layout: narrow;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "title"
+      "figure"
+      "column"
+      "colophon";
+    grid-template-rows: auto;
+  }
+
+  .folio-plate-margin {
+    display: none;
+  }
+
+  /* With no margins to hold, the window is as tall as what stands in it. */
+  .folio-plate-window {
+    min-height: 0;
+  }
+
+  .folio-plate-key-list {
+    display: grid;
+  }
+
+  /* The column stands under the figure on its own panel, no longer outset
+     into a gutter that is not there. */
+  .folio-plate-column {
+    margin: 0;
+  }
+}
+
+/* The theme menu stands over the window's right edge, on the paper. */
+.folio-plate-window-bar {
+  display: flex;
+  justify-content: flex-end;
+  align-items: baseline;
+  padding-bottom: calc(16px * var(--folio-scale));
+}
+
+/* A still window says so where a live one has its theme menu, at the left;
+   compound, so it outranks the plate's reset of a paragraph's margin. */
+.folio-plate .folio-plate-still-line {
+  margin-right: auto;
+  text-align: left;
+}
+
+.folio-plate-theme {
+  display: inline-flex;
+  align-items: baseline;
+  gap: calc(16px * var(--folio-scale));
+}
+
+/* Compound, so the names ink outranks the param voice's footer ink. */
+.folio-plate .folio-plate-theme-menu {
+  color: var(--folio-ink-names);
+  background: var(--folio-ink-putty);
+  border: 0;
+  border-radius: calc(8px * var(--folio-scale));
+  padding: calc(6px * var(--folio-scale)) calc(12px * var(--folio-scale));
+}
+
+/* The component stands on its own theme's surface inside the window, in
+   its theme's ink and face, as it would on a card. */
+.folio-plate-stage {
+  overflow: hidden;
+  border-radius: calc(var(--folio-window-radius) / 2);
+  background: var(--tug7-surface-global-primary-normal-content-rest);
+  color: var(--tug7-element-global-text-normal-default-rest);
+  font-family: var(--tug-font-family-sans);
+  line-height: normal;
+  user-select: none;
+  cursor: default;
+}
+
+.folio-plate-picture {
+  display: block;
+  max-width: 100%;
+  margin: 0 auto;
+}
+
+/* The caption and statement stand on the paper under the window. */
+.folio-plate-words {
+  display: flex;
+  flex-direction: column;
+  padding-top: var(--folio-window-caption-dy);
+  gap: calc(var(--folio-window-statement-dy) - 1em);
+}
+
+.folio-plate-column {
+  grid-area: column;
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  gap: calc(8px * var(--folio-scale));
+  /* On brown the panel is putty, drawn outset beyond the words; on cream it
+     is the paper and shows nothing. The negative margin keeps the words
+     where they stand on cream, so the panel grows outward round them. */
+  padding: var(--folio-column-panel-outset);
+  margin: calc(-1 * var(--folio-column-panel-outset));
+  background: var(--folio-column-panel);
+}
+
+.folio-plate-column-spaced {
+  margin-top: calc(32px * var(--folio-scale));
+}
+
+.folio-plate-column-item.folio-voice-param {
+  display: block;
+}
+
+.folio-plate-colophon {
+  grid-area: colophon;
+}

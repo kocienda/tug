@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 360" width="600" height="360">
+  <rect width="600" height="360" rx="16" fill="#1d2329"/>
+  <g transform="translate(300 220)">
+    <path d="M -170 0 A 170 170 0 0 1 170 0" fill="none" stroke="#3a4651" stroke-width="28" stroke-linecap="round"/>
+    <path d="M -170 0 A 170 170 0 0 1 120 -120" fill="none" stroke="#4fc3a1" stroke-width="28" stroke-linecap="round"/>
+    <g stroke="#9aa8b4" stroke-width="3">
+      <line x1="-140" y1="0" x2="-122" y2="0"/>
+      <line x1="-99" y1="-99" x2="-86" y2="-86"/>
+      <line x1="0" y1="-140" x2="0" y2="-122"/>
+      <line x1="99" y1="-99" x2="86" y2="-86"/>
+      <line x1="140" y1="0" x2="122" y2="0"/>
+    </g>
+    <line x1="0" y1="0" x2="84" y2="-84" stroke="#f2f4f6" stroke-width="6" stroke-linecap="round"/>
+    <circle r="16" fill="#f2f4f6"/>
+    <circle r="6" fill="#1d2329"/>
+  </g>
+  <text x="300" y="300" fill="#f2f4f6" font-family="Helvetica, Arial, sans-serif" font-size="34" text-anchor="middle">72%</text>
+</svg>

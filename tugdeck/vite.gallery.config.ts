@@ -1,6 +1,8 @@
 /**
- * The standalone gallery's build: the deck's own Vite config with one page,
- * `gallery.html`, in place of `index.html`, written to `dist-gallery/`.
+ * The standalone gallery's build: the deck's own Vite config with the
+ * gallery's pages in place of `index.html`, written to `dist-gallery/`:
+ * `gallery.html`, and `plate.html`, the live plate's sample page
+ * (`library-docs/live-plate/`), which mounts gallery pieces the same way.
  *
  * Everything else is the deck's — the PostCSS colour pass, the theme entries
  * (so `?theme=<name>` can put any shipped theme on screen), the aliases and
@@ -24,6 +26,7 @@ export default (env: any = {}) => {
         ...base.build.rollupOptions,
         input: {
           gallery: path.resolve(__dirname, "gallery.html"),
+          plate: path.resolve(__dirname, "plate.html"),
           ...themeInputs,
         },
       },

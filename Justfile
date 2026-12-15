@@ -235,6 +235,7 @@ test-ts:
     }
     suite tugdeck tugdeck bun test --timeout {{BUN_HANG_GUARD_MS}}
     suite tugdeck tugdeck-scripts bun test --timeout {{BUN_HANG_GUARD_MS}} ./scripts/__tests__
+    suite tugdeck tugdeck-library-docs bun test --timeout {{BUN_HANG_GUARD_MS}} ./library-docs
     suite tugcode tugcode bun test --timeout {{BUN_HANG_GUARD_MS}}
     suite tugproto tugproto bun test --timeout {{BUN_HANG_GUARD_MS}}
     suite tests/tugembed tugembed bun test --timeout {{BUN_HANG_GUARD_MS}}
