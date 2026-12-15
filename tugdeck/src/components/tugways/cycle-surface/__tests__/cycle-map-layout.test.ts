@@ -7,9 +7,10 @@
  * was drawn in. The rest pin the guarantees every host relies on: implied
  * waits are not drawn, a wire never runs through a tile it does not join, a
  * sketch's seal stands beside the entries it heads, bad input never hangs,
- * the two sizes come out at their measures, a long run wraps into rows that
- * each open with the tile they continue from, a sketch that follows another
- * is linked to it, and the selection rule is the one both hosts apply.
+ * the two sizes come out at their measures, a graph too deep for its host
+ * folds into bands of one layout with one tile per entry and a port for each
+ * wait across a fold, a sketch that follows another is linked to it, and the
+ * selection rule is the one both hosts apply.
  */
 
 import { describe, expect, it } from "bun:test";
@@ -21,13 +22,15 @@ import { initSync, map_wires } from "../../../../../crates/tuggraphics-wasm/pkg/
 import type { MapWiresOutcome } from "@/lib/lazy/load-tuggraphics";
 
 import {
+  CYCLE_MAP_PORT,
   CYCLE_MAP_MEASURES,
   CYCLE_MAP_WIRE_GAP,
+  cycleMapBands,
   cycleMapFans,
   cycleMapGeometry,
   cycleMapCols,
   cycleMapGapLanes,
-  cycleMapRows,
+  cycleMapPortEntry,
   cycleMapShelfGeometry,
   cycleMapShelves,
   cycleMapWidthOf,
@@ -36,13 +39,12 @@ import {
   drawCycleMapWires,
   entryKey,
   headsOf,
+  isCycleMapPort,
   layoutCycleMap,
   reducedWaits,
-  rowSketches,
   sealCycleMap,
   sketchKey,
-  runOrder,
-  wrapCycleMap,
+  type CycleMapBand,
   type CycleMapEntry,
   type CycleMapGeometry,
   type CycleMapLayout,
@@ -515,10 +517,12 @@ describe("cycle-map-layout — sketches as seals", () => {
 describe("cycle-map-layout — geometry", () => {
   const layout = layoutCycleMap(sealCycleMap(EIGHT).entries);
 
-  it("draws the eight-entry cycle at 516 × 236 full and 328 × 154 compact", () => {
+  // Five columns at the full size's 46 px tile in a 90 px column. At the
+  // 64 px tile in a 108 px column they took 516 px, which six columns take now.
+  it("draws the eight-entry cycle at 426 × 236 full and 328 × 154 compact", () => {
     const full = cycleMapGeometry(layout, "full");
     const compact = cycleMapGeometry(layout, "compact");
-    expect([full.width, full.height]).toEqual([516, 236]);
+    expect([full.width, full.height]).toEqual([426, 236]);
     expect([compact.width, compact.height]).toEqual([328, 154]);
   });
 
@@ -654,13 +658,25 @@ const CHAIN: readonly CycleMapSource[] = Array.from({ length: 10 }, (_, i) => ({
   from: [i === 3 ? "B" : "A"],
 }));
 
-/** Rows cut by a count of entries: the rule the carried tiles were written under. */
-const upTo =
-  (n: number) =>
-  (_row: readonly CycleMapSource[], count: number): boolean =>
-    count <= n;
+/** The entries a band holds as tiles, its ports left out. */
+const tilesOf = (band: CycleMapBand): number[] => band.sources.filter((s) => !isCycleMapPort(s.n)).map((s) => s.n);
 
-describe("cycle-map-layout — rows", () => {
+describe("cycle-map-layout — the fold", () => {
+  const letters = ["A", "B"];
+  const follows = new Map([["B", "A"]]);
+  /** A band laid out as the map draws it, with the host's columns when given. */
+  const layoutOf = (band: CycleMapBand, cols?: number, size: "full" | "compact" = "compact") =>
+    layoutCycleMap(sealCycleMap(band.sources, band.sketches, follows).entries, cols === undefined ? { size } : { cols, size });
+  const linksOf = (band: CycleMapBand): string[] => {
+    const sealed = sealCycleMap(band.sources, band.sketches, follows);
+    return layoutCycleMap(sealed.entries)
+      .wires.filter((w) => w.from < 0 && w.to < 0)
+      .map((w) => `${sealed.letters.get(w.from)}>${sealed.letters.get(w.to)}`);
+  };
+  // The chain, then twelve heads of a third sketch: a long graph with a fan beside it.
+  const mixed: CycleMapSource[] = [...CHAIN, ...heads(11, 12, "C")];
+  const mixedLetters = ["A", "B", "C"];
+
   it("a host's width holds the columns a layout that wide is drawn in, and never fewer than two", () => {
     for (const size of ["full", "compact"] as const) {
       const d = CYCLE_MAP_MEASURES[size];
@@ -672,174 +688,156 @@ describe("cycle-map-layout — rows", () => {
     }
   });
 
-  it("a run that fits is one row, unchanged", () => {
-    expect(wrapCycleMap(CHAIN, upTo(10))).toEqual([[...CHAIN]]);
-    expect(wrapCycleMap(CHAIN, upTo(40))).toEqual([[...CHAIN]]);
-    expect(wrapCycleMap([], upTo(4))).toEqual([]);
+  it("a graph six columns deep, its seal among them, is one band in a 600 px host at the full size", () => {
+    // Six 46 px tiles in 90 px columns take the room five 64 px tiles took in 108 px ones.
+    const five = Array.from({ length: 5 }, (_, i) => ({ n: i + 1, waits: i === 0 ? [] : [i], from: ["A"] }));
+    expect(layoutCycleMap(sealCycleMap(five, ["A"]).entries).cols).toBe(6);
+    expect(cycleMapCols(600, "full")).toBe(6);
+    expect(cycleMapBands(five, ["A"], new Map(), cycleMapCols(600, "full"), "full")).toHaveLength(1);
   });
 
-  it("a later row opens with the tile its run continues from, drawn again with no waits and no sketches", () => {
-    const rows = wrapCycleMap(CHAIN, upTo(4));
-    expect(rows.map((row) => row.map((s) => s.n))).toEqual([
-      [1, 2, 3, 4],
-      [4, 5, 6, 7, 8],
-      [8, 9, 10],
-    ]);
-    expect(rows[1]![0]).toEqual({ n: 4, waits: [], from: [] });
-    expect(rows[2]![0]).toEqual({ n: 8, waits: [], from: [] });
-    // The wire into the row is the real one: 5 still waits on 4.
-    expect(rows[1]![1]!.waits).toEqual([4]);
-    const layout = layoutCycleMap(sealCycleMap(rows[1]!).entries);
-    expect(waitsOf(layout, 5)).toEqual([4]);
-  });
-
-  it("an entry that continues a run drops a sketch already sealed above, and the first row keeps every sketch", () => {
-    const rows = wrapCycleMap(CHAIN, upTo(4));
-    expect(rows[0]!.map((s) => s.from)).toEqual([["A"], ["A"], ["A"], ["B"]]);
-    expect(rows[1]!.slice(1).every((s) => s.from.length === 0)).toBe(true);
-    // No seal stands on a row whose every entry only continues the run.
-    expect([...sealCycleMap(rows[1]!).letters.values()]).toEqual([]);
-  });
-
-  it("a sketch first met on a later row is sealed there", () => {
-    // Cut at three, the fourth entry opens the second row and is the first from B.
-    const rows = wrapCycleMap(CHAIN, upTo(3));
-    expect(rows[1]!.map((s) => [s.n, s.from])).toEqual([
-      [3, []],
-      [4, ["B"]],
-      [5, []],
-      [6, []],
-    ]);
-    expect([...sealCycleMap(rows[1]!).letters.values()]).toEqual(["B"]);
-  });
-
-  it("an entry on a later row that waits on nothing keeps its sketches, so its seal is drawn beside it", () => {
-    const loose: CycleMapSource[] = [
-      { n: 1, waits: [], from: ["A"] },
-      { n: 2, waits: [1], from: ["A"] },
-      { n: 3, waits: [], from: ["A"] },
-    ];
-    expect(wrapCycleMap(loose, upTo(2))[1]).toEqual([{ n: 3, waits: [], from: ["A"] }]);
-  });
-
-  it("a row carries each entry it waits on from above once, and none it holds itself", () => {
-    const fan: CycleMapSource[] = [
-      { n: 1, waits: [], from: [] },
-      { n: 2, waits: [], from: [] },
-      { n: 3, waits: [1, 2], from: [] },
-      { n: 4, waits: [1, 3], from: [] },
-    ];
-    expect(wrapCycleMap(fan, upTo(2))[1]!.map((s) => s.n)).toEqual([1, 2, 3, 4]);
-    // A wait on a number the cycle does not hold carries nothing.
-    expect(wrapCycleMap([{ n: 1, waits: [9], from: [] }], upTo(2))).toEqual([[{ n: 1, waits: [9], from: [] }]]);
-  });
-
-  it("cuts in run order, so an entry added later and waited on earlier never stands ahead of its row", () => {
-    // Liven's "Engine in depth": 7 was added in front of 1, and 8 between 3 and 4,
-    // so the numbers are not the order of the run, 7 1 2 3 8 4 5, with 6 alone.
-    const inserted: CycleMapSource[] = [
-      { n: 1, waits: [7], from: ["A"] },
-      { n: 2, waits: [1], from: ["A"] },
-      { n: 3, waits: [2], from: ["A"] },
-      { n: 4, waits: [8], from: ["A"] },
-      { n: 5, waits: [4], from: ["A"] },
-      { n: 6, waits: [], from: ["A"] },
-      { n: 7, waits: [], from: ["A"] },
-      { n: 8, waits: [3], from: ["A"] },
-    ];
-    expect(runOrder(inserted).map((s) => s.n)).toEqual([6, 7, 1, 2, 3, 8, 4, 5]);
-    const rows = wrapCycleMap(inserted, upTo(6));
-    expect(rows.map((row) => row.map((s) => s.n))).toEqual([
-      [6, 7, 1, 2, 3, 8],
-      [8, 4, 5],
-    ]);
-    // The first row draws 8 once, as itself, waiting on 3: no stand-in for a later row.
-    expect(rows[0]!.find((s) => s.n === 8)!.waits).toEqual([3]);
-    // 4 waits on 8 on the row above, so it heads no sketch: A's only heads are 6 and 7.
-    expect(headsOf("A", rows[0]!)).toEqual([6, 7]);
-    expect(rows[1]!.slice(1).every((s) => s.from.length === 0)).toBe(true);
-  });
-
-  it("leaves a run already in order as it was, and breaks a loop at its earliest entry", () => {
-    expect(runOrder(CHAIN)).toEqual([...CHAIN]);
-    const ring: CycleMapSource[] = [
-      { n: 1, waits: [3], from: [] },
-      { n: 2, waits: [1], from: [] },
-      { n: 3, waits: [2], from: [] },
-    ];
-    expect(runOrder(ring).map((s) => s.n)).toEqual([1, 2, 3]);
-  });
-
-  it("each row seals the sketches its entries came from, and the first those no entry came from", () => {
-    const rows = wrapCycleMap(CHAIN, upTo(3));
-    const sketches = ["A", "B", "C"];
-    expect(rowSketches(rows[0]!, true, CHAIN, sketches)).toEqual(["A", "C"]);
-    expect(rowSketches(rows[1]!, false, CHAIN, sketches)).toEqual(["B"]);
-    expect(rowSketches(rows[2]!, false, CHAIN, sketches)).toEqual([]);
-  });
-});
-
-describe("cycle-map-layout — rows cut by columns", () => {
-  const letters = ["A", "B"];
-  const follows = new Map([["B", "A"]]);
-  const colsOf = (row: { sources: readonly CycleMapSource[]; sketches: readonly string[] }): number =>
-    layoutCycleMap(sealCycleMap(row.sources, row.sketches, follows).entries).cols;
-  const linksOf = (row: { sources: readonly CycleMapSource[]; sketches: readonly string[] }): string[] => {
-    const sealed = sealCycleMap(row.sources, row.sketches, follows);
-    return layoutCycleMap(sealed.entries)
-      .wires.filter((w) => w.from < 0 && w.to < 0)
-      .map((w) => `${sealed.letters.get(w.from)}>${sealed.letters.get(w.to)}`);
-  };
-
-  it("a graph that fits the columns is one row, drawn whole, however many entries it holds", () => {
+  it("a graph that fits the columns is one band, drawn whole, however many entries it holds", () => {
     // Six entries that wait on nothing share a column: two columns with their seal.
     const flat: CycleMapSource[] = Array.from({ length: 6 }, (_, i) => ({ n: i + 1, waits: [], from: ["A"] }));
-    const rows = cycleMapRows(flat, ["A"], new Map(), 2);
-    expect(rows).toHaveLength(1);
-    expect(rows[0]!.sources).toEqual(flat);
-    expect(rows[0]!.carried).toEqual([]);
+    const bands = cycleMapBands(flat, ["A"], new Map(), 2);
+    expect(bands).toHaveLength(1);
+    expect(bands[0]!.sources).toEqual(flat);
+    expect(bands[0]!.ports).toEqual([]);
+    expect(bands[0]!.carried).toEqual([]);
     // The chain of ten and its two seals is eleven columns.
-    expect(cycleMapRows(CHAIN, letters, follows, 11)).toHaveLength(1);
-    expect(cycleMapRows(CHAIN, letters, follows, 10).length).toBeGreaterThan(1);
+    expect(cycleMapBands(CHAIN, letters, follows, 11)).toHaveLength(1);
+    expect(cycleMapBands(CHAIN, letters, follows, 10).length).toBeGreaterThan(1);
+    // A map that does not fold is one band of everything, as given.
+    expect(cycleMapBands(CHAIN, letters, follows, null)).toEqual([
+      { sources: CHAIN, sketches: letters, carried: [], ports: [], exits: new Map() },
+    ]);
   });
 
-  it("a graph too wide is cut so no row is wider than the columns, and every entry is on one row", () => {
-    for (const cols of [3, 4, 5, 6, 8]) {
-      const rows = cycleMapRows(CHAIN, letters, follows, cols);
-      for (const row of rows) expect(colsOf(row)).toBeLessThanOrEqual(cols);
-      // Each entry appears with its waits on exactly one row; the tiles drawn again have none.
-      const own = rows.flatMap((row) => row.sources.filter((s) => s.n === 1 || s.waits.length > 0).map((s) => s.n));
-      expect(own).toEqual(CHAIN.map((s) => s.n));
+  it("every entry has exactly one tile, on one band, at every width", () => {
+    for (const [sources, sketches] of [
+      [CHAIN, letters],
+      [mixed, mixedLetters],
+    ] as const) {
+      for (const cols of [2, 3, 4, 5, 6, 8]) {
+        const tiles = cycleMapBands(sources, sketches, follows, cols).flatMap(tilesOf);
+        expect(tiles.sort((a, b) => a - b)).toEqual(sources.map((s) => s.n).sort((a, b) => a - b));
+      }
     }
   });
 
-  it("a row that seals a sketch whose followed sketch stands on an earlier row opens with that seal, drawn again, and the link from it", () => {
-    // At four columns the first row is A and entries 1 to 3; B is first met on the second.
-    const rows = cycleMapRows(CHAIN, letters, follows, 4);
-    expect(rows[0]!.sources.map((s) => s.n)).toEqual([1, 2, 3]);
-    expect(rows[0]!.sketches).toEqual(["A"]);
-    expect(rows[0]!.carried).toEqual([]);
-    expect(rows[1]!.sources.map((s) => s.n)).toEqual([3, 4, 5]);
-    expect(rows[1]!.sketches).toEqual(["A", "B"]);
-    expect(rows[1]!.carried).toEqual(["A"]);
-    expect(linksOf(rows[1]!)).toEqual(["A>B"]);
+  it("folds the chain at four columns into bands joined by ports, the entry each stands for an exit above", () => {
+    const bands = cycleMapBands(CHAIN, letters, follows, 4);
+    expect(bands.map(tilesOf)).toEqual([[1, 2, 3], [4, 5], [6, 7, 8], [9, 10]]);
+    expect(bands.map((b) => b.ports)).toEqual([[], [3], [5], [8]]);
+    // A port comes first in its band, waits on nothing, and is waited on as the entry was.
+    expect(bands[1]!.sources[0]).toEqual({ n: CYCLE_MAP_PORT + 3, waits: [], from: [] });
+    expect(bands[1]!.sources.find((s) => s.n === 4)!.waits).toEqual([CYCLE_MAP_PORT + 3]);
+    expect(bands.map((b) => [...b.exits])).toEqual([[[3, [4]]], [[5, [6]]], [[8, [9]]], []]);
+  });
+
+  it("a port's wire leaves the port by its own number, so hovering it lights that wire and no tile's", () => {
+    // The map lights a port's wires by `data-from`, a tile's by `data-to`: a
+    // port's stroke has to carry the port at its near end and never at its far one.
+    for (const band of cycleMapBands(CHAIN, letters, follows, 4).slice(1)) {
+      const strokes = cycleMapGeometry(layoutOf(band), "compact").strokes;
+      for (const port of band.ports) {
+        const out = strokes.filter((s) => s.fromAll.includes(CYCLE_MAP_PORT + port));
+        expect(out.flatMap((s) => s.toAll).sort()).toEqual(
+          band.sources.filter((s) => s.waits.includes(CYCLE_MAP_PORT + port)).map((s) => s.n).sort(),
+        );
+        expect(strokes.some((s) => s.toAll.includes(CYCLE_MAP_PORT + port))).toBe(false);
+      }
+    }
+  });
+
+  it("a port stands for each wait across a fold, once per entry waited on, and every exit is waited on below", () => {
+    for (const [sources, sketches] of [
+      [CHAIN, letters],
+      [mixed, mixedLetters],
+    ] as const) {
+      const drawn = reducedWaits(sources);
+      for (const cols of [2, 3, 4, 5, 6, 8]) {
+        const bands = cycleMapBands(sources, sketches, follows, cols);
+        const bandOf = new Map(bands.flatMap((b, i) => tilesOf(b).map((n) => [n, i] as const)));
+        bands.forEach((band, i) => {
+          expect(new Set(band.ports).size).toBe(band.ports.length);
+          for (const s of band.sources.filter((s) => !isCycleMapPort(s.n))) {
+            // Every drawn wait is kept, a wait on an earlier band named by its port.
+            expect(s.waits.map(cycleMapPortEntry).sort()).toEqual([...(drawn.get(s.n) ?? [])].sort());
+            for (const w of s.waits) {
+              if (!isCycleMapPort(w)) expect(bandOf.get(w)).toBe(i);
+              else {
+                expect(bandOf.get(cycleMapPortEntry(w))!).toBeLessThan(i);
+                expect(band.ports).toContain(cycleMapPortEntry(w));
+                expect(bands[bandOf.get(cycleMapPortEntry(w))!]!.exits.get(cycleMapPortEntry(w))).toContain(s.n);
+              }
+            }
+          }
+        });
+      }
+    }
+  });
+
+  it("a folded map at either size is no wider than the host it was cut for, a block widened in it", () => {
+    for (const size of ["full", "compact"] as const) {
+      // From the width three full-size columns take, up: narrower than that the two-column floor decides.
+      for (const width of [300, 420, 640]) {
+        const cols = cycleMapCols(width, size);
+        for (const [sources, sketches] of [
+          [CHAIN, letters],
+          [mixed, mixedLetters],
+        ] as const) {
+          for (const band of cycleMapBands(sources, sketches, follows, cols, size)) {
+            expect(cycleMapGeometry(layoutOf(band, cols, size), size).width).toBeLessThanOrEqual(width);
+          }
+        }
+      }
+    }
+    // The fixture does draw a block somewhere, or the check above proves nothing about blocks.
+    const blocks = cycleMapBands(mixed, mixedLetters, follows, 6).flatMap((band) => layoutOf(band, 6).blocks);
+    expect(blocks.length).toBeGreaterThan(0);
+  });
+
+  it("a fan stands whole on one band, since the fold is cut before a block widens", () => {
+    const sixteen = heads(1, 16, "A");
+    for (let cols = 2; cols <= 8; cols += 1) {
+      const bands = cycleMapBands(sixteen, ["A"], new Map(), cols);
+      expect(bands).toHaveLength(1);
+      expect(bands[0]!.sources).toEqual(sixteen);
+    }
+    for (const cols of [3, 4, 5, 6]) {
+      const bands = cycleMapBands(mixed, mixedLetters, follows, cols);
+      for (const fan of cycleMapFans(sealCycleMap(mixed, mixedLetters, follows).entries)) {
+        expect(new Set(fan.map((n) => bands.findIndex((b) => tilesOf(b).includes(n)))).size).toBe(1);
+      }
+    }
+  });
+
+  it("a band that seals a sketch whose followed sketch stands on an earlier band opens with that seal, drawn again, and the link from it", () => {
+    // At four columns the first band is A and entries 1 to 3; B is first met on the second.
+    const bands = cycleMapBands(CHAIN, letters, follows, 4);
+    expect(bands[0]!.sketches).toEqual(["A"]);
+    expect(bands[0]!.carried).toEqual([]);
+    expect(bands[1]!.sketches).toEqual(["A", "B"]);
+    expect(bands[1]!.carried).toEqual(["A"]);
+    expect(linksOf(bands[1]!)).toEqual(["A>B"]);
     // The carried seal heads nothing here: the one wire out of it is the link.
-    const sealed = sealCycleMap(rows[1]!.sources, rows[1]!.sketches, follows);
+    const sealed = sealCycleMap(bands[1]!.sources, bands[1]!.sketches, follows);
     const a = [...sealed.letters].find(([, letter]) => letter === "A")![0];
     expect(layoutCycleMap(sealed.entries).wires.filter((w) => w.from === a)).toHaveLength(1);
-    // No later row seals anything, so none carries a seal.
-    for (const row of rows.slice(2)) expect(row.sketches).toEqual([]);
+    // No later band seals anything, so none carries a seal.
+    for (const band of bands.slice(2)) expect(band.sketches).toEqual([]);
   });
 
   it("each sketch is sealed in its own right once, so a seal drawn again is never a second count", () => {
-    for (const cols of [3, 4, 5, 6, 8]) {
-      const rows = cycleMapRows(CHAIN, letters, follows, cols);
-      const own = rows.flatMap((row) => row.sketches.filter((letter) => !row.carried.includes(letter)));
+    for (const cols of [2, 3, 4, 5, 6, 8]) {
+      const bands = cycleMapBands(CHAIN, letters, follows, cols);
+      const own = bands.flatMap((band) => band.sketches.filter((letter) => !band.carried.includes(letter)));
       expect(own.sort()).toEqual(["A", "B"]);
     }
   });
 
-  it("a row carries the whole line back to a sketch on it, so every seal but a want's has a link into it", () => {
+  it("a band carries the whole line back to a sketch on it, so every seal but a want's has a link into it", () => {
     // A, then B following A, then C following B: C is first met on the eighth entry.
     const line: CycleMapSource[] = CHAIN.map((s) => ({ ...s, from: [s.n === 8 ? "C" : s.n === 4 ? "B" : "A"] }));
     const lineFollows = new Map([
@@ -848,101 +846,32 @@ describe("cycle-map-layout — rows cut by columns", () => {
     ]);
     let twoDeep = false;
     for (const cols of [3, 4, 5, 6, 8]) {
-      for (const row of cycleMapRows(line, ["A", "B", "C"], lineFollows, cols)) {
-        const sealed = sealCycleMap(row.sources, row.sketches, lineFollows);
+      for (const band of cycleMapBands(line, ["A", "B", "C"], lineFollows, cols)) {
+        const sealed = sealCycleMap(band.sources, band.sketches, lineFollows);
         const sealOf = new Map([...sealed.letters].map(([n, letter]) => [letter, n]));
         const links = layoutCycleMap(sealed.entries).wires.filter((w) => w.from < 0 && w.to < 0);
-        for (const letter of row.sketches) {
+        for (const letter of band.sketches) {
           const linked = links.some((w) => w.to === sealOf.get(letter));
           expect(linked).toBe(letter !== "A");
         }
-        if (row.carried.length > 1) twoDeep = true;
+        if (band.carried.length > 1) twoDeep = true;
       }
     }
-    // Some width seals C on a row that holds neither B nor A.
+    // Some width seals C on a band that holds neither B nor A.
     expect(twoDeep).toBe(true);
   });
 
-  it("a wrapped map at either size is no wider than the host it was cut for", () => {
-    for (const size of ["full", "compact"] as const) {
-      // From the width three full-size columns take, up: narrower than that the two-column floor decides.
-      for (const width of [300, 420, 640]) {
-        const cols = cycleMapCols(width, size);
-        for (const row of cycleMapRows(CHAIN, letters, follows, cols, size)) {
-          const sealed = sealCycleMap(row.sources, row.sketches, follows);
-          expect(cycleMapGeometry(layoutCycleMap(sealed.entries, { size }), size).width).toBeLessThanOrEqual(width);
+  it("a seal stands on the band of the first entry it heads, so its wire is drawn", () => {
+    for (const cols of [2, 3, 4, 5, 6, 8]) {
+      for (const band of cycleMapBands(CHAIN, letters, follows, cols)) {
+        const sealed = sealCycleMap(band.sources, band.sketches, follows);
+        const wires = layoutCycleMap(sealed.entries).wires;
+        for (const [n, letter] of sealed.letters) {
+          if (band.carried.includes(letter)) continue;
+          // An own seal leads somewhere on its band: an entry it heads, or the sketch that follows it.
+          expect(wires.some((w) => w.from === n), `${letter} at ${cols}`).toBe(true);
         }
       }
-    }
-  });
-
-  // The chain, then twelve heads of a third sketch: a row with a long graph and a fan beside it.
-  const mixed: CycleMapSource[] = [...CHAIN, ...heads(11, 12, "C")];
-  const mixedLetters = ["A", "B", "C"];
-  /** A row's drawn width laid out with the host's columns, its gaps widened, against those columns' width. */
-  const blockedFits = (row: { sources: readonly CycleMapSource[]; sketches: readonly string[] }, cols: number) => {
-    const layout = layoutCycleMap(sealCycleMap(row.sources, row.sketches, follows).entries, { cols });
-    return cycleMapWidthOf(layout.cols, layout.gaps, "compact") <= cycleMapWidthOf(cols, [], "compact");
-  };
-
-  it("a fan whose graph fits is one row at every width, blocked or not", () => {
-    const sixteen = heads(1, 16, "A");
-    for (let cols = 2; cols <= 8; cols += 1) {
-      const rows = cycleMapRows(sixteen, ["A"], new Map(), cols);
-      expect(rows).toHaveLength(1);
-      expect(rows[0]!.sources).toEqual(sixteen);
-    }
-  });
-
-  it("no row laid out with the host's columns is wider than them, a block widened in it", () => {
-    for (const [sources, sketches] of [
-      [CHAIN, letters],
-      [mixed, mixedLetters],
-    ] as const) {
-      for (const cols of [3, 4, 5, 6, 8]) {
-        for (const row of cycleMapRows(sources, sketches, follows, cols)) {
-          expect(blockedFits(row, cols)).toBe(true);
-        }
-      }
-    }
-    // The fixture does draw a block somewhere, or the check above proves nothing about blocks.
-    const rows = cycleMapRows(mixed, mixedLetters, follows, 6);
-    const blocks = rows.flatMap(
-      (row) => layoutCycleMap(sealCycleMap(row.sources, row.sketches, follows).entries, { cols: 6 }).blocks,
-    );
-    expect(blocks.length).toBeGreaterThan(0);
-  });
-
-  it("a wrapped map with blocks at either size is no wider than the host it was cut for", () => {
-    for (const size of ["full", "compact"] as const) {
-      for (const width of [300, 420, 640]) {
-        const cols = cycleMapCols(width, size);
-        for (const row of cycleMapRows(mixed, mixedLetters, follows, cols, size)) {
-          const sealed = sealCycleMap(row.sources, row.sketches, follows);
-          expect(cycleMapGeometry(layoutCycleMap(sealed.entries, { cols, size }), size).width).toBeLessThanOrEqual(width);
-        }
-      }
-    }
-  });
-
-  it("a fan the cut falls inside is two fans, each its own row's block", () => {
-    const chainB: CycleMapSource[] = Array.from({ length: 6 }, (_, i) => ({
-      n: 7 + i,
-      waits: i === 0 ? [] : [6 + i],
-      from: ["B"],
-    }));
-    const split: CycleMapSource[] = [...heads(1, 6, "A"), ...chainB, ...heads(13, 6, "A")];
-    const sketches = ["A", "B"];
-    expect(cycleMapFans(sealCycleMap(split).entries)).toEqual([[...span(1, 6), ...span(13, 18)]]);
-    const rows = cycleMapRows(split, sketches, new Map(), 4);
-    expect(rows.map((row) => row.sources.map((s) => s.n))).toEqual([span(1, 9), [9, ...span(10, 18)]]);
-    const fansOf = (row: (typeof rows)[number]) => cycleMapFans(sealCycleMap(row.sources, row.sketches).entries);
-    expect(fansOf(rows[0]!)).toEqual([span(1, 6)]);
-    expect(fansOf(rows[1]!)).toEqual([span(13, 18)]);
-    for (const row of rows) {
-      const layout = layoutCycleMap(sealCycleMap(row.sources, row.sketches).entries, { cols: 4 });
-      expect(layout.blocks).toHaveLength(1);
-      expect(layout.cols).toBeLessThanOrEqual(4);
     }
   });
 });
@@ -1032,12 +961,10 @@ describe("cycle-map-layout — right-angled wires", () => {
     initSync({ module: readFileSync(join(dir, "../../../../../crates/tuggraphics-wasm/pkg/tuggraphics_wasm_bg.wasm")) });
     for (const size of ["full", "compact"] as const) {
       for (const g of fixtures(size)) {
-        // Waiting and solid alike: the pen refuses a route off the axes or a last run shorter than its head.
-        for (const dashed of [true, false]) {
-          const out = map_wires(cycleMapWireSource(g.strokes, g.strokes.map(() => dashed), size)) as MapWiresOutcome;
-          expect(out.status === "invalid" ? out.errors : [], `${size}: every route drawn`).toEqual([]);
-          if (out.status === "done") expect(out.wires).toHaveLength(g.strokes.length);
-        }
+        // The pen refuses a route off the axes or a last run shorter than its head.
+        const out = map_wires(cycleMapWireSource(g.strokes, size)) as MapWiresOutcome;
+        expect(out.status === "invalid" ? out.errors : [], `${size}: every route drawn`).toEqual([]);
+        if (out.status === "done") expect(out.wires).toHaveLength(g.strokes.length);
       }
     }
   });
@@ -1167,7 +1094,7 @@ describe("cycle-map-layout — the pen draws the wires", () => {
 
   /** A stand-in for the engine's `map_wires`: it records what it was asked, and refuses the wires named the first time. */
   function fakeEngine(refuse: readonly number[]) {
-    const asked: { scale: number; wires: { points: number[][]; dashed: boolean }[] }[] = [];
+    const asked: { scale: number; wires: { points: number[][]; dashed?: boolean }[] }[] = [];
     const mapWires = (source: string) => {
       const src = JSON.parse(source) as (typeof asked)[number];
       asked.push(src);
@@ -1196,26 +1123,27 @@ describe("cycle-map-layout — the pen draws the wires", () => {
     expect(cycleMapWireScale("full") * 11).toBeCloseTo(CYCLE_MAP_MEASURES.full.head);
   });
 
-  it("hands the engine each route in order, dashed where it is still waited on", () => {
-    const dashed = g.strokes.map((_, i) => i % 2 === 0);
-    const src = JSON.parse(cycleMapWireSource(g.strokes, dashed, "compact"));
+  // Reversed 2026-12-15: a wire still waited on was handed to the pen dashed.
+  // It is solid now, told from a met wire by its tone, so no wire asks for a dash.
+  it("hands the engine each route in order, and asks for no dash", () => {
+    const src = JSON.parse(cycleMapWireSource(g.strokes, "compact"));
     expect(src.scale).toBe(cycleMapWireScale("compact"));
-    expect(src.wires.map((w: { dashed: boolean }) => w.dashed)).toEqual(dashed);
+    expect(src.wires.some((w: { dashed?: boolean }) => w.dashed !== undefined)).toBe(false);
     expect(src.wires.map((w: { points: unknown }) => w.points)).toEqual(g.strokes.map((s) => s.points));
   });
 
   it("draws one wire per stroke when the engine takes them all", () => {
     const { asked, mapWires } = fakeEngine([]);
-    const drawn = drawCycleMapWires(mapWires, g.strokes, g.strokes.map(() => true), "compact");
+    const drawn = drawCycleMapWires(mapWires, g.strokes, "compact");
     expect(asked).toHaveLength(1);
     expect(drawn).toHaveLength(g.strokes.length);
-    expect(drawn.every((w) => w !== null && w.dash.length === 2)).toBe(true);
+    expect(drawn.every((w) => w !== null && w.dash.length === 0)).toBe(true);
   });
 
   it("drops only the wire the engine refuses and draws the rest", () => {
     expect(g.strokes.length).toBeGreaterThan(1);
     const { asked, mapWires } = fakeEngine([0]);
-    const drawn = drawCycleMapWires(mapWires, g.strokes, g.strokes.map(() => false), "compact");
+    const drawn = drawCycleMapWires(mapWires, g.strokes, "compact");
     expect(asked).toHaveLength(2);
     expect(asked[1]!.wires).toHaveLength(g.strokes.length - 1);
     expect(drawn[0]).toBeNull();

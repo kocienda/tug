@@ -774,7 +774,6 @@ export function readCycle(cycle: CycleWire, ctx: CycleReadContext): CycleRead {
       from: e.from,
       state: e.state,
       ...(e.where === "elsewhere" ? { elsewhere: true } : {}),
-      ...(e.track !== null ? { track: e.track } : {}),
       label: `${calledOf(e)} · ${e.sentence}`,
     })),
     seals: sketches.map((s) => ({ letter: s.letter, want: s.want !== "" ? s.want : `Sketch ${s.letter}` })),

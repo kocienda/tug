@@ -3,7 +3,7 @@
  * `CycleMap` every cycle surface shares.
  *
  * The well draws the map at its compact size unless the host asks for the
- * full one (the shade's Cycle page does), wrapped to the host's width,
+ * full one (the shade's Cycle page does), folded into bands at the host's width,
  * with its marks built from the read by `cycleMapMarks`: every arc a tile and
  * every sketch a seal, each with its want's colour and its corner dot. The
  * map pads itself, and a leading seal stands further in still, so the well

@@ -55,6 +55,11 @@
  * page, and the close as the line's own press. The page switch is a choice
  * group, so "no view to choose" counts every choice group but that one.
  *
+ * It asserted that the running arc's tile, beside its line, drew the arc's
+ * track inside it. Reversed 2026-12-15: a tile is the map's narrow width
+ * and marks a running entry with the pulsing dot on its one line, so the
+ * tile beside the line draws no track and the line's own track is the one.
+ *
  *
  *
  * @covers tugdeck/src/components/tugways/cards/session-cycle-shade.tsx
@@ -514,7 +519,8 @@ describe.skipIf(!SHOULD_RUN)("AT0898: the cycle shade and the CYCLE cell", () =>
           state: "running",
           chosen: true,
           number: "1",
-          tracks: 1,
+          // Reversed 2026-12-15: a running tile holds the pulsing dot on its one line, and the track is the line's alone.
+          tracks: 0,
         });
         expect(own.lockup?.arc, "after the title, the session and then its arc, as one lockup").toBe(`^${ARC_NAME}`);
         expect(own.lockup?.session, "the session named first").not.toBe("");

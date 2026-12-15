@@ -71,6 +71,8 @@
  * | --tug7-element-tone-border-normal-data-rest    | --tug7-surface-global-primary-normal-content-rest | informational | .cycle-map-wire[data-sketch] (stroke, fill), on the shade's ground |
  * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-content-rest | decorative    | .cycle-map-wire[data-hot] (stroke, fill), on the shade's ground |
  * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-global-primary-normal-content-rest | decorative | .cycle-map-wire[data-sketch][data-hue] (stroke, fill), on the shade's ground |
+ * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-card-primary-normal-well-rest     | informational | .cycle-map-port-chip (color, border-color), .cycle-map-exit (color) |
+ * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | informational | .cycle-map-port-chip (color, border-color), .cycle-map-exit (color), on the shade's ground |
  *
  * The wires and the elsewhere dot are drawn on the map's ground, which the
  * host paints: a well where a host boxes the map, and the content surface on the Session card's shade, where the map stands on the shade's own ground. The decorative rows only reinforce what a tile already says in its mark, its tooltip and its accessible name. A want's colour tells one line of sketches from another and carries no meaning of its own: each seal still wears its letter, and a host's rows say the same in words. A corner dot repeats a flag its host's row spells out. The accent on the map means "ready" and nothing else: the chosen mark is a thin ring in the muted ink, and the wires into the chosen or hovered tile are drawn in the text's own ink, so choosing adds no second accent.
@@ -96,17 +98,20 @@
 }
 
 .cycle-map[data-size="compact"] {
-  --tugx-cycle-map-tile-gap: 2px;
-  --tugx-cycle-map-tile-pad: 5px;
   --tugx-cycle-map-tile-radius: 6px;
   /* At the scale of the text it stands among: the shade's lines are `sm`. */
   --tugx-cycle-map-number-size: var(--tug-font-size-sm);
   --tugx-cycle-map-dot-offset: -4px;
   --tugx-cycle-map-dot-size: 7px;
   --tugx-cycle-map-block-radius: 8px;
+  --tugx-cycle-map-port-size: var(--tug-font-size-xs);
+  --tugx-cycle-map-port-icon: 10px;
+  /* The exit mark fits the compact row's 10 px gap. */
+  --tugx-cycle-map-exit-size: 8px;
+  --tugx-cycle-map-exit-gap: 1px;
 }
 
-/* A plane is always drawn at its geometry's height. On a wrapped map it is a
+/* A plane is always drawn at its geometry's height. On a folded map it is a
    flex item of a column a host may cap (`.cycle-surface-map`), and its
    marks are all absolute, so it has no content height to hold it: allowed to
    shrink, the planes would squeeze onto one another instead of letting the
@@ -148,12 +153,14 @@
   color: var(--tugx-block-text-color-muted);
 }
 
-/* Wrapped: one plane per row of the run, one under another. */
+/* Folded: one plane per band of the layout, one under another. An exit mark
+   under a band's lowest tile reaches into the gap below it, toward the band
+   whose port it feeds. */
 .cycle-map[data-wrap] {
   display: flex;
   flex-direction: column;
   gap: var(--tugx-cycle-map-row-gap, var(--tug-space-xs));
-  /* A wrapped map fits its columns to its width, so it never scrolls
+  /* A folded map fits its columns to its width, so it never scrolls
      sideways. Its columns follow the width a frame late (the observer), and
      in that frame a horizontal scrollbar would add its height to the map,
      which a host measuring its content then (click, then adjust) would keep
@@ -202,9 +209,9 @@
 
 /* ---- Wires -------------------------------------------------------------- */
 
-/* A wire still waited on: in the wires' muted ink, dashed by the pen. The
-   pen gives each wire its width and dash as attributes; a rule here that
-   set either would override them. */
+/* A wire still waited on: solid, in the wires' muted ink. The pen gives
+   each wire its width as an attribute; a rule here that set it would
+   override it. */
 /* @tug-renders-on: --tug7-surface-card-primary-normal-well-rest */
 .cycle-map-wire-line {
   fill: none;
@@ -286,15 +293,15 @@
 
 /* ---- Tiles -------------------------------------------------------------- */
 
-/* A tile: the entry's number, and beside it how it stands. */
+/* A tile: the entry's number, and beside it on the same line how it stands. */
 .cycle-map-tile {
   position: absolute;
   box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--tugx-cycle-map-tile-gap, 4px);
-  padding: 0 var(--tugx-cycle-map-tile-pad, 8px);
+  gap: var(--tugx-cycle-map-tile-gap, 2px);
+  padding: 0 var(--tugx-cycle-map-tile-pad, 5px);
   border: 1.5px solid var(--tugx-block-hairline);
   border-radius: var(--tugx-cycle-map-tile-radius, 8px);
   background: var(--tugx-block-chrome-bg);
@@ -308,18 +315,14 @@
   line-height: 1;
 }
 
-/* The mark takes the room the number leaves, and nothing past it. */
+/* The mark takes the room the number leaves, and nothing past it. Every mark
+   is drawn 10 px wide at either size (`TileMark`). */
 .cycle-map-tile-mark {
   display: flex;
   flex: 1 1 auto;
   min-width: 0;
   justify-content: flex-end;
   align-items: center;
-}
-
-.cycle-map[data-size="compact"] .cycle-map-tile-mark svg {
-  width: var(--tugx-cycle-map-icon-size, 10px);
-  height: var(--tugx-cycle-map-icon-size, 10px);
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
@@ -436,24 +439,57 @@
   background: var(--tug7-element-global-text-normal-caution-rest);
 }
 
-/* How far a running entry has got: the arc's own track, the strip every
-   surface whose subject is the arc draws, with the phase or step in hand
-   breathing. It shrinks to the room the tile's number leaves (`fit`): the
-   knobs here are the widths its cells take when there is room, and the tile
-   never grows to hold it. */
-.cycle-map-tile {
-  --tugx-arc-track-cell-w: 6px;
-  --tugx-arc-track-steps-w: 36px;
-  --tugx-arc-track-cell-h: 9px;
-  --tugx-arc-track-gap: 1px;
-  --tugx-arc-track-tick-gap: 0.5px;
-  --tugx-arc-track-out: 0px;
+/* ---- The fold ----------------------------------------------------------- */
+
+/* A port: a wait on an entry of an earlier band. It fills the seat the
+   layout gave it and stands at the seat's right edge, where its wire leaves.
+   It is no tile: a pill on a dashed edge, in the muted ink, with a corner
+   arrow and the entry's number and no state mark. */
+.cycle-map-port {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
 }
 
-.cycle-map[data-size="compact"] .cycle-map-tile {
-  --tugx-arc-track-cell-w: 4px;
-  --tugx-arc-track-steps-w: 26px;
-  --tugx-arc-track-cell-h: 6px;
+/* @tug-renders-on: --tug7-surface-card-primary-normal-well-rest */
+.cycle-map-port-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 8px 3px 6px;
+  border: 1px dashed var(--tugx-block-text-color-muted);
+  border-radius: 999px;
+  font-size: var(--tugx-cycle-map-port-size, var(--tug-font-size-sm));
+  font-weight: var(--tug-font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--tugx-block-text-color-muted);
+}
+
+.cycle-map-port-chip > svg {
+  flex: none;
+  width: var(--tugx-cycle-map-port-icon, 12px);
+  height: var(--tugx-cycle-map-port-icon, 12px);
+}
+
+/* The exit: a corner arrow under the lower right corner of a tile a later
+   band waits on, so the band says where its work continues. It takes no
+   pointer: the tile's own hover and press are the whole of it. */
+/* @tug-renders-on: --tug7-surface-card-primary-normal-well-rest */
+.cycle-map-exit {
+  position: absolute;
+  right: 2px;
+  top: calc(100% + var(--tugx-cycle-map-exit-gap, 2px));
+  display: flex;
+  pointer-events: none;
+  color: var(--tugx-block-text-color-muted);
+}
+
+.cycle-map-exit > svg {
+  width: var(--tugx-cycle-map-exit-size, 10px);
+  height: var(--tugx-cycle-map-exit-size, 10px);
 }
 
 /* A tile drawn on its own (`CycleMapTileFace`), in a map root of its own

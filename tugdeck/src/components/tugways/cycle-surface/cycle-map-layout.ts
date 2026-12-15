@@ -10,10 +10,10 @@
  * manage.
  *
  * Entries that are interchangeable in the graph, with the same drawn waits and
- * the same dependents, are a fan (`cycleMapFans`). On a wrapped map a fan of
+ * the same dependents, are a fan (`cycleMapFans`). On a folded map a fan of
  * more than four is one block in its depth column: a grid of its tiles, with
  * one wire per wait and per dependent, its column widened into the columns
- * the host has left before it adds rows.
+ * its band has left before it adds rows.
  *
  * Two things keep the map readable:
  *
@@ -35,8 +35,8 @@
  *
  * Everything here is pure. `layoutCycleMap` works in whole-number columns and
  * rows, `cycleMapGeometry` turns those into pixels at one of the two sizes,
- * `cycleMapRows` cuts a long run into rows a host's width can hold and says
- * which sketches each row seals.
+ * and `cycleMapBands` folds a graph deeper than a host's width into bands of
+ * one layout, joined by ports, and says which sketches each band seals.
  */
 
 import type { MapWirePath, MapWiresOutcome } from "@/lib/lazy/load-tuggraphics";
@@ -571,7 +571,7 @@ export function sealCycleMap(
 }
 
 // ---------------------------------------------------------------------------
-// Rows
+// Bands
 // ---------------------------------------------------------------------------
 
 /**
@@ -585,97 +585,6 @@ export function cycleMapCols(width: number, size: CycleMapSize): number {
 }
 
 /**
- * A cycle's entries in the order a run can take them: each after every entry
- * it waits on, and otherwise in the order given. An entry's number is the
- * order it was added, which is not the order of the run: an entry added later
- * and waited on by an earlier one (7 inserted in front of 1) must come first.
- * An input already in run order comes back unchanged. A wait on a number not
- * in the cycle is ignored, and a loop is broken at the earliest entry it holds.
- */
-export function runOrder<T extends CycleMapSource>(sources: readonly T[]): T[] {
-  const known = new Set(sources.map((s) => s.n));
-  const placed = new Set<number>();
-  const left = [...sources];
-  const out: T[] = [];
-  while (left.length > 0) {
-    const free = left.findIndex((s) => s.waits.every((w) => !known.has(w) || w === s.n || placed.has(w)));
-    const [next] = left.splice(free === -1 ? 0 : free, 1);
-    out.push(next!);
-    placed.add(next!.n);
-  }
-  return out;
-}
-
-/**
- * A cycle's entries cut into rows, in run order (`runOrder`), so a row only
- * ever waits on entries of its own row or of an earlier one. Each row takes
- * the next entries for as long as `holds` says the row still fits, and always
- * at least one. `holds` is given the row as it would be drawn, how many of
- * the cycle's entries it takes, and whether it is the first row.
- *
- * A row after the first opens with each entry its own wait on from an
- * earlier row, drawn again with no waits and no sketches, so the wire into
- * the row is the real one. An entry on a later row that waits on something
- * drops each sketch whose seal already stands on an earlier row: it keeps
- * its place in the run and the seal is not drawn twice. A sketch first met
- * on a later row is sealed there.
- */
-export function wrapCycleMap<T extends CycleMapSource>(
-  given: readonly T[],
-  holds: (row: readonly T[], count: number, first: boolean) => boolean,
-): T[][] {
-  const sources = runOrder(given);
-  const byN = new Map(sources.map((s) => [s.n, s]));
-  const sealed = new Set<string>();
-  const rowOf = (start: number, end: number): T[] => {
-    const slice = sources.slice(start, end);
-    const here = new Set(slice.map((s) => s.n));
-    const carried = [...new Set(slice.flatMap((s) => s.waits).filter((w) => !here.has(w)))]
-      .map((w) => byN.get(w))
-      .filter((s): s is T => s !== undefined)
-      .map((s) => ({ ...s, waits: [], from: [] }));
-    return [
-      ...carried,
-      ...slice.map((s) =>
-        start === 0 || s.waits.length === 0 ? s : { ...s, from: s.from.filter((letter) => !sealed.has(letter)) },
-      ),
-    ];
-  };
-  const rows: T[][] = [];
-  let start = 0;
-  while (start < sources.length) {
-    let end = start + 1;
-    let row = rowOf(start, end);
-    while (end < sources.length) {
-      const wider = rowOf(start, end + 1);
-      if (!holds(wider, end + 1 - start, start === 0)) break;
-      row = wider;
-      end += 1;
-    }
-    rows.push(row);
-    for (const s of sources.slice(start, end)) for (const letter of s.from) sealed.add(letter);
-    start = end;
-  }
-  return rows;
-}
-
-/**
- * The sketches a row of a wrapped map seals: those an entry on the row came
- * from, and on the first row those no entry came from at all, so every
- * sketch has a seal somewhere.
- */
-export function rowSketches(
-  row: readonly CycleMapSource[],
-  first: boolean,
-  all: readonly CycleMapSource[],
-  sketches: readonly string[],
-): string[] {
-  const here = new Set(row.flatMap((s) => s.from));
-  const named = new Set(all.flatMap((s) => s.from));
-  return sketches.filter((letter) => here.has(letter) || (first && !named.has(letter)));
-}
-
-/**
  * What each sketch follows, by letter, for a whole cycle. A sketch that
  * follows nothing has no entry.
  */
@@ -685,52 +594,110 @@ export function cycleMapFollows(
   return new Map(sketches.flatMap((s): [string, string][] => (s.follows !== undefined ? [[s.letter, s.follows]] : [])));
 }
 
-/** One row of the map: its entries, and the sketches it seals. */
-export interface CycleMapRow<T extends CycleMapSource> {
-  sources: readonly T[];
-  /** The letters the row seals, in the cycle's order, the carried ones among them. */
+/**
+ * A port's number inside a band's layout: the entry it stands for, moved
+ * clear of every entry's number and every seal's, so the layout seats it as
+ * a mark of its own.
+ */
+export const CYCLE_MAP_PORT = 100_000;
+
+/** Whether a number in a band's layout is a port's. */
+export const isCycleMapPort = (n: number): boolean => n >= CYCLE_MAP_PORT;
+
+/** The entry a number in a band's layout stands for: a port's entry, else the number itself. */
+export const cycleMapPortEntry = (n: number): number => (n >= CYCLE_MAP_PORT ? n - CYCLE_MAP_PORT : n);
+
+/** One band of a folded map: its entries, its ports, and the sketches it seals. */
+export interface CycleMapBand {
+  /**
+   * The ports first, each a mark with no waits numbered by `CYCLE_MAP_PORT`,
+   * then the band's entries in the order given. An entry's wait on an entry
+   * of an earlier band names that entry's port; its `from` names only the
+   * sketches it heads whose seals stand on this band.
+   */
+  sources: readonly CycleMapSource[];
+  /** The letters the band seals, in the cycle's order, the carried ones among them. */
   sketches: readonly string[];
   /**
-   * The letters sealed here only so a link has somewhere to start: each is
-   * a sketch one of the row's own follows, directly or through another
-   * carried here, drawn again because its seal stands on another row.
+   * The letters sealed here only so a link has somewhere to start: each is a
+   * sketch one of the band's own follows, directly or through another carried
+   * here, drawn again because its seal stands on another band.
    */
   carried: readonly string[];
+  /** The entries of earlier bands this band's ports stand for, in the order first waited on. */
+  ports: readonly number[];
+  /** Each entry on this band a later band waits on, to the entries there that wait on it. */
+  exits: ReadonlyMap<number, readonly number[]>;
 }
 
 /**
- * A cycle's map as rows: one row holding everything when `cols` is null,
- * else the entries cut by `wrapCycleMap` so that no row's layout, its seals,
- * its links and its widened gaps included, is drawn wider at `size` than
- * `cols` columns. The cut is by
- * the laid-out graph and never by a count of entries, since entries that do
- * not wait on each other share a column: a graph that fits is one row, drawn
- * whole. A row holding a single entry may still be wider than `cols`.
+ * A cycle's map as bands: one band holding everything when `cols` is null,
+ * else the whole graph laid out once and its columns broken into bands that
+ * are each drawn no wider at `size` than `cols` columns. Every entry stands
+ * on exactly one band, as one tile, and never again on another.
  *
- * `follows` is the whole cycle's, and it is what keeps a sketch beside the
- * one it follows: a row that seals a sketch whose followed sketch is not on
- * the row carries that sketch's seal too, and the one that sketch follows,
- * back to a sketch on the row or to the want at the head of the line. So
- * every link into a seal on the row is drawn on the row, a carried seal's
- * included, and a seal with no link into it is a want of its own.
+ * A wait on an entry of an earlier band is drawn on the later band as a
+ * port, a mark that is not a tile, seated in the band's first column: one
+ * port per entry waited on, however many of the band's entries wait on it.
+ * The entry it stands for is an exit of its own band. Only drawn waits
+ * (`reducedWaits`) cross a fold, so a wait another implies makes no port.
  *
- * A row is measured with every fan one column wide, which is a block's
- * narrowest form. Laid out with the host's `cols`, a block widens only into
- * the columns its row has spare, so a row that fits narrow fits blocked.
- * Fans are found on each row's own graph, so a fan the cut falls inside
- * (when entries it does not hold interleave it in the run) is two smaller
- * fans, each drawn by the same rule.
+ * A seal stands on the band of the earliest entry it heads, so its wires
+ * are drawn; a head on a later band still wears its want's colour, and the
+ * seal is drawn once. A sketch no entry heads stands in the first column.
+ * `follows` is the whole cycle's, and it keeps a sketch beside the one it
+ * follows: a band that seals a sketch whose followed sketch stands on an
+ * earlier band carries that sketch's seal too, and the one that follows,
+ * back to a sketch on the band or to the want at the head of the line. So
+ * every link into a seal is drawn on its band.
+ *
+ * The cut is measured with every fan one column wide, a block's narrowest
+ * form. Laid out with the host's `cols` when it is drawn, a block widens
+ * only into the columns its band has spare, so a band that fits narrow fits
+ * blocked, and a fan, which stands in one column of the whole layout, is
+ * never cut. A band holding a single column of the layout may still be
+ * wider than `cols`.
  */
-export function cycleMapRows<T extends CycleMapSource>(
-  sources: readonly T[],
+export function cycleMapBands(
+  sources: readonly CycleMapSource[],
   sketches: readonly string[],
   follows: ReadonlyMap<string, string>,
   cols: number | null,
   size: CycleMapSize = "compact",
-): CycleMapRow<T>[] {
-  if (cols === null) return [{ sources, sketches, carried: [] }];
-  const seal = (row: readonly T[], first: boolean): CycleMapRow<T> => {
-    const own = new Set(rowSketches(row, first, sources, sketches));
+): CycleMapBand[] {
+  if (cols === null) return [{ sources, sketches, carried: [], ports: [], exits: new Map() }];
+
+  const sealed = sealCycleMap(sources, sketches, follows);
+  const layout = layoutCycleMap(sealed.entries, { size });
+  const colOf = new Map(layout.nodes.map((node) => [node.n, node.col]));
+  // A seal is cut with the entries it leads to: it stands in the column
+  // just before the first of them, so it is counted in that one.
+  const sealCol = new Map<string, number>();
+  for (const [n, letter] of sealed.letters) {
+    const out = sealed.entries.some((e) => e.waits.includes(n));
+    sealCol.set(letter, (colOf.get(n) ?? 0) + (out ? 1 : 0));
+  }
+  const depthCols = Math.max(0, ...colOf.values(), ...sealCol.values()) + 1;
+  const letters = [...sealed.letters.values()];
+  const reduced = reducedWaits(sources);
+  const headed = new Map(letters.map((letter) => [letter, new Set(headsOf(letter, sources))]));
+
+  const build = (start: number, end: number) => {
+    const inBand = (col: number): boolean => col >= start && col <= end;
+    const own = new Set(letters.filter((letter) => inBand(sealCol.get(letter)!)));
+    const members = sources.filter((s) => inBand(colOf.get(s.n) ?? 0));
+    const ports: number[] = [];
+    const feeds = new Map<number, number[]>();
+    const entries = members.map((s) => ({
+      n: s.n,
+      waits: (reduced.get(s.n) ?? []).map((w) => {
+        if (inBand(colOf.get(w) ?? 0)) return w;
+        if (!ports.includes(w)) ports.push(w);
+        feeds.set(w, [...(feeds.get(w) ?? []), s.n]);
+        return CYCLE_MAP_PORT + w;
+      }),
+      from: s.from.filter((letter) => own.has(letter) && headed.get(letter)?.has(s.n) === true),
+    }));
     const carried = new Set<string>();
     for (const letter of own) {
       const walked = new Set([letter]);
@@ -741,21 +708,45 @@ export function cycleMapRows<T extends CycleMapSource>(
         parent = follows.get(parent);
       }
     }
+    const order = [...sketches, ...letters.filter((letter) => !sketches.includes(letter))];
     return {
-      sources: row,
-      sketches: sketches.filter((letter) => own.has(letter) || carried.has(letter)),
-      carried: sketches.filter((letter) => carried.has(letter)),
+      band: {
+        sources: [...ports.map((w) => ({ n: CYCLE_MAP_PORT + w, waits: [], from: [] })), ...entries],
+        sketches: order.filter((letter) => own.has(letter) || carried.has(letter)),
+        carried: order.filter((letter) => carried.has(letter)),
+        ports,
+      },
+      members,
+      feeds,
     };
   };
   // Measured with no `cols`: every fan one column wide, a block's narrowest form.
   const room = cycleMapWidthOf(cols, [], size);
-  const widthOf = (row: readonly T[], first: boolean): number => {
-    const layout = layoutCycleMap(sealCycleMap(row, seal(row, first).sketches, follows).entries, { size });
-    return cycleMapWidthOf(layout.cols, layout.gaps, size);
+  const fits = (band: Omit<CycleMapBand, "exits">): boolean => {
+    const drawn = layoutCycleMap(sealCycleMap(band.sources, band.sketches, follows).entries, { size });
+    return cycleMapWidthOf(drawn.cols, drawn.gaps, size) <= room;
   };
-  return wrapCycleMap(sources, (row, _count, first) => widthOf(row, first) <= room).map((row, i) =>
-    seal(row, i === 0),
-  );
+
+  const built: Array<ReturnType<typeof build>> = [];
+  for (let start = 0; start < depthCols; ) {
+    let end = start;
+    let made = build(start, end);
+    while (end + 1 < depthCols) {
+      const wider = build(start, end + 1);
+      if (!fits(wider.band)) break;
+      made = wider;
+      end += 1;
+    }
+    built.push(made);
+    start = end + 1;
+  }
+  const kept = built.filter((b) => b.band.sources.length > 0 || b.band.sketches.length > 0);
+  const exitsOf = new Map<number, number[]>();
+  for (const b of kept) for (const [w, dependents] of b.feeds) exitsOf.set(w, [...(exitsOf.get(w) ?? []), ...dependents]);
+  return kept.map((b) => ({
+    ...b.band,
+    exits: new Map(b.members.filter((s) => exitsOf.has(s.n)).map((s) => [s.n, exitsOf.get(s.n)!])),
+  }));
 }
 
 // ---------------------------------------------------------------------------
@@ -792,7 +783,7 @@ export interface CycleMapMeasures {
 }
 
 export const CYCLE_MAP_MEASURES: Readonly<Record<CycleMapSize, CycleMapMeasures>> = {
-  full: { colW: 108, rowH: 58, tileW: 64, tileH: 42, pad: 10, blockPad: 4, shelfHead: 20, lead: 6, pitch: 6, head: 9 },
+  full: { colW: 90, rowH: 58, tileW: 46, tileH: 42, pad: 10, blockPad: 4, shelfHead: 20, lead: 6, pitch: 6, head: 9 },
   compact: { colW: 68, rowH: 38, tileW: 44, tileH: 28, pad: 6, blockPad: 3, shelfHead: 17, lead: 4, pitch: 3.5, head: 6.5 },
 };
 
@@ -1038,18 +1029,15 @@ export function cycleMapWireScale(size: CycleMapSize): number {
 
 /**
  * The engine's source for a plane's wires (`map_wires` in `tuggraphics`):
- * each stroke's route, dashed where `dashed` says it is still waited on, at
- * the size's scale. The wires keep the strokes' order, so the engine's
- * answer is read back by index.
+ * each stroke's route at the size's scale. No wire is dashed: one still
+ * waited on is told from a met one by its ink alone, which the stylesheet
+ * paints. The wires keep the strokes' order, so the engine's answer is read
+ * back by index.
  */
-export function cycleMapWireSource(
-  strokes: readonly CycleMapStroke[],
-  dashed: readonly boolean[],
-  size: CycleMapSize,
-): string {
+export function cycleMapWireSource(strokes: readonly CycleMapStroke[], size: CycleMapSize): string {
   return JSON.stringify({
     scale: cycleMapWireScale(size),
-    wires: strokes.map((s, i) => ({ points: s.points, dashed: dashed[i] === true })),
+    wires: strokes.map((s) => ({ points: s.points })),
   });
 }
 
@@ -1063,10 +1051,9 @@ export function cycleMapWireSource(
 export function drawCycleMapWires(
   mapWires: (source: string) => MapWiresOutcome,
   strokes: readonly CycleMapStroke[],
-  dashed: readonly boolean[],
   size: CycleMapSize,
 ): (MapWirePath | null)[] {
-  const first = mapWires(cycleMapWireSource(strokes, dashed, size));
+  const first = mapWires(cycleMapWireSource(strokes, size));
   if (first.status === "done") return first.wires;
   const bad = new Set<number>();
   for (const e of first.errors) {
@@ -1079,7 +1066,6 @@ export function drawCycleMapWires(
   const again = mapWires(
     cycleMapWireSource(
       keep.map((i) => strokes[i]!),
-      keep.map((i) => dashed[i] === true),
       size,
     ),
   );

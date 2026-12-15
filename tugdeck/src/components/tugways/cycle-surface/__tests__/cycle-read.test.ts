@@ -246,14 +246,14 @@ describe("here and elsewhere", () => {
 
 describe("a running entry's arc", () => {
   test("its track is its arc row's, found by owner key", () => {
-    // The golden's row declares no steps: its tile draws the track's phases
-    // with no ticks.
+    // The golden's row declares no steps: the arc's line draws the track's
+    // phases with no ticks. The map's tile takes no track; it wears the
+    // pulsing dot of a working session instead.
     const bare = readCycle(GOLDEN, ctx());
     expect(bare.entries[1]!.arcEntry?.owner_id).toBe(OWNER);
     expect(bare.entries[1]!.ownerId).toBe(OWNER);
     expect(bare.entries[1]!.track?.steps).toBeNull();
     expect(bare.entries[1]!.steps).toEqual([]);
-    expect(bare.tiles[1]!.track).toBe(bare.entries[1]!.track!);
 
     const steps = [
       { title: "one", status: "done" },
@@ -265,12 +265,11 @@ describe("a running entry's arc", () => {
     const stepped = readCycle(GOLDEN, ctx({ lookup: { arcs: new Map([[OWNER, row]]), plans: new Map() } }));
     // The track's own reading of the ledger: a withdrawn row is a tick of its own.
     expect(stepped.entries[1]!.track?.steps).toMatchObject({ done: 2, total: 4 });
-    expect(stepped.tiles[1]!.track?.steps).toMatchObject({ done: 2, total: 4 });
     expect(stepped.entries[1]!.steps).toEqual(steps);
-    // Only a running entry reads a row, and only it draws a track.
+    // Only a running entry reads a row, and only it has a track.
     expect(stepped.entries[0]!.arcEntry).toBeNull();
     expect(stepped.entries[0]!.track).toBeNull();
-    expect(stepped.tiles.filter((t) => t.track !== undefined).length).toBe(1);
+    expect(stepped.entries.filter((e) => e.track !== null).length).toBe(1);
     // A running entry whose arc is not in the frame has no track.
     expect(readCycle(GOLDEN, ctx({ lookup: NO_CYCLE_ARCS })).entries[1]!.track).toBeNull();
   });
