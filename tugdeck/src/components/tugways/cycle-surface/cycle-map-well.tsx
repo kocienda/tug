@@ -14,10 +14,19 @@
  * what a press does, how many lines stand under the map, and whether the map
  * is pinned or scrolls with its cycle. The well only draws and places.
  *
- * Laws: [L03] the map's lead is written in a layout effect, before paint;
- *       [L06] the lead is a custom property, never React state; [L19]
+ * A host that holds the map's height (the sidebar card does, per cycle)
+ * passes it with `onHeight`, and the well draws a grip under the map: drag
+ * it to set the map's height by hand, from one line of marks to the whole
+ * map, and a drag to the map's foot takes the whole map, which then grows
+ * with the cycle. A double-click on the grip, or its trailing button, toggles
+ * between the whole map and the map's own cap. Absent `onHeight`, the map
+ * keeps its own cap and there is no grip.
+ *
+ * Laws: [L03] the map's lead and height are written in a layout effect,
+ *       before paint; [L06] the lead, and the height while it is dragged,
+ *       are custom properties and `data-*`, never React state; [L19]
  *       component authoring guide; [L20] owns `--tugx-cycle-map-well-lead`
- *       and sets no token of the map.
+ *       and `--tugx-cycle-map-well-height` and sets no token of the map.
  *
  * @module components/tugways/cycle-surface/cycle-map-well
  */
@@ -25,11 +34,21 @@
 import "./cycle-map-well.css";
 
 import React, { useLayoutEffect, useMemo, useRef } from "react";
+import { Maximize2, Minimize2 } from "lucide-react";
 
 import { CycleMap, type CycleMapFocus } from "@/components/tugways/cycle-surface/cycle-map";
 import { cycleMapLead, cycleMapShelvesOf } from "@/components/tugways/cycle-surface/cycle-lines";
 import type { CycleRead } from "@/components/tugways/cycle-surface/cycle-read";
 import { cycleMapMarks } from "@/components/tugways/cycle-surface/cycle-surface-view";
+import { CYCLE_MAP_COMPACT_FLOOR_PX, CYCLE_MAP_FLOOR_PX } from "@/components/tugways/cycle-surface/cycle-adjust-model";
+import { TugIconButton } from "@/components/tugways/tug-icon-button";
+import { layoutPxOf } from "@/lib/page-zoom-store";
+
+/** A map's height set by hand: a length in px, or the whole map. */
+export type CycleMapWellHeight = number | "whole";
+
+/** How near the map's foot a drag must end to take the whole map, in px. */
+const WHOLE_SNAP_PX = 6;
 
 export interface CycleMapWellProps {
   read: CycleRead;
@@ -51,6 +70,13 @@ export interface CycleMapWellProps {
    * @default "compact"
    */
   size?: "compact" | "full";
+  /** The map's height set by hand. Absent, the map has its own cap. */
+  height?: CycleMapWellHeight;
+  /**
+   * A drag, a double-click or the toggle set the map's height: a length, the
+   * whole map, or `null` for the map's own cap. Absent, there is no grip.
+   */
+  onHeight?: (height: CycleMapWellHeight | null) => void;
 }
 
 export function CycleMapWell({
@@ -62,6 +88,8 @@ export function CycleMapWell({
   focus,
   wellRef,
   size = "compact",
+  height,
+  onHeight,
 }: CycleMapWellProps): React.ReactElement {
   const ownRef = useRef<HTMLDivElement | null>(null);
   const ref = wellRef ?? ownRef;
@@ -98,6 +126,66 @@ export function CycleMapWell({
     return () => placed.disconnect();
   }, [ref]);
 
+  // The height set by hand, on the well for its CSS to read. A drag writes
+  // the same property as it goes, and this puts the held one back after.
+  useLayoutEffect(() => {
+    const well = ref.current;
+    if (well === null) return;
+    if (height === undefined) {
+      delete well.dataset.height;
+      well.style.removeProperty("--tugx-cycle-map-well-height");
+    } else if (height === "whole") {
+      well.dataset.height = "whole";
+      well.style.removeProperty("--tugx-cycle-map-well-height");
+    } else {
+      well.dataset.height = "set";
+      well.style.setProperty("--tugx-cycle-map-well-height", `${height}px`);
+    }
+  }, [ref, height]);
+
+  const floor = size === "compact" ? CYCLE_MAP_COMPACT_FLOOR_PX : CYCLE_MAP_FLOOR_PX;
+  // A drag on the grip: the map follows the pointer, between one line of
+  // marks and the whole map, and the height is the host's when it ends.
+  const dragGrip = (event: React.PointerEvent<HTMLDivElement>): void => {
+    if (onHeight === undefined || event.button !== 0) return;
+    if ((event.target as Element).closest("button") !== null) return;
+    const well = ref.current;
+    const map = well?.querySelector<HTMLElement>('[data-slot="cycle-map"]') ?? null;
+    if (well === null || map === null) return;
+    event.preventDefault();
+    const grip = event.currentTarget;
+    grip.setPointerCapture(event.pointerId);
+    const startY = event.clientY;
+    const start = map.offsetHeight;
+    const whole = map.scrollHeight;
+    let at = start;
+    well.dataset.resizing = "";
+    well.dataset.height = "set";
+    const move = (e: PointerEvent): void => {
+      at = Math.round(Math.min(whole, Math.max(Math.min(floor, whole), start + layoutPxOf(e.clientY - startY))));
+      well.style.setProperty("--tugx-cycle-map-well-height", `${at}px`);
+    };
+    const end = (): void => {
+      grip.removeEventListener("pointermove", move);
+      grip.removeEventListener("pointerup", end);
+      grip.removeEventListener("pointercancel", end);
+      delete well.dataset.resizing;
+      if (at === start) {
+        // No move: the held height stands, written back by the layout effect.
+        well.style.removeProperty("--tugx-cycle-map-well-height");
+        if (height === undefined) delete well.dataset.height;
+        else if (height === "whole") well.dataset.height = "whole";
+        else well.style.setProperty("--tugx-cycle-map-well-height", `${height}px`);
+        return;
+      }
+      onHeight(at >= whole - WHOLE_SNAP_PX ? "whole" : at);
+    };
+    grip.addEventListener("pointermove", move);
+    grip.addEventListener("pointerup", end);
+    grip.addEventListener("pointercancel", end);
+  };
+  const toggleWhole = (): void => onHeight?.(height === "whole" ? null : "whole");
+
   return (
     <div className="cycle-map-well" data-slot="cycle-map-well" ref={ref}>
       <CycleMap
@@ -112,6 +200,34 @@ export function CycleMapWell({
         onClear={onClear}
         {...(focus !== undefined ? { focus } : {})}
       />
+      {onHeight !== undefined ? (
+        <div
+          className="cycle-map-well-grip"
+          data-slot="cycle-map-well-grip"
+          role="separator"
+          aria-orientation="horizontal"
+          aria-label="Map height"
+          title="Drag to set the map's height; double-click for the whole map"
+          onPointerDown={dragGrip}
+          onDoubleClick={(e) => {
+            if ((e.target as Element).closest("button") === null) toggleWhole();
+          }}
+        >
+          <span className="cycle-map-well-grip-bar" aria-hidden />
+          <span className="cycle-map-well-whole">
+            <TugIconButton
+              data-slot="cycle-map-well-whole"
+              size="2xs"
+              // The cycle's `…` menu is the keyboard's door to the same toggle.
+              tabIndex={-1}
+              icon={height === "whole" ? <Minimize2 /> : <Maximize2 />}
+              aria-label={height === "whole" ? "Limit Map Height" : "Show Whole Map"}
+              tooltip={height === "whole" ? "Limit Map Height" : "Show Whole Map"}
+              onClick={toggleWhole}
+            />
+          </span>
+        </div>
+      ) : null}
     </div>
   );
 }

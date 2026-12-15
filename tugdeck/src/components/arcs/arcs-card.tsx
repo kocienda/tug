@@ -163,6 +163,8 @@ import {
   setOf,
   toggledOf,
   withMapsHidden,
+  withMapHeight,
+  type CycleMapHeight,
   withOrder,
   withOuterOpen,
   withSet,
@@ -468,6 +470,8 @@ interface ArcsOpenPort {
   applySet(sender: string, next: readonly string[], subject: HTMLElement | null): void;
   /** The maps of `ids` put away or shown. */
   applyMaps(ids: readonly string[], hidden: boolean, subject: HTMLElement | null): void;
+  /** The map of `id` at a height set by hand, or back at its own cap when `null`. */
+  applyMapHeight(id: string, height: CycleMapHeight | null, subject: HTMLElement | null): void;
   /** The movable sections drawn now set down in `visible`'s order: a drop. */
   reorder(visible: readonly string[]): void;
   /**
@@ -548,6 +552,13 @@ function useArcsOpen(projected: readonly string[], fit: RailFitPort, rootRef: Re
     },
     [commit, fit],
   );
+  const applyMapHeight = useCallback(
+    (id: string, height: CycleMapHeight | null, subject: HTMLElement | null): void => {
+      commit(withMapHeight(openRef.current, id, height));
+      fit.press(subject);
+    },
+    [commit, fit],
+  );
   // A drop changes no height, so it fits nothing: the carry's own settle is
   // the motion, and the card's frame stands still.
   const reorder = useCallback(
@@ -568,7 +579,7 @@ function useArcsOpen(projected: readonly string[], fit: RailFitPort, rootRef: Re
     [reorder, rootRef],
   );
   const outer = useMemo(() => outerOpen(open, sections), [open, sections]);
-  return { open, sections, outer, apply, applySet, applyMaps, reorder, move };
+  return { open, sections, outer, apply, applySet, applyMaps, applyMapHeight, reorder, move };
 }
 
 /** The element a press from the card's menu names as its fit's subject. */
@@ -773,6 +784,8 @@ function ArcsHead({
           onArcs: (next, subject) => port.applySet(arcsSender, next, subject),
           mapHidden: port.open.mapsHidden.includes(read.id),
           onMapHidden: (hidden, subject) => port.applyMaps([read.id], hidden, subject),
+          ...(port.open.mapHeights[read.id] !== undefined ? { mapHeight: port.open.mapHeights[read.id] } : {}),
+          onMapHeight: (height, subject) => port.applyMapHeight(read.id, height, subject),
           focusGroup: ARCS_FOCUS_GROUP,
           onPointerDown: (event) => onMovePointerDown(section, event),
           onMove: (direction) => {
@@ -965,6 +978,8 @@ function ArcsClosedLedger({
       arcsSender={arcsSender}
       onArcs={(next, subject) => port.applySet(arcsSender, next, subject)}
       mapHidden={mapHidden}
+      {...(port.open.mapHeights[cycle.id] !== undefined ? { mapHeight: port.open.mapHeights[cycle.id] } : {})}
+      onMapHeight={(height, subject) => port.applyMapHeight(cycle.id, height, subject)}
       focusGroup={ARCS_FOCUS_GROUP}
     />
   );
@@ -988,6 +1003,7 @@ function ArcsClosedItem({
 }): React.ReactElement {
   const itemRef = useRef<HTMLDivElement | null>(null);
   const mapHidden = port.open.mapsHidden.includes(cycle.id);
+  const whole = port.open.mapHeights[cycle.id] === "whole";
   return (
     <TugAccordionItem
       ref={itemRef}
@@ -1020,8 +1036,14 @@ function ArcsClosedItem({
             </TugLabel>
             <CycleRailOptions
               name={cycle.name}
-              items={[{ id: "map", label: mapHidden ? "Show Map" : "Hide Map" }]}
-              onSelect={() => port.applyMaps([cycle.id], !mapHidden, itemRef.current)}
+              items={[
+                { id: "map", label: mapHidden ? "Show Map" : "Hide Map" },
+                { id: "whole-map", label: whole ? "Limit Map Height" : "Show Whole Map", disabled: mapHidden },
+              ]}
+              onSelect={(id) => {
+                if (id === "whole-map") port.applyMapHeight(cycle.id, whole ? null : "whole", itemRef.current);
+                else port.applyMaps([cycle.id], !mapHidden, itemRef.current);
+              }}
             />
           </span>
           <span className="arcs-shelved-line">

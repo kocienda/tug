@@ -22,8 +22,14 @@
  * open. A press on a seal raises that sketch's reading beside the sidebar, at
  * full size, and changes nothing else.
  *
+ * The map's height is the card's too, per cycle: a grip under the map drags
+ * it from one line of marks to the whole map, and Show Whole Map in the `…`
+ * menu (or the grip's own button) takes the whole map until Limit Map Height
+ * puts its own cap back.
+ *
  * The `…` menu holds the cycle's options: Hide Map or Show Map, which puts
- * the map away and leaves the lines; Close All Arcs, which closes every open
+ * the map away and leaves the lines; Show Whole Map or Limit Map Height;
+ * Close All Arcs, which closes every open
  * line of the cycle; then Shelve and Drop All when they apply. Drop All takes
  * two presses: its menu item raises a row at the cycle's foot with the words
  * for what will be dropped beside Drop All and Cancel, and Cancel, Escape or
@@ -68,7 +74,7 @@ import {
   cycleNoArcWords,
   pressCycleCardTile,
 } from "@/components/tugways/cycle-surface/cycle-lines";
-import { CycleMapWell } from "@/components/tugways/cycle-surface/cycle-map-well";
+import { CycleMapWell, type CycleMapWellHeight } from "@/components/tugways/cycle-surface/cycle-map-well";
 import {
   CycleHostPartsContext,
   type CycleHostParts,
@@ -110,6 +116,10 @@ export interface CycleRailHold {
   mapHidden: boolean;
   /** Hide Map or Show Map, from the cycle's menu. */
   onMapHidden(hidden: boolean, subject: HTMLElement | null): void;
+  /** The map's height set by hand. Absent, the map has its own cap. */
+  mapHeight?: CycleMapWellHeight;
+  /** A drag on the map's grip, or the whole-map toggle: `null` puts the map's own cap back. */
+  onMapHeight?(height: CycleMapWellHeight | null, subject: HTMLElement | null): void;
   /** The focus group the cycle's arc accordion joins. */
   focusGroup?: string;
   /**
@@ -150,6 +160,10 @@ export interface CycleRailBodyProps extends CycleRailParts {
   arcsSender: string;
   onArcs(next: readonly string[], subject: HTMLElement | null): void;
   mapHidden: boolean;
+  /** The map's height set by hand. Absent, the map has its own cap. */
+  mapHeight?: CycleMapWellHeight;
+  /** A drag on the map's grip, or its whole-map toggle. Absent, the map has no grip. */
+  onMapHeight?: (height: CycleMapWellHeight | null, subject: HTMLElement | null) => void;
   focusGroup?: string;
   /**
    * The cycle is closed: every entry landed or was dropped, and it is read
@@ -187,6 +201,8 @@ export function CycleRailBody({
   arcsSender,
   onArcs,
   mapHidden,
+  mapHeight,
+  onMapHeight,
   focusGroup,
   closed = false,
   foot,
@@ -274,6 +290,10 @@ export function CycleRailBody({
             onPress={pressOnMap}
             onClear={pressGround}
             wellRef={wellRef}
+            {...(mapHeight !== undefined ? { height: mapHeight } : {})}
+            {...(onMapHeight !== undefined
+              ? { onHeight: (height: CycleMapWellHeight | null) => onMapHeight(height, rootRef.current) }
+              : {})}
           />
         )}
         {lines.length > 0 ? (
@@ -399,6 +419,9 @@ export function CycleRail({ onDropAll, onShelve, hold, ...parts }: CycleRailProp
   // the cycle itself.
   const menuItems: TugPopupMenuEntry[] = [
     { id: "map", label: hold.mapHidden ? "Show Map" : "Hide Map" },
+    ...(hold.onMapHeight !== undefined
+      ? [{ id: "whole-map", label: hold.mapHeight === "whole" ? "Limit Map Height" : "Show Whole Map", disabled: hold.mapHidden }]
+      : []),
     { id: "close-arcs", label: "Close All Arcs", disabled: opened.length === 0 },
     ...(hold.onMove !== undefined
       ? [
@@ -413,6 +436,7 @@ export function CycleRail({ onDropAll, onShelve, hold, ...parts }: CycleRailProp
   ];
   const chooseOption = (id: string): void => {
     if (id === "map") hold.onMapHidden(!hold.mapHidden, itemRef.current);
+    else if (id === "whole-map") hold.onMapHeight?.(hold.mapHeight === "whole" ? null : "whole", itemRef.current);
     else if (id === "close-arcs") hold.onArcs([], itemRef.current);
     else if (id === "move-up") hold.onMove?.("up");
     else if (id === "move-down") hold.onMove?.("down");
@@ -509,6 +533,8 @@ export function CycleRail({ onDropAll, onShelve, hold, ...parts }: CycleRailProp
         arcsSender={hold.arcsSender}
         onArcs={hold.onArcs}
         mapHidden={hold.mapHidden}
+        {...(hold.mapHeight !== undefined ? { mapHeight: hold.mapHeight } : {})}
+        {...(hold.onMapHeight !== undefined ? { onMapHeight: hold.onMapHeight } : {})}
         {...(hold.focusGroup !== undefined ? { focusGroup: hold.focusGroup } : {})}
         foot={foot}
         onClick={pressCycle}
@@ -532,6 +558,7 @@ export function CycleRailAlone({
   const [open, setOpen] = useState<string[]>([ALONE_SECTION]);
   const [arcs, setArcs] = useState<readonly string[]>([]);
   const [mapHidden, setMapHidden] = useState(false);
+  const [mapHeight, setMapHeight] = useState<CycleMapWellHeight | null>(null);
   const outer = `${parts.read.id}-alone`;
   const arcsSender = `${parts.read.id}-alone-arcs`;
   const { ResponderScope, responderRef } = useResponderForm({
@@ -553,6 +580,8 @@ export function CycleRailAlone({
               onArcs: (next) => setArcs(next),
               mapHidden,
               onMapHidden: (hidden) => setMapHidden(hidden),
+              ...(mapHeight !== null ? { mapHeight } : {}),
+              onMapHeight: (height) => setMapHeight(height),
             }}
           />
         </TugAccordion>

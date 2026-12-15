@@ -17,6 +17,7 @@ import {
   sectionStartsOpen,
   setOf,
   toggledOf,
+  withMapHeight,
   withMapsHidden,
   withOrder,
   withOuterOpen,
@@ -72,21 +73,31 @@ describe("the nested accordions", () => {
     expect(withMapsHidden(hidden, ["a"], false).mapsHidden).toEqual(["b"]);
     expect(withMapsHidden(hidden, ["a"], true).mapsHidden).toEqual(["b", "a"]);
   });
+
+  test("a map's height, set by hand per cycle, and put back to its own cap", () => {
+    const set = withMapHeight(withMapHeight(ARCS_OPEN_REST, "a", 480), "b", "whole");
+    expect(set.mapHeights).toEqual({ a: 480, b: "whole" });
+    expect(withMapHeight(set, "a", null).mapHeights).toEqual({ b: "whole" });
+    expect(ARCS_OPEN_REST.mapHeights).toEqual({});
+  });
 });
 
 describe("a relaunch", () => {
   test("what was saved reads back whole", () => {
     const saved = withMapsHidden(withSet(withOuterOpen(ARCS_OPEN_REST, [a, shelved], [shelved]), "x", ["e1"]), ["a"], true);
-    const ordered = withOrder(saved, [arcs, b, a]);
+    const ordered = withMapHeight(withOrder(saved, [arcs, b, a]), "a", 512);
     expect(parseArcsOpen(JSON.parse(JSON.stringify(ordered)))).toEqual(ordered);
   });
 
   test("anything not of the saved shape is dropped, part by part", () => {
     expect(parseArcsOpen(undefined)).toBe(ARCS_OPEN_REST);
-    expect(parseArcsOpen({ flipped: [1], sets: { x: "e1", y: ["e2"] }, mapsHidden: "a" })).toEqual({
+    expect(
+      parseArcsOpen({ flipped: [1], sets: { x: "e1", y: ["e2"] }, mapsHidden: "a", mapHeights: { a: -4, b: "tall", c: 300, d: "whole" } }),
+    ).toEqual({
       flipped: [],
       sets: { y: ["e2"] },
       mapsHidden: [],
+      mapHeights: { c: 300, d: "whole" },
       order: [],
     });
   });

@@ -13,7 +13,8 @@
  * start (`flipped`): a cycle and Arcs start open, the foot sections start
  * closed. A cycle that arrives later is therefore open, as a cycle always
  * was, and one the user closed stays closed while it is away and when it
- * returns. Which maps are put away is held beside the open sets.
+ * returns. Which maps are put away, and how tall each cycle's map was set by
+ * hand, are held beside the open sets.
  *
  * The open cycles and Arcs can be put in any order among themselves; Shelved,
  * Completed and Dropped stay at the foot in that order. The order is held
@@ -52,6 +53,13 @@ export const cycleArcsSet = (id: string): string => `cycle-arcs:${id}`;
 /** The closed cycles' accordion inside Completed or Dropped. */
 export const closedSet = (slot: "completed" | "dropped"): string => `closed:${slot}`;
 
+/** A map's height set by hand: a length in px, or the whole map. */
+export type CycleMapHeight = number | "whole";
+
+/** Whether `v` is a height the card can hold. */
+export const isCycleMapHeight = (v: unknown): v is CycleMapHeight =>
+  v === "whole" || (typeof v === "number" && Number.isFinite(v) && v > 0);
+
 /** What is open on the card. */
 export interface ArcsOpen {
   /** Outer sections pressed away from where they start. */
@@ -60,12 +68,17 @@ export interface ArcsOpen {
   readonly sets: Readonly<Record<string, readonly string[]>>;
   /** The cycles whose map is put away. */
   readonly mapsHidden: readonly string[];
+  /**
+   * Each cycle's map height, set by hand: a length in px, or `"whole"` for
+   * the whole map. A cycle absent here has the map's own cap.
+   */
+  readonly mapHeights: Readonly<Record<string, CycleMapHeight>>;
   /** The movable sections in the order the user set them down, absent ones included. */
   readonly order: readonly string[];
 }
 
 /** The card as it first stands: every cycle and Arcs open, the foot closed, every map shown. */
-export const ARCS_OPEN_REST: ArcsOpen = { flipped: [], sets: {}, mapsHidden: [], order: [] };
+export const ARCS_OPEN_REST: ArcsOpen = { flipped: [], sets: {}, mapsHidden: [], mapHeights: {}, order: [] };
 
 const NONE: readonly string[] = [];
 
@@ -157,6 +170,14 @@ export function withMapsHidden(open: ArcsOpen, ids: readonly string[], hidden: b
   return { ...open, mapsHidden: hidden ? [...kept, ...ids] : kept };
 }
 
+/** `open` with the map of `id` at `height`, or back at its own cap when `null`. */
+export function withMapHeight(open: ArcsOpen, id: string, height: CycleMapHeight | null): ArcsOpen {
+  const mapHeights: Record<string, CycleMapHeight> = { ...open.mapHeights };
+  if (height === null) delete mapHeights[id];
+  else mapHeights[id] = height;
+  return { ...open, mapHeights };
+}
+
 /** The values `next` and `was` differ by: what a press opened or closed. */
 export function toggledOf(was: readonly string[], next: readonly string[]): string[] {
   return [...next.filter((v) => !was.includes(v)), ...was.filter((v) => !next.includes(v))];
@@ -177,10 +198,17 @@ export function parseArcsOpen(raw: unknown): ArcsOpen {
       if (isStrings(v) && v.length > 0) sets[k] = v;
     }
   }
+  const mapHeights: Record<string, CycleMapHeight> = {};
+  if (typeof r.mapHeights === "object" && r.mapHeights !== null) {
+    for (const [k, v] of Object.entries(r.mapHeights as Record<string, unknown>)) {
+      if (isCycleMapHeight(v)) mapHeights[k] = v;
+    }
+  }
   return {
     flipped: isStrings(r.flipped) ? r.flipped : [],
     sets,
     mapsHidden: isStrings(r.mapsHidden) ? r.mapsHidden : [],
+    mapHeights,
     order: isStrings(r.order) ? r.order : [],
   };
 }

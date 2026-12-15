@@ -273,6 +273,7 @@ describe.skipIf(!SHOULD_RUN)("AT0899: a cycle is its name line, its map and its 
         await openCycleOptions(card, SURFACE);
         expect(await cycleOptions(card), "the menu offers the map, then Move Up and Move Down, then Shelve and Drop All").toEqual([
           { id: "map", label: "Hide Map" },
+          { id: "whole-map", label: "Show Whole Map" },
           { id: "close-arcs", label: "Close All Arcs" },
           { id: "move-up", label: "Move Up" },
           { id: "move-down", label: "Move Down" },
@@ -472,6 +473,20 @@ describe.skipIf(!SHOULD_RUN)("AT0899: a cycle is its name line, its map and its 
         expect((await cycleOptions(card))[0], "with the map away the menu offers it back").toEqual({ id: "map", label: "Show Map" });
         await card.nativeClickAtElement(cycleOptionItem("map"));
         await card.waitForCondition<boolean>(`${parts}.map === 1`, { timeoutMs: 10000 });
+
+        // ── Show Whole Map lifts the map's cap; Limit Map Height puts it back ──
+        const WELL = `${SURFACE} [data-slot="cycle-map-well"]`;
+        const capOf = `(() => { const w = document.querySelector(${JSON.stringify(WELL)}); const m = w?.querySelector('[data-slot="cycle-map"]'); return w && m ? { height: w.dataset.height ?? null, cap: getComputedStyle(m).maxBlockSize, grip: w.querySelectorAll('[data-slot="cycle-map-well-grip"]').length } : null; })()`;
+        expect(await card.evalJS(capOf), "the map stands at its own cap, with a grip under it").toEqual({ height: null, cap: "320px", grip: 1 });
+        await chooseCycleOption(card, SURFACE, "whole-map");
+        await card.waitForCondition<boolean>(`${capOf}?.height === "whole"`, { timeoutMs: 10000 });
+        expect(await card.evalJS(capOf), "Show Whole Map lifts the cap").toEqual({ height: "whole", cap: "none", grip: 1 });
+        await openCycleOptions(card, SURFACE);
+        expect((await cycleOptions(card))[1], "and the menu offers the cap back").toEqual({ id: "whole-map", label: "Limit Map Height" });
+        await card.nativeClickAtElement(cycleOptionItem("whole-map"));
+        await card.waitForCondition<boolean>(`${capOf}?.height === null`, { timeoutMs: 10000 });
+        expect(await card.evalJS(capOf), "Limit Map Height puts the map's own cap back").toEqual({ height: null, cap: "320px", grip: 1 });
+
         const NAME_LINE = `${PIN} [data-slot="cycle-surface-project"]`;
         await card.click(NAME_LINE);
         await card.waitForCondition<boolean>(`${parts}.map === 0 && ${parts}.lines === 0`, { timeoutMs: 10000 });
