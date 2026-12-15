@@ -165,12 +165,13 @@ export function layoutCallouts(callouts: readonly CalloutMeasure[], frame: Callo
 }
 
 /**
- * Where a callout's dot sits on its part's box: the middle of the edge
- * that faces the callout's margin, so the dot is on the part and the
- * leader does not run across it.
+ * Where a callout's dot sits beside its part's box: mid-way down the edge
+ * that faces the callout's margin, moved out by `radius` so the dot touches
+ * the part without covering it, and the leader does not run across it. A
+ * callout points at what it names and never hides any of it.
  */
-export function dotOnBox(box: { left: number; top: number; width: number; height: number }, side: CalloutSide): Point {
-  const x = side === "left" ? box.left : box.left + box.width;
+export function dotOnBox(box: { left: number; top: number; width: number; height: number }, side: CalloutSide, radius = 0): Point {
+  const x = side === "left" ? box.left - radius : box.left + box.width + radius;
   return [x, box.top + box.height / 2];
 }
 

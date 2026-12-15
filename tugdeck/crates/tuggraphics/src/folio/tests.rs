@@ -357,7 +357,7 @@ fn leaders(svg: &str) -> Vec<callout::Segment> {
             .unwrap()
     };
     svg.lines()
-        .filter(|l| l.starts_with("<line ") && l.contains("stroke=\"#00b8d9\""))
+        .filter(|l| l.starts_with("<line ") && l.contains("stroke=\"#d1006f\""))
         .map(|l| {
             (
                 [attr(l, "x1"), attr(l, "y1")],
@@ -400,22 +400,22 @@ fn the_specimens_callouts_are_laid_in_their_margins_without_crossing() {
     assert_eq!(folio.warnings, Vec::<String>::new());
     let svg = &folio.svg;
     // Eight callouts: eight 5 px leaders and eight 24 px dots, all one
-    // uncased cyan, every one after the drawings so none is covered.
+    // uncased magenta, every one after the drawings so none is covered.
     let lines: Vec<&str> = svg
         .lines()
-        .filter(|l| l.starts_with("<line ") && l.contains("#00b8d9"))
+        .filter(|l| l.starts_with("<line ") && l.contains("#d1006f"))
         .collect();
     assert_eq!(lines.len(), 8);
     assert!(lines
         .iter()
-        .all(|l| l.contains("stroke=\"#00b8d9\" stroke-width=\"5\"")));
-    assert_eq!(svg.matches("r=\"12\" fill=\"#00b8d9\"/>").count(), 8);
-    let first_leader = svg.find("stroke=\"#00b8d9\"").unwrap();
+        .all(|l| l.contains("stroke=\"#d1006f\" stroke-width=\"5\"")));
+    assert_eq!(svg.matches("r=\"12\" fill=\"#d1006f\"/>").count(), 8);
+    let first_leader = svg.find("stroke=\"#d1006f\"").unwrap();
     assert!(svg.rfind("<image ").unwrap() < first_leader);
     // The picture window's dots draw after its leaders.
-    let first_dot = svg.find("fill=\"#00b8d9\"").unwrap();
+    let first_dot = svg.find("fill=\"#d1006f\"").unwrap();
     assert!(first_leader < first_dot);
-    assert_eq!(svg[..first_dot].matches("stroke=\"#00b8d9\"").count(), 6);
+    assert_eq!(svg[..first_dot].matches("stroke=\"#d1006f\"").count(), 6);
 
     let leaders = leaders(svg);
     for (i, a) in leaders.iter().enumerate() {
@@ -491,7 +491,7 @@ fn an_overfull_margin_moves_its_furthest_in_callout_across_or_warns() {
         .warnings
         .iter()
         .all(|w| !w.starts_with("rows[0][0].callouts[0]:")));
-    let drawn = folio.svg.matches("fill=\"#00b8d9\"").count();
+    let drawn = folio.svg.matches("fill=\"#d1006f\"").count();
     assert_eq!(drawn + dropped.len(), 20);
     let leaders = leaders(&folio.svg);
     for (i, a) in leaders.iter().enumerate() {
@@ -516,7 +516,7 @@ fn a_leader_that_would_cross_another_is_warned_of_not_drawn() {
         folio.warnings,
         ["rows[0][0].callouts[2]: not drawn, since its leader would cross another"]
     );
-    assert_eq!(folio.svg.matches("fill=\"#00b8d9\"").count(), 2);
+    assert_eq!(folio.svg.matches("fill=\"#d1006f\"").count(), 2);
     assert!(!folio.svg.contains("aria-label=\"MIDDLE\""));
 }
 

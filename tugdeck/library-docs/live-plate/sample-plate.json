@@ -9,7 +9,7 @@
     "callouts": [
       { "name": "Box", "note": "A press moves the mark", "side": "left", "slot": "tug-checkbox" },
       { "name": "Eyebrow", "note": "Names the demo above it", "side": "left", "slot": "tug-label" },
-      { "name": "Checked", "note": "The mark drawn in the box", "side": "right", "slot": "tug-checkbox", "nth": 2 }
+      { "name": "Checked", "note": "The mark drawn in the box", "side": "left", "slot": "tug-checkbox", "nth": 3 }
     ]
   },
   "column": [

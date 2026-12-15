@@ -1,0 +1,71 @@
+/* gallery-index.css — the standalone gallery's list of pages, drawn as a
+ * folio page: the paper, the title centred across the sheet, each category
+ * a heading in the heads ink with its pages under it in the names ink, and
+ * a colophon along the foot. The inks and voices are the live plate's
+ * generated folio-plate.css; this file only lays them out.
+ *
+ * The deck's globals clip the body to the window, as a card host wants; the
+ * list is a page, so it scrolls. `data-gallery-index` is set on the root
+ * element only when the list is what the page draws. */
+
+html[data-gallery-index],
+html[data-gallery-index] body {
+  height: auto;
+  overflow: auto;
+}
+
+.gallery-index.folio-plate {
+  box-sizing: border-box;
+  min-height: 100vh;
+  background: var(--folio-ink-paper);
+  line-height: 1.35;
+}
+
+.gallery-index-title {
+  margin: 0 0 calc(80px * var(--folio-scale));
+}
+
+/* The categories flow in newspaper columns, none split across two. */
+.gallery-index-categories {
+  columns: 15rem;
+  column-gap: calc(100px * var(--folio-scale));
+}
+
+.gallery-index-category {
+  break-inside: avoid;
+  /* Padding, not margin: a margin carried over a column break would start
+     the next column low. */
+  padding: 0 0 calc(60px * var(--folio-scale));
+}
+
+.folio-plate .gallery-index-category h2 {
+  margin: 0 0 calc(16px * var(--folio-scale));
+}
+
+.gallery-index-pages {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: calc(10px * var(--folio-scale));
+}
+
+/* Compound, so it outranks the callout voice's centring. */
+.folio-plate .gallery-index-link {
+  display: block;
+  text-align: left;
+  text-decoration: none;
+  letter-spacing: 0.04em;
+  text-transform: none;
+}
+
+.folio-plate .gallery-index-link:hover,
+.folio-plate .gallery-index-link:focus-visible {
+  color: var(--folio-ink-leader);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.gallery-index-colophon {
+  margin: calc(40px * var(--folio-scale)) 0 0;
+}

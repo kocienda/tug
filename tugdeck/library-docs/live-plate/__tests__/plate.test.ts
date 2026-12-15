@@ -24,7 +24,7 @@ describe("readPlate", () => {
     expect(cream.plate?.window.callouts.map((c) => [c.side, c.slot, c.nth])).toEqual([
       ["left", "tug-checkbox", undefined],
       ["left", "tug-label", undefined],
-      ["right", "tug-checkbox", 2],
+      ["left", "tug-checkbox", 3],
     ]);
 
     const brown = clone();

@@ -121,7 +121,7 @@
   --folio-ink-heads: #e2262c;
   --folio-ink-notes: #7a4e2d;
   --folio-ink-footer: #8d8e88;
-  --folio-ink-leader: #00b8d9;
+  --folio-ink-leader: #d1006f;
   --folio-column-panel: var(--folio-ink-paper);
   --folio-column-panel-outset: calc(0px * var(--folio-scale));
   --folio-leader-ink: var(--folio-ink-leader);
@@ -135,7 +135,7 @@
   --folio-ink-heads: #8a1a1e;
   --folio-ink-notes: #3a1f0e;
   --folio-ink-footer: #3e2f22;
-  --folio-ink-leader: #00b8d9;
+  --folio-ink-leader: #d1006f;
   --folio-column-panel: var(--folio-ink-putty);
   --folio-column-panel-outset: calc(32px * var(--folio-scale));
   --folio-leader-ink: var(--folio-ink-leader);

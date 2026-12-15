@@ -121,6 +121,12 @@ describe("dotOnBox", () => {
     expect(dotOnBox(box, "left")).toEqual([100, 55]);
     expect(dotOnBox(box, "right")).toEqual([120, 55]);
   });
+
+  test("a dot with a radius stands just outside the edge, touching the part without covering it", () => {
+    const box = { left: 100, top: 50, width: 20, height: 10 };
+    expect(dotOnBox(box, "left", 6)).toEqual([94, 55]);
+    expect(dotOnBox(box, "right", 6)).toEqual([126, 55]);
+  });
 });
 
 describe("pointOnPicture", () => {

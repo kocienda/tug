@@ -3,7 +3,8 @@
  * Written by hand: the inks, voices and measures it reads are the generated
  * folio-plate.css. A folio sheet places its parts on a 3600 × 2100 grid;
  * the plate reflows instead and keeps the sheet's order: the title over the
- * window, the column at the right, the colophon along the foot. The leaf
+ * window across the whole sheet, the column at the right standing level
+ * with the top of the window, the colophon along the foot. The leaf
  * and column keep the sheet's proportions (2700 to 720) until the column
  * reaches its widest.
  *
@@ -39,11 +40,16 @@
   --folio-plate-layout: wide;
   display: grid;
   grid-template-columns: minmax(0, 1fr) clamp(14rem, 27%, 22rem);
+  /* The figure's three parts (the bar over the window, the window, the
+     words under it) are rows of the sheet, through a subgrid, so the
+     column can start level with the window rather than with the bar. */
   grid-template-areas:
-    "title    column"
-    "figure   column"
+    "title    title"
+    "bar      ."
+    "window   column"
+    "words    column"
     "colophon colophon";
-  grid-template-rows: auto 1fr auto;
+  grid-template-rows: auto auto auto 1fr auto;
   column-gap: calc(100px * var(--folio-scale));
   row-gap: calc(60px * var(--folio-scale));
 }
@@ -60,9 +66,11 @@
 }
 
 .folio-plate-figure {
-  grid-area: figure;
-  display: flex;
-  flex-direction: column;
+  grid-row: bar-start / words-end;
+  grid-column: window;
+  display: grid;
+  grid-template-rows: subgrid;
+  row-gap: 0;
   min-width: 0;
 }
 
@@ -183,7 +191,9 @@
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas:
       "title"
-      "figure"
+      "bar"
+      "window"
+      "words"
       "column"
       "colophon";
     grid-template-rows: auto;

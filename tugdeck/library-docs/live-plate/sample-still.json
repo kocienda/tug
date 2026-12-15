@@ -8,7 +8,7 @@
     "statement": "The level fills the track from the left; the needle and the reading say the same amount",
     "callouts": [
       { "name": "Track", "note": "the whole range", "side": "left", "at": [0.217, 0.611] },
-      { "name": "Reading", "side": "left", "at": [0.45, 0.8] },
+      { "name": "Reading", "side": "left", "at": [0.43, 0.8] },
       { "name": "Level", "note": "the part filled", "side": "right", "at": [0.7, 0.278] },
       { "name": "Needle", "side": "right", "at": [0.64, 0.378] }
     ]

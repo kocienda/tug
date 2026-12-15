@@ -79,6 +79,8 @@ function measureAndPlace(frame: HTMLElement, callouts: readonly PlateCallout[], 
   const inView = ([x, y]: Point) => x >= view.left && x <= view.left + view.width && y >= view.top && y <= view.top + view.height;
   const picture = drawing.querySelector<HTMLImageElement>("img.folio-plate-picture");
   const pictureBox = picture ? rel(picture.getBoundingClientRect()) : null;
+  const narrow = css.getPropertyValue("--folio-plate-layout").trim() === "narrow";
+  const radius = (narrow ? px("--folio-plate-key-disc") : px("--folio-leader-dot")) / 2;
 
   /** Where the callout's part is: its dot, or why there is none. */
   const partOf = (callout: PlateCallout): CalloutMeasure["part"] => {
@@ -92,7 +94,7 @@ function measureAndPlace(frame: HTMLElement, callouts: readonly PlateCallout[], 
     if (!part) return "missing";
     const box = rel(part.getBoundingClientRect());
     if (box.width + box.height === 0 || !inView([box.left + box.width / 2, box.top + box.height / 2])) return "hidden";
-    return dotOnBox(box, callout.side);
+    return dotOnBox(box, callout.side, radius);
   };
 
   const measures: CalloutMeasure[] = callouts.map((callout, i) => {
@@ -105,10 +107,9 @@ function measureAndPlace(frame: HTMLElement, callouts: readonly PlateCallout[], 
   const lines = frame.querySelectorAll<SVGLineElement>(".folio-plate-leaders line");
   const dots = frame.querySelectorAll<SVGCircleElement>(".folio-plate-leaders circle");
   const numbers = frame.querySelectorAll<SVGTextElement>(".folio-plate-leaders text");
-  const narrow = css.getPropertyValue("--folio-plate-layout").trim() === "narrow";
   const refused = narrow
-    ? placeKeyed(measures, { lines, dots, numbers, radius: px("--folio-plate-key-disc") / 2 })
-    : placeInMargins(measures, blocks, view, margins, { lines, dots, numbers, radius: px("--folio-leader-dot") / 2 }, px);
+    ? placeKeyed(measures, { lines, dots, numbers, radius })
+    : placeInMargins(measures, blocks, view, margins, { lines, dots, numbers, radius }, px);
 
   const reportable = refused.filter((r) => r.reason !== "hidden");
   const key = reportable.map((r) => `${r.index}:${r.reason}`).join(" ");
@@ -304,7 +305,8 @@ export function PlateWindowFrame({ callouts, children }: { callouts: readonly Pl
   };
 
   return (
-    <>
+    // One block, so the window and its keyed list stand in one row of the sheet.
+    <div className="folio-plate-window-block">
       <div ref={frameRef} className="folio-plate-window">
         {margin("left")}
         <div className="folio-plate-drawing">{children}</div>
@@ -326,6 +328,6 @@ export function PlateWindowFrame({ callouts, children }: { callouts: readonly Pl
         ) : null}
       </div>
       {callouts.length > 0 ? <KeyList callouts={callouts} /> : null}
-    </>
+    </div>
   );
 }

@@ -9,7 +9,7 @@
         "heads": "#e2262c",
         "notes": "#7a4e2d",
         "footer": "#8d8e88",
-        "leader": "#00b8d9"
+        "leader": "#d1006f"
       },
       "column_panel": { "ink": "paper", "outset": 0 },
       "roles": {
@@ -41,7 +41,7 @@
         "heads": "#8a1a1e",
         "notes": "#3a1f0e",
         "footer": "#3e2f22",
-        "leader": "#00b8d9"
+        "leader": "#d1006f"
       },
       "column_panel": { "ink": "putty", "outset": 32 },
       "roles": {
