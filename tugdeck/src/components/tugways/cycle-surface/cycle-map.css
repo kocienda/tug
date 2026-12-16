@@ -502,20 +502,22 @@
 /* ---- The fold ----------------------------------------------------------- */
 
 /* A port: a wait on an entry of an earlier band. It fills the seat the
-   layout gave it and stands at the seat's right edge, where its wire leaves.
-   It is no tile: a pill on a dashed edge, in the muted ink, with a corner
-   arrow and the entry's number and no state mark. */
+   layout gave it, a tile wide, so it starts on the map's one left edge and
+   ends where its wire leaves. It is no tile: a pill on a dashed edge, in the
+   muted ink, with a corner arrow and the entry's number and no state mark. */
 .cycle-map-port {
   position: absolute;
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: stretch;
 }
 
 /* @tug-renders-on: --tug7-surface-card-primary-normal-well-rest */
 .cycle-map-port-chip {
+  flex: 1 1 auto;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: var(--tugx-cycle-map-port-gap, 3px);
   padding-block: 3px;
   padding-inline: var(--tugx-cycle-map-port-pad-start, 6px) var(--tugx-cycle-map-port-pad-end, 8px);

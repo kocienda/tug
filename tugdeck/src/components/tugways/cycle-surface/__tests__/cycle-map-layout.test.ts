@@ -545,12 +545,19 @@ describe("cycle-map-layout — geometry", () => {
       }
     });
 
-    it(`${size}: a seal is square and ends where its column's tiles end`, () => {
+    // One left edge: a seal stands at its seat's near side, where its column's tiles start.
+    it(`${size}: a seal is square and starts where its column's tiles start`, () => {
       const d = CYCLE_MAP_MEASURES[size];
       const g = cycleMapGeometry(layout, size);
       for (const box of g.boxes.filter((b) => b.seal)) {
         const col = seatOf(layout, box.n).col;
-        expect(box.left + box.width).toBe(d.pad + col * d.colW + d.tileW);
+        expect(box.left).toBe(d.pad + col * d.colW);
+        expect(box.width).toBe(d.tileH);
+      }
+      // A wire out of a seal leaves the seal's own right edge.
+      for (const stroke of g.strokes.filter((s) => s.from < 0)) {
+        const seal = g.boxes.find((b) => b.n === stroke.from)!;
+        expect(stroke.points[0]![0]).toBe(seal.left + seal.width);
       }
     });
 
@@ -592,6 +599,19 @@ describe("cycle-map-layout — geometry of blocks", () => {
     expect(geometry.blocks).toEqual([{ members: span(1, 16), left: 63, top: 3, width: 162, height: 224 }]);
     expect(boxOf(geometry, 2).left).toBe(6 + 60 + 60);
     expect(boxOf(geometry, 4).top).toBe(6 + 38);
+  });
+
+  // One left edge: a block in the first column moves that column in, so its frame stands where a seal would.
+  it("stands a first-column block's frame on the map's left edge, at both sizes", () => {
+    for (const size of ["full", "compact"] as const) {
+      const d = CYCLE_MAP_MEASURES[size];
+      const layout = layoutCycleMap(heads(1, 16, "A"), { cols: 4 });
+      expect(layout.blocks[0]!.col).toBe(0);
+      const geometry = cycleMapGeometry(layout, size);
+      expect(geometry.blocks[0]!.left).toBe(d.pad);
+      expect(boxOf(geometry, 1).left).toBe(d.pad + d.blockPad);
+      expect(geometry.width).toBe(cycleMapWidthOf(layout.cols, layout.gaps, size) + d.blockPad);
+    }
   });
 
   it("is less than half as tall as the column it replaces", () => {
@@ -1264,26 +1284,29 @@ describe("the shelves of entries with no brief", () => {
     expect(cycleMapShelves([])).toEqual([]);
   });
 
-  it("lays a shelf's marks on the host's columns at the map's pitch, under its heading, on a block's frame", () => {
+  // One left edge: the heading and the frame stand where the map's first marks start, the marks inside the frame.
+  it("lays a shelf's marks at the map's pitch inside a frame on the map's left edge, under its heading", () => {
     const d = CYCLE_MAP_MEASURES.compact;
     const g = cycleMapShelfGeometry([4, 5, 6, 7, 8], 3, "compact");
     const top = d.pad + d.shelfHead + d.blockPad;
+    const inside = d.pad + d.blockPad;
     expect(g.boxes.map((b) => [b.n, b.left, b.top])).toEqual([
-      [4, d.pad, top],
-      [5, d.pad + d.colW, top],
-      [6, d.pad + 2 * d.colW, top],
-      [7, d.pad, top + d.rowH],
-      [8, d.pad + d.colW, top + d.rowH],
+      [4, inside, top],
+      [5, inside + d.colW, top],
+      [6, inside + 2 * d.colW, top],
+      [7, inside, top + d.rowH],
+      [8, inside + d.colW, top + d.rowH],
     ]);
     expect(g.boxes.every((b) => b.width === d.tileW && b.height === d.tileH && !b.seal)).toBe(true);
-    expect(g.width).toBe(cycleMapWidthOf(3, [], "compact"));
+    expect(g.width).toBe(cycleMapWidthOf(3, [], "compact") + d.blockPad);
     expect(g.frame).toEqual({
-      left: d.pad - d.blockPad,
+      left: d.pad,
       top: top - d.blockPad,
       width: 2 * d.colW + d.tileW + 2 * d.blockPad,
       height: d.rowH + d.tileH + 2 * d.blockPad,
     });
     expect(g.head.top).toBe(d.pad);
+    expect(g.head.left).toBe(d.pad);
     expect(g.height).toBe(top + d.rowH + d.tileH + d.pad);
   });
 

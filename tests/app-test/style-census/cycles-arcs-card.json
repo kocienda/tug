@@ -450,7 +450,7 @@
     "letter-spacing": "normal",
     "line-height": "normal",
     "margin-bottom": "0px",
-    "margin-left": "-14px",
+    "margin-left": "-6px",
     "margin-right": "0px",
     "margin-top": "0px",
     "max-width": "none",
@@ -467,7 +467,7 @@
     "position": "static",
     "row-gap": "normal",
     "text-transform": "none",
-    "width": "429px"
+    "width": "421px"
   },
   ".arcs-section [data-slot=\"cycle-surface\"] [data-slot=\"cycle-rail-foot\"]": {
     "align-items": "normal",

@@ -18,8 +18,8 @@
 /* cycle-map-well.css — a cycle's map, placed on its host's gutter, and the
    grip that sets its height by hand.
 
-   The map pads itself, and a leading seal stands further in still; the well
-   takes that up, so the map's first mark starts on the gutter, under the
+   The map pads itself; the well takes that up, so the map's one left edge,
+   where its first marks and frames start, stands on the gutter, under the
    cycle's name and over the number of the line beneath it.
 
    Laws: [L06] the lead and the height are custom properties the component

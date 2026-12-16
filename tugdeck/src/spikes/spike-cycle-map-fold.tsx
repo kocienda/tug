@@ -26,6 +26,17 @@
  * frame draws the product as it stands, and the first draws the 44 px tile
  * it replaced, its measures and padding restored here.
  *
+ * Shipped 2026-12-16 too: one left edge. A band's first column held marks
+ * at three different insets: a seal stood at its seat's far side, 8 px in
+ * from the tiles' edge; a port's pill, right-aligned in its seat, a few px
+ * in; and a shelf's heading and frame 3 px outside it. Now all three stand
+ * on the tiles' left edge: the seal at its seat's near side, so the map's
+ * first mark moved 8 px left; the port's pill filling its seat, as wide as
+ * a tile; and the shelf's heading and frame on that edge, its dotted tiles
+ * inside the frame. A block in the first column moves that column in by its
+ * frame's outset, so its frame stands on the edge. Both sizes take the rule,
+ * so both frames here draw it.
+ *
  * Each frame draws the real map (`CycleMap`, folded, with its ports, tints,
  * exit marks and shelf) and the real tile face (`CycleMapTileFace`) on arc
  * lines, at the compact size's measures with the tile narrowed and every
@@ -131,8 +142,8 @@ const VARIANTS: readonly Variant[] = [
     before: true,
   },
   {
-    title: "Shipped: 36 px, 4 px before the number",
-    note: "36 × 28 in a 60 px column: 4 px before the number, 1 px to the mark, 2 px after it. Ports fit their seat.",
+    title: "Shipped: 36 px, one left edge",
+    note: "36 × 28 in a 60 px column: 4 px before the number, 1 px to the mark, 2 px after it. Seals, ports and shelves start on the tiles' left edge.",
     measures: CYCLE_MAP_MEASURES.compact,
     before: false,
   },
