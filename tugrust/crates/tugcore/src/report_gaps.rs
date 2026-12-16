@@ -146,7 +146,13 @@ pub struct GapSummary {
     /// The head's median wall time over every call it made, long or short,
     /// from the call times; over its gaps alone when it has none recorded.
     pub median_ms: i64,
-    /// How many calls the median was read from.
+    /// How many recorded calls (`call_times`) the median was read from: 0
+    /// when the head has none and the median is its gaps' own. A gap is
+    /// past the threshold by construction, so a median read from the gaps
+    /// alone says nothing about how long the head usually takes, and a
+    /// reader that asks for evidence (`scripts/recipe-lint.ts`) must not
+    /// take it as any. A head's quick calls age out of the capped
+    /// `call_times` long before its gap rows do.
     pub calls: i64,
     /// The latest gap's command and the project it ran in, for a reader that
     /// asks what the hook would have made of it.
@@ -462,12 +468,16 @@ pub fn summarize(path: &Path) -> Vec<GapSummary> {
     let mut calls = times_by_head(&conn, "call_times");
     let mut gaps = times_by_head(&conn, "report_gaps");
     for summary in &mut summaries {
-        let times = calls
-            .remove(&summary.head)
-            .or_else(|| gaps.remove(&summary.head))
-            .unwrap_or_default();
-        summary.calls = times.len() as i64;
-        summary.median_ms = median(times);
+        match calls.remove(&summary.head) {
+            Some(times) => {
+                summary.calls = times.len() as i64;
+                summary.median_ms = median(times);
+            }
+            None => {
+                summary.calls = 0;
+                summary.median_ms = median(gaps.remove(&summary.head).unwrap_or_default());
+            }
+        }
     }
     summaries
 }
@@ -694,9 +704,10 @@ mod tests {
                     total_ms: 80_000,
                     last_ended_at_ms: 200,
                     max_ms: 50_000,
-                    // No call times: the median is the gaps' own, lower middle.
+                    // No call times: the median is the gaps' own, lower middle,
+                    // and it rests on no recorded call.
                     median_ms: 30_000,
-                    calls: 2,
+                    calls: 0,
                     last_command: "cargo nextest --flag".into(),
                     last_project_dir: "/proj".into(),
                 },
@@ -707,7 +718,7 @@ mod tests {
                     last_ended_at_ms: 150,
                     max_ms: 120_000,
                     median_ms: 120_000,
-                    calls: 1,
+                    calls: 0,
                     last_command: "just build-app --flag".into(),
                     last_project_dir: "/proj".into(),
                 },
@@ -746,6 +757,29 @@ mod tests {
         let build = summary.iter().find(|g| g.head == "just build-app").unwrap();
         assert_eq!(build.median_ms, 120_000);
         assert!(!build.stalled());
+    }
+
+    #[test]
+    fn a_head_whose_calls_aged_out_rests_on_no_calls() {
+        // `just tugplug-lint` runs in milliseconds; four calls once stalled past
+        // the threshold, and its quick calls have since aged out of the capped
+        // `call_times`. Its gaps remain, and they are no evidence of its usual
+        // time, however many there are.
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("report_gaps.db");
+        let gaps = ReportGaps::open(&path).unwrap();
+        for i in 0..4 {
+            gaps.record(&row("just tugplug-lint", 25_000 + i * 1_000, i))
+                .unwrap();
+        }
+        let summary = summarize(&path);
+        assert_eq!(summary[0].head, "just tugplug-lint");
+        assert_eq!((summary[0].count, summary[0].calls), (4, 0));
+        assert_eq!(summary[0].median_ms, 26_000, "the gaps' own, for display");
+        // A recorded call is evidence again, and the median is read from it.
+        gaps.time("just tugplug-lint", 40, 10).unwrap();
+        let summary = summarize(&path);
+        assert_eq!((summary[0].calls, summary[0].median_ms), (1, 40));
     }
 
     #[test]
