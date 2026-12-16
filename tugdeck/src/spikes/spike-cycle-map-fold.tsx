@@ -58,7 +58,6 @@ import {
   NO_PICKS,
   sealCycleMap,
   type CycleMapBand,
-  type CycleMapSize,
 } from "@/components/tugways/cycle-surface/cycle-map-layout";
 import { TugSeal } from "@/components/tugways/tug-seal";
 import { useSyncExternalStore } from "@/lib/gesture-scope";
@@ -69,8 +68,6 @@ import type { SpikeDef } from "./spike-registry";
 // ---------------------------------------------------------------------------
 // The cycle
 // ---------------------------------------------------------------------------
-
-const SIZE: CycleMapSize = "full";
 
 const tile = (
   n: number,
@@ -178,12 +175,12 @@ function BandPlane({
     const sealed = sealCycleMap(band.sources, band.sketches, FOLLOWS);
     // D: a port is seated as a seal is, just before what reads it.
     const entries = sealed.entries.map((e) => (isCycleMapPort(e.n) ? { ...e, late: true } : e));
-    return { geometry: cycleMapGeometry(layoutCycleMap(entries, { cols, size: SIZE }), SIZE), letters: sealed.letters };
+    return { geometry: cycleMapGeometry(layoutCycleMap(entries, { cols })), letters: sealed.letters };
   }, [band, cols]);
   const met = useMemo(() => geometry.strokes.map((s) => s.fromAll.every((n) => joined(cycleMapPortEntry(n)))), [geometry]);
   const engine = useSyncExternalStore(subscribeEngine, getTuggraphicsSync);
   const drawn = useMemo(
-    () => (engine === null ? null : drawCycleMapWires((source) => engine.map_wires(source), geometry.strokes, SIZE)),
+    () => (engine === null ? null : drawCycleMapWires((source) => engine.map_wires(source), geometry.strokes)),
     [engine, geometry],
   );
   const carried = new Set(band.carried);
@@ -250,7 +247,7 @@ function BandPlane({
           return (
             <React.Fragment key={box.n}>
               <span className="sp-fold-tile" style={{ left: box.left, top: box.top }}>
-                <CycleMapTileFace tile={t} hues={huesOf(t)} size={SIZE} />
+                <CycleMapTileFace tile={t} hues={huesOf(t)} />
               </span>
               {band.exits.has(box.n) ? (
                 <span
@@ -272,11 +269,11 @@ function BandPlane({
 
 /** D: the shipping fold with every port seated beside what reads it, inked as `tint` says. */
 function FoldedMap({ width, tint }: { width: number; tint: Tint }): React.ReactElement {
-  const cols = cycleMapCols(width, SIZE);
-  const bands = useMemo(() => cycleMapBands(TILES, LETTERS, FOLLOWS, cols, SIZE), [cols]);
+  const cols = cycleMapCols(width);
+  const bands = useMemo(() => cycleMapBands(TILES, LETTERS, FOLLOWS, cols), [cols]);
   const tints = useMemo(() => (tint === "none" ? null : tintsOf(bands)), [bands, tint]);
   return (
-    <div className="cycle-map sp-fold-map" data-size={SIZE} data-soft={tint === "soft" || undefined}>
+    <div className="cycle-map sp-fold-map" data-soft={tint === "soft" || undefined}>
       {bands.map((band, i) => (
         <BandPlane key={i} band={band} cols={cols} tints={tints} />
       ))}
@@ -311,7 +308,7 @@ function Frame({
 }
 
 function Shipped(): React.ReactElement {
-  return <CycleMap tiles={TILES} sketches={SKETCHES} wrap size={SIZE} chosen={NO_PICKS} onPress={noop} onClear={noop} />;
+  return <CycleMap tiles={TILES} sketches={SKETCHES} wrap chosen={NO_PICKS} onPress={noop} onClear={noop} />;
 }
 
 /** The sidebar's width in the report, which holds four columns, and one that holds five. */

@@ -2,8 +2,7 @@
  * CycleMapWell — a cycle's map, placed on its host's gutter: the one mount of
  * `CycleMap` every cycle surface shares.
  *
- * The well draws the map at its compact size unless the host asks for the
- * full one (the shade's Cycle page does), folded into bands at the host's width,
+ * The well draws the map at its one size, folded into bands at the host's width,
  * with its marks built from the read by `cycleMapMarks`: every arc a tile and
  * every sketch a seal, each with its want's colour and its corner dot. The
  * map pads itself, and a leading seal stands further in still, so the well
@@ -40,7 +39,7 @@ import { CycleMap, type CycleMapFocus } from "@/components/tugways/cycle-surface
 import { cycleMapLead, cycleMapShelvesOf } from "@/components/tugways/cycle-surface/cycle-lines";
 import type { CycleRead } from "@/components/tugways/cycle-surface/cycle-read";
 import { cycleMapMarks } from "@/components/tugways/cycle-surface/cycle-surface-view";
-import { CYCLE_MAP_COMPACT_FLOOR_PX, CYCLE_MAP_FLOOR_PX } from "@/components/tugways/cycle-surface/cycle-adjust-model";
+import { CYCLE_MAP_FLOOR_PX } from "@/components/tugways/cycle-surface/cycle-adjust-model";
 import { TugIconButton } from "@/components/tugways/tug-icon-button";
 import { layoutPxOf } from "@/lib/page-zoom-store";
 
@@ -64,12 +63,6 @@ export interface CycleMapWellProps {
   focus?: CycleMapFocus;
   /** The well itself, for a host that looks a seal up to hang a reading from. */
   wellRef?: React.MutableRefObject<HTMLDivElement | null>;
-  /**
-   * The map's scale.
-   * @selector .cycle-map[data-size="full" | "compact"]
-   * @default "compact"
-   */
-  size?: "compact" | "full";
   /** The map's height set by hand. Absent, the map has its own cap. */
   height?: CycleMapWellHeight;
   /**
@@ -87,7 +80,6 @@ export function CycleMapWell({
   onClear,
   focus,
   wellRef,
-  size = "compact",
   height,
   onHeight,
 }: CycleMapWellProps): React.ReactElement {
@@ -143,7 +135,7 @@ export function CycleMapWell({
     }
   }, [ref, height]);
 
-  const floor = size === "compact" ? CYCLE_MAP_COMPACT_FLOOR_PX : CYCLE_MAP_FLOOR_PX;
+  const floor = CYCLE_MAP_FLOOR_PX;
   // A drag on the grip: the map follows the pointer, between one line of
   // marks and the whole map, and the height is the host's when it ends.
   const dragGrip = (event: React.PointerEvent<HTMLDivElement>): void => {
@@ -194,7 +186,6 @@ export function CycleMapWell({
         sketches={sketches}
         shelves={shelves}
         wrap
-        size={size}
         chosen={chosen}
         onPress={onPress}
         onClear={onClear}

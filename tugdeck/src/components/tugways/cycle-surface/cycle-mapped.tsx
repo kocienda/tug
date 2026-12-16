@@ -605,7 +605,7 @@ export function CycleMapped({
           ) : null}
         </div>
         <div className="cycle-mapped-line" data-slot="cycle-surface-list">
-          {/* The Cycle page: the map alone, at full scale, in the shade's one
+          {/* The Cycle page: the map alone, in the shade's one
               scroller, so it has the shade's whole height. */}
           {shows.map ? (
             <CycleMapWell
@@ -615,7 +615,6 @@ export function CycleMapped({
               onPress={pressOnMap}
               onClear={pressGround}
               wellRef={wellRef}
-              size="full"
               {...(mapFocus !== undefined ? { focus: mapFocus } : {})}
             />
           ) : null}

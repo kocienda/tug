@@ -345,7 +345,7 @@ describe("cycle-map-layout — blocks", () => {
     const layout = layoutCycleMap(entries, { cols: 6 });
     expect(layout.blocks).toEqual([]);
     expect(layout.nodes).toHaveLength(6);
-    expect(() => cycleMapGeometry(layout, "compact")).not.toThrow();
+    expect(() => cycleMapGeometry(layout)).not.toThrow();
   });
 });
 
@@ -461,7 +461,7 @@ describe("cycle-map-layout — bad input", () => {
     for (const entries of loops) {
       const layout = layoutCycleMap(entries);
       expect(layout.nodes).toHaveLength(entries.length);
-      expect(() => cycleMapGeometry(layout, "full")).not.toThrow();
+      expect(() => cycleMapGeometry(layout)).not.toThrow();
     }
   });
 });
@@ -519,54 +519,50 @@ describe("cycle-map-layout — sketches as seals", () => {
 describe("cycle-map-layout — geometry", () => {
   const layout = layoutCycleMap(sealCycleMap(EIGHT).entries);
 
-  // Five columns at the full size's 46 px tile in a 90 px column. At the
+  // Five columns at the 46 px tile in a 90 px column. At the
   // 64 px tile in a 108 px column they took 516 px, which six columns take now.
-  it("draws the eight-entry cycle at 426 × 236 full and 328 × 154 compact", () => {
-    const full = cycleMapGeometry(layout, "full");
-    const compact = cycleMapGeometry(layout, "compact");
-    expect([full.width, full.height]).toEqual([426, 236]);
-    expect([compact.width, compact.height]).toEqual([328, 154]);
+  it("draws the eight-entry cycle at 426 × 236", () => {
+    const g = cycleMapGeometry(layout);
+    expect([g.width, g.height]).toEqual([426, 236]);
   });
 
-  for (const size of ["full", "compact"] as const) {
-    it(`${size}: every box sits inside the map, at its size's measures`, () => {
-      const d = CYCLE_MAP_MEASURES[size];
-      const g = cycleMapGeometry(layout, size);
-      expect(g.boxes).toHaveLength(layout.nodes.length);
-      for (const box of g.boxes) {
-        expect(box.left).toBeGreaterThanOrEqual(0);
-        expect(box.top).toBeGreaterThanOrEqual(0);
-        expect(box.left + box.width).toBeLessThanOrEqual(g.width);
-        expect(box.top + box.height).toBeLessThanOrEqual(g.height);
-        expect(box.height).toBe(d.tileH);
-        expect(box.width).toBe(box.seal ? d.tileH : d.tileW);
-        expect(box.seal).toBe(box.n < 0);
-      }
-    });
+  it("every box sits inside the map, at the map's measures", () => {
+    const d = CYCLE_MAP_MEASURES;
+    const g = cycleMapGeometry(layout);
+    expect(g.boxes).toHaveLength(layout.nodes.length);
+    for (const box of g.boxes) {
+      expect(box.left).toBeGreaterThanOrEqual(0);
+      expect(box.top).toBeGreaterThanOrEqual(0);
+      expect(box.left + box.width).toBeLessThanOrEqual(g.width);
+      expect(box.top + box.height).toBeLessThanOrEqual(g.height);
+      expect(box.height).toBe(d.tileH);
+      expect(box.width).toBe(box.seal ? d.tileH : d.tileW);
+      expect(box.seal).toBe(box.n < 0);
+    }
+  });
 
-    it(`${size}: a seal is square and ends where its column's tiles end`, () => {
-      const d = CYCLE_MAP_MEASURES[size];
-      const g = cycleMapGeometry(layout, size);
-      for (const box of g.boxes.filter((b) => b.seal)) {
-        const col = seatOf(layout, box.n).col;
-        expect(box.left + box.width).toBe(d.pad + col * d.colW + d.tileW);
-      }
-    });
+  it("a seal is square and ends where its column's tiles end", () => {
+    const d = CYCLE_MAP_MEASURES;
+    const g = cycleMapGeometry(layout);
+    for (const box of g.boxes.filter((b) => b.seal)) {
+      const col = seatOf(layout, box.n).col;
+      expect(box.left + box.width).toBe(d.pad + col * d.colW + d.tileW);
+    }
+  });
 
-    it(`${size}: draws one stroke for each wire`, () => {
-      const g = cycleMapGeometry(layout, size);
-      expect(g.strokes.map((s) => [s.from, s.to])).toEqual(layout.wires.map((w) => [w.from, w.to]));
-      for (const stroke of g.strokes) {
-        // Every route ends on a run that points right, for the pen's head to lie along.
-        const [a, b] = stroke.points.slice(-2);
-        expect(a![1]).toBe(b![1]);
-        expect(b![0]).toBeGreaterThan(a![0]);
-      }
-    });
-  }
+  it("draws one stroke for each wire", () => {
+    const g = cycleMapGeometry(layout);
+    expect(g.strokes.map((s) => [s.from, s.to])).toEqual(layout.wires.map((w) => [w.from, w.to]));
+    for (const stroke of g.strokes) {
+      // Every route ends on a run that points right, for the pen's head to lie along.
+      const [a, b] = stroke.points.slice(-2);
+      expect(a![1]).toBe(b![1]);
+      expect(b![0]).toBeGreaterThan(a![0]);
+    }
+  });
 
   it("draws the empty cycle at no size", () => {
-    expect(cycleMapGeometry(layoutCycleMap([]), "full")).toEqual({ width: 0, height: 0, boxes: [], blocks: [], strokes: [] });
+    expect(cycleMapGeometry(layoutCycleMap([]))).toEqual({ width: 0, height: 0, boxes: [], blocks: [], strokes: [] });
   });
 });
 
@@ -585,37 +581,35 @@ describe("cycle-map-layout — geometry of blocks", () => {
   /** The frame's middle height, where a wire meets it. */
   const midOf = (frame: { top: number; height: number }): number => frame.top + frame.height / 2;
 
-  it("draws sixteen heads at four columns 260 × 230 compact, on one frame", () => {
-    const geometry = cycleMapGeometry(layoutCycleMap(sixteen, { cols: 4 }), "compact");
-    expect([geometry.width, geometry.height]).toEqual([260, 230]);
-    expect(geometry.blocks).toEqual([{ members: span(1, 16), left: 71, top: 3, width: 186, height: 224 }]);
-    expect(boxOf(geometry, 2).left).toBe(6 + 68 + 68);
-    expect(boxOf(geometry, 4).top).toBe(6 + 38);
+  it("draws sixteen heads at four columns 336 × 352, on one frame", () => {
+    const geometry = cycleMapGeometry(layoutCycleMap(sixteen, { cols: 4 }));
+    expect([geometry.width, geometry.height]).toEqual([336, 352]);
+    expect(geometry.blocks).toEqual([{ members: span(1, 16), left: 96, top: 6, width: 234, height: 340 }]);
+    expect(boxOf(geometry, 2).left).toBe(10 + 90 + 90);
+    expect(boxOf(geometry, 4).top).toBe(10 + 58);
   });
 
   it("is less than half as tall as the column it replaces", () => {
-    const column = cycleMapGeometry(layoutCycleMap(sixteen), "compact");
-    const block = cycleMapGeometry(layoutCycleMap(sixteen, { cols: 4 }), "compact");
-    expect(column.height).toBe(610);
+    const column = cycleMapGeometry(layoutCycleMap(sixteen));
+    const block = cycleMapGeometry(layoutCycleMap(sixteen, { cols: 4 }));
+    expect(column.height).toBe(932);
     expect(block.height).toBeLessThan(column.height / 2);
   });
 
-  it("keeps every box and frame inside the map, at both sizes", () => {
-    for (const size of ["full", "compact"] as const) {
-      for (const [entries, cols] of blocked) {
-        const geometry = cycleMapGeometry(layoutCycleMap(entries, { cols }), size);
-        for (const mark of [...geometry.boxes, ...geometry.blocks]) {
-          expect(mark.left).toBeGreaterThanOrEqual(0);
-          expect(mark.top).toBeGreaterThanOrEqual(0);
-          expect(mark.left + mark.width).toBeLessThanOrEqual(geometry.width);
-          expect(mark.top + mark.height).toBeLessThanOrEqual(geometry.height);
-        }
+  it("keeps every box and frame inside the map", () => {
+    for (const [entries, cols] of blocked) {
+      const geometry = cycleMapGeometry(layoutCycleMap(entries, { cols }));
+      for (const mark of [...geometry.boxes, ...geometry.blocks]) {
+        expect(mark.left).toBeGreaterThanOrEqual(0);
+        expect(mark.top).toBeGreaterThanOrEqual(0);
+        expect(mark.left + mark.width).toBeLessThanOrEqual(geometry.width);
+        expect(mark.top + mark.height).toBeLessThanOrEqual(geometry.height);
       }
     }
   });
 
   it("ends a wire short of a block's frame at its middle height, and starts one there", () => {
-    const into = cycleMapGeometry(layoutCycleMap(sixteen, { cols: 4 }), "compact");
+    const into = cycleMapGeometry(layoutCycleMap(sixteen, { cols: 4 }));
     const frame = into.blocks[0]!;
     const stroke = into.strokes[0]!;
     const tip = frame.left - CYCLE_MAP_WIRE_GAP;
@@ -623,7 +617,7 @@ describe("cycle-map-layout — geometry of blocks", () => {
     expect(stroke.toAll).toEqual(span(1, 16));
     expect(stroke.fromAll).toEqual([-1]);
 
-    const out = cycleMapGeometry(layoutCycleMap(sixAndSeven, { cols: 8 }), "compact");
+    const out = cycleMapGeometry(layoutCycleMap(sixAndSeven, { cols: 8 }));
     const outFrame = out.blocks[0]!;
     const leaving = out.strokes.find((s) => s.to === 7)!;
     expect(leaving.points[0]).toEqual([outFrame.left + outFrame.width, midOf(outFrame)]);
@@ -632,17 +626,15 @@ describe("cycle-map-layout — geometry of blocks", () => {
   });
 
   it("seats a tile after a widened column past the column's whole span", () => {
-    const geometry = cycleMapGeometry(layoutCycleMap(sixAndSeven, { cols: 8 }), "compact");
-    expect(boxOf(geometry, 7).left).toBe(6 + (1 + 6) * 68);
+    const geometry = cycleMapGeometry(layoutCycleMap(sixAndSeven, { cols: 8 }));
+    expect(boxOf(geometry, 7).left).toBe(10 + (1 + 6) * 90);
   });
 
   it("draws the eight-entry cycle's strokes the same with the host's columns", () => {
     const eight = sealCycleMap(EIGHT).entries;
-    for (const size of ["full", "compact"] as const) {
-      expect(cycleMapGeometry(layoutCycleMap(eight, { cols: 10 }), size).strokes).toEqual(
-        cycleMapGeometry(layoutCycleMap(eight), size).strokes,
-      );
-    }
+    expect(cycleMapGeometry(layoutCycleMap(eight, { cols: 10 })).strokes).toEqual(
+      cycleMapGeometry(layoutCycleMap(eight)).strokes,
+    );
   });
 });
 
@@ -667,8 +659,8 @@ describe("cycle-map-layout — the fold", () => {
   const letters = ["A", "B"];
   const follows = new Map([["B", "A"]]);
   /** A band laid out as the map draws it, with the host's columns when given. */
-  const layoutOf = (band: CycleMapBand, cols?: number, size: "full" | "compact" = "compact") =>
-    layoutCycleMap(sealCycleMap(band.sources, band.sketches, follows).entries, cols === undefined ? { size } : { cols, size });
+  const layoutOf = (band: CycleMapBand, cols?: number) =>
+    layoutCycleMap(sealCycleMap(band.sources, band.sketches, follows).entries, cols === undefined ? {} : { cols });
   const linksOf = (band: CycleMapBand): string[] => {
     const sealed = sealCycleMap(band.sources, band.sketches, follows);
     return layoutCycleMap(sealed.entries)
@@ -680,22 +672,20 @@ describe("cycle-map-layout — the fold", () => {
   const mixedLetters = ["A", "B", "C"];
 
   it("a host's width holds the columns a layout that wide is drawn in, and never fewer than two", () => {
-    for (const size of ["full", "compact"] as const) {
-      const d = CYCLE_MAP_MEASURES[size];
-      // A layout of n columns is drawn this wide, and one pixel less holds one column fewer.
-      const widthOf = (n: number): number => d.pad * 2 + n * d.colW - (d.colW - d.tileW);
-      expect(cycleMapCols(widthOf(6), size)).toBe(6);
-      expect(cycleMapCols(widthOf(6) - 1, size)).toBe(5);
-      expect(cycleMapCols(0, size)).toBe(2);
-    }
+    const d = CYCLE_MAP_MEASURES;
+    // A layout of n columns is drawn this wide, and one pixel less holds one column fewer.
+    const widthOf = (n: number): number => d.pad * 2 + n * d.colW - (d.colW - d.tileW);
+    expect(cycleMapCols(widthOf(6))).toBe(6);
+    expect(cycleMapCols(widthOf(6) - 1)).toBe(5);
+    expect(cycleMapCols(0)).toBe(2);
   });
 
-  it("a graph six columns deep, its seal among them, is one band in a 600 px host at the full size", () => {
+  it("a graph six columns deep, its seal among them, is one band in a 600 px host", () => {
     // Six 46 px tiles in 90 px columns take the room five 64 px tiles took in 108 px ones.
     const five = Array.from({ length: 5 }, (_, i) => ({ n: i + 1, waits: i === 0 ? [] : [i], from: ["A"] }));
     expect(layoutCycleMap(sealCycleMap(five, ["A"]).entries).cols).toBe(6);
-    expect(cycleMapCols(600, "full")).toBe(6);
-    expect(cycleMapBands(five, ["A"], new Map(), cycleMapCols(600, "full"), "full")).toHaveLength(1);
+    expect(cycleMapCols(600)).toBe(6);
+    expect(cycleMapBands(five, ["A"], new Map(), cycleMapCols(600))).toHaveLength(1);
   });
 
   it("a graph that fits the columns is one band, drawn whole, however many entries it holds", () => {
@@ -741,7 +731,7 @@ describe("cycle-map-layout — the fold", () => {
     // The map lights a port's wires by `data-from`, a tile's by `data-to`: a
     // port's stroke has to carry the port at its near end and never at its far one.
     for (const band of cycleMapBands(CHAIN, letters, follows, 4).slice(1)) {
-      const strokes = cycleMapGeometry(layoutOf(band), "compact").strokes;
+      const strokes = cycleMapGeometry(layoutOf(band)).strokes;
       for (const port of band.ports) {
         const out = strokes.filter((s) => s.fromAll.includes(CYCLE_MAP_PORT + port));
         expect(out.flatMap((s) => s.toAll).sort()).toEqual(
@@ -761,16 +751,16 @@ describe("cycle-map-layout — the fold", () => {
   const benchJoined = new Set([1, 4, 9, 10, 23]);
 
   it("a port stands in the column just before the first entry on its band that waits on it", () => {
-    const cases: [readonly CycleMapSource[], readonly string[], "full" | "compact"][] = [
-      [CHAIN, letters, "compact"],
-      [mixed, mixedLetters, "compact"],
-      [bench, letters, "full"],
+    const cases: [readonly CycleMapSource[], readonly string[]][] = [
+      [CHAIN, letters],
+      [mixed, mixedLetters],
+      [bench, letters],
     ];
     let seen = 0;
-    for (const [sources, sketches, size] of cases) {
+    for (const [sources, sketches] of cases) {
       for (const cols of [2, 3, 4, 5, 6]) {
-        for (const band of cycleMapBands(sources, sketches, follows, cols, size)) {
-          const layout = layoutOf(band, cols, size);
+        for (const band of cycleMapBands(sources, sketches, follows, cols)) {
+          const layout = layoutOf(band, cols);
           const colOf = new Map(layout.nodes.map((node) => [node.n, node.col]));
           for (const port of band.ports) {
             const readers = band.sources.filter((s) => s.waits.includes(CYCLE_MAP_PORT + port)).map((s) => colOf.get(s.n)!);
@@ -786,11 +776,11 @@ describe("cycle-map-layout — the fold", () => {
   it("on Research bench at the sidebar's width no wire out of a port runs below the band's tiles", () => {
     // Seated in the first column, the ports for 11, 12 and 14 sent their wires
     // past the column of 5 to 8 and down under the band before they turned up.
-    const bands = cycleMapBands(bench, letters, follows, cycleMapCols(400, "full"), "full");
+    const bands = cycleMapBands(bench, letters, follows, cycleMapCols(400));
     expect(bands).toHaveLength(2);
     const lower = bands[1]!;
     expect([...lower.ports].sort((a, b) => a - b)).toEqual([3, 4, 9, 10, 11, 12, 14]);
-    const geometry = cycleMapGeometry(layoutOf(lower, cycleMapCols(400, "full"), "full"), "full");
+    const geometry = cycleMapGeometry(layoutOf(lower, cycleMapCols(400)));
     const floor = Math.max(...geometry.boxes.map((box) => box.top + box.height));
     for (const stroke of geometry.strokes) {
       for (const [, y] of stroke.points) expect(y).toBeLessThanOrEqual(floor);
@@ -798,7 +788,7 @@ describe("cycle-map-layout — the fold", () => {
   });
 
   it("each entry with a wire still waited on has one tint for the whole map, never a want's", () => {
-    const bands = cycleMapBands(bench, letters, follows, cycleMapCols(400, "full"), "full");
+    const bands = cycleMapBands(bench, letters, follows, cycleMapCols(400));
     const tints = cycleMapTints(bands, (n) => benchJoined.has(n), [1, 2]);
     // Every entry waited on that has not joined, and nothing else.
     expect([...tints.keys()].sort((a, b) => a - b)).toEqual([2, 3, 8, 11, 12, 13, 14]);
@@ -855,18 +845,16 @@ describe("cycle-map-layout — the fold", () => {
     }
   });
 
-  it("a folded map at either size is no wider than the host it was cut for, a block widened in it", () => {
-    for (const size of ["full", "compact"] as const) {
-      // From the width three full-size columns take, up: narrower than that the two-column floor decides.
-      for (const width of [300, 420, 640]) {
-        const cols = cycleMapCols(width, size);
-        for (const [sources, sketches] of [
-          [CHAIN, letters],
-          [mixed, mixedLetters],
-        ] as const) {
-          for (const band of cycleMapBands(sources, sketches, follows, cols, size)) {
-            expect(cycleMapGeometry(layoutOf(band, cols, size), size).width).toBeLessThanOrEqual(width);
-          }
+  it("a folded map is no wider than the host it was cut for, a block widened in it", () => {
+    // From the width three columns take, up: narrower than that the two-column floor decides.
+    for (const width of [300, 420, 640]) {
+      const cols = cycleMapCols(width);
+      for (const [sources, sketches] of [
+        [CHAIN, letters],
+        [mixed, mixedLetters],
+      ] as const) {
+        for (const band of cycleMapBands(sources, sketches, follows, cols)) {
+          expect(cycleMapGeometry(layoutOf(band, cols)).width).toBeLessThanOrEqual(width);
         }
       }
     }
@@ -981,31 +969,27 @@ describe("cycle-map-layout — the lineage link", () => {
   it("the link runs on to the seal it joins, which stands at its column's far side", () => {
     const sealed = sealCycleMap(two, ["A", "B"], new Map([["B", "A"]]));
     const b = [...sealed.letters].find(([, letter]) => letter === "B")![0];
-    for (const size of ["full", "compact"] as const) {
-      const g = cycleMapGeometry(layoutCycleMap(sealed.entries), size);
-      const box = g.boxes.find((x) => x.n === b)!;
-      const link = g.strokes.find((s) => s.to === b)!;
-      const y = box.top + box.height / 2;
-      const tip = box.left - CYCLE_MAP_WIRE_GAP;
-      expect(link.points[link.points.length - 1]).toEqual([tip, y]);
-      // A wire into a tile ends the same gap short of its column's edge.
-      const tile = g.boxes.find((x) => x.n === 2)!;
-      const wire = g.strokes.find((s) => s.to === 2 && s.from === 1)!;
-      expect(wire.points[wire.points.length - 1]![0]).toBe(tile.left - CYCLE_MAP_WIRE_GAP);
-    }
+    const g = cycleMapGeometry(layoutCycleMap(sealed.entries));
+    const box = g.boxes.find((x) => x.n === b)!;
+    const link = g.strokes.find((s) => s.to === b)!;
+    const y = box.top + box.height / 2;
+    const tip = box.left - CYCLE_MAP_WIRE_GAP;
+    expect(link.points[link.points.length - 1]).toEqual([tip, y]);
+    // A wire into a tile ends the same gap short of its column's edge.
+    const tile = g.boxes.find((x) => x.n === 2)!;
+    const wire = g.strokes.find((s) => s.to === 2 && s.from === 1)!;
+    expect(wire.points[wire.points.length - 1]![0]).toBe(tile.left - CYCLE_MAP_WIRE_GAP);
   });
 
-  it("stops every arrowhead clear of the chosen mark, at either size", () => {
+  it("stops every arrowhead clear of the chosen mark", () => {
     // The chosen ring is 1 px wide and stands 1 px out (`cycle-map.css`).
     const ringReach = 2;
     expect(CYCLE_MAP_WIRE_GAP).toBeGreaterThan(ringReach);
-    for (const size of ["full", "compact"] as const) {
-      const g = cycleMapGeometry(layoutCycleMap(sealCycleMap(two, ["A", "B"], new Map([["B", "A"]])).entries), size);
-      for (const stroke of g.strokes) {
-        const box = g.boxes.find((x) => x.n === stroke.to)!;
-        const tipX = stroke.points[stroke.points.length - 1]![0];
-        expect(box.left - tipX, `${size}: the head into ${stroke.to} stops short of its ring`).toBeGreaterThan(ringReach);
-      }
+    const g = cycleMapGeometry(layoutCycleMap(sealCycleMap(two, ["A", "B"], new Map([["B", "A"]])).entries));
+    for (const stroke of g.strokes) {
+      const box = g.boxes.find((x) => x.n === stroke.to)!;
+      const tipX = stroke.points[stroke.points.length - 1]![0];
+      expect(box.left - tipX, `the head into ${stroke.to} stops short of its ring`).toBeGreaterThan(ringReach);
     }
   });
 });
@@ -1025,64 +1009,58 @@ describe("cycle-map-layout — right-angled wires", () => {
       [3, 6],
     ].map((waits, i) => ({ n: 7 + i, waits })),
   ];
-  const fixtures = (size: "full" | "compact"): CycleMapGeometry[] => [
-    cycleMapGeometry(layoutCycleMap(sealCycleMap(EIGHT, ["A", "B"]).entries, { size }), size),
-    cycleMapGeometry(layoutCycleMap(sealCycleMap(heads(1, 16, "A")).entries, { cols: 4, size }), size),
-    cycleMapGeometry(layoutCycleMap(sealCycleMap(emoji).entries, { cols: 6, size }), size),
-    cycleMapGeometry(layoutCycleMap(sealCycleMap(CHAIN, ["A", "B"]).entries, { size }), size),
-    cycleMapGeometry(layoutCycleMap(dense, { size }), size),
+  const fixtures = (): CycleMapGeometry[] => [
+    cycleMapGeometry(layoutCycleMap(sealCycleMap(EIGHT, ["A", "B"]).entries)),
+    cycleMapGeometry(layoutCycleMap(sealCycleMap(heads(1, 16, "A")).entries, { cols: 4 })),
+    cycleMapGeometry(layoutCycleMap(sealCycleMap(emoji).entries, { cols: 6 })),
+    cycleMapGeometry(layoutCycleMap(sealCycleMap(CHAIN, ["A", "B"]).entries)),
+    cycleMapGeometry(layoutCycleMap(dense)),
   ];
 
-  it("is drawn whole by the real diagram pen at either size", () => {
+  it("is drawn whole by the real diagram pen", () => {
     const dir = dirname(fileURLToPath(import.meta.url));
     initSync({ module: readFileSync(join(dir, "../../../../../crates/tuggraphics-wasm/pkg/tuggraphics_wasm_bg.wasm")) });
-    for (const size of ["full", "compact"] as const) {
-      for (const g of fixtures(size)) {
-        // The pen refuses a route off the axes or a last run shorter than its head.
-        const out = map_wires(cycleMapWireSource(g.strokes, size)) as MapWiresOutcome;
-        expect(out.status === "invalid" ? out.errors : [], `${size}: every route drawn`).toEqual([]);
-        if (out.status === "done") expect(out.wires).toHaveLength(g.strokes.length);
-      }
+    for (const g of fixtures()) {
+      // The pen refuses a route off the axes or a last run shorter than its head.
+      const out = map_wires(cycleMapWireSource(g.strokes)) as MapWiresOutcome;
+      expect(out.status === "invalid" ? out.errors : [], "every route drawn").toEqual([]);
+      if (out.status === "done") expect(out.wires).toHaveLength(g.strokes.length);
     }
   });
 
   it("draws every wire as runs along one axis, never leftward, its last run pointing right at least a head long", () => {
-    for (const size of ["full", "compact"] as const) {
-      const head = CYCLE_MAP_MEASURES[size].head;
-      for (const g of fixtures(size)) {
-        for (const stroke of g.strokes) {
-          const p = stroke.points;
-          expect(p.length).toBeGreaterThanOrEqual(2);
-          for (let i = 1; i < p.length; i += 1) {
-            const dx = p[i]![0] - p[i - 1]![0];
-            const dy = p[i]![1] - p[i - 1]![1];
-            expect(dx === 0 || dy === 0, `${size}: ${stroke.from}→${stroke.to} run ${i}`).toBe(true);
-            expect(dx === 0 && dy === 0).toBe(false);
-            expect(dx).toBeGreaterThanOrEqual(0);
-          }
-          const a = p[p.length - 2]!;
-          const b = p[p.length - 1]!;
-          expect(b[1]).toBe(a[1]);
-          expect(b[0] - a[0], `${size}: ${stroke.from}→${stroke.to} last run`).toBeGreaterThanOrEqual(head);
+    const head = CYCLE_MAP_MEASURES.head;
+    for (const g of fixtures()) {
+      for (const stroke of g.strokes) {
+        const p = stroke.points;
+        expect(p.length).toBeGreaterThanOrEqual(2);
+        for (let i = 1; i < p.length; i += 1) {
+          const dx = p[i]![0] - p[i - 1]![0];
+          const dy = p[i]![1] - p[i - 1]![1];
+          expect(dx === 0 || dy === 0, `${stroke.from}→${stroke.to} run ${i}`).toBe(true);
+          expect(dx === 0 && dy === 0).toBe(false);
+          expect(dx).toBeGreaterThanOrEqual(0);
         }
+        const a = p[p.length - 2]!;
+        const b = p[p.length - 1]!;
+        expect(b[1]).toBe(a[1]);
+        expect(b[0] - a[0], `${stroke.from}→${stroke.to} last run`).toBeGreaterThanOrEqual(head);
       }
     }
   });
 
   it("never lets two wires from different marks turn along one stretch of lane", () => {
-    for (const size of ["full", "compact"] as const) {
-      for (const g of fixtures(size)) {
-        const turns = g.strokes.flatMap((stroke) =>
-          stroke.points.slice(1).flatMap((p, i) => {
-            const q = stroke.points[i]!;
-            return q[0] === p[0] ? [{ from: stroke.from, x: p[0], lo: Math.min(p[1], q[1]), hi: Math.max(p[1], q[1]) }] : [];
-          }),
-        );
-        for (const a of turns) {
-          for (const b of turns) {
-            if (a === b || a.from === b.from || a.x !== b.x) continue;
-            expect(a.hi < b.lo || b.hi < a.lo, `${size}: turns from ${a.from} and ${b.from} at x ${a.x}`).toBe(true);
-          }
+    for (const g of fixtures()) {
+      const turns = g.strokes.flatMap((stroke) =>
+        stroke.points.slice(1).flatMap((p, i) => {
+          const q = stroke.points[i]!;
+          return q[0] === p[0] ? [{ from: stroke.from, x: p[0], lo: Math.min(p[1], q[1]), hi: Math.max(p[1], q[1]) }] : [];
+        }),
+      );
+      for (const a of turns) {
+        for (const b of turns) {
+          if (a === b || a.from === b.from || a.x !== b.x) continue;
+          expect(a.hi < b.lo || b.hi < a.lo, `turns from ${a.from} and ${b.from} at x ${a.x}`).toBe(true);
         }
       }
     }
@@ -1098,7 +1076,7 @@ describe("cycle-map-layout — right-angled wires", () => {
     const layout = layoutCycleMap(chain);
     expect(seatOf(layout, 3).row).toBe(seatOf(layout, 2).row);
     expect(seatOf(layout, 4).row).toBe(seatOf(layout, 2).row);
-    for (const stroke of cycleMapGeometry(layout, "compact").strokes) expect(stroke.points).toHaveLength(2);
+    for (const stroke of cycleMapGeometry(layout).strokes) expect(stroke.points).toHaveLength(2);
   });
 
   it("a wire that passes a column runs straight across the seat it holds there", () => {
@@ -1117,47 +1095,42 @@ describe("cycle-map-layout — right-angled wires", () => {
   });
 
   it("draws the cycle 'Emoji cast' with 14 beside 11 on one straight arrow, and A's wires on one trunk", () => {
-    for (const size of ["full", "compact"] as const) {
-      const sealed = sealCycleMap(emoji);
-      const layout = layoutCycleMap(sealed.entries, { cols: 6, size });
-      expect(layout.blocks).toHaveLength(1);
-      expect(layout.blocks[0]!.members).toHaveLength(14);
-      // 14 stands on 11's row, in the depth column after it.
-      const eleven = seatOf(layout, 11);
-      const fourteen = seatOf(layout, 14);
-      expect(fourteen.row).toBe(eleven.row);
-      expect(fourteen.col).toBe(eleven.col + 1);
-      const g = cycleMapGeometry(layout, size);
-      const arrow = g.strokes.find((s) => s.from === 11 && s.to === 14)!;
-      expect(arrow.points).toHaveLength(2);
-      // A's two wires, to 11 and into the block, share one lane: one trunk.
-      const fromA = layout.wires.filter((w) => w.from < 0);
-      expect(fromA).toHaveLength(2);
-      expect(fromA[0]!.lanes[0]).toBe(fromA[1]!.lanes[0]);
-      const trunks = g.strokes.filter((s) => s.from < 0).map((s) => s.points[1]![0]);
-      expect(new Set(trunks).size).toBe(1);
-      expect(layout.gaps[0]).toBe(1);
-    }
+    const sealed = sealCycleMap(emoji);
+    const layout = layoutCycleMap(sealed.entries, { cols: 6 });
+    expect(layout.blocks).toHaveLength(1);
+    expect(layout.blocks[0]!.members).toHaveLength(14);
+    // 14 stands on 11's row, in the depth column after it.
+    const eleven = seatOf(layout, 11);
+    const fourteen = seatOf(layout, 14);
+    expect(fourteen.row).toBe(eleven.row);
+    expect(fourteen.col).toBe(eleven.col + 1);
+    const g = cycleMapGeometry(layout);
+    const arrow = g.strokes.find((s) => s.from === 11 && s.to === 14)!;
+    expect(arrow.points).toHaveLength(2);
+    // A's two wires, to 11 and into the block, share one lane: one trunk.
+    const fromA = layout.wires.filter((w) => w.from < 0);
+    expect(fromA).toHaveLength(2);
+    expect(fromA[0]!.lanes[0]).toBe(fromA[1]!.lanes[0]);
+    const trunks = g.strokes.filter((s) => s.from < 0).map((s) => s.points[1]![0]);
+    expect(new Set(trunks).size).toBe(1);
+    expect(layout.gaps[0]).toBe(1);
   });
 
   it("widens a gap by one pitch for each lane past what it holds, and draws the map that much wider", () => {
-    for (const size of ["full", "compact"] as const) {
-      const layout = layoutCycleMap(dense, { size });
-      const holds = cycleMapGapLanes(size);
-      expect(layout.gaps[0]).toBeGreaterThan(holds);
-      const g = cycleMapGeometry(layout, size);
-      const plain = cycleMapWidthOf(layout.cols, [], size);
-      expect(g.width).toBe(plain + (layout.gaps[0]! - holds) * CYCLE_MAP_MEASURES[size].pitch);
-      // The second column's tiles stand past the widened gap.
-      const second = g.boxes.find((b) => b.n === 7)!;
-      const d = CYCLE_MAP_MEASURES[size];
-      expect(second.left).toBe(d.pad + d.colW + (layout.gaps[0]! - holds) * d.pitch);
-    }
+    const layout = layoutCycleMap(dense);
+    const holds = cycleMapGapLanes();
+    expect(layout.gaps[0]).toBeGreaterThan(holds);
+    const g = cycleMapGeometry(layout);
+    const plain = cycleMapWidthOf(layout.cols, []);
+    expect(g.width).toBe(plain + (layout.gaps[0]! - holds) * CYCLE_MAP_MEASURES.pitch);
+    // The second column's tiles stand past the widened gap.
+    const second = g.boxes.find((b) => b.n === 7)!;
+    const d = CYCLE_MAP_MEASURES;
+    expect(second.left).toBe(d.pad + d.colW + (layout.gaps[0]! - holds) * d.pitch);
   });
 
-  it("a gap at either size holds about three lanes or more before it widens", () => {
-    expect(cycleMapGapLanes("compact")).toBe(3);
-    expect(cycleMapGapLanes("full")).toBeGreaterThanOrEqual(3);
+  it("a gap holds four lanes before it widens", () => {
+    expect(cycleMapGapLanes()).toBe(4);
   });
 });
 
@@ -1167,7 +1140,7 @@ describe("cycle-map-layout — the pen draws the wires", () => {
     { n: 2, waits: [1], from: [] },
     { n: 3, waits: [1], from: [] },
   ];
-  const g = cycleMapGeometry(layoutCycleMap(sealCycleMap(chain, ["A"], new Map()).entries), "compact");
+  const g = cycleMapGeometry(layoutCycleMap(sealCycleMap(chain, ["A"], new Map()).entries));
 
   /** A stand-in for the engine's `map_wires`: it records what it was asked, and refuses the wires named the first time. */
   function fakeEngine(refuse: readonly number[]) {
@@ -1195,23 +1168,22 @@ describe("cycle-map-layout — the pen draws the wires", () => {
     return { asked, mapWires };
   }
 
-  it("asks the pen for its size's head", () => {
-    expect(cycleMapWireScale("compact") * 11).toBeCloseTo(CYCLE_MAP_MEASURES.compact.head);
-    expect(cycleMapWireScale("full") * 11).toBeCloseTo(CYCLE_MAP_MEASURES.full.head);
+  it("asks the pen for the map's head", () => {
+    expect(cycleMapWireScale() * 11).toBeCloseTo(CYCLE_MAP_MEASURES.head);
   });
 
   // Reversed 2026-12-15: a wire still waited on was handed to the pen dashed.
   // It is solid now, told from a met wire by its tone, so no wire asks for a dash.
   it("hands the engine each route in order, and asks for no dash", () => {
-    const src = JSON.parse(cycleMapWireSource(g.strokes, "compact"));
-    expect(src.scale).toBe(cycleMapWireScale("compact"));
+    const src = JSON.parse(cycleMapWireSource(g.strokes));
+    expect(src.scale).toBe(cycleMapWireScale());
     expect(src.wires.some((w: { dashed?: boolean }) => w.dashed !== undefined)).toBe(false);
     expect(src.wires.map((w: { points: unknown }) => w.points)).toEqual(g.strokes.map((s) => s.points));
   });
 
   it("draws one wire per stroke when the engine takes them all", () => {
     const { asked, mapWires } = fakeEngine([]);
-    const drawn = drawCycleMapWires(mapWires, g.strokes, "compact");
+    const drawn = drawCycleMapWires(mapWires, g.strokes);
     expect(asked).toHaveLength(1);
     expect(drawn).toHaveLength(g.strokes.length);
     expect(drawn.every((w) => w !== null && w.dash.length === 0)).toBe(true);
@@ -1220,7 +1192,7 @@ describe("cycle-map-layout — the pen draws the wires", () => {
   it("drops only the wire the engine refuses and draws the rest", () => {
     expect(g.strokes.length).toBeGreaterThan(1);
     const { asked, mapWires } = fakeEngine([0]);
-    const drawn = drawCycleMapWires(mapWires, g.strokes, "compact");
+    const drawn = drawCycleMapWires(mapWires, g.strokes);
     expect(asked).toHaveLength(2);
     expect(asked[1]!.wires).toHaveLength(g.strokes.length - 1);
     expect(drawn[0]).toBeNull();
@@ -1264,8 +1236,8 @@ describe("the shelves of entries with no brief", () => {
   });
 
   it("lays a shelf's marks on the host's columns at the map's pitch, under its heading, on a block's frame", () => {
-    const d = CYCLE_MAP_MEASURES.compact;
-    const g = cycleMapShelfGeometry([4, 5, 6, 7, 8], 3, "compact");
+    const d = CYCLE_MAP_MEASURES;
+    const g = cycleMapShelfGeometry([4, 5, 6, 7, 8], 3);
     const top = d.pad + d.shelfHead + d.blockPad;
     expect(g.boxes.map((b) => [b.n, b.left, b.top])).toEqual([
       [4, d.pad, top],
@@ -1275,7 +1247,7 @@ describe("the shelves of entries with no brief", () => {
       [8, d.pad + d.colW, top + d.rowH],
     ]);
     expect(g.boxes.every((b) => b.width === d.tileW && b.height === d.tileH && !b.seal)).toBe(true);
-    expect(g.width).toBe(cycleMapWidthOf(3, [], "compact"));
+    expect(g.width).toBe(cycleMapWidthOf(3, []));
     expect(g.frame).toEqual({
       left: d.pad - d.blockPad,
       top: top - d.blockPad,
@@ -1287,7 +1259,7 @@ describe("the shelves of entries with no brief", () => {
   });
 
   it("stands every mark on one line on a map that does not wrap", () => {
-    const g = cycleMapShelfGeometry([1, 2, 3], null, "full");
+    const g = cycleMapShelfGeometry([1, 2, 3], null);
     expect(new Set(g.boxes.map((b) => b.top)).size).toBe(1);
   });
 });

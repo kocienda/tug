@@ -56,9 +56,9 @@
 .cycle-rail,
 .cycle-rail-section {
   --tugx-cycle-surface-gutter: var(--tug-space-lg);
-  /* An arc's line leads with the arc's tile, at the map's compact width
-     (`CYCLE_MAP_MEASURES.compact.tileW`). */
-  --tugx-cycle-surface-number: 44px;
+  /* An arc's line leads with the arc's tile, at the map's width
+     (`CYCLE_MAP_MEASURES.tileW`). */
+  --tugx-cycle-surface-number: 46px;
   --tugx-cycle-surface-indent: calc(var(--tugx-cycle-surface-number) + var(--tug-space-sm));
   --tugx-cycle-surface-gap: var(--tug-space-sm);
   --tugx-cycle-surface-section: var(--tug-space-md);
@@ -66,9 +66,9 @@
 
 .cycle-mapped {
   --tugx-cycle-surface-gutter: var(--tug-space-xl);
-  /* The shade's arc line leads with the arc's tile, at the map's compact
-     width (`CYCLE_MAP_MEASURES.compact.tileW`). */
-  --tugx-cycle-surface-number: 44px;
+  /* The shade's arc line leads with the arc's tile, at the map's width
+     (`CYCLE_MAP_MEASURES.tileW`). */
+  --tugx-cycle-surface-number: 46px;
   --tugx-cycle-surface-indent: calc(var(--tugx-cycle-surface-number) + var(--tug-space-sm));
   --tugx-cycle-surface-gap: var(--tug-space-sm);
   --tugx-cycle-surface-section: var(--tug-space-md);

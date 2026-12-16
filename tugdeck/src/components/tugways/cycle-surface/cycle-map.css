@@ -78,14 +78,14 @@
  * host paints: a well where a host boxes the map, and the content surface on the Session card's shade, where the map stands on the shade's own ground. The decorative rows only reinforce what a tile already says in its mark, its tooltip and its accessible name. A want's colour tells one line of sketches from another and carries no meaning of its own: each seal still wears its letter, and a host's rows say the same in words. A corner dot repeats a flag its host's row spells out. The accent on the map means "ready" and nothing else: the chosen mark is a thin ring in the muted ink, and the wires into the chosen or hovered tile are drawn in the text's own ink, so choosing adds no second accent.
  */
 
-/* cycle-map.css — a cycle's tiles, seals and wires, at two sizes.
+/* cycle-map.css — a cycle's tiles, seals and wires, at one size everywhere.
 
    The map owns its horizontal overflow and the positioned plane inside it.
    It paints no well, padding, border or radius of its own: those are the
    host's, set through the host's own class. A tile's and a seal's size and
    place come from the layout's measures, written inline; nothing here sizes
    them. The lengths a theme or a host might tune are `--tugx-cycle-map-*`,
-   with defaults at their point of use, and the compact size sets its own.
+   with defaults at their point of use.
 
    Laws: [L06] state, size, selection and hover are `data-*`; [L16] pairings
    declared; [L19] component authoring guide; [L20] owns `--tugx-cycle-map-*`. */
@@ -95,21 +95,6 @@
 .cycle-map {
   flex: none;
   overflow-x: auto;
-}
-
-.cycle-map[data-size="compact"] {
-  --tugx-cycle-map-tile-radius: 6px;
-  /* At the scale of the text it stands among: the shade's lines are `sm`. */
-  --tugx-cycle-map-number-size: var(--tug-font-size-sm);
-  --tugx-cycle-map-dot-offset: -4px;
-  --tugx-cycle-map-dot-size: 7px;
-  --tugx-cycle-map-block-radius: 8px;
-  --tugx-cycle-map-port-size: var(--tug-font-size-xs);
-  --tugx-cycle-map-port-icon: 10px;
-  /* The exit mark stands in the compact column's 24 px gap, below the
-     wire that leaves the tile's middle. */
-  --tugx-cycle-map-exit-size: 14px;
-  --tugx-cycle-map-exit-drop: 6px;
 }
 
 /* A plane is always drawn at its geometry's height. On a folded map it is a
@@ -585,11 +570,6 @@
   display: flex;
   border-radius: 50%;
   --tugx-seal-font-size: var(--tug-font-size-sm);
-}
-
-/* In the compact map, the seal's figure at the scale of the shade's lines. */
-.cycle-map[data-size="compact"] .cycle-map-seal {
-  --tugx-seal-font-size: var(--tug-font-size-xs);
 }
 
 /* The tile fills the box the layout gave its press. */
