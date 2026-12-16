@@ -20,15 +20,24 @@ private let tugAtomsPasteboardType = NSPasteboard.PasteboardType("dev.tugapp.pro
 /// (measured, the scrolling memory-diet record, experiment G4-AB).
 private let defaultWebKitFeatureSpec = "TemporaryTileCohortRetentionEnabled=0"
 
+/// What the shell page takes on top of `defaultWebKitFeatureSpec`. WebKit
+/// holds a page's rendering updates near 60 fps by default, so on a 120 Hz
+/// display the shell wrote a swiped strip's offset on every other tick and
+/// the card bodies it places followed the fingers in steps of two (measured:
+/// rAF at 17 ms with the preference on, 8 ms off). The shell is the page that
+/// draws under the hand, so it runs at the display's rate; the card bodies
+/// keep WebKit's default.
+private let shellWebKitFeatureSpec = defaultWebKitFeatureSpec + ",PreferPageRenderingUpdatesNear60FPSEnabled=0"
+
 /// Applies `defaultWebKitFeatureSpec`, or the `TUG_WK_FEATURES`
 /// environment override ("Key=0,Key2=1") when present — the lab A/B hook;
 /// the app-test harness forwards every `TUG*` variable. An env spec
 /// replaces the default wholesale, so `TemporaryTileCohortRetentionEnabled=1`
 /// restores stock WebKit behavior for a control arm. Every web view the host
 /// makes takes the same overrides, the spike's child page included.
-func applyWebKitFeatureOverrides(to preferences: WKPreferences) {
+func applyWebKitFeatureOverrides(to preferences: WKPreferences, forShell: Bool = false) {
     let spec = ProcessInfo.processInfo.environment["TUG_WK_FEATURES"]
-        ?? defaultWebKitFeatureSpec
+        ?? (forShell ? shellWebKitFeatureSpec : defaultWebKitFeatureSpec)
     guard !spec.isEmpty else { return }
     let featuresSel = NSSelectorFromString("_features")
     let setSel = NSSelectorFromString("_setEnabled:forFeature:")
@@ -1728,7 +1737,7 @@ class MainWindow: NSWindow, WKNavigationDelegate, WKUIDelegate {
         let controller = WKUserContentController()
         hostChannel.register(on: controller)
         let config = WKWebViewConfiguration()
-        applyWebKitFeatureOverrides(to: config.preferences)
+        applyWebKitFeatureOverrides(to: config.preferences, forShell: forShell)
         config.userContentController = controller
         // The page's own faults, forwarded to tugapp.log — the only
         // console this app has. See `PageFaultScript`.

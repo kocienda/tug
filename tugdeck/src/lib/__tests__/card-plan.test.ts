@@ -258,6 +258,20 @@ describe("planCards", () => {
     expect(planCards(stalePlacement()).solves).toBe(false);
   });
 
+  test("a move from a fractional origin to a whole one is no crossing, though its views differ by a point", () => {
+    // Zoom 0.8, the hand lifted mid-strip: the frame stands at a fractional
+    // x and slides to a whole one, the same size throughout.
+    const first = { x: 28.8, y: 60, width: 540, height: 1027 };
+    const last = { ...first, x: 552 };
+    expect(view(first).width).not.toBe(view(last).width);
+    const out = planCards(
+      input([{ paneId: "p1", first, last, beats: [moveBeat((first.x - last.x) / 0.8, 0)] }], { p1: ["c1"] }, { factor: 0.8 }),
+    );
+    expect(out.refused).toEqual([]);
+    expect(out.cards[0].crossing).toBeUndefined();
+    expect(out.solves).toBe(false);
+  });
+
   test("a split's revealed member, a zero-length beat from the stacked rect to its tile, is a crossing", () => {
     const run = { x: 40, y: 40, width: 500, height: 620 };
     const tile = { x: 40, y: 360, width: 500, height: 300 };

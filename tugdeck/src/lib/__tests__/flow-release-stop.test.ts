@@ -110,3 +110,36 @@ describe("the sensitivity", () => {
     expect(stop(200, speedFor(800), FLOW_FLICK_SENSITIVITY * 2)).toBe(4 * PITCH);
   });
 });
+
+describe("a flick speed", () => {
+  const flick = (offset: number, velocity: number, single?: boolean) =>
+    flowReleaseStop({ strip, band: BAND, offset, velocity, flickSpeed: 350, single });
+
+  test("a short fast swipe goes on one stop, though its projection falls short of halfway", () => {
+    // Aim 30 + 400 × 0.4 = 190, nearer 0 than 405.
+    expect(stop(30, 400)).toBe(0);
+    expect(flick(30, 400)).toBe(PITCH);
+    expect(flick(PITCH - 30, -400)).toBe(0);
+  });
+
+  test("a lift slower than the flick speed still goes back", () => {
+    expect(flick(30, 300)).toBe(0);
+    expect(flick(30, 0)).toBe(0);
+  });
+
+  test("it is one stop from where the hand is, never two", () => {
+    // Dragged past halfway and flicked on: the stop ahead, not the one after.
+    expect(flick(300, 400)).toBe(PITCH);
+    // A flick against the drag goes back to the stop behind the hand.
+    expect(flick(300, -400)).toBe(0);
+  });
+
+  test("a hard flick still skips the stops its speed would coast past", () => {
+    expect(flick(30, speedFor(800))).toBe(2 * PITCH);
+  });
+
+  test("at the strip's end there is no stop ahead, and it stays", () => {
+    expect(flick(0, -400)).toBe(0);
+    expect(flick(FAR_END, 400)).toBe(FAR_END);
+  });
+});

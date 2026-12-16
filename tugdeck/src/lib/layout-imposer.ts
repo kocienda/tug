@@ -2247,6 +2247,11 @@ export const FLOW_STOP_NEAR_PX = 2;
  */
 export const FLOW_FLICK_COAST_S = 0.4;
 
+/** The fingers' speed at a lift that makes it a flick, screen points per
+ *  second. Paging surfaces sit between 300 and 500; every swipe in the
+ *  recorded deck baseline lifted at 400 or faster. */
+export const FLOW_FLICK_SPEED_PX_S = 350;
+
 /**
  * How readily a swipe leaves the stop it started from: the multiplier on
  * {@link FLOW_FLICK_COAST_S}. `1` is the shipped feel; `0` turns flicking off,
@@ -2273,6 +2278,10 @@ export interface FlowReleaseStopInput {
   /** Carry at most one stop from the one nearest `offset`: a flick whose
    *  fingers barely moved turns one card, however fast it reads. */
   single?: boolean;
+  /** The speed at or past which a lift is a flick, offset px per second:
+   *  such a lift goes on at least to the first stop ahead of the hand,
+   *  however short its travel. Absent, speed counts only by projection. */
+  flickSpeed?: number;
 }
 
 /**
@@ -2317,6 +2326,20 @@ export function flowReleaseStop(input: FlowReleaseStopInput): number {
     if (best === null || Math.abs(stop - aim) < Math.abs(best - aim)) best = stop;
   }
   if (best === null) return offset;
+  // A flick turns the page whatever its distance. Projection alone asks a
+  // short swipe to be fast in proportion to the cards' width, and across
+  // 690 px stops two thirds of recorded swipes (every one lifted at 0.4
+  // px/ms or faster) fell back.
+  const velocity = input.velocity ?? 0;
+  if (input.single !== true && input.flickSpeed !== undefined && Math.abs(velocity) >= input.flickSpeed) {
+    const dir = Math.sign(velocity);
+    let ahead: number | null = null;
+    for (const stop of stops) {
+      if ((stop - offset) * dir <= 0.5) continue;
+      if (ahead === null || (stop - ahead) * dir < 0) ahead = stop;
+    }
+    if (ahead !== null && (best - ahead) * dir < 0) return ahead;
+  }
   if (input.single !== true) return best;
   let home = best;
   for (const stop of stops) {

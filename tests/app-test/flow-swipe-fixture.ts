@@ -79,12 +79,13 @@ export const repeat = (px: number, count: number): number[] =>
 export const wait = (ms: number): Promise<void> =>
   new Promise<void>((r) => setTimeout(r, ms));
 
-/** Five cards in a six-up, plus the Layout card on the right, in FLOW. */
-export function deckShape() {
+/** Five cards in a six-up, plus the Layout card on the right, in FLOW.
+ *  `paneWidth` is each card's width; the user's own deck runs 675. */
+export function deckShape(paneWidth: number = PANE_WIDTH) {
   const pane = (id: string, slot: number, cardId: string) => ({
     id,
     position: { x: 40, y: 40 },
-    size: { width: PANE_WIDTH, height: 400 },
+    size: { width: paneWidth, height: 400 },
     cardIds: [cardId],
     activeCardId: cardId,
     title: "",

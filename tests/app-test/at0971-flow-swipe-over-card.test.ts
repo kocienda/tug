@@ -139,8 +139,12 @@ describe.skipIf(!SHOULD_RUN)("at0971 — a real swipe over a card in the flow", 
         const away = await flowOffset(app);
         expect(away).toBeGreaterThan(0);
 
-        // Over the second card, back the other way.
-        const onCard = await app.evalJS<{ x: number; y: number }>(paneCenterJS("p2"));
+        // Over the card now standing first in the band, back the other way.
+        // The canvas swipe is 224 px at about 1.1 px/ms, whose projection
+        // falls on the line between one stop and two, so which card that is
+        // is read from where the strip came to rest.
+        const firstShown = `p${Math.round(away / SLOT_PITCH_PX) + 1}`;
+        const onCard = await app.evalJS<{ x: number; y: number }>(paneCenterJS(firstShown));
         const leftBefore = await paneLeft(app);
         await app.evalJS<null>(ARM_FIRST_MOVE_JS);
         await app.nativeScroll(onCard, trackpadSwipe(-20));

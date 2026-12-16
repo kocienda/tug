@@ -247,6 +247,7 @@ import {
   FLOW_STRIP_PROPERTY,
   clampFlowOffset,
   FLOW_WHEEL_HUMP_PX,
+  FLOW_FLICK_SPEED_PX_S,
   FLOW_WHEEL_IDLE_MS,
   FLOW_WHEEL_LIFT_GUARD_MS,
   FLOW_STOP_NEAR_PX,
@@ -4924,7 +4925,7 @@ export function DeckCanvas(_props: DeckCanvasProps) {
     touched: boolean;
     offset: number;
     held: number | null;
-    recent: { delta: number; t: number }[];
+    recent: { delta: number; t: number; ts?: number }[];
     momentum: { delta: number; t: number }[] | null;
     liftVelocity: number;
     timer: number | null;
@@ -5011,6 +5012,8 @@ export function DeckCanvas(_props: DeckCanvasProps) {
         // stopped and lands on the stop nearest it.
         velocity: velocity ?? undefined,
         single,
+        // A flick is the fingers' speed, so the threshold is scaled to offset px as the deltas are.
+        flickSpeed: FLOW_FLICK_SPEED_PX_S / (pageZoomFactor() || 1),
       });
     };
 
@@ -5029,15 +5032,26 @@ export function DeckCanvas(_props: DeckCanvasProps) {
         (r) => now - r.t <= FLOW_WHEEL_VELOCITY_MS,
       );
       if (inWindow.length < 2) return 0;
-      const last = inWindow[inWindow.length - 1].t;
-      const end = now - last <= FLOW_WHEEL_LIFT_GRACE_MS ? last : now;
+      // Each wheel event is timed by its own stamp, never by when the page
+      // got to it. Deliveries bunch and coalesce: the same recorded swipe
+      // read 1024 px/s in one replay and 1313 in the next, as two events
+      // arrived as one or a card's held travel landed beside the first
+      // wheel, and the higher reading threw the strip a card further. The
+      // held travel carries no stamp and arrives late, so with three
+      // stamped deltas in the window the speed is read from those alone.
+      const stamped = inWindow.filter((r) => r.ts !== undefined);
+      const read = stamped.length >= 3 ? stamped : inWindow;
+      const at = (r: { t: number; ts?: number }): number => (read === stamped ? (r.ts as number) : r.t);
+      const lastArrived = inWindow[inWindow.length - 1].t;
+      const last = at(read[read.length - 1]);
+      const end = now - lastArrived <= FLOW_WHEEL_LIFT_GRACE_MS ? last : last + (now - lastArrived);
       // Deltas come one per display frame, but two can be delivered a few
       // milliseconds apart; read over that gap alone, a pair doubles the
       // hand's speed and a slight swipe is thrown two cards. So the span is
       // never shorter than a frame for each delta counted.
-      const span = Math.max(end - inWindow[0].t, (inWindow.length - 1) * FLOW_WHEEL_FRAME_MS);
+      const span = Math.max(end - at(read[0]), (read.length - 1) * FLOW_WHEEL_FRAME_MS);
       if (span <= 0) return 0;
-      const travel = inWindow.slice(1).reduce((sum, r) => sum + r.delta, 0);
+      const travel = read.slice(1).reduce((sum, r) => sum + r.delta, 0);
       return (travel / span) * 1000;
     };
 
@@ -5123,7 +5137,7 @@ export function DeckCanvas(_props: DeckCanvasProps) {
     // One strip delta into the gesture; true when the deck took it. A DOM
     // wheel and the travel a card's page held before the host latched its
     // swipe to this page both come through here, so the two are one gesture.
-    const takeDelta = (delta: number): boolean => {
+    const takeDelta = (fingerDelta: number, ts?: number): boolean => {
       // After the coast, every delta is macOS's momentum: taken, so the page
       // does not pan, and drawn nowhere, so the settle is the only motion.
       if (gesture.phase === "released") {
@@ -5134,6 +5148,16 @@ export function DeckCanvas(_props: DeckCanvasProps) {
       const strip = deckFlowStrip(state);
       const band = store.getBandWidth();
       if (strip === null || band === null || band <= 0) return false;
+      // A wheel delta is the fingers' travel in screen points; the offset is
+      // layout px, which View › Zoom draws `factor` screen points wide. So
+      // the delta is divided by the factor and the strip stays under the
+      // fingers at any zoom: taken raw at zoom 0.8, the strip moved four
+      // fifths of what the hand did. Everything read off the deltas after
+      // this, the hand's speed with them, is in offset px; the hump is still
+      // the fingers' own distance.
+      const factor = pageZoomFactor() || 1;
+      const delta = fingerDelta / factor;
+      const hump = FLOW_WHEEL_HUMP_PX / factor;
       // A gesture opens held, with its offset picked up from the store on its
       // first event and carried in the ref after that, so a commit landing
       // mid-gesture cannot rewind the hand. Clamped every frame with the
@@ -5145,10 +5169,11 @@ export function DeckCanvas(_props: DeckCanvasProps) {
         gesture.held = 0;
         gesture.recent = [];
       }
-      // Timed on the clock the lift reads, at the moment the deck takes the
-      // delta — not `event.timeStamp`, whose origin WebKit does not promise
-      // matches `performance.now()`.
-      gesture.recent.push({ delta, t: performance.now() });
+      // Timed twice: `t` when the deck takes the delta, on the clock the
+      // lift reads, and `ts`, a wheel event's own stamp, which the hand's
+      // speed is read from. Only gaps between stamps are used, so their
+      // origin does not matter.
+      gesture.recent.push({ delta, t: performance.now(), ts });
       if (gesture.recent.length > FLOW_WHEEL_RING) gesture.recent.shift();
       if (gesture.phase === "coasting") {
         const m = gesture.momentum;
@@ -5161,10 +5186,10 @@ export function DeckCanvas(_props: DeckCanvasProps) {
       let travel = delta;
       if (gesture.held !== null) {
         gesture.held += delta;
-        if (Math.abs(gesture.held) < FLOW_WHEEL_HUMP_PX) {
+        if (Math.abs(gesture.held) < hump) {
           travel = 0;
         } else {
-          travel = gesture.held - Math.sign(gesture.held) * FLOW_WHEEL_HUMP_PX;
+          travel = gesture.held - Math.sign(gesture.held) * hump;
           gesture.held = null;
         }
       }
@@ -5200,7 +5225,7 @@ export function DeckCanvas(_props: DeckCanvasProps) {
         scrollableAncestor(event.target)
       )
         return;
-      if (takeDelta(delta)) event.preventDefault();
+      if (takeDelta(delta, event.timeStamp)) event.preventDefault();
     };
 
     // The touch that catches a running slide. The settle holds the strip

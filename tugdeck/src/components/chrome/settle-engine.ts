@@ -135,6 +135,7 @@ import {
 } from "@/lib/imposer-motion";
 import { tugDevLogStore } from "@/lib/tug-dev-log-store/tug-dev-log-store";
 import { layoutRectOf, pageZoomFactor } from "@/lib/page-zoom-store";
+import { publishFlowOffset } from "@/lib/imposer-gauges";
 import {
   FLOW_OFFSET_FRAME_READERS,
   writeCanvasFlowOffset,
@@ -2332,6 +2333,15 @@ export function useSettleEngine({
         // it at its origin. The layer's own effect writes the same value after
         // React commits, which is a no-op by then.
         writeCanvasFlowOffset(el, nextFlowOffset);
+        // And to the instruments, in the same task. The Layout card's
+        // miniature pins its window at the committed offset and slides it by
+        // the gauge's distance from that pin, each on the settle's own
+        // glide. The pin moves now; left to the layer's effect, the gauge
+        // moved only after the land, so the two glides ran half a second
+        // apart and the window crept, stood, then travelled after the strip
+        // had stopped. Told together they are one glide, beside the strip's.
+        const flowBand = store.getBandWidth();
+        if (flowBand !== null && flowBand > 0) publishFlowOffset(nextFlowOffset / flowBand);
         // `left = C - offset`, so First - Last = next - origin.
         const dx = nextFlowOffset - flowOrigin;
         // A lifted hand's slide leaves at the hand's own speed and only

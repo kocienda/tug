@@ -462,7 +462,15 @@ export function planCards(input: CardPlanInput): CardPlanOutput {
       });
       const start = beats[0].from;
       const landing = beats[beats.length - 1].to;
-      const resized = Math.abs(landing.width - start.width) >= SAME_PX || Math.abs(landing.height - start.height) >= SAME_PX;
+      // A resize is read off the frame, never off its views. A view is grown
+      // to whole points, so one frame at a fractional origin and at a whole
+      // one has views a point apart in size: under a page zoom other than 1
+      // every flow release is such a move, and read as a resize it made the
+      // plan solve, holding every body still while its page laid out at a
+      // size a point away. The point lies in the apron.
+      const frameFirst = walk.steps[0].from;
+      const frameLast = walk.steps[walk.steps.length - 1].to;
+      const resized = Math.abs(frameLast.width - frameFirst.width) >= SAME_PX || Math.abs(frameLast.height - frameFirst.height) >= SAME_PX;
       cards.push({
         cardId,
         landing,
