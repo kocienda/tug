@@ -94,6 +94,9 @@ export interface NativeScrollStep {
   dy?: number;
   phase?: number;
   momentum?: number;
+  /** When to post this step, in ms from the train's first event; a train
+   *  whose steps carry it replays on its own clock instead of `gapMs`. */
+  atMs?: number;
 }
 
 /**

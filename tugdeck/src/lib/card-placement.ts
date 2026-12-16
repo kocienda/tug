@@ -711,6 +711,21 @@ export interface PaneBox {
 const SETTLING_ATTRIBUTE = "data-imposer-settling";
 
 /**
+ * The flow strip's offset the last posted placement was measured at: where the
+ * host's views stand along the strip. A preview draws the strip in the shell
+ * at once and reaches the host only with the measurement after the next
+ * paint, so a slide planned inside that window starts on the host from here,
+ * not from the shell's drawn offset; planned from the drawn one, the host
+ * covered less than the shell and the landing snapped the rest.
+ */
+let placedFlowOffset: number | null = null;
+
+/** {@link placedFlowOffset}, or null before any placement was posted. */
+export function lastPlacedFlowOffset(): number | null {
+  return placedFlowOffset;
+}
+
+/**
  * How long past a landing plan's own length the shell waits for the host to
  * report before landing the card itself: a few frames, for a report that is
  * on its way, and no longer, because past it the card is standing short of
@@ -1225,6 +1240,7 @@ export class CardPlacer {
     const hold = heldForThePaint(this.poster.lastPosted, landed);
     const offered = hold?.held ?? landed;
     this.poster.offer(offered);
+    placedFlowOffset = this.deck.getDrawnFlowOffset() ?? state.flowOffset ?? null;
     // The stand-ins' facts can move with no rect moving (a slot taking a
     // grip away), so the cards are offered whether or not the rects are news.
     this.postCards(offered);

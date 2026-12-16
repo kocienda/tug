@@ -15,11 +15,10 @@ import {
   easingKeyframes,
   MAX_INITIAL_VELOCITY,
   motionDurationMs,
-  motionForwardVelocityLimit,
   motionKeyframes,
-  motionLaunchVelocity,
   motionSolver,
   progressAt,
+  releaseSlideCurve,
   velocityAlongTravel,
   velocityAt,
   type MotionRecipe,
@@ -303,71 +302,103 @@ describe("a pointer's velocity is projected onto the travel", () => {
   });
 });
 
-describe("the forward velocity limit", () => {
-  const WINDOWS = [100, NOMINAL, 400, 1200];
+describe("a lifted hand's slide", () => {
+  /** The deck's settle tempo at 400 ms: 200 to 500 ms. */
+  const BOUNDS = { minMs: 200, maxMs: 500 };
+  /** A partial swipe: 331 px left to the stop, the hand at 1250 px/s. */
+  const PARTIAL = 1250 / 331;
 
-  test("a crossing seeded at the limit never passes its target", () => {
-    for (const nominalMs of WINDOWS) {
-      const limit = motionForwardVelocityLimit("crossing", nominalMs);
-      expect(limit).not.toBeNull();
-      const { progress } = motionKeyframes("crossing", {
-        nominalMs,
-        initialVelocity: limit!,
-      });
-      expect(Math.max(...progress)).toBeLessThanOrEqual(1);
-    }
-  });
-
-  test("the general clamp alone does not keep a crossing on one side", () => {
-    // Why the limit exists: at the shipped window a crossing seeded at the
-    // general clamp carries past its target.
-    const { progress } = motionKeyframes("crossing", {
-      nominalMs: 400,
-      initialVelocity: MAX_INITIAL_VELOCITY,
-    });
-    expect(Math.max(...progress)).toBeGreaterThan(1);
-  });
-
-  test("a seed below the limit still launches faster than rest", () => {
-    const limit = motionForwardVelocityLimit("crossing", NOMINAL)!;
-    const rest = motionKeyframes("crossing", { nominalMs: NOMINAL }).progress;
-    const seeded = motionKeyframes("crossing", {
-      nominalMs: NOMINAL,
-      initialVelocity: limit,
-    }).progress;
-    expect(seeded[1]).toBeGreaterThan(rest[1]);
-  });
-
-  test("an under-damped recipe has no forward limit", () => {
-    expect(motionForwardVelocityLimit("landing", NOMINAL)).toBeNull();
-    expect(motionForwardVelocityLimit("divide-join", NOMINAL)).toBeNull();
-  });
-});
-
-describe("a measured launch rate", () => {
-  /** The first frame's rate above a launch from rest, in travels per second. */
-  const launchRate = (travelsPerSecond: number): number => {
-    const rest = motionKeyframes("crossing", { nominalMs: NOMINAL });
-    const seeded = motionKeyframes("crossing", {
-      nominalMs: NOMINAL,
-      initialVelocity: motionLaunchVelocity("crossing", NOMINAL, travelsPerSecond),
-    });
-    const dt = seeded.durationMs / (seeded.progress.length - 1);
-    return ((seeded.progress[1] - rest.progress[1]) / dt) * 1000;
+  /** Each keyframe's rate, in travels per second. */
+  const rates = (curve: { progress: readonly number[]; durationMs: number }): number[] => {
+    const dt = curve.durationMs / (curve.progress.length - 1);
+    return curve.progress.slice(1).map((p, i) => ((p - curve.progress[i]) / dt) * 1000);
   };
 
-  test("launches the curve's first frames at about that rate", () => {
-    // The first sample averages a decelerating spring over one step, so it
-    // reads a little under the launch; it must not read an order over it.
-    for (const rate of [2, 6, 12]) {
-      const realized = launchRate(rate);
-      expect(realized).toBeGreaterThan(rate * 0.6);
-      expect(realized).toBeLessThanOrEqual(rate);
+  test("leaves at the hand's speed, so the strip neither stops nor lunges at the lift", () => {
+    const curve = releaseSlideCurve(PARTIAL, BOUNDS);
+    expect(curve.velocityAt(0)).toBeCloseTo(PARTIAL, 6);
+    // The first keyframe averages a decelerating curve over 4 ms.
+    expect(rates(curve)[0]).toBeGreaterThan(PARTIAL * 0.98);
+    expect(rates(curve)[0]).toBeLessThanOrEqual(PARTIAL);
+  });
+
+  test("never gathers speed when its length follows the hand", () => {
+    const curve = releaseSlideCurve(PARTIAL, BOUNDS);
+    expect(curve.durationMs).toBeGreaterThan(BOUNDS.minMs);
+    expect(curve.durationMs).toBeLessThan(BOUNDS.maxMs);
+    const r = rates(curve);
+    for (let i = 1; i < r.length; i++) expect(r[i]).toBeLessThanOrEqual(r[i - 1] + 1e-9);
+  });
+
+  /** The index of the keyframe whose rate is the highest. */
+  const peakIndex = (r: number[]): number => r.indexOf(Math.max(...r));
+
+  test("a slow hand plays the longest, leaving at its own speed and at cruising speed within three frames", () => {
+    const slow = 300 / 331;
+    const curve = releaseSlideCurve(slow, BOUNDS);
+    expect(curve.durationMs).toBe(BOUNDS.maxMs);
+    expect(curve.velocityAt(0)).toBeCloseTo(slow, 6);
+    const r = rates(curve);
+    const dt = curve.durationMs / r.length;
+    // No creep: the peak comes inside the 96 ms ramp, and from there the
+    // slide only slows — never the pause-then-go of a slow lift.
+    const peak = peakIndex(r);
+    expect(peak * dt).toBeLessThanOrEqual(96);
+    for (let i = 1; i < r.length; i++) {
+      if (i <= peak) expect(r[i]).toBeGreaterThanOrEqual(r[i - 1] - 1e-9);
+      else expect(r[i]).toBeLessThanOrEqual(r[i - 1] + 1e-9);
     }
   });
 
-  test("a fade has no launch", () => {
-    expect(motionLaunchVelocity("divide-join", NOMINAL, 5)).toBe(0);
+  test("from rest it plays the longest, launches from rest and is at speed within three frames", () => {
+    const curve = releaseSlideCurve(0, BOUNDS);
+    expect(curve.durationMs).toBe(BOUNDS.maxMs);
+    expect(curve.velocityAt(0)).toBe(0);
+    expect(releaseSlideCurve(-4, BOUNDS).velocityAt(0)).toBe(0);
+    const r = rates(curve);
+    expect(peakIndex(r) * (curve.durationMs / r.length)).toBeLessThanOrEqual(96);
+    // At most the even ease-out's 1.5 travels per slide-length, a little over
+    // for the ramp's share: a ramp, never a lunge.
+    expect(Math.max(...r)).toBeLessThan((1.6 / curve.durationMs) * 1000);
+  });
+
+  test("the ramp meets the even slide with no seam", () => {
+    // Just under and just over the speed at which the ceiling is the even
+    // length, the two shapes all but agree.
+    const even = 1.5 / (BOUNDS.maxMs / 1000);
+    const under = releaseSlideCurve(even * 0.999, BOUNDS);
+    const over = releaseSlideCurve(even * 1.001, BOUNDS);
+    for (let i = 0; i < under.progress.length; i++) {
+      expect(Math.abs(under.progress[i] - (over.progress[i] ?? 1))).toBeLessThan(0.005);
+    }
+  });
+
+  test("never passes the stop, from rest to a hand forty times too fast", () => {
+    for (const speed of [0, 0.5, PARTIAL, 8, 20, 60, 150]) {
+      const { progress } = releaseSlideCurve(speed, BOUNDS);
+      expect(progress[0]).toBe(0);
+      expect(progress[progress.length - 1]).toBe(1);
+      for (let i = 1; i < progress.length; i++) {
+        expect(progress[i]).toBeGreaterThanOrEqual(progress[i - 1]);
+        expect(progress[i]).toBeLessThanOrEqual(1);
+      }
+    }
+  });
+
+  test("ends at rest on the stop", () => {
+    const curve = releaseSlideCurve(PARTIAL, BOUNDS);
+    expect(curve.velocityAt(curve.durationMs)).toBeCloseTo(0, 9);
+    expect(curve.velocityAt(curve.durationMs * 2)).toBeCloseTo(0, 9);
+  });
+
+  test("a fast hand near the stop keeps its speed on a shorter slide, down to a floor", () => {
+    // 20 px left at 1250 px/s: the floor of the tempo would need a slope past
+    // what stays short of the stop, so the slide shortens to keep the hand.
+    const near = 1250 / 20;
+    const curve = releaseSlideCurve(near, BOUNDS);
+    expect(curve.durationMs).toBeLessThan(BOUNDS.minMs);
+    expect(curve.durationMs).toBeGreaterThanOrEqual(16);
+    expect(curve.velocityAt(0)).toBeCloseTo(near, 6);
   });
 });
 

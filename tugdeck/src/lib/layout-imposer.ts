@@ -2227,12 +2227,8 @@ export const FLOW_WHEEL_IDLE_MS = 180;
 export const FLOW_WHEEL_LIFT_GUARD_MS = 1000;
 
 /**
- * How close to a stop a released swipe may stand and be read as ON it, in px.
- *
- * {@link flowNextStop} skips a stop the hand has already passed by more than
- * this, and answers one within it as the destination — so a release a pixel
- * short of a slot lands on that slot rather than the one after, and a release
- * a pixel past it is not sent a whole card further for the overshoot.
+ * How close to a stop a released swipe may land and be cut to it, in px: a
+ * release this near its stop has no slide worth drawing.
  */
 export const FLOW_STOP_NEAR_PX = 2;
 
@@ -2243,75 +2239,73 @@ export const FLOW_STOP_NEAR_PX = 2;
  * After a lift the strip no longer coasts on macOS's momentum — the settle is
  * the only motion — so the distance momentum would have covered is projected
  * instead, the way a paging scroll view projects a flick: a hand moving v px/s
- * is aimed at `offset + v × this × sensitivity`, and {@link flowNextStop}
- * lands on the stop ahead nearest that aim. AppKit's own deceleration covers
- * about half a second of the release speed; this sits a little under it,
- * because a stop is a destination rather than a coast and a long slide to one
- * reads as a lurch.
+ * is aimed at `offset + v × this × sensitivity`, and {@link flowReleaseStop}
+ * lands on the stop nearest that aim. AppKit's own deceleration covers about
+ * half a second of the release speed; this sits a little under it, because a
+ * stop is a destination rather than a coast and a long slide to one reads as
+ * a lurch.
  */
 export const FLOW_FLICK_COAST_S = 0.4;
 
 /**
- * How readily a quick swipe travels past the next stop: the multiplier on
+ * How readily a swipe leaves the stop it started from: the multiplier on
  * {@link FLOW_FLICK_COAST_S}. `1` is the shipped feel; `0` turns flicking off,
- * so every lift lands on the next stop whatever its speed; above `1` a gentler
- * flick carries further. A slow hand's aim falls short of the halfway point to
- * the second stop, so it lands on the next one as it always did; this tunes
- * how fast a hand must move to skip one slot, two, and so on. Tuned by feel; a
- * candidate for a user setting, not one yet.
+ * so every lift lands on the stop nearest where the hand left the strip;
+ * above `1` a gentler flick carries further. Tuned by feel; a candidate for a
+ * user setting, not one yet.
  */
 export const FLOW_FLICK_SENSITIVITY = 1;
 
-/** What {@link flowNextStop} is asked over. */
-export interface FlowNextStopInput {
+/** What {@link flowReleaseStop} is asked over. */
+export interface FlowReleaseStopInput {
   /** The deck's strip. */
   strip: FlowStrip;
   /** The band the strip is seen through. */
   band: number;
   /** The offset the hand left the strip at. */
   offset: number;
-  /** The sign of the hand's last movement: positive slides the strip toward
-   *  its far end (offset rising), negative toward its near end. */
-  direction: number;
-  /** The hand's speed at a lift, in offset px per second, or absent when the
-   *  gesture ended with the hand already stopped. Only its part along
-   *  `direction` counts; it chooses how far ahead the stop is, never which
-   *  way. */
+  /** The hand's velocity at a lift, in offset px per second and signed the
+   *  way the offset moves, or absent when the gesture ended with the hand
+   *  already stopped. */
   velocity?: number;
   /** The flick multiplier; {@link FLOW_FLICK_SENSITIVITY} when absent. */
   sensitivity?: number;
+  /** Carry at most one stop from the one nearest `offset`: a flick whose
+   *  fingers barely moved turns one card, however fast it reads. */
+  single?: boolean;
 }
 
 /**
- * Where a released swipe settles: the next stop in the direction the hand was
- * last moving, or the offset itself when there is none ahead.
+ * Where a released swipe settles: the stop nearest where the hand's speed
+ * would have carried the strip. This is a paging scroll view's rule.
  *
  * A stop is an offset that aligns a slot's near edge with the band's — each
  * slot's own strip position — plus the strip's two clamped ends, every one
  * run through {@link clampFlowOffset} so no stop names a place the strip
- * cannot be scrolled to. The answer is the first stop AHEAD of the hand, where
- * "ahead" allows {@link FLOW_STOP_NEAR_PX} of slack behind it: a hand that
- * stopped a pixel past a slot is on that slot, not a card short of the next.
+ * cannot be scrolled to. The hand is projected {@link FLOW_FLICK_COAST_S} ×
+ * `sensitivity` seconds on at its velocity, and the answer is the stop
+ * nearest that aim.
  *
- * Deliberately not the NEAREST stop. Nearest would send a swipe that stopped
- * forty percent of the way to the next slot back to the one it left — a move
- * against the hand, which is the one motion a release must never make. With
- * nothing ahead (the hand is already at the far clamp) the answer is the
- * offset itself, so the caller commits what is drawn and animates nothing.
- * A zero direction has no "ahead" and answers the same way.
+ * So a swipe has a threshold. A small, slow move is nearest the stop it left
+ * and goes back to it; a drag past the halfway point to the next stop, or a
+ * flick whose speed projects past it, goes on; a hard flick skips the stops
+ * its speed would have coasted past. A hand that stopped before it lifted
+ * has no projection and lands on the stop nearest where it left the strip.
+ * The stops are the deck's own, so the same speed carries further across
+ * narrow cards than wide ones, as momentum would.
  *
- * A lifted hand's `velocity` lets a quick swipe travel more than one slot. The
- * hand is projected {@link FLOW_FLICK_COAST_S} × `sensitivity` seconds on at
- * its speed, and the answer is the stop ahead NEAREST that aim — never one
- * behind the hand, and never short of the first ahead, so a slow hand lands
- * where it always did and a fast one skips the slots its speed would have
- * coasted past. The stops are the deck's own, so the same speed carries
- * further across narrow cards than wide ones, as momentum would.
+ * An earlier rule, `flowNextStop`, sent every swipe that cleared the hump on
+ * to the next stop in the hand's direction, on the ground that a release
+ * must never move against the hand. That made the slightest move a whole
+ * card's travel, and it is reversed here: going back from a move that was
+ * not a swipe is the convention every paging surface keeps.
  */
-export function flowNextStop(input: FlowNextStopInput): number {
-  const { strip, band, offset, direction } = input;
-  if (!Number.isFinite(offset) || direction === 0) return offset;
-  const dir = Math.sign(direction);
+export function flowReleaseStop(input: FlowReleaseStopInput): number {
+  const { strip, band, offset } = input;
+  if (!Number.isFinite(offset)) return offset;
+  const sensitivity = Math.max(0, input.sensitivity ?? FLOW_FLICK_SENSITIVITY);
+  const reach = (input.velocity ?? 0) * FLOW_FLICK_COAST_S * sensitivity;
+  const aim = offset + (Number.isFinite(reach) ? reach : Math.sign(reach) * strip.width);
   const stops = new Set<number>();
   stops.add(clampFlowOffset(0, strip.width, band));
   stops.add(clampFlowOffset(strip.width, strip.width, band));
@@ -2320,22 +2314,21 @@ export function flowNextStop(input: FlowNextStopInput): number {
   }
   let best: number | null = null;
   for (const stop of stops) {
-    const ahead = (stop - offset) * dir;
-    if (ahead < -FLOW_STOP_NEAR_PX) continue;
-    if (best === null || (stop - best) * dir < 0) best = stop;
+    if (best === null || Math.abs(stop - aim) < Math.abs(best - aim)) best = stop;
   }
   if (best === null) return offset;
-  const along = Math.max(0, (input.velocity ?? 0) * dir);
-  const sensitivity = Math.max(0, input.sensitivity ?? FLOW_FLICK_SENSITIVITY);
-  const reach = along * FLOW_FLICK_COAST_S * sensitivity;
-  if (!Number.isFinite(reach) || reach <= 0) return best;
-  const aim = offset + dir * reach;
-  let flung = best;
+  if (input.single !== true) return best;
+  let home = best;
   for (const stop of stops) {
-    if ((stop - best) * dir <= 0) continue;
-    if (Math.abs(stop - aim) < Math.abs(flung - aim)) flung = stop;
+    if (Math.abs(stop - offset) < Math.abs(home - offset)) home = stop;
   }
-  return flung;
+  if (best === home) return home;
+  const dir = Math.sign(best - home);
+  let next = best;
+  for (const stop of stops) {
+    if ((stop - home) * dir > 0 && (stop - next) * dir < 0) next = stop;
+  }
+  return next;
 }
 
 /** The horizontal name for {@link clampStripOffset} — flow's strip runs left to

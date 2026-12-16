@@ -219,54 +219,113 @@ export function motionSolver(
   return solverFor(spec.zeta, durationMs, opts.initialVelocity ?? 0);
 }
 
-/**
- * The largest launch velocity, toward the target, that a critically or
- * over-damped recipe absorbs without carrying past its target — in the same
- * units as {@link MotionKeyframesOptions.initialVelocity}, travels per second.
- * `null` for an under-damped recipe, which overshoots from rest anyway, and
- * for a fade.
- *
- * {@link MAX_INITIAL_VELOCITY} bounds how far an under-damped landing may
- * fling; it does not keep a critically damped curve on one side. At ζ = 1 a
- * spring launched from one travel away at velocity v₀ toward rest crosses it
- * exactly when v₀ exceeds ω (in the spring's own time), so a motion that
- * must never pass its target — the flow strip's settle from a lifted hand,
- * whose "never backwards" is absolute — clamps its seed here as well. The
- * bound is taken with a margin for the solver's fixed-step integration.
- */
-export function motionForwardVelocityLimit(
-  recipe: MotionRecipe,
-  nominalMs: number,
-): number | null {
-  const spec = RECIPES[recipe];
-  if (spec.zeta === null || spec.zeta < 1) return null;
-  const toSpringTime = shapeWindowMs(spec.zeta) / motionDurationMs(recipe, nominalMs);
-  return (0.9 * SHAPE_OMEGA) / toSpringTime;
+/** A release slide's curve, which answers its own speed for a retarget. */
+export interface ReleaseSlideCurve extends MotionCurve {
+  /** The curve's speed `elapsedMs` into it, in travels per second. */
+  velocityAt(elapsedMs: number): number;
 }
 
+/** How finely a release slide is sampled, ms per keyframe. */
+const RELEASE_SLIDE_SAMPLE_MS = 4;
+/** The steepest launch slope a flat-ended Hermite takes and stays short of its target. */
+const RELEASE_SLIDE_MAX_SLOPE = 3;
+/** The slope at which a flat-ended Hermite leaves with no acceleration. */
+const RELEASE_SLIDE_EVEN_SLOPE = 1.5;
+/** The shortest a release slide may play to keep the hand's speed, ms: a frame. */
+const RELEASE_SLIDE_FLOOR_MS = 16;
+/** The longest a slow hand's slide takes to come up to its cruising speed,
+ *  ms; a hand nearer that speed takes less. It never falls below the hand's
+ *  speed on the way, so the eye reads one motion, never a wait, and it is
+ *  long enough that a slow hand's slide still opens gentler than a fast one's. */
+const RELEASE_SLIDE_RAMP_MS = 96;
+
 /**
- * The {@link MotionKeyframesOptions.initialVelocity} that launches a recipe's
- * curve at a MEASURED rate — `travelsPerSecond` of real, on-screen travel —
- * for a caller holding an actual speed rather than a tuned feel.
+ * The flow strip's slide after a lifted hand: a curve that leaves at the
+ * hand's own speed and only slows, ending at rest exactly on the stop.
  *
- * `initialVelocity` is not realized at its nominal rate. {@link solverFor}
- * scales it into the spring's time by `shapeWindow / duration`, but a curve
- * sampled over the spring's own window and played over the recipe's runs that
- * same factor faster again, so the first frames move at roughly the factor
- * squared times what was asked. The interruption handoff is unaffected —
- * {@link velocityAt} reads back through the inverse, so a reading re-seeds
- * exactly — and the pane landing's feel was tuned against the realized rate.
- * A hand's measured speed has neither excuse, so it converts here.
+ * A spring cannot be this. A critically damped spring played over a fixed
+ * window, launched from one travel away, leaves at the hand's speed and
+ * slows from there only when that speed is exactly the spring's own ω; any
+ * slower hand and the spring gathers speed first. A partial swipe's hand is
+ * nearly always slower, so the strip would stop at the lift and then lunge
+ * to twice the hand's speed before braking into the stop. So the slide is a
+ * cubic Hermite in time instead, launched at the measured speed `v` with
+ * zero speed at its end, and its length is chosen from the distance left:
+ * at `1.5 · distance / v` its acceleration at the lift is zero and it
+ * decelerates the whole way (its speed is `v · (1 − s²)` over progress time
+ * `s`). The length is held inside `[minMs, maxMs]`, scaled by the deck's
+ * settle tempo by the caller: a fast hand reaches the floor and slows
+ * harder. A slow hand reaches the ceiling, where a Hermite that kept its
+ * speed would creep out at it and gather speed for half the slide — the
+ * pause-then-go of a slight swipe. So under the ceiling the slide comes up
+ * to its cruising speed inside `RELEASE_SLIDE_RAMP_MS`, along a smoothstep
+ * from the hand's speed, and from there only slows, as `1 − u²`, to rest on
+ * the stop. The ramp shrinks to nothing as the hand nears the even speed,
+ * so the two shapes meet with no seam. The launch slope is capped at 3, the most a Hermite with a
+ * flat end takes without passing its target, since a release must never
+ * carry past the stop and come back.
+ *
+ * `travelsPerSecond` is the hand's speed toward the stop over the slide's
+ * own distance (`v / distance`); zero or less launches from rest.
  */
-export function motionLaunchVelocity(
-  recipe: MotionRecipe,
-  nominalMs: number,
+export function releaseSlideCurve(
   travelsPerSecond: number,
-): number {
-  const spec = RECIPES[recipe];
-  if (spec.zeta === null) return 0;
-  const toSpringTime = shapeWindowMs(spec.zeta) / motionDurationMs(recipe, nominalMs);
-  return travelsPerSecond / (toSpringTime * toSpringTime);
+  bounds: { minMs: number; maxMs: number },
+): ReleaseSlideCurve {
+  const speed = Math.max(0, travelsPerSecond);
+  const minMs = Math.max(1, Math.min(bounds.minMs, bounds.maxMs));
+  const maxMs = Math.max(minMs, bounds.maxMs);
+  let durationMs =
+    speed > 0 ? Math.min(maxMs, Math.max(minMs, (RELEASE_SLIDE_EVEN_SLOPE / speed) * 1000)) : maxMs;
+  // A hand nearly at the stop and still fast would need a slope past the
+  // cap at the floor; shorten the slide toward the hand's own pace first,
+  // to a floor of its own, so the speed at the lift is kept where it can be.
+  if (speed * (durationMs / 1000) > RELEASE_SLIDE_MAX_SLOPE) {
+    durationMs = Math.max(RELEASE_SLIDE_FLOOR_MS, (RELEASE_SLIDE_MAX_SLOPE / speed) * 1000);
+  }
+  const slope = Math.min(RELEASE_SLIDE_MAX_SLOPE, speed * (durationMs / 1000));
+  const hermiteAt = (s: number): number =>
+    (s * s * s - 2 * s * s + s) * slope + (3 * s * s - 2 * s * s * s);
+  const hermiteRateAt = (s: number): number =>
+    (3 * s * s - 4 * s + 1) * slope + (6 * s - 6 * s * s);
+  // The ramp's share of the slide, and the cruising rate that covers the
+  // rest: ramp distance `ρ(m + peak)/2` plus the `1 − u²` tail's
+  // `(1 − ρ)·peak·2/3` is exactly one travel.
+  const ramp =
+    slope < RELEASE_SLIDE_EVEN_SLOPE
+      ? Math.min(0.5, RELEASE_SLIDE_RAMP_MS / durationMs) * (1 - slope / RELEASE_SLIDE_EVEN_SLOPE)
+      : 0;
+  const peak = (1 - (ramp * slope) / 2) / (ramp / 2 + (2 * (1 - ramp)) / 3);
+  const rampEnd = (ramp * (slope + peak)) / 2;
+  const at = (s: number): number => {
+    if (ramp === 0) return hermiteAt(s);
+    if (s < ramp) {
+      const x = s / ramp;
+      return ramp * (slope * x + (peak - slope) * (x * x * x - (x * x * x * x) / 2));
+    }
+    const u = (s - ramp) / (1 - ramp);
+    return rampEnd + (1 - ramp) * peak * (u - (u * u * u) / 3);
+  };
+  const rateAt = (s: number): number => {
+    if (ramp === 0) return hermiteRateAt(s);
+    if (s < ramp) {
+      const x = s / ramp;
+      return slope + (peak - slope) * (3 * x * x - 2 * x * x * x);
+    }
+    const u = (s - ramp) / (1 - ramp);
+    return peak * (1 - u * u);
+  };
+  const steps = Math.max(1, Math.ceil(durationMs / RELEASE_SLIDE_SAMPLE_MS));
+  const progress: number[] = [];
+  for (let i = 0; i <= steps; i++) progress.push(i === steps ? 1 : at(i / steps));
+  return {
+    progress,
+    durationMs,
+    velocityAt: (elapsedMs: number): number => {
+      const s = Math.min(1, Math.max(0, elapsedMs / durationMs));
+      return (rateAt(s) / durationMs) * 1000;
+    },
+  };
 }
 
 /** How long a recipe plays for, without building its curve. */

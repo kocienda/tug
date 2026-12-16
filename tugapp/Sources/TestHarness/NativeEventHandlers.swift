@@ -958,6 +958,9 @@ final class NativeEventHandlers {
         let dy: Double
         let phase: Int
         let momentum: Int
+        /// When to post it, in ms from the train's first event. A recorded
+        /// train carries its own clock; nil steps are `gapMs` apart.
+        var atMs: Double? = nil
     }
 
     /// A train of real continuous scroll events at `viewportPoint`, one per
@@ -980,7 +983,13 @@ final class NativeEventHandlers {
         let screenPoint = try resolveScreenPoint(viewportPoint)
         var windowNumber = 0
         DispatchQueue.main.sync { windowNumber = self.webView?.window?.windowNumber ?? 0 }
+        let trainStart = DispatchTime.now().uptimeNanoseconds
         for step in steps {
+            if let atMs = step.atMs {
+                let due = trainStart + UInt64(max(0, atMs) * 1_000_000)
+                let now = DispatchTime.now().uptimeNanoseconds
+                if due > now { Thread.sleep(forTimeInterval: Double(due - now) / 1_000_000_000) }
+            }
             guard let event = CGEvent(
                 scrollWheelEvent2Source: source,
                 units: .pixel,
@@ -1008,7 +1017,7 @@ final class NativeEventHandlers {
                 )
             }
             post(event)
-            if gapMs > 0 { Thread.sleep(forTimeInterval: Double(gapMs) / 1000) }
+            if step.atMs == nil, gapMs > 0 { Thread.sleep(forTimeInterval: Double(gapMs) / 1000) }
         }
     }
 

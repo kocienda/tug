@@ -1,8 +1,14 @@
 /**
  * at0685-flow-swipe-release-lift.test.ts — a trackpad swipe clears a
  * small hump before the strip moves, and the settle after it runs from where
- * the hand left the cards to the next slot the way the hand was going, never
- * backwards.
+ * the hand left the cards to the stop nearest where the hand was taking
+ * them: back to the slot it left from a move short of halfway, on to the
+ * next from one past it.
+ *
+ * The first case once asserted the opposite of its first half: that a hand
+ * stopped forty percent of the way went ON to the next slot, never back.
+ * That decision is reversed (`flowReleaseStop`): a swipe has a threshold, as
+ * on every paging surface, and a move short of it returns.
  *
  * ## The defect
  *
@@ -176,7 +182,7 @@ import {
 
 describe.skipIf(!SHOULD_RUN)("at0685 — flow swipe settles from the hand", () => {
   test(
-    "the release lands on the next stop the way the hand was last moving, one way only",
+    "the release lands on the stop nearest the hand: back from short of halfway, on from past it",
     async () => {
       const app = await launchTugApp({
         testName: "at0685-flow-swipe-next-stop",
@@ -208,8 +214,8 @@ describe.skipIf(!SHOULD_RUN)("at0685 — flow swipe settles from the hand", () =
 
         // ── Forty percent of the way, moving right ───────────────────────────
         // Six equal deltas whose sum is the hump plus the partial travel, so
-        // the hand stops short of halfway — where a nearest-stop rule would
-        // send it back to the slot it left.
+        // the hand stops short of halfway: not a swipe, and the strip goes
+        // back to the slot it left.
         const partialDelta = (FLOW_WHEEL_HUMP_PX + PARTIAL_PX) / 6;
         await startSwipe(app, {
           deltas: repeat(partialDelta, 6),
@@ -221,23 +227,49 @@ describe.skipIf(!SHOULD_RUN)("at0685 — flow swipe settles from the hand", () =
         note(
           `partial: hand ${Math.round(partialTravel)}px along of a ${SLOT_PITCH_PX}px pitch, ` +
             `settled offset ${await flowOffset(app)}, ` +
-            `${against(partial, 1)} step(s) against the hand`,
+            `${against(partial, -1)} step(s) away from the stop on the way back`,
         );
         expect(partialTravel, "the hand stopped short of halfway").toBeLessThan(
           SLOT_PITCH_PX / 2,
         );
         expect(
           await flowOffset(app),
-          "the release went ON to the next slot, not back",
+          "a move short of halfway went back to the slot it left",
+        ).toBeCloseTo(0, 0);
+        expect(
+          Math.abs((await paneLeft(app)) - restLeft),
+          "the card stands on the first slot's stop again",
+        ).toBeLessThanOrEqual(PIXEL_TOL);
+        expect(
+          against(partial, -1),
+          "every frame after the hand moved back toward the stop, one way",
+        ).toBe(0);
+
+        // ── Sixty percent of the way, moving right ───────────────────────────
+        // The same hand, past halfway: a swipe, and the strip goes on.
+        const pastDelta = (FLOW_WHEEL_HUMP_PX + Math.round(SLOT_PITCH_PX * 0.6)) / 6;
+        await startSwipe(app, {
+          deltas: repeat(pastDelta, 6),
+          gapMs: DELTA_GAP_MS,
+        });
+        await wait(IDLE_MS + AFTER_LAND_MS);
+        const past = await stopSwipe(app);
+        note(
+          `past halfway: hand ${Math.round(restLeft - past.handLeft)}px along, ` +
+            `settled offset ${await flowOffset(app)}, ${against(past, 1)} step(s) against the hand`,
+        );
+        expect(restLeft - past.handLeft, "the hand stopped past halfway").toBeGreaterThan(
+          SLOT_PITCH_PX / 2,
+        );
+        expect(
+          await flowOffset(app),
+          "a drag past halfway went on to the next slot",
         ).toBeCloseTo(SLOT_PITCH_PX, 0);
         expect(
           Math.abs((await paneLeft(app)) - (restLeft - SLOT_PITCH_PX)),
           "the card stands on the second slot's stop",
         ).toBeLessThanOrEqual(PIXEL_TOL);
-        expect(
-          against(partial, 1),
-          "every frame after the hand moved the hand's way",
-        ).toBe(0);
+        expect(against(past, 1), "every frame after the hand moved the hand's way").toBe(0);
 
         // ── A reversal inside the swipe ──────────────────────────────────────
         // From the second slot: six deltas right, then four left. The net is

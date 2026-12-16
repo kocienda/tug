@@ -1816,7 +1816,8 @@ final class TestHarnessConnection {
                     dx: number(e["dx"]),
                     dy: number(e["dy"]),
                     phase: (e["phase"] as? Int) ?? 0,
-                    momentum: (e["momentum"] as? Int) ?? 0
+                    momentum: (e["momentum"] as? Int) ?? 0,
+                    atMs: e["atMs"] == nil ? nil : number(e["atMs"])
                 )
             }
             try handlers.nativeScroll(

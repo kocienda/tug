@@ -153,10 +153,15 @@ describe.skipIf(!SHOULD_RUN)("at0972 — swipes that are a card's own", () => {
         note(`vertical scroller: ${JSON.stringify(down)}; strip ${afterDown}`);
 
         expect(afterSideways).toBe(0);
-        expect(sideways.seen).toEqual({ wheels: MOVING_EVENTS, taken: 0, target: "inner" });
+        // The swipe reached the card's scroller and the deck took none of it.
+        // Not an exact count: WebKit does not promise one wheel event per
+        // scroll event posted, and under load a few are merged.
+        expect({ taken: sideways.seen.taken, target: sideways.seen.target }).toEqual({ taken: 0, target: "inner" });
+        expect(sideways.seen.wheels, "most of the swipe reached the scroller").toBeGreaterThan(MOVING_EVENTS / 2);
         expect(afterRail).toBe(0);
         expect(afterDown).toBe(0);
-        expect(down.seen).toEqual({ wheels: MOVING_EVENTS, taken: 0, target: "inner" });
+        expect({ taken: down.seen.taken, target: down.seen.target }).toEqual({ taken: 0, target: "inner" });
+        expect(down.seen.wheels, "most of the scroll reached the scroller").toBeGreaterThan(MOVING_EVENTS / 2);
       } finally {
         await app.close();
       }

@@ -101,7 +101,7 @@ import {
 } from "@/lib/land-frame-record";
 import { scheduleAfterPaint, type CancelAfterPaint } from "@/lib/after-paint";
 import { installPlanStartListener, runCardPlan, shellTimelineMs, SOLVE_GUARD_MS, type PostedPlan } from "@/lib/card-plan";
-import { LANDING_GUARD_MS } from "@/lib/card-placement";
+import { LANDING_GUARD_MS, lastPlacedFlowOffset } from "@/lib/card-placement";
 import { viewportRect, type FrameBeat, type RunPlanFrame } from "@/lib/card-plan";
 import { hostCapabilitiesStore } from "@/lib/body-handoff";
 import { useCardLifecycle } from "@/lib/card-lifecycle";
@@ -128,9 +128,8 @@ import {
 } from "@/lib/settle-notice";
 import {
   easingKeyframes,
-  motionForwardVelocityLimit,
   motionKeyframes,
-  motionLaunchVelocity,
+  releaseSlideCurve,
   velocityAt,
   type MotionCurve,
 } from "@/lib/imposer-motion";
@@ -293,6 +292,15 @@ function postDisplayPeriod(): void {
   conn.setDisplayPeriod(periodMs);
 }
 
+/**
+ * The shortest and longest a lifted hand's slide plays, as shares of the
+ * deck's settle duration, so the settle tempo still governs it: at the
+ * standing 400 ms, 200 to 500 ms. Within them its length follows the hand
+ * (`releaseSlideCurve`): an ordinary partial swipe lands near 400 ms.
+ */
+const RELEASE_SLIDE_MIN_SHARE = 0.5;
+const RELEASE_SLIDE_MAX_SHARE = 1.25;
+
 /** The flow slide `arm` launched ahead of React, and how to take it. */
 interface Prelaunch {
   token: object;
@@ -325,13 +333,21 @@ function dropPendingLaunch(ref: { current: { horizon: number } | null }): void {
  * read from it, so the host starts a body's beats on the chrome's clock.
  * Undefined without bodies, where the chrome keeps its implicit start — the
  * rendering update the planning task ends in, within a frame of this.
+ *
+ * `moving` is a slide that takes a strip the hand was still moving: its clock
+ * starts at the frame it is planned in, not the next. From rest the extra
+ * frame costs nothing the eye sees; under a moving strip it is a frame the
+ * strip stands still before the slide, which with the trip to the host read
+ * as a hitch at the lift. Started a frame back, the host's first frame of it
+ * shows the frame of motion the strip owed.
  */
-function settleStartTime(): number | undefined {
+function settleStartTime(opts?: { moving?: boolean }): number | undefined {
   if (!hostCapabilitiesStore.get().bodyViews) return undefined;
   const now = document.timeline.currentTime;
   // The timeline reads null only before the document's first frame; the
   // monotonic clock it is in `performance.now()` terms of stands in then.
-  return (typeof now === "number" ? now : performance.now()) + settleGapSampler.periodMs();
+  const frame = typeof now === "number" ? now : performance.now();
+  return opts?.moving === true ? frame : frame + settleGapSampler.periodMs();
 }
 
 /** A layout-px rect from the settle's record, as the planner's viewport px. */
@@ -1030,6 +1046,12 @@ export function useSettleEngine({
     kind: BeatKind;
     launchedAt: number;
     initialVelocity: number;
+    /**
+     * The beat's speed `elapsedMs` in, in travels per second, for a beat
+     * whose curve is not its recipe's spring (a release slide's). Absent,
+     * the speed is read off the spring the beat was launched with.
+     */
+    velocityAt?: (elapsedMs: number) => number;
     /** Every tween this beat launched, so an arm can ask whether it is over. */
     anims: readonly TugAnimation[];
     /**
@@ -1974,17 +1996,20 @@ export function useSettleEngine({
           if (interrupted === null && beat !== null) {
             // Read once: every frame in a beat rides the same curve, and the
             // velocity is the beat's own recipe at the beat's own elapsed
-            // time, off the spring it was actually launched with.
+            // time, off the curve it was actually launched on.
+            const elapsedMs = performance.now() - beat.launchedAt;
             interrupted = {
               kind: beat.kind,
-              velocity: velocityAt(
-                BEAT_RECIPE[beat.kind],
-                {
-                  nominalMs: settleDurationRef.current,
-                  initialVelocity: beat.initialVelocity,
-                },
-                performance.now() - beat.launchedAt,
-              ),
+              velocity:
+                beat.velocityAt?.(elapsedMs) ??
+                velocityAt(
+                  BEAT_RECIPE[beat.kind],
+                  {
+                    nominalMs: settleDurationRef.current,
+                    initialVelocity: beat.initialVelocity,
+                  },
+                  elapsedMs,
+                ),
             };
           }
           deckTrace.record({
@@ -2309,25 +2334,30 @@ export function useSettleEngine({
         writeCanvasFlowOffset(el, nextFlowOffset);
         // `left = C - offset`, so First - Last = next - origin.
         const dx = nextFlowOffset - flowOrigin;
-        // A lifted hand's speed seeds the slide, so it continues the hand's
-        // motion rather than restarting from rest: travels per second over
-        // the slide's own `dx`, converted so the first frames move at the
-        // hand's measured rate, and only toward the stop. It changes the
-        // curve's shape, never where it ends, and it is held under the
-        // recipe's forward limit — the crossing must not carry past the stop
-        // and come back, which is the one motion a swipe's release forbids.
+        // A lifted hand's slide leaves at the hand's own speed and only
+        // slows, ending at rest on the stop (`releaseSlideCurve`), so it
+        // continues the hand's motion rather than restarting from rest. A
+        // spring cannot: launched at a hand slower than its own pace — every
+        // partial swipe — it gathers speed first, and the strip read as
+        // stopping at the lift and then lunging to twice the hand's speed
+        // before braking. The speed is travels per second over the slide's
+        // own `dx`, only toward the stop, and the curve never carries past
+        // it, which is the one motion a swipe's release forbids. A commit no
+        // hand let go of — a wheel's quiet, a scrub — slides from rest on
+        // the move recipe's spring.
         const handTravels =
           flowHandVelocity !== null && dx !== 0 ? flowHandVelocity / dx : 0;
-        const forwardLimit =
-          motionForwardVelocityLimit(BEAT_RECIPE.move, settleMs) ?? 0;
-        const launchVelocity = Math.min(
-          motionLaunchVelocity(BEAT_RECIPE.move, settleMs, Math.max(handTravels, 0)),
-          forwardLimit,
-        );
-        const curve = motionKeyframes(BEAT_RECIPE.move, {
-          nominalMs: settleMs,
-          initialVelocity: launchVelocity,
-        });
+        const release =
+          flowHandVelocity !== null && dx !== 0
+            ? releaseSlideCurve(handTravels, {
+                minMs: settleMs * RELEASE_SLIDE_MIN_SHARE,
+                maxMs: settleMs * RELEASE_SLIDE_MAX_SHARE,
+              })
+            : null;
+        const launchVelocity = release !== null ? Math.max(0, handTravels) : 0;
+        const curve: MotionCurve =
+          release ??
+          motionKeyframes(BEAT_RECIPE.move, { nominalMs: settleMs, initialVelocity: 0 });
         const keyframes = springSettleKeyframes({ dx, dy: 0 }, curve.progress);
         const token = {};
         // A prelaunched slide bumps no generation — the Last pass it stands
@@ -2347,12 +2377,22 @@ export function useSettleEngine({
         // posted through `lib/card-plan.ts` ([B11]). The prelaunch measured
         // nothing, so each frame's First is the placer's last box, and its
         // Last is that box less `dx`: `First - Last = dx` in layout px.
-        const startTime = settleStartTime();
+        const startTime = settleStartTime({ moving: launchVelocity > 0 });
         if (startTime !== undefined) {
           const factor = pageZoomFactor();
+          // The host's views stand where the last placement put them, which
+          // a preview drawn since the last paint has not reached; the host's
+          // travel runs from there, on the same curve, so both land together
+          // and nothing snaps at the land. Only a lag shorter than the slide
+          // is a lag: past that the placement is another strip's.
+          const placed = lastPlacedFlowOffset();
+          const hostDx =
+            placed !== null && Math.abs(placed - flowOrigin) < Math.abs(dx)
+              ? nextFlowOffset - placed
+              : dx;
           const beat: FrameBeat = {
             kind: "move",
-            terms: { dx, dy: 0 },
+            terms: { dx: hostDx, dy: 0 },
             delayMs: 0,
             durationMs: curve.durationMs * getTugTiming(),
             progress: curve.progress,
@@ -2360,7 +2400,7 @@ export function useSettleEngine({
           runCardPlan({
             startTime,
             factor,
-            frames: movers.map(({ frame }) => ({ frame, first: null, last: { dx: -dx * factor }, beats: [beat] })),
+            frames: movers.map(({ frame }) => ({ frame, first: null, last: { dx: -hostDx * factor }, beats: [beat] })),
           });
         }
         // The first beat. Its start pose is the origin the inverse is scaled
@@ -2438,6 +2478,7 @@ export function useSettleEngine({
           kind: "move",
           launchedAt: move.plannedAt,
           initialVelocity: launchVelocity,
+          ...(release !== null ? { velocityAt: release.velocityAt } : {}),
           anims: move.anims,
           land: move.land,
         };

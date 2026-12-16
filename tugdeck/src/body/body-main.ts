@@ -271,6 +271,12 @@ installSwipeClaim(window, () => {
   const context = cardContext.getSnapshot();
   return { inFlow: context.inFlow === true, rail: context.railSide !== undefined };
 });
+// Whether a swipe over this card would be claimed for the strip now, for a
+// reading: until the shell's first context arrives a swipe here moves nothing.
+(window as { __tugSwipeClaimable?: () => boolean }).__tugSwipeClaimable = () => {
+  const context = cardContext.getSnapshot();
+  return context.inFlow === true && context.railSide === undefined;
+};
 // Each update Vite applies in this page, timed to the host's log.
 if (import.meta.hot) installHmrLanded(import.meta.hot);
 // A reload Vite scopes to the bodies; the host saves the card's state first.

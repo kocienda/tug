@@ -569,6 +569,12 @@ class MainWindow: NSWindow, WKNavigationDelegate, WKUIDelegate {
     /// Whether the last phased scroll event was the fingers resting
     /// (`mayBegin`): the `began` after it is the same touch, not a new one.
     private var touchMayBegin = false
+    /// Where the current phased gesture stands, as its edges have said:
+    /// whether the fingers have lifted, and whether macOS's momentum has
+    /// begun. A swipe latched late — a quick flick lifts before the card's
+    /// claim reaches the host — tells the shell the edges it missed.
+    private var scrollLifted = false
+    private var scrollMomentum = false
     /// Whether the shell's flow strip is in a release slide, as its
     /// `flowSlide` posts say, and the guard that ends a slide the shell never
     /// said had ended.
@@ -2186,6 +2192,16 @@ class MainWindow: NSWindow, WKNavigationDelegate, WKUIDelegate {
         } else {
             return
         }
+        switch edge {
+        case .touched:
+            scrollLifted = false
+            scrollMomentum = false
+        case .lifted:
+            scrollLifted = true
+        case .momentum:
+            scrollLifted = true
+            scrollMomentum = true
+        }
         // A touch is a new gesture, and a latched swipe ends at it ([B04]),
         // unless it is the `began` of fingers that were already resting.
         // While the strip slides, a touch over a card is the shell's: it
@@ -2267,15 +2283,24 @@ class MainWindow: NSWindow, WKNavigationDelegate, WKUIDelegate {
     /// A rail member's page never latches one ([B06]).
     private func latchSwipe(from body: BodyViewController.Body, delta: Double) {
         guard latchable(body) else { return }
+        var missed: [ScrollPhaseEdge] = []
         if swipeLatch == nil {
             swipeLatch = SwipeLatch(phased: lastScrollPhased, quiet: nil)
             if lastScrollPhased {
                 hostChannel.send(.scrollPhase(.touched), to: webView)
+                // The fingers may already be up: a flick lifts within a
+                // frame of the claim. The shell ends its tracking on the
+                // lift and reads its release from the momentum, so an edge
+                // the card's page took is sent again, in order, after the
+                // held travel that opens the shell's gesture.
+                if scrollLifted { missed.append(.lifted) }
+                if scrollMomentum { missed.append(.momentum) }
             } else {
                 armSwipeLatchQuiet()
             }
         }
         hostChannel.send(.swipeHeld(SwipeHeld(delta: delta)), to: webView)
+        for edge in missed { hostChannel.send(.scrollPhase(edge), to: webView) }
     }
 
     /// Hand a latched swipe's event to the shell; true when it was taken, so

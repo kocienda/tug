@@ -6444,6 +6444,12 @@ export class DeckManager implements IDeckManagerStore {
    *  subscribers have run) or there was nothing to arm because the hand came
    *  back to where the store already stood.
    *
+   *  A commit of the store's own offset while the screen stands elsewhere is
+   *  a release that goes back: a swipe short of its threshold returns to the
+   *  stop it left. The arrangement the settle reads has not changed, so there
+   *  is nothing for it to arm on; the store first catches up with the screen
+   *  as a `"cut"`, and the commit then crosses from there like any other.
+   *
    *  A commit of the very number the deck was drawing lands `"cut"` whatever
    *  the caller said: the frames are already where it puts them, which is the
    *  definition of that landing ([F01]), and a `"cross"` here would arm a
@@ -6457,9 +6463,16 @@ export class DeckManager implements IDeckManagerStore {
       this._flowBandWidth(this.deckState.panes, this.deckState.imposition),
     );
     if (clamped === (this.deckState.flowOffset ?? 0)) {
-      this.drawnFlowOffset = null;
-      this.drawnFlowVelocity = null;
-      return;
+      const stood = this.drawnFlowOffset;
+      if (stood === null || stood === Math.round(clamped)) {
+        this.drawnFlowOffset = null;
+        this.drawnFlowVelocity = null;
+        return;
+      }
+      const velocity = this.drawnFlowVelocity;
+      this.deckState = { ...this.deckState, flowOffset: stood };
+      this.notify("setFlowOffset", "cut");
+      this.drawnFlowVelocity = velocity;
     }
     const drawn = this.drawnFlowOffset;
     const resolved =

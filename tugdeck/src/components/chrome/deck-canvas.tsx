@@ -250,7 +250,8 @@ import {
   FLOW_WHEEL_IDLE_MS,
   FLOW_WHEEL_LIFT_GUARD_MS,
   FLOW_STOP_NEAR_PX,
-  flowNextStop,
+  FLOW_FLICK_COAST_S,
+  flowReleaseStop,
   flowCenterOffset,
   imposeSidebarStyle,
   railSeamProperty,
@@ -313,19 +314,50 @@ const NO_DEPARTING: ReadonlySet<string> = new Set();
 const EMPTY_RAIL_OFFSETS: Readonly<Partial<Record<SidebarSide, number>>> =
   Object.freeze({});
 
-/** How many of a wheel gesture's last deltas decide the direction its release
- *  settles toward. Few enough that a reversal at the end of a swipe is read
- *  as one; more than one so a single stray delta is not. */
-const FLOW_WHEEL_RECENT_DELTAS = 3;
-
 /** How far back a lift looks to measure the hand's speed. Long enough to
  *  span several deltas at display cadence, short enough that a hand which
  *  stopped before it lifted reads as stopped. */
 const FLOW_WHEEL_VELOCITY_MS = 80;
 
+/** How long after the last delta a lift may arrive and still be read as the
+ *  fingers leaving a moving hand: two frames at 60 Hz, which covers a
+ *  trackpad's last delta, its `ended` event and the edge's trip through the
+ *  host to this page. A later lift followed a pause, which the hand's speed
+ *  counts. */
+const FLOW_WHEEL_LIFT_GRACE_MS = 34;
+
 /** How many timed deltas the gesture keeps — enough to cover the velocity
  *  window at display cadence, and the direction's few at its tail. */
 const FLOW_WHEEL_RING = 8;
+
+/** How long a lift inside the hump waits for macOS's momentum edge before
+ *  the gesture ends having moved nothing, ms. In recorded swipes the edge
+ *  follows the lift by 5 to 9 ms; a lift with none by now came from a hand
+ *  that stopped. */
+const FLOW_WHEEL_MOMENTUM_WAIT_MS = 20;
+
+/** The longest a flick's wait reads momentum once it has begun, ms, should
+ *  its deltas be slow to come. */
+const FLOW_WHEEL_COAST_MAX_MS = 50;
+
+/** How many momentum deltas the coast reads before it hands over: the first,
+ *  which carries the catch-up of the lift, and two at the system's own
+ *  release speed. In recorded swipes they have all come 4 to 20 ms after
+ *  the lift. Two is too few: one delta after the first is a single sample,
+ *  and a coalesced or split one reads double or half the speed, which is
+ *  the difference between a flick and not one. */
+const FLOW_WHEEL_COAST_DELTAS = 3;
+
+/** The shortest time one wheel delta stands for when the hand's speed is
+ *  read, ms: a frame of the fastest display the deltas are paced to. */
+const FLOW_WHEEL_FRAME_MS = 8;
+
+/** How far macOS's momentum carries a scroll, in seconds of travel at the
+ *  momentum's opening speed: in recorded swipes, a momentum that opened at
+ *  about 960 px/s ran 272 px. A lift inside the hump is judged by where its
+ *  momentum would have carried the strip, so only a real flick leaves the
+ *  stop: one whose momentum reaches past the halfway point to the next. */
+const FLOW_WHEEL_MOMENTUM_COAST_S = 0.28;
 
 /**
  * Every member of every place, keyed by PANE ID — the map the drop-zone
@@ -4871,14 +4903,30 @@ export function DeckCanvas(_props: DeckCanvasProps) {
   // `recent` is the last few deltas with their timestamps, newest last. Its
   // tail is the direction the hand was LAST moving, which is what the release
   // settles toward ([B03]) — the net of the swipe would send a hand that
-  // reversed back the way it came. On a lift the whole ring is the hand's
-  // speed, which the release slide launches at.
+  // reversed back the way it came.
+  //
+  // `coasting` is a flick's wait. A slight flick lifts before its fingers
+  // clear the hump, and macOS's momentum then carries several hundred px:
+  // the hand meant it, and a resting hand sends no momentum at all. So a lift
+  // still inside the hump does not end the gesture: the coast reads the
+  // momentum's first `FLOW_WHEEL_COAST_DELTAS` deltas, and if they read a
+  // flick, one whose momentum would have carried the strip nearer another
+  // stop than the one it stands on, the strip is thrown there at the
+  // momentum's speed; otherwise the gesture ends having moved nothing. The
+  // strip stood still through the hump, so the wait shows nothing. A swipe
+  // whose strip is moving with the hand never coasts: the lift hands it to
+  // the slide at once, since the trip to the host already costs two frames
+  // and any wait is a frame the strip stands. `momentum` holds the deltas,
+  // null until the momentum edge; `liftVelocity` is the finger reading taken
+  // at the lift.
   const wheelGestureRef = useRef<{
-    phase: "idle" | "tracking" | "released";
+    phase: "idle" | "tracking" | "coasting" | "released";
     touched: boolean;
     offset: number;
     held: number | null;
     recent: { delta: number; t: number }[];
+    momentum: { delta: number; t: number }[] | null;
+    liftVelocity: number;
     timer: number | null;
   }>({
     phase: "idle",
@@ -4886,6 +4934,8 @@ export function DeckCanvas(_props: DeckCanvasProps) {
     offset: 0,
     held: null,
     recent: [],
+    momentum: null,
+    liftVelocity: 0,
     timer: null,
   });
   useLayoutEffect(() => {
@@ -4905,60 +4955,87 @@ export function DeckCanvas(_props: DeckCanvasProps) {
       return false;
     };
 
-    // The release ([B03], [B04]): the hand's offset settles on to the next
-    // stop in the direction it was last moving. The strip and band are read
-    // again here rather than carried from the last event — a commit
-    // mid-gesture may have re-laid the strip, and the stops are the strip's.
-    // A hand already on a stop (within the near slack) commits exactly that
-    // stop as a cut, so the frames stand still and the store catches up by at
-    // most the slack; one with a stop ahead commits the stop, and the settle
-    // slides there from the drawn offset. A gesture that never cleared its
-    // hump drew nothing and commits nothing.
+    // The release ([B03], [B04]): the hand's offset settles on the stop
+    // nearest where its speed would have carried the strip, a paging scroll
+    // view's rule (`flowReleaseStop`). A small slow move goes back to the
+    // stop it left; a drag past halfway, or a flick, goes on. The strip and
+    // band are read again here rather than carried from the last event — a
+    // commit mid-gesture may have re-laid the strip, and the stops are the
+    // strip's. A hand already on its stop (within the near slack) commits
+    // exactly that stop as a cut, so the frames stand still and the store
+    // catches up by at most the slack; otherwise the settle slides there
+    // from the drawn offset. A gesture that never cleared its hump drew
+    // nothing and commits nothing.
     //
     // `velocity` is the hand's speed at a lift, in offset px per second, and
-    // rides the commit to the settle; the quiet passes none, its hand having
-    // already stopped.
-    const endGesture = (velocity: number | null): void => {
+    // chooses how far the release reaches; the quiet passes none, its hand
+    // having already stopped. `launch` is the speed the slide leaves at, and
+    // rides the commit to the settle: the hand's, but a flick's momentum. The
+    // two differ on purpose for a flick: the reach was tuned on the fingers'
+    // reading, and the momentum's runs about twice it.
+    //
+    // `chosen` is a stop already chosen — a flick's, aimed past the stop it
+    // stood on — and the search runs only when there is none.
+    const endGesture = (
+      velocity: number | null,
+      launch: number | null = velocity,
+      chosen: number | null = null,
+    ): void => {
       const cleared = gesture.held === null;
       gesture.held = null;
       if (!cleared) return;
-      const now = store.getSnapshot();
-      const stripNow = deckFlowStrip(now);
-      const bandNow = store.getBandWidth();
-      if (stripNow === null || bandNow === null || bandNow <= 0) {
+      const stop = chosen ?? releaseStop(gesture.offset, velocity);
+      if (stop === null) {
         commitFlowOffset(gesture.offset);
         return;
       }
-      const direction = gesture.recent
-        .slice(-FLOW_WHEEL_RECENT_DELTAS)
-        .reduce((sum, r) => sum + r.delta, 0);
-      const stop = flowNextStop({
-        strip: stripNow,
-        band: bandNow,
-        offset: gesture.offset,
-        direction,
-        // A lift's speed lets a quick swipe skip slots; the quiet's hand has
-        // already stopped and lands on the next stop.
-        velocity: velocity ?? undefined,
-      });
       if (Math.abs(stop - gesture.offset) <= FLOW_STOP_NEAR_PX) {
         store.setFlowOffset(stop, "cut");
       } else {
-        if (velocity !== null) store.setDrawnFlowVelocity(velocity);
+        if (launch !== null) store.setDrawnFlowVelocity(launch);
         commitFlowOffset(stop);
       }
     };
 
+    // The stop a release from `offset` settles on, or null when the deck has
+    // no strip or band to read one from.
+    const releaseStop = (offset: number, velocity: number | null, single = false): number | null => {
+      const stripNow = deckFlowStrip(store.getSnapshot());
+      const bandNow = store.getBandWidth();
+      if (stripNow === null || bandNow === null || bandNow <= 0) return null;
+      return flowReleaseStop({
+        strip: stripNow,
+        band: bandNow,
+        offset: clampFlowOffset(offset, stripNow.width, bandNow),
+        // A lift's speed projects the hand on; the quiet's hand has already
+        // stopped and lands on the stop nearest it.
+        velocity: velocity ?? undefined,
+        single,
+      });
+    };
+
     // The hand's speed now, in offset px per second: the deltas inside the
-    // window, over the time from the oldest of them to now. A hand that
-    // stopped before it lifted has nothing in the window and reads zero.
+    // window, over the time they span. A lift arrives a beat after the last
+    // delta, and that beat is the fingers leaving rather than the hand
+    // slowing, so within `FLOW_WHEEL_LIFT_GRACE_MS` the span ends at the last
+    // delta; read to the lift instead, it under-read the hand by a quarter
+    // and the slide left slower than the strip had been moving. Past the
+    // grace the hand paused before it lifted, and the span runs to now, so
+    // the pause slows the reading. A hand that stopped before it lifted has
+    // nothing in the window and reads zero.
     const handVelocity = (): number => {
       const now = performance.now();
       const inWindow = gesture.recent.filter(
         (r) => now - r.t <= FLOW_WHEEL_VELOCITY_MS,
       );
       if (inWindow.length < 2) return 0;
-      const span = now - inWindow[0].t;
+      const last = inWindow[inWindow.length - 1].t;
+      const end = now - last <= FLOW_WHEEL_LIFT_GRACE_MS ? last : now;
+      // Deltas come one per display frame, but two can be delivered a few
+      // milliseconds apart; read over that gap alone, a pair doubles the
+      // hand's speed and a slight swipe is thrown two cards. So the span is
+      // never shorter than a frame for each delta counted.
+      const span = Math.max(end - inWindow[0].t, (inWindow.length - 1) * FLOW_WHEEL_FRAME_MS);
       if (span <= 0) return 0;
       const travel = inWindow.slice(1).reduce((sum, r) => sum + r.delta, 0);
       return (travel / span) * 1000;
@@ -4968,6 +5045,61 @@ export function DeckCanvas(_props: DeckCanvasProps) {
       if (gesture.timer === null) return;
       window.clearTimeout(gesture.timer);
       gesture.timer = null;
+    };
+
+    // The momentum's speed, offset px per second, or null before it has two
+    // deltas. Its events come one per display frame but are delivered in
+    // bunches — the first few after a lift can land a millisecond apart — so
+    // the speed is the typical delta over the typical frame, each a median.
+    // The frame is read from the momentum's own gaps, which run at the
+    // display's rate; the fingers' deltas are coalesced and run slower, so
+    // the ring's gaps stand in only when every momentum gap was a bunch. The
+    // first delta is left out: it carries the catch-up of the lift.
+    const momentumVelocity = (): number | null => {
+      const m = gesture.momentum;
+      if (m === null || m.length < 2) return null;
+      const median = (xs: number[]): number => {
+        const s = [...xs].sort((a, b) => a - b);
+        const mid = Math.floor(s.length / 2);
+        return s.length % 2 === 1 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
+      };
+      const framesOf = (rows: { t: number }[]): number[] => {
+        const out: number[] = [];
+        for (let i = 1; i < rows.length; i++) {
+          const gap = rows[i].t - rows[i - 1].t;
+          // A gap under 4 ms is a bunch, not a frame.
+          if (gap >= 4) out.push(gap);
+        }
+        return out;
+      };
+      let gaps = framesOf(m);
+      if (gaps.length === 0) gaps = framesOf(gesture.recent);
+      if (gaps.length === 0) return null;
+      const frame = Math.min(34, median(gaps));
+      return (median(m.slice(1).map((r) => r.delta)) / frame) * 1000;
+    };
+
+    // The coast's end. The strip drew nothing and stands where the gesture
+    // opened. The momentum's speed, scaled to the reach macOS would have
+    // given it, picks the stop as any release does: a real flick lands
+    // nearer another stop and is thrown there at the momentum's speed, and
+    // anything less ends the gesture having moved nothing.
+    const finishCoast = (): void => {
+      clearTimer();
+      if (gesture.phase !== "coasting") return;
+      gesture.phase = "released";
+      const flung = momentumVelocity();
+      const stop =
+        flung === null
+          ? null
+          : releaseStop(gesture.offset, flung * (FLOW_WHEEL_MOMENTUM_COAST_S / FLOW_FLICK_COAST_S), true);
+      if (flung !== null && stop !== null && Math.abs(stop - gesture.offset) > FLOW_STOP_NEAR_PX) {
+        gesture.held = null;
+        endGesture(flung, flung, stop);
+      } else {
+        endGesture(null);
+      }
+      armQuiet();
     };
 
     // The quiet. A tracking gesture with no edge ends on it; one that saw the
@@ -4992,7 +5124,7 @@ export function DeckCanvas(_props: DeckCanvasProps) {
     // wheel and the travel a card's page held before the host latched its
     // swipe to this page both come through here, so the two are one gesture.
     const takeDelta = (delta: number): boolean => {
-      // After the lift, every delta is macOS's momentum: taken, so the page
+      // After the coast, every delta is macOS's momentum: taken, so the page
       // does not pan, and drawn nowhere, so the settle is the only motion.
       if (gesture.phase === "released") {
         armQuiet();
@@ -5018,6 +5150,14 @@ export function DeckCanvas(_props: DeckCanvasProps) {
       // matches `performance.now()`.
       gesture.recent.push({ delta, t: performance.now() });
       if (gesture.recent.length > FLOW_WHEEL_RING) gesture.recent.shift();
+      if (gesture.phase === "coasting") {
+        const m = gesture.momentum;
+        if (m !== null) {
+          m.push({ delta, t: performance.now() });
+          if (m.length >= FLOW_WHEEL_COAST_DELTAS) finishCoast();
+        }
+        return true;
+      }
       let travel = delta;
       if (gesture.held !== null) {
         gesture.held += delta;
@@ -5054,7 +5194,12 @@ export function DeckCanvas(_props: DeckCanvasProps) {
           ? event.deltaY
           : 0;
       if (delta === 0) return;
-      if (gesture.phase !== "released" && scrollableAncestor(event.target)) return;
+      if (
+        gesture.phase !== "released" &&
+        gesture.phase !== "coasting" &&
+        scrollableAncestor(event.target)
+      )
+        return;
       if (takeDelta(delta)) event.preventDefault();
     };
 
@@ -5083,12 +5228,16 @@ export function DeckCanvas(_props: DeckCanvasProps) {
     // The host's phase edges. `touched` ends a released stretch — the next
     // delta opens a fresh gesture — and marks the gesture as one that ends on
     // the lift, catching the strip if a slide is still carrying it.
-    // `lifted`, or `momentum` when it beats a late lift, ends a
-    // tracking gesture at once and swallows what follows. An edge for a
+    // `lifted`, or `momentum` when it beats a late lift, ends a tracking
+    // gesture's fingers and starts its coast; the momentum edge, whichever
+    // comes, marks where the coast's speed is read from. A touch during the
+    // coast ends it first, so the slide it hands to is what the touch
+    // catches. Once released, what follows is swallowed. An edge for a
     // gesture the deck never took (the deltas went to a card's own scroller)
     // moves nothing here, so that card keeps its momentum.
     const unsubscribe = subscribeScrollPhase((edge) => {
       if (edge === "touched") {
+        if (gesture.phase === "coasting") finishCoast();
         if (gesture.phase === "released") {
           clearTimer();
           gesture.phase = "idle";
@@ -5098,14 +5247,33 @@ export function DeckCanvas(_props: DeckCanvasProps) {
         if (gesture.phase === "tracking") armQuiet();
         return;
       }
+      if (gesture.phase === "coasting") {
+        if (edge === "momentum" && gesture.momentum === null) {
+          gesture.momentum = [];
+          clearTimer();
+          gesture.timer = window.setTimeout(finishCoast, FLOW_WHEEL_COAST_MAX_MS);
+        }
+        return;
+      }
       if (gesture.phase !== "tracking") {
         if (gesture.phase === "idle") gesture.touched = false;
         return;
       }
-      gesture.phase = "released";
       gesture.touched = false;
-      endGesture(handVelocity());
-      armQuiet();
+      if (gesture.held === null) {
+        gesture.phase = "released";
+        endGesture(handVelocity());
+        armQuiet();
+        return;
+      }
+      gesture.phase = "coasting";
+      gesture.liftVelocity = handVelocity();
+      gesture.momentum = edge === "momentum" ? [] : null;
+      clearTimer();
+      gesture.timer = window.setTimeout(
+        finishCoast,
+        edge === "momentum" ? FLOW_WHEEL_COAST_MAX_MS : FLOW_WHEEL_MOMENTUM_WAIT_MS,
+      );
     });
     // A card's page claimed this swipe for the strip and the host latched it
     // here: what the page took before the latch is the gesture's opening
