@@ -8105,14 +8105,28 @@ mod tests {
     /// file index, an FSEvents watch, a git watch — and on the crate's own
     /// directory, left running, 64 of those piled onto the two workers until
     /// a loaded CI host starved the loop past nextest's 180 s timeout.
+    ///
+    /// The workspace is built once, not once per iteration: every supervisor
+    /// shares one registry, and a hold the test takes first keeps its entry
+    /// alive, so each spawn and close only moves a refcount. Building and
+    /// tearing down an FSEvents watch is a round trip to `fseventsd`, and on
+    /// a loaded CI host 64 of them in series still ran past the timeout
+    /// after the temp dir above. The race this pins is in the ledger and
+    /// `client_sessions`, which the shared workspace leaves untouched.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn test_close_spawn_race_does_not_leak_entry() {
         const ITERATIONS: usize = 64;
         let project = tempfile::tempdir().unwrap();
         let project_dir = project.path().to_str().unwrap();
+        let registry = Arc::new(WorkspaceRegistry::new_for_test());
+        let held = CancellationToken::new();
+        let hold = registry
+            .get_or_create(project.path(), held.clone())
+            .expect("the test's own hold on the project");
 
         for iter in 0..ITERATIONS {
-            let (sup, _state_rx, _meta_rx, _control_rx) = make_supervisor_with_store();
+            let (mut sup, _state_rx, _meta_rx, _control_rx) = make_supervisor_with_store();
+            sup.registry = Arc::clone(&registry);
             let sup = Arc::new(sup);
 
             // Pre-spawn from client 10 so both racers start from a populated
@@ -8185,6 +8199,8 @@ mod tests {
             drop(ledger);
             sup.cancel.cancel();
         }
+        registry.release(&hold.workspace_key).unwrap();
+        held.cancel();
     }
 
     // ---- on_client_disconnect ----

@@ -198,19 +198,33 @@ impl FileWatcher {
     /// A watcher with nothing happening costs nothing, which is the point:
     /// one idle timer per workspace is a cost the product pays forever for
     /// a signal the kernel already pushes.
+    ///
+    /// The watcher is dropped on the blocking pool, never on the worker that
+    /// ran the drain. On macOS its `Drop` stops the FSEvents run loop and
+    /// joins that thread, which waits on an `fseventsd` round trip; a slow
+    /// `fseventsd` would otherwise park a runtime worker for as long as it
+    /// takes, and two such closes stall a two-worker runtime outright.
     pub async fn run_armed(
         self,
         armed: ArmedWatch,
         tx: broadcast::Sender<Vec<FsEvent>>,
         cancel: CancellationToken,
     ) {
-        let watch_path = self.resolver.watch_path().to_path_buf();
         // The watcher must stay alive for the duration — dropping it
         // unregisters the OS watch.
-        let ArmedWatch {
-            watcher: _watcher,
-            mut event_rx,
-        } = armed;
+        let ArmedWatch { watcher, event_rx } = armed;
+        self.drain(event_rx, tx, cancel).await;
+        // Detached: nothing waits on the drop.
+        drop(tokio::task::spawn_blocking(move || drop(watcher)));
+    }
+
+    async fn drain(
+        &self,
+        mut event_rx: mpsc::UnboundedReceiver<notify::Result<Event>>,
+        tx: broadcast::Sender<Vec<FsEvent>>,
+        cancel: CancellationToken,
+    ) {
+        let watch_path = self.resolver.watch_path().to_path_buf();
 
         let debounce_duration = Duration::from_millis(DEBOUNCE_MILLIS);
         let mut batch: Vec<FsEvent> = Vec::new();
@@ -232,7 +246,7 @@ impl FileWatcher {
             };
 
             match first {
-                Ok(event) => batch.extend(convert_event(&event, &self)),
+                Ok(event) => batch.extend(convert_event(&event, self)),
                 Err(e) => warn!(error = %e, "filesystem watcher error"),
             }
 
@@ -240,7 +254,7 @@ impl FileWatcher {
             sleep(debounce_duration).await;
             loop {
                 match event_rx.try_recv() {
-                    Ok(Ok(event)) => batch.extend(convert_event(&event, &self)),
+                    Ok(Ok(event)) => batch.extend(convert_event(&event, self)),
                     Ok(Err(e)) => warn!(error = %e, "filesystem watcher error"),
                     Err(mpsc::error::TryRecvError::Empty) => break,
                     Err(mpsc::error::TryRecvError::Disconnected) => {
