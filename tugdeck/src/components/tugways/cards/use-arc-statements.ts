@@ -8,6 +8,14 @@
  * from the cycles of the card's project, and, for an arc no entry names, from
  * what the project's arc log says became of it.
  *
+ * **The card's project is its canonical workspace key, never its raw
+ * directory** ([L29]). One checkout has many spellings (`/u/src/tug` and
+ * `/Users/…/Mounts/u/src/tug` are one directory), and a card opened under one
+ * read no cycle of a project the aggregate listed under the other: every row
+ * fell through to the arc log, and a landed arc read "Not queued". The key is
+ * matched against a project's `workspace_key` and a cycle's `project_dir`,
+ * both of which the server writes through its gateway.
+ *
  * It also says when the statement will be refused. Every arc has a brief of
  * its own: a refusal the parse found rides the frame, and one the cycles show
  * (a brief another arc already carries) is computed here on each sync from
@@ -56,12 +64,14 @@ function trimSlash(path: string): string {
 }
 
 /**
- * Whether a cycle of `cycleDir` is the project of a card at `root`: the same
- * checkout, or an arc's worktree inside it, whose cycles are its checkout's.
+ * Whether a cycle of canonical `cycleDir` is the project of a card whose
+ * canonical workspace key is `key`: the same checkout, or an arc's worktree
+ * inside it, whose cycles are its checkout's. Both sides are the gateway's
+ * form ([L29]); a raw directory on either side is the bug this exists to end.
  */
-export function isCycleOfProject(cycleDir: string, root: string): boolean {
+export function isCycleOfProject(cycleDir: string, key: string): boolean {
   const cycle = trimSlash(cycleDir);
-  const card = trimSlash(root);
+  const card = trimSlash(key);
   return card === cycle || card.startsWith(`${cycle}/.tug/worktrees/`);
 }
 
@@ -95,11 +105,11 @@ export function subscribeProjectCycles(sync: () => void): () => void {
   };
 }
 
-/** The cycles of the project at `root`, from the aggregate as it stands. */
-function projectCycles(root: string): readonly CycleWire[] {
+/** The cycles of the project keyed `key`, from the aggregate as it stands. */
+function projectCycles(key: string): readonly CycleWire[] {
   const store = getChangesetAllStore();
   if (store === null) return NO_CYCLES;
-  return cycleIndex(store.getSnapshot()).all.filter((cycle) => isCycleOfProject(cycle.project_dir, root));
+  return cycleIndex(store.getSnapshot()).all.filter((cycle) => isCycleOfProject(cycle.project_dir, key));
 }
 
 /**
@@ -108,19 +118,19 @@ function projectCycles(root: string): readonly CycleWire[] {
  * closes its cycle, which leaves the open list in that same frame, so the
  * closed list is where that arc's entry reads joined.
  */
-function projectLandedCycles(root: string): readonly CycleWire[] {
+function projectLandedCycles(key: string): readonly CycleWire[] {
   const store = getChangesetAllStore();
   if (store === null) return NO_CYCLES;
   return store
     .getSnapshot()
-    .projects.filter((project) => isCycleOfProject(project.project_dir, root))
+    .projects.filter((project) => isCycleOfProject(project.workspace_key, key))
     .flatMap((project) => landedCycles(project));
 }
 
 /**
- * `projectDir` is the card's project, the root its annotation context resolves
- * references against; with none, no row can be read and the frames stay as
- * the enhance pass built them.
+ * `workspaceKey` is the card's project in its canonical form, the key its
+ * binding carries; with none, no row can be read and the frames stay as the
+ * enhance pass built them.
  *
  * `sessionId` is the card's session, the one the reader records as having
  * stated a fence; null when the card has none.
@@ -128,11 +138,11 @@ function projectLandedCycles(root: string): readonly CycleWire[] {
  * Returns the callback to hand `TugMarkdownBlock` as `onAnnotated`.
  */
 export function useArcStatements(
-  projectDir: string | null,
+  workspaceKey: string | null,
   sessionId: string | null,
 ): (container: HTMLElement) => void {
-  const root = React.useRef(projectDir);
-  root.current = projectDir;
+  const root = React.useRef(workspaceKey);
+  root.current = workspaceKey;
   const session = React.useRef(sessionId);
   session.current = sessionId;
 
@@ -184,7 +194,7 @@ export function useArcStatements(
       releaseCycles();
       releaseFates();
     };
-  }, [projectDir, sync]);
+  }, [workspaceKey, sync]);
 
   React.useLayoutEffect(
     () => () => {

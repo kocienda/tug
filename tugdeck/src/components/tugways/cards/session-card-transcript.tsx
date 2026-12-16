@@ -103,6 +103,7 @@ import {
 import {
   useSessionModelName,
   useAnnotationContext,
+  useCardWorkspaceKey,
   formatTranscriptTimestamp,
   useTranscriptCellMenu,
   type CopyMarkdownResolver,
@@ -1499,7 +1500,7 @@ const AssistantTextBody: React.FC<{
   const { onAnnotated: portalsAnnotated, portals } = useAnnotationPortals(annotation);
   const offersAnnotated = useRunOffers(runScope, commandsFinal);
   const promptsAnnotated = usePromptOffers(commandsFinal, session);
-  const arcsAnnotated = useArcStatements(annotation?.commitRoot ?? null, sessionId);
+  const arcsAnnotated = useArcStatements(useCardWorkspaceKey(), sessionId);
   const onAnnotated = React.useCallback(
     (container: HTMLElement): void => {
       portalsAnnotated(container);

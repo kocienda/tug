@@ -10,7 +10,7 @@ import type { TugConnection } from "@/connection";
 import { FeedId } from "@/protocol";
 import { _resetChangesetAllStoreForTest, attachChangesetAllStore } from "@/lib/changeset-all-store";
 import { TestFrameChannel } from "@/lib/code-session-store/testing/mock-feed-store";
-import { subscribeProjectCycles } from "@/components/tugways/cards/use-arc-statements";
+import { isCycleOfProject, subscribeProjectCycles } from "@/components/tugways/cards/use-arc-statements";
 
 /** A fresh CHANGESET_ALL frame, so the store's snapshot moves. */
 function frame(): Uint8Array {
@@ -66,5 +66,26 @@ describe("subscribeProjectCycles", () => {
     channel.dispatchFrame(FeedId.CHANGESET_ALL, frame());
     expect(syncs).toBeGreaterThan(0);
     release();
+  });
+});
+
+describe("isCycleOfProject", () => {
+  // The server writes a cycle's `project_dir` and a project's
+  // `workspace_key` through its gateway, and the card is keyed by its
+  // binding's `workspaceKey`: the canonical form on both sides ([L29]).
+  const key = "/Users/me/Mounts/u/src/tug";
+
+  it("matches the card's key to its own checkout and to an arc worktree inside it", () => {
+    expect(isCycleOfProject(key, key)).toBe(true);
+    expect(isCycleOfProject(`${key}/`, key)).toBe(true);
+    expect(isCycleOfProject(key, `${key}/.tug/worktrees/push-button-busy`)).toBe(true);
+    expect(isCycleOfProject(key, "/Users/me/Mounts/u/src/tug-site")).toBe(false);
+  });
+
+  it("never matches a raw spelling, which is why the card passes its key", () => {
+    // `/u` is a symlink to `/Users/me/Mounts/u`: one directory, two strings.
+    // A card compared by its raw directory read no cycle of its own project,
+    // and a landed arc's row read "Not queued".
+    expect(isCycleOfProject(key, "/u/src/tug")).toBe(false);
   });
 });

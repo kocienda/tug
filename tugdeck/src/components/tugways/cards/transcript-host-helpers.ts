@@ -188,6 +188,25 @@ export function useAnnotationContext(
 }
 
 /**
+ * The card's project in its canonical form — the `workspaceKey` its binding
+ * carries — or `null` while the card is bound to none. What a surface
+ * compares against the aggregate's projects and cycles reads this, never the
+ * binding's raw `projectDir` ([L29]): two spellings of one checkout match
+ * here and nowhere else.
+ */
+export function useCardWorkspaceKey(): string | null {
+  const cardId = useCardId();
+  return useSyncExternalStore(
+    cardSessionBindingStore.subscribe,
+    useCallback(
+      () =>
+        cardId === null ? null : (cardSessionBindingStore.getBinding(cardId)?.workspaceKey ?? null),
+      [cardId],
+    ),
+  );
+}
+
+/**
  * Format an absolute millisecond timestamp as a clock-style string for
  * display next to a transcript row's identifier.
  *

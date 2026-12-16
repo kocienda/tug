@@ -15,6 +15,9 @@
  * 2. **Cache both answers.** A found arc records its fate and, for a joined
  *    one, the squash commit; a miss records the miss, so an unresolvable
  *    reference is a cached fact rather than a re-ask on every repaint.
+ *    A miss is a fact only until an arc opens: a `tugarcs` fence names arcs
+ *    before they exist, so the miss it is first answered with goes stale the
+ *    moment one of them opens (rule 5).
  * 3. **Forget on reconnect.** A wire bounce may have crossed a join or a
  *    discard, and a cached answer outliving the change it missed is the one
  *    wrong answer this store could hold for a long time.
@@ -23,6 +26,10 @@
  *    wrong answer with the wire still up. The aggregate lists the live arcs,
  *    so an arc leaving that list drops every cached `live` answer, and the
  *    readers the notification wakes ask again.
+ * 5. **Forget `missing` when an arc enters the aggregate.** A name asked
+ *    before its arc opened was answered missing, and nothing else would ever
+ *    ask again: the row stays "Not queued" over an arc that ran and landed.
+ *    An arc arriving drops every cached miss, and the readers ask again.
  *
  * Answers are keyed by project and name, because an arc's name is unique only
  * within its project's log. Subscribers are told the {@link arcVerdictKey}s
@@ -74,12 +81,16 @@ const MISSING: CitedArcAnswer = Object.freeze({ status: "missing" });
  */
 const keyFor = (root: string, name: string): string => arcVerdictKey(root, name);
 
-/** Every live arc the aggregate lists, as one key per project and name. */
+/**
+ * Every live arc the aggregate lists, as one key per project and name. The
+ * project is its canonical `workspace_key` ([L29]), never the spelling the
+ * project was opened under.
+ */
 export function liveArcKeys(snapshot: Pick<WorkspacesChangesetSnapshot, "projects">): ReadonlySet<string> {
   const keys = new Set<string>();
   for (const project of snapshot.projects) {
     for (const entry of project.changesets) {
-      if (entry.kind === "arc") keys.add(keyFor(project.project_dir, entry.display_name));
+      if (entry.kind === "arc") keys.add(keyFor(project.workspace_key, entry.display_name));
     }
   }
   return keys;
@@ -88,6 +99,12 @@ export function liveArcKeys(snapshot: Pick<WorkspacesChangesetSnapshot, "project
 /** Whether a live arc of `before` is no longer in `after`: it joined or was discarded. */
 export function liveArcLeft(before: ReadonlySet<string>, after: ReadonlySet<string>): boolean {
   for (const key of before) if (!after.has(key)) return true;
+  return false;
+}
+
+/** Whether `after` lists a live arc `before` did not: an arc opened. */
+export function liveArcArrived(before: ReadonlySet<string>, after: ReadonlySet<string>): boolean {
+  for (const key of after) if (!before.has(key)) return true;
   return false;
 }
 
@@ -135,7 +152,8 @@ export class ArcCitationStore {
   /**
    * Follow the aggregate's live arcs from the first ask on, adopting the
    * aggregate store when it attaches. Each change compares the live arcs
-   * with the ones before it, and an arc gone drops the `live` answers.
+   * with the ones before it: an arc gone drops the `live` answers, and an
+   * arc arrived drops the `missing` ones.
    */
   private ensureLiveHook(): void {
     if (this.liveHooked) return;
@@ -148,8 +166,10 @@ export class ArcCitationStore {
       release = aggregate.subscribe(() => {
         const next = liveArcKeys(aggregate.getSnapshot());
         const left = liveArcLeft(live, next);
+        const arrived = liveArcArrived(live, next);
         live = next;
         if (left) this.forgetLive();
+        if (arrived) this.forgetMissing();
       });
     });
     this.disposers.push(() => {
@@ -253,6 +273,23 @@ export class ArcCitationStore {
     const forgotten: VerdictKey[] = [];
     for (const [key, answer] of this.answers) {
       if (answer.status === "found" && answer.fate === "live") {
+        this.answers.delete(key);
+        forgotten.push(key);
+      }
+    }
+    if (forgotten.length > 0) this.notify(forgotten);
+  }
+
+  /**
+   * Drop every cached `missing` answer, so each is asked again. Called when
+   * an arc enters the aggregate: a name answered missing before its arc
+   * opened is no longer missing, and a fence row reading it would otherwise
+   * say "Not queued" for good.
+   */
+  forgetMissing(): void {
+    const forgotten: VerdictKey[] = [];
+    for (const [key, answer] of this.answers) {
+      if (answer.status === "missing") {
         this.answers.delete(key);
         forgotten.push(key);
       }
