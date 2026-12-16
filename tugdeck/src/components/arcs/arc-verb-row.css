@@ -7,8 +7,11 @@
    trailing edge. A lone flex-grow spacer did this badly — it pushed only the
    first housekeeping verb right and let the rest wrap to the leading edge.
 
-   Refused and pending are `data-*` and `aria-disabled` alone ([L06]) — a
-   refused verb must stay pressable, because its hover is what says why. */
+   Refused is `data-*` and `aria-disabled` alone ([L06]) — a refused verb must
+   stay pressable, because its hover is what says why. A pending transport
+   press draws nothing here: it wears the button's own busy pose
+   (`data-tug-activity="busy"`, the wave glyph and the verb in progress), so
+   it never reads as refused. */
 
 .arc-verb-row {
   display: flex;
@@ -75,10 +78,4 @@
    find out why the act is unavailable. */
 .arc-verb[data-refused="true"] {
   opacity: 0.55;
-}
-
-/* The frame is out and a second press would be a second act. */
-.arc-verb[data-pending="true"] {
-  opacity: 0.4;
-  cursor: progress;
 }

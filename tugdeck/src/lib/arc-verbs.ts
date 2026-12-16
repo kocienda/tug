@@ -209,6 +209,22 @@ const TRANSPORT_WORD: Record<ArcTransportVerb, string> = {
   stop: "Stop",
 };
 
+/**
+ * The word a transport verb reads while its press is out: the verb in
+ * progress, in the label's own case. A Resume that is the re-audit reads
+ * "Re-auditing", since that is the act the press named.
+ */
+export function transportPendingWord(kind: ArcTransportVerb, word: string): string {
+  if (kind === "resume" && word === "Re-audit") return "Re-auditing";
+  return TRANSPORT_PENDING_WORD[kind];
+}
+
+const TRANSPORT_PENDING_WORD: Record<ArcTransportVerb, string> = {
+  start: "Starting",
+  resume: "Resuming",
+  stop: "Stopping",
+};
+
 /** The sentence a verb labels itself with, its refusal appended when it has one. */
 function withRefusal(sentence: string, refusal: string | null): string {
   return refusal === null ? sentence : `${sentence} — ${refusal}`;

@@ -215,7 +215,63 @@ describe.skipIf(!SHOULD_RUN)("AT0523: Stop on the Arcs card's row", () => {
         // And the reader with no eyes still learns which arc it is.
         expect(stopFace.label).toBe(`Stop arc ${ARC_NAME}`);
 
+        // ── The press is heard at once: the busy pose, never the refused ──
+        //
+        // The press is raised in the click's own frame and lives only until
+        // the answer lands, which can be shorter than any poll. So a recorder
+        // is armed before the click and keeps the first snapshot of the
+        // button while it is pending.
+        await kindBody(app, "dashes").evalJS<boolean>(
+          `(() => {
+             const sel = ${JSON.stringify(TRANSPORT)};
+             window.__at0523Busy = null;
+             const read = () => {
+               if (window.__at0523Busy !== null) return;
+               const button = document.querySelector(sel);
+               if (button === null || button.getAttribute("data-pending") !== "true") return;
+               window.__at0523Busy = JSON.stringify({
+                 activity: button.getAttribute("data-tug-activity"),
+                 busy: button.getAttribute("aria-busy"),
+                 disabled: button.getAttribute("aria-disabled"),
+                 domDisabled: button.hasAttribute("disabled"),
+                 refused: button.getAttribute("data-refused"),
+                 word: (button.querySelector(".arc-verb-word")?.textContent || "").trim(),
+                 label: button.getAttribute("aria-label"),
+               });
+             };
+             new MutationObserver(read).observe(document.body, {
+               subtree: true, childList: true, attributes: true, characterData: true,
+             });
+             return true;
+           })()`,
+        );
+
         await kindBody(app, "dashes").nativeClickAtElement(transportWith("stop"));
+
+        await kindBody(app, "dashes").waitForCondition<boolean>(
+          `window.__at0523Busy !== null`,
+          { timeoutMs: 30_000 },
+        );
+        const busyRaw = await kindBody(app, "dashes").evalJS<string>(`window.__at0523Busy`);
+        note("at0523 the row's control while the press is out", busyRaw);
+        const busyFace = JSON.parse(busyRaw) as {
+          activity: string | null;
+          busy: string | null;
+          disabled: string | null;
+          domDisabled: boolean;
+          refused: string | null;
+          word: string;
+          label: string;
+        };
+        // The deck's busy pose: pressable, busy to assistive technology, and
+        // naming the act under way rather than reading as refused.
+        expect(busyFace.activity).toBe("busy");
+        expect(busyFace.busy).toBe("true");
+        expect(busyFace.disabled).toBeNull();
+        expect(busyFace.domDisabled).toBe(false);
+        expect(busyFace.refused).toBeNull();
+        expect(busyFace.word).toBe("Stopping");
+        expect(busyFace.label).toBe(`Stopping arc ${ARC_NAME}`);
 
         // ── The record says it, in the closed vocabulary ──────────────────
         const stopped = await pollUntil(

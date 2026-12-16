@@ -36,7 +36,14 @@
  * surface's to perform, through `onVerb`: the surfaces already own those
  * round trips and their confirms, and the row has no business knowing them.
  *
- * Laws: [L06] refused and pending appearance ride `aria-disabled` and `data-*`
+ * **A pending transport press wears the busy pose, never the refused one.**
+ * From the click's own frame until its answer lands, Start, Stop and Resume
+ * read "Starting", "Stopping" and "Resuming" with the deck's wave glyph in
+ * place of their own: {@link TugPushButton}'s `activity="busy"`, the pose
+ * every pressed-and-not-back button wears. The button stays pressable and
+ * keeps its ink; a second press is a no-op, refused by the press store.
+ *
+ * Laws: [L06] refused and busy appearance ride `aria-disabled`, `aria-busy` and `data-*`
  *       with CSS, never React state; [L19] `.tsx`/`.css` pair with
  *       `data-slot`; [L20] it composes {@link TugPushButton}.
  *
@@ -59,6 +66,7 @@ import {
   Trash2,
 } from "lucide-react";
 
+import { TugProgressIndicator } from "@/components/tugways/tug-progress-indicator";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { TugTooltip } from "@/components/tugways/tug-tooltip";
 import { arcPressStore, type ArcTransportVerb } from "@/lib/arc-press-store";
@@ -69,6 +77,7 @@ import type {
   ArcVerbKind,
   ArcVerbSet,
 } from "@/lib/arc-verbs";
+import { transportPendingWord } from "@/lib/arc-verbs";
 
 /** The verbs a surface performs itself — everything but the transport. */
 export type ArcSurfaceVerbKind = Exclude<ArcVerbKind, ArcTransportVerb>;
@@ -189,6 +198,9 @@ export type ArcVerbSize = "2xs" | "xs" | "sm";
 
 const VerbSize = React.createContext<ArcVerbSize>("2xs");
 
+/** The wave glyph's size at each row size: the size the rest icon has. */
+const BUSY_GLYPH_PX: Record<ArcVerbSize, number> = { "2xs": 10, xs: 12, sm: 14 };
+
 /** One verb's button, in the row's one form. */
 function VerbButton({
   verb,
@@ -205,11 +217,16 @@ function VerbButton({
   showLabel?: true | "engaged";
   /** The first slot is outlined; every other verb is ghost ([B02]). */
   lead: boolean;
+  /**
+   * Whether this verb's press is out. A pending verb wears the busy pose —
+   * the wave glyph and the verb in progress — and never the refused one.
+   */
   pending: boolean;
   /** Called with the pressed button, for a surface that anchors off it. */
   onPress: (anchor: HTMLButtonElement | null) => void;
 }): React.ReactElement {
-  const refused = verb.refusal !== null;
+  // A press in flight is not a refusal: the busy pose says it was heard.
+  const refused = verb.refusal !== null && !pending;
   const ref = React.useRef<HTMLButtonElement | null>(null);
   const size = React.useContext(VerbSize);
   return (
@@ -228,7 +245,16 @@ function VerbButton({
         emphasis={lead ? "outlined" : "ghost"}
         role={verb.kind === "discard" ? "danger" : "action"}
         icon={ICON_FOR[verb.kind]}
-        refused={refused || pending}
+        activity={pending ? "busy" : undefined}
+        activityIcon={
+          <TugProgressIndicator
+            variant="wave"
+            state="running"
+            tone="inherit"
+            size={BUSY_GLYPH_PX[size]}
+          />
+        }
+        refused={refused}
         aria-label={verb.label}
         onClick={(event) => {
           // A row underneath may be a door ([D142]); this press is its own
@@ -262,8 +288,19 @@ function TransportVerb({
     refusal: verb.refusal,
     voice,
   });
+  // While the press is out the verb reads as the act under way, in word,
+  // hover and accessible label alike ([B02]); the press itself is the store's
+  // no-op until the answer lands.
+  const shown = pending
+    ? {
+        ...verb,
+        word: transportPendingWord(verb.kind, verb.word),
+        label: `${transportPendingWord(verb.kind, verb.word)} arc ${arc}`,
+        refusal: null,
+      }
+    : verb;
   return (
-    <VerbButton verb={verb} lead pending={pending} onPress={() => press()} />
+    <VerbButton verb={shown} lead pending={pending} onPress={() => press()} />
   );
 }
 

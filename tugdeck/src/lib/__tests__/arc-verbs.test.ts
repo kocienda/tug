@@ -10,6 +10,7 @@ import {
   type ArcVerbInput,
   type ArcVerbJoinGate,
   type ArcVerbSet,
+  transportPendingWord,
 } from "@/lib/arc-verbs";
 import type { FollowedCardFacts } from "@/lib/arc-transport";
 
@@ -357,5 +358,17 @@ describe("the housekeeping verbs ([B02], [B07], [B09])", () => {
       "bind",
       "discard",
     ]);
+  });
+});
+
+describe("transportPendingWord", () => {
+  it("names each transport verb in progress", () => {
+    expect(transportPendingWord("start", "Start")).toBe("Starting");
+    expect(transportPendingWord("stop", "Stop")).toBe("Stopping");
+    expect(transportPendingWord("resume", "Resume")).toBe("Resuming");
+  });
+
+  it("names the re-audit as the act it is", () => {
+    expect(transportPendingWord("resume", "Re-audit")).toBe("Re-auditing");
   });
 });

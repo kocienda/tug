@@ -48,7 +48,7 @@
 import type React from "react";
 import { useCallback, useContext, useMemo } from "react";
 import { useSyncExternalStore } from "@/lib/gesture-scope";
-import { GitBranch } from "lucide-react";
+import { GitBranch, Play } from "lucide-react";
 
 import { BlockChrome } from "@/components/tugways/blocks/block-chrome";
 import { ToolBlockHistoryCollapse } from "@/components/tugways/blocks/collapse-context";
@@ -56,7 +56,9 @@ import { ArcLifecycleBlock } from "@/components/arcs/arc-lifecycle-block";
 import { arcTrackModel } from "@/components/tugways/tug-arc-track";
 import { formatDurationMs } from "@/lib/session-telemetry-format";
 import { TugInlineDialog } from "@/components/tugways/tug-inline-dialog";
+import { TugProgressIndicator } from "@/components/tugways/tug-progress-indicator";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
+import { transportPendingWord } from "@/lib/arc-verbs";
 import { QuestionWizard } from "@/components/tugways/chrome/session-question-dialog";
 import { arcPressStore, type ArcPressActor } from "@/lib/arc-press-store";
 import {
@@ -437,6 +439,12 @@ export function receiptOwnsAutoResume(entry: AutoResumeEntry, parsed: ParsedArcR
  * state for a row that scrolls away on its own, and the only exits from the
  * offer are pressing it and leaving it alone.
  *
+ * **A press in flight wears the busy pose, never a disabled one.** From the
+ * click's frame until the answer lands, the button reads "Resuming" with the
+ * deck's wave glyph in place of its `Play` — the same pose the verb row's
+ * Resume wears for the same press — and stays pressable; a second press is
+ * refused by the press store, never by a greyed button.
+ *
  * Its own component because of the hooks: the block returns early on a row
  * that does not parse, and hooks may not be reached conditionally.
  */
@@ -451,6 +459,8 @@ function ArcResumeOffer({ arc }: { arc: string }): React.ReactElement {
     () => false,
   );
   const resume = useCallback((): void => {
+    // The frame is out; a second press would be a second act.
+    if (pending) return;
     // The `/arc-bind` precedent: a surface that needs a binding returns
     // silently when the store has none.
     const binding = cardId === null ? undefined : cardSessionBindingStore.getBinding(cardId);
@@ -460,7 +470,7 @@ function ArcResumeOffer({ arc }: { arc: string }): React.ReactElement {
     // answered there was the "no answer" this offer used to speak over an
     // arc that had resumed.
     arcPressStore.send(arc, "resume", binding);
-  }, [arc, cardId]);
+  }, [arc, cardId, pending]);
   return (
     <TugInlineDialog
       icon={<GitBranch />}
@@ -471,10 +481,20 @@ function ArcResumeOffer({ arc }: { arc: string }): React.ReactElement {
           emphasis="primary"
           role="action"
           size="xs"
-          disabled={pending}
+          subtype="icon-text"
+          icon={<Play />}
+          activity={pending ? "busy" : undefined}
+          activityIcon={
+            <TugProgressIndicator
+              variant="wave"
+              state="running"
+              tone="inherit"
+              size={12}
+            />
+          }
           onClick={resume}
         >
-          Resume
+          {pending ? transportPendingWord("resume", "Resume") : "Resume"}
         </TugPushButton>
       }
     />
