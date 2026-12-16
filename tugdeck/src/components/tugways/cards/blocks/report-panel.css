@@ -253,25 +253,30 @@ body {
   overflow: hidden;
 }
 
-.report-panel-band-fill {
+.report-panel-band-seg {
   position: absolute;
-  inset: 0 auto 0 0;
+  top: 0;
+  bottom: 0;
+}
+
+.report-panel-band-seg[data-tone="pass"] {
   background-color: var(--tugx-report-pass-fill);
 }
 
-.report-panel-band-red {
-  position: absolute;
-  top: 0;
-  bottom: 0;
+/* A red or a stall stays visible however long the run: one in a thousand is
+   still a mark. */
+.report-panel-band-seg[data-tone="red"] {
+  min-width: 3px;
   background-color: var(--tugx-report-red-fill);
 }
 
-.report-panel-band-mark {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 3px;
-  background-color: var(--tugx-report-red-fill);
+.report-panel-band-seg[data-tone="stalled"] {
+  min-width: 3px;
+  background-color: var(--tugx-report-stalled-fill);
+}
+
+.report-panel-band-seg[data-tone="skipped"] {
+  background-color: var(--tugx-report-pending-edge);
 }
 
 /* ---- In flight ---------------------------------------------------------- */

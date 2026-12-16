@@ -139,9 +139,9 @@ describe("reportPanelModel", () => {
     expect(m.counts.red).toBe(3);
     expect(m.counts.pass).toBe(809);
     expect(m.projectionSecs).toBeNull();
+    if (m.band.kind !== "outcome") throw new Error("expected an outcome band");
     expect(m.band.pass).toBeCloseTo(809 / 1412);
     expect(m.band.red).toBeCloseTo(3 / 1412);
-    expect(m.band.marks).toBe(true);
   });
 
   test("a band paints outcome, not progress: one pass and one fail is half green, half red", () => {
@@ -158,7 +158,7 @@ describe("reportPanelModel", () => {
     const m = reportPanelModel(swift, "finished", NOW, { callFailed: true });
     expect(m.track).toBe("band");
     expect(m.verdict).toBe("red");
-    expect(m.band).toEqual({ pass: 0.5, red: 0.5, marks: false });
+    expect(m.band).toEqual({ kind: "outcome", pass: 0.5, red: 0.5 });
   });
 
   test("a whole batch past the cell limit is a band too; an unknown total is no track", () => {
@@ -167,6 +167,33 @@ describe("reportPanelModel", () => {
     expect(big.track).toBe("band");
     const bun = reportPanelModel({ runId: "r", done: 120, unit: "test", units: [] }, "running", NOW);
     expect(bun.track).toBe("none");
+  });
+
+  test("a listed batch past the cell limit paints its run in order, each red once where it fell", () => {
+    // 201 files, 4 jobs: 0..139 landed with reds at 60 and 130 and a stall at
+    // 131, 140..143 running, the rest pending.
+    const units = Array.from({ length: 201 }, (_, i) => {
+      if (i === 60 || i === 130) return file(`f${i}`, i, { status: "fail" });
+      if (i === 131) return file(`f${i}`, i, { status: "stalled" });
+      if (i < 140) return file(`f${i}`, i, { status: "pass" });
+      if (i < 144) return file(`f${i}`, i, { status: "running" });
+      return file(`f${i}`, i, {});
+    });
+    const m = reportPanelModel({ ...MID_RUN, done: 140, total: 201, failures: 3, units }, "running", NOW);
+    expect(m.track).toBe("band");
+    if (m.band.kind !== "order") throw new Error("expected an order band");
+    const shape = m.band.segments.map((s) => [s.tone, Math.round(s.start * 201), Math.round(s.width * 201)]);
+    expect(shape).toEqual([
+      ["pass", 0, 60],
+      ["red", 60, 1],
+      ["pass", 61, 69],
+      ["red", 130, 1],
+      ["stalled", 131, 1],
+      ["pass", 132, 8],
+    ]);
+    // No red past the last landed unit: nothing summed at the fill's edge.
+    const end = Math.max(...m.band.segments.map((s) => s.start + s.width));
+    expect(end).toBeCloseTo(140 / 201);
   });
 
   test("finished, a phase still running resolves by the call's outcome", () => {

@@ -181,9 +181,10 @@ function Tally({ m }: { m: ReportPanelModel }) {
 
 /**
  * The track: a cell per unit, or a band. A cell's `data-status` is what the
- * stylesheet paints; the band is a pass segment then a red segment, each its
- * share of the total, and on a density band each red is also a mark at its
- * place in run order.
+ * stylesheet paints. A band is either the run in order — each landed unit at
+ * its place, neighbours of one tone merged, a red never narrower than a mark —
+ * or, for a run that reports only some units, a pass segment then a red
+ * segment, each its share of the total. Either way each red is painted once.
  *
  * The cells are one row at every count: each is 16px wide while the row has
  * room and shrinks toward 3px as the count grows, with the gap tightening past
@@ -223,22 +224,27 @@ export function ReportTrack({ m }: { m: ReportPanelModel }): React.ReactElement 
       role="img"
       aria-label={`${m.done} of ${total} ${unitWord(m.unit, total)} done, ${m.counts.red} red`}
     >
-      <span className="report-panel-band-fill" style={{ width: `${m.band.pass * 100}%` }} />
-      {m.band.red > 0 && (
-        <span
-          className="report-panel-band-red"
-          style={{ left: `${m.band.pass * 100}%`, width: `${m.band.red * 100}%` }}
-        />
-      )}
-      {m.band.marks && m.reds.map((u) => (
-        <span
-          key={`${u.index ?? 0}-${u.name}`}
-          className="report-panel-band-mark"
-          data-status={u.status}
-          style={{ left: `${Math.min(1, (u.index ?? 0) / total) * 100}%` }}
-          title={u.name}
-        />
-      ))}
+      {m.band.kind === "order"
+        ? m.band.segments.map((s) => (
+            <span
+              key={`${s.start}-${s.tone}`}
+              className="report-panel-band-seg"
+              data-tone={s.tone}
+              style={{ left: `${s.start * 100}%`, width: `${s.width * 100}%` }}
+            />
+          ))
+        : (
+          <>
+            <span className="report-panel-band-seg" data-tone="pass" style={{ left: 0, width: `${m.band.pass * 100}%` }} />
+            {m.band.red > 0 && (
+              <span
+                className="report-panel-band-seg"
+                data-tone="red"
+                style={{ left: `${m.band.pass * 100}%`, width: `${m.band.red * 100}%` }}
+              />
+            )}
+          </>
+        )}
     </div>
   );
 }

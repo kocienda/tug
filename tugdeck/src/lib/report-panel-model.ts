@@ -56,6 +56,49 @@ export function isRed(status: RunUnitStatus): boolean {
  */
 const REDS_ONLY_UNITS: ReadonlySet<string> = new Set(["error"]);
 
+/** The colour a band segment wears: a fail and an error are both `red`. */
+export type BandTone = "pass" | "red" | "stalled" | "skipped";
+
+/** A run of neighbouring landed units of one tone, as fractions of the total. */
+export interface BandSegment {
+  start: number;
+  width: number;
+  tone: BandTone;
+}
+
+export type ReportBand =
+  | { kind: "order"; segments: BandSegment[] }
+  | { kind: "outcome"; pass: number; red: number };
+
+/** The tone a landed unit paints on an order band; null for one not landed. */
+function bandTone(status: RunUnitStatus): BandTone | null {
+  if (status === "pass") return "pass";
+  if (status === "fail" || status === "error") return "red";
+  if (status === "stalled") return "stalled";
+  if (status === "skipped") return "skipped";
+  return null;
+}
+
+/**
+ * The order band's segments: each landed unit at `index / total`, one unit
+ * wide, merged with the segment before it when the two touch and share a tone.
+ */
+function orderSegments(units: readonly RunUnit[], total: number): BandSegment[] {
+  const segments: BandSegment[] = [];
+  units.forEach((u, i) => {
+    const tone = bandTone(u.status);
+    if (tone === null) return;
+    const slot = u.index ?? i;
+    const last = segments[segments.length - 1];
+    if (last && last.tone === tone && Math.abs(last.start + last.width - slot / total) < 1e-9) {
+      last.width += 1 / total;
+    } else {
+      segments.push({ start: slot / total, width: 1 / total, tone });
+    }
+  });
+  return segments;
+}
+
 export interface RunLane {
   unit: RunUnit;
   /** Seconds since it started, by the clock the panel was handed. */
@@ -89,14 +132,19 @@ export interface ReportPanelModel {
   /** One cell per unit, or a band. */
   track: "cells" | "band" | "none";
   /**
-   * The band's segments, as fractions of the total: the passes, then the
-   * reds, with the rest left as track. A band paints outcome, never bare
-   * progress, so a run of one pass and one fail is half green and half red,
-   * not a done bar full of green. `marks` says whether each red is also
-   * ticked at its place in run order — only on a density band, where a run
-   * is too long for its segments to say where the reds fell.
+   * The band, in one of two shapes, so that every red is painted once.
+   *
+   * A run that lists every unit is an `order` band: each landed unit painted
+   * at its place in run order, one unit wide, neighbours of one tone merged
+   * into a segment, and what has not landed left as track. It is the cell
+   * track made dense, so a red is drawn where it fell and nowhere else.
+   *
+   * A run that reports only some of its units (a test run sends its reds and
+   * counts the rest) is an `outcome` band: the passes, then the reds, as
+   * fractions of the total, with the rest left as track. It paints outcome,
+   * never bare progress, so one pass and one fail is half green and half red.
    */
-  band: { pass: number; red: number; marks: boolean };
+  band: ReportBand;
   /**
    * What the masthead says of the count, when a fraction and a tally would say
    * nothing true: `3 errors` for a run whose units are only reds, `no errors`
@@ -328,11 +376,10 @@ export function reportPanelModel(
 
   const bandOf = (n: number): number => (total ? Math.min(1, Math.max(0, n / total)) : 0);
   const bandRed = bandOf(red);
-  const band = {
-    red: bandRed,
-    pass: Math.min(bandOf(pass), 1 - bandRed),
-    marks: total !== undefined && total > CELLS_UP_TO,
-  };
+  const band: ReportBand =
+    full && total
+      ? { kind: "order", segments: orderSegments(units, total) }
+      : { kind: "outcome", pass: Math.min(bandOf(pass), 1 - bandRed), red: bandRed };
 
   const lanes: RunLane[] =
     state === "running"
