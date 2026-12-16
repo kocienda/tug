@@ -3,7 +3,8 @@
  * parked card's fold is its parked record's, and a parked card is never key
  * there: the shell's first responder stays the shown workspace's. It carries
  * the moves and resizes the shell counted for the card, which its body fires
- * its own events from.
+ * its own events from, and whether the card stands in the flow strip, which
+ * is what lets its page hand a sideways swipe to the strip.
  *
  * @covers tugdeck/src/lib/body-shell.ts
  */
@@ -11,7 +12,7 @@ import { describe, expect, test } from "bun:test";
 
 import type { IDeckManagerStore } from "../../deck-manager-store";
 import type { DeckState, TugPaneState } from "../../layout-tree";
-import { cardContextFor, createCardGeometryCounts, crossingForBody } from "../body-shell";
+import { cardContextFor, createCardGeometryCounts, crossingForBody, inFlowStripOf } from "../body-shell";
 import type { CrossingMirror } from "../fold-crossing";
 
 function pane(id: string, cardId: string, folded = false): TugPaneState {
@@ -143,5 +144,29 @@ describe("crossingForBody", () => {
     const fold: CrossingMirror = { ...still(5, false, "509px"), fold: 3 };
     expect(crossingForBody(fold, null)).toBe(fold);
     expect(crossingForBody(null, still(7, true, "950px"))).toBeNull();
+  });
+});
+
+describe("inFlowStripOf", () => {
+  const flowDeck = (layout: "flow" | "fit" | undefined, slotted: boolean): DeckState => {
+    const deck = deckOf(["a", "r"], "p-a");
+    return {
+      ...deck,
+      panes: deck.panes.map((p) => (p.id === "p-a" && slotted ? { ...p, slot: 0 } : p)),
+      imposition: { kind: "six-up", ...(layout !== undefined ? { layout } : {}), sidebars: {} },
+    } as DeckState;
+  };
+
+  test("a slotted card of a flow deck stands in the strip", () => {
+    expect(inFlowStripOf(flowDeck("flow", true), "a")).toBe(true);
+  });
+
+  test("a pane with no slot (a free pane or the rail) does not", () => {
+    expect(inFlowStripOf(flowDeck("flow", true), "r")).toBe(false);
+    expect(inFlowStripOf(flowDeck("flow", false), "a")).toBe(false);
+  });
+
+  test("a deck in fit has no strip", () => {
+    expect(inFlowStripOf(flowDeck("fit", true), "a")).toBe(false);
   });
 });

@@ -230,7 +230,13 @@ final class TestHarnessConnection {
     /// answers once it is there, and `awaitMiniaturized` (`value`,
     /// `timeoutMs`), which answers the window's state once it equals `value`
     /// or at the deadline. Additive; major stays `3`.
-    static let surfaceVersion = "3.3.0"
+    ///
+    /// `3.4.0`: adds `nativeScroll` — a train of real continuous scroll
+    /// events, each with its scroll phase and momentum phase, posted through
+    /// the session event tap so AppKit gives each its window and routes it
+    /// as it routes a trackpad's. Refused in pid mode, where a scroll reaches
+    /// no window. Additive; major stays `3`.
+    static let surfaceVersion = "3.4.0"
 
     private let fileHandle: FileHandle
     private var buffer = Data()
@@ -452,6 +458,7 @@ final class TestHarnessConnection {
              "nativeKey",
              "nativeKeyCode",
              "nativeType",
+             "nativeScroll",
              "holdModifier",
              "pressHeldModifiers",
              "releaseHeldModifiers":
@@ -1795,6 +1802,28 @@ final class TestHarnessConnection {
                 throw NativeEventError.protocolError("nativeType: missing 'text'")
             }
             try handlers.nativeType(text: text)
+
+        case "nativeScroll":
+            let vp = try Self.parsePoint(verbObj["viewportPoint"], field: "viewportPoint")
+            guard let raw = verbObj["events"] as? [[String: Any]] else {
+                throw NativeEventError.protocolError("nativeScroll: missing 'events'")
+            }
+            let number = { (value: Any?) -> Double in
+                (value as? Double) ?? Double((value as? Int) ?? 0)
+            }
+            let steps = raw.map { e in
+                NativeEventHandlers.ScrollStep(
+                    dx: number(e["dx"]),
+                    dy: number(e["dy"]),
+                    phase: (e["phase"] as? Int) ?? 0,
+                    momentum: (e["momentum"] as? Int) ?? 0
+                )
+            }
+            try handlers.nativeScroll(
+                viewportPoint: vp,
+                steps: steps,
+                gapMs: (verbObj["gapMs"] as? Int) ?? 16
+            )
 
         case "holdModifier":
             try executeHoldModifier(verbObj: verbObj, handlers: handlers)

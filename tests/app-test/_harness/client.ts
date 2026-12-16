@@ -33,6 +33,7 @@ import type {
   MemoryPressureLevel,
   NativeModifier,
   NativeMouseButton,
+  NativeScrollStep,
   ScreenRect,
   ViewportPoint,
   WaitForConditionOptions,
@@ -1922,6 +1923,71 @@ export function nativeFileDrag(
   if (opts?.interpolationDelayMs !== undefined) params.interpolationDelayMs = opts.interpolationDelayMs;
   if (opts?.dwellMs !== undefined) params.dwellMs = opts.dwellMs;
   return caller.rpcCall<NativeFileDragResult>("nativeFileDrag", params);
+}
+
+export interface NativeScrollOptions {
+  /** Milliseconds between events; 16 (one frame) unless given. */
+  gapMs?: number;
+}
+
+/**
+ * A train of real continuous scroll events at `point` (shell viewport
+ * coords), one per step, posted through the session event tap so AppKit
+ * gives each its window and routes it to whichever view is under the
+ * pointer, shell or body, through the window's local scroll monitors — the
+ * path a trackpad's events take. {@link trackpadSwipe} builds the train a
+ * two-finger swipe sends. Needs `foreground: true`; in pid mode the host
+ * refuses, since a scroll addressed to the process reaches no window.
+ */
+export function nativeScroll(
+  caller: HarnessCaller,
+  point: ViewportPoint,
+  events: readonly NativeScrollStep[],
+  opts?: NativeScrollOptions,
+): Promise<void> {
+  const params: Record<string, unknown> = { viewportPoint: point, events };
+  if (opts?.gapMs !== undefined) params.gapMs = opts.gapMs;
+  return caller.rpcCall<void>("nativeScroll", params);
+}
+
+export interface TrackpadSwipeOptions {
+  /** Finger events between the began and ended edges; 12 unless given. */
+  fingerSteps?: number;
+  /** Momentum events after the lift; 12 unless given, 0 for a lift that stops dead. */
+  momentumSteps?: number;
+  /** The first momentum delta, decaying by `decay` each step; `step * 0.9` unless given. */
+  momentumStart?: number;
+  /** Per-step momentum decay; 0.85 unless given. */
+  decay?: number;
+}
+
+/**
+ * The train a two-finger swipe sends: a began edge, `fingerSteps` finger
+ * deltas of `step` pixels (DOM-signed: positive moves content left), an
+ * ended edge, then a decaying momentum run closed by its end edge. With
+ * `axis: "y"` the deltas are vertical.
+ */
+export function trackpadSwipe(
+  step: number,
+  opts?: TrackpadSwipeOptions & { axis?: "x" | "y" },
+): NativeScrollStep[] {
+  const fingers = opts?.fingerSteps ?? 12;
+  const momentum = opts?.momentumSteps ?? 12;
+  const decay = opts?.decay ?? 0.85;
+  const start = opts?.momentumStart ?? step * 0.9;
+  const along = (d: number): NativeScrollStep => (opts?.axis === "y" ? { dy: d } : { dx: d });
+  const train: NativeScrollStep[] = [{ phase: 1 }];
+  for (let i = 0; i < fingers; i++) train.push({ ...along(step), phase: 2 });
+  train.push({ phase: 4 });
+  if (momentum > 0) {
+    train.push({ ...along(start), momentum: 1 });
+    for (let i = 1; i < momentum; i++) {
+      const d = start * decay ** i;
+      train.push({ ...along(Math.sign(d) * Math.max(1, Math.round(Math.abs(d)))), momentum: 2 });
+    }
+    train.push({ momentum: 3 });
+  }
+  return train;
 }
 
 /** Element-anchored variant of {@link nativeDragWithoutRelease}. */

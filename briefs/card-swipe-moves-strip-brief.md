@@ -48,6 +48,8 @@ The spike's code, a `nativeScroll` harness verb and the host's forwarding switch
 
 **[B02] The body's claim goes straight to the host, carrying what it already took.** On a claim the body takes the event (`preventDefault`) and posts one `claimSwipe` host message over the WebKit message handler (a new `ToHost` declaration in `tugdeck/src/host/declarations/`), with the sum of the deltas it consumed. No tugcast hop is involved in deciding.
 
+*Resolved in the build:* the page decides on the gesture's first moving event, so the "sum" at the claim is that one event's delta, and events already on their way to the page before the host's latch is in place would otherwise be lost. So the page posts `claimSwipe { delta }` for each event it takes while the gesture is claimed: the first of a gesture is the claim, and the host adds any later ones to the held travel. A claimed gesture also takes its vertical drift (posting nothing for it), so the card never scrolls under a strip swipe ([B04]).
+
 **[B03] The host latches the gesture to the shell, and the shell runs its existing gesture.** On a claim, `MainWindow` sends the shell a `touched` edge and the held deltas, then for the rest of the gesture its `.scrollWheel` monitor hands each event to the shell's web view and returns `nil`, so the body never sees it. The phase edges for the latched gesture (`lifted`, `momentum`) go to the shell too. The shell's `onWheel` from [F01] is reused as is: the forwarded event's DOM target is the card's placeholder, which does not scroll, so its checks pass. The held deltas count toward the hump, so the strip loses no travel. There is one gesture state machine, in the shell.
 
 **[B04] The latch locks the axis for the whole gesture, like a gallery.** It is decided once and held, never read again from the card under the pointer, which moves under it ([F06]). Once claimed, the gesture belongs to the strip until the next `touched` (or, for a mouse wheel with no phases, the same idle quiet the shell already uses). A swipe that drifts vertically partway through never starts scrolling the transcript, and the reverse holds: a gesture the body did not claim stays the card's to the end.
@@ -56,6 +58,8 @@ The spike's code, a `nativeScroll` harness verb and the host's forwarding switch
 
 **[B06] The sidebars are excluded from the strip's gestures completely.** A rail member (a pinned sidebar, like Cycles & Arcs in Tito's screenshot) never claims a swipe, never has one latched to the shell, and never catches a sliding strip ([B05]). Its own scrolling is untouched. The rail does not move with the strip, and every red area in Tito's screenshot surrounds the flow card, so this fits the report. The body knows whether its card is a rail member from the arrangement it already holds, and the host knows from the `RailView` the container stands in. The user ruled this, 2026-12-16.
 
+*Resolved in the build:* an ordinary card's page does not hold the arrangement (only an arrangement card does). It holds its `card.context`, which already carried `railSide`. The shell now also writes `inFlow` there, true when the deck is in flow and the card's pane holds a slot (`inFlowStripOf` in `lib/body-shell.ts`). The page claims only when `inFlow` is true and `railSide` is absent. `inFlow` is not drawn, so it never marks a page stale.
+
 **[B07] A focused editor or text field gets no special case.** One that scrolls sideways is covered by [B01]'s scroller test. One that does not lets the swipe through to the strip, which is the gallery behaviour asked for. Confirmed by the user, 2026-12-16.
 
 ---
@@ -63,7 +67,7 @@ The spike's code, a `nativeScroll` harness verb and the host's forwarding switch
 ## Open Questions {#open-questions}
 
 - ~~Does `shellWebView.scrollWheel(with:)` work for a forwarded event?~~ Settled by the spike: it does ([F05]). The bus fallback in [F04] is not needed.
-- **Is the claim fast enough that the first frames do not stutter?** The body takes the first deltas before the host latches. The hump should cover the gap, but only the live app shows it. Measure on the real deck before tuning.
+- ~~**Is the claim fast enough that the first frames do not stutter?**~~ Answered in the build: on at0454's flow deck, the strip's first frame came 40 ms after a real swipe began over a card and 45 ms after one over bare canvas (at0971, timed from just before each train with the app already active). The hop through the host costs nothing a frame can see, so nothing is tuned for it.
 
 ---
 

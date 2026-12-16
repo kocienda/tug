@@ -1222,6 +1222,19 @@ export const scrollPhaseToPage = defineToPage({
 });
 
 /**
+ * Travel a card's page took for the flow strip before the host latched its
+ * swipe to the shell: the shell's wheel adds it to its gesture as if the
+ * deltas had reached the canvas, so the strip loses none of the swipe.
+ */
+export const swipeHeldToPage = defineToPage({
+  member: "onSwipeHeld",
+  to: "shell",
+  codec: obj({ delta: num }),
+  samples: [{ delta: 20 }, { delta: -3.5 }],
+  refused: [20, {}, { delta: "20" }],
+});
+
+/**
  * Write the deck root's zoom, and resolve once the new factor has painted and
  * whatever it re-tunes has landed. The host awaits it (`callAsyncJavaScript`),
  * and the reply is only the settling: `null`.

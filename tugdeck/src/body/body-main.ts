@@ -200,6 +200,7 @@ import { createBodyCardDeck, createDeckView, type BodyCardDeck } from "./body-ca
 import { renderBodyRoot } from "./body-root";
 import { BODY_CHROME_FRAME_CLASS } from "./body-chrome-frame";
 import { installBodyPublisher, restorePaintQuiet, type InstalledBodyPublisher } from "./body-publisher";
+import { installSwipeClaim } from "./body-swipe-claim";
 import { parseBodyIntent, replayBodyIntent, type BodyIntent } from "./body-intent";
 import { answerBodyVerbs } from "./body-verbs";
 import { readSkeletonPalette } from "../lib/skeleton-palette";
@@ -263,6 +264,13 @@ followShellTheme();
 // first, so every receiver below has its member to arrive through.
 installHostChannel();
 installDictationBridge();
+// A sideways swipe over the card is the flow strip's, read once per gesture
+// from the shell's word on where the card stands; a page not yet bound reads
+// the empty context, which stands nowhere, and claims nothing.
+installSwipeClaim(window, () => {
+  const context = cardContext.getSnapshot();
+  return { inFlow: context.inFlow === true, rail: context.railSide !== undefined };
+});
 // Each update Vite applies in this page, timed to the host's log.
 if (import.meta.hot) installHmrLanded(import.meta.hot);
 // A reload Vite scopes to the bodies; the host saves the card's state first.

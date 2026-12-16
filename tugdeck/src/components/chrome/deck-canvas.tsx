@@ -143,7 +143,7 @@ import {
 } from "@/lib/dictionary-lookup";
 import { openOpenQuickly } from "@/lib/open-quickly-store";
 import { clearRecentDocuments } from "@/lib/recent-documents";
-import { subscribeScrollPhase } from "@/lib/scroll-phase-bridge";
+import { subscribeScrollPhase, subscribeSwipeHeld } from "@/lib/scroll-phase-bridge";
 import { takeFlowFromSettle } from "@/lib/settle-take";
 import { allocateUntitledNumber } from "@/lib/untitled-naming";
 import {
@@ -247,6 +247,8 @@ import {
   FLOW_STRIP_PROPERTY,
   clampFlowOffset,
   FLOW_WHEEL_HUMP_PX,
+  FLOW_WHEEL_IDLE_MS,
+  FLOW_WHEEL_LIFT_GUARD_MS,
   FLOW_STOP_NEAR_PX,
   flowNextStop,
   flowCenterOffset,
@@ -311,13 +313,6 @@ const NO_DEPARTING: ReadonlySet<string> = new Set();
 const EMPTY_RAIL_OFFSETS: Readonly<Partial<Record<SidebarSide, number>>> =
   Object.freeze({});
 
-/** How long the strip waits after the last wheel event before it commits where
- *  it came to rest ([P11]). A wheel has no release to commit on, so quiet is
- *  the only end it has: long enough that the pauses inside one flick are not
- *  read as three gestures, short enough that the store is caught up by the
- *  time a hand reaches for anything else. */
-const FLOW_WHEEL_IDLE_MS = 180;
-
 /** How many of a wheel gesture's last deltas decide the direction its release
  *  settles toward. Few enough that a reversal at the end of a swipe is read
  *  as one; more than one so a single stray delta is not. */
@@ -331,12 +326,6 @@ const FLOW_WHEEL_VELOCITY_MS = 80;
 /** How many timed deltas the gesture keeps — enough to cover the velocity
  *  window at display cadence, and the direction's few at its tail. */
 const FLOW_WHEEL_RING = 8;
-
-/** How long a wheel gesture that saw the fingers touch waits, with no delta
- *  and no lift, before it ends anyway. Such a gesture ends on the host's
- *  `lifted` edge, not on a quiet — fingers resting mid-swipe are not a
- *  release — so this is only the guard against a lift that never arrives. */
-const FLOW_WHEEL_LIFT_GUARD_MS = 1000;
 
 /**
  * Every member of every place, keyed by PANE ID — the map the drop-zone
@@ -4999,33 +4988,20 @@ export function DeckCanvas(_props: DeckCanvasProps) {
       }, ms);
     };
 
-    const onWheel = (event: WheelEvent): void => {
-      // Shift+vertical is the mouse's horizontal: a wheel with one axis says
-      // sideways by holding the modifier, a trackpad says it with deltaX. A
-      // mostly-vertical trackpad swipe carries a little deltaX with it, so the
-      // dominant axis decides — otherwise scrolling a card would drift the
-      // deck sideways.
-      const horizontal =
-        event.deltaX !== 0 && Math.abs(event.deltaX) > Math.abs(event.deltaY);
-      const delta = horizontal
-        ? event.deltaX
-        : event.shiftKey && event.deltaX === 0
-          ? event.deltaY
-          : 0;
-      if (delta === 0) return;
+    // One strip delta into the gesture; true when the deck took it. A DOM
+    // wheel and the travel a card's page held before the host latched its
+    // swipe to this page both come through here, so the two are one gesture.
+    const takeDelta = (delta: number): boolean => {
       // After the lift, every delta is macOS's momentum: taken, so the page
       // does not pan, and drawn nowhere, so the settle is the only motion.
       if (gesture.phase === "released") {
-        event.preventDefault();
         armQuiet();
-        return;
+        return true;
       }
       const state = store.getSnapshot();
       const strip = deckFlowStrip(state);
       const band = store.getBandWidth();
-      if (strip === null || band === null || band <= 0) return;
-      if (scrollableAncestor(event.target)) return;
-      event.preventDefault();
+      if (strip === null || band === null || band <= 0) return false;
       // A gesture opens held, with its offset picked up from the store on its
       // first event and carried in the ref after that, so a commit landing
       // mid-gesture cannot rewind the hand. Clamped every frame with the
@@ -5061,6 +5037,25 @@ export function DeckCanvas(_props: DeckCanvasProps) {
         previewFlowOffset(gesture.offset);
       }
       armQuiet();
+      return true;
+    };
+
+    const onWheel = (event: WheelEvent): void => {
+      // Shift+vertical is the mouse's horizontal: a wheel with one axis says
+      // sideways by holding the modifier, a trackpad says it with deltaX. A
+      // mostly-vertical trackpad swipe carries a little deltaX with it, so the
+      // dominant axis decides — otherwise scrolling a card would drift the
+      // deck sideways.
+      const horizontal =
+        event.deltaX !== 0 && Math.abs(event.deltaX) > Math.abs(event.deltaY);
+      const delta = horizontal
+        ? event.deltaX
+        : event.shiftKey && event.deltaX === 0
+          ? event.deltaY
+          : 0;
+      if (delta === 0) return;
+      if (gesture.phase !== "released" && scrollableAncestor(event.target)) return;
+      if (takeDelta(delta)) event.preventDefault();
     };
 
     // The touch that catches a running slide. The settle holds the strip
@@ -5112,11 +5107,18 @@ export function DeckCanvas(_props: DeckCanvasProps) {
       endGesture(handVelocity());
       armQuiet();
     });
+    // A card's page claimed this swipe for the strip and the host latched it
+    // here: what the page took before the latch is the gesture's opening
+    // travel, ahead of the deltas the host now forwards as wheel events.
+    const unsubscribeHeld = subscribeSwipeHeld((delta) => {
+      takeDelta(delta);
+    });
 
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => {
       el.removeEventListener("wheel", onWheel);
       unsubscribe();
+      unsubscribeHeld();
       clearTimer();
       gesture.phase = "idle";
       gesture.touched = false;

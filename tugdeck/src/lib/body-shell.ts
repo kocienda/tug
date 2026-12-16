@@ -275,7 +275,7 @@ import { tugDevLogStore } from "./tug-dev-log-store/tug-dev-log-store";
 import { getRegistration, isSidebarCard } from "../card-registry";
 import { cardIdentity, cardIdentityElsewhere, liveCardIdentity } from "./card-identity";
 import { paneTitleBarItemsStore } from "./pane-title-bar-items-store";
-import { isSidebarPinned, readSettleMs, sidebarSide, type SidebarSide } from "./layout-imposer";
+import { impositionLayout, isSidebarPinned, readSettleMs, sidebarSide, type SidebarSide } from "./layout-imposer";
 import {
   projectArrangementDeck,
   projectArrangementSpaces,
@@ -426,8 +426,19 @@ export function cardContextFor(
     layerShown,
     spaceId,
     ...(railSide !== null ? { railSide } : {}),
+    ...(railSide === null && inFlowStripOf(state, cardId) ? { inFlow: true } : {}),
     geometry,
   };
+}
+
+/**
+ * Whether `cardId` stands in `state`'s flow strip: the deck is in flow and
+ * the card's pane holds a slot. A free pane and a rail hold none.
+ */
+export function inFlowStripOf(state: DeckState, cardId: string): boolean {
+  if (impositionLayout(state.imposition) !== "flow") return false;
+  const pane = state.panes.find((p) => p.cardIds.includes(cardId));
+  return pane?.slot !== undefined;
 }
 
 /** The shell's count of each body card's committed moves and resizes, which its `card.context` carries. */

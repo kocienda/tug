@@ -69,12 +69,13 @@ export function drawnParts(cardId: string, values: DrawnValues, rendersOthers: b
 
 /**
  * What of a card's context its page draws: every field but the keyboard's
- * first responder, which it draws only as whether that is itself, and the
- * layer's shown flag, which is the edge being compared across.
+ * first responder, which it draws only as whether that is itself, the
+ * layer's shown flag, which is the edge being compared across, and whether
+ * the card stands in the flow strip, which only its wheel reads.
  */
 export function drawnContext(cardId: string, context: unknown): unknown {
   if (context === null || typeof context !== "object") return context ?? null;
-  const { firstResponderCardId, layerShown: _shown, ...drawn } = context as Record<string, unknown>;
+  const { firstResponderCardId, layerShown: _shown, inFlow: _inFlow, ...drawn } = context as Record<string, unknown>;
   return { ...drawn, key: firstResponderCardId === cardId };
 }
 

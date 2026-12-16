@@ -319,6 +319,21 @@ struct SpaceCut: Decodable, Equatable {
     var cut: Int?
 }
 
+/// `claimSwipe`: a card's page has taken a sideways swipe for the flow strip
+/// (`body/body-swipe-claim.ts`). `delta` is the strip-axis delta it took,
+/// DOM-signed as `WheelEvent.deltaX` is. The first of a gesture is the claim;
+/// any that reach the page before the host's latch carry their travel.
+struct ClaimSwipe: Decodable, Equatable {
+    var delta: Double
+}
+
+/// `flowSlide`: the shell's flow strip started (`sliding: true`) or ended a
+/// release slide. While one runs, a touch over a card goes to the shell, so
+/// the hand catches the strip there.
+struct FlowSlide: Decodable, Equatable {
+    var sliding: Bool
+}
+
 /// `bodyDestroy`: the shell is done with a card's body.
 struct BodyDestroy: Decodable, Equatable {
     var cardId: String
@@ -1282,11 +1297,17 @@ enum ScrollPhaseEdge: String, Codable, Equatable {
     case momentum
 }
 
+/// `onSwipeHeld`: travel a card's page took for the flow strip before the
+/// host latched its swipe to the shell, in strip px with `deltaX`'s sign.
+struct SwipeHeld: Codable, Equatable {
+    var delta: Double
+}
+
 /// Every page→host message name, as the page's `WKScriptMessageHandler`
 /// names it.
 enum ToHostName: String, CaseIterable {
     // Placement and gestures.
-    case placeCards, cardGesture, cardPlan, spaceCut
+    case placeCards, cardGesture, cardPlan, spaceCut, claimSwipe, flowSlide
     // The overlay's view.
     case overlayCreate, overlayClaim, wireRetry
     // Page lifecycle.
@@ -1308,7 +1329,7 @@ enum ToHostName: String, CaseIterable {
         switch self {
         case .sourceTree, .reloadAllModules, .setTheme, .tooltipDelay, .sessionNotify, .updateAction, .frontendLaunchStalled, .launchLap, .quitConfirmed,
              .bodyCreate, .bodyDestroy, .bodyDelays, .bodyKept, .bodyFocus, .hostFrames,
-             .cardPlan, .placeCards, .overlayCreate:
+             .cardPlan, .placeCards, .overlayCreate, .flowSlide:
             return true
         default:
             return false
@@ -1355,6 +1376,8 @@ enum ToHost {
     case cardGesture(CardGestureBegin)
     case cardPlan(CardPlan)
     case spaceCut(SpaceCut)
+    case claimSwipe(ClaimSwipe)
+    case flowSlide(FlowSlide)
     case overlayCreate
     case overlayClaim(CardHitRegion.Claim)
     /// The connection pill's Try Now: reconnect every page now.
@@ -1432,6 +1455,8 @@ enum ToHost {
         case .cardGesture: return .cardGesture(try read(CardGestureBegin.self))
         case .cardPlan: return .cardPlan(try read(CardPlan.self))
         case .spaceCut: return .spaceCut(try read(SpaceCut.self))
+        case .claimSwipe: return .claimSwipe(try read(ClaimSwipe.self))
+        case .flowSlide: return .flowSlide(try read(FlowSlide.self))
         case .overlayCreate: _ = try read(EmptyPayload.self); return .overlayCreate
         case .overlayClaim: return .overlayClaim(try read(CardHitRegion.Claim.self))
         case .wireRetry: _ = try read(EmptyPayload.self); return .wireRetry
@@ -1594,7 +1619,7 @@ enum ToPageMember: String, CaseIterable {
     case onBodyBind, onBodyState, onBodyVisibility, onBodyTheme, onPlanStarted
     // The host's services.
     case onSettingsLoaded, onPathChosen, onDragFiles, onExportDone, onShareDone, onShareDocument, onShareHtmlRequest, onShareRendered, onClipboardRead, onSpellingGuesses, onNotifyStatus, onTrashResult, onThumbnail, onDefaultApp, onHostFrames
-    case onDictation, onUpdateState, onPageZoom, onActivationClick, onNetworkPath, onScrollPhase
+    case onDictation, onUpdateState, onPageZoom, onActivationClick, onNetworkPath, onScrollPhase, onSwipeHeld
 }
 
 /// One host→page message, carrying its member's `Encodable` payload.
@@ -1629,6 +1654,7 @@ enum ToPage {
     case dictation(DictationEvent)
     case updateState(UpdateSnapshot)
     case scrollPhase(ScrollPhaseEdge)
+    case swipeHeld(SwipeHeld)
 
     var member: ToPageMember {
         switch self {
@@ -1662,6 +1688,7 @@ enum ToPage {
         case .dictation: return .onDictation
         case .updateState: return .onUpdateState
         case .scrollPhase: return .onScrollPhase
+        case .swipeHeld: return .onSwipeHeld
         }
     }
 
@@ -1699,6 +1726,7 @@ enum ToPage {
         case .dictation(let event): return try? encoder.encode(event)
         case .updateState(let snapshot): return try? encoder.encode(snapshot)
         case .scrollPhase(let edge): return try? encoder.encode(edge)
+        case .swipeHeld(let held): return try? encoder.encode(held)
         }
     }
 
@@ -1739,6 +1767,7 @@ enum ToPage {
             case .onDictation: return .success(.dictation(try read(DictationEvent.self)))
             case .onUpdateState: return .success(.updateState(try read(UpdateSnapshot.self)))
             case .onScrollPhase: return .success(.scrollPhase(try read(ScrollPhaseEdge.self)))
+            case .onSwipeHeld: return .success(.swipeHeld(try read(SwipeHeld.self)))
             }
         } catch {
             return .failure(HostDecodeError(decoding: error))

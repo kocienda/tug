@@ -81,6 +81,13 @@ export interface CardContextValue {
    */
   railSide?: "left" | "right";
   /**
+   * Whether the card stands in the deck's flow strip: the deck is in flow and
+   * the card's pane holds a slot. Absent for a card that does not — a rail,
+   * a free pane, a deck in fit — and its page then never hands a swipe to the
+   * strip (`body/body-swipe-claim.ts`).
+   */
+  inFlow?: boolean;
+  /**
    * How many moves and resizes the shell's deck has committed for the card
    * since its body attached. A body fires `cardDidResize`, then `cardDidMove`,
    * for each that rose over the context before; the first context a page
@@ -147,6 +154,7 @@ export const cardContext = defineSharedStore<CardContextValue>({
     layerShown: bool,
     spaceId: nullable(str),
     railSide: optional(literal("left", "right")),
+    inFlow: optional(bool),
     geometry: obj({ moves: num, resizes: num }),
   }),
   initial: NO_CARD_CONTEXT,

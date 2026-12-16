@@ -17,6 +17,10 @@
  * calls the receiver at all — a subscriber must treat "no edge seen" as the
  * ordinary case and keep its own fallback end.
  *
+ * The shell also takes `onSwipeHeld`: the travel a card's page took for the
+ * flow strip before the host latched its swipe to the shell
+ * (`body-swipe-claim.ts`). It is a delta the canvas never saw as a DOM event.
+ *
  * This module is only the wire: it validates the edge and fans it out to
  * subscribers. What a gesture does with an edge is the subscriber's.
  *
@@ -24,7 +28,7 @@
  */
 
 import { installHostChannel, onHostMessage } from "@/host/channel";
-import { scrollPhaseToPage } from "@/host/declarations/services";
+import { scrollPhaseToPage, swipeHeldToPage } from "@/host/declarations/services";
 
 /** One phase edge from the host. */
 export type ScrollPhaseEdge = "touched" | "lifted" | "momentum";
@@ -42,6 +46,19 @@ export function subscribeScrollPhase(listener: (edge: ScrollPhaseEdge) => void):
   };
 }
 
+const heldListeners = new Set<(delta: number) => void>();
+
+/**
+ * Subscribe to held swipe travel, in strip px with `WheelEvent.deltaX`'s
+ * sign. Returns the unsubscribe.
+ */
+export function subscribeSwipeHeld(listener: (delta: number) => void): () => void {
+  heldListeners.add(listener);
+  return () => {
+    heldListeners.delete(listener);
+  };
+}
+
 let installed = false;
 
 /**
@@ -55,5 +72,8 @@ export function installScrollPhaseBridge(): void {
   installed = true;
   onHostMessage(scrollPhaseToPage, (edge) => {
     for (const listener of [...listeners]) listener(edge);
+  });
+  onHostMessage(swipeHeldToPage, ({ delta }) => {
+    for (const listener of [...heldListeners]) listener(delta);
   });
 }

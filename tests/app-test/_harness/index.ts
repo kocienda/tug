@@ -68,6 +68,7 @@ import type {
   MemoryPressureLevel,
   NativeModifier,
   NativeMouseButton,
+  NativeScrollStep,
   ScreenRect,
   ViewportPoint,
   WaitForConditionOptions,
@@ -87,6 +88,7 @@ import type {
   NativeDragOptions,
   NativeFileDragOptions,
   NativeFileDragResult,
+  NativeScrollOptions,
   ResetOptions,
   SeedDeckStateArgs,
   SelectionSnapshot,
@@ -118,6 +120,8 @@ export type {
   NativeDragOptions,
   NativeFileDragOptions,
   NativeFileDragResult,
+  NativeScrollOptions,
+  TrackpadSwipeOptions,
   ResetOptions,
   SeedDeckStateArgs,
   SelectionSnapshot,
@@ -127,7 +131,7 @@ export type {
   TugcodeTranscript,
   TugcodeTranscriptTurn,
 } from "./client";
-export { TUGCODE_TRANSCRIPT_SCHEMA_VERSION } from "./client";
+export { TUGCODE_TRANSCRIPT_SCHEMA_VERSION, trackpadSwipe } from "./client";
 export type {
   AccessibilityStatus,
   MenuItemState,
@@ -139,6 +143,7 @@ export type {
   LedgerSeedSpec,
   NativeModifier,
   NativeMouseButton,
+  NativeScrollStep,
   ScreenRect,
   ViewportPoint,
 } from "./types";
@@ -287,8 +292,13 @@ export type { KeyboardTypeName } from "./types";
  * `3.3.0`: `windowState` adds `isMiniaturized`; adds `miniaturizeWindow` and
  * `awaitMiniaturized` ({@link App.miniaturizeWindow}). Additive; major stays
  * `3`.
+ *
+ * `3.4.0`: adds `nativeScroll` — a train of real continuous scroll events
+ * with their scroll and momentum phases, through the session event tap
+ * ({@link App.nativeScroll}). Needs `foreground: true`. Additive; major
+ * stays `3`.
  */
-export const EXPECTED_SURFACE_VERSION = "3.3.0" as const;
+export const EXPECTED_SURFACE_VERSION = "3.4.0" as const;
 
 /**
  * Directory (relative to this file) where per-test subprocess logs
@@ -1660,6 +1670,11 @@ export class App {
   /** A file dragged in from outside the deck; see `client.nativeFileDrag`. */
   nativeFileDrag(path: string, to: ViewportPoint, opts?: NativeFileDragOptions): Promise<NativeFileDragResult> {
     return client.nativeFileDrag(this as HarnessCaller, path, to, opts);
+  }
+
+  /** A train of real scroll events at `point`; see `client.nativeScroll`. Needs `foreground: true`. */
+  nativeScroll(point: ViewportPoint, events: readonly NativeScrollStep[], opts?: NativeScrollOptions): Promise<void> {
+    return client.nativeScroll(this as HarnessCaller, point, events, opts);
   }
 
   /** Element-anchored variant of {@link nativeDragWithoutRelease}. */

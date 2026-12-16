@@ -17,6 +17,8 @@ import {
   cardGestureToHost,
   cardGestureToPage,
   cardInsetsToPage,
+  claimSwipeToHost,
+  flowSlideToHost,
   placeCardsToHost,
   spaceCutToHost,
   windowResizeToPage,
@@ -93,6 +95,7 @@ import {
   rememberSpellingToHost,
   restorePathToHost,
   scrollPhaseToPage,
+  swipeHeldToPage,
   setThemeToHost,
   sessionNotifyToHost,
   settingsLoadedToPage,
@@ -119,6 +122,8 @@ export const TO_HOST: readonly ToHost<unknown>[] = [
   cardGestureToHost,
   cardPlanToHost,
   spaceCutToHost,
+  claimSwipeToHost,
+  flowSlideToHost,
   // overlay
   overlayCreateToHost,
   overlayClaimToHost,
@@ -214,6 +219,7 @@ export const TO_PAGE: readonly ToPage<unknown>[] = [
   activationClickToPage,
   networkPathToPage,
   scrollPhaseToPage,
+  swipeHeldToPage,
 ] as readonly ToPage<unknown>[];
 
 /** Every call the host makes into a page and awaits. */

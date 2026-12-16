@@ -559,6 +559,21 @@ class MainWindow: NSWindow, WKNavigationDelegate, WKUIDelegate {
     /// The `.scrollWheel` local monitor feeding `bridgeScrollPhase`; removed
     /// in `cleanupBridge`.
     private var scrollPhaseMonitor: Any?
+    /// A sideways swipe a card's page claimed for the flow strip, latched to
+    /// the shell until the gesture ends; nil when no swipe is latched. See
+    /// `latchSwipe`.
+    private var swipeLatch: SwipeLatch?
+    /// Whether the last scroll event this window saw carried a phase: a
+    /// trackpad's, against a mouse wheel's, which has none.
+    private var lastScrollPhased = false
+    /// Whether the last phased scroll event was the fingers resting
+    /// (`mayBegin`): the `began` after it is the same touch, not a new one.
+    private var touchMayBegin = false
+    /// Whether the shell's flow strip is in a release slide, as its
+    /// `flowSlide` posts say, and the guard that ends a slide the shell never
+    /// said had ended.
+    private var flowSliding = false
+    private var flowSlideExpiry: DispatchWorkItem?
     /// The meter the harness arms (`hostFrames`); a page's own request gets a
     /// meter of its own, held in `pageFrameMeters` until it is answered.
     private(set) lazy var hostFrameMeter = HostFrameMeter(view: containerView)
@@ -937,6 +952,7 @@ class MainWindow: NSWindow, WKNavigationDelegate, WKUIDelegate {
             [weak self] event in
             if let self, event.window === self {
                 self.bridgeScrollPhase(of: event)
+                if self.forwardLatchedSwipe(event) { return nil }
             }
             return event
         }
@@ -2157,6 +2173,9 @@ class MainWindow: NSWindow, WKNavigationDelegate, WKUIDelegate {
     /// sends nothing; the deltas reach the page through the DOM as always.
     /// Receiver: `tugdeck/src/lib/scroll-phase-bridge.ts`.
     private func bridgeScrollPhase(of event: NSEvent) {
+        lastScrollPhased = !event.phase.isEmpty || !event.momentumPhase.isEmpty
+        let continuesTouch = touchMayBegin && event.phase.contains(.began)
+        touchMayBegin = event.phase.contains(.mayBegin)
         let edge: ScrollPhaseEdge
         if event.phase.contains(.began) || event.phase.contains(.mayBegin) {
             edge = .touched
@@ -2167,12 +2186,126 @@ class MainWindow: NSWindow, WKNavigationDelegate, WKUIDelegate {
         } else {
             return
         }
+        // A touch is a new gesture, and a latched swipe ends at it ([B04]),
+        // unless it is the `began` of fingers that were already resting.
+        // While the strip slides, a touch over a card is the shell's: it
+        // catches the strip, and the gesture is latched to the shell from
+        // its first event ([B05]). Never over a sidebar ([B06]).
+        if edge == .touched && !continuesTouch {
+            endSwipeLatch()
+            if flowSliding, let body = bodyUnder(event), latchable(body) {
+                swipeLatch = SwipeLatch(phased: true, quiet: nil)
+            }
+        }
+        // A latched swipe's edges are the shell's, wherever the pointer is.
+        if swipeLatch != nil {
+            hostChannel.send(.scrollPhase(edge), to: webView)
+            return
+        }
         // To the view under the pointer: a body the wheel is over takes its
         // own phase edges.
+        let target: WKWebView = bodyUnder(event)?.webView ?? webView
+        hostChannel.send(.scrollPhase(edge), to: target)
+    }
+
+    /// The body under a scroll event's pointer, if any.
+    private func bodyUnder(_ event: NSEvent) -> BodyViewController.Body? {
         let inContainer = containerView.convert(event.locationInWindow, from: nil)
         let viewport = BodyGeometry.flipped(inContainer, inHeight: containerView.bounds.height)
-        let target: WKWebView = bodies?.body(atViewportPoint: viewport)?.webView ?? webView
-        hostChannel.send(.scrollPhase(edge), to: target)
+        return bodies?.body(atViewportPoint: viewport)
+    }
+
+    /// Whether a body's gesture may be latched to the shell: a placed card
+    /// that is no rail member ([B06]).
+    private func latchable(_ body: BodyViewController.Body) -> Bool {
+        guard let cardId = body.cardId, let placed = bodies?.cardPlacements[cardId] else { return false }
+        return placed.rail == nil
+    }
+
+    /// The shell's word that its flow strip started or ended a release
+    /// slide. A slide runs a few hundred ms, so one still marked running
+    /// after `flowSlideHorizonMs` is one whose end was lost, and is ended.
+    private func noteFlowSlide(_ sliding: Bool) {
+        flowSlideExpiry?.cancel()
+        flowSlideExpiry = nil
+        flowSliding = sliding
+        guard sliding else { return }
+        let expiry = DispatchWorkItem { [weak self] in self?.flowSliding = false }
+        flowSlideExpiry = expiry
+        DispatchQueue.main.asyncAfter(
+            deadline: .now() + .milliseconds(Self.flowSlideHorizonMs), execute: expiry
+        )
+    }
+
+    static let flowSlideHorizonMs = 3000
+
+    /// A latched swipe: whether its gesture carries phases, and, for one that
+    /// does not, the quiet that ends it.
+    private struct SwipeLatch {
+        var phased: Bool
+        var quiet: DispatchWorkItem?
+    }
+
+    /// How long a phaseless latch waits with no event before it ends, ms:
+    /// the shell's own idle quiet for a wheel gesture (`FLOW_WHEEL_IDLE_MS`
+    /// in `tugdeck/src/lib/layout-imposer.ts`), so the two end together.
+    static let swipeLatchIdleMs = 180
+
+    /// Latch a card page's claimed swipe to the shell ([B03], [B04]).
+    ///
+    /// A page in the flow strip takes a sideways swipe it decides belongs to
+    /// the strip and posts each delta it took as `claimSwipe`. The first
+    /// latches the gesture: the shell is told the fingers are down when the
+    /// gesture has phases, and from then on every scroll event of the
+    /// gesture is handed to the shell's web view and kept from the body
+    /// (`forwardLatchedSwipe`), and its phase edges go to the shell. Every
+    /// claim's delta — the first and any the page took before the latch was
+    /// in place — reaches the shell as held travel, so the strip loses none
+    /// of the swipe. The latch is decided once and never re-read from the
+    /// card under the pointer, which the moving strip changes ([F06]). It
+    /// ends at the next touch, or for a phaseless wheel on the idle quiet.
+    /// A rail member's page never latches one ([B06]).
+    private func latchSwipe(from body: BodyViewController.Body, delta: Double) {
+        guard latchable(body) else { return }
+        if swipeLatch == nil {
+            swipeLatch = SwipeLatch(phased: lastScrollPhased, quiet: nil)
+            if lastScrollPhased {
+                hostChannel.send(.scrollPhase(.touched), to: webView)
+            } else {
+                armSwipeLatchQuiet()
+            }
+        }
+        hostChannel.send(.swipeHeld(SwipeHeld(delta: delta)), to: webView)
+    }
+
+    /// Hand a latched swipe's event to the shell; true when it was taken, so
+    /// the monitor keeps it from the body. An event of the other kind — a
+    /// mouse wheel under a trackpad's latch, or the reverse — is a new
+    /// gesture, and ends the latch.
+    private func forwardLatchedSwipe(_ event: NSEvent) -> Bool {
+        guard let latch = swipeLatch else { return false }
+        let phased = !event.phase.isEmpty || !event.momentumPhase.isEmpty
+        guard phased == latch.phased else {
+            endSwipeLatch()
+            return false
+        }
+        webView.scrollWheel(with: event)
+        if !phased { armSwipeLatchQuiet() }
+        return true
+    }
+
+    private func armSwipeLatchQuiet() {
+        swipeLatch?.quiet?.cancel()
+        let quiet = DispatchWorkItem { [weak self] in self?.swipeLatch = nil }
+        swipeLatch?.quiet = quiet
+        DispatchQueue.main.asyncAfter(
+            deadline: .now() + .milliseconds(Self.swipeLatchIdleMs), execute: quiet
+        )
+    }
+
+    private func endSwipeLatch() {
+        swipeLatch?.quiet?.cancel()
+        swipeLatch = nil
     }
 
     /// Hand the deck the host's network-path report.
@@ -3466,6 +3599,15 @@ extension MainWindow {
             } else {
                 bodies.cut(to: cut.spaceId, door: .shell(serial: cut.cut))
             }
+        case .claimSwipe(let claim):
+            // A card's page took a sideways swipe for the flow strip: the
+            // rest of the gesture is the shell's.
+            guard let fromBody else { return }
+            latchSwipe(from: fromBody, delta: claim.delta)
+        case .flowSlide(let slide):
+            // The shell's flow strip started or ended a release slide.
+            guard fromBody == nil else { return }
+            noteFlowSlide(slide.sliding)
         case .cardGesture(let begin):
             // A card's page has taken a title-bar or grip press for the host
             // to carry. The shell never posts this.

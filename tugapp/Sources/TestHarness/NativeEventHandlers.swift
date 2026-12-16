@@ -947,6 +947,71 @@ final class NativeEventHandlers {
         post(event)
     }
 
+    /// One event of a scroll train. `dx`/`dy` are DOM-signed pixels: a
+    /// positive `dx` moves content left, as a `WheelEvent.deltaX` does.
+    /// `phase` is a raw `kCGScrollWheelEventScrollPhase` (1 began, 2 changed,
+    /// 4 ended, 8 cancelled, 128 mayBegin) and `momentum` a raw
+    /// `kCGScrollWheelEventMomentumPhase` (1 begin, 2 continue, 3 end); 0 is
+    /// none, so a step with both 0 is a phaseless mouse wheel.
+    struct ScrollStep {
+        let dx: Double
+        let dy: Double
+        let phase: Int
+        let momentum: Int
+    }
+
+    /// A train of real continuous scroll events at `viewportPoint`, one per
+    /// step, `gapMs` apart: what a trackpad swipe sends, finger phases and
+    /// momentum included. Each is posted through the session event tap, so
+    /// WindowServer gives it the window under the pointer and AppKit routes
+    /// it as it routes a trackpad's — through the window's local monitors to
+    /// the view under the pointer, shell or body.
+    ///
+    /// Session-tap mode only: a scroll event addressed with `postToPid`, or
+    /// handed to `NSApp.sendEvent`, reaches the local monitor with no window
+    /// and no page sees it, so in pid mode it would test nothing.
+    func nativeScroll(viewportPoint: CGPoint, steps: [ScrollStep], gapMs: Int) throws {
+        if postToOwnPid {
+            throw NativeEventError.protocolError(
+                "nativeScroll needs the session tap (launch with foreground: true); in pid mode a scroll reaches no window"
+            )
+        }
+        activateSelf()
+        let screenPoint = try resolveScreenPoint(viewportPoint)
+        var windowNumber = 0
+        DispatchQueue.main.sync { windowNumber = self.webView?.window?.windowNumber ?? 0 }
+        for step in steps {
+            guard let event = CGEvent(
+                scrollWheelEvent2Source: source,
+                units: .pixel,
+                wheelCount: 2,
+                wheel1: Int32(-step.dy.rounded()),
+                wheel2: Int32(-step.dx.rounded()),
+                wheel3: 0
+            ) else {
+                throw NativeEventError.eventCreationFailed("scrollWheel")
+            }
+            event.location = screenPoint
+            event.flags = heldFlags
+            event.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
+            event.setDoubleValueField(.scrollWheelEventPointDeltaAxis1, value: -step.dy)
+            event.setDoubleValueField(.scrollWheelEventPointDeltaAxis2, value: -step.dx)
+            event.setDoubleValueField(.scrollWheelEventFixedPtDeltaAxis1, value: -step.dy)
+            event.setDoubleValueField(.scrollWheelEventFixedPtDeltaAxis2, value: -step.dx)
+            event.setIntegerValueField(.scrollWheelEventScrollPhase, value: Int64(step.phase))
+            event.setIntegerValueField(.scrollWheelEventMomentumPhase, value: Int64(step.momentum))
+            if windowNumber != 0 {
+                event.setIntegerValueField(.mouseEventWindowUnderMousePointer, value: Int64(windowNumber))
+                event.setIntegerValueField(
+                    .mouseEventWindowUnderMousePointerThatCanHandleThisEvent,
+                    value: Int64(windowNumber)
+                )
+            }
+            post(event)
+            if gapMs > 0 { Thread.sleep(forTimeInterval: Double(gapMs) / 1000) }
+        }
+    }
+
     /// Individual mouse-up half. See `nativeMouseDown` caveats.
     func nativeMouseUp(
         viewportPoint: CGPoint,

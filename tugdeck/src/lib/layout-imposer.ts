@@ -2211,6 +2211,21 @@ export function clampStripOffset(
  */
 export const FLOW_WHEEL_HUMP_PX = 16;
 
+/** How long the strip waits after the last wheel event before it commits where
+ *  it came to rest ([P11]). A wheel has no release to commit on, so quiet is
+ *  the only end it has: long enough that the pauses inside one flick are not
+ *  read as three gestures, short enough that the store is caught up by the
+ *  time a hand reaches for anything else. A card's page ends its own reading
+ *  of a phaseless gesture on the same quiet, so the two agree on where one
+ *  gesture ends and the next begins. */
+export const FLOW_WHEEL_IDLE_MS = 180;
+
+/** How long a wheel gesture that saw the fingers touch waits, with no delta
+ *  and no lift, before it ends anyway. Such a gesture ends on the host's
+ *  `lifted` edge, not on a quiet — fingers resting mid-swipe are not a
+ *  release — so this is only the guard against a lift that never arrives. */
+export const FLOW_WHEEL_LIFT_GUARD_MS = 1000;
+
 /**
  * How close to a stop a released swipe may stand and be read as ON it, in px.
  *

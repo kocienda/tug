@@ -91,6 +91,8 @@ import {
   type SettleTakeDetail,
   type SettleTakeFlowDetail,
 } from "@/lib/settle-take";
+import { postToHost } from "@/host/channel";
+import { flowSlideToHost } from "@/host/declarations/geometry";
 import {
   classifyLand,
   classifyMotionEvents,
@@ -289,6 +291,24 @@ function postDisplayPeriod(): void {
   if (conn === null) return;
   postedDisplayPeriodMs = periodMs;
   conn.setDisplayPeriod(periodMs);
+}
+
+/** The flow slide `arm` launched ahead of React, and how to take it. */
+interface Prelaunch {
+  token: object;
+  take: () => number;
+}
+
+/**
+ * Put the running flow slide in `ref`, or clear it, and tell the host when a
+ * slide starts or ends. While one runs, a touch over a card is sent to this
+ * page rather than the card's, so the hand catches the strip there as it
+ * would over bare canvas (`catchSlide` in `deck-canvas.tsx`).
+ */
+function setPrelaunch(ref: { current: Prelaunch | null }, next: Prelaunch | null): void {
+  const was = ref.current !== null;
+  ref.current = next;
+  if (was !== (next !== null)) postToHost(flowSlideToHost, { sliding: next !== null });
 }
 
 /** Drop the beats waiting on a solve, and their horizon. */
@@ -537,9 +557,10 @@ export function useSettleEngine({
   /** The move beat `arm` launched ahead of React, if one is up ([D204]), and
    *  how to take the strip from it: hold it where it is on screen, land the
    *  settle there, and answer the offset that pose is. */
-  const prelaunchRef = useRef<{ token: object; take: () => number } | null>(
-    null,
-  );
+  const prelaunchRef = useRef<Prelaunch | null>(null);
+  // A canvas torn down mid-slide tells the host the slide is over, or the
+  // host would go on sending every touch over a card to this page.
+  useLayoutEffect(() => () => setPrelaunch(prelaunchRef, null), []);
   const settleTimerRef = useRef<number | null>(null);
   /**
    * Re-arms the settle's window sweep — the timer that takes the settling
@@ -1807,7 +1828,7 @@ export function useSettleEngine({
         firstRectsPending: settleFirstRectsRef.current.size,
         arrivalsPending: pendingArrivalsRef.current.size,
       });
-      if (!prelaunch) prelaunchRef.current = null;
+      if (!prelaunch) setPrelaunch(prelaunchRef, null);
       const firstRects = settleFirstRectsRef.current;
       // Under `measure` only, for the clause above's reason: a prelaunch must
       // never discard a measurement somebody is still waiting on. It cannot
@@ -2368,7 +2389,7 @@ export function useSettleEngine({
           },
         });
         const land = (): void => {
-          prelaunchRef.current = null;
+          setPrelaunch(prelaunchRef, null);
           for (const { paneId, frame, anims } of launched) {
             if (takenFramesRef.current.get(frame) === generation) continue;
             clearFlip(paneId, frame, anims);
@@ -2412,7 +2433,7 @@ export function useSettleEngine({
           if (seen === undefined || committed === undefined) return nextFlowOffset;
           return nextFlowOffset - (seen.left - committed.left);
         };
-        prelaunchRef.current = { token, take };
+        setPrelaunch(prelaunchRef, { token, take });
         settleBeatRef.current = {
           kind: "move",
           launchedAt: move.plannedAt,

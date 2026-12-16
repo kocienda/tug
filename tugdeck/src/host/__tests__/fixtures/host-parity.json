@@ -506,6 +506,44 @@
       ]
     },
     {
+      "name": "claimSwipe",
+      "from": "body",
+      "samples": [
+        {
+          "delta": 20
+        },
+        {
+          "delta": -3.5
+        }
+      ],
+      "refused": [
+        null,
+        {},
+        {
+          "delta": "20"
+        }
+      ]
+    },
+    {
+      "name": "flowSlide",
+      "from": "shell",
+      "samples": [
+        {
+          "sliding": true
+        },
+        {
+          "sliding": false
+        }
+      ],
+      "refused": [
+        null,
+        {},
+        {
+          "sliding": 1
+        }
+      ]
+    },
+    {
       "name": "overlayCreate",
       "from": "shell",
       "samples": [
@@ -3285,6 +3323,25 @@
           "edge": "touched"
         },
         "began"
+      ]
+    },
+    {
+      "member": "onSwipeHeld",
+      "to": "shell",
+      "samples": [
+        {
+          "delta": 20
+        },
+        {
+          "delta": -3.5
+        }
+      ],
+      "refused": [
+        20,
+        {},
+        {
+          "delta": "20"
+        }
       ]
     }
   ],

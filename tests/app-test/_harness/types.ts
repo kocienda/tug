@@ -37,6 +37,7 @@ export type RpcMethod =
   | "nativeMouseUp"
   | "nativeKey"
   | "nativeType"
+  | "nativeScroll"
   | "holdModifier"
   | "pressHeldModifiers"
   | "releaseHeldModifiers"
@@ -78,6 +79,21 @@ export type KeyboardTypeName = "ansi" | "iso" | "jis";
 export interface ViewportPoint {
   x: number;
   y: number;
+}
+
+/**
+ * One event of a `nativeScroll` train. `dx`/`dy` are DOM-signed pixels: a
+ * positive `dx` moves content left, as `WheelEvent.deltaX` does. `phase` is
+ * a raw `kCGScrollWheelEventScrollPhase` (1 began, 2 changed, 4 ended,
+ * 8 cancelled, 128 mayBegin) and `momentum` a raw
+ * `kCGScrollWheelEventMomentumPhase` (1 begin, 2 continue, 3 end). Both
+ * absent is a phaseless mouse-wheel tick.
+ */
+export interface NativeScrollStep {
+  dx?: number;
+  dy?: number;
+  phase?: number;
+  momentum?: number;
 }
 
 /**
@@ -147,6 +163,12 @@ export type InnerNativeVerb =
   | {
       method: "nativeType";
       text: string;
+    }
+  | {
+      method: "nativeScroll";
+      viewportPoint: ViewportPoint;
+      events: readonly NativeScrollStep[];
+      gapMs?: number;
     };
 
 /**
@@ -437,6 +459,14 @@ export type Request =
       method: "nativeType";
       card?: string;
       text: string;
+    }
+  | {
+      id: number;
+      method: "nativeScroll";
+      card?: string;
+      viewportPoint: ViewportPoint;
+      events: readonly NativeScrollStep[];
+      gapMs?: number;
     }
   | {
       id: number;

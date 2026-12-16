@@ -288,6 +288,46 @@ export const cardGestureToHost = defineToHost<CardGestureBegin>({
   ],
 });
 
+/** `claimSwipe`: a card's page has taken a sideways swipe for the flow strip. */
+export interface ClaimSwipe {
+  /** The strip-axis delta the page took, DOM-signed as `WheelEvent.deltaX` is. */
+  readonly delta: number;
+}
+
+/**
+ * A card in the flow strip has read a gesture as the strip's and taken the
+ * event (`body/body-swipe-claim.ts`). The first of a gesture is the claim:
+ * the host latches the rest of that gesture to the shell's web view. Any
+ * that reach the page before the latch is in place carry their delta, so
+ * the shell's gesture loses no travel. Only a body posts it.
+ */
+export const claimSwipeToHost = defineToHost<ClaimSwipe>({
+  name: "claimSwipe",
+  from: "body",
+  codec: obj({ delta: num }),
+  samples: [{ delta: 20 }, { delta: -3.5 }],
+  refused: [null, {}, { delta: "20" }],
+});
+
+/** `flowSlide`: whether the flow strip's release slide is running. */
+export interface FlowSlide {
+  readonly sliding: boolean;
+}
+
+/**
+ * The shell's flow strip started or ended a release slide. While one runs a
+ * touch anywhere but a sidebar catches the strip, so the host sends the
+ * touch to the shell and latches that gesture to it rather than handing it
+ * to the card under the hand. Only the shell posts it.
+ */
+export const flowSlideToHost = defineToHost<FlowSlide>({
+  name: "flowSlide",
+  from: "shell",
+  codec: obj({ sliding: bool }),
+  samples: [{ sliding: true }, { sliding: false }],
+  refused: [null, {}, { sliding: 1 }],
+});
+
 /** `spaceCut`: show this workspace's stage. */
 export interface SpaceCut {
   readonly spaceId: string;
