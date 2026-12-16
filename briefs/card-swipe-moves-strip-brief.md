@@ -25,7 +25,20 @@ His screenshot marks the thin bands of canvas above and below a Session card in 
 
 **[F04] A body already has a route to move the strip, over the bus.** `tugdeck/src/body/body-card-deck.ts:655` dispatches `deckPreviewFlowOffset`, which the shell handles in `tugdeck/src/lib/body-shell.ts:1383`; the Layout card's scrub uses it. That route crosses tugcast's `DECK_BUS` per frame. **(verified, read)**
 
-**[F05] Whether a forwarded `NSEvent` drives WebKit correctly is unknown.** The chosen design hands scroll events to the shell's web view with `scrollWheel(with:)`. Nothing read here confirms that WebKit then dispatches a DOM `wheel` at the event's point with its phases and momentum intact. A spike settles it. **(not verified)**
+**[F05] A scroll event the host forwards to the shell's web view drives the strip, momentum included.** The spike, run 2026-12-16 before the arc opened, gave the host's scroll monitor a switch that hands every scroll over a body to the shell's web view with `scrollWheel(with:)` and returns `nil`, and sends every phase edge to the shell. An app-test sent the same real trackpad train over the middle of card B on at0454's flow deck (5 cards in a six-up beside a Layout rail): a began edge, 12 finger deltas of 20 px, an ended edge, then 12 momentum deltas decaying from 18 px. **(verified, measured)**
+
+| | Card B's page | Shell page | Strip offset |
+|---|---|---|---|
+| As built | 24 wheels, 343 px | none | 0 → 0 |
+| Forwarded | none | 24 wheels, 343 px, every one taken by the canvas handler | 0 → 435, the next stop (one 420 px card plus its gap) |
+
+Every forwarded wheel reached the shell's DOM at the pointer's own point, and every momentum delta arrived. The "as built" row also reproduces Tito's report with real events: the card took the whole swipe and the strip did not move.
+
+**[F06] The card under the pointer changes during a gesture.** In the forwarded run, 2 of the 27 events found no body under the pointer: the strip had already moved, and the pointer stood over the gap between two cards. A routing decision made per event would split one swipe between pages. **(verified, measured)**
+
+**[F07] A test can make real scroll events only through the window server.** An `NSEvent` made from a `CGEvent` and handed to `NSApp.sendEvent`, or a `CGEvent` posted with `postToPid`, reaches the window's local monitor with no window (`windowNumber` 0), so the host ignores it and no page sees it. Posting to the session event tap, with the app launched in the harness's foreground mode (`launchTugApp({ foreground: true })`, which sets `TUGAPP_NATIVE_EVENT_MODE=session`), gives the event its window, and the pages see it as they would see a trackpad. **(verified, measured)**
+
+The spike's code, a `nativeScroll` harness verb and the host's forwarding switch, is kept as a patch in `briefs/card-swipe-moves-strip-spike.diff`. It is not in the tree.
 
 ---
 
@@ -37,19 +50,19 @@ His screenshot marks the thin bands of canvas above and below a Session card in 
 
 **[B03] The host latches the gesture to the shell, and the shell runs its existing gesture.** On a claim, `MainWindow` sends the shell a `touched` edge and the held deltas, then for the rest of the gesture its `.scrollWheel` monitor hands each event to the shell's web view and returns `nil`, so the body never sees it. The phase edges for the latched gesture (`lifted`, `momentum`) go to the shell too. The shell's `onWheel` from [F01] is reused as is: the forwarded event's DOM target is the card's placeholder, which does not scroll, so its checks pass. The held deltas count toward the hump, so the strip loses no travel. There is one gesture state machine, in the shell.
 
-**[B04] The latch locks the axis for the whole gesture, like a gallery.** Once claimed, the gesture belongs to the strip until the next `touched` (or, for a mouse wheel with no phases, the same idle quiet the shell already uses). A swipe that drifts vertically partway through never starts scrolling the transcript, and the reverse holds: a gesture the body did not claim stays the card's to the end.
+**[B04] The latch locks the axis for the whole gesture, like a gallery.** It is decided once and held, never read again from the card under the pointer, which moves under it ([F06]). Once claimed, the gesture belongs to the strip until the next `touched` (or, for a mouse wheel with no phases, the same idle quiet the shell already uses). A swipe that drifts vertically partway through never starts scrolling the transcript, and the reverse holds: a gesture the body did not claim stays the card's to the end.
 
-**[B05] A touch during a release slide goes to the shell, wherever the hand is.** Over bare canvas, a touch catches a sliding strip today (`catchSlide` in `deck-canvas.tsx`). Over a card the `touched` edge would go to the body and the strip would slide on under the hand. So the shell tells the host when a settle's slide starts and ends, and while one runs the host sends `touched` to the shell and latches that gesture to it from its first event.
+**[B05] A touch during a release slide goes to the shell, wherever the hand is.** Over bare canvas, a touch catches a sliding strip today (`catchSlide` in `deck-canvas.tsx`). Over a card the `touched` edge would go to the body and the strip would slide on under the hand. So the shell tells the host when a settle's slide starts and ends, and while one runs the host sends `touched` to the shell and latches that gesture to it from its first event. A touch over a sidebar is the one exception ([B06]): it never catches the strip. Confirmed by the user, 2026-12-16.
 
-**[B06] Cards outside the flow strip do not move it.** A swipe over a rail member (the pinned sidebar, like Cycles & Arcs in Tito's screenshot) does not claim, because the rail does not move with the strip. Every red area in Tito's screenshot surrounds the flow card, so this fits the report. The body knows whether its card is in the strip from the arrangement it already holds.
+**[B06] The sidebars are excluded from the strip's gestures completely.** A rail member (a pinned sidebar, like Cycles & Arcs in Tito's screenshot) never claims a swipe, never has one latched to the shell, and never catches a sliding strip ([B05]). Its own scrolling is untouched. The rail does not move with the strip, and every red area in Tito's screenshot surrounds the flow card, so this fits the report. The body knows whether its card is a rail member from the arrangement it already holds, and the host knows from the `RailView` the container stands in. The user ruled this, 2026-12-16.
 
-**[B07] A focused editor or text field gets no special case.** One that scrolls sideways is covered by [B01]'s scroller test. One that does not lets the swipe through to the strip, which is the gallery behaviour asked for.
+**[B07] A focused editor or text field gets no special case.** One that scrolls sideways is covered by [B01]'s scroller test. One that does not lets the swipe through to the strip, which is the gallery behaviour asked for. Confirmed by the user, 2026-12-16.
 
 ---
 
 ## Open Questions {#open-questions}
 
-- **Does `shellWebView.scrollWheel(with:)` work for a forwarded event?** ([F05]) It needs to deliver a DOM `wheel` to the shell at the event's location, with momentum events following, while the body is the window's hit target. The arc's first step is this spike. If it fails, the fallback is the bus route in [F04]: the body forwards each delta to the shell's gesture over `DECK_BUS`, with the phase edges still latched to the shell by the host. That changes [B03]'s transport, not its decision that one gesture state machine lives in the shell.
+- ~~Does `shellWebView.scrollWheel(with:)` work for a forwarded event?~~ Settled by the spike: it does ([F05]). The bus fallback in [F04] is not needed.
 - **Is the claim fast enough that the first frames do not stutter?** The body takes the first deltas before the host latches. The hump should cover the gap, but only the live app shows it. Measure on the real deck before tuning.
 
 ---
@@ -67,9 +80,9 @@ His screenshot marks the thin bands of canvas above and below a Session card in 
 
 One arc. Its first steps, in order:
 
-1. **The spike ([F05]).** Forward a scroll event from the monitor to the shell's web view while a body is under the pointer, and confirm the shell's `onWheel` sees deltas, phases and momentum. The answer picks [B03]'s transport.
+1. **The `nativeScroll` harness verb ([F07]).** A train of real scroll events with phases and momentum, posted through the session tap, so every later step has an app-test that swipes the way a trackpad does. The spike's version in `briefs/card-swipe-moves-strip-spike.diff` is the starting point; it needs the typed client wrapper the spike skipped.
 2. **The claim in the body ([B01], [B02], [B06], [B07]).** The root wheel listener, the in-strip check, and the `claimSwipe` host declaration with its held sum.
 3. **The latch in the host ([B03], [B04]).** Routing events and phase edges to the shell for a claimed gesture, ending on the next touch or the quiet.
 4. **Catching a slide over a card ([B05]).** The shell reports slide start and end to the host; a touch during one goes to the shell.
 
-App-tests that drive a real swipe over a Session card in the flow prove it end to end: the strip moves, it settles to a stop, a sideways scroll in a code block does not move it, and a swipe over a rail card does not move it.
+App-tests that drive a real swipe over a Session card in the flow, in the harness's foreground mode ([F07]), prove it end to end: the strip moves, it settles to a stop, a sideways scroll in a code block does not move it, and a swipe over a rail card does not move it.

@@ -1,0 +1,294 @@
+diff --git a/tugapp/Sources/MainWindow.swift b/tugapp/Sources/MainWindow.swift
+index 8de59ab39..7ccae9e42 100644
+--- a/tugapp/Sources/MainWindow.swift
++++ b/tugapp/Sources/MainWindow.swift
+@@ -935,8 +935,14 @@ class MainWindow: NSWindow, WKNavigationDelegate, WKUIDelegate {
+         // `bridgeScrollPhase`.
+         scrollPhaseMonitor = NSEvent.addLocalMonitorForEvents(matching: .scrollWheel) {
+             [weak self] event in
++            if MainWindow.spikeForwardScroll || MainWindow.spikeCounts["armed"] != nil {
++                MainWindow.spikeCounts["monitorSaw", default: 0] += 1
++                if event.window == nil { MainWindow.spikeCounts["monitorNilWindow", default: 0] += 1 }
++                if let self, event.window === self { MainWindow.spikeCounts["monitorOurWindow", default: 0] += 1 }
++            }
+             if let self, event.window === self {
+                 self.bridgeScrollPhase(of: event)
++                if MainWindow.spikeForwardScroll, self.spikeForward(event) { return nil }
+             }
+             return event
+         }
+@@ -2171,10 +2177,32 @@ class MainWindow: NSWindow, WKNavigationDelegate, WKUIDelegate {
+         // own phase edges.
+         let inContainer = containerView.convert(event.locationInWindow, from: nil)
+         let viewport = BodyGeometry.flipped(inContainer, inHeight: containerView.bounds.height)
+-        let target: WKWebView = bodies?.body(atViewportPoint: viewport)?.webView ?? webView
++        let target: WKWebView = MainWindow.spikeForwardScroll
++            ? webView
++            : (bodies?.body(atViewportPoint: viewport)?.webView ?? webView)
+         hostChannel.send(.scrollPhase(edge), to: target)
+     }
+ 
++    // SPIKE (card-swipe-moves-strip): when set, every scroll over a body is
++    // handed to the shell's web view and swallowed, and every phase edge goes
++    // to the shell. Answers whether WebKit takes a forwarded event.
++    static var spikeForwardScroll = false
++    static var spikeCounts: [String: Int] = [:]
++
++    private func spikeForward(_ event: NSEvent) -> Bool {
++        let inContainer = containerView.convert(event.locationInWindow, from: nil)
++        let viewport = BodyGeometry.flipped(inContainer, inHeight: containerView.bounds.height)
++        guard bodies?.body(atViewportPoint: viewport) != nil else {
++            MainWindow.spikeCounts["noBody", default: 0] += 1
++            NSLog("tughost.spike.scroll no body at %@", NSStringFromPoint(viewport))
++            return false
++        }
++        NSLog("tughost.spike.scroll forward dx=%.1f", event.scrollingDeltaX)
++        MainWindow.spikeCounts["forwarded", default: 0] += 1
++        webView.scrollWheel(with: event)
++        return true
++    }
++
+     /// Hand the deck the host's network-path report.
+     ///
+     /// A **hint**, and the callback name says so nowhere near strongly enough
+diff --git a/tugapp/Sources/TestHarness/NativeEventHandlers.swift b/tugapp/Sources/TestHarness/NativeEventHandlers.swift
+index 473d61db1..c92c9b6e5 100644
+--- a/tugapp/Sources/TestHarness/NativeEventHandlers.swift
++++ b/tugapp/Sources/TestHarness/NativeEventHandlers.swift
+@@ -947,6 +947,81 @@ final class NativeEventHandlers {
+         post(event)
+     }
+ 
++    // SPIKE (card-swipe-moves-strip): one step of a scroll train. `dx`/`dy`
++    // are DOM-signed pixels (positive dx moves content left, as a
++    // `WheelEvent.deltaX`); `phase` is a raw `kCGScrollWheelEventScrollPhase`
++    // (1 began, 2 changed, 4 ended, 128 mayBegin) and `momentum` a raw
++    // `kCGScrollWheelEventMomentumPhase` (1 begin, 2 continue, 3 end).
++    struct ScrollStep {
++        let dx: Double
++        let dy: Double
++        let phase: Int
++        let momentum: Int
++    }
++
++    /// SPIKE: post each step as a real continuous scroll `NSEvent` through
++    /// `NSApp.sendEvent`, the door a trackpad's events enter by, so the
++    /// window's local scroll monitor sees them. `forward` turns on the
++    /// host's spike routing for the run.
++    func nativeScroll(viewportPoint: CGPoint, steps: [ScrollStep], gapMs: Int, forward: Bool) throws {
++        activateSelf()
++        let screenPoint = try resolveScreenPoint(viewportPoint)
++        DispatchQueue.main.sync {
++            MainWindow.spikeForwardScroll = forward
++            MainWindow.spikeCounts = ["armed": 1]
++        }
++        for step in steps {
++            guard let event = CGEvent(
++                scrollWheelEvent2Source: source,
++                units: .pixel,
++                wheelCount: 2,
++                wheel1: Int32(-step.dy.rounded()),
++                wheel2: Int32(-step.dx.rounded()),
++                wheel3: 0
++            ) else {
++                throw NativeEventError.eventCreationFailed("scrollWheel")
++            }
++            event.location = screenPoint
++            event.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
++            event.setDoubleValueField(.scrollWheelEventPointDeltaAxis1, value: -step.dy)
++            event.setDoubleValueField(.scrollWheelEventPointDeltaAxis2, value: -step.dx)
++            event.setDoubleValueField(.scrollWheelEventFixedPtDeltaAxis1, value: -step.dy)
++            event.setDoubleValueField(.scrollWheelEventFixedPtDeltaAxis2, value: -step.dx)
++            event.setIntegerValueField(.scrollWheelEventScrollPhase, value: Int64(step.phase))
++            event.setIntegerValueField(.scrollWheelEventMomentumPhase, value: Int64(step.momentum))
++            DispatchQueue.main.sync {
++                guard let window = self.webView?.window else { return }
++                event.setIntegerValueField(.mouseEventWindowUnderMousePointer, value: Int64(window.windowNumber))
++                event.setIntegerValueField(
++                    .mouseEventWindowUnderMousePointerThatCanHandleThisEvent,
++                    value: Int64(window.windowNumber)
++                )
++                guard let ns = NSEvent(cgEvent: event) else {
++                    NSLog("tughost.native.nativeScroll.nsEventFailed")
++                    return
++                }
++                NSLog(
++                    "tughost.spike.scroll sent dx=%.1f phase=%d momentum=%d nsWindow=%d loc=%@",
++                    ns.scrollingDeltaX, Int(ns.phase.rawValue), Int(ns.momentumPhase.rawValue),
++                    ns.windowNumber, NSStringFromPoint(ns.locationInWindow)
++                )
++                MainWindow.spikeCounts["sent", default: 0] += 1
++                if ns.window == nil { MainWindow.spikeCounts["sentNilWindow", default: 0] += 1 }
++                MainWindow.spikeCounts["lastPhase"] = Int(ns.phase.rawValue)
++                MainWindow.spikeCounts["lastMomentum"] = Int(ns.momentumPhase.rawValue)
++                MainWindow.spikeCounts["windowNumber"] = window.windowNumber
++                self.post(event)
++            }
++            if gapMs > 0 { Thread.sleep(forTimeInterval: Double(gapMs) / 1000) }
++        }
++        Thread.sleep(forTimeInterval: 0.05)
++        DispatchQueue.main.sync {
++            let data = (try? JSONSerialization.data(withJSONObject: MainWindow.spikeCounts)) ?? Data()
++            let json = String(data: data, encoding: .utf8) ?? "{}"
++            self.webView?.evaluateJavaScript("window.__spikeHost = \(json); null", completionHandler: nil)
++        }
++    }
++
+     /// Individual mouse-up half. See `nativeMouseDown` caveats.
+     func nativeMouseUp(
+         viewportPoint: CGPoint,
+diff --git a/tugapp/Sources/TestHarness/TestHarnessConnection.swift b/tugapp/Sources/TestHarness/TestHarnessConnection.swift
+index 6f5db5160..d92a02096 100644
+--- a/tugapp/Sources/TestHarness/TestHarnessConnection.swift
++++ b/tugapp/Sources/TestHarness/TestHarnessConnection.swift
+@@ -452,6 +452,7 @@ final class TestHarnessConnection {
+              "nativeKey",
+              "nativeKeyCode",
+              "nativeType",
++             "nativeScroll",
+              "holdModifier",
+              "pressHeldModifiers",
+              "releaseHeldModifiers":
+@@ -1796,6 +1797,24 @@ final class TestHarnessConnection {
+             }
+             try handlers.nativeType(text: text)
+ 
++        case "nativeScroll":
++            // SPIKE (card-swipe-moves-strip): a train of real scroll events.
++            let vp = try Self.parsePoint(verbObj["viewportPoint"], field: "viewportPoint")
++            let gapMs = (verbObj["gapMs"] as? Int) ?? 16
++            let forward = (verbObj["forward"] as? Bool) ?? false
++            guard let raw = verbObj["events"] as? [[String: Any]] else {
++                throw NativeEventError.protocolError("nativeScroll: missing 'events'")
++            }
++            let events = raw.map { e in
++                NativeEventHandlers.ScrollStep(
++                    dx: (e["dx"] as? Double) ?? Double((e["dx"] as? Int) ?? 0),
++                    dy: (e["dy"] as? Double) ?? Double((e["dy"] as? Int) ?? 0),
++                    phase: (e["phase"] as? Int) ?? 0,
++                    momentum: (e["momentum"] as? Int) ?? 0
++                )
++            }
++            try handlers.nativeScroll(viewportPoint: vp, steps: events, gapMs: gapMs, forward: forward)
++
+         case "holdModifier":
+             try executeHoldModifier(verbObj: verbObj, handlers: handlers)
+ 
+diff --git a/tests/app-test/spike-card-swipe.test.ts b/tests/app-test/spike-card-swipe.test.ts
+new file mode 100644
+index 000000000..aa5fd52c6
+--- /dev/null
++++ b/tests/app-test/spike-card-swipe.test.ts
+@@ -0,0 +1,112 @@
++/**
++ * SPIKE (card-swipe-moves-strip) — not a test to keep. Does a real scroll
++ * NSEvent over a body, handed by the host to the shell's web view with
++ * `scrollWheel(with:)`, reach the shell's DOM as a `wheel` at the right point
++ * with its momentum, and move the flow strip?
++ *
++ * @covers tugapp/Sources/MainWindow.swift
++ */
++
++import { describe, expect, test } from "bun:test";
++
++import { launchTugApp, note } from "./_harness";
++import {
++  KIND_TILES,
++  RAIL_WIDTH,
++  SHOULD_RUN,
++  TEST_TIMEOUT_MS,
++  deckShape,
++  drawnOffset,
++  flowOffset,
++  wait,
++} from "./flow-swipe-fixture";
++
++const RECORDER = `(function () {
++  window.__spikeWheels = [];
++  if (window.__spikeInstalled) return null;
++  window.__spikeInstalled = true;
++  window.addEventListener("wheel", function (e) {
++    var t = e.target;
++    window.__spikeWheels.push({
++      dx: e.deltaX, dy: e.deltaY, x: Math.round(e.clientX), y: Math.round(e.clientY),
++      target: t && t.getAttribute ? (t.getAttribute("data-pane-id") || t.getAttribute("data-testid") || t.className || t.tagName) : String(t),
++      prevented: e.defaultPrevented,
++      t: Math.round(performance.now()),
++    });
++  }, { capture: false, passive: true });
++  return null;
++})()`;
++
++const READ = `(function () {
++  var w = window.__spikeWheels || [];
++  return { count: w.length, sum: w.reduce(function (s, e) { return s + e.dx; }, 0), prevented: w.filter(function (e) { return e.prevented; }).length, first: w.slice(0, 3), last: w.slice(-3) };
++})()`;
++
++// Raw CG phases: began 1, changed 2, ended 4; momentum begin 1, continue 2, end 3.
++function train(): Array<{ dx: number; phase?: number; momentum?: number }> {
++  const steps: Array<{ dx: number; phase?: number; momentum?: number }> = [{ dx: 0, phase: 1 }];
++  for (let i = 0; i < 12; i++) steps.push({ dx: 20, phase: 2 });
++  steps.push({ dx: 0, phase: 4 });
++  steps.push({ dx: 18, momentum: 1 });
++  for (let i = 1; i < 12; i++) steps.push({ dx: Math.max(1, Math.round(18 * 0.85 ** i)), momentum: 2 });
++  steps.push({ dx: 0, momentum: 3 });
++  return steps;
++}
++
++describe.skipIf(!SHOULD_RUN)("spike — a forwarded scroll over a body", () => {
++  test(
++    "baseline, then forwarded",
++    async () => {
++      const app = await launchTugApp({ testName: "spike-card-swipe", foreground: true });
++      try {
++        await app.evalJS<null>(
++          `(window.__tug.setTugbankValue("dev.tugapp.layout", "widthPx", { kind: "i64", value: ${RAIL_WIDTH} }), null)`,
++        );
++        await app.seedDeckState({ state: deckShape(), focusCardId: "A" });
++        await app.body("L").waitForCondition<boolean>(
++          `document.querySelectorAll(${JSON.stringify(KIND_TILES)}).length > 0`,
++          { timeoutMs: 8_000 },
++        );
++        await wait(800);
++        const bodies = await app.rpcCall<unknown>("bodies", {});
++        note(`bodies: ${JSON.stringify(bodies).slice(0, 600)}`);
++        const rect = await app.evalJS<{ x: number; y: number; w: number; h: number }>(
++          `(function () { var r = document.querySelector('.tug-pane[data-pane-id="p2"]').getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; })()`,
++        );
++        const point = { x: Math.round(rect.x + rect.w / 2), y: Math.round(rect.y + rect.h / 2) };
++        note(`pane p2 rect ${JSON.stringify(rect)}; swipe point ${JSON.stringify(point)}`);
++
++        const run = async (forward: boolean) => {
++          await app.evalJS<null>(RECORDER);
++          await app.body("B").evalJS<null>(RECORDER);
++          const before = { store: await flowOffset(app), drawn: await drawnOffset(app) };
++          await app.rpcCall<null>("nativeScroll", {
++            viewportPoint: point,
++            events: train(),
++            gapMs: 16,
++            forward,
++          });
++          await wait(1_200);
++          const after = { store: await flowOffset(app), drawn: await drawnOffset(app) };
++          const shell = await app.evalJS<unknown>(READ);
++          const host = await app.evalJS<unknown>("(window.__spikeHost || null)");
++          const body = await app.body("B").evalJS<unknown>(READ);
++          note(
++            `forward=${forward}: strip ${JSON.stringify(before)} -> ${JSON.stringify(after)}\n  host ${JSON.stringify(host)}\n` +
++              `  shell wheels ${JSON.stringify(shell)}\n  body B wheels ${JSON.stringify(body)}`,
++          );
++          return { before, after, shell, body };
++        };
++
++        const baseline = await run(false);
++        const forwarded = await run(true);
++        await app.rpcCall<null>("nativeScroll", { viewportPoint: point, events: [], gapMs: 0, forward: false });
++        expect(baseline).toBeDefined();
++        expect(forwarded).toBeDefined();
++      } finally {
++        await app.close();
++      }
++    },
++    TEST_TIMEOUT_MS,
++  );
++});
