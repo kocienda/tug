@@ -460,7 +460,6 @@ export function planCards(input: CardPlanInput): CardPlanOutput {
           ...(beat.easing !== undefined ? { easing: beat.easing } : {}),
         };
       });
-      const start = beats[0].from;
       const landing = beats[beats.length - 1].to;
       // A resize is read off the frame, never off its views. A view is grown
       // to whole points, so one frame at a fractional origin and at a whole

@@ -142,7 +142,13 @@ describe.skipIf(!SHOULD_RUN)("at0977 — the user's deck swipes, replayed", () =
           const dir = Math.sign(r.mini[r.mini.length - 1] - r.mini[0]);
           expect({ name, against: moves.filter((d) => Math.sign(d) !== dir).length }).toEqual({ name, against: 0 });
           const firstMove = r.mini.findIndex((x, i) => i > 0 && Math.abs(x - r.mini[i - 1]) > 0.05);
-          const lastMove = r.mini.findLastIndex((x, i) => i > 0 && Math.abs(x - r.mini[i - 1]) > 0.05);
+          let lastMove = -1;
+          for (let i = r.mini.length - 1; i > 0; i--) {
+            if (Math.abs(r.mini[i] - r.mini[i - 1]) > 0.05) {
+              lastMove = i;
+              break;
+            }
+          }
           const stands = r.mini.slice(firstMove, lastMove + 1).filter((x, i, a) => i > 0 && Math.abs(x - a[i - 1]) <= 0.05).length;
           expect({ name, stands: stands > 4 }).toEqual({ name, stands: false });
         }
