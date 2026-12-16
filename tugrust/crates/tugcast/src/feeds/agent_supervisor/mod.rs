@@ -6696,6 +6696,44 @@ mod tests {
     use std::future::pending;
     use tokio::sync::Notify;
 
+    /// Every line `body` writes to the trace, captured by a subscriber of its own.
+    async fn trace_lines<F: std::future::Future<Output = ()>>(body: F) -> Vec<String> {
+        use parking_lot::Mutex as SyncMutex;
+        use std::sync::Arc as StdArc;
+        use tracing_subscriber::fmt::MakeWriter;
+
+        #[derive(Clone)]
+        struct Buffer(StdArc<SyncMutex<Vec<u8>>>);
+        impl std::io::Write for Buffer {
+            fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+                self.0.lock().extend_from_slice(buf);
+                Ok(buf.len())
+            }
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+        impl<'a> MakeWriter<'a> for Buffer {
+            type Writer = Buffer;
+            fn make_writer(&'a self) -> Self::Writer {
+                self.clone()
+            }
+        }
+
+        let sink = Buffer(StdArc::new(SyncMutex::new(Vec::new())));
+        let subscriber = tracing_subscriber::fmt()
+            .with_writer(sink.clone())
+            .with_ansi(false)
+            .without_time()
+            .finish();
+        let captured = {
+            let _guard = tracing::subscriber::set_default(subscriber);
+            body.await;
+            String::from_utf8(sink.0.lock().clone()).unwrap()
+        };
+        captured.lines().map(str::to_string).collect()
+    }
+
     /// An open job stamped `since`, of the kind most of these tests are about:
     /// a backgrounded `Bash` command. The kind is recorded at the launch
     /// ([P03]), and a test that reaches into `open_jobs` directly is standing in

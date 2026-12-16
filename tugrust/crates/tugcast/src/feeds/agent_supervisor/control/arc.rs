@@ -9,6 +9,114 @@ use super::super::*;
 use tugcast_core::ControlAction;
 use tugcore::instance::Paths;
 
+/// The phases of an arc stop, in the order [`AgentSupervisor::stop_arc_now`]
+/// performs them, named in the user's words. A phase whose act does not run
+/// is never entered: a stop that interrupts no turn announces no interrupt.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum StopPhase {
+    /// The running turn is being interrupted.
+    InterruptingTurn,
+    /// tugcode is ending the session's background work.
+    EndingBackgroundWork,
+    /// The stop waits for the session to go quiet.
+    WaitingQuiet,
+    /// The card is handed back and the receipt sent.
+    HandingBack,
+}
+
+impl StopPhase {
+    /// The wire string the `arc_stopping` frame and the log lines carry.
+    fn as_str(self) -> &'static str {
+        match self {
+            StopPhase::InterruptingTurn => "interrupting_turn",
+            StopPhase::EndingBackgroundWork => "ending_background_work",
+            StopPhase::WaitingQuiet => "waiting_quiet",
+            StopPhase::HandingBack => "handing_back",
+        }
+    }
+}
+
+/// Times one arc stop and announces it as it goes. Entering a phase closes
+/// the one before it with an `arc.stop_phase` log line and then tells the
+/// card, with an `arc_stopping` CONTROL frame, which phase the stop is now
+/// in; ending the stop closes the last phase and logs `arc.stop_ended` with
+/// the outcome and the total. The frame and the line describe the same
+/// transition, so they come from one place and cannot drift apart.
+///
+/// Telemetry only: it holds an `Instant` and an enum, never a lock, and
+/// nothing it does can change a stop's outcome or its record.
+struct StopClock {
+    arc: String,
+    card: Option<String>,
+    started: Instant,
+    phase: Option<(StopPhase, Instant)>,
+}
+
+impl StopClock {
+    fn new(arc: &str) -> Self {
+        Self {
+            arc: arc.to_owned(),
+            card: None,
+            started: Instant::now(),
+            phase: None,
+        }
+    }
+
+    /// The card the stop resolved to, which every frame is addressed to.
+    fn set_card(&mut self, card: &str) {
+        self.card = Some(card.to_owned());
+    }
+
+    fn card_label(&self) -> &str {
+        self.card.as_deref().unwrap_or("-")
+    }
+
+    fn close_phase(&mut self) {
+        if let Some((phase, since)) = self.phase.take() {
+            tracing::info!(
+                target: "dev::session-lifecycle",
+                event = "arc.stop_phase",
+                arc = %self.arc,
+                card = %self.card_label(),
+                phase = %phase.as_str(),
+                ms = since.elapsed().as_millis() as u64,
+            );
+        }
+    }
+
+    /// Close the current phase and announce `phase` to the card, before its
+    /// act runs.
+    fn enter(&mut self, control_tx: &broadcast::Sender<Frame>, phase: StopPhase) {
+        self.close_phase();
+        self.phase = Some((phase, Instant::now()));
+        if let Some(card) = self.card.as_deref() {
+            send_control(
+                control_tx,
+                serde_json::json!({
+                    "action": "arc_stopping",
+                    "tug_session_id": card,
+                    "arc": self.arc,
+                    "phase": phase.as_str(),
+                }),
+            );
+        }
+    }
+
+    /// Close the last phase and log how the stop ended and how long it took.
+    /// Every exit of a stop passes through here exactly once.
+    fn end(&mut self, outcome: &str) {
+        self.close_phase();
+        tracing::info!(
+            target: "dev::session-lifecycle",
+            event = "arc.stop_ended",
+            arc = %self.arc,
+            card = %self.card_label(),
+            outcome = %outcome,
+            total_ms = self.started.elapsed().as_millis() as u64,
+        );
+    }
+}
+
 /// A `bind_arc` request: which session is taking up which arc, in which
 /// project (Spec S03).
 pub(in crate::feeds::agent_supervisor) struct BindArcPayload {
@@ -609,6 +717,15 @@ impl AgentSupervisor {
     /// running. Every other refusal here leaves the record in the same state:
     /// marked, then abandoned, and stopped by nothing.
     ///
+    /// **Every stop announces and times its phases.** As it enters each of
+    /// `interrupting_turn` (only when a running turn is interrupted),
+    /// `ending_background_work`, `waiting_quiet` and `handing_back`, the
+    /// stop sends an `arc_stopping` CONTROL frame addressed to the **card**,
+    /// and as each closes it logs an `arc.stop_phase` line with the phase's
+    /// milliseconds; every exit, refusals included, logs one
+    /// `arc.stop_ended` line with the outcome and the stop's total. Both come
+    /// from here, so every door that stops an arc emits them.
+    ///
     /// Lifted here from `server.rs`'s `ArcStopped` arm so both doors — the
     /// HTTP route the CLI posts to and the CONTROL frame the transport
     /// control sends — take one path ([P03]).
@@ -656,6 +773,9 @@ impl AgentSupervisor {
         arc: &str,
         terms: StopTerms<'_>,
     ) -> Result<(), &'static str> {
+        // The clock starts before the mark, so its total is the same window
+        // the arc log's stopping-to-stop gap measures.
+        let mut clock = StopClock::new(arc);
         // The mark, before anything else ([P02]). From here to the last line
         // the record says a stop is under way, so no reader has to infer it
         // from a silence that now lasts seconds rather than milliseconds, and
@@ -691,13 +811,16 @@ impl AgentSupervisor {
                 segment = %session,
                 "no live card wears this session, so the stop was not performed",
             );
+            clock.end("no_card");
             return abandon("no_card");
         };
+        clock.set_card(card_session.as_str());
         let Some(wheel) = self.wheel.as_ref() else {
             warn!(
                 arc = %arc,
                 "no wheel is attached, so the stop was not performed",
             );
+            clock.end("no_wheel");
             return abandon("no_wheel");
         };
         if let Some(question) = terms.question {
@@ -721,6 +844,7 @@ impl AgentSupervisor {
             let turn_active = entry.lock().await.turn_active();
             if turn_active {
                 tracing::info!(arc = %arc, "stop halts a running turn");
+                clock.enter(&self.control_tx, StopPhase::InterruptingTurn);
                 self.dispatch_one(code_input_frame(&serde_json::json!({
                     "type": "interrupt",
                     "tug_session_id": card_session.as_str(),
@@ -735,6 +859,7 @@ impl AgentSupervisor {
         // the group is reaped ([P12]). Read under a short lock, with the
         // guard dropped before anything is awaited (Risk R01).
         let task_ids: Vec<String> = entry.lock().await.open_jobs.keys().cloned().collect();
+        clock.enter(&self.control_tx, StopPhase::EndingBackgroundWork);
         self.dispatch_one(code_input_frame(&serde_json::json!({
             "type": "stop_all_work",
             "tug_session_id": card_session.as_str(),
@@ -745,6 +870,7 @@ impl AgentSupervisor {
         // Rung three: wait for it to be true. The ceiling is the project's,
         // and a wait that runs out is an abandoned stop naming the rung it
         // stalled on — never a green answer over an arc still running.
+        clock.enter(&self.control_tx, StopPhase::WaitingQuiet);
         let ceiling = {
             let project = project.to_path_buf();
             tokio::task::spawn_blocking(move || {
@@ -765,6 +891,7 @@ impl AgentSupervisor {
                 "the session never went quiet, so the stop is abandoned rather \
                  than reported as one that landed",
             );
+            clock.end("stop stalled at: quiet");
             return abandon("stop stalled at: quiet");
         }
 
@@ -777,6 +904,7 @@ impl AgentSupervisor {
         // ledger at stop time; an arc whose ledger cannot be read seeds
         // `None`, which the runner reads as a stop it did not watch and
         // invents no baseline for.
+        clock.enter(&self.control_tx, StopPhase::HandingBack);
         let wake_turns_ended = entry.lock().await.wake_turns_ended;
         let done_count = {
             let (project, arc) = (project.to_path_buf(), arc.to_owned());
@@ -819,6 +947,7 @@ impl AgentSupervisor {
         )
         .await;
         self.registry.changeset_all_bump().notify_one();
+        clock.end("landed");
         Ok(())
     }
 

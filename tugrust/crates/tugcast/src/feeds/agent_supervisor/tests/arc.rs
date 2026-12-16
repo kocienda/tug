@@ -2048,3 +2048,264 @@ async fn an_ask_quiesces_without_interrupting() {
         "and the rest of the work ends all the same: {sent:?}",
     );
 }
+
+// --- a stop announces and times its phases --------------------------------
+
+/// The terms of a user's Stop press, or of a stage's own ask when `halt`
+/// is false.
+fn stop_terms(halt: bool) -> StopTerms<'static> {
+    StopTerms {
+        stage: tugarc_core::ArcStage::Implement,
+        reason: if halt {
+            tugarc_core::arc::ArcStopReason::StoppedByUser
+        } else {
+            tugarc_core::arc::ArcStopReason::NeedsDecision
+        },
+        question: None,
+        choices: &[],
+        detail: None,
+        halt,
+    }
+}
+
+/// The `arc_stopping` frames among `actions`, as (phase, card) pairs.
+fn stopping_phases(actions: &[serde_json::Value]) -> Vec<(String, String)> {
+    actions
+        .iter()
+        .filter(|frame| frame["action"] == "arc_stopping")
+        .map(|frame| {
+            (
+                frame["phase"].as_str().unwrap_or("?").to_owned(),
+                frame["tug_session_id"].as_str().unwrap_or("?").to_owned(),
+            )
+        })
+        .collect()
+}
+
+/// The integer a trace line carries for `field`, written `field=<n>`.
+fn int_field(line: &str, field: &str) -> Option<u64> {
+    let prefix = format!("{field}=");
+    line.split_whitespace()
+        .find_map(|token| token.strip_prefix(prefix.as_str()))
+        .and_then(|value| value.parse().ok())
+}
+
+/// The trace lines of one stop event.
+fn stop_event_lines<'a>(lines: &'a [String], event: &str) -> Vec<&'a String> {
+    lines.iter().filter(|line| line.contains(event)).collect()
+}
+
+/// **A stop tells the card it stops which phase it is in** ([B02]). Each
+/// frame names the card and the arc, the phases come in the order the
+/// stop performs them, and all of them come before the receipt.
+#[tokio::test]
+async fn a_busy_stop_announces_each_phase_to_the_card() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let (sup, entry, _input_rx, _register_rx) = stop_harness(root, true).await;
+    entry.lock().await.stage_turn_active(true);
+    let mut control_rx = sup.control_tx.subscribe();
+    answer_the_teardown(&sup, "claude-1");
+
+    sup.stop_arc_now("claude-1", root, "demo", stop_terms(true))
+        .await
+        .expect("the stop lands");
+
+    let actions = control_actions(&mut control_rx);
+    let phases: Vec<String> = stopping_phases(&actions)
+        .into_iter()
+        .map(|(phase, _)| phase)
+        .collect();
+    assert_eq!(
+        phases,
+        vec![
+            "interrupting_turn",
+            "ending_background_work",
+            "waiting_quiet",
+            "handing_back"
+        ],
+        "{actions:?}",
+    );
+    for frame in actions.iter().filter(|f| f["action"] == "arc_stopping") {
+        assert_eq!(frame["tug_session_id"], "claude-1", "{frame}");
+        assert_eq!(frame["arc"], "demo", "{frame}");
+    }
+    let receipt_at = actions
+        .iter()
+        .position(|frame| frame["action"] == "arc_receipt")
+        .unwrap_or_else(|| panic!("a receipt was sent: {actions:?}"));
+    let last_phase_at = actions
+        .iter()
+        .rposition(|frame| frame["action"] == "arc_stopping")
+        .unwrap();
+    assert!(
+        last_phase_at < receipt_at,
+        "every phase is announced before the receipt: {actions:?}",
+    );
+}
+
+/// An idle stop interrupts nothing, so it announces no interrupt: a phase
+/// is entered only when its act runs.
+#[tokio::test]
+async fn an_idle_stop_skips_the_interrupting_phase() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let (sup, entry, _input_rx, _register_rx) = stop_harness(root, true).await;
+    entry.lock().await.stage_turn_active(false);
+    let mut control_rx = sup.control_tx.subscribe();
+
+    sup.stop_arc_now("claude-1", root, "demo", stop_terms(true))
+        .await
+        .expect("the stop lands");
+
+    let phases: Vec<String> = stopping_phases(&control_actions(&mut control_rx))
+        .into_iter()
+        .map(|(phase, _)| phase)
+        .collect();
+    assert_eq!(
+        phases,
+        vec!["ending_background_work", "waiting_quiet", "handing_back"],
+    );
+}
+
+/// A stage's own ask never interrupts its turn, so it never says it is
+/// interrupting one.
+#[tokio::test]
+async fn an_ask_stop_never_announces_an_interrupt() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let (sup, entry, _input_rx, _register_rx) = stop_harness(root, true).await;
+    entry.lock().await.stage_turn_active(true);
+    let mut control_rx = sup.control_tx.subscribe();
+    answer_the_teardown(&sup, "claude-1");
+
+    sup.stop_arc_now("claude-1", root, "demo", stop_terms(false))
+        .await
+        .expect("the stop lands");
+
+    let phases = stopping_phases(&control_actions(&mut control_rx));
+    assert!(!phases.is_empty(), "the ask's stop announces its phases");
+    assert!(
+        !phases.iter().any(|(phase, _)| phase == "interrupting_turn"),
+        "{phases:?}",
+    );
+}
+
+/// After a rotation the press resolves to a segment, but the deck is bound
+/// to the card, so every phase is announced to the card.
+#[tokio::test]
+async fn a_rotated_stop_announces_its_phases_to_the_card() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let (sup, entry, _input_rx, _register_rx) = rotated_stop_harness(root, true).await;
+    entry.lock().await.stage_turn_active(true);
+    let mut control_rx = sup.control_tx.subscribe();
+    answer_the_teardown(&sup, "card-A");
+
+    sup.stop_arc_now("segment-B", root, "demo", stop_terms(true))
+        .await
+        .expect("the stop lands");
+
+    let phases = stopping_phases(&control_actions(&mut control_rx));
+    assert_eq!(phases.len(), 4, "{phases:?}");
+    assert!(
+        phases.iter().all(|(_, card)| card == "card-A"),
+        "every phase names the card, never the segment: {phases:?}",
+    );
+}
+
+/// **Where a stop's time goes is on the record** ([B01]). A landed stop
+/// logs one timed line per phase it entered and one end line with its
+/// outcome and total. The values are wall-clock times, so only their
+/// presence is asserted.
+#[tokio::test]
+async fn a_landed_stop_logs_each_phase_and_its_total() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let (sup, entry, _input_rx, _register_rx) = stop_harness(root, true).await;
+    entry.lock().await.stage_turn_active(true);
+
+    let lines = trace_lines(async {
+        answer_the_teardown(&sup, "claude-1");
+        sup.stop_arc_now("claude-1", root, "demo", stop_terms(true))
+            .await
+            .expect("the stop lands");
+    })
+    .await;
+
+    let phase_lines = stop_event_lines(&lines, "arc.stop_phase");
+    let phases = [
+        "interrupting_turn",
+        "ending_background_work",
+        "waiting_quiet",
+        "handing_back",
+    ];
+    assert_eq!(phase_lines.len(), phases.len(), "{lines:#?}");
+    for (line, phase) in phase_lines.iter().zip(phases) {
+        assert!(line.contains(&format!("phase={phase}")), "{line}");
+        assert!(line.contains("arc=demo"), "{line}");
+        assert!(line.contains("card=claude-1"), "{line}");
+        assert!(int_field(line, "ms").is_some(), "{line}");
+    }
+    let ended = stop_event_lines(&lines, "arc.stop_ended");
+    assert_eq!(ended.len(), 1, "{lines:#?}");
+    assert!(ended[0].contains("outcome=landed"), "{}", ended[0]);
+    assert!(int_field(ended[0], "total_ms").is_some(), "{}", ended[0]);
+}
+
+/// **A stop that never got going still logs its end** (Risk R01). A stop
+/// refused for want of a wheel or a card enters no phase and announces
+/// nothing, but its end line names the reason, and the card when there
+/// was one.
+#[tokio::test]
+async fn an_abandoned_stop_still_logs_its_end() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let (sup, _entry, _input_rx, _register_rx) = stop_harness(root, false).await;
+    let mut control_rx = sup.control_tx.subscribe();
+
+    let lines = trace_lines(async {
+        assert_eq!(
+            sup.stop_arc_now("claude-1", root, "demo", stop_terms(true))
+                .await,
+            Err("no_wheel"),
+        );
+    })
+    .await;
+    assert!(
+        stop_event_lines(&lines, "arc.stop_phase").is_empty(),
+        "{lines:#?}"
+    );
+    let ended = stop_event_lines(&lines, "arc.stop_ended");
+    assert_eq!(ended.len(), 1, "{lines:#?}");
+    assert!(ended[0].contains("outcome=no_wheel"), "{}", ended[0]);
+    assert!(ended[0].contains("card=claude-1"), "{}", ended[0]);
+    assert!(
+        stopping_phases(&control_actions(&mut control_rx)).is_empty(),
+        "a stop that entered no phase announces none",
+    );
+
+    let other = tempfile::tempdir().unwrap();
+    let root = other.path();
+    std::fs::create_dir_all(root.join(".tug/arcs/demo")).unwrap();
+    std::fs::write(root.join(".tug/arcs/demo/brief.md"), "# A brief\n").unwrap();
+    tugarc_core::arc::append_arc_start(&Paths::from_env(), root, "demo", ".tug/arcs/demo/brief.md")
+        .unwrap();
+    let (sup, _ledger, _register_rx) =
+        test_minimal_supervisor_reading_its_ledger_with(SupervisorDeps {
+            wheel: Some(Arc::new(crate::wheel::WheelState::default())),
+            ..Default::default()
+        });
+    let lines = trace_lines(async {
+        assert_eq!(
+            sup.stop_arc_now("segment-B", root, "demo", stop_terms(true))
+                .await,
+            Err("no_card"),
+        );
+    })
+    .await;
+    let ended = stop_event_lines(&lines, "arc.stop_ended");
+    assert_eq!(ended.len(), 1, "{lines:#?}");
+    assert!(ended[0].contains("outcome=no_card"), "{}", ended[0]);
+    assert!(ended[0].contains("card=-"), "{}", ended[0]);
+}

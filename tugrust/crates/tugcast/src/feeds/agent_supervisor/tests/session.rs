@@ -161,44 +161,6 @@ async fn test_request_replay_passes_its_ask_id_through_live_and_queued() {
     assert_eq!(body["ask_id"], "ask-3");
 }
 
-/// Every line `body` writes to the trace, captured by a subscriber of its own.
-async fn trace_lines<F: std::future::Future<Output = ()>>(body: F) -> Vec<String> {
-    use parking_lot::Mutex as SyncMutex;
-    use std::sync::Arc as StdArc;
-    use tracing_subscriber::fmt::MakeWriter;
-
-    #[derive(Clone)]
-    struct Buffer(StdArc<SyncMutex<Vec<u8>>>);
-    impl std::io::Write for Buffer {
-        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
-            self.0.lock().extend_from_slice(buf);
-            Ok(buf.len())
-        }
-        fn flush(&mut self) -> std::io::Result<()> {
-            Ok(())
-        }
-    }
-    impl<'a> MakeWriter<'a> for Buffer {
-        type Writer = Buffer;
-        fn make_writer(&'a self) -> Self::Writer {
-            self.clone()
-        }
-    }
-
-    let sink = Buffer(StdArc::new(SyncMutex::new(Vec::new())));
-    let subscriber = tracing_subscriber::fmt()
-        .with_writer(sink.clone())
-        .with_ansi(false)
-        .without_time()
-        .finish();
-    let captured = {
-        let _guard = tracing::subscriber::set_default(subscriber);
-        body.await;
-        String::from_utf8(sink.0.lock().clone()).unwrap()
-    };
-    captured.lines().map(str::to_string).collect()
-}
-
 /// A reload says why: the deck's reason rides the CONTROL frame, and
 /// `request_replay.dispatched` logs it as `reload_reason`, so a reload in
 /// `tugcast.log` can be traced to its cause and one outside the deck's closed

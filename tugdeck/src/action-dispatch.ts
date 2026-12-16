@@ -1674,6 +1674,14 @@ function wireActionDispatch(
     });
   }
 
+  // A stop announces each phase on the card it stops — interrupting the
+  // turn, ending background work, waiting to go quiet, handing back — as it
+  // enters it. Nothing reads the frame yet: the cover that would have drawn
+  // it was declined once real stops were timed and found to land in well
+  // under a second. The registration exists so the frame is not
+  // `dispatchAction`'s "unknown action" warning several times per stop.
+  registerAction("arc_stopping", () => {});
+
   // The store tails' answers: the shell's, and each body's too.
   registerStoreTailActions();
 

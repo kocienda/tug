@@ -145,6 +145,33 @@ describe("initActionDispatch: Control frame wiring", () => {
     const bad = new TextEncoder().encode("not json {{");
     expect(() => conn.simulateFrame(FeedId.CONTROL, bad)).not.toThrow();
   });
+
+  it("accepts a stop's arc_stopping phase frame without a warning", () => {
+    const conn = createMockConnection();
+    const deck = createMockDeckManager();
+    initActionDispatch(conn as any, deck as any);
+
+    const warnings: unknown[][] = [];
+    const originalWarn = console.warn;
+    console.warn = (...args: unknown[]) => {
+      warnings.push(args);
+    };
+    try {
+      const payload = new TextEncoder().encode(
+        JSON.stringify({
+          action: "arc_stopping",
+          tug_session_id: "s",
+          arc: "a",
+          phase: "waiting_quiet",
+        }),
+      );
+      conn.simulateFrame(FeedId.CONTROL, payload);
+    } finally {
+      console.warn = originalWarn;
+    }
+
+    expect(warnings).toEqual([]);
+  });
 });
 
 // ---- reload handler ----
