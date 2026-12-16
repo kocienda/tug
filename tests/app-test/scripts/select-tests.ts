@@ -279,7 +279,14 @@ const ACCEPTED_FANOUT: Record<string, number> = {
     // here take the arrival card id the manager returns and light that card's
     // pane, across a workspace boundary as within one. A test that named only
     // `deck-manager.ts` would leave the ring it waits for covered by nothing.
-    "tugdeck/src/components/chrome/deck-canvas.tsx": 23,
+    //
+    // Raised to 24 for at0977 (a swipe on a zoomed deck stays under the
+    // fingers). The wheel handler here divides each delta and the hump by the
+    // page zoom and reads the hand's speed from each event's own timestamp; no
+    // narrower file carries that, so the replay names this one.
+    // Raised in place, as `SpikeBodyHandlers` was: the refinance rule reads the
+    // key out of `HEAD`, so it trips until this commits.
+    "tugdeck/src/components/chrome/deck-canvas.tsx": 24,
 
     // The body hand-off, both halves. Every card is a body, so every
     // body-grounding row — arrival, departure, focus, menus, workspaces,

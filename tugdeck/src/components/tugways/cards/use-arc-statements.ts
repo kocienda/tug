@@ -9,8 +9,8 @@
  * what the project's arc log says became of it.
  *
  * **The card's project is its canonical workspace key, never its raw
- * directory** ([L29]). One checkout has many spellings (`/u/src/tug` and
- * `/Users/…/Mounts/u/src/tug` are one directory), and a card opened under one
+ * directory** ([L29]). One checkout has many spellings (`/src/tug` and
+ * `/Users/you/Mounts/src/tug` are one directory), and a card opened under one
  * read no cycle of a project the aggregate listed under the other: every row
  * fell through to the arc log, and a landed arc read "Not queued". The key is
  * matched against a project's `workspace_key` and a cycle's `project_dir`,
