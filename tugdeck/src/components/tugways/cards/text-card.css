@@ -61,13 +61,20 @@
 /* The preview fills the stack and scrolls on its own. The rendered document
  * is the composed TugMarkdownBlock, which owns its type scale and block
  * styling ([L20]); this styles only the scroller and its reading margins,
- * the Help card's. */
+ * the Help card's.
+ *
+ * The rendered Markdown sets no size of its own: its body inherits, and its
+ * headings, code and spacing are em-relative. So the scroller sets the root
+ * the Session card's transcript sets (`.session-card-transcript` in
+ * session-card.css, 14px), and a document reads at the same size in the
+ * preview as it does in a transcript. */
 .text-card-preview {
   position: absolute;
   inset: 0;
   box-sizing: border-box;
   overflow: auto;
   padding: 0.75rem 1.25rem 2rem;
+  font-size: 14px;
 }
 
 .text-card-preview-body {
