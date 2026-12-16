@@ -36,7 +36,6 @@ import { dispatchCommand } from "@/command-dispatch";
 import { openUrlInOS, revealDirectoryInFinder } from "@/lib/os-open";
 import { openAttachmentPreview } from "@/lib/attachment-preview-open";
 import { atomSegmentFor } from "./atom-segment";
-import { newSessionRuns, readNewSessionModels } from "@/lib/new-session-models";
 
 import type { PromptInsertTarget } from "@/components/tugways/prompt-insert-target";
 import type { AnnotationPayload } from "./payloads";
@@ -444,15 +443,16 @@ const commandMenuEntries = (
   });
 
 /**
- * A slash command's menu — the two ways to RUN it, then the ways to take it.
+ * A slash command's menu — the two places to run it, then the ways to take it.
  *
  * A command line in the transcript is a thing to do, and until these rows
  * existed the only way to do it was to seed the composer and press send, or
  * to copy the line and rebuild it wherever you wanted it. So the runs lead:
- * Run in This Session sends it as this card's next turn, Run in New Session opens a card
- * beside this one on the same project and sends it there. The copy block is
- * unchanged and sits below a rule, which is the order every other kind's menu
- * takes — reach it, take it, send it.
+ * Run in This Session sends it as this card's next turn, and Open in New
+ * Session opens a card beside this one on the same project with the command
+ * in its composer, unsent, for the user to run there on the model they pick
+ * in that card. The copy block is unchanged and sits below a rule, which is
+ * the order every other kind's menu takes — reach it, take it, send it.
  *
  * **An offered run is always live.** A surface with no composer cannot run
  * anything, so it does not offer the rows at all; every surface that offers
@@ -464,12 +464,6 @@ const commandMenuEntries = (
  *
  * The rows are general to every slash command rather than special-cased to
  * any one of them. `/arc` on a brief is the first customer, not the only one.
- *
- * **Run in New Session is offered once per arc-ready model**, each row naming
- * it and carrying its selector as the dispatch's value, read from the live
- * catalog and the Arc Models setting as the menu opens
- * (`new-session-models.ts`). No list is written here. Only when there is no
- * model to name does the one plain row stand in.
  */
 const slashCommandMenuEntries = (
   payload: AnnotationPayload,
@@ -481,10 +475,7 @@ const slashCommandMenuEntries = (
     act: canRun
       ? [
           { action: TUG_ACTIONS.RUN_COMMAND_HERE, label: "Run in This Session" },
-          ...newSessionRuns(readNewSessionModels()).map((run) => ({
-            action: TUG_ACTIONS.RUN_COMMAND_IN_NEW_SESSION,
-            ...run,
-          })),
+          { action: TUG_ACTIONS.OPEN_IN_NEW_SESSION, label: "Open in New Session" },
         ]
       : [],
     copy: COMMAND_MENU_ENTRIES,

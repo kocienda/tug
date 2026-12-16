@@ -1,13 +1,13 @@
 /**
- * The opening-command stash — a card's first turn, held from the gesture
- * that opened it until its session binds.
+ * The opening-command stash — the text a card opens holding in its composer,
+ * held from the gesture that opened it until its session binds.
  *
- * `Run in New Session` adds a card and fires the spawn in one act, and the
- * command it was opened to run has nowhere to live in between: no store yet,
+ * `Open in New Session` adds a card and fires the spawn in one act, and the
+ * command it was opened with has nowhere to live in between: no store yet,
  * and no wire field (the opening prompt on `session_command` belongs to the
  * wheel's rotations). These tests pin the stash's contract — hold per card,
  * hand back exactly once, and forget on demand — which is what keeps the
- * command from running twice or surfacing on an unrelated later session.
+ * draft from landing twice or surfacing on an unrelated later session.
  */
 
 import { describe, it, expect, beforeEach } from "bun:test";
@@ -39,7 +39,7 @@ describe("the opening command stash", () => {
     });
   });
 
-  it("drains exactly once — a second read would run the command twice", () => {
+  it("drains exactly once — a second read would park the draft twice", () => {
     stashOpeningCommand(CARD, { name: "arc", args: "x" });
 
     expect(drainOpeningCommand(CARD)).toEqual({ name: "arc", args: "x" });

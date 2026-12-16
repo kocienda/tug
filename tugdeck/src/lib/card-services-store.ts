@@ -883,17 +883,17 @@ class CardServicesStore {
     if (stranded !== undefined) {
       codeSessionStore.seedQueuedSends(stranded);
     }
-    // A card opened by Run in New Session carries the command it was opened
-    // to run, and runs it itself: the runner sends it straight from this bag
-    // once the replay is done, the session can submit, and the catalog has
-    // named the qualified command. The composer is not on the road — a card
-    // still being born mounts, restores and remounts it, and the command used
-    // to be lost in each. See `opening-command-runner.ts`.
+    // A card opened by Open in New Session carries the command or prompt it
+    // was opened with, and parks it in its own composer, unsent: the runner
+    // puts it on the store's draft slot from this bag once the replay is done
+    // and the session can submit. The slot outlives the composer's mounts,
+    // restores and remounts, so the text is not lost in any of them. See
+    // `opening-command-runner.ts`.
     const opening = drainOpeningCommand(cardId);
     if (opening !== undefined) {
       this._openingRuns.set(
         codeSessionStore,
-        runOpeningCommand(cardId, opening, codeSessionStore, sessionMetadataStore),
+        runOpeningCommand(cardId, opening, codeSessionStore),
       );
     }
     const services: CardServices = {

@@ -6,7 +6,7 @@
  * - `launch` — the page that holds the card started (the app launched, or a
  *   body page loaded), and the card restores from the ledger.
  * - `restore-open` — a card is opened onto a session: the picker, a resume,
- *   a parked workspace activated, Run in New Session, and the `/clear`,
+ *   a parked workspace activated, Open in New Session, and the `/clear`,
  *   `/resume` and `/cd` re-binds, each of which shows a different session
  *   afterwards and builds it as an open.
  * - `server-restart` — the deck reconnected to a tugcast that is not the one

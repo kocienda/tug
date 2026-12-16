@@ -3,7 +3,7 @@
  *
  * The editor/response preferences that previously lived behind the Dev
  * card's title-bar `…` sheet, now hosted by the Settings card's
- * "Sessions" tab. Three stacked sections:
+ * "Sessions" tab. Four stacked sections:
  *
  *   1. **Transcript** — Magnification (CSS `zoom` on the transcript
  *      root, per card). The macOS app's View › Zoom (a transform on the
@@ -22,12 +22,8 @@
  *      control on this panel.
  *   4. **Compaction** — the lightest model family `/compact-then` compacts
  *      on when the conversation's cache has gone cold, one choice per family
- *      the live catalog serves, stored as a family name.
- *   5. **Arc Models** — the model families Run in New Session offers a
- *      per-model row for, one toggle per family the live catalog serves,
- *      each named by that family's newest model. Stored as families, so the
- *      menu rolls forward to a family's next version with nothing touched
- *      here (`lib/new-session-models.ts`).
+ *      the live catalog serves (`lib/model-families.ts`), stored as a family
+ *      name.
  *
  * Self-contained: the panel constructs its own `EditorSettingsStore` /
  * `TranscriptSettingsStore` instances at mount and disposes them on
@@ -73,13 +69,11 @@ import {
 import { createNumberFormatter } from "@/lib/tug-format";
 import { useTugbankValue } from "@/lib/use-tugbank-value";
 import {
-  ARC_FAMILIES_KEY,
   COMPACT_FLOOR_KEY,
-  DEFAULT_ARC_FAMILIES,
   DEFAULT_COMPACT_FLOOR,
   MODEL_DEFAULT_DOMAIN,
 } from "@/lib/model";
-import { arcFamilyChoices, parseArcFamilies, writeArcFamilies } from "@/lib/new-session-models";
+import { modelFamilyChoices } from "@/lib/model-families";
 import {
   AUTO_RESUME_BATTERY_FLOOR_KEY,
   AUTO_RESUME_DOMAIN,
@@ -213,33 +207,11 @@ export function SettingsSessionCardBody() {
 
   const aiFocusGroup = useId();
 
-  // ---- Arc Models: which families Run in New Session offers ----
-  //
-  // The choices are the families the catalog serves today, each named by its
-  // newest model; the stored value is family names. A saved family the
-  // catalog does not serve right now has no toggle, and is kept through any
-  // change made here, so it returns with its family.
-  const arcFamiliesId = useId();
-  const arcFamilies =
-    useTugbankValue<string[] | null>(
-      MODEL_DEFAULT_DOMAIN,
-      ARC_FAMILIES_KEY,
-      parseArcFamilies,
-      null,
-    ) ?? DEFAULT_ARC_FAMILIES;
-  const arcChoices = arcFamilyChoices(defaults.models);
-  const setArcFamilies = (checked: string[]): void => {
-    const shown = new Set(arcChoices.map((c) => c.family));
-    writeArcFamilies([
-      ...arcFamilies.filter((family) => !shown.has(family)),
-      ...checked,
-    ]);
-  };
-
   // ---- Compaction: the lightest family /compact-then compacts on ----
   //
   // The choices are the catalog's families, never a hardcoded list; the
   // stored value is a family name, so it rolls forward with each release.
+  const familyChoices = modelFamilyChoices(defaults.models);
   const compactFloorId = useId();
   const compactFloor = useTugbankValue(
     MODEL_DEFAULT_DOMAIN,
@@ -316,9 +288,6 @@ export function SettingsSessionCardBody() {
       [batteryFloorId]: (v: string) =>
         putBatteryFloor(parseBatteryFloor({ kind: "string", value: v })),
       [compactFloorId]: (v: string) => putCompactFloor(v),
-    },
-    setValueStringArray: {
-      [arcFamiliesId]: (v: string[]) => setArcFamilies(v),
     },
   });
 
@@ -516,44 +485,19 @@ export function SettingsSessionCardBody() {
           {/* A family, not a version: the floor rolls forward with each
               release, and tugcast compacts on the current model whenever the
               cache is warm or the current model is already this light. */}
-          {arcChoices.length > 0 ? (
+          {familyChoices.length > 0 ? (
             <TugSegmentedControl
               size="sm"
               senderId={compactFloorId}
               value={compactFloor}
               aria-label="Compaction floor"
-              items={arcChoices.map((c) => ({ value: c.family, label: c.title }))}
+              items={familyChoices.map((c) => ({ value: c.family, label: c.title }))}
               data-testid="settings-compact-floor"
             />
           ) : null}
           <TugLabel size="sm" volume="calm">
-            {arcChoices.length > 0
+            {familyChoices.length > 0
               ? "The lightest model /compact-then compacts on when the conversation's cache has gone cold. Lighter models keep less of the conversation."
-              : "The model list becomes available after the first request to Claude."}
-          </TugLabel>
-        </TugSettingsGroup>
-
-        <TugSettingsGroup
-          label="Arc Models"
-          data-testid="settings-arc-models-group"
-        >
-          {/* Families, not versions: a checked family is offered at its
-              newest version, so a release changes the menu and not this. */}
-          {arcChoices.length > 0 ? (
-            <TugSegmentedControl selection="multiple"
-              size="sm"
-              senderId={arcFamiliesId}
-              value={arcChoices
-                .map((c) => c.family)
-                .filter((family) => arcFamilies.includes(family))}
-              aria-label="Arc models"
-              items={arcChoices.map((c) => ({ value: c.family, label: c.title }))}
-              data-testid="settings-arc-models"
-            />
-          ) : null}
-          <TugLabel size="sm" volume="calm">
-            {arcChoices.length > 0
-              ? "Run in New Session offers each checked model, always at its newest version."
               : "The model list becomes available after the first request to Claude."}
           </TugLabel>
         </TugSettingsGroup>

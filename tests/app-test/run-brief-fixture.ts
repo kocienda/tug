@@ -10,10 +10,9 @@
  *   1. `Run in This Session` — seed the originating card's own composer and SEND, as
  *      that card's next turn. Observed by the composer emptying (the submit
  *      cleared it) and the command arriving as the user's own transcript row.
- *   2. `Run in New Session` — a SECOND Session card appears beside the first,
- *      the command runs THERE — its first turn is the command, sent by the
- *      card itself, with its composer left empty — and it does NOT run in the
- *      one the reader right-clicked in.
+ *   2. `Open in New Session` — a SECOND Session card appears beside the
+ *      first, holding the command unsent in its focused composer for the
+ *      reader to run there — nothing is sent in either card.
  *   3. `Copy Command` — the line on the pasteboard, unchanged and unrun.
  *
  * The plain left click is the fourth verb and the one with no menu: it seeds

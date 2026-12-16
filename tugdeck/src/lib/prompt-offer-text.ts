@@ -6,7 +6,7 @@
  * session. A model that hard-wraps a paragraph inside a fence puts real
  * newlines in it, and a composer takes every one of them as a break, so a
  * paragraph pasted from it breaks partway through its sentences. Every way
- * out of an offer — Run, Edit first, Copy — sends the text through
+ * out of an offer — Use here, Open in New Session, Copy — sends the text through
  * {@link reflowPrompt}, which joins the lines inside a paragraph into one and
  * leaves the structure of the prompt exactly as written: blank lines, list
  * items, headings, quotes, tables, hard breaks, and the inside of any code

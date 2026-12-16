@@ -2,7 +2,7 @@
  * at0668-menu-run-survives-remount.test.ts — a command the menu was asked to
  * run still runs when the composer holding it is torn down and rebuilt first.
  *
- * Run in This Session and Run in New Session both seed the composer and send.
+ * Run in This Session seeds the composer and sends.
  * When the card cannot send yet, the run is ARMED and waits in the composer —
  * and on a fresh card that is exactly where it got lost: the composer was
  * rebuilt before it could send, the rebuilt instance never saw the seed, and

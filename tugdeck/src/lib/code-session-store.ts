@@ -1941,7 +1941,7 @@ export class CodeSessionStore extends Subscribable {
   /**
    * Park a plain prompt on the same slot {@link insertCommandDraft} uses,
    * for the prompt entry to seed as the user's draft, unsent: a prompt
-   * offer's Edit first. An empty `name` is what says the slot holds a prompt
+   * offer's Open in New Session. An empty `name` is what says the slot holds a prompt
    * rather than a command, so the entry seeds `text` as written, with no
    * command atom before it.
    */

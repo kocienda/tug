@@ -68,7 +68,6 @@ import {
 } from "@/lib/annotator/payloads";
 import { clipboardOriginFor } from "@/lib/clipboard-origin";
 import { escapeHtml, writeCopyClipboard } from "@/lib/copy-clipboard";
-import { newSessionModelOf } from "@/lib/new-session-models";
 import { openAttachmentPreview } from "@/lib/attachment-preview-open";
 import { openUrlInOS, revealDirectoryInFinder, revealPathInFinder } from "@/lib/os-open";
 import { dispatchCommand } from "@/command-dispatch";
@@ -272,8 +271,8 @@ export function useAnnotationMenu({
     };
   }, [insertTarget]);
 
-  // Run in New Session: the same command, as the first turn of a NEW card
-  // beside this one on the same project. Deck work rather than composer
+  // Open in New Session: the same command, unsent, in the composer of a NEW
+  // card beside this one on the same project. Deck work rather than composer
   // work, so it dispatches to the deck's own handler and names the card the
   // right-click landed in — that card's project is the one the new card
   // opens on, and its slot is the one the new card lands beside.
@@ -281,25 +280,20 @@ export function useAnnotationMenu({
   // Gated on the same capability Run in This Session is: a surface with no composer of
   // its own is a surface whose card has no session, and a new card opened
   // from one would have no project to open on.
-  //
-  // A row for one model carries that model's selector as its value; the
-  // plain row carries none, and the new card takes the deck's default.
-  const handleRunCommandInNewSession = useCallback((event: ActionEvent): ActionHandlerResult => {
+  const handleOpenInNewSession = useCallback((): ActionHandlerResult => {
     const payload = contextAnnotationRef.current;
     if (payload === null || payload.kind !== "slash-command") return;
     if (insertTarget?.runCommand === undefined) return;
     const { name, args } = payload;
-    const model = newSessionModelOf(event.value);
     return () => {
       // The shell's command: the deck work — the card, the slot, the spawn —
       // lives in the shell's `action-dispatch.ts`, the only place holding the
       // DeckManager and the connection, so a menu in a body hands it to the
       // shell.
-      dispatchCommand(TUG_ACTIONS.RUN_COMMAND_IN_NEW_SESSION, {
+      dispatchCommand(TUG_ACTIONS.OPEN_IN_NEW_SESSION, {
         name,
         args,
         ...(cardId != null ? { originCardId: cardId } : {}),
-        ...(model !== undefined ? { model } : {}),
       });
     };
   }, [insertTarget, cardId]);
@@ -428,7 +422,7 @@ export function useAnnotationMenu({
       [TUG_ACTIONS.COPY_SESSION_ID]: handleCopyAnnotationValue,
       [TUG_ACTIONS.INSERT_INTO_PROMPT]: handleInsertIntoPrompt,
       [TUG_ACTIONS.RUN_COMMAND_HERE]: handleRunCommandHere,
-      [TUG_ACTIONS.RUN_COMMAND_IN_NEW_SESSION]: handleRunCommandInNewSession,
+      [TUG_ACTIONS.OPEN_IN_NEW_SESSION]: handleOpenInNewSession,
       [TUG_ACTIONS.COPY_ANNOTATION_ATOM]: handleCopyAnnotationAtom,
       [TUG_ACTIONS.REVEAL_IN_FINDER]: handleRevealAnnotatedFile,
       [TUG_ACTIONS.OPEN_IMAGE_PREVIEW]: handleOpenImagePreview,
@@ -445,7 +439,7 @@ export function useAnnotationMenu({
       handleCopyAnnotationValue,
       handleInsertIntoPrompt,
       handleRunCommandHere,
-      handleRunCommandInNewSession,
+      handleOpenInNewSession,
       handleCopyAnnotationAtom,
       handleRevealAnnotatedFile,
       handleOpenImagePreview,

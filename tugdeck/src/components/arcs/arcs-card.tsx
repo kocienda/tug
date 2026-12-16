@@ -744,10 +744,9 @@ function ArcsHead({
   const followedCardId = useContext(FollowedCardContext);
   const start = useCallback(
     (entry: CycleReadEntry, projectDir: string) => {
-      dispatchCommand(TUG_ACTIONS.RUN_COMMAND_IN_NEW_SESSION, {
+      dispatchCommand(TUG_ACTIONS.OPEN_IN_NEW_SESSION, {
         name: ARC_COMMAND,
         args: arcCommandArgs(entryStatedArc(entry)),
-        seed: true,
         ...(projectDir !== "" ? { projectDir } : {}),
         ...(followedCardId !== null ? { originCardId: followedCardId } : {}),
       });

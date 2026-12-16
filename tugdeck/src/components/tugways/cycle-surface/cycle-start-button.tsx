@@ -15,7 +15,7 @@
  * follows, reached by `seedCommandInCard`. With no card followed there is no
  * Brief. Brief in a new session, smaller beside it, opens a new Session card
  * on the cycle's project with the same command in its composer, unsent, by
- * the shell's `run-command-in-new-session`; it needs no followed card, so it
+ * the shell's `open-in-new-session`; it needs no followed card, so it
  * is always there. Neither press sends a turn or writes a record.
  *
  * @module components/tugways/cycle-surface/cycle-start-button
@@ -82,10 +82,9 @@ export function CycleBriefButtons({ entry, read }: CycleBriefButtonsProps): Reac
           subtype="text"
           emphasis="ghost"
           onClick={() =>
-            dispatchCommand(TUG_ACTIONS.RUN_COMMAND_IN_NEW_SESSION, {
+            dispatchCommand(TUG_ACTIONS.OPEN_IN_NEW_SESSION, {
               name: command.name,
               args: command.args,
-              seed: true,
               ...(read.projectDir !== "" ? { projectDir: read.projectDir } : {}),
               ...(followed !== null ? { originCardId: followed } : {}),
             })

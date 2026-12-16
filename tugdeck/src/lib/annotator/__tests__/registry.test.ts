@@ -265,10 +265,10 @@ describe("command kinds replace the standard menu block", () => {
     ]);
   });
 
-  test("a slash command leads with the two runs, then the same copies", () => {
+  test("a slash command leads with the two places to run it, one row each, then the same copies", () => {
     expect(bareEntries("slash-command").map((e) => e.label)).toEqual([
       "Run in This Session",
-      "Run in New Session",
+      "Open in New Session",
       "Copy Command",
       "Copy Command as Plain Text",
       "Insert into Prompt",
@@ -282,7 +282,7 @@ describe("command kinds replace the standard menu block", () => {
         .map((e) => e.action),
     ).toEqual([
       TUG_ACTIONS.RUN_COMMAND_HERE,
-      TUG_ACTIONS.RUN_COMMAND_IN_NEW_SESSION,
+      TUG_ACTIONS.OPEN_IN_NEW_SESSION,
       TUG_ACTIONS.COPY_COMMAND,
       TUG_ACTIONS.COPY_COMMAND_AS_PLAIN_TEXT,
       TUG_ACTIONS.INSERT_INTO_PROMPT,
@@ -305,7 +305,11 @@ describe("command kinds replace the standard menu block", () => {
     >[1]) =>
       annotationEntryFor("slash-command")
         ?.menuEntries({ kind: "slash-command", name: "arc", args: "x @b.md" }, facts)
-        .filter((e) => e.label.startsWith("Run ")) ?? [];
+        .filter(
+          (e) =>
+            e.action === TUG_ACTIONS.RUN_COMMAND_HERE ||
+            e.action === TUG_ACTIONS.OPEN_IN_NEW_SESSION,
+        ) ?? [];
 
     test("a surface that knows only the payload offers them live", () => {
       expect(runs({ kind: "none" }).map((e) => e.disabled)).toEqual([
@@ -318,7 +322,7 @@ describe("command kinds replace the standard menu block", () => {
       const entries = runs({ kind: "slash-command", hasComposer: true });
       expect(entries.map((e) => e.label)).toEqual([
         "Run in This Session",
-        "Run in New Session",
+        "Open in New Session",
       ]);
       expect(entries.map((e) => e.disabled)).toEqual([undefined, undefined]);
     });

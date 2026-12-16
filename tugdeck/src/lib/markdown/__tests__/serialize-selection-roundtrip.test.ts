@@ -570,15 +570,19 @@ describe("a prompt offer — the frame", () => {
     container.remove();
   });
 
-  test("as built, Use here, Run and Edit first wait disabled for a surface to adopt the frame; Copy is live", () => {
+  test("as built, Use here and Open in New Session wait disabled for a surface to adopt the frame; Copy is live", () => {
     const container = render(PROMPT);
     const frame = container.querySelector<HTMLElement>(".tugx-md-prompt");
     if (frame === null) throw new Error("no frame");
     expect(frame.dataset.runnable).toBeUndefined();
     expect(frame.querySelector<HTMLButtonElement>(".tugx-md-prompt-here")?.disabled).toBe(true);
-    expect(frame.querySelector<HTMLButtonElement>(".tugx-md-prompt-run")?.disabled).toBe(true);
-    expect(frame.querySelector<HTMLButtonElement>(".tugx-md-prompt-edit")?.disabled).toBe(true);
+    expect(frame.querySelector<HTMLButtonElement>(".tugx-md-prompt-open")?.disabled).toBe(true);
     expect(frame.querySelector<HTMLButtonElement>(".tugx-md-chrome-copy")?.disabled).toBe(false);
+    // One new-session control: Use here, Open in New Session and Copy, in that order.
+    const labels = Array.from(frame.querySelectorAll<HTMLButtonElement>(".tugx-md-prompt-actions button")).map((b) =>
+      b.getAttribute("aria-label"),
+    );
+    expect(labels).toEqual(["Use here: put in this session's prompt", "Open in New Session", "Copy prompt"]);
     container.remove();
   });
 
@@ -586,30 +590,27 @@ describe("a prompt offer — the frame", () => {
     const container = render(PROMPT);
     const frame = container.querySelector<HTMLElement>(".tugx-md-prompt");
     if (frame === null) throw new Error("no frame");
-    const run = frame.querySelector<HTMLButtonElement>(".tugx-md-prompt-run");
-    const edit = frame.querySelector<HTMLButtonElement>(".tugx-md-prompt-edit");
+    const open = frame.querySelector<HTMLButtonElement>(".tugx-md-prompt-open");
     const here = frame.querySelector<HTMLButtonElement>(".tugx-md-prompt-here");
-    if (run === null || edit === null || here === null) throw new Error("no controls");
+    if (open === null || here === null) throw new Error("no controls");
 
     syncPromptOfferFrame(frame, false);
     expect(frame.dataset.runnable).toBe("");
-    expect(run.disabled).toBe(true);
+    expect(open.disabled).toBe(true);
     expect(here.disabled).toBe(true);
     // A disabled control presses nothing.
-    expect(promptOfferPress(run, container)).toBeNull();
+    expect(promptOfferPress(open, container)).toBeNull();
     expect(promptOfferPress(here, container)).toBeNull();
 
     syncPromptOfferFrame(frame, true);
-    expect(run.disabled).toBe(false);
-    expect(edit.disabled).toBe(false);
+    expect(open.disabled).toBe(false);
     expect(here.disabled).toBe(false);
     const text = "Read `notes/rail.txt` and fix the fold rail.\n\n- run the tests\n- report";
-    expect(promptOfferPress(run.querySelector("svg") ?? run, container)).toEqual({
+    expect(promptOfferPress(open.querySelector("svg") ?? open, container)).toEqual({
       prompt: text,
       project: "/work/eucit",
-      action: "run",
+      action: "open",
     });
-    expect(promptOfferPress(edit, container)).toEqual({ prompt: text, project: "/work/eucit", action: "edit" });
     expect(promptOfferPress(here, container)).toEqual({ prompt: text, project: "/work/eucit", action: "here" });
     // Anything else in the frame is not a press.
     expect(promptOfferPress(frame.querySelector(".tugx-md-prompt-body p"), container)).toBeNull();

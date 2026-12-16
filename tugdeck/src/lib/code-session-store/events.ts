@@ -519,7 +519,7 @@ export interface RestoreHeldPromptActionEvent {
  * atomized command inside a `useLayoutEffect`, and dispatches
  * `consume_command_insert`. `name` is the bare command name (no leading
  * slash), `args` the trailing argument text (`""` when none). An empty
- * `name` parks a plain prompt, a prompt offer's Edit first: `args` is then
+ * `name` parks a plain prompt, a prompt offer's Open in New Session: `args` is then
  * the whole draft, seeded as written with no command atom.
  *
  * `submit` is the difference between seeding a draft and running one. A

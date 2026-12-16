@@ -2256,12 +2256,12 @@ export const PromptEntry = React.forwardRef<
   // render time and read at fire time, which is [L07]'s own shape.
   //
   // A run that lands before the card can send is ARMED rather than fired.
-  // Run in New Session seeds a card whose session is still binding — its
-  // transport settling, its replay bracketing it — and `performSubmit` would
-  // stop at the Z5 gate (the button reads Restoring / Reconnecting) before
-  // its own deferral could arm, leaving the command sitting in the composer.
-  // The run is an explicit gesture, so it waits for `canSubmit` the way a
-  // blocked Return does, and the flush effect below sends it.
+  // A card whose session is still binding — its transport settling, its
+  // replay bracketing it — would stop `performSubmit` at the Z5 gate (the
+  // button reads Restoring / Reconnecting) before its own deferral could arm,
+  // leaving the command sitting in the composer. The run is an explicit
+  // gesture, so it waits for `canSubmit` the way a blocked Return does, and
+  // the flush effect below sends it.
   //
   // **A run keeps its slot until it is taken.** The click's slot is consumed
   // the moment it is seeded, because a seeded draft is the composer's to own.
@@ -2301,7 +2301,7 @@ export const PromptEntry = React.forwardRef<
     // in the deps re-runs this on the exit, after the swap has put the prompt
     // back.
     if (disposition === "wait") return;
-    // An empty name is a plain prompt (a prompt offer's Edit first): the
+    // An empty name is a plain prompt (a prompt offer's Open in New Session): the
     // text is the draft as written, with no command atom and no mention
     // minted from it.
     if (name === "") {

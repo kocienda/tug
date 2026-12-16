@@ -2971,10 +2971,10 @@ export const COMMANDS: readonly CommandEntry[] = [
   },
   {
     // Its door is a slash-command annotation's context menu: a verb over the
-    // command line the right-click landed on, run in the shell for the same
-    // reason as Resume Session.
-    id: TUG_ACTIONS.RUN_COMMAND_IN_NEW_SESSION,
-    title: "Run Command in New Session",
+    // command line the right-click landed on, or a prompt offer's button,
+    // handled in the shell for the same reason as Resume Session.
+    id: TUG_ACTIONS.OPEN_IN_NEW_SESSION,
+    title: "Open in New Session",
     routing: "registry",
     owner: "shell",
     parameterized: true,
@@ -3945,7 +3945,7 @@ export const ACTIONS_OUTSIDE_THE_TABLE: ReadonlySet<string> = new Set<string>([
   // The in-place run on a slash-command annotation means "the command line
   // the right-click landed on", which is the same thing that keeps every
   // sampled-target verb out of the table — a chord has no way to name it.
-  // Its sibling Run in New Session is a table row, because a body's menu
+  // Its sibling Open in New Session is a table row, because a body's menu
   // hands it to the shell by its command id.
   TUG_ACTIONS.RUN_COMMAND_HERE,
   TUG_ACTIONS.REVEAL_IN_FINDER,

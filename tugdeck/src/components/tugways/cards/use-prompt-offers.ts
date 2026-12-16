@@ -4,9 +4,9 @@
  * A `tugprompt` fence is drawn by the markdown enhance pass, which knows
  * nothing of the card it is in, so the frame it builds can only be copied.
  * This hook is the card's half: handed to the block as part of its
- * `onAnnotated`, it adopts the frames after every pass, enables Use here,
- * Run and Edit first once the turn that wrote the prompt has finished, and
- * on a press puts the prompt where the control says.
+ * `onAnnotated`, it adopts the frames after every pass, enables Use here and
+ * Open in New Session once the turn that wrote the prompt has finished, and
+ * on a press puts the prompt where the control says, unsent.
  *
  * Use here puts the prompt in this card's own composer, unsent, through the
  * card's own prompt insert target, as a drop on the composer does: an empty
@@ -14,14 +14,13 @@
  * gets the prompt on a line of its own. It is the prompt for this session
  * to take next, such as the one to send after a compaction.
  *
- * Run and Edit first go through the shell's `run-command-in-new-session`, the one
- * door that opens a card for a first turn: the card is placed by the deck's
+ * Open in New Session goes through the shell's `open-in-new-session`, the one
+ * door that opens a card holding a prompt: the card is placed by the deck's
  * opening rule from this card, flashed, and spawned in the fence's project,
- * or this card's when the fence names none. Run sends the prompt as the new
- * session's first turn; Edit first leaves it in the new card's composer,
- * unsent. The prompt rides the new card's opening command, which its own
- * services send or seed once the session can submit, so nothing waits on
- * the composer being born.
+ * or this card's when the fence names none, and the prompt is left in the
+ * new card's composer, unsent. It rides the new card's opening command,
+ * which its own services park once the session can submit, so nothing waits
+ * on the composer being born.
  *
  * Outside a card (the share page) there is no card to open beside, so the
  * hook adopts nothing and the offer stays a block that can be copied.
@@ -85,11 +84,10 @@ export function usePromptOffers(promptsFinal: boolean, session: CodeSessionStore
             live.current.insertTarget.insertText(press.prompt, [], null);
             return;
           }
-          dispatchCommand(TUG_ACTIONS.RUN_COMMAND_IN_NEW_SESSION, {
+          dispatchCommand(TUG_ACTIONS.OPEN_IN_NEW_SESSION, {
             prompt: press.prompt,
             originCardId: origin,
             ...(press.project !== null ? { projectDir: press.project } : {}),
-            ...(press.action === "edit" ? { seed: true } : {}),
           });
         };
         container.addEventListener("click", onClick);

@@ -1,11 +1,11 @@
 /**
- * body-intent-opening-model.test.ts — a `fresh` body intent keeps the model
- * its opening command was asked to run on.
+ * body-intent-opening-model.test.ts — a `fresh` body intent carries the text
+ * its card opens holding, and nothing that would run it.
  *
- * Run in New Session with a named model stashes `{ name, args, model }` and
- * hands the spawn to the card's body. The body's decoder used to rebuild the
- * command from `name` and `args` alone, so the session opened on the default
- * model whatever row was chosen.
+ * Open in New Session stashes `{ name, args }` or a plain prompt and hands
+ * the spawn to the card's body. The card leaves the text unsent and the user
+ * picks the model in it, so a `model` or a `seed` from an older payload is
+ * not carried: neither means anything any more.
  */
 
 import { describe, expect, test } from "bun:test";
@@ -20,35 +20,32 @@ const fresh = (openingCommand: unknown) => ({
 });
 
 describe("parseBodyIntent fresh opening command", () => {
-  test("carries the model", () => {
-    const intent = parseBodyIntent(
-      JSON.parse(JSON.stringify(fresh({ name: "arc", args: "x @b.md", model: "fable" }))),
-    );
+  test("carries the command and its arguments", () => {
+    const intent = parseBodyIntent(JSON.parse(JSON.stringify(fresh({ name: "arc", args: "x @b.md" }))));
     expect(intent).toEqual({
       kind: "fresh",
       tugSessionId: "s-1",
       projectDir: "/p",
       reason: "restore-open",
-      openingCommand: { name: "arc", args: "x @b.md", model: "fable" },
+      openingCommand: { name: "arc", args: "x @b.md" },
     });
   });
 
-  test("leaves the model out when none was named", () => {
-    const intent = parseBodyIntent(fresh({ name: "arc", args: "x" }));
+  test("drops a model and a seed, which nothing reads", () => {
+    const intent = parseBodyIntent(fresh({ name: "arc", args: "x", model: "fable", seed: true }));
     expect(intent?.kind === "fresh" ? intent.openingCommand : null).toEqual({
       name: "arc",
       args: "x",
     });
   });
 
-  test("carries a plain prompt, whose name is empty, and its seed", () => {
+  test("carries a plain prompt, whose name is empty", () => {
     const intent = parseBodyIntent(
-      JSON.parse(JSON.stringify(fresh({ name: "", args: "Fix the rail.", prompt: true, seed: true }))),
+      JSON.parse(JSON.stringify(fresh({ name: "", args: "Fix the rail.", prompt: true }))),
     );
     expect(intent?.kind === "fresh" ? intent.openingCommand : null).toEqual({
       name: "",
       args: "Fix the rail.",
-      seed: true,
       prompt: true,
     });
   });

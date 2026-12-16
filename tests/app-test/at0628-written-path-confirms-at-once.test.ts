@@ -179,7 +179,7 @@ const runRows = (rows: Row[]): Row[] =>
   rows.filter(
     (r) =>
       r.action === "run-command-here" ||
-      r.action === "run-command-in-new-session",
+      r.action === "open-in-new-session",
   );
 
 describe.skipIf(!SHOULD_RUN)("AT0628: a write the session watched", () => {

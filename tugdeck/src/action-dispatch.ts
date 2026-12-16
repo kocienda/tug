@@ -121,8 +121,6 @@ import {
   fireRestore,
   stashOpeningCommand,
 } from "./lib/session-restore";
-import { resolveModelSelector } from "./lib/model";
-import { writePersistedModel } from "./lib/use-model";
 import { appInfoStore } from "./lib/app-info-store";
 import { getAppLifecycle } from "./lib/app-lifecycle";
 import { keyboardAccessStore } from "./keyboard-access-store";
@@ -1327,8 +1325,9 @@ function wireActionDispatch(
     fireRestore(cardId, sessionId, projectDir, connection, "restore-open");
   });
 
-  // run-command-in-new-session: open a fresh Session card on the originating
-  // card's project and run the right-clicked command as its first turn.
+  // open-in-new-session: open a fresh Session card on the originating card's
+  // project and leave the command or prompt in its composer, unsent. Running
+  // it, and choosing the model it runs on, is the user's act in the new card.
   //
   // It is the resume-session gesture with a spawn where the restore is: the
   // card is added first and the session fired into it second, placed by the
@@ -1343,33 +1342,20 @@ function wireActionDispatch(
   // yet ([B06]).
   //
   // The command itself rides no wire field: it is stashed against the new
-  // card id and the card's own composer runs it once the binding lands. The
+  // card id and parked in the card's own composer once the binding lands. The
   // opening prompt on `session_command` belongs to the wheel's rotations and
   // stays absent on everything the deck originates ([B07]).
   //
   // A prompt offer opens its card through here too: `prompt` in place of
-  // `name` is a plain prompt, sent as the card's first turn as written, or,
-  // with `seed`, left in its composer unsent (Edit first).
-  registerAction(TUG_ACTIONS.RUN_COMMAND_IN_NEW_SESSION, (payload) => {
+  // `name` is a plain prompt, left in the composer as written.
+  registerAction(TUG_ACTIONS.OPEN_IN_NEW_SESSION, (payload) => {
     const prompt = typeof payload.prompt === "string" && payload.prompt.trim() !== "" ? payload.prompt : null;
     const name = prompt !== null ? "" : payload.name;
     if (typeof name !== "string" || (prompt === null && name === "")) {
-      console.warn("run-command-in-new-session: missing name", payload);
+      console.warn("open-in-new-session: missing name", payload);
       return;
     }
     const args = prompt ?? (typeof payload.args === "string" ? payload.args : "");
-    // `seed: true` leaves the command in the new card's prompt, unsent, for
-    // the user to send: a cycle's Start in the Cycles & Arcs card.
-    const seed = payload.seed === true;
-    // The model a per-model row named, narrowed to a selector claude offers
-    // today. A payload is untrusted — and a model withdrawn between the
-    // menu's opening and this dispatch names nothing — so anything that does
-    // not resolve is dropped and the card opens on the deck's default, which
-    // is what the plain row does.
-    const model =
-      typeof payload.model === "string" && payload.model !== ""
-        ? (resolveModelSelector(payload.model) ?? undefined)
-        : undefined;
     const outgoing = deckManager.getFirstResponderCardId();
     const origin =
       typeof payload.originCardId === "string" ? payload.originCardId : null;
@@ -1390,7 +1376,7 @@ function wireActionDispatch(
         ? undefined
         : cardSessionBindingStore.getBinding(outgoing)?.projectDir);
     if (projectDir === undefined || projectDir === "") {
-      console.warn("run-command-in-new-session: no project to open on", payload);
+      console.warn("open-in-new-session: no project to open on", payload);
       return;
     }
     // Save-before-activation ([L23]): `addCard` activates the fresh card, so
@@ -1401,24 +1387,16 @@ function wireActionDispatch(
       opening: "bound",
     });
     if (cardId === null) {
-      console.warn("run-command-in-new-session: no session card registration");
+      console.warn("open-in-new-session: no session card registration");
       return;
     }
     flashCardPane(deckManager, cardId);
     // Stashed BEFORE the spawn: the binding can land inside the same tick,
     // and a drain that found nothing would open a card that sits empty
     // wearing every sign of being about to do something.
-    //
-    // A named model is also written as the card's own, before the card can
-    // read it: the chip shows it, the card keeps it across a relaunch, and
-    // the mount-restore seeds from it rather than pulling the session back
-    // to the deck's default behind the command.
-    if (model !== undefined) writePersistedModel(cardId, model);
     stashOpeningCommand(cardId, {
       name,
       args,
-      ...(model !== undefined ? { model } : {}),
-      ...(seed ? { seed: true } : {}),
       ...(prompt !== null ? { prompt: true } : {}),
     });
     fireFreshSpawn(cardId, crypto.randomUUID(), projectDir, connection, "restore-open");

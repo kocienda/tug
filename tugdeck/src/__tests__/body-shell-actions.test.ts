@@ -4,7 +4,7 @@
  * A body page registers none of the shell's deck handlers — they hold the
  * DeckManager and the connection, which only the shell's `initActionDispatch`
  * has — so a card that called its own page's registry handler for one did
- * nothing from a body: Resume Session and Run in New Session from a menu.
+ * nothing from a body: Resume Session and Open in New Session from a menu.
  * Both are command rows the shell owns, so a body's dispatch of either goes
  * to the shell as `command.shell`, which runs it once, locally.
  *
@@ -25,7 +25,7 @@ import { _resetPageForTest, installPage } from "../bus/page";
 import { createTestBus, type TestBus } from "../bus/test-bus";
 import { bodyCardsStore } from "../lib/body-cards-store";
 
-const SHELL_VERBS = [TUG_ACTIONS.RESUME_SESSION, TUG_ACTIONS.RUN_COMMAND_IN_NEW_SESSION];
+const SHELL_VERBS = [TUG_ACTIONS.RESUME_SESSION, TUG_ACTIONS.OPEN_IN_NEW_SESSION];
 
 let bus: TestBus | null = null;
 const releases: Array<() => void> = [];
@@ -81,11 +81,11 @@ describe("the shell's deck verbs, from a card's body", () => {
     expect(commandsToShell(b)).toEqual([{ id: TUG_ACTIONS.RESUME_SESSION, payload: { sessionId: "s", projectDir: "/p" } }]);
   });
 
-  test("a body's Run in New Session carries its command line and origin to the shell", async () => {
+  test("a body's Open in New Session carries its command line and origin to the shell", async () => {
     const b = await shellAndBody();
-    dispatchCommand(TUG_ACTIONS.RUN_COMMAND_IN_NEW_SESSION, { name: "brief", args: "x", originCardId: "A" });
+    dispatchCommand(TUG_ACTIONS.OPEN_IN_NEW_SESSION, { name: "brief", args: "x", originCardId: "A" });
     const ran: unknown[] = [];
-    registerAction(TUG_ACTIONS.RUN_COMMAND_IN_NEW_SESSION, (payload) => ran.push(payload));
+    registerAction(TUG_ACTIONS.OPEN_IN_NEW_SESSION, (payload) => ran.push(payload));
     await b.flush();
     expect(ran).toEqual([{ name: "brief", args: "x", originCardId: "A" }]);
   });
@@ -121,7 +121,7 @@ describe("card code reaches a shell deck verb through the shell", () => {
       .filter(([, wire]) => (SHELL_VERBS as readonly string[]).includes(wire))
       .map(([name]) => name);
     expect(names).toContain("RESUME_SESSION");
-    expect(names).toContain("RUN_COMMAND_IN_NEW_SESSION");
+    expect(names).toContain("OPEN_IN_NEW_SESSION");
     const pattern = new RegExp(`getRegistryHandler\\(\\s*TUG_ACTIONS\\.(${names.join("|")})\\b`);
     const offenders = sources(join(import.meta.dir, "..", "components")).filter((path) =>
       pattern.test(readFileSync(path, "utf8")),

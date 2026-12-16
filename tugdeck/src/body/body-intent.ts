@@ -131,14 +131,10 @@ function parseIntentKind(r: Record<string, unknown>): BodyIntentKind | null {
     case "fresh": {
       if (!str(r.tugSessionId) || !str(r.projectDir) || !isReloadReason(r.reason)) return null;
       const opening = r.openingCommand as
-        | { name?: unknown; args?: unknown; model?: unknown; seed?: unknown; prompt?: unknown }
+        | { name?: unknown; args?: unknown; prompt?: unknown }
         | undefined;
       // A plain prompt carries an empty name; anything else must name its command.
       const isPrompt = opening !== undefined && opening.prompt === true;
-      // The model rides with the command: a per-model Run in New Session row
-      // names it, and dropping it here opened the card on the default model.
-      const model =
-        opening !== undefined && str(opening.model) ? { model: opening.model } : {};
       return {
         kind: "fresh",
         tugSessionId: r.tugSessionId,
@@ -152,8 +148,6 @@ function parseIntentKind(r: Record<string, unknown>): BodyIntentKind | null {
               openingCommand: {
                 name: opening.name,
                 args: opening.args,
-                ...model,
-                ...(opening.seed === true ? { seed: true } : {}),
                 ...(isPrompt ? { prompt: true } : {}),
               },
             }

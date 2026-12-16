@@ -182,19 +182,16 @@ export const TUG_ACTIONS = {
   //              originating card's own composer; the item never raises
   //              another card or picks a session, and a surface with no
   //              composer offers the row DIMMED rather than dropping it.
-  // RUN_COMMAND_IN_NEW_SESSION: payload — none, or `{ model }` from a row
-  //              that names one. The same command as the first
-  //              turn of a NEW Session card, opened beside the originating one
-  //              on the same project. Not a rotation on this card: the
-  //              transcript the reader is looking at stays where it is. The
-  //              command is not a wire field — it is stashed against the new
-  //              card id and drained into its store once the binding arrives,
-  //              then submitted through the same path a typed command takes.
-  //              The menu offers it once plain — the deck's default model —
-  //              and once per model in the live catalog, each such row
-  //              carrying its selector; the new card's first turn runs on it.
-  //              Menu-only, and dimmed on the same two conditions as
-  //              RUN_COMMAND_HERE.
+  // OPEN_IN_NEW_SESSION: payload — `{ name, args }` for a command, or
+  //              `{ prompt }` for a plain prompt. The same text in the
+  //              composer of a NEW Session card, opened and flashed beside the
+  //              originating one on the same project, and left unsent: running
+  //              it, and picking its model, is the user's act in that card.
+  //              Not a rotation on this card: the transcript the reader is
+  //              looking at stays where it is. The text is not a wire field —
+  //              it is stashed against the new card id and parked on its
+  //              store's draft slot once the binding arrives. Dimmed in the
+  //              command menu on the same two conditions as RUN_COMMAND_HERE.
   // COPY_COPYABLE: payload — none. Copy the text of the copyable the
   //              right-click landed on — a label, a badge, a timestamp, a
   //              sha. Menu-only, and menu-only for a structural reason: a
@@ -239,7 +236,7 @@ export const TUG_ACTIONS = {
   SHARE_TURN:          "share-turn",
   INSERT_INTO_PROMPT: "insert-into-prompt",
   RUN_COMMAND_HERE:    "run-command-here",
-  RUN_COMMAND_IN_NEW_SESSION: "run-command-in-new-session",
+  OPEN_IN_NEW_SESSION: "open-in-new-session",
   PASTE:               "paste",
   PASTE_AS_QUOTE:      "paste-as-quote",
   PASTE_AS_PLAIN_TEXT: "paste-as-plain-text",

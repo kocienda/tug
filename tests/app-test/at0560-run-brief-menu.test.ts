@@ -1,7 +1,8 @@
 /**
  * at0560-run-brief-menu.test.ts — a transcript `/arc` line's context menu
- * offers both runs ahead of the copies, and both stay live even when the
- * brief its argument names is not on disk ([B03]).
+ * offers Run in This Session and one Open in New Session ahead of the copies,
+ * and both stay live even when the brief its argument names is not on disk
+ * ([B03]).
  *
  * One piece of the at0560-run-brief split (formerly
  * at0560-run-brief-command), a test to a file so each launch fits its own
@@ -69,17 +70,11 @@ describe.skipIf(!SHOULD_RUN)("AT0560: the three ways to run a command", () => {
         ) as Array<{ action: string; disabled: boolean }>;
         const actions = rows.map((r) => r.action);
         // The two runs lead, the copies follow — the registry's order, on a
-        // real menu rather than in a unit test's array. Run in New Session
-        // is one row plain and one more per model the instance's catalog
-        // lists, so the copies start wherever that run of rows ends.
-        expect(actions.indexOf("run-command-here")).toBe(0);
-        expect(actions.indexOf("run-command-in-new-session")).toBe(1);
-        const lastRun = actions.lastIndexOf("run-command-in-new-session");
-        expect(
-          actions.slice(1, lastRun + 1).every((a) => a === "run-command-in-new-session"),
-          "nothing sits among the new-session runs",
-        ).toBe(true);
-        expect(actions.indexOf("copy-command")).toBe(lastRun + 1);
+        // real menu rather than in a unit test's array. Open in New Session
+        // is one row whatever models the instance's catalog lists: the model
+        // is picked in the new card.
+        expect(actions.slice(0, 3)).toEqual(["run-command-here", "open-in-new-session", "copy-command"]);
+        expect(actions.filter((a) => a === "open-in-new-session").length).toBe(1);
         // A live card with a composer: both runs stand, and the missing brief
         // dims neither.
         expect(rows[0].disabled).toBe(false);

@@ -19,7 +19,7 @@
  * markdown renderer keeps only an info string's first word.
  *
  * Every way out of the frame sends the prompt through {@link reflowPrompt}:
- * Copy here, and Use here, Run and Edit first once a surface adopts the
+ * Copy here, and Use here and Open in New Session once a surface adopts the
  * frame. A frame as built can only be copied; its other controls are built
  * disabled and hidden by CSS until a surface that has a composer and can
  * start a session adopts it with
@@ -60,12 +60,9 @@ export const PROMPT_OFFER_STRIP_CLASS = "tugx-md-prompt-strip";
  *  the fence's, so the selection serializer reads past it. */
 export const PROMPT_OFFER_BODY_CLASS = "tugx-md-prompt-body";
 
-/** The class of the Run control: start a session and send the prompt. */
-export const PROMPT_OFFER_RUN_CLASS = "tugx-md-prompt-run";
-
-/** The class of the Edit first control: start a session with the prompt
- *  in its composer, unsent. */
-export const PROMPT_OFFER_EDIT_CLASS = "tugx-md-prompt-edit";
+/** The class of the Open in New Session control: open a new Session card
+ *  with the prompt in its composer, unsent. */
+export const PROMPT_OFFER_OPEN_CLASS = "tugx-md-prompt-open";
 
 /** The class of the Use here control: put the prompt in the composer of the
  *  card the offer is in, unsent — the prompt for this session to take next,
@@ -73,15 +70,11 @@ export const PROMPT_OFFER_EDIT_CLASS = "tugx-md-prompt-edit";
 export const PROMPT_OFFER_HERE_CLASS = "tugx-md-prompt-here";
 
 /** Every control that waits for a surface to adopt the frame. */
-const ADOPTED_CONTROL_CLASSES = [PROMPT_OFFER_HERE_CLASS, PROMPT_OFFER_EDIT_CLASS, PROMPT_OFFER_RUN_CLASS] as const;
+const ADOPTED_CONTROL_CLASSES = [PROMPT_OFFER_HERE_CLASS, PROMPT_OFFER_OPEN_CLASS] as const;
 
-/** Lucide `Play` icon (24×24 viewBox) — Run. */
-const RUN_ICON: ReadonlyArray<IconChild> = [
-  { tag: "polygon", attrs: { points: "6 3 20 12 6 21 6 3" } },
-];
-
-/** Lucide `SquarePen` icon (24×24 viewBox) — Edit first. */
-const EDIT_ICON: ReadonlyArray<IconChild> = [
+/** Lucide `SquarePen` icon (24×24 viewBox) — Open in New Session: a new
+ *  card, ready to edit. */
+const OPEN_ICON: ReadonlyArray<IconChild> = [
   { tag: "path", attrs: { d: "M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" } },
   {
     tag: "path",
@@ -169,9 +162,8 @@ export function buildPromptOfferFrame(pre: HTMLElement, codeEl: HTMLElement): HT
   const actions = document.createElement("span");
   actions.className = "tugx-md-chrome-actions tugx-md-prompt-actions";
   actions.appendChild(buildOfferButton(PROMPT_OFFER_HERE_CLASS, "Use here: put in this session's prompt", HERE_ICON));
-  actions.appendChild(buildOfferButton(PROMPT_OFFER_EDIT_CLASS, "Edit first in a new session", EDIT_ICON));
+  actions.appendChild(buildOfferButton(PROMPT_OFFER_OPEN_CLASS, "Open in New Session", OPEN_ICON));
   actions.appendChild(buildCopyButton(() => reflowPrompt(fenceText(codeEl)), "Copy prompt"));
-  actions.appendChild(buildOfferButton(PROMPT_OFFER_RUN_CLASS, "Run in a new session", RUN_ICON));
   strip.appendChild(actions);
 
   const body = document.createElement("div");
@@ -206,7 +198,7 @@ export function promptOfferProject(frame: HTMLElement): string | null {
 }
 
 /**
- * Adopt a frame: show Use here, Run and Edit first, and enable them when `canRun`,
+ * Adopt a frame: show Use here and Open in New Session, and enable them when `canRun`,
  * which is whether the prompt is final (its turn has finished, so the text
  * can no longer change under the press). Idempotent; writes nothing that is
  * already so.
@@ -220,13 +212,13 @@ export function syncPromptOfferFrame(frame: HTMLElement, canRun: boolean): void 
 }
 
 /**
- * Which control was pressed: `run` sends the prompt as a new session's first
- * turn, `edit` leaves it in a new session's composer, unsent, and `here`
- * puts it in the composer of the card the offer is in, unsent.
+ * Which control was pressed: `open` leaves the prompt in a new session's
+ * composer, unsent, and `here` puts it in the composer of the card the
+ * offer is in, unsent. Neither sends anything.
  */
-export type PromptOfferAction = "run" | "edit" | "here";
+export type PromptOfferAction = "open" | "here";
 
-/** What a press on a prompt offer's Use here, Run or Edit first asks for. */
+/** What a press on a prompt offer's Use here or Open in New Session asks for. */
 export interface PromptOfferPress {
   /** The prompt, reflowed. */
   prompt: string;
@@ -238,7 +230,7 @@ export interface PromptOfferPress {
 
 /**
  * The press a click on `target` makes, or `null` when it is not on an
- * enabled Use here, Run or Edit first of a frame inside `container`, or the
+ * enabled Use here or Open in New Session of a frame inside `container`, or the
  * prompt is empty.
  */
 export function promptOfferPress(target: EventTarget | null, container: HTMLElement): PromptOfferPress | null {
@@ -252,10 +244,6 @@ export function promptOfferPress(target: EventTarget | null, container: HTMLElem
   return {
     prompt,
     project: promptOfferProject(frame),
-    action: button.classList.contains(PROMPT_OFFER_HERE_CLASS)
-      ? "here"
-      : button.classList.contains(PROMPT_OFFER_EDIT_CLASS)
-        ? "edit"
-        : "run",
+    action: button.classList.contains(PROMPT_OFFER_HERE_CLASS) ? "here" : "open",
   };
 }

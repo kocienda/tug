@@ -1,20 +1,22 @@
 /**
- * at0948-prompt-offer.test.ts — a prompt offer's Run and Edit first each open
- * a new Session card with the prompt, reflowed.
+ * at0948-prompt-offer.test.ts — a prompt offer's Open in New Session opens a
+ * new Session card holding the prompt, reflowed and unsent.
  *
  * An assistant turn carrying two `tugprompt` fences is streamed into a
  * Session card. The first names another checkout as its project; the second
  * names none. Each prompt is hard-wrapped inside its fence, the way a model
  * writes one by mistake. What only the running app can show:
  *
- *   1. **The controls wait for the turn.** While the turn is open, Run and
- *      Edit first are on screen and disabled; once it finishes they are live.
- *   2. **Run sends.** A press on the first offer's Run opens a second card,
- *      spawned in the fence's project, whose first turn is the prompt with
- *      its paragraph joined onto one line.
- *   3. **Edit first seeds.** A press on the second offer's Edit first opens a
- *      third card, spawned in the originating card's project, with the prompt
- *      in its composer and nothing sent.
+ *   1. **The controls wait for the turn.** While the turn is open, each
+ *      offer's one Open in New Session is on screen and disabled; once it
+ *      finishes they are live. No offer draws a second new-session control.
+ *   2. **Open leaves the prompt unsent, in the fence's project.** A press on
+ *      the first offer's Open opens a second card, spawned in the fence's
+ *      project, with the prompt, its paragraph joined onto one line, in its
+ *      composer and nothing sent.
+ *   3. **A fence that names no project opens in this card's.** A press on the
+ *      second offer's Open opens a third card, spawned in the originating
+ *      card's project, with the prompt in its composer and nothing sent.
  *   4. **The originating card is left alone.** Its composer holds nothing.
  *   5. **Use here puts the prompt in this card.** A press on the first
  *      offer's Use here writes its prompt, reflowed, into the originating
@@ -46,16 +48,16 @@ const SID = "a7c0d1ea-0000-4000-8000-000000000948";
 const FEED_CODE_OUTPUT = 0x40;
 
 const CARD = '[data-card-id="A"]';
-const RUN_OFFER = `${CARD} .tugx-md-prompt[data-project]`;
-const EDIT_OFFER = `${CARD} .tugx-md-prompt:not([data-project])`;
-const RUN = `${RUN_OFFER} .tugx-md-prompt-run`;
-const EDIT = `${EDIT_OFFER} .tugx-md-prompt-edit`;
-const HERE = `${RUN_OFFER} .tugx-md-prompt-here`;
+const PROJECT_OFFER = `${CARD} .tugx-md-prompt[data-project]`;
+const PLAIN_OFFER = `${CARD} .tugx-md-prompt:not([data-project])`;
+const OPEN_PROJECT = `${PROJECT_OFFER} .tugx-md-prompt-open`;
+const OPEN_PLAIN = `${PLAIN_OFFER} .tugx-md-prompt-open`;
+const HERE = `${PROJECT_OFFER} .tugx-md-prompt-here`;
 const COMPOSER = '[data-slot="tug-text-editor"] .cm-content';
 const USER_ROW = '[data-testid="session-card-transcript-user-body"]';
 
-const RUN_PROMPT = "Say the word marmalade back to me, and nothing else.";
-const EDIT_PROMPT = "Read the brief before you change anything.";
+const PROJECT_PROMPT = "Say the word marmalade back to me, and nothing else.";
+const PLAIN_PROMPT = "Read the brief before you change anything.";
 
 let projectDir = "";
 let otherDir = "";
@@ -69,7 +71,7 @@ const reply = (): string =>
     "me, and nothing else.",
     "```",
     "",
-    "Or edit this one first:",
+    "Or this one:",
     "",
     "```tugprompt",
     "Read the brief before you",
@@ -98,7 +100,7 @@ interface TraceEvent {
 
 describe.skipIf(!SHOULD_RUN)("AT0948: a prompt offer opens a new session with its prompt", () => {
   test(
-    "Run sends the reflowed prompt in the fence's project; Edit first seeds it in this card's",
+    "Open in New Session leaves the reflowed prompt unsent, in the fence's project or this card's",
     async () => {
       const app = await launchTugApp({ testName: "at0948-prompt-offer" });
       try {
@@ -133,20 +135,29 @@ describe.skipIf(!SHOULD_RUN)("AT0948: a prompt offer opens a new session with it
           is_partial: false,
         });
         await app.body("A").waitForCondition<boolean>(
-          `document.querySelector(${JSON.stringify(RUN)}) !== null && document.querySelector(${JSON.stringify(EDIT)}) !== null`,
+          `document.querySelector(${JSON.stringify(OPEN_PROJECT)}) !== null && document.querySelector(${JSON.stringify(OPEN_PLAIN)}) !== null`,
           { timeoutMs: 8000 },
         );
 
-        const controls = (): Promise<{ shown: boolean; disabled: boolean[]; project: string; body: string }> =>
+        const controls = (): Promise<{
+          shown: boolean;
+          disabled: boolean[];
+          labels: string[];
+          project: string;
+          body: string;
+        }> =>
           app.body("A").evalJS(
             `(function(){
-              var run = document.querySelector(${JSON.stringify(RUN)});
-              var edit = document.querySelector(${JSON.stringify(EDIT)});
-              var offer = document.querySelector(${JSON.stringify(RUN_OFFER)});
+              var a = document.querySelector(${JSON.stringify(OPEN_PROJECT)});
+              var b = document.querySelector(${JSON.stringify(OPEN_PLAIN)});
+              var offer = document.querySelector(${JSON.stringify(PROJECT_OFFER)});
               var body = offer ? offer.querySelector(".tugx-md-prompt-body") : null;
               return {
-                shown: getComputedStyle(run).display !== "none" && getComputedStyle(edit).display !== "none",
-                disabled: [run.disabled, edit.disabled],
+                shown: getComputedStyle(a).display !== "none" && getComputedStyle(b).display !== "none",
+                disabled: [a.disabled, b.disabled],
+                labels: offer ? Array.from(offer.querySelectorAll(".tugx-md-prompt-actions button")).map(function(x){
+                  return x.getAttribute("aria-label") || "";
+                }) : [],
                 project: offer ? (offer.querySelector(".tugx-md-prompt-project") || {}).textContent || "" : "",
                 body: body ? body.textContent.trim() : "",
               };
@@ -154,18 +165,23 @@ describe.skipIf(!SHOULD_RUN)("AT0948: a prompt offer opens a new session with it
           );
         const open = await controls();
         note("at0948 open", JSON.stringify(open));
-        expect(open.shown, "the transcript adopts the frames, so Run and Edit first show").toBe(true);
+        expect(open.shown, "the transcript adopts the frames, so Open in New Session shows").toBe(true);
         expect(open.disabled, "both wait while the turn is open").toEqual([true, true]);
+        expect(open.labels, "one new-session control, between Use here and Copy").toEqual([
+          "Use here: put in this session's prompt",
+          "Open in New Session",
+          "Copy prompt",
+        ]);
         expect(open.project, "the strip names the fence's project").toBe(otherDir);
-        expect(open.body, "the prompt is drawn reflowed").toBe(RUN_PROMPT);
+        expect(open.body, "the prompt is drawn reflowed").toBe(PROJECT_PROMPT);
 
         // --- The turn finishes: the prompts are final, and the controls go live. ---
         await frame({ type: "turn_complete", seq: 0, msg_id: "m1", result: "success" });
         await app.body("A").waitForCondition<boolean>(
           `(function(){
-            var run = document.querySelector(${JSON.stringify(RUN)});
-            var edit = document.querySelector(${JSON.stringify(EDIT)});
-            return run !== null && edit !== null && !run.disabled && !edit.disabled;
+            var a = document.querySelector(${JSON.stringify(OPEN_PROJECT)});
+            var b = document.querySelector(${JSON.stringify(OPEN_PLAIN)});
+            return a !== null && b !== null && !a.disabled && !b.disabled;
           })()`,
           { timeoutMs: 8000 },
         );
@@ -200,53 +216,53 @@ describe.skipIf(!SHOULD_RUN)("AT0948: a prompt offer opens a new session with it
             .filter((e) => e.event === "spawn.frame_send" && e.fields?.card_id === cardId)
             .map((e) => String(e.fields?.project_dir ?? ""));
 
-        // --- Run: a second card, in the fence's project, sends the prompt. ---
-        await app.body("A").click(RUN);
-        const runCard = await newCard(["A"]);
-        const runPage = await waitForBodyReady(app, runCard);
-        await runPage.waitForCondition<boolean>(
-          `Array.from(document.querySelectorAll(${JSON.stringify(`[data-card-id="${runCard}"] ${USER_ROW}`)})).some(function(r){
-            return (r.textContent || '').indexOf(${JSON.stringify(RUN_PROMPT)}) !== -1;
-          })`,
-          { timeoutMs: 30_000 },
-        );
-        expect(await spawnedIn(runCard), "Run spawns in the project the fence names").toContain(otherDir);
+        // A press opens a card holding the prompt in its composer, unsent.
+        const openedWith = async (cardId: string, prompt: string): Promise<{ atoms: number; rows: number }> => {
+          const page = await waitForBodyReady(app, cardId);
+          const composer = `[data-card-id="${cardId}"] ${COMPOSER}`;
+          await page.waitForCondition<boolean>(
+            `(document.querySelector(${JSON.stringify(composer)})?.textContent ?? "").indexOf(${JSON.stringify(prompt)}) !== -1`,
+            { timeoutMs: 30_000 },
+          );
+          return page.evalJS<{ atoms: number; rows: number }>(
+            `(function(){
+              var cm = document.querySelector(${JSON.stringify(composer)});
+              return {
+                atoms: cm ? cm.querySelectorAll('[data-atom-type]').length : -1,
+                rows: document.querySelectorAll(${JSON.stringify(`[data-card-id="${cardId}"] ${USER_ROW}`)}).length,
+              };
+            })()`,
+          );
+        };
 
-        // --- Edit first: a third card, in this card's project, holds the prompt unsent. ---
-        await app.body("A").click(EDIT);
-        const editCard = await newCard(["A", runCard]);
-        const editPage = await waitForBodyReady(app, editCard);
-        const editComposer = `[data-card-id="${editCard}"] ${COMPOSER}`;
-        await editPage.waitForCondition<boolean>(
-          `(document.querySelector(${JSON.stringify(editComposer)})?.textContent ?? "").indexOf(${JSON.stringify(EDIT_PROMPT)}) !== -1`,
-          { timeoutMs: 30_000 },
-        );
-        const edited = await editPage.evalJS<{ atoms: number; rows: number }>(
-          `(function(){
-            var cm = document.querySelector(${JSON.stringify(editComposer)});
-            return {
-              atoms: cm ? cm.querySelectorAll('[data-atom-type]').length : -1,
-              rows: document.querySelectorAll(${JSON.stringify(`[data-card-id="${editCard}"] ${USER_ROW}`)}).length,
-            };
-          })()`,
-        );
-        expect(edited.atoms, "the prompt is seeded as plain text, with no command chip").toBe(0);
-        expect(edited.rows, "Edit first sends nothing").toBe(0);
-        expect(await spawnedIn(editCard), "a fence that names no project opens in this card's").toContain(projectDir);
+        // --- The first offer: a second card, in the fence's project, holds the prompt unsent. ---
+        await app.body("A").click(OPEN_PROJECT);
+        const projectCard = await newCard(["A"]);
+        const projectOpened = await openedWith(projectCard, PROJECT_PROMPT);
+        expect(projectOpened.atoms, "the prompt is seeded as plain text, with no command chip").toBe(0);
+        expect(projectOpened.rows, "Open in New Session sends nothing").toBe(0);
+        expect(await spawnedIn(projectCard), "it spawns in the project the fence names").toContain(otherDir);
+
+        // --- The second offer: a third card, in this card's project, holds the prompt unsent. ---
+        await app.body("A").click(OPEN_PLAIN);
+        const plainCard = await newCard(["A", projectCard]);
+        const plainOpened = await openedWith(plainCard, PLAIN_PROMPT);
+        expect(plainOpened.atoms, "the prompt is seeded as plain text, with no command chip").toBe(0);
+        expect(plainOpened.rows, "Open in New Session sends nothing").toBe(0);
+        expect(await spawnedIn(plainCard), "a fence that names no project opens in this card's").toContain(projectDir);
 
         const events = await traces();
         expect(
-          events.filter((e) => e.event === "opening_command.sent").length,
-          "one prompt was sent, by Run",
-        ).toBe(1);
-        expect(events.filter((e) => e.event === "opening_command.seeded").length, "one was seeded").toBe(1);
+          events.filter((e) => e.event === "opening_command.seeded").length,
+          "each press parked its prompt once",
+        ).toBe(2);
 
         // --- The originating card's composer is untouched. ---
         const here = await app.body("A").evalJS<string>(
           `(document.querySelector(${JSON.stringify(`${CARD} ${COMPOSER}`)})?.textContent ?? "")`,
         );
-        expect(here.indexOf(RUN_PROMPT)).toBe(-1);
-        expect(here.indexOf(EDIT_PROMPT)).toBe(-1);
+        expect(here.indexOf(PROJECT_PROMPT)).toBe(-1);
+        expect(here.indexOf(PLAIN_PROMPT)).toBe(-1);
 
         // --- Use here: the first offer's prompt lands in this card's composer,
         // unsent, though its fence names another project; no card opens. ---
@@ -256,7 +272,7 @@ describe.skipIf(!SHOULD_RUN)("AT0948: a prompt offer opens a new session with it
         );
         await app.body("A").click(HERE);
         await app.body("A").waitForCondition<boolean>(
-          `(document.querySelector(${JSON.stringify(`${CARD} ${COMPOSER}`)})?.textContent ?? "").indexOf(${JSON.stringify(RUN_PROMPT)}) !== -1`,
+          `(document.querySelector(${JSON.stringify(`${CARD} ${COMPOSER}`)})?.textContent ?? "").indexOf(${JSON.stringify(PROJECT_PROMPT)}) !== -1`,
           { timeoutMs: 8000 },
         );
         const usedHere = await app.body("A").evalJS<{ atoms: number; rows: number }>(

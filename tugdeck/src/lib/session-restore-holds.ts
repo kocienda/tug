@@ -85,11 +85,11 @@ export function clearQueuedSends(cardId: string): void {
 // ---------------------------------------------------------------------------
 
 /**
- * A slash command a card is to run as its FIRST turn, held from the moment
- * the card is added until its session binds.
+ * The command or prompt a card opens holding in its composer, held from the
+ * moment the card is added until its session binds.
  *
- * The menu's Run in New Session adds a card and fires the spawn in one
- * gesture, and the command has nowhere to live in between: the card has no
+ * Open in New Session adds a card and fires the spawn in one gesture, and
+ * the text has nowhere to live in between: the card has no
  * store yet, and the wire's opening-prompt field belongs to the wheel's
  * rotations and is documented as absent on every deck-originated command.
  * Widening the wire for this would blur that line for a fact the deck can
@@ -97,21 +97,18 @@ export function clearQueuedSends(cardId: string): void {
  * lifetime as the stranded sends above, keyed by `cardId` because the card
  * is what the gesture named and the session id is what is still missing.
  *
- * Deliberately NOT a queued send. A queued send carries wire content blocks
- * built at submit time, and injecting one here would post the command to
- * claude around the composer — past the slash classification a typed
- * command goes through. So what is held is the command itself, and the
- * delivery is `runCommandDraft`: the card's own composer seeds it and sends
- * it, which is the same path and the same bytes a typed one takes.
+ * Deliberately NOT a queued send: nothing held here is ever sent. What is
+ * held is the text itself, and the delivery is the runner's draft slot,
+ * which the card's own composer takes, unsent, for the user to run.
  *
  * Lifecycle: written when the card is added, drained (and cleared) by
  * `CardServicesStore._construct` when the card's store is wired up, cleared
- * outright when the card closes so a command cannot resurface on an
+ * outright when the card closes so a draft cannot resurface on an
  * unrelated later session. Module scope, so nothing survives a reload.
  */
 const openingCommands = new Map<string, OpeningCommand>();
 
-/** Hold a command for a card to run as its first turn, once it binds. */
+/** Hold the text a card opens holding in its composer, once it binds. */
 export function stashOpeningCommand(
   cardId: string,
   command: OpeningCommand,
@@ -126,7 +123,7 @@ export function stashOpeningCommand(
 /**
  * Take back this card's opening command, if any, clearing the entry.
  * Destructive by design, like the queued-send drain: a stash that could be
- * read twice would run the command twice.
+ * read twice would park the draft twice.
  */
 export function drainOpeningCommand(
   cardId: string,
@@ -141,7 +138,7 @@ export function drainOpeningCommand(
   return command;
 }
 
-/** Discard a card's opening command without running it. */
+/** Discard a card's opening command without parking it. */
 export function clearOpeningCommand(cardId: string): void {
   openingCommands.delete(cardId);
 }
