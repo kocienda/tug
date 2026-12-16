@@ -55,6 +55,7 @@ const UNCAPTURED = [
   "interrupt_noop",
   "model_refusal_fallback",
   "output_truncated",
+  "permission_mode_refused",
   "replay_batch",
   "replay_complete",
   "replay_relocation",

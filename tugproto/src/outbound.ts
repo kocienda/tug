@@ -1182,6 +1182,27 @@ export interface ModelRefusalFallback {
 }
 
 /**
+ * A permission-mode change claude refused. tugcode sends a live
+ * `set_permission_mode` for every `permission_mode` the deck asks for, and
+ * claude can answer it with an error (bypass on a session not launched to
+ * allow it, a mode it does not know). tugcode puts the session back in the
+ * mode it was in and says so here, so the card can undo its optimistic chip
+ * and tell the user the change they asked for did not happen.
+ */
+export interface PermissionModeRefused {
+  type: "permission_mode_refused";
+  /** The mode the deck asked for. */
+  mode: string;
+  /** The mode the session is in after the refusal. */
+  current_mode: string;
+  /** claude's own reason, verbatim. */
+  error: string;
+  /** claude's machine reason when it sent one (`bypass_not_launched`). */
+  error_code?: string;
+  ipc_version: number;
+}
+
+/**
  * Output truncation. An assistant message closed with `stop_reason:
  * "max_tokens"` — the response hit the output-token ceiling and was cut off,
  * not a clean `end_turn`. Display-only: the session card surfaces it as a one-shot
@@ -1906,6 +1927,7 @@ export type OutboundMessage =
   | ContextBreakdown
   | ApiRetry
   | ModelRefusalFallback
+  | PermissionModeRefused
   | OutputTruncated
   | GoalFeedback
   | RateLimitEvent
@@ -1973,6 +1995,7 @@ export const OUTBOUND_TAGS = [
   "context_breakdown",
   "api_retry",
   "model_refusal_fallback",
+  "permission_mode_refused",
   "output_truncated",
   "goal_feedback",
   "rate_limit_event",

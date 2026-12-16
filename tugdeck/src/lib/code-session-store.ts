@@ -958,6 +958,9 @@ export class CodeSessionStore extends Subscribable {
       // so the reference is `Object.is`-stable across quiescent rebuilds
       // ([L02]).
       unknownEvent: this.state.unknownEvent,
+      // The latest refused mode change (or null). Fresh object only on a
+      // `permission_mode_refused` frame ([L02]).
+      permissionModeRefused: this.state.permissionModeRefused,
       // Set once on a `/compact`-born session (drives the divider header);
       // session-lived, so the reference is trivially stable ([L02]).
       compactionSeed: this.state.compactionSeed,

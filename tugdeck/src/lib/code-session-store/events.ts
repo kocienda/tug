@@ -827,6 +827,19 @@ export type SessionRelocationEvent = {
 export type CompactSummaryEvent = Pick<Wire.CompactSummary, "type" | "summary">;
 
 /**
+ * `permission_mode_refused` — claude refused a `set_permission_mode`, and
+ * tugcode put the session back. Display-only: the reducer records it on
+ * `permissionModeRefused` (no phase change). Wire fields are snake_case
+ * (`current_mode`), normalized to camelCase here.
+ */
+export interface PermissionModeRefusedEvent {
+  type: "permission_mode_refused";
+  mode: string;
+  currentMode: string;
+  error: string;
+}
+
+/**
  * `unknown_event` — tugcode's forward-compat catch-all: claude streamed a
  * top-level event type this build doesn't translate. Display-only, like
  * {@link ApiRetryEvent}: the reducer folds it into `unknownEvent` (no
@@ -1779,6 +1792,7 @@ export type CodeSessionEvent =
   | SessionStageEvent
   | SessionRelocationEvent
   | UnknownEventEvent
+  | PermissionModeRefusedEvent
   | WireErrorEvent
   | SessionStateErroredEvent
   | SessionSpawnStateEvent

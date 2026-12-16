@@ -439,6 +439,15 @@ const modelRefusalFallback = obj({
   direction: str,
 });
 
+const permissionModeRefused = obj({
+  type: lit("permission_mode_refused"),
+  ...envelope,
+  mode: str,
+  current_mode: str,
+  error: str,
+  error_code: opt(str),
+});
+
 const outputTruncated = obj({ type: lit("output_truncated"), ...envelope });
 
 const goalFeedback = obj({
@@ -852,6 +861,7 @@ export const OUTBOUND_DECODERS = {
   cost_update: costUpdate,
   api_retry: apiRetry,
   model_refusal_fallback: modelRefusalFallback,
+  permission_mode_refused: permissionModeRefused,
   output_truncated: outputTruncated,
   goal_feedback: goalFeedback,
   streaming_usage: streamingUsage,

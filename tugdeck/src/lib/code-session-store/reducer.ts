@@ -47,6 +47,7 @@ import type {
   SessionStageEvent,
   SessionRelocationEvent,
   UnknownEventEvent,
+  PermissionModeRefusedEvent,
   AssistantTextEvent,
   CancelQueuedSendActionEvent,
   HeldPromptChangedActionEvent,
@@ -110,6 +111,7 @@ import type {
   ApiRetryState,
   RefusalFallbackState,
   UnknownEventState,
+  PermissionModeRefusedState,
   AssistantText,
   AssistantThinking,
   CardSessionMode,
@@ -1039,6 +1041,12 @@ export interface CodeSessionState {
    * dismisses it, or a fresh unknown type with a new `at` overwrites it).
    */
   unknownEvent: UnknownEventState | null;
+  /**
+   * The latest permission-mode change claude refused, or `null`. Set by
+   * `handlePermissionModeRefused`; cleared by `handleSetPermissionMode`, so
+   * the notice stands until the user asks for a mode again.
+   */
+  permissionModeRefused: PermissionModeRefusedState | null;
   /**
    * The latest compaction's summary, set by a `compact_summary` frame (native
    * live / replay) or the legacy `add_user_message.compactionSummary` replay
@@ -2200,6 +2208,7 @@ export function createInitialState(
     refusalFallback: null,
     outputTruncated: false,
     unknownEvent: null,
+    permissionModeRefused: null,
     compactionSeed: null,
     permissionDenials: [],
     sessionInitTokens: null,
@@ -5683,14 +5692,18 @@ function handleRespondQuestion(
  * Emit a `permission_mode` frame and change no transcript state. The mode
  * the chip displays comes back from the post-mutation `system_metadata`
  * round-trip (owned by `SessionMetadataStore`), not from this dispatch —
- * keeping the indicator truthful even if a mode change races a turn.
+ * keeping the indicator truthful even if a mode change races a turn. A
+ * standing refusal is cleared: this is a new ask, and its own answer decides.
  */
 function handleSetPermissionMode(
   state: CodeSessionState,
   event: SetPermissionModeActionEvent,
 ): { state: CodeSessionState; effects: Effect[] } {
   return {
-    state,
+    state:
+      state.permissionModeRefused === null
+        ? state
+        : { ...state, permissionModeRefused: null },
     effects: [
       { kind: "send-frame", msg: { type: "permission_mode", mode: event.mode } },
     ],
@@ -6116,6 +6129,23 @@ function handleOutputTruncated(
   _event: OutputTruncatedEvent,
 ): { state: CodeSessionState; effects: Effect[] } {
   return { state: { ...state, outputTruncated: true }, effects: [] };
+}
+
+/**
+ * `permission_mode_refused` reducer handler — display-only. Records claude's
+ * refusal on `permissionModeRefused`, stamping `at`, with no phase change.
+ */
+function handlePermissionModeRefused(
+  state: CodeSessionState,
+  event: PermissionModeRefusedEvent,
+): { state: CodeSessionState; effects: Effect[] } {
+  const permissionModeRefused: PermissionModeRefusedState = {
+    mode: event.mode,
+    currentMode: event.currentMode,
+    error: event.error,
+    at: Date.now(),
+  };
+  return { state: { ...state, permissionModeRefused }, effects: [] };
 }
 
 /**
@@ -10463,6 +10493,8 @@ function reduceEvent(
       return handleSessionRelocation(state, event);
     case "unknown_event":
       return handleUnknownEvent(state, event);
+    case "permission_mode_refused":
+      return handlePermissionModeRefused(state, event);
     case "streaming_usage":
       return handleStreamingUsage(state, event);
     case "context_breakdown":

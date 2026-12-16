@@ -52,6 +52,7 @@ function baseSnap(
     refusalFallback: null,
     outputTruncated: false,
     unknownEvent: null,
+    permissionModeRefused: null,
     compactionSeed: null,
     permissionDenials: [],
     sessionInitTokens: null,
@@ -142,6 +143,28 @@ describe("projectNotices", () => {
     expect(notice.id).toBe(NOTICE_IDS.unknownEvent);
     expect(notice.persistence).toBe("ack");
     expect(notice.description).toContain("future_telemetry");
+  });
+
+  it("projects a refused mode change as an ack naming the mode asked for and the one kept", () => {
+    const [notice, ...rest] = projectNotices(
+      baseSnap({
+        permissionModeRefused: {
+          mode: "bypassPermissions",
+          currentMode: "auto",
+          error:
+            "Cannot set permission mode to bypassPermissions because the session was not launched with --dangerously-skip-permissions",
+          at: 1,
+        },
+      }),
+      NOW,
+    );
+    expect(rest).toHaveLength(0);
+    expect(notice.id).toBe(NOTICE_IDS.permissionModeRefused);
+    expect(notice.persistence).toBe("ack");
+    expect(notice.tone).toBe("caution");
+    expect(notice.message).toBe("Couldn't switch to Bypass");
+    expect(notice.description).toContain("not launched with --dangerously-skip-permissions");
+    expect(notice.description).toEndWith("The session is still in Auto.");
   });
 
   it("projects a one-shot ephemeral notice for a model-refusal fallback", () => {

@@ -90,6 +90,7 @@ function baseSnap(
     refusalFallback: null,
     outputTruncated: false,
     unknownEvent: null,
+    permissionModeRefused: null,
     compactionSeed: null,
     permissionDenials: [],
     sessionInitTokens: null,

@@ -1481,6 +1481,84 @@ describe("handlePermissionMode control_request (Step 6)", () => {
     }).not.toThrow();
     expect((manager as any).permissionManager.getMode()).toBe("plan");
   });
+
+  // claude's answers below are the ones 2.1.335 gives a live switch to bypass
+  // on a session launched without a bypass flag, and the success it gives
+  // every other switch.
+  function modeManager(start: "auto" | "default" = "auto") {
+    const manager = new SessionManager(
+      "/tmp/tugcode-perm-answer-" + Date.now(),
+      crypto.randomUUID(),
+    );
+    (manager as any).permissionManager.setMode(start);
+    const writes: Array<Record<string, any>> = [];
+    (manager as any).claudeProcess = {
+      stdin: {
+        write: (data: unknown) => writes.push(JSON.parse(String(data).trim())),
+        flush() {},
+        end() {},
+      },
+    };
+    const line = (event: Record<string, unknown>) =>
+      (manager as any).handleClaudeLine(JSON.stringify(event));
+    return { manager, writes, line };
+  }
+
+  test("a refused switch puts the session back and tells the deck why", async () => {
+    const { manager, writes, line } = modeManager("auto");
+    manager.handlePermissionMode({ type: "permission_mode", mode: "bypassPermissions" });
+    const frames = (await captureIpcOutput(async () => {
+      line({
+        type: "control_response",
+        response: {
+          subtype: "error",
+          request_id: writes[0].request_id,
+          error:
+            "Cannot set permission mode to bypassPermissions because the session was not launched with --dangerously-skip-permissions",
+          error_code: "bypass_not_launched",
+        },
+      });
+    })) as Array<Record<string, unknown>>;
+    expect(frames).toEqual([
+      expect.objectContaining({
+        type: "permission_mode_refused",
+        mode: "bypassPermissions",
+        current_mode: "auto",
+        error_code: "bypass_not_launched",
+      }),
+    ]);
+    expect((manager as any).permissionManager.getMode()).toBe("auto");
+    expect((manager as any).pendingModeChanges.size).toBe(0);
+  });
+
+  test("an accepted switch is consumed silently and the mode stands", async () => {
+    const { manager, writes, line } = modeManager("auto");
+    manager.handlePermissionMode({ type: "permission_mode", mode: "plan" });
+    const frames = (await captureIpcOutput(async () => {
+      line({
+        type: "control_response",
+        response: { subtype: "success", request_id: writes[0].request_id, response: { mode: "plan" } },
+      });
+    })) as Array<Record<string, unknown>>;
+    expect(frames).toEqual([]);
+    expect((manager as any).permissionManager.getMode()).toBe("plan");
+  });
+
+  test("a refusal that lands after a later switch leaves the later mode in place", async () => {
+    const { manager, writes, line } = modeManager("auto");
+    manager.handlePermissionMode({ type: "permission_mode", mode: "bypassPermissions" });
+    manager.handlePermissionMode({ type: "permission_mode", mode: "plan" });
+    const frames = (await captureIpcOutput(async () => {
+      line({
+        type: "control_response",
+        response: { subtype: "error", request_id: writes[0].request_id, error: "no" },
+      });
+    })) as Array<Record<string, unknown>>;
+    expect(frames).toEqual([
+      expect.objectContaining({ type: "permission_mode_refused", mode: "bypassPermissions", current_mode: "plan" }),
+    ]);
+    expect((manager as any).permissionManager.getMode()).toBe("plan");
+  });
 });
 
 // ---------------------------------------------------------------------------

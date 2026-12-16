@@ -525,6 +525,8 @@ describe("BRACKET_FRAME_TYPES — the partition is total", () => {
     "background_tasks_changed",
     // A folder grant's or removal's answer — a live tugcode's, never a replay's.
     "directory_result",
+    // A refused mode change — a live claude's answer, never a replay's.
+    "permission_mode_refused",
     // Where a live claude has got to with a message, and the follow-on turn
     // it opened for one — a live claude's, never a replay's.
     "command_lifecycle",

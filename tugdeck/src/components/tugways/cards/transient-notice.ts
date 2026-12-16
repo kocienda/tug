@@ -19,6 +19,7 @@
 
 import type { CodeSessionSnapshot } from "@/lib/code-session-store";
 import { classifyApiRetry } from "@/lib/api-retry";
+import { formatPermissionMode } from "@/lib/permission-mode";
 
 /** Maps to a pane bulletin's `tone` (`neutral` = `"default"`). */
 export type NoticeTone = "neutral" | "caution" | "danger" | "success";
@@ -64,6 +65,7 @@ export const NOTICE_IDS = {
   unknownEvent: "notice-unknown-event",
   refusalFallback: "notice-refusal-fallback",
   outputTruncated: "notice-output-truncated",
+  permissionModeRefused: "notice-permission-mode-refused",
 } as const;
 
 /**
@@ -165,6 +167,20 @@ export function projectNotices(
       description: "The reply hit the output-length limit and was cut off.",
       tone: "neutral",
       persistence: "ephemeral",
+    });
+  }
+
+  // A mode the user asked for and did not get. It stands until they
+  // acknowledge it or ask for a mode again, because the chip has already
+  // gone back and nothing else says why.
+  if (snap.permissionModeRefused !== null) {
+    const { mode, currentMode, error } = snap.permissionModeRefused;
+    out.push({
+      id: NOTICE_IDS.permissionModeRefused,
+      message: `Couldn't switch to ${formatPermissionMode(mode)}`,
+      description: `Claude Code refused: ${error.replace(/\.$/, "")}. The session is still in ${formatPermissionMode(currentMode)}.`,
+      tone: "caution",
+      persistence: "ack",
     });
   }
 

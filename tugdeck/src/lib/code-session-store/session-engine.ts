@@ -748,6 +748,15 @@ export class SessionEngine {
         // An assistant message closed on `max_tokens`. Display-only: the
         // reducer flips `outputTruncated`, no phase change.
         return { type: "output_truncated" };
+      case "permission_mode_refused":
+        // claude refused a mode change and tugcode put the session back.
+        // Display-only: the reducer records it, no phase change.
+        return {
+          type: "permission_mode_refused",
+          mode: frame.mode,
+          currentMode: frame.current_mode,
+          error: frame.error,
+        };
       case "goal_feedback":
         // `/goal` evaluator feedback — the Stop-hook evaluator judged the
         // goal condition unmet mid-cycle. The reducer folds it into `goal`

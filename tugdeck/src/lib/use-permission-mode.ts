@@ -33,6 +33,7 @@ import {
   PERMISSION_MODE_DEFAULT_KEY,
   PERMISSION_MODE_DOMAIN,
   cyclePermissionMode,
+  isPermissionMode,
   parsePersistedPermissionMode,
   resolvePermissionMode,
   resolveSeedPermissionMode,
@@ -171,6 +172,24 @@ export function usePermissionMode({
     if (!sessionAlive) return;
     setMode(seedMode, { fromRestore: true });
   }, [sessionAlive, seedMode, setMode]);
+
+  // A change claude refused ([`permission_mode_refused`]): the chip and the
+  // card's saved mode both took the ask optimistically, so put them back to
+  // the mode the session is actually in. Saving the refused mode would replay
+  // the same refusal at every relaunch. The notice telling the user why rides
+  // the transient-notice surface, which reads the same snapshot field.
+  const refused = useSyncExternalStore(
+    codeSessionStore.subscribe,
+    useCallback(
+      () => codeSessionStore.getSnapshot().permissionModeRefused,
+      [codeSessionStore],
+    ),
+  );
+  useEffect(() => {
+    if (refused === null || !isPermissionMode(refused.currentMode)) return;
+    sessionMetadataStore.applyPermissionMode(refused.currentMode);
+    writePersistedPermissionMode(cardId, refused.currentMode);
+  }, [refused, cardId, sessionMetadataStore]);
 
   const cycle = useCallback(() => {
     // Read the current mode fresh from the store rather than a render-time

@@ -823,6 +823,20 @@ export interface RefusalFallbackState {
 }
 
 /**
+ * A permission-mode change claude refused, from a `permission_mode_refused`
+ * frame. `mode` is what was asked for, `currentMode` what the session is in
+ * after it, `error` claude's reason. `at` is the reducer-stamped receipt time,
+ * so the same refusal twice reads as two. Cleared when the user next asks for
+ * a mode; the transient-notice surface shows it until then or until dismissed.
+ */
+export interface PermissionModeRefusedState {
+  mode: string;
+  currentMode: string;
+  error: string;
+  at: number;
+}
+
+/**
  * The most recent `unknown_event` tugcode forwarded — claude streamed a
  * top-level event type this build doesn't translate. Drives a soft warn
  * banner so a forward-incompatible stream is visible rather than silently
@@ -1340,6 +1354,11 @@ export interface CodeSessionSnapshot {
    * dismissed by `at`, so a fresh unknown type re-raises.
    */
   unknownEvent: UnknownEventState | null;
+  /**
+   * The latest permission-mode change claude refused, or `null`. Cleared
+   * when the user next asks for a mode, so a second refusal re-notifies.
+   */
+  permissionModeRefused: PermissionModeRefusedState | null;
   /**
    * The latest compaction's summary: the transcript renders a carry-forward
    * summary block (`summary` body, `preTokens` label when latched). Set by a

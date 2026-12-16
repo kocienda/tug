@@ -337,6 +337,18 @@ describe("telemetry and display", () => {
     expect(failPath("model_refusal_fallback", rest)).toBe("$.direction");
   });
 
+  test("permission_mode_refused", () => {
+    const frame = {
+      type: "permission_mode_refused", mode: "bypassPermissions", current_mode: "auto",
+      error: "Cannot set permission mode", error_code: "bypass_not_launched",
+    };
+    expect(failPath("permission_mode_refused", frame)).toBeNull();
+    const { error_code: _code, ...noCode } = frame;
+    expect(failPath("permission_mode_refused", noCode)).toBeNull();
+    const { current_mode: _mode, ...noMode } = frame;
+    expect(failPath("permission_mode_refused", noMode)).toBe("$.current_mode");
+  });
+
   test("output_truncated and goal_feedback", () => {
     expect(failPath("output_truncated", { type: "output_truncated", ipc_version: 2 })).toBeNull();
     expect(failPath("goal_feedback", { type: "goal_feedback", condition: "c", reason: "r" })).toBeNull();

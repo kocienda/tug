@@ -40,6 +40,7 @@ import type {
   ReplayRelocationOrigin,
   SideQuestion,
   SideQuestionAnswer,
+  PermissionModeRefused,
   DirectoryResult,
   InterruptNoop,
   StopAllWorkDone,
@@ -857,6 +858,18 @@ export class SessionManager {
    * true` claude sent no lifecycle for still settles the entry and the row.
    */
   private pendingWithdrawals = new Map<string, string>();
+
+  /**
+   * In-flight `set_permission_mode` requests, keyed by the control
+   * `request_id`, each naming the mode asked for and the mode the session was
+   * in before. claude answers each one, and an error answer means the change
+   * did not happen: {@link observeModeChange} puts the session back and tells
+   * the deck, so a refused change is never silent.
+   */
+  private pendingModeChanges = new Map<
+    string,
+    { requested: PermissionMode; previous: PermissionMode }
+  >();
 
   /**
    * `/rewind` and prompt retraction: the verbs, their in-flight
@@ -2274,6 +2287,10 @@ export class SessionManager {
     }
     // A `cancel_async_message` answer, caught the same way.
     if (this.pendingWithdrawals.size > 0 && this.observeWithdrawal(event)) {
+      return;
+    }
+    // A `set_permission_mode` answer, caught the same way.
+    if (this.pendingModeChanges.size > 0 && this.observeModeChange(event)) {
       return;
     }
     // `ai-title`: claude's auto-generated session title. It arrives
@@ -3836,6 +3853,9 @@ export class SessionManager {
     const dropped = [...this.pendingTurnInputs.keys()];
     this.pendingTurnInputs.clear();
     this.pendingWithdrawals.clear();
+    // A mode change claude never answered: the respawn carries the manager's
+    // mode as `--permission-mode`, which is the answer.
+    this.pendingModeChanges.clear();
     const turn = this.activeTurn;
     if (turn === null) {
       logSessionLifecycle("tugcode.claude_stdout_eof", {
@@ -4307,16 +4327,58 @@ export class SessionManager {
    */
   handlePermissionMode(msg: PermissionModeMessage): void {
     console.log(`Setting permission mode: ${msg.mode}`);
+    const previous = this.permissionManager.getMode();
     this.permissionManager.setMode(msg.mode);
 
-    // Also notify the CLI process of the mode change.
+    // Also notify the CLI process of the mode change, and watch its answer:
+    // claude can refuse it, and a refusal must reach the user.
     if (this.claudeProcess) {
       const stdin = this.claudeProcess.stdin;
-      sendControlRequest(stdin, generateRequestId(), {
+      const requestId = generateRequestId();
+      this.pendingModeChanges.set(requestId, { requested: msg.mode, previous });
+      sendControlRequest(stdin, requestId, {
         subtype: "set_permission_mode",
         mode: msg.mode,
       });
     }
+  }
+
+  /**
+   * Catch the answer to a {@link handlePermissionMode}. A success needs
+   * nothing. An error means claude stayed where it was, so the manager goes
+   * back to the mode it held before (unless a later change has already moved
+   * it on) and the deck is sent a `permission_mode_refused` naming the mode
+   * asked for, the mode the session is in, and claude's reason. Returns `true`
+   * for the answer, which is consumed.
+   */
+  private observeModeChange(event: Record<string, unknown>): boolean {
+    const requestId = readControlResponseRequestId(event);
+    if (requestId === null) return false;
+    const pending = this.pendingModeChanges.get(requestId);
+    if (pending === undefined) return false;
+    this.pendingModeChanges.delete(requestId);
+    const response = isRecord(event.response) ? event.response : {};
+    if (response.subtype === "success") return true;
+    if (this.permissionManager.getMode() === pending.requested) {
+      this.permissionManager.setMode(pending.previous);
+    }
+    const error =
+      typeof response.error === "string" && response.error !== ""
+        ? response.error
+        : "claude refused the change";
+    console.log(`Permission mode ${pending.requested} refused: ${error}`);
+    const frame: PermissionModeRefused = {
+      type: "permission_mode_refused",
+      mode: pending.requested,
+      current_mode: this.permissionManager.getMode(),
+      error,
+      ...(typeof response.error_code === "string" && response.error_code !== ""
+        ? { error_code: response.error_code }
+        : {}),
+      ipc_version: IPC_VERSION,
+    };
+    writeLine(frame);
+    return true;
   }
 
   /**
