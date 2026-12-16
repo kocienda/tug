@@ -18,16 +18,16 @@ private let tugAtomsPasteboardType = NSPasteboard.PasteboardType("dev.tugapp.pro
 /// tiles for a grace period; disabling it cuts the flick-scroll graphics
 /// transient by ~67MB mean / ~92MB max with rest coverage unchanged
 /// (measured, the scrolling memory-diet record, experiment G4-AB).
-private let defaultWebKitFeatureSpec = "TemporaryTileCohortRetentionEnabled=0"
-
-/// What the shell page takes on top of `defaultWebKitFeatureSpec`. WebKit
-/// holds a page's rendering updates near 60 fps by default, so on a 120 Hz
-/// display the shell wrote a swiped strip's offset on every other tick and
-/// the card bodies it places followed the fingers in steps of two (measured:
-/// rAF at 17 ms with the preference on, 8 ms off). The shell is the page that
-/// draws under the hand, so it runs at the display's rate; the card bodies
-/// keep WebKit's default.
-private let shellWebKitFeatureSpec = defaultWebKitFeatureSpec + ",PreferPageRenderingUpdatesNear60FPSEnabled=0"
+///
+/// WebKit also holds a page's rendering updates near 60 fps by default, so on
+/// a 120 Hz display a page draws on every other tick (measured: rAF at 17 ms
+/// with the preference on, 8 ms off). The shell wrote a swiped strip's offset
+/// that way and the card bodies followed the fingers in steps of two; a card
+/// body updated its transcript and its composer that way while everything
+/// around it moved at 120 Hz (#182). Every page draws under the hand, so every
+/// page runs at the display's rate.
+private let defaultWebKitFeatureSpec =
+    "TemporaryTileCohortRetentionEnabled=0,PreferPageRenderingUpdatesNear60FPSEnabled=0"
 
 /// Applies `defaultWebKitFeatureSpec`, or the `TUG_WK_FEATURES`
 /// environment override ("Key=0,Key2=1") when present — the lab A/B hook;
@@ -35,9 +35,9 @@ private let shellWebKitFeatureSpec = defaultWebKitFeatureSpec + ",PreferPageRend
 /// replaces the default wholesale, so `TemporaryTileCohortRetentionEnabled=1`
 /// restores stock WebKit behavior for a control arm. Every web view the host
 /// makes takes the same overrides, the spike's child page included.
-func applyWebKitFeatureOverrides(to preferences: WKPreferences, forShell: Bool = false) {
+func applyWebKitFeatureOverrides(to preferences: WKPreferences) {
     let spec = ProcessInfo.processInfo.environment["TUG_WK_FEATURES"]
-        ?? (forShell ? shellWebKitFeatureSpec : defaultWebKitFeatureSpec)
+        ?? defaultWebKitFeatureSpec
     guard !spec.isEmpty else { return }
     let featuresSel = NSSelectorFromString("_features")
     let setSel = NSSelectorFromString("_setEnabled:forFeature:")
@@ -1737,7 +1737,7 @@ class MainWindow: NSWindow, WKNavigationDelegate, WKUIDelegate {
         let controller = WKUserContentController()
         hostChannel.register(on: controller)
         let config = WKWebViewConfiguration()
-        applyWebKitFeatureOverrides(to: config.preferences, forShell: forShell)
+        applyWebKitFeatureOverrides(to: config.preferences)
         config.userContentController = controller
         // The page's own faults, forwarded to tugapp.log — the only
         // console this app has. See `PageFaultScript`.
