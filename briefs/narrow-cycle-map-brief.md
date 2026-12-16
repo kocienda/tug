@@ -69,7 +69,7 @@ The design that answers all three was settled by eye on a spike, `tugdeck/src/sp
 
 **[B11] The seal stays in the column grid.** Moving it to a rail beside the map was tried on the spike as proposal A. It buys one column, which [B02] buys more cheaply, and its bus was the least proven drawing there.
 
-**[B12] The compact size takes the same marks and wires and keeps its measures.** Its tile is already 44 px. It draws the pulsing dot for a running entry and solid wires, so a tile reads the same at either size, and `CycleMapTileFace`, which draws a tile outside a map, draws the same tile. *Reversed, 2026-12-16: this rested on [F01]'s reading that the sidebar draws the full size. It draws the compact one (`CycleMapWell` defaulted to it; only the shade's Cycle page asked for full), so the tile settled on the spike reached the shade alone, and the compact tile's 28 px height kept the old shape on the card and on every arc's line. The compact size is removed: every surface draws the 46 by 42 px tile.*
+**[B12] The compact size takes the same marks and wires and keeps its measures.** Its tile is already 44 px. It draws the pulsing dot for a running entry and solid wires, so a tile reads the same at either size, and `CycleMapTileFace`, which draws a tile outside a map, draws the same tile. *Changed, 2026-12-16: the compact tile is narrowed to 36 by 28 px in a 60 px column, its seals and height unchanged, as the Cycle Map Fold spike settled.*
 
 **[B13] The map's tile no longer takes a track.** `CycleMapTile.track` has no reader once [B04] lands, so it comes out of the map's props and out of whatever fills it for the map alone. The entry's own track, read for the arc's line, is untouched ([F10]).
 

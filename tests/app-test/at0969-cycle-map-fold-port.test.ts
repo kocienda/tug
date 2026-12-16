@@ -4,8 +4,8 @@
  * being a mark of its own.
  *
  * The fixture is a real cycle written through `tugtool` under the card's
- * session: one sketch and forty-eight entries from it, each waiting on the
- * one before, so the graph is forty-nine columns deep, folds on the Cycles &
+ * session: one sketch and sixty entries from it, each waiting on the
+ * one before, so the graph is sixty-one columns deep, folds on the Cycles &
  * Arcs card and on the Session card's shade alike, and on the card stands
  * taller than its map's cap, so the map scrolls.
  *
@@ -55,7 +55,7 @@ const TEST_TIMEOUT_MS = 180_000;
 
 const SID = "a7c0d1ea-0000-4000-8000-000000000969";
 const CYCLE_NAME = "at0969-cycle";
-const COUNT = 48;
+const COUNT = 60;
 /** A port's number in the map's layout: its entry's, past this. */
 const PORT = 100_000;
 

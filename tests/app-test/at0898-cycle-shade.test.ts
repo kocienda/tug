@@ -21,7 +21,7 @@
  *   3. The arc's title and its track are drawn once, on the line: the
  *      opening repeats neither. A press on the line closes it, and a second
  *      opens it.
- *   4. The switch turns to the Cycle page: the map alone, its tiles 46 px wide, the
+ *   4. The switch turns to the Cycle page: the map alone, at full scale, the
  *      only drawing of the cycle, with the tile of the arc in hand selected
  *      and its first mark on the name's edge.
  *   5. A press on a tile takes that arc in hand and turns to the Arc page,
@@ -54,10 +54,6 @@
  * the map is asserted at full scale, a tile press as the turn to the Arc
  * page, and the close as the line's own press. The page switch is a choice
  * group, so "no view to choose" counts every choice group but that one.
- *
- * It asserted the map's `data-size` was `full`. Reversed 2026-12-16: the map
- * has one size on every surface, the Cycles & Arcs card and an arc's line
- * included, so the guarantee is read off the tile: it is 46 px wide.
  *
  * It asserted that the running arc's tile, beside its line, drew the arc's
  * track inside it. Reversed 2026-12-15: a tile is the map's narrow width
@@ -554,7 +550,7 @@ describe.skipIf(!SHOULD_RUN)("AT0898: the cycle shade and the CYCLE cell", () =>
         await lineIs(app, "e1", true);
         await settled(app);
 
-        // ── The Cycle page: the map alone ─────────────────────────────────
+        // ── The Cycle page: the map alone, at full scale ──────────────────
         await turnTo("cycle");
         const onCycle = await read(app);
         note("at0898 the Cycle page", JSON.stringify(onCycle));
@@ -567,9 +563,9 @@ describe.skipIf(!SHOULD_RUN)("AT0898: the cycle shade and the CYCLE cell", () =>
         expect(onCycle.chosenTiles, "the tile of the arc in hand shows as selected").toEqual(["1"]);
         expect(Math.abs(onCycle.edges.mark - onCycle.edges.name), "the map's first mark starts on the name's edge").toBeLessThanOrEqual(1);
 
-        // ── The map is at its one size, whole, and its chosen mark quiet ──
+        // ── The map is at full scale, whole, and its chosen mark quiet ────
         const quiet = await app.body("A").evalJS<{
-          tileWidth: number;
+          size: string | null;
           ringWidth: string;
           ringOffset: string;
           ringColor: string;
@@ -584,7 +580,7 @@ describe.skipIf(!SHOULD_RUN)("AT0898: the cycle shade and the CYCLE cell", () =>
              const ring = getComputedStyle(one);
              const marks = Array.from(map.querySelectorAll(".cycle-map-tile, .cycle-map-seal"));
              return {
-               tileWidth: one.offsetWidth,
+               size: map.getAttribute("data-size"),
                ringWidth: ring.outlineWidth,
                ringOffset: ring.outlineOffset,
                ringColor: ring.outlineColor,
@@ -600,7 +596,7 @@ describe.skipIf(!SHOULD_RUN)("AT0898: the cycle shade and the CYCLE cell", () =>
            })()`,
         );
         note("at0898 the map's measures and marks", JSON.stringify(quiet));
-        expect(quiet.tileWidth, "the Cycle page draws the map at its one size, a tile 46 px wide").toBe(46);
+        expect(quiet.size, "the Cycle page draws the map at full scale").toBe("full");
         expect(quiet.cut, "no mark of the map is cut off at the page's edge").toEqual([]);
         expect(quiet.ringWidth, "the chosen tile's ring is thin").toBe("1px");
         expect(quiet.ringOffset, "and close to the tile").toBe("1px");

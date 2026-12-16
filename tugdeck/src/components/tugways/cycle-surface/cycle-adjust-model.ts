@@ -31,8 +31,10 @@ export const CYCLE_SHADE_TURN_MS = 180;
 export const CYCLE_ADJUST_RECORD_WAIT_MS = 1000;
 /** The least of its rows a host shows when none is open, if it has that much. */
 export const CYCLE_LIST_FLOOR_PX = 150;
-/** The least the wrapped map keeps when it gives height away: one line of marks. */
+/** The least the wrapped map keeps when it gives height away: one line of marks, at the full size. */
 export const CYCLE_MAP_FLOOR_PX = 96;
+/** The same least at the compact size, in the same proportion to its row. */
+export const CYCLE_MAP_COMPACT_FLOOR_PX = 64;
 /** The least of the transcript the Session card's cycle shade leaves showing. */
 export const CYCLE_SHADE_TRANSCRIPT_FLOOR_PX = 72;
 

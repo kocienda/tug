@@ -29,6 +29,7 @@ import {
   CYCLE_ADJUST_RECORD_WAIT_MS,
   CycleAdjustBeat,
   cycleAdjustWant,
+  CYCLE_MAP_COMPACT_FLOOR_PX,
   CYCLE_MAP_FLOOR_PX,
   cycleMapGive,
 } from "@/components/tugways/cycle-surface/cycle-adjust-model";
@@ -126,7 +127,7 @@ export function squeezeMap(surface: HTMLElement, short: number): number {
   map.style.maxBlockSize = held === "" ? `${own}px` : held;
   void map.offsetHeight;
   map.style.transition = "";
-  const give = cycleMapGive(short, own, CYCLE_MAP_FLOOR_PX);
+  const give = cycleMapGive(short, own, map.dataset.size === "compact" ? CYCLE_MAP_COMPACT_FLOOR_PX : CYCLE_MAP_FLOOR_PX);
   map.style.maxBlockSize = `${own - give}px`;
   map.dataset.cycleOwn = String(own);
   const mark = map.querySelector<HTMLElement>("[data-chosen]");

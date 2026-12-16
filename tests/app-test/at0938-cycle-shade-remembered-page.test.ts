@@ -8,7 +8,7 @@
  * arc. The card kept the Cycle page, written into the tugbank it launches
  * with. What is read:
  *
- *   1. The shade rises on the Cycle page: the map alone, at the map's size, with
+ *   1. The shade rises on the Cycle page: the map alone, at full scale, with
  *      no line, and the arc in hand's verbs in the shade's foot. Nothing at
  *      rise rewrote the page the card kept.
  *   2. A press on entry 2's tile turns to the Arc page, with that arc on the
@@ -106,8 +106,7 @@ afterAll(() => {
 
 interface PageReading {
   page: string | null;
-  /** The width of the map's first tile, in layout px, or null where no map is drawn. */
-  mapTile: number | null;
+  mapSize: string | null;
   assets: string[];
   opened: string[];
   steps: number;
@@ -121,7 +120,7 @@ const readPage = `(() => {
   const assets = Array.from(list?.querySelectorAll('[data-slot="cycle-surface-asset"]') ?? []);
   return {
     page: surface?.getAttribute("data-page") ?? null,
-    mapTile: document.querySelector(${JSON.stringify(`${MAP} .cycle-map-tile`)})?.offsetWidth ?? null,
+    mapSize: document.querySelector(${JSON.stringify(MAP)})?.getAttribute("data-size") ?? null,
     assets: assets.map((el) => el.getAttribute("data-asset")),
     opened: assets.filter((el) => el.hasAttribute("data-open")).map((el) => el.getAttribute("data-asset")),
     steps: list?.querySelectorAll('[data-slot="cycle-surface-steps"], [data-slot="cycle-surface-body"]').length ?? 0,
@@ -173,11 +172,11 @@ describe.skipIf(!SHOULD_RUN)("AT0938: the shade rises on the page the card kept"
             `(() => { const v = window.__tug.getTugbankValue(${JSON.stringify(SHADE_PAGE_DOMAIN)}, ${JSON.stringify(shadePageKey("A"))}); return v === null ? null : v.value; })()`,
           );
 
-        // 1. Risen on the Cycle page: the map alone, at the map's size.
+        // 1. Risen on the Cycle page: the map alone, at full scale.
         const risen = await card.evalJS<PageReading>(readPage);
         note("at0938 risen", JSON.stringify(risen));
         expect(risen.page, "the shade rises on the page the card kept").toBe("cycle");
-        expect(risen.mapTile, "the Cycle page draws the map at its one size, a tile 46 px wide").toBe(46);
+        expect(risen.mapSize, "the Cycle page draws the map at full scale").toBe("full");
         expect(risen.assets, "and no line: the map stands alone").toEqual([]);
         expect(risen.footVerbs, "the arc in hand's verbs stand in the shade's foot").toBe(1);
         expect(await keptPage(), "nothing at rise rewrote the page the card kept").toBe("cycle");
@@ -192,7 +191,7 @@ describe.skipIf(!SHOULD_RUN)("AT0938: the shade rises on the page the card kept"
         const second = await card.evalJS<PageReading>(readPage);
         note("at0938 second opened", JSON.stringify(second));
         expect(second.page, "the press turns to the Arc page").toBe("arc");
-        expect(second.mapTile, "which draws no map").toBeNull();
+        expect(second.mapSize, "which draws no map").toBeNull();
         expect(second.opened, "with entry 2 on the line, open").toEqual(["e2"]);
         expect(second.steps, "to its steps").toBe(1);
         expect(second.links, "and its brief").toBe(1);

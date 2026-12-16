@@ -52,7 +52,7 @@ import { seedShadePage } from "./cycle-shade-page-fixture";
 const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
 const TEST_TIMEOUT_MS = 180_000;
 
-/** A tile's width, on the map and on an arc's line alike (`CYCLE_MAP_MEASURES.tileW`). */
+/** A tile's width on the full-scale map (`CYCLE_MAP_MEASURES.full.tileW`). */
 const TILE_WIDTH_PX = 46;
 
 const SID = "a7c0d1ea-0000-4000-8000-000000000900";

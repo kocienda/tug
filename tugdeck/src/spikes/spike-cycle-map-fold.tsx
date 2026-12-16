@@ -1,67 +1,54 @@
 /**
- * spike-cycle-map-fold.tsx — once a deep cycle's map folds into bands, how
- * does the lower band say what it waits on without a tangle of gray wires?
+ * spike-cycle-map-fold.tsx — how narrow can the sidebar's tile be at the
+ * sidebar's own height?
+ *
+ * The sidebar (the Cycles & Arcs card) and an arc's line, on the card and on
+ * the shade's Arc tab, draw the map's compact size: a tile 44 × 28 px in a
+ * 68 px column, a 28 px seal with its letter in the small type, and the
+ * compact port, exit mark and corner dot. That height, the seals and every
+ * other mark stay as they are. Only the tile narrows.
+ *
+ * An earlier form of this spike drew the full size, whose tile is 46 × 42.
+ * It read as narrow because it is nearly square, not because it is narrower:
+ * the compact tile is 44 px wide, two pixels less. So a narrower tile at
+ * 28 px tall is narrower than anything the map has drawn, and the room it
+ * gives up comes out of the padding inside its edge. Its number (13 px,
+ * semibold) and its 10 px mark stay side by side on one line.
+ *
+ * Chosen: 36 px, with 4 px before the number, 1 px between it and the
+ * mark, and 2 px after the mark (2 px either side set the number too close
+ * to the left edge). A port in a band's first column is right-aligned in a
+ * seat a tile wide, and its pill, about 43 px with a two-digit number, ran
+ * past the map's edge at 36 px; its padding and gap are tightened so it fits
+ * its seat and starts where the tiles above it start.
+ *
+ * Shipped 2026-12-16: the compact size is now the chosen tile, so the second
+ * frame draws the product as it stands, and the first draws the 44 px tile
+ * it replaced, its measures and padding restored here.
+ *
+ * Each frame draws the real map (`CycleMap`, folded, with its ports, tints,
+ * exit marks and shelf) and the real tile face (`CycleMapTileFace`) on arc
+ * lines, at the compact size's measures with the tile narrowed and every
+ * column narrowed by the same amount, so the 24 px gaps the wires run in are
+ * unchanged. The marks do not press.
  *
  * The subject is the Research bench cycle (`a65e30f4`, in the `buckaroo`
- * checkout) as `tugtool cycle show` read it on 2026-12-15: two sketches, B
- * following A, 20 briefed entries and five on the shelf, which is left out
- * of every drawing here since nothing here changes it. At the sidebar's
- * width, about 400 px, the map holds four columns and folds once.
- *
- * Settled so far, by eye on this spike:
- *
- *   - **D. A port stands beside what reads it.** The shipping map seats every
- *     port in its band's first column, so a wait read two columns on crosses
- *     the column between, holds a seat under its tiles, and loops down past
- *     the band and back up. Seated the way a seal is (`late`), in the column
- *     just before the first entry that waits on it, a port's wire is one gap
- *     long. Chosen over writing the waits above each tile with no wire.
- *
- * Open: D still draws every wire still waited on in the one muted ink, and
- * a band whose entries wait on several things is a run of gray lines that
- * cross and are hard to tell apart. The proposal drawn here:
- *
- *   - **Tint by what a wire leaves.** Each entry with a wire still waited on
- *     takes a tint of its own, for the whole map, from the chart series no
- *     want wears, so a tint never reads as a want's colour. Every wire out of
- *     it wears the tint, its port on a later band wears it on its dashed
- *     edge, and its exit mark wears it too, so a port reads as the tile it
- *     stands for. A met wire stays in the success tone and a sketch's wire
- *     in its want's colour; neither takes a tint. Drawn at the series' full
- *     strength and softened toward the muted ink.
- *
- * The planes are drawn by the map's own fold (`cycleMapBands`), layout,
- * geometry, wire pen and tile face, so only the port's seating and the tint
- * are new. The marks do not press, light or take focus.
- *
- * The fold itself, the narrow tile and the pulsing dot were chosen on an
- * earlier form of this spike and shipped by the `narrow-cycle-map` arc
- * (brief `a99f8269`).
+ * checkout) as `tugtool cycle show` read it on 2026-12-15, with entry 2
+ * drawn running so the pulsing dot is seen at each width, and two entries
+ * on the shelf to brief.
  */
 
 import "./spike.css";
 import "./spike-cycle-map-fold.css";
 
-import React, { useMemo } from "react";
-import { CornerDownRight, CornerRightDown } from "lucide-react";
+import React from "react";
 
 import { CycleMap, CycleMapTileFace, type CycleMapSketch, type CycleMapTile } from "@/components/tugways/cycle-surface/cycle-map";
 import {
-  cycleMapBands,
-  cycleMapCols,
-  cycleMapFollows,
-  cycleMapGeometry,
-  cycleMapPortEntry,
-  drawCycleMapWires,
-  isCycleMapPort,
-  layoutCycleMap,
+  CYCLE_MAP_MEASURES,
   NO_PICKS,
-  sealCycleMap,
-  type CycleMapBand,
+  type CycleMapMeasures,
 } from "@/components/tugways/cycle-surface/cycle-map-layout";
-import { TugSeal } from "@/components/tugways/tug-seal";
-import { useSyncExternalStore } from "@/lib/gesture-scope";
-import { getTuggraphicsSync, loadTuggraphics } from "@/lib/lazy/load-tuggraphics";
 
 import type { SpikeDef } from "./spike-registry";
 
@@ -77,10 +64,10 @@ const tile = (
   from: string = "A",
 ): CycleMapTile => ({ n, state, waits, from: [from], label });
 
-/** Research bench, as `tugtool cycle show a65e30f4` read on 2026-12-15, less its five unbriefed entries. */
+/** Research bench, as `tugtool cycle show a65e30f4` read on 2026-12-15, with 2 running and two entries to brief. */
 const TILES: readonly CycleMapTile[] = [
   tile(1, "joined", [], "Measure history"),
-  tile(2, "ready", [1], "Bench measure"),
+  tile(2, "running", [1], "Bench measure"),
   tile(3, "waiting", [2], "Bench guard"),
   tile(4, "joined", [], "Forecast calibration"),
   tile(5, "waiting", [3, 4], "Idea forecasts"),
@@ -95,246 +82,110 @@ const TILES: readonly CycleMapTile[] = [
   tile(14, "waiting", [13], "Link measures"),
   tile(15, "waiting", [8, 10], "Ideas combined"),
   tile(16, "waiting", [8, 9], "Ideas industry"),
-  tile(17, "waiting", [8, 11, 12], "Ideas filings"),
+  tile(17, "dropped", [8, 11, 12], "Ideas filings"),
   tile(18, "waiting", [8, 14], "Ideas connections"),
   tile(23, "joined", [], "Macro series", "B"),
   tile(24, "waiting", [13, 23], "Exposure links", "B"),
+  tile(25, "unbriefed", [], "Sector rotation"),
+  tile(26, "unbriefed", [], "Earnings calendar"),
 ];
 
 const SKETCHES: readonly CycleMapSketch[] = [
   { letter: "A", want: "Research bench", hue: 1 },
   { letter: "B", want: "Macro series", hue: 2, follows: "A" },
 ];
-const LETTERS = SKETCHES.map((s) => s.letter);
-const FOLLOWS = cycleMapFollows(SKETCHES);
+
+const SHELVES = [{ key: "none", heading: "To brief · 2", members: [25, 26] }];
+
 const BY_N = new Map(TILES.map((t) => [t.n, t]));
 const HUE_OF = new Map(SKETCHES.map((s) => [s.letter, s.hue]));
-const huesOf = (t: CycleMapTile): (number | undefined)[] => t.from.map((letter) => HUE_OF.get(letter));
-const joined = (n: number): boolean => BY_N.get(n)?.state === "joined";
 
-/** The chart series a tint may take: the eight, less every want's. */
-const TINTS = [1, 2, 3, 4, 5, 6, 7, 8].filter((h) => !SKETCHES.some((s) => s.hue === h));
+/** The arcs and briefs drawn on lines, as the card and the shade's Arc tab lead them with a tile. */
+const LINES: readonly { n: number; status: string }[] = [
+  { n: 2, status: "Executing 1 / 4" },
+  { n: 11, status: "Ready" },
+  { n: 17, status: "Dropped" },
+  { n: 24, status: "Waits on 13, 23" },
+  { n: 25, status: "Needs a brief" },
+];
 
 const noop = (): void => {};
 
 // ---------------------------------------------------------------------------
-// Tints
+// The widths
 // ---------------------------------------------------------------------------
 
-/** How the wires still waited on are inked. */
-type Tint = "none" | "full" | "soft";
-
-/**
- * A tint for each entry with a wire still waited on, for the whole map: in
- * the order the bands meet them, ports before entries, each taking the next
- * series in turn. An entry keeps its tint on every band, so its port below
- * and its exit mark above wear the same one.
- */
-function tintsOf(bands: readonly CycleMapBand[]): ReadonlyMap<number, number> {
-  const out = new Map<number, number>();
-  for (const band of bands) {
-    for (const s of band.sources) {
-      for (const w of s.waits) {
-        const n = cycleMapPortEntry(w);
-        if (joined(n) || out.has(n)) continue;
-        out.set(n, TINTS[out.size % TINTS.length]!);
-      }
-    }
-  }
-  return out;
+interface Variant {
+  title: string;
+  note: string;
+  measures: CycleMapMeasures;
+  /** The tile as it was before the rollout: its padding and its ports' restored in the stylesheet. */
+  before: boolean;
 }
 
-// ---------------------------------------------------------------------------
-// One band
-// ---------------------------------------------------------------------------
-
-function subscribeEngine(notify: () => void): () => void {
-  if (getTuggraphicsSync() !== null) return () => {};
-  let live = true;
-  loadTuggraphics().then(
-    () => {
-      if (live) notify();
-    },
-    () => {},
-  );
-  return () => {
-    live = false;
-  };
-}
-
-function BandPlane({
-  band,
-  cols,
-  tints,
-}: {
-  band: CycleMapBand;
-  cols: number;
-  tints: ReadonlyMap<number, number> | null;
-}): React.ReactElement {
-  const { geometry, letters } = useMemo(() => {
-    const sealed = sealCycleMap(band.sources, band.sketches, FOLLOWS);
-    // D: a port is seated as a seal is, just before what reads it.
-    const entries = sealed.entries.map((e) => (isCycleMapPort(e.n) ? { ...e, late: true } : e));
-    return { geometry: cycleMapGeometry(layoutCycleMap(entries, { cols })), letters: sealed.letters };
-  }, [band, cols]);
-  const met = useMemo(() => geometry.strokes.map((s) => s.fromAll.every((n) => joined(cycleMapPortEntry(n)))), [geometry]);
-  const engine = useSyncExternalStore(subscribeEngine, getTuggraphicsSync);
-  const drawn = useMemo(
-    () => (engine === null ? null : drawCycleMapWires((source) => engine.map_wires(source), geometry.strokes)),
-    [engine, geometry],
-  );
-  const carried = new Set(band.carried);
-  const tintOf = (n: number): number | undefined => tints?.get(cycleMapPortEntry(n));
-
-  return (
-    <div className="sp-fold-band" style={{ width: geometry.width, height: geometry.height }}>
-      <div className="cycle-map-plane" style={{ width: geometry.width, height: geometry.height }}>
-        {geometry.blocks.map((block) => (
-          <div
-            key={block.members[0]}
-            className="cycle-map-block"
-            aria-hidden
-            style={{ left: block.left, top: block.top, width: block.width, height: block.height }}
-          />
-        ))}
-        <svg className="cycle-map-wires" width={geometry.width} height={geometry.height} aria-hidden>
-          {geometry.strokes.map((stroke, i) => {
-            const wire = drawn?.[i];
-            if (wire === undefined || wire === null) return null;
-            const [cx, cy, r] = wire.origin;
-            const sketch = stroke.from < 0;
-            return (
-              <g
-                key={`${stroke.from}-${stroke.to}`}
-                className="cycle-map-wire"
-                data-sketch={sketch || undefined}
-                data-lineage={stroke.to < 0 || undefined}
-                data-met={met[i] || undefined}
-                data-hue={sketch ? HUE_OF.get(letters.get(stroke.from)!) : undefined}
-                data-tint={sketch || met[i] ? undefined : tintOf(stroke.from)}
-              >
-                <circle className="cycle-map-wire-origin" cx={cx} cy={cy} r={r} />
-                <path className="cycle-map-wire-line" d={wire.line} strokeWidth={wire.width} />
-                <path className="cycle-map-wire-head" d={wire.head} />
-              </g>
-            );
-          })}
-        </svg>
-        {geometry.boxes.map((box) => {
-          const place = { left: box.left, top: box.top, width: box.width, height: box.height };
-          if (box.seal) {
-            const letter = letters.get(box.n)!;
-            return (
-              <span key={box.n} className="cycle-map-seal" style={place} data-carried={carried.has(letter) || undefined}>
-                <TugSeal variant="tile" hue={HUE_OF.get(letter)} className="cycle-map-seal-face">
-                  {letter}
-                </TugSeal>
-              </span>
-            );
-          }
-          if (isCycleMapPort(box.n)) {
-            const n = cycleMapPortEntry(box.n);
-            return (
-              <span key={box.n} className="sp-fold-port" style={place} title={`Waits on ${n}, on the band above`}>
-                <span className="sp-fold-port-chip" data-tint={tintOf(n)}>
-                  <CornerDownRight size={12} aria-hidden />
-                  {n}
-                </span>
-              </span>
-            );
-          }
-          const t = BY_N.get(box.n)!;
-          return (
-            <React.Fragment key={box.n}>
-              <span className="sp-fold-tile" style={{ left: box.left, top: box.top }}>
-                <CycleMapTileFace tile={t} hues={huesOf(t)} />
-              </span>
-              {band.exits.has(box.n) ? (
-                <span
-                  className="sp-fold-exit"
-                  data-tint={tintOf(box.n)}
-                  style={{ left: box.left + box.width - 12, top: box.top + box.height + 2 }}
-                  title={`Feeds ${band.exits.get(box.n)!.join(", ")} on the band below`}
-                >
-                  <CornerRightDown size={10} aria-hidden />
-                </span>
-              ) : null}
-            </React.Fragment>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-/** D: the shipping fold with every port seated beside what reads it, inked as `tint` says. */
-function FoldedMap({ width, tint }: { width: number; tint: Tint }): React.ReactElement {
-  const cols = cycleMapCols(width);
-  const bands = useMemo(() => cycleMapBands(TILES, LETTERS, FOLLOWS, cols), [cols]);
-  const tints = useMemo(() => (tint === "none" ? null : tintsOf(bands)), [bands, tint]);
-  return (
-    <div className="cycle-map sp-fold-map" data-soft={tint === "soft" || undefined}>
-      {bands.map((band, i) => (
-        <BandPlane key={i} band={band} cols={cols} tints={tints} />
-      ))}
-    </div>
-  );
-}
+const VARIANTS: readonly Variant[] = [
+  {
+    title: "Before: 44 px",
+    note: "The sidebar's tile until 2026-12-16, 44 × 28 in a 68 px column, 5 px inside its edge.",
+    measures: { ...CYCLE_MAP_MEASURES.compact, tileW: 44, colW: 68 },
+    before: true,
+  },
+  {
+    title: "Shipped: 36 px, 4 px before the number",
+    note: "36 × 28 in a 60 px column: 4 px before the number, 1 px to the mark, 2 px after it. Ports fit their seat.",
+    measures: CYCLE_MAP_MEASURES.compact,
+    before: false,
+  },
+];
 
 // ---------------------------------------------------------------------------
 // The spike
 // ---------------------------------------------------------------------------
 
-function Frame({
-  title,
-  note,
-  width,
-  children,
-}: {
-  title: string;
-  note: string;
-  width: number;
-  children: React.ReactNode;
-}): React.ReactElement {
+/** The sidebar's width in the report: four columns of the shipped tile. */
+const SIDEBAR = 400;
+
+function Lines({ measures }: { measures: CycleMapMeasures }): React.ReactElement {
   return (
-    <figure className="sp-fold-frame" style={{ width }}>
-      <figcaption className="sp-fold-caption">
-        <span className="sp-fold-caption-title">{title}</span>
-        <span className="sp-fold-caption-note">{note}</span>
-      </figcaption>
-      <div className="sp-fold-host">{children}</div>
-    </figure>
+    <div className="sp-fold-lines">
+      {LINES.map(({ n, status }) => {
+        const t = BY_N.get(n)!;
+        return (
+          <div key={n} className="sp-fold-line">
+            <CycleMapTileFace tile={t} hues={t.from.map((letter) => HUE_OF.get(letter))} size="compact" measures={measures} />
+            <span className="sp-fold-line-title">{t.label}</span>
+            <span className="sp-fold-line-status">{status}</span>
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
-function Shipped(): React.ReactElement {
-  return <CycleMap tiles={TILES} sketches={SKETCHES} wrap chosen={NO_PICKS} onPress={noop} onClear={noop} />;
-}
-
-/** The sidebar's width in the report, which holds four columns, and one that holds five. */
-const SIDEBAR = 400;
-const WIDER = 490;
-
-function Row({ width }: { width: number }): React.ReactElement {
+function Frame({ variant }: { variant: Variant }): React.ReactElement {
   return (
-    <div className="sp-fold-row">
-      <Frame title="Shipped" note="Every port in the band's first column, every wire waited on in one gray." width={width}>
-        <Shipped />
-      </Frame>
-      <Frame title="D" note="Each port beside what reads it; every wire waited on still in one gray." width={width}>
-        <FoldedMap width={width} tint="none" />
-      </Frame>
-      <Frame
-        title="D, tinted"
-        note="Each entry's wires waited on, its port and its exit mark in a tint of its own. Met stays green."
-        width={width}
-      >
-        <FoldedMap width={width} tint="full" />
-      </Frame>
-      <Frame title="D, soft tints" note="The same tints, mixed halfway toward the wires' gray." width={width}>
-        <FoldedMap width={width} tint="soft" />
-      </Frame>
-    </div>
+    <figure className="sp-fold-frame" style={{ width: SIDEBAR }}>
+      <figcaption className="sp-fold-caption">
+        <span className="sp-fold-caption-title">{variant.title}</span>
+        <span className="sp-fold-caption-note">{variant.note}</span>
+      </figcaption>
+      <div className="sp-fold-host" data-before={variant.before || undefined}>
+        <CycleMap
+          tiles={TILES}
+          sketches={SKETCHES}
+          shelves={SHELVES}
+          size="compact"
+          measures={variant.measures}
+          wrap
+          chosen={NO_PICKS}
+          onPress={noop}
+          onClear={noop}
+        />
+      </div>
+      <div className="sp-fold-host" data-before={variant.before || undefined}>
+        <Lines measures={variant.measures} />
+      </div>
+    </figure>
   );
 }
 
@@ -342,12 +193,12 @@ function SpikeCycleMapFold(): React.ReactElement {
   return (
     <div className="sp-content">
       <section className="sp-section">
-        <h2 className="sp-section-title">At the sidebar's width: four columns</h2>
-        <Row width={SIDEBAR} />
-      </section>
-      <section className="sp-section">
-        <h2 className="sp-section-title">Wider: five columns</h2>
-        <Row width={WIDER} />
+        <h2 className="sp-section-title">The sidebar's map and arc lines, at its 28 px height</h2>
+        <div className="sp-fold-row">
+          {VARIANTS.map((variant) => (
+            <Frame key={variant.title} variant={variant} />
+          ))}
+        </div>
       </section>
     </div>
   );
@@ -356,8 +207,8 @@ function SpikeCycleMapFold(): React.ReactElement {
 export const spike: SpikeDef = {
   name: "cycle-map-fold",
   title: "Cycle Map Fold",
-  blurb: "Once a cycle's map folds, how does the lower band say what it waits on without a tangle of wires?",
+  blurb: "How narrow can the sidebar's tile be at the sidebar's own height?",
   icon: "Workflow",
-  size: { min: { width: 520, height: 400 }, preferred: { width: 1800, height: 1100 } },
+  size: { min: { width: 520, height: 400 }, preferred: { width: 1400, height: 1000 } },
   component: () => <SpikeCycleMapFold />,
 };

@@ -1,6 +1,6 @@
 /**
  * CycleMap — a cycle's entries as tiles and its sketches as seals, wired by
- * what each waits on, at one size on every surface that draws it.
+ * what each waits on, at a surface's size or a sidebar's.
  *
  * The map is presentational. A host gives it each entry's number, waits,
  * sketches, state and sentence, and each sketch's letter and want; the map
@@ -114,6 +114,9 @@ import {
   sealCycleMap,
   sketchKey,
   type CycleMapSource,
+  type CycleMapMeasures,
+  type CycleMapScale,
+  type CycleMapSize,
 } from "./cycle-map-layout";
 import { TugProgressIndicator } from "../tug-progress-indicator";
 import { sessionSessionPhaseVisual } from "@/lib/code-session-store/session-phase-visual";
@@ -201,6 +204,17 @@ export interface CycleMapProps extends Omit<React.ComponentPropsWithoutRef<"div"
    */
   shelves?: readonly CycleMapShelf[];
   /**
+   * The measures the map is drawn at.
+   * @selector .cycle-map[data-size="full" | "compact"]
+   * @default "full"
+   */
+  size?: CycleMapSize;
+  /**
+   * Measures given whole, in place of `size`'s: how a spike draws a proposed
+   * tile on the real map. The CSS is still `size`'s.
+   */
+  measures?: CycleMapMeasures;
+  /**
    * Fold the map into bands the host's width can hold, in place of one plane
    * that scrolls sideways.
    * @selector .cycle-map[data-wrap]
@@ -278,9 +292,10 @@ function seriesOf(hue: number | undefined): number | undefined {
 }
 
 export const CycleMap = React.forwardRef<HTMLDivElement, CycleMapProps>(function CycleMap(
-  { tiles, sketches, shelves, wrap = false, chosen, onPress, onClear, focus, className, ...rest },
+  { tiles, sketches, shelves, size = "full", measures, wrap = false, chosen, onPress, onClear, focus, className, ...rest },
   ref,
 ) {
+  const scale: CycleMapScale = measures ?? size;
   const rootRef = useRef<HTMLDivElement | null>(null);
   const stopId = React.useId();
 
@@ -293,12 +308,12 @@ export const CycleMap = React.forwardRef<HTMLDivElement, CycleMapProps>(function
       setCols(null);
       return;
     }
-    const fit = (): void => setCols(cycleMapCols(el.clientWidth));
+    const fit = (): void => setCols(cycleMapCols(el.clientWidth, scale));
     fit();
     const observer = new ResizeObserver(fit);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [wrap]);
+  }, [wrap, scale]);
 
   // What each sketch follows, read once for the whole cycle. Every band draws
   // its links from this, never from the sketches that happen to be on it.
@@ -320,8 +335,9 @@ export const CycleMap = React.forwardRef<HTMLDivElement, CycleMapProps>(function
         sketches.map((s) => s.letter),
         follows,
         cols,
+        scale,
       ),
-    [graphed, sketches, follows, cols],
+    [graphed, sketches, follows, cols, scale],
   );
   const bands = useMemo(() => {
     const byLetter = new Map(sketches.map((s) => [s.letter, s]));
@@ -409,6 +425,7 @@ export const CycleMap = React.forwardRef<HTMLDivElement, CycleMapProps>(function
       data-slot="cycle-map"
       className={cn("cycle-map", className)}
       {...rest}
+      data-size={size}
       data-wrap={wrap || undefined}
       onClick={(e) => {
         // The ground only: a press on a tile or a seal has its own meaning.
@@ -428,6 +445,7 @@ export const CycleMap = React.forwardRef<HTMLDivElement, CycleMapProps>(function
           exits={band.exits}
           tints={tints}
           cols={cols}
+          scale={scale}
           chosen={chosen}
           barsOf={barsOf}
           onPress={onPress}
@@ -443,6 +461,7 @@ export const CycleMap = React.forwardRef<HTMLDivElement, CycleMapProps>(function
           shelf={shelf}
           tiles={shelf.members.map((n) => byN.get(n)).filter((t): t is CycleMapTile => t !== undefined)}
           cols={cols}
+          scale={scale}
           chosen={chosen}
           barsOf={barsOf}
           onPress={onPress}
@@ -466,6 +485,7 @@ function CycleMapPlane({
   exits,
   tints,
   cols,
+  scale,
   chosen,
   barsOf,
   onPress,
@@ -493,6 +513,7 @@ function CycleMapPlane({
   tints: ReadonlyMap<number, number>;
   /** The columns the host holds, so a fan can be drawn as a block; null on a map that does not fold. */
   cols: number | null;
+  scale: CycleMapScale;
   chosen: ReadonlySet<string>;
   /** Each entry's wants' colours, by its number. */
   barsOf: ReadonlyMap<number, readonly number[]>;
@@ -509,11 +530,11 @@ function CycleMapPlane({
       follows,
     );
     return {
-      layout: layoutCycleMap(sealed.entries, cols === null ? {} : { cols }),
+      layout: layoutCycleMap(sealed.entries, cols === null ? { size: scale } : { cols, size: scale }),
       letters: sealed.letters,
     };
-  }, [sources, sketches, follows, cols]);
-  const geometry = useMemo(() => cycleMapGeometry(layout), [layout]);
+  }, [sources, sketches, follows, cols, scale]);
+  const geometry = useMemo(() => cycleMapGeometry(layout, scale), [layout, scale]);
   const byLetter = useMemo(() => new Map(sketches.map((s) => [s.letter, s])), [sketches]);
   // A wire is met when every entry it leaves has joined; a port's wire, when
   // the entry it stands for has.
@@ -529,8 +550,8 @@ function CycleMapPlane({
     () =>
       engine === null
         ? null
-        : drawCycleMapWires((source) => engine.map_wires(source), geometry.strokes),
-    [engine, geometry],
+        : drawCycleMapWires((source) => engine.map_wires(source), geometry.strokes, scale),
+    [engine, geometry, scale],
   );
 
   return (
@@ -668,6 +689,7 @@ function CycleMapShelfPlane({
   shelf,
   tiles,
   cols,
+  scale,
   chosen,
   barsOf,
   onPress,
@@ -680,13 +702,14 @@ function CycleMapShelfPlane({
   plane: number;
   stops: (CycleMapFocus & { id: string }) | undefined;
   cols: number | null;
+  scale: CycleMapScale;
   chosen: ReadonlySet<string>;
   barsOf: ReadonlyMap<number, readonly number[]>;
   onPress: (key: string, shift: boolean, el: HTMLElement) => void;
 }): React.ReactElement {
   const geometry = useMemo(
-    () => cycleMapShelfGeometry(tiles.map((t) => t.n), cols),
-    [tiles, cols],
+    () => cycleMapShelfGeometry(tiles.map((t) => t.n), cols, scale),
+    [tiles, cols, scale],
   );
   const byN = useMemo(() => new Map(tiles.map((t) => [t.n, t])), [tiles]);
   const { head, frame } = geometry;
@@ -868,7 +891,7 @@ function MapPort({
  * TileMark
  * ---------------------------------------------------------------------------*/
 
-/** How wide every mark beside a tile's number is drawn, in px. */
+/** How wide every mark beside a tile's number is drawn, in px, at either size. */
 const TILE_MARK_SIZE = 10;
 
 /**
@@ -904,25 +927,31 @@ function TileMark({ tile }: { tile: CycleMapTile }): React.ReactElement | null {
  * map: its edge in its state's colour, its mark (a running arc's pulsing dot), a
  * bar for each want it came from, its corner dot, and the chosen ring. It
  * does not press and joins no walk: it stands inside a host's own control
- * (an arc's line), which does both. It is drawn at the map's measures,
- * inside a map root of its own, so every rule of the map's that reaches a
- * tile reaches this one, and a tile reads the same on every surface.
+ * (the shade's arc line), which does both. It is drawn at a map size's
+ * measures, inside a map root of that size, so every rule of the map's that
+ * reaches a tile reaches this one.
  */
 export function CycleMapTileFace({
   tile,
   hues,
   chosen = false,
+  size = "compact",
+  measures,
 }: {
   tile: CycleMapTile;
   /** The want colours of the sketches the entry came from; any that is no series is left out. */
   hues: readonly (number | undefined)[];
   /** Wear the chosen ring. */
   chosen?: boolean;
+  /** The map size whose measures it is drawn at. */
+  size?: CycleMapSize;
+  /** Measures given whole, in place of `size`'s: how a spike draws a proposed tile. The CSS is still `size`'s. */
+  measures?: CycleMapMeasures;
 }): React.ReactElement {
-  const m = CYCLE_MAP_MEASURES;
+  const m = measures ?? CYCLE_MAP_MEASURES[size];
   const bars = [...new Set(hues.map(seriesOf))].filter((h): h is number => h !== undefined);
   return (
-    <span className="cycle-map" data-standalone="">
+    <span className="cycle-map" data-size={size} data-standalone="">
       <span
         className="cycle-map-tile"
         data-slot="cycle-map-tile-face"

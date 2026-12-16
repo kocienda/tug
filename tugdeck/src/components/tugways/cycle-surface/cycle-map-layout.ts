@@ -117,6 +117,13 @@ export interface CycleMapLayout {
 export interface CycleMapLayoutOptions {
   /** The columns the host holds. Absent, no fan is drawn as a block. */
   cols?: number;
+  /**
+   * The size the map is drawn at, which says how many lanes a gap holds
+   * before it widens. With `cols`, a block widens only as far as leaves the
+   * map, widened gaps and all, no wider than `cols` columns at this size.
+   * Compact when absent.
+   */
+  size?: CycleMapScale;
 }
 
 /** The waits worth drawing: each entry's waits, less the ones another implies. */
@@ -359,6 +366,7 @@ export function layoutCycleMap(entries: readonly CycleMapEntry[], options: Cycle
   }
 
   const colOf = fans.map((fan) => depth(fan[0]!));
+  const size = options.size ?? "compact";
 
   /** The map placed with `spare` of the host's columns given to its blocks. */
   const place = (spare: number) => {
@@ -451,8 +459,8 @@ export function layoutCycleMap(entries: readonly CycleMapEntry[], options: Cycle
   let spare = (options.cols ?? 0) - depthCols;
   let placed = place(spare);
   if (options.cols !== undefined) {
-    const room = cycleMapWidthOf(options.cols, []);
-    while (spare > 0 && cycleMapWidthOf(placed.spans.reduce((a, b) => a + b, 0), placed.gaps) > room) {
+    const room = cycleMapWidthOf(options.cols, [], size);
+    while (spare > 0 && cycleMapWidthOf(placed.spans.reduce((a, b) => a + b, 0), placed.gaps, size) > room) {
       spare -= 1;
       placed = place(spare);
     }
@@ -579,8 +587,8 @@ export function sealCycleMap(
  * layout `cycleMapGeometry` draws no wider than that. Never fewer than two,
  * a seal and the entry it heads.
  */
-export function cycleMapCols(width: number): number {
-  const d = CYCLE_MAP_MEASURES;
+export function cycleMapCols(width: number, size: CycleMapScale): number {
+  const d = measuresOf(size);
   return Math.max(2, Math.floor((width - d.pad * 2 + (d.colW - d.tileW)) / d.colW));
 }
 
@@ -633,7 +641,7 @@ export interface CycleMapBand {
 /**
  * A cycle's map as bands: one band holding everything when `cols` is null,
  * else the whole graph laid out once and its columns broken into bands that
- * are each drawn no wider than `cols` columns. Every entry stands
+ * are each drawn no wider at `size` than `cols` columns. Every entry stands
  * on exactly one band, as one tile, and never again on another.
  *
  * A wait on an entry of an earlier band is drawn on the later band as a
@@ -664,11 +672,12 @@ export function cycleMapBands(
   sketches: readonly string[],
   follows: ReadonlyMap<string, string>,
   cols: number | null,
+  size: CycleMapScale = "compact",
 ): CycleMapBand[] {
   if (cols === null) return [{ sources, sketches, carried: [], ports: [], exits: new Map() }];
 
   const sealed = sealCycleMap(sources, sketches, follows);
-  const layout = layoutCycleMap(sealed.entries);
+  const layout = layoutCycleMap(sealed.entries, { size });
   const colOf = new Map(layout.nodes.map((node) => [node.n, node.col]));
   // A seal is cut with the entries it leads to: it stands in the column
   // just before the first of them, so it is counted in that one.
@@ -721,10 +730,10 @@ export function cycleMapBands(
     };
   };
   // Measured with no `cols`: every fan one column wide, a block's narrowest form.
-  const room = cycleMapWidthOf(cols, []);
+  const room = cycleMapWidthOf(cols, [], size);
   const fits = (band: Omit<CycleMapBand, "exits">): boolean => {
-    const drawn = layoutCycleMap(sealCycleMap(band.sources, band.sketches, follows).entries);
-    return cycleMapWidthOf(drawn.cols, drawn.gaps) <= room;
+    const drawn = layoutCycleMap(sealCycleMap(band.sources, band.sketches, follows).entries, { size });
+    return cycleMapWidthOf(drawn.cols, drawn.gaps, size) <= room;
   };
 
   const built: Array<ReturnType<typeof build>> = [];
@@ -787,7 +796,10 @@ export function cycleMapTints(
 // Geometry
 // ---------------------------------------------------------------------------
 
-/** The map's measures, in px: one size, on every surface that draws a tile. */
+/** The two sizes the map is drawn at: the larger, and the compact one the Session card's shade draws. */
+export type CycleMapSize = "full" | "compact";
+
+/** A size's measures, in px. */
 export interface CycleMapMeasures {
   /** From one column's left edge to the next's. */
   colW: number;
@@ -804,7 +816,7 @@ export interface CycleMapMeasures {
   /**
    * A wire's measures: how far past a gap's left edge its first lane
    * stands, the pitch from one lane to the next, and the length of the
-   * arrowhead the diagram pen draws. A gap holds as many lanes
+   * arrowhead the diagram pen draws at this size. A gap holds as many lanes
    * as leave each wire's last run at least a head long
    * (`cycleMapGapLanes`), and widens by one pitch for each lane past that.
    */
@@ -813,22 +825,25 @@ export interface CycleMapMeasures {
   head: number;
 }
 
-export const CYCLE_MAP_MEASURES: Readonly<CycleMapMeasures> = {
-  colW: 90,
-  rowH: 58,
-  tileW: 46,
-  tileH: 42,
-  pad: 10,
-  blockPad: 4,
-  shelfHead: 20,
-  lead: 6,
-  pitch: 6,
-  head: 9,
+export const CYCLE_MAP_MEASURES: Readonly<Record<CycleMapSize, CycleMapMeasures>> = {
+  full: { colW: 90, rowH: 58, tileW: 46, tileH: 42, pad: 10, blockPad: 4, shelfHead: 20, lead: 6, pitch: 6, head: 9 },
+  compact: { colW: 60, rowH: 38, tileW: 36, tileH: 28, pad: 6, blockPad: 3, shelfHead: 17, lead: 4, pitch: 3.5, head: 6.5 },
 };
 
 /**
- * How far short of the shape it points at a wire's arrowhead stops, in px:
- * past the chosen mark's reach (a 1 px ring 1 px out, in
+ * What a layout or a geometry is measured at: one of the map's sizes, or a
+ * size's measures given whole, which is how a spike draws a proposed tile
+ * before it is one of the sizes.
+ */
+export type CycleMapScale = CycleMapSize | CycleMapMeasures;
+
+/** The measures a scale names. */
+export const measuresOf = (scale: CycleMapScale): CycleMapMeasures =>
+  typeof scale === "string" ? CYCLE_MAP_MEASURES[scale] : scale;
+
+/**
+ * How far short of the shape it points at a wire's arrowhead stops, in px, at
+ * either size: past the chosen mark's reach (a 1 px ring 1 px out, in
  * `cycle-map.css`) by one pixel more, so a head and the ring never meet.
  */
 export const CYCLE_MAP_WIRE_GAP = 3;
@@ -879,27 +894,28 @@ export interface CycleMapGeometry {
 }
 
 /**
- * How many lanes a gap holds before it widens: as many as leave a
+ * How many lanes a gap holds at a size before it widens: as many as leave a
  * wire's last run, from its lane to the tip of its head short of a block's
  * frame, at least a head long.
  */
-export function cycleMapGapLanes(): number {
-  const d = CYCLE_MAP_MEASURES;
+export function cycleMapGapLanes(size: CycleMapScale): number {
+  const d = measuresOf(size);
   const room = d.colW - d.tileW - d.blockPad - CYCLE_MAP_WIRE_GAP - d.head - d.lead;
   return Math.max(1, Math.floor(room / d.pitch) + 1);
 }
 
-/** How far a gap holding `lanes` lanes widens, in px. */
-const widening = (d: CycleMapMeasures, lanes: number): number => Math.max(0, lanes - cycleMapGapLanes()) * d.pitch;
+/** How far a gap holding `lanes` lanes widens at a size, in px. */
+const widening = (d: CycleMapMeasures, lanes: number, size: CycleMapScale): number =>
+  Math.max(0, lanes - cycleMapGapLanes(size)) * d.pitch;
 
 /**
- * How wide a map `cols` map columns wide is drawn, its gaps
+ * How wide a map `cols` map columns wide is drawn at a size, its gaps
  * widened for `gaps` lanes: what `cycleMapGeometry` gives as its width.
  */
-export function cycleMapWidthOf(cols: number, gaps: readonly number[]): number {
-  const d = CYCLE_MAP_MEASURES;
+export function cycleMapWidthOf(cols: number, gaps: readonly number[], size: CycleMapScale): number {
+  const d = measuresOf(size);
   if (cols === 0) return 0;
-  return d.pad * 2 + cols * d.colW - (d.colW - d.tileW) + gaps.reduce((sum, lanes) => sum + widening(d, lanes), 0);
+  return d.pad * 2 + cols * d.colW - (d.colW - d.tileW) + gaps.reduce((sum, lanes) => sum + widening(d, lanes, size), 0);
 }
 
 const yOf = (d: CycleMapMeasures, seat: CycleMapSeat): number => d.pad + seat.row * d.rowH + d.tileH / 2;
@@ -915,11 +931,11 @@ interface Columns {
   right: (col: number) => number;
 }
 
-function columnsOf(d: CycleMapMeasures, spans: readonly number[], gaps: readonly number[]): Columns {
+function columnsOf(d: CycleMapMeasures, spans: readonly number[], gaps: readonly number[], size: CycleMapScale): Columns {
   const spanOf = (col: number): number => spans[col] ?? 1;
   const left = (col: number): number => {
     let start = d.pad;
-    for (let c = 0; c < col; c += 1) start += spanOf(c) * d.colW + widening(d, gaps[c] ?? 0);
+    for (let c = 0; c < col; c += 1) start += spanOf(c) * d.colW + widening(d, gaps[c] ?? 0, size);
     return start;
   };
   return { left, right: (col) => left(col) + (spanOf(col) - 1) * d.colW + d.tileW };
@@ -999,15 +1015,15 @@ function wirePoints(
 }
 
 /**
- * A layout in pixels: the map's extent, each tile's and seal's
+ * A layout in pixels at one size: the map's extent, each tile's and seal's
  * box, each block's frame, and each wire's route. A block's tiles stand at
  * the map's own column pitch, so a block `across` tiles wide fills exactly
  * `across` map columns; a gap that needs more lanes than it holds widens.
  */
-export function cycleMapGeometry(layout: CycleMapLayout): CycleMapGeometry {
-  const d = CYCLE_MAP_MEASURES;
+export function cycleMapGeometry(layout: CycleMapLayout, size: CycleMapScale): CycleMapGeometry {
+  const d = measuresOf(size);
   const empty = layout.cols === 0 || layout.rows === 0;
-  const columns = columnsOf(d, layout.spans, layout.gaps);
+  const columns = columnsOf(d, layout.spans, layout.gaps, size);
   const ends: BlockEnd[] = layout.blocks.map((block) => {
     const top = d.pad + block.row * d.rowH;
     const tall = (block.down - 1) * d.rowH + d.tileH;
@@ -1024,7 +1040,7 @@ export function cycleMapGeometry(layout: CycleMapLayout): CycleMapGeometry {
   });
   const endOf = (block: number | undefined): BlockEnd | undefined => (block === undefined ? undefined : ends[block]);
   return {
-    width: empty ? 0 : cycleMapWidthOf(layout.cols, layout.gaps),
+    width: empty ? 0 : cycleMapWidthOf(layout.cols, layout.gaps, size),
     height: empty ? 0 : d.pad * 2 + layout.rows * d.rowH - (d.rowH - d.tileH),
     boxes: layout.nodes.map((node) => {
       const seal = node.n < 0;
@@ -1055,26 +1071,26 @@ export function cycleMapGeometry(layout: CycleMapLayout): CycleMapGeometry {
 
 /**
  * The length of the diagram pen's arrowhead at its own scale, in px
- * (`HEAD` in `tuggraphics`' pen). The map asks the pen for its own head,
+ * (`HEAD` in `tuggraphics`' pen). The map asks the pen for its size's head,
  * so the scale it draws at is that head over this.
  */
 export const CYCLE_MAP_PEN_HEAD = 11;
 
-/** The scale the diagram pen draws the map's wires at. */
-export function cycleMapWireScale(): number {
-  return CYCLE_MAP_MEASURES.head / CYCLE_MAP_PEN_HEAD;
+/** The scale the diagram pen draws a size's wires at. */
+export function cycleMapWireScale(size: CycleMapScale): number {
+  return measuresOf(size).head / CYCLE_MAP_PEN_HEAD;
 }
 
 /**
  * The engine's source for a plane's wires (`map_wires` in `tuggraphics`):
- * each stroke's route at the map's scale. No wire is dashed: one still
+ * each stroke's route at the size's scale. No wire is dashed: one still
  * waited on is told from a met one by its ink alone, which the stylesheet
  * paints. The wires keep the strokes' order, so the engine's answer is read
  * back by index.
  */
-export function cycleMapWireSource(strokes: readonly CycleMapStroke[]): string {
+export function cycleMapWireSource(strokes: readonly CycleMapStroke[], size: CycleMapScale): string {
   return JSON.stringify({
-    scale: cycleMapWireScale(),
+    scale: cycleMapWireScale(size),
     wires: strokes.map((s) => ({ points: s.points })),
   });
 }
@@ -1089,8 +1105,9 @@ export function cycleMapWireSource(strokes: readonly CycleMapStroke[]): string {
 export function drawCycleMapWires(
   mapWires: (source: string) => MapWiresOutcome,
   strokes: readonly CycleMapStroke[],
+  size: CycleMapScale,
 ): (MapWirePath | null)[] {
-  const first = mapWires(cycleMapWireSource(strokes));
+  const first = mapWires(cycleMapWireSource(strokes, size));
   if (first.status === "done") return first.wires;
   const bad = new Set<number>();
   for (const e of first.errors) {
@@ -1100,7 +1117,12 @@ export function drawCycleMapWires(
   const drawn: (MapWirePath | null)[] = strokes.map(() => null);
   const keep = strokes.map((_, i) => i).filter((i) => !bad.has(i));
   if (bad.size === 0 || keep.length === 0) return drawn;
-  const again = mapWires(cycleMapWireSource(keep.map((i) => strokes[i]!)));
+  const again = mapWires(
+    cycleMapWireSource(
+      keep.map((i) => strokes[i]!),
+      size,
+    ),
+  );
   if (again.status === "done") keep.forEach((i, k) => (drawn[i] = again.wires[k] ?? null));
   return drawn;
 }
@@ -1166,7 +1188,7 @@ export interface CycleMapShelfGeometry {
 }
 
 /**
- * A shelf in pixels: its heading on the first line, then its
+ * A shelf in pixels at one size: its heading on the first line, then its
  * marks on a grid as many across as the host's `cols` holds (all of them on
  * a map that does not wrap), each a tile's size at the map's column and row
  * pitch, on a frame the size of a block's around them.
@@ -1174,14 +1196,15 @@ export interface CycleMapShelfGeometry {
 export function cycleMapShelfGeometry(
   members: readonly number[],
   cols: number | null,
+  size: CycleMapScale,
 ): CycleMapShelfGeometry {
-  const d = CYCLE_MAP_MEASURES;
+  const d = measuresOf(size);
   const across = Math.max(1, Math.min(members.length, cols ?? members.length));
   const down = Math.max(1, Math.ceil(members.length / across));
   const top = d.pad + d.shelfHead + d.blockPad;
   const tall = (down - 1) * d.rowH + d.tileH;
   return {
-    width: cycleMapWidthOf(across, []),
+    width: cycleMapWidthOf(across, [], size),
     height: top + tall + d.pad,
     head: { left: d.pad - d.blockPad, top: d.pad, height: d.shelfHead },
     frame: {

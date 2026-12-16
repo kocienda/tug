@@ -387,7 +387,7 @@
     "border-top-width": "1.5px",
     "box-sizing": "border-box",
     "color": "oklch(0.93 0.01 260)",
-    "column-gap": "2px",
+    "column-gap": "1px",
     "display": "flex",
     "flex-basis": "auto",
     "flex-direction": "row",
@@ -396,7 +396,7 @@
     "font-family": "Tug Keys, IBM Plex Sans, IBM Plex Sans Arabic, IBM Plex Sans Hebrew, IBM Plex Sans Thai, IBM Plex Sans Devanagari, IBM Plex Sans JP, IBM Plex Sans KR, IBM Plex Sans SC, IBM Plex Sans TC, Segoe UI, system-ui, -apple-system, sans-serif",
     "font-size": "16px",
     "font-weight": "400",
-    "gap": "2px",
+    "gap": "1px",
     "grid-template-columns": "none",
     "height": "28px",
     "justify-content": "space-between",
@@ -414,13 +414,13 @@
     "overflow-x": "visible",
     "overflow-y": "visible",
     "padding-bottom": "0px",
-    "padding-left": "5px",
-    "padding-right": "5px",
+    "padding-left": "4px",
+    "padding-right": "2px",
     "padding-top": "0px",
     "position": "absolute",
-    "row-gap": "2px",
+    "row-gap": "1px",
     "text-transform": "none",
-    "width": "44px"
+    "width": "36px"
   },
   ".arcs-section [data-slot=\"cycle-surface\"] [data-slot=\"cycle-map-well\"]": {
     "align-items": "normal",
@@ -450,7 +450,7 @@
     "letter-spacing": "normal",
     "line-height": "normal",
     "margin-bottom": "0px",
-    "margin-left": "-22px",
+    "margin-left": "-14px",
     "margin-right": "0px",
     "margin-top": "0px",
     "max-width": "none",
@@ -467,7 +467,7 @@
     "position": "static",
     "row-gap": "normal",
     "text-transform": "none",
-    "width": "437px"
+    "width": "429px"
   },
   ".arcs-section [data-slot=\"cycle-surface\"] [data-slot=\"cycle-rail-foot\"]": {
     "align-items": "normal",
@@ -624,7 +624,7 @@
     "color": "oklch(0.8 0.01 263.333344)",
     "column-gap": "2px",
     "display": "flex",
-    "flex-basis": "44px",
+    "flex-basis": "36px",
     "flex-direction": "row",
     "flex-grow": "0",
     "flex-shrink": "0",
@@ -655,7 +655,7 @@
     "position": "static",
     "row-gap": "2px",
     "text-transform": "none",
-    "width": "44px"
+    "width": "36px"
   },
   ".arcs-section [data-slot=\"cycle-surface\"] [data-slot=\"cycle-surface-asset\"][data-kind=\"entry\"][data-asset=\"e1\"] [data-slot=\"cycle-arc-line\"] [data-slot=\"cycle-arc-title\"]": {
     "align-items": "normal",
@@ -702,7 +702,7 @@
     "position": "static",
     "row-gap": "normal",
     "text-transform": "none",
-    "width": "280.421875px"
+    "width": "288.421875px"
   },
   ".arcs-section [data-slot=\"cycle-surface\"] [data-slot=\"cycle-surface-drop-all\"]": {
     "align-items": "center",
