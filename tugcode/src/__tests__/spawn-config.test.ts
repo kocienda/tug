@@ -199,6 +199,14 @@ describe("buildClaudeArgs", () => {
     expect(args[args.indexOf("--permission-mode") + 1]).toBe("bypassPermissions");
   });
 
+  test("always allows a live switch to bypass, whatever mode it starts in", () => {
+    // claude refuses `set_permission_mode` to bypassPermissions with
+    // `bypass_not_launched` unless launched with this flag.
+    const args = buildClaudeArgs({ ...defaultConfig, permissionMode: "auto" });
+    expect(args).toContain("--allow-dangerously-skip-permissions");
+    expect(args[args.indexOf("--permission-mode") + 1]).toBe("auto");
+  });
+
   test("omits --model when model is not set, letting the CLI use its default", () => {
     const args = buildClaudeArgs(defaultConfig);
     expect(args).not.toContain("--model");

@@ -365,6 +365,10 @@ export function buildClaudeArgs(config: ClaudeSpawnConfig): string[] {
     "--replay-user-messages",
     "--plugin-dir", config.pluginDir,
     "--permission-mode", config.permissionMode,
+    // Makes `bypassPermissions` selectable mid-session without starting in
+    // it. Without this, claude answers a live `set_permission_mode` to
+    // bypass with `bypass_not_launched` and the session stays where it was.
+    "--allow-dangerously-skip-permissions",
     "--append-system-prompt", systemPromptAppend,
     // Grant frictionless reads of out-of-repo Tug runtime state (arc-log,
     // code-sign sentinel, side-command output) for every session.
