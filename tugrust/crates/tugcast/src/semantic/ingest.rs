@@ -442,6 +442,69 @@ fn help_sources(doc: HelpDoc, markdown: &str) -> Vec<(String, String, String)> {
 /// have no room for, and nothing is waiting on them: until then a search is lexical.
 pub(crate) const INDEX_SETTLE: Duration = Duration::from_secs(30);
 
+/// How many times as long as a background unit took the worker rests after it. At one
+/// to one the helper was busy half of every catch-up, and a long history held a core
+/// for hours; at three to one it is busy a quarter of the time. A first catch-up takes
+/// longer for it, which an aid that searches by words meanwhile can afford.
+pub(crate) const BACKGROUND_REST_RATIO: u32 = 3;
+
+/// How long the keyboard and trackpad must have been still before the worker starts a
+/// walk over the history. Anything sooner reads as someone working, and a walk started
+/// under them competes with the frame they are looking at.
+pub(crate) const USER_AWAY: Duration = Duration::from_secs(3);
+
+/// How long since the user last touched the keyboard or trackpad, read once per wake of
+/// the worker's background arm. `None` where it cannot be read, which counts as away,
+/// so a machine with no reading still indexes.
+#[derive(Clone)]
+pub(crate) struct InputIdle(Arc<dyn Fn() -> Option<Duration> + Send + Sync>);
+
+impl InputIdle {
+    /// The system's own reading of the HID idle clock.
+    pub(crate) fn system() -> Self {
+        Self(Arc::new(system_input_idle))
+    }
+
+    /// A reading a test supplies.
+    #[cfg(test)]
+    pub(crate) fn from_fn(read: impl Fn() -> Option<Duration> + Send + Sync + 'static) -> Self {
+        Self(Arc::new(read))
+    }
+
+    /// No reading at all, so the user always counts as away.
+    #[cfg(test)]
+    pub(crate) fn away() -> Self {
+        Self::from_fn(|| None)
+    }
+
+    /// How long until the user counts as away, or `None` when they already do.
+    fn until_away(&self) -> Option<Duration> {
+        (self.0)()
+            .filter(|idle| *idle < USER_AWAY)
+            .map(|idle| USER_AWAY - idle)
+    }
+}
+
+/// The HID system's idle clock, the one IOKit publishes as `HIDIdleTime`, through
+/// CoreGraphics, which reads it in one call with no permission asked.
+#[cfg(target_os = "macos")]
+fn system_input_idle() -> Option<Duration> {
+    #[link(name = "CoreGraphics", kind = "framework")]
+    unsafe extern "C" {
+        fn CGEventSourceSecondsSinceLastEventType(state: i32, event_type: u32) -> f64;
+    }
+    const HID_SYSTEM_STATE: i32 = 1;
+    const ANY_INPUT_EVENT: u32 = !0;
+    // SAFETY: a pure read of a system clock, with two plain integers in.
+    let secs = unsafe { CGEventSourceSecondsSinceLastEventType(HID_SYSTEM_STATE, ANY_INPUT_EVENT) };
+    (secs.is_finite() && secs >= 0.0).then(|| Duration::from_secs_f64(secs))
+}
+
+#[cfg(not(target_os = "macos"))]
+fn system_input_idle() -> Option<Duration> {
+    None
+}
+
 /// What wakes the index's worker and where it reads from.
 pub(crate) struct IndexStreams {
     pub docs_dir: Option<PathBuf>,
@@ -457,6 +520,9 @@ pub(crate) struct IndexStreams {
     /// Where the project documents are heard from. An instance that lives for one
     /// test has none.
     pub documents: Option<DocumentWatch>,
+    /// How long the user's input has been still, which a walk over the history waits
+    /// on.
+    pub input_idle: InputIdle,
 }
 
 /// The background work the worker has yet to do.
@@ -478,11 +544,24 @@ impl Owed {
             || self.catch_up.owed()
     }
 
+    /// Whether a walk over the history is owed: a re-embed round or a catch-up. These
+    /// are the units that wait while the user is at the keyboard or trackpad. Facts,
+    /// posts and a project's documents are small and recent, so they never wait.
+    fn walk_owed(&self) -> bool {
+        self.round.is_some() || self.catch_up.owed()
+    }
+
+    /// Whether everything owed is a walk over the history.
+    fn only_walks_owed(&self) -> bool {
+        !(self.facts || self.posts || self.documents.owed())
+    }
+
     /// Do the first of what is owed, as one unit: at most a batch or so of passages,
-    /// so that nothing live waits long behind it. A unit that fails is logged and
-    /// not tried again until something else asks for it.
-    async fn run_unit(&mut self, indexer: &Indexer) {
-        if let Some(after) = self.round.take() {
+    /// so that nothing live waits long behind it. With the user at the input devices
+    /// the walks are passed over. A unit that fails is logged and not tried again
+    /// until something else asks for it.
+    async fn run_unit(&mut self, indexer: &Indexer, user_away: bool) {
+        if user_away && let Some(after) = self.round.take() {
             match indexer.reembed_stale(after.as_ref(), EMBED_BATCH).await {
                 Ok(next) => self.round = next.map(Some),
                 Err(err) => warn!("semantic index: {err}"),
@@ -493,7 +572,7 @@ impl Owed {
             self.drain_posts(indexer).await;
         } else if self.documents.owed() {
             self.documents.run_unit(indexer).await;
-        } else {
+        } else if user_away {
             self.catch_up.run_unit(indexer).await;
         }
     }
@@ -524,9 +603,13 @@ async fn index_help(indexer: &Indexer, docs_dir: Option<&Path>) {
 /// The one task that writes the index, off the startup path, for as long as tugcast
 /// runs. It waits out the launch, settles the index, starts the helper and brings the
 /// help documents up to date, and then prefers anything live over its background work,
-/// which it does one unit at a time with a rest as long as the unit took. With nothing
-/// owed it parks on its signals. An index that cannot settle is logged and stays
-/// lexical, and the worker still runs.
+/// which it does one unit at a time with a rest [`BACKGROUND_REST_RATIO`] times as long
+/// as the unit took. Live work never waits on that rest. A walk over the history does
+/// not start while the user has touched the keyboard or trackpad within [`USER_AWAY`]:
+/// it is pushed back by the same rest, or until the user would count as away if that
+/// is later, and whatever else is owed runs meanwhile. With nothing owed it parks on
+/// its signals. An index that cannot settle is logged and stays lexical, and the
+/// worker still runs.
 ///
 /// A re-embed round is owed at every start and not only when the model moves: the
 /// model a helper announces at start wakes nothing, and a file written under an older
@@ -556,6 +639,7 @@ pub(crate) async fn run_index(
     }
     let docs_dir = streams.docs_dir.as_deref();
     let observer = streams.observer;
+    let input_idle = streams.input_idle;
     let mut ticks = streams.ticks;
     let mut ticks_open = true;
     let mut models = indexer.embedder.watch_model();
@@ -575,6 +659,7 @@ pub(crate) async fn run_index(
     owed.catch_up.publish(&indexer);
     owed.documents.open_projects().await;
     let mut rest_until = Instant::now();
+    let mut rest = Duration::ZERO;
     loop {
         tokio::select! {
             biased;
@@ -616,9 +701,21 @@ pub(crate) async fn run_index(
                 owed.catch_up.apply(&indexer, loaded);
             }
             _ = tokio::time::sleep_until(rest_until), if owed.any() => {
+                let until_away = if owed.walk_owed() {
+                    input_idle.until_away()
+                } else {
+                    None
+                };
+                if let Some(until_away) = until_away
+                    && owed.only_walks_owed()
+                {
+                    rest_until = Instant::now() + rest.max(until_away);
+                    continue;
+                }
                 let started = Instant::now();
-                owed.run_unit(&indexer).await;
-                rest_until = Instant::now() + started.elapsed();
+                owed.run_unit(&indexer, until_away.is_none()).await;
+                rest = started.elapsed() * BACKGROUND_REST_RATIO;
+                rest_until = Instant::now() + rest;
             }
         }
     }
@@ -1032,6 +1129,7 @@ mod tests {
             ticks: mpsc::channel(1).1,
             coverage: coverage_channel(true).0,
             documents: None,
+            input_idle: InputIdle::away(),
         }
     }
 

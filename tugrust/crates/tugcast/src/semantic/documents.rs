@@ -1194,7 +1194,7 @@ mod tests {
     /// A real workspace entry, its broadcast and the whole worker.
     mod through_a_workspace {
         use super::super::super::coverage::coverage_channel;
-        use super::super::super::ingest::{IndexStreams, run_index};
+        use super::super::super::ingest::{IndexStreams, InputIdle, run_index};
         use super::*;
         use tokio::sync::Notify;
 
@@ -1241,6 +1241,7 @@ mod tests {
                             opens,
                             briefs_template: Arc::new(|| None),
                         }),
+                        input_idle: InputIdle::away(),
                     },
                     Duration::ZERO,
                     cancel.clone(),

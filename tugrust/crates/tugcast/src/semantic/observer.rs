@@ -168,7 +168,7 @@ mod tests {
 
     use super::super::embedder::fake::{FakeState, client};
     use super::super::index::SemanticIndex;
-    use super::super::ingest::{IndexStreams, run_index};
+    use super::super::ingest::{IndexStreams, InputIdle, run_index};
     use super::*;
     use crate::session_ledger::NewFact;
 
@@ -217,6 +217,7 @@ mod tests {
                     ticks: tokio::sync::mpsc::channel(1).1,
                     coverage: super::super::coverage::coverage_channel(true).0,
                     documents: None,
+                    input_idle: InputIdle::away(),
                 },
                 Duration::ZERO,
                 cancel.clone(),

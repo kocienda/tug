@@ -129,16 +129,79 @@ describe("tugembed", () => {
     });
   }
 
-  test("the helper runs at the priority it was started at", async () => {
+  // A process marked background has every thread held at the throttle tier,
+  // scheduling priority 4 (MAXPRI_THROTTLE), which `ps` reads from outside.
+  // `getpriority(PRIO_DARWIN_PROCESS, pid)` cannot: the kernel answers it for
+  // the calling process alone, and reads 0 for any other.
+  const THROTTLE_PRIORITY = "4";
+  const priorityOf = (pid: number) =>
+    Bun.spawnSync(["ps", "-o", "pri=", "-p", String(pid)]).stdout.toString().trim();
+
+  test("the helper runs as a background process", async () => {
     const helper = Bun.spawn([HELPER], { stdin: "pipe", stdout: "pipe" });
-    const niceOf = (pid: number) =>
-      Bun.spawnSync(["ps", "-o", "nice=", "-p", String(pid)]).stdout.toString().trim();
     try {
       // The model line is written after anything the helper does to itself at launch.
       await helper.stdout.getReader().read();
-      expect(niceOf(helper.pid)).toBe(niceOf(process.pid));
+      expect(priorityOf(helper.pid)).toBe(THROTTLE_PRIORITY);
+      // The test's own process is the control: it was never marked.
+      expect(priorityOf(process.pid)).not.toBe(THROTTLE_PRIORITY);
     } finally {
       helper.kill();
+    }
+  });
+
+  test("a question lifts the helper out of the background until it is answered", async () => {
+    if (!hasModel([])) {
+      return;
+    }
+    const helper = Bun.spawn([HELPER], { stdin: "pipe", stdout: "pipe" });
+    const reader = helper.stdout.getReader();
+    let pending = "";
+    /** Whether a whole line carrying `id` has been read, without waiting. */
+    const answered = (id: number) =>
+      pending
+        .split("\n")
+        .some((line) => line.length > 0 && line.endsWith("}") && (JSON.parse(line) as Line).id === id);
+    let reading = true;
+    const drain = (async () => {
+      while (reading) {
+        const { value, done } = await reader.read();
+        if (done) {
+          return;
+        }
+        pending += new TextDecoder().decode(value);
+      }
+    })();
+    try {
+      while (!pending.includes("\n")) {
+        await Bun.sleep(5);
+      }
+      expect(priorityOf(helper.pid)).toBe(THROTTLE_PRIORITY);
+
+      // A batch the size the worker sends, then a question behind it.
+      const passage = Array.from({ length: 500 }, (_, n) => `word${n % 97}`).join(" ");
+      helper.stdin.write(`${JSON.stringify({ id: 1, op: "embed", texts: Array(16).fill(passage) })}\n`);
+      helper.stdin.write(
+        `${JSON.stringify({ id: 2, op: "embed", texts: ["how do I open an arc?"], question: true })}\n`,
+      );
+      helper.stdin.flush();
+
+      const seen = new Set<string>();
+      while (!answered(2)) {
+        seen.add(priorityOf(helper.pid));
+        await Bun.sleep(5);
+      }
+      expect(answered(1)).toBe(true);
+      expect([...seen].some((priority) => priority !== THROTTLE_PRIORITY)).toBe(true);
+
+      // With no question left, it is background again.
+      while (priorityOf(helper.pid) !== THROTTLE_PRIORITY) {
+        await Bun.sleep(5);
+      }
+    } finally {
+      reading = false;
+      helper.kill();
+      await drain;
     }
   });
 

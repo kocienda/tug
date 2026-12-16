@@ -278,6 +278,25 @@ impl EmbedderClient {
         self: &Arc<Self>,
         texts: Vec<String>,
     ) -> Result<Embedded, EmbedError> {
+        self.send(texts, false).await
+    }
+
+    /// Embed a user's question. The helper runs in the background and lifts itself
+    /// out of it while a question waits, batch ahead of it included, because a
+    /// question embedded at background priority behind a batch misses the horizon
+    /// its search gives it.
+    pub(crate) async fn embed_question(
+        self: &Arc<Self>,
+        question: String,
+    ) -> Result<Embedded, EmbedError> {
+        self.send(vec![question], true).await
+    }
+
+    async fn send(
+        self: &Arc<Self>,
+        texts: Vec<String>,
+        question: bool,
+    ) -> Result<Embedded, EmbedError> {
         if self.start().await.is_none() {
             return Err(EmbedError::Unavailable);
         }
@@ -291,8 +310,11 @@ impl EmbedderClient {
             running.pending.lock().insert(id, reply_tx);
             (running.generation, Arc::clone(&running.stdin))
         };
-        let mut request =
-            serde_json::json!({ "id": id, "op": "embed", "texts": texts }).to_string();
+        let mut request = serde_json::json!({ "id": id, "op": "embed", "texts": texts });
+        if question {
+            request["question"] = serde_json::Value::Bool(true);
+        }
+        let mut request = request.to_string();
         request.push('\n');
         let written = {
             let mut stdin = stdin.lock().await;
@@ -814,8 +836,8 @@ mod tests {
     }
 
     /// Whether a question still misses its horizon behind ingest batches now the
-    /// helper runs at normal priority: a query embed timed behind continuous batches
-    /// of the size the worker sends.
+    /// helper runs in the background and lifts itself for a question: a question
+    /// embed timed behind continuous batches of the size the worker sends.
     #[tokio::test]
     #[ignore = "compiles and runs the real helper"]
     async fn query_embed_behind_ingest_reading() {
@@ -842,7 +864,7 @@ mod tests {
         for n in 0..QUERIES {
             let started = std::time::Instant::now();
             client
-                .embed(vec![format!("how do I open arc number {n}?")])
+                .embed_question(format!("how do I open arc number {n}?"))
                 .await
                 .unwrap();
             times.push(started.elapsed());

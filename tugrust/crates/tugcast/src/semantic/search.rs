@@ -102,7 +102,7 @@ impl SemanticSearch {
         self.embedder.live_model()?;
         let answer = tokio::time::timeout(
             QUERY_EMBED_TIMEOUT,
-            self.embedder.embed(vec![query.to_string()]),
+            self.embedder.embed_question(query.to_string()),
         )
         .await;
         let embedded = match answer {

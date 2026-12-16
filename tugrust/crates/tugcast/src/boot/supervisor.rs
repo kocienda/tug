@@ -1113,6 +1113,7 @@ pub(crate) async fn supervisor(
                 ticks: semantic_tick_rx,
                 coverage: semantic_coverage_tx,
                 documents,
+                input_idle: crate::semantic::InputIdle::system(),
             },
             crate::semantic::INDEX_SETTLE,
             cancel.clone(),

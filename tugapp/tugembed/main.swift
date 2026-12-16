@@ -13,6 +13,7 @@
 //     {"event":"model"}                       no model on this machine
 //   in:
 //     {"id":1,"op":"embed","texts":["a sentence","another"]}
+//     {"id":2,"op":"embed","texts":["a user's question"],"question":true}
 //   out, one per request, in order:
 //     {"id":1,"model":"nl-contextual-r1","vectors":[[0.1,...],null]}
 //     {"id":1,"error":"no embedding model is available"}
@@ -32,6 +33,22 @@
 // English one, and a vector's own length is what says what it is.
 //
 // End of input ends the process, so a helper never outlives its parent.
+//
+// The helper is a background process. NaturalLanguage spreads one embed across
+// about a dozen worker threads, and they inherit the priority of the process,
+// so a helper left at the default ran its catch-up on the performance cores at
+// user-interactive priority, beside the frame the user is looking at. It marks
+// itself background before it loads a model, which puts its CPU and I/O on the
+// throttled tier and every thread NaturalLanguage starts with them. It does this
+// to itself, rather than being spawned so, because it is the process that knows
+// what it is, and one started by hand or by a test runs the same way. A user's
+// question is the exception: behind a batch at background priority it waited
+// seconds, past the horizon its caller gives it, so a request marked `question`
+// lifts the whole process out of background the moment it is read, and the
+// batch ahead of it finishes at full speed too. With no question waiting, the
+// helper is background again. Requests are read on the main thread and answered
+// in order on a serial queue, which is what lets a question be seen while a
+// batch is still being embedded.
 
 import Foundation
 import NaturalLanguage
@@ -129,6 +146,8 @@ struct Request: Decodable {
     let id: Int?
     let op: String
     let texts: [String]?
+    /// A user's question, which is answered out of background.
+    let question: Bool?
 }
 
 struct ModelEvent: Encodable {
@@ -148,13 +167,50 @@ struct Failure: Encodable {
     let error: String
 }
 
-/// Holds the live model and writes every outgoing line. All of it runs on one
-/// serial queue, because the assets can arrive while a request is being read.
+/// The process's tier: background, except while a user's question is waiting or
+/// being answered. A question is counted from the moment it is read until its
+/// answer is written, so two that overlap keep the lift between them.
+final class Priority {
+    private let lock = NSLock()
+    private var questions = 0
+
+    init() {
+        setpriority(PRIO_DARWIN_PROCESS, 0, PRIO_DARWIN_BG)
+    }
+
+    func questionArrived() {
+        lock.lock()
+        defer { lock.unlock() }
+        questions += 1
+        if questions == 1 {
+            setpriority(PRIO_DARWIN_PROCESS, 0, 0)
+        }
+    }
+
+    func questionAnswered() {
+        lock.lock()
+        defer { lock.unlock() }
+        questions -= 1
+        if questions == 0 {
+            setpriority(PRIO_DARWIN_PROCESS, 0, PRIO_DARWIN_BG)
+        }
+    }
+}
+
+/// Holds the live model and writes every outgoing line. Every answer and every
+/// announcement runs on one serial queue, because the assets can arrive while a
+/// request is being answered; requests are read and decoded on the caller's
+/// thread, which never waits on the queue, so a question is seen at once.
 final class Service {
     private let queue = DispatchQueue(label: "dev.tugapp.tugembed")
     private let encoder = JSONEncoder()
     private let decoder = JSONDecoder()
+    private let priority: Priority
     private var live: Embedder?
+
+    init(priority: Priority) {
+        self.priority = priority
+    }
 
     func start(staticOnly: Bool) {
         queue.sync {
@@ -163,12 +219,27 @@ final class Service {
         }
     }
 
-    func handle(_ line: String) {
-        queue.sync {
+    /// Take one line of input: decode it here, lift for a question, and answer it
+    /// on the queue in its turn.
+    func receive(_ line: String) {
+        let request = try? decoder.decode(Request.self, from: Data(line.utf8))
+        let question = request?.question == true
+        if question {
+            priority.questionArrived()
+        }
+        queue.async { [self] in
             autoreleasepool {
-                answer(line)
+                answer(request)
+            }
+            if question {
+                priority.questionAnswered()
             }
         }
+    }
+
+    /// Wait until every request received has been answered.
+    func drain() {
+        queue.sync {}
     }
 
     private func chooseModel(staticOnly: Bool) -> Embedder? {
@@ -195,8 +266,8 @@ final class Service {
         write(ModelEvent(model: live?.model, dimensions: live?.dimensions))
     }
 
-    private func answer(_ line: String) {
-        guard let request = try? decoder.decode(Request.self, from: Data(line.utf8)) else {
+    private func answer(_ request: Request?) {
+        guard let request else {
             write(Failure(id: nil, error: "not a request"))
             return
         }
@@ -219,8 +290,9 @@ final class Service {
     }
 }
 
-let service = Service()
+let service = Service(priority: Priority())
 service.start(staticOnly: CommandLine.arguments.contains("--static"))
 while let line = readLine() {
-    service.handle(line)
+    service.receive(line)
 }
+service.drain()

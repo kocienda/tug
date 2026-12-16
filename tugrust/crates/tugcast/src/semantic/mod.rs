@@ -25,7 +25,7 @@ pub(crate) use index::SemanticIndex;
 #[cfg(test)]
 pub(crate) use ingest::Source;
 pub(crate) use ingest::{
-    DOCUMENT_KIND, FACT_KIND, HELP_KIND, INDEX_SETTLE, IndexStreams, Indexer, POST_KIND,
+    DOCUMENT_KIND, FACT_KIND, HELP_KIND, INDEX_SETTLE, IndexStreams, Indexer, InputIdle, POST_KIND,
     SESSION_KINDS, TRANSCRIPT_KIND, index_history_now, remove_session_sources, run_index,
 };
 pub(crate) use search::{PassageHit, RankedPassages, SEARCH_SPAN_MAX_BYTES, SemanticSearch};

@@ -1055,7 +1055,7 @@ mod tests {
     use super::super::embedder::compiled;
     use super::super::embedder::fake::{FakeState, client};
     use super::super::index::SemanticIndex;
-    use super::super::ingest::{IndexStreams, run_index};
+    use super::super::ingest::{IndexStreams, InputIdle, run_index};
     use super::super::search::SemanticSearch;
     use super::*;
     use crate::turn_engine::segment_str;
@@ -2103,6 +2103,7 @@ mod tests {
                 ticks,
                 coverage: coverage_channel(true).0,
                 documents: None,
+                input_idle: InputIdle::away(),
             },
             Duration::ZERO,
             cancel.clone(),
@@ -2120,6 +2121,59 @@ mod tests {
             home.held(&long).len() < count,
             "the live turn did not wait for the whole transcript"
         );
+        cancel.cancel();
+        run.await.unwrap();
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_catch_up_waits_while_the_user_is_at_the_input_devices() {
+        use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+
+        let home = Home::new().await;
+        let old = sid(1);
+        home.write(&old, &long_transcript("old", 20));
+        let active = Arc::new(AtomicBool::new(true));
+        let reads = Arc::new(AtomicUsize::new(0));
+        let input_idle = InputIdle::from_fn({
+            let (active, reads) = (Arc::clone(&active), Arc::clone(&reads));
+            move || {
+                reads.fetch_add(1, Ordering::Relaxed);
+                active.load(Ordering::Relaxed).then_some(Duration::ZERO)
+            }
+        });
+        let (coverage, coverage_rx) = coverage_channel(true);
+        let cancel = CancellationToken::new();
+        let run = tokio::spawn(run_index(
+            Indexer::new(
+                Arc::clone(&home.index),
+                Arc::clone(&home.indexer.embedder),
+                Some(Arc::clone(&home.sessions)),
+            ),
+            IndexStreams {
+                docs_dir: None,
+                observer: Arc::new(tokio::sync::Notify::new()),
+                catch_up: true,
+                ticks: tokio::sync::mpsc::channel(1).1,
+                coverage,
+                documents: None,
+                input_idle,
+            },
+            Duration::ZERO,
+            cancel.clone(),
+        ));
+
+        // While the user is at the keyboard the walk is pushed back each time it
+        // looks, so the history is neither listed nor read.
+        while reads.load(Ordering::Relaxed) < 3 {
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        assert_eq!(coverage_rx.borrow().transcripts_total, 0);
+        assert!(home.held(&old).is_empty());
+
+        active.store(false, Ordering::Relaxed);
+        while home.held(&old).is_empty() {
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
         cancel.cancel();
         run.await.unwrap();
     }
