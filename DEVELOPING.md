@@ -212,7 +212,7 @@ The debug bundle is the normal inner loop:
 - With Hot Module Reload off, tugcast is not in dev mode, so a debug instance's `/api/eval` answers only after `tugtool deck motion enable --instance <id>`; disable it again when you are done.
 - Edit Rust, and run `just app-debug` again, or run `just dev-watch` in a terminal to have `tugcast` rebuilt on save.
 - Edit Swift, and run `just app-debug` again.
-- Pull, and run `just app-debug` again. Its first second checks the tools it needs and that each directory's packages were installed since its `bun.lock` last changed, so a pull that adds a tool or moves a lockfile stops there with the command that fixes it, and `just dev-setup` runs that command for you.
+- To take the latest source, run `just update`, then `just app-debug`. `update` pulls (fast-forward only) and, when anything came in, installs what the pull now needs, such as packages for a moved `bun.lock`; it never builds or relaunches, so a running debug app is left alone until you choose to. If you pull by hand, `just app-debug`'s first second checks the tools it needs and that each directory's packages were installed since its `bun.lock` last changed, so a pull that adds a tool or moves a lockfile stops there with the command that fixes it, and `just dev-setup` runs that command for you.
 
 ### Build identities: several Tugs at once
 

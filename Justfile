@@ -34,6 +34,26 @@ dev-doctor:
 _dev-preflight:
     @bash scripts/dev-setup.sh --check --tier run --quiet
 
+# If the pull brought anything, install what the run tier now needs (a moved
+# bun.lock, a new tool pin), so the next `app-debug` passes its preflight. It
+# never builds or launches: `app-debug` quits the running debug app, and a
+# pull should not close anyone's sessions. Only the run tier is repaired, so
+# a missing test- or ship-tier tool never fails it; `--ff-only` refuses a
+# pull that would make a merge commit.
+# Pull the latest source and install the packages and tools it now needs.
+[group('setup')]
+update:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    before="$(git rev-parse HEAD)"
+    git pull --ff-only
+    if [ "$(git rev-parse HEAD)" = "$before" ]; then
+        echo "Already up to date."
+        exit 0
+    fi
+    bash scripts/dev-setup.sh --tier run --quiet
+    echo "Updated to $(git rev-parse --short HEAD). Run \`just app-debug\` to build and relaunch."
+
 # Build all Rust binaries + tugcode (Claude Code bridge), symlink to ~/.local/bin
 [group('build')]
 build:
