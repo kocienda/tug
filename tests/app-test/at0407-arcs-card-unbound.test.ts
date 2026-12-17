@@ -108,7 +108,12 @@ describe.skipIf(!SHOULD_RUN)("AT0407: the Arcs card", () => {
                  '[data-slot="arc-lifecycle-eyebrow"] [data-slot="arc-phase-mark"]',
                ).length,
                workers: row.querySelectorAll('[data-slot="arc-lifecycle-worker"]').length,
-               dots: row.querySelectorAll('[data-slot="tug-progress-indicator"]').length,
+               // A phase dot, not a verb button's busy glyph: each transport
+               // verb mounts its wave hidden in the button's activity slot
+               // until a press is pending (\`arc-verb-row.tsx\`).
+               dots: Array.from(
+                 row.querySelectorAll('[data-slot="tug-progress-indicator"]'),
+               ).filter((el) => el.closest(".tug-button-activity-icon") === null).length,
                bound: row.getAttribute("data-bound"),
                phase: track?.getAttribute("data-phase") ?? null,
                note: (note?.textContent ?? "").trim(),

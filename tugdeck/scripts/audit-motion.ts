@@ -126,8 +126,10 @@
  * for as long as the registry existed. So a file declaring a long-running
  * loop names its owner with an `@tug-motion-hold <path>` annotation, in a
  * comment, and the rule checks two things: that the annotation is there, and
- * that the file it names is in the corpus and calls `useMotionHold(` or
- * `acquireMotionHold(`. A path starting `./` or `../` resolves against the
+ * that the file it names is in the corpus and calls `useMotionHold(`,
+ * `acquireMotionHold(`, or one of the off-screen forms that take the hold
+ * while the figure is in view, `useOffscreenMotionHold(` and
+ * `holdWhileVisible(`. A path starting `./` or `../` resolves against the
  * annotated file's directory; any other path is repository-relative. A file
  * may name itself.
  *
@@ -328,9 +330,12 @@ const HOLD_ANNOTATION = "@tug-motion-hold";
  * negative lookbehind keeps the registry's own definitions out of the set —
  * `export function acquireMotionHold(` declares the hold, it does not take
  * one — and the motion guard's directory is excluded below for the same
- * reason.
+ * reason. The off-screen forms (`useOffscreenMotionHold`, `holdWhileVisible`
+ * in `lib/motion-guard/offscreen.ts`) take the registry's hold for as long
+ * as the figure is in view, so a call to either makes an owner too.
  */
-const HOLD_CALL = /(?<!function\s)\b(?:useMotionHold|acquireMotionHold)\s*\(/;
+const HOLD_CALL =
+  /(?<!function\s)\b(?:useMotionHold|acquireMotionHold|useOffscreenMotionHold|holdWhileVisible)\s*\(/;
 
 export interface Hit {
   readonly path: string;
@@ -1783,7 +1788,8 @@ function main(): void {
         `  rule 4: a loop that runs for as long as the deck is up is registered, or no ` +
         `instrument can see it. Name the file that takes its motion hold with ` +
         `\`${HOLD_ANNOTATION} <path>\` in a comment, and have that file call ` +
-        `\`useMotionHold(\` or \`acquireMotionHold(\`.\n` +
+        `\`useMotionHold(\`, \`acquireMotionHold(\`, \`useOffscreenMotionHold(\` or ` +
+        `\`holdWhileVisible(\`.\n` +
         `  rule 5: motion goes through TugAnimator — \`animate()\`, a \`group()\`, a Beat, ` +
         `or \`timelineMark()\` for a clock. A surface whose motion genuinely belongs ` +
         `elsewhere is declared in \`MOTION_CARVE_OUTS\` with its reason.\n` +

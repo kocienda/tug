@@ -283,13 +283,26 @@ export interface QuietBench {
 }
 
 /**
+ * Switch a page's motion instruments on. The render-cost probe arms only while
+ * the record switch is on and something holds motion, so a file that reads
+ * the armed probe turns recording on in its own setup, before the read; the
+ * switch is per page, so it is thrown in the page whose probe is read.
+ */
+export async function recordMotion(body: BodyApp): Promise<void> {
+  const reading = await body.evalJS<{ recording: boolean }>(
+    `window.__tugMotion.record(true)`,
+  );
+  expect(reading.recording).toBe(true);
+}
+
+/**
  * The prologue the `-stream` and `-pause` files share, on an app each
  * launches itself `visible: true` (see their headers' *Occlusion*; the launch
  * stays in the file, where `app-test-foreground-check` reads it): seat the
- * bench deck, wait for its population, require the probe armed off the
- * registry's rising edge, park the off-screen rule so the clipped dots still
- * run, and take the quiet reading each later leg is noted against, asserted
- * under the budget.
+ * bench deck, wait for its population, switch recording on, require the
+ * probe armed off the registry's rising edge, park the off-screen rule so the
+ * clipped dots still run, and take the quiet reading each later leg is noted
+ * against, asserted under the budget.
  */
 export async function quietBench(app: App): Promise<QuietBench> {
   await app.seedDeckState({ state: deckShape(), focusCardId: "B" });
@@ -297,6 +310,7 @@ export async function quietBench(app: App): Promise<QuietBench> {
     `document.querySelectorAll(${JSON.stringify(BENCH_DOTS)}).length === ${BENCH_COUNT}`,
     { timeoutMs: 30_000 },
   );
+  await recordMotion(app.body("B"));
   const armed = await app.body("B").evalJS<{ armed: boolean; holds: number; budgetMs: number; restBudgetPerSecond: number; demoted: boolean }>(
     `(function(){
       var p = window.__tugMotion.probe();

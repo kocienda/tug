@@ -599,6 +599,29 @@ describe("rule 4 — every long-running loop has a hold owner", () => {
     ).toEqual([4]);
   });
 
+  test("an owner that holds only while its figure is in view is an owner", () => {
+    // The off-screen forms take the registry's hold while the figure is on
+    // screen and drop it while the off-screen rule has stilled it.
+    for (const text of [
+      `useOffscreenMotionHold(rootRef, running);\n`,
+      `const release = holdWhileVisible((onChange) => observeOffscreen(root, onChange));\n`,
+    ]) {
+      const owner: Source = { path: "owner.tsx", text, kind: "ts" };
+      expect(
+        scanBare(`${COMPLIANT}\n/* @tug-motion-hold owner.tsx */\n`, "fixture.css", owner),
+      ).toEqual([]);
+    }
+    // Their definitions declare the form; they take no hold.
+    const defs: Source = {
+      path: "offscreen.ts",
+      text: `export function holdWhileVisible(): () => void { return () => {}; }\nexport function useOffscreenMotionHold(): void {}\n`,
+      kind: "ts",
+    };
+    expect(
+      rules(scanBare(`${COMPLIANT}\n/* @tug-motion-hold offscreen.ts */\n`, "fixture.css", defs)),
+    ).toEqual([4]);
+  });
+
   test("the registry's own definition is not an owner", () => {
     // `export function acquireMotionHold(` declares the hold; a loop that
     // named the registry as its owner would be registered by nobody.

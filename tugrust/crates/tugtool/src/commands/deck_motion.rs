@@ -741,7 +741,10 @@ fn render(cmd: &DeckMotionCommands, value: &serde_json::Value) {
         DeckMotionCommands::Resume { .. } => render_count(value, "resumed"),
         DeckMotionCommands::Bisect { .. } => render_bisect(value),
         DeckMotionCommands::Input { .. } => render_input(value),
-        DeckMotionCommands::Probe { .. } => render_probe(value),
+        DeckMotionCommands::Probe { .. } => match probe_text(value) {
+            Some(text) => print!("{text}"),
+            None => fallback(value),
+        },
         DeckMotionCommands::Gaps { .. } => match gaps_text(value) {
             Some(text) => print!("{text}"),
             None => fallback(value),
@@ -1182,11 +1185,14 @@ fn render_input(value: &serde_json::Value) {
     }
 }
 
-fn render_probe(value: &serde_json::Value) {
-    if value.get("armed").is_none() {
-        fallback(value);
-        return;
-    }
+/// The text `probe` prints, or `None` for a value it cannot read: whether the
+/// probe is armed, the hold count and the breaker, then — on a deck that
+/// reports its record switch and has it off — the line saying the probe only
+/// arms while recording, so a disarmed probe over held motion is not read as a
+/// fault. Then the ring, when it holds anything.
+pub(crate) fn probe_text(value: &serde_json::Value) -> Option<String> {
+    value.get("armed")?;
+    let mut text = String::new();
     let armed = value
         .get("armed")
         .and_then(|a| a.as_bool())
@@ -1195,12 +1201,17 @@ fn render_probe(value: &serde_json::Value) {
         .get("demoted")
         .and_then(|d| d.as_bool())
         .unwrap_or(false);
-    println!(
-        "probe {}, {} motion hold(s), demoted {}",
+    text.push_str(&format!(
+        "probe {}, {} motion hold(s), demoted {}\n",
         if armed { "armed" } else { "disarmed" },
         num_at(value, "holds") as i64,
         if demoted { "yes" } else { "no" }
-    );
+    ));
+    if value.get("recording").and_then(|r| r.as_bool()) == Some(false) {
+        text.push_str(
+            "recording off: the probe arms only while recording (tugtool deck motion record on)\n",
+        );
+    }
     if let Some(samples) = value.get("samples").and_then(|s| s.as_array()) {
         let recent: Vec<String> = samples
             .iter()
@@ -1213,12 +1224,13 @@ fn render_probe(value: &serde_json::Value) {
             })
             .collect();
         if !recent.is_empty() {
-            println!(
-                "recent samples as cost ms/updates per s: {}",
+            text.push_str(&format!(
+                "recent samples as cost ms/updates per s: {}\n",
                 recent.join(" ")
-            );
+            ));
         }
     }
+    Some(text)
 }
 
 /// The text `gaps` prints, or `None` for a value it cannot read: a count, the
@@ -1464,6 +1476,38 @@ mod tests {
              \x20 +   640 ms    48.0 ms (3.0 periods)\n"
         );
         assert!(frames_text(&serde_json::json!({ "ticks": 1 })).is_none());
+    }
+
+    /// A probe that is disarmed because nobody is recording says so; an
+    /// armed one, or one from a deck that does not report the switch, prints
+    /// no such line, and a value with no `armed` is not a probe reading.
+    #[test]
+    fn probe_says_when_recording_is_off() {
+        let off = serde_json::json!({
+            "armed": false, "holds": 3, "recording": false, "demoted": false, "samples": []
+        });
+        let text = probe_text(&off).expect("a probe value renders");
+        assert_eq!(
+            text,
+            "probe disarmed, 3 motion hold(s), demoted no\nrecording off: the probe arms only while recording (tugtool deck motion record on)\n"
+        );
+
+        let on = serde_json::json!({
+            "armed": true, "holds": 1, "recording": true, "demoted": false,
+            "samples": [{"costMs": 1.5, "updatesPerSecond": 60.0}]
+        });
+        assert_eq!(
+            probe_text(&on).expect("renders"),
+            "probe armed, 1 motion hold(s), demoted no\nrecent samples as cost ms/updates per s: 1.50/60\n"
+        );
+
+        let older = serde_json::json!({"armed": false, "holds": 0, "demoted": false});
+        assert_eq!(
+            probe_text(&older).expect("renders"),
+            "probe disarmed, 0 motion hold(s), demoted no\n"
+        );
+
+        assert!(probe_text(&serde_json::json!({"holds": 0})).is_none());
     }
 
     /// The two classes summed apart, then newest first, each with its age, its

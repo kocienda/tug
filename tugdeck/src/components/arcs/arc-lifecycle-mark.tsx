@@ -37,7 +37,7 @@ import "./arc-lifecycle-mark.css";
 
 import React from "react";
 
-import { useMotionHold, useOffscreenPause } from "@/lib/motion-guard";
+import { useOffscreenMotionHold } from "@/lib/motion-guard";
 import { arcAsked, arcCellWord, arcWordCountsSteps } from "@/lib/arc-track-model";
 
 import { ArcPhaseMark, arcPhaseWord } from "./arc-phase-mark";
@@ -113,11 +113,11 @@ export function ArcLifecycleMark({
   // The pill breathes for as long as the arc is not stopped
   // (`arc-lifecycle-mark.css`), and the motion registry hears it so the
   // render-cost probe reads while it does ([D7]).
-  useMotionHold(model.stopped === null);
-  // And it is stilled while its row is out of the Arcs card's view
-  // (`lib/motion-guard/offscreen.ts`).
+  // It is stilled while its row is out of the Arcs card's view
+  // (`lib/motion-guard/offscreen.ts`), and a stilled pill holds nothing
+  // until it returns.
   const rootRef = React.useRef<HTMLSpanElement | null>(null);
-  useOffscreenPause(rootRef, model.stopped === null);
+  useOffscreenMotionHold(rootRef, model.stopped === null);
   // `Executing step 3 of 6` — the fraction reads as the verb's object, the
   // same order the line puts it in ([B02]). A stop's clause already ends in a
   // reason, so the number that follows it needs its own separator or the two

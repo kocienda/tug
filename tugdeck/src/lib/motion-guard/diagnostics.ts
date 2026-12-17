@@ -65,7 +65,12 @@ import {
   setOffscreenPause,
 } from "./offscreen";
 import { motionBreaker } from "./breaker";
-import { adoptRecordFlagAtLoad, recordSwitch, type RecordReading } from "./record-switch";
+import {
+  adoptRecordFlagAtLoad,
+  isRecording,
+  recordSwitch,
+  type RecordReading,
+} from "./record-switch";
 import {
   emptyLandClause,
   settleVerdictOfDrive,
@@ -177,6 +182,12 @@ export interface BisectReading {
 export interface ProbeReading {
   armed: boolean;
   holds: number;
+  /**
+   * Whether the record switch is on. The probe arms only while it is and
+   * something holds motion, so a deck not recording reads disarmed with an
+   * empty ring however many holds are out.
+   */
+  recording: boolean;
   demoted: boolean;
   /**
    * The calibrated per-frame render-cost reference, in milliseconds. Nothing
@@ -665,6 +676,7 @@ export const tugMotion: TugMotionDiagnostics = {
     return {
       armed: renderCostProbe.armed,
       holds: motionHolds(),
+      recording: isRecording(),
       demoted: motionBreaker.demoted,
       budgetMs: motionBreaker.budgetMs,
       restBudgetPerSecond: motionBreaker.restBudgetPerSecond,

@@ -172,7 +172,7 @@ import React from "react";
 import { cn } from "@/lib/utils";
 import { acquireMotionHold } from "@/lib/motion-guard/registry";
 import { holdCellRendered } from "@/lib/motion-guard/cell-hold";
-import { observeOffscreen } from "@/lib/motion-guard/offscreen";
+import { holdWhileVisible, observeOffscreen } from "@/lib/motion-guard/offscreen";
 import type {
   TugProgressIndicatorShape,
   TugProgressIndicatorState,
@@ -1117,12 +1117,13 @@ export const TugProgressPulsingDot = React.forwardRef<
   // it is the one the registry wants. The release closure is idempotent, which
   // is what lets the two paths that must carry it — the static-mode demotion
   // and the unmount cleanup — each call it without knowing about the other.
-  const motionHoldRef = React.useRef<(() => void) | null>(null);
-  // The off-screen watch rides the same span as the hold: a live figure is
-  // watched, a static one is not, and the release is carried by the same two
-  // paths. Off screen the stylesheet stills the loops; back on screen the
-  // figure re-welds them itself (`weldLoops`), so the return is the dot's own
-  // start-time weld rather than three loops created on three frames.
+  //
+  // The off-screen watch rides the same span and carries the hold: a live
+  // figure is watched, a static one is not, and one release ends both. Off
+  // screen the stylesheet stills the loops and the hold is dropped, since a
+  // stilled figure is not moving; back on screen the hold is taken again and
+  // the figure re-welds its loops itself (`weldLoops`), so the return is the
+  // dot's own start-time weld rather than three loops created on three frames.
   const offscreenRef = React.useRef<(() => void) | null>(null);
   // The list-row hold ([cell-hold]): while the figure is live AND on screen,
   // its `TugListView` row stays out of `content-visibility: auto`, under which
@@ -1197,8 +1198,6 @@ export const TugProgressPulsingDot = React.forwardRef<
       // Settled: the render IS the pose and nothing is ticking. Drop the hold
       // before the bookkeeping, so a deck whose last live glyph just settled
       // disarms the probe in the same commit that stills it.
-      motionHoldRef.current?.();
-      motionHoldRef.current = null;
       offscreenRef.current?.();
       offscreenRef.current = null;
       cellHoldRef.current?.();
@@ -1227,26 +1226,30 @@ export const TugProgressPulsingDot = React.forwardRef<
 
     shownRef.current = state;
 
-    // Live mode from here down — loops, crossings, or both. One hold for the
-    // whole of it, taken once and kept across every re-run of this effect.
-    if (motionHoldRef.current === null) {
-      motionHoldRef.current = acquireMotionHold();
-    }
+    // Live mode from here down — loops, crossings, or both. One watch and one
+    // hold for the whole of it, taken once and kept across every re-run of
+    // this effect; the hold lapses while the figure is off screen.
     if (offscreenRef.current === null) {
       cellHoldRef.current = holdCellRendered(root);
-      offscreenRef.current = observeOffscreen(root, (visible) => {
-        if (visible) {
-          if (cellHoldRef.current === null) {
-            cellHoldRef.current = holdCellRendered(root);
+      offscreenRef.current = holdWhileVisible(
+        (onChange) => observeOffscreen(root, onChange),
+        acquireMotionHold,
+        (visible) => {
+          if (visible) {
+            if (cellHoldRef.current === null) {
+              cellHoldRef.current = holdCellRendered(root);
+            }
+          } else {
+            cellHoldRef.current?.();
+            cellHoldRef.current = null;
           }
-        } else {
-          cellHoldRef.current?.();
-          cellHoldRef.current = null;
-        }
-        // Only a breathing figure has loops to weld; a crossing in flight
-        // has its own choreography and is left to it.
-        if (visible && root.dataset.breathing !== undefined) weldLoops(root, 0);
-      });
+          // Only a breathing figure has loops to weld; a crossing in flight
+          // has its own choreography and is left to it.
+          if (visible && root.dataset.breathing !== undefined) {
+            weldLoops(root, 0);
+          }
+        },
+      );
     }
 
     /**
@@ -1458,8 +1461,6 @@ export const TugProgressPulsingDot = React.forwardRef<
       if (emitTimerRef.current !== null)
         window.clearTimeout(emitTimerRef.current);
       demotionRef.current?.cancel();
-      motionHoldRef.current?.();
-      motionHoldRef.current = null;
       offscreenRef.current?.();
       offscreenRef.current = null;
       cellHoldRef.current?.();

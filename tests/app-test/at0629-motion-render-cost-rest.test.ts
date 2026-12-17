@@ -182,6 +182,7 @@ import {
   TEST_TIMEOUT_MS,
   cost,
   deckShape,
+  recordMotion,
   rest,
   type OffscreenReading,
 } from "./motion-render-cost-fixture";
@@ -204,7 +205,8 @@ describe.skipIf(!SHOULD_RUN)("at0629 — the deck's own render cost", () => {
           { timeoutMs: 30_000 },
         );
 
-        // ---- The probe armed itself off the registry's rising edge. ------
+        // ---- Recording on, the probe armed itself off the rising edge. ----
+        await recordMotion(app.body("B"));
         const armed = await app.body("B").evalJS<{
           armed: boolean;
           holds: number;

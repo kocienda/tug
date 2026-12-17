@@ -34,7 +34,7 @@ import { cn } from "@/lib/utils";
 import { composeRefs } from "./compose-refs";
 
 import { TugTooltip } from "./tug-tooltip";
-import { useMotionHold, useOffscreenPause } from "@/lib/motion-guard";
+import { useOffscreenMotionHold } from "@/lib/motion-guard";
 import {
   ARC_PHASES,
   DIRECT_PHASES,
@@ -99,13 +99,12 @@ export const TugArcTrack = React.forwardRef<HTMLSpanElement, TugArcTrackProps>(f
   const phases: readonly ArcPhase[] = model.planned ? ARC_PHASES : DIRECT_PHASES;
   // A track that is not stopped always has one cell or tick breathing — the
   // phase in hand, or the step in hand (`tug-arc-track.css`) — and the
-  // motion registry hears it ([D7]).
-  useMotionHold(model.stopped === null);
-  // And it is stilled while it is out of its scroller's view
-  // (`lib/motion-guard/offscreen.ts`).
+  // motion registry hears it ([D7]). It is stilled while it is out of its
+  // scroller's view (`lib/motion-guard/offscreen.ts`), and a stilled track
+  // is not moving, so it holds nothing until it returns.
   const rootRef = React.useRef<HTMLSpanElement | null>(null);
   const setRootRef = React.useMemo(() => composeRefs(rootRef, ref), [ref]);
-  useOffscreenPause(rootRef, model.stopped === null);
+  useOffscreenMotionHold(rootRef, model.stopped === null);
   return (
     <span
       ref={setRootRef}

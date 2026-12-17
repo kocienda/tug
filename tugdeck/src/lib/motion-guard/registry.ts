@@ -9,9 +9,11 @@
  * the only two facts anybody downstream needs.
  *
  * The one consumer today is the render-cost probe ([P01], [P02]): it arms on
- * the rising edge and disarms on the falling one, so a deck with no motion
- * takes no sample, schedules no rendering update, and holds no timer. The
- * circuit breaker joins on the same edges.
+ * the rising edge and disarms on the falling one, and only while the record
+ * switch is on, so a deck with no motion, or one nobody is recording, takes
+ * no sample, schedules no rendering update, and holds no timer. A hold is
+ * still a claim that something moves: a figure the off-screen rule has
+ * stilled holds nothing (`holdWhileVisible`).
  *
  * ## Why a count rather than a boolean
  *

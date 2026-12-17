@@ -58,7 +58,8 @@
  * ## A finisher, not a loop
  *
  * [D7] and [B03]: the probe arms on the motion registry's rising edge and
- * disarms on its falling one, and while armed it takes one sample every
+ * disarms on its falling one, while the record switch is on — off, it does
+ * not arm at all (`probe-arming.ts`) — and while armed it takes one sample every
  * {@link SAMPLE_INTERVAL_MS}. One `requestAnimationFrame` pair every three
  * seconds while motion is already running is a sample; a deck at rest runs
  * nothing at all.

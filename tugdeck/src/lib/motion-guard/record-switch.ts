@@ -20,6 +20,9 @@
  *   sessionStorage flag, so the next load carries both; a relaunch sheds it,
  *   and nothing persists it across instances.
  *
+ * - **The render-cost probe:** armed only while the switch is on and
+ *   something holds motion (`probe-arming.ts`).
+ *
  * `off` takes all of it back and leaves the trace as `on` found it. Every row
  * already recorded stays readable.
  */
@@ -69,6 +72,26 @@ interface CensusSwitch {
 /** The trace's state before `on`, so `off` can put it back. */
 let traceBefore: boolean | null = null;
 
+type RecordListener = (recording: boolean) => void;
+const recordListeners = new Set<RecordListener>();
+
+/** Whether the switch is on in this page. */
+export function isRecording(): boolean {
+  return traceBefore !== null;
+}
+
+/**
+ * Hear the switch move. Called with the new state on each change, never on a
+ * throw that leaves it where it was. Returns an unsubscribe. The render-cost
+ * probe's arming is the listener (`probe-arming.ts`).
+ */
+export function onRecordSwitch(listener: RecordListener): () => void {
+  recordListeners.add(listener);
+  return () => {
+    recordListeners.delete(listener);
+  };
+}
+
 function storage(): Storage | null {
   try {
     return typeof window === "undefined" ? null : window.sessionStorage;
@@ -103,6 +126,7 @@ function leadInstalled(): boolean {
 /** Turn the instruments on or off; with no argument, report where they stand. */
 export function recordSwitch(on?: boolean): RecordReading {
   let censusWalks = false;
+  const wasRecording = isRecording();
   if (on === true) {
     if (traceBefore === null) traceBefore = deckTrace.isEnabled();
     deckTrace.enable(true);
@@ -116,7 +140,10 @@ export function recordSwitch(on?: boolean): RecordReading {
     storage()?.removeItem(MOTION_RECORD_FLAG);
     censusWalks = census()?.record?.(false) ?? false;
   }
-  const recording = traceBefore !== null;
+  const recording = isRecording();
+  if (recording !== wasRecording) {
+    for (const listener of Array.from(recordListeners)) listener(recording);
+  }
   if (on === undefined) {
     // A report only: the census walks if this page loaded flagged and nobody
     // has turned it off since; asking it costs a call that changes nothing.

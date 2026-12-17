@@ -65,6 +65,8 @@
 
 import * as React from "react";
 
+import { acquireMotionHold } from "./registry";
+
 /** The mark a figure wears while its box is out of view. */
 export const OFFSCREEN_ATTRIBUTE = "data-tug-offscreen";
 
@@ -180,5 +182,71 @@ export function useOffscreenPause(
     const target = ref.current;
     if (!active || target === null) return;
     return observeOffscreen(target);
+  }, [ref, active]);
+}
+
+/**
+ * Hold motion only while a figure is on screen.
+ *
+ * A figure the rule has stilled is not moving, so it must not stand in the
+ * motion registry as though it were: a hold is a claim that something on the
+ * page animates, and the render-cost probe arms on it. So the crossing that
+ * marks a figure off screen drops its hold, and the crossing that clears the
+ * mark takes the hold again. One mechanism covers a figure scrolled out of
+ * its scroller and one inside a `display:none` subtree, which never
+ * intersects either.
+ *
+ * The hold is taken at once, because a figure begins on screen until the
+ * observer says otherwise: the observer reports a figure's first position on
+ * its first delivery after layout, and only a figure found out of view moves
+ * the mark, so one mounted hidden holds until that delivery and no longer.
+ * That lag is a frame, and nothing a user sees is gated on a hold.
+ *
+ * `observe` is the watch (`observeOffscreen` on the figure, in the product),
+ * `acquire` the hold, and `onChange` is told each crossing after the hold has
+ * moved. Returns the release, which ends the watch and the hold together and
+ * is idempotent. A crossing the watch reports while it is being released is
+ * not a crossing, and moves nothing.
+ */
+export function holdWhileVisible(
+  observe: (onChange: VisibilityListener) => () => void,
+  acquire: () => () => void = acquireMotionHold,
+  onChange?: VisibilityListener,
+): () => void {
+  let hold: (() => void) | null = acquire();
+  let disposed = false;
+  const stopWatching = observe((visible) => {
+    if (disposed) return;
+    if (visible) {
+      if (hold === null) hold = acquire();
+    } else {
+      hold?.();
+      hold = null;
+    }
+    onChange?.(visible);
+  });
+  return () => {
+    if (disposed) return;
+    disposed = true;
+    stopWatching();
+    hold?.();
+    hold = null;
+  };
+}
+
+/**
+ * Still the loops under `ref` while it is out of view, and hold motion only
+ * while it is in view, for as long as `active` is true. The component form of
+ * {@link holdWhileVisible}, taken in a layout effect for the same reason
+ * `useMotionHold` is ([L03]).
+ */
+export function useOffscreenMotionHold(
+  ref: React.RefObject<Element | null>,
+  active: boolean = true,
+): void {
+  React.useLayoutEffect(() => {
+    const target = ref.current;
+    if (!active || target === null) return;
+    return holdWhileVisible((onChange) => observeOffscreen(target, onChange));
   }, [ref, active]);
 }

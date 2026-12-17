@@ -102,8 +102,7 @@ import {
   progressRoleFillToken,
   type TugProgressIndicatorTone,
 } from "@/lib/progress-role-token";
-import { useMotionHold } from "@/lib/motion-guard/registry";
-import { useOffscreenPause } from "@/lib/motion-guard/offscreen";
+import { useOffscreenMotionHold } from "@/lib/motion-guard/offscreen";
 import { composeRefs } from "@/components/tugways/compose-refs";
 import { TugTooltip } from "@/components/tugways/tug-tooltip";
 import { TugLabel, type TugLabelVolume } from "@/components/tugways/tug-label";
@@ -544,13 +543,16 @@ export const TugProgressIndicator = React.forwardRef<HTMLSpanElement, TugProgres
     // reads while it does ([D7]). The pulsing dot is excluded: it takes
     // its own hold, spanning live mode rather than the `running` prop, because
     // its emitter and its settle crossing both outlast `state === "running"`.
-    useMotionHold(effectiveState === "running" && variant !== "pulsing-dot");
-    // And the off-screen rule rides the same span: a running glyph out of its
-    // scroller's view is stilled by `lib/motion-guard/offscreen.ts`, which
-    // marks the root and lets the stylesheet turn the loop off. The pulsing
-    // dot watches itself, for the same reason it holds itself.
+    //
+    // The off-screen rule rides the same span: a running glyph out of its
+    // scroller's view, or inside a `display:none` subtree, is stilled by
+    // `lib/motion-guard/offscreen.ts`, which marks the root and lets the
+    // stylesheet turn the loop off. A stilled glyph is not moving, so the
+    // same crossing drops its hold and the return takes it again: a glyph
+    // mounted `running` and hidden by an attribute for its whole life holds
+    // nothing.
     const offscreenRef = React.useRef<HTMLSpanElement | null>(null);
-    useOffscreenPause(
+    useOffscreenMotionHold(
       offscreenRef,
       effectiveState === "running" && variant !== "pulsing-dot",
     );
