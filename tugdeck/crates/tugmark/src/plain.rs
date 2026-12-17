@@ -73,7 +73,9 @@ pub fn strip_markdown(text: &str) -> String {
     };
     let mut in_html_block = false;
 
-    for event in Parser::new_ext(text, plain_options()) {
+    let breaks = crate::reply::reply_breaks(text);
+    let source = breaks.as_ref().map_or(text, |b| b.text.as_str());
+    for event in Parser::new_ext(source, plain_options()) {
         match event {
             Event::Start(tag) => match tag {
                 Tag::Paragraph

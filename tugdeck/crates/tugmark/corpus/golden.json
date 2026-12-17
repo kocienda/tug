@@ -1183,6 +1183,140 @@
       "blocks": [
         {
           "depth": 0,
+          "endChar": 37,
+          "hash": "ce4858fa3312169c",
+          "html": "<blockquote>\n<ul>\n<li>the GitHub repository be private</li>\n</ul>\n</blockquote>\n",
+          "itemCount": 0,
+          "kind": "blockquote",
+          "rowCount": 0,
+          "startChar": 0
+        },
+        {
+          "depth": 0,
+          "endChar": 43,
+          "hash": "815bb0169db2b13b",
+          "html": "<p>↑ yes</p>\n",
+          "itemCount": 0,
+          "kind": "paragraph",
+          "rowCount": 0,
+          "startChar": 37
+        },
+        {
+          "depth": 0,
+          "endChar": 58,
+          "hash": "0ff52e8fed3d5161",
+          "html": "<blockquote>\n<p>first point</p>\n</blockquote>\n",
+          "itemCount": 0,
+          "kind": "blockquote",
+          "rowCount": 0,
+          "startChar": 44
+        },
+        {
+          "depth": 0,
+          "endChar": 67,
+          "hash": "6dd2cbcb4f0b1912",
+          "html": "<p>↑ agreed</p>\n",
+          "itemCount": 0,
+          "kind": "paragraph",
+          "rowCount": 0,
+          "startChar": 58
+        },
+        {
+          "depth": 0,
+          "endChar": 82,
+          "hash": "27dd5d7badf58715",
+          "html": "<blockquote>\n<p>second point</p>\n</blockquote>\n",
+          "itemCount": 0,
+          "kind": "blockquote",
+          "rowCount": 0,
+          "startChar": 67
+        },
+        {
+          "depth": 0,
+          "endChar": 114,
+          "hash": "c278decabce44d3c",
+          "html": "<p>^ no, because the<br>\nreply runs on</p>\n",
+          "itemCount": 0,
+          "kind": "paragraph",
+          "rowCount": 0,
+          "startChar": 82
+        },
+        {
+          "depth": 0,
+          "endChar": 149,
+          "hash": "f1a8563ee7c15e50",
+          "html": "<blockquote>\n<p>⬆ inside the quote stays quoted</p>\n</blockquote>\n",
+          "itemCount": 0,
+          "kind": "blockquote",
+          "rowCount": 0,
+          "startChar": 115
+        },
+        {
+          "depth": 0,
+          "endChar": 172,
+          "hash": "013f2d1da6ddda1c",
+          "html": "<p>⬆️ but this answers it</p>\n",
+          "itemCount": 0,
+          "kind": "paragraph",
+          "rowCount": 0,
+          "startChar": 149
+        },
+        {
+          "depth": 0,
+          "endChar": 221,
+          "hash": "303d1c27361021fe",
+          "html": "<blockquote>\n<blockquote>\n<p>inner</p>\n</blockquote>\n<p>↑ the outer quote answers the inner</p>\n</blockquote>\n",
+          "itemCount": 0,
+          "kind": "blockquote",
+          "rowCount": 0,
+          "startChar": 173
+        },
+        {
+          "depth": 0,
+          "endChar": 256,
+          "hash": "f7e6f5c7bd7ab7eb",
+          "html": "<blockquote>\n<p>lazy<br>\n^2 is prose and stays lazy</p>\n</blockquote>\n",
+          "itemCount": 0,
+          "kind": "blockquote",
+          "rowCount": 0,
+          "startChar": 222
+        },
+        {
+          "depth": 0,
+          "endChar": 285,
+          "hash": "de5006c98effa432",
+          "html": "<pre><code>&gt; fenced\n↑ untouched\n</code></pre>\n",
+          "itemCount": 0,
+          "kind": "code",
+          "rowCount": 0,
+          "startChar": 257
+        }
+      ],
+      "name": "constructs/replies.md",
+      "prefixes": [
+        {
+          "blocks": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10
+          ],
+          "end": 286
+        }
+      ],
+      "text": "> - the GitHub repository be private\n↑ yes\n\n> first point\n↑ agreed\n> second point\n^ no, because the\nreply runs on\n\n> ⬆ inside the quote stays quoted\n⬆️ but this answers it\n\n> > inner\n> ↑ the outer quote answers the inner\n\n> lazy\n^2 is prose and stays lazy\n\n```\n> fenced\n↑ untouched\n```\n"
+    },
+    {
+      "blocks": [
+        {
+          "depth": 0,
           "endChar": 48,
           "hash": "5fab286e371c59da",
           "html": "<table><thead><tr><th>h1</th><th>h2</th></tr></thead><tbody>\n<tr><td>a1</td><td>a2</td></tr>\n<tr><td>b1</td><td>b2</td></tr>\n</tbody></table>\n",

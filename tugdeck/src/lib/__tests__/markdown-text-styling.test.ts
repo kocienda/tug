@@ -173,6 +173,59 @@ describe("applyMarkdownTextStyle", () => {
     expect(lines[1].indent).toBe(0);
   });
 
+  describe("a reply line ends the quote above it", () => {
+    /** The source text each Blockquote node covers, outermost first. */
+    function quotes(src: string): string[] {
+      const out: string[] = [];
+      markdownTextStyleParser.parse(src).iterate({
+        enter(node) {
+          if (node.name === "Blockquote") out.push(src.slice(node.from, node.to));
+        },
+      });
+      return out;
+    }
+
+    for (const marker of ["↑ yes", "⬆ yes", "⬆\u{FE0F} yes", "^ yes", "^", "↑"]) {
+      test(`"${marker}" is not quoted`, () => {
+        expect(quotes(`> quoted\n${marker}`)).toEqual(["> quoted"]);
+      });
+    }
+
+    test("a reply under a quoted list ends it", () => {
+      expect(quotes("> - the GitHub repository be private\n↑ yes")).toEqual([
+        "> - the GitHub repository be private",
+      ]);
+    });
+
+    test("a caret without a space is prose, and stays lazily quoted", () => {
+      expect(quotes("> quoted\n^2 is the power")).toEqual(["> quoted\n^2 is the power"]);
+      expect(quotes("> quoted\nx^y")).toEqual(["> quoted\nx^y"]);
+    });
+
+    test("an unmarked lazy line still continues the quote", () => {
+      expect(quotes("> quoted\nlazy")).toEqual(["> quoted\nlazy"]);
+    });
+
+    test("a marker inside the quote stays quoted", () => {
+      expect(quotes("> quoted\n> ↑ still")).toEqual(["> quoted\n> ↑ still"]);
+    });
+
+    test("a nested reply closes only the inner quote", () => {
+      expect(quotes("> > inner\n> ↑ outer reply")).toEqual(["> > inner\n> ↑ outer reply", "> inner"]);
+    });
+
+    test("quotes and replies interleave", () => {
+      expect(quotes("> first\n↑ yes\n> second\n^ no")).toEqual(["> first", "> second"]);
+    });
+
+    test("the reply line carries no quote styling", () => {
+      const quoted = applyMarkdownTextStyle("> quoted\nlazy")[1];
+      const reply = applyMarkdownTextStyle("> quoted\n↑ yes")[1];
+      expect(quoted.spans.some((s) => s.className !== "")).toBe(true);
+      expect(reply.spans.every((s) => s.className === "")).toBe(true);
+    });
+  });
+
   test("does not mistake a code-block line for a list item", () => {
     const lines = applyMarkdownTextStyle("```\n- not a list\n```");
     expect(lines[1].indent).toBe(0);

@@ -24,6 +24,7 @@ use pulldown_cmark::{Event, Options, Parser, Tag};
 
 mod plain;
 pub use plain::strip_markdown;
+mod reply;
 
 #[cfg(feature = "native")]
 pub mod highlight;
@@ -150,7 +151,11 @@ pub struct TopLevelBlock {
 }
 
 pub fn for_each_top_level_block<F: FnMut(&TopLevelBlock)>(text: &str, mut on_block: F) {
-    let parser = Parser::new_ext(text, parser_options());
+    // Reply lines (`reply.rs`) are parsed from a rewritten text; every
+    // offset handed to `on_block` is mapped back to the source.
+    let breaks = reply::reply_breaks(text);
+    let to_source = |off: usize| breaks.as_ref().map_or(off, |b| b.to_source(off));
+    let parser = Parser::new_ext(breaks.as_ref().map_or(text, |b| b.text.as_str()), parser_options());
 
     let mut block_start: Option<usize> = None;
     let mut nesting: usize = 0;
@@ -201,8 +206,8 @@ pub fn for_each_top_level_block<F: FnMut(&TopLevelBlock)>(text: &str, mut on_blo
                         // defaults the prior inline walkers emitted
                         // for non-matching kinds.
                         let block = TopLevelBlock {
-                            start,
-                            end: range.end,
+                            start: to_source(start),
+                            end: to_source(range.end),
                             kind: current_kind,
                             depth: match current_kind {
                                 Some(TopLevelBlockKind::Heading) => depth,
@@ -223,8 +228,8 @@ pub fn for_each_top_level_block<F: FnMut(&TopLevelBlock)>(text: &str, mut on_blo
             }
             Event::Rule => {
                 let block = TopLevelBlock {
-                    start: range.start,
-                    end: range.end,
+                    start: to_source(range.start),
+                    end: to_source(range.end),
                     kind: None,
                     depth: 0,
                     item_count: 0,
@@ -278,7 +283,9 @@ pub fn lex_blocks(text: &str) -> Vec<u32> {
 /// to be visible during parsing — for that, prefer
 /// [`parse_blocks_to_html`].
 pub fn parse_to_html(text: &str) -> String {
-    let parser = Parser::new_ext(text, parser_options()).map(softbreak_to_hardbreak);
+    let breaks = reply::reply_breaks(text);
+    let source = breaks.as_ref().map_or(text, |b| b.text.as_str());
+    let parser = Parser::new_ext(source, parser_options()).map(softbreak_to_hardbreak);
     let mut html = String::with_capacity(text.len() * 2);
     pulldown_cmark::html::push_html(&mut html, parser);
     html
@@ -297,7 +304,8 @@ pub fn parse_to_html(text: &str) -> String {
 /// and bucket events into the same top-level groups — so callers can
 /// zip the two outputs together.
 pub fn parse_blocks_to_html(text: &str) -> Vec<String> {
-    let parser = Parser::new_ext(text, parser_options());
+    let breaks = reply::reply_breaks(text);
+    let parser = Parser::new_ext(breaks.as_ref().map_or(text, |b| b.text.as_str()), parser_options());
 
     let mut blocks: Vec<Vec<Event>> = Vec::with_capacity(64);
     let mut current: Vec<Event> = Vec::with_capacity(64);

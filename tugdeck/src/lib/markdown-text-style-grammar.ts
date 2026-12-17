@@ -178,6 +178,47 @@ function isLoneDashLine(cx: BlockContext, line: Line): boolean {
   return true;
 }
 
+// --- The reply line ---------------------------------------------------------
+//
+// Excerpting a transcript and answering it is written
+//
+//   > - the GitHub repository be private
+//   ↑ yes
+//
+// and CommonMark reads the answer as a *lazy continuation*: a line with no
+// `>` under a quoted paragraph stays in that paragraph, so the reply would be
+// styled as part of the quote. Tug's dialect ends the quote instead when the
+// lazy line begins with a reply marker: `↑`, `⬆`, or `^` followed by a space,
+// a tab or the end of the line (so `^2` and `x^y` stay prose).
+//
+// The `endLeaf` rule is the mirror of the lone-dash one: it fires only on a
+// lazy line (`depth < stack.length`), and only when a container the line
+// failed to continue is a blockquote. Ending the paragraph there closes the
+// quote, since the line never matched its marker, and the reply parses as a
+// paragraph at its own depth. The rendering side carries the same rule as a
+// pre-pass in `tugdeck/crates/tugmark/src/reply.rs`; the two must agree.
+
+const UP_ARROW = 0x2191; // ↑
+const UP_ARROW_EMOJI = 0x2b06; // ⬆
+const CARET = 94; // ^
+// @lezer/markdown's `Type.Blockquote`, which the package does not export.
+const BLOCKQUOTE_TYPE = 4;
+
+interface ContainerType {
+  type: number;
+}
+
+function isReplyLine(cx: BlockContext, line: Line): boolean {
+  const depth = (line as unknown as NestingDepth).depth;
+  const stack = (cx as unknown as NestingStack).stack as readonly ContainerType[];
+  if (depth >= stack.length) return false;
+  if (!stack.slice(depth).some((c) => c.type === BLOCKQUOTE_TYPE)) return false;
+  if (line.next === UP_ARROW || line.next === UP_ARROW_EMOJI) return true;
+  if (line.next !== CARET) return false;
+  const after = line.text.charCodeAt(line.pos + 1);
+  return Number.isNaN(after) || after === SPACE || after === TAB;
+}
+
 /**
  * The scheme's configured markdown support — the grammar plus the HTML and
  * fenced-code sub-parsing that `markdown()` wires in, with every editing
@@ -198,6 +239,7 @@ export const markdownTextStyleSupport = markdown({
   extensions: [
     { props: [styleTags({ HardBreak: tugHardBreakTag })] },
     { parseBlock: [{ name: "TugLoneDashList", endLeaf: isLoneDashLine }] },
+    { parseBlock: [{ name: "TugReplyMarker", endLeaf: isReplyLine }] },
   ],
 });
 
