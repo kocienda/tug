@@ -106,6 +106,7 @@ import {
   formatDurationMs,
   formatTokensCaps,
 } from "./session-card-telemetry-renderers";
+import { formatTranscriptTimestamp } from "./transcript-host-helpers";
 import { turnHasTiming } from "@/lib/code-session-store/telemetry";
 
 // ---------------------------------------------------------------------------
@@ -400,8 +401,13 @@ function endStateBadgeIcon(reason: TurnEndReason): React.ReactNode {
  * Z1B end-state display. Two participant variants share a single
  * primitive:
  *
- *  - `participant="assistant"` → `[badge • time • tokens]`
- *  - `participant="user"` → `[badge]` only
+ *  - `participant="assistant"` → `[badge • ended • time • tokens]`
+ *  - `participant="user"` → `[badge • ended]`
+ *
+ * `ended` is the clock time the turn ended (`turn.endedAt`), in the same
+ * contextual stamp the Z1A header uses, so a resumed session's old turns
+ * carry their day. It appears once `turn` is defined and has a recorded
+ * end; the user half's in-flight row carries the badge alone until then.
  *
  * The badge is driven by the caller-supplied `reason`: the assistant
  * half passes `turn.turnEndReason`; the user half passes a fixed
@@ -446,6 +452,9 @@ function EndStateDisplay({
     shellFacts !== null
       ? shellEndStateBadge(shellFacts.exitCode)
       : endStateBadgeFor(reason, turn?.interruptReason);
+  // The clock time the turn ended. Empty for an unrecorded end (`0`).
+  const endedStamp =
+    turn !== undefined ? formatTranscriptTimestamp(turn.endedAt) : "";
   return (
     <span
       className="session-z1b-end-state"
@@ -462,6 +471,16 @@ function EndStateDisplay({
       >
         {badge.text}
       </TugBadge>
+      {endedStamp !== "" ? (
+        <>
+          <TugLabel size="xs" volume="calm" aria-hidden>
+            •
+          </TugLabel>
+          <TugLabel size="xs" data-slot="session-z1b-ended">
+            {endedStamp}
+          </TugLabel>
+        </>
+      ) : null}
       {participant === "assistant" && turn !== undefined ? (
         <>
           <TugLabel size="xs" volume="calm" aria-hidden>
