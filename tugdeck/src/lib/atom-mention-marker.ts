@@ -40,13 +40,14 @@
  * ## The typed marker
  *
  * Four kinds carry their type on the wire: a session, as
- * `` `@session:<project>/<callsign>` ``, an arc, as `` `@arc:<project>/<name>` ``,
+ * `` `@session:<project>:<callsign>` ``, an arc, as `` `@arc:<project>/<name>` ``,
  * a sketch, as `` `@sketch:<id>` ``, and a cycle, as `` `@cycle:<id>` ``. Every
  * other kind is recovered on replay from the shape of its own value — a
  * trailing `/` is a directory, a run of sha-shaped hex is a commit — and these
  * four have no such shape:
- * `<project>/<callsign>` and `<project>/<name>` are spelled exactly like a
- * relative file path, and a sketch or a cycle id is spelled like a short sha. The
+ * `<project>:<callsign>` carries nothing that says it is a session (and its
+ * older `<project>/<callsign>`, like `<project>/<name>`, is spelled exactly
+ * like a relative file path), and a sketch or a cycle id is spelled like a short sha. The
  * discriminator used to be the tag store, which made replay depend on what
  * THIS client happened to have seen, so the same JSONL read back on a
  * different instance gave a file chip where the user had put a session. The
@@ -131,7 +132,7 @@ const MARKER_TYPE_SEP = ":";
 
 /**
  * Wrap a session atom's `value` as a TYPED mention marker —
- * `` `@session:<project>/<callsign>` ``.
+ * `` `@session:<project>:<callsign>` ``.
  *
  * The same backtick fallback as {@link wrapAtomMention}, for the same reason:
  * a value carrying a backtick cannot be bracketed by them, and the lossy

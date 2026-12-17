@@ -20,6 +20,7 @@ import {
   sessionAtomSegment,
   sessionVerdictAskKey,
 } from "@/lib/session-atom";
+import { splitSessionPair } from "@/lib/session-atom-shape";
 import { TUG_ATOM_CHAR } from "@/lib/tug-atom-img";
 
 const ID = "f6e43925-1a2b-4c3d-8e9f-0a1b2c3d4e5f";
@@ -44,14 +45,14 @@ describe("sessionAtomSegment", () => {
 
   test("label and value are both the callsign run — what the chip shows is what the wire carries", () => {
     const seg = sessionAtomSegment(identity());
-    expect(seg.label).toBe("tugtool/syrupy-beam");
-    expect(seg.value).toBe("tugtool/syrupy-beam");
+    expect(seg.label).toBe("tugtool:syrupy-beam");
+    expect(seg.value).toBe("tugtool:syrupy-beam");
     expect(seg.value).toBe(seg.label);
   });
 
   test("a lineage-bearing callsign rides whole", () => {
     expect(sessionAtomSegment(identity({ tag: "syrupy-beam-A1" })).value).toBe(
-      "tugtool/syrupy-beam-A1",
+      "tugtool:syrupy-beam-A1",
     );
   });
 });
@@ -64,7 +65,7 @@ describe("sessionAtomClipboardPayload", () => {
     expect(parsed?.atoms.length).toBe(1);
     expect(parsed?.atoms[0].position).toBe(0);
     expect(parsed?.atoms[0].segment.type).toBe(SESSION_ATOM_TYPE);
-    expect(parsed?.atoms[0].segment.value).toBe("tugtool/syrupy-beam");
+    expect(parsed?.atoms[0].segment.value).toBe("tugtool:syrupy-beam");
   });
 
   test("the text is one object-replacement char — the atom's own position", () => {
@@ -83,8 +84,8 @@ describe("the session identity the atom carries", () => {
     });
     // The two spellings the chip and the wire read are untouched by it: the
     // pair is carried BESIDE the name, never in place of it.
-    expect(seg.label).toBe("tugtool/syrupy-beam");
-    expect(seg.value).toBe("tugtool/syrupy-beam");
+    expect(seg.label).toBe("tugtool:syrupy-beam");
+    expect(seg.value).toBe("tugtool:syrupy-beam");
   });
 
   test("an identity resolved from a recorded reference carries no pair", () => {
@@ -94,7 +95,7 @@ describe("the session identity the atom carries", () => {
     const seg = sessionAtomSegment(
       identity({ projectDir: null, recordedProject: "tugtool" }),
     );
-    expect(seg.value).toBe("tugtool/syrupy-beam");
+    expect(seg.value).toBe("tugtool:syrupy-beam");
     expect(seg.session).toBeUndefined();
   });
 
@@ -111,7 +112,7 @@ describe("the session identity the atom carries", () => {
     const payload = sessionAtomClipboardPayload(identity());
     delete payload.atoms[0].segment.session;
     const parsed = parseClipboardSidecar(JSON.stringify(payload));
-    expect(parsed?.atoms[0].segment.value).toBe("tugtool/syrupy-beam");
+    expect(parsed?.atoms[0].segment.value).toBe("tugtool:syrupy-beam");
     expect(parsed?.atoms[0].segment.session).toBeUndefined();
   });
 
@@ -120,7 +121,7 @@ describe("the session identity the atom carries", () => {
     // clipboard. None of them may reject the atom: the pair is how a
     // reference is FOUND, not what makes it one.
     for (const bad of [
-      "tugtool/syrupy-beam",
+      "tugtool:syrupy-beam",
       { id: ID },
       { projectDir: "/Users/k/src/tugtool" },
       { id: ID, projectDir: "" },
@@ -131,7 +132,7 @@ describe("the session identity the atom carries", () => {
       (payload.atoms[0].segment as unknown as Record<string, unknown>).session = bad;
       const parsed = parseClipboardSidecar(JSON.stringify(payload));
       expect(parsed).not.toBeNull();
-      expect(parsed?.atoms[0].segment.value).toBe("tugtool/syrupy-beam");
+      expect(parsed?.atoms[0].segment.value).toBe("tugtool:syrupy-beam");
       expect(parsed?.atoms[0].segment.session).toBeUndefined();
     }
   });
@@ -149,7 +150,7 @@ describe("sessionVerdictAskKey", () => {
     const seg = sessionAtomSegment(
       identity({ projectDir: null, recordedProject: "tugtool" }),
     );
-    expect(sessionVerdictAskKey(seg)).toBe("tugtool/syrupy-beam");
+    expect(sessionVerdictAskKey(seg)).toBe("tugtool:syrupy-beam");
     expect(sessionVerdictAskKey(seg)).not.toBe("syrupy-beam");
   });
 });
@@ -161,7 +162,7 @@ describe("sessionAtomCallsign", () => {
     expect(sessionAtomCallsign(sessionAtomSegment(identity()).value)).toBe(
       "syrupy-beam",
     );
-    expect(sessionAtomCallsign("tugtool/syrupy-beam-A1-B2")).toBe(
+    expect(sessionAtomCallsign("tugtool/syrupy-beam-A1-B2" /* older spelling */)).toBe(
       "syrupy-beam-A1-B2",
     );
   });
@@ -176,7 +177,7 @@ describe("sessionAtomProject", () => {
     expect(sessionAtomProject(sessionAtomSegment(identity()).value)).toBe(
       "tugtool",
     );
-    expect(sessionAtomProject("tugtool/syrupy-beam-A1-B2")).toBe("tugtool");
+    expect(sessionAtomProject("tugtool/syrupy-beam-A1-B2" /* older spelling */)).toBe("tugtool");
   });
 
   test("a bare-callsign value records no project", () => {
@@ -184,24 +185,65 @@ describe("sessionAtomProject", () => {
   });
 });
 
+describe("splitSessionPair — one rule for both spellings", () => {
+  test("the colon and the older slash split to the same halves", () => {
+    const halves = { project: "tugtool", callsign: "syrupy-beam-A1" };
+    expect(splitSessionPair("tugtool:syrupy-beam-A1")).toEqual(halves);
+    expect(splitSessionPair("tugtool/syrupy-beam-A1")).toEqual(halves); // the older spelling
+    expect(sessionAtomCallsign("tugtool:syrupy-beam")).toBe("syrupy-beam");
+    expect(sessionAtomProject("tugtool:syrupy-beam")).toBe("tugtool");
+  });
+
+  test("the split is at the LAST separator, so a project half keeps its own", () => {
+    // A folder name may hold a colon; a callsign never holds either character.
+    expect(splitSessionPair("my:repo:syrupy-beam")).toEqual({
+      project: "my:repo",
+      callsign: "syrupy-beam",
+    });
+    expect(splitSessionPair("/Users/k/src/tugtool:syrupy-beam")).toEqual({
+      project: "/Users/k/src/tugtool",
+      callsign: "syrupy-beam",
+    });
+  });
+
+  test("a marker's or a chart ref's prefix is not a project half", () => {
+    expect(splitSessionPair("@session:tugtool:syrupy-beam")).toEqual({
+      project: "tugtool",
+      callsign: "syrupy-beam",
+    });
+    expect(splitSessionPair("session:syrupy-beam")).toEqual({
+      project: null,
+      callsign: "syrupy-beam",
+    });
+  });
+
+  test("a uuid or a bare callsign has no project half", () => {
+    expect(splitSessionPair(ID)).toEqual({ project: null, callsign: ID });
+    expect(splitSessionPair("syrupy-beam")).toEqual({
+      project: null,
+      callsign: "syrupy-beam",
+    });
+  });
+});
+
 describe("the wire marker round-trip", () => {
   test("a session mention wraps and parses back to its callsign", () => {
     const value = sessionAtomSegment(identity()).value;
     const wrapped = wrapAtomMention(value);
-    expect(wrapped).toBe("`@tugtool/syrupy-beam`");
+    expect(wrapped).toBe("`@tugtool:syrupy-beam`");
     const segments = parseAtomMentionSegments(`see ${wrapped} for context`);
     expect(segments).toEqual([
       { kind: "text", text: "see " },
-      { kind: "mention", value: "tugtool/syrupy-beam" },
+      { kind: "mention", value: "tugtool:syrupy-beam" },
       { kind: "text", text: " for context" },
     ]);
   });
 
   test("a lineage callsign survives the marker — the `-A1` is not marker syntax", () => {
-    const wrapped = wrapAtomMention("tugtool/syrupy-beam-A1-B2");
+    const wrapped = wrapAtomMention("tugtool:syrupy-beam-A1-B2");
     const segments = parseAtomMentionSegments(wrapped);
     expect(segments).toEqual([
-      { kind: "mention", value: "tugtool/syrupy-beam-A1-B2" },
+      { kind: "mention", value: "tugtool:syrupy-beam-A1-B2" },
     ]);
   });
 });

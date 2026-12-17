@@ -301,6 +301,13 @@ export const PILL_CHIP_INK_TOKEN =
 export const PILL_CHIP_MISSING_INK_TOKEN =
   "--tug7-element-global-text-normal-muted-rest";
 
+/** The ink a session pill's PROJECT PREFIX paints in — the `tugtool:` before
+ *  an unnamed session's callsign. Mirrored from `.session-identity-project` in
+ *  `session-identity.css`, the mounted pill's quiet run, for the same reason
+ *  the missing ink is: a baked `<img>` cannot reach the host cascade. */
+export const PILL_CHIP_PREFIX_INK_TOKEN =
+  "--tug7-element-global-text-normal-muted-rest";
+
 /** The dash pattern a missing pill's hairline takes, in CSS px — the bake's
  *  equivalent of that rule's `border-style: dashed`. Short enough to read as
  *  a dash rather than a fray at the pill's radius. */

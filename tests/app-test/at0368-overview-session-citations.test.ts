@@ -3,7 +3,8 @@
  * the live citation chip, and the run it occupies is never claimed by the
  * wrong scan.
  *
- * A `project/callsign` token is shaped EXACTLY like a relative path, and the
+ * A session is written `project:callsign`, and a pair in the older
+ * `project/callsign` spelling is shaped EXACTLY like a relative path, and the
  * answer that tells the two apart — does the ledger hold this session? —
  * arrives asynchronously, a verdict batch after the ink is painted. Scan order
  * cannot settle that: every scan's matches land in one array sorted by offset,
@@ -83,7 +84,7 @@ const BODY = `${CARD} .overview-post-body`;
 
 /** This checkout — so the post's paths resolve through the real chain. */
 const REPO_ROOT = resolve(import.meta.dir, "../..");
-/** Its leaf name, which is what a `project/callsign` spelling carries. */
+/** Its leaf name, which is what a `project:callsign` spelling carries. */
 const PROJECT = REPO_ROOT.split("/").pop()!;
 
 const SESSION_ID = "b3c4d5e6-1a2b-4c3d-8e4f-5a6b7c8d9e02";
@@ -93,7 +94,7 @@ const MISSING = "imaginary-lantern";
 /**
  * The ledger's answer, through the production `resolve_sessions_ok` handler.
  *
- * Keyed by the WHOLE `<project>/<callsign>` run, because that is the spelling
+ * Keyed by the WHOLE `<project>:<callsign>` run, because that is the spelling
  * the resolver asks under: the server splits the pair and filters by the
  * project half itself, and files every answer under what was asked. A fixture
  * answering the callsign half alone fills a key nobody reads.
@@ -102,7 +103,7 @@ function resolveSessions(): string {
   return `window.__tug.dispatchControlAction("resolve_sessions_ok", ${JSON.stringify({
     sessions: [
       {
-        queried: `${PROJECT}/${HELD}`,
+        queried: `${PROJECT}:${HELD}`,
         session: {
           session_id: SESSION_ID,
           workspace_key: "ws-1",
@@ -141,7 +142,7 @@ const RUNS_JS = `(function () {
         };
   }
   return {
-    held: classify(${JSON.stringify(`${PROJECT}/${HELD}`)}),
+    held: classify(${JSON.stringify(`${PROJECT}:${HELD}`)}),
     missing: classify(${JSON.stringify(`${PROJECT}/${MISSING}`)}),
     path: classify("tugdeck/src/lib/overview-store.ts"),
     text: (body.textContent || "").replace(/\\s+/g, " ").trim(),
@@ -300,7 +301,7 @@ describe.skipIf(!SHOULD_RUN)("at0368 — sessions named in Overview prose", () =
           id: 9201,
           at_ms: 1_754_600_000_000,
           author: "observer",
-          body: `Session ${PROJECT}/${HELD} finished its turn while ${PROJECT}/${MISSING} sat idle; both touched tugdeck/src/lib/overview-store.ts today.`,
+          body: `Session ${PROJECT}:${HELD} finished its turn while ${PROJECT}/${MISSING} sat idle; both touched tugdeck/src/lib/overview-store.ts today.`,
           // A ref is what makes the card acquire this post's workspace
           // (`useOverviewRefRoots`), and the workspace is what mints the path
           // and commit resolvers the annotation context runs on. Without one
@@ -327,14 +328,16 @@ describe.skipIf(!SHOULD_RUN)("at0368 — sessions named in Overview prose", () =
         note("while the ledger is being asked", JSON.stringify(pending));
         // Neither session run is marked — and crucially neither is a
         // `file-path`, which is what the path scan would have made of a
-        // `project/callsign` token had the reservation not held the run.
+        // `project/callsign` token had the reservation not held the run. The
+        // held session is written with the colon, the miss in the older slash
+        // spelling: the slash pair is the one a path scan could claim.
         expect(pending.held).toBeNull();
         expect(pending.missing).toBeNull();
         // The real path was never in contention and resolved normally.
         expect(pending.path?.kind).toBe("file-path");
         // Every character is still on screen: a reservation marks nothing and
         // changes nothing.
-        expect(pending.text).toContain(`${PROJECT}/${HELD}`);
+        expect(pending.text).toContain(`${PROJECT}:${HELD}`);
         expect(pending.text).toContain(`${PROJECT}/${MISSING}`);
 
         // ---- 2 & 3. The ledger answers: one session, one miss. ----

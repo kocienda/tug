@@ -17,6 +17,7 @@ import {
   sessionCitation,
   sessionDisplayTitle,
   sessionIdentityLine,
+  sessionTipTitle,
   sessionTitleParts,
   shortSessionId,
   SESSION_SHORT_ID_LENGTH,
@@ -102,8 +103,8 @@ describe("sessionTitleParts", () => {
       identity({ name: "Refactor the deck", tag: "stocky-pixie" }),
     );
     expect(parts).toEqual({
+      project: null,
       name: "Refactor the deck",
-      callsign: null,
     });
   });
 
@@ -117,50 +118,50 @@ describe("sessionTitleParts", () => {
       identity({ name: "Refactor the deck", projectDir: null }),
       identity({ name: "Refactor the deck", synopsis: "the pane chrome" }),
     ]) {
-      expect(sessionTitleParts(record).callsign).toBeNull();
+      expect(sessionTitleParts(record).project).toBeNull();
       expect(sessionTitleParts(record).name).toBe("Refactor the deck");
     }
   });
 
-  test("an unnamed session's title IS the identity line, with no second run", () => {
+  test("an unnamed session's title is a quiet project prefix and the callsign", () => {
     expect(sessionTitleParts(identity({ tag: "stocky-pixie" }))).toEqual({
-      name: "tugtool/stocky-pixie",
-      callsign: null,
+      project: "tugtool:",
+      name: "stocky-pixie",
     });
   });
 
   test("a session with no known project degrades to the bare callsign", () => {
     expect(
       sessionTitleParts(identity({ tag: "stocky-pixie", projectDir: null })),
-    ).toEqual({ name: "stocky-pixie", callsign: null });
+    ).toEqual({ project: null, name: "stocky-pixie" });
   });
 
   test("a legacy tagless session degrades to its short id, never the UUID", () => {
     expect(sessionTitleParts(identity({ tag: null }))).toEqual({
-      name: `tugtool/${SHORT}`,
-      callsign: null,
+      project: "tugtool:",
+      name: SHORT,
     });
     expect(
       sessionTitleParts(identity({ name: "The mint work", tag: null })),
-    ).toEqual({ name: "The mint work", callsign: null });
+    ).toEqual({ project: null, name: "The mint work" });
   });
 
   test("the description is not a title candidate — it is the line beneath", () => {
     expect(
       sessionTitleParts(identity({ synopsis: "Reworking the pane chrome" })),
-    ).toEqual({ name: "tugtool/stocky-pixie", callsign: null });
+    ).toEqual({ project: "tugtool:", name: "stocky-pixie" });
   });
 
   test("an unnamed session's run IS the Line channel — one spelling, two readers", () => {
-    // The `callsign` run appears only for an unnamed session now, so the run
-    // to compare against the Line channel is the `name` one.
+    // Joined, the two runs of an unnamed session are the Line channel's string.
     const unnamed = identity({ tag: "stocky-pixie" });
-    expect(sessionTitleParts(unnamed).name).toBe(sessionIdentityLine(unnamed));
-    expect(sessionIdentityLine(unnamed)).toBe("tugtool/stocky-pixie");
+    const parts = sessionTitleParts(unnamed);
+    expect(`${parts.project}${parts.name}`).toBe(sessionIdentityLine(unnamed));
+    expect(sessionIdentityLine(unnamed)).toBe("tugtool:stocky-pixie");
     // And the callsign a named session stops SHOWING is still carried whole.
     const named = identity({ name: "Refactor the deck", tag: "stocky-pixie" });
-    expect(sessionTitleParts(named).name).not.toContain("/");
-    expect(sessionIdentityLine(named)).toBe("tugtool/stocky-pixie");
+    expect(sessionTitleParts(named).name).not.toContain(":");
+    expect(sessionIdentityLine(named)).toBe("tugtool:stocky-pixie");
   });
 
   test("a recorded project fills the prefix for display without resolving", () => {
@@ -172,8 +173,8 @@ describe("sessionTitleParts", () => {
       recordedTag: "kooky-taper",
     });
     expect(sessionTitleParts(cited)).toEqual({
-      name: "broadsheet/kooky-taper",
-      callsign: null,
+      project: "broadsheet:",
+      name: "kooky-taper",
     });
     expect(cited.resolved).toBe(false);
   });
@@ -187,14 +188,14 @@ describe("sessionDisplayTitle — the flat form of the same rule", () => {
   });
 
   test("a named session's flat form carries no separator at all", () => {
-    // The `:` belonged to the callsign run, and a named session has none.
+    // The `:` belongs to the project run, and a named session has none.
     expect(
       sessionDisplayTitle(identity({ name: "Refactor the deck" })),
     ).toBe("Refactor the deck");
   });
 
   test("an unnamed session is its identity line, unchanged", () => {
-    expect(sessionDisplayTitle(identity())).toBe("tugtool/stocky-pixie");
+    expect(sessionDisplayTitle(identity())).toBe("tugtool:stocky-pixie");
     expect(sessionDisplayTitle(identity())).toBe(
       sessionIdentityLine(identity()),
     );
@@ -206,11 +207,49 @@ describe("sessionDisplayTitle — the flat form of the same rule", () => {
       identity({ name: "The mint work" }),
       identity({ tag: null }),
     ]) {
-      const { name, callsign } = sessionTitleParts(record);
-      expect(sessionDisplayTitle(record)).toBe(
-        callsign === null ? name : `${name}:${callsign}`,
-      );
+      const { project, name } = sessionTitleParts(record);
+      expect(sessionDisplayTitle(record)).toBe(`${project ?? ""}${name}`);
     }
+  });
+});
+
+describe("sessionTipTitle — the hover's title sentence", () => {
+  test("names the callsign and the project directory, home written ~", () => {
+    expect(sessionTipTitle(identity())).toBe(
+      "Session stocky-pixie in ~/src/tugtool",
+    );
+  });
+
+  test("a directory outside home is written whole", () => {
+    expect(sessionTipTitle(identity({ projectDir: "/opt/work/tugtool" }))).toBe(
+      "Session stocky-pixie in /opt/work/tugtool",
+    );
+  });
+
+  test("with no directory it falls back to the project leaf", () => {
+    expect(
+      sessionTipTitle(
+        identity({ projectDir: null, recordedProject: "broadsheet" }),
+      ),
+    ).toBe("Session stocky-pixie in broadsheet");
+  });
+
+  test("with neither, the sentence ends at the callsign", () => {
+    expect(sessionTipTitle(identity({ projectDir: null }))).toBe(
+      "Session stocky-pixie",
+    );
+  });
+
+  test("a named session's hover still names its callsign", () => {
+    expect(sessionTipTitle(identity({ name: "Refactor the deck" }))).toBe(
+      "Session stocky-pixie in ~/src/tugtool",
+    );
+  });
+
+  test("a tagless session is named by its short id", () => {
+    expect(sessionTipTitle(identity({ tag: null }))).toBe(
+      `Session ${SHORT} in ~/src/tugtool`,
+    );
   });
 });
 
@@ -248,8 +287,8 @@ describe("a custom name and the callsign, through the real stores", () => {
   test("a named session shows its name and no callsign", () => {
     seed([{ id: SELF, name: NAME, tag: "nutty-gnat" }]);
     expect(sessionTitleParts(resolveSessionIdentity(SELF))).toEqual({
+      project: null,
       name: NAME,
-      callsign: null,
     });
   });
 
@@ -259,7 +298,9 @@ describe("a custom name and the callsign, through the real stores", () => {
       { id: STRANGER, name: NAME, tag: "frothy-nurse" },
     ]);
     for (const id of [SELF, STRANGER]) {
-      expect(sessionTitleParts(resolveSessionIdentity(id)).callsign).toBeNull();
+      const parts = sessionTitleParts(resolveSessionIdentity(id));
+      expect(parts.project).toBeNull();
+      expect(parts.name).toBe(NAME);
     }
   });
 
@@ -350,24 +391,24 @@ describe("identity resolves through the line map", () => {
 });
 
 describe("sessionIdentityLine", () => {
-  test("is project/callsign — no branch suffix, no name arm", () => {
+  test("is project:callsign — no branch suffix, no name arm", () => {
     expect(sessionIdentityLine(identity({ branch: "feature/x" }))).toBe(
-      "tugtool/stocky-pixie",
+      "tugtool:stocky-pixie",
     );
     expect(sessionIdentityLine(identity({ name: "Refactor the deck" }))).toBe(
-      "tugtool/stocky-pixie",
+      "tugtool:stocky-pixie",
     );
   });
 
   test("carries the lineage suffix the tag already composes", () => {
     expect(sessionIdentityLine(identity({ tag: "stocky-pixie-A1" }))).toBe(
-      "tugtool/stocky-pixie-A1",
+      "tugtool:stocky-pixie-A1",
     );
   });
 
   test("a legacy tagless session degrades to its short id, never the UUID", () => {
     const line = sessionIdentityLine(identity({ tag: null }));
-    expect(line).toBe(`tugtool/${SHORT}`);
+    expect(line).toBe(`tugtool:${SHORT}`);
     expect(line).not.toContain(ID);
   });
 
@@ -385,14 +426,14 @@ describe("sessionCitation", () => {
 
   test("prefixes the project when the context does not supply it", () => {
     expect(sessionCitation(identity(), { project: true })).toBe(
-      "tugtool/stocky-pixie (f6e43925)",
+      "tugtool:stocky-pixie (f6e43925)",
     );
   });
 
   test("a tagless session degrades to the bare short id — no doubled hash", () => {
     expect(sessionCitation(identity({ tag: null }))).toBe(SHORT);
     expect(sessionCitation(identity({ tag: null }), { project: true })).toBe(
-      `tugtool/${SHORT}`,
+      `tugtool:${SHORT}`,
     );
   });
 
@@ -433,6 +474,17 @@ describe("resolveCitedSession — what a commit's trailers name (Spec S03)", () 
     // listings had run, and could not see an ambiguous prefix at all.
     const cited = resolveCitedSession("stocky-pixie (f6e43925)");
     expect(cited).toEqual({ citedId: "f6e43925", tag: "stocky-pixie" });
+  });
+
+  test("a head written with its project, either spelling, records the callsign", () => {
+    const expected = { citedId: "f6e43925", tag: "stocky-pixie" };
+    expect(resolveCitedSession("tug:stocky-pixie (f6e43925)")).toEqual(expected);
+    expect(resolveCitedSession("tug/stocky-pixie (f6e43925)")).toEqual(expected);
+    // A legacy display-name head that merely holds a separator stays whole.
+    expect(resolveCitedSession("Refactor src/lib (f6e43925)")).toEqual({
+      citedId: "f6e43925",
+      tag: "Refactor src/lib",
+    });
   });
 
   test("a legacy one-line trailer resolves exactly — its token IS a uuid", () => {

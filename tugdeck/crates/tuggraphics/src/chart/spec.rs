@@ -119,7 +119,7 @@ impl RefKind {
             RefKind::File => "a file ref is a path of 1 to 512 characters on one line",
             RefKind::Dir => "a dir ref is a path of 1 to 512 characters on one line",
             RefKind::Session => {
-                "a session ref is a project/callsign pair, an 8-character short id or a full uuid"
+                "a session ref is a project:callsign pair, an 8-character short id or a full uuid"
             }
             RefKind::Arc => {
                 "an arc ref is a name of lowercase letters, digits and hyphens, at most 120 characters"
@@ -130,7 +130,12 @@ impl RefKind {
     }
 }
 
-/// A `project/callsign` pair, an 8-hex short id, or a 36-character uuid.
+/// A `project:callsign` pair (or the older `project/callsign`), an 8-hex
+/// short id, or a 36-character uuid.
+///
+/// The pair splits at its last `:` or `/`, the rule `tugcore`'s
+/// `split_session_pair` gives every other reader; this crate builds for the
+/// browser and cannot link `tugcore`, so the rule is restated here.
 fn is_session_value(v: &str) -> bool {
     let hex = |s: &str| !s.is_empty() && s.chars().all(|c| c.is_ascii_hexdigit());
     if v.len() == 8 && hex(v) {
@@ -142,11 +147,12 @@ fn is_session_value(v: &str) -> bool {
             return true;
         }
     }
-    match v.split_once('/') {
-        Some((project, callsign)) => {
+    match v.rfind([':', '/']) {
+        Some(at) => {
+            let (project, callsign) = (&v[..at], &v[at + 1..]);
             !project.is_empty()
                 && !callsign.is_empty()
-                && !callsign.contains('/')
+                && !project.contains('/')
                 && !v.chars().any(char::is_whitespace)
         }
         None => false,

@@ -168,6 +168,21 @@ body {
   font-weight: var(--tug-font-weight-semibold);
 }
 
+/* The project prefix of an unnamed session — `tugtool:` before the callsign —
+   in quieted ink and ordinary weight, so the callsign reads as the name and
+   the project as where it lives. It carries its own `:`. Of the two runs it is
+   the one that gives way first: it shrinks and ellipsizes while the callsign
+   beside it is clamped, so a squeeze takes the project before the handle a
+   reader says out loud. A custom name has no project run at all. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.session-identity-project {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
 
 /* ── The line tier's elision order: callsign, then name, then nothing ──────
    The order is built out of clamps rather than shrink factors, at three
@@ -399,8 +414,11 @@ body {
 /* The project half carries the weight on an elsewhere pill: WHERE the session
    is, is the fact that distinguishes it, so the run is not muted along with
    the rest of the ink. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
 .tug-session-identity[data-tier="chip"][data-elsewhere="true"]
-  .session-identity-name {
+  .session-identity-name,
+.tug-session-identity[data-tier="chip"][data-elsewhere="true"]
+  .session-identity-project {
   color: var(--tug7-element-global-text-normal-default-rest);
 }
 

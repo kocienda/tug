@@ -52,9 +52,11 @@ pub(crate) fn search_sessions(
                 return None;
             }
             let leaf = tugcore::session_index::project_leaf_of(&history.row.project_dir);
-            // `<leaf>/<callsign>` holds the leaf and the callsign as fragments
-            // of itself, so one haystack answers three of the four fields.
-            let reference = format!("{leaf}/{callsign}").to_lowercase();
+            // `<leaf>:<callsign>` holds the leaf and the callsign as fragments
+            // of itself, so one haystack answers three of the four fields. The
+            // older `<leaf>/<callsign>` rides beside it, so a search typed in
+            // either spelling finds the session.
+            let reference = format!("{leaf}:{callsign} {leaf}/{callsign}").to_lowercase();
             let title = history.row.name.as_deref().unwrap_or("").to_lowercase();
             if !needle.is_empty() && !reference.contains(&needle) && !title.contains(&needle) {
                 return None;

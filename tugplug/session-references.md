@@ -1,6 +1,6 @@
 # Session references
 
-A prompt can name another session. It arrives as a backticked marker — `` `@session:<project>/<callsign>` `` — and it means: *the session whose callsign is `<callsign>`, in the project whose directory ends in `<project>`*. The user put it there by placing a session atom, the same way they place a file or a commit.
+A prompt can name another session. It arrives as a backticked marker — `` `@session:<project>:<callsign>` `` — and it means: *the session whose callsign is `<callsign>`, in the project whose directory ends in `<project>`*. The user put it there by placing a session atom, the same way they place a file or a commit.
 
 **A callsign is a name, not an address.** It is minted per Tug instance and is unique only inside one, so you cannot resolve it by pattern-matching or by guessing which session it must be. Everything you need to act on it is given to you.
 
@@ -11,11 +11,11 @@ A message carrying any session reference ends with one block that resolves each 
 ```text
 <!-- tug:session-refs -->
 Session references in this message (read one with the command shown; do not guess at what a reference means):
-- @session:eucit/curly-apple — uuid 0f3c1e5a-9b27-4c1d-8e36-5a7f2d4b6c90, project /work/eucit, verdict: elsewhere — read: tugtool session show 0f3c1e5a-9b27-4c1d-8e36-5a7f2d4b6c90
-- @session:tug/odd-kiln — verdict: absent — this session is not on this machine
+- @session:eucit:curly-apple — uuid 0f3c1e5a-9b27-4c1d-8e36-5a7f2d4b6c90, project /work/eucit, verdict: elsewhere — read: tugtool session show 0f3c1e5a-9b27-4c1d-8e36-5a7f2d4b6c90
+- @session:tug:odd-kiln — verdict: absent — this session is not on this machine
 ```
 
-One line per distinct reference. The `uuid` is what every command below takes. The block is plumbing: it is addressed to you, the user does not see it, and there is no reason to quote it back. When you name one of these sessions in your own prose, write it as `<project>/<callsign>` without the `@session:` prefix, or as the full uuid — the three spellings the transcript renders are in *Writing prose the Session card renders*.
+One line per distinct reference. The `uuid` is what every command below takes. The block is plumbing: it is addressed to you, the user does not see it, and there is no reason to quote it back. When you name one of these sessions in your own prose, write it as `<project>:<callsign>` without the `@session:` prefix, or as the full uuid — the three spellings the transcript renders are in *Writing prose the Session card renders*.
 
 ## The verdicts
 
@@ -38,7 +38,7 @@ tugtool session show <uuid> --grep <pattern>  # turns matching a pattern
 
 `find` exits 0 for `here` and `elsewhere`, 3 for `absent`, and 1 when the reference is not one it can parse. `show` exits 3 on `absent` too, so a script can branch on it.
 
-Both take a uuid, a leading 8 characters of one, a bare callsign, or the full `<project>/<callsign>` reference. Prefer the uuid the block gave you: it is the one spelling that cannot be ambiguous.
+Both take a uuid, a leading 8 characters of one, a bare callsign, or the full `<project>:<callsign>` reference (a reference written with the older `/` reads the same). Prefer the uuid the block gave you: it is the one spelling that cannot be ambiguous.
 
 ## Reading is reading
 

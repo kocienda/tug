@@ -944,7 +944,7 @@ pub(crate) async fn attach_arc_composition(
 ///   files — so the card can list every open session, clean or not;
 /// - every session entry with a matching ledger row takes its
 ///   `display_name` from [`session_row_title`] (the identity grammar:
-///   `<name> : <project>/<callsign>`, with the legacy tagless fallbacks
+///   `<name> : <project>:<callsign>`, with the legacy tagless fallbacks
 ///   name → prompt snippet → id prefix) and its `live` flag from the row's
 ///   state OR the deck seating board — an open card outranks a demoted row.
 ///
@@ -1466,7 +1466,7 @@ fn entry_sort_key(entry: &ChangesetEntry) -> (u8, &str) {
 /// its callsign rather than as a machine-written title.
 fn session_row_title(row: &SessionRow) -> String {
     // The identity grammar (Spec S05, amended): a tagged row is
-    // `<project>/<callsign>`, led by ` : ` and the user's name when one
+    // `<project>:<callsign>`, led by ` : ` and the user's name when one
     // exists. The project leaf is how a reader places a session among
     // sessions from many projects; a row with no project degrades to the
     // bare callsign.
@@ -1474,11 +1474,7 @@ fn session_row_title(row: &SessionRow) -> String {
         let tag = tag.trim();
         if !tag.is_empty() {
             let leaf = project_leaf_name(&row.project_dir);
-            let line = if leaf.is_empty() {
-                tag.to_owned()
-            } else {
-                format!("{leaf}/{tag}")
-            };
+            let line = tugcore::session_finder::join_session_pair(&leaf, tag);
             if row.name_user_set {
                 if let Some(name) = &row.name {
                     let name = name.trim();
@@ -1534,8 +1530,8 @@ fn snippet_for_display(s: &str, max: usize) -> String {
 }
 
 /// Owner display name, on the same identity grammar as [`session_row_title`]:
-/// `<name> : <project>/<callsign>` for a named tagged row,
-/// `<project>/<callsign>` for a bare one, else the user-set `name`, else the
+/// `<name> : <project>:<callsign>` for a named tagged row,
+/// `<project>:<callsign>` for a bare one, else the user-set `name`, else the
 /// first 8 chars of the session id.
 ///
 /// The id hash stays the exact `id[..8]` form for a tagless legacy row —
@@ -1544,11 +1540,7 @@ fn session_display_name(pfe: &ProjectFileEvent) -> String {
     if let Some(tag) = &pfe.owner_tag {
         if !tag.is_empty() {
             let leaf = project_leaf_name(&pfe.event.project_dir);
-            let line = if leaf.is_empty() {
-                tag.clone()
-            } else {
-                format!("{leaf}/{tag}")
-            };
+            let line = tugcore::session_finder::join_session_pair(&leaf, tag);
             if pfe.owner_name_user_set {
                 if let Some(name) = &pfe.owner_name {
                     if !name.is_empty() {
@@ -4860,7 +4852,7 @@ mod tests {
         // Every line wears a callsign ([P01]), so the title is the full
         // identity grammar rather than the name alone.
         let leaf = root.file_name().unwrap().to_string_lossy().to_string();
-        assert_eq!(*display_name, format!("alpha work : {leaf}/alpha-badge"));
+        assert_eq!(*display_name, format!("alpha work : {leaf}:alpha-badge"));
         assert!(live);
         let paths: Vec<&str> = files.iter().map(|f| f.path.as_str()).collect();
         assert_eq!(
@@ -4964,7 +4956,7 @@ mod tests {
         let leaf = root.file_name().unwrap().to_string_lossy().to_string();
         assert_eq!(
             snapshot.orphaned[0].prior_owner_name,
-            format!("ghost work : {leaf}/ghost-badge")
+            format!("ghost work : {leaf}:ghost-badge")
         );
         assert_eq!(snapshot.orphaned[0].origin, "exact");
         assert_eq!(snapshot.orphaned[0].reason, OrphanReason::Closed);
@@ -7557,13 +7549,13 @@ Some context.
             SessionState::Live,
         );
 
-        // A tagged row speaks the identity line — `<project>/<callsign>` —
+        // A tagged row speaks the identity line — `<project>:<callsign>` —
         // not the prompt snippet.
         let tagged = SessionRow {
             tag: Some("stocky-pixie".to_owned()),
             ..base.clone()
         };
-        assert_eq!(session_row_title(&tagged), "proj/stocky-pixie");
+        assert_eq!(session_row_title(&tagged), "proj:stocky-pixie");
 
         // A user-set name leads, and the identity line stays beside it.
         let renamed = SessionRow {
@@ -7573,7 +7565,7 @@ Some context.
         };
         assert_eq!(
             session_row_title(&renamed),
-            "the parser work : proj/stocky-pixie"
+            "the parser work : proj:stocky-pixie"
         );
 
         // An auto `aiTitle` does not front — the identity line wins.
@@ -7582,9 +7574,9 @@ Some context.
             name_user_set: false,
             ..tagged.clone()
         };
-        assert_eq!(session_row_title(&auto_titled), "proj/stocky-pixie");
+        assert_eq!(session_row_title(&auto_titled), "proj:stocky-pixie");
 
-        // No project dir → the bare callsign, never a stray slash.
+        // No project dir → the bare callsign, never a stray separator.
         let projectless = SessionRow {
             project_dir: String::new(),
             ..tagged
@@ -7644,7 +7636,7 @@ Some context.
     #[test]
     fn session_display_name_speaks_the_callsign_before_the_hash() {
         let tagged = project_file_event("sess-aaaaaaaa", None, false, Some("stocky-pixie"));
-        assert_eq!(session_display_name(&tagged), "proj/stocky-pixie");
+        assert_eq!(session_display_name(&tagged), "proj:stocky-pixie");
 
         let renamed = project_file_event(
             "sess-aaaaaaaa",
@@ -7654,7 +7646,7 @@ Some context.
         );
         assert_eq!(
             session_display_name(&renamed),
-            "the parser work : proj/stocky-pixie"
+            "the parser work : proj:stocky-pixie"
         );
 
         let auto_titled = project_file_event(
@@ -7663,7 +7655,7 @@ Some context.
             false,
             Some("stocky-pixie"),
         );
-        assert_eq!(session_display_name(&auto_titled), "proj/stocky-pixie");
+        assert_eq!(session_display_name(&auto_titled), "proj:stocky-pixie");
 
         // A legacy tagless row still degrades to exactly id[..8] — the
         // client's hash-equality sniff depends on that form.

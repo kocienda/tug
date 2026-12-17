@@ -41,6 +41,7 @@ import React from "react";
 
 import { SessionCitation } from "@/components/tugways/cards/session-identity";
 import { SESSION_TEXT_ATTRIBUTE } from "@/lib/annotator/annotate-content";
+import { sessionAtomProject } from "@/lib/session-atom-shape";
 import { useSpanPortals } from "@/components/tugways/use-span-portals";
 
 /**
@@ -106,22 +107,11 @@ export function useSessionCitationPortals(
       <SessionCitation
         citedId={citedId}
         recordedTag={recordedTag}
-        context={{ recordedProject: projectOf(recordedTag) }}
+        context={{ recordedProject: sessionAtomProject(recordedTag) }}
         tier={mark === "mention" ? "line" : "chip"}
       />
     ),
     keyFor: ({ citedId, recordedTag }) =>
       `session-citation:${citedId}:${recordedTag}`,
   });
-}
-
-/**
- * The project half of a `project/callsign` spelling, or null for a uuid.
- *
- * An unresolvable citation still shows the project its prose named, which is
- * the same courtesy a session atom's chip extends.
- */
-function projectOf(spelling: string): string | null {
-  const slash = spelling.lastIndexOf("/");
-  return slash <= 0 ? null : spelling.slice(0, slash);
 }

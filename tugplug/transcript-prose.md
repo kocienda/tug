@@ -6,7 +6,7 @@ A commit sha is the one thing you write **bare** in backticks — `` `63de5762a`
 
 **A session is named in exactly one of three spellings, and anything else is dead text.** The app turns a session you mention into a live chip the user can open, and it recognises only these:
 
-- the **`project/callsign` pair** — `` `tug/mighty-cabin` `` — which is the one to reach for;
+- the **`project:callsign` pair** — `` `tug:mighty-cabin` `` — which is the one to reach for (the older `tug/mighty-cabin` still resolves, but write the colon);
 - the **full uuid**, all 36 characters — `` `048e4155-f644-46f7-a839-d22ac02a564f` ``;
 - the **short id**, exactly the uuid's first eight characters and nothing attached — `` `048e4155` ``.
 

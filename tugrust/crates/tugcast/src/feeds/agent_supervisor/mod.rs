@@ -1071,13 +1071,13 @@ fn parse_project_dir_payload(payload: &[u8]) -> Result<String, ControlError> {
 /// with a warning rather than the whole request refused — a truncated answer
 /// renders as a few unresolved chips, where a refusal renders as none at all.
 /// The half of a session reference the ledger can answer about — a
-/// `<project>/<callsign>` spelling without its project half, and anything
-/// else unchanged. Split at the **last** `/`, because the project half may
-/// be a whole path.
+/// `<project>:<callsign>` (or older `<project>/<callsign>`) spelling without
+/// its project half, and anything else unchanged. The split is tugcore's
+/// one rule, `split_session_pair`.
 fn session_ref_callsign_half(reference: &str) -> &str {
-    match reference.rsplit_once('/') {
-        Some((head, tail)) if !head.is_empty() && !tail.is_empty() => tail,
-        _ => reference,
+    match tugcore::session_finder::split_session_pair(reference) {
+        (Some(_), tail) => tail,
+        (None, _) => reference,
     }
 }
 
@@ -1085,12 +1085,12 @@ fn session_ref_callsign_half(reference: &str) -> &str {
 /// project as `project_dir`, compared by basename. A reference with no
 /// project half agrees with everything, which is the old behavior.
 fn session_ref_project_agrees(reference: &str, project_dir: &str) -> bool {
-    match reference.rsplit_once('/') {
-        Some((head, tail)) if !head.is_empty() && !tail.is_empty() => {
+    match tugcore::session_finder::split_session_pair(reference) {
+        (Some(head), _) => {
             tugcore::session_index::project_leaf_of(head)
                 == tugcore::session_index::project_leaf_of(project_dir)
         }
-        _ => true,
+        (None, _) => true,
     }
 }
 

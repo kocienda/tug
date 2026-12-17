@@ -857,8 +857,10 @@ async fn resolve_sessions_answers_hits_and_misses_in_one_frame() {
     let payload = serde_json::to_vec(&serde_json::json!({
         "action": "resolve_sessions",
         // The full uuid a `Tug-Session-Id` carries, the 8-char token a
-        // citation carries, and a session written on another machine.
-        "ids": [full, "f6e43925", held, "0badf00d"],
+        // citation carries, and a session written on another machine — then
+        // the pair in both spellings, and a pair whose project half names a
+        // project the callsign does not live in.
+        "ids": [full, "f6e43925", held, "0badf00d", "alpha:stocky-pixie", "alpha/stocky-pixie", "beta:stocky-pixie"],
     }))
     .unwrap();
     sup.handle_control("resolve_sessions", &payload, 10)
@@ -867,7 +869,7 @@ async fn resolve_sessions_answers_hits_and_misses_in_one_frame() {
 
     let response = drain_until_action(&mut rx, "resolve_sessions_ok");
     let sessions = response["sessions"].as_array().expect("sessions array");
-    assert_eq!(sessions.len(), 3, "response: {response}");
+    assert_eq!(sessions.len(), 5, "response: {response}");
     // Keyed by the asked-for spelling; the row carries the whole identity,
     // callsign included, so the chip renders the ledger's own word.
     assert_eq!(sessions[0]["queried"], full);
@@ -881,10 +883,19 @@ async fn resolve_sessions_answers_hits_and_misses_in_one_frame() {
     assert_eq!(sessions[0]["session"]["background"], false);
     assert_eq!(sessions[2]["queried"], held);
     assert_eq!(sessions[2]["session"]["background"], true);
-    // The miss is stated rather than merely omitted.
+    // The colon pair and the older slash pair reach the same session.
+    assert_eq!(sessions[3]["queried"], "alpha:stocky-pixie");
+    assert_eq!(sessions[3]["session"]["session_id"], full);
+    assert_eq!(sessions[4]["queried"], "alpha/stocky-pixie");
+    assert_eq!(sessions[4]["session"]["session_id"], full);
+    // The miss is stated rather than merely omitted, and a project half
+    // the row disagrees with is a miss whichever separator spelled it.
     assert_eq!(
         response["unknown"].as_array().expect("unknown array"),
-        &vec![serde_json::json!("0badf00d")],
+        &vec![
+            serde_json::json!("0badf00d"),
+            serde_json::json!("beta:stocky-pixie"),
+        ],
     );
 }
 
@@ -920,7 +931,7 @@ async fn resolve_sessions_answers_a_foreign_session_as_elsewhere() {
 
     let payload = serde_json::to_vec(&serde_json::json!({
         "action": "resolve_sessions",
-        "ids": [foreign, "eucit/curly-apple", "0badf00d"],
+        "ids": [foreign, "eucit/curly-apple", "0badf00d", "eucit:curly-apple"],
     }))
     .unwrap();
     sup.handle_control("resolve_sessions", &payload, 10)
@@ -936,7 +947,7 @@ async fn resolve_sessions_answers_a_foreign_session_as_elsewhere() {
         "this ledger holds neither: {response}"
     );
     let elsewhere = response["elsewhere"].as_array().expect("elsewhere array");
-    assert_eq!(elsewhere.len(), 2, "response: {response}");
+    assert_eq!(elsewhere.len(), 3, "response: {response}");
     // Keyed by what was asked, uuid and `project/callsign` alike, and
     // carrying enough for a pill to say where the session is.
     assert_eq!(elsewhere[0]["queried"], foreign);
@@ -947,6 +958,8 @@ async fn resolve_sessions_answers_a_foreign_session_as_elsewhere() {
     assert_eq!(elsewhere[0]["instance"], "debug-elsewhere");
     assert_eq!(elsewhere[1]["queried"], "eucit/curly-apple");
     assert_eq!(elsewhere[1]["session_id"], foreign);
+    assert_eq!(elsewhere[2]["queried"], "eucit:curly-apple");
+    assert_eq!(elsewhere[2]["session_id"], foreign);
     // And a spelling nothing on this machine answers to is still stated
     // as a miss rather than quietly dropped.
     assert_eq!(

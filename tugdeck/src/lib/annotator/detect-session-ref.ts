@@ -6,10 +6,12 @@
  *  - A **full session uuid** (`8-4-4-4-12`, lowercase hex). Collision-free by
  *    construction — nothing else in prose looks like one — so it needs no
  *    other evidence to be worth asking about.
- *  - A **`project/callsign` pair**, where the callsign half is a session's
+ *  - A **`project:callsign` pair**, where the callsign half is a session's
  *    mnemonic: two lowercase words, plus the fork lineage suffix when there
- *    is one (`tugtool/quirky-hull`, `tugtool/stocky-pixie-A1`,
- *    `tugtool/stocky-pixie-A1-B2`). The lineage segments are the ledger's own
+ *    is one (`tugtool:quirky-hull`, `tugtool:stocky-pixie-A1`,
+ *    `tugtool:stocky-pixie-A1-B2`). The older `tugtool/quirky-hull` spelling
+ *    is the same pair and is scanned too, so recorded history keeps
+ *    resolving. The lineage segments are the ledger's own
  *    sanctioned suffix — `<Letter><Number>`, allocated per fork point — and
  *    the grammar takes them because `sessions.tag` holds the COMPOSED
  *    callsign; without them a forked session would be undetectable by
@@ -38,7 +40,7 @@
 
 /** A session reference found in ink, with the offsets it occupies. */
 export interface SessionRefMatch {
-  /** The reference as written — a uuid, or a `project/callsign` pair. */
+  /** The reference as written — a uuid, a short id, or a `project:callsign` pair. */
   target: string;
   /** Index of the reference's first character in the scanned text. */
   start: number;
@@ -65,7 +67,7 @@ const SHORT_ID_RE = /^[0-9a-f]{8}$/;
 const HAS_DIGIT = /[0-9]/;
 
 /**
- * A `project/callsign` pair.
+ * A `project:callsign` pair, or the older `project/callsign`.
  *
  * The project half is one path segment with no dots — a repository leaf name,
  * which is what `projectDir`'s basename is. Excluding dots is what keeps
@@ -76,7 +78,7 @@ const HAS_DIGIT = /[0-9]/;
  * No digits in the words, because a callsign is a mnemonic pair; digits appear
  * only inside a lineage segment, where they are preceded by a capital.
  */
-const PAIR_RE = /^([a-z][a-z0-9_-]*)\/([a-z]+-[a-z]+(?:-[A-Z][0-9]+)*)$/;
+const PAIR_RE = /^([a-z][a-z0-9_-]*)[:/]([a-z]+-[a-z]+(?:-[A-Z][0-9]+)*)$/;
 
 /** Whether `text` is exactly one session-reference candidate. */
 export function isSessionRef(text: string): boolean {

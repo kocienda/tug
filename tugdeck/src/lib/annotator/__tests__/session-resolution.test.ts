@@ -90,6 +90,27 @@ describe("the verdict for a scanned candidate", () => {
     });
   });
 
+  test("a colon pair is asked whole and checked by the same project half", () => {
+    // The colon spelling is its own key — answers are filed under what was
+    // asked — and its project half is evidence exactly as the slash's is.
+    sessionCitationStore.applyResolved(
+      resolved({ found: [{ queried: "tugtool:kind-floor", session: row() }] }),
+    );
+    expect(resolveSessionRef("tugtool:kind-floor")).toEqual({
+      state: "confirmed",
+      sessionId: FULL,
+      provenance: "here",
+    });
+    sessionCitationStore.applyResolved(
+      resolved({
+        found: [
+          { queried: "other:kind-floor", session: row() },
+        ],
+      }),
+    );
+    expect(resolveSessionRef("other:kind-floor")).toEqual({ state: "refuted" });
+  });
+
   test("a project half that disagrees with the answer refutes it", () => {
     // The same callsign, resolving under a different repository. Nothing is
     // marked: this sentence is not talking about that session.

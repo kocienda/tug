@@ -1131,7 +1131,8 @@ pub enum SessionCommands {
     /// Say where a session reference points, on this machine.
     ///
     /// A reference is a session uuid, its 8-character short id, a callsign
-    /// (`curly-apple`), or `<project>/<callsign>`. The answer is one line:
+    /// (`curly-apple`), or `<project>:<callsign>` (the older
+    /// `<project>/<callsign>` reads the same). The answer is one line:
     /// `here` for a session this app instance holds, `elsewhere` for one
     /// another instance on this machine holds (or one whose transcript is
     /// simply on disk), and `absent` for a reference nothing here answers

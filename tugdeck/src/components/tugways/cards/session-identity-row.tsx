@@ -176,7 +176,7 @@ import { TugSessionPhaseDot } from "@/components/tugways/tug-session-phase-dot";
 import { useSessionIdentityMenu } from "@/components/tugways/cards/session-identity-menu";
 import { SessionNameEditor } from "@/components/tugways/cards/session-name-editor";
 import { useSessionRenameMode } from "@/lib/session-rename-mode-store";
-import { sessionTitleParts } from "@/lib/session-identity";
+import { sessionDisplayTitle } from "@/lib/session-identity";
 import {
   TugSessionRow,
   TUG_SESSION_ROW_STACK_DOT_SIZE,
@@ -1365,7 +1365,7 @@ export function SessionIdentityRow({
                   // untouched names nothing.
                   placeholder={
                     identity.customName === null
-                      ? sessionTitleParts(identity).name
+                      ? sessionDisplayTitle(identity)
                       : ""
                   }
                 />

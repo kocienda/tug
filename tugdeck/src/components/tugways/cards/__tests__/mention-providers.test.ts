@@ -121,14 +121,14 @@ describe("the session provider", () => {
     wire.answer([session()]);
     expect(provider("curly")).toEqual([
       {
-        label: "eucit/curly-apple",
+        label: "eucit:curly-apple",
         description: "Parser rewrite",
         matches: [[6, 11]],
         atom: {
           kind: "atom",
           type: SESSION_ATOM_TYPE,
-          label: "eucit/curly-apple",
-          value: "eucit/curly-apple",
+          label: "eucit:curly-apple",
+          value: "eucit:curly-apple",
           // The pair that lets a reader find a session this instance never
           // minted: without it the chip is a name, not a reference.
           session: { id: "0f3c1e5a-1111-2222-3333-444455556666", projectDir: "/u/src/eucit" },
@@ -143,7 +143,7 @@ describe("the session provider", () => {
     wire.answer([session(), session({ sessionId: "b", callsign: "parser-owl", title: null })]);
     const [byTitle, byCallsign] = provider("parser");
     expect(byTitle?.matches).toBeUndefined();
-    expect(byCallsign?.label).toBe("eucit/parser-owl");
+    expect(byCallsign?.label).toBe("eucit:parser-owl");
     expect(byCallsign?.description).toBeUndefined();
   });
 
@@ -151,14 +151,14 @@ describe("the session provider", () => {
     const { wire, provider } = sessions();
     provider("");
     wire.answer([OWN_ROW, session()]);
-    expect(provider("").map((item) => item.label)).toEqual(["eucit/curly-apple"]);
+    expect(provider("").map((item) => item.label)).toEqual(["eucit:curly-apple"]);
   });
 
   test("the project half is derived when the server sent no leaf", () => {
     const { wire, provider } = sessions();
     provider("");
     wire.answer([session({ projectLeaf: "", projectDir: "/u/src/eucit/" })]);
-    expect(provider("")[0]?.label).toBe("eucit/curly-apple");
+    expect(provider("")[0]?.label).toBe("eucit:curly-apple");
   });
 });
 
@@ -235,7 +235,7 @@ describe("the exchange both share", () => {
     wire.answer([session(), session({ sessionId: "b", callsign: "odd-kiln", title: null })]);
     // One more character: asked again, and meanwhile only the row that still
     // matches is offered.
-    expect(provider("cur").map((item) => item.label)).toEqual(["eucit/curly-apple"]);
+    expect(provider("cur").map((item) => item.label)).toEqual(["eucit:curly-apple"]);
     expect(wire.sent.map((request) => request.query)).toEqual(["", "cur"]);
     // The held commit rows narrow by the server's own rule: a short hex
     // fragment is a subject fragment, not a prefix.

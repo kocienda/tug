@@ -56,7 +56,7 @@ const TEST_TIMEOUT_MS = 120_000;
 const SESSION_ID = "b3c4d5e6-1a2b-4c3d-8e4f-5a6b7c8d9e02";
 const PROJECT_DIR = "/Users/tester/src/tugtool";
 const TAG = "brisk-lantern";
-const CITATION = "tugtool/brisk-lantern (b3c4d5e6)";
+const CITATION = "tugtool:brisk-lantern (b3c4d5e6)";
 /** Distinguishes "the copy wrote this" from "the copy never happened". */
 const SENTINEL = "at0387-sentinel-nothing-copied";
 

@@ -54,6 +54,8 @@ The four combinations are legible, but a paragraph that uses two of them for the
 
 A **user's** prose is untouched by this. Their spelling is theirs, backticked or not, and the resolver confirms it either way; the rule binds the voices we write, which are the ones that were inconsistent.
 
+**A session is written `project:callsign`** — `tug:mighty-cabin` — by every voice and every writer: the title, the `@session:` marker, a reference-block line, a citation, a chart's `session:` ref. The colon reads as *callsign in project*; the slash it replaced read as a path, and a pair like `Code/ritzy-rowan` was taken for a directory. Every reader still accepts the slash, by one rule per language: strip any `@session:` or `session:` prefix and split at the last `:` or `/`. So a pair written before the change resolves as it always did, and nothing written since can be one a reader cannot parse. On screen an unnamed session's title is two runs, a quiet `tug:` and the callsign at full weight, and a custom name replaces both.
+
 ## One detection gate
 
 `resolvePath` is the gate, and it is the only one. Detection is permissive by design and every path-shaped token on every surface is sent to the resolver; nothing becomes a link until a resolver confirms a real file. Markup does not gate, and neither does the surface: there is no per-surface "this prose cites paths" flag, and there is no license earned by sitting inside `<code>`.

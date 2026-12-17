@@ -40,6 +40,7 @@ import {
   PILL_CHIP_INK_TOKEN,
   PILL_CHIP_MISSING_DASH,
   PILL_CHIP_MISSING_INK_TOKEN,
+  PILL_CHIP_PREFIX_INK_TOKEN,
   isPillAtomType,
   chipMark,
 } from "./command-atom";
@@ -52,11 +53,12 @@ import {
   sessionAtomCallsign,
   sessionAtomProject,
   sessionVerdictAskKey,
+  splitSessionPair,
 } from "@/lib/session-atom-shape";
 import { sessionCitationStore } from "@/lib/session-citation-store";
 import {
   resolveSessionIdentity,
-  sessionDisplayTitle,
+  sessionTitleParts,
 } from "@/lib/session-identity";
 import { sessionTagStore } from "@/lib/session-tag-store";
 import { sessionLineStore } from "@/lib/session-line-store";
@@ -502,22 +504,21 @@ function paintRecessShade(
 }
 
 /**
- * The color a session atom's dot paints, for the session its value names.
- *
- * A **snapshot**, and the only honest one available here: the chip is a Canvas
- * bake inside an `<img>`, which can neither subscribe nor cascade ([P14]). The
- * callsign is resolved through the tag index this run has built — a session
- * nothing has mentioned yet is unknown, which reads `idle` exactly as an
- * unreachable one does ([P02]: doubt is quiet, never red).
- *
- * `null` means the phase paints in the chip's own ink (the `inherit` role) —
- * the quiet mark for a session with no turn in flight.
+ * A session chip's text, and how many of its leading characters are the
+ * project prefix — the `tugtool:` the painter draws in quiet ink, as the
+ * mounted pill's `.session-identity-project` run does. Zero for a custom name,
+ * a foreign session's title, or a pair with no project half.
  */
+interface SessionChipText {
+  text: string;
+  prefix: number;
+}
+
 /**
  * The text a session chip draws — the identity's display title ([D141]), not
  * the reference the atom stores.
  *
- * The atom's `label` and `value` are both `<project>/<callsign>` and both stay
+ * The atom's `label` and `value` are both `<project>:<callsign>` and both stay
  * that: the value is the wire marker and the clipboard sidecar, and the label
  * is what an unresolvable chip falls back to. What a *reader* sees is the same
  * thing the masthead and the Cards card show them — a session they have named reads
@@ -538,7 +539,7 @@ function paintRecessShade(
  * whole machine. A session another instance recorded answers `elsewhere` and
  * carries the name that instance knows it by, and showing that name is the
  * point of having asked: a chip's text is a LABEL, and every other session
- * chip's label is its title, so a foreign one reading `<project>/<callsign>`
+ * chip's label is its title, so a foreign one reading `<project>:<callsign>`
  * would be the only chip in the composer naming a session by its spelling.
  *
  * The transcript pill does the opposite with the same answer, and the two are
@@ -561,14 +562,14 @@ function paintRecessShade(
  * widget regeneration a rename does.
  *
  * The atom's `value` is untouched by any of this. It stays
- * `<project>/<callsign>` — the wire marker and the resolution key — so a chip
+ * `<project>:<callsign>` — the wire marker and the resolution key — so a chip
  * showing an arc still resolves through the callsign the ledger answers on.
  */
 function sessionChipLabel(
   label: string,
   value: string,
   session?: AtomSessionRef,
-): string {
+): SessionChipText {
   const lineId = sessionTagStore.lineWearing(sessionAtomCallsign(value));
   const sessionId = lineId === null ? null : sessionLineStore.seatOf(lineId);
   if (sessionId === null) {
@@ -578,18 +579,44 @@ function sessionChipLabel(
       sessionVerdictAskKey({ value, ...(session !== undefined ? { session } : {}) }),
     );
     if (answer.status === "elsewhere") {
-      return answer.title ?? answer.callsign ?? label;
+      if (answer.title !== null) return { text: answer.title, prefix: 0 };
+      if (answer.callsign !== null) return { text: answer.callsign, prefix: 0 };
     }
-    return label;
+    // The stored reference, its project half quiet just as a resolved pair's
+    // is: whatever separator it was written with stays in the prefix.
+    const { project, callsign } = splitSessionPair(label);
+    return {
+      text: label,
+      prefix: project === null ? 0 : label.length - callsign.length,
+    };
   }
-  const title = sessionDisplayTitle(
+  const parts = sessionTitleParts(
     resolveSessionIdentity(sessionId, {
       recordedProject: sessionAtomProject(value),
     }),
   );
-  return withArcSigil(title, arcForSessionNow(sessionId)?.name ?? null);
+  const prefix = parts.project ?? "";
+  return {
+    text: withArcSigil(
+      `${prefix}${parts.name}`,
+      arcForSessionNow(sessionId)?.name ?? null,
+    ),
+    prefix: prefix.length,
+  };
 }
 
+/**
+ * The color a session atom's dot paints, for the session its value names.
+ *
+ * A **snapshot**, and the only honest one available here: the chip is a Canvas
+ * bake inside an `<img>`, which can neither subscribe nor cascade ([P14]). The
+ * callsign is resolved through the tag index this run has built — a session
+ * nothing has mentioned yet is unknown, which reads `idle` exactly as an
+ * unreachable one does ([P02]: doubt is quiet, never red).
+ *
+ * `null` means the phase paints in the chip's own ink (the `inherit` role) —
+ * the quiet mark for a session with no turn in flight.
+ */
 function sessionDotToken(value: string): string | null {
   const lineId = sessionTagStore.lineWearing(sessionAtomCallsign(value));
   const sessionId = lineId === null ? null : sessionLineStore.seatOf(lineId);
@@ -633,6 +660,7 @@ function paintPillChip(
   variant: ChipVariant,
   missing: boolean,
   omitDot: boolean,
+  prefix: number,
 ): void {
   // Under the editor's selection the chip takes the family's selected text
   // token — the one the theme authors to stay legible over the blue wash. A
@@ -707,7 +735,26 @@ function paintPillChip(
 
   ctx.font = `${g.fontSize}px ${g.fontFamily}`;
   ctx.fillStyle = ink;
-  ctx.fillText(g.displayLabel, g.textX, g.textY);
+  // A session's project prefix in quiet ink, then the rest in the pill's own,
+  // as the mounted pill's two runs are drawn. Only the default face splits: a
+  // missing chip is muted whole, and the selected ink is one token over the
+  // wash. A label the width cap cut short keeps whatever of the prefix is left.
+  const quiet = variant === "default" && !missing
+    ? Math.min(prefix, g.displayLabel.length)
+    : 0;
+  if (quiet > 0) {
+    const head = g.displayLabel.slice(0, quiet);
+    ctx.fillStyle = getTokenValue(PILL_CHIP_PREFIX_INK_TOKEN);
+    ctx.fillText(head, g.textX, g.textY);
+    ctx.fillStyle = ink;
+    ctx.fillText(
+      g.displayLabel.slice(quiet),
+      g.textX + ctx.measureText(head).width,
+      g.textY,
+    );
+  } else {
+    ctx.fillText(g.displayLabel, g.textX, g.textY);
+  }
 }
 
 /**
@@ -855,8 +902,11 @@ export function bakeAtomChipDataUri(
   // is the only session chip there is and it resolves its own text. The
   // substitution happens BEFORE the geometry, because the string it returns is
   // what the chip has to be wide enough to hold.
-  const displayLabel = isSessionAtomType(type)
+  const sessionText = isSessionAtomType(type)
     ? sessionChipLabel(label, value, options?.session)
+    : null;
+  const displayLabel = sessionText !== null
+    ? sessionText.text
     : chipDisplayLabel(type, label, value);
   const g = computeAtomChipGeometry(type, displayLabel, {
     ...(options?.maxLabelWidth !== undefined ? { maxLabelWidth: options.maxLabelWidth } : {}),
@@ -892,6 +942,7 @@ export function bakeAtomChipDataUri(
       variant,
       variant === "missing" || options?.missing === true,
       options?.omitDot === true,
+      sessionText?.prefix ?? 0,
     );
     const dotWell = dotWellFor(type, g);
     return {

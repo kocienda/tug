@@ -91,8 +91,8 @@ const TEST_TIMEOUT_MS = 120_000;
 
 const SESSION_ID = "f6e43925-1a2b-4c3d-8e9f-0a1b2c3d4e5f";
 const TAG = "stocky-pixie";
-const CITATION = "tugtool/stocky-pixie (f6e43925)";
-/** Deliberately shorter than `tugtool/stocky-pixie`, so the bake narrows. */
+const CITATION = "tugtool:stocky-pixie (f6e43925)";
+/** Deliberately shorter than `tugtool:stocky-pixie`, so the bake narrows. */
 const NAME = "Parser fix";
 const SENTINEL = "at0376-sentinel-nothing-copied";
 
@@ -238,8 +238,8 @@ describe.skipIf(!SHOULD_RUN)("at0376 — the session atom on the clipboard", () 
         expect(sidecar?.atoms[0].type).toBe("session");
         // The chip carries the callsign run, not the citation — the atom's
         // label is what the reader sees, and the citation is its flat form.
-        expect(sidecar?.atoms[0].label).toBe(`tugtool/${TAG}`);
-        expect(sidecar?.atoms[0].value).toBe(`tugtool/${TAG}`);
+        expect(sidecar?.atoms[0].label).toBe(`tugtool:${TAG}`);
+        expect(sidecar?.atoms[0].value).toBe(`tugtool:${TAG}`);
 
         // ---- C. The masthead's TITLE offers the same copy. -----------------
         //
@@ -457,7 +457,7 @@ describe.skipIf(!SHOULD_RUN)("at0376 — the session atom on the clipboard", () 
         //
         // The witness is the chip's WIDTH, because the drawn text is pixels. A
         // bake is sized to the string it draws, so a name shorter than
-        // `tugtool/stocky-pixie` makes a narrower chip — and the reference the
+        // `tugtool:stocky-pixie` makes a narrower chip — and the reference the
         // atom carries must not move while its face does, which is the whole
         // rule in one assertion pair.
         const chipBefore = await app.body("A").evalJS<{
@@ -508,8 +508,8 @@ describe.skipIf(!SHOULD_RUN)("at0376 — the session atom on the clipboard", () 
         expect(chipAfter.width).toBeLessThan(chipBefore.width);
         // And the REFERENCE did not: the callsign is carried everywhere, and
         // shown only where it is the name.
-        expect(chipAfter.value).toBe(`tugtool/${TAG}`);
-        expect(chipAfter.label).toBe(`tugtool/${TAG}`);
+        expect(chipAfter.value).toBe(`tugtool:${TAG}`);
+        expect(chipAfter.label).toBe(`tugtool:${TAG}`);
         expect(chipAfter.title).toBe(chipBefore.title);
       } finally {
         await app.close();

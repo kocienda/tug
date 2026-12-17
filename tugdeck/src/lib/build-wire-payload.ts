@@ -48,8 +48,9 @@
  *  - `image` (no id; defensive) → substituted text only.
  *  - `link` → substituted text (the URL).
  *  - `session` → a TYPED mention marker,
- *    `` `@session:<project>/<callsign>` ``. A session's value is spelled like
- *    a relative path and nothing in it tells a replay what it is. See
+ *    `` `@session:<project>:<callsign>` ``. Nothing in a session's value
+ *    tells a replay what it is (its older slash spelling is a relative path
+ *    outright). See
  *    {@link wrapSessionMention}.
  *  - `arc` → `` `@arc:<project>/<name>` `` and `sketch` → `` `@sketch:<id>` ``,
  *    typed for the same reason. See {@link wrapArcMention} and
@@ -328,8 +329,9 @@ export function buildWirePayload(
     }
     // A session atom names its type on the wire. Every other kind is
     // recovered on replay from its value's own shape, and a session's value
-    // — `<project>/<callsign>` — has the shape of a relative file path, so
-    // there is nothing to recover it from. Before this, the replay asked the
+    // — `<project>:<callsign>`, or the older path-shaped `<project>/<callsign>`
+    // — carries no type of its own, so there is nothing to recover it from.
+    // Before this, the replay asked the
     // local tag store, which made the chip depend on what the reading client
     // had seen rather than on what the JSONL said.
     if (isSessionAtomType(atom.type)) {

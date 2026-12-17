@@ -236,6 +236,14 @@ describe("the typed `@session:` marker", () => {
     ]);
   });
 
+  test("the type prefix ends at the FIRST colon, so a colon pair survives whole", () => {
+    // `@session:eucit:curly-apple` is the marker of the colon spelling; the
+    // older slash marker above reads to the same session.
+    expect(parseAtomMentionSegments("`@session:eucit:curly-apple`")).toEqual<
+      AtomMentionSegment[]
+    >([{ kind: "mention", value: "eucit:curly-apple", atomType: "session" }]);
+  });
+
   test("an untyped marker of the same shape stays untyped", () => {
     // The whole point of the prefix: without it the value is a relative path
     // as far as anything reading the wire can tell, and it must keep parsing

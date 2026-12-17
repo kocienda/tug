@@ -1859,7 +1859,7 @@ export interface SearchedSession {
   callsign: string;
   title: string | null;
   projectDir: string;
-  /** Basename of `projectDir` — the project half of `<project>/<callsign>`. */
+  /** Basename of `projectDir` — the project half of `<project>:<callsign>`. */
   projectLeaf: string;
   lastUsedAtMs: number;
   /** The recording instance when it is not this one, else `null`. */

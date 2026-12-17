@@ -58,6 +58,11 @@ import {
   cardSessionBindingStore,
   type CardSessionBinding,
 } from "@/lib/card-session-binding-store";
+import {
+  SESSION_PAIR_SEPARATOR,
+  joinSessionPair,
+  splitSessionPair,
+} from "@/lib/session-atom-shape";
 import { sessionNameStore } from "@/lib/session-name-store";
 import { sessionSynopsisStore } from "@/lib/session-synopsis-store";
 import { sessionTagStore } from "@/lib/session-tag-store";
@@ -418,23 +423,32 @@ export function useSessionIdentity(
  * with is a callsign there is nothing to disambiguate.
  *
  * With no name at all, the callsign IS the title and there is no second run.
- * The `callsign` run therefore appears only for an unnamed session, which is
- * also why it carries the `project/` prefix — `tugtool/frothy-nurse` — the
- * project a session works against being how a reader places it in a list of
- * sessions from many projects. The composed run is exactly
- * {@link sessionIdentityLine}, so the title and the Line channel cannot spell
- * the same session two ways.
+ * The `project` run therefore appears only for an unnamed session: the
+ * project a session works against is how a reader places it in a list of
+ * sessions from many projects, so `tugtool:frothy-nurse` is drawn as a muted
+ * `tugtool:` and the callsign at full weight. The separator belongs to the
+ * project run, so a session with no known project has neither. Joined, the two
+ * runs are exactly {@link sessionIdentityLine}, so the title and the Line
+ * channel cannot spell the same session two ways.
  *
- * Two runs rather than one joined string, because they are sized separately.
- * The `":"` separator belongs to the callsign run so it disappears with it.
+ * Two runs rather than one joined string, because they are painted
+ * separately: the project quiet, the callsign at full weight, and a filter
+ * highlight inside each run rather than across the seam.
  */
 export function sessionTitleParts(identity: SessionIdentity): {
+  project: string | null;
   name: string;
-  callsign: string | null;
 } {
+  if (identity.customName !== null) {
+    return { project: null, name: identity.customName };
+  }
+  const label = identity.tag ?? identity.shortId;
   return {
-    name: identity.customName ?? sessionIdentityLine(identity),
-    callsign: null,
+    project:
+      identity.project.length > 0
+        ? `${identity.project}${SESSION_PAIR_SEPARATOR}`
+        : null,
+    name: label,
   };
 }
 
@@ -447,18 +461,45 @@ export function sessionTitleParts(identity: SessionIdentity): {
  * the join lives here rather than being spelled at each call site, where the
  * three would eventually disagree about how the two runs meet.
  *
- * The separator is the one the two-run form renders, and it belongs to the
- * callsign exactly as it does there: no callsign, no separator. Under the
- * unconditional rule there is never a second run, so this is the name for a
- * named session and the identity line for an unnamed one.
+ * The project run already carries its separator, so the join is a plain
+ * concatenation: the name for a named session, and the identity line —
+ * `<project>:<callsign>` — for an unnamed one.
  */
 export function sessionDisplayTitle(identity: SessionIdentity): string {
-  const { name, callsign } = sessionTitleParts(identity);
-  return callsign === null ? name : `${name}:${callsign}`;
+  const { project, name } = sessionTitleParts(identity);
+  return project === null ? name : `${project}${name}`;
 }
 
 /**
- * The Line-tier string: `<project>/<callsign>`.
+ * The title line of a session's hover: `Session ritzy-rowan in ~/Code`.
+ *
+ * A sentence rather than the pair, because the hover is where the reader learns
+ * what the pair stands for: the callsign is the session's handle, and the
+ * project is a directory, named here in full with the home prefix written `~`.
+ * With no directory known it falls back to the project leaf, and with neither
+ * the sentence ends at the callsign. The handle is the callsign even for a
+ * named session, since the title above the hover already shows the name.
+ */
+export function sessionTipTitle(identity: SessionIdentity): string {
+  const label = identity.tag ?? identity.shortId;
+  const where =
+    identity.projectDir.length > 0
+      ? abbreviateHomeDir(identity.projectDir)
+      : identity.project;
+  return where.length > 0 ? `Session ${label} in ${where}` : `Session ${label}`;
+}
+
+/**
+ * A macOS home prefix (`/Users/<name>`) written `~`, the same rule as the
+ * Workspaces card's `displayDir`.
+ */
+function abbreviateHomeDir(dir: string): string {
+  return dir.replace(/^\/Users\/[^/]+(?=\/|$)/, "~");
+}
+
+/**
+ * The Line-tier string: `<project>:<callsign>`, written by
+ * {@link joinSessionPair}.
  *
  * No branch suffix and no name arm — which is what makes this string
  * **constant for the life of a session binding**, and that is load-bearing
@@ -470,9 +511,7 @@ export function sessionDisplayTitle(identity: SessionIdentity): string {
  */
 export function sessionIdentityLine(identity: SessionIdentity): string {
   const label = identity.tag ?? identity.shortId;
-  return identity.project.length > 0
-    ? `${identity.project}/${label}`
-    : label;
+  return joinSessionPair(identity.project, label);
 }
 
 /**
@@ -488,15 +527,11 @@ export function sessionCitation(
   opts?: { project?: boolean },
 ): string {
   const withProject = opts?.project === true && identity.project.length > 0;
+  const project = withProject ? identity.project : "";
   if (identity.tag === null) {
-    return withProject
-      ? `${identity.project}/${identity.shortId}`
-      : identity.shortId;
+    return joinSessionPair(project, identity.shortId);
   }
-  const head = withProject
-    ? `${identity.project}/${identity.tag}`
-    : identity.tag;
-  return `${head} (${identity.shortId})`;
+  return `${joinSessionPair(project, identity.tag)} (${identity.shortId})`;
 }
 
 /** The parenthesized token of a citation: `<tag> (<token>)`. */
@@ -562,13 +597,29 @@ export function resolveCitedSession(
   const parenthesized = match !== null;
   const head = parenthesized ? raw.slice(0, match.index).trim() : "";
   const token = parenthesized ? match[1] : raw;
-  const tag = head.length > 0 ? head : null;
+  const tag = head.length > 0 ? citedCallsign(head) : null;
 
   if (FULL_UUID.test(machineId)) return { citedId: machineId, tag };
   if (FULL_UUID.test(token)) return { citedId: token, tag };
   if (SHORT_ID.test(token)) return { citedId: token.toLowerCase(), tag };
   return null;
 }
+
+/**
+ * The callsign a citation's head records. A head written with its project —
+ * `tug:stocky-pixie`, or the older `tug/stocky-pixie` — keeps only the
+ * callsign half, by {@link splitSessionPair}'s one rule. A legacy head is a
+ * display name, which may hold a separator of its own (`Fix: the thing`,
+ * `Refactor src/lib`); a tail that is not callsign-shaped is no callsign, so
+ * such a head is kept whole.
+ */
+function citedCallsign(head: string): string {
+  const { project, callsign } = splitSessionPair(head);
+  return project !== null && CITED_CALLSIGN.test(callsign) ? callsign : head;
+}
+
+/** A callsign's shape, case as the commit wrote it: `word-word`, then lineage. */
+const CITED_CALLSIGN = /^[a-z]+-[a-z]+(?:-[a-z][0-9]+)*$/i;
 
 /**
  * The Line string for a session, resolved and formatted in one call — the

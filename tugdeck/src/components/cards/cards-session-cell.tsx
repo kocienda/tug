@@ -73,6 +73,7 @@ import { SessionActivitySparkline } from "@/components/tugways/cards/session-act
 import { renderFilterHighlight } from "@/components/tugways/filter-highlight";
 import { useSeedPath } from "@/components/tugways/cards/session-picker-seed";
 import { projectLeafName } from "@/lib/session-identity";
+import { joinSessionPair } from "@/lib/session-atom-shape";
 
 /**
  * How many lines the description may wrap to on a Workspaces row before it
@@ -234,7 +235,7 @@ export interface CardsUnconnectedSessionRowProps {
  * It wears the monitor row's shape, its lines and the same dot, so adding a
  * Session card does not drop a one-line row into a column of monitor rows
  * and then grow it when the card connects. The title reads like a connected
- * row's `<project>/<callsign>`: the project is the one the card's picker opens
+ * row's `<project>:<callsign>`: the project is the one the card's picker opens
  * on ({@link useSeedPath}), and the callsign's place says it has none yet.
  * The dot is the idle phase's, still, because nothing is running, and the
  * tape is the flatline a session with no activity draws. Nothing is added
@@ -253,10 +254,7 @@ export function CardsUnconnectedSessionRow({
 }: CardsUnconnectedSessionRowProps): React.ReactElement {
   const seedPath = useSeedPath();
   const project = seedPath.length > 0 ? projectLeafName(seedPath) : "";
-  const title =
-    project.length > 0
-      ? `${project}/${UNCONNECTED_SESSION_LABEL}`
-      : UNCONNECTED_SESSION_LABEL;
+  const title = joinSessionPair(project, UNCONNECTED_SESSION_LABEL);
   return (
     <TugSessionRow
       selected={selected}

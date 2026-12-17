@@ -106,9 +106,12 @@ export function createSessionMentionProvider(
     scope: options.projectDir,
     now: options.now,
     // The server's match, repeated for a held answer: a fragment of
-    // `<project>/<callsign>` or of the title.
+    // `<project>:<callsign>`, of the older `<project>/<callsign>`, or of the
+    // title — the same haystack `session_search` builds.
     stillMatches: (row, query) =>
-      `${projectOf(row)}/${row.callsign}`.toLowerCase().includes(query) ||
+      `${projectOf(row)}:${row.callsign} ${projectOf(row)}/${row.callsign}`
+        .toLowerCase()
+        .includes(query) ||
       (row.title ?? "").toLowerCase().includes(query),
     toItem: (row, query) =>
       row.sessionId === options.ownSessionId() ? null : sessionMentionItem(row, query),

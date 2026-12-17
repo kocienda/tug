@@ -55,6 +55,14 @@ describe("what is a session reference", () => {
     expect(isSessionRef("tugtool/quirky-hull")).toBe(true);
   });
 
+  test("a project:callsign pair is, and so is a forked one", () => {
+    expect(isSessionRef("tugtool:kind-floor")).toBe(true);
+    expect(isSessionRef("tugtool:stocky-pixie-A1-B2")).toBe(true);
+    // The callsign half still has to be a callsign.
+    expect(isSessionRef("tugtool:kind-floor-thing")).toBe(false);
+    expect(isSessionRef("tugtool:src")).toBe(false);
+  });
+
   test("a forked session's composed callsign is too", () => {
     // `sessions.tag` holds the COMPOSED callsign for a fork lineage —
     // `<root>-<Letter><Number>`, extending for a fork of a fork. Without
@@ -92,6 +100,14 @@ describe("scanning prose", () => {
     expect(match).toBeDefined();
     expect(match!.target).toBe("tugtool/kind-floor");
     expect(text.slice(match!.start, match!.end)).toBe("tugtool/kind-floor");
+  });
+
+  test("finds a colon pair mid-sentence, and peels a trailing colon", () => {
+    const text = "The session tugtool:kind-floor finished; so did tugtool:stocky-pixie:";
+    expect(scanSessionRefs(text).map((m) => m.target)).toEqual([
+      "tugtool:kind-floor",
+      "tugtool:stocky-pixie",
+    ]);
   });
 
   test("peels wrapping punctuation out of the run", () => {

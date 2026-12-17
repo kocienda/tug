@@ -204,8 +204,9 @@ export interface SynthesizeResult {
  * directory chips round-trip. Everything else defaults to `"file"`.
  *
  * A session is NOT recovered here, and that is the point of the typed
- * marker: `<project>/<callsign>` is shaped exactly like a relative file
- * path, so nothing in the value can tell the two apart. The discriminator
+ * marker: nothing in `<project>:<callsign>` says it is a session, and the
+ * older `<project>/<callsign>` is shaped exactly like a relative file path,
+ * so nothing in the value can tell the two apart. The discriminator
  * used to be the local tag store — a two-segment value whose tail was a
  * callsign this client had seen — which made a replay's answer depend on
  * what the reading instance happened to hold. The same JSONL read on
@@ -260,7 +261,7 @@ function mentionAtomLabel(type: string, value: string): string {
  * {@link mentionAtomType}, which is where the shape rules live.
  *
  * The recovered atom carries no `session` pair. The wire marker holds the
- * `<project>/<callsign>` name and nothing more, so a replayed session atom
+ * `<project>:<callsign>` name and nothing more, so a replayed session atom
  * is a reference by name — the reference block the prompt carries is what
  * supplies the uuid, and inventing a half-filled pair here would make a
  * replayed chip look as findable as a minted one.

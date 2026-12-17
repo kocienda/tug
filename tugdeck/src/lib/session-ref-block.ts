@@ -2,7 +2,7 @@
  * session-ref-block.ts — the trailing block that tells the model what each
  * session reference in a message actually names.
  *
- * A session atom reaches the model as `` `@session:<project>/<callsign>` ``,
+ * A session atom reaches the model as `` `@session:<project>:<callsign>` ``,
  * and that is a NAME. The model cannot look a callsign up: the ledger that
  * mints them is per-instance, the callsign is unique only inside one, and the
  * model has no ledger at all. So the message carries one trailing block that
@@ -47,7 +47,7 @@ export type SessionRefVerdict = "here" | "elsewhere" | "absent" | "unverified";
 
 /** One reference's row in the block. */
 export interface SessionRefEntry {
-  /** The atom's value — `<project>/<callsign>`, the marker's own spelling. */
+  /** The atom's value — `<project>:<callsign>`, the marker's own spelling. */
   value: string;
   verdict: SessionRefVerdict;
   /** The full session uuid, where the client knows it. */

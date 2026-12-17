@@ -184,14 +184,14 @@ export interface CardIdentity {
    * The name the row shows.
    *
    * For a bound session this is the identity's display title ([D141]): the
-   * user's own name when they set one, the `<project>/<callsign>` Line when
+   * user's own name when they set one, the `<project>:<callsign>` Line when
    * they did not, and both only under a name collision. The flat rows here are
    * the same rule the three-line monitor row and the masthead already wear —
    * the callsign is carried everywhere and shown where it is the name.
    */
   readonly title: string;
   /**
-   * The session's Line — `<project>/<callsign>` — for a bound session card,
+   * The session's Line — `<project>:<callsign>` — for a bound session card,
    * and null for everything else.
    *
    * Not drawn. It exists so a filter still matches the callsign on a row that
@@ -415,7 +415,7 @@ export interface CardsResolvers {
   } | null;
   /** The title a bound session row displays — the identity's display title. */
   sessionLabel: (binding: CardSessionBinding) => string;
-  /** That session's `<project>/<callsign>` Line, for the filter to match on. */
+  /** That session's `<project>:<callsign>` Line, for the filter to match on. */
   sessionCallsignLine: (binding: CardSessionBinding) => string;
   /** The registration's fallback title for a card with none of its own. */
   defaultTitle: (componentId: string) => string;

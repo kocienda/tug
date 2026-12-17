@@ -197,7 +197,7 @@ pub async fn run_verb(ctx: &OperatorContext, name: &str, args: &Value) -> Result
 ///
 /// Facts, posts, shell commands and changes each carry the `session_id` that
 /// recorded them and nothing else about it, and the answer's voice rule asks
-/// for a session to be written as its `<project>/<callsign>` pair. A model
+/// for a session to be written as its `<project>:<callsign>` pair. A model
 /// handed the bare id has two outs, both wrong: spend a round on
 /// `session.transcript` to learn the name, or tell the reader the callsign
 /// "couldn't be resolved" while the app mounts the very atom it could not
@@ -236,7 +236,7 @@ fn name_sessions(
     }
 }
 
-/// The `<project>/<callsign>` pair for one session id: this ledger's row
+/// The `<project>:<callsign>` pair for one session id: this ledger's row
 /// first, then the transcript it has scanned, then the machine-wide index —
 /// the records the roster itself is drawn from, nearest first. A scanned
 /// session wears its line's callsign on the roster and in a search hit, so
@@ -271,7 +271,8 @@ fn session_name(ctx: &OperatorContext, session_id: &str) -> Option<String> {
             .find_map(|entry| Some((entry.callsign?, entry.project_dir)))
     })?;
     let leaf = tugcore::session_index::project_leaf_of(&project_dir);
-    (!leaf.is_empty() && !callsign.is_empty()).then(|| format!("{leaf}/{callsign}"))
+    (!leaf.is_empty() && !callsign.is_empty())
+        .then(|| tugcore::session_finder::join_session_pair(&leaf, &callsign))
 }
 
 async fn dispatch(ctx: &OperatorContext, name: &str, args: &Value) -> Result<Value, String> {
@@ -3642,7 +3643,7 @@ fn without_line_citation(target: &str) -> Option<&str> {
 /// Two gates, and both are load-bearing:
 ///
 ///  - **Shape.** A full session uuid, nothing else. This rejects the
-///    `project/callsign` spelling a model might write into a ref target,
+///    `project:callsign` (or older `project/callsign`) spelling a model might write into a ref target,
 ///    which is not a session key anywhere: the ledger resolves a uuid, a
 ///    unique 8-char prefix, or a bare callsign, and a pair matches none of
 ///    them.
@@ -4885,8 +4886,8 @@ mod tests {
                 .map(|r| r["session_name"].clone())
                 .unwrap_or(Value::String("no row".into()))
         };
-        assert_eq!(name_of("sess-a"), "tug/fleecy-lotus");
-        assert_eq!(name_of("idx-far"), "eucit/cs-idx-far");
+        assert_eq!(name_of("sess-a"), "tug:fleecy-lotus");
+        assert_eq!(name_of("idx-far"), "eucit:cs-idx-far");
         // Nothing on the machine names it: the row stays as it was.
         assert_eq!(name_of("nobody"), Value::Null);
         // A private session is never named, whatever row might cite it. The
@@ -4980,7 +4981,7 @@ mod tests {
                 .map(|r| r["session_name"].clone())
                 .unwrap_or(Value::String("no row".into()))
         };
-        assert_eq!(name_of("old"), "tug/sandy-snail");
+        assert_eq!(name_of("old"), "tug:sandy-snail");
         assert_eq!(
             name_of("worker"),
             Value::Null,
@@ -5026,7 +5027,7 @@ mod tests {
             .expect("search ran");
         assert_eq!(
             out["posts"][0]["session_name"],
-            format!("upload/{callsign}")
+            format!("upload:{callsign}")
         );
         // The scanner's own exclusion holds here as it does on the roster.
         assert_eq!(session_name(&f.ctx, "scan-excluded"), None);
@@ -5054,7 +5055,7 @@ mod tests {
         .unwrap();
         let hit = &hits_of(&out)[0];
         assert_eq!(hit["session_id"], "sess-a");
-        assert_eq!(hit["session_name"], format!("{leaf}/{callsign}"));
+        assert_eq!(hit["session_name"], format!("{leaf}:{callsign}"));
     }
 
     #[tokio::test]

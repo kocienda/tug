@@ -25,6 +25,7 @@
  */
 
 import { refKindOf, refLabel, refValueOf } from "@/lib/chart/chart-table-refs";
+import { splitSessionPair } from "@/lib/session-atom-shape";
 
 import { clearAnnotation, stampAnnotation } from "./annotation-element";
 import { detectPathReference, type PathReference } from "./detect-path-reference";
@@ -104,9 +105,11 @@ function hasControlCharacter(value: string): boolean {
 function isSessionValue(v: string): boolean {
   if (/^[0-9a-f]{8}$/i.test(v)) return true;
   if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v)) return true;
-  const slash = v.indexOf("/");
-  if (slash <= 0 || slash === v.length - 1) return false;
-  return !v.slice(slash + 1).includes("/") && !/\s/.test(v);
+  // A `project:callsign` pair, or the older `project/callsign`: the engine's
+  // `is_session_value` takes a project half holding no `/`, and a callsign.
+  const { project, callsign } = splitSessionPair(v);
+  if (project === null || callsign.length === 0) return false;
+  return !project.includes("/") && !/\s/.test(v);
 }
 
 /**

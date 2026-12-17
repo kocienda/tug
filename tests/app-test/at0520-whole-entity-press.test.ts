@@ -98,7 +98,7 @@ const LABEL = `commit:${HEAD_SHA.slice(0, 8)}`;
  * callsign before the atom is sent.
  */
 const CALLSIGN = "quiet-harbor";
-const SESSION_ATOM = `${basename(REPO)}/${CALLSIGN}`;
+const SESSION_ATOM = `${basename(REPO)}:${CALLSIGN}`;
 
 const PILL = '[data-slot="tug-commit-atom"]';
 const CARD = '[data-card-id="W"]';

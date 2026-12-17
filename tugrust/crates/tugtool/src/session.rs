@@ -306,7 +306,7 @@ fn not_a_reference(reference: &str) -> AppError {
         "not_a_session_reference",
         format!(
             "not a session reference: {reference} \
-             (expected a uuid, an 8-character short id, a callsign, or project/callsign)"
+             (expected a uuid, an 8-character short id, a callsign, or project:callsign)"
         ),
     )
 }

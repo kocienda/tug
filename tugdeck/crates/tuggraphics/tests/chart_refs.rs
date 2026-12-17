@@ -78,6 +78,7 @@ fn every_slot_shape_and_kind_is_taken() {
         "commit:abcd",
         "file:tugdeck/src/lib/chart/render-chart.ts",
         "dir:tugdeck/src",
+        "session:tug:mighty-cabin",
         "session:tug/mighty-cabin",
         "session:048e4155",
         "session:048e4155-f644-46f7-a839-d22ac02a564f",

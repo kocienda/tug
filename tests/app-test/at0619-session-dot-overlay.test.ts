@@ -96,7 +96,7 @@ const TEST_TIMEOUT_MS = 120_000;
 const SESSION_ID = "aa11bb22-0000-4000-8000-0000000a0619";
 const TAG = "brisk-lantern";
 const PROJECT_DIR = "/Users/tester/src/tugtool";
-const VALUE = `tugtool/${TAG}`;
+const VALUE = `tugtool:${TAG}`;
 
 const COMPOSER = '[data-card-id="A"] [data-slot="tug-text-editor"] .cm-content';
 const LAYER = ".cm-tug-session-dot-layer";

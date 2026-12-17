@@ -1,7 +1,8 @@
 //! The finder — one answer to "where does this session reference point?".
 //!
-//! A reference is a session uuid, an 8-hex short id, a callsign, or
-//! `<project>/<callsign>`, and there are exactly three verdicts it can
+//! A reference is a session uuid, an 8-hex short id, a callsign, or a
+//! `<project>:<callsign>` pair (the older `<project>/<callsign>` reads the
+//! same), and there are exactly three verdicts it can
 //! earn: it names a session **here** (this instance's own `sessions.db`),
 //! one **elsewhere** on this machine (another instance's, or one whose
 //! transcript is on disk in a project this instance has never opened), or
@@ -144,11 +145,11 @@ impl Reference {
         if trimmed.is_empty() {
             return None;
         }
-        // Split at the **last** `/`: a project half may be a whole path,
-        // and only the basename is ever compared.
-        let (project_half, tail) = match trimmed.rsplit_once('/') {
-            Some((head, tail)) if !head.is_empty() => (Some(project_leaf_of(head)), tail),
-            _ => (None, trimmed),
+        // A project half may be a whole path, and only its basename is
+        // ever compared.
+        let (project_half, tail) = match split_session_pair(trimmed) {
+            (Some(head), tail) => (Some(project_leaf_of(head)), tail),
+            (None, tail) => (None, tail),
         };
         let lowered = tail.to_ascii_lowercase();
         let kind = if is_full_session_uuid(&lowered) {
@@ -169,6 +170,45 @@ impl Reference {
             needle,
             project_leaf: project_half,
         })
+    }
+}
+
+/// Write a session pair — `<project>:<callsign>` — or the bare label when
+/// there is no project to name.
+///
+/// The one place the Rust side writes the separator. A slash read as a
+/// folder path, so the pair is spelled with a colon; [`split_session_pair`]
+/// still reads the slash, so nothing recorded before the colon stops
+/// resolving.
+pub fn join_session_pair(project: &str, label: &str) -> String {
+    if project.is_empty() {
+        label.to_owned()
+    } else {
+        format!("{project}:{label}")
+    }
+}
+
+/// The two halves of a session pair: the project half, when there is one,
+/// and the rest.
+///
+/// The one rule every reader of a session reference splits by. A pair is
+/// spelled `<project>:<callsign>`, and the older `<project>/<callsign>` reads
+/// the same, so the split is at the **last** `:` or `/`. A callsign holds
+/// neither character, so the split is unambiguous even for a project half
+/// that is a whole path or a folder name with a colon in it. A leading
+/// `@session:` or `session:` — the marker's and a chart ref's prefix — is
+/// dropped before the pair is read.
+///
+/// A reference with no separator, or one whose project half or tail would
+/// be empty, has no project half and comes back whole.
+pub fn split_session_pair(reference: &str) -> (Option<&str>, &str) {
+    let pair = reference
+        .strip_prefix("@session:")
+        .or_else(|| reference.strip_prefix("session:"))
+        .unwrap_or(reference);
+    match pair.rfind([':', '/']) {
+        Some(at) if at > 0 && at + 1 < pair.len() => (Some(&pair[..at]), &pair[at + 1..]),
+        _ => (None, pair),
     }
 }
 
@@ -788,6 +828,38 @@ mod tests {
         assert!(Reference::parse("Curly-Apple").is_none());
     }
 
+    #[test]
+    fn a_pair_splits_at_its_last_colon_or_slash() {
+        assert_eq!(join_session_pair("tug", "curly-apple"), "tug:curly-apple");
+        assert_eq!(join_session_pair("", "curly-apple"), "curly-apple");
+        assert_eq!(split_session_pair("tug:curly-apple"), (Some("tug"), "curly-apple"));
+        assert_eq!(split_session_pair("tug/curly-apple"), (Some("tug"), "curly-apple"));
+        // A project half that is a path, or a folder name holding a colon,
+        // keeps everything ahead of the last separator.
+        assert_eq!(
+            split_session_pair("/u/src/eucit:curly-apple"),
+            (Some("/u/src/eucit"), "curly-apple")
+        );
+        assert_eq!(split_session_pair("a:b/curly-apple"), (Some("a:b"), "curly-apple"));
+        // The marker's prefix and a chart ref's are not a project half.
+        assert_eq!(
+            split_session_pair("@session:tug:curly-apple"),
+            (Some("tug"), "curly-apple")
+        );
+        assert_eq!(split_session_pair("session:curly-apple"), (None, "curly-apple"));
+        assert_eq!(split_session_pair(UUID_A), (None, UUID_A));
+        assert_eq!(split_session_pair("tug:"), (None, "tug:"));
+    }
+
+    #[test]
+    fn the_colon_and_the_slash_spell_the_same_reference() {
+        let colon = Reference::parse("eucit:curly-apple").unwrap();
+        let slash = Reference::parse("eucit/curly-apple").unwrap();
+        assert_eq!(colon, slash);
+        assert_eq!(colon.needle, "curly-apple");
+        assert_eq!(colon.project_leaf.as_deref(), Some("eucit"));
+    }
+
     // ── Arm 1: here ──────────────────────────────────────────────────────
 
     #[test]
@@ -935,6 +1007,12 @@ mod tests {
             found(fx.find("tug/curly-apple")).provenance,
             Provenance::Here
         );
+
+        // The colon spells the same references, and lands on the same
+        // sessions: the slash is the older spelling of one pair.
+        assert_eq!(found(fx.find("eucit:curly-apple")).session_id, UUID_B);
+        assert_eq!(found(fx.find("tug:curly-apple")).session_id, UUID_A);
+        assert_eq!(found(fx.find("@session:tug:curly-apple")).session_id, UUID_A);
     }
 
     #[test]

@@ -207,7 +207,7 @@ export const TUG_ACTIONS = {
   //              private atom sidecar beside it, so a paste back into any Tug
   //              editor returns the chip rather than the string.
   // COPY_SESSION_CITATION: payload — none. The same session as the flat
-  //              sanctioned string — `<project>/<callsign> (<short id>)` —
+  //              sanctioned string — `<project>:<callsign> (<short id>)` —
   //              for anywhere outside Tug, where the sidecar means nothing.
   // COPY_SESSION_ID: payload — none. The session's full UUID, which is what
   //              every CLI verb and every JSONL path wants and what no

@@ -21,8 +21,9 @@
  * {@link useSessionPhase}, so a session with no reachable live state shows a
  * quiet idle dot rather than a red one.
  *
- * **The title is two runs, not one.** The user's own name leads, then a quieter
- * `:<project>/<callsign>` ({@link sessionTitleParts}). Which run gives way
+ * **The title is two runs for an unnamed session**: a quieter `<project>:`
+ * prefix and the callsign at full weight ({@link sessionTitleParts}). A custom
+ * name replaces both. Which run gives way
  * under a width squeeze depends on the register, and both rules are the
  * gallery's: on the atom (the chip tier) the user's own words survive and the
  * minted handle elides — the tooltip and every copy path still carry it whole.
@@ -30,11 +31,9 @@
  * callsign gives way FIRST, and from the middle, so the project prefix and the
  * callsign's last word both survive; the user's name and the bound arc are
  * what the reader keeps.
- * A session with no name renders the bare `<project>/<callsign>`, which may
- * then elide since it is the only run there is. The `project/` prefix rides
- * the callsign run — the project a session works against is how a reader
- * places it — and a session with no known project degrades to the callsign
- * alone.
+ * The `project:` prefix is the run that gives way first — the project a
+ * session works against is how a reader places it, but the callsign is the
+ * name — and a session with no known project degrades to the callsign alone.
  *
  * **An arc is a third run, not a badge beside the name.** An arc says where the
  * session is working, which is the same *kind* of fact as the project already
@@ -109,7 +108,7 @@ import { sessionSessionPhaseVisual } from "@/lib/code-session-store/session-phas
 import { useCitedSession } from "@/lib/session-citation-store";
 import {
   sessionCitation,
-  sessionIdentityLine,
+  sessionTipTitle,
   sessionTitleParts,
   useSessionIdentity,
   type SessionIdentity,
@@ -373,7 +372,7 @@ function identityTooltip(
   note?: string,
 ): React.ReactNode {
   return sessionTip({
-    identityLine: sessionIdentityLine(identity),
+    identityLine: sessionTipTitle(identity),
     // An `elsewhere` chip's note takes the description's line, because there
     // is no description to show: this ledger holds none for a session it does
     // not have, and where the session IS is the fact a reader wants there.
@@ -499,8 +498,8 @@ export const SessionIdentityView = React.forwardRef<
           )}
         </span>
       ) : null}
-      {/* One run holding the whole grammar — `name:project/callsign#arc`.
-          The name and callsign are boxed together so the tier's truncation
+      {/* One run holding the whole grammar — `project:callsign^arc`, or a
+          custom name in place of the pair. The title runs are boxed together so the tier's truncation
           rule can pick which of the two elides, and so the box as a whole can
           be clamped rather than shrunk beside the arc. The filter mark is
           painted inside each run, never across two.
@@ -510,13 +509,22 @@ export const SessionIdentityView = React.forwardRef<
           either. Same rule as the privacy marker below. */}
       <span className="session-identity-run">
         <span className="session-identity-title">
-          {/* One run. A custom name means no callsign beside it ([D141]), and
-              an unnamed session's name IS `project/callsign` — so there is
-              never a second run to render. */}
+          {/* Two runs for an unnamed session: the project prefix in quiet ink
+              (`tugtool:`, carrying its own separator) and the callsign at full
+              weight. A custom name replaces both ([D141]), so a named session
+              is the one name run. The filter mark paints inside each run,
+              never across the seam. The rename field takes both seats. */}
           {nameEditor ?? (
-            <span className="session-identity-name">
-              {renderFilterHighlight(title.name, highlight)}
-            </span>
+            <>
+              {title.project !== null ? (
+                <span className="session-identity-project">
+                  {renderFilterHighlight(title.project, highlight)}
+                </span>
+              ) : null}
+              <span className="session-identity-name">
+                {renderFilterHighlight(title.name, highlight)}
+              </span>
+            </>
           )}
         </span>
         {/* The bound arc is part of the identity wherever the identity is
