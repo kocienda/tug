@@ -24,7 +24,15 @@
  * - the live arc model says the arc is still stopped on its question
  *   (`arcAskIsLive`), since the receipt is a frozen record and cannot say so;
  * - no resume or keep press for the arc is in flight, so the moment an answer
- *   is sent the card lets go rather than holding until the run moves.
+ *   is sent the card lets go rather than holding until the run moves;
+ * - and no answer to this receipt has already landed. The press settles on
+ *   `arc_resume_ok`, which the server sends the moment the resume is written,
+ *   while the live model only learns the arc moved when the aggregate's next
+ *   beat lands. Without this fact the hold came back in that gap: the dialog
+ *   remounted under the user's answer and then left again, so the transcript
+ *   hopped down, up and down. {@link nextArcAnswerLatch} remembers the answer
+ *   until the model catches up; a refused answer is not remembered, so the
+ *   question comes back to be answered again.
  *
  * The rule is {@link pendingArcQuestion}, pure and tested as data; the hook
  * beside it only reads the three stores and applies it.
@@ -32,11 +40,12 @@
  * @module lib/arc-pending-question
  */
 
-import { createContext, useMemo } from "react";
+import { createContext, useMemo, useRef } from "react";
 
 import { useSyncExternalStore } from "./gesture-scope";
 import { arcAskIsLive } from "./arc-ask-question";
 import { arcPressStore } from "./arc-press-store";
+import type { ArcPressState } from "./arc-press-store";
 import type { ArcSessionFact } from "./arc-session-index";
 import type { CodeSessionStore } from "./code-session-store";
 import { arcAskOffersFor } from "./session-transcript-data-source";
@@ -55,12 +64,14 @@ export type ArcPressPending = (arc: string, verb: "resume" | "keep") => boolean;
  *
  * `fact` is the card's live arc (`useArcForSession`), which names the one arc
  * the card can be answering; `offers` is the card's transcript's
- * `arcAskOffers()`.
+ * `arcAskOffers()`. `answered` is the receipt whose answer has landed while
+ * the model has not yet caught up ({@link ArcAnswerLatch}), or null.
  */
 export function pendingArcQuestion(
   offers: ReadonlyMap<string, string>,
   fact: ArcSessionFact | null,
   pressPending: ArcPressPending,
+  answered: string | null = null,
 ): PendingArcQuestion | null {
   if (fact === null) return null;
   const arc = fact.name;
@@ -68,7 +79,69 @@ export function pendingArcQuestion(
   if (exchangeId === undefined) return null;
   if (!arcAskIsLive(fact, arc)) return null;
   if (pressPending(arc, "resume") || pressPending(arc, "keep")) return null;
+  if (answered === exchangeId) return null;
   return { arc, exchangeId };
+}
+
+/**
+ * What the card remembers of an answer to its arc's question, between the
+ * press and the live model catching up with it.
+ *
+ * `inFlight` is the receipt a resume press was made from, with the highest
+ * resume refusal seq for the arc at that moment, so the press's end can tell
+ * a refusal from an answer. `answered` is the receipt whose answer landed.
+ */
+export interface ArcAnswerLatch {
+  readonly inFlight: { readonly exchangeId: string; readonly refusalSeq: number } | null;
+  readonly answered: string | null;
+}
+
+export const NO_ARC_ANSWER: ArcAnswerLatch = { inFlight: null, answered: null };
+
+/** What {@link nextArcAnswerLatch} reads on each beat. */
+export interface ArcAnswerBeat {
+  /** The receipt offering the arc's question, or null. */
+  readonly exchangeId: string | null;
+  /** Whether the live model still says the arc is stopped on its question. */
+  readonly live: boolean;
+  /** Whether a resume press for the arc is in flight. */
+  readonly resuming: boolean;
+  /** The highest resume refusal seq recorded for the arc ({@link resumeRefusalSeq}). */
+  readonly refusalSeq: number;
+}
+
+/**
+ * The latch after one beat. Pure, and the same answer for the same inputs, so
+ * a render may compute it twice.
+ *
+ * Once the model no longer reads the question, or the receipt no longer
+ * offers it, there is nothing left to latch, so it empties. A resume press
+ * starting marks its receipt in flight; ending, it marks that receipt
+ * answered unless a refusal for the arc arrived meanwhile. A refused answer
+ * leaves the arc stopped on its question, and the dialog comes back for
+ * another try.
+ */
+export function nextArcAnswerLatch(prev: ArcAnswerLatch, beat: ArcAnswerBeat): ArcAnswerLatch {
+  if (!beat.live || beat.exchangeId === null) return NO_ARC_ANSWER;
+  if (beat.resuming) {
+    if (prev.inFlight !== null) return prev;
+    return {
+      inFlight: { exchangeId: beat.exchangeId, refusalSeq: beat.refusalSeq },
+      answered: prev.answered,
+    };
+  }
+  if (prev.inFlight === null) return prev;
+  const refused = beat.refusalSeq > prev.inFlight.refusalSeq;
+  return { inFlight: null, answered: refused ? null : prev.inFlight.exchangeId };
+}
+
+/** The highest resume refusal seq the press store holds for `arc`, or 0. */
+export function resumeRefusalSeq(state: ArcPressState, arc: string): number {
+  let seq = 0;
+  for (const refusal of Object.values(state.refusals)) {
+    if (refusal.arc === arc && refusal.verb === "resume" && refusal.seq > seq) seq = refusal.seq;
+  }
+  return seq;
 }
 
 /**
@@ -106,18 +179,33 @@ export function usePendingArcQuestion(
     () => arc !== null && (arcPressStore.isPending(arc, "resume") || arcPressStore.isPending(arc, "keep")),
     () => false,
   );
+  const resuming = useSyncExternalStore(
+    arcPressStore.subscribe,
+    () => arc !== null && arcPressStore.isPending(arc, "resume"),
+    () => false,
+  );
+  const refusalSeq = useSyncExternalStore(
+    arcPressStore.subscribe,
+    () => (arc === null ? 0 : resumeRefusalSeq(arcPressStore.state(), arc)),
+    () => 0,
+  );
   // The live arc fact is a new object on every aggregate beat, so the memo
   // keys on the one thing the rule reads from it. The answer's identity then
   // moves only when the answer does, and the context's readers re-render only
   // then.
   const live = arc !== null && arcAskIsLive(fact, arc);
+  // The answer latch advances in render from the beat's primitives alone, so
+  // a second render of the same beat lands on the same latch.
+  const latchRef = useRef<ArcAnswerLatch>(NO_ARC_ANSWER);
+  latchRef.current = nextArcAnswerLatch(latchRef.current, { exchangeId, live, resuming, refusalSeq });
+  const answered = latchRef.current.answered;
   return useMemo(
     () =>
       arc === null || exchangeId === null
         ? null
-        : pendingArcQuestion(new Map([[arc, exchangeId]]), fact, () => pressing),
+        : pendingArcQuestion(new Map([[arc, exchangeId]]), fact, () => pressing, answered),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `live` is what the rule reads of `fact`
-    [arc, exchangeId, live, pressing],
+    [arc, exchangeId, live, pressing, answered],
   );
 }
 

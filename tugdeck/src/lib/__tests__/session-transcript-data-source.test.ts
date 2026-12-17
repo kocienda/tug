@@ -29,7 +29,10 @@ import { parseArcReceipt } from "@/lib/arc-receipt";
 import { shouldOfferResume } from "@/lib/arc-stop-offer";
 import { ARC_ASK_STOP_WORD } from "@/lib/arc-ask-question";
 import {
+  NO_ARC_ANSWER,
+  nextArcAnswerLatch,
   pendingArcQuestion,
+  resumeRefusalSeq,
   samePendingArcQuestion,
   type ArcPressPending,
 } from "@/lib/arc-pending-question";
@@ -1345,6 +1348,74 @@ describe("the card's pending arc question", () => {
     }
     const otherArc: ArcPressPending = (arc) => arc === "beta";
     expect(pendingArcQuestion(offers, askedFact("alpha"), otherArc)).not.toBeNull();
+  });
+
+  test("an answered receipt stays let go while the model still says asked", () => {
+    // `arc_resume_ok` settles the press before the aggregate's next beat says
+    // the arc moved; the hold must not come back in that gap.
+    const offers = offersOf([shellTurn("s1", "/arc-run", 1, askReceipt("alpha"))]);
+    expect(pendingArcQuestion(offers, askedFact("alpha"), noPress, "s1")).toBeNull();
+    expect(pendingArcQuestion(offers, askedFact("alpha"), noPress, "s0")).not.toBeNull();
+  });
+
+  test("the answer latch holds an answer from its press until the model moves", () => {
+    const beat = { exchangeId: "s1", live: true, resuming: false, refusalSeq: 0 };
+    let latch = nextArcAnswerLatch(NO_ARC_ANSWER, beat);
+    expect(latch.answered).toBeNull();
+    latch = nextArcAnswerLatch(latch, { ...beat, resuming: true });
+    expect(latch.answered).toBeNull();
+    // Rendering the same beat again lands on the same latch.
+    expect(nextArcAnswerLatch(latch, { ...beat, resuming: true })).toBe(latch);
+    // The press settles; the model still reads the question.
+    latch = nextArcAnswerLatch(latch, beat);
+    expect(latch.answered).toBe("s1");
+    expect(nextArcAnswerLatch(latch, beat)).toBe(latch);
+    // The model moves: nothing left to remember.
+    expect(nextArcAnswerLatch(latch, { ...beat, live: false })).toEqual(NO_ARC_ANSWER);
+    expect(nextArcAnswerLatch(latch, { ...beat, exchangeId: null })).toEqual(NO_ARC_ANSWER);
+  });
+
+  test("a refused answer is not remembered, so the question comes back", () => {
+    const beat = { exchangeId: "s1", live: true, resuming: false, refusalSeq: 3 };
+    let latch = nextArcAnswerLatch(NO_ARC_ANSWER, { ...beat, resuming: true });
+    latch = nextArcAnswerLatch(latch, { ...beat, refusalSeq: 4 });
+    expect(latch.answered).toBeNull();
+    expect(pendingArcQuestion(
+      offersOf([shellTurn("s1", "/arc-run", 1, askReceipt("alpha"))]),
+      askedFact("alpha"),
+      noPress,
+      latch.answered,
+    )).not.toBeNull();
+  });
+
+  test("a later question on the same arc is offered past an earlier answer", () => {
+    const beat = { exchangeId: "s1", live: true, resuming: false, refusalSeq: 0 };
+    let latch = nextArcAnswerLatch(NO_ARC_ANSWER, { ...beat, resuming: true });
+    latch = nextArcAnswerLatch(latch, beat);
+    expect(latch.answered).toBe("s1");
+    const offers = offersOf([shellTurn("s2", "/arc-run", 2, askReceipt("alpha"))]);
+    expect(pendingArcQuestion(offers, askedFact("alpha"), noPress, latch.answered)).toEqual({
+      arc: "alpha",
+      exchangeId: "s2",
+    });
+  });
+
+  test("the resume refusal seq reads only this arc's resume refusals", () => {
+    expect(resumeRefusalSeq({ pending: [], refusals: {} }, "alpha")).toBe(0);
+    expect(
+      resumeRefusalSeq(
+        {
+          pending: [],
+          refusals: {
+            a: { arc: "alpha", verb: "resume", reason: "x", seq: 2 },
+            b: { arc: "alpha", verb: "stop", reason: "x", seq: 9 },
+            c: { arc: "beta", verb: "resume", reason: "x", seq: 7 },
+            d: { arc: "alpha", verb: "resume", reason: "x", seq: 5 },
+          },
+        },
+        "alpha",
+      ),
+    ).toBe(5);
   });
 
   test("two readings of one question are the same; any difference is not", () => {
