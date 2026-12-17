@@ -1,6 +1,6 @@
 ---
 name: cycle
-description: Lay out work that is more than one arc as a cycle — propose the briefs it will be written as, each with its one arc, wait for the user's go, then write, record, commit and queue them all. Triggered by "cycle this", "make this a cycle", "make this a cycle of briefs". Opens no arc and runs none.
+description: Lay out work as a cycle — propose the briefs it will be written as, one by default and more only where a gate, separate work or another checkout divides it, wait for the user's go, then write, record, commit and queue them all. Triggered by "cycle this", "make this a cycle", "make this a cycle of briefs". Opens no arc and runs none.
 argument-hint: "[instruction]"
 allowed-tools: Bash, Read, Write, Glob, Grep, AskUserQuestion
 disallowed-tools: Task, Edit
@@ -8,14 +8,14 @@ disallowed-tools: Task, Edit
 
 ## What this is
 
-A **cycle** is the record of a run of related work: the sketch it came from, and the briefs written from that sketch, each carrying one arc. Work that is more than one arc is written as several briefs on one cycle, never as one brief listing arcs.
+A **cycle** is the record of a run of related work: the sketch it came from, and the briefs written from that sketch, each carrying one arc. Most work is one arc, however large: its steps carry the size. Work that a reason below divides is written as several briefs on one cycle, never as one brief listing arcs.
 
 This skill is the named path to that. It does **two** things, in two turns, with one stop between them:
 
 1. **Propose.** Read the conversation you are already in, and show the user the list of briefs its work will be written as. Then end the turn.
 2. **Write.** When the user says to go ahead, write every brief on the list, record each on the cycle, commit them in one commit, and hand off with the run stated.
 
-The stop is the point. How the work divides is the one decision that writing several briefs turns on, and a wrong division costs several committed briefs to undo. So the division is shown and agreed before anything is written, and nothing in the first turn writes a file, records a sketch, or commits.
+The stop is the point. Whether and how the work divides is the one decision that writing several briefs turns on, and a wrong division costs several committed briefs to undo. So the division is shown and agreed before anything is written, and nothing in the first turn writes a file, records a sketch, or commits.
 
 The sharpening, the back and forth that settled what the work is, already happened in this conversation, and it is not this skill's to do again. What is yours is dividing it and writing it down.
 
@@ -37,14 +37,14 @@ Call it what it is: **the list of briefs**. Briefs and arcs are the only words f
 
 **One table, one row per brief.** Each row is one brief and the one arc it carries:
 
-| # | Arc | Delivers | Waits on |
-|---|---|---|---|
-| 1 | `import-reader` | The new reader parses every file the old one did, behind the old interface | — |
-| 2 | `import-errors` | A bad file names its line and stops, instead of importing half | 1 |
-| 3 | `settings-import` | The settings page imports through the new reader | 1 |
+| # | Arc | Delivers | Why its own arc | Waits on |
+|---|---|---|---|---|
+| 1 | `import-reader` | The new reader parses every file, reports a bad line and stops, and the settings page imports through it: eight steps | — | — |
+| 2 | `import-formats` | Imports from the two formats the user will choose between once they have used the new reader | a gate the user holds: which formats waits on using row 1 | 1 |
 
 - **Arc** is the arc's name, a short kebab-case slug. It becomes the brief's filename stem, so `import-reader` is written as `import-reader-brief.md`, and it is the name `/arc` would take.
-- **Delivers** is one line on what the project can do once that arc lands, in the user's words.
+- **Delivers** is one line on what the project can do once that arc lands, in the user's words, and about how many steps it takes.
+- **Why its own arc** is `—` on row 1, and on every other row one of the three reasons under *How to divide the work*, named and made concrete. A row that cannot fill it is not a row.
 - **Waits on** names the rows whose arcs must land first, by number, or `—`.
 
 **List a direction brief above the table when the briefs share findings and decisions.** Name it, say in one line what it holds, and say it carries no arc of its own: it is the briefs' common ground, not a piece of the work. When the briefs share nothing, there is none, and you say nothing about one.
@@ -57,15 +57,32 @@ End the turn with one sentence asking the user to change the list or say go. Rai
 
 These rules are this skill's own, and nothing else holds them. Apply them before you show the list, and do not show a list that breaks one.
 
-- **Each arc lands on its own and leaves the base working.** A brief whose arc would leave the project broken until the next one lands is half of one arc, so join it to the other half.
-- **Each brief is small enough for one arc.** An arc is one branch, walked a step at a time and joined as one commit. Work that would take more than one of those is more than one brief.
+**Start from one brief, and make every further row earn its place.** An arc has a fixed cost, paid once: the door, a worktree, the wheel's stage rotations, an audit of the whole diff, a verify and a join. A step inside it is one turn with compaction behind it, so ten or twelve steps in one arc is ordinary, and size is never a reason to divide. A row past the first stands only on one of three reasons:
+
+1. **A gate the user holds.** The row's decisions cannot be made until the arc before it has landed and been seen, felt or measured: a spike, a feel check, a number to read. A gate the conversation already answered is not a gate.
+2. **Separate work.** The rows share no findings and no files, and the user wants them landed apart.
+3. **A different checkout.**
+
+These are **not** reasons, and a row resting on one is joined to the row before it as more steps:
+
+- that the piece could land on its own and leave the base working;
+- that it touches a different surface, layer or subsystem;
+- that it comes after another piece in an order;
+- that the work is large, or falls into phases or stages;
+- that a smaller arc would be easier to audit or review.
+
+Then the rules that hold for any list:
+
+- **Each arc leaves the base working when it lands.** A brief whose arc would leave the project broken until the next one lands is half of one arc, so join it to the other half.
 - **A brief waits on another only where the conversation states that order.** Never infer a wait from two briefs touching the same files: a wait decides whether an arc reads as ready, and the order is the user's to state.
 - **What several briefs share goes in the direction brief**, written once, and each brief points at it for the rest. A finding repeated across three briefs is a direction brief not yet written.
 - **Nothing the conversation did not settle goes on the list.** A piece the user mentioned and left open is named after the table as left out, in one line, never written as a brief.
 
-### Work that is one arc
+When the conversation itself laid out several arcs before this skill was invoked, that list is a proposal like any other: hold each of its rows to the three reasons, and join the ones that fail, saying in a line which rows you joined and why.
 
-When the conversation's work does not divide, say so in a sentence and propose the single brief: a table of one row, and no direction brief. A cycle of one is still a cycle, so nothing is refused. On the user's go it is written exactly as one brief is written, and it ends on the ordinary `/arc` line rather than on a fence.
+### Work that is one arc, the usual case
+
+Most work does not divide. Say so in a sentence and propose the single brief: a table of one row, its Delivers naming the steps it takes, and no direction brief. A cycle of one is still a cycle, so nothing is refused. On the user's go it is written exactly as one brief is written, and it ends on the ordinary `/arc` line rather than on a fence.
 
 ## Between the turns
 

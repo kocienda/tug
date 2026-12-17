@@ -124,10 +124,12 @@
 > One of:
 >
 > - **An arc** — the usual exit, and it is **one** arc. Every arc has a brief of its
->   own, so a brief carries one: a numbered list of arcs here is a list of briefs not
->   yet written, and work larger than one arc is written as several briefs. Sketch what
->   the first steps look like and any order they must land in, so whoever walks the
->   work starts from a shape rather than a blank page. **Do not say whether the arc
+>   own, so a brief carries one, and one arc holds as many steps as the work needs:
+>   size, phases, separate surfaces and an order between parts are steps, never arcs.
+>   Only a gate the user holds (a later part that waits on seeing the earlier one
+>   landed), separate work, or a different checkout is a second arc, and then a
+>   brief of its own. Sketch the steps and any order they must land in, so whoever
+>   walks the work starts from a shape rather than a blank page. **Do not say whether the arc
 >   wants a plan.** Whether the work earns a
 >   written, cold-reviewed plan before a step is walked is the `/arc` door's decision,
 >   made from this brief's content and the code when the brief is handed to it. A line
