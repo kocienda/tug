@@ -612,11 +612,13 @@ fn newest_backup_ms(dir: &Path, stem: &str) -> Option<u128> {
 
 /// Take `VACUUM INTO` snapshot backups of the ledger databases into a
 /// `backups/` directory beside each live file, retaining the newest
-/// [`BACKUP_RETAIN`] per database. `targets` pairs the schema name on the
-/// ledger connection (`"main"` / `"changes"`) with the live file path.
+/// [`BACKUP_RETAIN`] per database. `targets` pairs a name for the log
+/// (`"main"` / `"changes"`) with the live file path, which is read through a
+/// connection of its own ([`snapshot_into`]), so a backup holds no lock the
+/// ledger's callers wait on.
 /// Failures are logged, never fatal — a backup pass must not take down
 /// the server.
-pub fn snapshot_backups(ledger: &crate::session_ledger::SessionLedger, targets: &[(&str, &Path)]) {
+pub fn snapshot_backups(targets: &[(&str, &Path)]) {
     static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     for (db, live_path) in targets {
         let Some(parent) = live_path.parent() else {
@@ -637,7 +639,7 @@ pub fn snapshot_backups(ledger: &crate::session_ledger::SessionLedger, targets: 
         let seq = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         // Zero-padded so lexicographic name order is age order for prune.
         let dest = backups.join(format!("{stem}-{ms:013}-{seq:06}.db"));
-        match ledger.snapshot_into(db, &dest) {
+        match snapshot_into(live_path, &dest) {
             Ok(()) => {
                 tracing::info!(db, dest = %dest.display(), "ledger snapshot backup written")
             }
@@ -648,6 +650,23 @@ pub fn snapshot_backups(ledger: &crate::session_ledger::SessionLedger, targets: 
         }
         prune_backups(&backups, stem);
     }
+}
+
+/// Online snapshot backup of the database at `live_path`: `VACUUM INTO dest`,
+/// a transactional, compacted copy, over a read-only connection of its own.
+///
+/// Its own connection, and never the ledger's: a backup runs at the utility
+/// tier ([`crate::tier`]) and takes seconds on a large file, and the ledger's
+/// one connection sits behind a lock with no priority inheritance, so a copy
+/// made through it held every ledger call of the user's behind a thread the
+/// scheduler was starving. A reader of its own blocks no one: writers go on
+/// into the WAL beside it. Fails if `dest` already exists (SQLite semantics);
+/// callers use timestamped names.
+fn snapshot_into(live_path: &Path, dest: &Path) -> rusqlite::Result<()> {
+    let conn = Connection::open_with_flags(live_path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    conn.busy_timeout(Duration::from_secs(5))?;
+    conn.execute("VACUUM INTO ?1", [dest.to_string_lossy()])?;
+    Ok(())
 }
 
 /// Keep only the newest [`BACKUP_RETAIN`] `<stem>-*.db` files in `dir`.
@@ -955,7 +974,9 @@ mod tests {
     fn snapshot_backups_write_and_prune() {
         let dir = tempfile::tempdir().unwrap();
         let sessions = dir.path().join("sessions.db");
-        let ledger = crate::session_ledger::SessionLedger::open_with_claude_home(
+        // Held open across the backups: a snapshot is taken beside a live
+        // ledger connection, never through it.
+        let _ledger = crate::session_ledger::SessionLedger::open_with_claude_home(
             &sessions,
             tugcore::claude_home::ClaudeHome::at("/tmp/tugcast-tests-no-trash"),
         )
@@ -963,7 +984,6 @@ mod tests {
         let changes = dir.path().join("sessions.db.changes");
         for _ in 0..(BACKUP_RETAIN + 2) {
             snapshot_backups(
-                &ledger,
                 &[("main", sessions.as_path()), ("changes", changes.as_path())],
             );
         }

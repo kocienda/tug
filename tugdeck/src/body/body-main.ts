@@ -838,7 +838,7 @@ async function bindBody(bind: BodyBind): Promise<void> {
     intent.bag !== undefined
       ? intent.bag
       : restoreBag
-        ? await fetchCardState(cardId)
+        ? await fetchCardState(cardId, tugbankClient)
         : undefined;
   boundCardId = cardId;
   bindPageCard(cardId, componentId);

@@ -568,7 +568,7 @@ fn spawn_ledger_upkeep(ledger: Arc<SessionLedger>, sessions_db_path: PathBuf) {
                 // next launch; a snapshot of it now would only push a good
                 // backup out of the five kept.
                 targets.retain(|(_, path)| !ledger_integrity::check_failed(path));
-                ledger_integrity::snapshot_backups(&tended, &targets);
+                ledger_integrity::snapshot_backups(&targets);
             })
             .await;
             retried = true;

@@ -903,27 +903,41 @@ export function resolveProjectPathFrom(
 }
 
 /**
+ * The longest a body's bind waits on {@link fetchCardState} before it takes
+ * the cached copy ([L33]): the read is one key from a local server.
+ */
+const CARD_STATE_READ_MS = 3_000;
+
+/**
  * Read one card's state bag from tugbank itself, rather than from the page's
  * DEFAULTS cache. A body page's cache does not follow card-state changes —
  * tugcast sends those to shells only — so a body binding a card whose bag the
  * shell did not hand it asks here. Resolves `undefined` when the card has no
- * stored bag, or when the read fails (logged), which restores as a card with
- * no saved state rather than one with stale state.
+ * stored bag. When the read fails or outlasts {@link CARD_STATE_READ_MS}
+ * (logged), it resolves the page's cached copy from `client`: a bag as old
+ * as the page's connection, where binding with none would let the card's
+ * next save write an empty bag over the stored one ([L23]).
  */
-export async function fetchCardState(cardId: string): Promise<CardStateBag | undefined> {
+export async function fetchCardState(
+  cardId: string,
+  client: TugbankClient,
+): Promise<CardStateBag | undefined> {
+  const cached = (): CardStateBag | undefined => readCardStates(client, [cardId]).get(cardId);
   try {
-    const response = await fetch(`/api/defaults/${CARDSTATE_DOMAIN}/${encodeURIComponent(cardId)}`);
+    const response = await fetch(`/api/defaults/${CARDSTATE_DOMAIN}/${encodeURIComponent(cardId)}`, {
+      signal: AbortSignal.timeout(CARD_STATE_READ_MS),
+    });
     if (response.status === 404) return undefined;
     if (!response.ok) {
       tugDevLogStore.warn("settings", "GET cardState rejected", { cardId, status: response.status });
-      return undefined;
+      return cached();
     }
     const entry = (await response.json()) as TaggedValue;
     if (entry.kind !== "json" || entry.value === undefined) return undefined;
     return coerceFocusSnapshotOnRead(entry.value as CardStateBag);
   } catch (err) {
     tugDevLogStore.warn("settings", "GET cardState failed", { cardId, error: String(err) });
-    return undefined;
+    return cached();
   }
 }
 

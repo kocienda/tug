@@ -7779,20 +7779,6 @@ impl SessionLedger {
         }
     }
 
-    /// Online snapshot backup: `VACUUM <db> INTO dest` — a transactional,
-    /// compacted copy taken without blocking concurrent writers. `db` is
-    /// `"main"` (sessions) or `"changes"` (the attached shared ledger).
-    /// Fails if `dest` already exists (SQLite semantics); callers use
-    /// timestamped names.
-    pub fn snapshot_into(&self, db: &str, dest: &Path) -> Result<(), LedgerError> {
-        let conn = self.db.lock();
-        conn.execute(
-            &format!("VACUUM {db} INTO ?1"),
-            params![dest.to_string_lossy()],
-        )?;
-        Ok(())
-    }
-
     /// Settle the attribution half of a session eviction after the
     /// enclosing transaction commits, so a rollback never leaves phantom
     /// deletes behind: the owner journals the deletes it already applied

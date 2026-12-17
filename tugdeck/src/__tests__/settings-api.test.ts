@@ -16,6 +16,7 @@
 import { describe, test, expect, mock, afterEach } from "bun:test";
 import {
   parseCompactFloor,
+  fetchCardState,
   putCardState,
   putLayout,
   readDeckState,
@@ -223,6 +224,46 @@ describe("readDeckState", () => {
       },
     });
     expect(readDeckState(client)).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// fetchCardState
+// ---------------------------------------------------------------------------
+
+describe("fetchCardState", () => {
+  const original = globalThis.fetch;
+  afterEach(() => {
+    globalThis.fetch = original;
+  });
+
+  const stale: CardStateBag = { content: "the cached draft" };
+  const client = (): TugbankClient =>
+    makeMockClient({ [CARDSTATE_DOMAIN]: { "card-1": { kind: "json", value: stale } } });
+
+  test("the stored bag wins over the page's cached copy", async () => {
+    const fresh: CardStateBag = { content: "the stored draft" };
+    globalThis.fetch = (async () =>
+      makeResponse(200, { kind: "json", value: fresh })) as unknown as typeof fetch;
+    expect(await fetchCardState("card-1", client())).toEqual(fresh);
+  });
+
+  test("a card with no stored bag has none, whatever the cache holds", async () => {
+    globalThis.fetch = (async () => makeResponse(404, {})) as unknown as typeof fetch;
+    expect(await fetchCardState("card-1", client())).toBeUndefined();
+  });
+
+  test("a rejected read falls back to the cached copy", async () => {
+    globalThis.fetch = (async () => makeResponse(500, {})) as unknown as typeof fetch;
+    expect(await fetchCardState("card-1", client())).toEqual(stale);
+  });
+
+  test("a read that throws falls back to the cached copy", async () => {
+    globalThis.fetch = (async () => {
+      throw new Error("connection refused");
+    }) as unknown as typeof fetch;
+    expect(await fetchCardState("card-1", client())).toEqual(stale);
+    expect(await fetchCardState("card-2", client())).toBeUndefined();
   });
 });
 
