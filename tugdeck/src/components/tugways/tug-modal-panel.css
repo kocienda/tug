@@ -16,6 +16,13 @@
   max-width: 560px;
 }
 
+/* `width="fill"`: the window less a margin, until the host writes the width
+   it measured on the panel itself. */
+.tug-alert-content.tug-modal-panel[data-width="fill"] {
+  max-width: none;
+  width: calc(100vw - 96px);
+}
+
 /* A multi-paragraph message (`messageAs="div"`, the gates): the paragraphs
    take the message's own rhythm. */
 .tug-modal-panel .tug-alert-message > p {

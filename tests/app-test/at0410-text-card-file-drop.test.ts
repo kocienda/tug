@@ -31,7 +31,8 @@
  *      file, carries the suffix.
  *   5. ⌘-click on each link — the `![…]` image form and the plain `[…]` form,
  *      since only one of the two exercises the `!` branch of the grammar —
- *      opens a file-view card on the asset.
+ *      opens the app-wide preview on the asset, as a press on any image path
+ *      does; Escape closes it.
  *
  * @covers tugdeck/src/components/tugways/tug-text-card-editor/file-drop.ts
  * @covers tugdeck/src/components/tugways/tug-text-card-editor/anchor-links.ts
@@ -40,6 +41,7 @@
  * @covers tugdeck/src/components/tugways/cards/text-card.tsx
  * @covers tugdeck/src/lib/attachment-upload.ts
  * @covers tugdeck/src/lib/open-attachment.ts
+ * @covers tugdeck/src/components/tugways/cards/open-app-preview.ts
  * @covers tugdeck/src/lib/os-open.ts
  * @covers tugrust/crates/tugcast/src/attachments.rs
  */
@@ -50,6 +52,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { launchTugApp, type App } from "./_harness";
+import { overlayReady } from "./overlay-fixture";
 
 const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
 
@@ -216,44 +219,29 @@ async function heldBodies(app: App): Promise<string> {
   return (await app.bodies()).map((b) => `${b.cardId}:${b.componentId}:${b.state}`).join(", ") || "none";
 }
 
-/**
- * The paths every open file-view card is showing.
- *
- * A viewer card points an `<img>` at `/api/fs/blob?path=…`, so its `src` is
- * where the path it opened on is legible from the DOM — each viewer's own
- * page, read in turn.
- */
-async function viewerPaths(app: App): Promise<string[]> {
-  const paths: string[] = [];
-  for (const id of await bodyIdsOfKind(app, "file-view")) {
-    try {
-      paths.push(
-        ...(await app.body(id).evalJS<string[]>(
-          `Array.from(document.querySelectorAll('[data-slot="file-view-card"] img'))
-            .map(function(img){
-              var m = /[?&]path=([^&]+)/.exec(img.getAttribute("src") || "");
-              return m === null ? "" : decodeURIComponent(m[1]);
-            })
-            .filter(function(p){ return p.length > 0; })`,
-        )),
-      );
-    } catch {
-      // A body still arriving answers nothing yet; the next poll reads it.
-    }
-  }
-  return paths;
-}
+const LIGHTBOX = '[data-slot="preview-lightbox"]';
 
-/** Wait until some viewer card is showing `target`. */
-async function waitForViewerShowing(app: App, target: string, timeoutMs = 15_000): Promise<void> {
-  const deadline = Date.now() + timeoutMs;
-  for (;;) {
-    if ((await viewerPaths(app)).includes(target)) return;
-    if (Date.now() >= deadline) {
-      throw new Error(`[at0410] no viewer shows ${target} within ${timeoutMs}ms (the host holds ${await heldBodies(app)})`);
-    }
-    await Bun.sleep(100);
-  }
+/**
+ * Wait until the app-wide preview shows the image named `fileName`, drawn:
+ * its title is the file's name and its picture has decoded. Then close it
+ * with Escape and wait until it is gone, so the next open starts clean.
+ */
+async function previewShowsThenClose(app: App, fileName: string): Promise<void> {
+  const overlay = await overlayReady(app);
+  await overlay.waitForCondition<boolean>(
+    `(function(){
+      var title = document.querySelector('${LIGHTBOX} .preview-lightbox__title');
+      var img = document.querySelector('${LIGHTBOX} [data-slot="preview-lightbox__image"]');
+      return title !== null && title.textContent === ${JSON.stringify(fileName)}
+        && img !== null && img.complete && img.naturalWidth > 0;
+    })()`,
+    { timeoutMs: 15_000 },
+  );
+  await app.nativeKey("Escape");
+  await overlay.waitForCondition<boolean>(
+    `document.querySelector(${JSON.stringify(LIGHTBOX)}) === null && document.documentElement.getAttribute("data-overlay-claim-state") !== "all"`,
+    { timeoutMs: 10_000 },
+  );
 }
 
 /** Wait until some Text card's editor renders `marker`. */
@@ -424,7 +412,7 @@ describe.skipIf(!SHOULD_RUN)(
     );
 
     test(
-      "cmd-click on an asset link opens the asset, in both link forms",
+      "cmd-click on an image link opens it in the preview, in both link forms",
       async () => {
         // Resolved, because the paths this test compares against are the
         // ones the app reports — and everything the app touches has passed
@@ -468,16 +456,14 @@ describe.skipIf(!SHOULD_RUN)(
             // The image form. The click lands on the `!`, which the grammar
             // has to include in the token's extent for the two to line up.
             expect(await accelClickText(app, "![shown]")).toBe(true);
-            await waitForViewerShowing(app, path.join(assetsDir, "shown.png"));
+            await previewShowsThenClose(app, "shown.png");
 
             // The plain form — the branch the `!` test cannot reach.
             expect(await accelClickText(app, "[plain.png]")).toBe(true);
-            await waitForViewerShowing(app, path.join(assetsDir, "plain.png"));
+            await previewShowsThenClose(app, "plain.png");
 
-            // Both, not one card retargeted.
-            const paths = await viewerPaths(app);
-            expect(paths).toContain(path.join(assetsDir, "shown.png"));
-            expect(paths).toContain(path.join(assetsDir, "plain.png"));
+            // The preview is a look, not a card: no viewer card was opened.
+            expect(await bodyIdsOfKind(app, "file-view")).toEqual([]);
           } finally {
             await app.close();
           }

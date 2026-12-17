@@ -29,10 +29,10 @@
  * store) and performs the removal. The strip holds no delete state; it
  * re-renders from the shrunken atom array the responder produces.
  *
- * Density: `compact` steps both faces down for a surface a few hundred pixels
- * wide (the Overview rail) — smaller tiles, and a lightbox at its own compact
- * density. It is a size, never a different design: same tiles, same captions,
- * same lightbox, same gestures. The default is the card's.
+ * Density: `compact` steps the tiles down for a surface a few hundred pixels
+ * wide (the Overview rail). It is a size, never a different design: same
+ * tiles, same captions, same preview, same gestures. The default is the
+ * card's. The preview itself is the window's, whatever the strip's size.
  *
  * The bytes-store IS external state: its contents grow on the live path
  * (drop / paste / synthesize) and on the replay path (synthesizer mints
@@ -69,12 +69,9 @@ import { AlertTriangle, File as FileIcon, ImageOff, X } from "lucide-react";
 import type { AtomSegment } from "@/lib/tug-atom-img";
 import type { AtomBytesStore } from "@/lib/atom-bytes-store";
 import { blobUrl, elideFileName } from "@/lib/file-kinds";
-import {
-  usePreviewLightbox,
-  type PreviewLightboxDensity,
-  type PreviewLightboxItem,
-  type PreviewLightboxItemSource,
-} from "./preview-lightbox";
+import type { PreviewLightboxItem, PreviewLightboxItemSource } from "./preview-lightbox";
+import { openAppPreview, PREVIEW_KEY_ATTR } from "./open-app-preview";
+import { useCardId } from "@/components/tugways/use-card-state-preservation";
 import {
   osThumbnailFor,
   requestOSThumbnail,
@@ -93,7 +90,7 @@ import { registerAttachmentPreviewOpener } from "@/lib/attachment-preview-open";
 // ---------------------------------------------------------------------------
 
 /** How much room the hosting surface can spare. See {@link AttachmentPreviewProps.density}. */
-export type AttachmentPreviewDensity = PreviewLightboxDensity;
+export type AttachmentPreviewDensity = "comfortable" | "compact";
 
 export interface AttachmentPreviewProps {
   /**
@@ -134,16 +131,12 @@ export interface AttachmentPreviewProps {
    *
    * `comfortable` (the default) is the Session card's: a card read at a
    * document's width, where a thumbnail can be big enough to recognize at a
-   * glance and the sheet can open near the card's full width.
+   * glance.
    *
    * `compact` is for a RAIL — a surface a few hundred pixels wide, where the
-   * comfortable tile eats the composer and the sheet opens wall-to-wall with
-   * no margin left to read it as nested. It is one declaration and it carries
-   * both halves: the strip's tiles step down a size (`[data-density]` in
-   * `attachment-preview.css`), and the sheet opens at the narrow tier with
-   * a tighter cap on the card, so it stays a panel ON the rail rather than a
-   * lid over it. Nothing else changes — same tiles, same captions, same sheet,
-   * same gestures.
+   * comfortable tile eats the composer: the strip's tiles step down a size
+   * (`[data-density]` in `attachment-preview.css`). Nothing else changes —
+   * same tiles, same captions, same preview, same gestures.
    * @selector [data-density="compact"]
    * @default "comfortable"
    */
@@ -543,34 +536,40 @@ export const AttachmentPreview = React.forwardRef<
 
   const tiles = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 
-  // The strip owns its lightbox: a tile click opens it on that image,
-  // stepping across the strip's other images. The sheet is per-pane
-  // (TugSheet's portal), so at most one preview shows at a time regardless
-  // of which row hosts the hook.
-  const { openLightbox, renderSheet } = usePreviewLightbox();
+  // A tile click opens the app-wide preview on that image, zooming from its
+  // tile, and stepping across the strip's other images. The window holds one
+  // preview at a time, whichever strip asked.
+  const cardId = useCardId();
   const openPreview = React.useCallback(
     (atom: AtomSegment): void => {
-      // A tile with no pixels has nothing for the lightbox to show, so the
+      // A tile with no pixels has nothing for the preview to show, so the
       // click goes to the host instead of opening an empty panel.
       if (atom.type !== "image") {
         onActivateFileRef.current?.(atom);
         return;
       }
       const images = atoms.filter((a) => a.type === "image");
+      const key = atom.id ?? "";
+      const from =
+        key === ""
+          ? null
+          : (Array.from(stripRef.current?.querySelectorAll(`[${PREVIEW_KEY_ATTR}]`) ?? []).find(
+              (el) => el.getAttribute(PREVIEW_KEY_ATTR) === key,
+            ) ?? null);
       // In the transcript the walk is the whole conversation's, when this
       // image is in it; otherwise it is this strip's.
       if (transcriptPreviews !== null && !deletable) {
-        const key = atom.id ?? "";
         const at = key === "" ? -1 : transcriptPreviews.getItems().findIndex((i) => i.key === key);
         if (at >= 0) {
-          openLightbox({ items: transcriptPreviews, startIndex: at, density });
+          openAppPreview({ cardId, items: transcriptPreviews, startIndex: at, from });
           return;
         }
       }
-      openLightbox({
+      openAppPreview({
+        cardId,
         items: attachmentLightboxSource(atoms, bytesStore),
         startIndex: Math.max(images.indexOf(atom), 0),
-        density,
+        from,
         onRemove: deletable
           ? (item) => {
               const target = images.find((a) => (a.id ?? "") === item.key);
@@ -579,13 +578,13 @@ export const AttachmentPreview = React.forwardRef<
           : undefined,
       });
     },
-    [openLightbox, atoms, bytesStore, deletable, density, dispatchRemove, transcriptPreviews],
+    [cardId, atoms, bytesStore, deletable, dispatchRemove, transcriptPreviews],
   );
 
   // A transcript image chip is an annotation, and its click reaches the
   // delegated layer — a plain function that cannot call `useTugSheet`. So
   // the strip offers itself: asked for an atom it holds, it opens the same
-  // lightbox a thumbnail click opens. Registered in a layout effect
+  // preview a thumbnail click opens, zooming from its tile. Registered in a layout effect
   // ([L03]) because the gesture that asks can land in the frame the strip
   // first paints.
   React.useLayoutEffect(() => {
@@ -635,7 +634,6 @@ export const AttachmentPreview = React.forwardRef<
           focusPolicy={focusPolicy}
         />
       ))}
-      {renderSheet()}
     </div>
   );
 });
@@ -795,6 +793,8 @@ function AttachmentPreviewTile({
         <span
           data-slot="attachment-preview__thumb"
           className="attachment-preview__thumb"
+          // The preview zooms from this tile, and back to it when it closes on this image.
+          data-preview-key={tile.atomId.length > 0 ? tile.atomId : undefined}
           // The frame (border + fill) is gated on this in CSS, so the
           // pre-pixel window shows nothing instead of an empty box.
           data-has-image={src !== undefined || isFile ? "" : undefined}

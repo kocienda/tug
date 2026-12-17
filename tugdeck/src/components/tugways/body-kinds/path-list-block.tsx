@@ -83,6 +83,11 @@ import {
 
 import { MiddleEllipsisPath } from "@/components/tugways/blocks/middle-ellipsis-path";
 import { ANNOTATION_CLASS } from "@/lib/annotator/types";
+import {
+  PathPreviewChip,
+  previewKindOf,
+} from "@/components/tugways/cards/file-preview-sheet";
+import { pathPreviewKey } from "@/components/tugways/cards/open-app-preview";
 import { pathRelativeTo } from "@/lib/relative-path";
 import { useChromeActionsTarget } from "@/components/tugways/blocks/block-chrome";
 import { TugIconButton } from "@/components/tugways/tug-icon-button";
@@ -397,6 +402,9 @@ const PathCell: TugListViewCellRenderer<PathListDataSource> = ({
   // A relative path is left un-annotated rather than guessed at — the
   // annotation's contract is a path that opens.
   const annotated = path.startsWith("/");
+  // An image or a PDF shows its thumbnail where the icon stands, inside the
+  // row's mark, so a press on it opens the preview as a press on the path does.
+  const previewKind = annotated ? previewKindOf(path) : null;
   const refNumber = dataSource.numbered ? dataSource.numberAt(index) : null;
 
   return (
@@ -414,7 +422,11 @@ const PathCell: TugListViewCellRenderer<PathListDataSource> = ({
       data-no-activate={annotated ? "" : undefined}
       leading={
         <span className="tugx-paths-icon" aria-hidden="true">
-          <Icon size={12} />
+          {previewKind !== null ? (
+            <PathPreviewChip path={path} kind={previewKind} previewKey={pathPreviewKey(path)} />
+          ) : (
+            <Icon size={12} />
+          )}
         </span>
       }
       trailing={

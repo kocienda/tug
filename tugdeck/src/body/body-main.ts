@@ -33,6 +33,9 @@
 import "../css-imports";
 import "../../styles/tugx-md.css";
 import "./body-page.css";
+// Installs the app-wide preview's opener, which a click on an image or PDF
+// path reaches through `lib/path-preview-open.ts` from any surface or editor.
+import "../components/tugways/cards/open-app-preview";
 
 import { createRoot } from "react-dom/client";
 import initTugmark from "../../crates/tugmark-wasm/pkg/tugmark_wasm.js";

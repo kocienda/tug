@@ -106,6 +106,12 @@ export const SURFACE_CENSUS: readonly SurfaceCensusEntry[] = [
     why: "An app-modal. New and Duplicate Workspace ask the shell's question (`overlay.workspaceName`), and the name or the cancel goes back (`overlay.workspaceNameAnswer`).",
   },
   {
+    module: "components/chrome/preview-overlay.tsx",
+    page: "overlay",
+    how: "relayed",
+    why: "An app-modal. A card asks the shell for the preview of an image or a PDF (`overlay.openPreview`), the shell's question is drawn here over the whole window (`overlay.preview`), and closed-on-item or remove-item goes back (`overlay.previewAnswer`); Open in Tug asks the shell (`overlay.openFile`).",
+  },
+  {
     module: "components/chrome/zoom-readout.tsx",
     page: "overlay",
     how: "relayed",

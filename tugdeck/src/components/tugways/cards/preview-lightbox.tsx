@@ -1,8 +1,9 @@
 /**
- * preview-lightbox.tsx — the one lightbox every file preview opens.
+ * preview-lightbox.tsx — the body of the one preview every file preview opens.
  *
  * A preview is a list of **items**, each a title and a source, shown large in
- * a sheet over the hosting card. The lightbox knows nothing about where an
+ * the app-wide preview over the whole window (`chrome/preview-overlay.tsx`),
+ * which a card asks for through `open-app-preview.ts`. The lightbox knows nothing about where an
  * item came from: the attachment strip adapts its atoms and bytes store into
  * items, and any other surface that previews a file hands over the items it
  * has. One surface means one look and one set of gestures wherever a file is
@@ -16,8 +17,7 @@
  *    in JS.
  *  - `pdf-path` — a PDF on disk, shown by the PDF card's own surface
  *    (`PdfView`), so paging, zoom and the text layer come with it. The image
- *    area takes the first page's proportions, so the sheet keeps its
- *    aspect-locked sizing.
+ *    area takes the first page's proportions, so the panel keeps them.
  *
  * The chrome is fixed ({@link lightboxVerbs}); the top bar is the title alone:
  *  - **Delete**, in the footer's left cell, when the caller can remove items.
@@ -40,9 +40,8 @@
  *  - **Done**, last, is the default: seeded and wearing the persistent default
  *    ring, so Return dismisses.
  *
- * Every lightbox fades in place (`scale-fade`) and rests on the card's modal
- * rest line; a host with no view slot keeps the top anchor. The image area is
- * the sheet's aspect-lock region, so the panel takes the item's proportions.
+ * The image area reports the item's proportions (`onAspect`), and the panel
+ * that holds the body sizes itself to them.
  *
  * Laws:
  *  - [L02] a caller whose items change while the lightbox is open (the
@@ -52,13 +51,12 @@
  *  - [L03] the pager's item range is registered in a layout effect, before
  *    the key events that depend on it.
  *  - [L06] the image area's aspect is written to the DOM on load, never held
- *    in state; density is an attribute the stylesheet reads.
+ *    in state.
  *  - [L11] Delete is the caller's control (it dispatches through the chain
  *    from where the caller lives); Open dispatches `OPEN_FILE`.
  *  - [L19] file pair, module docstring, exported props interfaces,
  *    `data-slot="preview-lightbox"` on the root.
- *  - [L20] composes `useTugSheet`, `TugPushButton`, `BlockCopyButton` and
- *    `PdfView`;
+ *  - [L20] composes `TugPushButton`, `BlockCopyButton` and `PdfView`;
  *    owns the `--tugx-preview-lightbox-*` slot family.
  *
  * @module components/tugways/cards/preview-lightbox
@@ -84,7 +82,6 @@ import {
   subscribeToDefaultApps,
 } from "@/lib/os-default-app";
 import { TugTooltip } from "@/components/tugways/tug-tooltip";
-import { useTugSheet } from "@/components/tugways/tug-sheet";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { BlockCopyButton } from "@/components/tugways/body-kinds/affordances/block-copy-button";
 import { useSeedKeyView } from "@/components/tugways/use-focusable";
@@ -93,8 +90,6 @@ import { useSpatialOrder } from "@/components/tugways/use-spatial-order";
 import type { SpatialOrder } from "@/components/tugways/spatial-order";
 import { useOptionalResponder } from "@/components/tugways/use-responder";
 import { ResponderChainContext } from "@/components/tugways/responder-chain";
-import { useCardId } from "@/components/tugways/use-card-state-preservation";
-import { MODAL_REST_LINE } from "@/components/tugways/tug-modal-rest-line";
 import { PdfView } from "./pdf-view";
 
 // ---------------------------------------------------------------------------
@@ -189,130 +184,6 @@ export function lightboxVerbs(
     openInApp: hasFile,
     reveal: hasFile,
   };
-}
-
-// ---------------------------------------------------------------------------
-// Geometry and density
-// ---------------------------------------------------------------------------
-
-/** How much room the hosting surface can spare. */
-export type PreviewLightboxDensity = "comfortable" | "compact";
-
-/**
- * What each density asks of the sheet: which width tier it opens at, and how
- * much of the host card it may take. The comfortable pair is the widest tier
- * at 90% of the card. The compact pair is the narrow tier capped well short of
- * the card's edges, because on a rail the margin IS the difference between a
- * panel and a lid.
- *
- * The fraction is of the PANE FRAME, which is a couple of pixels wider than
- * the card box a reader sees, so the compact cap sits at 0.84 to land at or
- * under 85% of the card itself.
- */
-const SHEET_GEOMETRY: Record<
-  PreviewLightboxDensity,
-  { size: "sm" | "xl"; maxHostFraction: number }
-> = {
-  comfortable: { size: "xl", maxHostFraction: 0.9 },
-  compact: { size: "sm", maxHostFraction: 0.84 },
-};
-
-/**
- * The button scale each density's chrome runs at. A sheet a third the width
- * carries the same controls, and at the card's scale they are most of what a
- * rail-width footer contains.
- */
-const CHROME_SIZE: Record<
-  PreviewLightboxDensity,
-  { button: "sm" | "md" }
-> = {
-  comfortable: { button: "md" },
-  compact: { button: "sm" },
-};
-
-// ---------------------------------------------------------------------------
-// The hook
-// ---------------------------------------------------------------------------
-
-/** What a caller asks the lightbox to show. */
-export interface PreviewLightboxRequest {
-  /** The items, in order: a fixed list, or a source that changes while open. */
-  items: ReadonlyArray<PreviewLightboxItem> | PreviewLightboxItemSource;
-  /** The item it opens on. Clamped. @default 0 */
-  startIndex?: number;
-  /** @default "comfortable" */
-  density?: PreviewLightboxDensity;
-  /**
-   * Remove the item on show. When set, the footer offers Delete; the lightbox
-   * calls it and closes, and the caller's own surface reflects the removal.
-   * The caller dispatches from where it lives, so the chain resolves to its
-   * responder ([L11]).
-   */
-  onRemove?: (item: PreviewLightboxItem) => void;
-}
-
-function asItemSource(
-  items: ReadonlyArray<PreviewLightboxItem> | PreviewLightboxItemSource,
-): PreviewLightboxItemSource {
-  if ("getItems" in items) return items as PreviewLightboxItemSource;
-  const fixed = items as ReadonlyArray<PreviewLightboxItem>;
-  return { subscribe: () => () => {}, getItems: () => fixed };
-}
-
-/**
- * The lightbox, owned by the calling component: `openLightbox(request)` shows
- * it, and `renderSheet()` must be mounted where the sheet portals from.
- */
-export function usePreviewLightbox(): {
-  openLightbox: (request: PreviewLightboxRequest) => void;
-  renderSheet: () => React.ReactNode;
-} {
-  const { showSheet, renderSheet } = useTugSheet();
-  const cardId = useCardId();
-  const openLightbox = React.useCallback(
-    (request: PreviewLightboxRequest): void => {
-      const source = asItemSource(request.items);
-      const density = request.density ?? "comfortable";
-      const first = source.getItems()[request.startIndex ?? 0];
-      void showSheet({
-        title: first?.title ?? "",
-        // The lightbox owns its own top bar (title + actions), so the sheet's
-        // header is suppressed; `title` stays for aria-label. A full-bleed
-        // lightbox is the one sanctioned exemption from the shared
-        // modal-header convention (tugx-header.css).
-        showHeader: false,
-        // Every lightbox fades in place, resting on the modal rest line. A
-        // host with no view slot matches nothing and keeps the top anchor.
-        entrance: "scale-fade",
-        bottomAnchorSelector: MODAL_REST_LINE,
-        size: SHEET_GEOMETRY[density].size,
-        resizable: true,
-        aspectLockContent: true,
-        maxHostFraction: SHEET_GEOMETRY[density].maxHostFraction,
-        content: (close) => (
-          <PreviewLightbox
-            source={source}
-            startIndex={request.startIndex ?? 0}
-            density={density}
-            cardId={cardId}
-            onClose={() => close()}
-            onRemove={
-              request.onRemove !== undefined
-                ? (item) => {
-                    request.onRemove?.(item);
-                    // Deleting returns to the caller's surface, which reflects
-                    // the removal — simpler than live-shrinking the sheet.
-                    close();
-                  }
-                : undefined
-            }
-          />
-        ),
-      });
-    },
-    [showSheet, cardId],
-  );
-  return { openLightbox, renderSheet };
 }
 
 // ---------------------------------------------------------------------------
@@ -416,7 +287,7 @@ function copyItemToClipboard(item: PreviewLightboxItem | undefined): Promise<boo
 }
 
 // ---------------------------------------------------------------------------
-// The sheet body
+// The body
 // ---------------------------------------------------------------------------
 
 /** A responder that exists for identity alone handles nothing. Hoisted so
@@ -452,29 +323,63 @@ export function pagerWindow(index: number, count: number): { first: number; last
   return { first, last: Math.min(count, first + PAGER_WINDOW) - 1 };
 }
 
+/** The item the lightbox shows: where it stood when it was chosen, and its key. */
+export interface LightboxShown {
+  readonly index: number;
+  readonly key: string | null;
+}
+
+/**
+ * Where the item on show stands in `items` now. A live list can grow ahead
+ * of it while the lightbox is open (a transcript path confirmed in an
+ * earlier message joins the walk behind the item being looked at), so the
+ * item is followed by its key; only an item that has left the list falls
+ * back to its old place, clamped.
+ */
+export function lightboxShownIndex(items: ReadonlyArray<PreviewLightboxItem>, shown: LightboxShown): number {
+  if (shown.key !== null) {
+    const at = items.findIndex((item) => item.key === shown.key);
+    if (at >= 0) return at;
+  }
+  return Math.min(Math.max(shown.index, 0), Math.max(items.length - 1, 0));
+}
+
 export interface PreviewLightboxProps {
   /** The items, read through `useSyncExternalStore` ([L02]). */
   source: PreviewLightboxItemSource;
   /** The item it opens on. Clamped. */
   startIndex: number;
-  /** Stamped on the root so the chrome can tighten on a rail. */
-  density: PreviewLightboxDensity;
   /** The hosting card: Open's origin. */
   cardId: string | null;
-  /** Dismiss — wired to the sheet's `close`. */
+  /** Dismiss — answers the preview as closed. */
   onClose: () => void;
   /** Remove the item on show and close; Delete appears only when set. */
   onRemove?: (item: PreviewLightboxItem) => void;
+  /** Hears the item on show, at mount and at each page: the app-wide preview closes on it. */
+  onIndexChange?: (index: number) => void;
+  /** Open `path` as a card of its own, in place of `OPEN_FILE` from this page: the overlay asks the shell. */
+  onOpen?: (path: string) => void;
+  /** Hears the item's proportions as they are learned: an image's natural size, or a PDF's first page. */
+  onAspect?: (width: number, height: number, kind: "image" | "pdf") => void;
+  /**
+   * Space on the pager. The pager pages as its cursor moves, so its own Space
+   * has nothing left to commit; the app-wide preview closes on it, as Quick
+   * Look does. Absent, Space pages to the item under the cursor.
+   */
+  onPagerSpace?: () => void;
 }
 
 /** The lightbox's content: the item, large, under its title and over its verbs. */
 export function PreviewLightbox({
   source,
   startIndex,
-  density,
   cardId,
   onClose,
   onRemove,
+  onIndexChange,
+  onOpen,
+  onAspect,
+  onPagerSpace,
 }: PreviewLightboxProps): React.ReactElement {
   const items = useSyncExternalStore(
     source.subscribe,
@@ -486,13 +391,25 @@ export function PreviewLightbox({
     (i: number): number => Math.min(Math.max(i, 0), Math.max(count - 1, 0)),
     [count],
   );
-  const [rawIndex, setIndex] = React.useState(() => clamp(startIndex));
-  const index = clamp(rawIndex);
+  // The item on show is held by its key as well as its place, so a list that
+  // grows ahead of it while the lightbox is open does not change the picture.
+  const [shown, setShown] = React.useState<LightboxShown>(() => {
+    const at = clamp(startIndex);
+    return { index: at, key: items[at]?.key ?? null };
+  });
+  const index = lightboxShownIndex(items, shown);
+  const setIndex = React.useCallback(
+    (i: number): void => setShown({ index: i, key: items[i]?.key ?? null }),
+    [items],
+  );
   const item = items[index];
   const title = item?.title ?? "";
   const imageUrl = item !== undefined ? itemImageUrl(item) : null;
   const pdfPath = item?.source.kind === "pdf-path" ? item.source.path : null;
   const verbs = lightboxVerbs(item, count, onRemove !== undefined);
+  React.useEffect(() => {
+    onIndexChange?.(index);
+  }, [index, onIndexChange]);
 
   // Open in Default App asks the host about the file each time an item with
   // one shows: whether it is still there, and the app that would open it
@@ -604,7 +521,7 @@ export function PreviewLightbox({
   const dotRefs = React.useRef<(HTMLButtonElement | null)[]>([]);
   const pageTo = React.useCallback(
     (i: number): void => setIndex(clamp(i)),
-    [clamp],
+    [clamp, setIndex],
   );
   const pager = useItemGroupKeyboard({
     id: pagerId,
@@ -614,7 +531,7 @@ export function PreviewLightbox({
     commit: "live",
     collectItems: () => dotRefs.current.slice(0, count),
     initialIndex: () => index,
-    onSelect: (_el, i) => pageTo(i),
+    onSelect: (_el, i) => (onPagerSpace !== undefined ? onPagerSpace() : pageTo(i)),
     onMove: (_el, i) => pageTo(i),
   });
   // The cursor's item range must be registered before key events fire
@@ -623,6 +540,13 @@ export function PreviewLightbox({
   React.useLayoutEffect(() => {
     pagerSyncItems();
   }, [count, pagerSyncItems]);
+  // An item that moved because the list grew ahead of it takes the pager's
+  // cursor with it, so the next arrow steps from the item on show.
+  const pagerSetCursor = pager.setCursor;
+  const pagerCursorIndex = pager.cursorIndex;
+  React.useLayoutEffect(() => {
+    if (verbs.pager && pagerCursorIndex() !== index) pagerSetCursor(index);
+  }, [index, verbs.pager, pagerCursorIndex, pagerSetCursor]);
 
   // A transcript can hold dozens of assets, so the pager shows a window of at
   // most PAGER_WINDOW dots around the current one. Every dot stays mounted —
@@ -633,7 +557,7 @@ export function PreviewLightbox({
   const { first: windowStart, last: windowEnd } = pagerWindow(index, count);
   const windowed = count > PAGER_WINDOW;
 
-  // The image area is the sheet's aspect-lock region: its `aspect-ratio`,
+  // The image area holds the item's proportions: its `aspect-ratio`,
   // set from the image's natural size on load or a PDF's first page once its
   // document resolves, drives the panel's content height. Written to the DOM
   // directly ([L06]).
@@ -647,31 +571,35 @@ export function PreviewLightbox({
     (event: React.SyntheticEvent<HTMLImageElement>): void => {
       const img = event.currentTarget;
       setAspect(img.naturalWidth, img.naturalHeight);
+      onAspect?.(img.naturalWidth, img.naturalHeight, "image");
     },
-    [setAspect],
+    [setAspect, onAspect],
   );
   const lonePdf = pdfPath !== null && !verbs.pager;
   const handlePdfInfo = React.useCallback(
     (info: { firstPage?: { width: number; height: number } }): void => {
       if (info.firstPage !== undefined) {
         setAspect(info.firstPage.width, info.firstPage.height);
+        onAspect?.(info.firstPage.width, info.firstPage.height, "pdf");
       }
       if (lonePdf) makePdfFirst();
     },
-    [setAspect, lonePdf, makePdfFirst],
+    [setAspect, onAspect, lonePdf, makePdfFirst],
   );
 
   const open = React.useCallback((): void => {
     const path = item !== undefined ? itemPath(item) : null;
     if (path === null) return;
     onClose();
+    if (onOpen !== undefined) {
+      onOpen(path);
+      return;
+    }
     dispatchCommand(TUG_ACTIONS.OPEN_FILE, {
       path,
       ...(cardId !== null ? { originCardId: cardId } : {}),
     });
-  }, [item, onClose, cardId]);
-
-  const minWidth = density === "compact" ? "compact-action" : "action";
+  }, [item, onClose, onOpen, cardId]);
 
   return (
     <ResponderScope>
@@ -679,7 +607,6 @@ export function PreviewLightbox({
         ref={responderRef}
         data-slot="preview-lightbox"
         className="preview-lightbox"
-        data-density={density === "compact" ? "compact" : undefined}
         // The whole lightbox refuses first-responder promotion: a pointer-down
         // inside must NOT coarsen the key view onto the sheet box and strip
         // Done of its seeded default ring.
@@ -688,7 +615,7 @@ export function PreviewLightbox({
         onPointerDownCapture={handleRootPointerDown}
       >
         {/* Top bar — the title, and the pager at its end for more than one
-            item. The sheet runs with `showHeader: false`, so this bar owns it. The
+            item. The panel has no header of its own, so this bar is it. The
             pager lives here rather than in the footer so the footer's buttons
             never share a row with it. */}
         <div data-slot="preview-lightbox__bar" className="preview-lightbox__bar">
@@ -792,8 +719,8 @@ export function PreviewLightbox({
               <TugPushButton
                 emphasis="outlined"
                 role="danger"
-                size={CHROME_SIZE[density].button}
-                minWidth={minWidth}
+                size="md"
+                minWidth="action"
                 onClick={() => {
                   if (item !== undefined) onRemove?.(item);
                 }}
@@ -813,7 +740,7 @@ export function PreviewLightbox({
                     icon={<AppWindow />}
                     emphasis="outlined"
                     role="action"
-                    size={CHROME_SIZE[density].button}
+                    size="md"
                     aria-label="Open in Tug"
                     data-slot="preview-lightbox__open"
                     disabled={!verbs.open}
@@ -830,7 +757,7 @@ export function PreviewLightbox({
                     icon={<SquareArrowOutUpRight />}
                     emphasis="outlined"
                     role="action"
-                    size={CHROME_SIZE[density].button}
+                    size="md"
                     aria-label={openInAppLabel}
                     data-slot="preview-lightbox__open-in-app"
                     disabled={!openInAppLive}
@@ -849,7 +776,7 @@ export function PreviewLightbox({
                     icon={<FolderOpenDot />}
                     emphasis="outlined"
                     role="action"
-                    size={CHROME_SIZE[density].button}
+                    size="md"
                     aria-label="Show in Finder"
                     data-slot="preview-lightbox__reveal"
                     disabled={!verbs.reveal}
@@ -868,7 +795,7 @@ export function PreviewLightbox({
                   <span className="preview-lightbox__tip">
                     <BlockCopyButton
                       subtype="icon"
-                      size={CHROME_SIZE[density].button}
+                      size="md"
                       emphasis="outlined"
                       aria-label={pdfPath !== null ? "Copy PDF" : "Copy image"}
                       data-slot="preview-lightbox__copy"
@@ -884,8 +811,8 @@ export function PreviewLightbox({
             <TugPushButton
               emphasis="primary"
               role="action"
-              size={CHROME_SIZE[density].button}
-              minWidth={minWidth}
+              size="md"
+              minWidth="action"
               onClick={onClose}
               focusGroup={focusGroup}
               focusOrder={DONE_ORDER}

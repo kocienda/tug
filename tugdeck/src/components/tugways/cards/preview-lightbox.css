@@ -15,6 +15,15 @@
    sheet's text color, and the preview is the file's own pixels.
 */
 
+/* ---- Component-tier aliases — resolve to base tier in one hop [L17] ----
+ * The spacing the body lays out on is its panel's: the bar bleeds past the
+ * panel's padding to its edges, so these are the alert's own grid
+ * (`tug-alert.css`'s A and B), restated. */
+body {
+  --tugx-preview-lightbox-space-a: 0.75rem;
+  --tugx-preview-lightbox-space-b: 1.5rem;
+}
+
 .preview-lightbox {
   display: flex;
   flex-direction: column;
@@ -35,10 +44,10 @@
   align-items: center;
   gap: var(--tug-space-md);
   margin:
-    calc(-1 * var(--tugx-sheet-space-b))
-    calc(-1 * var(--tugx-sheet-space-b))
-    var(--tugx-sheet-space-b);
-  padding: var(--tugx-sheet-space-a) var(--tugx-sheet-space-b);
+    calc(-1 * var(--tugx-preview-lightbox-space-b))
+    calc(-1 * var(--tugx-preview-lightbox-space-b))
+    var(--tugx-preview-lightbox-space-b);
+  padding: var(--tugx-preview-lightbox-space-a) var(--tugx-preview-lightbox-space-b);
   background: var(--tugx-block-strip-bg);
   border-bottom: 1px solid var(--tugx-block-strip-border);
   border-radius: 0.5rem 0.5rem 0 0;
@@ -138,14 +147,14 @@
 .preview-lightbox__footer {
   display: flex;
   align-items: center;
-  margin-top: var(--tugx-sheet-space-b);
+  margin-top: var(--tugx-preview-lightbox-space-b);
 }
 
 .preview-lightbox__footer-side {
   flex: 0 0 auto;
   display: flex;
-  /* The sheet's A gap between buttons, as in `.tug-sheet-actions`. */
-  gap: var(--tugx-sheet-space-a);
+  /* The A gap between buttons, as in the alert's own button row. */
+  gap: var(--tugx-preview-lightbox-space-a);
 }
 
 .preview-lightbox__footer-end {
@@ -230,20 +239,3 @@
   opacity: 1;
 }
 
-/* ---------------------------------------------------------------------------
- * Compact density — the lightbox as it opens on a rail
- * ---------------------------------------------------------------------------
- * The narrow tier is a third the width of the comfortable one, and the two
- * rows that are not the image are the ones that feel it: the title band and
- * the footer both run edge to edge, so a size tuned for a 1040px panel reads
- * as crowding at 400. The image area is untouched — it is aspect-locked to
- * the panel, so it has already scaled itself.
- *
- * The button floor drops rather than disappearing (`minWidth="compact-action"`
- * on every footer button): they still reserve a common width, because a
- * footer whose buttons size to their own words puts them at different widths
- * on either end of the same row. */
-[data-slot="preview-lightbox"][data-density="compact"]
-  .preview-lightbox__title {
-  font-size: var(--tug-font-size-sm);
-}

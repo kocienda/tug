@@ -64,6 +64,8 @@ import {
 import { ANNOTATION_CLASS } from "@/lib/annotator/types";
 import type { AtomPathRoots } from "@/lib/atom-file-path";
 import type { TurnAddress } from "../tug-transcript-entry";
+import { PathPreviewChip, previewKindOf } from "./file-preview-sheet";
+import { pathPreviewKey } from "./open-app-preview";
 
 // ---------------------------------------------------------------------------
 // Chip-label decoration — pure, exported for tests
@@ -234,6 +236,11 @@ export const AtomTextBody = React.forwardRef<
             />
           );
         if (payload === null) return chip;
+        // A file atom naming an image or a PDF carries the file's thumbnail
+        // beside its chip, inside the same mark, so a press on either opens
+        // the preview.
+        const previewKind =
+          payload.kind === "file-path" ? previewKindOf(payload.path) : null;
         return (
           <span
             key={`a-${i}`}
@@ -248,6 +255,13 @@ export const AtomTextBody = React.forwardRef<
             }
           >
             {chip}
+            {previewKind !== null && payload.kind === "file-path" ? (
+              <PathPreviewChip
+                path={payload.path}
+                kind={previewKind}
+                previewKey={pathPreviewKey(payload.path)}
+              />
+            ) : null}
           </span>
         );
       })}

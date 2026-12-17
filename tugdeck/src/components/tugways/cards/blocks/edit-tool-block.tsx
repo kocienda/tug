@@ -92,6 +92,7 @@ import {
 
 import { BlockChrome } from "../../blocks/block-chrome";
 import { TugAtomRef } from "../../tug-atom-ref";
+import { toolHeaderThumbnail } from "./tool-header-thumbnail";
 import type { ToolResultSummary } from "../../blocks/tool-result-summary";
 import type { ToolBlockProps } from "../../blocks/types";
 
@@ -431,6 +432,7 @@ export const EditToolBlock: React.FC<ToolBlockProps> = ({
       rootSlot="edit-tool-block"
       toolName={toolName}
       identity={identity}
+      headerAccessory={toolHeaderThumbnail(filePath, toolUseId, status)}
       resultSummary={resultSummary}
       status={status}
       phase={phase}

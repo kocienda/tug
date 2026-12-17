@@ -86,6 +86,11 @@ import { TugDisclosure } from "@/components/tugways/tug-disclosure";
 
 import { MiddleEllipsisPath } from "@/components/tugways/blocks/middle-ellipsis-path";
 import { ANNOTATION_CLASS } from "@/lib/annotator/types";
+import { previewKindOf } from "@/components/tugways/cards/file-preview-sheet";
+import {
+  PathPreviewMark,
+  pressIsOnPreviewMark,
+} from "@/components/tugways/cards/path-preview-mark";
 import { pathRelativeTo } from "@/lib/relative-path";
 import { useChromeActionsTarget } from "@/components/tugways/blocks/block-chrome";
 import {
@@ -582,6 +587,11 @@ const FileHeaderCell: TugListViewCellRenderer<SearchResultDataSource> = ({
 }: TugListViewCellProps<SearchResultDataSource>) => {
   const row = dataSource.itemAt(index);
   if (row.kind !== FILE_CELL_KIND) return null;
+  // An image or a PDF the search found carries its thumbnail in a mark of
+  // its own: a press on it opens the preview, and the rest of the header
+  // still folds the file's matches.
+  const previewKind =
+    dataSource.openable && row.path.startsWith("/") ? previewKindOf(row.path) : null;
 
   return (
     <div
@@ -589,7 +599,10 @@ const FileHeaderCell: TugListViewCellRenderer<SearchResultDataSource> = ({
       data-slot="search-result-file"
       data-first={index === 0 ? "" : undefined}
       data-collapsed={row.collapsed ? "true" : "false"}
-      onClick={() => dataSource.requestToggleFile(row.path)}
+      onClick={(event) => {
+        if (pressIsOnPreviewMark(event.target)) return;
+        dataSource.requestToggleFile(row.path);
+      }}
     >
       <TugDisclosure className="tugx-search-twist" open={!row.collapsed} size="xs" />
       <MiddleEllipsisPath
@@ -599,6 +612,7 @@ const FileHeaderCell: TugListViewCellRenderer<SearchResultDataSource> = ({
         tip="file"
         holdTail
       />
+      {previewKind !== null ? <PathPreviewMark path={row.path} kind={previewKind} /> : null}
       <span className="tugx-search-file-count" data-slot="search-result-file-count">
         {composeMatchCountLabel(row.matchCount)}
       </span>

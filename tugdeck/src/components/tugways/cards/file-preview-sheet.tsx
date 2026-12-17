@@ -7,14 +7,19 @@
  * cannot see what the model saw. For the kinds the deck can display
  * (`classifyFileKind` in `lib/file-kinds.ts`), the header's file glyph gains
  * a small **thumbnail** ({@link FilePreviewThumbnail}). What a click on it
- * opens is its caller's: the Read header opens the deck's one preview
- * lightbox (`preview-lightbox.tsx`).
+ * opens is its caller's: the Read header opens the app-wide preview
+ * (`open-app-preview.ts`), which zooms from the thumbnail and back to it, so
+ * the thumbnail names its preview item with `data-preview-key`.
  *
- * Pixels come from the path, never from bytes held in JS: an image paints
- * from `/api/fs/blob`, and a PDF's thumbnail is its QuickLook rendering
- * through the host bridge (`os-thumbnail-store`). So a transcript replayed
- * long after the Read still shows the file, as long as it is still on disk;
- * a file that is gone paints the glyph instead.
+ * Pixels come from the path, never from bytes held in JS: an image's and a
+ * PDF's thumbnail alike are QuickLook renderings at the chip's size, through
+ * the host bridge (`os-thumbnail-store`), so a large image is never loaded
+ * whole to paint a chip. The store keys each one by path and the caller's
+ * `version`, so a file rewritten between two Reads shows each Read its own
+ * picture, and it is asked for only once the thumbnail is on screen. With no
+ * host bridge (a browser tab) an image paints from `/api/fs/blob`, lazily.
+ * A transcript replayed long after the Read still shows the file, as long as
+ * it is still on disk; a file that is gone paints the glyph instead.
  *
  * Laws:
  *  - [L02] the QuickLook thumbnail store enters React through
@@ -43,6 +48,8 @@ import {
 } from "@/lib/file-kinds";
 import { useSyncExternalStore } from "@/lib/gesture-scope";
 import {
+  hasOSThumbnailBridge,
+  onceOnScreen,
   osThumbnailFor,
   requestOSThumbnail,
   subscribeToOSThumbnails,
@@ -67,10 +74,53 @@ export function basename(path: string): string {
 }
 
 /**
- * Edge, in device pixels, a PDF's QuickLook thumbnail is asked for: the
- * thumbnail's CSS edge at 2× plus headroom, so it is never upscaled.
+ * Edge, in points, a thumbnail is asked of QuickLook at: the chip's CSS edge
+ * with headroom, which the host scales by the backing factor, so the picture
+ * is never upscaled. Fixed, so one file at one version is one cache entry.
  */
 const QUICKLOOK_EDGE_PX = 96;
+
+// ---------------------------------------------------------------------------
+// The picture
+// ---------------------------------------------------------------------------
+
+/**
+ * The picture a thumbnail of `path` paints, or `null` while there is none.
+ *
+ * QuickLook draws both kinds when the host is there; only an image in a
+ * browser tab, with no bridge, paints from the blob route instead. The
+ * QuickLook picture is asked for once `elementRef`'s element is on screen,
+ * never for a row scrolled away, and is keyed by `version` so a file
+ * rewritten between two looks shows each its own picture. Until `ready`
+ * nothing is asked and `null` comes back.
+ */
+export function useFileThumbnailSrc(
+  path: string,
+  kind: PreviewKind,
+  elementRef: React.RefObject<HTMLElement | null>,
+  ready = true,
+  version?: string,
+): string | null {
+  const viaQuickLook = kind === "pdf" || hasOSThumbnailBridge();
+  React.useLayoutEffect(() => {
+    const element = elementRef.current;
+    if (!ready || !viaQuickLook || element === null) return;
+    return onceOnScreen(element, () => requestOSThumbnail(path, QUICKLOOK_EDGE_PX, version));
+  }, [elementRef, ready, viaQuickLook, path, version]);
+  const quickLook = useSyncExternalStore(
+    subscribeToOSThumbnails,
+    () => osThumbnailFor(path, version),
+    () => osThumbnailFor(path, version),
+  );
+  return !ready ? null : viaQuickLook ? quickLook : blobUrl(path, version);
+}
+
+/** An image that fails to load marks its well (`data-status="error"`) [L06]. */
+function handleThumbnailError(event: React.SyntheticEvent<HTMLImageElement>): void {
+  const img = event.currentTarget;
+  if (retryImageLoadOnce(img)) return;
+  img.parentElement?.setAttribute("data-status", "error");
+}
 
 // ---------------------------------------------------------------------------
 // The header thumbnail
@@ -94,8 +144,10 @@ export interface FilePreviewThumbnailProps {
    * was there when they ran. The Read passes its tool-use id.
    */
   version?: string;
-  /** Activation — opens the caller's preview. */
-  onActivate: () => void;
+  /** The key of the preview item this thumbnail shows: where the preview's close runs back to. */
+  previewKey?: string;
+  /** Activation — opens the caller's preview, zooming from `thumbnail`. */
+  onActivate: (thumbnail: HTMLElement) => void;
 }
 
 /**
@@ -112,38 +164,26 @@ export function FilePreviewThumbnail({
   kind,
   ready = true,
   version,
+  previewKey,
   onActivate,
 }: FilePreviewThumbnailProps): React.ReactElement {
-  React.useEffect(() => {
-    if (ready && kind === "pdf") requestOSThumbnail(path, QUICKLOOK_EDGE_PX);
-  }, [ready, kind, path]);
-  const quickLook = useSyncExternalStore(
-    subscribeToOSThumbnails,
-    () => osThumbnailFor(path),
-    () => osThumbnailFor(path),
-  );
-  const src = !ready ? null : kind === "image" ? blobUrl(path, version) : quickLook;
-  const handleError = React.useCallback(
-    (event: React.SyntheticEvent<HTMLImageElement>): void => {
-      const img = event.currentTarget;
-      if (retryImageLoadOnce(img)) return;
-      img.parentElement?.setAttribute("data-status", "error");
-    },
-    [],
-  );
+  const elementRef = React.useRef<HTMLButtonElement>(null);
+  const src = useFileThumbnailSrc(path, kind, elementRef, ready, version);
   return (
     <TugPressable
+      ref={elementRef}
       tabIndex={-1}
       className="file-preview-thumbnail"
       data-slot="file-preview-thumbnail"
       data-kind={kind}
+      data-preview-key={previewKey}
       data-status={!ready ? "pending" : src === null ? "empty" : undefined}
       aria-label={`Preview ${basename(path)}`}
       // Until the Read has run there is no file to show, or only an older
       // one: a lightbox opened then would fetch it and paint a broken image.
-      onClick={ready ? onActivate : undefined}
+      onClick={ready ? (event: React.MouseEvent<HTMLElement>) => onActivate(event.currentTarget) : undefined}
     >
-      {src !== null ? <img key={src} src={src} alt="" onError={handleError} /> : null}
+      {src !== null ? <img key={src} src={src} alt="" loading="lazy" onError={handleThumbnailError} /> : null}
       {ready ? (
         <FileText className="file-preview-thumbnail-glyph" aria-hidden="true" />
       ) : (
@@ -158,5 +198,52 @@ export function FilePreviewThumbnail({
         />
       )}
     </TugPressable>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// The chip beside a path in prose
+// ---------------------------------------------------------------------------
+
+export interface PathPreviewChipProps {
+  /** Absolute path of the file the path in prose names. */
+  path: string;
+  kind: PreviewKind;
+  /** The key of the preview item the chip shows: where the preview's close runs back to. */
+  previewKey: string;
+  /** Which look at the file this is; see {@link useFileThumbnailSrc}. */
+  version?: string;
+}
+
+/**
+ * A small picture of the file a confirmed path in prose names, set beside
+ * the path's words inside its mark.
+ *
+ * Not a control of its own: it sits inside the path's annotated run, so a
+ * click on it is a click on the path, and the path's kind decides what that
+ * opens (the preview). The path's words already name the file, so the chip
+ * is hidden from the accessibility tree rather than announced twice.
+ */
+export function PathPreviewChip({
+  path,
+  kind,
+  previewKey,
+  version,
+}: PathPreviewChipProps): React.ReactElement {
+  const elementRef = React.useRef<HTMLSpanElement>(null);
+  const src = useFileThumbnailSrc(path, kind, elementRef, true, version);
+  return (
+    <span
+      ref={elementRef}
+      className="path-preview-chip"
+      data-slot="path-preview-chip"
+      data-kind={kind}
+      data-preview-key={previewKey}
+      data-status={src === null ? "empty" : undefined}
+      aria-hidden="true"
+    >
+      {src !== null ? <img key={src} src={src} alt="" loading="lazy" onError={handleThumbnailError} /> : null}
+      <FileText className="path-preview-chip-glyph" aria-hidden="true" />
+    </span>
   );
 }

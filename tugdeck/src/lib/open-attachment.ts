@@ -4,7 +4,9 @@
  * A link in a document names a file. The gesture should always do something
  * with that file, and what it does depends on what the file *is*:
  *
- *  - An image or a PDF opens in a viewer card.
+ *  - An image or a PDF opens in the app-wide preview, zooming from the link,
+ *    as an image or PDF path does everywhere else in the app; where no
+ *    preview opener is installed it opens in a viewer card.
  *  - Anything textual — the `.md` next door, a `.txt` in `assets/`, a `.csv`,
  *    a source file — opens in a Text card.
  *  - Anything else is revealed in the Finder, where the user can hand it to
@@ -42,8 +44,9 @@
 
 import { dispatchCommand } from "@/command-dispatch";
 import { TUG_ACTIONS } from "./action-vocabulary";
-import { bytesUrl, isViewableFile } from "./file-kinds";
+import { bytesUrl, classifyFileKind, isViewableFile } from "./file-kinds";
 import { revealPathInFinder } from "./os-open";
+import { openPathPreviewFor } from "./path-preview-open";
 
 /**
  * How much of a file is read to decide whether it is text. The same size git
@@ -113,7 +116,22 @@ async function firstBlock(path: string): Promise<Uint8Array | null> {
 export async function openAttachmentPath(
   path: string,
   originCardId: string | null = null,
+  element?: Element,
 ): Promise<void> {
+  // An image or a PDF opens in the preview, settled by its extension as the
+  // viewer card is, so it needs no probe either.
+  const kind = classifyFileKind(path);
+  if (
+    kind !== "text" &&
+    openPathPreviewFor({
+      path,
+      kind,
+      ...(element !== undefined ? { element } : {}),
+      ...(originCardId !== null ? { cardId: originCardId } : {}),
+    })
+  ) {
+    return;
+  }
   // A viewable kind is settled by its extension — the viewer card is built
   // around exactly that table — so it needs no probe and no round trip.
   if (isViewableFile(path)) {

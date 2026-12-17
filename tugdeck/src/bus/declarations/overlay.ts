@@ -17,12 +17,13 @@
  * @module bus/declarations/overlay
  */
 
-import { arr, bool, empty, literal, nullable, num, obj, opaque, optional, rec, str } from "../codec";
+import { arr, bool, empty, literal, nullable, num, obj, oneOf, opaque, optional, rec, str } from "../codec";
 import { defineAction } from "../routed-action";
 import { defineRequest } from "../request";
 import { defineSharedStore } from "../shared-store";
 import { cardSurfaceCodec, type CardSurface } from "./card";
 import { OVERLAY_CARD_ID } from "../../lib/overlay-card";
+import type { PreviewBytes, PreviewRequest } from "../../lib/preview-request";
 import type { UpdateSnapshot } from "../../lib/update-store";
 
 const overlayOnly = { kinds: (componentId: string) => componentId === OVERLAY_CARD_ID };
@@ -327,6 +328,145 @@ export const overlayWorkspaceNameAnswer = defineAction({
   id: "overlay.workspaceNameAnswer",
   owner: "shell",
   codec: obj({ seq: num, name: nullable(str) }),
+});
+
+/** A previewed item as it crosses: its source a path, a PDF, or a pasted image's atom id (`lib/preview-request.ts`). */
+const previewItem = obj({
+  key: str,
+  title: str,
+  alt: optional(str),
+  source: oneOf(
+    obj({ kind: literal("image-path"), path: str, version: optional(str) }),
+    obj({ kind: literal("pdf-path"), path: str }),
+    obj({ kind: literal("image-bytes"), atomId: str, path: optional(str) }),
+  ),
+});
+
+/**
+ * A card asks for the app-wide preview: its items, the one to start on,
+ * whether it can remove them, and the clicked thumbnail's rect in its own
+ * page, which the shell converts to window points. `token` is the card's
+ * name for the ask, which its answer comes back under. `cardId` names a card
+ * the shell draws itself; a body's ask is named by the page it came from.
+ */
+export const overlayOpenPreview = defineAction({
+  id: "overlay.openPreview",
+  owner: "shell",
+  codec: obj({
+    cardId: str,
+    token: str,
+    items: arr(previewItem),
+    startIndex: num,
+    canRemove: bool,
+    from: nullable(zoomRect),
+  }),
+});
+
+/**
+ * The preview's question as the shell holds it (`lib/preview-request.ts`):
+ * the overlay draws the window-sized panel from it, and runs its zoom from
+ * `from`, in window points.
+ */
+export const overlayPreview = defineSharedStore<PreviewRequest>({
+  key: "overlay.preview",
+  owner: "shell",
+  scope: overlayOnly,
+  codec: obj({
+    open: bool,
+    seq: num,
+    cardId: nullable(str),
+    token: str,
+    items: arr(previewItem),
+    startIndex: num,
+    canRemove: bool,
+    from: nullable(zoomRect),
+    closing: bool,
+    to: nullable(zoomRect),
+  }),
+  initial: {
+    open: false,
+    seq: 0,
+    cardId: null,
+    token: "",
+    items: [],
+    startIndex: 0,
+    canRemove: false,
+    from: null,
+    closing: false,
+    to: null,
+  },
+});
+
+/** The preview's answer to question `seq`: closed on item `index`, or remove item `index`. */
+export const overlayPreviewAnswer = defineAction({
+  id: "overlay.previewAnswer",
+  owner: "shell",
+  codec: obj({ seq: num, kind: literal("closed", "remove"), index: num }),
+});
+
+/**
+ * The outcome of a card's ask, sent on to that card under its token: closed
+ * on item `index`, remove item `index`, or superseded by a later ask.
+ */
+export const overlayPreviewAnswered = defineAction({
+  id: "overlay.previewAnswered",
+  owner: "card",
+  codec: obj({ token: str, kind: literal("closed", "remove", "superseded"), index: nullable(num) }),
+});
+
+/** The shell asks the card where the thumbnail of item `index` of its ask `token` stands: where the close zooms back to. */
+export const overlayPreviewLocate = defineAction({
+  id: "overlay.previewLocate",
+  owner: "card",
+  codec: obj({ token: str, index: num }),
+});
+
+/** The card's answer to `overlay.previewLocate`: the thumbnail's rect in its own page, or `null` when it is not on screen. */
+export const overlayPreviewLocated = defineAction({
+  id: "overlay.previewLocated",
+  owner: "shell",
+  codec: obj({ token: str, rect: nullable(zoomRect) }),
+});
+
+/**
+ * The asking card's list for its open ask `token`, published again because
+ * it changed: a Read finished, or an item's bytes arrived. The open preview
+ * shows the new list (`lib/preview-request.ts`).
+ */
+export const overlayUpdatePreview = defineAction({
+  id: "overlay.updatePreview",
+  owner: "shell",
+  codec: obj({ token: str, items: arr(previewItem) }),
+});
+
+/** The page drawing question `seq` shows the pasted image `atomId`, and wants its bytes. */
+export const overlayPreviewBytesWanted = defineAction({
+  id: "overlay.previewBytesWanted",
+  owner: "shell",
+  codec: obj({ seq: num, atomId: str }),
+});
+
+/** The shell asks the card for the bytes of pasted image `atomId` in its ask `token`. */
+export const overlayPreviewBytesAsk = defineAction({
+  id: "overlay.previewBytesAsk",
+  owner: "card",
+  codec: obj({ token: str, atomId: str }),
+});
+
+/** The card's answer to `overlay.previewBytesAsk`: the image as a `data:` URL, or `null` while it has none. */
+export const overlayPreviewBytesGiven = defineAction({
+  id: "overlay.previewBytesGiven",
+  owner: "shell",
+  codec: obj({ token: str, atomId: str, dataUrl: nullable(str) }),
+});
+
+/** The pasted images' bytes the open question has been given so far, which the overlay paints from. */
+export const overlayPreviewBytes = defineSharedStore<PreviewBytes>({
+  key: "overlay.previewBytes",
+  owner: "shell",
+  scope: overlayOnly,
+  codec: obj({ seq: num, entries: arr(obj({ atomId: str, dataUrl: nullable(str) })) }),
+  initial: { seq: 0, entries: [] },
 });
 
 /** The app-modals the overlay has on screen, which the shell's menu reads (`app-modal-store.ts`). */

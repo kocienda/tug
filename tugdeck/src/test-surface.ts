@@ -155,6 +155,7 @@ import { setKeptOverride, setUnkeptOverride } from "./lib/body-kept";
 import { getCardCloseGuard } from "./lib/card-close-guard";
 import { autoResumeStore } from "./lib/auto-resume-store";
 import { cycleCitationStore } from "./lib/cycle-citation-store";
+import { requestPreview, type PreviewItem, type PreviewOutcome } from "./lib/preview-request";
 import { getSessionLedgerStore } from "./lib/session-ledger-store";
 import {
   annotateCounters,
@@ -745,8 +746,15 @@ import {
  * responder handles to the page's first responder, so a test can show which
  * transient surfaces close on an unrelated chain dispatch. Additive; major
  * stays `2`.
+ *
+ * `2.78.0`: adds `requestPreview` and `previewOutcomes`, on every page: asks
+ * the app-wide preview of an image or a PDF as a card's thumbnail does, and
+ * reads what the asking card heard back. Additive; major stays `2`.
  */
-export const SURFACE_VERSION = "2.77.0" as const;
+export const SURFACE_VERSION = "2.78.0" as const;
+
+/** What this page's preview asks heard back, for `previewOutcomes`. */
+const previewOutcomesHeard: PreviewOutcome[] = [];
 
 /** What {@link TugTestSurface.readClipboardFacts} reports of the pasteboard. */
 export interface ClipboardFacts {
@@ -2796,6 +2804,34 @@ function createViewSurfaceMethods(deck: ViewSurfaceStore) {
         phase: "discrete",
       });
       return true;
+    },
+
+    /**
+     * Ask the app-wide preview from this page, as a card's thumbnail does
+     * (`lib/preview-request.ts`): `items` is the JSON of the items, `from`
+     * the selector of the thumbnail it zooms out of, and `locate` the JSON of
+     * one selector per item, the thumbnail each close zooms back to (`""` for
+     * none on screen). Each outcome the card hears is kept for
+     * {@link previewOutcomes}. Returns the ask's token.
+     */
+    requestPreview(cardId: string, items: string, startIndex: number, from: string, locate: string): string {
+      const selectors = JSON.parse(locate) as string[];
+      return requestPreview({
+        cardId,
+        items: JSON.parse(items) as PreviewItem[],
+        startIndex,
+        from: from === "" ? null : document.querySelector(from),
+        locate: (index) => {
+          const selector = selectors[index] ?? "";
+          return selector === "" ? null : document.querySelector(selector);
+        },
+        onOutcome: (outcome) => previewOutcomesHeard.push(outcome),
+      });
+    },
+
+    /** The outcomes this page's preview asks have heard, oldest first. */
+    previewOutcomes(): PreviewOutcome[] {
+      return [...previewOutcomesHeard];
     },
 
     /** The card this page's chain routes key-card commands to, or `null`. */

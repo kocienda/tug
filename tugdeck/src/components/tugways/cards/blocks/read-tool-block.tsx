@@ -13,9 +13,9 @@
  *     A path the deck can display — an image or a PDF — puts a
  *     `FilePreviewThumbnail` as the header's accessory, the first of
  *     the right-hand sections, and the header centres its row on it;
- *     a click opens the file in the deck's preview lightbox
- *     (`preview-lightbox.tsx`) as its one item, with a file behind it so the
- *     lightbox offers Open. An errored read shows no thumbnail, and the
+ *     a click opens the app-wide preview (`open-app-preview.ts`), zooming
+ *     from the thumbnail, on the transcript's walk or on the file alone,
+ *     with a file behind it so the preview offers Open. An errored read shows no thumbnail, and the
  *     thumbnail fetches nothing until the read has finished, since the file
  *     may be written by a command in the same message.
  *   - **Body:** `FileBlock` in `embedded` mode, fed from
@@ -83,16 +83,11 @@ import {
 } from "@/components/tugways/body-kinds/file-block";
 
 import {
-  FilePreviewThumbnail,
   previewKindOf,
   type PreviewKind,
 } from "../file-preview-sheet";
-import { usePreviewLightbox } from "../preview-lightbox";
-import {
-  readLightboxItem,
-  TranscriptPreviewsContext,
-  transcriptPreviewStart,
-} from "../transcript-previews";
+import { readLightboxItem } from "../transcript-previews";
+import { toolHeaderThumbnail } from "./tool-header-thumbnail";
 import { BlockChrome } from "../../blocks/block-chrome";
 import { TugAtomRef } from "../../tug-atom-ref";
 import type { ToolResultSummary } from "../../blocks/tool-result-summary";
@@ -246,9 +241,6 @@ export const ReadToolBlock: React.FC<ToolBlockProps> = ({
     [readInput, structured],
   );
   const filePath = readInput.file_path;
-  const previewKind = readPreviewKind(readInput, status);
-  const { openLightbox, renderSheet } = usePreviewLightbox();
-  const transcriptPreviews = React.useContext(TranscriptPreviewsContext);
   // Identity: the inline file ref. The trailing result summary (line count)
   // is computed below as `resultSummary`.
   const ref =
@@ -261,27 +253,7 @@ export const ReadToolBlock: React.FC<ToolBlockProps> = ({
     ) : undefined;
   // The thumbnail is the header's accessory, the first of its right-hand
   // sections, so the file ref keeps the detail column to itself.
-  const thumbnail =
-    ref !== undefined && previewKind !== null && filePath !== undefined ? (
-      <FilePreviewThumbnail
-        path={filePath}
-        kind={previewKind}
-        ready={status !== "streaming"}
-        version={toolUseId}
-        onActivate={() => {
-          // In a live transcript the lightbox walks every asset in it, opened
-          // on this one; anywhere else, or before this Read is in the list,
-          // it shows this file alone.
-          const walk =
-            transcriptPreviews !== null
-              ? transcriptPreviewStart(transcriptPreviews, toolUseId)
-              : null;
-          openLightbox(
-            walk ?? { items: [readLightboxItem(filePath, previewKind, toolUseId)] },
-          );
-        }}
-      />
-    ) : undefined;
+  const thumbnail = toolHeaderThumbnail(filePath, toolUseId, status);
   // Errored reads carry the failure message in `textOutput` (e.g.
   // "ENOENT: no such file"). When errored, prefer the chrome's error
   // band — don't double-render through the body.
@@ -331,7 +303,6 @@ export const ReadToolBlock: React.FC<ToolBlockProps> = ({
       >
         {body}
       </BlockChrome>
-      {renderSheet()}
     </>
   );
 };

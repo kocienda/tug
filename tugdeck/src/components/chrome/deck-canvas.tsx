@@ -60,6 +60,7 @@ import { CardHost } from "./card-host";
 import { CanvasOverlayRoot } from "./canvas-overlay-root";
 import { OpenQuicklyOverlay } from "./open-quickly-overlay";
 import { FigureBullseyeOverlay } from "./figure-bullseye-overlay";
+import { PreviewOverlay } from "./preview-overlay";
 import { CardPlacementBeacon } from "./card-placement-beacon";
 import { DeckCommitBeacon } from "./deck-commit-beacon";
 import { TugSlot } from "@/components/tugways/tug-slot";
@@ -5698,6 +5699,7 @@ export function DeckCanvas(_props: DeckCanvasProps) {
         * where it does, both are drawn there, above every card ([B08]). */}
       {hostKeepsOverlay() ? null : <OpenQuicklyOverlay />}
       {hostKeepsOverlay() ? null : <FigureBullseyeOverlay />}
+      {hostKeepsOverlay() ? null : <PreviewOverlay />}
       {hostKeepsOverlay() ? null : <ZoomReadout />}
       </div>
     </ResponderScope>

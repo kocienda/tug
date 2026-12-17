@@ -165,8 +165,12 @@ export interface TugModalPanelProps
   headerScale?: "alert";
   /** The bottom row, rendered in `TugModalPanelFooter`. */
   footer?: React.ReactNode;
-  /** @default "standard" (460px max) — `wide` is 560px. */
-  width?: "standard" | "wide";
+  /**
+   * @default "standard" (460px max) — `wide` is 560px; `fill` takes the
+   * window less a margin, for a panel whose host writes its measured width
+   * on it (the app-wide preview).
+   */
+  width?: "standard" | "wide" | "fill";
   /** How the keyboard dismisses the panel. */
   cancel: TugModalPanelCancel;
   /** Focus key the engine places at open (keyboard modality); null: prevent and place nothing. */
@@ -522,7 +526,7 @@ export const TugModalPanel = React.forwardRef<TugModalPanelHandle, TugModalPanel
             // nothing carries.
             {...(hasMessage ? {} : { "aria-describedby": undefined })}
             {...rest}
-            data-width={width === "wide" ? "wide" : undefined}
+            data-width={width === "wide" || width === "fill" ? width : undefined}
             role={role}
             // The engine seeds the key view; stop Radix's own walk.
             onOpenAutoFocus={handleOpenAutoFocus}

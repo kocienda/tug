@@ -42,6 +42,10 @@ import {
   overlayOpenConfigure,
   overlayOpenFile,
   overlayOpenQuickly,
+  overlayPreview,
+  overlayPreviewAnswer,
+  overlayPreviewBytes,
+  overlayPreviewBytesWanted,
   overlayRestoreGate,
   overlayUpdateAction,
   overlayUpdateState,
@@ -79,6 +83,12 @@ import { relayFrontmostProjectBinding } from "../lib/frontmost-project";
 import { adoptOpenQuicklyOpen, setOpenQuicklyCloseSink, setOpenQuicklyFileSink } from "../lib/open-quickly-store";
 import { adoptWorkspaceNameRequest } from "../lib/workspace-name-request";
 import { adoptFigureBullseye, setFigureBullseyeCloseSink } from "../lib/figure-bullseye-store";
+import {
+  adoptPreviewBytes,
+  adoptPreviewRequest,
+  setPreviewAnswerSink,
+  setPreviewBytesWantSink,
+} from "../lib/preview-request";
 import { OVERLAY_CARD_ID } from "../lib/overlay-card";
 import { pageZoomStore } from "../lib/page-zoom-store";
 import { restoreGateStore } from "../lib/restore-gate-store";
@@ -176,6 +186,12 @@ setFigureBullseyeCloseSink((seq) => overlayCloseFigureBullseye.dispatch({ seq })
 // The naming modal is drawn here and asked by the shell: its question is the
 // shell's, and its answer goes back through this page's gate deck.
 follow(overlayWorkspaceName, (request) => adoptWorkspaceNameRequest(request));
+// The app-wide preview of an image or a PDF is drawn here, asked by a card
+// through the shell: its question is the shell's, and its answer goes back.
+follow(overlayPreview, (request) => adoptPreviewRequest(request));
+setPreviewAnswerSink((seq, answer) => overlayPreviewAnswer.dispatch({ seq, kind: answer.kind, index: answer.index }));
+follow(overlayPreviewBytes, (bytes) => adoptPreviewBytes(bytes));
+setPreviewBytesWantSink((seq, atomId) => overlayPreviewBytesWanted.dispatch({ seq, atomId }));
 // The shell's facts every page renders against: the theme, the zoom, the
 // keyboard's mode and modality, the held modifiers, the motion switch, and
 // whether the app is frontmost — a backgrounded window paints no focus ring

@@ -58,6 +58,10 @@ import { MiddleEllipsisPath } from "@/components/tugways/blocks/middle-ellipsis-
 import { BlockDisclosure } from "@/components/tugways/blocks/block-bits/block-disclosure";
 import { CommitMessage } from "@/components/tugways/cards/commit-presentation";
 import {
+  PathPreviewMark,
+  useConfirmedPreviewPath,
+} from "@/components/tugways/cards/path-preview-mark";
+import {
   parseGitCommit,
   unquoteGitPath,
   type CommitData,
@@ -177,6 +181,7 @@ export function CommitBlock({ commit }: CommitBlockProps): React.ReactElement {
                 <span className="tugx-commit-file-path">
                   <MiddleEllipsisPath path={f.path} />
                 </span>
+                <CommitFilePreview path={f.path} />
                 <span className="tugx-commit-file-delta">
                   {f.added > 0 && (
                     <span className="tugx-commit-stat-num--add">
@@ -196,4 +201,15 @@ export function CommitBlock({ commit }: CommitBlockProps): React.ReactElement {
       )}
     </div>
   );
+}
+
+/**
+ * The thumbnail a commit's file row carries when the file is an image or a
+ * PDF the transcript confirms: a commit names its files relative to the
+ * repository, so nothing is drawn until the annotator says which file it is.
+ */
+export function CommitFilePreview({ path }: { path: string }): React.ReactElement | null {
+  const confirmed = useConfirmedPreviewPath(path);
+  if (confirmed === null) return null;
+  return <PathPreviewMark path={confirmed[0]} kind={confirmed[1]} />;
 }

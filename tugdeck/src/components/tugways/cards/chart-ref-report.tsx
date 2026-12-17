@@ -61,6 +61,8 @@ import { SessionCitation } from "@/components/tugways/cards/session-identity";
 import { reportCommitRow } from "@/components/tugways/cards/chart-report-row-registry";
 import type { CommitMetaField } from "@/components/tugways/cards/commit-presentation";
 import { fileTip } from "@/components/tugways/cards/entity-tips";
+import { PathPreviewChip, previewKindOf } from "@/components/tugways/cards/file-preview-sheet";
+import { pathPreviewKey } from "@/components/tugways/cards/open-app-preview";
 import { TugArcAtom } from "@/components/tugways/tug-arc-atom";
 import { TugCommitAtom } from "@/components/tugways/tug-commit-atom";
 import { TugIconButton } from "@/components/tugways/tug-icon-button";
@@ -189,6 +191,9 @@ function PathRow({
   const absolute = (
     record.path.startsWith("/") ? record.path : `${descriptor.projectDir.replace(/\/+$/, "")}/${record.path}`
   ).replace(/(.)\/+$/, "$1");
+  // A file the disk holds that is an image or a PDF carries its thumbnail
+  // inside its mark, so a press on it opens the preview.
+  const previewKind = row.kind === "file" && record.exists ? previewKindOf(absolute) : null;
   return (
     <>
       <span className="tugx-chart-report-entity" data-slot="chart-report-path">
@@ -202,6 +207,9 @@ function PathRow({
               data-no-activate=""
             >
               {record.path}
+              {previewKind !== null ? (
+                <PathPreviewChip path={absolute} kind={previewKind} previewKey={pathPreviewKey(absolute)} />
+              ) : null}
             </span>
           </TugTooltip>
         ) : (

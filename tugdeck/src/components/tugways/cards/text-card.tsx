@@ -129,6 +129,8 @@ import { useCycleMode } from "./use-cycle-mode";
 import { useCardDelegate, useCardLifecycle } from "@/lib/card-lifecycle";
 import { TUG_ACTIONS } from "../action-vocabulary";
 import { openAttachmentPath } from "@/lib/open-attachment";
+// Installs the path-preview opener an image or PDF link reaches.
+import "./open-app-preview";
 import { previewImageUrl, readPreviewHref } from "@/lib/markdown-preview-links";
 import { helpAnchorSlug } from "@/lib/help-docs";
 import { requestMenuStateRefresh } from "@/lib/host-menu-state";
@@ -492,7 +494,7 @@ export function TextCardContent({ cardId }: { cardId: string }) {
         }
         return;
       }
-      if (read.path !== null) void openAttachmentPath(read.path, cardId);
+      if (read.path !== null) void openAttachmentPath(read.path, cardId, link);
     };
     scroller.addEventListener("click", onClick, true);
     return () => scroller.removeEventListener("click", onClick, true);

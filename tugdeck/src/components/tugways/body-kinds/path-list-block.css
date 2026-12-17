@@ -171,3 +171,9 @@ body {
   font-size: var(--tug-font-size-xs);
   color: var(--tugx-paths-icon-color);
 }
+
+/* An image or a PDF shows its thumbnail in the icon's cell, filling it. */
+.tugx-paths-icon > .path-preview-chip {
+  --tugx-file-preview-chip-size: 2ch;
+  margin-inline-start: 0;
+}

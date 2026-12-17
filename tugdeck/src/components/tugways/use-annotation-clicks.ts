@@ -92,6 +92,7 @@ export function useAnnotationClicks(
       annotationEntryFor(hit.payload.kind)?.primaryClick?.(hit.payload, {
         ...ctxRef.current,
         ...(hostCardId !== undefined ? { hostCardId } : {}),
+        element: hit.element,
       });
     };
     // An annotation that opens something must not let the press move DOM

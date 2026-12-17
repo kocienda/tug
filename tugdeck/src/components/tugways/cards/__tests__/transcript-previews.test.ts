@@ -16,7 +16,10 @@ import type {
   TurnEntry,
 } from "@/lib/code-session-store/types";
 import type { AtomSegment } from "@/lib/tug-atom-img";
+import type { PathReference } from "@/lib/annotator/detect-path-reference";
+import type { PathVerdict } from "@/lib/annotator/path-resolution";
 
+import { pathPreviewKey } from "../open-app-preview";
 import {
   transcriptPreviewItems,
   transcriptPreviewSource,
@@ -40,6 +43,36 @@ function read(
     structuredResult: null,
     toolWallMs: null,
   };
+}
+
+function tool(toolName: string, toolUseId: string, input: Record<string, string>): Message {
+  return {
+    kind: "tool_use",
+    messageKey: toolUseId,
+    createdAt: 0,
+    toolUseId,
+    toolName,
+    input,
+    status: "done",
+    result: null,
+    structuredResult: null,
+    toolWallMs: null,
+  };
+}
+
+function said(messageKey: string, text: string): Message {
+  return { kind: "assistant_text", messageKey, createdAt: 0, text } as Message;
+}
+
+/**
+ * A resolver that confirms the absolute paths in `onDisk`, as the annotator's
+ * would once its probe answered, and leaves the rest unknown.
+ */
+function resolverFor(onDisk: string[]): (reference: PathReference) => PathVerdict {
+  return (reference) =>
+    onDisk.includes(reference.path)
+      ? { state: "confirmed", canonical: reference.path, isDir: false }
+      : { state: "unknown" };
 }
 
 function image(id: string): AtomSegment {
@@ -105,6 +138,43 @@ describe("transcriptPreviewItems", () => {
     expect(items.map((i) => i.title)).toEqual(["face.png", "face.png"]);
   });
 
+  test("takes in Writes, Edits and confirmed text paths, in conversation order", () => {
+    const bytes = createAtomBytesStore();
+    const snap: Snap = {
+      transcript: [
+        turn([
+          read("r1", "/w/a.png"),
+          said("m1", "I drew `/w/chart.png` and the report is /w/report.pdf, notes in /w/notes.md."),
+          tool("Write", "w1", { file_path: "/w/chart.png" }),
+          tool("Edit", "e1", { file_path: "/w/style.css" }),
+          tool("NotebookEdit", "n1", { notebook_path: "/w/book.ipynb" }),
+          said("m2", "Here is `/w/chart.png` again, and `/w/missing.png`."),
+        ]),
+      ],
+      activeTurn: null,
+    };
+    const resolve = resolverFor(["/w/chart.png", "/w/report.pdf", "/w/notes.md"]);
+    const items = transcriptPreviewItems(snap, bytes, resolve);
+    expect(items.map((i) => i.key)).toEqual([
+      "r1",
+      pathPreviewKey("/w/chart.png", "m1"),
+      pathPreviewKey("/w/report.pdf", "m1"),
+      "w1",
+      pathPreviewKey("/w/chart.png", "m2"),
+    ]);
+    // A text path's picture is versioned by its message, as the chip's is.
+    expect(items[1]?.source).toEqual({ kind: "image-path", path: "/w/chart.png", version: "m1" });
+    expect(items[2]?.source).toEqual({ kind: "pdf-path", path: "/w/report.pdf" });
+    expect(items[3]?.source).toEqual({ kind: "image-path", path: "/w/chart.png", version: "w1" });
+  });
+
+  test("without a resolver no text path joins, and an unconfirmed one never does", () => {
+    const bytes = createAtomBytesStore();
+    const snap: Snap = { transcript: [turn([said("m1", "See `/w/chart.png`.")])], activeTurn: null };
+    expect(transcriptPreviewItems(snap, bytes)).toEqual([]);
+    expect(transcriptPreviewItems(snap, bytes, resolverFor([]))).toEqual([]);
+  });
+
   test("a suppressed turn in flight holds no assets", () => {
     const bytes = createAtomBytesStore();
     const snap: Snap = {
@@ -149,6 +219,29 @@ describe("transcriptPreviewSource", () => {
     fake.set({ transcript, activeTurn: active([read("r2", "/w/b.png")]) });
     expect(source.getItems().map((i) => i.key)).toEqual(["r1", "r2"]);
     off();
+  });
+
+  test("a verdict that lands brings its text path into the open walk", () => {
+    const fake = fakeStore({ transcript: [turn([said("m1", "See `/w/chart.png`.")])], activeTurn: null });
+    const onDisk: string[] = [];
+    const verdictListeners = new Set<() => void>();
+    const source = transcriptPreviewSource(fake.store, () => ({
+      resolvePath: resolverFor(onDisk),
+      subscribe: (listener) => {
+        const l = () => listener([]);
+        verdictListeners.add(l);
+        return () => verdictListeners.delete(l);
+      },
+    }));
+    let heard = 0;
+    const off = source.subscribe(() => heard++);
+    expect(source.getItems()).toEqual([]);
+    onDisk.push("/w/chart.png");
+    for (const l of verdictListeners) l();
+    expect(heard).toBe(1);
+    expect(source.getItems().map((i) => i.key)).toEqual([pathPreviewKey("/w/chart.png", "m1")]);
+    off();
+    expect(verdictListeners.size).toBe(0);
   });
 
   test("a click finds its own place, and a Read not yet in the list finds none", () => {

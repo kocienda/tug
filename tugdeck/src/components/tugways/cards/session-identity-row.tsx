@@ -582,6 +582,7 @@ function ProseRun({
   const { onAnnotated, portals } = useAnnotationPortals(undefined, {
     commitMark: "mention",
     sessionMark: "mention",
+    fileMark: "mention",
   });
   const container = React.useRef<HTMLElement | null>(null);
   // Live-ref'd so the annotation callback can be identity-stable: a fresh

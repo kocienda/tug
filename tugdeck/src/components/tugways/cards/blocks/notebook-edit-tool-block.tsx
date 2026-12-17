@@ -79,6 +79,7 @@ import { FileBlock } from "@/components/tugways/body-kinds/file-block";
 
 import { BlockChrome } from "../../blocks/block-chrome";
 import { TugAtomRef } from "../../tug-atom-ref";
+import { toolHeaderThumbnail } from "./tool-header-thumbnail";
 import type { ToolResultSummary } from "../../blocks/tool-result-summary";
 import type { ToolBlockProps } from "../../blocks/types";
 
@@ -292,6 +293,7 @@ export const NotebookEditToolBlock: React.FC<ToolBlockProps> = ({
       rootSlot="notebook-edit-tool-block"
       toolName={toolName}
       identity={identity}
+      headerAccessory={toolHeaderThumbnail(notebookPath, toolUseId, status)}
       resultSummary={resultSummary}
       status={status}
       phase={phase}

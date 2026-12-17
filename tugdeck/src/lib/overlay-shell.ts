@@ -33,7 +33,18 @@ import {
   overlayOpenConfigure,
   overlayOpenFile,
   overlayOpenFirstSession,
+  overlayOpenPreview,
   overlayOpenQuickly,
+  overlayPreview,
+  overlayPreviewAnswer,
+  overlayPreviewAnswered,
+  overlayPreviewLocate,
+  overlayPreviewLocated,
+  overlayPreviewBytes,
+  overlayPreviewBytesAsk,
+  overlayPreviewBytesGiven,
+  overlayPreviewBytesWanted,
+  overlayUpdatePreview,
   overlayRestoreGate,
   overlayShowFigureBullseye,
   overlayUpdateAction,
@@ -65,7 +76,28 @@ import { restoreGateStore } from "./restore-gate-store";
 import { openFirstSession } from "./shell-gate-deck";
 import { tugDevLogStore } from "./tug-dev-log-store/tug-dev-log-store";
 import { postUpdateAction, updateStore, type UpdateAction } from "./update-store";
+import { bodyCardsStore } from "./body-cards-store";
+import { isTugMotionEnabled, getTugTiming } from "./scale-timing";
+import {
+  answerPreview,
+  answerPreviewBytes,
+  answerPreviewLocate,
+  askPreviewBytes,
+  deliverPreviewOutcome,
+  getPreviewBytes,
+  getPreviewRequest,
+  openPreview,
+  setPreviewBytes,
+  setPreviewBytesAsker,
+  setPreviewDestinationFromCard,
+  setPreviewLocator,
+  subscribePreviewBytes,
+  subscribePreviewOutcomes,
+  subscribePreviewRequest,
+  updatePreview,
+} from "./preview-request";
 import { answerWorkspaceName, getWorkspaceNameRequest, subscribeWorkspaceNameRequest } from "./workspace-name-request";
+import { zoomSourceInWindow } from "./workspace-name-zoom";
 
 /** Whether the host keeps an overlay page above the cards: it does wherever it makes body views. */
 export function hostKeepsOverlay(): boolean {
@@ -244,6 +276,112 @@ export function installFigureBullseyeShell(): () => void {
     releases.push(
       overlayCloseFigureBullseye.handle(({ seq }, from) => {
         if (from.cardId === OVERLAY_CARD_ID) closeFigureBullseye(seq);
+      }),
+    );
+  }
+  return () => {
+    for (const release of releases.splice(0)) release();
+  };
+}
+
+/**
+ * The shell's half of the app-wide preview (`preview-request.ts`): a card's
+ * ask is made the open question here, with the clicked thumbnail converted
+ * to window points; where the host keeps an overlay the question is relayed
+ * there and its answer comes back; and each question's outcome goes on to
+ * the card that asked — over the bus to a body, in this page to a card the
+ * shell draws. A close asks that card where the thumbnail of the item on
+ * show stands, so the zoom can run back to it, and hands the card the deck's
+ * activation again, so the keyboard goes back to where the preview was
+ * raised. Installed whether or not there is an overlay, since the shell then
+ * draws the preview itself. Returns the release ([L27]).
+ */
+export function installPreviewShell(deck: CardDeck): () => void {
+  const releases: Array<() => void> = [];
+  // A close's zoom back: the card is asked where its thumbnail stands, unless
+  // no run would plant, when the close goes ahead with the fade alone.
+  setPreviewLocator((question, index) => {
+    const cardId = question.cardId;
+    if (cardId === null || !isTugMotionEnabled() || getTugTiming() === 0) return false;
+    if (bodyCardsStore.has(cardId)) overlayPreviewLocate.dispatch({ token: question.token, index }, { card: cardId });
+    else answerPreviewLocate(question.token, index);
+    return true;
+  });
+  releases.push(() => setPreviewLocator(null));
+  releases.push(
+    overlayPreviewLocated.handle(({ token, rect }, from) => {
+      if (from.role === "body") setPreviewDestinationFromCard(from.cardId, token, rect);
+    }),
+  );
+  // A pasted image's bytes are asked of its card when the item comes up, and
+  // a card's changed list is taken from the card that asked, and no other.
+  setPreviewBytesAsker((question, atomId) => {
+    const cardId = question.cardId;
+    if (cardId !== null && bodyCardsStore.has(cardId)) overlayPreviewBytesAsk.dispatch({ token: question.token, atomId }, { card: cardId });
+    else answerPreviewBytes(question.token, atomId);
+  });
+  releases.push(() => setPreviewBytesAsker(null));
+  const fromAsker = (from: { role: string; cardId: string | null }): boolean =>
+    from.role === "body" && from.cardId !== null && getPreviewRequest().cardId === from.cardId;
+  releases.push(
+    overlayPreviewBytesGiven.handle(({ token, atomId, dataUrl }, from) => {
+      if (fromAsker(from)) setPreviewBytes(token, atomId, dataUrl);
+    }),
+  );
+  releases.push(
+    overlayUpdatePreview.handle(({ token, items }, from) => {
+      if (fromAsker(from)) updatePreview(token, items);
+    }),
+  );
+  releases.push(
+    overlayOpenPreview.handle((ask, from) => {
+      const cardId = from.role === "body" && from.cardId !== null ? from.cardId : ask.cardId;
+      openPreview({
+        cardId,
+        token: ask.token,
+        items: ask.items,
+        startIndex: ask.startIndex,
+        canRemove: ask.canRemove,
+        from: ask.from === null ? null : zoomSourceInWindow({ cardId, rect: ask.from }),
+      });
+    }),
+  );
+  releases.push(
+    subscribePreviewOutcomes((question, outcome) => {
+      if (question.cardId === null) return;
+      // The card that raised the preview has the keyboard back when it closes.
+      if (outcome.kind !== "superseded" && question.cardId.length > 0) deck.activateCard(question.cardId);
+      if (bodyCardsStore.has(question.cardId)) {
+        overlayPreviewAnswered.dispatch(
+          { token: question.token, kind: outcome.kind, index: outcome.kind === "superseded" ? null : outcome.index },
+          { card: question.cardId },
+        );
+      } else {
+        deliverPreviewOutcome(question.token, outcome);
+      }
+    }),
+  );
+  if (hostKeepsOverlay()) {
+    const publish = (): void => {
+      const question = getPreviewRequest();
+      overlayPreview.set({ ...question, items: [...question.items] });
+    };
+    releases.push(subscribePreviewRequest(publish));
+    publish();
+    const publishBytes = (): void => {
+      const bytes = getPreviewBytes();
+      overlayPreviewBytes.set({ seq: bytes.seq, entries: bytes.entries.map((entry) => ({ ...entry })) });
+    };
+    releases.push(subscribePreviewBytes(publishBytes));
+    publishBytes();
+    releases.push(
+      overlayPreviewBytesWanted.handle(({ seq, atomId }, from) => {
+        if (from.cardId === OVERLAY_CARD_ID) askPreviewBytes(seq, atomId);
+      }),
+    );
+    releases.push(
+      overlayPreviewAnswer.handle(({ seq, kind, index }, from) => {
+        if (from.cardId === OVERLAY_CARD_ID) answerPreview(seq, { kind, index });
       }),
     );
   }

@@ -34,7 +34,7 @@ import { installScrollPhaseBridge } from "./lib/scroll-phase-bridge";
 import { cardServicesStore } from "./lib/card-services-store";
 import { attachLiveTurnsDeck } from "./lib/live-turns-store";
 import { installBodyShell } from "./lib/body-shell";
-import { installFigureBullseyeShell, installOverlayShell, requestOverlay } from "./lib/overlay-shell";
+import { installFigureBullseyeShell, installOverlayShell, installPreviewShell, requestOverlay } from "./lib/overlay-shell";
 import { installPage, page } from "./bus/page";
 import { createPageBus, installPageBus, pageBus } from "./bus/page-bus";
 import { connectionTransport } from "./bus/transport";
@@ -90,6 +90,9 @@ import { BASE_THEME_NAME } from "./theme-constants";
 // after the card stylesheets whose equal-specificity rules it has always
 // beaten.
 import "../styles/tugx-md.css";
+// Installs the app-wide preview's opener, which a click on an image or PDF
+// path reaches through `lib/path-preview-open.ts` from any surface or editor.
+import "./components/tugways/cards/open-app-preview";
 import { tugDevLogStore } from "./lib/tug-dev-log-store/tug-dev-log-store";
 import {
   exposePerfMonitor,
@@ -776,6 +779,8 @@ async function loadTestSurface(
   // A diagram bullseyed from any card is shown by the shell, in the overlay
   // where there is one and in this page where there is not.
   installFigureBullseyeShell();
+  // The app-wide preview of an image or a PDF, asked by any card, likewise.
+  installPreviewShell(deck);
   // Then the shell says hello to every body, and again on every open: a
   // body that outlived a shell reload hears it and answers, and is sent
   // every store it reads.

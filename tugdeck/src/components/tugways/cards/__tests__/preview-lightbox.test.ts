@@ -15,6 +15,7 @@ import { describe, expect, test } from "bun:test";
 import {
   itemImageUrl,
   itemPath,
+  lightboxShownIndex,
   lightboxVerbs,
   pagerWindow,
   type PreviewLightboxItem,
@@ -61,6 +62,29 @@ describe("pagerWindow — at most five dots", () => {
     expect(pagerWindow(1, 30)).toEqual({ first: 0, last: 4 });
     expect(pagerWindow(29, 30)).toEqual({ first: 25, last: 29 });
     expect(pagerWindow(28, 30)).toEqual({ first: 25, last: 29 });
+  });
+});
+
+describe("lightboxShownIndex — the item on show is followed by its key", () => {
+  const item = (key: string): PreviewLightboxItem => ({
+    key,
+    title: key,
+    source: { kind: "image-path", path: `/tmp/${key}.png` },
+  });
+
+  test("a list that grows ahead of the item keeps the same item on show", () => {
+    const after = [item("a"), item("new"), item("b"), item("c")];
+    expect(lightboxShownIndex(after, { index: 1, key: "b" })).toBe(2);
+  });
+
+  test("an item that left the list falls back to its old place, clamped", () => {
+    expect(lightboxShownIndex([item("a"), item("c")], { index: 1, key: "b" })).toBe(1);
+    expect(lightboxShownIndex([item("a")], { index: 3, key: "gone" })).toBe(0);
+  });
+
+  test("with no key yet the place is used", () => {
+    expect(lightboxShownIndex([item("a"), item("b")], { index: 1, key: null })).toBe(1);
+    expect(lightboxShownIndex([], { index: 2, key: null })).toBe(0);
   });
 });
 

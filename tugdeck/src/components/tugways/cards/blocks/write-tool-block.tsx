@@ -77,6 +77,7 @@ import {
 } from "@/components/tugways/body-kinds/file-block";
 
 import { TugAtomRef } from "../../tug-atom-ref";
+import { toolHeaderThumbnail } from "./tool-header-thumbnail";
 import { BlockChrome } from "../../blocks/block-chrome";
 import type { ToolResultSummary } from "../../blocks/tool-result-summary";
 import type { ToolBlockProps } from "../../blocks/types";
@@ -222,6 +223,7 @@ export const WriteToolBlock: React.FC<ToolBlockProps> = ({
       rootSlot="write-tool-block"
       toolName={toolName}
       identity={identity}
+      headerAccessory={toolHeaderThumbnail(filePath, toolUseId, status)}
       resultSummary={resultSummary}
       status={status}
       phase={phase}

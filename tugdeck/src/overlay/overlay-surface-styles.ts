@@ -129,3 +129,4 @@ import "../components/tugways/cycle-surface/cycle-sketch.css";
 import "../components/tugways/tug-state-line.css";
 import "../components/tugways/tug-seal.css";
 import "../components/tugways/cycle-surface/cycle-waits.css";
+import "../components/tugways/cards/file-preview-sheet.css";

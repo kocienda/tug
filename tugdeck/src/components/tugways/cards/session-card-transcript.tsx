@@ -140,6 +140,7 @@ import {
   TranscriptPreviewsContext,
   transcriptPreviewSource,
 } from "@/components/tugways/cards/transcript-previews";
+import { registerPreviewWalk } from "@/components/tugways/cards/open-app-preview";
 import type { AtomSegment } from "@/lib/tug-atom-img";
 import { formatModelLabel } from "@/lib/model-label";
 import { SessionZ1C } from "@/components/tugways/cards/session-card-z1c";
@@ -1497,7 +1498,10 @@ const AssistantTextBody: React.FC<{
   sessionId: string;
   session: CodeSessionStore;
 }> = ({ streamingStore, streamingPath, annotation, runScope, commandsFinal, sessionId, session }) => {
-  const { onAnnotated: portalsAnnotated, portals } = useAnnotationPortals(annotation);
+  // A path's chip is scoped to this message, as its item in the walk is.
+  const { onAnnotated: portalsAnnotated, portals } = useAnnotationPortals(annotation, {
+    previewScope: runScope,
+  });
   const offersAnnotated = useRunOffers(runScope, commandsFinal);
   const promptsAnnotated = usePromptOffers(commandsFinal, session);
   const arcsAnnotated = useArcStatements(useCardWorkspaceKey(), sessionId);
@@ -2612,9 +2616,14 @@ export const SessionTranscriptHost = forwardRef<
     [shareTurnsStore, codeSessionStore],
   );
   // Every asset the transcript can preview, in order — what a thumbnail's
-  // lightbox walks. One source for the card's life ([L02]).
+  // lightbox walks. One source for the card's life ([L02]); the paths in the
+  // text are read through the transcript's own resolver, which moves with
+  // the cwd, so the source reads it through a ref.
+  const walkAnnotation = useAnnotationContext(sessionMetadataStore);
+  const walkAnnotationRef = useRef(walkAnnotation);
+  walkAnnotationRef.current = walkAnnotation;
   const transcriptPreviews = useMemo(
-    () => transcriptPreviewSource(codeSessionStore),
+    () => transcriptPreviewSource(codeSessionStore, () => walkAnnotationRef.current),
     [codeSessionStore],
   );
   const streamingStore = codeSessionStore.streamingDocument;
@@ -3002,6 +3011,12 @@ export const SessionTranscriptHost = forwardRef<
   useAnnotationClicks(rootRef, {
     insertTarget: useSessionPromptInsertTarget(codeSessionStore),
   });
+  // A click on an image path in the text opens the transcript's walk on it.
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    if (root === null) return;
+    return registerPreviewWalk(root, transcriptPreviews);
+  }, [transcriptPreviews]);
 
   // Deferred-content hold ([P03] as amended: progressive AFFORDANCE,
   // deferred CONTENT). While the INITIAL resume replay window is open

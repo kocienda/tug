@@ -70,8 +70,7 @@
  *     assertion, because pixels are the only evidence that every link in that
  *     chain held. And it is the RAIL'S tier of that strip: the Overview asks
  *     the Session card's own component for `compact`, so the tiles step down
- *     a size and the sheet opens as a panel on the rail — with real margin at
- *     both edges — rather than a lid over it.
+ *     a size; a tile opens the app-wide preview over the whole window.
  *
  * @covers tugdeck/src/components/overview/overview-card.tsx
  * @covers tugdeck/src/components/overview/overview-card.css
@@ -81,7 +80,7 @@
  * @covers tugdeck/src/lib/overview-attachment-bytes.ts
  * @covers tugdeck/src/components/tugways/cards/attachment-preview.tsx
  * @covers tugdeck/src/components/tugways/cards/attachment-preview.css
- * @covers tugdeck/src/components/tugways/tug-sheet/sheet-content.tsx
+ * @covers tugdeck/src/components/tugways/cards/open-app-preview.ts
  * @covers tugdeck/src/lib/overview-ref-resolve.ts
  * @covers tugdeck/src/lib/overview-body-segments.ts
  * @covers tugdeck/src/components/tugways/cards/entity-tips.tsx
@@ -98,6 +97,7 @@ import { resolve } from "node:path";
 
 import { enforcedTimeout, launchTugApp, note, type App } from "./_harness";
 import { kindBody, waitForNoBodyOfKind } from "./_harness/card-reach";
+import { overlayReady } from "./overlay-fixture";
 
 const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
 const TEST_TIMEOUT_MS = 120_000;
@@ -1193,13 +1193,15 @@ describe.skipIf(!SHOULD_RUN)("at0365 — the Overview card", () => {
           "a picture already in the channel is as final as the sentence",
         ).toBe(false);
 
-        // A tile opens the full-resolution sheet, the way it does on a
-        // Session transcript — the strip owns that gesture, so what this
-        // proves is that the Overview's rail can host the sheet it opens.
+        // A tile opens the app-wide preview, the way it does on a Session
+        // transcript: drawn by the overlay page over the whole window, so
+        // the rail's width never decides its size. The rail's compact tier
+        // is the tiles' alone.
+        const overlay = await overlayReady(app);
         await kindBody(app, "overview").nativeClickAtElement(
           '[data-testid="overview-post-attachments"] .attachment-preview__tile',
         );
-        await kindBody(app, "overview").waitForCondition<boolean>(
+        await overlay.waitForCondition<boolean>(
           `(function () {
             var img = document.querySelector(
               '[data-slot="preview-lightbox__image"]',
@@ -1208,112 +1210,23 @@ describe.skipIf(!SHOULD_RUN)("at0365 — the Overview card", () => {
           })()`,
           { timeoutMs: 15_000 },
         );
-        note(
-          "preview sheet",
-          await kindBody(app, "overview").evalJS<string>(
-            `(function () {
-              var img = document.querySelector(
-                '[data-slot="preview-lightbox__image"]',
-              );
-              return JSON.stringify({
-                width: img === null ? 0 : img.naturalWidth,
-                height: img === null ? 0 : img.naturalHeight,
-              });
-            })()`,
-          ),
-        );
-
-        // And it opens as a panel ON the rail, not a lid over it: the compact
-        // tier is capped well short of the card, so there is real margin on
-        // both sides. Measured against the card's own frame, because "narrow"
-        // is only meaningful relative to what it opened inside.
-        const sheetFit = await kindBody(app, "overview").evalJS<{
-          density: string | null;
-          inlineMax: string;
-          sheet: number;
-          card: number;
-          leading: number;
-          trailing: number;
-        } | null>(
+        const preview = await overlay.evalJS<{ width: number; buttons: number }>(
           `(function () {
-            var body = document.querySelector(
-              '[data-slot="preview-lightbox"]',
-            );
-            if (body === null) return null;
-            var panel = body.closest(".tug-sheet-content");
-            var card = document.querySelector(${JSON.stringify(CARD)});
-            if (panel === null || card === null) return null;
-            var p = panel.getBoundingClientRect();
-            var c = card.getBoundingClientRect();
+            var img = document.querySelector('[data-slot="preview-lightbox__image"]');
             return {
-              density: body.getAttribute("data-density"),
-              // The cap the sheet was actually given, so a failure says
-              // whether the fraction was wrong or something overrode it.
-              inlineMax: panel.style.maxWidth,
-              sheet: Math.round(p.width),
-              card: Math.round(c.width),
-              leading: Math.round(p.left - c.left),
-              trailing: Math.round(c.right - p.right),
+              width: img === null ? 0 : img.naturalWidth,
+              buttons: document.querySelectorAll('[data-slot="preview-lightbox"] .preview-lightbox__footer button').length,
             };
           })()`,
         );
-        note("preview sheet fit", JSON.stringify(sheetFit));
-        expect(sheetFit?.density, "the sheet wears the strip's tier").toBe(
-          "compact",
-        );
-        // Stated as the MARGIN rather than as a fraction: the cap the sheet is
-        // given is a fraction of the pane's frame, which is wider than the
-        // card's content box by whatever chrome the pane wears — so a fraction
-        // asserted here would be asserting against the wrong denominator. What
-        // the reader actually sees is the gap at each edge, and that is what
-        // "smashing into the sides" names.
-        expect(
-          sheetFit!.leading,
-          "there is real margin at the leading edge",
-        ).toBeGreaterThanOrEqual(24);
-        expect(
-          sheetFit!.trailing,
-          "and the same at the trailing edge",
-        ).toBeGreaterThanOrEqual(24);
-        // The margin is not a rounding artifact of a cap that nearly bound —
-        // the panel is a clear step narrower than the column it opened in.
-        // This is what the drag-resize floor was defeating: it outranked the
-        // cap, so on any host under ~640px the sheet came out at the floor's
-        // 460px however small a fraction the caller asked for.
-        expect(
-          sheetFit!.sheet / sheetFit!.card,
-          "the sheet reads as nested, not as a lid",
-        ).toBeLessThanOrEqual(0.85);
-
-        // The chrome is the rail's scale too. Three card-scale buttons are
-        // most of what a footer this wide holds, so the tier is stamped on
-        // each of them — asserted as the size class the button family writes,
-        // which is the same thing the CSS keys its metrics on.
-        const chromeSizes = await kindBody(app, "overview").evalJS<string[]>(
-          `Array.from(
-            document.querySelectorAll(
-              '[data-slot="preview-lightbox"] button',
-            ),
-          )
-            .map(function (b) {
-              var cls = Array.from(b.classList).find(function (c) {
-                return c.indexOf("tug-button-size-") === 0;
-              });
-              return cls === undefined ? "" : cls.replace("tug-button-size-", "");
-            })
-            .filter(function (s) { return s.length > 0; })`,
-        );
-        note("sheet chrome sizes", JSON.stringify(chromeSizes));
+        note("preview", JSON.stringify(preview));
         // Open in Tug, Open in Default App, Show in Finder, Copy and Done.
-        // This sheet was opened from a POST, which is read-only — there is no
-        // Delete on a picture already in the channel, which is claim 4's own
-        // rule restated from the sheet's side.
-        expect(chromeSizes.length, "the four icon buttons and Done").toBe(5);
-        for (const size of chromeSizes) {
-          expect(size, "every control is at the rail's scale").toBe("sm");
-        }
+        // The preview was opened from a POST, which is read-only — there is
+        // no Delete on a picture already in the channel, which is claim 4's
+        // own rule restated from the preview's side.
+        expect(preview.buttons, "the four icon buttons and Done").toBe(5);
         await app.nativeKey("Escape");
-        await kindBody(app, "overview").waitForCondition<boolean>(
+        await overlay.waitForCondition<boolean>(
           `document.querySelector('[data-slot="preview-lightbox"]') === null`,
           { timeoutMs: 10_000 },
         );

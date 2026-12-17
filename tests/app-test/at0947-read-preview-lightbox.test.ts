@@ -1,9 +1,11 @@
 /**
  * at0947-read-preview-lightbox.test.ts — a Read header's thumbnail opens the
- * deck's preview lightbox, with the verbs its item earns.
+ * app-wide preview, with the verbs its item earns; a Write header's opens it
+ * too.
  *
  * A Read of an image or a PDF carries a thumbnail in its header, and a click
- * on it opens the file in the same lightbox the attachment strip opens: one
+ * on it opens the file in the same preview the attachment strip opens, drawn
+ * by the overlay page over the whole window: one
  * item per asset in the transcript, opened on the one clicked, so the arrows
  * walk to the assets before and after it. Every item has Open in Tug, Open in
  * Default App, Show in Finder and Copy, icon buttons in the footer before Done.
@@ -25,14 +27,22 @@
  *  - **the PDF opens on the PDF surface**: clicked itself, the lightbox opens
  *    on it, the image area is the PDF kind and holds the PDF view, and the
  *    footer offers the same five, all live.
+ *  - **a Write of an image carries the same thumbnail**: the transcript's
+ *    last asset is a Write of the picture, its header shows the thumbnail,
+ *    and a click on it opens the walk on that Write, the last of the eight.
  *
  * Gating: `describe.skipIf(!SHOULD_RUN)`.
  *
  * @covers tugdeck/src/components/tugways/cards/blocks/read-tool-block.tsx
+ * @covers tugdeck/src/components/tugways/cards/blocks/write-tool-block.tsx
+ * @covers tugdeck/src/components/tugways/cards/blocks/edit-tool-block.tsx
+ * @covers tugdeck/src/components/tugways/cards/blocks/notebook-edit-tool-block.tsx
+ * @covers tugdeck/src/components/tugways/cards/blocks/tool-header-thumbnail.tsx
  * @covers tugdeck/src/components/tugways/cards/transcript-previews.ts
  * @covers tugdeck/src/components/tugways/cards/preview-lightbox.tsx
  * @covers tugdeck/src/components/tugways/cards/preview-lightbox.css
  * @covers tugdeck/src/components/tugways/cards/file-preview-sheet.tsx
+ * @covers tugdeck/src/components/tugways/cards/open-app-preview.ts
  */
 
 import { describe, expect, test } from "bun:test";
@@ -43,7 +53,8 @@ import * as path from "node:path";
 import { launchTugApp, note } from "./_harness";
 import { sessionCardShape, SESSION_CARD_SIZE_SHORT } from "./_harness/shapes";
 import { encodePdf } from "./fixtures/pdf";
-import { restoreSettled } from "./overlay-fixture";
+import { overlayReady, restoreSettled } from "./overlay-fixture";
+import type { BodyApp } from "./_harness";
 
 const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
 const TEST_TIMEOUT_MS = 120_000;
@@ -84,21 +95,22 @@ async function mountReads(app: Harness, pngPath: string, pdfPath: string): Promi
     tug_session_id: SID,
     content: [{ type: "text", text: "read the picture and the document" }],
   });
-  const reads: Array<[string, string, number]> = [
-    ["tc-png", pngPath, 1],
-    ["tc-pdf", pdfPath, 2],
+  const reads: Array<[string, string, number, string]> = [
+    ["tc-png", pngPath, 1, "Read"],
+    ["tc-pdf", pdfPath, 2, "Read"],
   ];
-  // Six more Reads of the picture after those two, so the transcript holds
-  // more assets than the pager shows dots.
-  for (let i = 0; i < EXTRA_READS; i += 1) reads.push([`tc-more-${i}`, pngPath, 3 + i]);
-  for (const [id, file, seq] of reads) {
+  // Five more Reads of the picture after those two, so the transcript holds
+  // more assets than the pager shows dots, then a Write of it, the last.
+  for (let i = 0; i < EXTRA_READS; i += 1) reads.push([`tc-more-${i}`, pngPath, 3 + i, "Read"]);
+  reads.push([WRITE_ID, pngPath, 3 + EXTRA_READS, "Write"]);
+  for (const [id, file, seq, toolName] of reads) {
     await ingest({
       type: "tool_use",
       tug_session_id: SID,
       msg_id: "m1",
       tool_use_id: id,
-      tool_name: "Read",
-      input: { file_path: file },
+      tool_name: toolName,
+      input: toolName === "Write" ? { file_path: file, content: "" } : { file_path: file },
       seq,
     });
     await ingest({
@@ -121,7 +133,8 @@ async function mountReads(app: Harness, pngPath: string, pdfPath: string): Promi
 
   await app.body("A").waitForCondition<boolean>(
     `document.querySelector(${JSON.stringify(thumbOf("tc-png"))}) !== null &&
-     document.querySelector(${JSON.stringify(thumbOf("tc-pdf"))}) !== null`,
+     document.querySelector(${JSON.stringify(thumbOf("tc-pdf"))}) !== null &&
+     document.querySelector(${JSON.stringify(thumbOf(WRITE_ID))}) !== null`,
     { timeoutMs: 12_000 },
   );
 }
@@ -159,9 +172,9 @@ interface LightboxReading {
 }
 
 /** What the open lightbox shows: its kind, its verbs, its button labels. */
-async function readLightbox(app: Harness): Promise<LightboxReading> {
+async function readLightbox(overlay: BodyApp): Promise<LightboxReading> {
   return JSON.parse(
-    await app.body("A").evalJS<string>(
+    await overlay.evalJS<string>(
       `(function(){
          var box = document.querySelector(${JSON.stringify(LIGHTBOX)});
          var area = box.querySelector('[data-slot="preview-lightbox__image-area"]');
@@ -221,7 +234,10 @@ async function readLightbox(app: Harness): Promise<LightboxReading> {
 const FOOTER = ["open", "open-in-app", "reveal", "copy", "Done"];
 
 /** Reads past the first two, so the pager has more items than it shows. */
-const EXTRA_READS = 6;
+const EXTRA_READS = 5;
+
+/** The Write of the picture that closes the transcript, its eighth asset. */
+const WRITE_ID = "tc-write";
 
 describe.skipIf(!SHOULD_RUN)("AT0947: a Read's preview is the lightbox", () => {
   test(
@@ -241,19 +257,21 @@ describe.skipIf(!SHOULD_RUN)("AT0947: a Read's preview is the lightbox", () => {
         // The replay raised the restore gate over the card; a native press
         // made before it is down lands on the gate's modal.
         await restoreSettled(app, "A");
+        // The preview is the overlay page's, drawn over the whole window.
+        const overlay = await overlayReady(app);
         await clickThumb(app, "tc-png");
-        await app.body("A").waitForCondition<boolean>(
+        await overlay.waitForCondition<boolean>(
           `document.querySelector(${JSON.stringify(LIGHTBOX)}) !== null`,
           { timeoutMs: 10_000 },
         );
-        await app.body("A").waitForCondition<boolean>(
+        await overlay.waitForCondition<boolean>(
           `(function () {
             var img = document.querySelector('[data-slot="preview-lightbox__image"]');
             return img !== null && img.complete && img.naturalWidth > 0;
           })()`,
           { timeoutMs: 15_000 },
         );
-        const image = await readLightbox(app);
+        const image = await readLightbox(overlay);
         note(`at0947 image: ${JSON.stringify(image)}`);
         expect(image.kind, "the image area shows an image").toBe("image");
         expect(image.copy, "an image offers Copy").toBe(true);
@@ -269,7 +287,7 @@ describe.skipIf(!SHOULD_RUN)("AT0947: a Read's preview is the lightbox", () => {
 
         // The host's answer names the app, which on any Mac is one that
         // claims a PNG; the generic words would mean it never answered.
-        await app.body("A").waitForCondition<boolean>(
+        await overlay.waitForCondition<boolean>(
           `(function () {
             var b = document.querySelector('[data-slot="preview-lightbox__open-in-app"]');
             var label = b === null ? "" : (b.getAttribute("aria-label") || "");
@@ -279,18 +297,18 @@ describe.skipIf(!SHOULD_RUN)("AT0947: a Read's preview is the lightbox", () => {
         );
         note(
           "at0947 open-in-app label",
-          await app.body("A").evalJS<string>(
+          await overlay.evalJS<string>(
             `document.querySelector('[data-slot="preview-lightbox__open-in-app"]').getAttribute("aria-label")`,
           ),
         );
 
         // The arrows walk the transcript: the next asset is the PDF Read.
         await app.nativeKey("ArrowRight");
-        await app.body("A").waitForCondition<boolean>(
+        await overlay.waitForCondition<boolean>(
           `document.querySelector(${JSON.stringify(`${LIGHTBOX} [data-slot="preview-lightbox__pdf"]`)}) !== null`,
           { timeoutMs: 15_000 },
         );
-        const walked = await readLightbox(app);
+        const walked = await readLightbox(overlay);
         note(`at0947 walked: ${JSON.stringify(walked)}`);
         expect(walked.kind, "Right Arrow reaches the PDF").toBe("pdf");
         expect(walked.active, "the PDF is current").toBe(1);
@@ -299,14 +317,14 @@ describe.skipIf(!SHOULD_RUN)("AT0947: a Read's preview is the lightbox", () => {
         // counts say so: one before the dots, two after.
         await app.nativeKey("ArrowRight");
         await app.nativeKey("ArrowRight");
-        await app.body("A").waitForCondition<boolean>(
+        await overlay.waitForCondition<boolean>(
           `(function () {
             var c = document.querySelector('[data-slot="preview-lightbox__count-before"]');
             return c !== null && (c.textContent || "").trim() === "1";
           })()`,
           { timeoutMs: 10_000 },
         );
-        const slid = await readLightbox(app);
+        const slid = await readLightbox(overlay);
         note(`at0947 slid: ${JSON.stringify(slid)}`);
         expect(slid.active, "the fourth item is current").toBe(3);
         expect(slid.before, "one item lies before the window").toBe("1");
@@ -314,24 +332,46 @@ describe.skipIf(!SHOULD_RUN)("AT0947: a Read's preview is the lightbox", () => {
         expect(slid.visibleDots, "still five dots").toBe(5);
 
         await app.nativeKey("Escape");
-        await app.body("A").waitForCondition<boolean>(
-          `document.querySelector(${JSON.stringify(LIGHTBOX)}) === null`,
+        await overlay.waitForCondition<boolean>(
+          // Gone, and the overlay has given the window back, so the next
+          // click reaches the card rather than the panel's scrim.
+          `document.querySelector(${JSON.stringify(LIGHTBOX)}) === null && document.documentElement.getAttribute("data-overlay-claim-state") !== "all"`,
           { timeoutMs: 10_000 },
         );
 
         // The PDF.
         await clickThumb(app, "tc-pdf");
-        await app.body("A").waitForCondition<boolean>(
+        await overlay.waitForCondition<boolean>(
           `document.querySelector(${JSON.stringify(`${LIGHTBOX} [data-slot="preview-lightbox__pdf"]`)}) !== null`,
           { timeoutMs: 15_000 },
         );
-        const pdf = await readLightbox(app);
+        const pdf = await readLightbox(overlay);
         note(`at0947 pdf: ${JSON.stringify(pdf)}`);
         expect(pdf.kind, "the image area shows a PDF").toBe("pdf");
         expect(pdf.active, "it opens on the PDF that was clicked").toBe(1);
         expect(pdf.pdf, "the PDF view is mounted").toBe(true);
         expect(pdf.copy, "a PDF offers Copy").toBe(true);
         expect(pdf.buttons, "the five").toEqual(FOOTER);
+
+        await app.nativeKey("Escape");
+        await overlay.waitForCondition<boolean>(
+          `document.querySelector(${JSON.stringify(LIGHTBOX)}) === null && document.documentElement.getAttribute("data-overlay-claim-state") !== "all"`,
+          { timeoutMs: 10_000 },
+        );
+
+        // The Write's header thumbnail opens the walk on the Write.
+        await clickThumb(app, WRITE_ID);
+        await overlay.waitForCondition<boolean>(
+          `(function () {
+            var img = document.querySelector('${LIGHTBOX} [data-slot="preview-lightbox__image"]');
+            return img !== null && img.complete && img.naturalWidth > 0;
+          })()`,
+          { timeoutMs: 15_000 },
+        );
+        const written = await readLightbox(overlay);
+        note(`at0947 write: ${JSON.stringify(written)}`);
+        expect(written.kind, "the Write's preview shows the image").toBe("image");
+        expect(written.active, "it opens on the Write, the last of the eight").toBe(7);
 
         process.stdout.write("VERDICT: PASS\n");
       } catch (err) {

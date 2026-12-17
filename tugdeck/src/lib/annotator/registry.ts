@@ -35,6 +35,8 @@ import { TUG_ACTIONS } from "@/lib/action-vocabulary";
 import { dispatchCommand } from "@/command-dispatch";
 import { openUrlInOS, revealDirectoryInFinder } from "@/lib/os-open";
 import { openAttachmentPreview } from "@/lib/attachment-preview-open";
+import { classifyFileKind } from "@/lib/file-kinds";
+import { openPathPreviewFor } from "@/lib/path-preview-open";
 import { atomSegmentFor } from "./atom-segment";
 
 import type { PromptInsertTarget } from "@/components/tugways/prompt-insert-target";
@@ -183,6 +185,13 @@ export interface AnnotationDispatchContext {
    * card around it.
    */
   hostCardId?: string;
+  /**
+   * The annotated element the click landed on, read off the DOM like
+   * {@link hostCardId}. A kind that opens something drawn from the ink (the
+   * preview's zoom) starts it here. Absent where there is no element to name
+   * (an editor's decorated range).
+   */
+  element?: Element;
 }
 
 /** The behavior registered for one annotation kind. */
@@ -534,7 +543,22 @@ function openTargetFor(payload: AnnotationPayload): Record<string, unknown> | nu
 registerAnnotationKind("file-path", {
   primaryClick: (payload, ctx) => {
     const target = openTargetFor(payload);
-    if (target === null) return;
+    if (target === null || payload.kind !== "file-path") return;
+    // An image or a PDF opens in the app-wide preview, zooming from the
+    // path's chip; opening it as a card of its own stays in the menu (Open in
+    // Editor) and in the preview's footer. Every other file opens as today.
+    const kind = classifyFileKind(payload.path);
+    if (
+      kind !== "text" &&
+      openPathPreviewFor({
+        path: payload.path,
+        kind,
+        ...(ctx.element !== undefined ? { element: ctx.element } : {}),
+        ...(ctx.hostCardId !== undefined ? { cardId: ctx.hostCardId } : {}),
+      })
+    ) {
+      return;
+    }
     dispatchCommand(TUG_ACTIONS.OPEN_FILE, {
       ...target,
       ...(ctx.hostCardId !== undefined ? { originCardId: ctx.hostCardId } : {}),

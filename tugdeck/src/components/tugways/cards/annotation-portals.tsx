@@ -24,7 +24,10 @@ import {
   useCommitTipPortals,
   type CommitMark,
 } from "@/components/tugways/cards/commit-tip-portals";
-import { useFileTipPortals } from "@/components/tugways/cards/file-tip-portals";
+import {
+  useFileTipPortals,
+  type FileMark,
+} from "@/components/tugways/cards/file-tip-portals";
 import {
   useSessionCitationPortals,
   type SessionMark,
@@ -50,7 +53,13 @@ import type { AnnotationContext } from "@/lib/annotator/types";
  */
 export function useAnnotationPortals(
   annotation?: AnnotationContext | undefined,
-  options?: { commitMark?: CommitMark; sessionMark?: SessionMark },
+  options?: {
+    commitMark?: CommitMark;
+    sessionMark?: SessionMark;
+    fileMark?: FileMark;
+    /** What a path's preview item is scoped to: the transcript message its ink is in. */
+    previewScope?: string;
+  },
 ): {
   onAnnotated: (container: HTMLElement) => void;
   portals: React.ReactNode;
@@ -61,7 +70,7 @@ export function useAnnotationPortals(
     (annotation ?? scoped)?.resolveCommit,
     options?.commitMark,
   );
-  const files = useFileTipPortals();
+  const files = useFileTipPortals(options?.fileMark, options?.previewScope);
   const reports = useChartReportPortals();
 
   const sessionsAnnotated = sessions.onAnnotated;

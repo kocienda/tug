@@ -1,0 +1,27 @@
+/**
+ * preview-overlay.css — the app-wide preview's panel over the whole window.
+ *
+ * The panel is the alert chrome (`tug-alert.css`) at the width the surface
+ * writes from the window and the item (`lib/preview-geometry.ts`), with the
+ * spacing the preview's body was laid out on. The item area is held to the
+ * room down the window, and an image inside it is drawn at up to its natural
+ * size and never scaled up past it.
+ *
+ * The panel's width before the surface writes it is `TugModalPanel`'s
+ * `width="fill"`; these rules style only the preview's own body.
+ */
+
+/* @tug-pairings:
+   The panel paints no ink of its own: its surface and border are the
+   alert's, and its body is `preview-lightbox.css`'s.
+*/
+
+.preview-overlay .preview-lightbox__image-area {
+  max-height: var(--preview-item-max-height, calc(100vh - 240px));
+}
+
+/* An image smaller than the area stands at its natural size: `scale-down`
+ * shrinks to fit and never grows. */
+.preview-overlay .preview-lightbox__image {
+  object-fit: scale-down;
+}

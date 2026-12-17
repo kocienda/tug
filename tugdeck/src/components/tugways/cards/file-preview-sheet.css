@@ -1,6 +1,7 @@
 /**
- * file-preview-sheet.css — the header thumbnail of a viewable file. What a
- * click on it opens is the deck's preview lightbox (`preview-lightbox.css`).
+ * file-preview-sheet.css — the header thumbnail of a viewable file, and the
+ * chip beside a confirmed path to one in prose. What a click on either opens
+ * is the app-wide preview.
  *
  * The thumbnail is half again the header's file glyph box (33 px), and a
  * block header that carries one centres its whole row on it — the status
@@ -70,4 +71,56 @@
  * well rather than a file icon through its clear pixels. */
 .file-preview-thumbnail:not([data-status="error"]):has(> img) .file-preview-thumbnail-glyph {
   display: none;
+}
+
+/* The chip beside a path in prose: the thumbnail's well at the size of the
+ * line it sits in, so a sentence naming an image keeps its line height. It
+ * is part of the path's mark, and a click on it is a click on the path. */
+.path-preview-chip {
+  --tugx-file-preview-chip-size: 1.25em;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--tugx-file-preview-chip-size);
+  height: var(--tugx-file-preview-chip-size);
+  margin-inline-start: 0.3em;
+  vertical-align: middle;
+  border-radius: var(--tug-radius-sm);
+  border: 1px solid var(--tugx-block-hairline);
+  background: var(--tugx-block-well-bg);
+  color: var(--tugx-block-text-color-muted);
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.path-preview-chip > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.path-preview-chip-glyph {
+  width: 0.8em;
+  height: 0.8em;
+}
+
+.path-preview-chip[data-status="error"] > img {
+  display: none;
+}
+
+.path-preview-chip:not([data-status="error"]):has(> img) .path-preview-chip-glyph {
+  display: none;
+}
+
+/* A chip in a mark of its own, standing in a flex row whose gap spaces it. */
+.path-preview-mark {
+  display: inline-flex;
+  flex: 0 0 auto;
+}
+
+.path-preview-mark > .path-preview-chip {
+  margin-inline-start: 0;
 }
