@@ -189,6 +189,36 @@ pub fn read_head_blocking(repo_dir: &Path) -> String {
     }
 }
 
+/// How long a working-tree batch waits for the batches behind it before its
+/// `check-ignore` runs. The watcher debounces at 100 ms, so a build or a save
+/// burst arrives as a run of batches a few hundred milliseconds apart, and
+/// each one spawned its own `git check-ignore`; gathered, the run spawns one.
+/// The frame it bumps waits this long at most, which is beneath the aggregate's
+/// own rest.
+const CHECK_IGNORE_WINDOW: std::time::Duration = std::time::Duration::from_millis(250);
+
+/// Fold into `batch` every batch that arrives within `window` of now, and say
+/// whether any of them touched `.git` or the receiver lagged — either of which
+/// means HEAD must be read again and the burst bumps whatever it holds.
+async fn gather_batches(
+    fs_rx: &mut broadcast::Receiver<Vec<FsEvent>>,
+    batch: &mut Vec<FsEvent>,
+    window: std::time::Duration,
+) -> bool {
+    let deadline = tokio::time::Instant::now() + window;
+    let mut check_git = false;
+    loop {
+        match tokio::time::timeout_at(deadline, fs_rx.recv()).await {
+            Ok(Ok(more)) => {
+                check_git |= batch_touches_git(&more);
+                batch.extend(more);
+            }
+            Ok(Err(broadcast::error::RecvError::Lagged(_))) => check_git = true,
+            Ok(Err(broadcast::error::RecvError::Closed)) | Err(_) => return check_git,
+        }
+    }
+}
+
 /// React to the workspace's `FileWatcher` batches per the module docs. Runs
 /// until `cancel` fires or the watcher's broadcast closes. `workspace_key` is
 /// stamped into every `GitHeadSignal` so the client correlates the signal to
@@ -213,7 +243,7 @@ pub async fn run_git_workspace_watch(
     loop {
         // `check_git` is set when we must re-read HEAD: a batch that touched
         // `.git`, or a lag (we may have dropped a git op — re-read to be safe).
-        let (check_git, first_path, batch) = tokio::select! {
+        let (mut check_git, first_path, mut batch) = tokio::select! {
             _ = cancel.cancelled() => {
                 debug!(dir = ?repo_dir, "git watch shutting down");
                 break;
@@ -230,6 +260,11 @@ pub async fn run_git_workspace_watch(
 
         // Any change under a root in a working tree may alter git status →
         // recompute. Outside one, only a `.git` write can change the section.
+        // A working-tree batch first waits out the batches behind it, so one
+        // `check-ignore` answers a whole burst ([`gather_batches`]).
+        if !check_git && in_repo {
+            check_git = gather_batches(&mut fs_rx, &mut batch, CHECK_IGNORE_WINDOW).await;
+        }
         if check_git {
             in_repo = super::git::is_within_git_worktree(&repo_dir).await;
         }
@@ -269,6 +304,45 @@ mod tests {
     use tempfile::TempDir;
 
     use tugcore::test_fixtures::git::{GitFixture, git};
+
+    fn modified(path: &str) -> Vec<FsEvent> {
+        vec![FsEvent::Modified {
+            path: path.to_owned(),
+        }]
+    }
+
+    /// A burst of working-tree batches inside the window is gathered into
+    /// one, so one `check-ignore` answers it; a batch past the window waits
+    /// for the next turn, and a `.git` batch in the burst asks for HEAD.
+    #[tokio::test(start_paused = true)]
+    async fn a_burst_of_batches_is_gathered_for_one_check() {
+        let (tx, mut rx) = broadcast::channel::<Vec<FsEvent>>(16);
+        let window = Duration::from_millis(250);
+        let sender = tokio::spawn(async move {
+            for (at, path) in [(100, "b.rs"), (200, "c.rs"), (400, "late.rs")] {
+                tokio::time::sleep_until(tokio::time::Instant::now() + Duration::from_millis(at))
+                    .await;
+                let _ = tx.send(modified(path));
+            }
+            tx
+        });
+        // The sleeps add up: the three land at 100, 300 and 700 ms.
+        let mut batch = modified("a.rs");
+        assert!(!gather_batches(&mut rx, &mut batch, window).await);
+        let paths: Vec<_> = batch
+            .iter()
+            .map(|e| match e {
+                FsEvent::Modified { path } => path.as_str(),
+                _ => "",
+            })
+            .collect();
+        assert_eq!(paths, ["a.rs", "b.rs"], "only what landed inside the window");
+
+        let tx = sender.await.unwrap();
+        let mut batch = rx.recv().await.unwrap();
+        tx.send(modified(".git/index")).unwrap();
+        assert!(gather_batches(&mut rx, &mut batch, window).await);
+    }
 
     fn spawn_committed_repo() -> TempDir {
         TempDir::new().unwrap()

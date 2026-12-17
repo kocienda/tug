@@ -85,8 +85,8 @@ import { reassertOnReconnect, restorePassGate, sessionRestoreRegistry } from "..
 import { COLD_RESTORE_PAINT_HORIZON_MS } from "../lib/session-card-restore-gate";
 import { interruptLiveSessions, type TerminationVerdict } from "../teardown";
 import {
+  fetchCardState,
   putCardState,
-  readCardStates,
   readKeyboardAccess,
 } from "../settings-api";
 import { keyboardAccessStore, normalizeKeyboardAccessMode } from "../keyboard-access-store";
@@ -827,6 +827,19 @@ async function bindBody(bind: BodyBind): Promise<void> {
   }
   const componentId = bind.componentId;
   if (isSpare && !(await bindSpare(cardId))) return;
+  const intent: BodyIntent = parseBodyIntent(bind.intent) ?? { kind: "restore" };
+  const restoreBag = !isTestMode || window.__tugRestoreInTestMode === true;
+  // The bag the shell handed over is the freshest there is; without one, the
+  // body asks tugbank for what was last written. Not this page's DEFAULTS
+  // cache: card-state changes reach shells only, so a warm page's copy is as
+  // old as its connection. Asked before the page binds the card, so the bind
+  // through the deck's registration stays one synchronous run, as it was.
+  const initialBag =
+    intent.bag !== undefined
+      ? intent.bag
+      : restoreBag
+        ? await fetchCardState(cardId)
+        : undefined;
   boundCardId = cardId;
   bindPageCard(cardId, componentId);
   // A card that lists sessions hears every session's activity from the
@@ -834,9 +847,7 @@ async function bindBody(bind: BodyBind): Promise<void> {
   // bound set those narrow leaves the watch as it is ([B04]).
   const listsSessions = LISTS_SESSIONS.has(componentId);
   if (listsSessions) connection.setWatch("all");
-  const intent: BodyIntent = parseBodyIntent(bind.intent) ?? { kind: "restore" };
 
-  const restoreBag = !isTestMode || window.__tugRestoreInTestMode === true;
   const registration = getRegistration(componentId);
   const deck = createBodyCardDeck({
     cardId,
@@ -844,14 +855,7 @@ async function bindBody(bind: BodyBind): Promise<void> {
     reserve: (reservations) => cardReservations.set(reservations),
     railAsk: (height) => cardRailAsk.set(height),
     putCardState: putCardStateGuarded,
-    // The bag the shell handed over is the freshest there is; without one,
-    // the body reads what was last written.
-    initialBag:
-      intent.bag !== undefined
-        ? intent.bag
-        : restoreBag
-          ? readCardStates(tugbankClient, [cardId]).get(cardId)
-          : undefined,
+    initialBag,
   });
   registerCardDeck(deck);
   registerCardLifecycle(deck.cardLifecycle);

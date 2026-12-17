@@ -366,9 +366,14 @@ pub async fn build_commit_diff_snapshot(
 /// into ([P10]). This is the light list, no unified diff text: each file's hunks
 /// are fetched lazily per-row through the existing commit-flavor GIT_DIFF path.
 ///
-/// Reuses `tugchanges_core::read_file_stats` — the same join the `/commit` receipt
-/// builds — over `git show --numstat/--name-status --format= <sha>`. A missing
-/// sha (rebase, gc) yields empty `files`, not an error; a non-git dir returns
+/// Every commit-shaped token the transcript's annotator finds arrives here as
+/// a verdict query, and most of them are not commits: a session id's first
+/// eight hex digits look exactly like a short sha. So the whole reading is one
+/// `git show` ([`tugchanges_core::read_commit_show`]), which answers "no such
+/// commit" by failing quietly, and each answer is kept in a server-side cache
+/// keyed by the repository and the sha ([`CommitCache`]), so a transcript
+/// scrolled past the same hash again asks git nothing. A missing sha (rebase,
+/// gc) yields empty `files`, not an error; a non-git dir returns
 /// `no_repo: true`.
 pub async fn build_commit_files_snapshot(
     repo_dir: &Path,
@@ -376,98 +381,120 @@ pub async fn build_commit_files_snapshot(
     workspace_key: &str,
     sha: &str,
 ) -> GitCommitFilesSnapshot {
-    if !is_within_git_worktree(repo_dir).await {
-        return GitCommitFilesSnapshot {
-            request_id,
-            workspace_key: workspace_key.to_string(),
-            sha: sha.to_string(),
-            no_repo: true,
-            subject: String::new(),
-            body: String::new(),
-            author: String::new(),
-            author_email: String::new(),
-            date: String::new(),
-            author_date: String::new(),
-            files: Vec::new(),
-        };
-    }
-    // Every commit-shaped token the annotator finds arrives here as a verdict
-    // query, and most of them are not commits: a session id's first eight hex
-    // digits look exactly like a short sha. Ask the one silent question first,
-    // so a hash that names nothing yields the empty snapshot without three
-    // `git show` failures logged as if something went wrong.
-    let commitish = format!("{sha}^{{commit}}");
-    if run_git_line(repo_dir, &["rev-parse", "--verify", "--quiet", &commitish])
-        .await
-        .is_none()
-    {
-        return GitCommitFilesSnapshot {
-            request_id,
-            workspace_key: workspace_key.to_string(),
-            sha: sha.to_string(),
-            no_repo: false,
-            subject: String::new(),
-            body: String::new(),
-            author: String::new(),
-            author_email: String::new(),
-            date: String::new(),
-            author_date: String::new(),
-            files: Vec::new(),
-        };
-    }
-    let files = git_file_stats(
-        repo_dir,
-        &["show", "--numstat", "--format=", sha],
-        &["show", "--name-status", "--format=", sha],
-    )
-    .await
-    .unwrap_or_default()
-    .into_iter()
-    .map(|f| GitCommitFile {
-        path: f.path,
-        status: f.status,
-        added: f.added.unwrap_or(0),
-        removed: f.deleted.unwrap_or(0),
-    })
-    .collect();
-    // The commit's own identity, for a reader that has to say what this sha
-    // IS — a hover over a bare hash in prose. `-s` suppresses the diff, and
-    // the unit separator cannot appear in a name or in `%s` (which strips
-    // newlines), so the split is unambiguous. The body (`%b`) goes last,
-    // because it is the one field that carries newlines of its own and a
-    // trailing field needs no terminator. A sha that resolves to nothing
-    // yields an empty capture and therefore empty fields, matching the empty
-    // `files` the same sha produces above.
-    let header = run_git_capture(
-        repo_dir,
-        &[
-            "show",
-            "-s",
-            &format!(
-                "--format=%s{LOG_FIELD_SEP}%an{LOG_FIELD_SEP}%ae{LOG_FIELD_SEP}%ad{LOG_FIELD_SEP}%aI{LOG_FIELD_SEP}%b"
-            ),
-            "--date=short",
-            sha,
-        ],
-    )
-    .await
-    .unwrap_or_default();
-    let mut header_fields = header.trim_end_matches('\n').split(LOG_FIELD_SEP);
-    let subject = header_fields.next().unwrap_or_default().to_string();
-    let author = header_fields.next().unwrap_or_default().to_string();
-    let author_email = header_fields.next().unwrap_or_default().to_string();
-    let date = header_fields.next().unwrap_or_default().to_string();
-    let author_date = header_fields.next().unwrap_or_default().to_string();
-    let body = header_fields
-        .next()
-        .unwrap_or_default()
-        .trim_end()
-        .to_string();
+    let no_repo = !is_within_git_worktree(repo_dir).await;
+    let reading = if no_repo {
+        None
+    } else {
+        read_commit_cached(repo_dir, sha).await
+    };
+    let reading = reading.unwrap_or_default();
     GitCommitFilesSnapshot {
         request_id,
         workspace_key: workspace_key.to_string(),
         sha: sha.to_string(),
-        no_repo: false,
+        no_repo,
+        subject: reading.subject,
+        body: reading.body,
+        author: reading.author,
+        author_email: reading.author_email,
+        date: reading.date,
+        author_date: reading.author_date,
+        files: reading.files,
+    }
+}
+
+/// What one commit reads as: its identity and its changed files, the part of a
+/// [`GitCommitFilesSnapshot`] that is the same for every request.
+#[derive(Clone, Default, Debug, PartialEq)]
+struct CommitReading {
+    subject: String,
+    body: String,
+    author: String,
+    author_email: String,
+    date: String,
+    author_date: String,
+    files: Vec<GitCommitFile>,
+}
+
+/// How long "no such commit" is believed: a hash can come to name a commit
+/// (a fetch, a commit made after the token was printed), so a miss is asked
+/// again after this. A commit that resolved is an immutable object and is
+/// kept until the cache is full.
+const COMMIT_MISS_TTL: std::time::Duration = std::time::Duration::from_secs(60);
+
+/// The most answers the cache holds; past it, it starts over.
+const COMMIT_CACHE_CAP: usize = 2048;
+
+/// The server-side commit cache: `(repo_dir, lowercased sha)` to a reading,
+/// or to the moment a miss was read.
+type CommitCache = std::collections::HashMap<
+    (std::path::PathBuf, String),
+    Result<CommitReading, std::time::Instant>,
+>;
+
+static COMMIT_CACHE: std::sync::LazyLock<parking_lot::Mutex<CommitCache>> =
+    std::sync::LazyLock::new(Default::default);
+
+/// [`read_commit`], answered from [`COMMIT_CACHE`] when it can be.
+async fn read_commit_cached(repo_dir: &Path, sha: &str) -> Option<CommitReading> {
+    let key = (repo_dir.to_path_buf(), sha.to_ascii_lowercase());
+    match COMMIT_CACHE.lock().get(&key) {
+        Some(Ok(reading)) => return Some(reading.clone()),
+        Some(Err(at)) if at.elapsed() < COMMIT_MISS_TTL => return None,
+        _ => {}
+    }
+    let read = read_commit(repo_dir, sha).await;
+    let mut cache = COMMIT_CACHE.lock();
+    if cache.len() >= COMMIT_CACHE_CAP {
+        cache.clear();
+    }
+    cache.insert(key, read.clone().ok_or_else(std::time::Instant::now));
+    read
+}
+
+/// Read one commit's identity and files in one `git show`; `None` when `sha`
+/// names no commit.
+///
+/// `^{commit}` tells git which kind of object is wanted, so a hash that names a
+/// blob or a tree is no commit. The unit separator cannot appear in a name or in
+/// `%s` (which strips newlines), so the split is unambiguous; the body (`%b`)
+/// goes last, because it is the one field that carries newlines of its own.
+async fn read_commit(repo_dir: &Path, sha: &str) -> Option<CommitReading> {
+    let dir = repo_dir.to_path_buf();
+    let rev = format!("{sha}^{{commit}}");
+    let format = format!(
+        "%s{LOG_FIELD_SEP}%an{LOG_FIELD_SEP}%ae{LOG_FIELD_SEP}%ad{LOG_FIELD_SEP}%aI{LOG_FIELD_SEP}%b"
+    );
+    let read = tokio::task::spawn_blocking(move || {
+        tugchanges_core::read_commit_show(&dir, &rev, &format, &["--date=short"])
+    })
+    .await;
+    let (header, stats) = match read {
+        Ok(Ok(Some(read))) => read,
+        Ok(Ok(None)) => return None,
+        Ok(Err(e)) => {
+            warn!(error = %e, "git show of a commit could not be read");
+            return None;
+        }
+        Err(e) => {
+            warn!(error = %e, "git show task failed");
+            return None;
+        }
+    };
+    let mut fields = header.trim_end_matches('\n').split(LOG_FIELD_SEP);
+    let mut next = || fields.next().unwrap_or_default().to_string();
+    let (subject, author, author_email, date, author_date) = (next(), next(), next(), next(), next());
+    let body = next().trim_end().to_string();
+    let files = stats
+        .into_iter()
+        .map(|f| GitCommitFile {
+            path: f.path,
+            status: f.status,
+            added: f.added.unwrap_or(0),
+            removed: f.deleted.unwrap_or(0),
+        })
+        .collect();
+    Some(CommitReading {
         subject,
         body,
         author,
@@ -475,7 +502,7 @@ pub async fn build_commit_files_snapshot(
         date,
         author_date,
         files,
-    }
+    })
 }
 
 // ---------------------------------------------------------------------------
@@ -1823,6 +1850,74 @@ index 1111111..2222222 100644
         let found = build_commit_files_snapshot(&repo, "req-f".to_string(), "ws", &sha).await;
         assert!(!found.subject.is_empty());
         assert!(!found.files.is_empty());
+    }
+
+    /// The one `git show` reads a commit's files exactly as the two reads it
+    /// replaced did — a modify, a delete, a rename and an add, each with its
+    /// status word and counts.
+    #[tokio::test]
+    async fn one_show_reads_the_files_the_two_reads_did() {
+        let temp = init_diff_fixture_repo().await;
+        let repo = temp.path().to_path_buf();
+        fs::write(repo.join("keep.txt"), "v2\nmore\n").unwrap();
+        fs::remove_file(repo.join("del.txt")).unwrap();
+        git(&repo, &["mv", "ren_src.txt", "ren_dst.txt"]);
+        fs::write(repo.join("added.txt"), "new\n").unwrap();
+        git(&repo, &["add", "-A"]);
+        git(&repo, &["commit", "-m", "every status"]);
+        let sha = run_git_line(&repo, &["rev-parse", "HEAD"]).await.unwrap();
+
+        let two_reads = git_file_stats(
+            &repo,
+            &["show", "--numstat", "--format=", &sha],
+            &["show", "--name-status", "--format=", &sha],
+        )
+        .await
+        .unwrap();
+        let (header, one_show) =
+            tugchanges_core::read_commit_show(&repo, &sha, "%s", &[]).unwrap().unwrap();
+        assert_eq!(header.trim_end(), "every status");
+        assert_eq!(one_show, two_reads);
+        let statuses: std::collections::BTreeSet<&str> =
+            one_show.iter().map(|f| f.status.as_str()).collect();
+        assert_eq!(
+            statuses,
+            ["created", "deleted", "modified", "renamed"].into()
+        );
+    }
+
+    /// A sha asked about again is answered from the cache: with the object
+    /// store moved away, git can no longer read the commit, and the second
+    /// answer is the first one all the same.
+    #[tokio::test]
+    async fn a_commit_asked_twice_is_read_once() {
+        let temp = init_diff_fixture_repo().await;
+        let repo = temp.path().to_path_buf();
+        let sha = run_git_line(&repo, &["rev-parse", "HEAD"]).await.unwrap();
+        let first = build_commit_files_snapshot(&repo, "req-1".to_string(), "ws", &sha).await;
+        assert_eq!(first.subject, "init");
+
+        let objects = repo.join(".git").join("objects");
+        fs::rename(&objects, repo.join("objects-away")).unwrap();
+        assert!(
+            tugchanges_core::read_commit_show(&repo, &sha, "%s", &[])
+                .unwrap()
+                .is_none(),
+            "git cannot read the commit now"
+        );
+        let short = sha[..9].to_ascii_uppercase();
+        let again = build_commit_files_snapshot(&repo, "req-2".to_string(), "ws", &sha).await;
+        assert_eq!(again.request_id, "req-2");
+        assert_eq!(
+            (again.subject, again.files),
+            (first.subject.clone(), first.files.clone())
+        );
+        // A miss is remembered too, for a while, under its own key.
+        let miss = build_commit_files_snapshot(&repo, "req-3".to_string(), "ws", &short).await;
+        assert!(miss.subject.is_empty());
+        fs::rename(repo.join("objects-away"), &objects).unwrap();
+        let still = build_commit_files_snapshot(&repo, "req-4".to_string(), "ws", &short).await;
+        assert!(still.subject.is_empty(), "a miss is believed for a while");
     }
 
     #[tokio::test]

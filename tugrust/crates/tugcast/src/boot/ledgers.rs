@@ -109,6 +109,9 @@ pub(crate) fn ledgers(actual_port: u16, bank_path: &Path) -> Ledgers {
         tug_instance::foreign_sessions_db_override(),
         SessionLedger::default_path,
         actual_port,
+        // The last run's marker decides whether every ledger is checked
+        // before it opens, so it is read before the first of them.
+        |dir: &Path| ledger_integrity::launch::begin(&dir.join(ledger_integrity::launch::RUNNING_MARKER)),
     ) {
         Ok(opened) => opened,
         Err(refused) => {
@@ -117,7 +120,8 @@ pub(crate) fn ledgers(actual_port: u16, bank_path: &Path) -> Ledgers {
         }
     };
 
-    spawn_checkpoint_watchdog(Arc::clone(&ledger), ledger_path);
+    spawn_checkpoint_watchdog(Arc::clone(&ledger));
+    spawn_ledger_upkeep(Arc::clone(&ledger), ledger_path);
 
     // Demote any rows still marked `live` from a previous run that didn't
     // shut down cleanly. The subprocesses they pointed at are gone; their
@@ -186,7 +190,7 @@ pub(crate) fn ledgers(actual_port: u16, bank_path: &Path) -> Ledgers {
     if let Some(pl) = prompt_ledger.as_ref() {
         let backfill_sessions = Arc::clone(&ledger);
         let backfill_prompts = Arc::clone(pl);
-        tokio::task::spawn_blocking(move || {
+        crate::tier::spawn_blocking(move || {
             prompt_lineage::backfill_at_startup(&backfill_sessions, &backfill_prompts);
         });
     }
@@ -377,6 +381,7 @@ fn open_session_ledger(
     foreign: Option<(PathBuf, PathBuf)>,
     path: impl FnOnce() -> Option<PathBuf>,
     http_port: u16,
+    before_open: impl FnOnce(&Path),
 ) -> Result<(Arc<SessionLedger>, PathBuf), OpenRefused> {
     if let Some((foreign, own)) = foreign {
         return Err(OpenRefused::Foreign { foreign, own });
@@ -387,6 +392,7 @@ fn open_session_ledger(
             dir: parent.to_path_buf(),
             error,
         })?;
+        before_open(parent);
     }
     match SessionLedger::open(&path, http_port) {
         Ok(l) => Ok((Arc::new(l), path)),
@@ -435,47 +441,32 @@ fn demote_stale_live_rows(
 /// 2026-07-27 incident, with nothing logged). Passive-checkpoint both
 /// databases periodically and alarm on two consecutive stalls or any
 /// pragma failure.
-fn spawn_checkpoint_watchdog(ledger: Arc<SessionLedger>, sessions_db_path: PathBuf) {
-    let changes_db_path = tugcore::instance::changes_db_path();
+fn spawn_checkpoint_watchdog(ledger: Arc<SessionLedger>) {
     tokio::spawn(async move {
         const WATCHDOG_PERIOD: std::time::Duration = std::time::Duration::from_secs(300);
         // A healthy busy checkpoint leaves a short WAL; alarm only when
         // the backlog is real (~4 MB of 4 KB pages).
         const STALL_FRAMES: i64 = 1000;
-        // Snapshot backups (`VACUUM INTO`, retained 5-deep beside each
-        // db) on startup and every 6 hours of watchdog ticks.
-        const BACKUP_EVERY_TICKS: u64 = 72;
-        // Snapshotting the shared database belongs to whoever holds
-        // the writer claim; a forwarding instance would duplicate the
-        // owner's backups beside the same file.
-        let backup_targets = |ledger: &session_ledger::SessionLedger| {
-            let mut targets: Vec<(&str, &std::path::Path)> =
-                vec![("main", sessions_db_path.as_path())];
-            if ledger.owns_changes_writer() {
-                targets.push(("changes", changes_db_path.as_path()));
-            }
-            ledger_integrity::snapshot_backups(ledger, &targets);
-        };
-        backup_targets(&ledger);
         let mut strikes: std::collections::HashMap<&'static str, u32> =
             std::collections::HashMap::new();
-        let mut tick: u64 = 0;
         loop {
             tokio::time::sleep(WATCHDOG_PERIOD).await;
-            tick += 1;
-            // A forwarding instance whose owner died while nothing was
-            // being written takes over here rather than waiting for
-            // the next attribution event.
-            ledger.retry_changes_takeover();
-            // The inverse duty: an owner whose lockfile identity
-            // drifted (publish failed at claim time) heals it here so
-            // forwarders never route to a stale owner. No-op when the
-            // content already matches.
-            ledger.republish_writer_identity();
-            if tick % BACKUP_EVERY_TICKS == 0 {
-                backup_targets(&ledger);
-            }
-            for health in ledger.checkpoint_health() {
+            let tended = Arc::clone(&ledger);
+            let healths = crate::tier::spawn_blocking(move || {
+                // A forwarding instance whose owner died while nothing was
+                // being written takes over here rather than waiting for
+                // the next attribution event.
+                tended.retry_changes_takeover();
+                // The inverse duty: an owner whose lockfile identity
+                // drifted (publish failed at claim time) heals it here so
+                // forwarders never route to a stale owner. No-op when the
+                // content already matches.
+                tended.republish_writer_identity();
+                tended.checkpoint_health()
+            })
+            .await
+            .unwrap_or_default();
+            for health in healths {
                 let count = strikes.entry(health.db).or_insert(0);
                 if let Some(err) = &health.error {
                     *count += 1;
@@ -517,6 +508,74 @@ fn spawn_checkpoint_watchdog(ledger: Arc<SessionLedger>, sessions_db_path: PathB
     });
 }
 
+/// How long a pass that found its backup still due waits before trying
+/// again, so a backup that keeps failing is not retried in a loop.
+const BACKUP_RETRY: std::time::Duration = std::time::Duration::from_secs(60 * 60);
+
+/// The ledgers' daily upkeep: a snapshot backup (`VACUUM INTO`, retained
+/// five deep beside each database) once the newest is a day old, and beside
+/// it the integrity check of every ledger this launch opened without one
+/// ([`ledger_integrity::check_deferred`]). Nothing here runs on the launch:
+/// the first pass waits for the launch to settle, and every pass waits for
+/// the user to be away, so a launch with no backup at all makes its first
+/// once the deck is up and the keyboard is still.
+///
+/// Backups and checks are SQLite I/O nobody is waiting on, so they run on
+/// the blocking pool at utility priority, never on a runtime worker
+/// ([`crate::tier`]). Snapshotting the shared database belongs to whoever
+/// holds the writer claim; a forwarding instance would duplicate the
+/// owner's backups beside the same file.
+fn spawn_ledger_upkeep(ledger: Arc<SessionLedger>, sessions_db_path: PathBuf) {
+    let changes_db_path = tugcore::instance::changes_db_path();
+    let input_idle = crate::semantic::InputIdle::system();
+    tokio::spawn(async move {
+        tokio::time::sleep(crate::semantic::INDEX_SETTLE).await;
+        let mut retried = false;
+        loop {
+            let read = Arc::clone(&ledger);
+            let (sessions, changes) = (sessions_db_path.clone(), changes_db_path.clone());
+            let due = crate::tier::spawn_blocking(move || {
+                let now = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map(|d| d.as_millis())
+                    .unwrap_or(0);
+                let mut targets = vec![sessions.as_path()];
+                if read.owns_changes_writer() {
+                    targets.push(changes.as_path());
+                }
+                ledger_integrity::backup_due_in(&targets, now)
+            })
+            .await
+            .unwrap_or(ledger_integrity::BACKUP_EVERY);
+            if !due.is_zero() {
+                retried = false;
+                tokio::time::sleep(due).await;
+                continue;
+            }
+            if retried {
+                tokio::time::sleep(BACKUP_RETRY).await;
+            }
+            input_idle.wait_until_away().await;
+            let tended = Arc::clone(&ledger);
+            let (sessions, changes) = (sessions_db_path.clone(), changes_db_path.clone());
+            let _ = crate::tier::spawn_blocking(move || {
+                ledger_integrity::check_deferred(&ledger_integrity::launch::deferred());
+                let mut targets: Vec<(&str, &Path)> = vec![("main", sessions.as_path())];
+                if tended.owns_changes_writer() {
+                    targets.push(("changes", changes.as_path()));
+                }
+                // A ledger its check just found damaged is quarantined at the
+                // next launch; a snapshot of it now would only push a good
+                // backup out of the five kept.
+                targets.retain(|(_, path)| !ledger_integrity::check_failed(path));
+                ledger_integrity::snapshot_backups(&tended, &targets);
+            })
+            .await;
+            retried = true;
+        }
+    });
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -530,6 +589,7 @@ mod tests {
             Some((foreign.clone(), own.clone())),
             || panic!("the path must not be resolved once the override is refused"),
             0,
+            |_| {},
         )
         .err()
         .expect("a foreign override must be refused");
@@ -545,7 +605,7 @@ mod tests {
 
     #[test]
     fn no_data_dir_is_refused() {
-        let refused = open_session_ledger(None, || None, 0)
+        let refused = open_session_ledger(None, || None, 0, |_| {})
             .err()
             .expect("no path must be refused");
         assert!(matches!(refused, OpenRefused::NoPath));
@@ -555,7 +615,7 @@ mod tests {
     fn a_fresh_data_dir_is_created_and_the_ledger_opened_in_it() {
         let dir = tempfile::tempdir().expect("tempdir");
         let path = dir.path().join("instances/fresh/sessions.db");
-        let (_ledger, opened_at) = open_session_ledger(None, || Some(path.clone()), 0)
+        let (_ledger, opened_at) = open_session_ledger(None, || Some(path.clone()), 0, |_| {})
             .expect("the ledger opens in a fresh data dir");
         assert_eq!(opened_at, path);
         assert!(path.exists());
@@ -567,7 +627,7 @@ mod tests {
         let blocker = dir.path().join("not-a-dir");
         std::fs::write(&blocker, b"").unwrap();
         let path = blocker.join("sessions.db");
-        let refused = open_session_ledger(None, || Some(path), 0)
+        let refused = open_session_ledger(None, || Some(path), 0, |_| {})
             .err()
             .expect("a parent under a file cannot be created");
         assert!(matches!(refused, OpenRefused::CreateDir { .. }));
@@ -578,7 +638,7 @@ mod tests {
     fn a_live_row_left_by_a_previous_run_is_demoted_once() {
         let dir = tempfile::tempdir().expect("tempdir");
         let path = dir.path().join("sessions.db");
-        let (ledger, _) = open_session_ledger(None, || Some(path), 0).expect("open");
+        let (ledger, _) = open_session_ledger(None, || Some(path), 0, |_| {}).expect("open");
         ledger
             .record_spawn(
                 "sess-crashed",

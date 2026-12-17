@@ -42,6 +42,7 @@ use crate::auth::{self, SharedAuthState};
 use crate::feeds::activity::tape::{ActivityTapes, window_payload};
 use crate::feeds::agent_supervisor::{AgentSupervisor, ControlError, ControlOutcome};
 use crate::feeds::code::{parse_tug_session_id, splice_tug_session_id};
+use crate::feeds::defaults::DefaultsFeed;
 use crate::feeds::terminal;
 use crate::pages::{AddressedFrame, ClientFrame, PageRegistry, PageTarget, SessionSubscription};
 
@@ -179,6 +180,29 @@ enum ClientState {
     Live,
 }
 
+/// One client's forwarder for one DEFAULTS lane. A lag means the client
+/// missed changed domains it cannot name, so it is sent every domain in their
+/// place; the page keeps whatever it already holds at a generation as new.
+async fn forward_defaults(
+    mut lane: broadcast::Receiver<Frame>,
+    snap_tx: mpsc::Sender<Frame>,
+    feed: DefaultsFeed,
+) {
+    loop {
+        let frame = match lane.recv().await {
+            Ok(frame) => frame,
+            Err(broadcast::error::RecvError::Lagged(n)) => {
+                warn!(skipped = n, "defaults lane lagged; sending the whole snapshot");
+                feed.snapshot()
+            }
+            Err(broadcast::error::RecvError::Closed) => break,
+        };
+        if snap_tx.send(frame).await.is_err() {
+            break;
+        }
+    }
+}
+
 /// One client's forwarder for one broadcast sender: every frame into the
 /// merged snapshot channel, and on a lag the sender's own lag frame.
 ///
@@ -270,6 +294,9 @@ pub struct FeedRouter {
     /// to every client on connect, and re-delivered when a subscription
     /// later adds that feed).
     snapshot_watches: Vec<(FeedId, watch::Receiver<Frame>)>,
+    /// The DEFAULTS feed: every domain once, when a connection goes live,
+    /// then each changed domain alone, card state to shells only.
+    defaults: Option<DefaultsFeed>,
     /// Multi-producer broadcast senders. Each client clones the FeedRouter
     /// and at `ClientState::Live` calls `subscribe()` on every entry here
     /// to get its own receiver, then spawns a forwarder that `recv()`s
@@ -369,6 +396,7 @@ impl FeedRouter {
             watch_feeds: Arc::new(HashSet::new()),
             input_sinks: HashMap::new(),
             snapshot_watches: Vec::new(),
+            defaults: None,
             snapshot_broadcast_senders: Vec::new(),
             addressed_senders: vec![(page_lane.clone(), Some(lane_lag))],
             page_lane,
@@ -503,6 +531,11 @@ impl FeedRouter {
             let feed_id = rx.borrow().feed_id;
             (feed_id, rx)
         }));
+    }
+
+    /// Install the DEFAULTS feed (see [`DefaultsFeed`]).
+    pub(crate) fn set_defaults_feed(&mut self, feed: DefaultsFeed) {
+        self.defaults = Some(feed);
     }
 
     /// Add multi-producer broadcast senders. Each connected client
@@ -1463,6 +1496,9 @@ struct ClientSink {
     /// retained latest value. Stream feeds are deliberately absent: a
     /// broadcast has no retained value, so there is nothing to re-deliver.
     retained_watches: Vec<(FeedId, watch::Receiver<Frame>)>,
+    /// The DEFAULTS feed, held so a later subscription that adds the feed can
+    /// re-deliver every domain, as a retained watch would.
+    defaults: Option<DefaultsFeed>,
     /// The body's newest catch-up ask, until the bracket answering it closes
     /// ([`CatchUpTally`]). A newer ask replaces it.
     catch_up: Option<CatchUpTally>,
@@ -1494,6 +1530,7 @@ impl ClientSink {
             counters: FeedCounters::new(),
             global_counters,
             retained_watches: Vec::new(),
+            defaults: None,
             catch_up: None,
             activity_heard: HashSet::new(),
         }
@@ -2072,6 +2109,22 @@ async fn handle_client(mut socket: WebSocket, mut router: FeedRouter, session_id
                 // Create a channel for merged snapshot updates
                 let (snap_tx, mut snap_rx) = mpsc::channel::<Frame>(16);
 
+                // DEFAULTS: take the lanes before the snapshot is built, so
+                // a change between the two arrives after it rather than not
+                // at all.
+                if let Some(defaults) = router.defaults.take() {
+                    let lanes = defaults.subscribe(sink.identity.role == PageRole::Shell);
+                    if sink.send_frame(defaults.snapshot()).await.is_disconnected() {
+                        info!(client_id, "Client disconnected during initial defaults send");
+                        teardown_client(&router, client_id).await;
+                        return;
+                    }
+                    for lane in lanes {
+                        tokio::spawn(forward_defaults(lane, snap_tx.clone(), defaults.clone()));
+                    }
+                    sink.defaults = Some(defaults);
+                }
+
                 let snapshot_watches = std::mem::take(&mut router.snapshot_watches);
                 for (feed_id, mut watch_rx) in snapshot_watches {
                     // Retain a keyed clone so a later `subscribe_feeds` that
@@ -2353,7 +2406,13 @@ async fn handle_client(mut socket: WebSocket, mut router: FeedRouter, session_id
                                                                         .retained_watches
                                                                         .iter()
                                                                         .find(|(id, _)| *id == feed_id)
-                                                                        .map(|(_, rx)| rx.borrow().clone());
+                                                                        .map(|(_, rx)| rx.borrow().clone())
+                                                                        .or_else(|| {
+                                                                            (feed_id == FeedId::DEFAULTS)
+                                                                                .then_some(sink.defaults.as_ref())
+                                                                                .flatten()
+                                                                                .map(DefaultsFeed::snapshot)
+                                                                        });
                                                                     let Some(frame) = retained else { continue };
                                                                     if frame.payload.is_empty() {
                                                                         continue;

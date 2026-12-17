@@ -15,7 +15,9 @@
 //! coalesces the bumps again.
 //!
 //! The aggregate's 2 s probe still stats each open project's arc log, for the
-//! other facts that rely on it; this watch does not replace it.
+//! other facts that rely on it; this watch does not replace it. A write this
+//! watch carried to a compose is not bumped again by the probe: each compose
+//! takes the reading the probe compares against.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;

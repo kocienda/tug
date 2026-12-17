@@ -141,9 +141,12 @@ import {
 } from "./overview-window";
 import { useOverviewWindow } from "./use-overview-window";
 import {
+  atomDecorationField,
+  atomsMayHaveChanged,
   getAtomsInState,
   removeAtomById,
 } from "@/components/tugways/editor-kit/atom-decoration";
+import { setAttributeOnChange } from "@/lib/dom-attribute";
 import { AnnotationScope } from "@/components/tugways/annotation-scope";
 import { clipboardOriginProps } from "@/lib/clipboard-origin";
 import { useAnnotationPortals } from "@/components/tugways/cards/annotation-portals";
@@ -2005,6 +2008,10 @@ function OverviewComposer({
   // A ref because the listener closes over it exactly once — the substrate
   // reads `extensions` at mount and never again.
   const composeAtomsKeyRef = useRef("");
+  // The atoms and images the document held at the last walk, so a keystroke
+  // beside the chips reads emptiness without walking again.
+  const composeAtomCountRef = useRef(0);
+  const composeImageCountRef = useRef(0);
 
   // The one extension the composer contributes: the `data-empty` bridge and
   // the strip's atom sync, on the same update. They are one listener because
@@ -2015,10 +2022,26 @@ function OverviewComposer({
     () =>
       EditorView.updateListener.of((update) => {
         if (!update.docChanged) return;
+        // The walk runs only when the change could have moved which atoms
+        // stand; a keystroke beside the chips keeps the strip as it was.
+        if (
+          !atomsMayHaveChanged(update) &&
+          update.state.field(atomDecorationField).size === composeAtomCountRef.current
+        ) {
+          setAttributeOnChange(
+            shellRef.current,
+            "data-empty",
+            String(update.state.doc.length === 0 && composeImageCountRef.current === 0),
+          );
+          forwardDraftRef.current();
+          return;
+        }
+        const positioned = getAtomsInState(update.state);
+        composeAtomCountRef.current = positioned.length;
         // Numbered by position in the document rather than by the label the
         // atom stored, so the strip reads right the instant one is added or
         // removed — before the chips themselves are renumbered.
-        const images = getAtomsInState(update.state)
+        const images = positioned
           .map((p) => p.segment)
           .filter((segment) => segment.type === "image")
           .map((segment, i) => {
@@ -2033,7 +2056,9 @@ function OverviewComposer({
           composeAtomsKeyRef.current = key;
           setComposeImageAtoms(images);
         }
-        shellRef.current?.setAttribute(
+        composeImageCountRef.current = images.length;
+        setAttributeOnChange(
+          shellRef.current,
           "data-empty",
           String(update.state.doc.length === 0 && images.length === 0),
         );

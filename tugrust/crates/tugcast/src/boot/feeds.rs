@@ -10,7 +10,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use tokio::sync::{broadcast, mpsc, watch};
+use tokio::sync::{broadcast, mpsc};
 use tokio_util::sync::CancellationToken;
 use tracing::warn;
 use tugcast_core::{FeedId, Frame};
@@ -153,7 +153,7 @@ pub(crate) fn streams(cli: &cli::Cli) -> Streams {
 pub(crate) struct Feeds {
     pub(crate) streams: Streams,
     /// DEFAULTS, when tugbank opened.
-    pub(crate) defaults_rx: Option<watch::Receiver<Frame>>,
+    pub(crate) defaults: Option<feeds::defaults::DefaultsFeed>,
     /// The process-wide token every background task runs under.
     pub(crate) cancel: CancellationToken,
     pub(crate) ft_response_tx: broadcast::Sender<AddressedFrame>,
@@ -209,7 +209,7 @@ pub(crate) fn feeds(
     let ledger = &ledgers.ledger;
 
     // Create DEFAULTS feed from the TugbankClient.
-    let defaults_rx: Option<watch::Receiver<Frame>> = bank_client
+    let defaults: Option<feeds::defaults::DefaultsFeed> = bank_client
         .as_ref()
         .map(|client| feeds::defaults::defaults_feed(Arc::clone(client)));
 
@@ -766,7 +766,7 @@ pub(crate) fn feeds(
 
     Feeds {
         streams,
-        defaults_rx,
+        defaults,
         cancel,
         ft_response_tx,
         fs_event_tx,

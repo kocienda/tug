@@ -68,7 +68,7 @@ pub(crate) async fn supervisor(
     } = ink;
     let Feeds {
         streams,
-        defaults_rx,
+        defaults,
         cancel,
         ft_response_tx,
         fs_event_tx,
@@ -145,12 +145,15 @@ pub(crate) async fn supervisor(
     // cached (a warm, stat-only scan) instead of paying the multi-second
     // cold JSONL parse on the user's timeline. Detached and best-effort:
     // it never blocks startup, and an empty/failed scan is harmless. The
-    // scan itself fans out across cores (rayon), and `scan_*_cached` is
-    // idempotent, so a concurrent picker scan during warm-up only
-    // duplicates work, never corrupts.
+    // scan's parse fans out on a rayon pool of its own, of fewer threads
+    // than the machine has performance cores and each at utility priority,
+    // so a launch's warm-up leaves the cores the user's first frames need
+    // (a picker's own scan, which someone is waiting on, keeps rayon's
+    // global pool). `scan_*_cached` is idempotent, so a concurrent picker
+    // scan during warm-up only duplicates work, never corrupts.
     {
         let ledger = Arc::clone(&ledger);
-        tokio::task::spawn_blocking(move || {
+        crate::tier::spawn_blocking(move || {
             let dirs = match ledger.distinct_workspaces() {
                 Ok(dirs) => dirs,
                 Err(err) => {
@@ -158,9 +161,19 @@ pub(crate) async fn supervisor(
                     return;
                 }
             };
+            let pool = rayon::ThreadPoolBuilder::new()
+                .num_threads(tugcore::qos::background_threads())
+                .thread_name(|i| format!("warm-scan-{i}"))
+                .start_handler(|_| tugcore::qos::enter_utility())
+                .build()
+                .map_err(|err| warn!(error = %err, "warm scan: no pool of its own; using rayon's"))
+                .ok();
             for dir in dirs {
-                let outcome =
-                    crate::external_sessions::scan_external_sessions_cached(&ledger, &dir);
+                let scan = || crate::external_sessions::scan_external_sessions_cached(&ledger, &dir);
+                let outcome = match &pool {
+                    Some(pool) => pool.install(scan),
+                    None => scan(),
+                };
                 if outcome.parsed > 0 {
                     info!(
                         project_dir = %dir,
@@ -177,6 +190,9 @@ pub(crate) async fn supervisor(
 
     let supervisor_config = AgentSupervisorConfig {
         tugcode_path: tugcode_path.clone(),
+        spawn_gate: Some(Arc::new(tokio::sync::Semaphore::new(
+            crate::feeds::agent_supervisor::spawn_gate::SPAWNS_AT_ONCE,
+        ))),
         ..Default::default()
     };
     let spawner_factory: SpawnerFactory = default_spawner_factory(&supervisor_config);
@@ -603,17 +619,37 @@ pub(crate) async fn supervisor(
     // Spawn the OS resource sampler: at 1 Hz (gated to live sessions) it
     // walks each session's tugcode subtree and publishes CPU/memory gauge
     // samples onto the ACTIVITY feed ([P08]-[P10], [P20]).
+    //
+    // The walk is a blocking sysinfo refresh of the whole process table,
+    // 11–21 ms each, so it runs on a thread of its own in the lower tier
+    // ([`crate::tier`]) with a single-threaded runtime for its ticker,
+    // never on one of the runtime's workers.
     let sampler_supervisor = Arc::clone(&supervisor);
     let sampler_activity = activity_feed.clone();
     let sampler_cancel = cancel.clone();
-    tokio::spawn(async move {
-        feeds::activity::resource::run_resource_sampler(
-            sampler_supervisor,
-            sampler_activity,
-            sampler_cancel,
-        )
-        .await;
-    });
+    let sampler_thread = std::thread::Builder::new()
+        .name("tugcast-resource-sampler".into())
+        .spawn(move || {
+            tugcore::qos::enter_utility();
+            let runtime = match tokio::runtime::Builder::new_current_thread()
+                .enable_time()
+                .build()
+            {
+                Ok(runtime) => runtime,
+                Err(err) => {
+                    warn!(error = %err, "resource sampler: could not build its runtime");
+                    return;
+                }
+            };
+            runtime.block_on(feeds::activity::resource::run_resource_sampler(
+                sampler_supervisor,
+                sampler_activity,
+                sampler_cancel,
+            ));
+        });
+    if let Err(err) = sampler_thread {
+        warn!(error = %err, "resource sampler: could not start its thread");
+    }
 
     // Spawn the activity tape publisher: at each 250 ms bin edge it closes
     // the bin just ended on every session's tape and publishes the ones that
@@ -1132,8 +1168,8 @@ pub(crate) async fn supervisor(
     let jots_state = Some(jots::JotsState::new(jots_file_path, jots_nudge));
 
     let mut snapshot_watches = vec![bootstrap.ft_watch_rx.clone(), changeset_all_rx];
-    if let Some(rx) = defaults_rx {
-        snapshot_watches.push(rx);
+    if let Some(feed) = defaults {
+        feed_router.set_defaults_feed(feed);
     }
     snapshot_watches.push(jots_rx);
     // SESSION_SIDEBAND and session_init snapshots moved to supervisor (Step 8).

@@ -85,6 +85,7 @@ use control::{
 mod ledger_entry;
 mod recorder;
 mod spawn;
+pub(crate) mod spawn_gate;
 mod spawn_state;
 
 pub use bounded_queue::*;
@@ -283,6 +284,12 @@ pub struct AgentSupervisorConfig {
     /// default at use time; tests inject a tempdir (or a nonexistent
     /// path) so they never read the developer's real registry.
     pub terminal_registry_root: Option<PathBuf>,
+    /// The gate a session's processes start behind ([`spawn_gate`]): a
+    /// semaphore of [`spawn_gate::SPAWNS_AT_ONCE`] permits in production, so
+    /// a launch's restores start a few at a time. `None` starts every spawn
+    /// at once, which is what a test driving the bridge with a mock spawner
+    /// wants.
+    pub spawn_gate: Option<Arc<tokio::sync::Semaphore>>,
 }
 
 impl Default for AgentSupervisorConfig {
@@ -292,6 +299,7 @@ impl Default for AgentSupervisorConfig {
             max_concurrent_sessions: 64,
             max_spawns_per_minute: 96,
             terminal_registry_root: None,
+            spawn_gate: None,
         }
     }
 }
@@ -5997,7 +6005,24 @@ impl AgentSupervisor {
         let panic_state_tx = state_tx.clone();
         let panic_recorder = self.sessions_recorder.clone();
         let held_return = self.held_return();
+        let start_gate = self.config.spawn_gate.clone();
         tokio::spawn(async move {
+            // Wait for a turn to start, if a launch's restores are starting
+            // ahead of this one ([`spawn_gate`]). The states are subscribed
+            // before the bridge can publish, so this start's own `live` is
+            // never missed; a close while waiting starts nothing.
+            if let Some(gate) = start_gate {
+                let states = state_tx.subscribe();
+                let permit = tokio::select! {
+                    permit = gate.acquire_owned() => permit.ok(),
+                    () = cancel_for_bridge.cancelled() => return,
+                };
+                let session = tug_session_id_owned.clone();
+                tokio::spawn(async move {
+                    spawn_gate::started(states, session, spawn_gate::SPAWN_HOLD_CAP).await;
+                    drop(permit);
+                });
+            }
             let bridge = run_session_bridge(
                 tug_session_id_owned,
                 entry_arc_bridge,

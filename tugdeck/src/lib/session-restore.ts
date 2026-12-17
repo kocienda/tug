@@ -904,7 +904,15 @@ export function restoreSessions(
     // The shown cards whose page this pass makes, for the restore gate's
     // total (`restore-gate-roster.ts`).
     const shown: string[] = [];
-    for (const binding of bindings) {
+    // The card the user is looking at sends its spawn first, then the other
+    // panes' shown cards, then the rest: tugcast starts a few sessions'
+    // processes at a time in the order their spawns arrive, so this order is
+    // the order the cards come up in.
+    const rank = restoreRanks(deck.getSnapshot());
+    const ordered = [...bindings].sort(
+      (a, b) => rankOf(rank, a) - rankOf(rank, b),
+    );
+    for (const binding of ordered) {
       if (!isCardBinding(binding)) continue;
       if (!sessionCardIds.has(binding.card_id)) continue;
       if (fired.has(binding.card_id)) continue;
@@ -1028,6 +1036,28 @@ export function restoreSessions(
   // publishes onto `listCardBindingsOkBus`, which the subscription
   // above consumes.
   connection.sendControlFrame("list_card_bindings", {});
+}
+
+/**
+ * Where each card of `deck` stands in a restore pass's order: the active
+ * pane's active card at 0, every other pane's active card at 1. A card not
+ * named is shown in no pane and comes after them all.
+ */
+export function restoreRanks(
+  deck: Partial<Pick<DeckState, "panes" | "activePaneId">>,
+): Map<string, number> {
+  const rank = new Map<string, number>();
+  for (const pane of deck.panes ?? []) {
+    rank.set(pane.activeCardId, pane.id === deck.activePaneId ? 0 : 1);
+  }
+  return rank;
+}
+
+/** A binding row's place in a restore pass's order; the sort is stable, so
+ *  rows of one rank keep the ledger's newest-first order. */
+function rankOf(rank: ReadonlyMap<string, number>, row: unknown): number {
+  const cardId = isCardBinding(row) ? row.card_id : undefined;
+  return cardId === undefined ? 3 : (rank.get(cardId) ?? 2);
 }
 
 /**

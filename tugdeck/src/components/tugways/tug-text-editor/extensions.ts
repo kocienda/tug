@@ -144,11 +144,17 @@ const keepCaretVisible: Extension = EditorView.updateListener.of((update) => {
       const scroller = view.scrollDOM;
       const margin = 6;
       const viewBottom = m.scrollTop + m.clientHeight;
+      let target = m.scrollTop;
       if (m.blockBottom > viewBottom - margin) {
-        scroller.scrollTop = m.blockBottom - m.clientHeight + margin;
+        target = m.blockBottom - m.clientHeight + margin;
       } else if (m.blockTop < m.scrollTop + margin) {
-        scroller.scrollTop = Math.max(0, m.blockTop - margin);
+        target = Math.max(0, m.blockTop - margin);
       }
+      // Write only a move of at least a pixel. At the height cap the caret
+      // line sits inside the margin after CM6's own reveal, so an unguarded
+      // write set the value it already held on every key, and each write
+      // invalidates scroll layout for the next reader.
+      if (Math.abs(target - m.scrollTop) >= 1) scroller.scrollTop = target;
     },
   });
 });

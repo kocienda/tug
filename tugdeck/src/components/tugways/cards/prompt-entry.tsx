@@ -105,7 +105,10 @@ import {
 } from "@/components/tugways/cards/insert-picked-file";
 import type { InlineCommandMatcher } from "@/lib/inline-command-ghost";
 import { formatAtomTextAsValues } from "@/lib/atom-text";
+import { setAttributeOnChange } from "@/lib/dom-attribute";
 import {
+  atomDecorationField,
+  atomsMayHaveChanged,
   getAtomsInState,
   regenerateAtomsEffect,
   removeAtomById,
@@ -2816,6 +2819,10 @@ export const PromptEntry = React.forwardRef<
     [],
   );
 
+  // How many atoms the document held at the last walk, so a keystroke
+  // beside the chips reuses the count rather than walking again.
+  const atomCountRef = useRef(0);
+
   // Substrate-level extensions installed at mount time. The
   // data-empty sync writes through a ref-tracked root element —
   // stable across renders. Extension array is captured by the
@@ -2838,7 +2845,10 @@ export const PromptEntry = React.forwardRef<
         markDirtyRef.current();
         const root = rootRef.current;
         if (root !== null) {
-          root.setAttribute(
+          // Written on a transition only: a keystroke that leaves the
+          // emptiness where it was writes nothing.
+          setAttributeOnChange(
+            root,
             "data-empty",
             String(update.state.doc.length === 0),
           );
@@ -2846,10 +2856,40 @@ export const PromptEntry = React.forwardRef<
         // Behavior path alongside the attribute: hosts that gate on a quiet
         // composer hear the transition, never the keystroke.
         reportEmptiness(update.state.doc.length === 0);
-        // Z4C bridge: refresh the compose-phase attachment strip from the
-        // editor's live atom set. Cheap structural-key gate inside.
-        const positioned = getAtomsInState(update.state);
-        syncComposeImageAtoms(positioned.map((p) => p.segment));
+        // The atom walk runs only when the change could have moved which
+        // atoms stand: one of the field's effects, or an edit over an atom's
+        // U+FFFC. Text typed beside a chip leaves the segments and their
+        // order as they were. The size check catches a state swapped in
+        // with no update this listener saw.
+        const atomsChanged =
+          atomsMayHaveChanged(update) ||
+          update.state.field(atomDecorationField).size !==
+            atomCountRef.current;
+        if (atomsChanged) {
+          const positioned = getAtomsInState(update.state);
+          atomCountRef.current = positioned.length;
+          // Z4C bridge: refresh the compose-phase attachment strip from the
+          // editor's live atom set. Cheap structural-key gate inside.
+          syncComposeImageAtoms(positioned.map((p) => p.segment));
+          // Renumber inline image chips if a delete / mid-insert left them
+          // out of document order. Cheap synchronous check; the correcting
+          // dispatch is deferred to a microtask so it doesn't re-enter the
+          // in-flight update.
+          let ord = 0;
+          let mismatch = false;
+          for (const p of positioned) {
+            if (p.segment.type !== "image") continue;
+            ord += 1;
+            if (p.segment.label !== `image-${ord}`) {
+              mismatch = true;
+              break;
+            }
+          }
+          if (mismatch) {
+            const view = update.view;
+            queueMicrotask(() => renumberImageChips(view));
+          }
+        }
         // Commit mode ([P03]): the document is the message. Mirror its
         // emptiness to the root (`data-commit-empty` CSS-gates the Commit
         // button, [L22]) and schedule a debounced durable save of real edits —
@@ -2858,7 +2898,8 @@ export const PromptEntry = React.forwardRef<
         if (inLandingModeRef.current) {
           const message = update.state.doc.toString();
           if (root !== null) {
-            root.setAttribute(
+            setAttributeOnChange(
+              root,
               "data-commit-empty",
               String(message.trim().length === 0),
             );
@@ -2871,24 +2912,6 @@ export const PromptEntry = React.forwardRef<
             (tr) => tr.isUserEvent("input") || tr.isUserEvent("delete"),
           );
           if (!drafting && userEdit) commitPersistRef.current();
-        }
-        // Renumber inline image chips if a delete / mid-insert left them
-        // out of document order. Cheap synchronous check; the correcting
-        // dispatch is deferred to a microtask so it doesn't re-enter the
-        // in-flight update.
-        let ord = 0;
-        let mismatch = false;
-        for (const p of positioned) {
-          if (p.segment.type !== "image") continue;
-          ord += 1;
-          if (p.segment.label !== `image-${ord}`) {
-            mismatch = true;
-            break;
-          }
-        }
-        if (mismatch) {
-          const view = update.view;
-          queueMicrotask(() => renumberImageChips(view));
         }
         // Verdicts belong to the draft being composed, not to the session:
         // an emptied editor (clear, select-all-delete, or the teardown at
@@ -2913,7 +2936,7 @@ export const PromptEntry = React.forwardRef<
           const doc = update.state.doc;
           if (
             shellRoutingReadyRef.current &&
-            positioned.length === 0 &&
+            atomCountRef.current === 0 &&
             doc.length > 0 &&
             doc.length <= 256
           ) {

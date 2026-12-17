@@ -110,8 +110,8 @@ describe("respawn timers", () => {
       events.push(`arm:${String(args[0])}`);
       arm(...args);
     };
-    // The activity flush is an interval armed with each process's stdout
-    // drain, so the respawn's own flush is recorded the same way.
+    // The activity flush is armed by activity rather than by a spawn, so a
+    // respawn that has done no work yet arms none; record it all the same.
     const armInterval = m.timers.setInterval.bind(m.timers);
     m.timers.setInterval = (...args: unknown[]) => {
       events.push(`arm:${String(args[0])}`);
@@ -122,10 +122,9 @@ describe("respawn timers", () => {
 
     expect(events).toEqual([
       "clearAll:activity-flush,interrupt-escalation,result-watchdog,resume-handshake",
-      "arm:activity-flush",
       "arm:resume-handshake",
     ]);
-    expect(m.timers.keys().sort()).toEqual(["activity-flush", "resume-handshake"]);
+    expect(m.timers.keys().sort()).toEqual(["resume-handshake"]);
 
     m.timers.clearAll();
   });

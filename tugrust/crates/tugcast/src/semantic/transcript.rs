@@ -16,7 +16,10 @@ use std::sync::Arc;
 
 use serde_json::Value;
 use tokio::sync::watch;
-use tokio::task::{JoinError, JoinHandle, spawn_blocking};
+use tokio::task::{JoinError, JoinHandle};
+
+// Every read here is indexing nobody is waiting on: the lower tier.
+use crate::tier::spawn_blocking;
 use tracing::{info, warn};
 use tugcore::session_transcript::{
     keep_user_text, user_record_opens_turn, without_appended_blocks,

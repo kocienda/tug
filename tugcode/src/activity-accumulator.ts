@@ -196,6 +196,21 @@ export class ActivityAccumulator {
   }
 
   /**
+   * Whether the next drain would find work: a channel holding units, or a
+   * foreground tool open, whose hum every bin carries until its result.
+   * The session arms its flush on this and lets it stop on an idle bin.
+   */
+  isBusy(): boolean {
+    return (
+      this.foregroundToolOpen.size > 0 ||
+      this.heartbeatOpen.size > 0 ||
+      (["text", "tokens", "tools", "subagents"] as const).some(
+        (ch) => this.activity[ch] > 0,
+      )
+    );
+  }
+
+  /**
    * Drain the accumulated activity into a wire `channels` object carrying
    * only the non-zero channels, resetting the accumulator. Returns `null`
    * for an idle bin so the flush emits no frame.

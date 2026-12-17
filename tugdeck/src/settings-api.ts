@@ -903,6 +903,31 @@ export function resolveProjectPathFrom(
 }
 
 /**
+ * Read one card's state bag from tugbank itself, rather than from the page's
+ * DEFAULTS cache. A body page's cache does not follow card-state changes —
+ * tugcast sends those to shells only — so a body binding a card whose bag the
+ * shell did not hand it asks here. Resolves `undefined` when the card has no
+ * stored bag, or when the read fails (logged), which restores as a card with
+ * no saved state rather than one with stale state.
+ */
+export async function fetchCardState(cardId: string): Promise<CardStateBag | undefined> {
+  try {
+    const response = await fetch(`/api/defaults/${CARDSTATE_DOMAIN}/${encodeURIComponent(cardId)}`);
+    if (response.status === 404) return undefined;
+    if (!response.ok) {
+      tugDevLogStore.warn("settings", "GET cardState rejected", { cardId, status: response.status });
+      return undefined;
+    }
+    const entry = (await response.json()) as TaggedValue;
+    if (entry.kind !== "json" || entry.value === undefined) return undefined;
+    return coerceFocusSnapshotOnRead(entry.value as CardStateBag);
+  } catch (err) {
+    tugDevLogStore.warn("settings", "GET cardState failed", { cardId, error: String(err) });
+    return undefined;
+  }
+}
+
+/**
  * PUT a single per-card state bag to tugbank under `dev.tugapp.deck.cardstate/{cardId}`.
  *
  * Resolves `true` when tugbank accepted the write and `false` when it failed

@@ -165,6 +165,46 @@ impl SessionTape {
         self.aged_out(bin) && self.gauges.values().all(|v| *v == 0.0)
     }
 
+    /// Whether the tape holds work in a bin [`SessionTape::close`] has not
+    /// handed out yet: the one thing a bin edge has to publish.
+    pub fn pending(&self) -> bool {
+        match (self.last_work, self.closed_through) {
+            (None, _) => false,
+            (Some(_), None) => true,
+            (Some(w), Some(c)) => w > c,
+        }
+    }
+
+    /// The bin at which the publisher next has something to do for this
+    /// tape, as of `now_bin`: the next edge while work waits to be handed
+    /// out; once no gauge holds a level, the bin its work ages out at, when
+    /// the tape is let go; and `None` while a level holds it and nothing
+    /// waits, which is a live session between turns.
+    pub fn due(&self, now_bin: u64) -> Option<u64> {
+        if self.pending() {
+            return Some(now_bin + 1);
+        }
+        if self.gauges.values().any(|v| *v != 0.0) {
+            return None;
+        }
+        Some(self.last_work.map_or(now_bin, |w| w + WINDOW_BINS as u64))
+    }
+
+    /// Bring a tape the publisher left parked up to `now_bin`. With no work
+    /// waiting, every bin before `now_bin` is empty or already handed out,
+    /// so it counts as closed, and a window ends at the present as it did
+    /// when the clock ticked through every bin. A tape with work waiting is
+    /// left alone: the publisher is running and will close it.
+    pub fn catch_up(&mut self, now_bin: u64) {
+        if self.pending() {
+            return;
+        }
+        self.advance(now_bin);
+        if let Some(last) = now_bin.checked_sub(1) {
+            self.closed_through = Some(self.closed_through.map_or(last, |c| c.max(last)));
+        }
+    }
+
     /// Record one channel's value against bin `bin`.
     ///
     /// A rate sums into its bin, advancing the tape first when the bin is
@@ -332,10 +372,11 @@ fn ring(bin: u64) -> usize {
 #[derive(Clone, Default)]
 pub struct ActivityTapes {
     inner: Arc<Mutex<HashMap<String, SessionTape>>>,
-    /// Rung when a record makes a tape, so a publisher parked over no tapes
-    /// starts its clock again. A permit is kept when nothing is parked, so a
-    /// record between the publisher's look and its wait is not lost.
-    made: Arc<Notify>,
+    /// Rung when a record gives the publisher something to do: a new tape,
+    /// work in a bin, or a gauge brought to zero, which starts a tape's way
+    /// to being let go. A permit is kept when nothing is parked, so a record
+    /// between the publisher's look and its wait is not lost.
+    wake: Arc<Notify>,
 }
 
 impl ActivityTapes {
@@ -359,8 +400,15 @@ impl ActivityTapes {
             .or_default()
             .record_channels(channels, bin);
         drop(tapes);
-        if made {
-            self.made.notify_one();
+        let wakes = made
+            || channels.iter().any(|(key, value)| {
+                let Some(v) = value.as_f64() else {
+                    return false;
+                };
+                (rate_slot(key).is_some() && v > 0.0) || (gauge_key(key).is_some() && v == 0.0)
+            });
+        if wakes {
+            self.wake.notify_one();
         }
     }
 
@@ -402,21 +450,31 @@ impl ActivityTapes {
         self.lock().keys().cloned().collect()
     }
 
-    /// Whether no session holds a tape: nothing to close and nothing a page
-    /// could be sent.
-    pub fn is_empty(&self) -> bool {
-        self.lock().is_empty()
+    /// The earliest bin at which any tape gives the publisher something to
+    /// do, as of `now_bin`, or `None` when no tape does: the publisher parks
+    /// until a record wakes it.
+    pub fn next_due(&self, now_bin: u64) -> Option<u64> {
+        self.lock().values().filter_map(|t| t.due(now_bin)).min()
     }
 
-    /// Resolves once a record has made a tape since the last time it
-    /// resolved.
-    pub async fn tape_made(&self) {
-        self.made.notified().await;
+    /// Resolves once a record has given the publisher something to do since
+    /// the last time it resolved.
+    pub async fn woken(&self) {
+        self.wake.notified().await;
     }
 
-    /// `session`'s window, or `None` when it holds no tape.
+    /// `session`'s window as of now, or `None` when it holds no tape.
     pub fn window(&self, session: &str) -> Option<Window> {
-        self.lock().get(session).map(SessionTape::window)
+        self.window_at(session, bin_index_at(SystemTime::now()))
+    }
+
+    /// `session`'s window as of `now_bin`, a parked tape caught up to it
+    /// first so the window ends at the present.
+    pub fn window_at(&self, session: &str, now_bin: u64) -> Option<Window> {
+        let mut tapes = self.lock();
+        let tape = tapes.get_mut(session)?;
+        tape.catch_up(now_bin);
+        Some(tape.window())
     }
 
     /// The sum of a rate channel over every bin `session`'s tape holds, or
@@ -471,29 +529,38 @@ const EDGE_SLACK_MS: u64 = 5;
 /// every tape, and publish each session's bin that held work. A bin with
 /// nothing in it is not published; the deck reads silence as zero.
 ///
-/// The clock runs only while some session holds a tape. With none — no
-/// session in a turn and no work left in any window — it parks until a
-/// record makes one, so an idle tugcast does no work at all.
+/// The clock runs only while some tape has work waiting to be published.
+/// Between turns a session's tape holds its gauges and nothing else, so the
+/// clock parks until a record brings work, and an idle tugcast does no work
+/// at all however many sessions are open. A tape whose gauges have come
+/// down is let go at the one bin its work ages out at, not by ticking
+/// toward it. A page that starts listening to a parked tape is sent a
+/// window caught up to the present ([`ActivityTapes::window`]).
 pub async fn run_tape_publisher(
     tapes: ActivityTapes,
     activity: SessionScopedFeed,
     cancel: CancellationToken,
 ) {
     loop {
-        if tapes.is_empty() {
-            tokio::select! {
-                _ = cancel.cancelled() => return,
-                _ = tapes.tape_made() => {}
-            }
-        }
         let now_ms = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map(|d| d.as_millis() as u64)
             .unwrap_or(0);
-        let wait = BIN_MS - now_ms % BIN_MS + EDGE_SLACK_MS;
+        let now_bin = now_ms / BIN_MS;
+        let Some(due) = tapes.next_due(now_bin) else {
+            tokio::select! {
+                _ = cancel.cancelled() => return,
+                _ = tapes.woken() => {}
+            }
+            continue;
+        };
+        let wait = (due * BIN_MS + EDGE_SLACK_MS).saturating_sub(now_ms);
         tokio::select! {
             _ = cancel.cancelled() => return,
             _ = tokio::time::sleep(Duration::from_millis(wait)) => {}
+            // Work recorded while waiting toward a far bin, a tape's let-go:
+            // the next edge is due sooner, so look again.
+            _ = tapes.woken(), if due > now_bin + 1 => continue,
         }
         for (session, bin) in tapes.tick(bin_index_at(SystemTime::now())) {
             activity.publish(&session, &bin_payload(&bin));
@@ -767,9 +834,9 @@ mod tests {
         tapes.record_channels("a", channels.as_object().expect("an object"), at);
         tapes.tick(T0 + 1);
         assert_eq!(tapes.sessions(), vec!["a".to_string()]);
-        let window = tapes.window("a").expect("a has a tape");
+        let window = tapes.window_at("a", T0 + 1).expect("a has a tape");
         assert_eq!(window.through, Some(T0));
-        assert!(tapes.window("b").is_none());
+        assert!(tapes.window_at("b", T0 + 1).is_none());
     }
 
     #[test]
@@ -845,32 +912,85 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_record_that_makes_a_tape_wakes_a_parked_publisher() {
+    async fn work_wakes_a_parked_publisher_and_a_level_does_not() {
         let tapes = ActivityTapes::default();
-        assert!(tapes.is_empty(), "an idle tugcast holds no tape");
+        assert_eq!(tapes.next_due(T0), None, "an idle tugcast has nothing due");
         let channels = serde_json::json!({"text": 1});
         tapes.record_channels(
             "a",
             channels.as_object().expect("an object"),
             SystemTime::now(),
         );
-        assert!(!tapes.is_empty());
         // The record came before the wait; its permit is what ends it.
-        tokio::time::timeout(Duration::from_secs(1), tapes.tape_made())
+        tokio::time::timeout(Duration::from_secs(1), tapes.woken())
             .await
-            .expect("the tape's making is not lost");
-        // A record onto a tape that already exists makes nothing.
+            .expect("the work is not lost");
+        // A level held between turns gives the clock nothing to do.
+        let level = serde_json::json!({"cpu_pct": 3.5});
         tapes.record_channels(
             "a",
-            channels.as_object().expect("an object"),
+            level.as_object().expect("an object"),
             SystemTime::now(),
         );
         assert!(
-            tokio::time::timeout(Duration::from_millis(50), tapes.tape_made())
+            tokio::time::timeout(Duration::from_millis(50), tapes.woken())
                 .await
                 .is_err(),
-            "only a new tape wakes the publisher"
+            "only work, a new tape or a level brought down wakes the publisher"
         );
+        let down = serde_json::json!({"cpu_pct": 0.0});
+        tapes.record_channels("a", down.as_object().expect("an object"), SystemTime::now());
+        tokio::time::timeout(Duration::from_secs(1), tapes.woken())
+            .await
+            .expect("a level brought down starts the tape's let-go");
+    }
+
+    #[test]
+    fn the_clock_is_due_only_while_work_waits_or_a_dead_tape_ages_out() {
+        let tapes = ActivityTapes::default();
+        let at = UNIX_EPOCH + Duration::from_millis(T0 * BIN_MS);
+        let work = serde_json::json!({"text": 2, "cpu_pct": 4.0});
+        tapes.record_channels("a", work.as_object().expect("an object"), at);
+        assert_eq!(tapes.next_due(T0), Some(T0 + 1), "work waits for its edge");
+        assert_eq!(tapes.tick(T0 + 1).len(), 1);
+        assert_eq!(
+            tapes.next_due(T0 + 1),
+            None,
+            "a live session between turns parks the clock"
+        );
+        let down = serde_json::json!({"cpu_pct": 0.0});
+        tapes.record_channels("a", down.as_object().expect("an object"), at);
+        assert_eq!(
+            tapes.next_due(T0 + 1),
+            Some(T0 + WINDOW_BINS as u64),
+            "an ended session is due once, when its work ages out"
+        );
+        assert!(tapes.tick(T0 + WINDOW_BINS as u64).is_empty());
+        assert_eq!(tapes.len(), 0);
+        assert_eq!(tapes.next_due(T0 + WINDOW_BINS as u64), None);
+    }
+
+    #[test]
+    fn a_parked_tape_sends_a_window_that_ends_at_the_present() {
+        let tapes = ActivityTapes::default();
+        let at = UNIX_EPOCH + Duration::from_millis(T0 * BIN_MS);
+        let work = serde_json::json!({"text": 2, "rss_bytes": 4096.0});
+        tapes.record_channels("a", work.as_object().expect("an object"), at);
+        tapes.tick(T0 + 1);
+        // Parked for ten bins: no tick closed them, and none held work.
+        let window = tapes.window_at("a", T0 + 11).expect("a has a tape");
+        assert_eq!(window.through, Some(T0 + 10));
+        assert_eq!(window.rates["text"][WINDOW_BINS - 11], 2.0);
+        assert_eq!(window.gauges["rss_bytes"], 4096.0);
+        // Work waiting for its edge leaves the tape to the running clock.
+        let more = serde_json::json!({"text": 1});
+        let later = UNIX_EPOCH + Duration::from_millis((T0 + 11) * BIN_MS);
+        tapes.record_channels("a", more.as_object().expect("an object"), later);
+        let window = tapes.window_at("a", T0 + 12).expect("a has a tape");
+        assert_eq!(window.through, Some(T0 + 10));
+        let bins = tapes.tick(T0 + 12);
+        assert_eq!(bins.len(), 1, "the waiting bin is still published");
+        assert_eq!(bins[0].1.index, T0 + 11);
     }
 
     #[test]

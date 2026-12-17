@@ -8,7 +8,10 @@
 
 import { describe, it, expect } from "bun:test";
 
-import { isLivePhase } from "@/lib/code-session-store/hooks/use-lifecycle-tick";
+import {
+  isLivePhase,
+  ticksWithClock,
+} from "@/lib/code-session-store/hooks/use-lifecycle-tick";
 import type { CodeSessionPhase } from "@/lib/code-session-store/types";
 
 describe("useLifecycleTick — isLivePhase", () => {
@@ -28,6 +31,32 @@ describe("useLifecycleTick — isLivePhase", () => {
     ];
     for (const p of live) {
       expect(isLivePhase(p)).toBe(true);
+    }
+  });
+});
+
+describe("useLifecycleTick — ticksWithClock", () => {
+  it("a turn parked on approval is live but ticks nothing", () => {
+    expect(isLivePhase("awaiting_approval")).toBe(true);
+    expect(ticksWithClock("awaiting_approval")).toBe(false);
+  });
+
+  it("terminal phases tick nothing", () => {
+    expect(ticksWithClock("idle")).toBe(false);
+    expect(ticksWithClock("errored")).toBe(false);
+  });
+
+  it("every working phase ticks", () => {
+    const working: CodeSessionPhase[] = [
+      "submitting",
+      "awaiting_first_token",
+      "streaming",
+      "tool_work",
+      "replaying",
+      "waking",
+    ];
+    for (const p of working) {
+      expect(ticksWithClock(p)).toBe(true);
     }
   });
 });

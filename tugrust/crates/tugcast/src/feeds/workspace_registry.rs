@@ -654,6 +654,15 @@ impl WorkspaceRegistry {
         map.get(&key).map(Arc::clone)
     }
 
+    /// The root an open project is listed under in [`Self::project_dirs`],
+    /// for any spelling of it; `None` when no entry matches, or the match is
+    /// browse-only and so on no frame.
+    pub(crate) fn open_project_root(&self, project_dir: &Path) -> Option<PathBuf> {
+        self.find_entry_by_path(project_dir)
+            .filter(|e| !e.browse_only.load(Ordering::Relaxed))
+            .map(|e| e.project_dir.clone())
+    }
+
     /// The canonical key a path is registered under — the one spelling
     /// `acquire` and every lookup agree on.
     fn canonical_key(project_dir: &Path) -> WorkspaceKey {

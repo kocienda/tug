@@ -21,7 +21,11 @@
  * on `document` (the only surface that dispatches `selectionchange` for
  * the current cross-browser API) and filters by
  * `contentEl.contains(anchorNode)` so only within-card selection
- * changes mark the card dirty.
+ * changes mark the card dirty. A pause in which only the selection moved
+ * saves as `"caret"`: the caret is captured and the axes that read
+ * layout across the card are forwarded from the previous bag. Scroll and
+ * `input`/`change` mark the card fully dirty, and a scroll inside the card
+ * (which does not bubble) makes the next save a full one.
  *
  * [L06] (debounce timer is a ref, not React state),
  * [L07] (saveRef read at fire time),
@@ -32,6 +36,8 @@
  */
 
 import { useCallback, useEffect, useRef } from "react";
+
+import type { SaveCallbackSource } from "@/deck-trace";
 
 // 250ms here + the 250ms card-state flush debounce in deck-manager keeps
 // the worst-case edit→durable window at ~0.5s, bounding what a crash or
@@ -92,23 +98,39 @@ function subscribeSelectionChange(
 
 export interface UseCardDirtyStateArgs {
   hostContentEl: HTMLDivElement | null;
-  saveRef: React.RefObject<() => void>;
+  saveRef: React.RefObject<(source?: SaveCallbackSource) => void>;
 }
 
 export function useCardDirtyState(args: UseCardDirtyStateArgs): () => void {
   const { hostContentEl, saveRef } = args;
 
   const autoSaveTimerRef = useRef<number | null>(null);
+  // Whether anything but the selection changed since the last save. A
+  // pause in which only the caret moved saves as `"caret"`, which captures
+  // the selection and forwards the layout-reading axes; a scroll or an
+  // edit anywhere in the pause makes it a full capture.
+  const fullPendingRef = useRef(false);
 
-  const markDirty = useCallback(() => {
+  const schedule = useCallback(() => {
     if (autoSaveTimerRef.current !== null) {
       window.clearTimeout(autoSaveTimerRef.current);
     }
     autoSaveTimerRef.current = window.setTimeout(() => {
       autoSaveTimerRef.current = null;
-      saveRef.current();
+      const full = fullPendingRef.current;
+      fullPendingRef.current = false;
+      saveRef.current(full ? undefined : "caret");
     }, AUTO_SAVE_DEBOUNCE_MS);
   }, [saveRef]);
+
+  const markDirty = useCallback(() => {
+    fullPendingRef.current = true;
+    schedule();
+  }, [schedule]);
+
+  const markCaretDirty = useCallback(() => {
+    schedule();
+  }, [schedule]);
 
   useEffect(() => {
     const contentEl = hostContentEl;
@@ -116,21 +138,43 @@ export function useCardDirtyState(args: UseCardDirtyStateArgs): () => void {
 
     const handleScroll = () => markDirty();
     contentEl.addEventListener("scroll", handleScroll, { passive: true });
+    // A scroll inside the card — a transcript, a list, any keyed region —
+    // does not bubble to the content element, and nothing schedules a save
+    // for it. The save that comes next for another reason captured it while
+    // every pause read every axis; now that a caret pause forwards the region
+    // scrolls, the scroll has to say so. Capture sees every descendant's
+    // scroll, and the flag only makes the next save a full one: it schedules
+    // nothing, so scrolling a transcript writes no more than it did.
+    const handleInnerScroll = () => {
+      fullPendingRef.current = true;
+    };
+    contentEl.addEventListener("scroll", handleInnerScroll, { capture: true, passive: true });
+    // An edit in a form control is what makes its value worth capturing.
+    // `selectionchange` used to stand in for it, since typing in a field
+    // moves its caret; now that a caret move saves the caret alone, the
+    // edit says so itself. `input` and `change` bubble to the content
+    // element from every control in the card.
+    const handleEdit = () => markDirty();
+    contentEl.addEventListener("input", handleEdit, { passive: true });
+    contentEl.addEventListener("change", handleEdit, { passive: true });
 
     const unsubscribeSelection = subscribeSelectionChange(
       contentEl,
-      markDirty,
+      markCaretDirty,
     );
 
     return () => {
       contentEl.removeEventListener("scroll", handleScroll);
+      contentEl.removeEventListener("scroll", handleInnerScroll, { capture: true });
+      contentEl.removeEventListener("input", handleEdit);
+      contentEl.removeEventListener("change", handleEdit);
       unsubscribeSelection();
       if (autoSaveTimerRef.current !== null) {
         window.clearTimeout(autoSaveTimerRef.current);
         autoSaveTimerRef.current = null;
       }
     };
-  }, [hostContentEl, markDirty]);
+  }, [hostContentEl, markDirty, markCaretDirty]);
 
   return markDirty;
 }

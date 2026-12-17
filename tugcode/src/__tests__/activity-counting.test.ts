@@ -430,6 +430,62 @@ describe("activity flush — dispatch to activity_delta", () => {
       (deltas[0] as unknown as { channels: Record<string, number> }).channels,
     ).toEqual({ text: "between".length });
   });
+
+  test("work arms the flush and its first idle bin stops it", async () => {
+    // An idle session runs no timer: a counted frame that leaves work arms
+    // the interval, and the tick that drains nothing clears it.
+    const manager = newManager();
+    const m = manager as unknown as {
+      emitCounted(frame: Record<string, unknown>): void;
+      timers: {
+        has(key: string): boolean;
+        clearAll(): void;
+        setInterval(key: string, fn: () => void, ms: number, opts?: unknown): void;
+      };
+    };
+    // Capture the tick rather than wait on the clock.
+    let tick: (() => void) | null = null;
+    const armInterval = m.timers.setInterval.bind(m.timers);
+    m.timers.setInterval = (key, fn, ms, opts) => {
+      tick = fn;
+      armInterval(key, fn, ms, opts);
+    };
+    const flush = (): void => {
+      if (tick === null) throw new Error("the flush was never armed");
+      tick();
+    };
+
+    const emitted = await captureStdout(() => {
+      m.emitCounted({ type: "turn_complete" });
+      expect(m.timers.has("activity-flush")).toBe(false);
+      m.emitCounted({ type: "assistant_text", is_partial: true, text: "work" });
+      expect(m.timers.has("activity-flush")).toBe(true);
+      flush();
+      expect(m.timers.has("activity-flush")).toBe(true);
+      flush();
+      expect(m.timers.has("activity-flush")).toBe(false);
+    });
+    expect(channelsOf(emitted)).toEqual([{ text: "work".length }]);
+    m.timers.clearAll();
+  });
+
+  test("an open foreground tool keeps the flush running for its hum", async () => {
+    const manager = newManager();
+    const m = manager as unknown as {
+      emitCounted(frame: Record<string, unknown>): void;
+      flushActivity(): boolean;
+      timers: { has(key: string): boolean; clearAll(): void };
+    };
+    await captureStdout(() => {
+      m.emitCounted({ type: "tool_use", tool_use_id: "t1", input: { command: "ls" } });
+      expect(m.flushActivity()).toBe(true);
+      expect(m.flushActivity()).toBe(true);
+      m.emitCounted({ type: "tool_result", tool_use_id: "t1", output: "" });
+      expect(m.flushActivity()).toBe(false);
+    });
+    expect(m.timers.has("activity-flush")).toBe(true);
+    m.timers.clearAll();
+  });
 });
 
 // ── one accounted emit: between turns, tailed agents, and replay ─────────────

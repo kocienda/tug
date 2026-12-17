@@ -56,16 +56,24 @@ impl ChangesetBumper {
     }
 
     /// Ping the account-global `ChangesetAllFeed` after a write in
-    /// `project_dir`. The aggregate spans every open project, so any
-    /// registered write triggers one recompute; `project_dir` no longer
-    /// scopes the bump (the per-workspace feed was retired). Notifications
-    /// coalesce (a permit, not a queue), so bursts cost one recompute.
+    /// `project_dir`, the session's project.
+    ///
+    /// An attributed write can only change the repository it was written
+    /// to, so it marks that project's root on the scoped signal, in the
+    /// registry's own spelling, and the feed composes that repository alone
+    /// (with every open project sharing it, a linked worktree included),
+    /// resting as a write under the root does. A write into an unrelated
+    /// repository is carried by that repository's own git watch. A session
+    /// whose project is not an open project names no repo the frame holds,
+    /// so it bumps the whole aggregate. Notifications coalesce (a permit,
+    /// not a queue), so bursts cost one recompute.
     pub fn bump(&self, project_dir: &Path) {
         if let Some(registry) = &self.registry {
-            super::changeset_all::bump(
-                &registry.changeset_all_bump(),
-                &format!("attribution {}", project_dir.display()),
-            );
+            let source = format!("attribution {}", project_dir.display());
+            match registry.open_project_root(project_dir) {
+                Some(root) => registry.changeset_scoped().mark(&root, &source),
+                None => super::changeset_all::bump(&registry.changeset_all_bump(), &source),
+            }
         }
     }
 }
@@ -218,7 +226,8 @@ pub(crate) async fn compose_snapshot(
             Vec::new()
         })
     };
-    let mut events = match ledger {
+    // SQL, so off the runtime's worker ([`crate::tier::off_worker`]).
+    let mut events = crate::tier::off_worker(|| match ledger {
         Some(ledger) => {
             let raw = project_dir.to_string_lossy();
             let canonical = CanonicalPath::from_raw(project_dir);
@@ -229,7 +238,7 @@ pub(crate) async fn compose_snapshot(
             events
         }
         None => Vec::new(),
-    };
+    });
 
     // Opportunistic lazy sweep of this project's absolute rows, once per project
     // per process: those that resolve into the repo are collapsed to canonical

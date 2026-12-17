@@ -12,7 +12,8 @@
  * right primitive here.
  *
  * Lifecycle: the interval is registered only while `phase` is
- * non-terminal (anything other than `idle` / `errored`). The hook
+ * non-terminal (anything other than `idle` / `errored`) and not parked
+ * on the user's approval, where every readout it drives is paused. The hook
  * returns a stable `tickAt = 0` when no turn is in flight — consumers
  * read `tickAt` only when they're already rendering live readouts, so
  * the zero value is benign. When the phase transitions back to a
@@ -46,6 +47,19 @@ export function isLivePhase(phase: CodeSessionPhase): boolean {
 }
 
 /**
+ * Whether a live phase has anything on screen that moves with the clock.
+ * A turn waiting on the user's approval is live but parked: every readout
+ * the tick drives pauses across an approval wait (the TIME cell subtracts
+ * the open approval segment), so a 1 s interval there re-renders identical
+ * text. The hook takes one reading on entering the wait, which lands the
+ * paused readout on its exact value, and then ticks nothing until the
+ * phase moves on.
+ */
+export function ticksWithClock(phase: CodeSessionPhase): boolean {
+  return isLivePhase(phase) && phase !== "awaiting_approval";
+}
+
+/**
  * 1Hz (by default) tick value that updates only while `phase` is
  * non-terminal. Returns `0` while no turn is in flight, so a
  * consumer that calls `liveTurnActiveMs(state, tickAt)` outside an
@@ -68,6 +82,7 @@ export function useLifecycleTick(
   alsoWhile: boolean = false,
 ): number {
   const live = isLivePhase(phase) || alsoWhile;
+  const ticking = ticksWithClock(phase) || alsoWhile;
   const [tickAt, setTickAt] = useState<number>(() => (live ? Date.now() : 0));
 
   useEffect(() => {
@@ -82,13 +97,16 @@ export function useLifecycleTick(
     // current readout without waiting `intervalMs` for the first
     // animation frame.
     setTickAt(Date.now());
+    // Parked: the one reading above is the readout's value for the
+    // whole wait.
+    if (!ticking) return undefined;
     const id = setInterval(() => {
       setTickAt(Date.now());
     }, intervalMs);
     return () => {
       clearInterval(id);
     };
-  }, [live, intervalMs]);
+  }, [live, ticking, intervalMs]);
 
   return tickAt;
 }

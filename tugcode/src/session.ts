@@ -282,6 +282,8 @@ async function settlesWithin(
 /**
  * Activity-flush cadence ([Q06]). 250 ms matches the deck meter's bin so the
  * consumer math is unchanged: at most one `activity_delta` per bin per session.
+ * The interval runs only while there is work to flush: activity arms it, and
+ * the first bin that drains nothing stops it.
  */
 const ACTIVITY_FLUSH_MS = 250;
 
@@ -422,12 +424,12 @@ export class SessionManager {
    * call by {@link killAndCleanup} so a respawn inherits none of them:
    *
    * - `activity-flush` — the 250 ms activity-flush interval ([Q06], [P13]).
-   *   Started with each claude process's stdout drain and left running
-   *   (unref'd, so it never blocks process exit) until the process is torn
-   *   down; each tick flushes the session's accumulator as an
-   *   `activity_delta` whenever a channel is non-zero, with or without an
-   *   open turn. A trailing flush at turn end keeps a turn's last bin with
-   *   the turn it belongs to.
+   *   Armed by the first counted frame that leaves work in the accumulator
+   *   (unref'd, so it never blocks process exit); each tick flushes the
+   *   session's accumulator as an `activity_delta`, with or without an open
+   *   turn, and the first tick that finds nothing stops it, so an idle
+   *   session runs no timer. A trailing flush at turn end keeps a turn's
+   *   last bin with the turn it belongs to.
    * - `interrupt-escalation` — armed by {@link handleInterrupt} after the
    *   in-band interrupt control-request; fires
    *   {@link forceTerminateAndRespawn} if a wedged claude doesn't end the
@@ -1247,8 +1249,8 @@ export class SessionManager {
     this.modelOverride = null;
     // A deliberate teardown cancels every timer armed for this process — the
     // cancel-escalation, the result watchdog, the resume handshake gate, and
-    // the activity-flush heartbeat (a respawn re-arms it when its stdout
-    // drain starts, via `ensureActivityFlush`).
+    // the activity flush (the next counted frame re-arms it, via
+    // `ensureActivityFlush`).
     this.timers.clearAll();
     // The session is changing (respawn / fork / truncate) — drop the cached
     // `/rewind` preview JSONL so the next preview re-reads ([#step-7-3]).
@@ -2221,9 +2223,6 @@ export class SessionManager {
     // the early-exit watcher, whichever path spawned it.
     this.isShuttingDown = false;
     this.claude.startStdoutDrain(claudeProcess);
-    // The activity flush runs for the session, not for a turn: work that
-    // lands between turns is counted and flushed like work inside one.
-    this.ensureActivityFlush();
   }
 
   /**
@@ -3019,17 +3018,18 @@ export class SessionManager {
    */
   /**
    * Ensure the 250 ms activity-flush interval is running ([Q06]). Idempotent
-   * — created when a claude process's stdout drain starts and left running
-   * until {@link killAndCleanup} tears the process down. The timer is
-   * unref'd so a quiescent tugcode still exits cleanly (the drain / stdin
-   * loops own liveness, not this heartbeat).
+   * — armed by {@link emitCounted} when a frame leaves work in the
+   * accumulator, and stopped by its own first tick that drains nothing, or
+   * by {@link killAndCleanup}. It belongs to the session, not a turn: work
+   * that lands between turns arms it like work inside one. The timer is
+   * unref'd so a quiescent tugcode still exits cleanly.
    */
   private ensureActivityFlush(): void {
     if (this.timers.has(TIMER.activityFlush)) return;
     this.timers.setInterval(
       TIMER.activityFlush,
       () => {
-        this.flushActivity();
+        if (!this.flushActivity()) this.timers.clear(TIMER.activityFlush);
       },
       ACTIVITY_FLUSH_MS,
       { unref: true },
@@ -3046,6 +3046,7 @@ export class SessionManager {
    */
   private emitCounted(frame: OutboundMessage): void {
     this.activity.accountActivity(frame);
+    if (this.activity.isBusy()) this.ensureActivityFlush();
     writeLine(frame);
   }
 
@@ -3054,18 +3055,20 @@ export class SessionManager {
    * frame for the bin, with or without an open turn. A no-op for an idle
    * bin, and while a replay bracket holds the live turn's emission back
    * (`suppressEmit`). tugcast splices the `tug_session_id` and diverts the
-   * frame onto `FeedId::ACTIVITY`.
+   * frame onto `FeedId::ACTIVITY`. Returns false for an idle bin, which is
+   * what parks the interval.
    */
-  private flushActivity(): void {
-    if (this.activeTurn?.suppressEmit === true) return;
+  private flushActivity(): boolean {
+    if (this.activeTurn?.suppressEmit === true) return true;
     const channels = this.activity.drainActivity();
-    if (channels === null) return;
+    if (channels === null) return false;
     const frame: ActivityDelta = {
       type: "activity_delta",
       channels,
       ipc_version: IPC_VERSION,
     };
     writeLine(frame);
+    return true;
   }
 
   /**

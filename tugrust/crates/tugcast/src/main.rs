@@ -58,6 +58,7 @@ mod session_tag_lexicon;
 mod shared_agent;
 mod shell_ledger;
 mod terminal_registry;
+mod tier;
 mod turn_engine;
 mod wheel;
 mod worker_gauge;

@@ -1455,24 +1455,52 @@ function CardHostImpl({ cardId, hostStackId, componentId, isActive = true }: Car
     // loop can interrupt — a region that never converges costs one
     // layout per frame, not the thread ([L33]).
     let retryFrame: number | null = null;
+    // Once every saved region has landed on a live element and any saved
+    // DOM selection is in, nothing is left for a mutation to complete, and
+    // a card-lifetime observer would only wake a frame per streamed node.
+    // So the observer disconnects there, and re-arms on the gestures that
+    // can rebuild a keyed scroller (a collapse and expand, a tab press).
+    let armed = false;
+    const settled = (): boolean => {
+      if (needsDomSelectionRetry && !domSelectionApplied) return false;
+      if (!regionSnapshot) return true;
+      for (const key of Object.keys(regionSnapshot)) {
+        const el = settledElByKey.get(key);
+        if (el === undefined || !el.isConnected) return false;
+      }
+      return true;
+    };
+    const disarmIfSettled = (): void => {
+      if (armed && settled()) {
+        observer.disconnect();
+        armed = false;
+      }
+    };
     const scheduleApply = (): void => {
       if (retryFrame !== null) return;
       retryFrame = requestAnimationFrame(() => {
         retryFrame = null;
         apply();
+        disarmIfSettled();
       });
     };
     const observer = new MutationObserver(scheduleApply);
-    observer.observe(cardRoot, {
-      childList: true,
-      subtree: true,
-      // `style` mutations catch the virtualization-driven spacer-
-      // height growth that grows `scrollHeight` past the saved
-      // `scrollTop`. Without this, the initial clamped assignment
-      // never re-runs and the user lands at scrollTop=0.
-      attributes: true,
-      attributeFilter: ["style"],
-    });
+    const arm = (): void => {
+      if (armed) return;
+      armed = true;
+      observer.observe(cardRoot, {
+        childList: true,
+        subtree: true,
+        // `style` mutations catch the virtualization-driven spacer-
+        // height growth that grows `scrollHeight` past the saved
+        // `scrollTop`. Without this, the initial clamped assignment
+        // never re-runs and the user lands at scrollTop=0.
+        attributes: true,
+        attributeFilter: ["style"],
+      });
+    };
+    arm();
+    disarmIfSettled();
     // The reader's own gesture supersedes the restore: see
     // `regionsSupersededByGesture`. Captured at the card root, so a region
     // that stops propagation still reports it.
@@ -1485,9 +1513,25 @@ function CardHostImpl({ cardId, hostStackId, componentId, isActive = true }: Car
     for (const type of gestureTypes) {
       cardRoot.addEventListener(type, supersede, { capture: true, passive: true });
     }
+    // A press can rebuild a keyed scroller, which the restore must meet
+    // again; a wheel only scrolls one. `click` is in the set because a
+    // button's toggle commits on the click, frames after its pointerdown,
+    // and a capture listener re-arms before React's handler mutates.
+    const rearm = (): void => {
+      if (armed) return;
+      arm();
+      scheduleApply();
+    };
+    const rearmTypes = ["pointerdown", "keydown", "click"] as const;
+    for (const type of rearmTypes) {
+      cardRoot.addEventListener(type, rearm, { capture: true, passive: true });
+    }
     return () => {
       for (const type of gestureTypes) {
         cardRoot.removeEventListener(type, supersede, { capture: true });
+      }
+      for (const type of rearmTypes) {
+        cardRoot.removeEventListener(type, rearm, { capture: true });
       }
       observer.disconnect();
       if (retryFrame !== null) {
@@ -1556,9 +1600,19 @@ function CardHostImpl({ cardId, hostStackId, componentId, isActive = true }: Car
       return store.getCardState(cardId) ?? {};
     }
     const contentEl = hostContentEl;
-    const scroll = contentEl
-      ? { x: contentEl.scrollLeft, y: contentEl.scrollTop }
-      : undefined;
+    // A save after a pause in which only the selection moved captures the
+    // caret and focus and forwards the layout-reading axes — the pane
+    // scroll, the form controls and the region scrolls — from the previous
+    // bag. Those change only on a scroll or an edit, each of which marks the
+    // card fully dirty, so reading them on every caret move bought nothing
+    // but a `querySelectorAll` and a `scrollTop` read per region.
+    const caretOnly = source === "caret";
+    const prevBag = caretOnly ? store.getCardState(cardId) : undefined;
+    const scroll = caretOnly
+      ? prevBag?.scroll
+      : contentEl
+        ? { x: contentEl.scrollLeft, y: contentEl.scrollTop }
+        : undefined;
     // Content axis: live capture when the owning factory is mounted;
     // otherwise forward the cached bag's content unchanged. The
     // `feedsReady` guard above doesn't cover every owner-unmounted
@@ -1576,8 +1630,16 @@ function CardHostImpl({ cardId, hostStackId, componentId, isActive = true }: Car
     // Scope form-control capture to THIS card's subtree so sibling cards in
     // the same pane (tab-group) never contaminate each other's values.
     const cardRoot = contentEl ? findCardRoot(contentEl, cardId) : null;
-    const formControls = cardRoot ? captureFormControls(cardRoot) : undefined;
-    const regionScroll = cardRoot ? captureRegionScrolls(cardRoot) : undefined;
+    const formControls = caretOnly
+      ? prevBag?.formControls
+      : cardRoot
+        ? captureFormControls(cardRoot)
+        : undefined;
+    const regionScroll = caretOnly
+      ? prevBag?.regionScroll
+      : cardRoot
+        ? captureRegionScrolls(cardRoot)
+        : undefined;
     // [D95] — content-owning cards (any card whose factory writes
     // `bag.content` via `useCardStatePreservation`) own their own DOM
     // selection AND their engine's caret. The content payload carries

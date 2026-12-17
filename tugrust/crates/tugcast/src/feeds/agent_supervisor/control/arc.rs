@@ -200,9 +200,44 @@ fn parse_resolve_arcs_payload(payload: &[u8]) -> Result<(String, Vec<String>), S
     Ok((project_dir, names))
 }
 
-/// The `resolve_arcs_ok` body for `names` over an arc log's text: each asked
-/// name in exactly one of `found` and `missing`, with its newest generation's
-/// start and a joined arc's squash sha beside its fate.
+/// This checkout's arc log, split by arc name, read again only when the file
+/// moved.
+///
+/// A transcript cites the same few arcs over and over as it scrolls, and the
+/// log runs to megabytes in a long-lived checkout, so the split is kept per
+/// log path and reused while the file's modification time and length are the
+/// ones it was read at. A missing log is an empty index, as it is to every
+/// reader.
+fn arc_log_index(paths: &Paths, repo_root: &std::path::Path) -> Arc<tugarc_core::log::ArcLogIndex> {
+    type Stamp = (Option<std::time::SystemTime>, u64);
+    type Kept = (Stamp, Arc<tugarc_core::log::ArcLogIndex>);
+    static INDEXES: std::sync::LazyLock<parking_lot::Mutex<HashMap<std::path::PathBuf, Kept>>> =
+        std::sync::LazyLock::new(Default::default);
+    let path = tugtool_core::paths::arc_log_path_at(paths, repo_root);
+    let stamp: Stamp = std::fs::metadata(&path)
+        .map(|m| (m.modified().ok(), m.len()))
+        .unwrap_or((None, 0));
+    if let Some((seen, index)) = INDEXES.lock().get(&path) {
+        if *seen == stamp {
+            return Arc::clone(index);
+        }
+    }
+    let index = Arc::new(tugarc_core::log::ArcLogIndex::new(
+        &std::fs::read_to_string(&path).unwrap_or_default(),
+    ));
+    INDEXES.lock().insert(path, (stamp, Arc::clone(&index)));
+    index
+}
+
+/// The `resolve_arcs_ok` body for `names` over an arc log: each asked name in
+/// exactly one of `found` and `missing`, with its newest generation's start
+/// and a joined arc's squash sha beside its fate.
+///
+/// Each name is read from its own lines alone ([`tugarc_core::log::ArcLogLines`]),
+/// which is all its fate and its start depend on: over an
+/// [`tugarc_core::log::ArcLogIndex`] a name costs a lookup, where over the
+/// whole text it costs a walk of the log, once for the fates and again per
+/// name.
 ///
 /// A name the log's fates omit — a discarded arc — is found as `discarded`
 /// when an archive entry or its `.tug/arcs/<name>/` still holds its documents,
@@ -212,14 +247,14 @@ fn resolve_arcs_body(
     repo_root: &std::path::Path,
     project_dir: &str,
     names: &[String],
-    log_text: &str,
+    log: &(impl tugarc_core::log::ArcLogLines + ?Sized),
 ) -> serde_json::Value {
-    let fates = tugarc_core::log::arc_fates(log_text);
     let mut found = Vec::new();
     let mut missing = Vec::new();
     for name in names {
-        let created = tugarc_core::log::generation_started_at(log_text, name);
-        match fates.get(name) {
+        let lines = log.lines_of(name);
+        let created = tugarc_core::log::generation_started_at(lines, name);
+        match tugarc_core::log::arc_fates(lines).get(name) {
             Some(tugarc_core::log::ArcFate::Live) => {
                 found.push(serde_json::json!({
                     "name": name,
@@ -375,9 +410,8 @@ impl AgentSupervisor {
         let body = tokio::task::spawn_blocking(move || {
             let paths = Paths::from_env();
             let repo = std::path::Path::new(&project_dir);
-            let path = tugtool_core::paths::arc_log_path_at(&paths, repo);
-            let text = std::fs::read_to_string(path).unwrap_or_default();
-            resolve_arcs_body(&paths, repo, &project_dir, &names, &text)
+            let index = arc_log_index(&paths, repo);
+            resolve_arcs_body(&paths, repo, &project_dir, &names, index.as_ref())
         })
         .await
         .unwrap_or_else(|err| {
@@ -1374,5 +1408,50 @@ mod tests {
             crate::path_resolver::CanonicalPath::from_raw(&repo).as_str(),
             "the asked checkout through the gateway"
         );
+    }
+
+    /// The index answers every name as the whole text does — a live arc, a
+    /// joined one, one restarted after a join, one never logged — and is read
+    /// again once the log moves, not before.
+    #[test]
+    fn arc_names_resolve_through_the_index_as_through_the_text() {
+        let repo_dir = tempfile::tempdir().unwrap();
+        let state_dir = tempfile::tempdir().unwrap();
+        let repo = repo_dir.path().canonicalize().unwrap();
+        let paths = Paths::under(&state_dir.path().canonicalize().unwrap());
+        // A join's line is its squash sha with the note `joined`.
+        let append = |arc: &str, marker: &str, note: &str| {
+            tugarc_core::log::append_arc_log(&paths, &repo, arc, marker, note).unwrap();
+        };
+        append("live", "arc-start", "");
+        append("landed", "arc-start", "");
+        append("live", "step", "");
+        append("landed", "abc1234", "joined");
+        append("again", "arc-start", "");
+        append("again", "def5678", "joined");
+        append("again", "arc-start", "");
+        let asked = names(&["live", "landed", "again", "never"]);
+        let dir = repo.to_str().unwrap();
+        let log_path = tugtool_core::paths::arc_log_path_at(&paths, &repo);
+        let text = std::fs::read_to_string(&log_path).unwrap();
+
+        let index = arc_log_index(&paths, &repo);
+        let by_index = resolve_arcs_body(&paths, &repo, dir, &asked, index.as_ref());
+        assert_eq!(by_index, resolve_arcs_body(&paths, &repo, dir, &asked, &text));
+        let fates: Vec<(&str, &str)> = by_index["found"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|r| (r["name"].as_str().unwrap(), r["fate"].as_str().unwrap()))
+            .collect();
+        assert_eq!(fates, [("live", "live"), ("landed", "joined"), ("again", "live")]);
+        assert_eq!(by_index["missing"], serde_json::json!(["never"]));
+
+        assert!(Arc::ptr_eq(&index, &arc_log_index(&paths, &repo)), "kept while the log is still");
+        append("live", "fedcba9", "joined");
+        let moved = arc_log_index(&paths, &repo);
+        assert!(!Arc::ptr_eq(&index, &moved), "read again once it moves");
+        let after = resolve_arcs_body(&paths, &repo, dir, &names(&["live"]), moved.as_ref());
+        assert_eq!(after["found"][0]["fate"], "joined");
     }
 }

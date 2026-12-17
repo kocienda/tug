@@ -338,7 +338,15 @@ pub fn read_file_stats(
     name_status_args: &[&str],
 ) -> Result<Vec<FileStat>, ListingError> {
     let status_by_path = read_name_status(dir, name_status_args)?;
-    Ok(read_numstat(dir, numstat_args)?
+    Ok(join_file_stats(read_numstat(dir, numstat_args)?, &status_by_path))
+}
+
+/// Give each `--numstat` entry its status word from a `--name-status` map.
+fn join_file_stats(
+    numstat: Vec<NumstatEntry>,
+    status_by_path: &HashMap<String, String>,
+) -> Vec<FileStat> {
+    numstat
         .into_iter()
         .map(|e| FileStat {
             status: status_by_path
@@ -349,7 +357,94 @@ pub fn read_file_stats(
             added: e.added,
             deleted: e.deleted,
         })
-        .collect())
+        .collect()
+}
+
+/// Read one commit in **one** `git show` process: its formatted header and
+/// its per-file stats, the same [`FileStat`]s [`read_file_stats`] joins from
+/// a `--numstat` read and a `--name-status` read.
+///
+/// `--raw` carries the status letters and `--numstat` the counts, in the one
+/// `-z` stream after the header, which is the first record. `format` is the
+/// header's `--format` body and must not contain a NUL. `None` when `rev`
+/// names no commit, or git could not be asked: the caller's answer to both is
+/// the same empty reading.
+pub fn read_commit_show(
+    dir: &Path,
+    rev: &str,
+    format: &str,
+    extra: &[&str],
+) -> Result<Option<(String, Vec<FileStat>)>, ListingError> {
+    let format = format!("--format={format}");
+    let mut args = vec!["show", "--raw", "--numstat", format.as_str()];
+    args.extend_from_slice(extra);
+    args.extend_from_slice(&[rev, "--"]);
+    let records = match listing_with_status(dir, &args) {
+        Ok((records, status)) if status.success() => records,
+        Ok(_) | Err(ListingError::Git(_)) => return Ok(None),
+        Err(e) => return Err(e),
+    };
+    let Some((header, rest)) = records.split_first() else {
+        return Ok(None);
+    };
+    // git ends the header with the NUL `-z` asks for and then writes the
+    // newline it puts between a header and its diff, which lands at the
+    // front of the first diff record.
+    let mut rest = rest.to_vec();
+    if let Some(first) = rest.first_mut() {
+        if let Some(stripped) = first.strip_prefix('\n') {
+            *first = stripped.to_owned();
+        }
+    }
+    Ok(Some((header.clone(), parse_show_file_stats(&rest))))
+}
+
+/// Parse the `--raw --numstat -z` records that follow a `git show` header
+/// into [`FileStat`]s.
+///
+/// A raw record is `:<modes> <shas> <status>`, followed by its path, or by
+/// `old` and `new` for a rename or copy; a merge's combined form opens with
+/// one colon per parent and never pairs paths. Its status is handed to
+/// [`parse_name_status_records`] in the name-status shape it already reads,
+/// and every other record is a numstat row for [`parse_numstat_records`].
+/// The walk is sequential, so a path that happens to begin with `:` is read
+/// as the path it follows.
+pub fn parse_show_file_stats(records: &[String]) -> Vec<FileStat> {
+    let mut status_records: Vec<String> = Vec::new();
+    let mut numstat_records: Vec<String> = Vec::new();
+    let mut i = 0;
+    let follow = |into: &mut Vec<String>, i: &mut usize, n: usize| {
+        for _ in 0..n {
+            if let Some(path) = records.get(*i) {
+                into.push(path.clone());
+            }
+            *i += 1;
+        }
+    };
+    while i < records.len() {
+        let record = &records[i];
+        i += 1;
+        if record.is_empty() {
+            continue;
+        }
+        if let Some(raw) = record.strip_prefix(':') {
+            let combined = raw.starts_with(':');
+            let status = raw.rsplit(' ').next().unwrap_or_default();
+            let paired = !combined && matches!(status.chars().next(), Some('R' | 'C'));
+            status_records.push(status.to_owned());
+            follow(&mut status_records, &mut i, if paired { 2 } else { 1 });
+        } else {
+            numstat_records.push(record.clone());
+            let renamed = record.splitn(3, '\t').nth(2) == Some("");
+            if renamed {
+                follow(&mut numstat_records, &mut i, 2);
+            }
+        }
+    }
+    join_file_stats(
+        parse_numstat_records(&numstat_records),
+        &parse_name_status_records(&status_records),
+    )
 }
 
 /// Parse `git status --porcelain=v2 -z` records into a [`StatusReport`].
@@ -794,6 +889,49 @@ mod tests {
     }
 
     use super::*;
+
+    /// The `--raw --numstat -z` records after a `git show` header read as the
+    /// two-read join does: a status letter from the raw half, the counts from
+    /// the numstat half, a rename's two paths kept paired in both (even a
+    /// path that begins with a colon), and a merge's combined record read by
+    /// its first letter.
+    #[test]
+    fn a_show_stream_reads_as_numstat_joined_to_name_status() {
+        let records: Vec<String> = [
+            "",
+            ":100644 100644 aaa bbb M",
+            "src/kept.rs",
+            ":100644 100644 ccc ddd R060",
+            ":old.rs",
+            "new.rs",
+            ":000000 100644 000 eee A",
+            "img.png",
+            "::100644 100644 100644 f g h MM",
+            "merged.rs",
+            "3\t1\tsrc/kept.rs",
+            "2\t2\t",
+            ":old.rs",
+            "new.rs",
+            "-\t-\timg.png",
+            "5\t0\tmerged.rs",
+        ]
+        .map(String::from)
+        .to_vec();
+        let stats = parse_show_file_stats(&records);
+        let read: Vec<(&str, &str, Option<u32>, Option<u32>)> = stats
+            .iter()
+            .map(|s| (s.path.as_str(), s.status.as_str(), s.added, s.deleted))
+            .collect();
+        assert_eq!(
+            read,
+            vec![
+                ("src/kept.rs", "modified", Some(3), Some(1)),
+                ("new.rs", "renamed", Some(2), Some(2)),
+                ("img.png", "created", None, None),
+                ("merged.rs", "modified", Some(5), Some(0)),
+            ]
+        );
+    }
 
     #[test]
     fn normalize_xy_renders_dots_as_spaces() {

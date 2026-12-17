@@ -304,7 +304,7 @@ impl Indexer {
         let mut complete = true;
         for doc in HelpDoc::ALL {
             let dir = docs_dir.to_path_buf();
-            let read = tokio::task::spawn_blocking(move || doc.read(&dir)).await;
+            let read = crate::tier::spawn_blocking(move || doc.read(&dir)).await;
             let Ok(Ok(markdown)) = read else {
                 warn!("semantic index: could not read {}", doc.file_name());
                 complete = false;
@@ -483,6 +483,14 @@ impl InputIdle {
             .filter(|idle| *idle < USER_AWAY)
             .map(|idle| USER_AWAY - idle)
     }
+
+    /// Resolve once the user counts as away: read the clock, sleep for as
+    /// long as it says is left, and read it again.
+    pub(crate) async fn wait_until_away(&self) {
+        while let Some(left) = self.until_away() {
+            tokio::time::sleep(left).await;
+        }
+    }
 }
 
 /// The HID system's idle clock, the one IOKit publishes as `HIDIdleTime`, through
@@ -601,8 +609,9 @@ async fn index_help(indexer: &Indexer, docs_dir: Option<&Path>) {
 }
 
 /// The one task that writes the index, off the startup path, for as long as tugcast
-/// runs. It waits out the launch, settles the index, starts the helper and brings the
-/// help documents up to date, and then prefers anything live over its background work,
+/// runs. It waits out the launch and then for the user to be away, settles the index,
+/// starts the helper and brings the help documents up to date, and then prefers
+/// anything live over its background work,
 /// which it does one unit at a time with a rest [`BACKGROUND_REST_RATIO`] times as long
 /// as the unit took. Live work never waits on that rest. A walk over the history does
 /// not start while the user has touched the keyboard or trackpad within [`USER_AWAY`]:
@@ -623,11 +632,17 @@ pub(crate) async fn run_index(
 ) {
     tokio::select! {
         _ = cancel.cancelled() => return,
-        _ = tokio::time::sleep(settle) => {}
+        // The settle reads the whole file and rebuilds its arena, so it waits, as a
+        // catch-up does, until the keyboard and trackpad are still; a search answers
+        // by words until then.
+        _ = async {
+            tokio::time::sleep(settle).await;
+            streams.input_idle.wait_until_away().await;
+        } => {}
     }
     let settling = {
         let index = Arc::clone(&indexer.index);
-        tokio::task::spawn_blocking(move || index.settle())
+        crate::tier::spawn_blocking(move || index.settle())
     };
     tokio::select! {
         _ = cancel.cancelled() => return,
@@ -1589,6 +1604,39 @@ mod tests {
             tokio::task::yield_now().await;
         }
 
+        cancel.cancel();
+        run.await.unwrap();
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn the_settle_waits_for_the_user_to_be_away() {
+        use std::sync::atomic::AtomicBool;
+
+        let state = FakeState::new(Some("nl-a"));
+        let Fixture {
+            _dir,
+            docs,
+            index,
+            indexer,
+            ..
+        } = unsettled_fixture(Arc::clone(&state));
+        let present = Arc::new(AtomicBool::new(true));
+        let mut streams = streams_of(docs);
+        streams.input_idle = InputIdle::from_fn({
+            let present = Arc::clone(&present);
+            move || present.load(Ordering::Relaxed).then_some(Duration::ZERO)
+        });
+        let cancel = CancellationToken::new();
+        let run = tokio::spawn(run_index(indexer, streams, Duration::ZERO, cancel.clone()));
+        tokio::time::sleep(Duration::from_secs(600)).await;
+        assert!(!index.can_scan(), "settled while the user was at the keyboard");
+        assert_eq!(state.spawns.load(Ordering::Relaxed), 0);
+
+        present.store(false, Ordering::Relaxed);
+        while index.chunks().is_empty() {
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        assert!(index.can_scan());
         cancel.cancel();
         run.await.unwrap();
     }

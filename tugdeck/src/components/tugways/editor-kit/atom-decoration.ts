@@ -423,6 +423,48 @@ export function getAtomsInState(state: EditorState): PositionedAtom[] {
 }
 
 /**
+ * Whether an update may have changed which atoms stand in the document, so a
+ * listener can skip {@link getAtomsInState}'s walk on the keystrokes that
+ * touch no atom. True when a transaction carries one of the field's own
+ * effects (an insert, a replace, a regenerate, or an undo's re-add), or when a
+ * change deletes or replaces text overlapping an atom's U+FFFC. Text typed
+ * beside a chip only moves it, and the field maps it, so the segments and
+ * their order stand. Conservative by construction: a false positive costs one
+ * walk, never a stale strip.
+ */
+export function atomsMayHaveChanged(update: {
+  readonly startState: EditorState;
+  readonly changes: ChangeDesc;
+  readonly transactions: readonly Transaction[];
+}): boolean {
+  for (const tr of update.transactions) {
+    for (const effect of tr.effects) {
+      if (
+        effect.is(addAtomsEffect) ||
+        effect.is(replaceAtomsEffect) ||
+        effect.is(regenerateAtomsEffect)
+      ) {
+        return true;
+      }
+    }
+  }
+  const before = update.startState.field(atomDecorationField, false);
+  if (before === undefined || before.size === 0) return false;
+  let touched = false;
+  update.changes.iterChangedRanges((fromA, toA) => {
+    if (touched || toA === fromA) return;
+    before.between(fromA, toA, (from, to) => {
+      if (from < toA && to > fromA) {
+        touched = true;
+        return false;
+      }
+      return undefined;
+    });
+  });
+  return touched;
+}
+
+/**
  * Restrict an atom list to those falling inside a half-open
  * `[from, to)` range. Used by clipboard-output to scope the sidecar
  * to the actually-selected atoms.

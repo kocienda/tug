@@ -462,7 +462,7 @@ impl Documents {
     async fn read_listing(&mut self, project: &str) {
         let template = (self.briefs_template)().unwrap_or_else(|| DEFAULT_BRIEFS_TEMPLATE.into());
         let dir = PathBuf::from(project);
-        let read = tokio::task::spawn_blocking(move || Listing::read(&dir, &template)).await;
+        let read = crate::tier::spawn_blocking(move || Listing::read(&dir, &template)).await;
         let Ok((listing, problem)) = read else {
             return;
         };
@@ -546,7 +546,7 @@ impl Documents {
             let listing = self.listings.get(&project);
             let paths = listing.map_or_else(Vec::new, |listing| listing.paths.clone());
             let readable = listing.is_some_and(|listing| listing.readable);
-            let listed = tokio::task::spawn_blocking(move || list_files(&dir, &paths)).await;
+            let listed = crate::tier::spawn_blocking(move || list_files(&dir, &paths)).await;
             let (files, complete) = listed.unwrap_or_default();
             walk.files = Some(files.into());
             walk.complete = complete && readable;
@@ -585,7 +585,7 @@ impl Documents {
             return;
         }
         let path = Path::new(project).join(relative);
-        let read = tokio::task::spawn_blocking(move || read_document(&path)).await;
+        let read = crate::tier::spawn_blocking(move || read_document(&path)).await;
         match read.unwrap_or(Read::Unreadable) {
             Read::Text(text) => {
                 let sections = markdown_sections(&text);

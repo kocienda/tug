@@ -22,6 +22,14 @@
 //! be past a gigabyte and is rebuildable, so its check runs on a background
 //! pass through [`quick_check_read_only`], and it calls [`quarantine`] itself
 //! on a corrupt verdict.
+//!
+//! The gate's check runs before the open only after an unclean exit
+//! ([`launch`]). After a clean one the file is opened at once and its check
+//! waits for the daily idle pass beside the snapshot backups
+//! ([`check_deferred`]); a corrupt verdict there is left as a mark beside
+//! the file, and the next launch quarantines it before the open. The check
+//! costs seconds on a large ledger, and a launch after a clean exit has no
+//! reason to suspect the file it closed cleanly.
 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -130,7 +138,24 @@ pub enum GateOutcome {
 /// racing two instances at launch on 2026-07-27) passes as `Healthy`; the
 /// real open's own `busy_timeout` handles the wait.
 pub fn integrity_gate(db_path: &Path, label: &str) -> GateOutcome {
+    integrity_gate_with(db_path, label, launch::check_at_open())
+}
+
+/// [`integrity_gate`] with the launch's decision given: `check` runs the
+/// check before the open, and otherwise the file is left for the idle pass.
+/// A mark left by that pass quarantines the file whatever `check` says.
+pub fn integrity_gate_with(db_path: &Path, label: &str, check: bool) -> GateOutcome {
     if !db_path.exists() {
+        let _ = std::fs::remove_file(failed_mark(db_path));
+        return GateOutcome::Healthy;
+    }
+    if let Ok(detail) = std::fs::read_to_string(failed_mark(db_path)) {
+        let outcome = quarantine(db_path, label, &format!("idle check: {}", detail.trim()));
+        let _ = std::fs::remove_file(failed_mark(db_path));
+        return outcome;
+    }
+    if !check {
+        launch::defer(db_path, label);
         return GateOutcome::Healthy;
     }
     match quick_check(db_path) {
@@ -306,6 +331,113 @@ fn path_with_appended(db_path: &Path, ext: &str) -> PathBuf {
     PathBuf::from(name)
 }
 
+/// `<db>.check-failed` — the mark the idle pass leaves beside a file whose
+/// check found damage, holding the check's complaint. The next launch's gate
+/// quarantines the file and removes it.
+fn failed_mark(db_path: &Path) -> PathBuf {
+    path_with_appended(db_path, ".check-failed")
+}
+
+/// Whether the idle pass found damage in `db_path` this run or a run before
+/// it: its mark is beside the file. A snapshot of such a file is no backup,
+/// and taking one would rotate a good backup out for it.
+pub fn check_failed(db_path: &Path) -> bool {
+    failed_mark(db_path).exists()
+}
+
+/// Whether the last run shut down cleanly, and so whether a ledger is checked
+/// before it is opened.
+///
+/// tugcast writes [`RUNNING_MARKER`] beside its session ledger as it starts
+/// and removes it when its final flush has finished. A marker found at
+/// launch is the last run's: it crashed, was killed, or its flush ran out of
+/// time, and every ledger it had open is checked before this run opens it.
+/// Until [`begin`] runs, as in a test or a tool, every ledger is checked.
+pub mod launch {
+    use std::path::{Path, PathBuf};
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    use parking_lot::Mutex;
+
+    /// The marker's file name, beside `sessions.db`.
+    pub const RUNNING_MARKER: &str = "tugcast.running";
+
+    static CHECK_AT_OPEN: AtomicBool = AtomicBool::new(true);
+    static MARKER: Mutex<Option<PathBuf>> = Mutex::new(None);
+    static DEFERRED: Mutex<Vec<(PathBuf, String)>> = Mutex::new(Vec::new());
+
+    /// Read whether the run before this one left `marker` behind, then write
+    /// it for this run. Returns true when the last exit was clean.
+    pub fn read_and_mark(marker: &Path) -> bool {
+        let clean = !marker.exists();
+        if let Err(err) = std::fs::write(marker, std::process::id().to_string()) {
+            tracing::warn!(marker = %marker.display(), error = %err, "cannot write the running marker; the next launch will check its ledgers");
+        }
+        clean
+    }
+
+    /// Start this run: decide whether ledgers are checked before they open,
+    /// from the marker the last run left or did not, and mark this one.
+    pub fn begin(marker: &Path) {
+        let clean = read_and_mark(marker);
+        if !clean {
+            tracing::warn!("the last run did not shut down cleanly; checking each ledger before it opens");
+        }
+        CHECK_AT_OPEN.store(!clean, Ordering::Relaxed);
+        *MARKER.lock() = Some(marker.to_path_buf());
+    }
+
+    /// End this run cleanly, once its ledgers are flushed.
+    pub fn end() {
+        if let Some(marker) = MARKER.lock().take() {
+            let _ = std::fs::remove_file(marker);
+        }
+    }
+
+    /// Whether a ledger is checked before it opens.
+    pub(crate) fn check_at_open() -> bool {
+        CHECK_AT_OPEN.load(Ordering::Relaxed)
+    }
+
+    /// Note a ledger opened without its check, for the idle pass.
+    pub(crate) fn defer(path: &Path, label: &str) {
+        let mut deferred = DEFERRED.lock();
+        if !deferred.iter().any(|(p, _)| p == path) {
+            deferred.push((path.to_path_buf(), label.to_string()));
+        }
+    }
+
+    /// The ledgers opened without their check.
+    pub fn deferred() -> Vec<(PathBuf, String)> {
+        DEFERRED.lock().clone()
+    }
+}
+
+/// Check each ledger opened without its check, read-only, beside live work.
+/// A corrupt verdict leaves the mark the next launch quarantines by; a file
+/// that could not be looked at is left as it is. Returns how many were found
+/// damaged.
+pub fn check_deferred(ledgers: &[(PathBuf, String)]) -> usize {
+    let mut damaged = 0;
+    for (path, label) in ledgers {
+        match quick_check_read_only(path) {
+            Probe::Healthy => {}
+            Probe::Corrupt(detail) => {
+                damaged += 1;
+                tracing::error!(ledger = %label, db = %path.display(), detail, "idle integrity check found damage; quarantining at the next launch");
+                if let Err(err) = std::fs::write(failed_mark(path), &detail) {
+                    tracing::error!(ledger = %label, error = %err, "cannot leave the check's mark; the damage stays until an unclean exit checks it");
+                }
+                health::note_degraded("idle-check");
+            }
+            Probe::Unverified(err) => {
+                tracing::warn!(ledger = %label, error = %err, "idle integrity check could not look at the ledger");
+            }
+        }
+    }
+    damaged
+}
+
 /// Best-effort row salvage from a quarantined database into the freshly
 /// bootstrapped one. `conn` is the live ledger connection whose `schema`
 /// (`"main"` or an attach name like `"changes"`) already holds the current
@@ -438,6 +570,45 @@ pub(crate) fn is_duplicate_column(err: &rusqlite::Error) -> bool {
 
 /// How many snapshot backups to retain per database.
 const BACKUP_RETAIN: usize = 5;
+
+/// How old the newest backup of a database may get before the next is due.
+pub const BACKUP_EVERY: Duration = Duration::from_secs(24 * 60 * 60);
+
+/// How long until a backup of every one of `live_paths` is due, as of
+/// `now_ms`: zero when any has no backup, or its newest is
+/// [`BACKUP_EVERY`] old. A backup's age is read from its name, which carries
+/// the epoch-ms it was taken at.
+pub fn backup_due_in(live_paths: &[&Path], now_ms: u128) -> Duration {
+    let mut due = BACKUP_EVERY;
+    for live in live_paths {
+        let (Some(parent), Some(stem)) = (
+            live.parent(),
+            live.file_stem().and_then(|s| s.to_str()),
+        ) else {
+            continue;
+        };
+        let Some(newest) = newest_backup_ms(&parent.join("backups"), stem) else {
+            return Duration::ZERO;
+        };
+        let age = Duration::from_millis(now_ms.saturating_sub(newest) as u64);
+        due = due.min(BACKUP_EVERY.saturating_sub(age));
+    }
+    due
+}
+
+/// The epoch-ms in the name of the newest `<stem>-<ms>-<seq>.db` in `dir`.
+fn newest_backup_ms(dir: &Path, stem: &str) -> Option<u128> {
+    let prefix = format!("{stem}-");
+    std::fs::read_dir(dir)
+        .ok()?
+        .filter_map(|e| e.ok())
+        .filter_map(|e| {
+            let name = e.file_name().to_string_lossy().into_owned();
+            let rest = name.strip_prefix(&prefix)?.strip_suffix(".db")?;
+            rest.split('-').next()?.parse::<u128>().ok()
+        })
+        .max()
+}
 
 /// Take `VACUUM INTO` snapshot backups of the ledger databases into a
 /// `backups/` directory beside each live file, retaining the newest
@@ -656,6 +827,87 @@ mod tests {
         };
         assert!(!db.exists(), "corrupt file must be moved aside");
         assert!(corrupt_path.exists());
+    }
+
+    #[test]
+    fn a_marker_left_behind_reads_as_an_unclean_exit() {
+        let dir = tempfile::tempdir().unwrap();
+        let marker = dir.path().join(launch::RUNNING_MARKER);
+        assert!(launch::read_and_mark(&marker), "a first launch is clean");
+        assert!(marker.exists(), "this run is marked");
+        assert!(
+            !launch::read_and_mark(&marker),
+            "a run that never removed its marker did not exit cleanly"
+        );
+        std::fs::remove_file(&marker).unwrap();
+        assert!(launch::read_and_mark(&marker), "a removed marker is a clean exit");
+    }
+
+    #[test]
+    fn a_clean_launch_opens_at_once_and_the_idle_check_quarantines_next_launch() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = dir.path().join("x.db");
+        std::fs::write(&db, b"this is not a sqlite database at all").unwrap();
+        // After a clean exit the damaged file opens unchecked.
+        assert!(matches!(
+            integrity_gate_with(&db, "test", false),
+            GateOutcome::Healthy
+        ));
+        assert!(db.exists());
+        let deferred = launch::deferred();
+        assert!(deferred.iter().any(|(p, l)| p == &db && l == "test"));
+        // The idle pass finds it and leaves its mark; nothing moves yet.
+        let ours: Vec<_> = deferred.into_iter().filter(|(p, _)| p == &db).collect();
+        assert_eq!(check_deferred(&ours), 1);
+        assert!(db.exists(), "the live file is not moved under the running process");
+        assert!(failed_mark(&db).exists());
+        assert!(check_failed(&db), "a damaged file is not backed up");
+        // The next launch quarantines it before the open, clean exit or not.
+        let outcome = integrity_gate_with(&db, "test", false);
+        assert!(matches!(outcome, GateOutcome::Quarantined { .. }), "got {outcome:?}");
+        assert!(!db.exists());
+        assert!(!failed_mark(&db).exists(), "the mark is spent");
+        health::reset_for_test();
+    }
+
+    #[test]
+    fn a_healthy_ledger_leaves_no_mark() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = dir.path().join("x.db");
+        make_db(&db, 5);
+        assert_eq!(check_deferred(&[(db.clone(), "test".into())]), 0);
+        assert!(!failed_mark(&db).exists());
+        assert!(matches!(
+            integrity_gate_with(&db, "test", false),
+            GateOutcome::Healthy
+        ));
+    }
+
+    #[test]
+    fn a_backup_is_due_when_any_ledger_has_none_or_its_newest_is_a_day_old() {
+        let dir = tempfile::tempdir().unwrap();
+        let sessions = dir.path().join("sessions.db");
+        let changes = dir.path().join("changes.db");
+        let backups = dir.path().join("backups");
+        std::fs::create_dir_all(&backups).unwrap();
+        let day = BACKUP_EVERY.as_millis();
+        let now: u128 = 10 * day;
+        assert_eq!(backup_due_in(&[&sessions], now), Duration::ZERO, "no backup at all");
+        let hour = 60 * 60 * 1000;
+        std::fs::write(backups.join(format!("sessions-{:013}-000000.db", now - hour)), b"").unwrap();
+        std::fs::write(backups.join(format!("sessions-{:013}-000001.db", now - 3 * day)), b"").unwrap();
+        assert_eq!(
+            backup_due_in(&[&sessions], now),
+            BACKUP_EVERY - Duration::from_millis(hour as u64),
+            "the newest decides"
+        );
+        assert_eq!(
+            backup_due_in(&[&sessions, &changes], now),
+            Duration::ZERO,
+            "a ledger with no backup makes one due"
+        );
+        std::fs::write(backups.join(format!("changes-{:013}-000002.db", now - day)), b"").unwrap();
+        assert_eq!(backup_due_in(&[&sessions, &changes], now), Duration::ZERO);
     }
 
     #[test]

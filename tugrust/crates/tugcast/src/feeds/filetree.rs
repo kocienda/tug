@@ -186,8 +186,11 @@ impl SnapshotFeed for FileTreeFeed {
                                 || events.iter().any(Self::is_tugattachignore_change)
                             {
                                 info!("FileTreeFeed: ignore rules changed, re-walking");
-                                let (fresh_files, truncated) =
-                                    super::file_watcher::walk_directory(&self.current_root);
+                                // A directory walk: off the runtime's
+                                // worker ([`crate::tier::off_worker`]).
+                                let (fresh_files, truncated) = crate::tier::off_worker(|| {
+                                    super::file_watcher::walk_directory(&self.current_root)
+                                });
                                 self.files = Self::sweep_secrets(fresh_files, &self.secret_filter);
                                 self.truncated = truncated;
                             }
@@ -204,7 +207,11 @@ impl SnapshotFeed for FileTreeFeed {
 
                 // Query input.
                 Some(query) = self.query_rx.recv() => {
-                    let response = self.handle_query(&query);
+                    // The score walks up to the whole index (and a retarget
+                    // walks the new root), so it runs off the runtime's
+                    // worker ([`crate::tier::off_worker`]); the asker is
+                    // waiting, so it keeps its tier.
+                    let response = crate::tier::off_worker(|| self.handle_query(&query));
                     let to = query.reply_to.map_or(Delivery::All, Delivery::Client);
                     let _ = self.send_response(None, &response, to);
                 }

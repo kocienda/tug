@@ -4,7 +4,11 @@
  *
  * On WebSocket connect, tugcast pushes a single aggregated DEFAULTS frame
  * containing ALL domain snapshots. This frame fully populates the cache.
- * Subsequent DEFAULTS frames arrive when any domain changes.
+ * After it, each DEFAULTS frame carries the one domain that changed, and is
+ * merged into the cache by generation; the domains it does not name stay as
+ * they are. Card-state changes (`dev.tugapp.deck.cardstate`) reach the shell
+ * only, so on any other page that domain is as old as the connection: read a
+ * card's bag there with `fetchCardState` (`settings-api.ts`).
  *
  * Frame payload format (JSON):
  * ```json

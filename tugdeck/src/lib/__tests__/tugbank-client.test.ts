@@ -49,3 +49,49 @@ describe("TugbankClient boot gate", () => {
     expect(client.bootDegraded()).toBe(false);
   });
 });
+
+describe("TugbankClient single-domain frames", () => {
+  it("merges a frame naming one domain and keeps every other domain", () => {
+    // tugcast sends every domain once at connect, then each changed domain
+    // alone: a frame that names one domain must not drop the rest.
+    const { connection, push } = fakeConnection();
+    const client = new TugbankClient(connection, 10_000);
+    push(
+      frame({
+        domains: {
+          "dev.tugapp.app": { generation: 1, entries: { theme: { kind: "string", value: "brio" } } },
+          "dev.tugapp.deck.layout": { generation: 4, entries: { layout: { kind: "json", value: { v: 1 } } } },
+        },
+      }),
+    );
+    const heard: string[] = [];
+    client.onDomainChanged((domain) => heard.push(domain));
+
+    push(
+      frame({
+        domains: {
+          "dev.tugapp.app": { generation: 2, entries: { theme: { kind: "string", value: "harbor" } } },
+        },
+      }),
+    );
+
+    expect(client.getValue("dev.tugapp.app", "theme")).toBe("harbor");
+    expect(client.getValue("dev.tugapp.deck.layout", "layout")).toEqual({ v: 1 });
+    expect(heard).toEqual(["dev.tugapp.app"]);
+  });
+
+  it("drops a single-domain frame at a generation it already holds", () => {
+    // A change that lands between a connection's lane subscription and its
+    // snapshot arrives twice; the second copy must be a no-op.
+    const { connection, push } = fakeConnection();
+    const client = new TugbankClient(connection, 10_000);
+    push(frame({ domains: { "dev.tugapp.app": { generation: 3, entries: { theme: { kind: "string", value: "brio" } } } } }));
+    const heard: string[] = [];
+    client.onDomainChanged((domain) => heard.push(domain));
+
+    push(frame({ domains: { "dev.tugapp.app": { generation: 3, entries: { theme: { kind: "string", value: "stale" } } } } }));
+
+    expect(client.getValue("dev.tugapp.app", "theme")).toBe("brio");
+    expect(heard).toEqual([]);
+  });
+});

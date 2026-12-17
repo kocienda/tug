@@ -10,9 +10,11 @@
 //! `no_repo: true` element the card renders with an "Initialize git"
 //! affordance. The result is one [`WorkspacesChangesetSnapshot`] frame.
 //!
-//! Recompute triggers: a process-global `Notify` ("global bump") that the
-//! attribution intercept fires (via `ChangesetBumper`) after each file-event
-//! write, and that `WorkspaceRegistry::get_or_create`/`release` fire when a
+//! Recompute triggers: a scoped mark ([`ScopedBump`]) that a workspace's git
+//! watch and the attribution intercept (via `ChangesetBumper`, after each
+//! file-event write) fire with the project root they are about, and a
+//! process-global `Notify` ("global bump") that
+//! `WorkspaceRegistry::get_or_create`/`release` fire when a
 //! project's first/last session card opens/closes — plus a poll fallback that
 //! catches hand edits. Emission is diff-suppressed.
 //!
@@ -66,8 +68,9 @@ const BUMP_COST_FACTOR: u32 = 3;
 /// spawning a dozen `git`s. Once a second is as live as a list of changed
 /// files needs to be while the disk is busy.
 ///
-/// Only a write under a project's root rests at all ([`ScopedBump`]): the
-/// disk is what bumps without end. A plain bump is an act of the app or the
+/// Only a bump that names its project rests ([`ScopedBump`]): a write under
+/// a project's root, and an attributed write, which together are what bumps
+/// without end. A plain bump names no project and is an act of the app or the
 /// user (a session spawned, a deck seated, a draft set, a commit landed) and
 /// its frame is awaited. A resumed session's row goes live a few
 /// milliseconds after the recompute its project's opening asked for, and the
@@ -124,8 +127,8 @@ fn take_bump_counts() -> std::collections::BTreeMap<String, u64> {
 }
 
 /// The aggregate's second recompute signal: a bump that names the project
-/// root it is about, fired by that workspace's git watch and by nothing
-/// else.
+/// root it is about, fired by that workspace's git watch and by the
+/// attribution intercept after a file-event write in that project.
 ///
 /// The plain signal ([`bump`], or a bare `notify_one` on the shared
 /// `Notify`) composes every open project. A write under one project's root
@@ -213,8 +216,7 @@ impl SnapshotFeed for ChangesetAllFeed {
         // writes by polling `MAX(updated_at)`; fire the bump only on change.
         let mut probe = tokio::time::interval(std::time::Duration::from_secs(2));
         probe.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
-        let mut last_drafts_version = drafts_version(self.ledger.as_deref());
-        let mut last_arc_log_stamps = arc_log_stamps(&self.registry);
+        let mut seen = ProbeSeen::default();
         let mut reading_since = std::time::Instant::now();
         let (mut composes, mut compose_millis) = (0u64, 0u64);
         let scoped = self.registry.changeset_scoped();
@@ -226,6 +228,15 @@ impl SnapshotFeed for ChangesetAllFeed {
         // write, an open/close, a workspace's event-driven git watch, or a
         // probed draft write). The probe tick itself never recomputes.
         loop {
+            // Read before the compose, so a write that lands during it still
+            // moves the probe ([`ProbeSeen::composing`]). Only a compose of
+            // every project reads every project's drafts and arc log, so a
+            // scoped one takes no reading.
+            seen.composing(matches!(scope, Scope::All).then(|| {
+                crate::tier::off_worker(|| {
+                    ProbeReading::take(self.ledger.as_deref(), &self.registry)
+                })
+            }));
             let started = std::time::Instant::now();
             let snapshot = compose_scoped(
                 &mut cache,
@@ -287,14 +298,16 @@ impl SnapshotFeed for ChangesetAllFeed {
                     // `ledger.is_some()` (as the drafts probe alone once did)
                     // would take the mark path down with it ([P06]).
                     _ = probe.tick() => {
-                        let version = drafts_version(self.ledger.as_deref());
-                        if self.ledger.is_some() && version != last_drafts_version {
-                            last_drafts_version = version;
+                        // A SQL read and a stat per project, off the
+                        // runtime's worker ([`crate::tier::off_worker`]).
+                        let now = crate::tier::off_worker(|| {
+                            ProbeReading::take(self.ledger.as_deref(), &self.registry)
+                        });
+                        let (drafts, arc_logs) = seen.tick(now);
+                        if self.ledger.is_some() && drafts {
                             bump(&self.bump, "probe drafts");
                         }
-                        let stamps = arc_log_stamps(&self.registry);
-                        if stamps != last_arc_log_stamps {
-                            last_arc_log_stamps = stamps;
+                        if arc_logs {
                             bump(&self.bump, "probe arc-log");
                         }
                     }
@@ -335,6 +348,53 @@ impl SnapshotFeed for ChangesetAllFeed {
                 Scope::Dirs(marked)
             };
         }
+    }
+}
+
+/// What the 2 s probe reads: the drafts version and each open project's
+/// arc-log stamp.
+#[derive(Clone, Default, PartialEq, Debug)]
+struct ProbeReading {
+    drafts: Option<i64>,
+    arc_logs: Vec<Option<std::time::SystemTime>>,
+}
+
+impl ProbeReading {
+    fn take(ledger: Option<&SessionLedger>, registry: &WorkspaceRegistry) -> Self {
+        Self {
+            drafts: drafts_version(ledger),
+            arc_logs: arc_log_stamps(registry),
+        }
+    }
+}
+
+/// What the probe compares a tick against: the reading the last compose of
+/// every project was about to read, or the last tick's, whichever came later.
+///
+/// Taken at each whole compose as well as at each tick, so a write another
+/// signal already carried to a compose (the cycle watch's arc-log event, the
+/// draft endpoint's bump, both plain bumps) does not bump a second time when
+/// the probe next ticks. An arc-log write bumps once, by whichever saw it
+/// first. A scoped compose takes no reading: it recomposes only the marked
+/// repositories, so a draft or arc-log write in any other project is still
+/// the probe's to carry.
+#[derive(Default)]
+struct ProbeSeen(ProbeReading);
+
+impl ProbeSeen {
+    /// A compose is about to run, reading `now` when it composes every
+    /// project and `None` when it is scoped.
+    fn composing(&mut self, now: Option<ProbeReading>) {
+        if let Some(now) = now {
+            self.0 = now;
+        }
+    }
+
+    /// Whether the drafts and the arc logs moved since what was last seen.
+    fn tick(&mut self, now: ProbeReading) -> (bool, bool) {
+        let moved = (now.drafts != self.0.drafts, now.arc_logs != self.0.arc_logs);
+        self.0 = now;
+        moved
     }
 }
 
@@ -427,8 +487,10 @@ struct Composed {
 ///
 /// A project's element is read from its own working tree, its repository,
 /// the ledger, the arc log and the record stores. Only the first two are
-/// scoped to a directory, and only a workspace's git watch reports them
-/// ([`ScopedBump`]); every other source bumps the whole aggregate, which
+/// scoped to a directory, and only a workspace's git watch and the
+/// attribution intercept report them ([`ScopedBump`]); an attributed write
+/// moves only the ledger rows of the repository it names, which a compose of
+/// that repository reads. Every other source bumps the whole aggregate, which
 /// composes every project as it always did. So an element kept here is
 /// stale only in what a write under *another* open project's root could
 /// have changed in it, which is nothing its own composition reads.
@@ -594,35 +656,39 @@ async fn compose_files(
         (true, false, empty_snapshot(workspace_key))
     };
 
-    if let Some(ledger) = ledger {
-        match ledger.list_for_workspace(&snapshot.workspace_key) {
-            Ok(rows) => {
-                apply_session_rows(&mut snapshot, &rows);
-                super::changeset::attach_live_session_drafts(&mut snapshot, ledger);
-            }
-            Err(err) => {
-                crate::ledger_integrity::health::note_error("sessions", &err);
-                tracing::warn!(error = %err, "session-row join failed; session titles unavailable this cycle");
+    // The ledger half of the compose is SQL, so it runs off the runtime's
+    // worker ([`crate::tier::off_worker`]).
+    let unattributed_draft = crate::tier::off_worker(|| {
+        if let Some(ledger) = ledger {
+            match ledger.list_for_workspace(&snapshot.workspace_key) {
+                Ok(rows) => {
+                    apply_session_rows(&mut snapshot, &rows);
+                    super::changeset::attach_live_session_drafts(&mut snapshot, ledger);
+                }
+                Err(err) => {
+                    crate::ledger_integrity::health::note_error("sessions", &err);
+                    tracing::warn!(error = %err, "session-row join failed; session titles unavailable this cycle");
+                }
             }
         }
-    }
 
-    // The unattributed bucket's maintained draft (Spec S10), attached only
-    // when the bucket has files. Keyed by `workspace_key` — the spelling
-    // every draft row is written under — so there is one lookup and no
-    // spelling to reconcile.
-    let unattributed_draft = if snapshot.unattributed.is_empty() {
-        None
-    } else {
-        ledger
-            .and_then(|l| {
-                l.changeset_draft("unattributed", "", snapshot.workspace_key.as_ref())
-                    .ok()
-                    .flatten()
-            })
-            .as_ref()
-            .map(super::changeset::draft_from_row)
-    };
+        // The unattributed bucket's maintained draft (Spec S10), attached only
+        // when the bucket has files. Keyed by `workspace_key` — the spelling
+        // every draft row is written under — so there is one lookup and no
+        // spelling to reconcile.
+        if snapshot.unattributed.is_empty() {
+            None
+        } else {
+            ledger
+                .and_then(|l| {
+                    l.changeset_draft("unattributed", "", snapshot.workspace_key.as_ref())
+                        .ok()
+                        .flatten()
+                })
+                .as_ref()
+                .map(super::changeset::draft_from_row)
+        }
+    });
 
     // Per-project compose trace: what this cycle produced for each open
     // project. The load-bearing diagnostic for a stale/empty Changes view —
@@ -869,6 +935,115 @@ mod tests {
                 assert_eq!(bump_wait(cost, since, true), BUMP_FLOOR);
             }
         }
+    }
+
+    /// An arc-log write bumps once. The cycle watch carries it to a compose
+    /// first, and the compose takes the probe's reading, so the probe's next
+    /// tick sees nothing new; a write no watch carried moves the probe once
+    /// and not again.
+    #[test]
+    fn an_arc_log_write_bumps_once() {
+        let at = |secs| Some(std::time::UNIX_EPOCH + Duration::from_secs(secs));
+        let reading = |secs| ProbeReading {
+            drafts: Some(7),
+            arc_logs: vec![at(secs), None],
+        };
+        let mut seen = ProbeSeen::default();
+        seen.composing(Some(reading(1)));
+        assert_eq!(seen.tick(reading(1)), (false, false), "a quiet tick");
+
+        // Written at 2 and carried by the watch's bump to a compose.
+        seen.composing(Some(reading(2)));
+        assert_eq!(
+            seen.tick(reading(2)),
+            (false, false),
+            "the probe does not bump what the compose already read"
+        );
+
+        // Written at 3 with no compose between: the probe bumps, once.
+        assert_eq!(seen.tick(reading(3)), (false, true));
+        assert_eq!(seen.tick(reading(3)), (false, false));
+
+        // A draft write the endpoint bumped is not bumped again either.
+        let drafted = ProbeReading {
+            drafts: Some(8),
+            ..reading(3)
+        };
+        seen.composing(Some(drafted.clone()));
+        assert_eq!(seen.tick(drafted), (false, false));
+
+        // A scoped compose reads no other project's drafts or arc log, so a
+        // write it passed over is still the probe's to bump.
+        seen.composing(None);
+        let passed_over = ProbeReading {
+            drafts: Some(8),
+            ..reading(4)
+        };
+        assert_eq!(seen.tick(passed_over), (false, true));
+    }
+
+    /// An attributed write names its repository: it marks the open
+    /// project's root, in the registry's own spelling, on the scoped signal,
+    /// so it composes that repository alone and rests as a mark does. The
+    /// plain signal, which composes everything, is left alone.
+    #[tokio::test]
+    async fn an_attributed_write_marks_the_repo_it_wrote_to() {
+        let dir = tempfile::tempdir().unwrap();
+        init_repo(dir.path());
+        let cancel = CancellationToken::new();
+        let registry = Arc::new(WorkspaceRegistry::new_for_test());
+        let _entry = registry.get_or_create(dir.path(), cancel.clone()).unwrap();
+        let root = registry.project_dirs()[0].0.clone();
+        let plain = registry.changeset_all_bump();
+        let zero = Duration::ZERO;
+        // The open's own plain bump.
+        let _ = tokio::time::timeout(zero, plain.notified()).await;
+        let _ = registry.changeset_scoped().take();
+
+        // Another spelling of the same directory still names it.
+        let spelled = dir.path().join(".").join("committed.txt");
+        let spelled = spelled.parent().unwrap();
+        crate::feeds::changeset::ChangesetBumper::new(Arc::clone(&registry)).bump(spelled);
+
+        assert!(registry.changeset_scoped().take().contains(&root));
+        assert!(
+            tokio::time::timeout(zero, plain.notified()).await.is_err(),
+            "an attributed write does not compose every project"
+        );
+        cancel.cancel();
+    }
+
+    /// A bump that names no open project's repository composes the whole
+    /// aggregate: an attributed write from a session whose project is not
+    /// open marks nothing, and fires the plain signal.
+    #[tokio::test]
+    async fn a_write_naming_no_open_repo_composes_everything() {
+        let dir = tempfile::tempdir().unwrap();
+        init_repo(dir.path());
+        let elsewhere = tempfile::tempdir().unwrap();
+        let cancel = CancellationToken::new();
+        let registry = Arc::new(WorkspaceRegistry::new_for_test());
+        let _entry = registry.get_or_create(dir.path(), cancel.clone()).unwrap();
+        let plain = registry.changeset_all_bump();
+        let zero = Duration::ZERO;
+        let _ = tokio::time::timeout(zero, plain.notified()).await;
+
+        crate::feeds::changeset::ChangesetBumper::new(Arc::clone(&registry))
+            .bump(elsewhere.path());
+
+        assert!(
+            tokio::time::timeout(zero, plain.notified()).await.is_ok(),
+            "the plain signal fired"
+        );
+        assert!(
+            !registry
+                .changeset_scoped()
+                .take()
+                .iter()
+                .any(|d| d.starts_with(elsewhere.path())),
+            "nothing is marked for a project that is not open"
+        );
+        cancel.cancel();
     }
 
     use tugcore::test_fixtures::git::{GitFixture, git};

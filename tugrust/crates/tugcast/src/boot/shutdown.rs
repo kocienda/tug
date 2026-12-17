@@ -115,6 +115,10 @@ pub(crate) async fn shutdown(s: Shutdown) -> ! {
             budget_ms = tugcore::quiesce::FLUSH_BUDGET_MS,
             "final ledger flush exceeded the quiesce budget; exiting without it"
         );
+    } else {
+        // The ledgers are flushed: this run ended cleanly, and the next
+        // launch opens them without checking them first.
+        crate::ledger_integrity::launch::end();
     }
 
     info!("tugcast shut down");

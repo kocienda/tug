@@ -40,6 +40,8 @@ pub(crate) async fn early(log_guard: tuglog::LogGuard) -> Early {
     // by the janitor's minimum-age floor.
     if tugcore::instance::instance_id().is_some_and(|id| !tugcore::ports::is_apptest_id(&id)) {
         std::thread::spawn(|| {
+            // Nobody waits on the sweep: the lower tier ([`crate::tier`]).
+            tugcore::qos::enter_utility();
             let r = tugcore::janitor::sweep_all(tugcore::janitor::SweepMode::Apply);
             if !r.is_empty() {
                 info!(

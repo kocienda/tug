@@ -100,6 +100,11 @@ import { isFocusDestination } from "./deck-store-selectors";
  * app hide), page unload (`"beforeunload"`), window blur
  * (`"window-blur"`), and explicit manual saves (`"manual"`).
  *
+ * `"caret"` is the debounced save after a pause in which only the
+ * selection moved. It captures the caret and focus and forwards the
+ * previous bag's scroll, form-control and region-scroll axes rather than
+ * reading them, so a caret move reads no layout across the card.
+ *
  * `"termination"` is the app's own exit — the deck's termination
  * pipeline running before the host tears the process down. It is the
  * one source a card may capture *more* under: text that is queued or
@@ -115,6 +120,7 @@ import { isFocusDestination } from "./deck-store-selectors";
 export type SaveCallbackSource =
   | "close-handoff"
   | "debounced"
+  | "caret"
   | "visibilitychange"
   | "beforeunload"
   | "window-blur"
