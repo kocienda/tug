@@ -21,7 +21,8 @@
  *   5. **Use here puts the prompt in this card.** A press on the first
  *      offer's Use here writes its prompt, reflowed, into the originating
  *      card's composer, unsent, though the fence names another project, and
- *      opens no card.
+ *      opens no card. The composer takes focus, so the next keystroke —
+ *      Tab into a completion included — is the composer's.
  *
  * @covers tugdeck/src/components/tugways/cards/use-prompt-offers.ts
  * @covers tugdeck/src/lib/markdown/enhance-prompt-offer.ts
@@ -275,17 +276,19 @@ describe.skipIf(!SHOULD_RUN)("AT0948: a prompt offer opens a new session with it
           `(document.querySelector(${JSON.stringify(`${CARD} ${COMPOSER}`)})?.textContent ?? "").indexOf(${JSON.stringify(PROJECT_PROMPT)}) !== -1`,
           { timeoutMs: 8000 },
         );
-        const usedHere = await app.body("A").evalJS<{ atoms: number; rows: number }>(
+        const usedHere = await app.body("A").evalJS<{ atoms: number; rows: number; focused: boolean }>(
           `(function(){
             var cm = document.querySelector(${JSON.stringify(`${CARD} ${COMPOSER}`)});
             return {
               atoms: cm ? cm.querySelectorAll('[data-atom-type]').length : -1,
               rows: document.querySelectorAll(${JSON.stringify(`${CARD} ${USER_ROW}`)}).length,
+              focused: cm !== null && document.activeElement === cm,
             };
           })()`,
         );
         expect(usedHere.atoms, "Use here writes the prompt as plain text").toBe(0);
         expect(usedHere.rows, "Use here sends nothing").toBe(userRowsBefore);
+        expect(usedHere.focused, "Use here lands the keyboard in the composer").toBe(true);
         expect((await cardIds()).length, "Use here opens no card").toBe(before.length);
       } catch (err) {
         const tail = app.tailLog(200);

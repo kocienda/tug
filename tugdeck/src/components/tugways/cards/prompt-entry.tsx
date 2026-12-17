@@ -2339,9 +2339,14 @@ export const PromptEntry = React.forwardRef<
   // drop is never silently dropped.
   //
   // A drop over the entry's chrome is landed here, after the insert, by
-  // `landJotDrop` (see `jotDropLandingRef`); a double-click from the Jots
-  // card leaves focus where it was. The dispatched `selection` records the
-  // insertion point, so the caret sits after the inserted text.
+  // `landJotDrop` (see `jotDropLandingRef`). Every other insert — the
+  // annotation menu's Insert into Prompt, a prompt offer's Use here — is a
+  // gesture whose next act is typing, so it focuses the editor the way the
+  // atom and command inserts do. Left unfocused, a pasted-in `@path` opens
+  // the `@` typeahead over an editor that does not own Tab, and Tab walks
+  // focus to the Prompt/Changes choice instead of accepting the completion.
+  // The dispatched `selection` records the insertion point, so the caret
+  // sits after the inserted text.
   const pendingJotInsert = snap.pendingJotInsert;
   useLayoutEffect(() => {
     if (pendingJotInsert === null) return;
@@ -2372,6 +2377,8 @@ export const PromptEntry = React.forwardRef<
     if (jotDropLandingRef.current) {
       jotDropLandingRef.current = false;
       landJotDrop();
+    } else {
+      editor.focus();
     }
   }, [pendingJotInsert, codeSessionStore, landJotDrop]);
 
