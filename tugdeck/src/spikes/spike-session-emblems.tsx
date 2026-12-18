@@ -155,7 +155,10 @@ import { ArcLaneSeal } from "@/components/arcs/arc-lane-seal";
 import { TugProgressIndicator } from "@/components/tugways/tug-progress-indicator";
 import { sessionSessionPhaseVisual } from "@/lib/code-session-store/session-phase-visual";
 import { TugArcSigil } from "@/components/tugways/tug-arc-sigil";
+import { TugCommitAtom } from "@/components/tugways/tug-commit-atom";
 import { TugSeal } from "@/components/tugways/tug-seal";
+import { CycleMapTileFace, type CycleMapTile } from "@/components/tugways/cycle-surface/cycle-map";
+import { laneHue } from "@/lib/arc-lane";
 
 import type { SpikeDef } from "./spike-registry";
 
@@ -616,11 +619,566 @@ function LockupSections(): React.ReactElement {
   );
 }
 
+// ---------------------------------------------------------------------------
+// The graphical callsign: emblem plus lane number
+// ---------------------------------------------------------------------------
+
+/**
+ * A cycle owns an emblem; each arc on it is the cycle's emblem and its lane
+ * number ("Anchor 3"); a session on no cycle has an emblem of its own and no
+ * number. Emblems are given at creation and unique across the deck.
+ *
+ * Rounds one to three tried the number after the emblem (A), as a badge (B),
+ * in a ring of its lane hue (C), the hue on the outer outline (D to G), and
+ * glyphs cut out of hued shapes (H to K). What survived: A's order, "Anchor
+ * 3", and C's lesson that a number inside a coloured edge looks iconic. B
+ * was too small, C put a circle in a circle, the hued outer outline was too
+ * much, and the knockouts blocked the emblems up.
+ *
+ * Rounds four and five drew an inner outline of the lane hue round the
+ * emblem and the number (L to N), then made it flush (O to Q): a stadium of
+ * the hue as tall as the capsule or the atom, its top and bottom on the one
+ * outer border, so only its two end caps stand inside and the emblem keeps
+ * its full size. O and P survived.
+ *
+ * Round six centres the emblem and the number in that stadium, with as much
+ * room after the number as before the emblem, and tries the session's name
+ * inside the stadium too, so in the atom the hue runs from the dot's room to
+ * the pill's own right end:
+ *
+ * - `plain`: A, the reference.
+ * - `band1`: O, the flush stadium at the outer edge's own 1px.
+ * - `band`: P, the same at 1.5px.
+ * - `name`: P with the session's name inside the stadium.
+ * - `nametint`: `name` with a faint wash of the hue.
+ *
+ * The capsule carries no name, so there `name` draws as P and `nametint` as
+ * P with the wash.
+ */
+type CallsignJoin = "plain" | "band1" | "band" | "name" | "nametint";
+
+const JOINS: readonly { join: CallsignJoin; label: string }[] = [
+  { join: "plain", label: "A · number after the emblem (reference)" },
+  { join: "band1", label: "O · flush stadium in the lane hue, 1px, emblem and number centred" },
+  { join: "band", label: "P · O at 1.5px" },
+  { join: "name", label: "R · P with the session name inside the stadium" },
+  { join: "nametint", label: "S · R with a faint wash of the hue" },
+];
+
+/** One arc of a mock cycle, or a loose session. */
+interface MockArc {
+  /** The lane: the entry's number on the cycle. Absent for a loose session. */
+  lane?: number;
+  /** The arc's short name, without the `^`. Absent for a loose session. */
+  arc?: string;
+  callsign: string;
+  /** A session phase key. */
+  phase: string;
+  /** How the arc stands, in the cycle line's words. */
+  stands: string;
+  /** The session's title. */
+  title: string;
+  /** The tile state the map would draw. */
+  tile: CycleMapTile["state"];
+}
+
+interface MockCycle {
+  id: string;
+  name: string;
+  emblem: string;
+  arcs: readonly MockArc[];
+}
+
+const CYCLE_ANCHOR: MockCycle = {
+  id: "7a1b2c3d",
+  name: "Sheet split",
+  emblem: "anchor",
+  arcs: [
+    { lane: 1, arc: "sheet-model", callsign: "quiet-harbor", phase: "done", stands: "landed", title: "Move the sheet's model out of the view", tile: "joined" },
+    { lane: 2, arc: "sheet-view", callsign: "mighty-cabin", phase: "ready", stands: "ready to join", title: "Draw the sheet from the new model", tile: "ready" },
+    { lane: 3, arc: "sheet-keys", callsign: "odd-kiln", phase: "tool_work", stands: "step 3 of 5", title: "Give the sheet its own key responder", tile: "running" },
+    { lane: 4, arc: "sheet-menu", callsign: "curly-apple", phase: "awaiting_approval", stands: "asking", title: "Split the sheet's context menu", tile: "running" },
+    { lane: 5, arc: "sheet-docs", callsign: "brisk-lantern", phase: "idle", stands: "idle", title: "Document the sheet modules", tile: "running" },
+    { lane: 6, arc: "sheet-tests", callsign: "amber-quill", phase: "errored", stands: "errored", title: "Port the sheet's app-tests", tile: "running" },
+  ],
+};
+
+const CYCLE_PINE: MockCycle = {
+  id: "3c4d5e6f",
+  name: "Search",
+  emblem: "pine",
+  arcs: [
+    { lane: 1, arc: "search-index", callsign: "tidy-orbit", phase: "done", stands: "landed", title: "Build the search index", tile: "joined" },
+    { lane: 2, arc: "search-query", callsign: "lucky-fern", phase: "tool_work", stands: "step 2 of 4", title: "Answer queries from the index", tile: "running" },
+    { lane: 3, arc: "search-rank", callsign: "salty-gate", phase: "idle", stands: "idle", title: "Rank results by recency", tile: "running" },
+  ],
+};
+
+/** Two sessions on no cycle: an emblem each and no number. */
+const LOOSE: readonly { emblem: string; session: MockArc }[] = [
+  { emblem: "bolt", session: { callsign: "rapid-moss", phase: "streaming", stands: "", title: "Why does the composer jump on paste?", tile: "running" } },
+  { emblem: "ghost", session: { callsign: "pale-wren", phase: "idle", stands: "", title: "Read the release notes for 0.42", tile: "running" } },
+];
+
+const landed = (cycle: MockCycle): number => cycle.arcs.filter((a) => a.tile === "joined").length;
+
+interface CallsignProps {
+  emblem: Emblem;
+  /** The lane number; absent for a loose session. */
+  lane?: number;
+  phase: string;
+  join: CallsignJoin;
+  height?: LockupHeight;
+}
+
+/**
+ * The emblem and the number as one mark. In every look but A the mark wears
+ * an inner outline in the lane's hue; a loose session has no lane, so its
+ * mark has no outline and reads as A does.
+ */
+function CallsignMark({ emblem, lane }: { emblem: Emblem; lane?: number }): React.ReactElement {
+  const Icon = emblem.icon;
+  return (
+    <span className="sp-cs-mark">
+      <span className="sp-cs-emblem">
+        <Icon size="1em" strokeWidth={2} aria-hidden="true" />
+      </span>
+      {lane !== undefined ? <span className="sp-cs-number">{lane}</span> : null}
+    </span>
+  );
+}
+
+/** The capsule: the phase dot in the left end, then the callsign's mark. */
+function CallsignLockup({ emblem, lane, phase, join, height = 22 }: CallsignProps): React.ReactElement {
+  const name = lane !== undefined ? `${emblem.name} ${lane}` : emblem.name;
+  return (
+    <span
+      className="sp-lockup sp-cs"
+      data-height={height}
+      data-look={join}
+      data-hue={lane !== undefined ? laneHue(lane) : undefined}
+      role="img"
+      aria-label={`${name}, ${phase}`}
+      title={`${name} · ${phase}`}
+    >
+      <span className="sp-lockup-dot">
+        <PhaseDot phase={phase} size={16} />
+      </span>
+      <CallsignMark emblem={emblem} {...(lane !== undefined ? { lane } : {})} />
+    </span>
+  );
+}
+
+/** The session atom with a lane number: dot, the callsign's mark, the session's name. */
+function CallsignAtom({
+  emblem,
+  lane,
+  phase,
+  join,
+  label,
+}: {
+  emblem: Emblem;
+  lane?: number;
+  phase: string;
+  join: CallsignJoin;
+  label: string;
+}): React.ReactElement {
+  return (
+    <span
+      className="sp-lockup-atom sp-cs-atom"
+      data-look={join}
+      data-hue={lane !== undefined ? laneHue(lane) : undefined}
+      data-numbered={lane !== undefined || undefined}
+    >
+      <PhaseDot phase={phase} size={12} />
+      <span className="sp-lockup-atom-named sp-cs-atom-named">
+        <CallsignMark emblem={emblem} {...(lane !== undefined ? { lane } : {})} />
+        <span className="sp-lockup-atom-label">{label}</span>
+      </span>
+    </span>
+  );
+}
+
+/** A cycle as an inline reference: emblem, name, and landed of all. */
+function CycleAtom({ cycle, unbriefed }: { cycle: MockCycle; unbriefed?: number }): React.ReactElement {
+  const Icon = byId(cycle.emblem).icon;
+  return (
+    <span className="sp-cs-cycle-atom" title={`Cycle ${cycle.name} · ${cycle.id}`}>
+      <span className="sp-cs-cycle-atom-named">
+        <span className="sp-cs-cycle-atom-emblem">
+          <Icon size="1em" strokeWidth={2} aria-hidden="true" />
+        </span>
+        <span className="sp-cs-cycle-atom-name">{cycle.name}</span>
+      </span>
+      <span className="sp-cs-cycle-atom-count">
+        {landed(cycle)}/{cycle.arcs.length}
+        {unbriefed !== undefined ? ` +${unbriefed}` : null}
+      </span>
+    </span>
+  );
+}
+
+/** A mock session atom whose callsign is the session's own, for the prose. */
+const atomOf = (cycle: MockCycle, lane: number, join: CallsignJoin): React.ReactElement => {
+  const arc = cycle.arcs[lane - 1];
+  return (
+    <CallsignAtom emblem={byId(cycle.emblem)} lane={lane} phase={arc.phase} join={join} label={`tug/${arc.callsign}`} />
+  );
+};
+
+// ---- Section 1: the lockup --------------------------------------------------
+
+function CallsignLockupSection(): React.ReactElement {
+  const cells = CYCLE_ANCHOR.arcs;
+  return (
+    <section className="sp-section">
+      <h2 className="sp-section-title">The callsign: phase dot, emblem and lane number as one mark</h2>
+      <div className="sp-emblem-block">
+        <span className="sp-emblem-label">
+          Cycle &ldquo;Sheet split&rdquo; owns Anchor; its arcs are Anchor 1 to Anchor 6. The last column is a
+          two-digit lane and a loose session, which has no number.
+        </span>
+        {JOINS.map(({ join, label }) => (
+          <div key={join} className="sp-cs-join">
+            <span className="sp-cs-join-label">{label}</span>
+            {([22, 26] as const).map((height) => (
+              <div key={height} className="sp-cs-grid">
+                <span className="sp-emblem-label">{height}px</span>
+                {cells.map((arc) => (
+                  <span key={arc.callsign} className="sp-lockup-cell">
+                    <CallsignLockup
+                      emblem={byId(CYCLE_ANCHOR.emblem)}
+                      lane={arc.lane}
+                      phase={arc.phase}
+                      join={join}
+                      height={height}
+                    />
+                    {height === 22 ? <span className="sp-emblem-name">{arc.stands}</span> : null}
+                  </span>
+                ))}
+                <span className="sp-lockup-cell">
+                  <CallsignLockup emblem={byId("anchor")} lane={12} phase="tool_work" join={join} height={height} />
+                  {height === 22 ? <span className="sp-emblem-name">lane 12</span> : null}
+                </span>
+                <span className="sp-lockup-cell">
+                  <CallsignLockup emblem={byId("bolt")} phase="streaming" join={join} height={height} />
+                  {height === 22 ? <span className="sp-emblem-name">loose</span> : null}
+                </span>
+              </div>
+            ))}
+            <div className="sp-cs-masthead">
+              <CallsignLockup
+                emblem={byId(CYCLE_ANCHOR.emblem)}
+                lane={3}
+                phase="tool_work"
+                join={join}
+                height={26}
+              />
+              <span className="sp-lockup-masthead-title">{CYCLE_ANCHOR.arcs[2].title}</span>
+              <span className="sp-emblem-label">tug/{CYCLE_ANCHOR.arcs[2].callsign}</span>
+            </div>
+            <div className="sp-emblem-crowd">
+              {cells.slice(1, 5).map((arc) => (
+                <CallsignAtom
+                  key={arc.callsign}
+                  emblem={byId(CYCLE_ANCHOR.emblem)}
+                  lane={arc.lane}
+                  phase={arc.phase}
+                  join={join}
+                  label={`tug/${arc.callsign}`}
+                />
+              ))}
+              <CallsignAtom emblem={byId("anchor")} lane={12} phase="idle" join={join} label="tug/wide-delta" />
+              <CallsignAtom emblem={byId("bolt")} phase="streaming" join={join} label="tug/rapid-moss" />
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+// ---- Section 2: a cycle's arcs together ------------------------------------
+
+function CycleFamily({ cycle, join }: { cycle: MockCycle; join: CallsignJoin }): React.ReactElement {
+  return (
+    <div className="sp-cs-family">
+      <CycleAtom cycle={cycle} />
+      <div className="sp-cs-family-row">
+        {cycle.arcs.map((arc) => (
+          <span key={arc.callsign} className="sp-lockup-cell">
+            <CallsignLockup emblem={byId(cycle.emblem)} lane={arc.lane} phase={arc.phase} join={join} height={22} />
+            <span className="sp-emblem-name">^{arc.arc}</span>
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function CallsignFamilySection(): React.ReactElement {
+  return (
+    <section className="sp-section">
+      <h2 className="sp-section-title">A cycle&rsquo;s arcs together: one emblem, a family; the numbers, its members</h2>
+      <div className="sp-emblem-block">
+        {JOINS.map(({ join, label }) => (
+          <div key={join} className="sp-cs-join">
+            <span className="sp-cs-join-label">{label}</span>
+            <div className="sp-cs-families">
+              <CycleFamily cycle={CYCLE_ANCHOR} join={join} />
+              <CycleFamily cycle={CYCLE_PINE} join={join} />
+              <div className="sp-cs-family">
+                <span className="sp-emblem-label">On no cycle</span>
+                <div className="sp-cs-family-row">
+                  {LOOSE.map(({ emblem, session }) => (
+                    <span key={session.callsign} className="sp-lockup-cell">
+                      <CallsignLockup emblem={byId(emblem)} phase={session.phase} join={join} height={22} />
+                      <span className="sp-emblem-name">{session.callsign}</span>
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <div className="sp-emblem-crowd">
+              {[...CYCLE_ANCHOR.arcs, ...CYCLE_PINE.arcs].map((arc, index) => {
+                const cycle = index < CYCLE_ANCHOR.arcs.length ? CYCLE_ANCHOR : CYCLE_PINE;
+                return (
+                  <CallsignAtom
+                    key={arc.callsign}
+                    emblem={byId(cycle.emblem)}
+                    lane={arc.lane}
+                    phase={arc.phase}
+                    join={join}
+                    label={`tug/${arc.callsign}`}
+                  />
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+// ---- Section 3: the cycle atom ---------------------------------------------
+
+function CycleAtomSection(): React.ReactElement {
+  const library: MockCycle = {
+    id: "0b1c2d3e",
+    name: "Library",
+    emblem: "scroll",
+    arcs: CYCLE_PINE.arcs.map((a) => ({ ...a, tile: "joined" as const })),
+  };
+  return (
+    <section className="sp-section">
+      <h2 className="sp-section-title">The cycle atom: emblem, name and how many have landed</h2>
+      <div className="sp-emblem-block">
+        <span className="sp-emblem-label">
+          On the session atom&rsquo;s skin: 22px, 1px edge at 30% of the ink, a stadium. The emblem leads where the
+          session&rsquo;s dot does; the count is muted and tabular. The third carries its unbriefed work as
+          &ldquo;+14&rdquo;. A cycle has no lane, so no hue, and no inner outline.
+        </span>
+        <div className="sp-emblem-crowd">
+          <CycleAtom cycle={CYCLE_ANCHOR} />
+          <CycleAtom cycle={CYCLE_PINE} />
+          <CycleAtom cycle={library} unbriefed={14} />
+        </div>
+        {JOINS.filter(({ join }) => join !== "plain").map(({ join, label }) => (
+          <div key={join} className="sp-cs-join">
+            <span className="sp-cs-join-label">{label}</span>
+            <p className="sp-lockup-prose">
+              The <CycleAtom cycle={CYCLE_ANCHOR} /> cycle is waiting on{" "}
+              {atomOf(CYCLE_ANCHOR, 4, join)}, which is asking about the menu&rsquo;s keys;{" "}
+              {atomOf(CYCLE_ANCHOR, 2, join)} is ready to join, and its first round landed as{" "}
+              <TugCommitAtom sha="63de5762a" />. Hold <TugArcSigil name="search-rank" atom /> until{" "}
+              <CycleAtom cycle={CYCLE_PINE} /> has {atomOf(CYCLE_PINE, 2, join)} in, then
+              ask <CallsignAtom emblem={byId("bolt")} phase="streaming" join={join} label="tug/rapid-moss" /> whether
+              the paste jump is the same bug.
+            </p>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+// ---- Section 4: in place -----------------------------------------------------
+
+const tileOf = (arc: MockArc): CycleMapTile => ({
+  n: arc.lane ?? 0,
+  waits: [],
+  from: [],
+  state: arc.tile,
+  label: `${arc.title} · ${arc.stands}`,
+});
+
+/** A proposed map tile: the emblem and the number, and the session's phase dot as the tile's mark. */
+function MockCallsignTile({ cycle, arc }: { cycle: MockCycle; arc: MockArc }): React.ReactElement {
+  const Icon = byId(cycle.emblem).icon;
+  return (
+    <span className="sp-cs-tile" data-state={arc.tile} title={`${arc.title} · ${arc.stands}`}>
+      <span className="sp-cs-tile-emblem">
+        <Icon size="1em" strokeWidth={2} aria-hidden="true" />
+      </span>
+      <span className="sp-cs-tile-number">{arc.lane}</span>
+      {arc.tile !== "joined" ? (
+        <span className="sp-cs-tile-mark">
+          <PhaseDot phase={arc.phase} size={12} />
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
+function CycleMapMock({ cycle }: { cycle: MockCycle }): React.ReactElement {
+  return (
+    <div className="sp-cs-map-pair">
+      <div className="sp-cs-well">
+        <div className="sp-cs-well-head">
+          <CycleAtom cycle={cycle} />
+          <span className="sp-emblem-label">tiles keep their number; the head carries the emblem</span>
+        </div>
+        <div className="sp-cs-tiles">
+          {cycle.arcs.map((arc) => (
+            <CycleMapTileFace key={arc.callsign} tile={tileOf(arc)} hues={[]} size="full" />
+          ))}
+        </div>
+      </div>
+      <div className="sp-cs-well">
+        <div className="sp-cs-well-head">
+          <CycleAtom cycle={cycle} />
+          <span className="sp-emblem-label">every tile wears the callsign, and the session&rsquo;s dot</span>
+        </div>
+        <div className="sp-cs-tiles">
+          {cycle.arcs.map((arc) => (
+            <MockCallsignTile key={arc.callsign} cycle={cycle} arc={arc} />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ArcLinesMock({ join }: { join: CallsignJoin }): React.ReactElement {
+  return (
+    <div className="sp-cs-lines">
+      {CYCLE_ANCHOR.arcs.map((arc) => (
+        <div key={arc.callsign} className="sp-cs-arc-line">
+          <CallsignLockup emblem={byId(CYCLE_ANCHOR.emblem)} lane={arc.lane} phase={arc.phase} join={join} height={22} />
+          <TugArcSigil name={arc.arc ?? ""} data-slot="sp-cs-arc-name" />
+          <span className="sp-cs-arc-stands">{arc.stands}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function ArcLinesToday(): React.ReactElement {
+  return (
+    <div className="sp-cs-lines">
+      {CYCLE_ANCHOR.arcs.slice(0, 3).map((arc) => (
+        <div key={arc.callsign} className="sp-cs-arc-line">
+          <CycleMapTileFace tile={tileOf(arc)} hues={[]} />
+          <ArcLaneSeal n={arc.lane ?? 0} />
+          <TugArcSigil name={arc.arc ?? ""} data-slot="sp-cs-arc-name" />
+          <span className="sp-cs-arc-stands">{arc.stands}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function SessionRowMock({
+  emblem,
+  arc,
+  join,
+}: {
+  emblem: Emblem;
+  arc: MockArc;
+  join: CallsignJoin;
+}): React.ReactElement {
+  return (
+    <div className="sp-cs-row">
+      <span className="sp-cs-row-lead">
+        <CallsignLockup emblem={emblem} {...(arc.lane !== undefined ? { lane: arc.lane } : {})} phase={arc.phase} join={join} height={26} />
+      </span>
+      <span className="sp-cs-row-lines">
+        <span className="sp-cs-row-name">{arc.title}</span>
+        <span className="sp-cs-row-standing">
+          {arc.arc !== undefined ? (
+            <>
+              <TugArcSigil name={arc.arc} data-slot="sp-cs-arc-name" />
+              <span>{arc.stands}</span>
+            </>
+          ) : (
+            <span>14 turns, 6.8 MB · tug/{arc.callsign}</span>
+          )}
+        </span>
+        <span className="sp-cs-row-description">
+          {arc.arc !== undefined
+            ? "Working through the plan's steps on the arc's worktree."
+            : "Answering a question; no arc, no cycle."}
+        </span>
+      </span>
+    </div>
+  );
+}
+
+function CallsignInPlaceSection(): React.ReactElement {
+  const rows: readonly { emblem: Emblem; arc: MockArc }[] = [
+    ...CYCLE_ANCHOR.arcs.slice(1, 4).map((arc) => ({ emblem: byId(CYCLE_ANCHOR.emblem), arc })),
+    { emblem: byId(CYCLE_PINE.emblem), arc: CYCLE_PINE.arcs[1] },
+    ...LOOSE.map(({ emblem, session }) => ({ emblem: byId(emblem), arc: session })),
+  ];
+  return (
+    <section className="sp-section">
+      <h2 className="sp-section-title">In place: the cycle map, an arc line, a Workspaces row</h2>
+      <div className="sp-emblem-block">
+        <span className="sp-cs-join-label">The cycle map (full size)</span>
+        <CycleMapMock cycle={CYCLE_ANCHOR} />
+      </div>
+      <div className="sp-emblem-block">
+        <span className="sp-cs-join-label">An arc line, today: tile, lane seal, arc</span>
+        <ArcLinesToday />
+        {JOINS.map(({ join, label }) => (
+          <div key={join} className="sp-emblem-block">
+            <span className="sp-cs-join-label">An arc line, proposed · {label}</span>
+            <ArcLinesMock join={join} />
+          </div>
+        ))}
+      </div>
+      {JOINS.map(({ join, label }) => (
+        <div key={join} className="sp-emblem-block">
+          <span className="sp-cs-join-label">A Workspaces session row · {label}</span>
+          <div className="sp-cs-rows">
+            {rows.map(({ emblem, arc }) => (
+              <SessionRowMock key={arc.callsign} emblem={emblem} arc={arc} join={join} />
+            ))}
+          </div>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+function CallsignSections(): React.ReactElement {
+  return (
+    <>
+      <CallsignLockupSection />
+      <CallsignFamilySection />
+      <CycleAtomSection />
+      <CallsignInPlaceSection />
+    </>
+  );
+}
+
 const STROKES: readonly number[] = [1.5, 2, 2.5];
 
 function SpikeSessionEmblems(): React.ReactElement {
   return (
     <div className="sp-content">
+      <CallsignSections />
       <LockupSections />
 
       <section className="sp-section">

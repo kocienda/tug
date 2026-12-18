@@ -10,6 +10,16 @@
  * | --tug7-element-global-text-normal-default-rest (element-global-text-normal-default-rest) | --tug7-surface-global-primary-normal-default-rest (surface-global-primary-normal-default-rest) | content       | .sp-emblem-callsign (color)               |
  * | --tug7-element-global-text-normal-default-rest (element-global-text-normal-default-rest) | --tug7-surface-global-primary-normal-raised-rest (surface-global-primary-normal-raised-rest) | content       | .sp-emblem[data-ground="raised"] (color)  |
  * | --tug7-element-global-text-normal-default-rest (element-global-text-normal-default-rest) | --tug7-surface-global-primary-normal-default-rest (surface-global-primary-normal-default-rest) | content       | .sp-lockup, .sp-lockup-atom, .sp-lockup-masthead-title, .sp-lockup-prose (color) |
+ * | --tug7-element-global-text-normal-default-rest (element-global-text-normal-default-rest) | --tug7-surface-global-primary-normal-default-rest (surface-global-primary-normal-default-rest) | content       | .sp-cs-number, .sp-cs-cycle-atom, .sp-cs-row-name, .sp-cs-join-label (color) |
+ * | --tug7-element-global-text-normal-muted-rest (element-global-text-normal-muted-rest) | --tug7-surface-global-primary-normal-default-rest (surface-global-primary-normal-default-rest) | informational | .sp-cs-cycle-atom-count, .sp-cs-arc-stands, .sp-cs-row-standing, .sp-cs-row-description (color) |
+ * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-global-primary-normal-default-rest (surface-global-primary-normal-default-rest) | decorative | .sp-cs-mark, R and S's .sp-cs-atom-named (border-color; S's color-mix background), through `--sp-cs-hue` on .sp-cs[data-hue], .sp-cs-atom[data-hue] |
+ * | --tug7-element-global-text-normal-default-rest (element-global-text-normal-default-rest) | --tug7-surface-card-primary-normal-well-rest (surface-card-primary-normal-well-rest) | content       | .sp-cs-well .sp-cs-cycle-atom (color) |
+ * | --tug7-element-global-text-normal-muted-rest (element-global-text-normal-muted-rest) | --tug7-surface-card-primary-normal-well-rest (surface-card-primary-normal-well-rest) | informational | .sp-cs-well .sp-emblem-label, .sp-cs-well .sp-cs-cycle-atom-count (color) |
+ * | --tug7-element-global-text-normal-default-rest (element-global-text-normal-default-rest) | --tug7-surface-global-primary-normal-raised-rest (surface-global-primary-normal-raised-rest) | content       | .sp-cs-tile (color) |
+ * | --tug7-element-global-text-normal-muted-rest (element-global-text-normal-muted-rest) | --tug7-surface-global-primary-normal-raised-rest (surface-global-primary-normal-raised-rest) | decorative    | .sp-cs-tile (border-color) |
+ * | --tug7-element-tone-border-normal-active-rest (element-tone-border-normal-active-rest) | --tug7-surface-global-primary-normal-raised-rest (surface-global-primary-normal-raised-rest) | decorative    | .sp-cs-tile[data-state="running"] (border-color) |
+ * | --tug7-element-tone-border-normal-accent-rest (element-tone-border-normal-accent-rest) | --tug7-surface-global-primary-normal-raised-rest (surface-global-primary-normal-raised-rest) | decorative    | .sp-cs-tile[data-state="ready"] (border-color) |
+ * | --tug7-element-tone-border-normal-success-rest (element-tone-border-normal-success-rest) | --tug7-surface-global-primary-normal-raised-rest (surface-global-primary-normal-raised-rest) | decorative    | .sp-cs-tile[data-state="joined"] (border-color) |
  */
 
 /* ---- The emblem in its ring --------------------------------------------- */
@@ -241,4 +251,439 @@
   font-size: 13px;
   line-height: 1.9;
   color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+/* ============================================================================
+   The graphical callsign: emblem plus lane number
+   ========================================================================= */
+
+/* ---- The capsule with a number ------------------------------------------ */
+
+/* The lane's hue, keyed on the lane number as the lane seal keys it. Every
+   look reads it through `--sp-cs-hue`; a loose session has none, and each
+   look falls back to the ink. */
+.sp-cs[data-hue="1"],
+.sp-cs-atom[data-hue="1"] {
+  --sp-cs-hue: var(--tug7-element-chart-fill-normal-series1-rest);
+}
+
+.sp-cs[data-hue="2"],
+.sp-cs-atom[data-hue="2"] {
+  --sp-cs-hue: var(--tug7-element-chart-fill-normal-series2-rest);
+}
+
+.sp-cs[data-hue="3"],
+.sp-cs-atom[data-hue="3"] {
+  --sp-cs-hue: var(--tug7-element-chart-fill-normal-series3-rest);
+}
+
+.sp-cs[data-hue="4"],
+.sp-cs-atom[data-hue="4"] {
+  --sp-cs-hue: var(--tug7-element-chart-fill-normal-series4-rest);
+}
+
+.sp-cs[data-hue="5"],
+.sp-cs-atom[data-hue="5"] {
+  --sp-cs-hue: var(--tug7-element-chart-fill-normal-series5-rest);
+}
+
+.sp-cs[data-hue="6"],
+.sp-cs-atom[data-hue="6"] {
+  --sp-cs-hue: var(--tug7-element-chart-fill-normal-series6-rest);
+}
+
+.sp-cs[data-hue="7"],
+.sp-cs-atom[data-hue="7"] {
+  --sp-cs-hue: var(--tug7-element-chart-fill-normal-series7-rest);
+}
+
+.sp-cs[data-hue="8"],
+.sp-cs-atom[data-hue="8"] {
+  --sp-cs-hue: var(--tug7-element-chart-fill-normal-series8-rest);
+}
+
+/* ---- The mark: emblem and number ---------------------------------------- */
+
+/* The emblem and the number, set as one word. */
+.sp-cs-mark {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  box-sizing: border-box;
+  gap: 1px;
+}
+
+.sp-cs-emblem {
+  display: inline-flex;
+  font-size: var(--sp-lockup-glyph, 14px);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.sp-cs-number {
+  font-size: 12px;
+  font-weight: var(--tug-font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  color: inherit;
+}
+
+.sp-lockup[data-height="26"] .sp-cs-number {
+  font-size: 14px;
+}
+
+/* ---- O, P, R, S: the hued stadium, flush with the outer edge ------------ */
+
+/* The emblem and the number in a stadium of the lane hue as tall as the
+   capsule or the atom itself. Its top and bottom lie on the outer edge, so
+   there is one border, which turns the lane's colour over the name, and its
+   two end caps are the only lines inside. In the capsule its trailing cap is
+   the capsule's own right end. The emblem keeps its full size, and the
+   emblem and the number are centred: as much room after the number as before
+   the emblem, each the room that centres the emblem in a cap. O draws the hue
+   at the outer edge's own 1px, the rest at 1.5px. A loose session has no lane
+   and so no stadium. */
+.sp-lockup.sp-cs:is([data-look="band1"], [data-look="band"], [data-look="name"], [data-look="nametint"])[data-hue] {
+  padding-inline-end: 0;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.sp-lockup.sp-cs:is([data-look="band1"], [data-look="band"], [data-look="name"], [data-look="nametint"])[data-hue] .sp-cs-mark {
+  --sp-cs-band: 1.5px;
+  block-size: var(--sp-lockup-h);
+  margin-block: calc(-1 * var(--sp-lockup-edge));
+  margin-inline-end: calc(-1 * var(--sp-lockup-edge));
+  gap: 2px;
+  padding-inline: calc((var(--sp-lockup-h) - var(--sp-lockup-glyph)) / 2 - var(--sp-cs-band));
+  border: var(--sp-cs-band) solid var(--sp-cs-hue);
+  border-radius: 999px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.sp-lockup-atom.sp-cs-atom:is([data-look="band1"], [data-look="band"])[data-hue] .sp-cs-mark {
+  --sp-cs-band: 1.5px;
+  block-size: var(--tugx-atom-height, 22px);
+  margin-block: -1px;
+  gap: 2px;
+  padding-inline: calc((var(--tugx-atom-height, 22px) - 14px) / 2 - var(--sp-cs-band));
+  border: var(--sp-cs-band) solid var(--sp-cs-hue);
+  border-radius: 999px;
+}
+
+.sp-lockup.sp-cs[data-look="band1"][data-hue] .sp-cs-mark,
+.sp-lockup-atom.sp-cs-atom[data-look="band1"][data-hue] .sp-cs-mark {
+  --sp-cs-band: 1px;
+}
+
+/* R and S in the atom: the stadium takes the session's name in too, so it
+   runs from the dot's room to the pill's own right end, its trailing cap the
+   pill's. The emblem is centred in the leading cap; the name keeps the
+   pill's own 9px before the end. */
+.sp-lockup-atom.sp-cs-atom:is([data-look="name"], [data-look="nametint"])[data-hue] {
+  padding-inline-end: 0;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.sp-lockup-atom.sp-cs-atom:is([data-look="name"], [data-look="nametint"])[data-hue] .sp-cs-atom-named {
+  --sp-cs-band: 1.5px;
+  box-sizing: border-box;
+  block-size: var(--tugx-atom-height, 22px);
+  margin-block: -1px;
+  margin-inline-end: -1px;
+  padding-inline: calc((var(--tugx-atom-height, 22px) - 14px) / 2 - var(--sp-cs-band)) 9px;
+  border: var(--sp-cs-band) solid var(--sp-cs-hue);
+  border-radius: 999px;
+}
+
+.sp-lockup-atom.sp-cs-atom:is([data-look="name"], [data-look="nametint"])[data-hue] .sp-cs-mark {
+  gap: 2px;
+}
+
+/* S: a faint wash of the hue inside the stadium. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.sp-lockup.sp-cs[data-look="nametint"][data-hue] .sp-cs-mark,
+.sp-lockup-atom.sp-cs-atom[data-look="nametint"][data-hue] .sp-cs-atom-named {
+  background: color-mix(in oklab, var(--sp-cs-hue) 16%, transparent);
+}
+
+/* The number, bold beside the full-size emblem. */
+.sp-cs:not([data-look="plain"])[data-hue] .sp-cs-number,
+.sp-cs-atom:not([data-look="plain"])[data-hue] .sp-cs-number {
+  font-size: 13px;
+  font-weight: var(--tug-font-weight-bold);
+}
+
+.sp-lockup.sp-cs:not([data-look="plain"])[data-hue][data-height="26"] .sp-cs-number {
+  font-size: 15px;
+}
+
+/* ---- The session atom with a number ------------------------------------- */
+
+.sp-cs-atom .sp-cs-emblem {
+  font-size: 14px;
+}
+
+/* A number between the emblem and the name takes a word space before it. */
+.sp-cs-atom[data-numbered] .sp-cs-atom-named {
+  gap: 4px;
+}
+
+/* ---- The cycle atom ----------------------------------------------------- */
+
+/* The session atom's skin: 22px, the 30% edge, a stadium. The emblem leads
+   where the session's dot would, centred on the start's semicircle. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.sp-cs-cycle-atom {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  block-size: 22px;
+  gap: 5px;
+  padding-inline: 5px 9px;
+  border: 1px solid color-mix(in oklab, currentcolor 30%, transparent);
+  border-radius: 999px;
+  vertical-align: middle;
+  font-size: 13px;
+  line-height: normal;
+  white-space: nowrap;
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+.sp-cs-cycle-atom-named {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.sp-cs-cycle-atom-emblem {
+  display: inline-flex;
+  font-size: 14px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.sp-cs-cycle-atom-count {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* ---- The sections' tables ----------------------------------------------- */
+
+.sp-cs-join {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-block: 6px 10px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.sp-cs-join-label {
+  font-size: 12px;
+  font-weight: var(--tug-font-weight-semibold);
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+.sp-cs-grid {
+  display: grid;
+  grid-template-columns: 36px repeat(8, 76px);
+  align-items: center;
+  justify-items: center;
+  padding-block: 2px;
+}
+
+.sp-cs-grid > :first-child {
+  justify-self: start;
+}
+
+.sp-cs-masthead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sp-cs-families {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 16px 36px;
+}
+
+.sp-cs-family {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.sp-cs-family-row {
+  display: flex;
+  gap: 8px;
+}
+
+/* ---- The cycle map ------------------------------------------------------ */
+
+.sp-cs-map-pair {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+/* @tug-renders-on: --tug7-surface-card-primary-normal-well-rest */
+.sp-cs-well {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--tug7-surface-card-primary-normal-well-rest);
+}
+
+.sp-cs-well-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* @tug-renders-on: --tug7-surface-card-primary-normal-well-rest */
+.sp-cs-well .sp-emblem-label,
+.sp-cs-well .sp-cs-cycle-atom-count {
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-card-primary-normal-well-rest */
+.sp-cs-well .sp-cs-cycle-atom {
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+.sp-cs-tiles {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+/* A proposed tile: the map's full tile, 42px tall, with the emblem and the
+   number where today's number stands, and the session's dot as its mark. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.sp-cs-tile {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  block-size: 42px;
+  gap: 2px;
+  padding-inline: 6px 5px;
+  border: 1px solid var(--tug7-element-global-text-normal-muted-rest);
+  border-radius: 6px;
+  background: var(--tug7-surface-global-primary-normal-raised-rest);
+  color: var(--tug7-element-global-text-normal-default-rest);
+  font-size: 14px;
+  font-weight: var(--tug-font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.sp-cs-tile[data-state="running"] {
+  border-color: var(--tug7-element-tone-border-normal-active-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.sp-cs-tile[data-state="ready"] {
+  border-color: var(--tug7-element-tone-border-normal-accent-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.sp-cs-tile[data-state="joined"] {
+  border-color: var(--tug7-element-tone-border-normal-success-rest);
+}
+
+.sp-cs-tile-emblem {
+  display: inline-flex;
+  font-size: 15px;
+}
+
+.sp-cs-tile-number {
+  line-height: 1;
+}
+
+.sp-cs-tile-mark {
+  display: inline-flex;
+  margin-inline-start: 2px;
+}
+
+/* ---- The arc line ------------------------------------------------------- */
+
+.sp-cs-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-inline-size: 420px;
+}
+
+.sp-cs-arc-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--tug-font-size-sm);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.sp-cs-arc-stands {
+  margin-inline-start: auto;
+  font-size: var(--tug-font-size-xs);
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* ---- The Workspaces row ------------------------------------------------- */
+
+.sp-cs-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-inline-size: 460px;
+}
+
+.sp-cs-row {
+  display: grid;
+  grid-template-columns: 92px 1fr;
+  align-items: start;
+  gap: 8px;
+}
+
+.sp-cs-row-lead {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.sp-cs-row-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-inline-size: 0;
+  padding-block-start: 3px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.sp-cs-row-name {
+  font-size: 13px;
+  font-weight: var(--tug-font-weight-semibold);
+  color: var(--tug7-element-global-text-normal-default-rest);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.sp-cs-row-standing {
+  display: flex;
+  align-items: center;
+  gap: var(--tug-space-sm);
+  font-size: var(--tug-font-size-xs);
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.sp-cs-row-description {
+  font-size: var(--tug-font-size-sm);
+  color: var(--tug7-element-global-text-normal-muted-rest);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
