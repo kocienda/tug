@@ -260,6 +260,7 @@ export const AtomTextBody = React.forwardRef<
                 path={payload.path}
                 kind={previewKind}
                 previewKey={pathPreviewKey(payload.path)}
+                face="icon"
               />
             ) : null}
           </span>

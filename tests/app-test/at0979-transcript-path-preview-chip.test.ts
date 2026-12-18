@@ -1,11 +1,13 @@
 /**
  * at0979-transcript-path-preview-chip.test.ts — an image path in transcript
- * prose carries a thumbnail chip, and a plain click on it opens the app-wide
+ * prose carries its kind's icon, and a plain click on it opens the app-wide
  * preview.
  *
- * A confirmed path to an image or a PDF in the text gets a small picture of
- * the file beside its words, inside the path's mark, so a click on the chip
- * is a click on the path. A plain click on such a path opens the preview the
+ * A confirmed path to an image or a PDF in the text gets its kind's icon
+ * beside its words, inside the path's mark, so a click on the chip is a click
+ * on the path. A thumbnail at the size of a letter showed nothing anyone could
+ * read, so the prose chip is the icon, on the text's baseline, and asks for no
+ * picture. A plain click on such a path opens the preview the
  * overlay page draws over the whole window, on that file; opening it as a
  * card of its own stays in the path's menu (Open in Editor).
  *
@@ -13,8 +15,7 @@
  * one in backticks and one bare in the sentence:
  *  - **each path carries its chip**, keyed by the file's canonical path within
  *    its message, and the path's words are unchanged;
- *  - **the chip paints the file**: the picture arrives (QuickLook in the
- *    host) and replaces the glyph;
+ *  - **the chip is the image icon**, a glyph and no picture;
  *  - **a click on the backticked path's chip opens the preview** on that
  *    image, painted, in the transcript's walk: both paths in the text are
  *    items, so there is a pager, it opens on the first, and Right Arrow
@@ -29,7 +30,6 @@
  * @covers tugdeck/src/components/tugways/cards/open-app-preview.ts
  * @covers tugdeck/src/lib/path-preview-open.ts
  * @covers tugdeck/src/components/tugways/use-annotation-clicks.ts
- * @covers tugdeck/src/lib/os-thumbnail-store.ts
  * @covers tugdeck/src/components/tugways/cards/transcript-previews.ts
  */
 
@@ -87,13 +87,13 @@ interface ChipReading {
   inCode: boolean;
   /** The words of the mark the chip sits in. */
   words: string;
-  /** The picture has painted. */
-  painted: boolean;
+  /** The chip is the kind's icon: a glyph, and no picture. */
+  icon: boolean;
 }
 
 describe.skipIf(!SHOULD_RUN)("AT0979: an image path in prose carries a chip that opens the preview", () => {
   test(
-    "the chip shows the file, and a click on the path opens the preview",
+    "the chip is the kind's icon, and a click on the path opens the preview",
     async () => {
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), "at0979-"));
       const coded = path.join(dir, "swatch.png");
@@ -113,11 +113,11 @@ describe.skipIf(!SHOULD_RUN)("AT0979: an image path in prose carries a chip that
             `(function () {
               var chip = document.querySelector(${JSON.stringify(chipOf(file))});
               var mark = chip.closest('[data-tug-annotation="file-path"]');
-              var img = chip.querySelector("img");
+              var svg = chip.querySelector("svg");
               return JSON.stringify({
                 inCode: mark !== null && mark.tagName === "CODE",
                 words: mark === null ? "" : (mark.textContent || ""),
-                painted: img !== null && img.complete && img.naturalWidth > 0,
+                icon: chip.getAttribute("data-face") === "icon" && svg !== null && chip.querySelector("img") === null,
               });
             })()`,
           ),
@@ -136,17 +136,10 @@ describe.skipIf(!SHOULD_RUN)("AT0979: an image path in prose carries a chip that
         await ingest(turnDone("m1"));
         await ingest(replayComplete());
 
-        // Each confirmed path carries its chip, and paints the file.
+        // Each confirmed path carries its chip.
         await app.body("A").waitForCondition<boolean>(
           `document.querySelector(${JSON.stringify(chipOf(codedReal))}) !== null &&
            document.querySelector(${JSON.stringify(chipOf(bareReal))}) !== null`,
-          { timeoutMs: 12_000 },
-        );
-        await app.body("A").waitForCondition<boolean>(
-          `(function () {
-            var img = document.querySelector(${JSON.stringify(`${chipOf(codedReal)} img`)});
-            return img !== null && img.complete && img.naturalWidth > 0;
-          })()`,
           { timeoutMs: 12_000 },
         );
         const codedChip = await readChip(codedReal);
@@ -154,7 +147,7 @@ describe.skipIf(!SHOULD_RUN)("AT0979: an image path in prose carries a chip that
         note(`at0979 chips: ${JSON.stringify({ codedChip, bareChip })}`);
         expect(codedChip.inCode, "the backticked path's chip is inside its code").toBe(true);
         expect(codedChip.words, "the code's words are unchanged").toBe(coded);
-        expect(codedChip.painted, "the chip paints the file").toBe(true);
+        expect(codedChip.icon, "the chip is the kind's icon, not a picture").toBe(true);
         expect(bareChip.inCode, "the bare path's chip is inside its run").toBe(false);
         expect(bareChip.words, "the run's words are unchanged").toBe(bare);
 

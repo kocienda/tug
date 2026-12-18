@@ -36,7 +36,7 @@ import "./file-preview-sheet.css";
 
 import React from "react";
 import { TugPressable } from "@/components/tugways/tug-pressable";
-import { FileText } from "lucide-react";
+import { FileText, Image as ImageIcon } from "lucide-react";
 
 import { TugProgressIndicator } from "@/components/tugways/tug-progress-indicator";
 
@@ -213,6 +213,13 @@ export interface PathPreviewChipProps {
   previewKey: string;
   /** Which look at the file this is; see {@link useFileThumbnailSrc}. */
   version?: string;
+  /**
+   * How the chip shows the file. `thumbnail` (the default) is a small picture
+   * of it, for a row whose icon cell it fills. `icon` is the kind's glyph set
+   * on the line's baseline, for a path inside running prose, where a picture
+   * at the size of a letter shows nothing anyone can read.
+   */
+  face?: "thumbnail" | "icon";
 }
 
 /**
@@ -229,7 +236,43 @@ export function PathPreviewChip({
   kind,
   previewKey,
   version,
+  face = "thumbnail",
 }: PathPreviewChipProps): React.ReactElement {
+  if (face === "icon") {
+    return <PathPreviewIcon kind={kind} previewKey={previewKey} />;
+  }
+  return <PathPreviewThumbnail path={path} kind={kind} previewKey={previewKey} version={version} />;
+}
+
+/**
+ * The chip's prose face: the file kind's glyph, sized to the text and sitting
+ * on its baseline, in the path's own ink. It asks for no picture.
+ */
+function PathPreviewIcon({
+  kind,
+  previewKey,
+}: Pick<PathPreviewChipProps, "kind" | "previewKey">): React.ReactElement {
+  const Glyph = kind === "image" ? ImageIcon : FileText;
+  return (
+    <span
+      className="path-preview-chip"
+      data-slot="path-preview-chip"
+      data-face="icon"
+      data-kind={kind}
+      data-preview-key={previewKey}
+      aria-hidden="true"
+    >
+      <Glyph className="path-preview-chip-icon" aria-hidden="true" />
+    </span>
+  );
+}
+
+function PathPreviewThumbnail({
+  path,
+  kind,
+  previewKey,
+  version,
+}: Omit<PathPreviewChipProps, "face">): React.ReactElement {
   const elementRef = React.useRef<HTMLSpanElement>(null);
   const src = useFileThumbnailSrc(path, kind, elementRef, true, version);
   return (

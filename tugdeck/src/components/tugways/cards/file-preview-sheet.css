@@ -115,6 +115,30 @@
   display: none;
 }
 
+/* The chip's prose face: the kind's glyph in the path's own ink, at the
+ * size of the text. Lucide draws on a 24-unit box whose strokes end 3 units
+ * short of its bottom, so a 1em box lowered by 3/24 em puts the drawing's foot
+ * on the line's baseline, beside the path's letters rather than centred on
+ * the line box. No well, no border: it is a letter of the path, not a tile. */
+.path-preview-chip[data-face="icon"] {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  margin-inline-start: 0.25em;
+  vertical-align: -0.125em;
+  border: none;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  overflow: visible;
+}
+
+.path-preview-chip-icon {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
 /* A chip in a mark of its own, standing in a flex row whose gap spaces it. */
 .path-preview-mark {
   display: inline-flex;

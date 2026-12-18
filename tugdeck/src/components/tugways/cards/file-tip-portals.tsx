@@ -27,7 +27,7 @@
  * does with {@link SESSION_TEXT_ATTRIBUTE}.
  *
  * **An image or a PDF carries its chip.** A path whose file the preview can
- * show gets a small thumbnail beside its words ({@link PathPreviewChip}),
+ * show gets its kind's icon beside its words ({@link PathPreviewChip}),
  * inside the run, so a click on the chip is a click on the path, which opens
  * the preview. A surface that cannot hold a box in its line (the session
  * description band) asks for the words alone with `fileMark: "mention"`.
@@ -158,7 +158,7 @@ export function useFileTipPortals(mark: FileMark = "chip", scope?: string): {
             <span>{text}</span>
           </TugTooltip>
           {kind !== null ? (
-            <PathPreviewChip path={path} kind={kind} previewKey={pathPreviewKey(path, scope)} version={scope} />
+            <PathPreviewChip path={path} kind={kind} previewKey={pathPreviewKey(path, scope)} face="icon" />
           ) : null}
         </>
       );
@@ -176,7 +176,7 @@ export function useFileTipPortals(mark: FileMark = "chip", scope?: string): {
     render: ({ path }) => {
       const kind = previewKindOf(path);
       return kind === null ? null : (
-        <PathPreviewChip path={path} kind={kind} previewKey={pathPreviewKey(path, scope)} version={scope} />
+        <PathPreviewChip path={path} kind={kind} previewKey={pathPreviewKey(path, scope)} face="icon" />
       );
     },
     keyFor: ({ path }, index) => `path-chip:${index}:${path}`,
