@@ -994,11 +994,13 @@
       "samples": [
         {
           "dormantAfterMs": null,
+          "parkPaintAfterMs": null,
           "readyDeadlineMs": 1500,
           "contentPaintDelayMs": null
         },
         {
           "dormantAfterMs": 400,
+          "parkPaintAfterMs": 300,
           "readyDeadlineMs": 50,
           "contentPaintDelayMs": {
             "c1": 1200
@@ -1009,6 +1011,7 @@
         1500,
         {
           "dormantAfterMs": "400",
+          "parkPaintAfterMs": null,
           "readyDeadlineMs": null,
           "contentPaintDelayMs": null
         }

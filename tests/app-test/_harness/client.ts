@@ -1501,6 +1501,8 @@ export interface StageRecord {
   shown: boolean;
   /** Whether its ground stands (a palette for its theme, or the on-screen one, is known). */
   grounded: boolean;
+  /** Whether its ground's layer is marked opaque to the compositor. */
+  groundOpaque: boolean;
   cards: StageCardRecord[];
 }
 
@@ -1526,6 +1528,8 @@ export interface StagesAccount {
   rail: StageCardRecord[];
   /** The last 16 cuts, oldest first. */
   cuts: StageCutRecord[];
+  /** The animations still on the window's standing layers, by layer; a finished transition leaves none. */
+  standingAnimations: Record<string, string[]>;
   /** The parked last frames the host keeps, by card, and what they hold together against their budget, pixel bytes. */
   parkCovers: ParkCoverAccount;
 }

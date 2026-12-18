@@ -750,8 +750,13 @@ import {
  * `2.78.0`: adds `requestPreview` and `previewOutcomes`, on every page: asks
  * the app-wide preview of an image or a PDF as a card's thumbnail does, and
  * reads what the asking card heard back. Additive; major stays `2`.
+ *
+ * `2.79.0`: adds `parkPaintAfterMs` to {@link TugTestSurface.bodyDelays}:
+ * the host's clock for how long a parked page keeps painting, so a test can
+ * see a parked page stop painting without waiting out the product's horizon.
+ * Additive; major stays `2`.
  */
-export const SURFACE_VERSION = "2.78.0" as const;
+export const SURFACE_VERSION = "2.79.0" as const;
 
 /** What this page's preview asks heard back, for `previewOutcomes`. */
 const previewOutcomesHeard: PreviewOutcome[] = [];
@@ -786,6 +791,7 @@ let nextTestMotionHold = 1;
 /** The host's body clocks as the harness last set them (`bodyDelays`); null is the host's constant. */
 const hostBodyDelays: { -readonly [K in keyof BodyDelays]: BodyDelays[K] } = {
   dormantAfterMs: null,
+  parkPaintAfterMs: null,
   readyDeadlineMs: null,
   contentPaintDelayMs: null,
 };
@@ -2107,10 +2113,15 @@ export interface TugTestSurface {
    * included: a page shown again waits `shownPaintDelayMs` before it says
    * `painted`, and its catch-up ends `catchUpDelayMs` late
    * (SURFACE_VERSION 2.62.0).
+   *
+   * `parkPaintAfterMs` is the host's alone: how long a page parked by a
+   * workspace cut keeps painting before its last frame is taken and it is
+   * hidden (SURFACE_VERSION 2.79.0).
    */
   bodyDelays(delays: {
     dormantAfterMs?: number | null;
     pageDormantAfterMs?: number | null;
+    parkPaintAfterMs?: number | null;
     readyDeadlineMs?: number | null;
     contentPaintDelayMs?: Record<string, number> | null;
     shownPaintDelayMs?: Record<string, number> | null;
@@ -4109,9 +4120,11 @@ export function createTugTestSurface(deck: DeckManager): TugTestSurface {
         harnessBodyDelays.set({ ...harnessBodyDelays.getSnapshot(), catchUpDelayMs: delays.catchUpDelayMs ?? {} });
       }
       if (delays.readyDeadlineMs !== undefined) hostBodyDelays.readyDeadlineMs = delays.readyDeadlineMs;
+      if (delays.parkPaintAfterMs !== undefined) hostBodyDelays.parkPaintAfterMs = delays.parkPaintAfterMs;
       if (delays.contentPaintDelayMs !== undefined) hostBodyDelays.contentPaintDelayMs = delays.contentPaintDelayMs;
       if (
         delays.dormantAfterMs !== undefined ||
+        delays.parkPaintAfterMs !== undefined ||
         delays.readyDeadlineMs !== undefined ||
         delays.contentPaintDelayMs !== undefined
       ) {

@@ -101,6 +101,17 @@ final class BodyLifecycle {
     /// The clock the dormant declaration runs to: `dormantAfter`, unless the
     /// harness has shortened it.
     private(set) var dormantAfterMs: Double = BodyLifecycle.dormantAfter
+    /// How long a page parked by a cut keeps painting, ms: long enough that
+    /// a bounce between workspaces finds the parked card's layer current and
+    /// shows it live, and short enough that a workspace left behind stops
+    /// asking the window server to composite pages nobody can see. Past it
+    /// the page's last frame is taken, the page is hidden, and that frame
+    /// stands for it at the cut back until it paints as shown — the picture
+    /// a dormant page already shows, minutes sooner.
+    static let parkPaintAfter: Double = 30_000
+    /// The clock a parked page paints to: `parkPaintAfter`, unless the
+    /// harness has shortened it.
+    private(set) var parkPaintAfterMs: Double = BodyLifecycle.parkPaintAfter
     /// How long a warning waits after one eviction before it takes the next:
     /// time for the process the last one gave up to be gone, and for the
     /// level to say whether that was enough.
@@ -224,6 +235,9 @@ final class BodyLifecycle {
         let next = parkQueue.answered(cardId, outcome)
         if next.retry {
             TugLog.info("bodies", "park cover retry", [TugLog.field("card", cardId)])
+        }
+        if next.rest, let body = controller.body(forCard: cardId), body.shown?.value == false {
+            controller.endParkPaint(body)
         }
         guard next.sleep, let body = controller.body(forCard: cardId), body.shown?.value == false,
               !controller.isKept(body) else { return }
@@ -371,6 +385,54 @@ final class BodyLifecycle {
         dormantAfterMs = ms
         TugLog.info("bodies", "dormant after", [TugLog.field("ms", String(format: "%.0f", ms))])
         for body in controller.bodies { armDormancy(body) }
+    }
+
+    /// The parked-paint clock, from the harness: every hidden body's clock
+    /// is set again against when it was hidden.
+    func setParkPaintAfter(ms: Double) {
+        guard ms > 0, ms != parkPaintAfterMs else { return }
+        parkPaintAfterMs = ms
+        TugLog.info("bodies", "park paint after", [TugLog.field("ms", String(format: "%.0f", ms))])
+        for body in controller.bodies { armParkPaint(body) }
+    }
+
+    /// Set `body`'s parked-paint horizon: due `parkPaintAfterMs` after it was
+    /// hidden, while it stays hidden and has not stopped painting already,
+    /// and nothing while it is shown.
+    func armParkPaint(_ body: Body) {
+        body.parkPaintDue?.cancel()
+        body.parkPaintDue = nil
+        guard body.cardId != nil, !body.parkPaintEnded, let shown = body.shown, !shown.value else { return }
+        let delay = max(0, shown.since + parkPaintAfterMs - Date().timeIntervalSince1970 * 1000)
+        let work = DispatchWorkItem { [weak self, weak body] in
+            guard let self, let body else { return }
+            body.parkPaintDue = nil
+            guard body.shown?.value == false else { return }
+            self.frameThenRest(body)
+        }
+        body.parkPaintDue = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(Int(delay.rounded())), execute: work)
+    }
+
+    /// `body`'s parked-paint horizon fell due. A page still painting parked
+    /// has its last frame taken while its layer is current, and stops
+    /// painting once the frame is in — or at once when the frame kept for it
+    /// is as new as the page, or when no frame may be taken. A page that is
+    /// not painting parked has nothing to stop, and its clock is simply over.
+    func frameThenRest(_ body: Body) {
+        guard let cardId = body.cardId else { return }
+        guard body.paintsParked else {
+            body.parkPaintEnded = true
+            return
+        }
+        let current = covers.parkedCover(for: cardId) != nil
+            && (body.staleAt ?? 0) < restingSince(body)
+        if current || pressure == .critical {
+            controller.endParkPaint(body)
+            return
+        }
+        parkQueue.owe(cardId, thenRest: true)
+        drainParkCovers()
     }
 
     /// Set `body`'s dormant declaration: due `dormantAfterMs` after it was

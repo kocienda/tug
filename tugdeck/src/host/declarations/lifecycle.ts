@@ -381,9 +381,9 @@ export const bodyDestroyToHost = defineToHost<BodyDestroy>({
 
 /**
  * The harness's seam on the host's body clocks, never sent by the product:
- * how long a hidden body waits before the host declares it dormant, and how
- * long a new page has to say it is ready, ms — null for the host's own
- * constant. The app-tests
+ * how long a hidden body waits before the host declares it dormant, how long
+ * a page parked by a cut keeps painting, and how long a new page has to say
+ * it is ready, ms — null for the host's own constant. The app-tests
  * shorten them through `__tug.bodyDelays`
  * (`test-surface.ts`), which sends this, and the host honours it only under
  * the harness.
@@ -394,6 +394,7 @@ export const bodyDestroyToHost = defineToHost<BodyDestroy>({
  */
 export interface BodyDelays {
   readonly dormantAfterMs: number | null;
+  readonly parkPaintAfterMs: number | null;
   readonly readyDeadlineMs: number | null;
   readonly contentPaintDelayMs: Readonly<Record<string, number>> | null;
 }
@@ -403,14 +404,15 @@ export const bodyDelaysToHost = defineToHost<BodyDelays>({
   from: "shell",
   codec: obj({
     dormantAfterMs: nullable(num),
+    parkPaintAfterMs: nullable(num),
     readyDeadlineMs: nullable(num),
     contentPaintDelayMs: nullable(rec(num)),
   }),
   samples: [
-    { dormantAfterMs: null, readyDeadlineMs: 1_500, contentPaintDelayMs: null },
-    { dormantAfterMs: 400, readyDeadlineMs: 50, contentPaintDelayMs: { c1: 1_200 } },
+    { dormantAfterMs: null, parkPaintAfterMs: null, readyDeadlineMs: 1_500, contentPaintDelayMs: null },
+    { dormantAfterMs: 400, parkPaintAfterMs: 300, readyDeadlineMs: 50, contentPaintDelayMs: { c1: 1_200 } },
   ],
-  refused: [1_500, { dormantAfterMs: "400", readyDeadlineMs: null, contentPaintDelayMs: null }],
+  refused: [1_500, { dormantAfterMs: "400", parkPaintAfterMs: null, readyDeadlineMs: null, contentPaintDelayMs: null }],
 });
 
 /**

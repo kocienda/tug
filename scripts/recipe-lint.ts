@@ -45,6 +45,7 @@ export const LONG_RECIPES = [
   "tugmark-golden",
   "operator-eval",
   "keeper-eval",
+  "rest-gauge",
   "test-swift",
   "test-standalone",
   "test-fast",

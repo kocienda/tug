@@ -107,7 +107,7 @@ final class DefaultsPaletteStore: PaletteStore {
 final class StageGroundView: NSView {
     /// The grid's cell, layout px (`globals.css`).
     static let cell: CGFloat = 24
-    var canvas: NSColor { didSet { needsDisplay = true } }
+    var canvas: NSColor { didSet { needsDisplay = true; markOpaque() } }
     var grid: NSColor { didSet { needsDisplay = true } }
     var zoom: CGFloat { didSet { needsDisplay = true } }
     override var isFlipped: Bool { true }
@@ -119,12 +119,23 @@ final class StageGroundView: NSView {
         super.init(frame: frame)
         wantsLayer = true
         layerContentsRedrawPolicy = .duringViewResize
+        markOpaque()
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    /// The ground fills every point with its canvas, so when the canvas has
+    /// no transparency the view and its layer say so: the compositor then
+    /// draws nothing beneath it (the splash, the window's background) and
+    /// blends nothing over it.
+    override var isOpaque: Bool { canvas.alphaComponent >= 1 }
+
+    private func markOpaque() {
+        layer?.isOpaque = isOpaque
+    }
 
     /// Wear `palette`'s canvas and grid. False when either does not parse.
     @discardableResult

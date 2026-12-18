@@ -376,12 +376,14 @@ struct BodyThemed: Decodable, Equatable {
 
 /// `bodyDelays`: the harness's seam on the host's body clocks, never sent by
 /// the product — how long a hidden body waits before it is declared dormant,
-/// and how long a new page has to say it is ready, ms; nil for the host's
-/// own constant. `contentPaintDelayMs` names cards whose pages are made
+/// how long a parked page keeps painting, and how long a new page has to say
+/// it is ready, ms; nil for the host's own constant. `contentPaintDelayMs`
+/// names cards whose pages are made
 /// slow: the host tells each page it binds to one, in its bind, how long to
 /// wait once its content is quiet.
 struct BodyDelays: Decodable, Equatable {
     var dormantAfterMs: Double?
+    var parkPaintAfterMs: Double?
     var readyDeadlineMs: Double?
     var contentPaintDelayMs: [String: Double]?
 }

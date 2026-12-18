@@ -1182,6 +1182,8 @@ export class App {
    * `pageDormantAfterMs` sets the pages' clock alone, after `dormantAfterMs`
    * has set both, so a test can leave the page's clock long and see the
    * host's dormant declaration arrive by itself.
+   * `parkPaintAfterMs` is how long a page parked by a workspace cut keeps
+   * painting before the host takes its last frame and hides it.
    * `contentPaintDelayMs` makes the named cards' pages slow: each waits that
    * long, its content quiet and its lid down, before it says it is ready and
    * paints its content.
@@ -1192,6 +1194,7 @@ export class App {
   bodyDelays(delays: {
     dormantAfterMs?: number | null;
     pageDormantAfterMs?: number | null;
+    parkPaintAfterMs?: number | null;
     readyDeadlineMs?: number | null;
     contentPaintDelayMs?: Record<string, number> | null;
     shownPaintDelayMs?: Record<string, number> | null;

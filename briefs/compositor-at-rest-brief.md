@@ -31,6 +31,8 @@ This brief was first written to wait on the finding of `fullscreen-stall-cause`.
 
 **[F07] The arc before this one stalled on readings it could not take alone** — `fullscreen-stall-cause` required the charger out, Low Power Mode on, the built-in display at 120 Hz, and a fresh instance past the setup wizard, each the user's hands, and reached step 6 of 8 waiting on them. This Mac usually drives one Studio Display at 60 Hz on AC. **(read from that arc's record)**
 
+**[F08] The gauge of [B01] cannot be taken while the user works** — it needs Tug really frontmost and then really hidden for 60 s each, twice, fullscreen and windowed: eight minutes of a held screen for one reading, owed again after each cut. The arc's first attempt at it was stopped by the user on 2026-12-17: "These long tests where I need to stop using the computer just simply are never gonna fly", and "focus on things that we can test right away with regular app tests". **(the user's ruling)**
+
 ---
 
 ## Decisions {#decisions}
@@ -41,11 +43,21 @@ This brief was first written to wait on the finding of `fullscreen-stall-cause`.
 
 **[B03] The reading is a script the arc checks in.** Two `ps` snapshots for each process's share of a core, `ioreg` IOAccelerator utilization once a second, and each page's `visibilityState`, in one command whose output says whether the reading counts. The next arc's reading is then the same reading.
 
+**[B09] No step waits on the gauge; each cut is proven by a background app-test. Revises [B01], [B02], [B03] and [B07].** After [F08], every check in this arc is a regular app-test: a background launch, inside the per-file budget, that never takes the screen. A cut is kept when such a test reads the structural fact the cut claims (a page nobody can see reads `hidden`; a view is hidden or absent; a style or a layer is not there at rest) and the gesture tests of [B08] stay green. The gauge script (`tests/app-test/scripts/rest-gauge.ts`, `just rest-gauge`) stays as a command the user may run on their own app when they choose; no step runs it, and no before or after reading is owed. What is given up is knowing what each cut bought the window server, and "moved nothing" is no longer a reason to revert: a cut whose fact cannot be read by an app-test is not made.
+
+**[B10] The at-rest loops are left alone. Revises [B05].** Whether the caret blink and the arc mark's breath force a full composite is inference ([F02]), and only the gauge could settle it. With no reading there is nothing to tell a better drawing from a worse one, so this arc changes neither loop.
+
 **[B04] A page nobody can see does not paint, and each exception is bounded in time.** The three reasons in [F01] are real, so each keeps its page painting for as long as its reason holds and no longer: until a not-yet-shown body has said it painted, for a stated horizon after a workspace parks, and for the tab siblings a reading shows a switch actually needs.
+
+*Resolved in the arc:* a page not shown yet paints until its content has painted, then is hidden with its first frame taken, as a page made ahead already was. A page parked by a cut paints for 30 s (`BodyLifecycle.parkPaintAfter`), then has its last frame taken and is hidden behind it, the frame standing for it at the cut back until it paints as shown; a card the shell keeps awake is bounded the same way, since its dormant clock never runs. `at0981` holds both halves. A tab sibling is left painting: a hidden sibling would need a last frame of its own to stand for it at the switch, and the park-frame queue takes none for siblings, so hiding one would trade a blank tab switch for the saving. That is the brief's first open question, answered without the reading it asked for, since [B09] takes no reading.
 
 **[B05] Nothing loops at rest that makes the window server composite more than its own area.** A caret that blinks and an arc mark that breathes are wanted. How each is drawn so that its cost is its own small region, at its own rate, is the arc's to find and read.
 
 **[B06] A layer exists while it has something to draw.** The overlay page is present while it draws something. Inactive stages are hidden. A surface that fills is marked opaque. `will-change` is on a pane during its motion. A blend layer is on a pane that is receded. Finished animations come off their layers.
+
+*Resolved in the arc, host side.* The ground is marked opaque (`StageGroundView`, read by `at0982`). Inactive stages stay at opacity 0 rather than hidden: a page inside one, made ahead or parked inside its 30 s horizon, paints on purpose ([B04]), and a hidden ancestor would stop it; the compositor skips an opacity-0 subtree as it skips a hidden one, so hiding the stage would buy nothing the page-side cut has not. The overlay page stays present: it draws modals, tooltips and drags whose first frame must be ready when they rise ([B08]), the host has no word from the page for "nothing drawn", and with no background and nothing drawn its layer has no contents to composite. Both were weighed and left, so neither is proposed again without a reading that says otherwise.
+
+*Resolved in the arc, page side.* The pane's standing `will-change: transform` and the two blend pseudo-elements stay as they are, so the page-side cut is not made. Each was made to stand on purpose, and the code says why: a frame that becomes a layer only when a slide begins is rasterised whole, the session card at Retina scale, inside the slide's first frame and again when it ends (`tug-pane.css`, the rule on `.tug-pane`); putting the layer up a frame early only moves that raster in front of the motion, so the gesture's first frame lands later. The blend layers exist on every frame so that a focus change is an opacity step on a layer that already stands, one compositor frame ([D203]); making them exist only on a receded pane turns every focus change into a paint of two full-pane blend layers. Both would make a gesture worse, which [B08] forbids, and a layer whose content does not change gives the window server nothing to redraw at rest, so the cut buys nothing [B06] was written for. Not proposed again without a reading that says otherwise.
 
 **[B07] The cuts are taken one at a time, each read against the gauge.** In the order the code suggests is largest: hidden pages ([B04]), the host's standing layers ([B06], host side), the at-rest loops ([B05]), the page-side layers ([B06], page side), retained animations. Each step reads [B01] after its change. A cut that moves the gauge stays. A cut that moves nothing and adds complexity is reverted and named in the arc's report as tried and dropped, so it is not proposed again.
 
@@ -55,7 +67,7 @@ This brief was first written to wait on the finding of `fullscreen-stall-cause`.
 
 ## Open Questions {#open-questions}
 
-- **Whether a tab sibling needs to paint at all.** [B04] leaves it to a reading: the time to the first frame on a tab switch with the sibling hidden.
+- **Whether a tab sibling needs to paint at all.** Answered under [B04]: it keeps painting in this arc, because nothing stands for it at a switch if it does not.
 - **What is left when every cut is in.** If the difference in [B01] is still well above zero, the arc ends by naming what was ruled out and what remains, and that is the next brief's evidence.
 
 ---
@@ -74,11 +86,13 @@ This brief was first written to wait on the finding of `fullscreen-stall-cause`.
 
 An arc, `compositor-at-rest`. A shape for its steps:
 
-1. The reading script ([B03]), and the before reading ([B01]), fullscreen and windowed.
-2. Hidden pages and their bounded exceptions ([B04]); read.
-3. The overlay page's presence, hidden stages and the opaque ground ([B06]); read.
-4. The at-rest loops ([B05]); read.
-5. `will-change` and the blend layers inside pages ([B06]); read.
-6. Retained animations ([B06]); read.
-7. The after reading against step 1, and the gesture tests of [B08].
-8. The doctrine: the at-rest invariant in `tuglaws/animation-doctrine.md` gains the window server's difference as its reading.
+After [B09] and [B10]:
+
+1. The reading script ([B03]), kept as a command the user may run; no reading is taken.
+2. Hidden pages and their bounded exceptions ([B04]); an app-test reads each page's visibility.
+3. The overlay page's presence, hidden stages and the opaque ground ([B06]); an app-test reads the host's views.
+4. Withdrawn ([B10]).
+5. `will-change` and the blend layers inside pages ([B06]); an app-test reads the styles at rest and in motion.
+6. Retained animations ([B06]); an app-test reads the layers after each transition.
+7. Withdrawn: each step runs its own gesture tests ([B08]), and there is no after reading.
+8. The doctrine: `tuglaws/animation-doctrine.md` gains the rules the cuts landed, and the gauge as the reading to take by hand.

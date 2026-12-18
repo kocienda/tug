@@ -334,6 +334,12 @@ final class BodyViewController {
         /// never `isHidden`, until it is declared dormant, so its layer is
         /// what it would draw and a cut onto its workspace shows it live.
         var paintsParked = false
+        /// Its parked-paint horizon passed while it was hidden: it is hidden
+        /// as any hidden page is, its last frame standing for it, until it
+        /// is shown. Cleared when it is shown.
+        var parkPaintEnded = false
+        /// Its parked-paint horizon, while it is hidden and painting.
+        var parkPaintDue: DispatchWorkItem?
         /// The picture standing over its painted page outlived its horizon
         /// ([P11]): the page is shown as it stands. Cleared when it is hidden.
         var pastHorizon = false
@@ -946,10 +952,23 @@ final class BodyViewController {
             body.sleptSinceShown = false
             body.stale = false
             body.staleClass = nil
+            // It painted parked only so this catch-up could come. One whose
+            // parked-paint horizon had passed is bounded again from here:
+            // its clock, already past, takes the frame it just painted and
+            // hides it behind that frame, as the horizon does any parked page.
+            if body.parkPaintEnded, body.paintsParked {
+                body.parkPaintEnded = false
+                lifecycle.armParkPaint(body)
+            }
         }
         // A page made ahead goes to sleep once its content is up: this is its
         // park, so its last frame is taken now.
         if content, madeAhead(body) {
+            applyVisibility(body)
+            lifecycle.queueParkCover(body)
+        } else if content, !body.life.shownOnce, !body.seen {
+            // A page not shown yet paints only until its content has: then
+            // it is hidden, and its first frame is taken for its first show.
             applyVisibility(body)
             lifecycle.queueParkCover(body)
         }
@@ -1056,13 +1075,22 @@ final class BodyViewController {
             // no placement wants it shown, so it sleeps as a parked page
             // does — hidden, so WebKit throttles it, and dormant now rather
             // than at the hidden clock, since nobody has ever seen it. One
-            // the shell keeps awake paints as a page not shown yet does.
+            // the shell keeps awake is hidden as a page not shown yet is,
+            // and stays awake.
             body.container.isHidden = true
             declareDormant(body, true)
         } else {
-            // Not shown yet: transparent, still painting, never a hidden
-            // page. A page loaded into a hidden view runs no frame callback,
-            // and `painted` is said after two of them.
+            // Not shown yet and its content not painted: transparent, still
+            // painting, never a hidden page. A page loaded into a hidden view
+            // runs no frame callback, and `painted` is said after two of
+            // them. Once its content has painted nobody is waiting on its
+            // frames, and it is hidden as any page nobody can see is; it
+            // says it is not current, so a picture stands at its first show.
+            if body.contentPainted, !body.visible, !body.sibling {
+                body.container.isHidden = true
+                refreshRegion()
+                return
+            }
             body.container.isHidden = false
             body.container.passesPointer = true
             layer.opacity = 0
@@ -1076,9 +1104,11 @@ final class BodyViewController {
     /// declared dormant. A folded card, a card in the host's hand and a card
     /// under a cover or a picture are hidden as before — save one woken while
     /// hidden, which paints under the last frame it slept on so its
-    /// catch-up's content paint can come ([P06]).
+    /// catch-up's content paint can come ([P06]). One whose parked-paint
+    /// horizon has passed is hidden too, unless it is so woken.
     private func parkedPainting(_ body: Body) -> Bool {
         guard !body.visible, !body.declaredDormant, body.contentPainted, body.state == .ready,
+              !body.parkPaintEnded || body.wokenHidden,
               !body.covered, body.picture == nil || body.wokenHidden, let cardId = body.cardId,
               let placed = cardPlacements[cardId], placed.staged, placed.rail == nil,
               let stage = stages.stage(placed.spaceId), stage !== stages.active,
@@ -1096,6 +1126,8 @@ final class BodyViewController {
         if body.shown?.value != shown {
             body.shown = (shown, Date().timeIntervalSince1970 * 1000)
             lifecycle.armDormancy(body)
+            if shown { body.parkPaintEnded = false }
+            lifecycle.armParkPaint(body)
             // Shown again: tugcast hears first, so the body's catch-up is
             // answered on a wire that sends it its session again. A page
             // shown while it was not current owes a paint before its own
@@ -1154,6 +1186,20 @@ final class BodyViewController {
             applyVisibility(body)
             refreshPicture(body)
         }
+    }
+
+    /// `body`'s parked-paint horizon passed and its last frame is in: it
+    /// stops painting. Its layer may fall behind from here, so it is not
+    /// current, and its picture is chosen again now — the frame just taken —
+    /// so its stage is right the moment it is shown.
+    func endParkPaint(_ body: Body) {
+        guard let cardId = body.cardId, body.shown?.value == false, !body.parkPaintEnded else { return }
+        body.parkPaintEnded = true
+        guard body.paintsParked else { return }
+        TugLog.info("bodies", "park paint ended", [TugLog.field("card", cardId)])
+        body.sleptSinceShown = true
+        applyVisibility(body)
+        refreshPicture(body)
     }
 
     /// Say every standing declaration again, for a tugcast that has just
@@ -1871,6 +1917,16 @@ final class BodyViewController {
         }
     }
 
+    /// The animations on the window's standing layers — the shell, the
+    /// grounds, the cards' host view, the overlay, the splash's wave — by
+    /// layer. A finished transition leaves none behind.
+    func standingAnimations() -> [String: [String]] {
+        var found = window.standingAnimations()
+        if let keys = hostView.layer?.animationKeys(), !keys.isEmpty { found["cards"] = keys }
+        if let keys = overlayView?.layer?.animationKeys(), !keys.isEmpty { found["overlay"] = keys }
+        return found
+    }
+
     /// The stages, for the harness (`stages`): which is shown, each one's
     /// cards with their pictures, and the last cuts.
     func stagesAccount() -> JSONValue {
@@ -1882,6 +1938,8 @@ final class BodyViewController {
                 "theme": stage.theme.map(JSONValue.string) ?? .null,
                 "shown": .bool(stage.view.isShown),
                 "grounded": .bool(stage.ground != nil),
+                // Whether the ground's layer is marked opaque to the compositor.
+                "groundOpaque": .bool(stage.ground?.layer?.isOpaque ?? false),
                 "cards": .array(cards),
             ])
         }
@@ -1890,6 +1948,8 @@ final class BodyViewController {
             "stages": .array(rows),
             "rail": .array(ordered.filter { $0.value.rail != nil }.map { cardRecord($0.key, $0.value) }),
             "cuts": .array(stages.cuts.map(\.json)),
+            // The animations still on the window's standing layers, by layer.
+            "standingAnimations": .object(standingAnimations().mapValues { .array($0.map(JSONValue.string)) }),
             // The last frames kept for parked workspaces' cards, by card.
             "parkCovers": .object([
                 "cards": .object(lifecycle.covers.parkedCovers.mapValues {
@@ -2406,6 +2466,7 @@ final class BodyViewController {
             return
         }
         lifecycle.setDormantAfter(ms: delays.dormantAfterMs ?? BodyLifecycle.dormantAfter)
+        lifecycle.setParkPaintAfter(ms: delays.parkPaintAfterMs ?? BodyLifecycle.parkPaintAfter)
         readyDeadline = BodyGeometry.readyDeadlineMs(harness: delays.readyDeadlineMs, fallback: BodyViewController.readyDeadlineMs)
         contentPaintDelays = delays.contentPaintDelayMs ?? [:]
     }

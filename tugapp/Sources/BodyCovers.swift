@@ -267,14 +267,18 @@ struct ParkFrameQueue {
     private var retried: Set<String> = []
     /// The cards whose dormant declaration waits on their frame.
     private var sleepers: Set<String> = []
+    /// The cards that stop painting parked once their frame is in.
+    private var resters: Set<String> = []
 
     var isEmpty: Bool { owed.isEmpty }
 
     /// Owe `cardId` a frame. One already owed keeps its place; `thenSleep`
-    /// marks it to be declared dormant when its turn ends for good.
-    mutating func owe(_ cardId: String, thenSleep: Bool = false) {
+    /// marks it to be declared dormant when its turn ends for good, and
+    /// `thenRest` to stop painting parked then.
+    mutating func owe(_ cardId: String, thenSleep: Bool = false, thenRest: Bool = false) {
         if !owed.contains(cardId) { owed.append(cardId) }
         if thenSleep { sleepers.insert(cardId) }
+        if thenRest { resters.insert(cardId) }
     }
 
     /// The card whose turn it is, taken off the queue.
@@ -284,20 +288,22 @@ struct ParkFrameQueue {
 
     /// `cardId`'s turn ended. A first miss puts it at the back for one more
     /// try (`retry`); a second miss is final. `sleep` says the card was
-    /// waiting on this frame to be declared dormant and its turn is over.
-    mutating func answered(_ cardId: String, _ outcome: Outcome) -> (retry: Bool, sleep: Bool) {
+    /// waiting on this frame to be declared dormant and its turn is over;
+    /// `rest`, that it was waiting on it to stop painting parked.
+    mutating func answered(_ cardId: String, _ outcome: Outcome) -> (retry: Bool, sleep: Bool, rest: Bool) {
         if outcome == .missed, !retried.contains(cardId) {
             retried.insert(cardId)
             if !owed.contains(cardId) { owed.append(cardId) }
-            return (true, false)
+            return (true, false, false)
         }
         retried.remove(cardId)
-        return (false, sleepers.remove(cardId) != nil)
+        return (false, sleepers.remove(cardId) != nil, resters.remove(cardId) != nil)
     }
 
     /// `cardId` was shown, or its dormant clock was set again: it no longer
-    /// waits on a frame to sleep. A frame it is owed is still owed.
+    /// waits on a frame to sleep or to rest. A frame it is owed is still owed.
     mutating func wakes(_ cardId: String) {
         sleepers.remove(cardId)
+        resters.remove(cardId)
     }
 }

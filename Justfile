@@ -2266,6 +2266,19 @@ app-test-foreground-check:
 model-eval INSTANCE="debug-main":
     @python3 tests/model-eval/run.py {{INSTANCE}}
 
+# What a Tug at rest costs the window server: WindowServer's share of a core
+# and the GPU's utilization over 60 s with Tug frontmost and at rest, less the
+# same with Tug hidden (⌘H, which the command waits for). The output says
+# whether each window counts: a covered window, or one inside three minutes of
+# launch, is a reading of nothing. The rule and the reading are in the script.
+#
+#   just rest-gauge --instance release-main
+#   just rest-gauge --instance release-main --phase shown --json /tmp/shown.json
+# Read what a Tug at rest costs the window server (shown, then hidden after ⌘H).
+[group('inspect')]
+rest-gauge *ARGS:
+    @bun tests/app-test/scripts/rest-gauge.ts {{ARGS}}
+
 # Score the Operator against the help documents: does each answer cite the
 # passage its question rests on? Spends real model turns on a fresh ledger per
 # question, so it stays out of `just ci`. Run it after touching what the Operator

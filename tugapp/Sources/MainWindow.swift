@@ -854,6 +854,27 @@ class MainWindow: NSWindow, WKNavigationDelegate, WKUIDelegate {
     /// at opacity 0 until the shell is revealed.
     private(set) var stageGrounds: StageGroundHostView!
 
+    /// The animations still on the window's standing layers, by layer, for
+    /// the harness: a finished transition leaves none, and only a motion in
+    /// flight or the splash's wave is listed.
+    func standingAnimations() -> [String: [String]] {
+        var found: [String: [String]] = [:]
+        let layers: [(String, CALayer?)] = [
+            ("shell", webView?.layer),
+            ("grounds", stageGrounds?.layer),
+            ("splashWave", splashWave?.layer),
+        ]
+        for (name, layer) in layers {
+            guard let keys = layer?.animationKeys(), !keys.isEmpty else { continue }
+            found[name] = keys
+        }
+        if let wave = splashWave {
+            let barKeys = (wave.layer?.sublayers ?? []).flatMap { $0.animationKeys() ?? [] }
+            if !barKeys.isEmpty { found["splashWave.bars"] = barKeys }
+        }
+        return found
+    }
+
     /// The last factor other than 100 % the user chose, or nil if they never
     /// have. Toggle Actual Size (⌥⌘0) goes there from 100 %.
     private(set) var pageZoomAway: CGFloat?
@@ -2008,9 +2029,9 @@ class MainWindow: NSWindow, WKNavigationDelegate, WKUIDelegate {
         anim.toValue = 0
         anim.duration = 0.15
         anim.timingFunction = CAMediaTimingFunction(name: .easeOut)
-        anim.isRemovedOnCompletion = false
-        anim.fillMode = .forwards
         overlay.layer?.add(anim, forKey: "thawFade")
+        // The model holds the end, so the finished fade comes off the layer.
+        overlay.layer?.opacity = 0
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
             overlay.removeFromSuperview()
         }
@@ -2725,8 +2746,6 @@ class MainWindow: NSWindow, WKNavigationDelegate, WKUIDelegate {
         anim.toValue = 1
         anim.duration = 0.2
         anim.timingFunction = CAMediaTimingFunction(name: .easeIn)
-        anim.isRemovedOnCompletion = false
-        anim.fillMode = .forwards
         webView.layer?.add(anim, forKey: "revealFade")
         webView.layer?.opacity = 1
         // The deck's ground fades in with the shell it stands beneath.
@@ -2750,6 +2769,10 @@ class MainWindow: NSWindow, WKNavigationDelegate, WKUIDelegate {
             // Remove the startup spinner after the WebView is fully revealed.
             self.spinnerView?.removeFromSuperview()
             self.spinnerView = nil
+            // Its wave repeats forever, so it is stopped rather than left
+            // running on a layer nobody can see.
+            self.splashWave?.stopAnimating()
+            self.splashWave = nil
         }
     }
 

@@ -339,6 +339,32 @@ final class ParkFrameQueueTests: XCTestCase {
         XCTAssertFalse(queue.answered("a", .kept).sleep)
     }
 
+    func testACardRestsWhenItsFrameIsIn() {
+        var queue = ParkFrameQueue()
+        queue.owe("a", thenRest: true)
+        _ = queue.next()
+        let answer = queue.answered("a", .kept)
+        XCTAssertTrue(answer.rest)
+        XCTAssertFalse(answer.sleep)
+        // Told once: a later frame for the same card ends nothing.
+        queue.owe("a")
+        _ = queue.next()
+        XCTAssertFalse(queue.answered("a", .kept).rest)
+    }
+
+    func testACardWaitingToRestWaitsOutItsRetryAndIsReleasedWhenShown() {
+        var queue = ParkFrameQueue()
+        queue.owe("a", thenRest: true)
+        _ = queue.next()
+        XCTAssertFalse(queue.answered("a", .missed).rest)
+        _ = queue.next()
+        XCTAssertTrue(queue.answered("a", .missed).rest)
+        queue.owe("a", thenRest: true)
+        queue.wakes("a")
+        _ = queue.next()
+        XCTAssertFalse(queue.answered("a", .kept).rest)
+    }
+
     func testACardWaitingToSleepWaitsOutItsRetry() {
         var queue = ParkFrameQueue()
         queue.owe("a", thenSleep: true)

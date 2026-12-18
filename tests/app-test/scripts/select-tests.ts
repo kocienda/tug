@@ -318,7 +318,11 @@ const ACCEPTED_FANOUT: Record<string, number> = {
     // the scoped-reload path and replaces the spare, and nothing narrower
     // carries it. Raised in place, which trips the refinance rule until it is
     // committed.
-    "tugapp/Sources/BodyViewController.swift": 31,
+    // Deleted and re-added across two commits at 32 (from 31) for `at0981`,
+    // whose subject is this file's parked-paint horizon: a page parked by a
+    // cut paints until it, then is hidden behind its last frame. The decision
+    // lives here, and nothing narrower carries it.
+    "tugapp/Sources/BodyViewController.swift": 32,
 
     // The transcript. Every row kind a session can paint — user, assistant,
     // shell, refs, ghost — renders through this one host, so a test that
