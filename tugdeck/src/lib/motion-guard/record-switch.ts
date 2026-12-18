@@ -32,6 +32,19 @@ import { deckTrace, type DeckTraceEvent } from "@/deck-trace";
 /** The sessionStorage flag `index.html` reads at load. */
 export const MOTION_RECORD_FLAG = "tug-motion-record";
 
+/** The `sessionStorage` flag that arms `index.html`'s lead recorder by hand. */
+export const LEAD_RECORDER_FLAG = "tug-lead-recorder";
+
+/**
+ * Clear both recorder flags, so the next load of this page arms neither
+ * `index.html` recorder. The Diagnostics switch's off edge calls it.
+ */
+export function clearRecorderFlags(): void {
+  const store = storage();
+  store?.removeItem(MOTION_RECORD_FLAG);
+  store?.removeItem(LEAD_RECORDER_FLAG);
+}
+
 /** The recording kinds the switch arms. */
 export const RECORDED_KINDS: readonly DeckTraceEvent["kind"][] = [
   "settle-frames",

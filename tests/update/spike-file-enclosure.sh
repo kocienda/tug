@@ -169,6 +169,8 @@ if [ "$MODE" = "xpc" ]; then
 fi
 
 APP_LOG="$WORK_DIR/app.log"
+# The feed override is honoured only with Diagnostics on at launch.
+bash tugrust/scripts/enable-diagnostics.sh "$APP_DIR" "$INSTANCE_ID"
 echo "==> Launching $INSTANCE_ID on autopilot"
 if [ "$MODE" = "plain" ]; then
     TUG_SPARKLE_FEED="$FEED_URL" TUG_SPARKLE_AUTOPILOT="install" \

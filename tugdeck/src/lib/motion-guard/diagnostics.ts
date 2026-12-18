@@ -14,10 +14,15 @@
  *
  * ## It adds no capability to a release build
  *
- * `pause` and `demote` mutate. The only door to them on a release
- * build is `POST /api/eval`, which is loopback-only and gated on dev mode or
- * the per-instance `diag/eval` opt-in; with the inspector off there is no
- * other caller. `tugtool deck motion` is the shell end of that door ([P05]).
+ * `pause` and `demote` mutate. The handle is installed only while the
+ * Diagnostics switch's Deck readings is on (`lib/diagnostics-registry.ts`),
+ * and the only door to it from outside the page is `POST /api/eval`, which
+ * answers only while Run code in Tug is on. `demote(true)` needs Still
+ * looping animations and `record(true)` needs Motion recording, both off by
+ * default. `tugtool deck motion` is the shell end of that door ([P05]).
+ * When the switch goes off every probe is disarmed, recording stops, the
+ * recorder flags are cleared and a demote is lifted, so nothing is left
+ * stilled or listening.
  *
  * ## What it is for
  *
@@ -66,7 +71,17 @@ import {
 } from "./offscreen";
 import { motionBreaker } from "./breaker";
 import {
+  DECK_READINGS_TOOL,
+  diagnosticOn,
+  MOTION_RECORDING_TOOL,
+  onDiagnosticOff,
+  onDiagnosticOn,
+  registerDiagnostic,
+  STILL_LOOPS_TOOL,
+} from "@/lib/diagnostics-registry";
+import {
   adoptRecordFlagAtLoad,
+  clearRecorderFlags,
   isRecording,
   recordSwitch,
   type RecordReading,
@@ -263,8 +278,8 @@ export interface TugMotionDiagnostics {
    *
    * `arm` and `disarm` MUTATE — they replace platform property descriptors —
    * so this member has the same standing as `pause` and `demote`:
-   * the only door to it on a release build is the loopback eval endpoint, gated
-   * on dev mode or the per-instance `diag/eval` opt-in. Nothing arms it on load,
+   * the only door to it is the loopback eval endpoint, refused unless
+   * Settings → Diagnostics is on. Nothing arms it on load,
    * and an armed probe is paying a stack capture per geometry read, so it is
    * armed around the gesture under study and disarmed after.
    * `{ stacks: false }` arms it without the capture, for a reading whose
@@ -685,11 +700,13 @@ export const tugMotion: TugMotionDiagnostics = {
   },
 
   demote(on) {
+    if (on) requireTool(STILL_LOOPS_TOOL, "Still looping animations");
     motionBreaker.demote(on);
     return tugMotion.probe();
   },
 
   record(on) {
+    if (on === true) requireTool(MOTION_RECORDING_TOOL, "Motion recording");
     return recordSwitch(on);
   },
 
@@ -777,6 +794,34 @@ export function installMotionDiagnostics(): void {
     tugMotion.__force = setForcing;
     tugMotion.__stream = setStreaming;
   }
-  window.__tugMotion = tugMotion;
-  adoptRecordFlagAtLoad();
+  registerDiagnostic({ global: "__tugMotion", tool: DECK_READINGS_TOOL, read: () => tugMotion });
+  // A page loaded with the record flag set picks the recording up again,
+  // and only while Motion recording is on.
+  onDiagnosticOn(MOTION_RECORDING_TOOL, adoptRecordFlagAtLoad);
+  onDiagnosticOff(MOTION_RECORDING_TOOL, stopRecording);
+  onDiagnosticOff(STILL_LOOPS_TOOL, liftDemote);
+  onDiagnosticOff(DECK_READINGS_TOOL, () => {
+    stopRecording();
+    liftDemote();
+    disarmGeometryChains();
+    disarmGestureFrames();
+  });
+}
+
+/** Refuse a mutating call whose Diagnostics tool is off. */
+function requireTool(tool: string, label: string): void {
+  if (!diagnosticOn(tool)) {
+    throw new Error(`refused: ${label} is off in Settings → Diagnostics`);
+  }
+}
+
+/** Stop recording and clear both recorder flags. */
+function stopRecording(): void {
+  if (isRecording()) recordSwitch(false);
+  clearRecorderFlags();
+}
+
+/** Let every stilled loop run again. */
+function liftDemote(): void {
+  if (motionBreaker.demoted) motionBreaker.demote(false);
 }

@@ -122,6 +122,12 @@ import {
   saveStateCall,
 } from "./host/declarations/lifecycle";
 import { reauthenticate } from "./lib/reauthenticate";
+import {
+  attachDiagnostics,
+  DECK_READINGS_TOOL,
+  DRIVE_DECK_TOOL,
+  registerDiagnostic,
+} from "./lib/diagnostics-registry";
 
 // Replace Vite's built-in HMR error overlay (disabled via
 // `server.hmr.overlay = false`) with a viewport-fitting one. Installed
@@ -146,11 +152,11 @@ declare global {
   interface Window {
     tugdeck?: TugdeckPageCalls & {
       /**
-       * Diagnostic surface — always available, no test-mode gate. Lets
-       * a developer paste one-liners into DevTools without knowing the
-       * DeckManager internals.
+       * Diagnostic surface, installed while Deck readings is on in
+       * Settings → Diagnostics. Lets a developer paste one-liners into
+       * DevTools without knowing the DeckManager internals.
        */
-      diag: {
+      diag?: {
         listCardIds(): string[];
         registeredKinds(): { componentId: string; bodyHandOff: string | null; hidden: boolean; family: string | null }[];
         getDeckState(): unknown;
@@ -165,9 +171,10 @@ declare global {
        * Measurement surface — the two write-capable moves a profiling
        * session needs to stand up a scenario on a build it cannot run
        * the DEBUG test harness against. See the attach site for why
-       * this is here and what it does not widen.
+       * this is here and what it does not widen. Installed while Drive the
+       * deck is on in Settings → Diagnostics.
        */
-      lab: {
+      lab?: {
         dispatch(action: string, payload?: Record<string, unknown>): void;
         drive(
           gesture: string,
@@ -344,6 +351,9 @@ setConnection(connection);
 // Must be created before connect() so it receives the initial snapshot frame.
 const tugbankClient = new TugbankClient(connection);
 setTugbankClient(tugbankClient);
+// The page's diagnostic handles install when the Diagnostics switch says so,
+// and not before the bank has loaded.
+attachDiagnostics(tugbankClient);
 
 // Get the deck container from the DOM (module scope — must be synchronous)
 const container = document.getElementById("deck-container");
@@ -1018,14 +1028,12 @@ async function loadTestSurface(
     connection.forceReconnect();
     return null;
   });
-  window.tugdeck = {
-    ...tugdeckPageCalls(),
-
+  const surfaces: Required<Pick<NonNullable<Window["tugdeck"]>, "diag" | "lab">> = {
     /**
-     * Diagnostic surface — always available, no test-mode gate. Lets
-     * a developer paste one-liners into DevTools without knowing the
-     * DeckManager internals. Every method here is read-only: it
-     * observes DOM and reads the deck snapshot.
+     * Diagnostic surface, installed on `window.tugdeck` while Deck
+     * readings is on. Lets a developer paste one-liners into DevTools
+     * without knowing the DeckManager internals. Every method here is
+     * read-only: it observes DOM and reads the deck snapshot.
      *
      * Security note. This surface assumes the document context is
      * trusted (Tug.app loads its own bundle into a same-origin
@@ -1135,9 +1143,9 @@ async function loadTestSurface(
      * Neither is a parallel code path — a scripted scenario exercises
      * exactly what a user's gesture would.
      *
-     * On what this does and does not widen. It adds no REMOTE reach:
-     * the remote door is `POST /api/eval`, which stays shut behind the
-     * `diag/eval` tugbank default and is unchanged here. In-page, the
+     * On what this does and does not widen. It is installed only while
+     * Drive the deck is on, and its remote door is `POST /api/eval`,
+     * which answers only while Run code in Tug is on. In-page, the
      * trust assumption is the one `diag` above already states — Tug.app
      * loads its own bundle into a same-origin `WKWebView` — and page
      * script could already drive any of this by synthesizing clicks on
@@ -1189,6 +1197,9 @@ async function loadTestSurface(
         deck.moveCardToSpace(cardId, spaceId),
     },
   };
+  window.tugdeck = { ...tugdeckPageCalls() } as NonNullable<Window["tugdeck"]>;
+  registerDiagnostic({ global: "tugdeck.diag", tool: DECK_READINGS_TOOL, read: () => surfaces.diag });
+  registerDiagnostic({ global: "tugdeck.lab", tool: DRIVE_DECK_TOOL, read: () => surfaces.lab });
 
   // Signal frontend readiness to native app.
   // This fires after theme is applied, canvas color is sent, and DeckManager is

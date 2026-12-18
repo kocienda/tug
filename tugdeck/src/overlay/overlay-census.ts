@@ -76,6 +76,12 @@ export const SURFACE_CENSUS: readonly SurfaceCensusEntry[] = [
     why: "The word about losing tugcast. Reads the overlay's own connection, because the relay from the shell is a tugcast feed and goes down with what it would report; its Try Now asks the host (`wireRetry`), not the shell.",
   },
   {
+    module: "components/chrome/diagnostics-pill.tsx",
+    page: "overlay",
+    how: "self-hosted",
+    why: "\"Diagnostics on\", for as long as the switch is. Reads the switch from the overlay's own bank over its DEFAULTS feed; its press asks the shell to reveal Settings → Diagnostics through the gate deck.",
+  },
+  {
     module: "components/chrome/zoom-rects.ts",
     page: "overlay",
     how: "relayed",

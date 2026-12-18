@@ -10,6 +10,7 @@ pub mod deck_motion_slide;
 pub mod deck_motion_verdict;
 pub mod deck_motion_walk;
 pub mod deck_pages;
+pub mod diagnostics_refusal;
 pub mod file;
 pub mod file_probe;
 pub mod file_run;

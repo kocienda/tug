@@ -677,6 +677,20 @@ export const hostFramesToHost = defineToHost({
   refused: ["frames-1", { requestId: "frames-1" }, { requestId: 7, windowMs: 2000 }],
 });
 
+/**
+ * Settings → Diagnostics' Capture frames: the host writes a burst of the
+ * window's composited frames to a folder and reveals it. From any page, since
+ * the Settings card may be a body; the host honours it only while Diagnostics
+ * is on.
+ */
+export const captureFramesToHost = defineToHost({
+  name: "captureFrames",
+  from: "any",
+  codec: empty,
+  samples: [{}],
+  refused: [true],
+});
+
 // Host → page.
 
 /** The host's settings: the maker-mode gate and the source tree, null when unset. */

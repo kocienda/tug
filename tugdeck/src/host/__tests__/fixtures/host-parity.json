@@ -2069,6 +2069,16 @@
           "windowMs": 2000
         }
       ]
+    },
+    {
+      "name": "captureFrames",
+      "from": "any",
+      "samples": [
+        {}
+      ],
+      "refused": [
+        true
+      ]
     }
   ],
   "toPage": [

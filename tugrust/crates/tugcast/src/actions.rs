@@ -316,7 +316,7 @@ pub async fn dispatch_action(action: &str, raw_payload: &[u8], ctx: &ActionConte
                             .get("result")
                             .cloned()
                             .unwrap_or(serde_json::Value::Null);
-                        let _ = tx.send(result);
+                        let _ = tx.send(Ok(result));
                         info!(
                             "dispatch_action: eval-response completed for {}",
                             request_id
@@ -613,6 +613,13 @@ pub async fn dispatch_action(action: &str, raw_payload: &[u8], ctx: &ActionConte
         // tell without one goes to the ingress's default. A target no live
         // page answers is dropped and logged, never broadcast to nobody.
         parsed => {
+            // Eval runs only through the gated `/api/eval`, which writes its
+            // frame to the page lane itself. A frame named `eval` from any
+            // ingress here — a tell, a page, the host — is never forwarded.
+            if action == crate::diagnostics::EVAL_ACTION {
+                warn!("dispatch_action: an `eval` frame outside /api/eval was refused");
+                return;
+            }
             if parsed.is_err() {
                 info!(
                     action,
@@ -717,8 +724,14 @@ mod tests {
         let pending_evals = std::sync::Arc::new(parking_lot::Mutex::new(HashMap::new()));
         let pending_asks = std::sync::Arc::new(parking_lot::Mutex::new(HashMap::new()));
 
+        // The action is the payload's own, as every ingress reads it; a
+        // payload that names none is dispatched as `show-card`.
+        let action = serde_json::from_slice::<serde_json::Value>(payload)
+            .ok()
+            .and_then(|v| v.get("action")?.as_str().map(str::to_owned))
+            .unwrap_or_else(|| "show-card".to_owned());
         dispatch_action(
-            "show-card",
+            &action,
             payload,
             &ActionContext {
                 shutdown_tx: &shutdown_tx,
@@ -765,6 +778,23 @@ mod tests {
             },
         );
         pages
+    }
+
+    /// A frame named `eval` from any ingress is never forwarded, whether a
+    /// page sent it to every page or a tell named the shell.
+    #[tokio::test]
+    async fn an_eval_frame_is_never_forwarded() {
+        let pages = registry_with_shell_and_body();
+        for to in [PageTarget::All, PageTarget::Shell] {
+            let (lane, control) = catch_all(
+                br#"{"action":"eval","requestId":"r","code":"1"}"#,
+                &pages,
+                to,
+            )
+            .await;
+            assert!(lane.is_empty(), "an eval frame reached a page");
+            assert_eq!(control, 0);
+        }
     }
 
     /// `raise` is the host's: it goes to the app over the control socket as

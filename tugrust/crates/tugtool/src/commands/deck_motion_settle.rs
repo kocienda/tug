@@ -1368,7 +1368,7 @@ fn body_lands(
                     Some(why) => error(why.to_string()),
                     None => body_land_of(&card, &answer),
                 },
-                Ok(EvalOutcome::Gated) => error("the eval door is shut".to_string()),
+                Ok(EvalOutcome::Gated) => error(super::diagnostics_refusal::last_message()),
                 Err(e) => error(e),
             }
         })

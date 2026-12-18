@@ -35,6 +35,7 @@ import {
   overlayOpenFirstSession,
   overlayOpenPreview,
   overlayOpenQuickly,
+  overlayRevealSettings,
   overlayPreview,
   overlayPreviewAnswer,
   overlayPreviewAnswered,
@@ -74,6 +75,7 @@ import {
 import { OVERLAY_CARD_ID } from "./overlay-card";
 import { restoreGateStore } from "./restore-gate-store";
 import { openFirstSession } from "./shell-gate-deck";
+import { dispatchCommand } from "../command-dispatch";
 import { tugDevLogStore } from "./tug-dev-log-store/tug-dev-log-store";
 import { postUpdateAction, updateStore, type UpdateAction } from "./update-store";
 import { bodyCardsStore } from "./body-cards-store";
@@ -195,6 +197,7 @@ export function installOverlayShell(deck: CardDeck): () => void {
   // What the overlay asks of the shell.
   releases.push(overlayUpdateAction.handle(({ action }) => postUpdateAction(action as UpdateAction)));
   releases.push(overlayOpenFirstSession.handle(({ projectDir }) => openFirstSession(deck, projectDir)));
+  releases.push(overlayRevealSettings.handle(({ section }) => dispatchCommand("reveal-settings", { section })));
   // The overlay's modals are the app's: the menu reads them here.
   relay(overlayAppModal.subscribe, () => appModalStore.mirror(overlayAppModal.getFor(OVERLAY_CARD_ID)));
 

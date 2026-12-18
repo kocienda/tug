@@ -23,11 +23,13 @@ import { FeedId, FrameFlags } from "@/protocol";
 import { FramePeeler } from "../frame-peeler";
 import { WireSocket, type WireHello } from "../wire-socket";
 import type { IngestHandshake, IngestWireStatePatch } from "@tugproto/ingest";
+import { DIAGNOSTIC_TOOLS, DIAGNOSTICS_DOMAIN, DIAGNOSTICS_ENABLED_KEY } from "@tugproto/diagnostics-tools";
 
 /** The repo root, from `tugdeck/src/lib/ingest/testing/`. */
 const REPO_ROOT = join(import.meta.dir, "../../../../..");
 const TUGRUST = join(REPO_ROOT, "tugrust");
 const TUGCAST_BIN = join(TUGRUST, "target/debug/tugcast");
+const TUGBANK_BIN = join(TUGRUST, "target/debug/tugbank");
 
 /** How long a spawned tugcast may take to answer HTTP. */
 const STARTUP_TIMEOUT_MS = 30_000;
@@ -84,14 +86,32 @@ async function readBody(response: Response): Promise<unknown> {
   }
 }
 
+/**
+ * Turn Diagnostics on in the bank tugcast opens, before it starts: the master
+ * and every switch tool. Eval, the page list and the tells outside the
+ * scripting vocabulary are all refused while the switch is off, and tugcast
+ * refuses an HTTP write to the diagnostics domain, so the bank is where the
+ * switch is set — as a user's Settings card would leave it.
+ */
+function seedDiagnostics(bankPath: string): void {
+  const keys = [DIAGNOSTICS_ENABLED_KEY, ...DIAGNOSTIC_TOOLS.filter((t) => t.kind === "switch").map((t) => t.id)];
+  for (const key of keys) {
+    run([TUGBANK_BIN, "--path", bankPath, "write", DIAGNOSTICS_DOMAIN, key, "--type", "bool", "true"], REPO_ROOT);
+  }
+}
+
 export async function startRealTugcast(): Promise<RealTugcast> {
-  const build = Bun.spawn(["cargo", "build", "-p", "tugcast"], {
-    cwd: TUGRUST,
-    stdout: "ignore",
-    stderr: "pipe",
-  });
-  if ((await build.exited) !== 0) {
-    throw new Error(`cargo build -p tugcast failed:\n${await new Response(build.stderr).text()}`);
+  // Each crate alone: built together, cargo unifies their features and the
+  // tugcast it makes is not the artifact `cargo build -p tugcast` looks for.
+  for (const crate of ["tugcast", "tugbank"]) {
+    const build = Bun.spawn(["cargo", "build", "-p", crate], {
+      cwd: TUGRUST,
+      stdout: "ignore",
+      stderr: "pipe",
+    });
+    if ((await build.exited) !== 0) {
+      throw new Error(`cargo build -p ${crate} failed:\n${await new Response(build.stderr).text()}`);
+    }
   }
 
   const scratch = mkdtempSync(join(tmpdir(), "tug-many-pages-"));
@@ -108,6 +128,7 @@ export async function startRealTugcast(): Promise<RealTugcast> {
   const port = freePort();
   const session = `tug-test-${port}`;
   const bankPath = join(scratch, "bank.db");
+  seedDiagnostics(bankPath);
   const env: Record<string, string> = {};
   for (const [key, value] of Object.entries(process.env)) {
     if (value !== undefined && inherits(key)) env[key] = value;

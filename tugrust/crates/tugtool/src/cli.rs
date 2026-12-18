@@ -2328,9 +2328,9 @@ pub enum DeckCommands {
 ///
 /// The verb exists because the shipping app keeps the Web Inspector off in
 /// every build by decision, so the one build a user actually runs is the one
-/// nobody can ask what is ticking. `enable` and `disable` are the door: they
-/// set and clear the per-instance `diag/eval` opt-in that the eval handler
-/// gates on. Everything else is loopback-only, and reads a page that is
+/// nobody can ask what is ticking. The door is the app's own Settings →
+/// Diagnostics switch: while it is off every verb is refused, prints the
+/// refusal and exits 2. Every verb is loopback-only, and reads a page that is
 /// measuring itself with public platform API.
 #[derive(Subcommand)]
 pub enum DeckMotionCommands {
@@ -2698,16 +2698,6 @@ pub enum DeckMotionCommands {
         restore: bool,
         #[command(flatten)]
         target: DeckEvalTarget,
-    },
-    /// Open the `diag/eval` door on this instance (loopback only).
-    Enable {
-        #[command(flatten)]
-        target: DeckTarget,
-    },
-    /// Close it again.
-    Disable {
-        #[command(flatten)]
-        target: DeckTarget,
     },
 }
 

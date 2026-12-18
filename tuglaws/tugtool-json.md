@@ -67,7 +67,7 @@ Under `--json` the human `error: …` line on stderr is suppressed, because the 
 | `claim_refused` | `arc create`, `arc step`, when the instance refuses the binding | 1 |
 | `not_a_session_reference` | `session find`, `session show`, for a spelling that is no session reference | 1 |
 | `session_absent` | `session show`, for a session not on this machine (`session find` answers `ok` with `verdict: "absent"`) | 3 |
-| `eval_gated` | `deck motion` verbs, when the deck's eval door is shut | 2 |
+| `diagnostics_refused` | `deck motion`, `deck pages`, `host changesets` and `host tell`, when the instance refuses the probe because Settings → Diagnostics, or the probe's own tool, is off | 2 |
 | `instance_unresolved`, `bad_params`, `server_error`, `connection_failed` | `host tell` | 1 |
 | `unknown_gate` | `host gate run` | 64 |
 | `gate_port_conflict`, `gate_bind_failed` | `host gate run` | 1 |

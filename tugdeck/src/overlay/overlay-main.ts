@@ -99,6 +99,7 @@ import { setTugbankClient } from "../lib/tugbank-singleton";
 import { setUpdateActionSink, updateStore } from "../lib/update-store";
 import { installHmrLanded } from "../lib/hmr-landed";
 import { installScopedReload } from "../lib/scoped-reload";
+import { attachDiagnostics } from "../lib/diagnostics-registry";
 import { readKeyboardAccess } from "../settings-api";
 import { FeedId } from "../protocol";
 import { createOverlayGateDeck } from "./overlay-gate-deck";
@@ -135,6 +136,8 @@ setConnection(connection);
 installPageBus(createPageBus(connectionTransport(connection, connectionLifecycle), page));
 const tugbankClient = new TugbankClient(connection);
 setTugbankClient(tugbankClient);
+// The page's diagnostic handles install when the Diagnostics switch says so.
+attachDiagnostics(tugbankClient);
 
 // The wire's state, which the setup wizard reads to show "Reconnecting…"
 // rather than a dead wizard when it drops (`main.tsx` feeds the shell's).

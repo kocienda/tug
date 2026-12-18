@@ -157,7 +157,6 @@ describe("addressed control", () => {
 
 describe("eval", () => {
   test("an eval for a card is answered by that card's body alone", async () => {
-    expect((await tugcast.httpPut("/api/defaults/diag/eval", { kind: "bool", value: true })).status).toBe(200);
     const shell = page({ role: "shell", page_id: "shell-eval" });
     const body = page({ role: "body", page_id: "body-eval", card_id: "c1" });
     await Promise.all([shell.connect(), body.connect()]);

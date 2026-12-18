@@ -34,6 +34,37 @@ fn register_shell(router: &FeedRouter) -> (u64, broadcast::Receiver<crate::pages
     (shell_id, router.page_lane.subscribe())
 }
 
+/// A scratch bank with Diagnostics on, so "Drive the deck" answers at its
+/// default and a tell outside the scripting vocabulary is forwarded.
+fn diagnostics_on_bank() -> (tempfile::TempDir, Arc<TugbankClient>) {
+    let dir = tempfile::tempdir().unwrap();
+    let bank = Arc::new(TugbankClient::open(dir.path().join("bank.db")).unwrap());
+    bank.set(
+        crate::diagnostics::DIAGNOSTICS_DOMAIN,
+        crate::diagnostics::ENABLED_KEY,
+        tugbank_core::Value::Bool(true),
+    )
+    .unwrap();
+    (dir, bank)
+}
+
+/// POST `body` to `/api/tell` from a loopback peer.
+async fn post_tell(app: axum::Router, body: &'static str) -> axum::response::Response {
+    use axum::extract::connect_info::MockConnectInfo;
+    let addr = SocketAddr::new(IpAddr::V4(Ipv4Addr::new(127, 0, 0, 1)), 0);
+    app.layer(MockConnectInfo(addr))
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/tell")
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(body))
+                .unwrap(),
+        )
+        .await
+        .unwrap()
+}
+
 /// Helper to build a test app with fresh auth state
 fn build_test_app(port: u16) -> (axum::Router, String) {
     let auth = auth::new_shared_auth_state(port);
@@ -328,7 +359,7 @@ async fn test_tell_client_action() {
                 .method("POST")
                 .uri("/api/tell")
                 .header(header::CONTENT_TYPE, "application/json")
-                .body(Body::from(r#"{"action":"test-ping"}"#))
+                .body(Body::from(r#"{"action":"toggle-cards"}"#))
                 .unwrap(),
         )
         .await
@@ -436,7 +467,9 @@ async fn test_tell_reload() {
     feed_router.register_input(FeedId::CODE_INPUT, code_input_tx);
     let (shell_id, mut lane_rx) = register_shell(&feed_router);
 
-    let app = build_app(feed_router, dev_state, None, None, None);
+    // `reload` is outside the scripting vocabulary: it needs Diagnostics on.
+    let (_bank_dir, bank) = diagnostics_on_bank();
+    let app = build_app(feed_router, dev_state, Some(bank), None, None);
 
     let addr = SocketAddr::new(IpAddr::V4(Ipv4Addr::new(127, 0, 0, 1)), 0);
     let app_with_connect_info = app.layer(MockConnectInfo(addr));
@@ -490,7 +523,9 @@ async fn test_tell_client_action_round_trip() {
     feed_router.register_input(FeedId::CODE_INPUT, code_input_tx);
     let (shell_id, mut lane_rx) = register_shell(&feed_router);
 
-    let app = build_app(feed_router, dev_state, None, None, None);
+    // A name tugcast does not know is "Drive the deck": Diagnostics on.
+    let (_bank_dir, bank) = diagnostics_on_bank();
+    let app = build_app(feed_router, dev_state, Some(bank), None, None);
 
     let addr = SocketAddr::new(IpAddr::V4(Ipv4Addr::new(127, 0, 0, 1)), 0);
     let app_with_connect_info = app.layer(MockConnectInfo(addr));
@@ -527,6 +562,43 @@ async fn test_tell_client_action_round_trip() {
     let payload_str = String::from_utf8(frame.payload.to_vec()).unwrap();
     assert!(payload_str.contains("my-custom-action"));
     assert!(payload_str.contains(r#""key":"value""#));
+}
+
+/// With Diagnostics off, a tell outside the scripting vocabulary is refused
+/// with the switch's JSON refusal, and one inside it is answered.
+#[tokio::test]
+async fn test_tell_outside_the_vocabulary_is_refused_with_diagnostics_off() {
+    for action in [
+        r#"{"action":"reload"}"#,
+        r#"{"action":"run-card-command","command":"/commit"}"#,
+        r#"{"action":"list_sessions_ok"}"#,
+        r#"{"action":"eval-response","requestId":"x","result":1}"#,
+        r#"{"action":"show-card","component":"devtools"}"#,
+    ] {
+        let (app, _token) = build_test_app(7890);
+        let response = post_tell(app, action).await;
+        assert_eq!(response.status(), StatusCode::FORBIDDEN, "{action}");
+        let body = json_body(response).await;
+        assert_eq!(body["status"], "refused", "{action}");
+        assert_eq!(body["reason"], "diagnostics-off", "{action}");
+        assert_eq!(body["tool"], "drive-deck", "{action}");
+    }
+
+    let (app, _token) = build_test_app(7890);
+    let response = post_tell(app, r#"{"action":"show-card","component":"about"}"#).await;
+    assert_eq!(response.status(), StatusCode::OK);
+}
+
+/// `eval` is never a tell, whatever the switch says.
+#[tokio::test]
+async fn test_tell_never_carries_eval() {
+    let (app, _token) = build_test_app(7890);
+    let response = post_tell(app, r#"{"action":"eval","requestId":"x","code":"1"}"#).await;
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(
+        json_body(response).await["message"],
+        "eval runs only through /api/eval"
+    );
 }
 
 #[tokio::test]

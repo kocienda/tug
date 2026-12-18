@@ -343,9 +343,6 @@ for (const arm of ARMS) describe.skipIf(!SHOULD_RUN || arm.skip)(
           await Bun.sleep(AFTER_LAND_MS);
 
           const port = await portOf(app);
-          const enable = deckMotion(port, ["enable"]);
-          expect(enable.exit, `deck motion enable: ${enable.stderr}`).toBe(0);
-
           // The fold on a deck with no stream, before any starts: the planning
           // commit pane chrome is memoized against is read here, beside the
           // streaming arm rather than as its verdict. Instrumented, with the

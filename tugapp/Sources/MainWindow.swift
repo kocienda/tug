@@ -30,14 +30,17 @@ private let defaultWebKitFeatureSpec =
     "TemporaryTileCohortRetentionEnabled=0,PreferPageRenderingUpdatesNear60FPSEnabled=0"
 
 /// Applies `defaultWebKitFeatureSpec`, or the `TUG_WK_FEATURES`
-/// environment override ("Key=0,Key2=1") when present — the lab A/B hook;
+/// environment override ("Key=0,Key2=1") when present and Diagnostics was on
+/// at launch — the lab A/B hook;
 /// the app-test harness forwards every `TUG*` variable. An env spec
 /// replaces the default wholesale, so `TemporaryTileCohortRetentionEnabled=1`
 /// restores stock WebKit behavior for a control arm. Every web view the host
 /// makes takes the same overrides, the spike's child page included.
 func applyWebKitFeatureOverrides(to preferences: WKPreferences) {
-    let spec = ProcessInfo.processInfo.environment["TUG_WK_FEATURES"]
-        ?? defaultWebKitFeatureSpec
+    // The override is a diagnostic: honoured only when Diagnostics was on at
+    // launch, since the web views it shapes are made once.
+    let override = Diagnostics.onAtLaunch ? ProcessInfo.processInfo.environment["TUG_WK_FEATURES"] : nil
+    let spec = override ?? defaultWebKitFeatureSpec
     guard !spec.isEmpty else { return }
     let featuresSel = NSSelectorFromString("_features")
     let setSel = NSSelectorFromString("_setEnabled:forFeature:")
@@ -3603,7 +3606,13 @@ extension MainWindow {
             // over the next `windowMs`, read by the host's display link, so a
             // page can ask what was shown while it was itself busy. Each
             // request gets its own meter; the reply goes to
-            // `__tugBridge.onHostFrames` when its window closes.
+            // `__tugBridge.onHostFrames` when its window closes. A reading,
+            // so it answers only while Diagnostics is on; refused, the page's
+            // ask runs out its own deadline.
+            guard Diagnostics.enabled else {
+                TugLog.warn("diagnostics", "hostFrames refused: Diagnostics is off")
+                return
+            }
             let requestId = request.requestId
             // Held to a minute: past any reading a page asks for, and inside
             // what `Int` can hold, which a page's number need not be.
@@ -3614,6 +3623,20 @@ extension MainWindow {
             DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(windowMs + 50)) { [weak self] in
                 guard let self, let meter = self.pageFrameMeters.removeValue(forKey: requestId) else { return }
                 self.reply(.hostFrames(HostFramesReply(requestId: requestId, reading: meter.read())))
+            }
+        case .captureFrames:
+            // Settings → Diagnostics' Capture frames: thirty composited
+            // frames of this window at ~80ms, written under /tmp and revealed
+            // in Finder, for reading an animation as the window server
+            // painted it. Only while Diagnostics is on.
+            guard Diagnostics.enabled else {
+                TugLog.warn("diagnostics", "captureFrames refused: Diagnostics is off")
+                return
+            }
+            captureFrameBurst { dir in
+                guard let dir else { return }
+                TugLog.info("diagnostics", "captured frames", [TugLog.field("dir", dir.path)])
+                NSWorkspace.shared.activateFileViewerSelecting([dir])
             }
         case .bodyHello:
             // A body's page is connected; it waits to be told its card.

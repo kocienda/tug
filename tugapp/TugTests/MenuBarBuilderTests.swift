@@ -276,7 +276,5 @@ final class MenuBarBuilderTests: XCTestCase {
         "Help | ---",
         "Help | Project Home | - | openProjectHome: | help.projectHome",
         "Help | GitHub | - | openGitHub: | help.github",
-        "Help | ---",
-        "Help | Capture Frames (Diagnostic) | - | captureFramesDiagnostic: | help.captureFrames",
     ]
 }

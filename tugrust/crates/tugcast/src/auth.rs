@@ -56,7 +56,9 @@ impl AuthState {
     /// Create a new AuthState with a generated token
     pub fn new(port: u16) -> Self {
         let token = Self::generate_token();
-        info!("Generated auth token: {}", token);
+        // The token is never logged: it is single-use, and a process that
+        // read it from a log and spent it first would break the app's own load.
+        info!("Generated auth token");
 
         Self {
             pending_token: Some(token),
@@ -104,7 +106,7 @@ impl AuthState {
     }
 
     /// Create a new session and return the session ID
-    fn create_session(&mut self) -> String {
+    pub(crate) fn create_session(&mut self) -> String {
         let session_id = Self::generate_token();
         let session = Session {
             expires_at: Instant::now() + self.session_ttl,

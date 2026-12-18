@@ -95,6 +95,7 @@ cat <<INFO
 
     In another terminal:
 
+      bash tugrust/scripts/enable-diagnostics.sh "$APP" <instance-id>
       TUG_SPARKLE_FEED=http://127.0.0.1:$PORT/appcast.xml \\
           "$APP/Contents/MacOS/$(basename "$APP" .app)"
 

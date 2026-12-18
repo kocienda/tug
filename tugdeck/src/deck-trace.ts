@@ -86,6 +86,13 @@ import type { LandReading, MotionEvents } from "./lib/land-frame-record";
 import type { BodyLandRow } from "./body/body-land";
 import type { SettleGapRow } from "./lib/settle-gap-sampler";
 import { isFocusDestination } from "./deck-store-selectors";
+import {
+  DECK_READINGS_TOOL,
+  diagnosticOn,
+  onDiagnosticOff,
+  registerDiagnostic,
+  TRACE_ALL_KINDS_TOOL,
+} from "./lib/diagnostics-registry";
 
 // ---------------------------------------------------------------------------
 // Event shape (`DeckTraceEvent` union)
@@ -1788,13 +1795,62 @@ declare global {
   }
 }
 
-// Bound in release builds too, not just under `import.meta.env.DEV`.
-// The always-recorded kinds put real defect evidence in the ring on
-// every build, and a handle that only exists in dev makes that
-// evidence unreachable in exactly the sessions that carry it — a
-// release instance found stranded hours later is the case the ring
-// was added for. The binding is one property assignment; the ring
-// itself is allocated either way.
-if (typeof window !== "undefined") {
-  window.__deckTrace = deckTrace;
+// The ring records its always-recorded kinds on every build, whatever the
+// Diagnostics switch says, because they are defect evidence. Only the
+// outside handle answers to the switch: it is installed while Deck readings
+// is on, release builds included, and when the tool goes off the handle
+// goes and full recording stops. Turning full recording on through the
+// handle answers to Trace ring records all kinds, and that tool's off edge
+// turns off what the handle turned on.
+
+/** The ring as another program holds it, and how to undo what it turned on. */
+export interface OutsideDeckTrace {
+  readonly handle: DeckTrace;
+  /** Turn full recording off if the handle turned it on and nothing in the page still holds it. */
+  release(): void;
 }
+
+/**
+ * The ring as another program holds it: the ring itself, except that full
+ * recording — every kind, not only the always-recorded ones — answers to
+ * `allowed`, the Trace ring records all kinds switch, and is refused while
+ * it reads off. `release` turns off what the handle turned on, unless `held`
+ * says something in the page (the motion recorder's armed kinds) still
+ * needs the ring recording. Everything else reads and writes the ring
+ * itself, so a reading that wraps a member (`record`, to tap its events)
+ * wraps the ring's, which every recorder in the page calls.
+ */
+export function createOutsideDeckTrace(
+  trace: DeckTrace,
+  allowed: () => boolean,
+  held: () => boolean,
+): OutsideDeckTrace {
+  let turnedOn = false;
+  const enable = (flag: boolean): void => {
+    if (flag === true && !allowed()) {
+      throw new Error("refused: Trace ring records all kinds is off in Settings → Diagnostics");
+    }
+    turnedOn = flag === true;
+    trace.enable(flag);
+  };
+  const handle = new Proxy(trace, {
+    get: (target, key) => (key === "enable" ? enable : Reflect.get(target, key)),
+  });
+  return {
+    handle,
+    release() {
+      if (!turnedOn) return;
+      turnedOn = false;
+      if (!held()) trace.enable(false);
+    },
+  };
+}
+
+const outsideDeckTrace = createOutsideDeckTrace(
+  deckTrace,
+  () => diagnosticOn(TRACE_ALL_KINDS_TOOL),
+  () => armedKinds.size > 0,
+);
+registerDiagnostic({ global: "__deckTrace", tool: DECK_READINGS_TOOL, read: () => outsideDeckTrace.handle });
+onDiagnosticOff(TRACE_ALL_KINDS_TOOL, () => outsideDeckTrace.release());
+onDiagnosticOff(DECK_READINGS_TOOL, () => deckTrace.enable(false));

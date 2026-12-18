@@ -564,9 +564,6 @@ for (const arm of ARMS) describe.skipIf(!SHOULD_RUN || arm.skip)(
           await Bun.sleep(AFTER_LAND_MS);
 
           const port = await portOf(app);
-          const enable = deckMotion(port, ["enable"]);
-          expect(enable.exit, `deck motion enable: ${enable.stderr}`).toBe(0);
-
           phase("fresh reading");
           const fresh = await read(app, port, `[${arm.size}] fresh`);
 
@@ -667,8 +664,6 @@ for (const arm of ARMS) describe.skipIf(!SHOULD_RUN || arm.skip)(
               `the fresh walk plus CEILING_MARGIN_MS`,
           );
           expect(aged.overviewCells, "the aged Overview mounts fewer cells than it holds posts").toBeLessThan(AGED_POSTS);
-
-          deckMotion(port, ["disable"]);
         } finally {
           await app.close();
           rmTempTugbank(tugbankPath);

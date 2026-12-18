@@ -11,10 +11,9 @@
  * gap inside the series rather than in front of it.
  *
  * It is a BENCH PROBE behind the loopback eval door, the same standing
- * `geometry-chain-probe.ts` has: nothing arms it on load, the only caller on a
- * release build is `POST /api/eval` (loopback-only, gated on dev mode or the
- * per-instance `diag/eval` opt-in), and `disarm` drops every sample it was
- * keeping.
+ * `geometry-chain-probe.ts` has: nothing arms it on load, the only caller is
+ * `POST /api/eval` (loopback-only, and refused unless Settings → Diagnostics
+ * is on), and `disarm` drops every sample it was keeping.
  *
  * ## It reads no DOM, and that is the whole of its accuracy
  *

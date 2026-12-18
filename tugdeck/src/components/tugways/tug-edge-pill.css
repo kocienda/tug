@@ -35,6 +35,14 @@
   pointer-events: none;
 }
 
+/* At the edge's right end, inset from the window's corner, so a standing
+   state sits beside the centred notice rather than taking its place. */
+.tug-edge-pill-anchor[data-align="end"] {
+  left: auto;
+  right: var(--tug-space-2xl);
+  margin-inline: 0;
+}
+
 .tug-edge-pill {
   display: inline-flex;
   align-items: center;

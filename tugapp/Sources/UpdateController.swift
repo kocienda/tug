@@ -94,6 +94,7 @@ final class UpdateController: NSObject {
 
     private var feedOverride: String? {
         guard
+            Diagnostics.onAtLaunch,
             let value = ProcessInfo.processInfo.environment[Self.feedOverrideEnvVar],
             !value.isEmpty
         else { return nil }

@@ -2459,10 +2459,10 @@ final class BodyViewController {
     /// The harness's seam on the body clocks (`bodyDelays`), which the
     /// product never sends: how long a hidden body waits before it is
     /// declared dormant, and how long a body made from now has to say it is
-    /// ready; nil puts the constant back. Refused outside the harness.
+    /// ready; nil puts the constant back. Refused while Diagnostics is off.
     func setDelays(_ delays: BodyDelays) {
-        guard ProcessInfo.processInfo.environment["TUGAPP_TEST_SOCKET"] != nil else {
-            TugLog.warn("bodies", "bodyDelays outside the harness; ignored")
+        guard Diagnostics.enabled else {
+            TugLog.warn("bodies", "bodyDelays refused: Diagnostics is off")
             return
         }
         lifecycle.setDormantAfter(ms: delays.dormantAfterMs ?? BodyLifecycle.dormantAfter)

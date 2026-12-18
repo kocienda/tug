@@ -4,8 +4,10 @@
 //! Changes view reads) and prints it. Plain output is one line per project with
 //! its dirty/unattributed/changeset counts; `--json` emits the whole snapshot.
 //! Ground truth for diagnosing a stale or empty Changes view against the actual
-//! working-tree scan.
+//! working-tree scan. While the app's Diagnostics switch is off the route
+//! refuses, and the verb prints the refusal and exits 2.
 
+use crate::commands::diagnostics_refusal::{self, Reading};
 use crate::commands::tell::{Remedy, resolve_port};
 
 pub fn run_changesets(
@@ -16,13 +18,16 @@ pub fn run_changesets(
     let port = resolve_port(port, instance).map_err(|e| e.describe(Remedy::Flags))?;
     let url = format!("http://127.0.0.1:{}/api/changesets", port);
 
-    let mut response = ureq::get(&url)
-        .call()
-        .map_err(|e| format!("GET {url} failed: {e}"))?;
-    let body: serde_json::Value = response
-        .body_mut()
-        .read_json()
-        .map_err(|e| format!("reading response failed: {e}"))?;
+    let body = match diagnostics_refusal::get_json(&url)? {
+        Reading::Ok(body) => body,
+        Reading::Refused(message) => {
+            return Ok(diagnostics_refusal::report(
+                "host changesets",
+                &message,
+                json_output,
+            ));
+        }
+    };
 
     if json_output {
         crate::output::print_ok("host changesets", &body);

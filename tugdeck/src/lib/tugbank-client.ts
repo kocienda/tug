@@ -116,6 +116,15 @@ export class TugbankClient {
     return this._bootDegraded;
   }
 
+  /**
+   * Whether the first DEFAULTS frame has arrived, so the cache is the bank's
+   * and not an empty stand-in. A degraded boot resolves `ready()` without
+   * one; a reader that must not act on a guess checks this instead.
+   */
+  hasLoaded(): boolean {
+    return this.hasReceivedInitialFrame;
+  }
+
   // ── Public API ───────────────────────────────────────────────────────────
 
   /**

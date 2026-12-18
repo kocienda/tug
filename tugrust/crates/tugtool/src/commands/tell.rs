@@ -264,10 +264,12 @@ pub fn run_tell(
     // Build URL
     let url = format!("http://127.0.0.1:{}/api/tell", port);
 
-    // POST request (ureq 3.x uses default timeouts)
-    let response_result = ureq::post(&url).send_json(body);
+    // Every status comes back as a response, so a refusal's body can be read.
+    let response_result = crate::commands::diagnostics_refusal::agent(None)
+        .post(&url)
+        .send_json(body);
     match response_result {
-        Ok(response) => {
+        Ok(mut response) => {
             let status_code = response.status().as_u16();
             if status_code == 200 {
                 // Success
@@ -282,6 +284,16 @@ pub fn run_tell(
                     println!("ok");
                 }
                 Ok(0)
+            } else if status_code == 403 {
+                // An action outside the scripting vocabulary, refused while
+                // Diagnostics is off.
+                let body = response.body_mut().read_to_string().unwrap_or_default();
+                let message = crate::commands::diagnostics_refusal::message_from_body(&body);
+                Ok(crate::commands::diagnostics_refusal::report(
+                    "host tell",
+                    &message,
+                    json_output,
+                ))
             } else {
                 // HTTP error
                 let msg = format!("server returned status {}", status_code);

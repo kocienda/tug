@@ -157,14 +157,10 @@ for (const arm of ARMS) describe.skipIf(!SHOULD_RUN || arm.skip)(
           env: { [STUB_TRANSCRIPT_DIR_ENV]: stubDir },
           foreground: true,
         });
-        let port: string | null = null;
         try {
           const stubs = await bindStreamingStubs(app, STREAMERS, stubDir);
           await Bun.sleep(AFTER_LAND_MS);
-          port = await portOf(app);
-          const enable = deckMotion(port, ["enable"]);
-          expect(enable.exit, `deck motion enable: ${enable.stderr}`).toBe(0);
-
+          const port = await portOf(app);
           await startStreams(app, stubs);
           await Bun.sleep(AFTER_LAND_MS);
           note(`at0735 [${arm.size}] dots on the session cards: ${await inTurn(app)}`);
@@ -236,7 +232,6 @@ for (const arm of ARMS) describe.skipIf(!SHOULD_RUN || arm.skip)(
           await app.evalJS(`(document.activeElement instanceof HTMLElement && document.activeElement.blur(), true)`);
           note(`at0735 [${arm.size}] dots on the session cards at the end: ${await inTurn(app)}`);
         } finally {
-          if (port !== null) deckMotion(port, ["disable"]);
           await app.close();
           rmTempTugbank(tugbankPath);
         }

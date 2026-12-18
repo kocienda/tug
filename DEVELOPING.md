@@ -209,7 +209,7 @@ The debug bundle is the normal inner loop:
 
 - Edit the frontend under `tugdeck/`, and choose Maker ▸ Reload All Modules (⇧⌘R): the app rebuilds the frontend and reloads every page in the window. A build that fails changes nothing and shows its output in a sheet.
 - To have Vite reload frontend edits as you save them, turn on Maker ▸ Hot Module Reload and relaunch; the setting is read at launch. With it on, the app serves the frontend through the Vite dev server, and the theme editor's save endpoints, which live in that server, are there too.
-- With Hot Module Reload off, tugcast is not in dev mode, so a debug instance's `/api/eval` answers only after `tugtool deck motion enable --instance <id>`; disable it again when you are done.
+- `/api/eval` and the other probes answer only while Settings → Diagnostics is on, in every build; a refused `tugtool` verb prints where the switch is and exits 2. Turn it off again when you are done.
 - Edit Rust, and run `just app-debug` again, or run `just dev-watch` in a terminal to have `tugcast` rebuilt on save.
 - Edit Swift, and run `just app-debug` again.
 - To take the latest source, run `just update`, then `just app-debug`. `update` pulls (fast-forward only) and, when anything came in, installs what the pull now needs, such as packages for a moved `bun.lock`; it never builds or relaunches, so a running debug app is left alone until you choose to. If you pull by hand, `just app-debug`'s first second checks the tools it needs and that each directory's packages were installed since its `bun.lock` last changed, so a pull that adds a tool or moves a lockfile stops there with the command that fixes it, and `just dev-setup` runs that command for you.

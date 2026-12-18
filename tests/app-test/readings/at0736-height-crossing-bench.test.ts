@@ -212,13 +212,9 @@ for (const arm of ARMS) describe.skipIf(!SHOULD_RUN || arm.skip)(
           whaleCards: [SUBJECT, NEIGHBOUR],
           foreground: true,
         });
-        let port: string | null = null;
         try {
           await home(app);
-          port = await portOf(app);
-          const enable = deckMotion(port, ["enable"]);
-          expect(enable.exit, `deck motion enable: ${enable.stderr}`).toBe(0);
-
+          const port = await portOf(app);
           // Whether the clip runs off the main thread: nothing, a transform
           // (the compositor's own), a clip.
           pricedRest(port, "nothing tweening");
@@ -275,7 +271,6 @@ for (const arm of ARMS) describe.skipIf(!SHOULD_RUN || arm.skip)(
           }
           expect(missing, `every drive reads a motion and a land: ${missing.join(", ")}`).toEqual([]);
         } finally {
-          if (port !== null) deckMotion(port, ["disable"]);
           await app.close();
           rmTempTugbank(tugbankPath);
         }

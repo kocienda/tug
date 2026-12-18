@@ -976,6 +976,20 @@ pub(crate) async fn supervisor(
         auto_resume_settings,
         cancel.clone(),
     ));
+    // The Diagnostics switch, observed so its edges are acted on: when eval
+    // stops answering, the evals still waiting are refused, and each change
+    // of the master is told to the app. The handle lives as long as the run
+    // does.
+    if let Some(bank) = bank_client.as_ref() {
+        let (handle, readings) = crate::diagnostics::watch_switch(bank);
+        let pending_evals = feed_router.pending_evals.clone();
+        let host_link = feed_router.host_link.clone();
+        let cancel = cancel.clone();
+        tokio::spawn(async move {
+            let _handle = handle;
+            crate::diagnostics::run_switch_edges(readings, pending_evals, host_link, cancel).await;
+        });
+    }
     // Tug.app's battery and wake reports reach the scheduler through the host
     // link.
     feed_router

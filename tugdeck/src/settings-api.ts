@@ -30,6 +30,7 @@ import { TEXT_CARD_DOMAIN } from "./lib/text-card-settings";
 import { IMAGE_CARD_DOMAIN } from "./lib/image-card-settings";
 import { PDF_CARD_DOMAIN } from "./lib/pdf-card-settings";
 import { getTugbankClient } from "./lib/tugbank-singleton";
+import { DIAGNOSTICS_DOMAIN, DIAGNOSTICS_ENABLED_KEY } from "./lib/diagnostics-switch";
 import { canonicalizeDirPath, probeDirs } from "./lib/dir-existence";
 import type { FindOptions } from "./lib/transcript-search";
 
@@ -581,6 +582,20 @@ function putAppDefault(domain: string, key: string, value: TaggedValue): void {
   }).catch((err) => {
     console.warn(`[settings] PUT ${key} failed:`, err);
   });
+}
+
+/**
+ * Persist the Diagnostics master. tugcast takes a write to this domain only
+ * with the deck's session cookie, which this page's fetch carries; its gates
+ * and every page's registry act on the change.
+ */
+export function putDiagnosticsEnabled(on: boolean): void {
+  putAppDefault(DIAGNOSTICS_DOMAIN, DIAGNOSTICS_ENABLED_KEY, { kind: "bool", value: on });
+}
+
+/** Persist one Diagnostics tool's switch, keyed by the tool's id. */
+export function putDiagnosticTool(tool: string, on: boolean): void {
+  putAppDefault(DIAGNOSTICS_DOMAIN, tool, { kind: "bool", value: on });
 }
 
 /** Persist how the dock bounces for `event`. App-wide and fire-and-forget. */

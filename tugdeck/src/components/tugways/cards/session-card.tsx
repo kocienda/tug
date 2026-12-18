@@ -334,6 +334,8 @@ import { useMenuStatePublication } from "./use-menu-state-publication";
 import { useTugbankValue } from "@/lib/use-tugbank-value";
 import { requestLogout } from "@/lib/logout-store";
 import { recordSwitch } from "@/lib/motion-guard/record-switch";
+import { diagnosticOn, MOTION_RECORDING_TOOL } from "@/lib/diagnostics-registry";
+import { diagnosticsRefusal } from "@/lib/diagnostics-switch";
 import { encodeCompactThen, encodeSetSessionPrivate } from "@/protocol";
 import { readCompactFloor } from "@/settings-api";
 import { DEFAULT_ROUTE } from "@/lib/route-constants";
@@ -4849,12 +4851,19 @@ export function SessionCardBody({
     // `/motion-record on|off` — the motion instruments' switch, the same one
     // `tugtool deck motion record` throws: off by default, on by hand for this
     // page session, and never persisted. Bare reports where it stands. The
-    // bulletin says what it armed and what waits on a reload.
+    // bulletin says what it armed and what waits on a reload. Turning it on
+    // answers to the Motion recording tool in Settings → Diagnostics, and is
+    // refused with a bulletin saying so while that tool is off; off and the
+    // bare report always answer.
     "motion-record": (args) => {
       const notify = paneBulletinRef.current;
       const word = args.trim().toLowerCase();
       if (word !== "" && word !== "on" && word !== "off") {
         notify?.("/motion-record takes on or off", { tone: "caution" });
+        return;
+      }
+      if (word === "on" && !diagnosticOn(MOTION_RECORDING_TOOL)) {
+        notify?.(diagnosticsRefusal("Motion recording"), { tone: "caution" });
         return;
       }
       const r = recordSwitch(word === "" ? undefined : word === "on");

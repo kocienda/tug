@@ -16,6 +16,7 @@
 
 import { createContext, useContext } from "react";
 import { useSyncExternalStore } from "./gesture-scope";
+import type { SettingsSectionId } from "./settings-sections-pref";
 
 export interface GateDeck {
   /** How many cards the deck holds that are not rails: whether the deck already holds work. */
@@ -26,6 +27,8 @@ export interface GateDeck {
   interruptLiveSessions(): Promise<unknown>;
   /** Answer the naming modal's question `seq` with a name, or `null` to cancel (`workspace-name-request.ts`). */
   answerWorkspaceName(seq: number, name: string | null): void;
+  /** Open or raise the Settings card on `section`, in whichever page holds it. */
+  revealSettings(section: SettingsSectionId): void;
 }
 
 export const GateDeckContext = createContext<GateDeck | null>(null);

@@ -78,6 +78,13 @@ export interface TugEdgePillProps
   dismissTestId?: string;
   /** The anchor's `data-slot`. @default "tug-edge-pill-anchor" */
   anchorSlot?: string;
+  /**
+   * Where on the top edge the pill stands: `"center"` for the window's one
+   * notice, `"end"` for a standing state that sits beside it.
+   * @selector .tug-edge-pill-anchor[data-align="center"] | .tug-edge-pill-anchor[data-align="end"]
+   * @default "center"
+   */
+  align?: "center" | "end";
   /** Classes for the anchor. */
   anchorClassName?: string;
   /**
@@ -104,6 +111,7 @@ export const TugEdgePill = React.forwardRef<HTMLDivElement, TugEdgePillProps>(
       dismissLabel = "Dismiss",
       dismissTestId,
       anchorSlot = "tug-edge-pill-anchor",
+      align = "center",
       anchorClassName,
       fading = false,
       className,
@@ -120,7 +128,7 @@ export const TugEdgePill = React.forwardRef<HTMLDivElement, TugEdgePillProps>(
     const text = <span className="tug-edge-pill-label">{label}</span>;
     const line = tooltip === undefined ? text : <TugTooltip content={tooltip}>{text}</TugTooltip>;
     return (
-      <div className={cn("tug-edge-pill-anchor", anchorClassName)} data-slot={anchorSlot}>
+      <div className={cn("tug-edge-pill-anchor", anchorClassName)} data-slot={anchorSlot} data-align={align}>
         <div
           ref={ref}
           data-slot="tug-edge-pill"

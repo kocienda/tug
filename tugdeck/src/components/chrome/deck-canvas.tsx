@@ -64,7 +64,9 @@ import { PreviewOverlay } from "./preview-overlay";
 import { CardPlacementBeacon } from "./card-placement-beacon";
 import { DeckCommitBeacon } from "./deck-commit-beacon";
 import { TugSlot } from "@/components/tugways/tug-slot";
-import { setBulletinInsets } from "@/components/tugways/tug-bulletin";
+import { bulletin, setBulletinInsets } from "@/components/tugways/tug-bulletin";
+import { diagnosticsEnabled, diagnosticsRefusal } from "@/lib/diagnostics-switch";
+import { getTugbankClient } from "@/lib/tugbank-singleton";
 import { usePaneFocusController } from "./pane-focus-controller";
 import { canvasDeck, canvasDeckEqual } from "./canvas-deck-fields";
 import { useStoreDerived } from "@/lib/use-store-derived";
@@ -3142,7 +3144,12 @@ export function DeckCanvas(_props: DeckCanvasProps) {
       [TUG_ACTIONS.SHOW_DEVTOOLS]: (_event: ActionEvent) => {
         // Show DevTools — open (or raise) the DevTools singleton card (Log +
         // Telemetry). Same find-or-create-then-focus-claim shape as
-        // SHOW_SETTINGS.
+        // SHOW_SETTINGS. The card is a diagnostic, so it opens only while
+        // Diagnostics is on, and says where the switch is when it is not.
+        if (!diagnosticsEnabled(getTugbankClient())) {
+          bulletin(diagnosticsRefusal(), { tone: "caution" });
+          return;
+        }
         const snapshot = store.getSnapshot();
         const devtoolsCard = snapshot.cards.find(
           (c) => c.componentId === "devtools",

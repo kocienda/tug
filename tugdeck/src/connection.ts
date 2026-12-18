@@ -61,6 +61,7 @@ import {
 import { FALLBACK_FRAME_PERIOD_MS } from "./lib/frame-period";
 import { gestureScope, type MotionGateChange } from "./lib/gesture-scope";
 import { deckTrace } from "./deck-trace";
+import { DECK_READINGS_TOOL, registerDiagnostic } from "./lib/diagnostics-registry";
 
 /** Callback for receiving frames from a specific feed */
 export type FrameCallback = (payload: Uint8Array) => void;
@@ -84,7 +85,8 @@ export type DisconnectStateCallback = (state: DisconnectState) => void;
  * The always-on count of main-thread tasks that carry wire data: one per
  * batch message the host posts. It is the reading the
  * ingest Worker is measured against, so it is counted with no instrument
- * armed and read through `window.__tugIngest` by eval. `host` names the
+ * armed and read through `window.__tugIngest` by eval while Deck readings
+ * is on. `host` names the
  * thread that holds the socket; `since(mark)` is the count of tasks after an
  * earlier read of `tasks`.
  */
@@ -108,7 +110,7 @@ export const ingestTaskCounter: IngestTaskCounter = {
   },
 };
 
-if (typeof window !== "undefined") window.__tugIngest = ingestTaskCounter;
+registerDiagnostic({ global: "__tugIngest", tool: DECK_READINGS_TOOL, read: () => ingestTaskCounter });
 
 /** The connection pill's reason when the ingest Worker failed and the host moved to the page. */
 export const INGEST_WORKER_FAILED_REASON = "ingest worker failed";

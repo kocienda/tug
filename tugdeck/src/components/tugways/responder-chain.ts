@@ -463,21 +463,6 @@ function defaultButtonAnswersTo(
   return buttonCard === null || buttonCard === originCard;
 }
 
-/**
- * Whether the chain debug logs are enabled. Reads
- * `window.__tugChainDebug` at call time so devtools toggles take
- * effect immediately without a reload. Default: off.
- *
- * ```
- * window.__tugChainDebug = true;   // enable
- * window.__tugChainDebug = false;  // silence
- * ```
- */
-function isChainDebugEnabled(): boolean {
-  if (typeof window === "undefined") return false;
-  return (window as unknown as { __tugChainDebug?: boolean }).__tugChainDebug === true;
-}
-
 export class ResponderChainManager {
   // Internal storage uses the default `ResponderNode` (i.e.
   // `ResponderNode<never>`) — the narrowest, production-only form.
@@ -1004,10 +989,10 @@ export class ResponderChainManager {
    *   | **First responder**| sendToFirstResponder   | sendToFirstResponderForContinuation      |
    *   | **Named target**   | sendToTarget           | sendToTargetForContinuation              |
    *
-   * Observer notification and console logging are NOT performed here —
-   * the entry point methods call `notifyDispatchObservers` and
-   * `logDispatch` after the walk so each method can arrange its own
-   * error-handling without duplicating the walk itself.
+   * Observer notification is NOT performed here — the entry point
+   * methods call `notifyDispatchObservers` after the walk so each method
+   * can arrange its own error-handling without duplicating the walk
+   * itself.
    *
    * `startId` may be null, in which case the walk is vacuous and the
    * result is `handled: false`. This is the correct outcome when
@@ -1016,7 +1001,7 @@ export class ResponderChainManager {
   private walkFromNode(
     startId: string | null,
     event: ActionEvent,
-  ): { handled: boolean; continuation?: () => void; handledBy: string | null } {
+  ): { handled: boolean; continuation?: () => void } {
     let currentId: string | null = startId;
     while (currentId !== null) {
       const node = this.nodes.get(currentId);
@@ -1027,12 +1012,11 @@ export class ResponderChainManager {
         return {
           handled: true,
           continuation: typeof result === "function" ? result : undefined,
-          handledBy: currentId,
         };
       }
       currentId = node.parentId;
     }
-    return { handled: false, handledBy: null };
+    return { handled: false };
   }
 
   /**
@@ -1060,12 +1044,11 @@ export class ResponderChainManager {
   sendToFirstResponderForContinuation<Extra extends string = never>(
     event: ActionEvent<Extra>,
   ): DispatchResult {
-    const { handled, continuation, handledBy } = this.walkFromNode(
+    const { handled, continuation } = this.walkFromNode(
       this.firstResponderId,
       event as ActionEvent,
     );
     this.notifyDispatchObservers(event as ActionEvent, handled);
-    this.logDispatch(event as ActionEvent, handled, handledBy);
     return { handled, continuation };
   }
 
@@ -1275,13 +1258,12 @@ export class ResponderChainManager {
       targetId,
       event as ActionEvent,
     );
-    const { continuation, handledBy } = walked;
+    const { continuation } = walked;
     // A walk that fell off this page's root may still be answered beyond it:
     // a body hands a command its chain does not hold to the shell's
     // (`forwardUnansweredTarget`, `bus/command-route.ts`).
     const handled = walked.handled || forwardUnansweredTarget(event as ActionEvent);
     this.notifyDispatchObservers(event as ActionEvent, handled);
-    this.logDispatch(event as ActionEvent, handled, handledBy);
     return { handled, continuation };
   }
 
@@ -1313,15 +1295,13 @@ export class ResponderChainManager {
     const contentId = this.findKeyCardContentId();
     if (contentId === null) {
       this.notifyDispatchObservers(event as ActionEvent, false);
-      this.logDispatch(event as ActionEvent, false, null);
       return { handled: false };
     }
-    const { handled, continuation, handledBy } = this.walkFromNode(
+    const { handled, continuation } = this.walkFromNode(
       contentId,
       event as ActionEvent,
     );
     this.notifyDispatchObservers(event as ActionEvent, handled);
-    this.logDispatch(event as ActionEvent, handled, handledBy);
     return { handled, continuation };
   }
 
@@ -1820,40 +1800,6 @@ export class ResponderChainManager {
   }
 
   /**
-   * Log every dispatch to the console with a gray prefix so developers
-   * can see what's flowing through the chain in real time. Includes
-   * the action name, sender (if present), value (if present), whether
-   * it was handled, and which responder handled it. Filter the console
-   * for `[responder-chain] dispatch` to see only chain traffic.
-   *
-   * Gated on `window.__tugChainDebug === true`. Default: off. Toggle
-   * from devtools at any time:
-   *
-   *     window.__tugChainDebug = true;   // enable chain logs
-   *     window.__tugChainDebug = false;  // silence them again
-   *
-   * The opt-in default keeps the console clean when debugging things
-   * outside the responder chain. One-line opt-in from devtools turns
-   * the firehose back on whenever needed.
-   */
-  private logDispatch(event: ActionEvent, handled: boolean, handledBy: string | null): void {
-    if (typeof console === "undefined") return;
-    if (!isChainDebugEnabled()) return;
-    const senderPart = event.sender !== undefined ? ` sender=${JSON.stringify(event.sender)}` : "";
-    const valuePart = event.value !== undefined ? ` value=${JSON.stringify(event.value)}` : "";
-    const outcomePart = handled
-      ? `handled by ${handledBy}`
-      : "unhandled";
-    console.log(
-      `%c[responder-chain] dispatch %c${event.action}%c${senderPart}${valuePart} %c(${outcomePart})`,
-      "color:#888",
-      "color:inherit;font-weight:600",
-      "color:#888",
-      handled ? "color:#4a7" : "color:#c55",
-    );
-  }
-
-  /**
    * Sync the `data-first-responder` attribute on the DOM so exactly one
    * element in the document carries it at any instant — specifically,
    * the element whose `data-responder-id` matches the current
@@ -1892,9 +1838,6 @@ export class ResponderChainManager {
       el.removeAttribute("data-first-responder");
     });
     if (this.firstResponderId === null) {
-      if (isChainDebugEnabled()) {
-        console.log("%c[responder-chain] first responder cleared", "color:#888");
-      }
       return;
     }
     const id = this.firstResponderId;
@@ -1908,9 +1851,6 @@ export class ResponderChainManager {
       // `[data-first-responder]` shows `data-first-responder="<id>"`
       // inline — no cross-referencing required.
       el.setAttribute("data-first-responder", id);
-      if (isChainDebugEnabled()) {
-        console.log(`%c[responder-chain] first responder → %c${id}`, "color:#888", "color:inherit;font-weight:600", el);
-      }
     } else {
       // No DOM element matches the id. This can happen if the
       // responder registered via useResponder but forgot to attach

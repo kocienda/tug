@@ -264,9 +264,6 @@ for (const arm of ARMS) describe.skipIf(!SHOULD_RUN || arm.skip)(
           await wait(AFTER_LAND_MS * 2);
 
           const port = await portOf(app);
-          const enable = deckMotion(port, ["enable"]);
-          expect(enable.exit, `deck motion enable: ${enable.stderr}`).toBe(0);
-
           // The switch's lead: to the parked workspace and back, quiet.
           const switched = deckMotion(port, [
             "settle",
@@ -318,7 +315,6 @@ for (const arm of ARMS) describe.skipIf(!SHOULD_RUN || arm.skip)(
             "--frames",
             String(WALK_FRAMES),
           ]);
-          deckMotion(port, ["disable"]);
           expect(walk.exit, `walk exited ${walk.exit}: ${walk.stderr} ${JSON.stringify(walk.json)}`).toBe(0);
           const data = (walk.json?.data ?? null) as {
             census?: { document?: unknown; subjects?: Record<string, unknown> };

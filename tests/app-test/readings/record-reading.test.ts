@@ -173,9 +173,6 @@ describe.skipIf(!SHOULD_RUN)("body-grounding record reading: seven gestures with
 
         const port = await app.evalJS<string>("location.port");
         expect(port, "the page reports its tugcast port").toMatch(/^\d+$/);
-        const enable = deck(port, ["motion", "enable"]);
-        expect(enable.exit, `deck motion enable: ${enable.stderr}`).toBe(0);
-
         const added = webContentProcesses().filter((p) => !standing.has(p.pid));
         note(
           `record processes: ${added.length} WebContent this launch added, ${Math.round(added.reduce((s, p) => s + p.rssKb, 0) / 1024)} MB resident ` +
@@ -200,7 +197,6 @@ describe.skipIf(!SHOULD_RUN)("body-grounding record reading: seven gestures with
             await Bun.sleep(SETTLE_MS);
           }
         }
-        deck(port, ["motion", "disable"]);
       } finally {
         await app.close();
       }

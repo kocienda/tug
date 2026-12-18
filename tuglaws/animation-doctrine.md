@@ -180,7 +180,7 @@ Twice the worst quiet p95 was 16 and the forced p50 17, so 16 was the smallest w
 
 ### Reading a live deck from the shell {#deck-motion-verb}
 
-`tugtool deck motion` is the shell end of `window.__tugMotion`, over the loopback `diag/eval` door the instance opens on `enable` and closes on `disable`. Two verbs carry the invariant and the diagnosis.
+`tugtool deck motion` is the shell end of `window.__tugMotion`, over the loopback eval door, which answers only while the instance's Settings → Diagnostics switch is on ([D238]); with it off every verb prints the instance's refusal and exits 2. `record on` also needs the Motion recording tool, and `demote on` the Still looping animations tool. Two verbs carry the invariant and the diagnosis.
 
 `rest` is the count. On the release deck before the off-screen rule it read the first row of the table in #invariant:
 

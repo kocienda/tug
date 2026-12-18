@@ -6,8 +6,11 @@
 //! renders, the sessions it watches (`none` until it names some, `all` for
 //! a page that lists every session), and the sessions it subscribed to (`all`
 //! until it narrows them, `none` when it narrowed them to nothing).
-//! `--json` emits the response as tugcast sent it.
+//! `--json` emits the response as tugcast sent it. While the app's
+//! Diagnostics switch is off the route refuses, and the verb prints the
+//! refusal and exits 2.
 
+use crate::commands::diagnostics_refusal::{self, Reading};
 use crate::commands::tell::{Remedy, resolve_port};
 
 pub fn run_deck_pages(
@@ -18,13 +21,16 @@ pub fn run_deck_pages(
     let port = resolve_port(port, instance).map_err(|e| e.describe(Remedy::Flags))?;
     let url = format!("http://127.0.0.1:{port}/api/pages");
 
-    let mut response = ureq::get(&url)
-        .call()
-        .map_err(|e| format!("GET {url} failed: {e}"))?;
-    let body: serde_json::Value = response
-        .body_mut()
-        .read_json()
-        .map_err(|e| format!("reading response failed: {e}"))?;
+    let body = match diagnostics_refusal::get_json(&url)? {
+        Reading::Ok(body) => body,
+        Reading::Refused(message) => {
+            return Ok(diagnostics_refusal::report(
+                "deck pages",
+                &message,
+                json_output,
+            ));
+        }
+    };
 
     if json_output {
         crate::output::print_ok("deck pages", &body);

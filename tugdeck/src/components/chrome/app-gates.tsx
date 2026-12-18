@@ -23,6 +23,8 @@
  *   which hand one zoom rect between them and so share a page.
  * - `ConnectionPill` — the word about losing tugcast and getting it back,
  *   which must stand above every card. The update pill steps aside for it.
+ * - `DiagnosticsPill` — "Diagnostics on", standing while the switch that lets
+ *   other programs inspect and drive Tug is on.
  * - `WorkspaceNameDialog` — the name New Workspace and Duplicate
  *   Workspace ask for before they make anything, the question the shell
  *   asked (`workspace-name-request.ts`), answered through the gate deck.
@@ -33,6 +35,7 @@
 import React from "react";
 
 import { ConnectionPill } from "@/components/chrome/connection-pill";
+import { DiagnosticsPill } from "@/components/chrome/diagnostics-pill";
 import { UpdatePill } from "@/components/chrome/update-pill";
 import { ConfigureTug } from "./configure-tug";
 import { RestoreGate } from "@/components/chrome/restore-gate";
@@ -49,6 +52,7 @@ export function AppGates(): React.ReactElement {
       <UpdateTug />
       <UpdatePill />
       <ConnectionPill />
+      <DiagnosticsPill />
       <WorkspaceNameDialog />
     </>
   );

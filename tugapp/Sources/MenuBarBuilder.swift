@@ -9,7 +9,6 @@ import AppKit
 /// delegate breaks the build rather than leaving a dead item.
 @objc protocol MenuBarActions: AnyObject {
     func addCardToActivePane(_ sender: Any)
-    func captureFramesDiagnostic(_ sender: Any?)
     func checkForUpdates(_ sender: Any?)
     func closeActiveCard(_ sender: Any)
     func closeAllCardTabs(_ sender: Any)
@@ -868,11 +867,6 @@ struct MenuBarBuilder {
         helpMenu.addItem(NSMenuItem.separator())
         helpMenu.addItem(NSMenuItem(title: "Project Home", action: #selector(MenuBarActions.openProjectHome(_:)), keyEquivalent: "").identified("help.projectHome"))
         helpMenu.addItem(NSMenuItem(title: "GitHub", action: #selector(MenuBarActions.openGitHub(_:)), keyEquivalent: "").identified("help.github"))
-        helpMenu.addItem(NSMenuItem.separator())
-        // A diagnostic, in the one menu a release build shows: a burst of
-        // composited frames of this window to /tmp, for reading an animation
-        // as the window server actually painted it. See `captureFrameBurst`.
-        helpMenu.addItem(NSMenuItem(title: "Capture Frames (Diagnostic)", action: #selector(MenuBarActions.captureFramesDiagnostic(_:)), keyEquivalent: "").identified("help.captureFrames"))
 
         return MenuHandles(
             mainMenu: mainMenu,

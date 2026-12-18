@@ -21,6 +21,8 @@
  */
 
 import type { TugConnection } from "./connection";
+import { RUN_CODE_TOOL, diagnosticToolOn } from "./lib/diagnostics-switch";
+import { getTugbankClient } from "./lib/tugbank-singleton";
 import type { DeckManager } from "./deck-manager";
 import { FeedId } from "./protocol";
 import { BASE_THEME_NAME } from "./theme-constants";
@@ -422,22 +424,10 @@ export function registerRunCardCommand(): void {
  */
 export function registerEvalAction(connection: TugConnection): void {
   remember({ registrar: "registerEvalAction", args: [connection] });
-  // Gated twice on the tugcast side before an `eval` frame is ever broadcast:
-  // loopback callers only, and dev mode only. A release instance answers
-  // `forbidden` without consulting the deck at all.
   registerAction("eval", (payload) => {
     const requestId = payload.requestId;
     const code = payload.code;
     if (typeof requestId !== "string" || typeof code !== "string") return;
-    let result: unknown;
-    try {
-      // Indirect eval — the value is evaluated in global scope, so the code
-      // sees `window` and the module singletons rather than this closure.
-      // eslint-disable-next-line no-eval -- evaluating the caller's code is this path's whole job
-      result = (0, eval)(code);
-    } catch (error) {
-      result = { error: error instanceof Error ? error.message : String(error) };
-    }
     const reply = (value: unknown): void => {
       // The frame is JSON, so the answer has to survive `JSON.stringify`.
       // Anything that won't (a DOM node, a function, a cycle) comes back as
@@ -453,6 +443,24 @@ export function registerEvalAction(connection: TugConnection): void {
         result: encoded ?? null,
       });
     };
+    // The page's own lock, sufficient alone: the Diagnostics switch is read
+    // from this page's bank as the frame arrives, whatever route it took to
+    // get here, and a page whose bank has not loaded reads it as off. tugcast
+    // holds two more — only the gated `/api/eval` sends an `eval` frame, and
+    // no ingress forwards one — but this one does not lean on them.
+    if (!diagnosticToolOn(getTugbankClient(), RUN_CODE_TOOL, true)) {
+      reply({ error: "refused: Diagnostics are off in this page. Turn them on in Settings → Diagnostics." });
+      return;
+    }
+    let result: unknown;
+    try {
+      // Indirect eval — the value is evaluated in global scope, so the code
+      // sees `window` and the module singletons rather than this closure.
+      // eslint-disable-next-line no-eval -- evaluating the caller's code is this path's whole job
+      result = (0, eval)(code);
+    } catch (error) {
+      result = { error: error instanceof Error ? error.message : String(error) };
+    }
     // A promise is awaited before answering, so `await`-shaped probes work.
     if (result instanceof Promise) {
       result.then(reply, (error: unknown) => {
@@ -611,10 +619,11 @@ function wireActionDispatch(
   // answered, so every call died on the 30s timeout.
   //
   // ask: a process outside the turn stream wants the developer's consent before
-  // it does something disruptive. Unlike `eval` (below), this is NOT dev-gated —
-  // it displays text and returns one of the caller's own option ids, and a
-  // consent prompt that only works on a dev build is no consent prompt. tugcast
-  // clamps the caller's text and option count instead, since it gave up the gate.
+  // it does something disruptive. Unlike `eval` (below), this is NOT behind the
+  // Diagnostics switch — it displays text and returns one of the caller's own
+  // option ids, and a consent prompt that only works with Diagnostics on is no
+  // consent prompt. tugcast clamps the caller's text and option count instead,
+  // since it gave up the gate.
   //
   // The caller is blocked on the answer, so the store answers on every path
   // out, including "there is no session to show this on".

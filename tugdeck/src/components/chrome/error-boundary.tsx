@@ -11,7 +11,7 @@
 import React from "react";
 import { TugBanner } from "@/components/tugways/tug-banner";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
-import { reportClientFault } from "@/lib/dom-forensics";
+import { recentBreadcrumbs, reportClientFault } from "@/lib/dom-forensics";
 
 interface ErrorBoundaryState {
   error: Error | null;
@@ -52,9 +52,7 @@ export class ErrorBoundary extends React.Component<
       stack: error.stack ?? "",
       componentStack: info.componentStack ?? "",
       at: new Date().toISOString(),
-      breadcrumbs: (
-        window as unknown as { __domForensics?: { breadcrumbs: () => unknown[] } }
-      ).__domForensics?.breadcrumbs() ?? [],
+      breadcrumbs: recentBreadcrumbs(),
     });
   }
 

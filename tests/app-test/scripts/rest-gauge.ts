@@ -15,7 +15,7 @@
  * A window is two `ps` snapshots of every process (a process's share of a core is its CPU time
  * between them over the wall time between them), `ioreg`'s IOAccelerator `Device Utilization %`
  * once a second, and each page's `document.visibilityState` at both ends, asked through the
- * instance's own `/api/eval` door. With `--phase both` (the default) the shown window is read,
+ * instance's own `/api/eval`. With `--phase both` (the default) the shown window is read,
  * the command waits for the app to be hidden, which is the user's ⌘H, and reads the hidden window.
  * It sends the app no key and no click.
  *
@@ -36,8 +36,8 @@
  * They are context for a reading that looks wrong, as are the busiest processes listed under
  * them. The gauge itself is the WindowServer row and the GPU row.
  *
- * The door is opened for the reading when it is shut and shut again afterwards; a door that was
- * already open is left as it was found.
+ * `/api/eval` answers only while the instance's Settings → Diagnostics is on. With it off the
+ * gauge prints the instance's refusal, which says where the switch is, and exits 2.
  */
 
 import { writeFileSync } from "node:fs";
@@ -391,28 +391,22 @@ async function askPage(port: number, card: string | null): Promise<PageAnswer | 
     }
 }
 
-async function setDoor(port: number, open: boolean): Promise<void> {
-    const url = `http://127.0.0.1:${port}/api/defaults/diag/eval`;
-    if (open) {
-        await fetch(url, {
-            method: "PUT",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({ kind: "bool", value: true }),
-        });
-    } else {
-        await fetch(url, { method: "DELETE" });
-    }
-}
-
-/** Open the eval door if it is shut. Answers whether this call opened it, so the caller can shut it. */
-export async function openDoor(port: number): Promise<boolean> {
-    if ((await askPage(port, null)) !== "gated") return false;
-    await setDoor(port, true);
-    return true;
-}
-
-export async function shutDoor(port: number): Promise<void> {
-    await setDoor(port, false);
+/**
+ * The instance's refusal when `/api/eval` is refused, or null when it answers. The sentence is
+ * the instance's own, naming where the Diagnostics switch is.
+ */
+export async function evalRefusal(port: number): Promise<string | null> {
+    const res = await fetch(`http://127.0.0.1:${port}/api/eval`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ code: "1" }),
+        signal: AbortSignal.timeout(5000),
+    });
+    if (res.status !== 403) return null;
+    const body = (await res.json().catch(() => null)) as { message?: unknown } | null;
+    return typeof body?.message === "string"
+        ? body.message
+        : "Diagnostics are off in Tug. Turn them on in Settings → Diagnostics.";
 }
 
 interface Visibility {
@@ -583,7 +577,11 @@ async function main(): Promise<number> {
         args.port !== null && args.pid !== null
             ? { port: args.port, appPid: args.pid }
             : await resolveTarget(args.instance ?? "", args.tugtool);
-    const opened = await openDoor(target.port);
+    const refused = await evalRefusal(target.port);
+    if (refused !== null) {
+        console.error(refused);
+        return 2;
+    }
     const progress = tugtoolProgress(args.tugtool);
     const total = args.phase === "both" ? args.secs * 2 : args.secs;
     const readings: WindowReading[] = [];
@@ -613,7 +611,6 @@ async function main(): Promise<number> {
             }
         }
     } finally {
-        if (opened) await shutDoor(target.port);
         progress(total, total, "read", true);
     }
     if (args.json !== null) {

@@ -275,7 +275,7 @@ test-ts-slow:
     # it: `-p tugtool -p tugcast` unifies features across both crates, so its
     # tugcast is not the artifact `cargo build -p tugcast` looks for, and the
     # hook recompiled tugcast and its deps inside the suite (97 s on CI).
-    (cd tugrust && cargo build -p tugtool && cargo build -p tugcast) || exit 1
+    (cd tugrust && cargo build -p tugtool && cargo build -p tugcast && cargo build -p tugbank) || exit 1
     TUGTOOL_BIN="$(bash tugrust/scripts/tugtool-recorder.sh)"
     cd tugdeck || exit 1
     if [ -z "$TUGTOOL_BIN" ]; then
@@ -1658,6 +1658,8 @@ update-rehearse PORT="8765" RATE="0":
         exit 1
     fi
     echo "==> Launching $INSTANCE_ID under TUG_SPARKLE_FEED=$FEED_URL"
+    # The feed override is honoured only with Diagnostics on at launch.
+    bash tugrust/scripts/enable-diagnostics.sh "$APP_DIR" "$INSTANCE_ID"
     echo "    Drive it from the app: check for updates, then watch the pill and"
     echo "    its popover. Every transition logs as 'UpdateController: <stage>'."
     echo "==> ^C ends the rehearsal — feed, scratch directory and app together."

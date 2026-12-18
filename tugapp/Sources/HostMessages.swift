@@ -1321,7 +1321,7 @@ enum ToHostName: String, CaseIterable {
     case openPath, lookUpInDictionary, spellingGuesses, rememberSpelling, trashPath, restorePath, thumbnailPath, defaultApp
     case exportSession, sharePreview, shareSave, shareRender, shareHello, shareRenderReady, shareRenderHtml
     case shareCopy, sharePick
-    case updateAction, dictation, pageZoom, hostFrames
+    case updateAction, dictation, pageZoom, hostFrames, captureFrames
 
     /// Whether only the shell may post it: the deck's own chrome, the
     /// window's settings, and the commands that direct bodies. `pageZoom` is
@@ -1436,6 +1436,11 @@ enum ToHost {
     case dictation(DictationRequest)
     case pageZoom(PageZoom)
     case hostFrames(HostFramesRequest)
+    /// Settings → Diagnostics' Capture frames: a burst of the window's
+    /// composited frames, written to a folder. Any page may ask, since the
+    /// Settings card may be a body; the host honours it only while
+    /// Diagnostics is on.
+    case captureFrames
 
     /// The message `name` carries in `data`, the UTF-8 of the JSON the page
     /// posted, or why it does not decode.
@@ -1511,6 +1516,7 @@ enum ToHost {
         case .sharePick: return .sharePick(try read(SharePick.self))
         case .pageZoom: return .pageZoom(try read(PageZoom.self))
         case .hostFrames: return .hostFrames(try read(HostFramesRequest.self))
+        case .captureFrames: _ = try read(EmptyPayload.self); return .captureFrames
         case .updateAction: return .updateAction(try read(UpdateAction.self))
         case .dictation: return .dictation(try read(DictationRequest.self))
         case .menuState: return .menuState(try read(MenuStatePost.self))

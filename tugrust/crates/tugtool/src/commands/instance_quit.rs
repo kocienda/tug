@@ -14,6 +14,10 @@
 //! app, the `/api/host/state` probe, a no-op Apple Event's fate, and the app's
 //! recent unified-log lines — so a slow quit is debugged from what it left
 //! behind rather than reconstructed afterwards.
+//!
+//! The host-state probe is a diagnostic, refused while the app's Diagnostics
+//! switch is off. The capture still writes every other reading, and says the
+//! host state was not captured and why.
 
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
@@ -139,7 +143,7 @@ pub(crate) fn quit_host(
     };
     let mut reply: Option<SendOutcome> = None;
     let mut failed_at: Option<Instant> = None;
-    let mut capture: Option<std::thread::JoinHandle<Result<PathBuf, String>>> = None;
+    let mut capture: Option<std::thread::JoinHandle<Result<Capture, String>>> = None;
     // One capture per quit: the handle is taken once it finishes, so the
     // slot alone cannot say a capture already ran.
     let mut captured = false;
@@ -222,14 +226,17 @@ pub(crate) fn quit_host(
 }
 
 fn record_capture(
-    handle: std::thread::JoinHandle<Result<PathBuf, String>>,
+    handle: std::thread::JoinHandle<Result<Capture, String>>,
     report: &mut QuitReport,
     say: &mut dyn FnMut(String),
 ) {
     match handle.join() {
-        Ok(Ok(dir)) => {
-            say(format!("stall evidence: {}", dir.display()));
-            report.stall_dir = Some(dir);
+        Ok(Ok(capture)) => {
+            say(format!("stall evidence: {}", capture.dir.display()));
+            if let Some(refusal) = capture.host_state_refused {
+                say(format!("host state was not captured: {refusal}"));
+            }
+            report.stall_dir = Some(capture.dir);
         }
         Ok(Err(e)) => say(format!("stall capture failed: {e}")),
         Err(_) => say("stall capture panicked".to_string()),
@@ -261,10 +268,28 @@ pub(crate) fn stall_dir_name(at: chrono::DateTime<chrono::Utc>) -> String {
     at.format("%Y-%m-%dT%H-%M-%SZ").to_string()
 }
 
+/// What a stall capture left: its directory, and the refusal that kept the
+/// host state out of it, if one did.
+struct Capture {
+    dir: PathBuf,
+    host_state_refused: Option<String>,
+}
+
+/// The refusal in a host-state reading, when the probe was refused.
+fn host_state_refusal(status: Option<u16>, body: &serde_json::Value) -> Option<String> {
+    if status != Some(403) {
+        return None;
+    }
+    Some(
+        super::diagnostics_refusal::refusal_in(body)
+            .unwrap_or_else(|| super::diagnostics_refusal::FALLBACK_MESSAGE.to_string()),
+    )
+}
+
 /// Write the stall directory. The four readings run at once — a sample takes
 /// two seconds, the no-op event and the probe wait on the app — so the
 /// capture costs the slowest of them, not their sum.
-fn capture_stall(target: &CaptureTarget, waited: Duration) -> Result<PathBuf, String> {
+fn capture_stall(target: &CaptureTarget, waited: Duration) -> Result<Capture, String> {
     let at = chrono::Utc::now();
     let dir = target.root.join(stall_dir_name(at));
     std::fs::create_dir_all(&dir).map_err(|e| format!("create {}: {e}", dir.display()))?;
@@ -307,6 +332,7 @@ fn capture_stall(target: &CaptureTarget, waited: Duration) -> Result<PathBuf, St
 
     let state_file = dir.join("host-state.json");
     write_json(&state_file, &probe_body)?;
+    let host_state_refused = host_state_refusal(probe_status, &probe_body);
     let stall = serde_json::json!({
         "instance": target.instance_id,
         "host_pid": pid,
@@ -321,6 +347,8 @@ fn capture_stall(target: &CaptureTarget, waited: Duration) -> Result<PathBuf, St
         "host_state": {
             "file": "host-state.json",
             "http_status": probe_status,
+            "captured": host_state_refused.is_none() && probe_status == Some(200),
+            "refused": host_state_refused,
         },
         "noop_event": noop.map(|o| {
             let code = o.error_code().unwrap_or(0);
@@ -340,7 +368,10 @@ fn capture_stall(target: &CaptureTarget, waited: Duration) -> Result<PathBuf, St
         },
     });
     write_json(&dir.join("stall.json"), &stall)?;
-    Ok(dir)
+    Ok(Capture {
+        dir,
+        host_state_refused,
+    })
 }
 
 fn write_json(path: &Path, value: &serde_json::Value) -> Result<(), String> {
@@ -456,7 +487,9 @@ mod tests {
             port: 1,
             root: stalls.path().to_path_buf(),
         };
-        let dir = capture_stall(&target, Duration::from_secs(3)).unwrap();
+        let capture = capture_stall(&target, Duration::from_secs(3)).unwrap();
+        assert!(capture.host_state_refused.is_none());
+        let dir = capture.dir;
         let _ = child.kill();
         let _ = child.wait();
 
@@ -480,10 +513,35 @@ mod tests {
         assert_eq!(stall["waited_for_reply_ms"], 3000);
         assert_eq!(stall["noop_event"]["status"], -600);
         assert!(stall["host_state"]["http_status"].is_null());
+        assert_eq!(stall["host_state"]["captured"], false);
         let state: serde_json::Value =
             serde_json::from_str(&std::fs::read_to_string(dir.join("host-state.json")).unwrap())
                 .unwrap();
         assert!(state["error"].as_str().unwrap().contains("cannot reach"));
+    }
+
+    /// A host-state probe refused by the Diagnostics switch is named as not
+    /// captured, with the refusal's own sentence; any other answer is not a
+    /// refusal.
+    #[test]
+    fn a_refused_host_state_probe_is_named_with_its_refusal() {
+        let refused = serde_json::json!({
+            "status": "refused",
+            "reason": "diagnostics-off",
+            "tool": "host-state",
+            "message": "Diagnostics are off in Tug (dev-main). Turn them on in Settings → Diagnostics.",
+        });
+        assert_eq!(
+            host_state_refusal(Some(403), &refused).as_deref(),
+            Some("Diagnostics are off in Tug (dev-main). Turn them on in Settings → Diagnostics.")
+        );
+        assert!(
+            host_state_refusal(Some(403), &serde_json::json!({"error": "x"}))
+                .unwrap()
+                .contains("Settings → Diagnostics")
+        );
+        assert!(host_state_refusal(Some(200), &serde_json::json!({})).is_none());
+        assert!(host_state_refusal(None, &serde_json::json!({})).is_none());
     }
 
     /// A quit to a process that cannot take Apple Events is refused by name,

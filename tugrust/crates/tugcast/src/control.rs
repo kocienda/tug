@@ -95,6 +95,17 @@ impl HostLink {
         writer.try_send(message).is_ok()
     }
 
+    /// Tell the app whether Diagnostics is on, so its own doors — the frame
+    /// meter, the body clocks, Capture frames — answer only while it is.
+    /// Sent once the socket is attached and on each change of the master;
+    /// false when there is no app to tell.
+    pub(crate) fn diagnostics(&self, enabled: bool) -> bool {
+        let Some(writer) = self.writer.lock().clone() else {
+            return false;
+        };
+        writer.try_send(diagnostics_message(enabled)).is_ok()
+    }
+
     /// Tell the app whether to keep the Mac awake for an armed auto-resume,
     /// and below which charge to stop. The app holds the assertion and reads
     /// the battery; false when there is no app to tell.
@@ -180,6 +191,11 @@ pub(crate) fn keep_awake_message(keep: crate::auto_resume::KeepAwake) -> String 
         "battery_floor": keep.battery_floor,
     })
     .to_string()
+}
+
+/// The `diagnostics` line the app reads: whether the master is on.
+pub(crate) fn diagnostics_message(enabled: bool) -> String {
+    serde_json::json!({ "type": "diagnostics", "enabled": enabled }).to_string()
 }
 
 /// Control socket writer half

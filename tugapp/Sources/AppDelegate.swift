@@ -347,6 +347,12 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         )
         TugbankClient.configure(path: dbPath)
         lap("TugbankClient.configure")
+        // The Diagnostics master as it stands at launch, read before any
+        // door that acts at launch is passed (the web views' feature
+        // override, the update feed override), and this launch's report for
+        // Settings → Diagnostics.
+        Diagnostics.readAtLaunch(TugbankClient.shared)
+        Diagnostics.writeReport(TugbankClient.shared, facts: Diagnostics.launchFacts())
 
         // Placeholder rect — `MainWindow.init` overrides this
         // immediately (restored autosave frame, else 80% of the main
@@ -492,7 +498,12 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         // In-app test harness: if TUGAPP_TEST_SOCKET is set, start
         // the Unix-socket listener and hand it the live WKWebView.
         // All gated by `#if DEBUG`; zero bytes ship to release.
-        if let socketPath = TestHarnessBridge.envSocketPath() {
+        // The socket is the strongest probe there is — it synthesizes native
+        // input — so it also needs Diagnostics on at launch; a socket given
+        // with the switch off is ignored, and the Settings row says so.
+        if let socketPath = TestHarnessBridge.envSocketPath(), !Diagnostics.onAtLaunch {
+            TugLog.warn("test-harness", "socket ignored: Diagnostics is off", [TugLog.field("socket", socketPath)])
+        } else if let socketPath = TestHarnessBridge.envSocketPath() {
             // The harness contract is silence: a beep during a run is a red.
             // Arm the tripwire so `MainWindow.noResponderFor` counts and
             // swallows the no-responder beep instead of letting it play.
@@ -580,6 +591,9 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         }
         processManager.onKeepAwake = { [weak self] on, floor in
             DispatchQueue.main.async { self?.keepAwake.update(on: on, batteryFloor: floor) }
+        }
+        processManager.onDiagnostics = { on in
+            DispatchQueue.main.async { Diagnostics.update(enabled: on) }
         }
         // The Mac woke: tugcast's auto-resume timer stood still through the
         // sleep, so tell it to read its armed resumes now.
@@ -1307,16 +1321,6 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     }
 
     // MARK: - Actions
-
-    /// Help ▸ Capture Frames (Diagnostic): thirty composited frames of the
-    /// main window at ~80ms, written under /tmp and revealed in Finder.
-    @objc func captureFramesDiagnostic(_ sender: Any?) {
-        window.captureFrameBurst { dir in
-            guard let dir = dir else { return }
-            NSLog("Capture Frames: wrote %@", dir.path)
-            NSWorkspace.shared.activateFileViewerSelecting([dir])
-        }
-    }
 
     /// One command for Settings, whichever door the user came through.
     /// The menu item used to send `show-card {component: "settings"}` while

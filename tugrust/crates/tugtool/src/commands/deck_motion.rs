@@ -6,11 +6,11 @@
 //! leaves room for: it posts a one-line expression to `POST /api/eval` and
 //! prints what the page hands back.
 //!
-//! Nothing new is on the wire. `/api/eval` already exists in every build, is
-//! loopback-only, and is gated on dev mode or a per-instance `diag/eval`
-//! opt-in; the deck already binds `window.__tugMotion` in every build. This is
-//! the shell end of a door that was already there — no new tugproto message,
-//! no new deck handler, and no host code.
+//! Nothing new is on the wire. `/api/eval` exists in every build, is
+//! loopback-only, and answers only while the app's Diagnostics switch and its
+//! "Run code in Tug" tool are on; the deck binds `window.__tugMotion` while
+//! the switch is on. This is the shell end of that door — no new tugproto
+//! message, no new deck handler, and no host code.
 //!
 //! ## The subcommand that settles an incident
 //!
@@ -24,33 +24,20 @@
 //!
 //! ## Exit codes
 //!
-//! `0` on a reading, `2` when the instance's eval door is shut (with the
-//! remedy printed), `1` for everything else.
+//! `0` on a reading, `2` when the instance refuses the eval (with its refusal
+//! printed, which says where the switch is), `1` for everything else.
 
-use crate::changes::AppError;
 use crate::cli::{DeckEvalTarget, DeckMotionCommands, DeckTarget};
+use crate::commands::diagnostics_refusal;
 use crate::commands::tell::{Remedy, resolve_port};
-use crate::output::{print_error, print_ok};
+use crate::output::print_ok;
 
-/// What a 403 from `/api/eval` means, and the one command that fixes it.
-pub const EVAL_GATED_REMEDY: &str = "eval is gated on this instance — run 'tugtool deck motion enable' (loopback only; 'disable' revokes it)";
-
-/// Exit code for a shut eval door. Distinct from 1 so a script can tell
-/// "not allowed to ask" from "asked and it went wrong".
-pub(crate) const EXIT_GATED: i32 = 2;
-
-/// Report a shut eval door and return [`EXIT_GATED`]: the remedy on stderr,
-/// or under `--json` the error envelope carrying it as `eval_gated`.
+/// Report a refused eval and return exit 2: the instance's refusal on
+/// stderr, or under `--json` the error envelope carrying it. The refusal is
+/// the last one [`post_eval`] read, since several reading paths reduce it to
+/// "no answer" before it reaches here.
 pub(crate) fn eval_gated(command: &str, json_output: bool) -> i32 {
-    if json_output {
-        print_error(
-            command,
-            &AppError::Exit2("eval_gated", EVAL_GATED_REMEDY.to_string()),
-        );
-    } else {
-        eprintln!("{EVAL_GATED_REMEDY}");
-    }
-    EXIT_GATED
+    diagnostics_refusal::report(command, &diagnostics_refusal::last_message(), json_output)
 }
 
 /// The name a `deck motion` verb's envelope carries in `command`.
@@ -74,8 +61,6 @@ pub fn command_name(cmd: &DeckMotionCommands) -> &'static str {
         DeckMotionCommands::Slide { .. } => "deck motion slide",
         DeckMotionCommands::Settle { .. } => "deck motion settle",
         DeckMotionCommands::Walk { .. } => "deck motion walk",
-        DeckMotionCommands::Enable { .. } => "deck motion enable",
-        DeckMotionCommands::Disable { .. } => "deck motion disable",
     }
 }
 
@@ -101,8 +86,7 @@ const HOST_FRAMES_WINDOW_DEFAULT_MS: u32 = 2000;
 /// `a[data-x="1"]`, the ordinary shape for anything attribute-matched —
 /// survives the round trip instead of terminating the string literal early.
 ///
-/// Returns `None` for `enable` and `disable`, which are defaults writes rather
-/// than evaluations, and for `slide` and `walk`, which post many calls of
+/// Returns `None` for `slide`, `settle` and `walk`, which post many calls of
 /// their own (`deck_motion_slide.rs`, `deck_motion_walk.rs`).
 pub fn eval_code_for(cmd: &DeckMotionCommands) -> Option<String> {
     let json = |s: &str| serde_json::to_string(s).expect("a string always encodes");
@@ -176,9 +160,7 @@ pub fn eval_code_for(cmd: &DeckMotionCommands) -> Option<String> {
             json(mode),
             window.unwrap_or(GESTURE_WINDOW_DEFAULT_MS)
         ),
-        DeckMotionCommands::Enable { .. }
-        | DeckMotionCommands::Disable { .. }
-        | DeckMotionCommands::Slide { .. }
+        DeckMotionCommands::Slide { .. }
         | DeckMotionCommands::Settle { .. }
         | DeckMotionCommands::Walk { .. } => return None,
     })
@@ -222,10 +204,9 @@ fn target_of(cmd: &DeckMotionCommands) -> (&DeckTarget, Option<&str>) {
         | DeckMotionCommands::Gesture { target, .. }
         | DeckMotionCommands::Slide { target, .. }
         | DeckMotionCommands::Walk { target, .. } => eval(target),
-        DeckMotionCommands::Settle { target, .. }
-        | DeckMotionCommands::Frames { target, .. }
-        | DeckMotionCommands::Enable { target }
-        | DeckMotionCommands::Disable { target } => (target, None),
+        DeckMotionCommands::Settle { target, .. } | DeckMotionCommands::Frames { target, .. } => {
+            (target, None)
+        }
     }
 }
 
@@ -243,8 +224,6 @@ pub fn run_deck_motion(cmd: DeckMotionCommands, json_output: bool) -> Result<i32
     };
 
     match cmd {
-        DeckMotionCommands::Enable { .. } => set_eval_opt_in(port, true, json_output),
-        DeckMotionCommands::Disable { .. } => set_eval_opt_in(port, false, json_output),
         DeckMotionCommands::Record { state, reload, .. } => {
             run_record(door, state.as_deref(), reload, json_output)
         }
@@ -369,17 +348,18 @@ pub(crate) fn post_eval(port: u16, card: Option<&str>, code: &str) -> Result<Eva
     if let Some(card) = card {
         body["card"] = card.into();
     }
-    let response = ureq::post(&url).send_json(body);
-    let mut response = match response {
-        Ok(response) => response,
-        Err(ureq::Error::StatusCode(403)) => return Ok(EvalOutcome::Gated),
-        Err(ureq::Error::StatusCode(code)) => {
-            return Err(format!("POST {url} returned status {code}"));
+    let mut response = diagnostics_refusal::agent(None)
+        .post(&url)
+        .send_json(body)
+        .map_err(|e| format!("POST {url} failed: {e}"))?;
+    match response.status().as_u16() {
+        200 => {}
+        403 => {
+            let body = response.body_mut().read_to_string().unwrap_or_default();
+            diagnostics_refusal::remember(&diagnostics_refusal::message_from_body(&body));
+            return Ok(EvalOutcome::Gated);
         }
-        Err(e) => return Err(format!("POST {url} failed: {e}")),
-    };
-    if response.status().as_u16() == 403 {
-        return Ok(EvalOutcome::Gated);
+        code => return Err(format!("POST {url} returned status {code}")),
     }
     let body: serde_json::Value = response
         .body_mut()
@@ -399,41 +379,6 @@ pub(crate) fn post_eval(port: u16, card: Option<&str>, code: &str) -> Result<Eva
     ))
 }
 
-/// Set or clear the per-instance `diag/eval` opt-in the eval handler gates on.
-fn set_eval_opt_in(port: u16, on: bool, json_output: bool) -> Result<i32, String> {
-    let url = format!("http://127.0.0.1:{port}/api/defaults/diag/eval");
-    let outcome = if on {
-        ureq::put(&url)
-            .send_json(serde_json::json!({"kind": "bool", "value": true}))
-            .map(|r| r.status().as_u16())
-    } else {
-        ureq::delete(&url).call().map(|r| r.status().as_u16())
-    };
-    let status = match outcome {
-        Ok(status) => status,
-        // Deleting a key that was never set is "already closed", not a failure.
-        Err(ureq::Error::StatusCode(404)) if !on => 404,
-        Err(e) => return Err(format!("{url} failed: {e}")),
-    };
-    if status != 200 && status != 404 {
-        return Err(format!("{url} returned status {status}"));
-    }
-    let state = if on { "enabled" } else { "disabled" };
-    if json_output {
-        print_ok(
-            if on {
-                "deck motion enable"
-            } else {
-                "deck motion disable"
-            },
-            serde_json::json!({"eval": state, "port": port}),
-        );
-    } else {
-        println!("eval {state} on port {port}");
-    }
-    Ok(0)
-}
-
 /// `rest --frame-phases`: the rest window, recorded with the Time Profiler and
 /// filed by the rest chain's own stamps.
 fn run_rest_phases(
@@ -444,7 +389,8 @@ fn run_rest_phases(
     use crate::commands::deck_motion_phases as phases;
     let Some(xctrace) = phases::xctrace() else {
         eprintln!("frame-phases needs xcrun xctrace (Xcode's Instruments); not found");
-        return Ok(EXIT_GATED);
+        // Exit 2 as a refusal does: the reading cannot be asked for here.
+        return Ok(2);
     };
     let pid = phases::deck_web_content(door.port)?;
     // A generous ceiling: the reading stops the recording itself.
@@ -620,7 +566,9 @@ fn record_body_pages(
                 })
             }
             Ok(EvalOutcome::Ok(v)) => v,
-            Ok(EvalOutcome::Gated) => serde_json::json!({"error": "the eval door is shut"}),
+            Ok(EvalOutcome::Gated) => {
+                serde_json::json!({"error": super::diagnostics_refusal::last_message()})
+            }
             Err(e) => serde_json::json!({"error": e}),
         };
         if let Some(object) = entry.as_object_mut() {
@@ -757,9 +705,7 @@ fn render(cmd: &DeckMotionCommands, value: &serde_json::Value) {
         DeckMotionCommands::Record { .. } => println!("{}", record_summary(value)),
         DeckMotionCommands::Chains { mode, .. } => render_chains(mode, value),
         DeckMotionCommands::Gesture { mode, .. } => render_gesture(mode, value),
-        DeckMotionCommands::Enable { .. }
-        | DeckMotionCommands::Disable { .. }
-        | DeckMotionCommands::Slide { .. }
+        DeckMotionCommands::Slide { .. }
         | DeckMotionCommands::Settle { .. }
         | DeckMotionCommands::Walk { .. } => fallback(value),
     }
@@ -1903,9 +1849,7 @@ mod tests {
     }
 
     #[test]
-    fn enable_and_disable_evaluate_nothing() {
-        assert!(eval_code_for(&DeckMotionCommands::Enable { target: target() }).is_none());
-        assert!(eval_code_for(&DeckMotionCommands::Disable { target: target() }).is_none());
+    fn walk_evaluates_nothing_of_its_own() {
         // `walk` posts its own page ops rather than one evaluation.
         let walk = DeckMotionCommands::Walk {
             arms: vec!["overview-skip".to_string()],
@@ -1916,13 +1860,5 @@ mod tests {
             target: target(),
         };
         assert!(eval_code_for(&walk).is_none());
-    }
-
-    /// A remedy that does not name the command that fixes it is a dead end:
-    /// the user reads "gated" and has nowhere to go.
-    #[test]
-    fn the_gated_remedy_names_the_command_that_opens_the_door() {
-        assert!(EVAL_GATED_REMEDY.contains("tugtool deck motion enable"));
-        assert!(EVAL_GATED_REMEDY.contains("disable"));
     }
 }

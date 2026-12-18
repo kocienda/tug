@@ -53,10 +53,14 @@
  * response to the red banner is **Reload**, which destroys every
  * in-memory record. A fault that is not on disk before that click is a
  * fault nobody will ever read. It is also mirrored to `console.error` and
- * parked on `window.__domForensics` for a live inspection.
+ * parked on `window.__domForensics` for a live inspection while the
+ * Diagnostics switch's Deck readings is on. The record itself is kept and
+ * sent whatever the switch says: the fault log is product.
  *
  * @module lib/dom-forensics
  */
+
+import { DECK_READINGS_TOOL, registerDiagnostic } from "./diagnostics-registry";
 
 /** How many breadcrumbs to retain. Bounded so an idle app costs nothing. */
 const BREADCRUMB_CAP = 256;
@@ -153,6 +157,11 @@ export function breadcrumb(
   if (crumbs.length > BREADCRUMB_CAP) {
     crumbs = crumbs.slice(-BREADCRUMB_CAP);
   }
+}
+
+/** The breadcrumbs kept so far, oldest first, for a fault record. */
+export function recentBreadcrumbs(): Breadcrumb[] {
+  return crumbs.slice();
 }
 
 /** Describe a node without retaining it. Never throws. */
@@ -392,6 +401,5 @@ export function installDomForensics(): void {
     breadcrumb,
     report: reportClientFault,
   };
-  (window as unknown as { __domForensics?: DomForensicsSurface }).__domForensics =
-    surface;
+  registerDiagnostic({ global: "__domForensics", tool: DECK_READINGS_TOOL, read: () => surface });
 }

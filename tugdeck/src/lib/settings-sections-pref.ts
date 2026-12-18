@@ -32,7 +32,8 @@ export type SettingsSectionId =
   | "general"
   | "sessionCard"
   | "textCard"
-  | "viewerCard";
+  | "viewerCard"
+  | "diagnostics";
 
 export const SETTINGS_SECTIONS_DOMAIN = "dev.tugapp.settings-card";
 export const SETTINGS_SELECTED_KEY = "selectedSection";
@@ -43,6 +44,7 @@ export const SETTINGS_SECTION_IDS: readonly SettingsSectionId[] = [
   "sessionCard",
   "textCard",
   "viewerCard",
+  "diagnostics",
 ];
 
 /** Where a profile that has never chosen lands: the first section. */

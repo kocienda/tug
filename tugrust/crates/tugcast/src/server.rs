@@ -58,6 +58,7 @@ struct TellResponse {
 async fn tell_handler(
     ConnectInfo(addr): ConnectInfo<SocketAddr>,
     State(router): State<FeedRouter>,
+    bank: Option<Extension<Arc<TugbankClient>>>,
     body: Bytes,
 ) -> Response {
     // Reject non-loopback connections
@@ -108,6 +109,26 @@ async fn tell_handler(
                 .into_response();
         }
     };
+
+    // Eval is never a tell: it runs only through the gated `/api/eval`.
+    if action == crate::diagnostics::EVAL_ACTION {
+        return (
+            StatusCode::BAD_REQUEST,
+            axum::Json(TellResponse {
+                status: "error".to_string(),
+                message: Some("eval runs only through /api/eval".to_string()),
+                reply: None,
+            }),
+        )
+            .into_response();
+    }
+
+    // An outside process may send the scripting vocabulary with Diagnostics
+    // off; anything else is the "Drive the deck" diagnostic.
+    let switch = crate::diagnostics::read_switch(bank.map(|Extension(bank)| bank)).await;
+    if let Err(refusal) = crate::diagnostics::tell_verdict(&switch, action, &payload) {
+        return crate::diagnostics::refusal_response(refusal, crate::diagnostics::DRIVE_DECK);
+    }
 
     // Bridge: `changeset_*` CONTROL actions (e.g. `changeset_claim`) live in
     // the supervisor's `handle_control` — the single source of truth shared
@@ -192,7 +213,8 @@ const TELL_SYNTHETIC_CLIENT_ID: u64 = u64::MAX;
 /// the CHANGESET_ALL feed makes on a bump) and returns it as JSON. Loopback
 /// only; read-only. This is ground truth for "what does compose produce right
 /// now" — the CLI (`tugtool host changesets`) reads it to diagnose a stale or
-/// empty Changes view against the actual working-tree scan.
+/// empty Changes view against the actual working-tree scan. A diagnostic route:
+/// it answers only while the "ledger-readings" diagnostic is on.
 async fn changesets_handler(
     ConnectInfo(addr): ConnectInfo<SocketAddr>,
     State(router): State<FeedRouter>,
@@ -538,7 +560,8 @@ pub(crate) fn chart_outcome_response(
 
 /// `GET /api/pages`: every live connection and the page it says it is,
 /// sorted by `client_id`. A connection whose hello named no role is listed as
-/// a `tool`. Loopback-only, like every diagnostic read.
+/// a `tool`. Loopback-only, and a diagnostic route: it answers only while the
+/// "page-list" diagnostic is on.
 async fn pages_handler(
     ConnectInfo(addr): ConnectInfo<SocketAddr>,
     State(router): State<FeedRouter>,
@@ -566,7 +589,8 @@ async fn pages_handler(
 /// `{sessions: [{tug_session_id, rows, max_seq, first_settled_at_ms,
 /// last_settled_at_ms}]}`, newest activity first; `?session=<id>` narrows it.
 ///
-/// Loopback only, read-only, no eval gate — a census is not a capability.
+/// Loopback only, read-only, and a diagnostic route: it answers only while the
+/// "ledger-readings" diagnostic is on.
 async fn ink_census_handler(
     ConnectInfo(addr): ConnectInfo<SocketAddr>,
     Query(params): Query<std::collections::HashMap<String, String>>,
@@ -2106,45 +2130,18 @@ fn changes_write_error(status: StatusCode, message: &str) -> Response {
 ///
 /// Sends an eval request to the browser via CONTROL frame and waits for the
 /// response. Returns the result as JSON. Timeout after 30 seconds.
+///
+/// A diagnostic route: the gate layer over the diagnostic sub-router has
+/// already checked that the "run-code" diagnostic is on before this runs.
 async fn eval_handler(
     ConnectInfo(addr): ConnectInfo<SocketAddr>,
     State(router): State<FeedRouter>,
-    bank: Option<Extension<Arc<TugbankClient>>>,
     body: Bytes,
 ) -> Response {
     if !addr.ip().is_loopback() {
         return (
             StatusCode::FORBIDDEN,
             axum::Json(serde_json::json!({"status": "error", "message": "forbidden"})),
-        )
-            .into_response();
-    }
-
-    // Eval runs in dev mode, or on any instance whose operator has set
-    // the diagnostics opt-in on this instance's bank:
-    //
-    //   PUT /api/defaults/diag/eval {"kind":"bool","value":true}
-    //
-    // (delete the key to revoke). Loopback-only either way — the
-    // opt-in exists so a release deck can be inspected with the same
-    // instruments as a dev one, without shipping an always-open door.
-    let mut allowed = router.dev_state.load().is_some();
-    if !allowed {
-        if let Some(Extension(client)) = bank {
-            let read = tokio::task::spawn_blocking(move || client.get("diag", "eval")).await;
-            allowed = match read {
-                Ok(Ok(Some(tugbank_core::Value::Bool(b)))) => b,
-                Ok(Ok(Some(tugbank_core::Value::String(s)))) => s == "1" || s == "true",
-                _ => false,
-            };
-        }
-    }
-    if !allowed {
-        return (
-            StatusCode::FORBIDDEN,
-            axum::Json(
-                serde_json::json!({"status": "error", "message": "eval requires dev mode or the diag/eval opt-in"}),
-            ),
         )
             .into_response();
     }
@@ -2201,7 +2198,7 @@ async fn eval_handler(
 
     // Send the eval to the one page that answers it.
     let eval_frame = serde_json::json!({
-        "action": "eval",
+        "action": crate::diagnostics::EVAL_ACTION,
         "requestId": request_id,
         "code": code,
     });
@@ -2212,11 +2209,15 @@ async fn eval_handler(
 
     // Await response with timeout
     match timeout(std::time::Duration::from_secs(30), rx).await {
-        Ok(Ok(result)) => (
+        Ok(Ok(Ok(result))) => (
             StatusCode::OK,
             axum::Json(serde_json::json!({"status": "ok", "result": result})),
         )
             .into_response(),
+        // The switch went off while this eval waited.
+        Ok(Ok(Err(refusal))) => {
+            crate::diagnostics::refusal_response(refusal, crate::diagnostics::RUN_CODE)
+        }
         Ok(Err(_)) => {
             // Sender dropped (browser disconnected)
             (
@@ -2249,10 +2250,10 @@ const HOST_STATE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(2
 /// window, time since the last default-mode pass, recent Apple Event
 /// dispatches, and body count.
 ///
-/// Read-only and loopback-only, and — unlike `/api/eval` — not gated on dev
-/// mode: it runs no code, and it exists to be read off a release deck whose
-/// quit has stalled. An app that does not answer in time is reported as
-/// such, with `504`, rather than waited on.
+/// Read-only and loopback-only, and a diagnostic route: it answers only while
+/// the "host-state" diagnostic is on. It exists to be read off a deck whose
+/// quit has stalled. An app that does not answer in time is reported as such,
+/// with `504`, rather than waited on.
 async fn host_state_handler(
     ConnectInfo(addr): ConnectInfo<SocketAddr>,
     State(router): State<FeedRouter>,
@@ -2364,16 +2365,16 @@ fn clamp_chars(s: &str, max: usize) -> String {
 /// that choice ([`ASK_UNATTENDED_GRACE_SECS`]) instead of timing out. Without
 /// one, silence is still a 504 — some questions really do need a yes.
 ///
-/// Deliberately NOT gated like `/api/eval`. Eval is gated because it executes
-/// arbitrary code; ask displays text and returns one of the caller's own option
-/// ids, and it has to work on a release instance — its whole purpose is to let a
-/// command-line tool get consent before doing something disruptive. Loopback is
-/// the trust boundary, and the deck confines caller-supplied text below fixed
-/// chrome so a question cannot impersonate the app's own prompts.
+/// Deliberately NOT a diagnostic route like `/api/eval`. Eval is gated because
+/// it executes arbitrary code; ask displays text and returns one of the caller's
+/// own option ids, and it has to work with Diagnostics off — its whole purpose
+/// is to let a command-line tool get consent before doing something disruptive.
+/// Loopback is the trust boundary, and the deck confines caller-supplied text
+/// below fixed chrome so a question cannot impersonate the app's own prompts.
 ///
 /// Giving up the gate is exactly why the input is clamped here and the eval
-/// path's is not. Eval can afford to trust its caller because only a dev build
-/// answers it; this runs on the machine the developer actually uses, so size,
+/// path's is not. Eval can afford to trust its caller because it answers only
+/// while the user has turned Diagnostics on; this answers always, so size,
 /// count, and duration all get ceilings ([`MAX_TITLE_CHARS`],
 /// [`MAX_OPTIONS`], [`MAX_PENDING_ASKS`], [`ASK_TIMEOUT_SECS`]).
 async fn ask_handler(
@@ -2773,17 +2774,27 @@ pub(crate) fn build_app(
     // fetches and the Vite dev port are both origins `check_origin` lists.
     let auth = SharedAuthState::from_ref(&router);
 
+    // The diagnostic routes: readings and eval with no product reader. One
+    // sub-router under one gate layer, so no route in it can skip the switch.
+    let diagnostic = Router::new()
+        .route("/api/eval", post(eval_handler))
+        .route("/api/pages", get(pages_handler))
+        .route("/api/host/state", get(host_state_handler))
+        .route("/api/changesets", get(changesets_handler))
+        .route("/api/ink-census", get(ink_census_handler))
+        .route_layer(middleware::from_fn_with_state(
+            bank_store.clone(),
+            crate::diagnostics::gate,
+        ))
+        .with_state(router.clone());
+
     let mut base = Router::new()
         .route("/auth", get(crate::auth::handle_auth))
         .route("/ws", get(crate::router::ws_handler))
         .route("/api/tell", post(tell_handler))
-        .route("/api/eval", post(eval_handler))
         .route("/api/ask", post(ask_handler))
-        .route("/api/pages", get(pages_handler))
         .route("/api/host", get(crate::host::get_host))
-        .route("/api/host/state", get(host_state_handler))
-        .route("/api/changesets", get(changesets_handler))
-        .route("/api/ink-census", get(ink_census_handler))
+        .route("/api/diagnostics", get(crate::diagnostics::get_diagnostics))
         .route("/api/report-gaps", get(report_gaps_handler))
         .route("/api/report-gaps/clear", post(report_gaps_clear_handler))
         .route("/api/call-median", get(call_median_handler))
@@ -2847,11 +2858,14 @@ pub(crate) fn build_app(
             post(crate::fs_write::post_fs_write)
                 .layer(DefaultBodyLimit::max(crate::fs_write::MAX_WRITE_BODY_BYTES)),
         )
-        .with_state(router);
+        .with_state(router)
+        .merge(diagnostic);
 
-    // Wire defaults routes when an already-opened store is provided.
+    // Wire defaults routes when an already-opened store is provided. A write
+    // to the diagnostics domain needs the deck's session, so only Settings
+    // can throw the switch.
     if let Some(store) = bank_store {
-        base = base
+        let defaults = Router::new()
             .route("/api/defaults/{domain}", get(crate::defaults::get_domain))
             .route(
                 "/api/defaults/{domain}/{key}",
@@ -2859,7 +2873,11 @@ pub(crate) fn build_app(
                     .put(crate::defaults::put_key)
                     .delete(crate::defaults::delete_key),
             )
-            .layer(Extension(store));
+            .route_layer(middleware::from_fn_with_state(
+                auth.clone(),
+                crate::diagnostics::write_guard,
+            ));
+        base = base.merge(defaults).layer(Extension(store));
     }
 
     // Wire the jots routes when a state (resolved file path) is provided.
@@ -3357,9 +3375,11 @@ mod tests {
         pending_asks: crate::router::PendingAsks,
         pending_evals: crate::router::PendingEvals,
         pages: Arc<crate::pages::PageRegistry>,
-        dev_state: SharedDevState,
         shell_id: u64,
         host_link: crate::control::HostLink,
+        /// The instance's bank, kept alive with Diagnostics on so the
+        /// diagnostic routes answer.
+        _bank_dir: tempfile::TempDir,
     }
 
     /// POST a JSON body and read back `(status, parsed body)`. Spelled out
@@ -3408,7 +3428,8 @@ mod tests {
         let pages = Arc::clone(&router.pages);
         let host_link = router.host_link.clone();
 
-        let app = build_app(router, dev_state.clone(), None, None, None);
+        let (bank_dir, bank) = diagnostics_bank(true);
+        let app = build_app(router, dev_state, Some(bank), None, None);
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let port = listener.local_addr().unwrap().port();
         tokio::spawn(async move {
@@ -3426,10 +3447,23 @@ mod tests {
             pending_asks,
             pending_evals,
             pages,
-            dev_state,
             shell_id,
             host_link,
+            _bank_dir: bank_dir,
         }
+    }
+
+    /// A scratch bank with the Diagnostics master written as `enabled`.
+    fn diagnostics_bank(enabled: bool) -> (tempfile::TempDir, Arc<TugbankClient>) {
+        let dir = tempfile::tempdir().unwrap();
+        let bank = Arc::new(TugbankClient::open(dir.path().join("bank.db")).unwrap());
+        bank.set(
+            crate::diagnostics::DIAGNOSTICS_DOMAIN,
+            crate::diagnostics::ENABLED_KEY,
+            tugbank_core::Value::Bool(enabled),
+        )
+        .unwrap();
+        (dir, bank)
     }
 
     // ── the `/api/*` gate and CORS ───────────────────────────────────────
@@ -3586,8 +3620,217 @@ mod tests {
     /// lets them through to the handler, which answers for itself.
     #[tokio::test]
     async fn api_gate_admits_a_local_process() {
+        let request = axum::http::Request::post("/api/ask")
+            .header("content-type", "application/json")
+            .body(axum::body::Body::from("{}"))
+            .unwrap();
+        let response = call(&gated_app(), request).await;
+        assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    }
+
+    // ── the Diagnostics switch ───────────────────────────────────────────
+
+    async fn body_json(response: axum::http::Response<axum::body::Body>) -> serde_json::Value {
+        let bytes = http_body_util::BodyExt::collect(response.into_body())
+            .await
+            .unwrap()
+            .to_bytes();
+        serde_json::from_slice(&bytes).unwrap()
+    }
+
+    /// An app with real auth and a bank whose master is `enabled`, and the
+    /// cookie of one live deck session.
+    fn switch_app(enabled: bool) -> (Router, String, tempfile::TempDir, Arc<TugbankClient>) {
+        let (shutdown_tx, _shutdown_rx) = tokio::sync::mpsc::channel(1);
+        let dev_state = crate::dev::new_shared_dev_state();
+        let auth = crate::auth::new_shared_auth_state(0);
+        let session = auth.lock().create_session();
+        let router = FeedRouter::new(
+            "test-session".to_owned(),
+            auth,
+            shutdown_tx,
+            dev_state.clone(),
+        );
+        let (dir, bank) = diagnostics_bank(enabled);
+        let app = build_app(router, dev_state, Some(Arc::clone(&bank)), None, None);
+        let cookie = format!("{}={session}", crate::auth::SESSION_COOKIE_NAME);
+        (app, cookie, dir, bank)
+    }
+
+    /// Send `request` to `app` as a loopback peer, which is what a handler's
+    /// `ConnectInfo` reads; `oneshot` carries none of its own.
+    async fn call(
+        app: &Router,
+        mut request: axum::http::Request<axum::body::Body>,
+    ) -> axum::http::Response<axum::body::Body> {
+        use tower::ServiceExt;
+        request
+            .extensions_mut()
+            .insert(ConnectInfo(SocketAddr::from(([127, 0, 0, 1], 1))));
+        app.clone().oneshot(request).await.unwrap()
+    }
+
+    /// Every diagnostic route is refused with the switch off, with the JSON
+    /// body that names where the switch is, and a local process reaches it
+    /// no more than a page does.
+    #[tokio::test]
+    async fn every_diagnostic_route_is_refused_with_the_switch_off() {
+        let (app, _cookie, _dir, _bank) = switch_app(false);
+        for (method, path) in [
+            ("POST", "/api/eval"),
+            ("GET", "/api/pages"),
+            ("GET", "/api/host/state"),
+            ("GET", "/api/ink-census"),
+            ("GET", "/api/changesets"),
+        ] {
+            let request = axum::http::Request::builder()
+                .method(method)
+                .uri(path)
+                .header("content-type", "application/json")
+                .body(axum::body::Body::from("{\"code\":\"1\"}"))
+                .unwrap();
+            let response = call(&app, request).await;
+            assert_eq!(response.status(), StatusCode::FORBIDDEN, "{path}");
+            let body = body_json(response).await;
+            assert_eq!(body["status"], "refused", "{path}");
+            assert_eq!(body["reason"], "diagnostics-off", "{path}");
+            assert!(
+                body["message"]
+                    .as_str()
+                    .unwrap()
+                    .contains("Settings → Diagnostics"),
+                "{path}: {body}"
+            );
+        }
+    }
+
+    /// An app with no bank has no switch, and refuses as if it were off.
+    #[tokio::test]
+    async fn a_diagnostic_route_with_no_bank_is_refused() {
         let response = send(eval_post(&[("content-type", "application/json")])).await;
-        assert_ne!(response.status(), StatusCode::FORBIDDEN);
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+        assert_eq!(body_json(response).await["reason"], "diagnostics-off");
+    }
+
+    /// The master on and a tool's own switch off refuses that tool alone.
+    #[tokio::test]
+    async fn a_tool_switched_off_is_refused_under_the_master() {
+        let (app, _cookie, _dir, bank) = switch_app(true);
+        bank.set(
+            crate::diagnostics::DIAGNOSTICS_DOMAIN,
+            crate::diagnostics::PAGE_LIST,
+            tugbank_core::Value::Bool(false),
+        )
+        .unwrap();
+        let request = axum::http::Request::get("/api/pages")
+            .body(axum::body::Body::empty())
+            .unwrap();
+        let response = call(&app, request).await;
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+        let body = body_json(response).await;
+        assert_eq!(body["reason"], "tool-off");
+        assert_eq!(body["tool"], "page-list");
+
+        // A tool still on at its default answers.
+        let request = axum::http::Request::get("/api/ink-census")
+            .body(axum::body::Body::empty())
+            .unwrap();
+        assert_ne!(call(&app, request).await.status(), StatusCode::FORBIDDEN);
+    }
+
+    /// The switch is read as the request arrives: turning it on opens the
+    /// route with no restart.
+    #[tokio::test]
+    async fn turning_the_switch_on_opens_the_routes_at_once() {
+        let (app, _cookie, _dir, bank) = switch_app(false);
+        let pages = || {
+            axum::http::Request::get("/api/pages")
+                .body(axum::body::Body::empty())
+                .unwrap()
+        };
+        assert_eq!(call(&app, pages()).await.status(), StatusCode::FORBIDDEN);
+        bank.set(
+            crate::diagnostics::DIAGNOSTICS_DOMAIN,
+            crate::diagnostics::ENABLED_KEY,
+            tugbank_core::Value::Bool(true),
+        )
+        .unwrap();
+        assert_eq!(call(&app, pages()).await.status(), StatusCode::OK);
+    }
+
+    /// `GET /api/diagnostics` is a product route: it answers with the switch
+    /// off, and says so.
+    #[tokio::test]
+    async fn the_diagnostics_report_answers_with_the_switch_off() {
+        let (app, _cookie, _dir, _bank) = switch_app(false);
+        let request = axum::http::Request::get("/api/diagnostics")
+            .body(axum::body::Body::empty())
+            .unwrap();
+        let response = call(&app, request).await;
+        assert_eq!(response.status(), StatusCode::OK);
+        let body = body_json(response).await;
+        assert_eq!(body["enabled"], false);
+        assert!(
+            body["tools"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|t| t["id"] == "run-code")
+        );
+    }
+
+    fn put_switch(cookie: Option<&str>, domain: &str) -> axum::http::Request<axum::body::Body> {
+        let mut builder = axum::http::Request::put(format!("/api/defaults/{domain}/enabled"))
+            .header("content-type", "application/json");
+        if let Some(cookie) = cookie {
+            builder = builder.header("cookie", cookie);
+        }
+        builder
+            .body(axum::body::Body::from(r#"{"kind":"bool","value":true}"#))
+            .unwrap()
+    }
+
+    /// A loopback process cannot throw the switch for itself; the deck, with
+    /// its session, can; and no other domain is touched by the guard.
+    #[tokio::test]
+    async fn only_the_deck_writes_the_diagnostics_domain() {
+        let (app, cookie, _dir, bank) = switch_app(false);
+        let domain = crate::diagnostics::DIAGNOSTICS_DOMAIN;
+
+        let response = call(&app, put_switch(None, domain)).await;
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+        assert_eq!(body_json(response).await["reason"], "deck-only");
+        assert_eq!(
+            bank.get(domain, "enabled").unwrap(),
+            Some(tugbank_core::Value::Bool(false))
+        );
+
+        let delete = axum::http::Request::delete(format!("/api/defaults/{domain}/enabled"))
+            .body(axum::body::Body::empty())
+            .unwrap();
+        assert_eq!(call(&app, delete).await.status(), StatusCode::FORBIDDEN);
+
+        // The domain spelled with percent-escapes is the same domain to the
+        // handler, which decodes its path, so it is the same domain to the
+        // guard.
+        for spelled in ["dev%2Etugapp%2Ediagnostics", "dev.tugapp.diagnostic%73"] {
+            let response = call(&app, put_switch(None, spelled)).await;
+            assert_eq!(response.status(), StatusCode::FORBIDDEN, "{spelled}");
+        }
+        assert_eq!(
+            bank.get(domain, "enabled").unwrap(),
+            Some(tugbank_core::Value::Bool(false))
+        );
+
+        let response = call(&app, put_switch(Some(&cookie), domain)).await;
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(
+            bank.get(domain, "enabled").unwrap(),
+            Some(tugbank_core::Value::Bool(true))
+        );
+
+        let response = call(&app, put_switch(None, "dev.tugapp.other")).await;
+        assert_eq!(response.status(), StatusCode::OK);
     }
 
     /// `/auth` is outside the gate's business: it refuses a bad token itself.
@@ -4133,10 +4376,6 @@ mod tests {
     #[tokio::test]
     async fn test_eval_with_no_page_answers_immediately() {
         let fx = serve_ask_fixture().await;
-        fx.dev_state.store(Arc::new(Some(crate::dev::DevState {
-            source_tree: std::path::PathBuf::new(),
-        })));
-
         let url = format!("{}/api/eval", fx.base_url);
         let (status, body) =
             post_json(&url, &serde_json::json!({"code": "1", "card": "nobody"})).await;
@@ -4148,6 +4387,30 @@ mod tests {
         assert_eq!(status, 503);
         assert_eq!(body["message"], "no page answers shell");
         assert!(fx.pending_evals.lock().is_empty());
+    }
+
+    /// Dev mode no longer opens eval: with the switch off a dev instance
+    /// refuses it like any other.
+    #[tokio::test]
+    async fn dev_mode_does_not_open_eval() {
+        let (shutdown_tx, _shutdown_rx) = tokio::sync::mpsc::channel(1);
+        let dev_state = crate::dev::new_shared_dev_state();
+        dev_state.store(Arc::new(Some(crate::dev::DevState {
+            source_tree: std::path::PathBuf::new(),
+        })));
+        let router = FeedRouter::new(
+            "test-session".to_owned(),
+            crate::auth::new_shared_auth_state_no_auth(0),
+            shutdown_tx,
+            dev_state.clone(),
+        );
+        let pending_evals = router.pending_evals.clone();
+        let (_dir, bank) = diagnostics_bank(false);
+        let app = build_app(router, dev_state, Some(bank), None, None);
+        let response = call(&app, eval_post(&[("content-type", "application/json")])).await;
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+        assert_eq!(body_json(response).await["reason"], "diagnostics-off");
+        assert!(pending_evals.lock().is_empty());
     }
 
     /// More options than a person can weigh is a malformed question, not a long

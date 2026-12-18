@@ -46,6 +46,7 @@ import { shortToken, tmuxSocketLabel } from "./fnv1a";
 import { unionReachMaps, type ReachMap } from "./reach-map";
 import { type BeepReport, recordBeeps } from "./beep-report";
 import { onTestRunEnd } from "./test-cleanup";
+import { launchBankPath, seedDiagnostics } from "./diagnostics-seed";
 import { RpcClient, WAIT_CEILING_MS, type RpcTransport } from "./rpc";
 import { scopeToCard } from "./scope-to-card";
 import {
@@ -2660,6 +2661,11 @@ export async function launchTugApp(
   // when the first subprocess bytes arrive. `null` when testName is
   // unset — stdout/stderr are then piped but not tee'd to disk.
   const logStream = openLogStream(resolved.logPath);
+
+  // Diagnostics on, in the bank this launch opens, before the app reads it:
+  // the harness socket and every probe a test reads through are refused
+  // while the switch is off, and the gate has no app-test exemption.
+  seedDiagnostics(launchBankPath(resolved.env, resolved.instanceDataDir));
 
   // Spawn Tug.app. Bun's subprocess API is awaited for `.exited`.
   const subprocess = spawnTugApp(resolved);

@@ -62,6 +62,7 @@
 
 import { bodyCardsStore, type BodyCardState } from "./body-cards-store";
 import type { IDeckManagerStore } from "../deck-manager-store";
+import { DECK_READINGS_TOOL, registerDiagnostic } from "./diagnostics-registry";
 
 /** How long nothing must move before a pass makes anything ahead, ms. */
 export const MAKE_AHEAD_QUIET_MS = 1_000;
@@ -244,7 +245,7 @@ export function installMakeAhead(deps: MakeAheadDeps): MakeAhead {
   /** The switch pausing the pass, if one is: the space it shows, and its horizon. */
   let pause: { spaceId: string; horizon: ReturnType<typeof setTimeout>; kept: MakeAheadPause } | null = null;
   const kept: MakeAheadPause[] = [];
-  (window as { __tugMakeAhead?: { pauses: MakeAheadPause[] } }).__tugMakeAhead = { pauses: kept };
+  registerDiagnostic({ global: "__tugMakeAhead", tool: DECK_READINGS_TOOL, read: () => ({ pauses: kept }) });
 
   const facts = (): AheadFacts => {
     const spaces = deck.getSpacesSnapshot();

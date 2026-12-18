@@ -114,6 +114,11 @@ pub(crate) async fn serve(runtime: Runtime) -> Shutdown {
     };
     if let Some(tx) = &response_tx {
         feed_router.host_link.attach(tx.clone());
+        // The app's own doors answer to the switch too: tell it where the
+        // master stands now, after `ready`, and the switch's edge loop tells
+        // it of each change from here on.
+        let state = crate::diagnostics::DiagnosticsState::read(bank_client.as_deref());
+        feed_router.host_link.diagnostics(state.enabled);
     }
 
     // Spawn control socket receive loop

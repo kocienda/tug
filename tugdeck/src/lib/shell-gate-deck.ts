@@ -15,6 +15,7 @@ import { fireFreshSpawn } from "./session-restore";
 import { openHelpInCard } from "./open-help-in-card";
 import { getTugbankClient } from "./tugbank-singleton";
 import { putGettingStartedSeen, readGettingStartedSeen } from "../settings-api";
+import { dispatchCommand } from "../command-dispatch";
 
 /**
  * This launch has shown the card. The tugbank flag answers every later launch;
@@ -70,6 +71,9 @@ export function createShellGateDeck(deck: CardDeck): GateDeck {
     interruptLiveSessions: () => deck.interruptLiveSessions(),
     answerWorkspaceName: (seq, name) => {
       answerWorkspaceName(seq, name);
+    },
+    revealSettings: (section) => {
+      dispatchCommand("reveal-settings", { section });
     },
   };
 }

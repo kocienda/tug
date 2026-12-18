@@ -207,6 +207,7 @@ import { installSwipeClaim } from "./body-swipe-claim";
 import { parseBodyIntent, replayBodyIntent, type BodyIntent } from "./body-intent";
 import { answerBodyVerbs } from "./body-verbs";
 import { readSkeletonPalette } from "../lib/skeleton-palette";
+import { attachDiagnostics, DECK_READINGS_TOOL, registerDiagnostic } from "../lib/diagnostics-registry";
 
 /**
  * The kinds that list other cards' sessions — the Cards card's rows, the
@@ -276,10 +277,14 @@ installSwipeClaim(window, () => {
 });
 // Whether a swipe over this card would be claimed for the strip now, for a
 // reading: until the shell's first context arrives a swipe here moves nothing.
-(window as { __tugSwipeClaimable?: () => boolean }).__tugSwipeClaimable = () => {
-  const context = cardContext.getSnapshot();
-  return context.inFlow === true && context.railSide === undefined;
-};
+registerDiagnostic({
+  global: "__tugSwipeClaimable",
+  tool: DECK_READINGS_TOOL,
+  read: () => () => {
+    const context = cardContext.getSnapshot();
+    return context.inFlow === true && context.railSide === undefined;
+  },
+});
 // Each update Vite applies in this page, timed to the host's log.
 if (import.meta.hot) installHmrLanded(import.meta.hot);
 // A reload Vite scopes to the bodies; the host saves the card's state first.
@@ -305,6 +310,8 @@ setConnection(connection);
 installPageBus(createPageBus(connectionTransport(connection, connectionLifecycle), page));
 const tugbankClient = new TugbankClient(connection);
 setTugbankClient(tugbankClient);
+// The page's diagnostic handles install when the Diagnostics switch says so.
+attachDiagnostics(tugbankClient);
 
 const isTestMode = window.__tugTestMode === true;
 
@@ -445,6 +452,9 @@ let signatureNow: (() => string) | null = null;
 let drawnAtHide: string | null = null;
 /** The class this page last said `bodyStale` for while hidden, or null when it has said none. */
 let staleSaid: StaleClass | null = null;
+/** What moved in the last stale period, for a reading. */
+let lastStale: { parts: string[]; class: StaleClass; at: number } | null = null;
+registerDiagnostic({ global: "__tugBodyStale", tool: DECK_READINGS_TOOL, read: () => lastStale ?? undefined });
 let sleptHidden = false;
 
 /**
@@ -462,8 +472,7 @@ function noteDrawnStoreApplied(): void {
   const moved = staleClass(parts);
   if (!saysStale(staleSaid, moved)) return;
   staleSaid = moved;
-  // What moved, for a reading: the last stale period's parts, on the page.
-  (window as { __tugBodyStale?: { parts: string[]; class: StaleClass; at: number } }).__tugBodyStale = { parts, class: moved, at: Date.now() };
+  lastStale = { parts, class: moved, at: Date.now() };
   postToHost(bodyStaleToHost, { parts, class: moved });
 }
 

@@ -366,9 +366,17 @@ pub struct FeedRouter {
     pub(crate) pages: Arc<PageRegistry>,
 }
 
-/// Pending eval requests awaiting responses from the browser.
-pub(crate) type PendingEvals =
-    Arc<parking_lot::Mutex<HashMap<String, tokio::sync::oneshot::Sender<serde_json::Value>>>>;
+/// Pending eval requests awaiting responses from the browser. A waiter gets
+/// the page's answer, or the refusal it was ended with when the Diagnostics
+/// switch went off while it waited.
+pub(crate) type PendingEvals = Arc<
+    parking_lot::Mutex<
+        HashMap<
+            String,
+            tokio::sync::oneshot::Sender<Result<serde_json::Value, crate::diagnostics::Refusal>>,
+        >,
+    >,
+>;
 
 /// Pending ask requests awaiting a human answer in the deck.
 ///

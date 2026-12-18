@@ -89,6 +89,10 @@ class ProcessManager {
     /// wants the Mac awake, and the battery floor (nil for Never).
     var onKeepAwake: ((Bool, Int?) -> Void)?
 
+    /// Called when tugcast tells where the Diagnostics master stands: once
+    /// the socket is attached, and on each change.
+    var onDiagnostics: ((Bool) -> Void)?
+
     /// Called on every respawn from `respawnFailureThreshold` onward, with
     /// the attempt count, the last exit code, and the reason the tugcast
     /// that just exited gave on stderr, if it gave one. The backoff is
@@ -663,7 +667,8 @@ class ProcessManager {
             // Reset backoff on successful ready
             backoffSeconds = 0
             respawnAttempts = 0
-            NSLog("ProcessManager: ready (auth_url=%@, port=%d)", authURL, port)
+            // The URL carries the single-use auth token, so it is never logged.
+            NSLog("ProcessManager: ready (port=%d)", port)
             TugLog.info("tugcast", "ready", [
                 TugLog.field("port", port),
             ])
@@ -695,6 +700,8 @@ class ProcessManager {
         case "keep_awake":
             let on = msg.data["on"] as? Bool ?? false
             onKeepAwake?(on, msg.data["battery_floor"] as? Int)
+        case "diagnostics":
+            onDiagnostics?(msg.data["enabled"] as? Bool ?? false)
         case "shutdown":
             guard restartDecision == .pending else {
                 TugLog.info("quiesce", "ignoring duplicate shutdown signal (decision already set)")
@@ -1108,11 +1115,6 @@ class ProcessManager {
             args += ["--source-tree", dir]
         }
         args += ["--control-socket", controlSocketPath]
-        // Check tugbank for no-auth development flag
-        if Self.readTugbankBool(domain: "dev.tugapp.app", key: "no-auth") {
-            args += ["--no-auth"]
-            NSLog("ProcessManager: --no-auth enabled via tugbank")
-        }
         // In-app harness: pass --force so tugcast can reclaim its own
         // derived port from a stale *same-instance* zombie that outlived
         // an ungraceful teardown (tugcast runs in its own process group

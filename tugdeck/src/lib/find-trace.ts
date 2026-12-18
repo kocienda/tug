@@ -42,6 +42,8 @@
  * @module lib/find-trace
  */
 
+import { DECK_READINGS_TOOL, registerDiagnostic } from "./diagnostics-registry";
+
 /**
  * Where a match lives, in the coordinates the engine and the painter share.
  * `kind` distinguishes a match painted by the transcript's DOM walk from one
@@ -267,12 +269,8 @@ declare global {
   }
 }
 
-// Bound unconditionally, release builds included, for the same reason
-// `deck-trace` is: the ring records defect evidence on every build, and a
-// handle that exists only under `import.meta.env.DEV` makes that evidence
-// unreachable in exactly the sessions that carry it. No side-effect import
-// is needed — the find modules that record import this one, and they are
-// always loaded.
-if (typeof window !== "undefined") {
-  window.__findTrace = findTrace;
-}
+// The ring records on every build; its outside handle is installed while
+// Deck readings is on, for the same reason `deck-trace`'s is. No
+// side-effect import is needed — the find modules that record import this
+// one, and they are always loaded.
+registerDiagnostic({ global: "__findTrace", tool: DECK_READINGS_TOOL, read: () => findTrace });

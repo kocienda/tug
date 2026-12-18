@@ -235,6 +235,9 @@ inputs = [
   # Chart fonts and the sanitizer policy, compiled in by both crates.
   "tugdeck/public/fonts/",
   "tugdeck/src/lib/markdown/sanitize-allowlist.json",
+  # tugcast's Diagnostics enforcement tests walk the deck's whole source tree
+  # for the actions it registers, and pin their count.
+  "tugdeck/src/",
   # Protocol, changeset, find and arc-statement parity fixtures and mirrors.
   "tugdeck/src/protocol.ts",
   "tugdeck/src/lib/arc-receipt.ts",

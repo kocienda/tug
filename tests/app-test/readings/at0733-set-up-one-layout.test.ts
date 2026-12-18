@@ -211,9 +211,6 @@ for (const arm of ARMS) describe.skipIf(!SHOULD_RUN || arm.skip)(
           await wait(AFTER_LAND_MS);
 
           const port = await portOf(app);
-          const enable = deckMotion(port, ["enable"]);
-          expect(enable.exit, `deck motion enable: ${enable.stderr}`).toBe(0);
-
           const failures: string[] = [];
           for (const gesture of GESTURES) {
             const label = `${gesture.name} [${arm.size}]`;
@@ -259,7 +256,6 @@ for (const arm of ARMS) describe.skipIf(!SHOULD_RUN || arm.skip)(
             });
             await wait(AFTER_LAND_MS);
           }
-          deckMotion(port, ["disable"]);
           expect(failures, `every set-up reads geometry once:\n${failures.join("\n")}`).toEqual([]);
         } finally {
           await app.close();

@@ -499,6 +499,13 @@ export const overlayOpenConfigure = defineAction({
   codec: empty,
 });
 
+/** A gate's press that opens Settings on a section, such as the Diagnostics pill's: the shell holds the card. */
+export const overlayRevealSettings = defineAction({
+  id: "overlay.revealSettings",
+  owner: "shell",
+  codec: obj({ section: str }),
+});
+
 /**
  * A deck bulletin the shell raised, shown in the overlay's stack above every
  * card (`tug-bulletin.tsx`). Text only: a callback cannot cross. Held for an

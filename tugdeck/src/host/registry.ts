@@ -81,6 +81,7 @@ import {
   getSettingsToHost,
   hostFramesToHost,
   hostFramesToPage,
+  captureFramesToHost,
   lookUpInDictionaryToHost,
   menuStateToHost,
   networkPathToPage,
@@ -182,6 +183,7 @@ export const TO_HOST: readonly ToHost<unknown>[] = [
   dictationToHost,
   pageZoomToHost,
   hostFramesToHost,
+  captureFramesToHost,
 ] as readonly ToHost<unknown>[];
 
 /** Every host→page message, one `window.__tugBridge` member each. */

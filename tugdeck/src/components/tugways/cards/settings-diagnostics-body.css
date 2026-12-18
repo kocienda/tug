@@ -1,0 +1,20 @@
+/* ----------------------------------------------------------------------------
+   .settings-diagnostics — the Diagnostics settings panel
+   ----------------------------------------------------------------------------
+   The master switch and one row per tool, hosted by the Settings card's
+   Diagnostics section. The panel is a `TugSettingsStack` of
+   `TugSettingsGroup`s, each tool a `TugSettingsRow`; this file holds only
+   what is the panel's own: the tool rows' spacing and the button's measure.
+   ----------------------------------------------------------------------------- */
+
+/* The tool rows stand off each other further than a group's controls do, so
+   each caption reads as belonging to the control above it. */
+.settings-diagnostics-tool + .settings-diagnostics-tool {
+  margin-top: var(--tug-space-md);
+}
+
+/* A row's button keeps its intrinsic width rather than spanning the row. */
+.settings-diagnostics-button {
+  display: flex;
+  justify-content: flex-start;
+}

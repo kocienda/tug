@@ -15,6 +15,9 @@ mod control;
 mod dead_branch;
 mod defaults;
 mod dev;
+mod diagnostics;
+#[cfg(test)]
+mod diagnostics_enforcement_tests;
 mod draft_gc;
 mod external_sessions;
 mod feeds;
