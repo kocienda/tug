@@ -92,10 +92,11 @@ import { ArcLifecycleBlock } from "@/components/arcs/arc-lifecycle-block";
 import { arcTrackModelFromEntry } from "@/components/tugways/tug-arc-track";
 import { arcBranchFacts } from "@/lib/arc-meta-facts";
 import { arcVerbs, discardConfirm, NO_JOIN_GATE } from "@/lib/arc-verbs";
-import { pressArcJoin, sessionEntryKey } from "@/lib/arc-join-press";
+import { openArcJoin } from "@/lib/arc-room";
 import {
   useChangesetDeleteDocuments,
   useChangesetJoin,
+  sessionEntryKey,
 } from "@/lib/changeset-verb-store";
 import type { FollowedCardFacts } from "@/lib/arc-transport";
 import {
@@ -408,7 +409,7 @@ function ArcRow({
   // The card the diff's card opens beside.
   const hostCardId = useCardId();
   const boundSession = entry.bound_session ?? null;
-  // The bound card's join round trip, which a Join from this row rides.
+  // The bound card's join round trip: Join… is refused while one is out.
   const joinVerb = useChangesetJoin(sessionEntryKey(boundSession ?? ""));
   const verbs = arcVerbs({
     surface: "changes",
@@ -467,16 +468,15 @@ function ArcRow({
         onRequestDiscard(entry, rowRef.current);
         return;
       case "join":
-        // The composer's own `changeset_join`, for the bound session with the
-        // arc's draft ([B05]); offered unrefused only when both exist.
-        if (boundSession !== null && entry.draft !== undefined) {
-          pressArcJoin({
-            workspaceKey,
-            arc: entry.display_name,
-            boundSession,
-            message: entry.draft.message,
-          });
-        }
+        // Join… opens the bound card's room through the one door every
+        // surface shares; its reveal enters join mode, and that card's own
+        // Join lands.
+        openArcJoin(boundSession, {
+          arc: entry.display_name,
+          arcId: entry.owner_id,
+          projectDir: projectRoot,
+          voice: null,
+        });
         return;
       default:
         return;

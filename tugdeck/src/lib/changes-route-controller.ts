@@ -47,7 +47,7 @@ import {
   getChangesetAllStore,
 } from "./changeset-all-store";
 import { getChangesetDraftStore } from "./changeset-draft-store";
-import { getChangesetVerbStore } from "./changeset-verb-store";
+import { getChangesetVerbStore, sessionEntryKey } from "./changeset-verb-store";
 import { sessionLineStore } from "./session-line-store";
 import type {
   ChangesetDraftSelection,
@@ -273,7 +273,7 @@ export class ChangesRouteController extends Subscribable {
     this.tugSessionId = binding.tugSessionId;
     this.workspaceKey = binding.workspaceKey;
     this.projectDir = binding.projectDir;
-    this.entryKey = `session:${binding.tugSessionId}`;
+    this.entryKey = sessionEntryKey(binding.tugSessionId);
     this._allStore = allStore;
     this._snapshot = this._derive();
     this._unsubscribe =

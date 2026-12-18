@@ -1022,13 +1022,15 @@
       "from": "shell",
       "samples": [
         {
-          "cardIds": []
+          "cardIds": [],
+          "keepAll": false
         },
         {
           "cardIds": [
             "c1",
             "c2"
-          ]
+          ],
+          "keepAll": true
         }
       ],
       "refused": [
@@ -1036,7 +1038,12 @@
           "c1"
         ],
         {
-          "cardIds": "c1"
+          "cardIds": "c1",
+          "keepAll": false
+        },
+        {
+          "cardIds": [],
+          "keepAll": "yes"
         },
         {}
       ]

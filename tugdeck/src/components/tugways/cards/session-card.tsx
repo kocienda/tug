@@ -3641,14 +3641,44 @@ export function SessionCardBody({
   // swallow the click and leave the reader with a card that merely unfolded.
   // The unfold and the entry land in one commit, so the effect re-running on
   // the unfold finds a landing up and defers rather than entering it twice.
+  // Mount-local memory of one explicit press ([L22]), never a store: nothing
+  // outside this card reads it. Taken up by the effect after the callback.
+  const awaitingArcEntryRef = useRef(false);
   const revealChanges = useCallback((): void => {
     if (joinOffer === null) {
+      // A card that wears an arc whose entry has not composed yet — the card
+      // a Join… just seated — shows the room now and enters join mode the
+      // moment the entry arrives with its offer (the effect below). An entry
+      // already composed has said whether there is an offer, so it waits
+      // for nothing.
+      awaitingArcEntryRef.current = arcBindingId !== null && boundArcEntry === null;
       unfoldForChanges();
       shadeViewController.show("changes");
       return;
     }
     enterChanges();
-  }, [joinOffer, shadeViewController, enterChanges, unfoldForChanges]);
+  }, [
+    joinOffer,
+    arcBindingId,
+    boundArcEntry,
+    shadeViewController,
+    enterChanges,
+    unfoldForChanges,
+  ]);
+  // The reveal that came ahead of its arc's entry, taken up when the entry
+  // composes: join mode when it carries an offer, the room it already shows
+  // when it does not. Closing the shade first withdraws the ask — the reader
+  // has answered it.
+  useEffect(() => {
+    if (!awaitingArcEntryRef.current) return;
+    if (shadeView === "none") {
+      awaitingArcEntryRef.current = false;
+      return;
+    }
+    if (boundArcEntry === null) return;
+    awaitingArcEntryRef.current = false;
+    if (joinOffer !== null) enterChanges();
+  }, [boundArcEntry, joinOffer, shadeView, enterChanges]);
 
   // `/resume` focused sessions overlay ([#step-8]), card-scoped per [D15].
   // Reads the bound project from the binding store and lists its sessions;

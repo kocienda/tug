@@ -36,14 +36,12 @@ import {
 import { useFollowedCard } from "@/components/tugways/followed-card";
 import { useTugConfirm } from "@/components/tugways/use-tug-confirm";
 import { useCardTransportFacts } from "@/components/arcs/use-card-transport-facts";
-import { dispatchCommand } from "@/command-dispatch";
 import { arcJoinRegister, staleAuditFacts } from "@/lib/arc-join-register";
-import { pressArcJoin, sessionEntryKey } from "@/lib/arc-join-press";
+import { openArcJoin, openArcRoom } from "@/lib/arc-room";
 import { arcBranchFacts } from "@/lib/arc-meta-facts";
 import type { FollowedCardFacts } from "@/lib/arc-transport";
 import { arcVerbs, discardConfirm, NO_JOIN_GATE, type ArcVerbSet } from "@/lib/arc-verbs";
 import {
-  cardIdForSession,
   cardSessionBindingStore,
   useCardIdForSession,
 } from "@/lib/card-session-binding-store";
@@ -53,6 +51,7 @@ import {
   useChangesetDeleteDocuments,
   useChangesetDiscard,
   useChangesetJoin,
+  sessionEntryKey,
   useChangesetReplay,
 } from "@/lib/changeset-verb-store";
 import { getConnection } from "@/lib/connection-singleton";
@@ -216,31 +215,6 @@ interface ArcVerbs {
 const ArcVerbsContext = React.createContext<ArcVerbs | null>(null);
 
 /**
- * Open an arc's room: front the card working it and reveal that card's Changes
- * shade, which is where every decision about an arc already lives ([D152]).
- * The row's activation and its Changes verb are one act, so both call this.
- *
- * The raise comes FIRST and unconditionally, exactly as a click on this
- * session's Cards row would: front the pane, promote the chain, flash the
- * header once. It is not the reveal's tail — a card whose content responder is
- * momentarily absent (mid-mount, mid-rotation) used to swallow the whole
- * gesture, which is a dead click on a control that advertised itself as a
- * door.
- */
-export function openArcRoom(boundSession: string | null): void {
-  if (boundSession === null) return;
-  // `cardIdForSession`, which answers for the line rather than for a spawn
-  // address a rotation has left behind. Read live here rather than through
-  // the hook, because a press is an event and the binding may have moved
-  // since render.
-  const cardId = cardIdForSession(boundSession);
-  if (cardId === null) return;
-  // The shell raises the card and sends the reveal to its content, in
-  // whichever page that card's content lives — never this card's own.
-  dispatchCommand("reveal-session-changes", { cardId });
-}
-
-/**
  * The row an element sits in — the anchor every confirm hangs off: a loose
  * row's section on the Cycles & Arcs card (`.arcs-row`), a list cell where a
  * surface lists its arcs, or a cycle's entry. Never the pressed control: the
@@ -299,7 +273,7 @@ export function useArcRowVerbs(
   const name = entry.display_name;
   const bound = entry.bound_session ?? null;
   const rowRef = React.useRef<HTMLElement | null>(null);
-  // The bound card's join round trip, which a Join from this row rides.
+  // The bound card's join round trip: Join… is refused while one is out.
   const joinVerb = useChangesetJoin(sessionEntryKey(bound ?? ""));
 
   const bind = (): void => {
@@ -391,17 +365,15 @@ export function useArcRowVerbs(
         verbs?.requestDiscard(row, cellOf(anchor));
         return;
       case "join":
-        // Offered unrefused only with a bound card open and a draft to land
-        // ([B05]); the guard restates that for the type.
-        if (bound !== null && entry.draft !== undefined) {
-          pressArcJoin({
-            workspaceKey: row.workspaceKey,
-            arc: name,
-            boundSession: bound,
-            message: entry.draft.message,
-            voice: followed?.tugSessionId ?? bound,
-          });
-        }
+        // Join… is a door, not a landing: it opens the bound card's room,
+        // seating the card first when no card shows the bound session, and the reveal enters
+        // join mode; the card's own Join lands.
+        openArcJoin(bound, {
+          arc: name,
+          arcId: entry.owner_id,
+          projectDir: row.projectDir,
+          voice: followed?.tugSessionId ?? null,
+        });
         return;
       default:
         // Diff is the lane's view, never offered here.

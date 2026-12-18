@@ -1522,6 +1522,16 @@ export function useChangesetDisclaim(entryKey: string): DisclaimState & { clear:
 }
 
 /**
+ * The client-local entry key a session's Changes controller records its verb
+ * round trips under. A surface that shows an arc's bound card's join state —
+ * an arc row, a lane row, the telemetry popover — reads that card's slot by
+ * this key.
+ */
+export function sessionEntryKey(tugSessionId: string): string {
+  return `session:${tugSessionId}`;
+}
+
+/**
  * React hook: the arc-join round-trip state for one arc entry plus its
  * triggers. Returns idle + no-op triggers when no store is attached.
  */

@@ -21,8 +21,9 @@
  * its actor are {@link transportFace} and {@link resolveTransportActor}, Replay's
  * terms are {@link replayDisabledReason}, Discard's reach is the lane's
  * `canDiscardFromHere`. What is new is only that one function now hands all of
- * them to every surface, plus Join in the first slot for an arc that is ready
- * ([B04], [B05]).
+ * them to every surface, plus Join… in the first slot for an arc that is
+ * ready: a door onto the bound card's join mode, never a landing of its own
+ * ([B04]).
  *
  * @module lib/arc-verbs
  */
@@ -175,13 +176,13 @@ export interface ArcVerbInput {
    * the machine is already answering the stale audit.
    */
   restamp?: ArcRestampWire | null;
-  /** The join message drafted for the arc — what a Join would land — or null. */
+  /** The join message drafted for the arc — what the join would land — or null. */
   draft: string | null;
   /**
    * What the composer's join gate reads besides the message
-   * ({@link evaluateJoinGate}). A row's Join is the composer's join through a
-   * second door, so it refuses exactly what the composer refuses ([B05],
-   * [B09]).
+   * ({@link evaluateJoinGate}). Join… opens the bound card's join mode, whose
+   * own Join lands, so it refuses exactly what that Join would refuse rather
+   * than open a mode whose press is already doomed ([B09]).
    */
   joinGate: ArcVerbJoinGate;
   /**
@@ -231,18 +232,24 @@ function withRefusal(sentence: string, refusal: string | null): string {
 }
 
 /**
- * Why Join is refused, or null ([B05]).
+ * Why Join… is refused, or null.
  *
- * A join runs in a session and lands that session's draft, and a row has no
- * composer — so the session it acts for is the arc's bound one, and the press
- * needs that card open and a message to land. Past those, it is the
+ * Join… opens the arc's bound card in join mode, where that card's own Join
+ * lands — so the session it acts for is the arc's bound one, and the press
+ * needs a message to land. An arc with no live bound session refuses "no
+ * card holds it" — a card the user closed released it ([L27]). A bound
+ * session no card shows is not a refusal: the press seats the session and the
+ * card opens into join mode. One that names no
+ * project has nowhere to be seated, and says so. Past those, it is the
  * composer's own gate over the same facts, in the same sentences: a conflict,
  * a blocker, a stale resolution, a holder still working, or a join already
- * out refuses a row's Join exactly as it refuses a typed one.
+ * out refuses Join… exactly as it refuses the card's own Join.
  */
 function joinRefusal(input: ArcVerbInput): string | null {
   if (input.boundSession === null) return "no card holds it";
-  if (!input.boundCardOpen) return "its card is closed";
+  if (!input.boundCardOpen && input.projectDir === "") {
+    return "its card is closed and its project is unknown";
+  }
   if (input.draft === null || input.draft.trim() === "") {
     return "it has no join message yet";
   }
@@ -274,13 +281,15 @@ function nextVerb(input: ArcVerbInput): ArcVerbSet["next"] {
   // arc's next act while it runs is ending the run, whatever its stage word
   // says. Past that, a joinable arc's next act is the join — over a Resume
   // too, because an arc already ready is not waiting on its walk.
+  // The verb is a door: it opens the bound card's join mode, where Z5's
+  // bare "Join" lands, so it reads "Join…" — more follows before the act.
   if (face !== "stop" && JOINABLE_STAGES.has(input.stage ?? "")) {
     const refusal = joinRefusal(input);
     const base = input.branch?.base ?? "main";
     return {
       kind: "join",
-      word: "Join",
-      label: withRefusal(`Join arc ${input.arc} onto ${base}`, refusal),
+      word: "Join…",
+      label: withRefusal(`Join arc ${input.arc} onto ${base}…`, refusal),
       refusal,
     };
   }

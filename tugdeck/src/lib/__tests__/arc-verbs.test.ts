@@ -113,7 +113,8 @@ describe("the first slot across an arc's life ([B04])", () => {
       ).next;
       expect(next?.kind).toBe("join");
       expect(next?.refusal).toBeNull();
-      expect(next?.label).toBe("Join arc demo onto main");
+      expect(next?.word).toBe("Join…");
+      expect(next?.label).toBe("Join arc demo onto main…");
     }
   });
 
@@ -199,14 +200,28 @@ describe("Join's refusals ([B05])", () => {
   it("refuses an unbound arc", () => {
     const next = arcVerbs(input({ ...ready })).next;
     expect(next?.refusal).toBe("no card holds it");
-    expect(next?.label).toBe("Join arc demo onto main — no card holds it");
+    expect(next?.label).toBe("Join arc demo onto main… — no card holds it");
   });
 
-  it("refuses when the bound card is closed", () => {
+  it("offers a closed bound card, which the press opens into join mode", () => {
     const next = arcVerbs(
-      input({ ...ready, boundSession: "s", boundCardOpen: false }),
+      input({ ...ready, boundSession: "s", boundCardOpen: false, draft: "Land the demo" }),
     ).next;
-    expect(next?.refusal).toBe("its card is closed");
+    expect(next?.kind).toBe("join");
+    expect(next?.refusal).toBeNull();
+  });
+
+  it("refuses a closed bound card with no project to seat it in", () => {
+    const next = arcVerbs(
+      input({
+        ...ready,
+        projectDir: "",
+        boundSession: "s",
+        boundCardOpen: false,
+        draft: "Land the demo",
+      }),
+    ).next;
+    expect(next?.refusal).toBe("its card is closed and its project is unknown");
   });
 
   it("refuses when there is no join message", () => {

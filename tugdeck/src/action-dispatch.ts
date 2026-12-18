@@ -78,6 +78,7 @@ import {
   cardSessionBindingStore,
 } from "./lib/card-session-binding-store";
 import { arcPressStore } from "./lib/arc-press-store";
+import { joinRevealRequestOf, parkJoinReveal } from "./lib/arc-room";
 import { bodyCardsStore } from "./lib/body-cards-store";
 import { deliverSeedCommand, SEED_COMMAND_IN_CARD } from "./components/tugways/seed-command-in-card";
 import { sessionNameStore } from "./lib/session-name-store";
@@ -1332,6 +1333,11 @@ function wireActionDispatch(
     // gesture is a card somewhere else on the deck, and the eye has to be
     // told where ([P04]).
     flashCardPane(deckManager, cardId);
+    // A Join… on an arc whose bound card was closed: park the reveal against
+    // the new card BEFORE the restore fires, since the binding can land
+    // inside the same tick, and send it once the card wears the arc.
+    const revealJoin = joinRevealRequestOf(payload.revealJoin);
+    if (revealJoin !== null) parkJoinReveal(cardId, revealJoin);
     fireRestore(cardId, sessionId, projectDir, connection, "restore-open");
   });
 

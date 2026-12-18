@@ -103,7 +103,7 @@ import {
 } from "@/components/arcs/arc-verb-row";
 import { useTugConfirm } from "@/components/tugways/use-tug-confirm";
 import { arcVerbs, discardConfirm, type ArcVerbSet } from "@/lib/arc-verbs";
-import { pressArcJoin, sessionEntryKey } from "@/lib/arc-join-press";
+import { openArcJoin } from "@/lib/arc-room";
 import { useChangesetAll } from "@/lib/changeset-all-store";
 import type { ArcStep, ArcTimeline } from "@/lib/changeset-types";
 import {
@@ -120,6 +120,7 @@ import {
   useChangesetDeleteDocuments,
   useChangesetDiscard,
   useChangesetJoin,
+  sessionEntryKey,
   useChangesetReplay,
 } from "@/lib/changeset-verb-store";
 import {
@@ -2967,14 +2968,14 @@ export function useArcPopoverVerbs({
         return;
       }
       case "join":
-        // Offered unrefused only with a draft to land ([B05]); the guard
-        // restates that for the type.
-        if (draft === null) return;
-        pressArcJoin({
-          workspaceKey: fact.workspaceKey,
+        // Join… opens the bound card's room through the one door every
+        // surface shares; its reveal enters join mode, and that card's own
+        // Join lands.
+        openArcJoin(fact.boundSession.length > 0 ? fact.boundSession : null, {
           arc: fact.name,
-          boundSession: fact.boundSession,
-          message: draft,
+          arcId: fact.ownerId,
+          projectDir: fact.projectDir,
+          voice: null,
         });
         return;
       default:
