@@ -12,7 +12,7 @@
 */
 
 /**
- * report-panel.css — ReportPanel and ReportStrip.
+ * report-panel.css — ReportPanel, ReportStrip and its ReportResults.
  *
  *  - [L06] status is `data-status` on a cell, row or card, and the verdict
  *    `data-verdict` on the panel; the rules below paint from them. A bar's
@@ -513,6 +513,32 @@ body {
 /* @tug-renders-on: --tugx-report-surface, --tugx-report-card-surface */
 [data-status="stalled"] .report-panel-word {
   color: var(--tugx-report-stalled-text-color);
+}
+
+/* ---- A settled run's rows ----------------------------------------------- */
+
+/* Opened to every result: twenty lane rows (each a fixed 18px, above) and
+   the section's own padding, and past that the list scrolls in the band. */
+.report-panel-lanes.report-panel-all {
+  max-height: calc(20 * 18px + 2 * var(--tug-space-2xs));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* "All results" stands where the running panel's Passed fold stood: the
+   fold's rule above it, its title at the left, the chevron at the right. */
+/* @tug-renders-on: --tugx-report-surface */
+.report-panel-results-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: var(--tug-space-2xs) 0;
+  border-top: 1px solid var(--tugx-report-rule-color);
+  color: var(--tugx-report-text-color);
+  background: none;
+  text-align: left;
+  cursor: pointer;
 }
 
 /* ---- Folds -------------------------------------------------------------- */

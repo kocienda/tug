@@ -1309,14 +1309,6 @@ export const MOTION_CARVE_OUTS: ReadonlyMap<string, string> = new Map([
     "tugdeck/src/lib/settle-frame-probe.ts",
     "an instrument: it reads the settle's motion and makes none",
   ],
-  // A spike's study of the report settle's height crossing. It needs a WAAPI
-  // effect that commits nothing when it ends (`fill: "backwards"`), and the
-  // animator's `animate()` commits its last keyframe inline, which pinned the
-  // box short in the spike's first revision. It leaves with the spike.
-  [
-    "tugdeck/src/spikes/spike-report-settle.tsx",
-    "a spike: its height crossing must commit no inline height, which `animate()` does",
-  ],
   // [L14]: Radix Presence owns enter and exit for these surfaces through CSS
   // `@keyframes` and `data-state`, because it waits on `animationend`, which
   // WAAPI does not fire.
@@ -1539,6 +1531,14 @@ export const LAYOUT_MOTION_CARVE_OUTS: ReadonlyMap<string, LayoutMotionCarveOut>
       },
     ],
     [
+      "tugdeck/src/components/tugways/cards/blocks/block-height-crossing.tsx",
+      {
+        properties: ["height"],
+        ending:
+          "main-thread by design: a transcript block's band giving up or taking height when a report settles or a results fold opens, where the transcript above has to move and only layout moves it; one-shot on a key change, 180 ms, the block's own box alone",
+      },
+    ],
+    [
       "tugdeck/styles/chrome.css",
       {
         properties: ["height"],
@@ -1615,14 +1615,6 @@ export const LAYOUT_MOTION_CARVE_OUTS: ReadonlyMap<string, LayoutMotionCarveOut>
         properties: ["left", "min-height"],
         ending:
           "main-thread by design: the insert indicator following a tab drag, and a single-tab accessory opening its drop zone under one",
-      },
-    ],
-    [
-      "tugdeck/src/spikes/spike-report-settle.tsx",
-      {
-        properties: ["height"],
-        ending:
-          "main-thread by design: a spike trying the report band's height crossing as it settles, one-shot per change; the edge's height is what is being judged, so a transform would not show it",
       },
     ],
   ]);

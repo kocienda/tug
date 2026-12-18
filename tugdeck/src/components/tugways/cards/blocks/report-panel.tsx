@@ -42,11 +42,15 @@
  *      median a ghost tick, said in the chart's own tooltip), and the run's
  *      own output. Every fold is one line of its own text.
  *
- * {@link ReportStrip} is the finished run for a collapsed block. A green
- * run folds to rows 1 and 2 — the verdict, the count and the wall time over
- * the completed track — and a red one holds rows 1, 2 and 4, so it says what
- * failed without being opened. Running panel, strip and expanded result all
- * open on the same masthead and track.
+ * {@link ReportStrip} is the finished run for a collapsed block, and it is
+ * the running panel settled in place: the verdict word and wall time on the
+ * masthead, the completed track, the in-flight rows as the run left them,
+ * an "All results" fold where the Passed fold stood that opens those rows to
+ * every unit (scrolling past twenty), and the reds at the foot where they
+ * landed. So the call's return leaves the block as tall as it was, and what
+ * height does go is crossed rather than cut ({@link BlockHeightCrossing}).
+ * Running panel, strip and expanded result all open on the same masthead
+ * and track.
  * The strip draws no children: the parent's rows carry each child's
  * verdict, and the expanded panel holds the children themselves.
  *
@@ -64,7 +68,7 @@
 
 import "./report-panel.css";
 
-import React, { useRef } from "react";
+import React, { useId, useLayoutEffect, useRef, useState } from "react";
 import { TugLabel } from "../../tug-label";
 
 import {
@@ -93,6 +97,13 @@ import {
 import { TugStepFraction } from "@/components/tugways/tug-step-fraction";
 import { TugStepRow, type TugStepRowState } from "@/components/tugways/tug-step-row";
 import { useMotionHold } from "@/lib/motion-guard";
+import { rememberLanes, settledLanes } from "@/lib/report-lanes";
+import { TugFoldHeader } from "@/components/tugways/tug-fold-header";
+import {
+  useComponentStatePreservation,
+  useSavedComponentState,
+} from "@/components/tugways/use-component-state-preservation";
+import { BlockHeightCrossing } from "./block-height-crossing";
 
 export { CELLS_UP_TO };
 
@@ -260,7 +271,7 @@ const MANY_CELLS = 24;
  * and no elapsed readout: a gauge that came and went with each unit made the
  * rows hop and cut the names short.
  */
-export function SlotRow({ name, unit }: { name: string; unit: RunUnit | undefined }) {
+function SlotRow({ name, unit }: { name: string; unit: RunUnit | undefined }) {
   const status = unit?.status ?? "running";
   return (
     <div className="report-panel-lane" data-slot="report-panel-lane" data-status={status}>
@@ -276,7 +287,7 @@ function secsOfMedian(u: RunUnit): string | null {
 }
 
 /** A landed unit: dot, name, and `PASS · 2/2 · 5s (~5s)`. */
-export function LandedRow({ unit }: { unit: RunUnit }) {
+function LandedRow({ unit }: { unit: RunUnit }) {
   const slow = unit.median !== undefined && unit.secs !== undefined && unit.secs > unit.median * 1.5;
   const timing = secsOfMedian(unit);
   return (
@@ -410,7 +421,7 @@ function RedCard({ unit, foldKey }: { unit: RunUnit; foldKey: string | undefined
  * the one that just landed. Run order is landing order, so the last red is
  * the most recent; the fold lists the rest newest first.
  */
-export function Reds({ reds, foldKey }: { reds: readonly RunUnit[]; foldKey: string | undefined }) {
+function Reds({ reds, foldKey }: { reds: readonly RunUnit[]; foldKey: string | undefined }) {
   const latest = reds[reds.length - 1];
   if (latest === undefined) return null;
   const earlier = reds.slice(0, -1).reverse();
@@ -472,7 +483,7 @@ function DurationChart({ units }: { units: readonly RunUnit[] }) {
   );
 }
 
-export function FoldTitle({ label, count }: { label: string; count?: string }) {
+function FoldTitle({ label, count }: { label: string; count?: string }) {
   return (
     <span className="report-panel-fold-title">
       <TugLabel size="2xs" volume="eyebrow">{label}</TugLabel>
@@ -488,13 +499,30 @@ export function FoldTitle({ label, count }: { label: string; count?: string }) {
  * that ran at once and hold that height to the end. A run that names no
  * units in flight shows its progress line on one row, keeping the last line
  * it had rather than going blank.
+ *
+ * Given a `laneKey`, the rows it drew are remembered under it
+ * ({@link rememberLanes}), so the run's settled strip draws the same rows
+ * where they stood.
  */
-function InFlight({ m, text, nowMs }: { m: ReportPanelModel; text: string | undefined; nowMs: number }) {
+function InFlight({
+  m,
+  text,
+  nowMs,
+  laneKey,
+}: {
+  m: ReportPanelModel;
+  text: string | undefined;
+  nowMs: number;
+  laneKey?: string;
+}) {
   // Not appearance state: what each row showed last, which the next render
   // reads to keep the rows where they were. laneSlots is idempotent, so a
   // second render pass writes the same thing.
   const slots = useRef<string[]>([]);
   const lastText = useRef("");
+  useLayoutEffect(() => {
+    if (laneKey !== undefined && m.unit !== "phase") rememberLanes(laneKey, slots.current);
+  });
   if (m.unit === "phase") return <PhaseSteps units={m.units} nowMs={nowMs} />;
   slots.current = laneSlots(
     slots.current,
@@ -660,6 +688,11 @@ export interface ReportPanelProps {
   output?: React.ReactNode;
   /** Keys the folds' open state in the card's saved bag. */
   foldKey?: string;
+  /**
+   * Running: the key the in-flight rows are remembered under, so the run's
+   * settled strip draws them where they stood.
+   */
+  laneKey?: string;
 }
 
 /**
@@ -669,7 +702,7 @@ export interface ReportPanelProps {
  * say it is running, and a ring said it a fourth time. The panel and the
  * strip both open with it.
  */
-export function Masthead({
+function Masthead({
   m,
   state,
   wallSecs,
@@ -726,6 +759,7 @@ export function ReportPanel({
   wallSecs,
   output,
   foldKey,
+  laneKey,
 }: ReportPanelProps): React.ReactElement {
   const landed = m.units.filter((u) => u.secs !== undefined);
   const running = state === "running";
@@ -751,7 +785,7 @@ export function ReportPanel({
       {!running && <Verdict m={m} />}
       {!running && <Children items={m.children} nowMs={nowMs} foldKey={foldKey} />}
 
-      {running && !counted && <InFlight m={m} text={m.text} nowMs={nowMs} />}
+      {running && !counted && <InFlight m={m} text={m.text} nowMs={nowMs} laneKey={laneKey} />}
       {running && <Children items={m.children} nowMs={nowMs} foldKey={foldKey} />}
       {!running && m.unit === "phase" && <InFlight m={m} text={undefined} nowMs={nowMs} />}
 
@@ -841,28 +875,84 @@ function verdictWord(m: ReportPanelModel): string {
 }
 
 /**
- * A finished run for a collapsed block: the panel's own masthead and track,
- * at the panel's own sizes, and under them the failure detail when the run
- * went red — the most recent red open, the earlier ones folded, as the panel
- * shows them — so a collapsed red block says what failed without opening.
- * A green run folds to the masthead and its completed track, and the block's
- * own expand opens the panel. The track always stays: a finished run keeps
- * the bar it filled.
- * It is what the running panel becomes when it settles — the ring turns into
- * the verdict word, the in-flight rows and the passed fold go — and what the
- * expanded panel opens with, so moving between the three changes no row the
- * eye was already reading.
+ * The rows section of a settled run. Closed, it is the in-flight rows as the
+ * running panel left them — each a dot in its outcome's colour and a name,
+ * with no result text, which a long name leaves no room for — so the settle
+ * moves nothing. Open, it is every unit in run order, dot and name, in a
+ * list that scrolls past twenty rows. The header that opens it, "All
+ * results", stands where the running panel's Passed fold stood. Opening and
+ * closing cross by height rather than cutting.
+ */
+export function ReportResults({
+  m,
+  lanes,
+  foldKey,
+}: {
+  m: ReportPanelModel;
+  /** The rows the running panel ended on, by unit name. */
+  lanes: readonly string[];
+  /** Keys the section's open state in the card's saved bag. */
+  foldKey?: string;
+}): React.ReactElement {
+  const saved = useSavedComponentState<{ open?: boolean }>(foldKey);
+  const [open, setOpen] = useState(() => saved?.open === true);
+  useComponentStatePreservation({ componentStatePreservationKey: foldKey, captureState: () => ({ open }) });
+  const listId = useId();
+  const rows = open
+    ? m.units
+    : lanes.map((name) => m.units.find((u) => u.name === name)).filter((u): u is RunUnit => u !== undefined);
+  return (
+    <>
+      <BlockHeightCrossing crossKey={open} grow data-slot="report-panel-results-crossing">
+        <div
+          id={listId}
+          className={open ? "report-panel-lanes report-panel-all" : "report-panel-lanes"}
+          data-slot={open ? "report-panel-all" : "report-panel-lanes"}
+        >
+          {rows.map((u, i) => (
+            <SlotRow key={`${u.index ?? i}-${u.name}`} name={u.name} unit={u} />
+          ))}
+        </div>
+      </BlockHeightCrossing>
+      <TugFoldHeader
+        open={open}
+        onOpenChange={setOpen}
+        controls={listId}
+        chevron="trailing"
+        chevronSize="sm"
+        className="report-panel-results-header"
+        data-slot="report-panel-results-header"
+      >
+        <FoldTitle label="All results" count={`${m.units.length} ${unitWord(m.unit, m.units.length)}`} />
+      </TugFoldHeader>
+    </>
+  );
+}
+
+/**
+ * A finished run for a collapsed block. It is the running panel settled in
+ * place: the masthead with the verdict word where the run said nothing and
+ * the wall time where the projection was, the completed track, the rows the
+ * run ended on ({@link ReportResults}, which opens to every result where the
+ * Passed fold stood), a build's phase steps, and the reds at the foot where
+ * they landed. So the call's return changes no row the eye was reading and
+ * leaves the block as tall as it was; whatever height does go is crossed by
+ * the band, not cut. The block's own expand opens the finished panel.
  */
 export function ReportStrip({
   m,
   wallSecs,
   foldKey,
+  laneKey,
 }: {
   m: ReportPanelModel;
   wallSecs?: number;
   /** Keys the earlier-failures fold's open state in the card's saved bag. */
   foldKey?: string;
+  /** The key the running panel remembered its rows under. */
+  laneKey?: string;
 }): React.ReactElement {
+  const rowed = m.unit !== "phase" && m.unit !== "test" && m.units.length > 0;
   return (
     <div
       className="report-panel report-strip"
@@ -871,8 +961,17 @@ export function ReportStrip({
       data-verdict={m.verdict}
     >
       <Masthead m={m} state="finished" wallSecs={wallSecs} />
+      {m.phases.length > 0 && m.unit !== "phase" && <PhaseSteps units={m.phases} nowMs={0} />}
       <ReportTrack m={m} />
-      {m.verdict === "red" && <Reds reds={m.reds} foldKey={foldKey} />}
+      {m.unit === "phase" && <PhaseSteps units={m.units} nowMs={0} />}
+      {rowed && (
+        <ReportResults
+          m={m}
+          lanes={settledLanes(m, laneKey)}
+          {...(foldKey !== undefined ? { foldKey: `${foldKey}-results` } : {})}
+        />
+      )}
+      <Reds reds={m.reds} foldKey={foldKey} />
     </div>
   );
 }
@@ -891,6 +990,7 @@ export function ReportPanels({
   wallSecs,
   output,
   foldKey,
+  laneKey,
 }: {
   entry: Report;
   state: ReportPanelState;
@@ -900,6 +1000,8 @@ export function ReportPanels({
   wallSecs?: number;
   output?: React.ReactNode;
   foldKey?: string;
+  /** Running: the key each panel's in-flight rows are remembered under, with its run appended. */
+  laneKey?: string;
 }): React.ReactElement {
   const models = reportPanels(entry, state, nowMs, { callFailed });
   return (
@@ -915,6 +1017,7 @@ export function ReportPanels({
             {...(last && wallSecs !== undefined ? { wallSecs } : {})}
             {...(last && output !== undefined ? { output } : {})}
             {...(foldKey !== undefined ? { foldKey: `${foldKey}-${m.runId}` } : {})}
+            {...(laneKey !== undefined ? { laneKey: `${laneKey}-${m.runId}` } : {})}
           />
         );
       })}
@@ -928,11 +1031,14 @@ export function ReportStrips({
   callFailed = false,
   wallSecs,
   foldKey,
+  laneKey,
 }: {
   entry: Report;
   callFailed?: boolean;
   wallSecs?: number;
   foldKey?: string;
+  /** The key the running panels remembered their rows under, as {@link ReportPanels} took it. */
+  laneKey?: string;
 }): React.ReactElement {
   const models = reportPanels(entry, "finished", 0, { callFailed });
   return (
@@ -943,6 +1049,7 @@ export function ReportStrips({
           m={m}
           {...(i === models.length - 1 && wallSecs !== undefined ? { wallSecs } : {})}
           {...(foldKey !== undefined ? { foldKey: `${foldKey}-${m.runId}` } : {})}
+          {...(laneKey !== undefined ? { laneKey: `${laneKey}-${m.runId}` } : {})}
         />
       ))}
     </>

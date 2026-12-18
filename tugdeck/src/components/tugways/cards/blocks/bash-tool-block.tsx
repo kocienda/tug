@@ -36,8 +36,10 @@
  *     {@link ReportPanel}; one that does not is the one line.
  *   - A run that named its unit settles when the call returns: a
  *     collapsed block shows the verdict strip ({@link ReportStrip}) on
- *     the live band, and the expanded body is the finished panel with
- *     the command's output folded at its foot. A settled run is a view
+ *     the live band — the running panel settled in place, its rows kept
+ *     and the band's height crossed rather than cut — and the expanded
+ *     body is the finished panel with the command's output folded at its
+ *     foot. A settled run is a view
  *     the page keeps, not part of the record — a block restored without
  *     one renders its output as it always did.
  *   - A call that became a background job — a `run_in_background`
@@ -128,6 +130,7 @@ import { formatReportLine, type Report } from "@/lib/report-store";
 import { useLiveTick } from "@/lib/live-tick";
 import { stripCallIdPrefix } from "@/lib/call-id-prefix";
 import { ReportPanels, ReportStrips, isPanelReport } from "./report-panel";
+import { BlockHeightCrossing } from "./block-height-crossing";
 import type { ToolResultSummary } from "../../blocks/tool-result-summary";
 import type { ToolBlockProps } from "../../blocks/types";
 
@@ -316,11 +319,11 @@ export function tryParseBashDiff(
  * that only re-rendered on a report left them frozen between reports. Mounted
  * only while a panel runs, so a settled block and the one-line band pay no tick.
  */
-function LiveReportPanel({ run }: { run: Report }): React.ReactElement {
+function LiveReportPanel({ run, toolUseId }: { run: Report; toolUseId: string }): React.ReactElement {
   const now = useLiveTick();
   return (
     <div data-slot="bash-report-panel" className="bash-report-panel">
-      <ReportPanels entry={run} state="running" nowMs={now} />
+      <ReportPanels entry={run} state="running" nowMs={now} laneKey={toolUseId} />
     </div>
   );
 }
@@ -336,7 +339,7 @@ function LiveReportPanel({ run }: { run: Report }): React.ReactElement {
  */
 export const BashLiveBand: React.FC<{ toolUseId: string }> = ({ toolUseId }) => {
   const progress = useReport(toolUseId);
-  if (progress !== null && isPanelReport(progress)) return <LiveReportPanel run={progress} />;
+  if (progress !== null && isPanelReport(progress)) return <LiveReportPanel run={progress} toolUseId={toolUseId} />;
   if (progress?.text === undefined) return <BashJobProgress toolUseId={toolUseId} />;
   const ring =
     progress.total !== undefined ? (
@@ -678,6 +681,23 @@ export const BashToolBlock: React.FC<ToolBlockProps> = ({
     );
   }
 
+  // The band under the header: the running report while the call is live,
+  // the settled run's strip once it returns.
+  const band: React.ReactNode =
+    live && !preview ? (
+      <BashLiveBand toolUseId={toolUseId} />
+    ) : settled !== null ? (
+      <div data-slot="bash-report-strip" className="bash-report-strip">
+        <ReportStrips
+          entry={settled}
+          callFailed={callFailed}
+          {...(wallSecs !== undefined ? { wallSecs } : {})}
+          foldKey={`${toolUseId}-strip-folds`}
+          laneKey={toolUseId}
+        />
+      </div>
+    ) : null;
+
   return (
     <BlockChrome
       rootSlot="bash-tool-block"
@@ -689,17 +709,13 @@ export const BashToolBlock: React.FC<ToolBlockProps> = ({
       caution={caution}
       notice={notice}
       liveBand={
-        live && !preview ? (
-          <BashLiveBand toolUseId={toolUseId} />
-        ) : settled !== null ? (
-          <div data-slot="bash-report-strip" className="bash-report-strip">
-            <ReportStrips
-              entry={settled}
-              callFailed={callFailed}
-              {...(wallSecs !== undefined ? { wallSecs } : {})}
-              foldKey={`${toolUseId}-strip-folds`}
-            />
-          </div>
+        // One crossing box holds the band from live to settled, so the call's
+        // return crosses whatever height the band gives up rather than
+        // cutting it out from under a transcript that follows the bottom.
+        band !== null ? (
+          <BlockHeightCrossing crossKey={live && !preview ? "live" : "settled"} data-slot="bash-band-crossing">
+            {band}
+          </BlockHeightCrossing>
         ) : undefined
       }
       footerBadges={footerBadges}

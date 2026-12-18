@@ -33,7 +33,6 @@ import { registerCard, type CardSizePolicy } from "@/card-registry";
 import { SpikeHome, spikeComponentId } from "./spike-home";
 import { spike as sessionEmblemsSpike } from "./spike-session-emblems";
 import { spike as cycleMapFoldSpike } from "./spike-cycle-map-fold";
-import { spike as reportSettleSpike } from "./spike-report-settle";
 
 /**
  * One design spike. The shape a spike file exports as `spike`.
@@ -94,7 +93,6 @@ export { spikeComponentId };
 export const SPIKES: readonly SpikeDef[] = byTitle([
   sessionEmblemsSpike,
   cycleMapFoldSpike,
-  reportSettleSpike,
 ]);
 
 /** A copy of `defs`, alphabetized by title. */

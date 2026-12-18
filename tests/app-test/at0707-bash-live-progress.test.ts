@@ -23,10 +23,12 @@
  * finished panel: the verdict, both reds with their history, and the
  * command's output folded at the foot.
  *
- * A run that ends green folds: its collapsed strip is the masthead's one
- * line, with no track and no reds. The card-level report wears its
- * "unattached" tag, the reason in the tag's title on a test build, and the
- * JOBS placard lists the session's dark calls from tugcast's gaps record.
+ * A run settles in place: its collapsed strip keeps the masthead, the
+ * completed track and the rows the run ended on, with an "All results" fold
+ * where the Passed fold stood that opens to every file. The card-level
+ * report wears its "unattached" tag, the reason in the tag's title on a test
+ * build, and the JOBS placard lists the session's dark calls from tugcast's
+ * gaps record.
  *
  * A run whose plan repeats an item draws a cell per copy, each named by its
  * ordinal (`a`, `a #2`), and ends with every cell filled, the count whole
@@ -421,6 +423,19 @@ describe.skipIf(!SHOULD_RUN)("AT0707: live progress on a running Bash block", ()
         expect(await text(card, GREEN_STRIP)).toContain("PASS");
         expect(await count(card, `${GREEN_STRIP} .report-panel-cell`), "a green strip keeps its completed track").toBe(2);
         expect(await count(card, `${GREEN_STRIP} [data-slot="report-panel-red"]`)).toBe(0);
+        // It keeps the rows the run ended on, and "All results" opens them
+        // to every file.
+        expect(
+          await count(card, `${GREEN_STRIP} [data-slot="report-panel-lanes"] [data-slot="report-panel-lane"]`),
+          "the settled strip keeps a row where the running panel had one",
+        ).toBe(1);
+        const RESULTS = `${GREEN_STRIP} [data-slot="report-panel-results-header"]`;
+        expect(await text(card, RESULTS)).toContain("2 files");
+        await card.click(RESULTS);
+        await card.waitForCondition<boolean>(
+          `document.querySelectorAll(${JSON.stringify(`${GREEN_STRIP} [data-slot="report-panel-all"] [data-slot="report-panel-lane"]`)}).length === 2`,
+          { timeoutMs: 5_000 },
+        );
 
         // A plan that repeats an item: a cell per copy, every one filled by
         // the end, and a late frame cannot take a landed cell back.
