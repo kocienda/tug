@@ -890,8 +890,8 @@ function matches(pattern: string, path: string): boolean {
  *     the app runs, so editing one cannot change app behaviour. They were selecting
  *     app-tests only by sitting inside a subtree somebody declared with a trailing `/`.
  *   - Anything under `tests/app-test/` — an app-test you edited still runs; it is NAMED,
- *     not selected. Resolving one through a sibling's `@covers` is the same mistake one
- *     level over.
+ *     not selected (see `namedTests`). Resolving one through a sibling's `@covers` is the
+ *     same mistake one level over.
  *   - `tugdeck/src/test-surface.ts` — the harness's own surface, and nobody changes it
  *     speculatively: an accessor is added BECAUSE a test being written needs it, and that
  *     test is in the same diff and names itself. So the launches it provokes buy nothing
@@ -1751,14 +1751,43 @@ if (changed.length === 0) {
 
 const tripped = changed.filter((p) => CORE_TIER_TRIGGERS.some((t) => matches(t, p)));
 
+/**
+ * The app-test files the change edited, by their corpus name. An edited app-test runs
+ * because it was edited: a fix to a test is proved by running that test, and nobody else
+ * is going to name it — `tugtool arc verify` passes the paths that moved, so a fix round
+ * that touched only a test file used to select nothing and the fix was never re-run. A
+ * named file is ahead of the cut and never counted against it; a deleted one, or an
+ * `@lab` file on the host, is skipped.
+ */
+function namedTests(paths: string[]): string[] {
+    const prefix = "tests/app-test/";
+    const named: string[] = [];
+    for (const p of paths) {
+        if (!p.startsWith(prefix) || !p.endsWith(".test.ts")) continue;
+        const c = corpusByFile.get(p.slice(prefix.length));
+        if (c !== undefined && runsHere(c) && !named.includes(c.file)) named.push(c.file);
+    }
+    return named;
+}
+const named = namedTests(changed);
+if (named.length > 0) {
+    process.stderr.write(
+        `[select-tests] ${named.length} changed app-test file(s) run by name: ` +
+            `${named.slice(0, 3).join(", ")}${named.length > 3 ? ", …" : ""}\n`,
+    );
+}
+
 // Only sources resolve through `@covers`; see `isSource`. `changed` itself stays whole,
 // because the core-tier advisory above is about exactly the paths excluded here.
 const sources = changed.filter(isSource);
-const setAside = changed.filter((p) => !isSource(p));
+const setAside = changed.filter(
+    (p) => !isSource(p) && !named.some((n) => p === `tests/app-test/${n}`),
+);
 
 const selected: { file: string; because: string[] }[] = [];
 const labSetAside: string[] = [];
 for (const c of coverage) {
+    if (named.includes(c.file)) continue;
     const because = sources.filter((p) => c.covers.some((pattern) => matches(pattern, p)));
     if (because.length === 0) continue;
     if (runsHere(c)) selected.push({ file: c.file, because });
@@ -1865,5 +1894,6 @@ if (tripped.length > 0) {
 
 // The cut. Bare mode is what `app-test-changed` runs, so it gets the first MAX_SELECTED
 // families in rank order; `--print` shows the whole ranking. Everything below the line was
-// already printed above with its rank and the axis it lost on.
+// already printed above with its rank and the axis it lost on. The named files come first.
+for (const f of named) process.stdout.write(`${f}\n`);
 for (const r of printOnly ? ranked : ranked.filter(isIn)) process.stdout.write(`${r.file}\n`);

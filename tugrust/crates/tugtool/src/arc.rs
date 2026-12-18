@@ -1518,6 +1518,19 @@ fn print_verify(report: &tugarc_core::surfaces::VerifyReport) {
                 }
                 if command.status == "ran" {
                     match (&command.since_head, command.moved) {
+                        (Some(since), Some(_)) if !command.reds.is_empty() => println!(
+                            "               ran, {} since its red at {}{}, and the {} it failed{}: {}",
+                            moved_text(command.moved, command.reaching.len()),
+                            since.chars().take(10).collect::<String>(),
+                            reaching_text(&command.reaching),
+                            if command.reds.len() == 1 {
+                                "file".to_string()
+                            } else {
+                                format!("{} files", command.reds.len())
+                            },
+                            reaching_text(&command.reds),
+                            command.command
+                        ),
                         (Some(since), Some(_)) => println!(
                             "               ran, {} since {}{}: {}",
                             moved_text(command.moved, command.reaching.len()),
@@ -3633,13 +3646,15 @@ mod tests {
         expect("cd tugdeck && bunx tsc --noEmit", "tsc", "tsc");
         expect("cd tugdeck && bunx vite build", "vite", "vite");
         expect("cd tugcode && bunx tsc --noEmit", "tsc", "tsc");
-        // The deck surface runs its bun suites through `just test-ts`, which
-        // reports itself; a bare `bun test` typed by hand still wraps as the
-        // hook would.
-        assert!(
-            seen.contains_key("just test-ts"),
-            "the deck runs its suites through the recipe"
-        );
+        // The deck surface runs its bun suites through the two halves of
+        // `just test-ts`, each of which reports itself; a bare `bun test`
+        // typed by hand still wraps as the hook would.
+        for recipe in ["just test-ts-deck", "just test-ts-rest"] {
+            assert!(
+                seen.contains_key(recipe),
+                "the deck runs its suites through the recipe {recipe}"
+            );
+        }
         let bun = wrap("cd tugdeck && bun test");
         assert!(
             bun.contains("--suite tugdeck --kind bun ") && bun.ends_with("-- bun test"),

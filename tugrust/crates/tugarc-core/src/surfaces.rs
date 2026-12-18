@@ -20,7 +20,9 @@ use std::time::Instant;
 use tugcore::instance::Paths;
 use tugtool_core::config::file_name_filter_admits;
 use tugtool_core::config::{Check, Config, Surface, check_reads};
-use tugtool_core::test_ledger::{self, CheckHistory, CheckRun, GreenCheck, check_status};
+use tugtool_core::test_ledger::{
+    self, CheckHistory, CheckRun, GreenCheck, RecordedCheck, check_status,
+};
 
 use crate::error::ArcError;
 
@@ -375,8 +377,9 @@ pub struct CommandResult {
     /// head, and how long it took.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub relied_on: Option<ReliedOn>,
-    /// The head of the check's last green row, which `moved` is counted
-    /// from; `None` when the check had no green row to diff from.
+    /// The head `moved` is counted from: the check's newest red when that red
+    /// named the files it failed (see `reds`), else its last green row;
+    /// `None` when the check had neither to diff from.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub since_head: Option<String>,
     /// How many paths in the whole tree moved since `since_head`.
@@ -387,6 +390,10 @@ pub struct CommandResult {
     /// justification.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub reaching: Vec<String>,
+    /// The files the check's newest run failed, when `moved` is counted from
+    /// that red: they run again beside `reaching`, whatever moved.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub reds: Vec<String>,
 }
 
 impl CommandResult {
@@ -523,6 +530,27 @@ impl MemoRun<'_> {
         found
     }
 
+    /// The files `red` failed, as paths in its head's tree, or `None` when
+    /// any of them cannot be named — see
+    /// [`test_ledger::failing_files_of_check`], and [`resolve_in`] for how a
+    /// runner's file name becomes a path.
+    fn reds_of(&mut self, red: &RecordedCheck) -> Option<Vec<String>> {
+        let files = match test_ledger::failing_files_of_check(&self.conn, red) {
+            Ok(found) => found?,
+            Err(e) => {
+                self.note
+                    .get_or_insert_with(|| format!("the record could not be read: {e}"));
+                return None;
+            }
+        };
+        let tree = tugchanges_core::git::read_paths(
+            self.worktree,
+            &["ls-tree", "-r", "--name-only", &red.head_sha],
+        )
+        .ok()?;
+        files.iter().map(|f| resolve_in(&tree, f)).collect()
+    }
+
     fn record(&mut self, command: &str, key: String, ended: Ended) {
         let (exit_code, status, secs, rests_on) = match ended {
             Ended::Ran {
@@ -594,6 +622,22 @@ fn moved_paths(worktree: &Path, head: &str) -> Result<Vec<String>, ArcError> {
         .collect())
 }
 
+/// A runner's name for a file, as a path in `tree`: the path itself, or else
+/// the one path that ends in it, since a runner names its files from its own
+/// directory (`at0939-….test.ts` for `tests/app-test/at0939-….test.ts`).
+/// `None` when no path, or more than one, ends in it.
+fn resolve_in(tree: &[String], file: &str) -> Option<String> {
+    if tree.iter().any(|p| p == file) {
+        return Some(file.to_string());
+    }
+    let suffix = format!("/{}", file.trim_start_matches("./"));
+    let mut ends = tree.iter().filter(|p| p.ends_with(&suffix));
+    match (ends.next(), ends.next()) {
+        (Some(only), None) => Some(only.clone()),
+        _ => None,
+    }
+}
+
 /// The project config: a change to it reaches every check, because it can
 /// change what any check is.
 const CONFIG_PATH: &str = ".tugtool/config.toml";
@@ -624,12 +668,13 @@ fn expand_moved(command: &str, paths: &[String]) -> String {
 
 /// What the record says of one check, as its surface starts: whether it is
 /// carried, and on what; the moved paths that reach it; and the head they
-/// were counted from.
+/// were counted from, with the files a red there failed.
 struct Standing {
     carry: Option<GreenCheck>,
     since_head: Option<String>,
     moved: Option<usize>,
     reaching: Option<Vec<String>>,
+    reds: Vec<String>,
 }
 
 impl Standing {
@@ -638,14 +683,42 @@ impl Standing {
         since_head: None,
         moved: None,
         reaching: None,
+        reds: Vec::new(),
     };
 }
 
 /// Decide one check against its history: carry it only on the justification
 /// [`VerifyMemo`] states, and otherwise say what reached it.
+///
+/// A check that selects its own work (`{moved}`) and whose newest run was a
+/// red that named the files it failed is counted from that red instead: every
+/// file it ran and passed was green over the bytes it ran on, so what can
+/// have changed since is what moved since, and what is still owed is the
+/// files it failed. Counting from the last green, or from nothing, would run
+/// again everything the red already passed.
 fn standing(m: &mut MemoRun<'_>, planned: &PlannedCommand, key: Option<&str>) -> Standing {
     let history = m.history(&planned.command);
     let newest_is_green = history.newest_is_green();
+    if !m.fresh
+        && !newest_is_green
+        && planned.command.contains("{moved}")
+        && let Some(red) = history.newest.as_ref()
+        && let Some(reds) = m.reds_of(red)
+        && let Some(moved) = m.moved_since(&red.head_sha)
+    {
+        let reaching = moved
+            .iter()
+            .filter(|p| reaches(planned, p))
+            .cloned()
+            .collect();
+        return Standing {
+            carry: None,
+            since_head: Some(red.head_sha.clone()),
+            moved: Some(moved.len()),
+            reaching: Some(reaching),
+            reds,
+        };
+    }
     let Some(green) = history.last_green else {
         return Standing::NONE;
     };
@@ -666,6 +739,7 @@ fn standing(m: &mut MemoRun<'_>, planned: &PlannedCommand, key: Option<&str>) ->
         moved: Some(moved.len()),
         reaching: Some(reaching),
         carry: carries.then_some(green),
+        reds: Vec::new(),
     }
 }
 
@@ -705,10 +779,11 @@ pub enum VerifyEvent<'a> {
 /// carried reads `relied_on_record`.
 ///
 /// `{moved}` runs as the check's reaching paths when it has a green row to
-/// count them from and some reached it; otherwise — no green row, nothing
-/// reached a check that runs for another reason, `--fresh`, or no memo — it
-/// is `arc_paths`, the arc's whole path list, so a selection that has never
-/// been green runs whole.
+/// count them from and some reached it, and beside them the files its newest
+/// red failed when it is counted from that red (see [`standing`]); otherwise —
+/// no row to count from, nothing to run for a check that runs for another
+/// reason, `--fresh`, or no memo — it is `arc_paths`, the arc's whole path
+/// list, so a selection that has never run runs whole.
 #[allow(clippy::too_many_arguments)]
 fn run_plans(
     worktree: &Path,
@@ -773,6 +848,7 @@ fn run_plans(
                 since_head,
                 moved,
                 reaching,
+                reds,
             } = standing;
             if let Some(green) = carry {
                 if let (Some(m), Some(key)) = (memo.as_deref_mut(), key) {
@@ -803,12 +879,16 @@ fn run_plans(
                 continue;
             }
             let reaching = reaching.unwrap_or_default();
-            let run_moved: &[String] =
-                if reaching.is_empty() || memo.as_ref().is_none_or(|m| m.fresh) {
-                    arc_paths
-                } else {
-                    &reaching
-                };
+            let owed: Vec<String> = reaching
+                .iter()
+                .chain(reds.iter().filter(|r| !reaching.contains(r)))
+                .cloned()
+                .collect();
+            let run_moved: &[String] = if owed.is_empty() || memo.as_ref().is_none_or(|m| m.fresh) {
+                arc_paths
+            } else {
+                &owed
+            };
             let run_string = expand_moved(&planned.command, run_moved);
             // An earlier surface that ran this very string covers it; one that
             // only carried it covers nothing.
@@ -874,6 +954,7 @@ fn run_plans(
                 since_head,
                 moved,
                 reaching,
+                reds,
                 ..CommandResult::idle(planned, status)
             });
         }
@@ -2172,10 +2253,21 @@ mod fit_tests {
 
     /// A verify that may rely on the record kept in `ledger`.
     fn memo_verify(paths: &Paths, root: &Path, ledger: &Path, fresh: bool) -> VerifyReport {
+        memo_verify_in(paths, root, ledger, fresh, None)
+    }
+
+    /// [`memo_verify`], run under the Bash call `call`.
+    fn memo_verify_in(
+        paths: &Paths,
+        root: &Path,
+        ledger: &Path,
+        fresh: bool,
+        call: Option<&str>,
+    ) -> VerifyReport {
         let memo = VerifyMemo {
             ledger: ledger.to_path_buf(),
             fresh,
-            tool_use_id: None,
+            tool_use_id: call.map(str::to_string),
         };
         verify_watched(
             paths,
@@ -2600,6 +2692,161 @@ mod fit_tests {
         git(&worktree, &["commit", "-m", "broken again"]);
         let again = memo_verify(&paths, &root, &ledger, false);
         assert_eq!(again.verdict, "red", "a red key is never relied on");
+    }
+
+    /// A check that selects its own work and went red is counted from that
+    /// red: the fix round hands it what moved since, and the files the red
+    /// failed, named as the runner named them and resolved to their paths —
+    /// never the whole arc again.
+    #[test]
+    fn a_red_selection_reruns_its_failed_files_and_what_moved_since() {
+        let state = tempfile::TempDir::new().unwrap();
+        let paths = Paths::under(state.path());
+        let ledger = state.path().join("test_results.db");
+        let selected = state.path().join("selected");
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().join("repo");
+        std::fs::create_dir_all(&root).unwrap();
+        let command = format!(
+            "echo {{moved}} >> {} && grep -q good app/a.ts",
+            shell_quote(&selected.to_string_lossy())
+        );
+        let config = format!(
+            "[[tugtool.arc.surface]]\nname = \"app\"\npaths = [\"app/\", \"tests/\"]\ncheck = [{command:?}]\n"
+        );
+        let worktree = project(
+            &root,
+            &config,
+            &[
+                ("app/a.ts", "bad\n"),
+                ("app/b.ts", "b\n"),
+                ("tests/t1.test.ts", "t1\n"),
+                ("tests/t2.test.ts", "t2\n"),
+            ],
+        );
+        let last_selection = || {
+            let text = std::fs::read_to_string(&selected).unwrap();
+            let mut words: Vec<String> = text
+                .lines()
+                .last()
+                .unwrap_or("")
+                .split_whitespace()
+                .map(str::to_string)
+                .collect();
+            words.sort();
+            words
+        };
+        let call = Some("call-1");
+
+        let red = memo_verify_in(&paths, &root, &ledger, false, call);
+        assert_eq!(red.verdict, "red");
+        assert_eq!(last_selection().len(), 4, "no record: the whole arc");
+
+        // What the check's runner recorded under the call: one file failed,
+        // named from the runner's own directory.
+        let mut conn = test_ledger::open_ledger(&ledger).unwrap();
+        let row = test_ledger::check_history(&conn, &worktree, &command, MemoRun::now())
+            .unwrap()
+            .newest
+            .expect("the red is recorded");
+        let run = test_ledger::TestRun {
+            started_at: row.recorded_at,
+            ended_at: row.recorded_at,
+            run_root: worktree.to_string_lossy().into_owned(),
+            branch: "tugarc/demo".to_string(),
+            head_sha: row.head_sha.clone(),
+            dirty: false,
+            suite: "app-test".to_string(),
+            session_id: None,
+            tool_use_id: call.map(str::to_string),
+            input_key: Some(row.input_key.clone()),
+            command: "app-test (changed)".to_string(),
+            exit_code: 1,
+            wall_secs: 1.0,
+        };
+        let doc = test_ledger::JunitRun {
+            tests: 2,
+            failed: 1,
+            skipped: 0,
+            files: Vec::new(),
+            failures: vec![test_ledger::JunitFailure {
+                file: "t1.test.ts".to_string(),
+                name: "t1".to_string(),
+                classname: "t1.test.ts".to_string(),
+                message: "expected good".to_string(),
+                detail: String::new(),
+            }],
+        };
+        test_ledger::record_run(&mut conn, &run, Some(&doc)).unwrap();
+        drop(conn);
+
+        std::fs::write(worktree.join("app/a.ts"), "good\n").unwrap();
+        git(&worktree, &["add", "-A"]);
+        git(&worktree, &["commit", "-m", "the fix"]);
+        let fixed = memo_verify_in(&paths, &root, &ledger, false, call);
+        assert_eq!(fixed.verdict, "verified");
+        assert_eq!(last_selection(), ["app/a.ts", "tests/t1.test.ts"]);
+        let ran = &surface_of(&fixed, "app").commands[0];
+        assert_eq!(ran.reds, ["tests/t1.test.ts"]);
+        assert_eq!(ran.reaching, ["app/a.ts"]);
+        assert_eq!(ran.since_head.as_deref(), Some(row.head_sha.as_str()));
+    }
+
+    /// A red that recorded no failing file is not counted from: the check
+    /// falls back to what it would have run without it.
+    #[test]
+    fn a_red_with_no_failing_file_on_record_runs_as_before() {
+        let state = tempfile::TempDir::new().unwrap();
+        let paths = Paths::under(state.path());
+        let ledger = state.path().join("test_results.db");
+        let selected = state.path().join("selected");
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().join("repo");
+        std::fs::create_dir_all(&root).unwrap();
+        let command = format!(
+            "echo {{moved}} >> {} && grep -q good app/a.ts",
+            shell_quote(&selected.to_string_lossy())
+        );
+        let config = format!(
+            "[[tugtool.arc.surface]]\nname = \"app\"\npaths = [\"app/\"]\ncheck = [{command:?}]\n"
+        );
+        let worktree = project(
+            &root,
+            &config,
+            &[("app/a.ts", "bad\n"), ("app/b.ts", "b\n")],
+        );
+        assert_eq!(
+            memo_verify_in(&paths, &root, &ledger, false, Some("call-1")).verdict,
+            "red"
+        );
+        std::fs::write(worktree.join("app/a.ts"), "good\n").unwrap();
+        git(&worktree, &["add", "-A"]);
+        git(&worktree, &["commit", "-m", "the fix"]);
+        let fixed = memo_verify_in(&paths, &root, &ledger, false, Some("call-1"));
+        assert_eq!(fixed.verdict, "verified");
+        let ran = &surface_of(&fixed, "app").commands[0];
+        assert!(ran.reds.is_empty());
+        assert_eq!(
+            ran.since_head, None,
+            "no green and no named red: nothing to count from"
+        );
+        let text = std::fs::read_to_string(&selected).unwrap();
+        let last: Vec<&str> = text.lines().last().unwrap().split_whitespace().collect();
+        assert_eq!(last.len(), 2, "the arc's whole path list");
+    }
+
+    #[test]
+    fn a_runners_file_name_resolves_to_the_one_path_ending_in_it() {
+        let tree: Vec<String> = ["tests/app-test/at1.test.ts", "a/x.ts", "b/x.ts", "top.ts"]
+            .map(str::to_string)
+            .to_vec();
+        assert_eq!(
+            resolve_in(&tree, "at1.test.ts").as_deref(),
+            Some("tests/app-test/at1.test.ts")
+        );
+        assert_eq!(resolve_in(&tree, "top.ts").as_deref(), Some("top.ts"));
+        assert_eq!(resolve_in(&tree, "x.ts"), None, "two paths end in it");
+        assert_eq!(resolve_in(&tree, "gone.ts"), None);
     }
 
     /// A red verify says, of each failing test its checks recorded, what the

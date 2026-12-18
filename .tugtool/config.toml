@@ -119,6 +119,14 @@ match = "just test-ts"
 unit  = "test"
 
 [[tugtool.report.runner]]
+match = "just test-ts-deck"
+unit  = "test"
+
+[[tugtool.report.runner]]
+match = "just test-ts-rest"
+unit  = "test"
+
+[[tugtool.report.runner]]
 match = "just test-swift"
 unit  = "test"
 
@@ -293,22 +301,40 @@ paths = ["tugdeck/"]
 # Cheapest first, since a red check ends its surface: a seven-second red is
 # never kept waiting behind the unit suite or the app-tests.
 #
-# No `inputs`: every check keys the whole tree, and each is carried on its
-# own when nothing has moved since its last green run. `just lint-audit`
-# lints the plugin, the scripts and every shell file; `just test-ts` runs
-# the tugcode, tugproto, tugembed and app-test-logic suites beside the
-# deck's, builds tugtool, and its tests read `tuglaws/`, `capabilities/`,
-# `tugapp/` and `docs/`; the app-tests drive a Tug.app built from every
-# product directory. `tsc` and `vite build` read less (`tugdeck/`,
-# `tugproto/`, and for `tsc` one harness file and only TypeScript, JSON and
-# the lockfile), and say so in per-check tables once the installed engine
-# reads them: an engine that predates them refuses the whole file.
+# Each check is keyed by what it reads and carried on its own when nothing
+# it reads has moved since its last green run, so a fix round re-runs what
+# the fix could have reached and no more. `tsc` and `vite build` read
+# `tugdeck/` and `tugproto/` (and `tsc` the harness file a deck test
+# imports, and only TypeScript, JSON and the lockfile). `test-ts-deck`, the
+# deck's own unit suites, reads every top-level directory but `briefs/` and
+# the app-test corpus: its tests climb out to `tuglaws/`, `capabilities/`,
+# `tugapp/`, `docs/` and `tugrust/`, and into `tests/app-test/` only for
+# `_harness/`. A new top-level directory a deck test reads goes in that list
+# in the same round. `just lint-audit` (the plugin, the scripts, every shell
+# file, the app-tests' `@covers` and shapes), `test-ts-rest` (the deck's
+# script self-checks read the corpus's `@covers`; the app-test logic reads
+# `tuglaws/` and every document it links) and the app-tests (a Tug.app built
+# from every product directory) read the whole tree and declare nothing.
+#
+# The app-test line takes `{moved}`: what moved since the check's last
+# green, or since its newest red together with the files that red failed,
+# so a fix round runs the files it could have reached, and an edited
+# app-test runs by name. Only a check with no record runs the arc's whole
+# path list.
 check = [
-  "cd tugdeck && bunx tsc --noEmit",
+  { run = "cd tugdeck && bunx tsc --noEmit", reads = ["tugdeck/", "tugproto/", "tests/app-test/_harness/matchers.ts"], only = ["*.ts", "*.tsx", "*.json", "bun.lock"] },
   "just lint-audit",
-  "cd tugdeck && bunx vite build",
-  "just test-ts",
-  "just app-test-changed {paths}",
+  { run = "cd tugdeck && bunx vite build", reads = ["tugdeck/", "tugproto/"] },
+  { run = "just test-ts-deck", reads = [
+    ".bun-version", ".claude-plugin/", ".claude/", ".gitattributes", ".github/", ".gitignore",
+    ".shellcheckrc", ".tugtool/", "CLAUDE.md", "DEVELOPING.md", "Justfile", "LICENSE", "README.md",
+    "THIRD_PARTY_NOTICES.md", "capabilities/", "docs/", "products/", "release-notes/", "resources/",
+    "scripts/", "tugapp/", "tugcode/", "tugdeck/", "tuglaws/", "tugplug/", "tugproto/", "tugrust/",
+    "tests/app-test/_harness/", "tests/build-info/", "tests/keeper-eval/", "tests/model-eval/",
+    "tests/operator-eval/", "tests/subject-door/", "tests/tugembed/", "tests/update/",
+  ] },
+  "just test-ts-rest",
+  "just app-test-changed {moved}",
 ]
 commit_check = [
   "cd tugdeck && bunx tsc --noEmit",
@@ -358,12 +384,12 @@ checked_by = ["rust", "deck"]
 [[tugtool.arc.surface]]
 name  = "app"
 paths = ["tugapp/"]
-check = ["just test-swift", "just build-app", "just app-test-changed {paths}"]
+check = ["just test-swift", "just build-app", "just app-test-changed {moved}"]
 
 [[tugtool.arc.surface]]
 name  = "app-tests"
 paths = ["tests/app-test/"]
-check = ["cd tests/app-test && bunx tsc --noEmit", "just app-test-changed {paths}"]
+check = ["cd tests/app-test && bunx tsc --noEmit", "just app-test-changed {moved}"]
 commit_check = [
   "cd tests/app-test && bunx tsc --noEmit",
   "tugdeck/node_modules/.bin/oxlint -c tugdeck/.oxlintrc.json --deny-warnings {paths}",

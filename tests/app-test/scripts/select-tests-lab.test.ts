@@ -92,6 +92,28 @@ describe("a derived selection", () => {
     });
 });
 
+describe("an edited app-test file", () => {
+    test("runs by name, though nothing it covers moved", () => {
+        const r = run([`tests/app-test/${HOST}`], false);
+        expect(r.code).toBe(0);
+        expect(r.out).toEqual([HOST]);
+        expect(r.err).toContain("run by name");
+    });
+
+    test("runs ahead of the files its sources select, and once", () => {
+        const r = run([`tests/app-test/${HOST}`, PATH], false);
+        expect(r.code).toBe(0);
+        expect(r.out[0]).toBe(HOST);
+        expect(r.out.filter((f) => f === HOST)).toHaveLength(1);
+    });
+
+    test("is skipped when it is @lab on the host, or no longer exists", () => {
+        const r = run([`tests/app-test/${LAB}`, "tests/app-test/zz9199-deleted.test.ts"], false);
+        expect(r.code).toBe(0);
+        expect(r.out).toEqual([]);
+    });
+});
+
 describe("the --all sweep list", () => {
     test("on the host it is every file but the @lab ones", () => {
         const r = run(["--all"], false);

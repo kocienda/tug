@@ -232,9 +232,49 @@ test-rust-slow:
 # pass names every failure. With no tugtool that knows `test run` — no build,
 # or only an app build that predates the verb — the bare commands run,
 # unrecorded.
+#
+# It is two halves so `tugtool arc verify` can key each by what it reads:
+# `test-ts-deck` (the deck's own suites, which read no app-test file but the
+# harness's) is carried when only an app-test moved, and `test-ts-rest`
+# (the deck's script self-checks, tugcode, tugproto, tugembed and the
+# app-test logic, which between them read the corpus and the whole tree)
+# keys everything. Both always run here, and either failing fails the whole.
 # Run the TypeScript tests: tugdeck, tugcode, tugproto and the app-test harness's own logic.
 [group('test')]
 test-ts:
+    #!/usr/bin/env bash
+    status=0
+    just test-ts-rest || status=1
+    just test-ts-deck || status=1
+    exit "$status"
+
+# The deck's own unit suites: `tugdeck/src/` and `tugdeck/library-docs/`.
+# Run the deck's unit suites (src and library-docs).
+[group('test')]
+test-ts-deck:
+    #!/usr/bin/env bash
+    TUGTOOL_BIN="$(bash tugrust/scripts/tugtool-recorder.sh)"
+    [ -n "$TUGTOOL_BIN" ] || echo "[test] not recorded: no tugtool that knows test run" >&2
+    status=0
+    suite() {
+        local dir="$1" name="$2"
+        shift 2
+        if [ -n "$TUGTOOL_BIN" ]; then
+            (cd "$dir" && "$TUGTOOL_BIN" test run --suite "$name" --kind bun --label "bun test · $name" --needle "just test" --needle "bun test" -- "$@") || status=1
+        else
+            (cd "$dir" && "$@") || status=1
+        fi
+    }
+    suite tugdeck tugdeck bun test --timeout {{BUN_HANG_GUARD_MS}}
+    suite tugdeck tugdeck-library-docs bun test --timeout {{BUN_HANG_GUARD_MS}} ./library-docs
+    exit "$status"
+
+# Every TypeScript suite but the deck's own: the deck's script self-checks
+# (which read the app-test corpus's `@covers`), tugcode, tugproto, tugembed
+# and the app-test harness's logic.
+# Run the TypeScript suites other than the deck's unit suites.
+[group('test')]
+test-ts-rest:
     #!/usr/bin/env bash
     # The app-test selection tests drive the real `tugtool apptest reach`
     # verb from `tugrust/target/debug/`, so the binary is built here rather
@@ -253,9 +293,7 @@ test-ts:
             (cd "$dir" && "$@") || status=1
         fi
     }
-    suite tugdeck tugdeck bun test --timeout {{BUN_HANG_GUARD_MS}}
     suite tugdeck tugdeck-scripts bun test --timeout {{BUN_HANG_GUARD_MS}} ./scripts/__tests__
-    suite tugdeck tugdeck-library-docs bun test --timeout {{BUN_HANG_GUARD_MS}} ./library-docs
     suite tugcode tugcode bun test --timeout {{BUN_HANG_GUARD_MS}}
     suite tugproto tugproto bun test --timeout {{BUN_HANG_GUARD_MS}}
     suite tests/tugembed tugembed bun test --timeout {{BUN_HANG_GUARD_MS}}

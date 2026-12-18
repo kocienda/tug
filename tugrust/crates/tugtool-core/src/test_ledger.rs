@@ -823,6 +823,68 @@ pub fn check_history(
     Ok(CheckHistory { newest, last_green })
 }
 
+/// The files a red check's own runs failed, as each run recorded them: every
+/// run under the check's Bash call, with its input key, inside the span the
+/// check ran. A verify's checks run one after another, so the span tells a
+/// check's runs from its siblings' under the same call.
+///
+/// `None` whenever the answer could be partial — the check is not a red that
+/// ran to its exit, it names no call, no run is recorded, a run has no
+/// document, or a red run names no failing file — so a caller never narrows
+/// what it re-runs on half a record.
+pub fn failing_files_of_check(
+    conn: &Connection,
+    check: &RecordedCheck,
+) -> Result<Option<Vec<String>>, TestLedgerError> {
+    if check.status != check_status::FAIL || check.exit_code.is_none_or(|code| code == 0) {
+        return Ok(None);
+    }
+    let Some(call) = check.tool_use_id.as_deref() else {
+        return Ok(None);
+    };
+    // Second-resolution clocks on both sides: a second of slack each way.
+    let from = check.recorded_at - check.wall_secs.ceil() as i64 - 1;
+    let to = check.recorded_at + 1;
+    let mut stmt = conn.prepare(
+        "SELECT id, exit_code, failed, has_record FROM runs
+          WHERE tool_use_id = ?1 AND input_key = ?2
+            AND started_at >= ?3 AND ended_at <= ?4
+          ORDER BY id",
+    )?;
+    let runs = stmt
+        .query_map(params![call, check.input_key, from, to], |row| {
+            Ok((
+                row.get::<_, i64>(0)?,
+                row.get::<_, i64>(1)?,
+                row.get::<_, i64>(2)?,
+                row.get::<_, i64>(3)? != 0,
+            ))
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    if runs.is_empty() {
+        return Ok(None);
+    }
+    let mut files: Vec<String> = Vec::new();
+    let mut failures = conn.prepare("SELECT DISTINCT file FROM failures WHERE run_id = ?1")?;
+    for (id, exit_code, failed, has_record) in runs {
+        if !has_record {
+            return Ok(None);
+        }
+        let named = failures
+            .query_map(params![id], |row| row.get::<_, String>(0))?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        if (exit_code != 0 || failed > 0) && named.is_empty() {
+            return Ok(None);
+        }
+        for file in named {
+            if !files.contains(&file) {
+                files.push(file);
+            }
+        }
+    }
+    Ok((!files.is_empty()).then_some(files))
+}
+
 /// A suite's latest recorded run, as `test last` reads it.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]

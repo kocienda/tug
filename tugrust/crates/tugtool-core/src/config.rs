@@ -708,8 +708,9 @@ post_create = []
 # touched paths, shell-quoted. `check = []` claims the paths and runs nothing.
 # `{moved}` expands to the paths that moved since this check was last green
 # and that it reads, so a check that selects its own work (a test selector)
-# runs only what a fix could have reached; with no green run to count from it
-# is the arc's whole path list.
+# runs only what a fix could have reached. After a red run that recorded the
+# files it failed, it counts from that red instead, and the failed files ride
+# along; with no run to count from it is the arc's whole path list.
 # `checked_by` borrows another surface's commands, one level deep.
 #
 # `inputs` names what the checks read, by the same prefix rule as `paths`, so
