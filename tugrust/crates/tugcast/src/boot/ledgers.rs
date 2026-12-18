@@ -111,7 +111,9 @@ pub(crate) fn ledgers(actual_port: u16, bank_path: &Path) -> Ledgers {
         actual_port,
         // The last run's marker decides whether every ledger is checked
         // before it opens, so it is read before the first of them.
-        |dir: &Path| ledger_integrity::launch::begin(&dir.join(ledger_integrity::launch::RUNNING_MARKER)),
+        |dir: &Path| {
+            ledger_integrity::launch::begin(&dir.join(ledger_integrity::launch::RUNNING_MARKER))
+        },
     ) {
         Ok(opened) => opened,
         Err(refused) => {

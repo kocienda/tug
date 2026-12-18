@@ -338,7 +338,10 @@ pub fn read_file_stats(
     name_status_args: &[&str],
 ) -> Result<Vec<FileStat>, ListingError> {
     let status_by_path = read_name_status(dir, name_status_args)?;
-    Ok(join_file_stats(read_numstat(dir, numstat_args)?, &status_by_path))
+    Ok(join_file_stats(
+        read_numstat(dir, numstat_args)?,
+        &status_by_path,
+    ))
 }
 
 /// Give each `--numstat` entry its status word from a `--name-status` map.

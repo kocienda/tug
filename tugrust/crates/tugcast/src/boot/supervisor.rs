@@ -169,7 +169,8 @@ pub(crate) async fn supervisor(
                 .map_err(|err| warn!(error = %err, "warm scan: no pool of its own; using rayon's"))
                 .ok();
             for dir in dirs {
-                let scan = || crate::external_sessions::scan_external_sessions_cached(&ledger, &dir);
+                let scan =
+                    || crate::external_sessions::scan_external_sessions_cached(&ledger, &dir);
                 let outcome = match &pool {
                     Some(pool) => pool.install(scan),
                     None => scan(),

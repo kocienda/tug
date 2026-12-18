@@ -336,7 +336,11 @@ mod tests {
                 _ => "",
             })
             .collect();
-        assert_eq!(paths, ["a.rs", "b.rs"], "only what landed inside the window");
+        assert_eq!(
+            paths,
+            ["a.rs", "b.rs"],
+            "only what landed inside the window"
+        );
 
         let tx = sender.await.unwrap();
         let mut batch = rx.recv().await.unwrap();

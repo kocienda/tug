@@ -155,7 +155,10 @@ pub fn for_each_top_level_block<F: FnMut(&TopLevelBlock)>(text: &str, mut on_blo
     // offset handed to `on_block` is mapped back to the source.
     let breaks = reply::reply_breaks(text);
     let to_source = |off: usize| breaks.as_ref().map_or(off, |b| b.to_source(off));
-    let parser = Parser::new_ext(breaks.as_ref().map_or(text, |b| b.text.as_str()), parser_options());
+    let parser = Parser::new_ext(
+        breaks.as_ref().map_or(text, |b| b.text.as_str()),
+        parser_options(),
+    );
 
     let mut block_start: Option<usize> = None;
     let mut nesting: usize = 0;
@@ -305,7 +308,10 @@ pub fn parse_to_html(text: &str) -> String {
 /// zip the two outputs together.
 pub fn parse_blocks_to_html(text: &str) -> Vec<String> {
     let breaks = reply::reply_breaks(text);
-    let parser = Parser::new_ext(breaks.as_ref().map_or(text, |b| b.text.as_str()), parser_options());
+    let parser = Parser::new_ext(
+        breaks.as_ref().map_or(text, |b| b.text.as_str()),
+        parser_options(),
+    );
 
     let mut blocks: Vec<Vec<Event>> = Vec::with_capacity(64);
     let mut current: Vec<Event> = Vec::with_capacity(64);

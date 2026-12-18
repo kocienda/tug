@@ -381,7 +381,9 @@ pub mod launch {
     pub fn begin(marker: &Path) {
         let clean = read_and_mark(marker);
         if !clean {
-            tracing::warn!("the last run did not shut down cleanly; checking each ledger before it opens");
+            tracing::warn!(
+                "the last run did not shut down cleanly; checking each ledger before it opens"
+            );
         }
         CHECK_AT_OPEN.store(!clean, Ordering::Relaxed);
         *MARKER.lock() = Some(marker.to_path_buf());
@@ -581,10 +583,8 @@ pub const BACKUP_EVERY: Duration = Duration::from_secs(24 * 60 * 60);
 pub fn backup_due_in(live_paths: &[&Path], now_ms: u128) -> Duration {
     let mut due = BACKUP_EVERY;
     for live in live_paths {
-        let (Some(parent), Some(stem)) = (
-            live.parent(),
-            live.file_stem().and_then(|s| s.to_str()),
-        ) else {
+        let (Some(parent), Some(stem)) = (live.parent(), live.file_stem().and_then(|s| s.to_str()))
+        else {
             continue;
         };
         let Some(newest) = newest_backup_ms(&parent.join("backups"), stem) else {
@@ -859,7 +859,10 @@ mod tests {
             "a run that never removed its marker did not exit cleanly"
         );
         std::fs::remove_file(&marker).unwrap();
-        assert!(launch::read_and_mark(&marker), "a removed marker is a clean exit");
+        assert!(
+            launch::read_and_mark(&marker),
+            "a removed marker is a clean exit"
+        );
     }
 
     #[test]
@@ -878,12 +881,18 @@ mod tests {
         // The idle pass finds it and leaves its mark; nothing moves yet.
         let ours: Vec<_> = deferred.into_iter().filter(|(p, _)| p == &db).collect();
         assert_eq!(check_deferred(&ours), 1);
-        assert!(db.exists(), "the live file is not moved under the running process");
+        assert!(
+            db.exists(),
+            "the live file is not moved under the running process"
+        );
         assert!(failed_mark(&db).exists());
         assert!(check_failed(&db), "a damaged file is not backed up");
         // The next launch quarantines it before the open, clean exit or not.
         let outcome = integrity_gate_with(&db, "test", false);
-        assert!(matches!(outcome, GateOutcome::Quarantined { .. }), "got {outcome:?}");
+        assert!(
+            matches!(outcome, GateOutcome::Quarantined { .. }),
+            "got {outcome:?}"
+        );
         assert!(!db.exists());
         assert!(!failed_mark(&db).exists(), "the mark is spent");
         health::reset_for_test();
@@ -911,10 +920,22 @@ mod tests {
         std::fs::create_dir_all(&backups).unwrap();
         let day = BACKUP_EVERY.as_millis();
         let now: u128 = 10 * day;
-        assert_eq!(backup_due_in(&[&sessions], now), Duration::ZERO, "no backup at all");
+        assert_eq!(
+            backup_due_in(&[&sessions], now),
+            Duration::ZERO,
+            "no backup at all"
+        );
         let hour = 60 * 60 * 1000;
-        std::fs::write(backups.join(format!("sessions-{:013}-000000.db", now - hour)), b"").unwrap();
-        std::fs::write(backups.join(format!("sessions-{:013}-000001.db", now - 3 * day)), b"").unwrap();
+        std::fs::write(
+            backups.join(format!("sessions-{:013}-000000.db", now - hour)),
+            b"",
+        )
+        .unwrap();
+        std::fs::write(
+            backups.join(format!("sessions-{:013}-000001.db", now - 3 * day)),
+            b"",
+        )
+        .unwrap();
         assert_eq!(
             backup_due_in(&[&sessions], now),
             BACKUP_EVERY - Duration::from_millis(hour as u64),
@@ -925,7 +946,11 @@ mod tests {
             Duration::ZERO,
             "a ledger with no backup makes one due"
         );
-        std::fs::write(backups.join(format!("changes-{:013}-000002.db", now - day)), b"").unwrap();
+        std::fs::write(
+            backups.join(format!("changes-{:013}-000002.db", now - day)),
+            b"",
+        )
+        .unwrap();
         assert_eq!(backup_due_in(&[&sessions, &changes], now), Duration::ZERO);
     }
 
@@ -983,9 +1008,7 @@ mod tests {
         .unwrap();
         let changes = dir.path().join("sessions.db.changes");
         for _ in 0..(BACKUP_RETAIN + 2) {
-            snapshot_backups(
-                &[("main", sessions.as_path()), ("changes", changes.as_path())],
-            );
+            snapshot_backups(&[("main", sessions.as_path()), ("changes", changes.as_path())]);
         }
         let backups = dir.path().join("backups");
         let names: Vec<String> = std::fs::read_dir(&backups)

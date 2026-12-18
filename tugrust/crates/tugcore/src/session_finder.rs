@@ -832,21 +832,33 @@ mod tests {
     fn a_pair_splits_at_its_last_colon_or_slash() {
         assert_eq!(join_session_pair("tug", "curly-apple"), "tug:curly-apple");
         assert_eq!(join_session_pair("", "curly-apple"), "curly-apple");
-        assert_eq!(split_session_pair("tug:curly-apple"), (Some("tug"), "curly-apple"));
-        assert_eq!(split_session_pair("tug/curly-apple"), (Some("tug"), "curly-apple"));
+        assert_eq!(
+            split_session_pair("tug:curly-apple"),
+            (Some("tug"), "curly-apple")
+        );
+        assert_eq!(
+            split_session_pair("tug/curly-apple"),
+            (Some("tug"), "curly-apple")
+        );
         // A project half that is a path, or a folder name holding a colon,
         // keeps everything ahead of the last separator.
         assert_eq!(
             split_session_pair("/u/src/eucit:curly-apple"),
             (Some("/u/src/eucit"), "curly-apple")
         );
-        assert_eq!(split_session_pair("a:b/curly-apple"), (Some("a:b"), "curly-apple"));
+        assert_eq!(
+            split_session_pair("a:b/curly-apple"),
+            (Some("a:b"), "curly-apple")
+        );
         // The marker's prefix and a chart ref's are not a project half.
         assert_eq!(
             split_session_pair("@session:tug:curly-apple"),
             (Some("tug"), "curly-apple")
         );
-        assert_eq!(split_session_pair("session:curly-apple"), (None, "curly-apple"));
+        assert_eq!(
+            split_session_pair("session:curly-apple"),
+            (None, "curly-apple")
+        );
         assert_eq!(split_session_pair(UUID_A), (None, UUID_A));
         assert_eq!(split_session_pair("tug:"), (None, "tug:"));
     }
@@ -1012,7 +1024,10 @@ mod tests {
         // sessions: the slash is the older spelling of one pair.
         assert_eq!(found(fx.find("eucit:curly-apple")).session_id, UUID_B);
         assert_eq!(found(fx.find("tug:curly-apple")).session_id, UUID_A);
-        assert_eq!(found(fx.find("@session:tug:curly-apple")).session_id, UUID_A);
+        assert_eq!(
+            found(fx.find("@session:tug:curly-apple")).session_id,
+            UUID_A
+        );
     }
 
     #[test]

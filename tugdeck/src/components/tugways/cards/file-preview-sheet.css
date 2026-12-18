@@ -125,6 +125,8 @@
   width: 1em;
   height: 1em;
   margin-inline-start: 0.25em;
+  /* @tug-optical-nudge: Lucide's drawing ends 3/24 em above its box's foot;
+     this sets the glyph's ink on the path's baseline */
   vertical-align: -0.125em;
   border: none;
   border-radius: 0;

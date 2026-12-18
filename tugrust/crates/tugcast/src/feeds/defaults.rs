@@ -338,7 +338,10 @@ mod tests {
         let domains = frame_domains(&frame);
         assert_eq!(domains.len(), 1, "only the changed domain: {domains:?}");
         let beta = &domains["domain.beta"];
-        assert!(beta["entries"].get("key2").is_some(), "carries the written key");
+        assert!(
+            beta["entries"].get("key2").is_some(),
+            "carries the written key"
+        );
         let (_, generation) = client
             .read_domain_with_generation("domain.beta")
             .expect("read beta");
@@ -374,7 +377,10 @@ mod tests {
             let frame = lane.recv().await.expect("theme change");
             let domains = frame_domains(&frame);
             assert!(domains.contains_key("dev.tugapp.app"));
-            assert!(!domains.contains_key(CARD_STATE_DOMAIN), "card state never on the shared lane");
+            assert!(
+                !domains.contains_key(CARD_STATE_DOMAIN),
+                "card state never on the shared lane"
+            );
         }
         assert!(body[0].try_recv().is_err(), "the body heard nothing more");
     }

@@ -1437,17 +1437,26 @@ mod tests {
 
         let index = arc_log_index(&paths, &repo);
         let by_index = resolve_arcs_body(&paths, &repo, dir, &asked, index.as_ref());
-        assert_eq!(by_index, resolve_arcs_body(&paths, &repo, dir, &asked, &text));
+        assert_eq!(
+            by_index,
+            resolve_arcs_body(&paths, &repo, dir, &asked, &text)
+        );
         let fates: Vec<(&str, &str)> = by_index["found"]
             .as_array()
             .unwrap()
             .iter()
             .map(|r| (r["name"].as_str().unwrap(), r["fate"].as_str().unwrap()))
             .collect();
-        assert_eq!(fates, [("live", "live"), ("landed", "joined"), ("again", "live")]);
+        assert_eq!(
+            fates,
+            [("live", "live"), ("landed", "joined"), ("again", "live")]
+        );
         assert_eq!(by_index["missing"], serde_json::json!(["never"]));
 
-        assert!(Arc::ptr_eq(&index, &arc_log_index(&paths, &repo)), "kept while the log is still");
+        assert!(
+            Arc::ptr_eq(&index, &arc_log_index(&paths, &repo)),
+            "kept while the log is still"
+        );
         append("live", "fedcba9", "joined");
         let moved = arc_log_index(&paths, &repo);
         assert!(!Arc::ptr_eq(&index, &moved), "read again once it moves");

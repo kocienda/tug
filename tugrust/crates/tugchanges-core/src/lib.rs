@@ -33,9 +33,9 @@ pub use git::{
     DiffFile, DiffFileStatus, FileStat, ListingError, NumstatEntry, StatusEntry, StatusReport,
     git_output, git_stdout, listing, listing_with_status, normalize_xy, nul_records,
     parse_name_status_records, parse_numstat_records, parse_show_file_stats, parse_status_records,
-    parse_unified_diff, read_commit_show,
-    parse_unified_diff_with, read_file_stats, read_name_status, read_numstat, read_paths,
-    read_rename_pairs, read_status, read_status_from, repo_root_for,
+    parse_unified_diff, parse_unified_diff_with, read_commit_show, read_file_stats,
+    read_name_status, read_numstat, read_paths, read_rename_pairs, read_status, read_status_from,
+    repo_root_for,
 };
 pub use hunks::{
     HUNK_DIFF_FLAGS, Hunk, HunkDrift, content_hash, file_diff_hunks, file_header, file_hunks,

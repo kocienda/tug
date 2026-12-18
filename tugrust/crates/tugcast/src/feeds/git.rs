@@ -483,7 +483,8 @@ async fn read_commit(repo_dir: &Path, sha: &str) -> Option<CommitReading> {
     };
     let mut fields = header.trim_end_matches('\n').split(LOG_FIELD_SEP);
     let mut next = || fields.next().unwrap_or_default().to_string();
-    let (subject, author, author_email, date, author_date) = (next(), next(), next(), next(), next());
+    let (subject, author, author_email, date, author_date) =
+        (next(), next(), next(), next(), next());
     let body = next().trim_end().to_string();
     let files = stats
         .into_iter()
@@ -1874,8 +1875,9 @@ index 1111111..2222222 100644
         )
         .await
         .unwrap();
-        let (header, one_show) =
-            tugchanges_core::read_commit_show(&repo, &sha, "%s", &[]).unwrap().unwrap();
+        let (header, one_show) = tugchanges_core::read_commit_show(&repo, &sha, "%s", &[])
+            .unwrap()
+            .unwrap();
         assert_eq!(header.trim_end(), "every status");
         assert_eq!(one_show, two_reads);
         let statuses: std::collections::BTreeSet<&str> =

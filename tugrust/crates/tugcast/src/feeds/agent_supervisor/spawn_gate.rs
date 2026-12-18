@@ -92,7 +92,11 @@ mod tests {
         tx.send(state("a", "spawning")).unwrap();
         tx.send(state("b", "live")).unwrap();
         tokio::task::yield_now().await;
-        assert_eq!(gate.available_permits(), 0, "another session's start is not this one's");
+        assert_eq!(
+            gate.available_permits(),
+            0,
+            "another session's start is not this one's"
+        );
         tx.send(state("a", "live")).unwrap();
         held.await.unwrap();
         assert_eq!(gate.available_permits(), 1);
@@ -110,7 +114,10 @@ mod tests {
         tokio::task::yield_now().await;
         tokio::time::advance(SPAWN_HOLD_CAP - Duration::from_millis(1)).await;
         tokio::task::yield_now().await;
-        assert!(!start.is_finished(), "a start still holds its permit short of the cap");
+        assert!(
+            !start.is_finished(),
+            "a start still holds its permit short of the cap"
+        );
         tokio::time::advance(Duration::from_millis(1)).await;
         start.await.unwrap();
         drop(tx);

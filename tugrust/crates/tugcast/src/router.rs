@@ -192,7 +192,10 @@ async fn forward_defaults(
         let frame = match lane.recv().await {
             Ok(frame) => frame,
             Err(broadcast::error::RecvError::Lagged(n)) => {
-                warn!(skipped = n, "defaults lane lagged; sending the whole snapshot");
+                warn!(
+                    skipped = n,
+                    "defaults lane lagged; sending the whole snapshot"
+                );
                 feed.snapshot()
             }
             Err(broadcast::error::RecvError::Closed) => break,
@@ -2115,7 +2118,10 @@ async fn handle_client(mut socket: WebSocket, mut router: FeedRouter, session_id
                 if let Some(defaults) = router.defaults.take() {
                     let lanes = defaults.subscribe(sink.identity.role == PageRole::Shell);
                     if sink.send_frame(defaults.snapshot()).await.is_disconnected() {
-                        info!(client_id, "Client disconnected during initial defaults send");
+                        info!(
+                            client_id,
+                            "Client disconnected during initial defaults send"
+                        );
                         teardown_client(&router, client_id).await;
                         return;
                     }

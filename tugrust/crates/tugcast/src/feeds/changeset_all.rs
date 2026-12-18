@@ -1028,8 +1028,7 @@ mod tests {
         let zero = Duration::ZERO;
         let _ = tokio::time::timeout(zero, plain.notified()).await;
 
-        crate::feeds::changeset::ChangesetBumper::new(Arc::clone(&registry))
-            .bump(elsewhere.path());
+        crate::feeds::changeset::ChangesetBumper::new(Arc::clone(&registry)).bump(elsewhere.path());
 
         assert!(
             tokio::time::timeout(zero, plain.notified()).await.is_ok(),

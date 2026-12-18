@@ -68,7 +68,10 @@ fn starts_with_marker(rest: &str) -> bool {
         return true;
     }
     match rest.strip_prefix('^') {
-        Some(after) => matches!(after.bytes().next(), None | Some(b' ' | b'\t' | b'\r' | b'\n')),
+        Some(after) => matches!(
+            after.bytes().next(),
+            None | Some(b' ' | b'\t' | b'\r' | b'\n')
+        ),
         None => false,
     }
 }
@@ -144,7 +147,13 @@ pub(crate) fn reply_breaks(src: &str) -> Option<ReplyBreaks> {
 
 /// Walk the lines of one quoted paragraph after its first, simulating the
 /// quote depth the rewritten text will have, and record each reply line.
-fn scan_paragraph(src: &str, start: usize, end: usize, depth: usize, found: &mut Vec<(usize, usize)>) {
+fn scan_paragraph(
+    src: &str,
+    start: usize,
+    end: usize,
+    depth: usize,
+    found: &mut Vec<(usize, usize)>,
+) {
     let mut current = depth;
     let mut pos = start;
     while let Some(nl) = src[pos..end].find('\n') {
@@ -152,7 +161,9 @@ fn scan_paragraph(src: &str, start: usize, end: usize, depth: usize, found: &mut
         if line_start >= end {
             break;
         }
-        let line_end = src[line_start..end].find('\n').map_or(end, |i| line_start + i);
+        let line_end = src[line_start..end]
+            .find('\n')
+            .map_or(end, |i| line_start + i);
         let line = &src[line_start..line_end];
         let (k, rest) = quote_markers(line);
         if k < current {
@@ -205,7 +216,11 @@ mod tests {
         assert_eq!(b[1], (Some(P), "↑ yes".to_string()));
         let src = "> - one\n>   - nested\n↑ reply";
         let rb = reply_breaks(src).expect("a break");
-        assert_eq!(rb.inserts.len(), 1, "the outer and inner item report it once");
+        assert_eq!(
+            rb.inserts.len(),
+            1,
+            "the outer and inner item report it once"
+        );
     }
 
     #[test]
@@ -242,7 +257,12 @@ mod tests {
         assert_eq!(b.len(), 1, "one outer quote: {b:?}");
         let html = parse_blocks_to_html(src).join("");
         assert_eq!(html.matches("<blockquote>").count(), 2);
-        assert!(html.contains("<blockquote>\n<blockquote>\n<p>inner</p>\n</blockquote>\n<p>↑ outer reply</p>"), "{html}");
+        assert!(
+            html.contains(
+                "<blockquote>\n<blockquote>\n<p>inner</p>\n</blockquote>\n<p>↑ outer reply</p>"
+            ),
+            "{html}"
+        );
     }
 
     #[test]

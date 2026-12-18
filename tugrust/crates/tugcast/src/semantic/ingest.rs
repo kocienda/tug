@@ -1629,7 +1629,10 @@ mod tests {
         let cancel = CancellationToken::new();
         let run = tokio::spawn(run_index(indexer, streams, Duration::ZERO, cancel.clone()));
         tokio::time::sleep(Duration::from_secs(600)).await;
-        assert!(!index.can_scan(), "settled while the user was at the keyboard");
+        assert!(
+            !index.can_scan(),
+            "settled while the user was at the keyboard"
+        );
         assert_eq!(state.spawns.load(Ordering::Relaxed), 0);
 
         present.store(false, Ordering::Relaxed);

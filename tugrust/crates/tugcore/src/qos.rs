@@ -136,7 +136,10 @@ mod tests {
             }
             let inside = at_utility(current_class);
             assert_eq!(inside as u32, libc::qos_class_t::QOS_CLASS_UTILITY as u32);
-            assert_eq!(current_class() as u32, libc::qos_class_t::QOS_CLASS_USER_INITIATED as u32);
+            assert_eq!(
+                current_class() as u32,
+                libc::qos_class_t::QOS_CLASS_USER_INITIATED as u32
+            );
         })
         .join()
         .unwrap();
@@ -146,7 +149,10 @@ mod tests {
     fn enter_utility_holds_for_the_thread() {
         std::thread::spawn(|| {
             enter_utility();
-            assert_eq!(current_class() as u32, libc::qos_class_t::QOS_CLASS_UTILITY as u32);
+            assert_eq!(
+                current_class() as u32,
+                libc::qos_class_t::QOS_CLASS_UTILITY as u32
+            );
         })
         .join()
         .unwrap();
