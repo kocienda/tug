@@ -1309,6 +1309,14 @@ export const MOTION_CARVE_OUTS: ReadonlyMap<string, string> = new Map([
     "tugdeck/src/lib/settle-frame-probe.ts",
     "an instrument: it reads the settle's motion and makes none",
   ],
+  // A spike's study of the report settle's height crossing. It needs a WAAPI
+  // effect that commits nothing when it ends (`fill: "backwards"`), and the
+  // animator's `animate()` commits its last keyframe inline, which pinned the
+  // box short in the spike's first revision. It leaves with the spike.
+  [
+    "tugdeck/src/spikes/spike-report-settle.tsx",
+    "a spike: its height crossing must commit no inline height, which `animate()` does",
+  ],
   // [L14]: Radix Presence owns enter and exit for these surfaces through CSS
   // `@keyframes` and `data-state`, because it waits on `animationend`, which
   // WAAPI does not fire.

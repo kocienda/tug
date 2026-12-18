@@ -1093,6 +1093,7 @@ mod tests {
             since,
             kind: JobKind::Bash,
             from_roster: false,
+            follow: Default::default(),
         }
     }
 

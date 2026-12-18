@@ -369,6 +369,7 @@ export interface IngestProgressPatch {
     | { op: "heartbeat"; toolUseId: string; elapsedSeconds: number; nowMs: number }
     | { op: "report"; frame: unknown; nowMs: number; runningJob: boolean }
     | { op: "restore"; toolUseId: string; runs: unknown[]; nowMs: number }
+    | { op: "job-progress"; toolUseId: string; reading: unknown }
     | { op: "close"; toolUseId: string }
     | { op: "clear" };
 }

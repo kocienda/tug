@@ -38,6 +38,7 @@ import type { ConnectionLifecycle } from "@/lib/connection-lifecycle";
 import { PropertyStore } from "@/lib/property-store";
 import { Subscribable } from "@/lib/subscribable";
 import { ReportStore, type ReportFrame } from "@/lib/report-store";
+import { narrowJobProgressReading } from "@/lib/job-progress-model";
 import { RoutedFrameStore } from "@/lib/ingest/routed-frame-store";
 import type { AtomSegment } from "./tug-atom-img";
 import { TUG_ATOM_CHAR } from "./tug-atom-char";
@@ -2492,6 +2493,11 @@ export class CodeSessionStore extends Subscribable {
       case "restore":
         this.reports.restoreSettled(op.toolUseId, op.runs, op.nowMs);
         return;
+      case "job-progress": {
+        const reading = narrowJobProgressReading(op.reading);
+        if (reading !== null) this.reports.applyJobProgress(op.toolUseId, reading);
+        return;
+      }
       case "close":
         this.reports.close(op.toolUseId);
         return;

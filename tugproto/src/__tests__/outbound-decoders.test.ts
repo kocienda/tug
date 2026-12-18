@@ -24,7 +24,7 @@ describe("table", () => {
   test("every key is a tugcode wire tag, or one of tugcast's own frames", () => {
     const tags = new Set<string>(OUTBOUND_TAGS);
     const foreign = Object.keys(OUTBOUND_DECODERS).filter((key) => !tags.has(key));
-    expect(foreign.sort()).toEqual(["report", "settled_runs", "tug_notice"]);
+    expect(foreign.sort()).toEqual(["job_progress", "report", "settled_runs", "tug_notice"]);
   });
 
   test("hasDecoder reads own keys only", () => {
@@ -492,6 +492,21 @@ describe("unwrapped before admission", () => {
     expect(decodeOutbound("settled_runs", { type: "settled_runs", calls: [] })).toEqual({ type: "settled_runs", calls: [] });
     expect(failPath("settled_runs", { ...frame, calls: [{ runs: [] }] })).toBe("$.calls[0].tool_use_id");
     expect(failPath("settled_runs", { ...frame, calls: [{ tool_use_id: "tu", runs: "x" }] })).toBe("$.calls[0].runs");
+  });
+
+  test("job_progress: a background job's parsed progress line", () => {
+    const frame = {
+      type: "job_progress",
+      tool_use_id: "tu",
+      task_id: "b1",
+      reading: { format: "tqdm", name: "vae.safetensors", percent: 40, done: 4.08e8, total: 1.02e9, unit: "B", rate: 2e8, elapsedSecs: 2, leftSecs: 3 },
+      at_ms: 1,
+      tug_session_id: "s",
+    };
+    expect(decodeOutbound("job_progress", frame)).toEqual(frame);
+    expect(failPath("job_progress", { ...frame, reading: { format: "curl" } })).toBeNull();
+    expect(failPath("job_progress", { ...frame, reading: { percent: 4 } })).toBe("$.reading.format");
+    expect(failPath("job_progress", { ...frame, reading: { format: "tqdm", rate: "fast" } })).toBe("$.reading.rate");
   });
 
   test("report: tugcast's payload, attached or not", () => {

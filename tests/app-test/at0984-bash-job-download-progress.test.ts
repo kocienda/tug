@@ -1,0 +1,190 @@
+/**
+ * at0984-bash-job-download-progress.test.ts — a background Bash job that
+ * downloads draws its progress on its block: a bar, and the line beside it.
+ *
+ * A background job's block used to say only that it was running. tugcast
+ * now follows the job's output, reads the newest progress line there —
+ * tqdm's, curl's — and sends it as a `job_progress` frame for the call that
+ * started the job. The block's live band draws it: the bar filled to the
+ * line's fraction, and the file's name, how much of how much, the rate and
+ * the time left. When the job ends the band goes with it, since a bar left
+ * at its last reading would read as a download that stalled.
+ *
+ * The drive: a `run_in_background` Bash launch, its `task_started`, the
+ * launch's `tool_result` naming the output file, `turn_complete`, two
+ * readings, the terminal `task_updated`, and a reading that crossed the
+ * job's end on the wire. Asserted: the band shows the first reading's line
+ * with the bar painted to 40%, moves to 80% on the second, leaves at the
+ * job's end, and does not come back for the late reading.
+ *
+ * @covers tugdeck/src/components/tugways/cards/blocks/bash-tool-block.tsx
+ * @covers tugdeck/src/components/tugways/blocks/report-context.tsx
+ * @covers tugdeck/src/lib/job-progress-model.ts
+ * @covers tugdeck/src/lib/report-store.ts
+ * @covers tugdeck/src/lib/code-session-store/session-engine.ts
+ */
+
+import { describe, expect, test } from "bun:test";
+
+import { launchTugApp, type App, type BodyApp } from "./_harness";
+import { sessionCardShape } from "./_harness/shapes";
+
+const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
+const TEST_TIMEOUT_MS = 180_000;
+const FEED_CODE_OUTPUT = 0x40;
+
+const SID = "at0984-A";
+const USE_ID = `${SID}-tc1`;
+const TASK_ID = "bjp4w2k9x";
+const BLOCK = `[data-slot="bash-tool-block"][data-tool-use-id="${USE_ID}"]`;
+const BAND = `${BLOCK} [data-slot="bash-job-progress"]`;
+const LINE = `${BAND} [data-slot="bash-job-progress-line"]`;
+const BAR = `${BAND} .bash-job-progress-bar`;
+const NEXT_ID = `${SID}-tc2`;
+const NEXT_BLOCK = `[data-slot="bash-tool-block"][data-tool-use-id="${NEXT_ID}"]`;
+
+/** The launch's answer, as the harness words a call started in the background. */
+const LAUNCH_RESULT =
+  `Command running in background with ID: ${TASK_ID}. Output is being written to:` +
+  ` /private/tmp/claude-501/-private-tmp/at0984/tasks/${TASK_ID}.output`;
+
+function frame(app: App, decoded: Record<string, unknown>): Promise<unknown> {
+  return app.driveSession("A", {
+    op: "ingestFrame",
+    feedId: FEED_CODE_OUTPUT,
+    decoded: { tug_session_id: SID, ...decoded },
+  });
+}
+
+function count(card: BodyApp, selector: string): Promise<number> {
+  return card.evalJS<number>(`document.querySelectorAll(${JSON.stringify(selector)}).length`);
+}
+
+function text(card: BodyApp, selector: string): Promise<string | null> {
+  return card.evalJS<string | null>(
+    `(function () { const el = document.querySelector(${JSON.stringify(selector)}); return el === null ? null : el.textContent; })()`,
+  );
+}
+
+function attr(card: BodyApp, selector: string, name: string): Promise<string | null> {
+  return card.evalJS<string | null>(
+    `(function () { const el = document.querySelector(${JSON.stringify(selector)}); return el === null ? null : el.getAttribute(${JSON.stringify(name)}); })()`,
+  );
+}
+
+/** A tqdm reading of the VAE download, `percent` of the way. */
+function reading(app: App, percent: number): Promise<unknown> {
+  const total = 1.02e9;
+  return frame(app, {
+    type: "job_progress",
+    tool_use_id: USE_ID,
+    task_id: TASK_ID,
+    reading: {
+      format: "tqdm",
+      name: "flito_vae.safetensors",
+      percent,
+      done: (total * percent) / 100,
+      total,
+      unit: "B",
+      rate: 200e6,
+      leftSecs: 3,
+    },
+  });
+}
+
+describe.skipIf(!SHOULD_RUN)("AT0984: a background job's download draws on its block", () => {
+  test(
+    "the band draws each reading, and leaves with the job",
+    async () => {
+      const app = await launchTugApp({ testName: "at0984-job-download-progress" });
+      try {
+        await app.enableDeckTrace(true);
+        await app.seedDeckState({ state: sessionCardShape({ width: 900, height: 700 }), focusCardId: "A" });
+        await app.waitForCondition<boolean>(
+          `(typeof window.__tug !== "undefined") && window.__tug.assertHostRootRegistered("A")`,
+        );
+        await app.bindSession("A", { tugSessionId: SID });
+        await app.awaitEngineReady("A", { timeoutMs: 20_000 });
+        const card = app.body("A");
+
+        // ── The launch ───────────────────────────────────────────────────
+        await app.driveSession("A", { op: "send", text: "start the server" });
+        await frame(app, { type: "prompt_anchor", promptUuid: `${SID}-u1` });
+        await frame(app, {
+          type: "tool_use",
+          msg_id: `${SID}-m1`,
+          tool_use_id: USE_ID,
+          tool_name: "Bash",
+          input: {
+            command: "python serve.py > /tmp/flito-server.log 2>&1",
+            description: "Start the FLiTo server",
+            run_in_background: true,
+          },
+          seq: 1,
+        });
+        await frame(app, {
+          type: "task_started",
+          session_id: "claude-sess",
+          task_id: TASK_ID,
+          tool_use_id: USE_ID,
+          description: "Start the FLiTo server",
+          task_type: "local_bash",
+        });
+        await frame(app, { type: "tool_result", tool_use_id: USE_ID, is_error: false, output: LAUNCH_RESULT });
+        await frame(app, { type: "turn_complete", msg_id: `${SID}-m1`, result: "success", seq: 2 });
+        expect(await count(card, BAND), "no band before a reading").toBe(0);
+
+        // ── The download, as its output says it is going ─────────────────
+        await reading(app, 40);
+        await card.waitForCondition<boolean>(`!!document.querySelector(${JSON.stringify(BAND)})`, {
+          timeoutMs: 10_000,
+        });
+        expect(await text(card, LINE)).toBe(
+          "flito_vae.safetensors · 408 MB of 1.0 GB · 200 MB/s · a few seconds left",
+        );
+        expect(await attr(card, BAR, "aria-valuenow"), "the bar is painted to the reading").toBe("40");
+        expect(await attr(card, BAR, "data-painted"), "a measured bar, not the barber pole").toBe("");
+
+        await reading(app, 80);
+        await card.waitForCondition<boolean>(
+          `(document.querySelector(${JSON.stringify(BAR)}) || { getAttribute: () => null }).getAttribute("aria-valuenow") === "80"`,
+          { timeoutMs: 10_000 },
+        );
+        expect(await text(card, LINE)).toContain("816 MB of 1.0 GB");
+
+        // ── The job ends, and its bar with it ────────────────────────────
+        await frame(app, {
+          type: "task_updated",
+          session_id: "claude-sess",
+          task_id: TASK_ID,
+          status: "completed",
+          end_time: Date.now(),
+        });
+        await card.waitForCondition<boolean>(`!document.querySelector(${JSON.stringify(BAND)})`, {
+          timeoutMs: 10_000,
+        });
+
+        // A reading that crossed the job's end on the wire does not bring the
+        // bar back. The call after it proves the frame was taken in.
+        await reading(app, 95);
+        await app.driveSession("A", { op: "send", text: "check it is up" });
+        await frame(app, { type: "prompt_anchor", promptUuid: `${SID}-u2` });
+        await frame(app, {
+          type: "tool_use",
+          msg_id: `${SID}-m2`,
+          tool_use_id: NEXT_ID,
+          tool_name: "Bash",
+          input: { command: "curl -s localhost:8000/health" },
+          seq: 3,
+        });
+        await card.waitForCondition<boolean>(`!!document.querySelector(${JSON.stringify(NEXT_BLOCK)})`, {
+          timeoutMs: 10_000,
+        });
+        expect(await count(card, BAND), "no bar for a job that has ended").toBe(0);
+      } finally {
+        await app.close();
+      }
+    },
+    TEST_TIMEOUT_MS,
+  );
+});

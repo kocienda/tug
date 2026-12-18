@@ -49,3 +49,23 @@ export function useSettledRun(key: string): Report | null {
   const read = useCallback(() => (store ? store.getSettled(key) : null), [store, key]);
   return useSyncExternalStore(subscribe, read, read);
 }
+
+/** The transcript's store itself, for a surface that paints from it [L06]. */
+export function useReportStore(): ReportStore | null {
+  return useContext(ReportContext);
+}
+
+/**
+ * Whether a running background job has a progress line to draw. Only the
+ * line's presence enters React; the bar and the text are painted from the
+ * store, since a reading arrives several times a second [L06].
+ */
+export function useHasJobProgress(key: string): boolean {
+  const store = useContext(ReportContext);
+  const subscribe = useCallback(
+    (cb: () => void) => (store ? store.subscribe(key, cb) : NOOP_UNSUBSCRIBE),
+    [store, key],
+  );
+  const read = useCallback(() => (store ? store.getJobProgress(key) !== null : false), [store, key]);
+  return useSyncExternalStore(subscribe, read, read);
+}

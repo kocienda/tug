@@ -51,23 +51,49 @@ pub fn parse_moved_call(text: &str) -> Option<MovedCall> {
         .find_map(parse_sentence)
 }
 
+/// The id a call started in the background is answered with: the
+/// `run_in_background` launch echo, `Command running in background with ID:
+/// <id>. Output is being written to: <path>.` It is not a move — the call
+/// was a job from its first moment — so [`parse_moved_call`] never reads it.
+const STARTED_ID_MARK: &str = "Command running in background with ID: ";
+
+/// Read the launch echo of a call started in the background, or `None` when
+/// the text is anything else. Held to the same line as a move: the sentence
+/// begins its own line, carries a plain id and names an output file. This is
+/// the file a host reads when it follows what such a job writes.
+pub fn parse_started_job(text: &str) -> Option<MovedCall> {
+    text.lines()
+        .rev()
+        .filter(|line| line.starts_with(STARTED_ID_MARK))
+        .find_map(|line| {
+            let task_id = id_after(line, STARTED_ID_MARK, |c| c == '.')?;
+            Some(MovedCall {
+                task_id,
+                output_path: output_after(line)?,
+            })
+        })
+}
+
+/// The path after `Output is being written to:`, without its sentence's
+/// closing period.
+fn output_after(text: &str) -> Option<String> {
+    let output_start = text.find(OUTPUT_MARK)? + OUTPUT_MARK.len();
+    let output = text[output_start..]
+        .split_whitespace()
+        .next()?
+        .trim_end_matches('.');
+    (!output.is_empty()).then(|| output.to_owned())
+}
+
 /// Every move the harness words begins its line this way.
 const SENTENCE_START: &str = "Command ";
 
 fn parse_sentence(text: &str) -> Option<MovedCall> {
     let task_id = id_after(text, MOVED_ID_MARK, |c| c == ')')
         .or_else(|| id_after(text, USER_ID_MARK, |c| c == '.' || c.is_whitespace()))?;
-    let output_start = text.find(OUTPUT_MARK)? + OUTPUT_MARK.len();
-    let output = text[output_start..]
-        .split_whitespace()
-        .next()?
-        .trim_end_matches('.');
-    if output.is_empty() {
-        return None;
-    }
     Some(MovedCall {
         task_id,
-        output_path: output.to_owned(),
+        output_path: output_after(text)?,
     })
 }
 
@@ -135,6 +161,28 @@ mod tests {
             "Command was moved to the background (ID: <id>). Output is being written to: /t/x.output.",
         ] {
             assert_eq!(parse_moved_call(text), None, "{text:?}");
+        }
+    }
+
+    #[test]
+    fn a_call_started_in_the_background_names_its_task_and_output_file() {
+        // As the live capture carries it.
+        let echo = "Command running in background with ID: b23x5wfss. Output is being written to: /private/tmp/claude-501/-private-tmp-jobs-probe-cwd/c78bbf56-1133-49e2-ab57-5b9188249033/tasks/b23x5wfss.output. You will be notified when it completes.";
+        assert_eq!(
+            parse_started_job(echo),
+            Some(MovedCall {
+                task_id: "b23x5wfss".into(),
+                output_path: "/private/tmp/claude-501/-private-tmp-jobs-probe-cwd/c78bbf56-1133-49e2-ab57-5b9188249033/tasks/b23x5wfss.output".into(),
+            })
+        );
+        for text in [
+            "",
+            TIMEOUT_MOVE,
+            "Command running in background with ID: <id>. Output is being written to: /t/x.output.",
+            "Command running in background with ID: b9. and nothing about where its output goes",
+            "log.txt:3: Command running in background with ID: b9. Output is being written to: /t/b9.output.",
+        ] {
+            assert_eq!(parse_started_job(text), None, "{text:?}");
         }
     }
 

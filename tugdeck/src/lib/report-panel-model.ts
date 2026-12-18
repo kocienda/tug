@@ -38,6 +38,7 @@
  */
 
 import type { Report, Run, RunUnit, RunUnitStatus } from "./report-store";
+import { formatBytes } from "./transfer-rate";
 
 /** Past this many units the track is a density band rather than cells. */
 export const CELLS_UP_TO = 64;
@@ -55,6 +56,19 @@ export function isRed(status: RunUnitStatus): boolean {
  * so its masthead says the count alone — `3 errors`, `no errors`.
  */
 const REDS_ONLY_UNITS: ReadonlySet<string> = new Set(["error"]);
+
+/**
+ * Units that are a wait's tries: `tugtool report wait` reports each probe it
+ * ran. A probe that did not hold is not a failed unit and the one that holds
+ * ends the wait, so such a run tallies no passes and no fails; its masthead
+ * says how many probes ran and its line says how long it has waited and what
+ * the last probe said.
+ *
+ * A wait that watches a file or directory grow reports its size instead, in
+ * `byte`s, with the size it expects as its total: the band fills to the size,
+ * the masthead says `2.4 GB of 8.0 GB`, and still nothing is tallied.
+ */
+const WAIT_UNITS: ReadonlySet<string> = new Set(["probe", "byte"]);
 
 /** The colour a band segment wears: a fail and an error are both `red`. */
 export type BandTone = "pass" | "red" | "stalled" | "skipped";
@@ -369,7 +383,15 @@ export function reportPanelModel(
   // only its first reds as rows, and the tally is the news past that.
   const redRows = reds.length;
   const red = Math.max(redRows, p.failures ?? 0);
-  const pass = full ? greens.length : Math.max(0, (p.done ?? 0) - red);
+  const waiting = WAIT_UNITS.has(p.unit ?? "unit");
+  // A wait's band, when it has a total, fills to how far it has come.
+  const pass = waiting
+    ? total !== undefined
+      ? Math.min(p.done ?? 0, total)
+      : 0
+    : full
+      ? greens.length
+      : Math.max(0, (p.done ?? 0) - red);
 
   const track: ReportPanelModel["track"] =
     total === undefined || total === 0 ? "none" : full && total <= CELLS_UP_TO ? "cells" : "band";
@@ -423,8 +445,9 @@ export function reportPanelModel(
   // listed went unreported, and a run listing only some rows reached its total.
   // Phases end with their call, so the call's end lands a phased run's too.
   const unreported = count("unreported");
+  // A wait is over when its condition held, whatever size it had reached.
   const allLanded =
-    phased || (full ? unreported === 0 : total === undefined || (p.done ?? 0) >= total);
+    phased || waiting || (full ? unreported === 0 : total === undefined || (p.done ?? 0) >= total);
   const verdict: ReportPanelModel["verdict"] =
     state === "running"
       ? "running"
@@ -595,6 +618,8 @@ function countWordsFor(
     if (red > 0) return `${red} ${unitWord(unit, red)}`;
     return state === "finished" ? `no ${unitWord(unit, 0)}` : `no ${unitWord(unit, 0)} yet`;
   }
+  if (unit === "byte") return total !== undefined ? `${formatBytes(done)} of ${formatBytes(total)}` : formatBytes(done);
+  if (WAIT_UNITS.has(unit)) return `${done} ${unitWord(unit, done)}`;
   const nothing = done === 0 && rows === 0 && (total === undefined || total === 0);
   return nothing && state === "finished" ? `no ${unitWord(unit, 0)}` : null;
 }
@@ -615,6 +640,14 @@ export function projectionText(m: ReportPanelModel): string | null {
 export function verdictSentence(m: ReportPanelModel): string {
   const total = m.total ?? m.done;
   const word = unitWord(m.unit, total);
+  if (WAIT_UNITS.has(m.unit)) {
+    if (m.unit === "byte") {
+      const at = m.countWords ?? formatBytes(m.done);
+      return m.verdict === "green" ? `held at ${at}` : `did not hold at ${at}`;
+    }
+    const tries = `${m.done} ${unitWord(m.unit, m.done)}`;
+    return m.verdict === "green" ? `held after ${tries}` : `did not hold after ${tries}`;
+  }
   const never = m.counts.unreported;
   if (m.verdict === "incomplete") {
     if (never > 0) {

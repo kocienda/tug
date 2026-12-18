@@ -139,6 +139,77 @@ pub fn parse_shell_ops(command: &str, base_dir: &Path) -> ParseOutcome {
     }
 }
 
+/// The files `command`'s output is written to, as its own text names them:
+/// every literal target of an output redirect (`>`, `>>`, `2>`, `&>`) and
+/// every literal operand of a `tee`, resolved against `base_dir` and any
+/// `cd` before them, in the order the command names them and each once.
+///
+/// This is where a command run in the background leaves its progress when it
+/// sends its output to a log — `server > logs/run.log 2>&1` — rather than to
+/// the harness's own output file. A target the grammar cannot read (`> "$LOG"`
+/// with `LOG` unset on the line, `> $(mktemp)`), a target after a `cd` to an
+/// unknown directory, and a pseudo-device such as `/dev/null` are left out:
+/// a target is named, never guessed. A heredoc body is data and names
+/// nothing.
+pub fn output_targets(command: &str, base_dir: &Path) -> Vec<PathBuf> {
+    let (stripped, _) = split_heredoc_bodies(command);
+    let tokens = tokenize(&stripped);
+    let mut cwd: Option<PathBuf> = Some(base_dir.to_path_buf());
+    let mut vars = ShellVars::default();
+    let mut out: Vec<PathBuf> = Vec::new();
+    let mut push = |path: Option<PathBuf>| {
+        if let Some(path) = path {
+            if !out.contains(&path) {
+                out.push(path);
+            }
+        }
+    };
+    for segment in split_sequenced(&tokens) {
+        if vars.observe(&segment) {
+            continue;
+        }
+        let toks = vars.expand(&segment.toks);
+        let mut words: Vec<&Word> = Vec::new();
+        let mut i = 0;
+        while i < toks.len() {
+            match &toks[i] {
+                Tok::Word(w) => words.push(w),
+                Tok::Out { .. } => {
+                    if let Some(Tok::Word(target)) = toks.get(i + 1) {
+                        if target.literal && !is_pseudo_device(&target.text) {
+                            push(resolve(&cwd, &target.text));
+                        }
+                        i += 1;
+                    }
+                }
+                Tok::In => i += 1,
+                Tok::DupOut | Tok::Sep(_) => {}
+            }
+            i += 1;
+        }
+        let words = strip_command_prefixes(&words);
+        let Some(head) = words.first() else {
+            continue;
+        };
+        match head.text.as_str() {
+            "cd" => match words.get(1) {
+                Some(w) if w.literal => cwd = resolve(&cwd, &w.text),
+                Some(_) => cwd = None,
+                None => {}
+            },
+            "tee" => {
+                for w in &words[1..] {
+                    if w.literal && !w.text.starts_with('-') && !is_pseudo_device(&w.text) {
+                        push(resolve(&cwd, &w.text));
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
 // ---------------------------------------------------------------------------
 // Heredocs
 // ---------------------------------------------------------------------------
@@ -2129,6 +2200,88 @@ mod tests {
         assert_eq!(
             ops("echo hi >> log.txt")[0].path,
             PathBuf::from("/repo/log.txt")
+        );
+    }
+
+    // -----------------------------------------------------------------------
+    // Where a command's output goes
+    // -----------------------------------------------------------------------
+
+    fn targets(command: &str) -> Vec<PathBuf> {
+        output_targets(command, Path::new("/repo"))
+    }
+
+    #[test]
+    fn a_background_server_redirected_to_a_log_names_the_log() {
+        // The command that hid an 8 GB download's progress from its block.
+        assert_eq!(
+            targets(
+                "pixi run python demos/flito/fastapi_flito_demo.py --port 8000 > scratch/outside-in/shape/flito-server.log 2>&1"
+            ),
+            vec![PathBuf::from(
+                "/repo/scratch/outside-in/shape/flito-server.log"
+            )]
+        );
+        assert_eq!(
+            targets("nohup ./serve >> /tmp/serve.log 2>&1 &"),
+            vec![PathBuf::from("/tmp/serve.log")]
+        );
+        assert_eq!(
+            targets("python fetch.py &> fetch.log"),
+            vec![PathBuf::from("/repo/fetch.log")]
+        );
+    }
+
+    #[test]
+    fn stdout_and_stderr_to_two_files_name_both_once() {
+        assert_eq!(
+            targets("make all > out.log 2> err.log; make test >> out.log"),
+            vec![
+                PathBuf::from("/repo/out.log"),
+                PathBuf::from("/repo/err.log")
+            ]
+        );
+    }
+
+    #[test]
+    fn a_tee_and_a_cd_are_followed() {
+        assert_eq!(
+            targets("cd web && bun install 2>&1 | tee -a logs/install.log"),
+            vec![PathBuf::from("/repo/web/logs/install.log")]
+        );
+        assert_eq!(
+            targets("LOG=build.log; cargo build > $LOG 2>&1"),
+            vec![PathBuf::from("/repo/build.log")],
+            "a variable set on the line is read"
+        );
+    }
+
+    #[test]
+    fn what_cannot_be_read_is_never_guessed() {
+        assert!(targets("pixi run python demo.py").is_empty(), "no redirect");
+        assert!(
+            targets("./serve > /dev/null 2>&1").is_empty(),
+            "a pseudo-device"
+        );
+        assert!(
+            targets("./serve > \"$LOG\" 2>&1").is_empty(),
+            "an unset variable"
+        );
+        assert!(
+            targets("./serve > $(mktemp) 2>&1").is_empty(),
+            "a substitution"
+        );
+        assert!(
+            targets("cd \"$DIR\" && ./serve > run.log").is_empty(),
+            "a cd to an unknown directory"
+        );
+        assert!(
+            targets("./serve < input.txt").is_empty(),
+            "input is not output"
+        );
+        assert!(
+            targets("cat <<'EOF'\n./serve > inside.log\nEOF").is_empty(),
+            "a heredoc body is data"
         );
     }
 

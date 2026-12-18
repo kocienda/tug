@@ -100,3 +100,30 @@
 [data-slot="bash-tool-block"]:not([data-block-collapsed="true"]) .bash-report-strip {
   display: none;
 }
+
+/* A running background job's download, read from its output (`BashJobProgress`).
+   It rides the notice band's strip — same surface, padding, rule and type — so
+   it reads as the live band does; the line sits over a thin full-width bar. The
+   bar's fill is painted onto the indicator's own custom property [L06]. */
+.bash-job-progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-xs);
+  padding: var(--tugx-toolnotice-padding);
+  background: var(--tugx-block-strip-bg);
+  border-top: 1px solid var(--tugx-block-strip-border);
+  color: var(--tugx-block-text-color);
+  font-family: var(--tugx-block-code-font);
+  font-size: var(--tugx-toolnotice-text-size);
+  line-height: var(--tugx-toolnotice-line);
+}
+
+.bash-job-progress-line {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.bash-job-progress > .bash-job-progress-bar {
+  width: 100%;
+}

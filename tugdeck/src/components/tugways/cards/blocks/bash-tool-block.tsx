@@ -121,7 +121,8 @@ import {
   type BlockNotice,
 } from "../../blocks/block-notice";
 import { TugProgressIndicator } from "../../tug-progress-indicator";
-import { useReport, useSettledRun } from "../../blocks/report-context";
+import { useHasJobProgress, useReport, useReportStore, useSettledRun } from "../../blocks/report-context";
+import { jobProgressFraction, jobProgressLine } from "@/lib/job-progress-model";
 import { useJobForToolUse } from "@/lib/code-session-store/hooks/use-job-for-tool-use";
 import { formatReportLine, type Report } from "@/lib/report-store";
 import { useLiveTick } from "@/lib/live-tick";
@@ -336,7 +337,7 @@ function LiveReportPanel({ run }: { run: Report }): React.ReactElement {
 export const BashLiveBand: React.FC<{ toolUseId: string }> = ({ toolUseId }) => {
   const progress = useReport(toolUseId);
   if (progress !== null && isPanelReport(progress)) return <LiveReportPanel run={progress} />;
-  if (progress?.text === undefined) return null;
+  if (progress?.text === undefined) return <BashJobProgress toolUseId={toolUseId} />;
   const ring =
     progress.total !== undefined ? (
       <TugProgressIndicator
@@ -356,6 +357,60 @@ export const BashLiveBand: React.FC<{ toolUseId: string }> = ({ toolUseId }) => 
         maxLines={1}
         icon={ring}
         text={formatReportLine(progress)}
+      />
+    </div>
+  );
+};
+
+/**
+ * A running background job's download, as its output says it is going: a bar
+ * filled to the line's fraction, and the line beside it — the file's name,
+ * how much of how much, the rate, the time left. tugcast reads the line from
+ * the job's output; nothing the command does has to change for it.
+ *
+ * It stands in only where the command reports nothing of its own: a command's
+ * own report is what it says it is doing, and wins. With no reading yet it
+ * renders nothing. The bar and the line are painted from the store onto
+ * their elements, since a reading lands several times a second [L06]; only
+ * whether there is one enters React [L02]. At the job's end the store drops
+ * the reading, and the band goes with it.
+ */
+export const BashJobProgress: React.FC<{ toolUseId: string }> = ({ toolUseId }) => {
+  const store = useReportStore();
+  const shown = useHasJobProgress(toolUseId);
+  const [bar, setBar] = React.useState<HTMLSpanElement | null>(null);
+  const [line, setLine] = React.useState<HTMLSpanElement | null>(null);
+  React.useLayoutEffect(() => {
+    if (store === null || bar === null || line === null) return;
+    const paint = (): void => {
+      const reading = store.getJobProgress(toolUseId);
+      if (reading === null) return;
+      const fraction = jobProgressFraction(reading);
+      if (fraction === null) {
+        bar.style.removeProperty("--tugx-progress-indicator-value");
+        bar.removeAttribute("data-painted");
+        bar.removeAttribute("aria-valuenow");
+      } else {
+        bar.style.setProperty("--tugx-progress-indicator-value", String(fraction));
+        bar.setAttribute("data-painted", "");
+        bar.setAttribute("aria-valuenow", String(Math.round(fraction * 100)));
+      }
+      line.textContent = jobProgressLine(reading);
+    };
+    paint();
+    return store.subscribe(toolUseId, paint);
+  }, [store, bar, line, toolUseId]);
+  if (!shown) return null;
+  return (
+    <div data-slot="bash-job-progress" className="bash-job-progress">
+      <span ref={setLine} data-slot="bash-job-progress-line" className="bash-job-progress-line" />
+      <TugProgressIndicator
+        ref={setBar}
+        variant="bar"
+        state="running"
+        size={4}
+        aria-label="Download progress"
+        className="bash-job-progress-bar"
       />
     </div>
   );

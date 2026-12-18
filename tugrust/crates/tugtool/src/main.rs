@@ -331,14 +331,24 @@ fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
 
-        // A wait on a condition, reporting each probe; exits by the probe.
+        // A wait on a condition or a growing size, reporting each round.
         Some(Commands::Report(cli::ReportCommands::Wait {
             label,
             until,
+            watch,
+            expect,
             every,
             for_secs,
             needles,
-        })) => ExitCode::from(report::run_wait(&label, &until, every, for_secs, needles)),
+        })) => ExitCode::from(report::run_wait(report::WaitArgs {
+            label,
+            until,
+            watch,
+            expect,
+            every,
+            limit: for_secs,
+            needles,
+        })),
         Some(Commands::Report(cli::ReportCommands::Phase {
             label,
             n,

@@ -762,6 +762,74 @@ fn a_wait_that_never_holds_fails_at_its_deadline_naming_the_last_probe() {
     assert!(out.stdout.is_empty());
 }
 
+/// A watched directory that grows part-way through: each round reports its
+/// size as bytes against the expected total, and the wait ends, exit 0, once
+/// the size reaches it.
+#[test]
+fn a_watched_directory_reports_bytes_and_ends_when_it_reaches_its_size() {
+    let (_dir, tmp) = scratch();
+    let (port, requests) = fake_tugcast(Answer::Ok);
+    register_fake_instance(&tmp, port);
+    let cache = tmp.join("cache");
+    std::fs::create_dir_all(&cache).unwrap();
+    std::fs::write(cache.join("part-1"), vec![0u8; 1000]).unwrap();
+
+    let child = report(&tmp)
+        .env("TUG_SESSION_ID", "seg-0")
+        .args(["wait", "--label", "weights", "--watch"])
+        .arg(&cache)
+        .args(["--expect", "3kB", "--every", "0.1", "--for", "20"])
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    // The rest arrives only once the first round has reported the first part.
+    let first = requests
+        .recv_timeout(Duration::from_secs(10))
+        .expect("the first round reports");
+    std::fs::write(cache.join("part-2"), vec![0u8; 2000]).unwrap();
+    let out = child.wait_with_output().unwrap();
+    assert_eq!(out.status.code(), Some(0), "{out:?}");
+
+    assert_eq!(first["unit"], "byte");
+    assert_eq!(first["done"], 1000);
+    assert_eq!(first["total"], 3000);
+    let text = first["text"].as_str().unwrap();
+    assert!(
+        text.starts_with("waiting ") && text.contains("1.0 kB of 3.0 kB"),
+        "{text}"
+    );
+
+    let mut last = first;
+    while let Ok(body) = requests.recv_timeout(Duration::from_millis(500)) {
+        last = body;
+    }
+    assert_eq!(last["done"], 3000);
+    assert_eq!(
+        last["finished"], true,
+        "the size that reached its total ends the wait: {last}"
+    );
+    let text = last["text"].as_str().unwrap();
+    assert!(
+        text.starts_with("held after ") && text.contains("3.0 kB of 3.0 kB"),
+        "{text}"
+    );
+}
+
+/// A wait with nothing to end it is refused rather than run to its deadline.
+#[test]
+fn a_watch_with_no_end_is_refused() {
+    let (_dir, tmp) = scratch();
+    let out = report(&tmp)
+        .args(["wait", "--label", "weights", "--watch"])
+        .arg(&tmp)
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(2));
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(stderr.contains("has no end"), "{stderr}");
+}
+
 /// `report rewrite` in a project declaring a runner: the command it reads on
 /// stdin.
 fn rewrite(cwd: &Path, command: &str) -> (String, bool) {

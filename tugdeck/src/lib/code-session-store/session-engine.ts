@@ -256,6 +256,7 @@ export const UNWRAPPED_CODE_OUTPUT_TYPES: ReadonlySet<string> = new Set<DecodedT
   "tool_progress",
   "report",
   "settled_runs",
+  "job_progress",
 ]);
 
 /**
@@ -598,6 +599,16 @@ export class SessionEngine {
           runningJob:
             id !== null && this.state.jobs.some((j) => j.toolUseId === id && j.status === "running"),
         });
+        return true;
+      }
+      case "job_progress": {
+        // A background job's newest progress line, read from its output by
+        // tugcast. Taken only while the call's job runs, so a reading that
+        // crossed the job's end on the wire cannot put its bar back.
+        const id = frame.tool_use_id;
+        if (this.state.jobs.some((j) => j.toolUseId === id && j.status === "running")) {
+          this.progress({ op: "job-progress", toolUseId: id, reading: frame.reading });
+        }
         return true;
       }
       case "settled_runs": {
@@ -952,6 +963,7 @@ export class SessionEngine {
       case "tool_progress":
       case "report":
       case "settled_runs":
+      case "job_progress":
         // Taken apart before admission (`UNWRAPPED_CODE_OUTPUT_TYPES`).
         return null;
       case "command_lifecycle":

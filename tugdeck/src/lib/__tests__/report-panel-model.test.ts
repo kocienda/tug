@@ -383,6 +383,59 @@ describe("reportPanelModel", () => {
     expect(m.verdict).toBe("red");
   });
 
+  test("a wait is drawn as a wait: its probes are counted, never tallied as passes", () => {
+    const wait: Run = {
+      runId: "w",
+      label: "FLiTo server",
+      text: "waiting 5m 15s · not yet · exit 7",
+      done: 22,
+      unit: "probe",
+    };
+    const running = reportPanelModel(wait, "running", NOW);
+    expect(running.counts.pass, "a probe that did not hold is no pass").toBe(0);
+    expect(running.counts.red, "nor a fail").toBe(0);
+    expect(running.countWords).toBe("22 probes");
+    expect(running.text).toBe("waiting 5m 15s · not yet · exit 7");
+
+    const held = reportPanelModel({ ...wait, done: 23, finished: true }, "finished", NOW);
+    expect(held.verdict).toBe("green");
+    expect(held.counts.pass).toBe(0);
+    expect(verdictSentence(held)).toBe("held after 23 probes");
+
+    const timedOut = reportPanelModel(wait, "finished", NOW, { callFailed: true });
+    expect(verdictSentence(timedOut)).toBe("did not hold after 22 probes");
+    expect(timedOut.nextAct).toBeNull();
+    expect(reportPanelModel({ ...wait, done: 1 }, "running", NOW).countWords).toBe("1 probe");
+  });
+
+  test("a wait that watches a size grow fills a band to it and tallies nothing", () => {
+    const watch: Run = {
+      runId: "s",
+      label: "weights",
+      text: "waiting 1m 20s · 2.4 GB of 8.0 GB · 42.7 MB/s · ~2m 10s left",
+      done: 2_360_000_000,
+      total: 8_000_000_000,
+      unit: "byte",
+    };
+    const running = reportPanelModel(watch, "running", NOW);
+    expect(running.countWords).toBe("2.4 GB of 8.0 GB");
+    expect(running.track).toBe("band");
+    expect(running.band).toEqual({ kind: "outcome", pass: 0.295, red: 0 });
+    expect(running.counts.red).toBe(0);
+    expect(running.nextAct).toBeNull();
+
+    const unknown = reportPanelModel({ ...watch, total: undefined }, "running", NOW);
+    expect(unknown.countWords).toBe("2.4 GB");
+    expect(unknown.track, "no expected size, no bar").toBe("none");
+
+    // A probe that held ends the wait short of the size it expected, and that is green.
+    const held = reportPanelModel({ ...watch, finished: true }, "finished", NOW);
+    expect(held.verdict).toBe("green");
+    expect(verdictSentence(held)).toBe("held at 2.4 GB of 8.0 GB");
+    const timedOut = reportPanelModel(watch, "finished", NOW, { callFailed: true });
+    expect(verdictSentence(timedOut)).toBe("did not hold at 2.4 GB of 8.0 GB");
+  });
+
   test("a finished run that counted nothing says so, rather than 0/0", () => {
     const none: Run = { runId: "r", label: "bun test", done: 0, total: 0, unit: "test", units: [] };
     expect(reportPanelModel(none, "finished", NOW).countWords).toBe("no tests");

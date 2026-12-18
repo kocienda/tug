@@ -53,6 +53,7 @@ const UNCAPTURED = [
   "follow_on_started",
   "goal_feedback",
   "interrupt_noop",
+  "job_progress",
   "model_refusal_fallback",
   "output_truncated",
   "permission_mode_refused",

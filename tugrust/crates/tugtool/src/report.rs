@@ -277,6 +277,186 @@ fn last_probe_line(stdout: &[u8], stderr: &[u8]) -> String {
     }
 }
 
+/// What a wait says of its last probe: the line it printed, or — for a
+/// failed probe that printed nothing, such as `curl -sf` refused a
+/// connection — `not yet · exit <n>`, so a silent probe still says why it
+/// did not hold. A probe killed by a signal has no exit code and says
+/// `not yet`.
+fn probe_line(held: bool, code: Option<i32>, line: String) -> String {
+    if held || !line.is_empty() {
+        return line;
+    }
+    match code {
+        Some(code) => format!("not yet · exit {code}"),
+        None => "not yet".to_string(),
+    }
+}
+
+/// What `tugtool report wait` was asked to do.
+pub struct WaitArgs {
+    pub label: String,
+    /// The probe: a shell command that exits 0 once the condition holds.
+    pub until: Option<String>,
+    /// A file or directory whose size the wait reports as it grows.
+    pub watch: Option<std::path::PathBuf>,
+    /// The size `watch` is expected to reach, in bytes.
+    pub expect: Option<u64>,
+    /// Seconds between rounds.
+    pub every: f64,
+    /// Seconds to wait in all.
+    pub limit: f64,
+    pub needles: Vec<String>,
+}
+
+/// Run a wait's probe once: whether it held, and what it last said.
+fn run_probe(until: &str) -> (bool, String) {
+    let probe = std::process::Command::new("sh")
+        .arg("-c")
+        .arg(until)
+        .stdin(std::process::Stdio::null())
+        .output();
+    match probe {
+        Ok(out) => {
+            let held = out.status.success();
+            let line = last_probe_line(&out.stdout, &out.stderr);
+            (held, probe_line(held, out.status.code(), line))
+        }
+        Err(err) => (false, format!("cannot run sh: {err}")),
+    }
+}
+
+/// The size of a file, or the sum of every file under a directory, in
+/// bytes; `None` when nothing is at the path yet. A symlink is never
+/// followed and never counted, so a cache that links its snapshots to its
+/// blobs (the Hugging Face cache does) counts each byte once.
+pub(crate) fn path_size(path: &std::path::Path) -> Option<u64> {
+    let meta = std::fs::symlink_metadata(path).ok()?;
+    if !meta.is_dir() {
+        return Some(if meta.is_file() { meta.len() } else { 0 });
+    }
+    let mut total = 0u64;
+    let mut dirs = vec![path.to_path_buf()];
+    while let Some(dir) = dirs.pop() {
+        let Ok(entries) = std::fs::read_dir(&dir) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            // `DirEntry::metadata` does not traverse a symlink.
+            let Ok(meta) = entry.metadata() else {
+                continue;
+            };
+            if meta.is_dir() {
+                dirs.push(entry.path());
+            } else if meta.is_file() {
+                total += meta.len();
+            }
+        }
+    }
+    Some(total)
+}
+
+/// How far back a watched size's rate is read: long enough to smooth over
+/// a download's pauses between chunks, short enough to follow a change.
+const RATE_WINDOW_SECS: f64 = 10.0;
+
+/// The sizes a wait has sampled inside the rate window.
+#[derive(Default)]
+struct SizeSamples {
+    samples: std::collections::VecDeque<(std::time::Instant, u64)>,
+}
+
+impl SizeSamples {
+    /// Record a size and return the rate over the window, in bytes per
+    /// second: `None` until two samples half a second apart are in hand. A
+    /// size that shrank (a file replaced, a cache cleaned) starts the window
+    /// over rather than reading as a negative rate.
+    fn push(&mut self, at: std::time::Instant, size: u64) -> Option<f64> {
+        if self.samples.back().is_some_and(|&(_, last)| size < last) {
+            self.samples.clear();
+        }
+        self.samples.push_back((at, size));
+        while self.samples.len() > 2
+            && at.duration_since(self.samples[1].0).as_secs_f64() >= RATE_WINDOW_SECS
+        {
+            self.samples.pop_front();
+        }
+        let &(first_at, first) = self.samples.front()?;
+        let secs = at.duration_since(first_at).as_secs_f64();
+        (secs >= 0.5).then(|| (size - first) as f64 / secs)
+    }
+}
+
+/// A byte count as a person reads it, decimal like a download's own
+/// readout: one decimal place below 100 and none above. The deck's
+/// `formatBytes` says the same.
+pub(crate) fn format_bytes(bytes: u64) -> String {
+    const UNITS: [&str; 5] = ["B", "kB", "MB", "GB", "TB"];
+    let mut value = bytes as f64;
+    let mut unit = 0;
+    while value >= 1000.0 && unit < UNITS.len() - 1 {
+        value /= 1000.0;
+        unit += 1;
+    }
+    if unit == 0 {
+        format!("{bytes} B")
+    } else if value >= 100.0 {
+        format!("{value:.0} {}", UNITS[unit])
+    } else {
+        format!("{value:.1} {}", UNITS[unit])
+    }
+}
+
+/// A size as `--expect` takes it: a byte count, or a number with a decimal
+/// (`k`, `M`, `G`, `T`, each with or without `B`) or binary (`KiB`, `MiB`,
+/// `GiB`, `TiB`) suffix, any case: `8G`, `3.36GB`, `512MiB`.
+pub fn parse_size(text: &str) -> Result<u64, String> {
+    let text = text.trim();
+    let split = text
+        .find(|c: char| !(c.is_ascii_digit() || c == '.'))
+        .unwrap_or(text.len());
+    let (number, suffix) = text.split_at(split);
+    let number: f64 = number
+        .parse()
+        .map_err(|_| format!("`{text}` is not a size: give bytes, or a number like 8G"))?;
+    let scale: f64 = match suffix.trim().to_ascii_lowercase().as_str() {
+        "" | "b" => 1.0,
+        "k" | "kb" => 1e3,
+        "m" | "mb" => 1e6,
+        "g" | "gb" => 1e9,
+        "t" | "tb" => 1e12,
+        "ki" | "kib" => 1024.0,
+        "mi" | "mib" => 1024.0 * 1024.0,
+        "gi" | "gib" => 1024.0 * 1024.0 * 1024.0,
+        "ti" | "tib" => 1024.0 * 1024.0 * 1024.0 * 1024.0,
+        other => {
+            return Err(format!(
+                "`{other}` is not a size unit: use k, M, G, T or KiB, MiB, GiB, TiB"
+            ));
+        }
+    };
+    Ok((number * scale).round() as u64)
+}
+
+/// What a watched size says: `2.4 GB of 8.0 GB · 42.7 MB/s · ~2m 10s left`,
+/// `2.4 GB · 42.7 MB/s` with nothing expected, or `nothing there yet`.
+fn watch_text(size: Option<u64>, expect: Option<u64>, rate: Option<f64>) -> String {
+    let Some(size) = size else {
+        return "nothing there yet".to_string();
+    };
+    let mut parts = vec![match expect {
+        Some(expect) => format!("{} of {}", format_bytes(size), format_bytes(expect)),
+        None => format_bytes(size),
+    }];
+    if let Some(rate) = rate.filter(|r| *r > 0.0) {
+        parts.push(format!("{}/s", format_bytes(rate as u64)));
+        if let Some(expect) = expect.filter(|e| *e > size) {
+            let left_ms = ((expect - size) as f64 / rate * 1000.0) as i64;
+            parts.push(format!("~{} left", format_duration_ms(left_ms)));
+        }
+    }
+    parts.join(" · ")
+}
+
 /// A wait's line: how long it has waited or that the condition held, and
 /// the probe's last output.
 fn wait_text(elapsed: std::time::Duration, held: bool, last: &str) -> String {
@@ -296,37 +476,71 @@ fn wait_text(elapsed: std::time::Duration, held: bool, last: &str) -> String {
 /// `tugtool report wait`: probe until the condition holds or the deadline
 /// passes, posting each probe as a report with no total — unit `probe`,
 /// `done` the probes run — so the block shows the wait as it goes and the
-/// call is not recorded as one that ran silent. The exit code is the
+/// call is not recorded as one that ran silent. A probe is never a pass or
+/// a fail: the panel draws a `probe` run as a wait, with no tally. The exit code is the
 /// wait's, not telemetry's: 0 when the probe exits 0, 1 at the deadline.
 /// The reports themselves stay telemetry, made only with a calling session.
-pub fn run_wait(label: &str, until: &str, every: f64, limit: f64, needles: Vec<String>) -> u8 {
+///
+/// With `watch`, each round also samples the size of that file or directory
+/// and the report counts bytes instead — unit `byte`, `done` the size,
+/// `total` the `expect`ed size when given, so the block draws a bar — and
+/// its line says the size, the rate and, with `expect`, the time left. The
+/// wait then ends when `until` holds, or, with no `until`, when the size
+/// reaches `expect`.
+pub fn run_wait(wait: WaitArgs) -> u8 {
     use std::time::{Duration, Instant};
+    let WaitArgs {
+        label,
+        until,
+        watch,
+        expect,
+        every,
+        limit,
+        needles,
+    } = wait;
+    if until.is_none() && (watch.is_none() || expect.is_none()) {
+        eprintln!("report wait: {label} has no end: give --until, or --watch with --expect");
+        return 2;
+    }
     let every = Duration::from_secs_f64(every.max(0.05));
     let limit = Duration::from_secs_f64(limit.max(0.0));
     let reporting = have_calling_session();
     let started = Instant::now();
     let mut probes = 0u64;
+    let mut samples = SizeSamples::default();
     loop {
-        let probe = std::process::Command::new("sh")
-            .arg("-c")
-            .arg(until)
-            .stdin(std::process::Stdio::null())
-            .output();
-        probes += 1;
-        let (held, last) = match &probe {
-            Ok(out) => (
-                out.status.success(),
-                last_probe_line(&out.stdout, &out.stderr),
-            ),
-            Err(err) => (false, format!("cannot run sh: {err}")),
+        let (probe_held, probe_said) = match &until {
+            Some(until) => run_probe(until),
+            None => (false, String::new()),
         };
+        probes += 1;
+        let size = watch.as_deref().and_then(path_size);
+        let rate = size.and_then(|s| samples.push(Instant::now(), s));
+        let held = match (&until, size, expect) {
+            (Some(_), _, _) => probe_held,
+            (None, Some(size), Some(expect)) => size >= expect,
+            (None, _, _) => false,
+        };
+        let mut said = Vec::new();
+        if watch.is_some() {
+            said.push(watch_text(size, expect, rate));
+        }
+        if !probe_said.is_empty() {
+            said.push(probe_said);
+        }
+        let last = said.join(" · ");
         let elapsed = started.elapsed();
         if reporting {
+            let (done, total, unit) = match watch {
+                Some(_) => (size.unwrap_or(0), expect, "byte"),
+                None => (probes, None, "probe"),
+            };
             let _ = post_report(&RunReport {
-                label: Some(label.to_string()),
+                label: Some(label.clone()),
                 text: wait_text(elapsed, held, &last),
-                done: Some(probes),
-                unit: Some("probe".into()),
+                done: Some(done),
+                total,
+                unit: Some(unit.into()),
                 needles: needles.clone(),
                 // The probe that held is the wait's last.
                 finished: held,
@@ -338,11 +552,6 @@ pub fn run_wait(label: &str, until: &str, every: f64, limit: f64, needles: Vec<S
         }
         if elapsed >= limit {
             let limit = format_duration_ms(limit.as_millis() as i64);
-            let last = if last.is_empty() {
-                "(no output)"
-            } else {
-                last.as_str()
-            };
             eprintln!(
                 "report wait: {label} did not hold within {limit} ({probes} probes); last probe: {last}"
             );
@@ -836,6 +1045,105 @@ mod tests {
         let cut = last_probe_line(long.as_bytes(), b"");
         assert_eq!(cut.chars().count(), WAIT_LINE_CHARS + 1);
         assert!(cut.ends_with('…'));
+    }
+
+    #[test]
+    fn a_silent_probe_that_failed_names_its_exit() {
+        assert_eq!(
+            probe_line(false, Some(7), String::new()),
+            "not yet · exit 7"
+        );
+        assert_eq!(probe_line(false, None, String::new()), "not yet");
+        assert_eq!(
+            probe_line(false, Some(1), "2 of 3 ready".into()),
+            "2 of 3 ready"
+        );
+        assert_eq!(probe_line(true, Some(0), String::new()), "");
+        use std::time::Duration;
+        assert_eq!(
+            wait_text(
+                Duration::from_secs(315),
+                false,
+                &probe_line(false, Some(7), String::new())
+            ),
+            "waiting 5m 15s · not yet · exit 7"
+        );
+    }
+
+    #[test]
+    fn a_size_reads_as_a_person_says_it() {
+        assert_eq!(format_bytes(0), "0 B");
+        assert_eq!(format_bytes(999), "999 B");
+        assert_eq!(format_bytes(1_020_000_000), "1.0 GB");
+        assert_eq!(format_bytes(2_360_000_000), "2.4 GB");
+        assert_eq!(format_bytes(165_000), "165 kB");
+        assert_eq!(format_bytes(42_700_000), "42.7 MB");
+        assert_eq!(parse_size("8G"), Ok(8_000_000_000));
+        assert_eq!(parse_size("3.36GB"), Ok(3_360_000_000));
+        assert_eq!(parse_size("512MiB"), Ok(512 * 1024 * 1024));
+        assert_eq!(parse_size("1024"), Ok(1024));
+        assert_eq!(parse_size(" 2 kb "), Ok(2000));
+        assert!(parse_size("lots").is_err());
+        assert!(parse_size("3 parsecs").is_err());
+    }
+
+    #[test]
+    fn a_watched_size_says_bytes_rate_and_time_left() {
+        assert_eq!(
+            watch_text(None, Some(8_000_000_000), None),
+            "nothing there yet"
+        );
+        assert_eq!(watch_text(Some(2_360_000_000), None, None), "2.4 GB");
+        assert_eq!(
+            watch_text(Some(2_360_000_000), None, Some(42_700_000.0)),
+            "2.4 GB · 42.7 MB/s"
+        );
+        assert_eq!(
+            watch_text(Some(2_360_000_000), Some(3_360_000_000), Some(40_000_000.0)),
+            "2.4 GB of 3.4 GB · 40.0 MB/s · ~25s left"
+        );
+        // A stalled download shows no rate and claims no time left.
+        assert_eq!(
+            watch_text(Some(2_360_000_000), Some(3_360_000_000), Some(0.0)),
+            "2.4 GB of 3.4 GB"
+        );
+    }
+
+    #[test]
+    fn the_rate_is_read_over_the_window_and_starts_over_when_a_size_shrinks() {
+        use std::time::{Duration, Instant};
+        let t0 = Instant::now();
+        let mut s = SizeSamples::default();
+        assert_eq!(s.push(t0, 0), None, "one sample is no rate");
+        assert_eq!(
+            s.push(t0 + Duration::from_millis(200), 100),
+            None,
+            "too soon"
+        );
+        assert_eq!(s.push(t0 + Duration::from_secs(2), 2_000), Some(1_000.0));
+        // Past the window the oldest samples drop and the rate follows the change.
+        assert_eq!(s.push(t0 + Duration::from_secs(12), 2_000), Some(0.0));
+        assert_eq!(
+            s.push(t0 + Duration::from_secs(13), 500),
+            None,
+            "shrank: a new window"
+        );
+        assert_eq!(s.push(t0 + Duration::from_secs(15), 4_500), Some(2_000.0));
+    }
+
+    #[test]
+    fn a_directory_counts_its_files_once_and_follows_no_symlink() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("cache");
+        assert_eq!(path_size(&root), None, "nothing there yet");
+        std::fs::create_dir_all(root.join("blobs")).unwrap();
+        std::fs::create_dir_all(root.join("snapshots/main")).unwrap();
+        std::fs::write(root.join("blobs/a"), vec![0u8; 1500]).unwrap();
+        std::fs::write(root.join("blobs/b.incomplete"), vec![0u8; 500]).unwrap();
+        std::os::unix::fs::symlink(root.join("blobs/a"), root.join("snapshots/main/model.ckpt"))
+            .unwrap();
+        assert_eq!(path_size(&root), Some(2000));
+        assert_eq!(path_size(&root.join("blobs/a")), Some(1500));
     }
 
     #[test]

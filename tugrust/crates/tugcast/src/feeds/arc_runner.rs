@@ -4455,6 +4455,7 @@ mod tests {
             since,
             kind: super::super::agent_supervisor::JobKind::Bash,
             from_roster: false,
+            follow: Default::default(),
         }
     }
 

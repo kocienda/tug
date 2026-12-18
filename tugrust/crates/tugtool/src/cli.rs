@@ -452,13 +452,28 @@ pub enum ReportCommands {
     /// 1 at the `--for` deadline, naming the last probe's output on stderr.
     /// The one loop the "one wait per thing waited on" rule asks for, so
     /// nobody hand-writes an `until … sleep` that reports nothing.
+    ///
+    /// `--watch <path>` also samples the size of a file or directory each
+    /// round — a download that prints no progress of its own, a model cache
+    /// filling — and the block draws bytes, the rate and, with `--expect`,
+    /// a bar and the time left. With `--until` the probe still ends the
+    /// wait; without one, the size reaching `--expect` does. A wait with no
+    /// end — neither `--until` nor `--expect` — is refused with exit 2.
     Wait {
         /// The wait's short name (`deck`, `gate`).
         #[arg(long)]
         label: String,
         /// The probe: a shell command that exits 0 once the condition holds.
+        #[arg(long, required_unless_present = "watch")]
+        until: Option<String>,
+        /// A file or directory whose size to report as it grows. A
+        /// directory counts every file under it; a symlink is not followed.
         #[arg(long)]
-        until: String,
+        watch: Option<std::path::PathBuf>,
+        /// The size `--watch` is expected to reach, for a bar and the time
+        /// left: bytes, or a number with a suffix (`8G`, `3.36GB`, `512MiB`).
+        #[arg(long, requires = "watch", value_parser = crate::report::parse_size)]
+        expect: Option<u64>,
         /// Seconds between probes.
         #[arg(long, default_value_t = 2.0)]
         every: f64,

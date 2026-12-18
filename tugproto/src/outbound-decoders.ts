@@ -768,6 +768,60 @@ const settledRuns = obj({
   tug_session_id: opt(str),
 });
 
+/**
+ * `job_progress` — from tugcast, while a background Bash job runs: the newest
+ * progress line in the job's output, parsed. tugcast follows the file the
+ * harness writes the job's output to and every literal file its command
+ * redirects into, and sends a reading each time the line changes. `reading`
+ * is `tugcore::progress_line::ProgressReading`: every field but `format` may
+ * be absent, since each tool leaves some unsaid. Byte counts and rates are in
+ * the reading's `unit`, which is `B` for bytes.
+ */
+export interface JobProgressFrame {
+  type: "job_progress";
+  tool_use_id: string;
+  task_id: string;
+  reading: JobProgressReading;
+  at_ms?: number;
+  tug_session_id?: string;
+}
+
+/** One parsed progress line, as tugcast read it from a job's output. */
+export interface JobProgressReading {
+  /** The tool whose line it is: `tqdm` or `curl`. */
+  format: string;
+  /** What is coming down, when the line names it: a file's name. */
+  name?: string;
+  /** 0 to 100. */
+  percent?: number;
+  done?: number;
+  total?: number;
+  unit?: string;
+  /** `unit`s per second. */
+  rate?: number;
+  elapsedSecs?: number;
+  leftSecs?: number;
+}
+
+const jobProgress = obj({
+  type: lit("job_progress"),
+  tool_use_id: str,
+  task_id: str,
+  reading: obj({
+    format: str,
+    name: opt(str),
+    percent: opt(num),
+    done: opt(num),
+    total: opt(num),
+    unit: opt(str),
+    rate: opt(num),
+    elapsedSecs: opt(num),
+    leftSecs: opt(num),
+  }),
+  at_ms: opt(num),
+  tug_session_id: opt(str),
+});
+
 // ---------------------------------------------------------------------------
 // The background roster — `background_tasks_changed`
 // ---------------------------------------------------------------------------
@@ -895,6 +949,8 @@ export const OUTBOUND_DECODERS = {
   report,
   // From tugcast, not tugcode — see {@link SettledRunsFrame}.
   settled_runs: settledRuns,
+  // From tugcast, not tugcode — see {@link JobProgressFrame}.
+  job_progress: jobProgress,
 } as const satisfies {
   readonly [T in Exclude<OutboundTag, "replay_batch">]?: Decoder<Admitted<T>>;
 } & {
@@ -902,6 +958,7 @@ export const OUTBOUND_DECODERS = {
   readonly replay_batch: Decoder<ReplayBatchEnvelope>;
   readonly report: Decoder<ReportFrame>;
   readonly settled_runs: Decoder<SettledRunsFrame>;
+  readonly job_progress: Decoder<JobProgressFrame>;
 };
 
 /** A wire tag with a decoder. */

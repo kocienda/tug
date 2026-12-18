@@ -47,6 +47,8 @@
 import { isDecodeError } from "@tugproto/decode";
 import { decodeOutbound, type ReportFrame as WireReportFrame } from "@tugproto/outbound-decoders";
 
+import type { JobProgressReading } from "./job-progress-model";
+
 /**
  * Where a unit of a run stands. `unreported` is never read from the wire: it
  * is what the panel's model makes of a listed unit still `pending` or
@@ -231,6 +233,12 @@ export class ReportStore {
   /** A closed call's last unit report, kept so its block can show the end. */
   private readonly settled = new Map<string, Report>();
   private readonly listeners = new Map<string, Set<() => void>>();
+  /**
+   * A running background job's newest progress line, by the call that started
+   * it. Held apart from the reports: a job's output is read by tugcast, not
+   * reported by the command, and the call's own `tool_result` does not end it.
+   */
+  private readonly jobProgress = new Map<string, JobProgressReading>();
 
   /** Record the engine's heartbeat for a running call. */
   applyHeartbeat(toolUseId: string, elapsedSeconds: number, nowMs: number): void {
@@ -283,6 +291,29 @@ export class ReportStore {
   }
 
   /**
+   * Record a running background job's newest progress line. The caller
+   * passes only readings for a job it knows is running, so a late reading
+   * cannot bring back a bar its job's end took down.
+   */
+  applyJobProgress(toolUseId: string, reading: JobProgressReading): void {
+    this.jobProgress.delete(toolUseId);
+    this.jobProgress.set(toolUseId, reading);
+    if (this.jobProgress.size > REPORT_CAP) {
+      const oldest = this.jobProgress.keys().next().value;
+      if (oldest !== undefined) {
+        this.jobProgress.delete(oldest);
+        this.notify(oldest);
+      }
+    }
+    this.notify(toolUseId);
+  }
+
+  /** A running job's newest progress line, or `null`. */
+  getJobProgress(toolUseId: string): JobProgressReading | null {
+    return this.jobProgress.get(toolUseId) ?? null;
+  }
+
+  /**
    * The call's `tool_result` arrived: forget it, and ignore its late frames.
    * A call any of whose runs named a unit settles — its runs are kept for
    * {@link getSettled}.
@@ -298,7 +329,11 @@ export class ReportStore {
       this.settled.delete(toolUseId);
       this.settled.set(toolUseId, entry);
     }
-    if (this.entries.delete(toolUseId)) this.notify(toolUseId);
+    // A job's bar goes with its job: a bar left at its last reading would
+    // read as a download that stalled, and a replayed block has no reading
+    // to draw, so the live block ends where the replayed one starts.
+    const hadProgress = this.jobProgress.delete(toolUseId);
+    if (this.entries.delete(toolUseId) || hadProgress) this.notify(toolUseId);
   }
 
   /**
@@ -346,7 +381,9 @@ export class ReportStore {
   clear(): void {
     const keys = [...this.entries.keys()];
     this.entries.clear();
-    for (const key of keys) this.notify(key);
+    const jobs = [...this.jobProgress.keys()];
+    this.jobProgress.clear();
+    for (const key of new Set([...keys, ...jobs])) this.notify(key);
   }
 
   /** Subscribe to one call's entry (or the card slot, with `null`). */

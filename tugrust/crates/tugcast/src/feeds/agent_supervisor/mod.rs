@@ -1271,6 +1271,9 @@ pub struct OpenJob {
     /// was early rather than missed; one that closes still unconfirmed is a
     /// task the edges never told this ledger about, and its close says so.
     pub from_roster: bool,
+    /// The watch on the job's output for the progress it prints, held here so
+    /// that it ends whenever the job leaves the map, by whichever path.
+    pub follow: crate::feeds::job_progress::Follow,
 }
 
 /// What kind of background work an open job is, as its launching `tool_use`
@@ -1525,6 +1528,44 @@ fn parse_moved_result(payload: &[u8]) -> Option<(String, tugcore::moved_call::Mo
     ))
 }
 
+/// The `tool_use_id` a `tool_result` answers, and the job it says its call is
+/// now — a call launched in the background, or one moved there — with the
+/// file the harness writes its output to. `None` for every other result.
+fn parse_job_output(payload: &[u8]) -> Option<(String, tugcore::moved_call::MovedCall)> {
+    let value: serde_json::Value = serde_json::from_slice(payload).ok()?;
+    if value.get("type")?.as_str()? != "tool_result" {
+        return None;
+    }
+    let tool_use_id = value.get("tool_use_id")?.as_str()?;
+    if tool_use_id.is_empty() {
+        return None;
+    }
+    let text = value.get("output")?.as_str()?;
+    let job = tugcore::moved_call::parse_started_job(text)
+        .or_else(|| tugcore::moved_call::parse_moved_call(text))?;
+    Some((tool_use_id.to_owned(), job))
+}
+
+/// A `job_progress` frame: the newest progress line a background job's
+/// output holds, for the block of the call that started it.
+fn job_progress_payload(
+    card: &str,
+    tool_use_id: &str,
+    task_id: &str,
+    reading: &tugcore::progress_line::ProgressReading,
+    at_ms: i64,
+) -> Vec<u8> {
+    let body = serde_json::json!({
+        "type": "job_progress",
+        "tool_use_id": tool_use_id,
+        "task_id": task_id,
+        "reading": reading,
+        "at_ms": at_ms,
+    });
+    let bytes = serde_json::to_vec(&body).expect("a json object of plain values serializes");
+    splice_tug_session_id(&bytes, card)
+}
+
 /// Fold a call's move into the entry: its run becomes a background run under
 /// `task_id`, marked as moved, and its job opens under that id with the
 /// `bash` kind, stamped `since` ([B02]). Reached only from the `tool_result`
@@ -1548,6 +1589,7 @@ fn rekey_moved_run(
             since,
             kind: JobKind::Bash,
             from_roster: false,
+            follow: Default::default(),
         });
     entry.touch_turn();
 }
@@ -4329,6 +4371,7 @@ impl AgentSupervisor {
                 since: std::time::Instant::now(),
                 kind: kind.clone(),
                 from_roster: false,
+                follow: Default::default(),
             },
         );
         entry.touch_turn();
@@ -4433,6 +4476,70 @@ impl AgentSupervisor {
         drop(entry);
         self.record_call_end(&run, &project_dir, session_id.as_str());
         self.record_settled(&tool_use_id, &run, claude_session_id);
+    }
+
+    /// Start following a background Bash job's output for its progress, at
+    /// the `tool_result` that names the file the harness writes it to.
+    ///
+    /// The files are that one and every literal file the command sends its
+    /// output to, resolved against the session's project directory. The
+    /// follow is held on the job's entry, so it ends when the job does, by
+    /// whichever path the job leaves. Replay-guarded, and live Bash calls
+    /// only: a run is registered for nothing else.
+    pub(super) async fn follow_job_output(&self, session_id: &TugSessionId, payload: &[u8]) {
+        let Some((tool_use_id, job)) = parse_job_output(payload) else {
+            return;
+        };
+        let entry_arc = {
+            let ledger = self.ledger.lock().await;
+            ledger.get(session_id).cloned()
+        };
+        let Some(entry_arc) = entry_arc else {
+            return;
+        };
+        let mut entry = entry_arc.lock().await;
+        if entry.replay_brackets_open != 0 {
+            return;
+        }
+        let Some(run) = entry.open_runs.get(&tool_use_id) else {
+            return;
+        };
+        let files = crate::feeds::job_progress::job_files(
+            Some(std::path::Path::new(&job.output_path)),
+            &run.command,
+            &entry.project_dir,
+        );
+        // The job is under its task id once its `task_started` re-keyed it,
+        // and under its launch until then; a moved call's is under its task.
+        let key = if entry.open_jobs.contains_key(&job.task_id) {
+            job.task_id.clone()
+        } else {
+            launch_key(&tool_use_id)
+        };
+        let Some(open) = entry.open_jobs.get_mut(&key) else {
+            return;
+        };
+        let code_output = self.code_output.clone();
+        let card = session_id.to_string();
+        let task_id = job.task_id.clone();
+        let call = tool_use_id.clone();
+        open.follow = crate::feeds::job_progress::follow(files, move |reading| {
+            let payload = job_progress_payload(
+                &card,
+                &call,
+                &task_id,
+                reading,
+                crate::session_ledger::now_millis(),
+            );
+            code_output.publish_tagged(Frame::new(FeedId::CODE_OUTPUT, payload));
+        });
+        tracing::debug!(
+            target: "dev::ledger",
+            event = "job_followed",
+            session_id = %session_id,
+            tool_use_id = %tool_use_id,
+            task_id = %job.task_id,
+        );
     }
 
     /// Record a call's runs as they ended, so a replay can give the block
@@ -4735,6 +4842,7 @@ impl AgentSupervisor {
                                         since: std::time::Instant::now(),
                                         kind: kind.clone(),
                                         from_roster: false,
+                                        follow: Default::default(),
                                     },
                                 );
                                 false
@@ -4895,6 +5003,7 @@ impl AgentSupervisor {
                     since: std::time::Instant::now(),
                     kind: kind.clone(),
                     from_roster: true,
+                    follow: Default::default(),
                 },
             );
             entry.touch_turn();
@@ -5380,6 +5489,7 @@ impl AgentSupervisor {
                     // Every answered call also closes its foreground run.
                     if is_tool_result(&frame.payload) {
                         self.close_run(&id, &frame.payload).await;
+                        self.follow_job_output(&id, &frame.payload).await;
                         if self.close_failed_launch(&id, &frame.payload).await {
                             if let Some(tx) = self.turn_complete_tx.as_ref() {
                                 let _ = tx.try_send(id.to_string());
@@ -6768,6 +6878,7 @@ mod tests {
             since,
             kind: JobKind::Bash,
             from_roster: false,
+            follow: Default::default(),
         }
     }
 
@@ -11115,6 +11226,80 @@ mod tests {
         assert!(
             rows[0].wall_ms >= 25_000,
             "the gap spans the whole run, not the time to the move: {rows:?}"
+        );
+    }
+
+    /// A background job's progress reaches its block: the launch's result
+    /// names the job's output file, the command's redirect names its log, and
+    /// a tqdm line written to the log arrives on CODE_OUTPUT as a
+    /// `job_progress` frame for the call that started it. The follow rides
+    /// the job across its re-key and leaves with it.
+    #[tokio::test]
+    async fn a_background_jobs_progress_reaches_its_block() {
+        let (sup, _gaps, _dir) = supervisor_with_gaps();
+        let id = TugSessionId::new("sess-progress");
+        let entry = insert_ledger_entry(&sup, &id).await;
+        let logs = tempfile::tempdir().unwrap();
+        let log = logs.path().join("fetch.log");
+        let output = logs.path().join("bjob1.output");
+        std::fs::write(&log, "").unwrap();
+        let launch = bash_use(
+            "toolu_B",
+            &format!("python fetch.py > {} 2>&1", log.display()),
+            true,
+        );
+        sup.record_job_launch(&id, &launch).await;
+        sup.record_run_open(&id, &launch).await;
+        let mut code_rx = sup.code_output.subscribe();
+
+        let result = serde_json::to_vec(&serde_json::json!({
+            "type": "tool_result",
+            "tool_use_id": "toolu_B",
+            "output": format!(
+                "Command running in background with ID: bjob1. Output is being written to: {}",
+                output.display()
+            ),
+            "is_error": false,
+        }))
+        .unwrap();
+        sup.close_run(&id, &result).await;
+        sup.follow_job_output(&id, &result).await;
+        assert!(
+            entry.lock().await.open_jobs[&launch_key("toolu_B")]
+                .follow
+                .is_active(),
+            "the job is followed from its launch"
+        );
+
+        std::fs::write(
+            &log,
+            "\rflito.safetensors:  40%|####      | 408M/1.02G [00:02<00:03, 200MB/s]",
+        )
+        .unwrap();
+        let body = loop {
+            let frame = code_rx.recv().await.expect("the feed stays open");
+            let body: serde_json::Value = serde_json::from_slice(&frame.payload).unwrap();
+            if body["type"] == "job_progress" {
+                break body;
+            }
+        };
+        assert_eq!(body["tug_session_id"], "sess-progress");
+        assert_eq!(body["tool_use_id"], "toolu_B");
+        assert_eq!(body["task_id"], "bjob1");
+        assert_eq!(body["reading"]["format"], "tqdm");
+        assert_eq!(body["reading"]["name"], "flito.safetensors");
+        assert_eq!(body["reading"]["percent"], 40.0);
+
+        sup.apply_job_edge(&id, &task_started_for("toolu_B", "bjob1"))
+            .await;
+        assert!(
+            entry.lock().await.open_jobs["bjob1"].follow.is_active(),
+            "the follow moves with the job's re-key"
+        );
+        sup.apply_job_edge(&id, &task_completed("bjob1")).await;
+        assert!(
+            entry.lock().await.open_jobs.is_empty(),
+            "the follow left with its job"
         );
     }
 
