@@ -43,7 +43,7 @@ import {
 } from "@/components/tugways/cards/blocks/report-panel";
 import { TugFoldHeader } from "@/components/tugways/tug-fold-header";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
-import { scaledDurationMs } from "@/components/tugways/tug-animator";
+import { animate, type TugAnimation } from "@/components/tugways/tug-animator";
 import { laneSlots, reportPanels, type ReportPanelModel } from "@/lib/report-panel-model";
 import type { Report, RunUnit } from "@/lib/report-store";
 
@@ -218,7 +218,7 @@ function HeightCrossing({ grow = false, children }: { grow?: boolean; children: 
   const outer = useRef<HTMLDivElement>(null);
   const inner = useRef<HTMLDivElement>(null);
   const lastH = useRef<number | null>(null);
-  const running = useRef<Animation | null>(null);
+  const running = useRef<TugAnimation | null>(null);
   useLayoutEffect(() => {
     const o = outer.current;
     const i = inner.current;
@@ -229,20 +229,47 @@ function HeightCrossing({ grow = false, children }: { grow?: boolean; children: 
     if (prev === null || Math.abs(h - prev) < 0.5) return;
     // Where the edge stands now: mid-tween, the animated height.
     const from = running.current !== null ? o.getBoundingClientRect().height : prev;
-    running.current?.cancel();
+    // The animator commits the height inline on every ending, finished or
+    // cancelled; the box's own height is its content's, so each ending
+    // hands the height back to layout.
+    const was = running.current;
     running.current = null;
+    if (was !== null) {
+      was.finished.catch(() => {
+        /* a hold-at-current cancel rejects; expected */
+      });
+      was.cancel("hold-at-current");
+      o.style.height = "";
+    }
     if (h > from && !grow) return;
-    const anim = o.animate([{ height: `${from}px` }, { height: `${h}px` }], {
-      duration: scaledDurationMs(CROSS_MS),
+    const anim = animate(o, [{ height: `${from}px` }, { height: `${h}px` }], {
+      duration: CROSS_MS,
       easing: "cubic-bezier(0.2, 0, 0, 1)",
       fill: "backwards",
     });
     running.current = anim;
-    anim.onfinish = () => {
-      if (running.current === anim) running.current = null;
-    };
+    anim.finished.then(
+      () => {
+        if (running.current !== anim) return;
+        running.current = null;
+        o.style.height = "";
+      },
+      () => {
+        /* cancelled: the canceller has already handed the height back */
+      },
+    );
   });
-  useEffect(() => () => running.current?.cancel(), []);
+  useEffect(
+    () => () => {
+      const was = running.current;
+      running.current = null;
+      was?.finished.catch(() => {
+        /* expected on unmount */
+      });
+      was?.cancel("hold-at-current");
+    },
+    [],
+  );
   return (
     <div ref={outer} className="sp-settle-crossing">
       <div ref={inner}>{children}</div>

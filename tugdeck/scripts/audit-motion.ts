@@ -1609,6 +1609,14 @@ export const LAYOUT_MOTION_CARVE_OUTS: ReadonlyMap<string, LayoutMotionCarveOut>
           "main-thread by design: the insert indicator following a tab drag, and a single-tab accessory opening its drop zone under one",
       },
     ],
+    [
+      "tugdeck/src/spikes/spike-report-settle.tsx",
+      {
+        properties: ["height"],
+        ending:
+          "main-thread by design: a spike trying the report band's height crossing as it settles, one-shot per change; the edge's height is what is being judged, so a transform would not show it",
+      },
+    ],
   ]);
 
 /** The properties rule 6 reports in one declared file, or every one in an undeclared file. */
