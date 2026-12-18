@@ -1,0 +1,180 @@
+/* ============================================================================
+   Report Settle Spike
+   ========================================================================= */
+
+/**
+ * @tug-pairings
+ * | Element                                          | Surface                                          | Role          | Context                                   |
+ * |--------------------------------------------------|--------------------------------------------------|---------------|-------------------------------------------|
+ * | --tug7-element-global-text-normal-muted-rest (element-global-text-normal-muted-rest) | --tug7-surface-global-primary-normal-default-rest (surface-global-primary-normal-default-rest) | informational | .sp-settle-status, .sp-settle-column-note, .sp-settle-pin, .sp-settle-prose (color) |
+ * | --tug7-element-global-text-normal-default-rest (element-global-text-normal-default-rest) | --tug7-surface-global-primary-normal-default-rest (surface-global-primary-normal-default-rest) | content | .sp-settle-column-title (color) |
+ * | --tug7-element-global-text-normal-default-rest (element-global-text-normal-default-rest) | --tug7-surface-global-primary-normal-raised-rest (surface-global-primary-normal-raised-rest) | content | .sp-settle-block-head, .sp-settle-oneline (color) |
+ * | --tug7-element-global-text-normal-muted-rest (element-global-text-normal-muted-rest) | --tug7-surface-global-primary-normal-raised-rest (surface-global-primary-normal-raised-rest) | informational | .sp-settle-elapsed (color) |
+ * | --tugx-report-text-color (report-text-color) | --tugx-report-surface (report-surface) | content | .sp-settle-results-header (color) |
+ */
+
+.sp-settle-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.sp-settle-status {
+  margin-left: 8px;
+  font-size: 12px;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.sp-settle-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.sp-settle-column {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.sp-settle-column-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.sp-settle-column-title {
+  font-weight: var(--tug-font-weight-semibold);
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.sp-settle-column-note {
+  font-size: 12px;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* A stretch of transcript: a real scroller, held at the bottom by the
+   component while the reader is there. When the block shrinks, the prose
+   above it moves down, which is the yank the spike is about. */
+.sp-settle-viewport {
+  height: 560px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+  border-radius: 6px;
+}
+
+.sp-settle-viewport-content {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.sp-settle-prose {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.sp-settle-block {
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--tug7-element-global-border-normal-default-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.sp-settle-block-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  background: var(--tug7-surface-global-primary-normal-raised-rest);
+  color: var(--tug7-element-global-text-normal-default-rest);
+  font-size: 13px;
+}
+
+.sp-settle-dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--tug7-element-global-fill-normal-accent-rest);
+}
+
+.sp-settle-dot[data-over] {
+  background: var(--tug7-element-global-text-normal-success-rest);
+}
+
+.sp-settle-tool {
+  font-weight: var(--tug-font-weight-semibold);
+}
+
+.sp-settle-command {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-family: var(--tug-font-family-mono);
+  font-size: 12px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.sp-settle-elapsed {
+  flex: none;
+  font-size: 12px;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* The box the shrink eases on: clipped, so the settled rows are laid out
+   once at their size while the edge travels. */
+.sp-settle-crossing {
+  overflow: hidden;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.sp-settle-oneline {
+  padding: 6px 10px;
+  font-size: 12px;
+  background: var(--tug7-surface-global-primary-normal-raised-rest);
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.sp-settle-pin {
+  font-size: 12px;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* ---- The rows section, opened to every result --------------------------- */
+
+/* Twenty lane rows (18px each, fixed by report-panel.css) and the section's
+   own padding; past that the list scrolls inside the band. */
+.report-panel-lanes.sp-settle-all {
+  max-height: calc(20 * 18px + 2 * var(--tug-space-2xs));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* The header stands where the running panel's Passed fold stood: a rule
+   above it, the title at the left, the chevron at the right. */
+/* @tug-renders-on: --tugx-report-surface */
+.sp-settle-results-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: var(--tug-space-2xs) 0;
+  border-top: 1px solid var(--tugx-report-rule-color);
+  color: var(--tugx-report-text-color);
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}

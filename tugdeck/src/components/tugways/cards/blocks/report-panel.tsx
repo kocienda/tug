@@ -260,7 +260,7 @@ const MANY_CELLS = 24;
  * and no elapsed readout: a gauge that came and went with each unit made the
  * rows hop and cut the names short.
  */
-function SlotRow({ name, unit }: { name: string; unit: RunUnit | undefined }) {
+export function SlotRow({ name, unit }: { name: string; unit: RunUnit | undefined }) {
   const status = unit?.status ?? "running";
   return (
     <div className="report-panel-lane" data-slot="report-panel-lane" data-status={status}>
@@ -276,7 +276,7 @@ function secsOfMedian(u: RunUnit): string | null {
 }
 
 /** A landed unit: dot, name, and `PASS · 2/2 · 5s (~5s)`. */
-function LandedRow({ unit }: { unit: RunUnit }) {
+export function LandedRow({ unit }: { unit: RunUnit }) {
   const slow = unit.median !== undefined && unit.secs !== undefined && unit.secs > unit.median * 1.5;
   const timing = secsOfMedian(unit);
   return (
@@ -410,7 +410,7 @@ function RedCard({ unit, foldKey }: { unit: RunUnit; foldKey: string | undefined
  * the one that just landed. Run order is landing order, so the last red is
  * the most recent; the fold lists the rest newest first.
  */
-function Reds({ reds, foldKey }: { reds: readonly RunUnit[]; foldKey: string | undefined }) {
+export function Reds({ reds, foldKey }: { reds: readonly RunUnit[]; foldKey: string | undefined }) {
   const latest = reds[reds.length - 1];
   if (latest === undefined) return null;
   const earlier = reds.slice(0, -1).reverse();
@@ -472,7 +472,7 @@ function DurationChart({ units }: { units: readonly RunUnit[] }) {
   );
 }
 
-function FoldTitle({ label, count }: { label: string; count?: string }) {
+export function FoldTitle({ label, count }: { label: string; count?: string }) {
   return (
     <span className="report-panel-fold-title">
       <TugLabel size="2xs" volume="eyebrow">{label}</TugLabel>
@@ -669,7 +669,7 @@ export interface ReportPanelProps {
  * say it is running, and a ring said it a fourth time. The panel and the
  * strip both open with it.
  */
-function Masthead({
+export function Masthead({
   m,
   state,
   wallSecs,
