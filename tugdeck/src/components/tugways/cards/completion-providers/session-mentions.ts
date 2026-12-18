@@ -55,6 +55,8 @@ function identityOf(row: SearchedSession): SessionIdentity {
     projectDir: row.projectDir,
     branch: null,
     tag: row.callsign,
+    // A searched row may be another instance's; its emblem is not carried.
+    emblem: null,
     customName: null,
     description: row.title,
     state: null,

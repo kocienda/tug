@@ -22,6 +22,9 @@ pub const CREATE_LINES_SQL: &str = "
     -- A **line of work** and its identity ([P01]). The callsign and
     -- the user's name live here, once, for however many session ids
     -- the line lives through — so an id change has nothing to copy.
+    -- `emblem` is the line's own emblem, the id of one of the deck's
+    -- hundred, given at birth and kept for the line's life; NULL on a
+    -- line born before emblems were given out.
     CREATE TABLE IF NOT EXISTS lines (
         line_id       TEXT PRIMARY KEY,
         tag           TEXT NOT NULL UNIQUE,
@@ -32,7 +35,8 @@ pub const CREATE_LINES_SQL: &str = "
         card_id       TEXT,
         project_dir   TEXT NOT NULL,
         created_at    INTEGER NOT NULL,
-        last_used_at  INTEGER NOT NULL
+        last_used_at  INTEGER NOT NULL,
+        emblem        TEXT
     );
 
     -- A user-set name is unique across lines, enforced at the write

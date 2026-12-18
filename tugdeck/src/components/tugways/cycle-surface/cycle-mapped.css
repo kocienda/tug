@@ -99,7 +99,13 @@
   flex: 0 1 auto;
 }
 
-/* The name gives way first, and is cut. */
+/* The head leads with the cycle's atom, sized for the head: its name gives
+   way first, and is cut. */
+.cycle-mapped-head-lead > .cycle-atom {
+  --tugx-atom-height: 28px;
+  flex: 0 1 auto;
+}
+
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
 .cycle-mapped-name {
   flex: 0 1 auto;

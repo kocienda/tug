@@ -1533,6 +1533,8 @@ export interface CycleWire {
   project_dir: string;
   /** The session that wrote the cycle, when one did. */
   created_by?: string;
+  /** The cycle's emblem id (`@/lib/emblems`), once tugcast has given it one. */
+  emblem?: string;
   entries: CycleEntryWire[];
   sketches?: CycleSketchWire[];
   /** How many entries have joined. */

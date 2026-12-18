@@ -171,6 +171,8 @@ import { arcGlanceFraction } from "@/lib/arc-meta-facts";
 import { BeatText } from "@/components/tugways/cards/beat-text";
 import { SessionActivitySparkline } from "@/components/tugways/cards/session-activity-sparkline";
 import { TugSessionPhaseDot } from "@/components/tugways/tug-session-phase-dot";
+import { TugCallsign, type TugCallsignSize } from "@/components/tugways/tug-callsign";
+import { useCallsign } from "@/lib/callsign";
 
 
 import { useSessionIdentityMenu } from "@/components/tugways/cards/session-identity-menu";
@@ -183,7 +185,7 @@ import {
   type TugSessionRowProps,
 } from "@/components/tugways/tug-session-row";
 import { SessionIdentityView } from "@/components/tugways/cards/session-identity";
-import { ArcLaneSealOf } from "@/components/arcs/arc-lane-seal";
+import { ArcCallsignOf } from "@/components/arcs/arc-callsign";
 import { truncateForDisplay } from "@/lib/session-picker-format";
 import {
   COMPACTING_BEAT_TEXT,
@@ -776,6 +778,15 @@ export interface SessionIdentityRowProps
    */
   indicatorPacking?: "ink" | "column";
   /**
+   * Lead with the session's callsign capsule at this height, in place of the
+   * bare phase dot: the dot in its left end, then the emblem, and the lane
+   * number in its stadium while the session runs an arc on a cycle. 26 is the
+   * masthead's, 22 a row's. The capsule gives the dot a box of its own, so
+   * `dotSize` and `indicatorPacking` do not apply to it. Absent, the row leads
+   * with the dot.
+   */
+  callsign?: TugCallsignSize;
+  /**
    * Whether the dot's period is jittered — on in a LIST of separate sessions,
    * each doing its own work, and off where the dots belong to one thing.
    * @default false
@@ -964,6 +975,7 @@ export function SessionIdentityRow({
   projectDir = "",
   dotSize = TUG_SESSION_ROW_STACK_DOT_SIZE,
   indicatorPacking = "ink",
+  callsign: callsignSize,
   drift = false,
   tape = false,
   standingLine = false,
@@ -1022,6 +1034,13 @@ export function SessionIdentityRow({
   // differently.
   const storeArc = useArcForSession(arcOverride === undefined ? sessionId : null);
   const arcFact = arcOverride ?? storeArc;
+  // The callsign the capsule draws: the cycle's emblem and the arc's lane while
+  // the session runs one, its line's own emblem otherwise.
+  const callsign = useCallsign({
+    arcName: arcFact?.name ?? null,
+    arcOwnerId: arcFact?.ownerId ?? null,
+    emblem: identity.emblem,
+  });
   // The track's reading of that fact — the title's lifecycle mark and the
   // description's floor rung read the one model, so a row cannot say one
   // thing about its arc on one line and another on the next. It arrives on
@@ -1429,7 +1448,7 @@ export function SessionIdentityRow({
   const standing = !standingLine ? undefined : arcFact !== null ? (
     <>
       <span className="session-identity-row-standing-arc">
-        <ArcLaneSealOf name={arcFact.name} ownerId={arcFact.ownerId} />
+        <ArcCallsignOf name={arcFact.name} ownerId={arcFact.ownerId} />
         <TugArcSigil
           name={arcFact.name}
           nameContent={renderFilterHighlight(arcFact.name, highlight)}
@@ -1474,7 +1493,22 @@ export function SessionIdentityRow({
       //
       // The segmented ring is not retired — it is what a task list that is NOT
       // an arc still wears, which is the case it now uniquely means.
-      indicator={<TugSessionPhaseDot sessionId={sessionId} size={dotSize} drift={drift} />}
+      //
+      // Where the mount asks for it, the dot leads the session's callsign
+      // capsule instead ([B08]), which sizes its slot to its own width.
+      indicator={
+        callsignSize !== undefined ? (
+          <TugCallsign
+            form="capsule"
+            size={callsignSize}
+            callsign={callsign}
+            dot={<TugSessionPhaseDot sessionId={sessionId} size={16} drift={drift} />}
+          />
+        ) : (
+          <TugSessionPhaseDot sessionId={sessionId} size={dotSize} drift={drift} />
+        )
+      }
+      indicatorFit={callsignSize !== undefined ? "content" : "advance"}
       // No size, no ink correction under column packing: the row falls back to
       // packing at the stylesheet's own advance, which a masthead asks for
       // outright.

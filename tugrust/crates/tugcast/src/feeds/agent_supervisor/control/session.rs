@@ -919,6 +919,7 @@ impl AgentSupervisor {
                     "name": line.name,
                     "name_user_set": line.name_user_set,
                     "tag": line.tag,
+                    "emblem": line.emblem,
                     "synopsis": segment.synopsis,
                     "arc_id": arc_id,
                     "arc_name": arc_name,

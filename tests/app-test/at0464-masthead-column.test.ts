@@ -18,17 +18,23 @@
  * `SessionIdentityRow`'s `indicatorPacking="column"` to stop the session tier
  * correcting for ink it no longer measures against.
  *
- * What this file pins:
+ * The session tier no longer stands in that column. It leads with the
+ * session's callsign capsule, 26px tall, whose width moves with the emblem and
+ * the lane number it carries, so no fixed advance can hold it and the session's
+ * title no longer starts on the document's vertical. That reversal is the
+ * callsign's decision, made on purpose; what this file pins is the part of the
+ * column's guarantee that survives it, so no tier is ever given a leading of
+ * its own by accident:
  *
- *   1. **Both tiers put their text on one vertical.** The title ink and the
- *      sub-line indent are the same distance into the frame on a Session card
- *      and on a document card. This is the assertion that fails if either
- *      masthead is ever given its own leading again.
- *   2. **Both marks stand on one axis.** The two boxes' centres are the same
- *      vertical — an EDGE would hold only while the two were the same width,
- *      and they are not: a phase dot is 16px inside a breathing ring and a
- *      document glyph fills the column at 20.
- *   3. **The document glyph fills the column it stands in.** It is the width of
+ *   1. **Both leads start on one edge.** The capsule's leading edge and the
+ *      document column's are the same distance into the frame: the frame's
+ *      leading air, and nothing a tier added to it.
+ *   2. **Every title starts one name gap after its lead.** The same rule on
+ *      both tiers, measured: the title ink is the lead's far edge plus the
+ *      row's name gap, whatever the lead's width.
+ *   3. **The sub-lines hang off one vertical.** The description's box starts
+ *      at the same distance into the frame on both tiers.
+ *   4. **The document glyph fills the column it stands in.** It is the width of
  *      the frame's advance, which is what makes the tier's mark read at the
  *      size of the tier rather than at a one-line title bar's. Read as a
  *      RATIO against the column, never as a pixel count — the column's width is
@@ -43,6 +49,8 @@
  * @covers tugdeck/src/components/tugways/cards/session-masthead.tsx
  * @covers tugdeck/src/components/chrome/card-masthead.tsx
  * @covers tugdeck/src/components/chrome/card-masthead.css
+ * @covers tugdeck/src/components/tugways/tug-session-row.tsx
+ * @covers tugdeck/src/components/tugways/tug-session-row.css
  */
 
 import { describe, expect, test } from "bun:test";
@@ -116,6 +124,12 @@ interface TierGeometry {
   /** Where a sub-line's box starts. The indent is padding, so the box IS the
    *  answer here and the ink would only add the run's own bearing. */
   subLineBox: number;
+  /** The mark's box leading edge, from the frame's leading edge. */
+  leadLeft: number;
+  /** The row's name gap, read off the frame's computed custom property. */
+  nameGap: number;
+  /** Where the description's INK starts, or null for a line with no text. */
+  subLineInk: number | null;
 }
 
 /**
@@ -144,7 +158,17 @@ const PROBE = `(function () {
         getComputedStyle(frame).getPropertyValue("--tugx-session-row-dot-advance")
       ).toFixed(2),
       titleInk: +((t.width === 0 ? title.getBoundingClientRect().left : t.left) - f.left).toFixed(2),
-      subLineBox: +(sub.getBoundingClientRect().left - f.left).toFixed(2)
+      subLineBox: +(sub.getBoundingClientRect().left - f.left).toFixed(2),
+      leadLeft: +(m.left - f.left).toFixed(2),
+      subLineInk: (function () {
+        var r = document.createRange();
+        r.selectNodeContents(sub);
+        var b = r.getBoundingClientRect();
+        return b.width === 0 ? null : +(b.left - f.left).toFixed(2);
+      })(),
+      nameGap: +parseFloat(
+        getComputedStyle(frame).getPropertyValue("--tugx-session-row-name-gap")
+      ).toFixed(2)
     };
   }
   return JSON.stringify({
@@ -166,7 +190,7 @@ async function readTiers(
 
 describe.skipIf(!SHOULD_RUN)("at0464 — the masthead's leading column", () => {
   test(
-    "a session tier and a document tier share one leading column",
+    "a session tier and a document tier share one leading edge and one rule from lead to title",
     async () => {
       const app = await launchTugApp({ testName: "at0464-masthead-column" });
       try {
@@ -195,26 +219,40 @@ describe.skipIf(!SHOULD_RUN)("at0464 — the masthead's leading column", () => {
         expect(doc, "the document card's tier is mounted").not.toBeNull();
         if (session === null || doc === null) return;
 
-        // 1 — the text column is one column.
+        // 1 — both leads start on the frame's leading air.
         expect(
-          Math.abs(session.titleInk - doc.titleInk),
-          "both tiers start their title on the same vertical",
+          Math.abs(session.leadLeft - doc.leadLeft),
+          "both tiers' leads start on the same edge",
         ).toBeLessThanOrEqual(ONE_VERTICAL_PX);
+        expect(
+          session.markWidth,
+          "the session tier leads with the callsign capsule, which is 26px tall and at least as wide",
+        ).toBeGreaterThanOrEqual(26);
+
+        // 2 — every title starts one name gap after its own lead.
+        for (const [tier, g] of [["session", session], ["doc", doc]] as const) {
+          expect(
+            Math.abs(g.titleInk - (g.leadLeft + g.markWidth + g.nameGap)),
+            `the ${tier} tier's title starts one name gap after its lead`,
+          ).toBeLessThanOrEqual(ONE_VERTICAL_PX);
+        }
+
+        // The session's sub-lines still hang off ITS title: the row measured
+        // the capsule and indented by it. Ink against ink, so a glyph's own
+        // bearing is the only slack.
+        expect(session.subLineInk, "the session's description draws text").not.toBeNull();
+        expect(
+          Math.abs((session.subLineInk ?? 0) - session.titleInk),
+          "the session's description starts under its title",
+        ).toBeLessThanOrEqual(1.5);
+
+        // 3 — the sub-lines hang off one vertical.
         expect(
           Math.abs(session.subLineBox - doc.subLineBox),
           "and their sub-lines hang off that same vertical",
         ).toBeLessThanOrEqual(ONE_VERTICAL_PX);
 
-        // 2 — the two marks stand on one axis. Centres, not edges: a phase
-        //     dot's ink is smaller than a document glyph's, so an edge
-        //     alignment would only ever be a coincidence of two numbers that
-        //     are free to move apart.
-        expect(
-          Math.abs(session.markAxis - doc.markAxis),
-          "both marks centre on the same vertical",
-        ).toBeLessThanOrEqual(ONE_VERTICAL_PX);
-
-        // 3 — and the document glyph fills the column rather than sitting
+        // 4 — and the document glyph fills the column rather than sitting
         //     inside it. A ratio, not a pixel count: the column is free to be
         //     re-tuned, and the claim is that the glyph tracks it.
         expect(

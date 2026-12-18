@@ -60,6 +60,9 @@ pub struct ExternalSessionMeta {
     /// ledger-less [`scan_external_sessions`] path). Never derived from the
     /// session id — a real tag, permanent from the moment it is claimed.
     pub tag: Option<String>,
+    /// That line's own emblem id, read off it with the callsign. `None` when
+    /// the scan had no line, or the line was born before emblems were given.
+    pub emblem: Option<String>,
     /// That line's id, so a listing can fold a scanned session's segments the
     /// same way it folds a ledger row's.
     pub line_id: Option<String>,
@@ -1198,6 +1201,7 @@ fn parse_session_file_inner(
             // The parse never births a line; the ledger-backed scan attaches
             // one afterwards and reads the callsign off it ([P07]).
             tag: None,
+            emblem: None,
             line_id: None,
             line_name: None,
             line_name_user_set: false,
@@ -1580,6 +1584,7 @@ fn meta_from_cache_row(row: ScanCacheRow) -> ExternalSessionMeta {
         // Filled from the line below, which is the only place a scanned
         // session's callsign comes from now.
         tag: None,
+        emblem: None,
         line_name: None,
         line_name_user_set: false,
     }
@@ -1778,6 +1783,7 @@ pub fn scan_external_sessions_cached_with_progress(
                 match ledger.get_line(&line_id) {
                     Ok(Some(line)) => {
                         meta.tag = Some(line.tag);
+                        meta.emblem = line.emblem;
                         // The line's own name travels with the callsign. A
                         // scanned session's `sessions` row may be long gone
                         // while the name the user typed is still on `lines`,

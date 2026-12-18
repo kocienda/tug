@@ -126,7 +126,7 @@ Fix it. That is the whole of what to do with a finding, and the reason this stag
 
 The fixes are **ordinary rounds** on the arc, under the doctrine's round mechanics and its verification bar, and each one is checked the same way, narrowest first:
 
-1. **Reproduce the finding with the narrowest command that shows it**: the one test file, the type check, the lint, the single app-test, never the surface's whole check list. A red verify names its failing check, and `tugtool test last --call <id> --failures` names that check's reds, app-test files included, so the command to reproduce with is already in the record.
+1. **Reproduce the finding with the narrowest command that shows it**: the one test file, the type check, the lint, the single app-test, never the surface's whole check list. A red verify names its failing check, and `tugtool test last --call <id> --failures` names that check's reds, app-test files included, so the command to reproduce with is already in the record. **If that narrow command is green, stop: there is no finding.** A file red in the batch and green alone is contention, and neither a round, a hardened test nor a second verify answers it, since a re-run batch only reddens a different file. Name it in the report, and take it to `arc ask --tried` only if the verify that recorded it cannot be made green any other way.
 2. **Fix it, and run that same command** until it is green.
 3. **Commit the round.** Never commit red.
 4. **Then run one `tugtool arc verify <name>`** ([§5](#5-verify-the-fit)) for the whole fit. It is the verdict, never the loop: a fix is iterated on the narrow command, and a verify that goes red sends you back to step 1 with the command its report names, not to a second verify.

@@ -88,9 +88,10 @@ import { useSyncExternalStore } from "@/lib/gesture-scope";
 import { EyeOff } from "lucide-react";
 
 import { TugArcSigil } from "@/components/tugways/tug-arc-sigil";
-import { ArcLaneSealOf } from "@/components/arcs/arc-lane-seal";
+import { ArcCallsignOf } from "@/components/arcs/arc-callsign";
 import { renderFilterHighlight } from "@/components/tugways/filter-highlight";
 import { TugSessionPhaseDot } from "@/components/tugways/tug-session-phase-dot";
+import { TugCallsign } from "@/components/tugways/tug-callsign";
 import {
   TugProgressIndicator,
   type TugProgressIndicatorPhaseVisual,
@@ -104,6 +105,7 @@ import { isSessionResumable } from "@/lib/session-resume";
 import { performSessionOpenAct } from "@/lib/session-open";
 import { arcReviewPaints, arcReviewTooltip } from "@/lib/arc-review";
 import { useArcForSession } from "@/lib/arc-session-index";
+import { useSessionCallsign } from "@/lib/callsign";
 import { sessionSessionPhaseVisual } from "@/lib/code-session-store/session-phase-visual";
 import { useCitedSession } from "@/lib/session-citation-store";
 import {
@@ -312,10 +314,10 @@ function SessionArcMarker({
   if (arc === null) return null;
   // The session lookup and the sentence are this component's; the run itself is
   // shared, so the sigil is spelled once for every surface that names an arc.
-  // The lane seal leads it when the arc is an entry on a cycle.
+  // The arc's callsign leads it when the arc is an entry on a cycle.
   return (
     <>
-      <ArcLaneSealOf name={arc.name} ownerId={arc.ownerId} />
+      <ArcCallsignOf name={arc.name} ownerId={arc.ownerId} />
       <TugArcSigil
         name={arc.name}
         data-slot="session-identity-arc"
@@ -423,6 +425,11 @@ export const SessionIdentityView = React.forwardRef<
   const dotSize = isChip
     ? markBoxForDot(atomRegisterMetrics().dotSize)
     : TUG_SESSION_IDENTITY_LINE_DOT_SIZE;
+  // The atom leads with the session's callsign: its dot, then its emblem, and
+  // its lane number while it runs an arc on a cycle. A citation the ledger
+  // cannot find has no line and no binding, so it draws the dot alone.
+  const callsign = useSessionCallsign(isMissing ? null : identity.id, isMissing ? null : identity.emblem);
+  const marked = isChip && !isMissing && (callsign.emblem !== null || callsign.lane !== null);
 
   // A chip's click is its own, not the row's. Every citation surface mounts
   // this inside a click-hit region that expands a commit or a file, so the
@@ -456,6 +463,39 @@ export const SessionIdentityView = React.forwardRef<
     [menuRef, ref],
   );
 
+  // An `elsewhere` chip paints no dot at all: see the note in the body.
+  const dotNode =
+    (isChip || dot) && !isElsewhere ? (
+      <span className="session-identity-dot">
+        {isMissing ? (
+          // Forced idle: a reference the ledger cannot find has no liveness
+          // to report, and there is no binding to read one from either.
+          <TugProgressIndicator
+            variant="pulsing-dot"
+            size={dotSize}
+            phase="idle"
+            phaseVisual={PHASE_VISUAL}
+            aria-hidden
+          />
+        ) : (
+          <TugSessionPhaseDot sessionId={identity.id} size={dotSize} />
+        )}
+      </span>
+    ) : null;
+  // The atom's lead is its callsign in the atom form ([B06]): the dot, then the
+  // emblem, and the lane's stadium lying on the pill's own edge. Unmarked, it
+  // is the dot alone, as it was. The line tier keeps its bare dot.
+  const lead = marked ? (
+    <TugCallsign
+      form="atom"
+      className="session-identity-callsign"
+      callsign={callsign}
+      dot={dotNode ?? undefined}
+    />
+  ) : (
+    dotNode
+  );
+
   const body = (
     <span
       ref={composedRef}
@@ -481,23 +521,7 @@ export const SessionIdentityView = React.forwardRef<
           binding for a foreign session and subscribes to no phase for it, so
           there is nothing truthful to put there. An idle dot would read as
           "asleep", which is a claim about a session this client cannot make. */}
-      {(isChip || dot) && !isElsewhere ? (
-        <span className="session-identity-dot">
-          {isMissing ? (
-            // Forced idle: a reference the ledger cannot find has no liveness
-            // to report, and there is no binding to read one from either.
-            <TugProgressIndicator
-              variant="pulsing-dot"
-              size={dotSize}
-              phase="idle"
-              phaseVisual={PHASE_VISUAL}
-              aria-hidden
-            />
-          ) : (
-            <TugSessionPhaseDot sessionId={identity.id} size={dotSize} />
-          )}
-        </span>
-      ) : null}
+      {lead}
       {/* One run holding the whole grammar — `project:callsign^arc`, or a
           custom name in place of the pair. The title runs are boxed together so the tier's truncation
           rule can pick which of the two elides, and so the box as a whole can
@@ -533,7 +557,7 @@ export const SessionIdentityView = React.forwardRef<
             the arc as its own subject. */}
         {isMissing || arc === false ? null : arc !== undefined ? (
           <>
-            <ArcLaneSealOf name={arc.name} ownerId={arc.ownerId ?? null} />
+            <ArcCallsignOf name={arc.name} ownerId={arc.ownerId ?? null} />
             <TugArcSigil
               name={arc.name}
               data-slot="session-identity-arc"

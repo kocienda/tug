@@ -42,7 +42,7 @@
  * are asserted on the line, and the tile press as the turn to the Arc page.
  * The turn then waited the beat, the tile selected on the Cycle page until
  * it ended; page turns have since been made to run at once, in the turn's
- * own short time (`CYCLE_SHADE_TURN_MS`, asserted by `at0939`), so the tile
+ * own short time (`CYCLE_SHADE_TURN_MS`), so the tile
  * press is asserted by where it lands.
  *
  * @covers tugdeck/src/components/tugways/cards/session-arc-shade.tsx

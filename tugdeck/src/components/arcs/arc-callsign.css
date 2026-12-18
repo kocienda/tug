@@ -1,0 +1,16 @@
+/* arc-callsign.css — an arc's callsign, sized for a run of text.
+
+   The stadium, its band and its palette are `TugCallsign`'s. This file sets
+   the atom form's height to sit in a line of text and spaces the mark from
+   the name before it. A host that wants it closer sets
+   `--tugx-arc-callsign-gap` on its own class.
+
+   Laws: [L19] component authoring guide; [L20] owns `--tugx-arc-callsign-*`
+   and sets `TugCallsign`'s `--tugx-callsign-height` knob on its own element
+   only. */
+
+.arc-callsign {
+  --tugx-callsign-height: 20px;
+  align-self: center;
+  margin-inline: var(--tugx-arc-callsign-gap, 0.4em) 0.3em;
+}

@@ -268,6 +268,13 @@ describe.skipIf(!SHOULD_RUN)("AT0483: the compact arc register", () => {
              ?.getAttribute("data-phase") === "brief"`,
           { timeoutMs: 30000 },
         );
+        // The Cards card is a body of its own, and hears the binding on its own
+        // beat: wait for its row too, or the reading below races it.
+        await kindBody(app, "cards").waitForCondition<boolean>(
+          `document.querySelector(${JSON.stringify(CARDS_MARK)})
+             ?.getAttribute("data-phase") === "brief"`,
+          { timeoutMs: 30000 },
+        );
 
         const briefMasthead = await readMark(app.body("A"), MASTHEAD_MARK);
         const briefCards = await readMark(kindBody(app, "cards"), CARDS_MARK);
@@ -289,6 +296,11 @@ describe.skipIf(!SHOULD_RUN)("AT0483: the compact arc register", () => {
         appendArcLogLine(logPath, BRIEF_ARC, "arc-stop", "devise you took the card back");
         await app.body("A").waitForCondition<boolean>(
           `document.querySelector(${JSON.stringify(MASTHEAD_MARK)})
+             ?.getAttribute("data-stopped") === "true"`,
+          { timeoutMs: 30000 },
+        );
+        await kindBody(app, "cards").waitForCondition<boolean>(
+          `document.querySelector(${JSON.stringify(CARDS_MARK)})
              ?.getAttribute("data-stopped") === "true"`,
           { timeoutMs: 30000 },
         );

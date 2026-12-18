@@ -65,6 +65,8 @@ import { sessionLineStore } from "@/lib/session-line-store";
 import { applyDotWellAttrs } from "@/lib/session-dot-overlay";
 import type { DotWell } from "@/lib/session-dot-overlay";
 import { arcForSessionNow } from "@/lib/arc-session-index";
+import { type Callsign, callsignNow } from "@/lib/callsign";
+import { type EmblemNode, emblemNode } from "@/lib/emblems";
 import { withArcSigil } from "@/lib/arc-sigil-text";
 import {
   atomBaselineOffsetPx,
@@ -271,6 +273,89 @@ function truncateLabel(label: string, maxWidth: number, fontShorthand: string = 
   return label.slice(0, best) + ellipsis;
 }
 
+// ---- The session atom's callsign ----
+
+/**
+ * The atom form of `TugCallsign`, in the pixels the bake draws it in. The
+ * live pill reads the same numbers from `tug-callsign.css`, and the two are
+ * edited together: the dot keeps the pill's own mark span, then
+ * {@link dotGap} to the mark, then {@link nameGap} to the name.
+ */
+export const ATOM_CALLSIGN = {
+  /** Px between the dot's span and the mark. */
+  dotGap: 4,
+  /** Px between the mark and the name: the emblem belongs to the name. */
+  nameGap: 1,
+  /** The emblem's size, in px. */
+  glyph: 14,
+  /** The lane stadium's band, in px. */
+  band: 1.5,
+  /** Px between the emblem and the lane number inside the stadium. */
+  innerGap: 2,
+  /** The lane number's type size, in px, set bold. */
+  numberSize: 13,
+} as const;
+
+/** Where the parts of a session atom's callsign mark sit, in chip px. */
+export interface CallsignMarkLayout {
+  /** The mark's left edge. */
+  x: number;
+  /** The mark's width: the bare emblem, or the lane's whole stadium. */
+  width: number;
+  /** Whether the mark is a lane's stadium. */
+  stadium: boolean;
+  /** The emblem's left edge, or null when there is no emblem to draw. */
+  emblemX: number | null;
+  /** The lane number's left edge, or null with no lane. */
+  numberX: number | null;
+}
+
+/**
+ * Lay out a callsign mark that starts at `x` in a chip `height` tall. Pure;
+ * `numberWidth` is the lane number's measured width (0 with no lane).
+ *
+ * A lane is a stadium as tall as the chip, its band lying on the chip's own
+ * edge, padded so the emblem is centred in its cap as the live stadium is.
+ * With no lane the mark is the bare emblem.
+ */
+export function callsignMarkLayout(
+  x: number,
+  height: number,
+  mark: { emblem: boolean; lane: boolean },
+  numberWidth: number,
+): CallsignMarkLayout {
+  const { glyph, band, innerGap } = ATOM_CALLSIGN;
+  if (!mark.lane) {
+    return { x, width: mark.emblem ? glyph : 0, stadium: false, emblemX: mark.emblem ? x : null, numberX: null };
+  }
+  const pad = (height - glyph) / 2 - band;
+  const inner = x + band + pad;
+  const emblemX = mark.emblem ? inner : null;
+  const numberX = mark.emblem ? inner + glyph + innerGap : inner;
+  const width = numberX + numberWidth + pad + band - x;
+  return { x, width, stadium: true, emblemX, numberX };
+}
+
+/** The chart series token a lane's hue paints in. */
+function laneHueToken(hue: number): string {
+  return `--tug7-element-chart-fill-normal-series${hue}-rest`;
+}
+
+/**
+ * A session chip's callsign, as the aggregate holds it at bake time: a
+ * snapshot, for the same reason {@link sessionDotToken} is one. Null for a
+ * session this run cannot place, which bakes the dot alone.
+ */
+function sessionChipCallsign(value: string): Callsign | null {
+  const lineId = sessionTagStore.lineWearing(sessionAtomCallsign(value));
+  const sessionId = lineId === null ? null : sessionLineStore.seatOf(lineId);
+  if (sessionId === null) return null;
+  const identity = resolveSessionIdentity(sessionId, {
+    recordedProject: sessionAtomProject(value),
+  });
+  return callsignNow(arcForSessionNow(sessionId), identity.emblem);
+}
+
 // ---- Chip geometry (shared between data-URI and inline-SVG renderers) ----
 
 /**
@@ -322,6 +407,23 @@ export interface AtomChipGeometry {
    *  {@link atomBaselineOffsetPx}. Inline-`<svg>` renderers ignore
    *  this and align via the shared `.atom-chip` CSS rule. */
   baselineOffset: number;
+  /**
+   * A session chip's callsign mark, between its dot and its name, or null for
+   * every chip that draws none: every other type, and a session with no emblem
+   * and no lane to show.
+   */
+  callsign: AtomChipCallsign | null;
+}
+
+/** The callsign mark a session chip draws, laid out. */
+export interface AtomChipCallsign {
+  readonly layout: CallsignMarkLayout;
+  /** The emblem's picture, or null when there is none. */
+  readonly node: EmblemNode | null;
+  /** The lane number as drawn, or null with no lane. */
+  readonly number: string | null;
+  /** The token the lane's stadium paints in, or null with no lane. */
+  readonly hueToken: string | null;
 }
 
 /**
@@ -339,6 +441,8 @@ export function computeAtomChipGeometry(
   options?: {
     maxLabelWidth?: number;
     fontFamily?: string;
+    /** A session chip's callsign, drawn after its dot ({@link ATOM_CALLSIGN}). */
+    callsign?: Callsign | null;
   },
 ): AtomChipGeometry {
   const family = options?.fontFamily ?? atomMeasureFamily();
@@ -359,7 +463,21 @@ export function computeAtomChipGeometry(
     ? PILL_CHIP_GEOMETRY
     : chipStyle().geometry;
   const hasIcon = chipHasIcon(type);
-  const iconSpan = hasIcon ? icon_px + gap : 0;
+  const callsign = options?.callsign ?? null;
+  const marked =
+    hasIcon && callsign !== null && (callsign.emblem !== null || callsign.lane !== null);
+  const number = marked && callsign.lane !== null ? String(callsign.lane.n) : null;
+  const layout = marked
+    ? callsignMarkLayout(
+        paddingX + icon_px + ATOM_CALLSIGN.dotGap,
+        height_px,
+        { emblem: callsign.emblem !== null, lane: callsign.lane !== null },
+        number === null ? 0 : measureTextWidth(number, `bold ${ATOM_CALLSIGN.numberSize}px ${family}`),
+      )
+    : null;
+  const iconSpan = layout !== null
+    ? icon_px + ATOM_CALLSIGN.dotGap + layout.width + ATOM_CALLSIGN.nameGap
+    : hasIcon ? icon_px + gap : 0;
   const width = paddingX + iconSpan + Math.ceil(textWidth) + paddingX;
   const iconX = paddingX;
   const iconY = (height_px - icon_px) / 2;
@@ -381,6 +499,14 @@ export function computeAtomChipGeometry(
     fontFamily: family,
     dotSize: metrics.dotSize,
     baselineOffset: atomBaselineOffsetPx(),
+    callsign: layout !== null && callsign !== null
+      ? {
+          layout,
+          node: callsign.emblem !== null ? emblemNode(callsign.emblem) : null,
+          number,
+          hueToken: callsign.lane !== null ? laneHueToken(callsign.lane.hue) : null,
+        }
+      : null,
   };
 }
 
@@ -464,6 +590,81 @@ function strokeIconMarkup(ctx: CanvasRenderingContext2D, markup: string): void {
         ctx.stroke();
         break;
     }
+  }
+}
+
+/**
+ * Draw an emblem's picture on a Canvas whose transform already maps its 24px
+ * grid to the box it fills. Strokes in the current stroke style; an element
+ * the icon fills (`fill="currentColor"`, a dot) is filled in `ink` as well.
+ * The hundred use four element kinds, which is what this reads.
+ */
+function paintEmblemNode(ctx: CanvasRenderingContext2D, node: EmblemNode, ink: string): void {
+  const n = (v: string | number | undefined): number => Number(v ?? 0);
+  for (const [tag, attrs] of node) {
+    let path: Path2D | null = null;
+    switch (tag) {
+      case "path":
+        path = new Path2D(String(attrs.d ?? ""));
+        break;
+      case "circle":
+        path = new Path2D();
+        path.arc(n(attrs.cx), n(attrs.cy), n(attrs.r), 0, Math.PI * 2);
+        break;
+      case "ellipse":
+        path = new Path2D();
+        path.ellipse(n(attrs.cx), n(attrs.cy), n(attrs.rx), n(attrs.ry), 0, 0, Math.PI * 2);
+        break;
+      case "rect": {
+        path = new Path2D();
+        const x = n(attrs.x), y = n(attrs.y), w = n(attrs.width), h = n(attrs.height);
+        const r = Math.max(0, Math.min(n(attrs.rx ?? attrs.ry), w / 2, h / 2));
+        path.roundRect(x, y, w, h, r);
+        break;
+      }
+    }
+    if (path === null) continue;
+    if (attrs.fill !== undefined && attrs.fill !== "none") {
+      ctx.fillStyle = ink;
+      ctx.fill(path);
+    }
+    ctx.stroke(path);
+  }
+}
+
+/**
+ * Paint a session chip's callsign mark ({@link AtomChipCallsign}): the lane's
+ * stadium in its hue with its band lying on the chip's edge, the emblem in the
+ * chip's ink, and the bold lane number beside it on the label's baseline.
+ */
+function paintCallsignMark(ctx: CanvasRenderingContext2D, g: AtomChipGeometry, ink: string): void {
+  const c = g.callsign;
+  if (c === null) return;
+  const { layout } = c;
+  const { glyph, band, numberSize } = ATOM_CALLSIGN;
+  if (layout.stadium && c.hueToken !== null) {
+    const inset = band / 2;
+    const h = g.height - band;
+    traceRoundedRect(ctx, layout.x + inset, inset, layout.width - band, h, h / 2);
+    ctx.strokeStyle = getTokenValue(c.hueToken);
+    ctx.lineWidth = band;
+    ctx.stroke();
+  }
+  if (c.node !== null && layout.emblemX !== null) {
+    ctx.save();
+    ctx.translate(layout.emblemX, (g.height - glyph) / 2);
+    ctx.scale(glyph / 24, glyph / 24);
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 2;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    paintEmblemNode(ctx, c.node, ink);
+    ctx.restore();
+  }
+  if (c.number !== null && layout.numberX !== null) {
+    ctx.font = `bold ${numberSize}px ${g.fontFamily}`;
+    ctx.fillStyle = ink;
+    ctx.fillText(c.number, layout.numberX, g.textY);
   }
 }
 
@@ -732,6 +933,9 @@ function paintPillChip(
       ctx.fill();
     }
   }
+  // A session's callsign, after its dot. A missing chip was laid out with
+  // none, so this paints nothing for it.
+  paintCallsignMark(ctx, g, ink);
 
   ctx.font = `${g.fontSize}px ${g.fontFamily}`;
   ctx.fillStyle = ink;
@@ -908,9 +1112,14 @@ export function bakeAtomChipDataUri(
   const displayLabel = sessionText !== null
     ? sessionText.text
     : chipDisplayLabel(type, label, value);
+  // A session chip leads with its callsign, as the mounted pill does; a chip
+  // naming a session nothing can find has no line to read one from.
+  const chipMissing = options?.variant === "missing" || options?.missing === true;
+  const callsign = isSessionAtomType(type) && !chipMissing ? sessionChipCallsign(value) : null;
   const g = computeAtomChipGeometry(type, displayLabel, {
     ...(options?.maxLabelWidth !== undefined ? { maxLabelWidth: options.maxLabelWidth } : {}),
     ...(options?.fontFamily !== undefined ? { fontFamily: options.fontFamily } : {}),
+    callsign,
   });
   const scale = bakeScale();
   const canvas = document.createElement("canvas");

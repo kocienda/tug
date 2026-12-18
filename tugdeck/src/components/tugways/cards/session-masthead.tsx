@@ -897,6 +897,9 @@ export const SessionMasthead = React.memo(function SessionMasthead({
           // The dense cut. An 88px chrome tier with a 28px dot in it would have
           // the mark out-shouting the name it marks.
           dotSize={MASTHEAD_DOT_SIZE}
+          // Led by the session's callsign at the masthead's 26px, in place of
+          // the bare dot ([B08]).
+          callsign={26}
           // And the tier packs against the COLUMN the dot stands in rather than
           // against the dot's own ink. A masthead is worn by more than one kind
           // of card — a document's glyph fills its box where this dot paints a

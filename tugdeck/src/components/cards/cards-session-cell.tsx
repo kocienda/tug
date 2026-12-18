@@ -160,6 +160,9 @@ export function CardsSessionRow({
         // its own work. On one exact period a column of them reads as a single
         // mechanism with several heads.
         dotSize={TUG_SESSION_ROW_INDICATOR_SIZE}
+        // Led by the session's callsign at a row's 22px, in place of the bare
+        // dot ([B08]); the dot rides in its left end.
+        callsign={22}
         drift
         // Outdented from the title, not flush with it: a title inset measured off
         // the 28px glyph above is a wide indent to spend on a rail this narrow.

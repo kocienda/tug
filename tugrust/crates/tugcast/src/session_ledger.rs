@@ -149,6 +149,7 @@ use thiserror::Error;
 use tugcast_core::{OverviewAuthor, OverviewPost};
 use tugcore::changes_schema::CHANGES_SCHEMA_VERSION;
 use tugcore::claude_home::{ClaudeHome, encode_project_dir};
+use tugcore::emblems::EmblemHolder;
 
 use crate::auto_resume::{AutoResumeKind, AutoResumeRow, AutoResumeState};
 use crate::background_session::is_background_card_id;
@@ -450,6 +451,12 @@ pub struct SessionRow {
     /// reads the same spelling and nothing ever transfers it. Keep in lockstep
     /// with the TS `SessionRow.tag`.
     pub tag: Option<String>,
+    /// The line's own emblem id, arriving by the same join as `tag`. `None`
+    /// on a line born before emblems were given, and on a scan row whose
+    /// line has not been named. Keep in lockstep with the TS
+    /// `SessionRow.emblem`.
+    #[serde(default)]
+    pub emblem: Option<String>,
     /// The rolling generated description ([P07]) — a standing line saying what
     /// this session is about, composed on the SharedAgent's Summarize lane and
     /// re-composed as the work moves. `None` until the first one is written.
@@ -805,6 +812,9 @@ pub struct LineRow {
     pub project_dir: String,
     pub created_at: i64,
     pub last_used_at: i64,
+    /// The line's own emblem id, given at birth and kept for its life, as
+    /// the callsign is. `None` on a line born before emblems were given.
+    pub emblem: Option<String>,
 }
 
 /// A line a `/rename` took a user-set name away from ([P11]). The newest
@@ -1108,6 +1118,13 @@ pub struct SessionLedger {
     /// that completes on it is seen as it ends ([`Self::record_turn_end`]).
     /// Leaf lock: never held across `db`.
     attending: Mutex<Option<String>>,
+    /// The emblems the deck's open cycles hold, as the cycle projection last
+    /// read them ([`crate::cycle_emblems`]): what a line's emblem at birth is
+    /// chosen against beside the open lines'. Shared with the projection,
+    /// which replaces a checkout's holders each time it reads them. Leaf
+    /// lock: it may be taken while `db` is held, and nothing is taken while
+    /// it is.
+    cycle_emblems: Arc<Mutex<crate::cycle_emblems::CycleEmblems>>,
     /// How this instance writes the shared ledger: holding the
     /// machine-wide writer claim, forwarding to whoever holds it, or
     /// unclaimed (a private/in-memory changes database). See
@@ -1351,6 +1368,7 @@ impl SessionLedger {
             claude_home,
             sessions_changed: OnceLock::new(),
             stream_changed: OnceLock::new(),
+            cycle_emblems: Arc::new(Mutex::new(Default::default())),
             changes_write_ok,
             changes_journal: Mutex::new(None),
             attending: Mutex::new(None),
@@ -1413,6 +1431,7 @@ impl SessionLedger {
             claude_home: ClaudeHome::at("/tmp/tugcast-tests-no-trash"),
             sessions_changed: OnceLock::new(),
             stream_changed: OnceLock::new(),
+            cycle_emblems: Arc::new(Mutex::new(Default::default())),
             changes_write_ok,
             changes_journal: Mutex::new(None),
             attending: Mutex::new(None),
@@ -2527,6 +2546,9 @@ impl SessionLedger {
         // rewrites `sessions` — both of which the batch has just guaranteed
         // exist. On a ledger that already speaks lines this is a no-op.
         Self::migrate_sessions_to_lines(conn)?;
+        // After the batch, which creates `lines` with the column on a fresh
+        // ledger; an older `lines` gains it here.
+        Self::migrate_lines_add_emblem(conn)?;
         // After the batch and the lines migration, because it rewrites
         // `lines` and `overview_posts`, which both have to exist.
         Self::migrate_project_dirs_to_claude_form(conn)?;
@@ -2772,6 +2794,20 @@ impl SessionLedger {
             }
         }
         Ok(())
+    }
+
+    /// Self-healing add of `lines.emblem`: the line's own emblem, given at
+    /// birth. A line born before it reads back with none.
+    fn migrate_lines_add_emblem(conn: &Connection) -> Result<(), LedgerError> {
+        let cols = Self::table_columns(conn, "lines")?;
+        if cols.is_empty() || cols.iter().any(|(n, _)| n == "emblem") {
+            return Ok(());
+        }
+        match conn.execute("ALTER TABLE lines ADD COLUMN emblem TEXT", []) {
+            Ok(_) => Ok(()),
+            Err(err) if is_duplicate_column(&err) => Ok(()),
+            Err(err) => Err(err.into()),
+        }
     }
 
     /// Self-healing add of the stage-provenance columns ([P10]).
@@ -3924,7 +3960,8 @@ impl SessionLedger {
              UNION ALL
              SELECT m.session_id, l.project_dir, l.project_dir, l.created_at,
                     l.last_used_at, 0, NULL, 'closed', NULL,
-                    l.name, l.name_user_set, l.tag, NULL, 0, NULL, NULL, l.line_id, 0, 0
+                    l.name, l.name_user_set, l.tag, NULL, 0, NULL, NULL, l.line_id, 0, 0,
+                    l.emblem
              FROM lines l
              JOIN minted_tags m ON m.line_id = l.line_id
              WHERE l.project_dir IN ({marks})
@@ -4329,7 +4366,7 @@ impl SessionLedger {
             let conn = self.db.lock();
             let mut stmt = conn.prepare(
                 "SELECT line_id, tag, name, name_user_set, card_id,
-                        project_dir, created_at, last_used_at
+                        project_dir, created_at, last_used_at, emblem
                  FROM lines
                  WHERE card_id IS NOT NULL AND card_id != ''
                  ORDER BY last_used_at DESC",
@@ -4539,7 +4576,7 @@ impl SessionLedger {
         let row = conn
             .query_row(
                 "SELECT line_id, tag, name, name_user_set, card_id,
-                        project_dir, created_at, last_used_at
+                        project_dir, created_at, last_used_at, emblem
                  FROM lines WHERE line_id = ?1",
                 params![line_id],
                 line_row_from_query,
@@ -4653,13 +4690,36 @@ impl SessionLedger {
         tag: Option<&str>,
         now: i64,
     ) -> Result<LineRow, LedgerError> {
+        let cycles = self.cycle_emblems.lock().all();
         let mut conn = self.db.lock();
         let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
-        let line = birth_line_in(&tx, line_id, session_id, card_id, project_dir, tag, now)?;
+        let line = birth_line_in(
+            &tx,
+            line_id,
+            session_id,
+            card_id,
+            project_dir,
+            tag,
+            now,
+            &cycles,
+        )?;
         tx.commit()?;
         drop(conn);
         self.notify_sessions_changed();
         Ok(line)
+    }
+
+    /// The record of what the open cycles wear, which the cycle projection
+    /// keeps and a line's birth reads ([`crate::cycle_emblems`]).
+    pub(crate) fn cycle_emblems(&self) -> Arc<Mutex<crate::cycle_emblems::CycleEmblems>> {
+        Arc::clone(&self.cycle_emblems)
+    }
+
+    /// What the open lines wear, each with its workspace
+    /// ([`open_line_emblems_in`]): what a cycle's emblem is chosen against
+    /// beside the other open cycles'.
+    pub(crate) fn open_line_emblems(&self) -> Result<Vec<EmblemHolder>, LedgerError> {
+        open_line_emblems_in(&self.db.lock())
     }
 
     /// The line a scanned external session belongs to, birthing one if this is
@@ -4746,6 +4806,7 @@ impl SessionLedger {
                     &project_dir,
                     tag,
                     if created_at > 0 { created_at } else { now },
+                    &self.cycle_emblems.lock().all(),
                 )?
                 .line_id
             }
@@ -4904,6 +4965,7 @@ impl SessionLedger {
                 &project_dir,
                 Some(&tag),
                 born,
+                &self.cycle_emblems.lock().all(),
             )?;
             if line.tag != tag {
                 // The claim held but the birth still rerolled: nothing was
@@ -5168,6 +5230,7 @@ impl SessionLedger {
             project_dir,
             tag,
             now,
+            &self.cycle_emblems.lock().all(),
         )?;
         tx.execute(
             // `line_id` is left out of the conflict arm: a respawn re-enters
@@ -9649,7 +9712,7 @@ fn resume_ancestors(conn: &Connection, session_id: &str) -> Vec<String> {
 const SESSION_COLUMNS: &str = "s.session_id, s.workspace_key, s.project_dir, s.created_at,
      s.last_used_at, s.turn_count, s.last_user_prompt, s.state, s.card_id,
      l.name, l.name_user_set, l.tag, s.synopsis, s.private, s.arc_id, s.arc_name, s.line_id,
-     s.last_turn_end_at, s.last_attended_at";
+     s.last_turn_end_at, s.last_attended_at, l.emblem";
 
 /// The `FROM` clause [`SESSION_COLUMNS`] is written against. `LEFT`, not
 /// inner: a row whose line is somehow missing reads back as a row with no
@@ -9671,7 +9734,7 @@ const RESUME_SEGMENT_ORDER: &str = "ORDER BY (s.state = 'live') DESC,
 /// picker union synthesizes for an unadopted session. Shared by the citation
 /// resolver's fallback and the history union.
 const SCAN_COLUMNS: &str = "c.session_id, c.project_dir, c.created_at, c.last_used_at,
-            c.turn_count, c.last_user_prompt, c.name, l.tag, c.line_id";
+            c.turn_count, c.last_user_prompt, c.name, l.tag, c.line_id, l.emblem";
 const SCAN_JOINED: &str = "external_scan_cache c LEFT JOIN lines l ON l.line_id = c.line_id";
 
 fn scan_row_from_query(row: &rusqlite::Row<'_>) -> rusqlite::Result<SessionRow> {
@@ -9689,6 +9752,7 @@ fn scan_row_from_query(row: &rusqlite::Row<'_>) -> rusqlite::Result<SessionRow> 
         name: row.get(6)?,
         name_user_set: false,
         tag: row.get(7)?,
+        emblem: row.get(9)?,
         synopsis: None,
         // An unadopted scan row has no `sessions` row to carry a flag, and
         // an absent row reads as public everywhere else too.
@@ -9718,6 +9782,7 @@ fn line_row_from_query(row: &rusqlite::Row<'_>) -> rusqlite::Result<LineRow> {
         project_dir: row.get(5)?,
         created_at: row.get(6)?,
         last_used_at: row.get(7)?,
+        emblem: row.get(8)?,
     })
 }
 
@@ -9778,7 +9843,13 @@ fn line_of_in(conn: &Connection, session_id: &str) -> Option<String> {
 /// own from an earlier life whose line still wears it.
 ///
 /// Idempotent on `line_id`: an existing line has its `last_used_at` bumped and
-/// its `card_id` seated, and nothing about its identity is touched.
+/// its `card_id` seated, and nothing about its identity is touched — save that
+/// a line born before emblems were given out is given its emblem here, on the
+/// first spawn that reaches it.
+///
+/// A new line is given its emblem here too, chosen against every open line's
+/// and `cycles`, the open cycles' ([`give_line_emblem`]).
+#[allow(clippy::too_many_arguments)]
 fn birth_line_in(
     tx: &Connection,
     line_id: Option<&str>,
@@ -9787,6 +9858,7 @@ fn birth_line_in(
     project_dir: &str,
     tag: Option<&str>,
     now: i64,
+    cycles: &[EmblemHolder],
 ) -> Result<LineRow, LedgerError> {
     // Every line birth goes through here, so this is where `lines.project_dir`
     // takes the gateway's spelling ([L29]).
@@ -9799,7 +9871,7 @@ fn birth_line_in(
     let existing: Option<LineRow> = tx
         .query_row(
             "SELECT line_id, tag, name, name_user_set, card_id,
-                    project_dir, created_at, last_used_at
+                    project_dir, created_at, last_used_at, emblem
              FROM lines WHERE line_id = ?1",
             params![line_id],
             line_row_from_query,
@@ -9816,6 +9888,14 @@ fn birth_line_in(
         line.last_used_at = line.last_used_at.max(now);
         if let Some(seat) = seat {
             line.card_id = Some(seat.to_owned());
+        }
+        if line.emblem.is_none() {
+            let given = give_line_emblem(tx, &line.project_dir, cycles)?;
+            tx.execute(
+                "UPDATE lines SET emblem = ?2 WHERE line_id = ?1 AND emblem IS NULL",
+                params![line_id, given],
+            )?;
+            line.emblem = Some(given.to_owned());
         }
         return Ok(line);
     }
@@ -9846,12 +9926,13 @@ fn birth_line_in(
             }
         }
     };
+    let emblem = give_line_emblem(tx, project_dir, cycles)?;
     tx.execute(
         "INSERT INTO lines (
             line_id, tag, name, name_user_set, card_id,
-            project_dir, created_at, last_used_at
-         ) VALUES (?1, ?2, NULL, 0, ?3, ?4, ?5, ?5)",
-        params![line_id, tag, seat, project_dir, now],
+            project_dir, created_at, last_used_at, emblem
+         ) VALUES (?1, ?2, NULL, 0, ?3, ?4, ?5, ?5, ?6)",
+        params![line_id, tag, seat, project_dir, now, emblem],
     )?;
     tx.execute(
         "UPDATE minted_tags SET line_id = ?2 WHERE tag = ?1",
@@ -9866,7 +9947,45 @@ fn birth_line_in(
         project_dir: project_dir.to_owned(),
         created_at: now,
         last_used_at: now,
+        emblem: Some(emblem.to_owned()),
     })
+}
+
+/// The emblem a line in `project_dir` is given ([B11]): the chooser's pick
+/// against every open line's emblem and `cycles`, the open cycles'.
+fn give_line_emblem(
+    tx: &Connection,
+    project_dir: &str,
+    cycles: &[EmblemHolder],
+) -> Result<&'static str, LedgerError> {
+    let mut holders = open_line_emblems_in(tx)?;
+    holders.extend_from_slice(cycles);
+    Ok(tugcore::emblems::choose_emblem(&holders, project_dir))
+}
+
+/// What the open lines wear, each with its workspace. A line is open while
+/// one of its segments is live, or was closed by the startup demote rather
+/// than by hand — its card is still on the deck, waiting to be resumed. A
+/// line closed by hand has given its emblem back.
+fn open_line_emblems_in(conn: &Connection) -> Result<Vec<EmblemHolder>, LedgerError> {
+    let mut stmt = conn.prepare(
+        "SELECT l.emblem, l.project_dir FROM lines l
+         WHERE COALESCE(l.emblem, '') != ''
+           AND EXISTS (
+               SELECT 1 FROM sessions s
+               WHERE s.line_id = l.line_id
+                 AND (s.state = 'live' OR s.demoted = 1)
+           )",
+    )?;
+    let holders = stmt
+        .query_map([], |row| {
+            Ok(EmblemHolder::new(
+                row.get::<_, String>(0)?,
+                row.get::<_, String>(1)?,
+            ))
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(holders)
 }
 
 fn row_from_query(row: &rusqlite::Row<'_>) -> rusqlite::Result<Result<SessionRow, LedgerError>> {
@@ -9892,6 +10011,7 @@ fn row_from_query(row: &rusqlite::Row<'_>) -> rusqlite::Result<Result<SessionRow
     let line_id: String = row.get::<_, Option<String>>(16)?.unwrap_or_default();
     let last_turn_end_at: i64 = row.get(17)?;
     let last_attended_at: i64 = row.get(18)?;
+    let emblem: Option<String> = row.get(19)?;
     let state = match state_str.parse::<SessionState>() {
         Ok(s) => s,
         Err(e) => return Ok(Err(e)),
@@ -9909,6 +10029,7 @@ fn row_from_query(row: &rusqlite::Row<'_>) -> rusqlite::Result<Result<SessionRow
         name,
         name_user_set,
         tag,
+        emblem,
         synopsis,
         private,
         arc_id,
@@ -11841,6 +11962,87 @@ mod tests {
             l.stage_provenance("older"),
             Some(("review".to_string(), Some("opus".to_string())))
         );
+    }
+
+    #[test]
+    fn a_lines_emblem_column_heals_onto_an_older_ledger_and_rides_its_rows() {
+        // A ledger written before lines carried an emblem grows the column on
+        // the next open. A line born then reads with none; once its emblem is
+        // written, every segment's row carries the line's emblem by the join,
+        // as it carries the callsign.
+        let dir = tempfile::tempdir().expect("tempdir");
+        let path = dir.path().join("sessions.db");
+        {
+            let l = SessionLedger::open(&path, 0).expect("open");
+            l.record_spawn("older", WS_A, "/proj", "card-1", millis(0), "older", None)
+                .expect("record_spawn");
+            let conn = l.db.lock();
+            conn.execute("ALTER TABLE lines DROP COLUMN emblem", [])
+                .expect("drop the column so the reopen has to add it");
+        }
+
+        let l = SessionLedger::open(&path, 0).expect("reopen");
+        let row = l.get("older").expect("get").expect("the row is there");
+        assert_eq!(row.emblem, None, "a line born before emblems has none");
+        {
+            let conn = l.db.lock();
+            conn.execute(
+                "UPDATE lines SET emblem = 'anchor' WHERE line_id = ?1",
+                params![row.line_id],
+            )
+            .expect("the healed column takes a write");
+        }
+        let row = l.get("older").expect("get").expect("the row is there");
+        assert_eq!(row.emblem.as_deref(), Some("anchor"));
+        let line = l.get_line(&row.line_id).expect("get_line").expect("line");
+        assert_eq!(line.emblem.as_deref(), Some("anchor"));
+    }
+
+    #[test]
+    fn a_born_line_carries_an_emblem_unlike_everything_open() {
+        // Each line is given its emblem at birth, from the family the open
+        // hold fewest of; an open cycle's emblem counts as held; a line
+        // closed by hand gives its emblem back; a respawn keeps the line's
+        // own; and a line born before emblems is given one on its next spawn.
+        let l = fresh();
+        let emblem = |id: &str| l.get(id).unwrap().unwrap().emblem;
+        l.record_spawn("one", WS_A, "/proj", "card-1", millis(0), "one", None)
+            .unwrap();
+        l.record_spawn("two", WS_A, "/proj", "card-2", millis(1), "two", None)
+            .unwrap();
+        assert_eq!(emblem("one").as_deref(), Some("anchor"));
+        assert_eq!(emblem("two").as_deref(), Some("sun"));
+
+        l.cycle_emblems()
+            .lock()
+            .set(Path::new("/repo"), vec![EmblemHolder::new("snow", "/repo")]);
+        l.record_spawn("three", WS_A, "/proj", "card-3", millis(2), "three", None)
+            .unwrap();
+        assert_eq!(emblem("three").as_deref(), Some("leaf"));
+
+        assert!(l.mark_closed("two").unwrap());
+        l.record_spawn("four", WS_A, "/proj", "card-4", millis(3), "four", None)
+            .unwrap();
+        assert_eq!(
+            emblem("four").as_deref(),
+            Some("sun"),
+            "a closed line's emblem is free"
+        );
+
+        l.record_spawn("one", WS_A, "/proj", "card-1", millis(4), "one", None)
+            .unwrap();
+        assert_eq!(
+            emblem("one").as_deref(),
+            Some("anchor"),
+            "a line keeps its emblem"
+        );
+
+        l.db.lock()
+            .execute("UPDATE lines SET emblem = NULL WHERE line_id = 'three'", [])
+            .unwrap();
+        l.record_spawn("three", WS_A, "/proj", "card-3", millis(5), "three", None)
+            .unwrap();
+        assert_eq!(emblem("three").as_deref(), Some("leaf"));
     }
 
     #[test]
@@ -17033,6 +17235,7 @@ mod tests {
             claude_home: ClaudeHome::at(root),
             sessions_changed: OnceLock::new(),
             stream_changed: OnceLock::new(),
+            cycle_emblems: Arc::new(Mutex::new(Default::default())),
             changes_write_ok,
             changes_journal: Mutex::new(None),
             attending: Mutex::new(None),

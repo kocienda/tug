@@ -548,15 +548,16 @@ describe("session ledger CONTROL encoders / decoders", () => {
         card_id: "card-1",
         name: null,
         // Bare ledger-row pushes never carry origin/terminal_live/file_size/
-        // name_user_set/tag/lineage/synopsis/private/background or the unread
-        // mark's stamps; the decoder normalizes them to the tug/not-live/
-        // no-size/not-user-set/no-tag/root-session/no-description/public/
-        // deck-held/seen defaults.
+        // name_user_set/tag/emblem/lineage/synopsis/private/background or the
+        // unread mark's stamps; the decoder normalizes them to the tug/
+        // not-live/no-size/not-user-set/no-tag/no-emblem/root-session/
+        // no-description/public/deck-held/seen defaults.
         origin: "tug",
         terminal_live: null,
         file_size: null,
         name_user_set: false,
         tag: null,
+        emblem: null,
         synopsis: null,
         private: false,
         background: false,

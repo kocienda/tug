@@ -12,6 +12,7 @@ mod cli;
 mod client_fault;
 mod compact_then;
 mod control;
+mod cycle_emblems;
 mod dead_branch;
 mod defaults;
 mod dev;

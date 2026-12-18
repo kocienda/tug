@@ -23,7 +23,7 @@
 import { useMemo } from "react";
 import { useSyncExternalStore } from "@/lib/gesture-scope";
 
-import { useChangesetAll } from "./changeset-all-store";
+import { getChangesetAllStore, useChangesetAll } from "./changeset-all-store";
 import type { CycleWire, ProjectChangeset, WorkspacesChangesetSnapshot } from "./changeset-types";
 import { sessionLineStore } from "./session-line-store";
 
@@ -199,6 +199,19 @@ function useLineVersion(): number {
     sessionLineStore.subscribe,
     sessionLineStore.getVersion,
   );
+}
+
+/**
+ * Every cycle, across projects, as the aggregate holds them NOW.
+ *
+ * A snapshot for the one reader that cannot subscribe, the canvas bake behind
+ * the editor's session chip, which reaches a fresh answer through the widget's
+ * regeneration. Every React surface uses {@link useCycles}. Empty before the
+ * aggregate store is attached.
+ */
+export function cyclesNow(): readonly CycleWire[] {
+  const store = getChangesetAllStore();
+  return store === null ? [] : cycleIndex(store.getSnapshot()).all;
 }
 
 /** React hook: every cycle, across projects, in frame order. */

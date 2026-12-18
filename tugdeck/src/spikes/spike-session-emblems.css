@@ -47,6 +47,15 @@
   --tugx-seal-font-size: 16px;
 }
 
+/* The lane seal as the deck drew it before the callsign, for the "today"
+   panels: sized for a run of text, spaced from the name before it. */
+.sp-lane-seal {
+  --tugx-seal-size: 18px;
+  --tugx-seal-font-size: 10px;
+  align-self: center;
+  margin-inline: 0.4em 0.2em;
+}
+
 /* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
 .tug-seal.sp-emblem[data-ground="raised"] {
   background: var(--tug7-surface-global-primary-normal-raised-rest);

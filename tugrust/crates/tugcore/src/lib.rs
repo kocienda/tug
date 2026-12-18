@@ -16,6 +16,7 @@ pub mod child_fds;
 pub mod claude_home;
 #[cfg(test)]
 mod cli_test_env_scan;
+pub mod emblems;
 pub mod facts;
 pub mod git_cmd;
 pub mod host_tools;

@@ -351,6 +351,19 @@ body {
   margin-inline-end: calc(-1 * var(--tugx-atom-pill-gap));
 }
 
+/* ── The callsign leads the atom ───────────────────────────────────────────
+   `TugCallsign`'s atom form: the dot, 4px, then the emblem, and the lane's
+   stadium while the session runs an arc on a cycle. The stadium is as tall as
+   the pill and lies on its 1px edge, so the callsign takes the register's
+   height rather than its own. The emblem belongs to the name, so the name
+   sits 1px after it: the margin gives back the rest of the pill's gap. The
+   canvas bake draws the same numbers (`ATOM_CALLSIGN` in `tug-atom-img.ts`),
+   and the two are edited together. */
+.tug-session-identity[data-tier="chip"] > .session-identity-callsign {
+  --tugx-callsign-height: var(--tugx-atom-height, 22px);
+  margin-inline-end: calc(1px - var(--tugx-atom-pill-gap));
+}
+
 /* State varies on top of the authored rest values rather than deriving them:
    the `currentColor` mix is TugBadge's idiom, and it is legitimate here for
    the same reason it is there — it varies STATE, it does not author a rest

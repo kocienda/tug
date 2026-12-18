@@ -126,6 +126,7 @@ import { GalleryTugMarkdownText } from "./gallery-tug-markdown-text";
 import { GalleryTugMessageEditor } from "./gallery-tug-message-editor";
 import { GalleryTugMetaRun } from "./gallery-tug-meta-run";
 import { GalleryTugSeal } from "./gallery-tug-seal";
+import { GalleryTugCallsign } from "./gallery-tug-callsign";
 import { GalleryTugEdgePill } from "./gallery-tug-edge-pill";
 import { GalleryTugPath } from "./gallery-tug-path";
 import { GalleryTugPopupList } from "./gallery-tug-popup-list";
@@ -857,6 +858,7 @@ export function registerGalleryCards(): void {
     { componentId: "gallery-tug-message-editor", title: "TugMessageEditor", icon: "MessageSquareText", category: CATEGORIES.textInput, complex: true, render: () => <GalleryTugMessageEditor /> },
     { componentId: "gallery-tug-meta-run", title: "TugMetaRun", icon: "Ellipsis", category: CATEGORIES.dataViews, render: () => <GalleryTugMetaRun /> },
     { componentId: "gallery-tug-seal", title: "TugSeal", icon: "Circle", category: CATEGORIES.dataViews, render: () => <GalleryTugSeal /> },
+    { componentId: "gallery-tug-callsign", title: "TugCallsign", icon: "Circle", category: CATEGORIES.dataViews, render: () => <GalleryTugCallsign /> },
     { componentId: "gallery-tug-edge-pill", title: "TugEdgePill", icon: "PanelTop", category: CATEGORIES.feedback, render: () => <GalleryTugEdgePill /> },
     { componentId: "gallery-tug-modal-panel", title: "TugModalPanel", icon: "AppWindow", category: CATEGORIES.overlays, render: () => <GalleryTugModalPanel /> },
     { componentId: "gallery-tug-wizard", title: "TugWizard", icon: "ListChecks", category: CATEGORIES.overlays, render: () => <GalleryTugWizard /> },

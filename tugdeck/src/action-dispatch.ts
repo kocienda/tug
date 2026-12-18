@@ -86,6 +86,7 @@ import {
   sessionLineStore,
 } from "./lib/session-line-store";
 import { sessionTagStore } from "./lib/session-tag-store";
+import { sessionEmblemStore } from "./lib/session-emblem-store";
 import { sessionSynopsisStore } from "./lib/session-synopsis-store";
 import { sessionCitationStore } from "./lib/session-citation-store";
 import { arcCitationStore } from "./lib/arc-citation-store";
@@ -2159,6 +2160,7 @@ export function registerStoreTailActions(): void {
       // Seed the chip's tag cache from the listed rows so a bound session reads
       // its ledger tag once listed (or re-resumed after a legacy backfill).
       sessionTagStore.seedTag(lineId, row.tag);
+      sessionEmblemStore.seedEmblem(lineId, row.emblem);
       sessionSynopsisStore.seedSynopsis(lineId, row.synopsis);
     }
     publishListSessionsOk({

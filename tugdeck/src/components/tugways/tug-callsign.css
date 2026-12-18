@@ -1,0 +1,176 @@
+/* @tug-pairings {
+  --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-default-rest | content
+  --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-content-rest | content
+  --tug7-element-chart-fill-normal-series1-rest | --tug7-surface-global-primary-normal-default-rest | decorative
+  --tug7-element-chart-fill-normal-series2-rest | --tug7-surface-global-primary-normal-default-rest | decorative
+  --tug7-element-chart-fill-normal-series3-rest | --tug7-surface-global-primary-normal-default-rest | decorative
+  --tug7-element-chart-fill-normal-series4-rest | --tug7-surface-global-primary-normal-default-rest | decorative
+  --tug7-element-chart-fill-normal-series5-rest | --tug7-surface-global-primary-normal-default-rest | decorative
+  --tug7-element-chart-fill-normal-series6-rest | --tug7-surface-global-primary-normal-default-rest | decorative
+  --tug7-element-chart-fill-normal-series7-rest | --tug7-surface-global-primary-normal-default-rest | decorative
+  --tug7-element-chart-fill-normal-series8-rest | --tug7-surface-global-primary-normal-default-rest | decorative
+  --tug7-element-chart-fill-normal-series1-rest | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-chart-fill-normal-series2-rest | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-chart-fill-normal-series3-rest | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-chart-fill-normal-series4-rest | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-chart-fill-normal-series5-rest | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-chart-fill-normal-series6-rest | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-chart-fill-normal-series7-rest | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-chart-fill-normal-series8-rest | --tug7-surface-global-primary-normal-content-rest | decorative
+} */
+
+/* Knobs — the tokens this component offers a host to set; any other library
+ * token a feature assigns is an override (tuglaws/library-use.md).
+ * @knob --tugx-callsign-height — the atom form's height: its host pill's own
+ */
+
+/**
+ * @tug-pairings
+ * | Element                                                        | Surface                                           | Role       | Context                                                        |
+ * |----------------------------------------------------------------|---------------------------------------------------|------------|----------------------------------------------------------------|
+ * | --tug7-element-global-text-normal-default-rest                 | --tug7-surface-global-primary-normal-default-rest | content    | .tug-callsign[data-form="capsule"] (color), in a masthead or a row |
+ * | --tug7-element-global-text-normal-default-rest                 | --tug7-surface-global-primary-normal-content-rest | content    | .tug-callsign[data-form="capsule"] (color), on a cycle surface |
+ * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-global-primary-normal-default-rest | decorative | .tug-callsign[data-hue] .tug-callsign-mark (border-color)      |
+ * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-global-primary-normal-content-rest | decorative | .tug-callsign[data-hue] .tug-callsign-mark (border-color)      |
+ *
+ * The capsule's own outline is the text colour at 30%, as the session atom's
+ * is, so it reads at the host's contrast. The lane's hue only frames the
+ * emblem and the number, which stay in the host's ink; the atom form takes
+ * its ink from the pill it sits in.
+ */
+
+/* tug-callsign.css — a session's graphical callsign.
+
+   The capsule: the phase dot's 16px box centred in the left end, 3px, then
+   the mark. With a lane the mark is a stadium of the lane hue as tall as the
+   capsule, pulled out by the outer edge's width so its top and bottom lie on
+   that one edge and its trailing cap is the capsule's right end. The emblem
+   keeps its full size (14px at 22, 16px at 26), and the emblem and the number
+   are centred: as much room after the number as before the emblem, the room
+   that centres the emblem in a cap.
+
+   The atom: the 12px dot, 4px, then the mark, inside a host pill whose 1px
+   edge the stadium lies on.
+
+   Laws: [L06] form, size and hue keyed on `data-*`; [L16] pairings declared;
+   [L19] component authoring guide; [L20] owns `--tugx-callsign-*`. */
+
+.tug-callsign {
+  --tug-callsign-h: var(--tugx-callsign-height, 22px);
+  --tug-callsign-glyph: 14px;
+  --tug-callsign-edge: 1px;
+  --tug-callsign-band: 1.5px;
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  box-sizing: border-box;
+  line-height: 1;
+  user-select: none;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.tug-callsign[data-form="capsule"] {
+  --tug-callsign-h: 22px;
+  block-size: var(--tug-callsign-h);
+  gap: 3px;
+  padding-inline-start: calc((var(--tug-callsign-h) - 16px) / 2 - var(--tug-callsign-edge));
+  padding-inline-end: calc((var(--tug-callsign-h) - var(--tug-callsign-glyph)) / 2 - var(--tug-callsign-edge));
+  border: var(--tug-callsign-edge) solid color-mix(in oklab, currentcolor 30%, transparent);
+  border-radius: 999px;
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+.tug-callsign[data-form="capsule"][data-size="26"] {
+  --tug-callsign-h: 26px;
+  --tug-callsign-glyph: 16px;
+}
+
+/* With a lane, the stadium's trailing cap is the capsule's own right end. */
+.tug-callsign[data-form="capsule"][data-hue] {
+  padding-inline-end: 0;
+}
+
+.tug-callsign[data-form="atom"] {
+  gap: 4px;
+}
+
+.tug-callsign-dot {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
+
+/* The emblem and the number, set as one word. */
+.tug-callsign-mark {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  box-sizing: border-box;
+  gap: 1px;
+}
+
+.tug-callsign-emblem {
+  display: inline-flex;
+  font-size: var(--tug-callsign-glyph);
+}
+
+/* The number, bold beside the full-size emblem. */
+.tug-callsign-number {
+  font-size: 13px;
+  font-weight: var(--tug-font-weight-bold);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  color: inherit;
+}
+
+.tug-callsign[data-size="26"] .tug-callsign-number {
+  font-size: 15px;
+}
+
+/* ---- The lane's stadium ---------------------------------------------------- */
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.tug-callsign[data-hue] .tug-callsign-mark {
+  block-size: var(--tug-callsign-h);
+  margin-block: calc(-1 * var(--tug-callsign-edge));
+  gap: 2px;
+  padding-inline: calc((var(--tug-callsign-h) - var(--tug-callsign-glyph)) / 2 - var(--tug-callsign-band));
+  border: var(--tug-callsign-band) solid var(--tug-callsign-hue);
+  border-radius: 999px;
+}
+
+.tug-callsign[data-form="capsule"][data-hue] .tug-callsign-mark {
+  margin-inline-end: calc(-1 * var(--tug-callsign-edge));
+}
+
+.tug-callsign[data-hue="1"] {
+  --tug-callsign-hue: var(--tug7-element-chart-fill-normal-series1-rest);
+}
+
+.tug-callsign[data-hue="2"] {
+  --tug-callsign-hue: var(--tug7-element-chart-fill-normal-series2-rest);
+}
+
+.tug-callsign[data-hue="3"] {
+  --tug-callsign-hue: var(--tug7-element-chart-fill-normal-series3-rest);
+}
+
+.tug-callsign[data-hue="4"] {
+  --tug-callsign-hue: var(--tug7-element-chart-fill-normal-series4-rest);
+}
+
+.tug-callsign[data-hue="5"] {
+  --tug-callsign-hue: var(--tug7-element-chart-fill-normal-series5-rest);
+}
+
+.tug-callsign[data-hue="6"] {
+  --tug-callsign-hue: var(--tug7-element-chart-fill-normal-series6-rest);
+}
+
+.tug-callsign[data-hue="7"] {
+  --tug-callsign-hue: var(--tug7-element-chart-fill-normal-series7-rest);
+}
+
+.tug-callsign[data-hue="8"] {
+  --tug-callsign-hue: var(--tug7-element-chart-fill-normal-series8-rest);
+}

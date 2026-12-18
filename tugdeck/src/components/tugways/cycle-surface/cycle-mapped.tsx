@@ -507,6 +507,12 @@ export function CycleMapped({
                 id={read.id}
                 name={read.name}
                 projectDir={read.projectDir}
+                atom={{
+                  ...(read.emblem !== undefined ? { emblem: read.emblem } : {}),
+                  landed: read.landed,
+                  total: read.total,
+                  unbriefed: read.unbriefed,
+                }}
               />
               {/* The arc in hand by its short name, after a colon, as the
                   CYCLE:ARC cell writes the pair; its whole title on hover. */}

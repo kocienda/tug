@@ -280,6 +280,11 @@ pub struct CycleRecord {
     /// The session that created the cycle, when one was known.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub created_by: Option<String>,
+    /// The cycle's emblem: the id of one of the deck's hundred, which every
+    /// arc on the cycle wears beside its lane number. Given out by tugcast,
+    /// unique among everything open; absent until it is given.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub emblem: Option<String>,
     #[serde(default)]
     pub entries: Vec<CycleEntry>,
     #[serde(default)]
@@ -389,6 +394,7 @@ fn new_cycle(
             .map(str::trim)
             .filter(|s| !s.is_empty())
             .map(String::from),
+        emblem: None,
         entries: Vec::new(),
         sketches: Vec::new(),
         next_n: 1,
@@ -423,6 +429,25 @@ pub fn rename_cycle(
     record.name = name.to_string();
     save(&mut record)?;
     Ok(record)
+}
+
+/// Give cycle `id` its emblem, unless it already has one, and return the
+/// emblem the record wears afterwards.
+///
+/// tugcast is the one giver, the first time it projects a cycle with none;
+/// nothing else calls this. A cycle that gained an emblem since the caller
+/// read it keeps that one, so two projections racing over one cycle give it
+/// one emblem. The write leaves `updated` where it was: an emblem is not
+/// work, and a listing ordered by `updated` must not move for one.
+pub fn give_emblem(paths: &Paths, repo: &Path, id: &str, emblem: &str) -> Result<String, ArcError> {
+    let _held = hold_cycle(paths, repo, id)?;
+    let mut record = load(paths, repo, id)?;
+    if let Some(worn) = record.emblem.clone().filter(|e| !e.is_empty()) {
+        return Ok(worn);
+    }
+    record.emblem = Some(emblem.to_string());
+    save_unmoved(&record)?;
+    Ok(emblem.to_string())
 }
 
 /// Where a brief sits on a cycle: an entry that holds it, or a sketch it
@@ -3645,6 +3670,9 @@ pub struct CycleView {
     pub project_dir: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub created_by: Option<String>,
+    /// The cycle's emblem id, once it has been given one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub emblem: Option<String>,
     pub entries: Vec<EntryView>,
     pub sketches: Vec<CycleSketch>,
     /// How many entries have joined.
@@ -3754,6 +3782,7 @@ pub fn view_cycle_with<L: ArcLogLines + ?Sized>(
         updated: record.updated.clone(),
         project_dir: record.project_dir.clone(),
         created_by: record.created_by.clone(),
+        emblem: record.emblem.clone(),
         landed: entries
             .iter()
             .filter(|e| e.state == EntryState::Joined)
@@ -5591,6 +5620,7 @@ mod tests {
             updated: String::new(),
             project_dir: String::new(),
             created_by: None,
+            emblem: None,
             entries,
             sketches: Vec::new(),
             next_n: 0,
@@ -6377,6 +6407,45 @@ mod tests {
         assert_eq!(whole.entries, before.entries);
         assert!(!unshelve_cycle(&paths, &repo, &id).unwrap().changed);
         assert_eq!(stored(), whole);
+    }
+
+    #[test]
+    fn a_cycles_emblem_is_kept_across_a_save_and_shown_on_its_view() {
+        let (_t, repo, paths) = scratch();
+        let id = sketched(&paths, &repo, "C");
+        let stored = || find_cycle(&paths, &id).remove(0).1;
+
+        // A cycle is made with no emblem; tugcast gives it one later.
+        let mut record = stored();
+        assert_eq!(record.emblem, None);
+        assert_eq!(view_cycle(&paths, &record).emblem, None);
+
+        record.emblem = Some("anchor".into());
+        save(&mut record).unwrap();
+        let after = stored();
+        assert_eq!(after.emblem.as_deref(), Some("anchor"));
+        assert_eq!(view_cycle(&paths, &after).emblem.as_deref(), Some("anchor"));
+
+        // An unrelated write keeps it.
+        rename_cycle(&paths, &repo, &id, "C again").unwrap();
+        assert_eq!(stored().emblem.as_deref(), Some("anchor"));
+    }
+
+    #[test]
+    fn giving_a_cycle_its_emblem_writes_it_once_and_leaves_updated_alone() {
+        let (_t, repo, paths) = scratch();
+        let id = sketched(&paths, &repo, "C");
+        let stored = || find_cycle(&paths, &id).remove(0).1;
+        let before = stored().updated;
+
+        assert_eq!(give_emblem(&paths, &repo, &id, "anchor").unwrap(), "anchor");
+        let after = stored();
+        assert_eq!(after.emblem.as_deref(), Some("anchor"));
+        assert_eq!(after.updated, before, "an emblem is not work");
+
+        // A second giver finds it worn and keeps it.
+        assert_eq!(give_emblem(&paths, &repo, &id, "sun").unwrap(), "anchor");
+        assert_eq!(stored().emblem.as_deref(), Some("anchor"));
     }
 
     #[test]

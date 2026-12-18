@@ -261,6 +261,8 @@ export interface CycleRead {
   /** The cycle's id: the key a surface holds its view of the cycle under. */
   id: string;
   name: string;
+  /** The cycle's emblem id; absent while tugcast has not given it one. */
+  emblem?: string;
   /** The checkout the cycle belongs to: where a row asks for its arc's record. */
   projectDir: string;
   /**
@@ -759,6 +761,7 @@ export function readCycle(cycle: CycleWire, ctx: CycleReadContext): CycleRead {
   return {
     id: cycle.id,
     name: cycle.name,
+    ...(cycle.emblem !== undefined ? { emblem: cycle.emblem } : {}),
     projectDir: cycle.project_dir,
     ...(ctx.project !== undefined && ctx.project !== "" ? { project: ctx.project } : {}),
     landed,

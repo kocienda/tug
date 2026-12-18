@@ -60,20 +60,37 @@ export function arcLane(
   name: string | null | undefined,
   ownerId?: string | null,
 ): ArcLane | null {
+  return arcPlace(cycles, name, ownerId)?.lane ?? null;
+}
+
+/** Where an arc runs: its lane, and the cycle that lane is on. */
+export interface ArcPlace {
+  readonly lane: ArcLane;
+  readonly cycle: CycleWire;
+}
+
+/**
+ * The lane of the arc named `name` and the cycle it is on, or null when no
+ * cycle carries it. Found exactly as {@link arcLane} finds the lane.
+ */
+export function arcPlace(
+  cycles: readonly CycleWire[],
+  name: string | null | undefined,
+  ownerId?: string | null,
+): ArcPlace | null {
   if (name === null || name === undefined || name.length === 0) return null;
-  let joined: CycleEntryWire | null = null;
-  let live: CycleEntryWire | null = null;
+  let joined: ArcPlace | null = null;
+  let live: ArcPlace | null = null;
   for (const cycle of cycles) {
     for (const entry of cycle.entries) {
       if (entry.state === "dropped") continue;
-      if (ownerId && entry.owner_id === ownerId) return laneOf(entry);
+      if (ownerId && entry.owner_id === ownerId) return { lane: laneOf(entry), cycle };
       if (!carriedBy(entry, name)) continue;
-      if (entry.state === "joined") joined ??= entry;
-      else live ??= entry;
+      if (entry.state === "joined") joined ??= { lane: laneOf(entry), cycle };
+      else live ??= { lane: laneOf(entry), cycle };
     }
   }
-  const found = live ?? joined;
-  return found === null ? null : laneOf(found);
+  return live ?? joined;
 }
 
 function laneOf(entry: CycleEntryWire): ArcLane {

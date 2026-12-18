@@ -1312,6 +1312,83 @@ for f in ${FG_QUEUE[@]+"${FG_QUEUE[@]}"}; do
     sleep 0.3
 done
 
+# The confirm tail: each batch red runs once more, alone, at an unscaled
+# budget, and only a red that reproduces alone stays red. A batch is several
+# apps launching at once on a machine that may be busy with other work, and a
+# file that passes alone and fails beside them has told you about the batch,
+# not about itself. Without this every batch red reached the verdict, a
+# caller fixed nothing and ran the batch again, and the next run went red on
+# a different file: one arc's audit spent four twenty-file batches that way.
+#
+# Only the batched tier is confirmed: the motion and screen-taking tails
+# already ran alone. A run with more batch reds than TUG_APPTEST_CONFIRM_MAX
+# (4) is a real break or a wedged machine, and confirming each would double
+# its cost, so none is re-run. A file green alone is recorded green, and the
+# report names it under `Contended:` with the batch's reading beside it.
+# TUG_APPTEST_CONFIRM=0 turns the tail off.
+CONFIRM="${TUG_APPTEST_CONFIRM:-1}"
+CONFIRM_MAX="${TUG_APPTEST_CONFIRM_MAX:-4}"
+declare -a CONFIRM_POS=() CONTENDED_POS=()
+if [ "$CONFIRM" != 0 ] && [ "$JOBS" -gt 1 ] && [ -z "$HALT_REASON" ]; then
+    for row in ${RESULT_ROWS[@]+"${RESULT_ROWS[@]}"}; do
+        IFS=':' read -r status _file _rp _rt _rs rpos _ro <<< "$row"
+        [ "$rpos" -lt "${#BG_QUEUE[@]}" ] || continue
+        case "$status" in FAIL|OVERTIME|ERR) CONFIRM_POS+=("$rpos") ;; esac
+    done
+fi
+if [ "${#CONFIRM_POS[@]}" -gt "$CONFIRM_MAX" ]; then
+    echo "==> ${#CONFIRM_POS[@]} batch reds, more than the $CONFIRM_MAX contention explains: none is re-run alone."
+    CONFIRM_POS=()
+fi
+if [ "${#CONFIRM_POS[@]}" -gt 0 ]; then
+    echo "==> ${#CONFIRM_POS[@]} batch red(s) run once more, alone: a red that passes alone was the batch's, not the file's."
+    mkdir -p "$RUNDIR/batch"
+    for p in "${CONFIRM_POS[@]}"; do
+        settle_gpu
+        [ -n "$HALT_REASON" ] && break
+        wait_for_load
+        batch_status="$(cut -d: -f1 "$RUNDIR/f$p.row")"
+        # The batch's reading is kept, and the lone run writes the copy's
+        # files afresh: a stale `.wedged` would make a green run OVERTIME.
+        for ext in row fails notes out wedged start; do
+            [ -e "$RUNDIR/f$p.$ext" ] && mv "$RUNDIR/f$p.$ext" "$RUNDIR/batch/f$p.$ext"
+        done
+        TUG_APPTEST_TIMEOUT_SCALE=1 run_one_file "${FILES[$p]}" "$p"
+        reap_stragglers
+        check_gpu "$p"
+        if [ ! -f "$RUNDIR/f$p.row" ]; then
+            for ext in row fails notes out wedged start; do
+                [ -e "$RUNDIR/batch/f$p.$ext" ] && mv "$RUNDIR/batch/f$p.$ext" "$RUNDIR/f$p.$ext"
+            done
+        elif [ "$(cut -d: -f1 "$RUNDIR/f$p.row")" = PASS ]; then
+            printf '%s' "$batch_status" > "$RUNDIR/f$p.contended"
+            CONTENDED_POS+=("$p")
+        fi
+    done
+    # The confirmed copies' batch readings leave the arrays the summary and
+    # the record are built from, and their lone readings take their place.
+    declare -a kept_rows=() kept_fails=() kept_notes=()
+    is_confirmed() {
+        local q
+        for q in "${CONFIRM_POS[@]}"; do [ "$q" = "$1" ] && return 0; done
+        return 1
+    }
+    for row in ${RESULT_ROWS[@]+"${RESULT_ROWS[@]}"}; do
+        IFS=':' read -r _s _f _rp _rt _rs rpos _ro <<< "$row"
+        is_confirmed "$rpos" || kept_rows+=("$row")
+    done
+    for rec in ${FAIL_DETAILS[@]+"${FAIL_DETAILS[@]}"}; do
+        is_confirmed "${rec%%"$US"*}" || kept_fails+=("$rec")
+    done
+    for rec in ${NOTE_ROWS[@]+"${NOTE_ROWS[@]}"}; do
+        is_confirmed "${rec%%"$US"*}" || kept_notes+=("$rec")
+    done
+    RESULT_ROWS=(${kept_rows[@]+"${kept_rows[@]}"})
+    FAIL_DETAILS=(${kept_fails[@]+"${kept_fails[@]}"})
+    NOTE_ROWS=(${kept_notes[@]+"${kept_notes[@]}"})
+    for p in "${CONFIRM_POS[@]}"; do collect_file "$p"; done
+fi
+
 # A suspect raised by the last files to retire has no launch ahead of it to
 # answer it, so it is answered here; nothing is running.
 settle_gpu
@@ -1375,6 +1452,9 @@ if [ "$ELAPSED" -lt 60 ]; then
 else
     printf '%-14s  %dm %ds\n' 'Wall time:' $((ELAPSED / 60)) $((ELAPSED % 60))
 fi
+if [ "${#CONTENDED_POS[@]}" -gt 0 ]; then
+    printf '%-14s  %d (red in the batch, green alone: recorded green)\n' 'Contended:' "${#CONTENDED_POS[@]}"
+fi
 if [ -n "$HALT_REASON" ]; then
     printf '%-14s  %s\n' 'Stopped:' "$HALT_REASON"
     printf '%-14s  %d\n' 'Not launched:' "${#NOT_LAUNCHED[@]}"
@@ -1386,6 +1466,8 @@ for row in ${RESULT_ROWS[@]+"${RESULT_ROWS[@]}"}; do
     IFS=':' read -r status _file rpassed rtotal rsecs rpos _rord <<< "$row"
     reason=""
     [ "$status" = OVERTIME ] && reason="  $(overtime_reason "$rpos")"
+    [ -e "$RUNDIR/f$rpos.contended" ] && \
+        reason="  $(status_word "$(cat "$RUNDIR/f$rpos.contended")") in the batch, green alone"
     printf '  %-7s %-56s (%d/%d)  %4ds%s\n' "$(status_word "$status")" "${FILE_DISP[$rpos]}" "$rpassed" "$rtotal" "$rsecs" "$reason"
 done
 

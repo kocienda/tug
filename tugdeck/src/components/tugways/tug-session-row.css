@@ -300,6 +300,16 @@ body {
   );
 }
 
+/* A content-sized lead: a callsign capsule, which is wide, never overhangs,
+   and whose width moves with the lane number it carries. The slot is the
+   capsule's own width, with the ordinary name gap after it; there is no ink
+   slack to take back, because the capsule's outline is its ink. */
+.tug-session-row[data-indicator-fit="content"] .tug-session-row-dot {
+  inline-size: auto;
+  margin-inline-start: 0;
+  margin-inline-end: var(--tugx-session-row-name-gap);
+}
+
 .tug-session-row-slots {
   flex: 0 0 auto;
   display: flex;
@@ -410,6 +420,15 @@ body {
      wearing the large indicator can afford, which is the whole reason there
      are two. TUNE HERE for the `edge` alignment. */
   --tugx-session-row-edge-indent: 10px;
+}
+
+/* Under a content-sized lead the title starts after the lead's MEASURED width,
+   which the component publishes as `--tugx-session-row-lead-width`, so a
+   title-aligned row's sub-lines still hang off the title. */
+.tug-session-row[data-indicator-fit="content"] {
+  --tugx-session-row-title-inset: calc(
+    var(--tugx-session-row-lead-width, 0px) + var(--tugx-session-row-name-gap)
+  );
 }
 
 /* The `sub-align` knob, resolved. Both alignments are stated HERE, on the row's

@@ -1391,6 +1391,9 @@ pub struct CycleWire {
     /// The session that wrote the cycle, when one did.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub created_by: Option<String>,
+    /// The cycle's emblem id, once tugcast has given it one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub emblem: Option<String>,
     pub entries: Vec<CycleEntryWire>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub sketches: Vec<CycleSketchWire>,

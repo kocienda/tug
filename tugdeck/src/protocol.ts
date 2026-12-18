@@ -163,6 +163,11 @@ export interface SessionRow {
    *  Defaults to `null` for older tugcast that omits the field. Keep in lockstep
    *  with the Rust `SessionRow.tag`. */
   tag: string | null;
+  /** The line's own emblem id (`@/lib/emblems`), given at birth and kept for
+   *  the line's life. It belongs to the line and arrives by the same join as
+   *  `tag`. Absent or `null` on a line born before emblems were given, and on
+   *  older tugcast. Keep in lockstep with the Rust `SessionRow.emblem`. */
+  emblem?: string | null;
   /** The rolling generated description — a standing line saying what the
    *  session is about, composed on tugcast's Summarize lane. `null` until the
    *  first one is written. Independent of `name` — a renamed session keeps
@@ -297,6 +302,7 @@ export function normalizeSessionRow(
     file_size: row.file_size ?? null,
     name_user_set: row.name_user_set ?? false,
     tag: row.tag ?? null,
+    emblem: row.emblem ?? null,
     synopsis: row.synopsis ?? null,
     private: row.private ?? false,
     line_id: row.line_id ?? "",
@@ -375,6 +381,10 @@ export interface CardBinding {
   /** Mnemonic tag; seeds the chip on card rebind (parity with `name`). Absent on
    *  older tugcast → treated as `null`. Keep in lockstep with the Rust binding row. */
   tag?: string | null;
+  /** The line's own emblem id; seeds the emblem store on card rebind (parity
+   *  with `tag`). Absent on older tugcast → treated as `null`. Keep in lockstep
+   *  with the Rust binding row. */
+  emblem?: string | null;
   /** The rolling generated description; seeds the description line on card
    *  rebind (parity with `name`). Absent on older tugcast → treated as `null`.
    *  Keep in lockstep with the Rust binding row. */

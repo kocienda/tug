@@ -20,7 +20,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { COMMIT_ATOM_TYPE } from "@/lib/command-atom";
-import { dotWellFor, formatAtomLabel } from "../tug-atom-img";
+import { ATOM_CALLSIGN, callsignMarkLayout, dotWellFor, formatAtomLabel } from "../tug-atom-img";
 import type { AtomChipGeometry } from "../tug-atom-img";
 
 describe("formatAtomLabel — `filename` mode (basename extraction)", () => {
@@ -91,6 +91,7 @@ function geometry(over: Partial<AtomChipGeometry> = {}): AtomChipGeometry {
     fontFamily: "sans-serif",
     dotSize: 7,
     baselineOffset: -4,
+    callsign: null,
     ...over,
   };
 }
@@ -123,5 +124,34 @@ describe("dotWellFor — the geometry the overlay layer positions from", () => {
     // And the belt to that brace: a session chip somehow baked without the
     // span answers null too, rather than pointing into its label.
     expect(dotWellFor("session", geometry({ hasIcon: false }))).toBeNull();
+  });
+});
+
+describe("callsignMarkLayout — the session chip's callsign, as the bake lays it out", () => {
+  test("a loose session's mark is the bare emblem, at its full size", () => {
+    expect(callsignMarkLayout(26, 22, { emblem: true, lane: false }, 0)).toEqual({
+      x: 26,
+      width: ATOM_CALLSIGN.glyph,
+      stadium: false,
+      emblemX: 26,
+      numberX: null,
+    });
+  });
+
+  test("a lane is a stadium whose emblem sits centred in its cap", () => {
+    // (22 − 14) / 2 − 1.5 = 2.5px of padding inside the 1.5px band, as
+    // `tug-callsign.css` pads the live stadium.
+    const layout = callsignMarkLayout(26, 22, { emblem: true, lane: true }, 8);
+    expect(layout.stadium).toBe(true);
+    expect(layout.emblemX).toBe(30);
+    expect(layout.numberX).toBe(30 + 14 + ATOM_CALLSIGN.innerGap);
+    expect(layout.width).toBe(1.5 + 2.5 + 14 + 2 + 8 + 2.5 + 1.5);
+  });
+
+  test("a cycle with no emblem yet draws the bare number in its stadium", () => {
+    const layout = callsignMarkLayout(26, 22, { emblem: false, lane: true }, 8);
+    expect(layout.emblemX).toBeNull();
+    expect(layout.numberX).toBe(30);
+    expect(layout.width).toBe(1.5 + 2.5 + 8 + 2.5 + 1.5);
   });
 });

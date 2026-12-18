@@ -1,5 +1,5 @@
 /**
- * at0387-session-identity-menu.test.ts — a session row answers a right-click
+ * at0387-session-identity-menu-copies.test.ts — a session row answers a right-click
  * ANYWHERE on it with the session's copies, and stops answering a hover with a
  * card that only repeats itself.
  *
@@ -43,6 +43,11 @@
  * @covers tugdeck/src/components/tugways/cards/session-identity.tsx
  * @covers tugdeck/src/components/chrome/tug-pane.tsx
  * @covers tugdeck/src/components/tugways/tug-editor-context-menu.tsx
+ * @family at0387-session-identity-menu
+ *
+ * @alone — the citation is read off the system pasteboard, which every
+ * app-test instance on the machine writes: in a batch a neighbour's copy
+ * lands between this file's copy and its read.
  */
 
 import { describe, expect, test } from "bun:test";
@@ -445,73 +450,6 @@ describe.skipIf(!SHOULD_RUN)("at0387 — the session row's own menu", () => {
           await app.evalJS<string>(
             `String(document.querySelectorAll('.tug-pane').length) + " panes"`,
           ),
-        );
-      } finally {
-        await app.close();
-      }
-    },
-    TEST_TIMEOUT_MS,
-  );
-
-  test(
-    "a press elsewhere in the Cards card closes the menu",
-    async () => {
-      const LIST = ".cards-list";
-      const CARDS_DESCRIPTION = `${LIST} .cards-row .tug-session-row-description`;
-      const app = await launchTugApp({
-        testName: "at0387-session-identity-menu-dismiss",
-      });
-      try {
-        await app.seedDeckState({ state: deckShape(), focusCardId: "S" });
-        await app.bindSession("S", {
-          tugSessionId: SESSION_ID,
-          projectDir: PROJECT_DIR,
-        });
-        expect(await app.evalJS<boolean>(publishSession())).toBe(true);
-        await app.dispatchControlAction("toggle-cards");
-        await kindBody(app, "cards").waitForCondition<boolean>(
-          `document.querySelector(${JSON.stringify(CARDS_DESCRIPTION)}) !== null`,
-          { timeoutMs: 15_000 },
-        );
-
-        // The row's menu is raised in the Cards card's body, and read there.
-        await kindBody(app, "cards").nativeRightClickAtElement(CARDS_DESCRIPTION);
-        await kindBody(app, "cards").waitForCondition<boolean>(
-          `document.querySelector(${JSON.stringify(MENU)}) !== null`,
-          { timeoutMs: 8_000 },
-        );
-
-        // A point in the Cards card the menu is not covering, computed rather than
-        // guessed — a press that landed INSIDE the menu would activate an item
-        // and close it for the wrong reason, which is a green test for a broken
-        // dismissal.
-        const point = await kindBody(app, "cards").evalJS<{ x: number; y: number; clear: boolean }>(
-          `(function(){
-             var list = document.querySelector(${JSON.stringify(LIST)});
-             var menu = document.querySelector(${JSON.stringify(MENU)});
-             var l = list.getBoundingClientRect();
-             var m = menu.getBoundingClientRect();
-             var p = { x: Math.round(l.left + 12), y: Math.round(l.top + 12) };
-             return {
-               x: p.x,
-               y: p.y,
-               clear: p.x < m.left || p.x > m.right || p.y < m.top || p.y > m.bottom,
-             };
-           })()`,
-        );
-        note("at0387 dismiss press", JSON.stringify(point));
-        expect(point.clear).toBe(true);
-
-        // The regression this holds: the Cards card's rows arm a reorder on
-        // `pointerdown` and CLAIM the press with `preventDefault`, which
-        // suppresses the compatibility `mousedown` — and `mousedown` was the
-        // menu's only mouse dismissal. The menu sat over the list while the
-        // user clicked around underneath it.
-        // The point is in the Cards body's viewport, so the press is too.
-        await kindBody(app, "cards").nativeClick({ x: point.x, y: point.y });
-        await kindBody(app, "cards").waitForCondition<boolean>(
-          `document.querySelector(${JSON.stringify(MENU)}) === null`,
-          { timeoutMs: 8_000 },
         );
       } finally {
         await app.close();

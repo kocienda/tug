@@ -347,6 +347,20 @@ export interface TugSessionRowProps
   indicatorSize?: number;
 
   /**
+   * How the indicator's slot is sized. `advance` charges the name line a fixed
+   * advance and lets the mark overhang it, which is a dot's. `content` sizes the
+   * slot to its mark with the name gap after it, which is a callsign capsule's:
+   * a mark that is wide, whose width moves with the lane number it carries, and
+   * that never overhangs. A `content` lead under a title-aligned row measures
+   * itself and publishes `--tugx-session-row-lead-width`, so the lines under the
+   * title still hang off the title. `indicatorSize` is the advance's and is
+   * ignored here.
+   * @selector [data-indicator-fit="advance"] | [data-indicator-fit="content"]
+   * @default "advance"
+   */
+  indicatorFit?: "advance" | "content";
+
+  /**
    * The session's title — the two runs of {@link sessionTitleParts}, usually
    * wrapped in a filter highlight by the mount site. Takes the slack on its
    * line and truncates.
@@ -578,6 +592,7 @@ export const TugSessionRow = React.forwardRef<
     presentation = "default",
     indicator,
     indicatorSize,
+    indicatorFit = "advance",
     name,
     slots,
     standing,
@@ -606,6 +621,27 @@ export const TugSessionRow = React.forwardRef<
   },
   ref,
 ) {
+  // A content-sized lead under a title-aligned row: the title's inset is the
+  // lead's measured width, published as a custom property ([L06]: a DOM write,
+  // never state). Observed, because the width moves when the lane number does.
+  const contentLead = indicatorFit === "content" && indicator !== undefined && indicator !== null;
+  const measureLead = contentLead && subAlign === "title";
+  const leadRef = React.useRef<HTMLSpanElement | null>(null);
+  React.useLayoutEffect(() => {
+    const slot = leadRef.current;
+    const row = slot?.closest<HTMLElement>(".tug-session-row") ?? null;
+    if (!measureLead || slot === null || row === null) return;
+    const publish = (): void => {
+      row.style.setProperty("--tugx-session-row-lead-width", `${slot.getBoundingClientRect().width}px`);
+    };
+    publish();
+    const observer = new ResizeObserver(publish);
+    observer.observe(slot);
+    return () => {
+      observer.disconnect();
+      row.style.removeProperty("--tugx-session-row-lead-width");
+    };
+  }, [measureLead]);
   // The activity, and the tape that rides it. Nothing about how the line
   // reads is decided here: `TugActivityLine` owns the face, the leading,
   // where the baseline falls, and what a line with nothing to say says.
@@ -630,7 +666,7 @@ export const TugSessionRow = React.forwardRef<
       className={cn("tug-session-row", className)}
       style={{
         ...(hasTape ? SPARK_RESERVE_STYLE : NO_SPARK_RESERVE_STYLE),
-        ...(indicatorSize !== undefined
+        ...(indicatorSize !== undefined && !contentLead
           ? {
               ["--tugx-session-row-dot-slack" as string]: `${dotInkSlack(
                 indicatorSize,
@@ -659,6 +695,7 @@ export const TugSessionRow = React.forwardRef<
       {...rest}
       data-fit={fit}
       data-sub-align={subAlign}
+      data-indicator-fit={contentLead ? "content" : undefined}
       data-presentation={presentation === "masthead" ? "masthead" : undefined}
       data-tape={hasTape ? "true" : undefined}
       data-grab-handle={grabHandle ? "true" : undefined}
@@ -667,7 +704,7 @@ export const TugSessionRow = React.forwardRef<
       <span className="tug-session-row-lines">
         <span className="tug-session-row-name-line">
           {indicator !== undefined && indicator !== null ? (
-            <span className="tug-session-row-dot">{indicator}</span>
+            <span ref={leadRef} className="tug-session-row-dot">{indicator}</span>
           ) : null}
           <TugListRowTitle className="tug-session-row-title">{name}</TugListRowTitle>
           {slots !== undefined && slots !== null ? (

@@ -3,7 +3,7 @@
  * the deck apart when each is drawn in a seal's ring?
  *
  * A session card is to wear an **emblem**: a small picture in the same ring an
- * arc's lane number wears (`TugSeal`, as `ArcLaneSeal` sizes it), given out
+ * arc's lane number wore (`TugSeal`, as the old lane seal sized it), given out
  * when the card is made, so a session can be picked out across every workspace
  * by its mark alone. This spike proposes the set and puts it under the
  * conditions that decide whether it works: the ring's real sizes, a crowd of
@@ -35,10 +35,8 @@
  * 5. **It has no twin in the set.** Two marks that share a silhouette at
  *    14px are one mark, however different they are at 48px.
  *
- * The hundred stand in twenty families of five. The families are there for
- * the reader's memory and for giving emblems out: taking each new session's
- * emblem from the family least used on the deck keeps neighbours unlike each
- * other.
+ * The hundred stand in twenty families of five. The set now lives in the
+ * product, in `@/lib/emblems`, which this spike draws from.
  *
  * @module spikes/spike-session-emblems
  */
@@ -47,111 +45,7 @@ import "./spike.css";
 import "./spike-session-emblems.css";
 
 import React from "react";
-import {
-  Amphora,
-  Anchor,
-  Apple,
-  Atom,
-  Bath,
-  Bike,
-  Bird,
-  Bone,
-  Bug,
-  Bus,
-  Camera,
-  CandyCane,
-  Car,
-  Castle,
-  Cat,
-  Cherry,
-  ChessKnight,
-  Clapperboard,
-  Cloud,
-  Coffee,
-  Crown,
-  Dice5,
-  Dna,
-  Drum,
-  Factory,
-  Fish,
-  Flag,
-  Flame,
-  Footprints,
-  Gem,
-  Ghost,
-  Gift,
-  Glasses,
-  Globe,
-  GraduationCap,
-  Hammer,
-  Hand,
-  HardHat,
-  Headphones,
-  Heart,
-  Helicopter,
-  Hexagon,
-  Hourglass,
-  House,
-  IceCreamCone,
-  Joystick,
-  Key,
-  Landmark,
-  Leaf,
-  Lightbulb,
-  Luggage,
-  Magnet,
-  Map as MapIcon,
-  Milk,
-  Moon,
-  Mountain,
-  Music,
-  Origami,
-  Palette,
-  PartyPopper,
-  PawPrint,
-  PiggyBank,
-  Pizza,
-  Plane,
-  Puzzle,
-  Rabbit,
-  Rainbow,
-  Ribbon,
-  Rocket,
-  Rose,
-  Sailboat,
-  Scale,
-  Scissors,
-  Scroll,
-  Shell,
-  Shield,
-  Shirt,
-  Shrimp,
-  Signpost,
-  Skull,
-  Snowflake,
-  Spade,
-  Sprout,
-  Star,
-  Sun,
-  Sword,
-  Telescope,
-  Tent,
-  Ticket,
-  Tornado,
-  Tractor,
-  TreePalm,
-  TreePine,
-  Trophy,
-  Umbrella,
-  Utensils,
-  VenetianMask,
-  Wheat,
-  Worm,
-  Zap,
-  type LucideIcon,
-} from "lucide-react";
 
-import { ArcLaneSeal } from "@/components/arcs/arc-lane-seal";
 import { TugProgressIndicator } from "@/components/tugways/tug-progress-indicator";
 import { sessionSessionPhaseVisual } from "@/lib/code-session-store/session-phase-visual";
 import { TugArcSigil } from "@/components/tugways/tug-arc-sigil";
@@ -159,6 +53,7 @@ import { TugCommitAtom } from "@/components/tugways/tug-commit-atom";
 import { TugSeal } from "@/components/tugways/tug-seal";
 import { CycleMapTileFace, type CycleMapTile } from "@/components/tugways/cycle-surface/cycle-map";
 import { laneHue } from "@/lib/arc-lane";
+import { EMBLEM_FAMILIES as FAMILIES, EMBLEMS, emblemById, type Emblem } from "@/lib/emblems";
 
 import type { SpikeDef } from "./spike-registry";
 
@@ -166,230 +61,8 @@ import type { SpikeDef } from "./spike-registry";
 // The set
 // ---------------------------------------------------------------------------
 
-/** One emblem: a stable id, the one word it is called by, and its picture. */
-interface Emblem {
-  /** Stable, lowercase. What a session record would store. */
-  id: string;
-  /** The one word a reader calls it by. */
-  name: string;
-  icon: LucideIcon;
-}
-
-interface EmblemFamily {
-  name: string;
-  emblems: readonly Emblem[];
-}
-
-const e = (id: string, name: string, icon: LucideIcon): Emblem => ({ id, name, icon });
-
-/** The proposed hundred: twenty families of five, the first fifty first. */
-const FAMILIES: readonly EmblemFamily[] = [
-  {
-    name: "Sea",
-    emblems: [
-      e("anchor", "Anchor", Anchor),
-      e("boat", "Boat", Sailboat),
-      e("fish", "Fish", Fish),
-      e("shell", "Shell", Shell),
-      e("shrimp", "Shrimp", Shrimp),
-    ],
-  },
-  {
-    name: "Sky",
-    emblems: [
-      e("sun", "Sun", Sun),
-      e("moon", "Moon", Moon),
-      e("star", "Star", Star),
-      e("cloud", "Cloud", Cloud),
-      e("bolt", "Bolt", Zap),
-    ],
-  },
-  {
-    name: "Air",
-    emblems: [
-      e("snow", "Snow", Snowflake),
-      e("rainbow", "Rainbow", Rainbow),
-      e("umbrella", "Umbrella", Umbrella),
-      e("tornado", "Tornado", Tornado),
-      e("rocket", "Rocket", Rocket),
-    ],
-  },
-  {
-    name: "Plants",
-    emblems: [
-      e("leaf", "Leaf", Leaf),
-      e("pine", "Pine", TreePine),
-      e("palm", "Palm", TreePalm),
-      e("sprout", "Sprout", Sprout),
-      e("rose", "Rose", Rose),
-    ],
-  },
-  {
-    name: "Land",
-    emblems: [
-      e("mountain", "Mountain", Mountain),
-      e("flame", "Flame", Flame),
-      e("tent", "Tent", Tent),
-      e("castle", "Castle", Castle),
-      e("temple", "Temple", Landmark),
-    ],
-  },
-  {
-    name: "Food",
-    emblems: [
-      e("apple", "Apple", Apple),
-      e("cherry", "Cherry", Cherry),
-      e("cone", "Cone", IceCreamCone),
-      e("pizza", "Pizza", Pizza),
-      e("wheat", "Wheat", Wheat),
-    ],
-  },
-  {
-    name: "Creatures",
-    emblems: [
-      e("bird", "Bird", Bird),
-      e("cat", "Cat", Cat),
-      e("bug", "Bug", Bug),
-      e("paw", "Paw", PawPrint),
-      e("ghost", "Ghost", Ghost),
-    ],
-  },
-  {
-    name: "Treasure",
-    emblems: [
-      e("key", "Key", Key),
-      e("crown", "Crown", Crown),
-      e("gem", "Gem", Gem),
-      e("heart", "Heart", Heart),
-      e("trophy", "Trophy", Trophy),
-    ],
-  },
-  {
-    name: "Tools",
-    emblems: [
-      e("hammer", "Hammer", Hammer),
-      e("scissors", "Scissors", Scissors),
-      e("sword", "Sword", Sword),
-      e("shield", "Shield", Shield),
-      e("hex", "Hex", Hexagon),
-    ],
-  },
-  {
-    name: "Things",
-    emblems: [
-      e("bulb", "Bulb", Lightbulb),
-      e("hourglass", "Hourglass", Hourglass),
-      e("glasses", "Glasses", Glasses),
-      e("note", "Note", Music),
-      e("bike", "Bike", Bike),
-    ],
-  },
-  {
-    name: "Games",
-    emblems: [
-      e("dice", "Dice", Dice5),
-      e("puzzle", "Puzzle", Puzzle),
-      e("spade", "Spade", Spade),
-      e("knight", "Knight", ChessKnight),
-      e("joystick", "Joystick", Joystick),
-    ],
-  },
-  {
-    name: "Party",
-    emblems: [
-      e("gift", "Gift", Gift),
-      e("popper", "Popper", PartyPopper),
-      e("mask", "Mask", VenetianMask),
-      e("ribbon", "Ribbon", Ribbon),
-      e("cane", "Cane", CandyCane),
-    ],
-  },
-  {
-    name: "Study",
-    emblems: [
-      e("atom", "Atom", Atom),
-      e("telescope", "Telescope", Telescope),
-      e("globe", "Globe", Globe),
-      e("cap", "Cap", GraduationCap),
-      e("dna", "DNA", Dna),
-    ],
-  },
-  {
-    name: "Show",
-    emblems: [
-      e("drum", "Drum", Drum),
-      e("headphones", "Headphones", Headphones),
-      e("camera", "Camera", Camera),
-      e("clapper", "Clapper", Clapperboard),
-      e("ticket", "Ticket", Ticket),
-    ],
-  },
-  {
-    name: "Travel",
-    emblems: [
-      e("plane", "Plane", Plane),
-      e("car", "Car", Car),
-      e("bus", "Bus", Bus),
-      e("tractor", "Tractor", Tractor),
-      e("helicopter", "Helicopter", Helicopter),
-    ],
-  },
-  {
-    name: "Craft",
-    emblems: [
-      e("palette", "Palette", Palette),
-      e("scale", "Scale", Scale),
-      e("helmet", "Helmet", HardHat),
-      e("hand", "Hand", Hand),
-      e("factory", "Factory", Factory),
-    ],
-  },
-  {
-    name: "Home",
-    emblems: [
-      e("house", "House", House),
-      e("shirt", "Shirt", Shirt),
-      e("piggy", "Piggy", PiggyBank),
-      e("bath", "Bath", Bath),
-      e("luggage", "Luggage", Luggage),
-    ],
-  },
-  {
-    name: "Kitchen",
-    emblems: [
-      e("cup", "Cup", Coffee),
-      e("utensils", "Utensils", Utensils),
-      e("milk", "Milk", Milk),
-      e("amphora", "Amphora", Amphora),
-      e("magnet", "Magnet", Magnet),
-    ],
-  },
-  {
-    name: "Critters",
-    emblems: [
-      e("rabbit", "Rabbit", Rabbit),
-      e("worm", "Worm", Worm),
-      e("crane", "Crane", Origami),
-      e("bone", "Bone", Bone),
-      e("footprints", "Footprints", Footprints),
-    ],
-  },
-  {
-    name: "Quest",
-    emblems: [
-      e("map", "Map", MapIcon),
-      e("scroll", "Scroll", Scroll),
-      e("flag", "Flag", Flag),
-      e("signpost", "Signpost", Signpost),
-      e("skull", "Skull", Skull),
-    ],
-  },
-];
-
-const EMBLEMS: readonly Emblem[] = FAMILIES.flatMap((family) => family.emblems);
-
 const byId = (id: string): Emblem => {
-  const found = EMBLEMS.find((emblem) => emblem.id === id);
+  const found = emblemById(id);
   if (found === undefined) throw new Error(`no emblem "${id}"`);
   return found;
 };
@@ -1074,13 +747,22 @@ function ArcLinesMock({ join }: { join: CallsignJoin }): React.ReactElement {
   );
 }
 
+/** The lane seal as the deck drew it before the callsign: a number in a ring of its hue. */
+function LaneSeal({ n }: { n: number }): React.ReactElement {
+  return (
+    <TugSeal hue={laneHue(n)} aria-hidden="true" className="sp-lane-seal">
+      {n}
+    </TugSeal>
+  );
+}
+
 function ArcLinesToday(): React.ReactElement {
   return (
     <div className="sp-cs-lines">
       {CYCLE_ANCHOR.arcs.slice(0, 3).map((arc) => (
         <div key={arc.callsign} className="sp-cs-arc-line">
           <CycleMapTileFace tile={tileOf(arc)} hues={[]} />
-          <ArcLaneSeal n={arc.lane ?? 0} />
+          <LaneSeal n={arc.lane ?? 0} />
           <TugArcSigil name={arc.arc ?? ""} data-slot="sp-cs-arc-name" />
           <span className="sp-cs-arc-stands">{arc.stands}</span>
         </div>
@@ -1221,7 +903,7 @@ function SpikeSessionEmblems(): React.ReactElement {
               {session.arc !== undefined ? (
                 <TugArcSigil name={session.arc} data-slot="sp-emblem-arc" />
               ) : null}
-              {session.lane !== undefined ? <ArcLaneSeal n={session.lane} /> : null}
+              {session.lane !== undefined ? <LaneSeal n={session.lane} /> : null}
             </div>
           ))}
         </div>

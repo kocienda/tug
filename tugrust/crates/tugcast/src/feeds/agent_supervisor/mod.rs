@@ -784,6 +784,9 @@ fn build_listed_union(
             if entry.row.tag.is_none() {
                 entry.row.tag = meta.tag;
             }
+            if entry.row.emblem.is_none() {
+                entry.row.emblem = meta.emblem;
+            }
         }
         let synthetic_workspace_key =
             tugcore::claude_home::encode_project_dir(&scan.canonical_project_dir);
@@ -819,6 +822,7 @@ fn build_listed_union(
                     // session is ever adopted, and adoption seats that same
                     // line on the card rather than minting a second identity.
                     tag: meta.tag,
+                    emblem: meta.emblem,
                     // A scanned session is a root until it is forked from.
                     // The description is ledger state; a session with no
                     // `sessions` row has none until it is adopted.
@@ -7329,6 +7333,7 @@ mod tests {
                 name: name.map(str::to_string),
                 name_user_set: name.is_some(),
                 tag: tag.map(str::to_string),
+                emblem: None,
                 synopsis: None,
                 private: false,
                 arc_id: None,
@@ -7456,6 +7461,7 @@ mod tests {
             file_size: 10,
             file_mtime: 100,
             tag: Some("ashen-bagel".to_string()),
+            emblem: None,
             line_id: Some(line_id.to_string()),
             line_name: line_name.map(str::to_string),
             line_name_user_set: line_name.is_some(),
@@ -7576,6 +7582,7 @@ mod tests {
             name: None,
             name_user_set: false,
             tag: None,
+            emblem: None,
             private: false,
             synopsis: None,
             arc_id: None,
@@ -7619,6 +7626,7 @@ mod tests {
             name: None,
             name_user_set: false,
             tag: Some("azure-heron".to_owned()),
+            emblem: None,
             private: false,
             synopsis: Some("Repair ligature fallback in monospace".to_owned()),
             arc_id: None,
@@ -7656,6 +7664,7 @@ mod tests {
             name: None,
             name_user_set: false,
             tag: None,
+            emblem: None,
             synopsis: None,
             private: false,
             arc_id: None,
@@ -7703,6 +7712,7 @@ mod tests {
             name: None,
             name_user_set: false,
             tag: None,
+            emblem: None,
             synopsis: None,
             private: false,
             arc_id: None,

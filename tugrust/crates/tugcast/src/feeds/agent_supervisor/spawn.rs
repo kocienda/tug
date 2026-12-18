@@ -1155,18 +1155,19 @@ impl AgentSupervisor {
             .session_ledger
             .as_ref()
             .and_then(|ledger| ledger.get(tug_session_id.as_str()).ok().flatten());
-        let (row_name, row_name_user_set, row_tag, row_synopsis, row_private) = row
+        let (row_name, row_name_user_set, row_tag, row_emblem, row_synopsis, row_private) = row
             .as_ref()
             .map(|row| {
                 (
                     row.name.clone(),
                     row.name_user_set,
                     row.tag.clone(),
+                    row.emblem.clone(),
                     row.synopsis.clone(),
                     row.private,
                 )
             })
-            .unwrap_or((None, false, None, None, false));
+            .unwrap_or((None, false, None, None, None, false));
         // The line the ack reports is the entry's — the row does not exist yet
         // on a fresh spawn, and the entry is where the payload's line landed.
         let row_line_id = match row.as_ref() {
@@ -1263,6 +1264,10 @@ impl AgentSupervisor {
             "name": row_name,
             "name_user_set": row_name_user_set,
             "tag": row_tag,
+            // The line's own emblem rides beside its callsign, for the same
+            // reason: a mid-turn resume binds via this ack alone, and its
+            // capsule would otherwise draw the dot alone for the whole turn.
+            "emblem": row_emblem,
             // The description rides the ack for the same reason the callsign
             // does: a resumed card must not sit on an empty line waiting for
             // the next listing.

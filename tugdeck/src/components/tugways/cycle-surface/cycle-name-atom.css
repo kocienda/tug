@@ -1,0 +1,72 @@
+/* @tug-pairings {
+  --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-default-rest | content
+  --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-content-rest | content
+  --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-default-rest | content
+  --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | content
+} */
+
+/**
+ * @tug-pairings
+ * | Element                                        | Surface                                           | Role    | Context |
+ * |------------------------------------------------|---------------------------------------------------|---------|---------|
+ * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-default-rest | content | .cycle-atom (color), in running text |
+ * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-content-rest | content | .cycle-atom (color), on a cycle surface |
+ * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-default-rest | content | .cycle-atom-count (color), in running text |
+ * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | content | .cycle-atom-count (color), on a cycle surface |
+ *
+ * The outline is the text colour at 30%, as the session atom's is, so it
+ * reads at the host's contrast. A cycle has no lane, so nothing is hued.
+ */
+
+/* cycle-name-atom.css — a cycle's atom: its emblem, its name, and its count,
+   in the session atom's skin.
+
+   The pill is the session atom's: `--tugx-atom-height` tall, a 1px outline in
+   the text colour at 30%, fully round, 9px in from each end, the parts 5px
+   apart. The emblem keeps the session atom's 14px; the name is the label and
+   gives way first; the count is tabular and muted, the unbriefed `+n` a step
+   after it.
+
+   Laws: [L16] pairings declared; [L19] component authoring guide; reads the
+   session atom's `--tugx-atom-*` knobs, which a host sets on its own class. */
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.cycle-atom {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  block-size: var(--tugx-atom-height, 22px);
+  gap: 5px;
+  padding-inline: 9px;
+  border: var(--tugx-atom-border-width, 1px) solid color-mix(in oklab, currentcolor 30%, transparent);
+  border-radius: 999px;
+  color: var(--tug7-element-global-text-normal-default-rest);
+  font-family: var(--tug-font-family-sans);
+  font-size: var(--tugx-atom-font-size, 13px);
+  line-height: normal;
+  white-space: nowrap;
+}
+
+.cycle-atom-emblem {
+  display: inline-flex;
+  flex: none;
+  font-size: 14px;
+}
+
+.cycle-atom-name {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.cycle-atom-count {
+  display: inline-flex;
+  flex: none;
+  gap: 0.3em;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+  font-variant-numeric: tabular-nums;
+}

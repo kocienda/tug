@@ -21,8 +21,19 @@
  * the name looks pickable is CSS reading them, never React state. [L11] — the
  * menu's items are typed actions dispatched to this span's responder.
  *
+ * **The atom.** Given `atom`, the name is drawn as a cycle's atom in running
+ * text: the cycle's emblem, its name, and how many entries have landed out of
+ * all of them, as `1/6`, with unbriefed work after it as `+14`. It wears the
+ * session atom's skin (the 1px outline in the text colour at 30%, the 999px
+ * radius, `--tugx-atom-height` and `--tugx-atom-font-size`), and the contract
+ * moves to the pill so the whole of it is the place the atom is picked up. A
+ * cycle has no lane, so the emblem stands bare, with no hue and no stadium.
+ * The name keeps the `className` and `data-slot` it is given, inside the pill.
+ *
  * @module components/tugways/cycle-surface/cycle-name-atom
  */
+
+import "./cycle-name-atom.css";
 
 import React, { useCallback, useRef } from "react";
 
@@ -33,7 +44,31 @@ import type { PromptInsertTarget } from "@/components/tugways/prompt-insert-targ
 import { annotationFromEvent } from "@/lib/annotator/annotation-element";
 import { dataAttributesForPayload, type CyclePayload } from "@/lib/annotator/payloads";
 import { ANNOTATION_CLASS } from "@/lib/annotator/types";
+import { emblemById } from "@/lib/emblems";
 import { cn } from "@/lib/utils";
+
+/** What a cycle's atom says beside its name. */
+export interface CycleAtomFacts {
+  /** The cycle's emblem id; absent while it has none yet. */
+  emblem?: string;
+  /** How many entries have landed. */
+  landed: number;
+  /** How many entries there are, unbriefed ones left out. */
+  total: number;
+  /** How many entries are unbriefed, drawn as `+n` when any are. */
+  unbriefed: number;
+}
+
+/** The atom's count: `1/6`, and `+14` when entries wait for a brief. */
+export function cycleAtomCount(facts: Pick<CycleAtomFacts, "landed" | "total" | "unbriefed">): {
+  landed: string;
+  unbriefed: string | null;
+} {
+  return {
+    landed: `${facts.landed}/${facts.total}`,
+    unbriefed: facts.unbriefed > 0 ? `+${facts.unbriefed}` : null,
+  };
+}
 
 export interface CycleNameAtomProps {
   /** The cycle id: what the atom's value and `tugtool cycle show` read. */
@@ -44,6 +79,8 @@ export interface CycleNameAtomProps {
   projectDir: string;
   /** The composer `Insert Atom into Prompt` seeds; absent, the item is not offered. */
   insertTarget?: PromptInsertTarget;
+  /** Draw the name as the cycle's atom, with its emblem and its count. */
+  atom?: CycleAtomFacts;
   className?: string;
   "data-slot"?: string;
   title?: string;
@@ -69,6 +106,7 @@ export function CycleNameAtom({
   name,
   projectDir,
   insertTarget,
+  atom,
   className,
   "data-slot": dataSlot,
   title,
@@ -110,6 +148,45 @@ export function CycleNameAtom({
   // The projectDir is left off when unknown: a cycle with no checkout has no
   // atom to pick up, so it is drawn as plain text.
   const stamped = projectDir !== "" && id !== "";
+  const stamp = stamped ? cycleNameAnnotationAttributes({ id, name, projectDir }) : {};
+  const press = {
+    onContextMenu: stamped ? handleContextMenu : undefined,
+    onMouseDown: stamped ? (event: React.MouseEvent) => onMouseDown(event.nativeEvent) : undefined,
+  };
+  if (atom !== undefined) {
+    const Icon = emblemById(atom.emblem)?.icon;
+    const count = cycleAtomCount(atom);
+    return (
+      <ResponderScope>
+        <span
+          ref={setRef}
+          className={cn("cycle-atom", stamped ? ANNOTATION_CLASS : undefined)}
+          data-slot="cycle-atom"
+          title={title}
+          {...stamp}
+          {...press}
+        >
+          {Icon !== undefined ? (
+            <span className="cycle-atom-emblem" aria-hidden="true">
+              <Icon size="1em" strokeWidth={2} aria-hidden="true" />
+            </span>
+          ) : null}
+          <span className={cn("cycle-atom-name", className)} data-slot={dataSlot}>
+            {name}
+          </span>
+          <span className="cycle-atom-count" data-slot="cycle-atom-count">
+            {count.landed}
+            {count.unbriefed !== null ? (
+              <span className="cycle-atom-unbriefed" data-slot="cycle-atom-unbriefed">
+                {count.unbriefed}
+              </span>
+            ) : null}
+          </span>
+        </span>
+        {menu}
+      </ResponderScope>
+    );
+  }
   return (
     <ResponderScope>
       <span
@@ -117,9 +194,8 @@ export function CycleNameAtom({
         className={cn(stamped ? ANNOTATION_CLASS : undefined, className)}
         data-slot={dataSlot}
         title={title}
-        {...(stamped ? cycleNameAnnotationAttributes({ id, name, projectDir }) : {})}
-        onContextMenu={stamped ? handleContextMenu : undefined}
-        onMouseDown={stamped ? (event) => onMouseDown(event.nativeEvent) : undefined}
+        {...stamp}
+        {...press}
       >
         {name}
       </span>

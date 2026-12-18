@@ -13,6 +13,7 @@ use parking_lot::Mutex;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
+use tugcore::emblems::EmblemHolder;
 use tugcore::instance::Paths;
 
 use tugcast_core::types::{
@@ -28,6 +29,7 @@ use super::workspace_registry::WorkspaceRegistry;
 use crate::path_resolver::{CanonicalPath, same_file};
 use crate::session_ledger::{
     FileEventKey, FileEventRewrite, ProjectFileEvent, SessionLedger, SessionRow, SessionState,
+    stored_project_dir,
 };
 
 /// Fires the account-global changeset recompute after a file-event write.
@@ -2180,11 +2182,73 @@ pub(crate) async fn cycle_entries(
         .and_then(|l| l.bound_session_by_arc().ok())
         .unwrap_or_default();
     let callsign_by_arc = callsigns_by_arc(ledger, &bound_by_arc);
+    // What the open lines wear, and the record of what the open cycles wear,
+    // which this projection reads and replaces for its own checkout.
+    let line_emblems = ledger
+        .and_then(|l| l.open_line_emblems().ok())
+        .unwrap_or_default();
+    let book = ledger.map(|l| l.cycle_emblems());
     tokio::task::spawn_blocking(move || {
-        cycle_lists_in(&Paths::from_env(), &root, &bound_by_arc, &callsign_by_arc)
+        let paths = Paths::from_env();
+        let mut lists = cycle_lists_in(&paths, &root, &bound_by_arc, &callsign_by_arc);
+        if let Some(book) = book {
+            give_cycle_emblems(
+                &paths,
+                &root,
+                &mut lists.open,
+                &line_emblems,
+                &mut book.lock(),
+            );
+        }
+        lists
     })
     .await
     .unwrap_or_default()
+}
+
+/// Give each of `root`'s open cycles that has no emblem its emblem ([B11]),
+/// writing it back to the cycle's record, and record what `root`'s open
+/// cycles wear in `book`.
+///
+/// Each is chosen against `lines`, what the open lines wear, the other
+/// checkouts' open cycles in `book`, and this checkout's open cycles,
+/// counting each one given in this pass. A write that fails leaves the
+/// cycle without an emblem — every surface draws one as its bare lane number
+/// — and the next projection tries again.
+fn give_cycle_emblems(
+    paths: &Paths,
+    root: &Path,
+    open: &mut [CycleWire],
+    lines: &[EmblemHolder],
+    book: &mut crate::cycle_emblems::CycleEmblems,
+) {
+    let mut holders: Vec<EmblemHolder> = lines.to_vec();
+    holders.extend(book.except(root));
+    let mut ours: Vec<EmblemHolder> = Vec::new();
+    let workspace = |wire: &CycleWire| stored_project_dir(&wire.project_dir);
+    for wire in open.iter() {
+        if let Some(emblem) = wire.emblem.as_deref().filter(|e| !e.is_empty()) {
+            ours.push(EmblemHolder::new(emblem, workspace(wire)));
+        }
+    }
+    for wire in open.iter_mut() {
+        if wire.emblem.as_deref().is_some_and(|e| !e.is_empty()) {
+            continue;
+        }
+        let space = workspace(wire);
+        let everything: Vec<EmblemHolder> = holders.iter().chain(&ours).cloned().collect();
+        let chosen = tugcore::emblems::choose_emblem(&everything, &space);
+        match tugarc_core::cycle::give_emblem(paths, root, &wire.id, chosen) {
+            Ok(worn) => {
+                ours.push(EmblemHolder::new(worn.as_str(), space));
+                wire.emblem = Some(worn);
+            }
+            Err(error) => {
+                tracing::warn!(cycle = %wire.id, %error, "could not give the cycle its emblem");
+            }
+        }
+    }
+    book.set(root, ours);
 }
 
 /// The open list of [`cycle_lists_in`], which is what most tests read.
@@ -2467,6 +2531,7 @@ fn cycle_wire(
         updated: view.updated,
         project_dir: view.project_dir,
         created_by: view.created_by,
+        emblem: view.emblem,
         shelved: view.shelved,
         closed_at: view.closed_at,
         entries,
@@ -6165,6 +6230,68 @@ Some context.
         id
     }
 
+    /// An open cycle with no emblem is given one at its projection, unlike
+    /// what the open lines and the other checkouts' open cycles wear, and the
+    /// emblem is written back to its record, so the next projection reads it
+    /// rather than giving another. The record of what the checkout's cycles
+    /// wear is replaced with what they wear now.
+    #[test]
+    fn an_open_cycle_with_no_emblem_is_given_one_unlike_everything_open() {
+        use tugarc_core::cycle::{add_sketch, create_cycle, find_cycle};
+        let data = tempfile::tempdir().unwrap();
+        let paths = Paths::under(data.path());
+        let (_dir, root) = init_repo();
+        // Two cycles, each open on a sketch it holds.
+        for name in ["a", "b"] {
+            let id = create_cycle(&paths, &root, name, None).unwrap().id;
+            let sketch = tugarc_core::sketch::record_free_sketch(
+                &paths,
+                &root,
+                &format!("# Sketch {name}\n\nShow it.\n\nSource: session s, turns 1–1\n"),
+                None,
+                &tugarc_core::work_log::By::none(),
+                tugarc_core::sketch::Written::AtTheTime,
+            )
+            .unwrap()
+            .id;
+            add_sketch(&paths, &root, &id, &sketch, None).unwrap();
+        }
+        let none = HashMap::new();
+        let mut open = cycle_entries_in(&paths, &root, &none, &none);
+        assert_eq!(open.len(), 2);
+        assert!(open.iter().all(|c| c.emblem.is_none()));
+
+        // An open line wears Sea's first, another checkout's open cycle Sky's
+        // first: the two cycles here take Air's and Plants' first.
+        let lines = vec![EmblemHolder::new("anchor", "/elsewhere")];
+        let mut book = crate::cycle_emblems::CycleEmblems::default();
+        book.set(
+            Path::new("/other"),
+            vec![EmblemHolder::new("sun", "/other")],
+        );
+        give_cycle_emblems(&paths, &root, &mut open, &lines, &mut book);
+        let mut given: Vec<String> = open.iter().map(|c| c.emblem.clone().unwrap()).collect();
+        given.sort();
+        assert_eq!(given, ["leaf", "snow"]);
+        for wire in &open {
+            let stored = find_cycle(&paths, &wire.id).remove(0).1;
+            assert_eq!(stored.emblem, wire.emblem, "the emblem is on the record");
+        }
+        let mut held: Vec<String> = book.all().into_iter().map(|h| h.emblem).collect();
+        held.sort();
+        assert_eq!(held, ["leaf", "snow", "sun"]);
+
+        // The next projection reads the emblems back and gives none anew.
+        let mut again = cycle_entries_in(&paths, &root, &none, &none);
+        let read: Vec<Option<String>> = again.iter().map(|c| c.emblem.clone()).collect();
+        assert!(read.iter().all(Option::is_some));
+        give_cycle_emblems(&paths, &root, &mut again, &lines, &mut book);
+        assert_eq!(
+            again.iter().map(|c| c.emblem.clone()).collect::<Vec<_>>(),
+            read
+        );
+    }
+
     /// Composition derives each entry's state from the arc log, names the
     /// live card only for the running entry — by the owner key its arc row
     /// wears — and names none for the joined entry, even when the ledger
@@ -7272,6 +7399,7 @@ Some context.
             name: name.map(str::to_owned),
             name_user_set: name.is_some(),
             tag: None,
+            emblem: None,
             synopsis: None,
             private: false,
             arc_id: None,

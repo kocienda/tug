@@ -66,6 +66,7 @@ import {
 import { sessionNameStore } from "@/lib/session-name-store";
 import { sessionSynopsisStore } from "@/lib/session-synopsis-store";
 import { sessionTagStore } from "@/lib/session-tag-store";
+import { sessionEmblemStore } from "@/lib/session-emblem-store";
 import {
   identityKeyForSession,
   sessionLineStore,
@@ -100,6 +101,13 @@ export interface SessionIdentity {
   /** The callsign; null only for a legacy tagless row. Stable for the life
    *  of the line of work — a rewind-fork inherits it by transfer. */
   tag: string | null;
+  /**
+   * The line's own emblem id (`@/lib/emblems`), given at birth and kept for
+   * the line's life; null until the ledger has said. This is never the cycle
+   * emblem a session wears while it runs an arc — that is the callsign
+   * resolver's choice, made from the binding.
+   */
+  emblem: string | null;
   /**
    * The user's own name for this session — `/rename`, never an auto title.
    *
@@ -225,6 +233,8 @@ export function composeSessionIdentity(input: {
    * see the field's own note.
    */
   recordedTag?: string | null;
+  /** The line's own emblem id, or null. */
+  emblem?: string | null;
   /**
    * A project leaf-name the reference recorded. Fills `project` only when
    * `projectDir` supplies none, and never affects `resolved` — see the
@@ -253,6 +263,7 @@ export function composeSessionIdentity(input: {
     projectDir,
     branch,
     tag,
+    emblem: input.emblem?.trim() || null,
     // Resolvability rests only on ledger-fed facts. `recordedTag` is
     // conspicuously absent from this expression: a commit's own copy of a
     // callsign tells the reader what was named, never that it can be found.
@@ -310,6 +321,7 @@ export function resolveSessionIdentity(
     name: sessionNameStore.getName(lineId),
     synopsis: sessionSynopsisStore.getSynopsis(lineId),
     tag: sessionTagStore.getTag(lineId),
+    emblem: sessionEmblemStore.getEmblem(lineId),
     recordedTag: context?.recordedTag ?? null,
     recordedProject: context?.recordedProject ?? null,
     projectDir: context?.projectDir ?? boundProjectDirFor(sessionId),
@@ -370,6 +382,13 @@ export function useSessionIdentity(
       [lineId],
     ),
   );
+  const emblem = useSyncExternalStore(
+    sessionEmblemStore.subscribe,
+    useCallback(
+      () => (lineId === null ? null : sessionEmblemStore.getEmblem(lineId)),
+      [lineId],
+    ),
+  );
   const synopsis = useSyncExternalStore(
     sessionSynopsisStore.subscribe,
     useCallback(
@@ -396,6 +415,7 @@ export function useSessionIdentity(
     name,
     synopsis,
     tag,
+    emblem,
     recordedTag: context?.recordedTag ?? null,
     recordedProject: context?.recordedProject ?? null,
     projectDir: context?.projectDir ?? boundProjectDir,

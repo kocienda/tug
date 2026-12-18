@@ -392,10 +392,10 @@ layout?: TugArcGaugeLayout // 1 caller
 ### TugArcSigilProps extends `Omit<React.ComponentPropsWithoutRef<"span">, "children">`
 
 ```ts
-name: string // 7 callers
+name: string // 11 callers
 nameContent?: React.ReactNode // 2 callers
-"data-slot"?: string // 7 callers
-atom?: boolean // 1 caller
+"data-slot"?: string // 10 callers
+atom?: boolean // 2 callers
 ```
 
 ## tug-arc-track
@@ -544,6 +544,23 @@ placement?: "top-right" | "top-left" | "bottom-right" | "bottom-left"
 children?: React.ReactNode
 ```
 
+## tug-callsign
+
+- tier: primitive
+- component: `TugCallsign`
+- ref: `HTMLSpanElement`
+- data-slot: `tug-callsign`
+
+### TugCallsignProps extends `React.ComponentPropsWithoutRef<"span">`
+
+```ts
+callsign: Callsign // 2 callers
+form?: TugCallsignForm // 2 callers
+size?: TugCallsignSize // 1 caller
+dot?: React.ReactNode // 2 callers
+"data-slot"?: string // 0 callers
+```
+
 ## tug-checkbox
 
 - tier: primitive
@@ -673,7 +690,7 @@ inputRef?: React.Ref<HTMLInputElement> // 2 callers
 ### TugCommitAtomProps extends `Omit<React.HTMLAttributes<HTMLSpanElement>, "children">`
 
 ```ts
-sha: string // 9 callers
+sha: string // 10 callers
 labelContent?: React.ReactNode // 1 caller
 interactive?: boolean // 5 callers
 missing?: boolean // 1 caller
@@ -1798,7 +1815,7 @@ value?: number // 5 callers
 max?: number // 5 callers
 showValue?: boolean // 2 callers
 formatValue?: (value: number, max: number) => string // 2 callers
-size?: number // 51 callers
+size?: number // 52 callers
 phase?: string // 8 callers
 phaseLabels?: Record<string, string> // 1 caller
 phaseVisual?: (phase: string) => TugProgressIndicatorPhaseVisual // 8 callers
@@ -2023,9 +2040,9 @@ decorative?: boolean // 1 caller
 ### TugSessionPhaseDotProps extends `Omit<TugProgressIndicatorProps, "variant" | "size" | "tone" | "state" | "shape">`
 
 ```ts
-sessionId: string // 4 callers
-size: number // 4 callers
-drift?: boolean // 1 caller
+sessionId: string // 5 callers
+size: number // 5 callers
+drift?: boolean // 2 callers
 ```
 
 ## tug-session-row
@@ -2044,6 +2061,7 @@ subAlign?: TugSessionRowSubAlign // 6 callers
 presentation?: Extract<TugPresentation, "default" | "masthead"> // 3 callers
 indicator?: React.ReactNode // 3 callers
 indicatorSize?: number // 2 callers
+indicatorFit?: "advance" | "content" // 1 caller
 name?: React.ReactNode // 4 callers
 slots?: React.ReactNode // 2 callers
 standing?: React.ReactNode // 2 callers

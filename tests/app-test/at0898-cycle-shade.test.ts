@@ -11,19 +11,21 @@
  *      readings: how many entries have landed of how many there are, and
  *      beside it the bound arc's own reading. Both stay inside the cell.
  *   2. A press on the cell raises the shade in its several-entry form, on
- *      its Arc page: the cycle's name, its count, and one arc line, the
- *      session's own arc. The arc is running, so the shade rises with it
+ *      its Arc page: the cycle's atom (its emblem, its name and its count,
+ *      `0/3`, as one pill) and one arc line, the session's own arc. The
+ *      count is the atom's, and the head draws no tally of its own. The arc
+ *      is running, so the shade rises with it
  *      open to its live ledger and, in the shade's pinned foot, its own
  *      verbs and the switch between the pages. The key view is on the
  *      header's lowering control. There is no view to choose, no row per
- *      entry, no sketch row and no footer. The name and the line's number
+ *      entry, no sketch row and no footer. The atom and the line's number
  *      start on one edge.
  *   3. The arc's title and its track are drawn once, on the line: the
  *      opening repeats neither. A press on the line closes it, and a second
  *      opens it.
  *   4. The switch turns to the Cycle page: the map alone, at full scale, the
  *      only drawing of the cycle, with the tile of the arc in hand selected
- *      and its first mark on the name's edge.
+ *      and its first mark on the atom's edge.
  *   5. A press on a tile takes that arc in hand and turns to the Arc page,
  *      where it is the line, open. Selection is one arc: a press on a second
  *      tile, Shift held or not, takes the first one's place. A press on the
@@ -73,6 +75,8 @@
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-map.tsx
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-mapped.tsx
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-mapped.css
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-name-atom.tsx
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-name-atom.css
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-map-well.tsx
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-map-well.css
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-arc-line.tsx
@@ -183,6 +187,7 @@ interface ShadeReading {
   frameFoot: boolean;
   name: string;
   landed: string;
+  atomCount: string;
   mapHeight: number;
   /** The arcs with a line under the map, by key. */
   assets: string[];
@@ -222,6 +227,7 @@ const read = (app: App): Promise<ShadeReading> =>
          frameFoot: shade.querySelector('[data-slot="session-arc-shade-foot"]') !== null,
          name: text(body.querySelector('[data-slot="cycle-surface-name"]')),
          landed: text(body.querySelector('[data-slot="cycle-surface-landed"]')),
+         atomCount: text(body.querySelector('[data-slot="cycle-surface-header"] [data-slot="cycle-atom-count"]')),
          mapHeight: map ? round(map.getBoundingClientRect().height) : 0,
          assets: assets.map((el) => el.getAttribute("data-asset")),
          opened: assets.filter((el) => el.hasAttribute("data-open")).map((el) => el.getAttribute("data-asset")),
@@ -243,7 +249,7 @@ const read = (app: App): Promise<ShadeReading> =>
          keyViewLabel: keyView !== null && shade.contains(keyView) ? keyView.getAttribute("aria-label") : null,
          hereShown: body.querySelector('[data-slot="session-cycle-shade-here"]') !== null,
          edges: {
-           name: left(body.querySelector('[data-slot="cycle-surface-name"]')),
+           name: left(body.querySelector('[data-slot="cycle-surface-header"] [data-slot="cycle-atom"]')),
            mark: marks.length > 0 ? Math.min(...marks.map(left)) : -1,
            number: left(list.querySelector(".cycle-arc-number")),
          },
@@ -384,7 +390,8 @@ describe.skipIf(!SHOULD_RUN)("AT0898: the cycle shade and the CYCLE cell", () =>
         expect(rest.form, "the shade is in its several-entry form").toBe("several");
         expect(await pageDrawn(), "a card that kept no page rises on Arc").toBe("arc");
         expect(rest.name, "it names the cycle").toBe(CYCLE_NAME);
-        expect(rest.landed, "and draws no count of how much has landed").toBe("");
+        expect(rest.atomCount, "its atom counts what has landed of all the entries").toBe("0/3");
+        expect(rest.landed, "and the head draws no tally beside it").toBe("");
         expect(rest.mapHeight, "the Arc page draws no map").toBe(0);
         expect(rest.assets, "one line stands on the page: the session's own arc").toEqual(["e1"]);
         expect(rest.opened, "and, running, it rises open to its steps").toEqual(["e1"]);
@@ -404,7 +411,7 @@ describe.skipIf(!SHOULD_RUN)("AT0898: the cycle shade and the CYCLE cell", () =>
           rest.shadeButtons.filter((b) => /start/i.test(b)),
           "with no entry ready, the shade holds no Start control",
         ).toEqual([]);
-        expect(Math.abs(rest.edges.number - rest.edges.name), "the line's number starts on the name's edge").toBeLessThanOrEqual(1);
+        expect(Math.abs(rest.edges.number - rest.edges.name), "the line's number starts on the atom's edge").toBeLessThanOrEqual(1);
 
         // ── The switch: both pages named, in the foot, a real target ──────
         const pager = await app.body("A").evalJS<{ labels: string[]; current: string | null; heights: number[]; inFoot: boolean }>(
@@ -561,7 +568,7 @@ describe.skipIf(!SHOULD_RUN)("AT0898: the cycle shade and the CYCLE cell", () =>
         );
         expect(onCycle.tileNames[1]).toBe("2, Second brief · Waits on 1");
         expect(onCycle.chosenTiles, "the tile of the arc in hand shows as selected").toEqual(["1"]);
-        expect(Math.abs(onCycle.edges.mark - onCycle.edges.name), "the map's first mark starts on the name's edge").toBeLessThanOrEqual(1);
+        expect(Math.abs(onCycle.edges.mark - onCycle.edges.name), "the map's first mark starts on the atom's edge").toBeLessThanOrEqual(1);
 
         // ── The map is at full scale, whole, and its chosen mark quiet ────
         const quiet = await app.body("A").evalJS<{

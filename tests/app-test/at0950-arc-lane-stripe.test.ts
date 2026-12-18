@@ -1,7 +1,8 @@
 /**
  * at0950-arc-lane-stripe.test.ts — a panel bound to an arc on a cycle wears
  * the arc's lane: a stripe down its title bar's leading edge in the lane's
- * colour, and the lane's number in a seal before `^name`.
+ * colour, and the arc's callsign before `^name`: the lane's number in a
+ * stadium of the same colour.
  *
  * The lane is the arc's entry on its cycle: its number is the entry's, and its
  * colour is the chart series hue that number keys. The arc here is attached to
@@ -9,13 +10,13 @@
  * shows a different number and a different colour. What is read:
  *
  *   1. Before the bind the card is on no arc: its title bar carries no lane
- *      and no seal is drawn.
+ *      and no arc callsign is drawn.
  *   2. After a real `tugtool arc bind`, the title bar carries lane 2, and its
  *      leading edge is a 4px inset stripe in the second series colour, read
  *      as the bar's computed `box-shadow` against that token resolved in the
  *      same page.
- *   3. The masthead's arc run is led by a seal reading `2`, ringed in the same
- *      colour, sitting immediately before `^name`.
+ *   3. The masthead's arc run is led by the arc's callsign reading `2`, its
+ *      stadium in the same colour, sitting immediately before `^name`.
  *
  * The loop is real throughout: the cycle is written by `tugtool cycle`, the
  * arc by `tugtool arc create`, and the bind by `tugtool arc bind`, against a
@@ -23,8 +24,8 @@
  * and the cycle both arrive on the account-global changeset aggregate.
  *
  * @covers tugdeck/src/lib/arc-lane.ts
- * @covers tugdeck/src/components/arcs/arc-lane-seal.tsx
- * @covers tugdeck/src/components/arcs/arc-lane-seal.css
+ * @covers tugdeck/src/components/arcs/arc-callsign.tsx
+ * @covers tugdeck/src/components/arcs/arc-callsign.css
  * @covers tugdeck/src/components/chrome/card-title-bar.tsx
  * @covers tugdeck/src/components/tugways/tug-pane.css
  * @covers tugdeck/src/components/tugways/cards/session-identity.tsx
@@ -58,7 +59,7 @@ const CYCLE_NAME = "at0950 cycle";
 const BAR = '.body-chrome-frame [data-slot="tug-pane-title-bar"]';
 const MASTHEAD = '[data-slot="session-masthead"]';
 const RUN = `${MASTHEAD} [data-slot="session-identity-arc"]`;
-const SEAL = '[data-slot="arc-lane-seal"]';
+const SEAL = '[data-slot="arc-callsign"]';
 
 /** This checkout — the build under test. */
 const CHECKOUT = realpathSync(resolve(import.meta.dir, "..", ".."));
@@ -139,7 +140,7 @@ const readLane = (app: App): Promise<LaneReading> =>
            ? {
                text: (seal.textContent ?? "").trim(),
                hue: seal.getAttribute("data-hue"),
-               ring: getComputedStyle(seal).borderLeftColor,
+               ring: getComputedStyle(seal.querySelector(".tug-callsign-mark") ?? seal).borderLeftColor,
                beforeName: true,
              }
            : null,
@@ -149,7 +150,7 @@ const readLane = (app: App): Promise<LaneReading> =>
 
 describe.skipIf(!SHOULD_RUN)("AT0950: a panel wears its arc's lane", () => {
   test(
-    "an unbound card wears no lane; bound to entry 2 of a cycle, it wears stripe and seal 2",
+    "an unbound card wears no lane; bound to entry 2 of a cycle, it wears stripe and callsign 2",
     async () => {
       const app = await launchTugApp({
         testName: "at0950-arc-lane-stripe",
@@ -169,12 +170,12 @@ describe.skipIf(!SHOULD_RUN)("AT0950: a panel wears its arc's lane", () => {
           { timeoutMs: 10_000 },
         );
 
-        // ── Unbound: no lane, no seal ─────────────────────────────────────
+        // ── Unbound: no lane, no callsign ─────────────────────────────────────
         const before = await readLane(app);
         note("at0950 unbound", JSON.stringify(before));
         expect(before.lane, "an unbound card's bar carries no lane").toBeNull();
         expect(before.laneN).toBeNull();
-        expect(before.seals, "and no seal is drawn").toBe(0);
+        expect(before.seals, "and no arc callsign is drawn").toBe(0);
         expect(before.shadow.includes(`${before.hue2} 4px`), "and no stripe is painted").toBe(false);
 
         // ── Bound to the arc on entry 2 ───────────────────────────────────
@@ -191,10 +192,10 @@ describe.skipIf(!SHOULD_RUN)("AT0950: a panel wears its arc's lane", () => {
         expect(after.shadow, "a 4px inset stripe in the second series colour").toContain(
           `${after.hue2} 4px 0px 0px 0px inset`,
         );
-        expect(after.seal, "a seal leads the arc's run").not.toBeNull();
+        expect(after.seal, "the arc's callsign leads its run").not.toBeNull();
         expect(after.seal!.text, "reading the entry's number").toBe("2");
         expect(after.seal!.hue).toBe("2");
-        expect(after.seal!.ring, "ringed in the same colour as the stripe").toBe(after.hue2);
+        expect(after.seal!.ring, "its stadium in the same colour as the stripe").toBe(after.hue2);
       } finally {
         await app.close();
       }
