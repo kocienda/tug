@@ -23,6 +23,22 @@ export interface TimerOptions {
   unref?: boolean;
 }
 
+/**
+ * Every set holding at least one armed timer. A set joins when it arms its
+ * first timer and leaves when its last is cleared or fires, so the record
+ * never keeps an idle session alive.
+ */
+const armedSets = new Set<TimerSet>();
+
+/**
+ * Clear every armed timer in every set. Test-only: the preload calls it
+ * after each test, so a session a test never tore down cannot fire its
+ * activity flush into a later test's IPC capture.
+ */
+export function clearEveryTimerSet(): void {
+  for (const set of [...armedSets]) set.clearAll();
+}
+
 export class TimerSet {
   private readonly timers = new Map<string, Entry>();
 
@@ -34,11 +50,11 @@ export class TimerSet {
   setTimeout(key: string, fn: () => void, ms: number, opts: TimerOptions = {}): void {
     this.clear(key);
     const handle = setTimeout(() => {
-      if (this.timers.get(key)?.handle === handle) this.timers.delete(key);
+      if (this.timers.get(key)?.handle === handle) this.forget(key);
       fn();
     }, ms);
     if (opts.unref === true) handle.unref?.();
-    this.timers.set(key, { handle, kind: "timeout" });
+    this.remember(key, { handle, kind: "timeout" });
   }
 
   /** Arm a repeating timer under `key`, replacing any timer already armed under it. */
@@ -46,7 +62,7 @@ export class TimerSet {
     this.clear(key);
     const handle = setInterval(fn, ms);
     if (opts.unref === true) handle.unref?.();
-    this.timers.set(key, { handle, kind: "interval" });
+    this.remember(key, { handle, kind: "interval" });
   }
 
   /** Whether a timer is armed under `key`. */
@@ -60,7 +76,7 @@ export class TimerSet {
     if (entry === undefined) return;
     if (entry.kind === "interval") clearInterval(entry.handle);
     else clearTimeout(entry.handle);
-    this.timers.delete(key);
+    this.forget(key);
   }
 
   /** Clear every armed timer. */
@@ -71,5 +87,15 @@ export class TimerSet {
   /** The keys of every armed timer. */
   keys(): string[] {
     return [...this.timers.keys()];
+  }
+
+  private remember(key: string, entry: Entry): void {
+    this.timers.set(key, entry);
+    armedSets.add(this);
+  }
+
+  private forget(key: string): void {
+    this.timers.delete(key);
+    if (this.timers.size === 0) armedSets.delete(this);
   }
 }

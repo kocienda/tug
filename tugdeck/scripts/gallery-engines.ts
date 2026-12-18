@@ -97,9 +97,38 @@ function serve(): { url: string; stop: () => void } {
   return { url: `http://127.0.0.1:${server.port}`, stop: () => server.stop(true) };
 }
 
-/** The card's markup, for telling whether a gesture changed anything. */
+/**
+ * Install the page's reader of the card's markup, for telling whether a
+ * gesture changed anything. It reads the markup with every tooltip shut: a
+ * press hovers its button first, and once the tooltip delay (200 ms by
+ * default) passes, Radix marks the trigger `data-state="delayed-open"` (or
+ * `instant-open`) and points `aria-describedby` at the bubble. The press then
+ * shuts it again. On a loaded runner the harness's own round trips between
+ * the trial click and the snapshot outlast the delay, so the snapshot catches
+ * the tooltip open and the press reads as a change to a button that does
+ * nothing: CI's Chromium read `Expand all` on an already-expanded tree that
+ * way while WebKit and Firefox did not. A tooltip is the pointer's, not the
+ * card's, so its state is read as shut. The bubble itself is portalled to the
+ * overlay root, outside the card.
+ */
+function installCardMarkup(page: Page): Promise<void> {
+  return page.addInitScript(() => {
+    (window as unknown as { __cardMarkup: () => string }).__cardMarkup = () => {
+      const card = document.querySelector("[data-slot=gallery-standalone-card]");
+      if (card === null) return "";
+      const copy = card.cloneNode(true) as Element;
+      for (const el of copy.querySelectorAll('[data-state="delayed-open"], [data-state="instant-open"]')) {
+        el.setAttribute("data-state", "closed");
+        el.removeAttribute("aria-describedby");
+      }
+      return copy.innerHTML;
+    };
+  });
+}
+
+/** The card's markup with every tooltip read as shut; see {@link installCardMarkup}. */
 function cardMarkup(page: Page): Promise<string> {
-  return page.evaluate(() => document.querySelector("[data-slot=gallery-standalone-card]")?.innerHTML ?? "");
+  return page.evaluate(() => (window as unknown as { __cardMarkup: () => string }).__cardMarkup());
 }
 
 /** Wait until `test` holds in the page, or until the timeout; resolves whether it held. */
@@ -165,7 +194,7 @@ async function press(page: Page): Promise<PressReading | null> {
     const landed = await page.evaluate(() => (window as unknown as { __pressLanded: boolean }).__pressLanded);
     const changed = await waitFor(
       page,
-      (was: string) => (document.querySelector("[data-slot=gallery-standalone-card]")?.innerHTML ?? "") !== was,
+      (was: string) => (window as unknown as { __cardMarkup: () => string }).__cardMarkup() !== was,
       before,
     );
     return { label, clicked: true, landed, changed, error: null };
@@ -233,6 +262,7 @@ async function readPage(browser: Browser, engineName: string, base: string, entr
   const permissions = engineName === "chromium" ? ["clipboard-read", "clipboard-write"] : [];
   const context = await browser.newContext({ viewport: { width: 1200, height: 1100 }, permissions });
   const page = await context.newPage();
+  await installCardMarkup(page);
   const logs: { kind: string; text: string }[] = [];
   let live = true;
   page.on("console", (msg) => {

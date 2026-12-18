@@ -12,10 +12,19 @@
  *
  * Draining after every test settles the tail while the real `Bun.write` is
  * back in place, so a frame is only ever captured by the test that wrote it.
+ *
+ * A session timer is the same leak one step removed: most tests never tear
+ * their `SessionManager` down, so its 250 ms activity flush stays armed and
+ * writes an `activity_delta` into whatever test is running when it fires.
+ * `replay-runner` caught one from `rotation-cancels-open-turn` on a slow CI
+ * runner. So every session timer is cleared before the drain, and a timer
+ * never outlives the test that armed it.
  */
 import { afterEach } from "bun:test";
 import { drainPendingWrites } from "../ipc.ts";
+import { clearEveryTimerSet } from "../timer-set.ts";
 
 afterEach(async () => {
+  clearEveryTimerSet();
   await drainPendingWrites();
 });
