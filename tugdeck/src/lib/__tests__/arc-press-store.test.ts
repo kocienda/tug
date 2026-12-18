@@ -9,10 +9,14 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 
 import {
+  ArcPressStore,
   arcPressStore,
+  arcWantsVerb,
+  HOLD_HORIZON_MS,
   PRESS_HORIZON_MS,
   type PressTimerSource,
 } from "@/lib/arc-press-store";
+import type { WorkspacesChangesetSnapshot } from "@/lib/changeset-types";
 
 /**
  * The horizon's clock, held still. Real timers would mean waiting through
@@ -204,5 +208,126 @@ describe("the horizon", () => {
     arcPressStore.refuse(null, "alpha", "stop", "no card is running it");
     expect(arcPressStore.isPending("alpha", "stop")).toBe(false);
     expect(arcPressStore.refusalFor("sess-1")).toBeNull();
+  });
+});
+
+describe("the hold", () => {
+  // A press answered while its arc still wants the verb holds until the arc
+  // moves: the resume's answer lands before the stage rotates, and a button
+  // released on the answer read "Resume" again over an arc about to run.
+  function holdingStore() {
+    const store = new ArcPressStore();
+    store._setTimersForTests(clock);
+    const wants = new Set<string>();
+    const release = store._attachWants((arc, verb) => wants.has(`${verb}:${arc}`));
+    return { store, wants, release };
+  }
+
+  it("holds an answered press while the arc still wants the verb", () => {
+    const { store, wants } = holdingStore();
+    wants.add("resume:alpha");
+    store.press("alpha", "resume", "sess-1");
+    store.settle("alpha", "resume");
+    expect(store.isPending("alpha", "resume")).toBe(true);
+  });
+
+  it("releases it on the frame the arc moves, and not before", () => {
+    const { store, wants } = holdingStore();
+    wants.add("resume:alpha");
+    store.press("alpha", "resume", "sess-1");
+    store.settle("alpha", "resume");
+    store.observeRuns();
+    expect(store.isPending("alpha", "resume")).toBe(true);
+    wants.delete("resume:alpha");
+    let woke = 0;
+    store.subscribe(() => woke++);
+    store.observeRuns();
+    expect(store.isPending("alpha", "resume")).toBe(false);
+    expect(woke).toBe(1);
+  });
+
+  it("releases on the answer when the arc had already moved", () => {
+    // The aggregate can show the rotation before the answer lands; and a
+    // receipt's Resume pressed over a running arc has nothing to wait for.
+    const { store } = holdingStore();
+    store.press("alpha", "resume", "sess-1");
+    store.settle("alpha", "resume");
+    expect(store.isPending("alpha", "resume")).toBe(false);
+  });
+
+  it("lets go at the hold horizon, silently, with no refusal", () => {
+    const { store, wants } = holdingStore();
+    wants.add("stop:alpha");
+    store.press("alpha", "stop", "sess-1");
+    store.settle("alpha", "stop");
+    // The press horizon was replaced, not left standing beside the hold.
+    expect(clock.armed).toBe(1);
+    clock.advance(HOLD_HORIZON_MS - 1);
+    expect(store.isPending("alpha", "stop")).toBe(true);
+    clock.advance(1);
+    expect(store.isPending("alpha", "stop")).toBe(false);
+    expect(store.refusalFor("sess-1")).toBeNull();
+    expect(clock.armed).toBe(0);
+  });
+
+  it("never holds Keep Stopped, which moves nothing", () => {
+    const { store, wants } = holdingStore();
+    wants.add("keep:alpha");
+    store.press("alpha", "keep", "sess-1");
+    store.settle("alpha", "keep");
+    expect(store.isPending("alpha", "keep")).toBe(false);
+  });
+
+  it("releases on a refusal as it always did", () => {
+    const { store, wants } = holdingStore();
+    wants.add("resume:alpha");
+    store.press("alpha", "resume", "sess-1");
+    store.refuse("sess-1", "alpha", "resume", "nope");
+    expect(store.isPending("alpha", "resume")).toBe(false);
+  });
+
+  it("lets every held press go when its reader is released", () => {
+    const { store, wants, release } = holdingStore();
+    wants.add("resume:alpha");
+    store.press("alpha", "resume", "sess-1");
+    store.settle("alpha", "resume");
+    release();
+    expect(store.isPending("alpha", "resume")).toBe(false);
+    expect(clock.armed).toBe(0);
+  });
+});
+
+describe("arcWantsVerb", () => {
+  function snapshot(entry: Record<string, unknown> | null, where: "changesets" | "document_arcs" = "changesets") {
+    const arcs = entry === null ? [] : [{ kind: "arc", display_name: "alpha", ...entry }];
+    return {
+      projects: [
+        where === "changesets"
+          ? { changesets: arcs }
+          : { changesets: [], document_arcs: arcs },
+      ],
+    } as unknown as WorkspacesChangesetSnapshot;
+  }
+
+  it("wants Start while no run exists, in either list", () => {
+    expect(arcWantsVerb(snapshot(null), "alpha", "start")).toBe(true);
+    expect(arcWantsVerb(snapshot({}, "document_arcs"), "alpha", "start")).toBe(true);
+    expect(arcWantsVerb(snapshot({ arc: { stage: "implement" } }), "alpha", "start")).toBe(false);
+  });
+
+  it("wants Resume while stopped, or done with a stale audit", () => {
+    expect(arcWantsVerb(snapshot({ arc: { stopped: "user" } }), "alpha", "resume")).toBe(true);
+    expect(arcWantsVerb(snapshot({ arc: { stopped: "user" } }, "document_arcs"), "alpha", "resume")).toBe(true);
+    expect(arcWantsVerb(snapshot({ arc: { done: true }, stage: "audit-stale" }), "alpha", "resume")).toBe(true);
+    expect(arcWantsVerb(snapshot({ arc: { done: true }, stage: "audited" }), "alpha", "resume")).toBe(false);
+    // The rotation clears the stop: the arc has moved.
+    expect(arcWantsVerb(snapshot({ arc: { stage: "implement" } }), "alpha", "resume")).toBe(false);
+  });
+
+  it("wants Stop while a run is live", () => {
+    expect(arcWantsVerb(snapshot({ arc: { stage: "implement" } }), "alpha", "stop")).toBe(true);
+    expect(arcWantsVerb(snapshot({ arc: { stopped: "user" } }), "alpha", "stop")).toBe(false);
+    expect(arcWantsVerb(snapshot({ arc: { done: true } }), "alpha", "stop")).toBe(false);
+    expect(arcWantsVerb(snapshot(null), "alpha", "stop")).toBe(false);
   });
 });

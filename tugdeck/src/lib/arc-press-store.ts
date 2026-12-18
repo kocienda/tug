@@ -70,6 +70,20 @@
  * wider than that, or the next reader deletes the one thing keeping a
  * permanently greyed button from being the answer to a frame nobody sent.
  *
+ * **An answered press holds until the arc has moved.** The answer is not the
+ * change the user sees: `arc_resume_ok` follows a ledger write and a bind,
+ * and the arc reads stopped until its stage rotates at the card's next idle.
+ * A press released on the answer flashed busy and then read "Resume" again
+ * over an arc a moment from running — a button that looked as if it had not
+ * heard. So in the shell a transport press whose answer lands while the arc
+ * still *wants* the verb pressed ({@link arcWantsVerb}: no run for Start, a
+ * stop for Resume, a live run for Stop) stays pending until it no longer
+ * does, or {@link HOLD_HORIZON_MS} passes. Whether the arc wants it is asked
+ * of the aggregate through the reader {@link shareArcPresses} attaches, each
+ * time it is needed; nothing here records what the arc is. A press the arc
+ * no longer wanted when its answer landed — a receipt's Resume over an arc
+ * already running — releases on the answer, as every press used to.
+ *
  * @module lib/arc-press-store
  */
 
@@ -88,6 +102,12 @@ import {
 } from "../bus/declarations/relays";
 import { pageBus, type PageBus } from "../bus/page-bus";
 import type { StoreView } from "../bus/shared-store";
+import { getChangesetAllStore, whenChangesetAllStoreAttached } from "./changeset-all-store";
+import {
+  ARC_STAGE_AUDIT_STALE,
+  type ArcRunState,
+  type WorkspacesChangesetSnapshot,
+} from "./changeset-types";
 import { getConnection } from "./connection-singleton";
 import { Subscribable } from "./subscribable";
 
@@ -127,6 +147,64 @@ export const ANSWER_ACTION: ControlAction = "arc_answer";
 export const PRESS_HORIZON_MS = 45_000;
 
 /**
+ * How long an answered press holds for the arc to move ({@link
+ * ArcPressStore.settle}). The answer says the act was taken, so a hold that
+ * runs out is not a failure to speak: the button returns to the face the arc
+ * reads. Thirty seconds covers a resume's rotation on a card that was idle,
+ * with room; a card still busy when the answer lands rotates later still,
+ * and its button reads its true face rather than waiting on it.
+ */
+export const HOLD_HORIZON_MS = 30_000;
+
+/**
+ * Does the arc named `arc` still want `verb`, as the aggregate shows it now?
+ * Answered by the shell's reader; `false` whenever it cannot tell, so a
+ * press never holds on a reading nobody has.
+ */
+export type ArcWantsReader = (arc: string, verb: ArcTransportVerb) => boolean;
+
+/**
+ * Whether `snapshot` shows arc `arc` still wanting `verb` — the question the
+ * row's transport face answers, asked of the run state the face reads
+ * ([T01] in `arc-transport.ts`): Start while no run exists, Resume while the
+ * arc is stopped or done with a stale audit, Stop while a run is live. An
+ * arc's name is unique within a project; across projects any match wants it,
+ * as the press itself is keyed by name alone.
+ */
+export function arcWantsVerb(
+  snapshot: Pick<WorkspacesChangesetSnapshot, "projects">,
+  arc: string,
+  verb: ArcTransportVerb,
+): boolean {
+  const entries: { run: ArcRunState | undefined; stage: string | undefined }[] = [];
+  for (const project of snapshot.projects) {
+    for (const entry of project.changesets) {
+      if (entry.kind === "arc" && entry.display_name === arc) {
+        entries.push({ run: entry.arc, stage: entry.stage });
+      }
+    }
+    for (const entry of project.document_arcs ?? []) {
+      if (entry.display_name === arc) entries.push({ run: entry.arc, stage: undefined });
+    }
+  }
+  switch (verb) {
+    case "start":
+      return entries.every((e) => e.run === undefined);
+    case "resume":
+      return entries.some(
+        (e) =>
+          e.run !== undefined &&
+          (e.run.stopped !== undefined ||
+            (e.run.done === true && e.stage === ARC_STAGE_AUDIT_STALE)),
+      );
+    case "stop":
+      return entries.some(
+        (e) => e.run !== undefined && e.run.stopped === undefined && e.run.done !== true,
+      );
+  }
+}
+
+/**
  * The horizon's clock, injectable so a test can reach the far side of
  * forty-five seconds without waiting through them. Production is `globalThis`.
  */
@@ -156,6 +234,10 @@ export class ArcPressStore extends Subscribable {
   private _seq = 0;
   private _timers = new Map<string, unknown>();
   private _voices = new Map<string, string>();
+  /** Answered presses holding for their arc to move: key → arc and verb. */
+  private _held = new Map<string, { arc: string; verb: ArcTransportVerb }>();
+  /** The shell's reader of what an arc wants; null where nobody attached one. */
+  private _wants: ArcWantsReader | null = null;
   private _clock: PressTimerSource = DEFAULT_TIMERS;
   private _sink: () => PressFrameSink | null = getConnection;
   /** A body: the shell's store, which this page reads and proposes to. */
@@ -251,12 +333,47 @@ export class ArcPressStore extends Subscribable {
    * button still greyed over a refusal the bulletin already spoke is a
    * control the user cannot retry. The answers are the shell's, so a body
    * settles nothing.
+   *
+   * A transport press answered while its arc still wants the verb holds
+   * instead of releasing (the header's *An answered press holds until the
+   * arc has moved*): its horizon is replaced by {@link HOLD_HORIZON_MS}, and
+   * {@link observeRuns} releases it once the arc has moved.
    */
   settle = (arc: string, verb: ArcPressVerb): void => {
     if (this._replica !== null) return;
     const key = pressKey(arc, verb);
+    if (
+      verb !== "keep" &&
+      this._pending.has(key) &&
+      !this._held.has(key) &&
+      this._wants !== null &&
+      this._wants(arc, verb)
+    ) {
+      this._forget(key);
+      this._held.set(key, { arc, verb });
+      this._timers.set(
+        key,
+        this._clock.setTimeout(() => {
+          this._timers.delete(key);
+          this._release(key);
+        }, HOLD_HORIZON_MS),
+      );
+      return;
+    }
     this._forget(key);
     if (this._pending.delete(key)) this._changed();
+  };
+
+  /**
+   * Release every held press whose arc no longer wants its verb. The shell
+   * calls this on each aggregate frame; a press still out is untouched,
+   * since {@link settle} asks the same question when its answer lands.
+   */
+  observeRuns = (): void => {
+    if (this._replica !== null || this._wants === null || this._held.size === 0) return;
+    for (const [key, { arc, verb }] of [...this._held]) {
+      if (!this._wants(arc, verb)) this._release(key);
+    }
   };
 
   /** The last refusal for `sessionId`, or null. */
@@ -342,6 +459,20 @@ export class ArcPressStore extends Subscribable {
     this._sink = sink;
   };
 
+  /**
+   * Attach the reader a held press asks ({@link shareArcPresses} attaches the
+   * aggregate's in the shell). Returns the release; a press held when it is
+   * released lets go, since nothing is left to say when its arc moves.
+   */
+  _attachWants(wants: ArcWantsReader): () => void {
+    this._wants = wants;
+    return () => {
+      if (this._wants !== wants) return;
+      this._wants = null;
+      for (const key of [...this._held.keys()]) this._release(key);
+    };
+  }
+
   /** @internal {@link shareArcPresses}: this page reads the shell's store. */
   _attachReplica(replica: StoreView<ArcPressState, ArcPressPatch>): () => void {
     this._replica = replica;
@@ -368,6 +499,12 @@ export class ArcPressStore extends Subscribable {
     this.notify();
   }
 
+  /** Let a press go: its horizon, its hold, its voice and its pending bit. */
+  private _release(key: string): void {
+    this._forget(key);
+    if (this._pending.delete(key)) this._changed();
+  }
+
   /**
    * Retire a press's horizon and its voice. Called on every exit, because a
    * settled press whose timer still stands fires a phantom refusal at the
@@ -380,6 +517,7 @@ export class ArcPressStore extends Subscribable {
       this._timers.delete(key);
     }
     this._voices.delete(key);
+    this._held.delete(key);
   }
 }
 
@@ -393,6 +531,11 @@ export const arcPressStore = new ArcPressStore();
  * made and its frame sent, a surface's refusal recorded, a seen refusal let
  * go. In a body, `store` becomes the replica's reader and proposer. Returns
  * the release.
+ *
+ * The shell also answers what a held press asks: the aggregate's reading of
+ * what each arc wants ({@link arcWantsVerb}), attached as the store's reader,
+ * and every aggregate frame re-asked through {@link ArcPressStore.observeRuns}
+ * — adopted when the aggregate attaches, if it is not here yet.
  */
 export function shareArcPresses(
   bus: PageBus = pageBus(),
@@ -402,6 +545,11 @@ export function shareArcPresses(
   if (bus.page.role !== "shell") return store._attachReplica(shared);
   const releases = [
     store._attachPublisher((state) => shared.set(state)),
+    store._attachWants((arc, verb) => {
+      const aggregate = getChangesetAllStore();
+      return aggregate !== null && arcWantsVerb(aggregate.getSnapshot(), arc, verb);
+    }),
+    watchAggregate(() => store.observeRuns()),
     shared.onProposal((patch) => {
       switch (patch.op) {
         case "press":
@@ -418,5 +566,35 @@ export function shareArcPresses(
   ];
   return () => {
     for (const release of releases.splice(0)) release();
+  };
+}
+
+/**
+ * Call `onFrame` on every aggregate frame: at once when the aggregate store is
+ * attached, else from when it is. Returns the release, which also cancels a
+ * wait for the attach.
+ */
+function watchAggregate(onFrame: () => void): () => void {
+  let release: (() => void) | null = null;
+  let released = false;
+  const adopt = (): void => {
+    const aggregate = getChangesetAllStore();
+    if (released || aggregate === null) return;
+    release = aggregate.subscribe(onFrame);
+    onFrame();
+  };
+  const aggregate = getChangesetAllStore();
+  if (aggregate !== null) {
+    release = aggregate.subscribe(onFrame);
+    return () => {
+      released = true;
+      release?.();
+    };
+  }
+  const cancel = whenChangesetAllStoreAttached(adopt);
+  return () => {
+    released = true;
+    cancel();
+    release?.();
   };
 }
