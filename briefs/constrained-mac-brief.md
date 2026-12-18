@@ -42,7 +42,7 @@ The user, on 2026-12-17, asked for three things: to get to the bottom of Rayan's
 
 **[B02] A cut is claimed only with its reading.** Each change states what it read before and after, in the unit the complaint is felt in: share of a core per process from two `ps` snapshots, WindowServer's share, GPU utilization, and the frame meter's gaps. "Under budget" is not a reading.
 
-**[B03] The order is background work first, then the fullscreen cause, then the compositor.** The user's call on 2026-12-17: "Can we do the general speedups first?" The fullscreen readings are then taken on a Tug whose own background work is out of them. The compositor work waits on the fullscreen finding because which layers to cut cannot be chosen before it.
+**[B03] The order is background work first, then the fullscreen cause, then the compositor.** The user's call on 2026-12-17: "Can we do the general speedups first?" The fullscreen readings are then taken on a Tug whose own background work is out of them. The compositor work was to wait on the fullscreen finding. That arc was discarded on 2026-12-17 with no findings kept, so the compositor work runs on its own and reads each cut as it goes (`briefs/compositor-at-rest-brief.md` [B07]).
 
 **[B04] The reply to the reporter is the user's to post.** A draft with four comparison runs and a trace request was written in the conversation. It belongs to no arc.
 
@@ -61,5 +61,5 @@ The user, on 2026-12-17, asked for three things: to get to the bottom of Rayan's
 The briefs written from it, in the order their arcs are meant to run:
 
 1. `briefs/background-work-diet-brief.md`
-2. `briefs/fullscreen-stall-cause-brief.md`
+2. `briefs/fullscreen-stall-cause-brief.md` (discarded 2026-12-17)
 3. `briefs/compositor-at-rest-brief.md`
