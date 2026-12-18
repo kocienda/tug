@@ -299,7 +299,7 @@ export function SettingsDiagnosticsBody() {
         <TugSettingsGroup label="Tools">
           <TugSettingsRow
             layout="stacked"
-            description="Turns every tool below on or off at once. It reads on while all of them are."
+            description="Turns every tool below on or off at once."
             className={`${ROW_CLASS} settings-diagnostics-all`}
             data-testid="settings-diagnostics-all"
           >

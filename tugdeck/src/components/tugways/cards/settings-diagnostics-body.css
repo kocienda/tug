@@ -64,7 +64,8 @@
   grid-template-columns: auto minmax(0, 1fr);
   column-gap: var(--tug-space-md);
   row-gap: var(--tug-space-2xs);
-  align-items: center;
+  /* The button's label and the title share one baseline. */
+  align-items: baseline;
 }
 
 .settings-diagnostics-command + .settings-diagnostics-command {
@@ -78,9 +79,13 @@
   min-width: 5rem;
 }
 
+/* Shared baselines leave the larger title reading low beside the button's
+   smaller capitals, so it is cheated up a pixel, optically. */
 .settings-diagnostics-command-title {
   grid-column: 2;
   grid-row: 1;
+  position: relative;
+  top: -0.5px;
 }
 
 .settings-diagnostics-command-description {
