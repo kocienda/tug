@@ -22,8 +22,14 @@ import { TugSeparator } from "@/components/tugways/tug-separator";
 
 const ignore = (): void => {};
 
+// The face owns no insets: presented, the sheet panel gives it the alert's
+// generous margin on every side. The specimen frame stands in for that panel,
+// so the face is drawn here with the same margins it has in the app.
 const frameStyle: React.CSSProperties = {
-  maxWidth: "420px",
+  maxWidth: "460px",
+  boxSizing: "border-box",
+  padding: "var(--tugx-alert-space-b)",
+  backgroundColor: "var(--tugx-alert-bg)",
   border: "1px solid var(--tug7-element-global-border-normal-default-rest)",
   borderRadius: "8px",
 };

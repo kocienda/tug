@@ -1,11 +1,21 @@
 /* ----------------------------------------------------------------------------
    .settings-diagnostics — the Diagnostics settings panel
    ----------------------------------------------------------------------------
-   The master switch and one row per tool, hosted by the Settings card's
+   The master switch, the Tools group (All tools, then one row per switch and
+   state tool) and the Commands group, hosted by the Settings card's
    Diagnostics section. The panel is a `TugSettingsStack` of
-   `TugSettingsGroup`s, each tool a `TugSettingsRow`; this file holds only
-   what is the panel's own: the tool rows' spacing and the button's measure.
+   `TugSettingsGroup`s; this file holds only what is the panel's own: the tool
+   rows' spacing, the title line with its info mark, the All tools rule, and
+   the command rows' grid.
    ----------------------------------------------------------------------------- */
+
+/**
+ * @tug-pairings
+ * | Element                                          | Surface                                          | Role          | Context                                      |
+ * |--------------------------------------------------|--------------------------------------------------|---------------|----------------------------------------------|
+ * | --tug7-element-global-divider-normal-separator-rest | --tug7-surface-global-primary-normal-default-rest | decorative    | .settings-diagnostics-all (border-bottom)    |
+ * | --tug7-element-global-icon-normal-muted-rest     | --tug7-surface-global-primary-normal-default-rest | informational | .settings-diagnostics-info (color)           |
+ */
 
 /* The tool rows stand off each other further than a group's controls do, so
    each caption reads as belonging to the control above it. */
@@ -13,8 +23,67 @@
   margin-top: var(--tug-space-md);
 }
 
-/* A row's button keeps its intrinsic width rather than spanning the row. */
-.settings-diagnostics-button {
+/* All tools heads the group and governs the rows under it: a rule sets it
+   apart from the tools it writes. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.settings-diagnostics-all {
+  padding-bottom: var(--tug-space-md);
+  border-bottom: 1px solid var(--tug7-element-global-divider-normal-separator-rest);
+}
+
+/* A row's title line: the switch or the title, then its info mark. */
+.settings-diagnostics-title {
   display: flex;
-  justify-content: flex-start;
+  align-items: center;
+  gap: var(--tug-space-xs);
+  min-width: 0;
+}
+
+/* The info mark: a small muted (i) whose tooltip is the tool's fuller account. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.settings-diagnostics-info {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--tug7-element-global-icon-normal-muted-rest);
+  cursor: help;
+}
+
+.settings-diagnostics-info svg {
+  width: 100%;
+  height: 100%;
+}
+
+/* A command: the button at the leading edge, its title beside it, and the
+   caption under the title, so every title and caption start on one line. */
+.settings-diagnostics-command {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--tug-space-md);
+  row-gap: var(--tug-space-2xs);
+  align-items: center;
+}
+
+.settings-diagnostics-command + .settings-diagnostics-command {
+  margin-top: var(--tug-space-md);
+}
+
+/* The buttons share one width, so both titles start at the same edge. */
+.settings-diagnostics-command-button {
+  grid-column: 1;
+  grid-row: 1;
+  min-width: 5rem;
+}
+
+.settings-diagnostics-command-title {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.settings-diagnostics-command-description {
+  grid-column: 2;
+  grid-row: 2;
 }
