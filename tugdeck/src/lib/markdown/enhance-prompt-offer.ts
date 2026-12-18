@@ -72,14 +72,12 @@ export const PROMPT_OFFER_HERE_CLASS = "tugx-md-prompt-here";
 /** Every control that waits for a surface to adopt the frame. */
 const ADOPTED_CONTROL_CLASSES = [PROMPT_OFFER_HERE_CLASS, PROMPT_OFFER_OPEN_CLASS] as const;
 
-/** Lucide `SquarePen` icon (24×24 viewBox) — Open in New Session: a new
- *  card, ready to edit. */
+/** Lucide `SquareArrowOutUpRight` icon (24×24 viewBox) — Open in New
+ *  Session: the prompt goes out of this card into a new one. */
 const OPEN_ICON: ReadonlyArray<IconChild> = [
-  { tag: "path", attrs: { d: "M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" } },
-  {
-    tag: "path",
-    attrs: { d: "M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z" },
-  },
+  { tag: "path", attrs: { d: "M21 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h6" } },
+  { tag: "path", attrs: { d: "m21 3-9 9" } },
+  { tag: "path", attrs: { d: "M15 3h6v6" } },
 ];
 
 /** Lucide `ArrowDownToLine` icon (24×24 viewBox) — Use here: down into the
