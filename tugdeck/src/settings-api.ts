@@ -598,6 +598,30 @@ export function putDiagnosticTool(tool: string, on: boolean): void {
   putAppDefault(DIAGNOSTICS_DOMAIN, tool, { kind: "bool", value: on });
 }
 
+// ── Performance ────────────────────────────────────────────────────────────
+
+/** The app-wide domain the Performance settings live in. */
+export const PERFORMANCE_DOMAIN = "dev.tugapp.app";
+
+/**
+ * Keep hidden cards live: every card's page keeps running and painting while
+ * it is hidden — in a parked workspace, or behind another card — so switching
+ * back shows the live page at once rather than a last frame that catches up.
+ * Off by default, because a hidden page that keeps painting costs the window
+ * server and the GPU; a Mac with the headroom can turn it on.
+ */
+export const KEEP_HIDDEN_CARDS_LIVE_KEY = "keepHiddenCardsLive";
+
+/** The stored switch; anything but a stored `true` reads as off. */
+export function parseKeepHiddenCardsLive(entry: TaggedValue | undefined): boolean {
+  return entry?.kind === "bool" && entry.value === true;
+}
+
+/** Persist Keep hidden cards live. The shell hears the change and tells the host. */
+export function putKeepHiddenCardsLive(on: boolean): void {
+  putAppDefault(PERFORMANCE_DOMAIN, KEEP_HIDDEN_CARDS_LIVE_KEY, { kind: "bool", value: on });
+}
+
 /** Persist how the dock bounces for `event`. App-wide and fire-and-forget. */
 export function putDockBounce(event: SessionNotifyEvent, bounce: DockBounce): void {
   putAppDefault(SESSION_NOTIFY_DOMAIN, SESSION_NOTIFY_BOUNCE_KEYS[event], { kind: "string", value: bounce });

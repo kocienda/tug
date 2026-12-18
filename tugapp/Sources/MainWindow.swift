@@ -3698,7 +3698,7 @@ extension MainWindow {
         case .bodyDelays(let delays):
             bodies.setDelays(delays)
         case .bodyKept(let kept):
-            bodies.setKept(Set(kept.cardIds))
+            bodies.setKept(Set(kept.cardIds), keepAll: kept.keepAll ?? false)
         case .bodyFocus(let focus):
             bodies.focus(cardId: focus.cardId)
         case .overlayCreate:

@@ -278,6 +278,8 @@ import { deckSessionNotifySources, installSessionNotify } from "./lib/session-no
 import { postToHost } from "./host/channel";
 import { sessionNotifyToHost } from "./host/declarations/services";
 import { bodyKeptToHost } from "./host/declarations/lifecycle";
+import { getTugbankClient } from "./lib/tugbank-singleton";
+import { KEEP_HIDDEN_CARDS_LIVE_KEY, PERFORMANCE_DOMAIN, parseKeepHiddenCardsLive } from "./settings-api";
 import { installBodyKept, sessionCardIdsOf } from "./lib/body-kept";
 import { cardPhaseNow, subscribeCardPhases } from "./lib/card-phase-watch";
 import type { ComponentStatePreservationRegistry } from "./components/tugways/component-state-preservation-registry";
@@ -2585,21 +2587,27 @@ export class DeckManager implements IDeckManagerStore {
 
     // The cards the host keeps awake while hidden: every Session card, in
     // every workspace, whose session is not Idle by the same reading the
-    // dock bounce takes. Posted whole, at install and on change.
+    // dock bounce takes — or every card, while Settings → Performance →
+    // Keep hidden cards live is on. Posted whole, at install and on change.
     this.releaseBodyKept = installBodyKept({
       sessionCardIds: () => sessionCardIdsOf(this, SESSION_COMPONENT_ID),
       phaseOf: cardPhaseNow,
+      keepAll: () =>
+        parseKeepHiddenCardsLive(getTugbankClient()?.get(PERFORMANCE_DOMAIN, KEEP_HIDDEN_CARDS_LIVE_KEY)),
       subscribe: (listener) => {
         const releases = [
           subscribeCardPhases(listener),
           this.subscribeSpaces(listener),
           this.subscribe(() => listener()),
+          getTugbankClient()?.onDomainChanged((domain) => {
+            if (domain === PERFORMANCE_DOMAIN) listener();
+          }) ?? (() => {}),
         ];
         return () => {
           for (const release of releases) release();
         };
       },
-      post: (cardIds) => postToHost(bodyKeptToHost, { cardIds }),
+      post: (cardIds, keepAll) => postToHost(bodyKeptToHost, { cardIds, keepAll }),
     });
 
     // Fire CONSTRUCTION for every card loaded from the saved layout so the

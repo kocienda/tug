@@ -15,6 +15,11 @@
  * workspace is considered, parked ones included, because a session in a
  * workspace nobody has shown can be working.
  *
+ * Settings → Performance → Keep hidden cards live widens this to every card:
+ * the shell posts it beside the set as `keepAll`, and the host then keeps
+ * every card awake and lets no hidden page stop painting. The set itself is
+ * still the phase reading, so make-ahead's order is unchanged by it.
+ *
  * The shell posts the whole set, sorted, as `bodyKept` — once at install, so
  * a reloaded shell tells the host its set at once, and then only when the set
  * changes. A whole set is idempotent: a lost or repeated post corrects itself
@@ -111,8 +116,10 @@ export interface BodyKeptSources {
   phaseOf(cardId: string): string;
   /** Be told whenever the cards or their phases may have moved; returns the release. */
   subscribe(listener: () => void): () => void;
-  /** Hand the whole set to the host. */
-  post(cardIds: string[]): void;
+  /** Settings → Performance → Keep hidden cards live; absent reads as off. */
+  keepAll?(): boolean;
+  /** Hand the whole set to the host, with whether every card is kept. */
+  post(cardIds: string[], keepAll: boolean): void;
 }
 
 /** Install the watcher: post the set now, and again whenever it changes. Returns the release ([L27]). */
@@ -127,10 +134,11 @@ export function installBodyKept(sources: BodyKeptSources): () => void {
     const held = heldOut;
     if (held === "all") cardIds = [];
     else if (held !== null) cardIds = cardIds.filter((cardId) => !held.has(cardId));
-    const key = cardIds.join("\n");
+    const keepAll = sources.keepAll?.() ?? false;
+    const key = `${keepAll ? "all" : "some"}\n${cardIds.join("\n")}`;
     if (key === last) return;
     last = key;
-    sources.post(cardIds);
+    sources.post(cardIds, keepAll);
     posted = new Set(cardIds);
     for (const listener of [...postedListeners]) listener();
   };

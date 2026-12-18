@@ -421,17 +421,24 @@ export const bodyDelaysToHost = defineToHost<BodyDelays>({
  * phase (`card-phase-watch.ts`), never the body's report. Sorted, posted when
  * the set changes and once at install; the whole set each time, so a lost or
  * repeated post corrects itself at the next, and the host diffs.
+ *
+ * `keepAll` is Settings → Performance → Keep hidden cards live: every card is
+ * kept, whatever its session is doing, and no hidden page stops painting.
  */
 export interface BodyKept {
   readonly cardIds: readonly string[];
+  readonly keepAll: boolean;
 }
 
 export const bodyKeptToHost = defineToHost<BodyKept>({
   name: "bodyKept",
   from: "shell",
-  codec: obj({ cardIds: arr(str) }),
-  samples: [{ cardIds: [] }, { cardIds: ["c1", "c2"] }],
-  refused: [["c1"], { cardIds: "c1" }, {}],
+  codec: obj({ cardIds: arr(str), keepAll: bool }),
+  samples: [
+    { cardIds: [], keepAll: false },
+    { cardIds: ["c1", "c2"], keepAll: true },
+  ],
+  refused: [["c1"], { cardIds: "c1", keepAll: false }, { cardIds: [], keepAll: "yes" }, {}],
 });
 
 /** The card whose body takes the keyboard, or null for the shell. */

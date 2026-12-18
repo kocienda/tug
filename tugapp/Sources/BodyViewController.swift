@@ -1193,7 +1193,7 @@ final class BodyViewController {
     /// current, and its picture is chosen again now — the frame just taken —
     /// so its stage is right the moment it is shown.
     func endParkPaint(_ body: Body) {
-        guard let cardId = body.cardId, body.shown?.value == false, !body.parkPaintEnded else { return }
+        guard !keepAll, let cardId = body.cardId, body.shown?.value == false, !body.parkPaintEnded else { return }
         body.parkPaintEnded = true
         guard body.paintsParked else { return }
         TugLog.info("bodies", "park paint ended", [TugLog.field("card", cardId)])
@@ -2427,31 +2427,46 @@ final class BodyViewController {
     /// its body is made.
     private(set) var keptCards: Set<String> = []
 
-    /// Whether `body`'s card is one the shell keeps awake. A spare, bound to
-    /// no card, never is.
+    /// Settings → Performance → Keep hidden cards live (`bodyKept.keepAll`):
+    /// every card is kept, whatever its session is doing, and no hidden page
+    /// stops painting at its parked-paint horizon. Off by default; memory
+    /// pressure still takes hidden pages as it always does.
+    private(set) var keepAll = false
+
+    /// Whether `body`'s card is one the shell keeps awake, or every card is.
+    /// A spare, bound to no card, never is.
     func isKept(_ body: Body) -> Bool {
         guard let cardId = body.cardId else { return false }
-        return keptCards.contains(cardId)
+        return keepAll || keptCards.contains(cardId)
     }
 
-    /// The shell's kept set, whole: replace it, log the difference, and for
-    /// each body whose membership changed, wake it or let it rest
-    /// (`BodyLifecycle.keepAwake`, `restAfterKept`) and tell its page. The
-    /// set is replaced before anything acts, so a withdrawn declaration
-    /// reaches the page already saying `kept`.
-    func setKept(_ cardIds: Set<String>) {
+    /// The shell's kept set, whole, and whether every card is kept: replace
+    /// them, log the difference, and for each body whose membership changed,
+    /// wake it or let it rest (`BodyLifecycle.keepAwake`, `restAfterKept`)
+    /// and tell its page. Both are replaced before anything acts, so a
+    /// withdrawn declaration reaches the page already saying `kept`. When
+    /// `keepAll` moves, every body's parked-paint horizon is set again: none
+    /// while it is on, and one counted from when the page was hidden once it
+    /// is off.
+    func setKept(_ cardIds: Set<String>, keepAll all: Bool) {
         let added = cardIds.subtracting(keptCards)
         let removed = keptCards.subtracting(cardIds)
-        guard !added.isEmpty || !removed.isEmpty else { return }
+        let allMoved = all != keepAll
+        guard !added.isEmpty || !removed.isEmpty || allMoved else { return }
+        let before = bodies.map { ($0, isKept($0)) }
         keptCards = cardIds
+        keepAll = all
         TugLog.info("bodies", "kept", [
             TugLog.field("count", cardIds.count),
+            TugLog.field("all", all ? "yes" : "no"),
             TugLog.field("added", added.sorted().joined(separator: ",")),
             TugLog.field("removed", removed.sorted().joined(separator: ",")),
         ])
-        for body in bodies {
-            guard let cardId = body.cardId, added.contains(cardId) || removed.contains(cardId) else { continue }
-            if added.contains(cardId) { lifecycle.keepAwake(body) } else { lifecycle.restAfterKept(body) }
+        for (body, was) in before {
+            if allMoved { lifecycle.armParkPaint(body) }
+            let now = isKept(body)
+            guard body.cardId != nil, now != was else { continue }
+            if now { lifecycle.keepAwake(body) } else { lifecycle.restAfterKept(body) }
             tellVisibility(body)
         }
     }

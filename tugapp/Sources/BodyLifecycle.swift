@@ -398,11 +398,13 @@ final class BodyLifecycle {
 
     /// Set `body`'s parked-paint horizon: due `parkPaintAfterMs` after it was
     /// hidden, while it stays hidden and has not stopped painting already,
-    /// and nothing while it is shown.
+    /// and nothing while it is shown, or while every hidden card is kept live
+    /// (Settings → Performance).
     func armParkPaint(_ body: Body) {
         body.parkPaintDue?.cancel()
         body.parkPaintDue = nil
-        guard body.cardId != nil, !body.parkPaintEnded, let shown = body.shown, !shown.value else { return }
+        guard !controller.keepAll, body.cardId != nil, !body.parkPaintEnded,
+              let shown = body.shown, !shown.value else { return }
         let delay = max(0, shown.since + parkPaintAfterMs - Date().timeIntervalSince1970 * 1000)
         let work = DispatchWorkItem { [weak self, weak body] in
             guard let self, let body else { return }
@@ -421,6 +423,7 @@ final class BodyLifecycle {
     /// not painting parked has nothing to stop, and its clock is simply over.
     func frameThenRest(_ body: Body) {
         guard let cardId = body.cardId else { return }
+        if controller.keepAll { return }
         guard body.paintsParked else {
             body.parkPaintEnded = true
             return

@@ -38,7 +38,7 @@
  */
 
 import React, { useCallback, useId, useLayoutEffect, useState } from "react";
-import { FileText, Image, MessageSquareText, Settings2, Stethoscope } from "lucide-react";
+import { FileText, Gauge, Image, MessageSquareText, Settings2, Stethoscope } from "lucide-react";
 import { registerCard } from "@/card-registry";
 import { CONTENT_WIDTH_SLIM_PX } from "@/lib/layout-imposer";
 import { TugTabView, TugTabViewItem } from "../tug-tab-view";
@@ -54,6 +54,7 @@ import { SettingsSessionCardBody } from "./settings-session-card-body";
 import { SettingsViewerCardBody } from "./settings-viewer-card-body";
 import { SettingsTextCardBody } from "./settings-text-card-body";
 import { SettingsGeneralBody } from "./settings-general-body";
+import { SettingsPerformanceBody } from "./settings-performance-body";
 import { SettingsDiagnosticsBody } from "./settings-diagnostics-body";
 import "./settings-card.css";
 
@@ -88,6 +89,9 @@ const SECTIONS: readonly SettingsSectionSpec[] = [
     Icon: Image,
     Body: SettingsViewerCardBody,
   },
+  // How lightly Tug runs against how immediate it feels: app-wide trades a
+  // reader makes once for their Mac.
+  { id: "performance", label: "Performance", Icon: Gauge, Body: SettingsPerformanceBody },
   // Last, because it is the one section a reader comes to on purpose: the
   // switch that lets other programs inspect and drive this app.
   {

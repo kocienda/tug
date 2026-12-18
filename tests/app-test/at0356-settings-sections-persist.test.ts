@@ -79,7 +79,7 @@ describe.skipIf(!SHOULD_RUN)("at0356: Settings remembers the selected section", 
 
       // ---- First open: every section has a sidebar tab, General showing.
       await app.evalJS(SHOW_SETTINGS);
-      await kindBody(app, "settings").waitForCondition<boolean>(`${TAB_COUNT} === 5`, {
+      await kindBody(app, "settings").waitForCondition<boolean>(`${TAB_COUNT} === 6`, {
         timeoutMs: 8000,
       });
       await kindBody(app, "settings").waitForCondition<boolean>(
@@ -143,7 +143,7 @@ describe.skipIf(!SHOULD_RUN)("at0356: Settings remembers the selected section", 
       }
 
       await app.evalJS(SHOW_SETTINGS);
-      await kindBody(app, "settings").waitForCondition<boolean>(`${TAB_COUNT} === 5`, {
+      await kindBody(app, "settings").waitForCondition<boolean>(`${TAB_COUNT} === 6`, {
         timeoutMs: 8000,
       });
 

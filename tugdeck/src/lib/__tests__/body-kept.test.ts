@@ -113,6 +113,49 @@ describe("installBodyKept", () => {
   });
 });
 
+describe("keepAll (Settings → Performance → Keep hidden cards live)", () => {
+  test("is posted beside the set, off when the source is absent, and a change alone posts again", () => {
+    const posts: { cardIds: string[]; keepAll: boolean }[] = [];
+    let keepAll = false;
+    let listener: (() => void) | null = null;
+    const release = installBodyKept({
+      sessionCardIds: () => ["c1"],
+      phaseOf: () => "idle",
+      keepAll: () => keepAll,
+      subscribe: (l) => {
+        listener = l;
+        return () => {
+          listener = null;
+        };
+      },
+      post: (cardIds, all) => posts.push({ cardIds, keepAll: all }),
+    });
+    const move = () => listener?.();
+    expect(posts).toEqual([{ cardIds: [], keepAll: false }]);
+    keepAll = true;
+    move();
+    move();
+    expect(posts).toEqual([
+      { cardIds: [], keepAll: false },
+      { cardIds: [], keepAll: true },
+    ]);
+    keepAll = false;
+    move();
+    expect(posts[posts.length - 1]).toEqual({ cardIds: [], keepAll: false });
+    release();
+
+    const bare: boolean[] = [];
+    const releaseBare = installBodyKept({
+      sessionCardIds: () => [],
+      phaseOf: () => "idle",
+      subscribe: () => () => {},
+      post: (_ids, all) => bare.push(all),
+    });
+    expect(bare).toEqual([false]);
+    releaseBare();
+  });
+});
+
 describe("sessionCardIdsOf", () => {
   test("reads Session cards of every workspace, parked ones included", () => {
     const decks: Record<string, { id: string; componentId: string }[]> = {

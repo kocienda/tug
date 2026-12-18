@@ -394,6 +394,9 @@ struct BodyDelays: Decodable, Equatable {
 /// set whole and acts on the difference.
 struct BodyKept: Decodable, Equatable {
     var cardIds: [String]
+    /// Settings → Performance → Keep hidden cards live: every card is kept,
+    /// and no hidden page stops painting. Absent reads as off.
+    var keepAll: Bool?
 }
 
 /// `bodyFocus`: the card whose body takes the keyboard, or nil for the shell.

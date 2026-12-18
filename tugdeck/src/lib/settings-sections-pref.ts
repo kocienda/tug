@@ -33,6 +33,7 @@ export type SettingsSectionId =
   | "sessionCard"
   | "textCard"
   | "viewerCard"
+  | "performance"
   | "diagnostics";
 
 export const SETTINGS_SECTIONS_DOMAIN = "dev.tugapp.settings-card";
@@ -44,6 +45,7 @@ export const SETTINGS_SECTION_IDS: readonly SettingsSectionId[] = [
   "sessionCard",
   "textCard",
   "viewerCard",
+  "performance",
   "diagnostics",
 ];
 
