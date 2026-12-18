@@ -27,8 +27,7 @@
  * completed track and the rows the run ended on, with an "All results" fold
  * where the Passed fold stood that opens to every file. The card-level
  * report wears its "unattached" tag, the reason in the tag's title on a test
- * build, and the JOBS placard lists the session's dark calls from tugcast's
- * gaps record.
+ * build.
  *
  * A run whose plan repeats an item draws a cell per copy, each named by its
  * ordinal (`a`, `a #2`), and ends with every cell filled, the count whole
@@ -44,7 +43,6 @@
  * @covers tugdeck/src/components/tugways/blocks/block-chrome.tsx
  * @covers tugdeck/src/components/tugways/cards/session-card-telemetry-popovers.tsx
  * @covers tugdeck/src/components/tugways/cards/session-card-telemetry-renderers.tsx
- * @covers tugdeck/src/lib/report-gaps-store.ts
  */
 
 import { describe, expect, test } from "bun:test";
@@ -70,7 +68,6 @@ const LIVE_RUN = '[data-slot="session-jobs-popover-live-run"]';
 const GREEN_ID = `${SID}-tc3`;
 const GREEN_STRIP = `[data-slot="bash-tool-block"][data-tool-use-id="${GREEN_ID}"] [data-slot="bash-report-strip"]`;
 const UNATTACHED = '[data-slot="session-jobs-popover-unattached"]';
-const DARK_CALL = '[data-slot="session-jobs-popover-dark-call"]';
 const REPEAT_ID = `${SID}-tc4`;
 const REPEAT_BLOCK = `[data-slot="bash-tool-block"][data-tool-use-id="${REPEAT_ID}"]`;
 const REPEAT_RUN = `${SID}-run-repeat`;
@@ -510,36 +507,6 @@ describe.skipIf(!SHOULD_RUN)("AT0707: live progress on a running Bash block", ()
           "a finished run with every cell landed and no reds is green",
         ).toBe("green");
 
-        // The gaps record answers through tugcast's own route.
-        await card.evalJS<boolean>(
-          `(function () {
-            window.__at0707Route = null;
-            fetch("/api/report-gaps?session=${SID}")
-              .then((r) => r.json())
-              .then((b) => { window.__at0707Route = b.status + ":" + Array.isArray(b.gaps); },
-                    (e) => { window.__at0707Route = "error:" + e; });
-            return true;
-          })()`,
-        );
-        await card.waitForCondition<boolean>("window.__at0707Route !== null", { timeoutMs: 10_000 });
-        expect(await card.evalJS<string>("window.__at0707Route"), "the route reads the record").toBe("ok:true");
-        // This harness made no long call, so the record is empty: the page's
-        // read of the route is answered with one dark call, to draw its row.
-        await card.evalJS<boolean>(
-          `(function () {
-            const real = window.fetch;
-            window.fetch = function (input, init) {
-              const url = typeof input === "string" ? input : input.url;
-              if (url.startsWith("/api/report-gaps")) {
-                const body = { status: "ok", gaps: [{ head: "cargo nextest", wallMs: 95000, endedAtMs: Date.now() }] };
-                return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } }));
-              }
-              return real.call(this, input, init);
-            };
-            return true;
-          })()`,
-        );
-
         // A report no call claimed: the card's line, on the JOBS placard.
         await frame(app, {
           type: "report",
@@ -565,11 +532,6 @@ describe.skipIf(!SHOULD_RUN)("AT0707: live progress on a running Bash block", ()
           await card.evalJS<string | null>(`document.querySelector(${JSON.stringify(UNATTACHED)}).getAttribute("title")`),
           "on a test build the tag says why",
         ).toBe("no open run");
-        await card.waitForCondition<boolean>(`!!document.querySelector(${JSON.stringify(DARK_CALL)})`, {
-          timeoutMs: 10_000,
-        });
-        expect(await text(card, DARK_CALL)).toContain("cargo nextest");
-        expect(await text(card, DARK_CALL)).toContain("no report");
       } finally {
         await app.close();
       }

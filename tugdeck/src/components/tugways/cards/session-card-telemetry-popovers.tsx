@@ -181,7 +181,6 @@ import {
   type ReportStore,
 } from "@/lib/report-store";
 import { useReportFrom } from "@/components/tugways/blocks/report-context";
-import type { SessionGap } from "@/lib/report-gaps-store";
 import { useMotionHold, useOffscreenPause } from "@/lib/motion-guard";
 import { TugKeyValueRow } from "@/components/tugways/tug-key-value-row";
 import { TugLinearGauge } from "@/components/tugways/tug-linear-gauge";
@@ -2218,34 +2217,6 @@ function LiveRunLine({
 }
 
 /**
- * The session's dark calls: the long Bash calls that ran with no report,
- * newest first, each its command's head and its wall time. They are where a
- * `tugtool report` loop or a declared runner is due, shown here so the
- * adoption loop is the user's to see as well as the model's.
- */
-function DarkCallRows({
-  gaps,
-}: {
-  gaps: readonly SessionGap[];
-}): React.ReactElement {
-  return (
-    <>
-      {gaps.map((gap) => (
-        <TugPopupListItem
-          key={`${gap.endedAtMs}:${gap.head}`}
-          data-slot="session-jobs-popover-dark-call"
-        >
-          <TugPopupListItemText
-            primary={gap.head}
-            description={`${formatDurationMs(gap.wallMs)} · no report`}
-          />
-        </TugPopupListItem>
-      ))}
-    </>
-  );
-}
-
-/**
  * One row of the Jobs popup — a status dot beside a two-line text
  * block (description above a muted meta line: the launching turn's
  * clickable `#a{turn}` address, the job kind, and the elapsed time),
@@ -2453,9 +2424,7 @@ export function JobsPopoverContent({
   onCancelScheduledWork,
   onStopLoop,
   onClearJobs,
-  onClearDarkCalls,
   reports,
-  darkCalls,
 }: {
   goal: GoalState | null;
   /** Clear is gated to idle (a live goal run is stopped via interrupt). */
@@ -2472,20 +2441,15 @@ export function JobsPopoverContent({
   onCancelScheduledWork?: (jobId: string) => void;
   onStopLoop?: (jobId: string) => void;
   onClearJobs?: () => void;
-  /** Hide the dark calls shown; Clear does this beside clearing finished jobs. */
-  onClearDarkCalls?: () => void;
   /**
    * The session's live run progress: each running job's latest report, and
    * the card's report no call claimed. Optional — a surface without one
    * shows neither.
    */
   reports?: ReportStore;
-  /** The session's dark calls from the gaps record, newest first. */
-  darkCalls?: readonly SessionGap[];
 }): React.ReactElement {
   const hasGoal = goal !== null;
   const hasJobs = jobs.length > 0;
-  const hasDark = darkCalls !== undefined && darkCalls.length > 0;
   const liveRun = <LiveRunLine store={reports} />;
   const scrollerRef = React.useRef<HTMLDivElement | null>(null);
   // Row order is goal, running, scheduled, finished, and jobs append within
@@ -2499,7 +2463,7 @@ export function JobsPopoverContent({
     scrollerRef,
     liveCount > 0 ? 0 : (hasGoal ? 1 : 0) + jobs.length - 1,
   );
-  if (!hasGoal && !hasJobs && !hasDark) {
+  if (!hasGoal && !hasJobs) {
     return (
       <TugPopupListFrame variant="item" layout="fill">
         {liveRun}
@@ -2509,11 +2473,6 @@ export function JobsPopoverContent({
   }
   const counts = countJobs(jobs);
   const canClearJobs = counts.finished > 0 && onClearJobs !== undefined;
-  const canClearDark = hasDark && onClearDarkCalls !== undefined;
-  const clearAll = (): void => {
-    if (canClearJobs) onClearJobs?.();
-    if (canClearDark) onClearDarkCalls?.();
-  };
   const renderRow = (job: JobItem): React.ReactElement => (
     <JobRow
       key={`${job.jobId}:${job.toolUseId}`}
@@ -2596,10 +2555,10 @@ export function JobsPopoverContent({
             emphasis="outlined"
             role="action"
             size="2xs"
-            aria-label="Clear finished jobs and dark calls"
-            title="Clear finished jobs and dark calls (running and scheduled rows are kept)"
-            disabled={!canClearJobs && !canClearDark}
-            onClick={clearAll}
+            aria-label="Clear finished jobs"
+            title="Clear finished jobs (running and scheduled rows are kept)"
+            disabled={!canClearJobs}
+            onClick={onClearJobs}
           >
             Clear
           </TugPushButton>
@@ -2626,11 +2585,6 @@ export function JobsPopoverContent({
           "Finished",
           jobs.filter((j) => isTerminalJobStatus(j.status)).map(renderRow),
           counts.finished === 0,
-        )}
-        {group(
-          "Dark calls",
-          <DarkCallRows gaps={darkCalls ?? []} />,
-          !hasDark,
         )}
       </TugPopupListScroller>
     </TugPopupListFrame>

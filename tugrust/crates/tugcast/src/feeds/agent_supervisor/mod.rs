@@ -11180,13 +11180,21 @@ mod tests {
         (sup, gaps, dir)
     }
 
+    /// The gaps `session` left in the record `dir` holds, newest first.
+    fn session_gaps(dir: &tempfile::TempDir, session: &str) -> Vec<tugcore::report_gaps::GapRow> {
+        tugcore::report_gaps::gap_rows(&dir.path().join("report_gaps.db"))
+            .into_iter()
+            .filter(|row| row.session_id == session)
+            .collect()
+    }
+
     /// A foreground call that outlived its timeout is moved, not ended: its
     /// result re-keys the run onto the task the sentence names and opens the
     /// job, a report still reaches its block, the move records no gap, and
     /// the gap is judged at the job's end over the whole run.
     #[tokio::test]
     async fn a_moved_call_is_a_job_and_its_gap_is_judged_at_the_jobs_end() {
-        let (sup, gaps, _dir) = supervisor_with_gaps();
+        let (sup, _gaps, dir) = supervisor_with_gaps();
         let id = TugSessionId::new("sess-moved");
         let entry = insert_ledger_entry(&sup, &id).await;
         sup.record_run_open(
@@ -11214,7 +11222,7 @@ mod tests {
             assert!(!entry.is_quiet(), "a moved call holds the session busy");
         }
         assert!(
-            gaps.session("sess-moved").is_empty(),
+            session_gaps(&dir, "sess-moved").is_empty(),
             "the move is not a gap"
         );
         assert_eq!(
@@ -11230,7 +11238,7 @@ mod tests {
             assert!(entry.open_jobs.is_empty());
             assert!(entry.is_quiet());
         }
-        let rows = gaps.session("sess-moved");
+        let rows = session_gaps(&dir, "sess-moved");
         assert_eq!(rows.len(), 1, "{rows:?}");
         assert_eq!(rows[0].head, "just capture-capabilities");
         assert!(
@@ -11321,7 +11329,7 @@ mod tests {
     /// quiet. Only the sentence makes the move, after the frame as before.
     #[tokio::test]
     async fn a_task_started_naming_a_live_foreground_call_is_not_a_move() {
-        let (sup, gaps, _dir) = supervisor_with_gaps();
+        let (sup, _gaps, dir) = supervisor_with_gaps();
         let id = TugSessionId::new("sess-moved-edge");
         let entry = insert_ledger_entry(&sup, &id).await;
         sup.record_run_open(&id, &bash_use("toolu_E", "just test", false))
@@ -11365,7 +11373,7 @@ mod tests {
         assert!(sup.apply_job_edge(&id, &task_completed("bm2")).await);
         assert!(entry.lock().await.open_runs.is_empty());
         assert!(
-            gaps.session("sess-moved-edge").is_empty(),
+            session_gaps(&dir, "sess-moved-edge").is_empty(),
             "a short run is no gap"
         );
     }

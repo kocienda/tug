@@ -84,16 +84,6 @@ const ROUTES: &[(&str, Class, &str)] = &[
         "reports the switch, so a refused caller can say where it is",
     ),
     (
-        "/api/report-gaps",
-        Class::Product,
-        "the report-gaps record the JOBS list reads",
-    ),
-    (
-        "/api/report-gaps/clear",
-        Class::Product,
-        "the JOBS Clear mark",
-    ),
-    (
         "/api/call-median",
         Class::Product,
         "a command head's median, for a block's time-left",
@@ -205,7 +195,7 @@ const ROUTES: &[(&str, Class, &str)] = &[
 
 /// The number of routes tugcast serves. A scan that read nothing would
 /// otherwise pass with an empty table.
-const ROUTE_COUNT: usize = 45;
+const ROUTE_COUNT: usize = 43;
 
 /// The number of action names a tell can reach: the deck's registered
 /// actions and tugcast's own. A new one is a decision about whether it joins

@@ -239,100 +239,6 @@ async fn changesets_handler(
     }
 }
 
-/// `GET /api/report-gaps?session=<id>`: that session's dark calls — the long
-/// Bash calls that reported nothing — newest first, as
-/// `{status, gaps: [{head, wallMs, endedAtMs}]}`. The Session card's Jobs
-/// popover lists them, so the adoption loop is visible to the user and not
-/// only to a model that asks `tugtool report gaps`. Loopback only and
-/// read-only; with no record open, the list is empty.
-async fn report_gaps_handler(
-    ConnectInfo(addr): ConnectInfo<SocketAddr>,
-    Query(params): Query<std::collections::HashMap<String, String>>,
-    State(router): State<FeedRouter>,
-) -> Response {
-    if !addr.ip().is_loopback() {
-        return (
-            StatusCode::FORBIDDEN,
-            axum::Json(serde_json::json!({ "status": "error", "message": "forbidden" })),
-        )
-            .into_response();
-    }
-    let Some(session) = params.get("session") else {
-        return (
-            StatusCode::BAD_REQUEST,
-            axum::Json(serde_json::json!({ "status": "error", "message": "no session" })),
-        )
-            .into_response();
-    };
-    let gaps = router
-        .supervisor
-        .as_ref()
-        .and_then(|sup| sup.report_gaps.as_ref())
-        .map(|gaps| gaps.session(session))
-        .unwrap_or_default();
-    axum::Json(serde_json::json!({ "status": "ok", "gaps": gaps })).into_response()
-}
-
-/// `POST /api/report-gaps/clear?session=<id>&through=<ms>`: the Jobs
-/// placard's Clear. Records that the session's dark calls were cleared
-/// through `through`, the newest `endedAtMs` the card showed, so the list
-/// stays cleared across a restart. Nothing is deleted: the gap rows stay in
-/// the record for `tugtool report gaps`. Loopback only.
-async fn report_gaps_clear_handler(
-    ConnectInfo(addr): ConnectInfo<SocketAddr>,
-    Query(params): Query<std::collections::HashMap<String, String>>,
-    State(router): State<FeedRouter>,
-) -> Response {
-    if !addr.ip().is_loopback() {
-        return (
-            StatusCode::FORBIDDEN,
-            axum::Json(serde_json::json!({ "status": "error", "message": "forbidden" })),
-        )
-            .into_response();
-    }
-    let session = params.get("session").filter(|s| !s.is_empty()).cloned();
-    let through = params.get("through").and_then(|t| t.parse::<i64>().ok());
-    let (Some(session), Some(through)) = (session, through) else {
-        return (
-            StatusCode::BAD_REQUEST,
-            axum::Json(
-                serde_json::json!({ "status": "error", "message": "needs session and through" }),
-            ),
-        )
-            .into_response();
-    };
-    let Some(gaps) = router
-        .supervisor
-        .as_ref()
-        .and_then(|sup| sup.report_gaps.clone())
-    else {
-        return (
-            StatusCode::SERVICE_UNAVAILABLE,
-            axum::Json(serde_json::json!({ "status": "error", "message": "no record" })),
-        )
-            .into_response();
-    };
-    let now = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_millis() as i64)
-        .unwrap_or(0);
-    let written = tokio::task::spawn_blocking(move || {
-        gaps.clear_session(&session, through, now)
-            .map_err(|e| e.to_string())
-    })
-    .await
-    .map_err(|e| e.to_string())
-    .and_then(|r| r);
-    match written {
-        Ok(()) => axum::Json(serde_json::json!({ "status": "ok" })).into_response(),
-        Err(message) => (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            axum::Json(serde_json::json!({ "status": "error", "message": message })),
-        )
-            .into_response(),
-    }
-}
-
 /// `GET /api/call-median?command=<cmd>`: how long a command of this kind
 /// usually takes, as `{status, head, medianMs, calls}`. The head is read
 /// here by the one `command_head`, so the deck sends the whole command and
@@ -2795,8 +2701,6 @@ pub(crate) fn build_app(
         .route("/api/ask", post(ask_handler))
         .route("/api/host", get(crate::host::get_host))
         .route("/api/diagnostics", get(crate::diagnostics::get_diagnostics))
-        .route("/api/report-gaps", get(report_gaps_handler))
-        .route("/api/report-gaps/clear", post(report_gaps_clear_handler))
         .route("/api/call-median", get(call_median_handler))
         .route("/api/launch-health", get(launch_health_handler))
         .route("/api/chart/list", get(chart_list_handler))
