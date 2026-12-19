@@ -183,8 +183,8 @@
       "reason": "marks the route group's changes segment by its bare `button` for the join offer, and styles the landing draft's CodeMirror lines (`.cm-line.cm-landing-…`) inside the text editor; the segment and the editor need a vocabulary prop or a line decoration the editor draws itself"
     },
     "tugdeck/src/spikes/spike-session-emblems.css": {
-      "count": 8,
-      "reason": "the emblems spike sizes and grounds the seal it is still trying out, sizes the stand-in tiles it draws on their own, and tightens the proposed 40px tile's callsign; held out until the spike's sections are retired"
+      "count": 6,
+      "reason": "the emblems spike sizes and grounds the seal it is still trying out and sizes the stand-in tiles it draws on their own; held out until the spike's sections are retired"
     },
     "tugdeck/styles/chrome.css": {
       "count": 12,

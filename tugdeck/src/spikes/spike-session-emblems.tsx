@@ -45,7 +45,20 @@ import "./spike.css";
 import "./spike-session-emblems.css";
 
 import React, { useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Check, Hammer, Hourglass, Play, Rocket, Shell, Star, X, Zap, type LucideIcon } from "lucide-react";
+import {
+  Check,
+  Hammer,
+  Hourglass,
+  IterationCw,
+  MoreHorizontal,
+  Play,
+  Rocket,
+  Shell,
+  Star,
+  X,
+  Zap,
+  type LucideIcon,
+} from "lucide-react";
 
 import { TugProgressIndicator } from "@/components/tugways/tug-progress-indicator";
 import { sessionSessionPhaseVisual } from "@/lib/code-session-store/session-phase-visual";
@@ -69,7 +82,6 @@ import {
 } from "@/components/tugways/cycle-surface/cycle-map-layout";
 import { CycleNameAtom } from "@/components/tugways/cycle-surface/cycle-name-atom";
 import { TugAccordion, TugAccordionItem } from "@/components/tugways/tug-accordion";
-import { TugLabel } from "@/components/tugways/tug-label";
 import "@/components/tugways/cycle-surface/cycle-rail.css";
 import { CycleEntryMark } from "@/components/tugways/cycle-surface/cycle-entry-mark";
 import "@/components/tugways/cycle-surface/cycle-surface.css";
@@ -2204,90 +2216,109 @@ function UHeftSection(): React.ReactElement {
   );
 }
 
-// ---- Section 8: the rail's accordion header over the map, at three tile sizes
+// ---- Section 8: the cycle header, and a map whose emblem is on the hover ---
 
 /**
- * A proposed tile size: its width and height at one digit. Two digits widen
- * it by the product's ten pixels, and a row is as much shorter as the tile.
+ * The map's tile, now 36×25: a 25px compact callsign holding the lane number
+ * alone. At 36 a digit stands between the stadium's round ends and the
+ * badge's disc clears it; two digits widen it by the product's ten pixels, to
+ * 46. A row is a pixel shorter than at 26.
  */
-interface UTileSize {
-  key: string;
-  label: string;
-  tileW: number;
-  tileH: 25 | 26;
-  /** Tighten the callsign's padding, gap and emblem so one digit fits 40px. */
-  tight?: boolean;
-}
-
-const U_TILE_SIZES: readonly UTileSize[] = [
-  { key: "50x26", label: "50×26 · today", tileW: 50, tileH: 26 },
-  { key: "48x25", label: "48×25 · a 17px emblem, a 15px number", tileW: 48, tileH: 25 },
-  { key: "40x25", label: "40×25 · and a 16px emblem, 3px padding, a 3px gap", tileW: 40, tileH: 25, tight: true },
-];
-
-/** The compact map's measures at a proposed tile size, for a cycle whose widest number is `widest`. */
-function uSizeMeasures(size: UTileSize, widest: number): CycleMapMeasures {
+function uMeasures36(widest: number): CycleMapMeasures {
   const d = CYCLE_MAP_MEASURES.compact;
   const grow = widest >= 10 ? 10 : 0;
-  return {
-    ...d,
-    tileW: size.tileW + grow,
-    colW: d.colW + (size.tileW - d.tileW) + grow,
-    tileH: size.tileH,
-    rowH: d.rowH - (d.tileH - size.tileH),
-  };
+  return { ...d, tileW: 36 + grow, colW: d.colW - 14 + grow, tileH: 25, rowH: d.rowH - 1 };
 }
 
-/**
- * One cycle as the Cycles & Arcs card's rail draws it: the accordion item's
- * leading chevron and ringed CYCLE badge, the name atom, the project and the
- * count, and the compact map under it. `heavy` is the proposed header: the
- * name a step larger with the cycle's emblem before it, once, and the badge,
- * project and count a step larger, so the header carries the weight of the
- * map beneath it.
- */
-function URailCard({ cycle, size, head }: { cycle: UCycle; size: UTileSize; head: "today" | "heavy" }): React.ReactElement {
+/** How a cycle's header tells it from a session's masthead. */
+type UHeadStyle = "orbit" | "tile" | "glyph" | "tally";
+
+const U_HEAD_STYLES: readonly { key: UHeadStyle; label: string }[] = [
+  { key: "orbit", label: "A · Orbit: the emblem in a dashed ring, a cycle going round" },
+  { key: "tile", label: "B · Square: the emblem in a rounded square, where a session's is a stadium" },
+  { key: "glyph", label: "C · Mark: a cycle glyph between the project and the name" },
+  { key: "tally", label: "D · Tally: a stadium like a session's, holding the count where a session holds its dot" },
+];
+
+/** A cycle's landed count, as the rail says it. */
+function uCount(cycle: UCycle): string {
   const briefed = cycle.arcs.filter((a) => a.state !== "unbriefed");
   const landed = briefed.filter((a) => a.state === "joined").length;
   const unbriefed = cycle.arcs.length - briefed.length;
-  const count = unbriefed > 0 ? `${landed}/${briefed.length} · ${unbriefed} to brief` : `${landed}/${briefed.length}`;
-  const measures = uSizeMeasures(size, Math.max(...cycle.arcs.map((a) => a.n)));
+  return unbriefed > 0 ? `${landed}/${briefed.length} · ${unbriefed} to brief` : `${landed}/${briefed.length}`;
+}
+
+/** The cycle's emblem in the header's lead, held as the style says. */
+function UCycleMark({ cycle, style }: { cycle: UCycle; style: UHeadStyle }): React.ReactElement {
+  const Icon = uEmblem(cycle.emblem)?.icon;
+  const tint = cycle.tint ?? null;
+  const emblem = (
+    <span
+      className="sp-ch-emblem"
+      style={tint === null ? undefined : { color: `var(--tug7-element-chart-fill-normal-series${tint}-rest)` }}
+    >
+      {Icon !== undefined ? <Icon size="1em" strokeWidth={2} aria-hidden="true" /> : null}
+    </span>
+  );
+  if (style === "tally") {
+    const briefed = cycle.arcs.filter((a) => a.state !== "unbriefed");
+    return (
+      <span className="sp-ch-mark" data-style="tally">
+        {emblem}
+        <span className="sp-ch-tally">
+          {briefed.filter((a) => a.state === "joined").length}/{briefed.length}
+        </span>
+      </span>
+    );
+  }
+  return (
+    <span className="sp-ch-mark" data-style={style}>
+      {emblem}
+    </span>
+  );
+}
+
+/** The header's line: `project:name` as a session's masthead sets it, the count, and the options. */
+function UCycleHeadLine({ cycle, style }: { cycle: UCycle; style: UHeadStyle }): React.ReactElement {
+  return (
+    <span className="sp-ch-head">
+      <span className="sp-ch-title">
+        <span className="sp-ch-project">tug:</span>
+        {style === "glyph" ? (
+          <span className="sp-ch-glyph" aria-hidden="true">
+            <IterationCw size="1em" strokeWidth={2.25} />
+          </span>
+        ) : null}
+        <span className="sp-ch-name">{cycle.name}</span>
+      </span>
+      {style !== "tally" ? <span className="sp-ch-count">{uCount(cycle)}</span> : null}
+      <span className="sp-ch-options" aria-hidden="true">
+        <MoreHorizontal size={16} />
+      </span>
+    </span>
+  );
+}
+
+/**
+ * One cycle as the Cycles & Arcs card's rail would draw it: the leading
+ * chevron, the emblem in the style under trial, `tug:` and the name, the
+ * count, and the map under it at 36×25 with numbers alone on its tiles. The
+ * hover's copy grows both ways: the emblem to the left, the session and arc
+ * to the right.
+ */
+function UCycleRailCard({ cycle, style }: { cycle: UCycle; style: UHeadStyle }): React.ReactElement {
+  const measures = uMeasures36(Math.max(...cycle.arcs.map((a) => a.n)));
   const tiles = useMemo(() => cycle.arcs.map(uTileOf), [cycle]);
   const [chosen, setChosen] = useState<ReadonlySet<string>>(() => new Set());
   return (
-    <div className="sp-rail" data-head={head} data-tight={size.tight || undefined}>
+    <div className="sp-rail">
       <TugAccordion type="multiple" defaultValue={["cycle"]} variant="plain" density="compact" chevron="leading" contentInset="none">
         <TugAccordionItem
           value="cycle"
-          className="cycle-rail-section"
+          className="sp-rail-item"
           fill="trailing"
-          trigger={
-            <TugLabel size={head === "heavy" ? "xs" : "2xs"} volume="eyebrow" className="cycle-rail-kind">
-              Cycle
-            </TugLabel>
-          }
-          trailing={
-            <span className="cycle-rail-head">
-              {head === "heavy" ? (
-                <span className="cycle-rail-name sp-rail-name">
-                  <span className="sp-rail-emblem" data-emblem-tint={cycle.tint ?? undefined}>
-                    <TugCallsign
-                      form="atom"
-                      tint={cycle.tint ?? null}
-                      callsign={{ emblem: uEmblem(cycle.emblem), tint: null, lane: null, cycleId: cycle.id }}
-                    />
-                  </span>
-                  {cycle.name}
-                </span>
-              ) : (
-                <CycleNameAtom className="cycle-rail-name" id={cycle.id} name={cycle.name} projectDir="" />
-              )}
-              <TugLabel size={head === "heavy" ? "xs" : "2xs"} volume="eyebrow" maxLines={1} className="cycle-rail-project">
-                tug
-              </TugLabel>
-              <span className="cycle-rail-count cycle-rail-tally">{count}</span>
-            </span>
-          }
+          trigger={<UCycleMark cycle={cycle} style={style} />}
+          trailing={<UCycleHeadLine cycle={cycle} style={style} />}
         >
           <div className="sp-rail-map">
             <CycleMap
@@ -2299,6 +2330,7 @@ function URailCard({ cycle, size, head }: { cycle: UCycle; size: UTileSize; head
               wrap
               size="compact"
               measures={measures}
+              emblemAt="hover"
               chosen={chosen}
               onPress={(key) => setChosen((prev) => (prev.has(key) ? new Set() : new Set([key])))}
               onClear={() => setChosen(new Set())}
@@ -2310,23 +2342,39 @@ function URailCard({ cycle, size, head }: { cycle: UCycle; size: UTileSize; head
   );
 }
 
+/** A session's masthead line, for the header to be told apart from. */
+function USessionReference(): React.ReactElement {
+  const t = TRACED.find((x) => x.arc !== undefined) ?? TRACED[0];
+  return (
+    <div className="sp-ch-reference">
+      <TugCallsign form="capsule" size={26} callsign={tracedCallsign(t)} dot={<PhaseDot phase={tracedPhase(t)} size={16} />} />
+      <UIdentityLine callsign={tracedTag(t)} />
+    </div>
+  );
+}
+
 function URailSection(): React.ReactElement {
   return (
     <section className="sp-section">
-      <h2 className="sp-section-title">8 · The rail&rsquo;s cycle header over its map, at three tile sizes</h2>
+      <h2 className="sp-section-title">8 · The cycle header, and a map whose emblem is on the hover</h2>
       <span className="sp-emblem-label">
-        The Cycles &amp; Arcs card&rsquo;s accordion item at the card&rsquo;s {CARD_WIDTH}px: the CYCLE badge, the
-        name atom, the project and the count, with the compact map under it. Each row is one tile size; on the left
-        the header as it is today, on the right the header a step heavier to carry the map. The right-hand map in
-        each row runs Pine&rsquo;s lanes from 9, for the two-digit width.
+        The CYCLE badge is gone: the header leads with the cycle&rsquo;s emblem, then names it as a session&rsquo;s
+        masthead names a session, <code>tug:</code> and the name. Each row tries one way to tell the cycle from a
+        session; a session&rsquo;s masthead line is first, for reference. The map&rsquo;s tiles are 36×25 (46 with two
+        digits) and hold the lane number alone. Point at a tile: its copy grows to the left with the cycle&rsquo;s emblem, its number over
+        the tile&rsquo;s, and to the right with its session and arc. The right-hand map runs Pine&rsquo;s lanes from 9,
+        for the two-digit width.
       </span>
-      {U_TILE_SIZES.map((size) => (
-        <div key={size.key} className="sp-emblem-block">
-          <span className="sp-cs-join-label">{size.label}</span>
+      <div className="sp-emblem-block">
+        <span className="sp-cs-join-label">A session&rsquo;s masthead line</span>
+        <USessionReference />
+      </div>
+      {U_HEAD_STYLES.map((s) => (
+        <div key={s.key} className="sp-emblem-block">
+          <span className="sp-cs-join-label">{s.label}</span>
           <div className="sp-cm-maps">
-            <URailCard cycle={U_ANCHOR} size={size} head="today" />
-            <URailCard cycle={U_ANCHOR} size={size} head="heavy" />
-            <URailCard cycle={U_PINE_WIDE} size={size} head="heavy" />
+            <UCycleRailCard cycle={U_ANCHOR} style={s.key} />
+            <UCycleRailCard cycle={U_PINE_WIDE} style={s.key} />
           </div>
         </div>
       ))}

@@ -361,7 +361,7 @@
   content: "";
   position: absolute;
   inset-block: 0;
-  inset-inline-start: 0;
+  inset-inline-start: var(--tugx-cycle-map-hit-x, 0);
   inline-size: var(--tugx-cycle-map-hit-w, 100%);
 }
 

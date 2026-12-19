@@ -1285,7 +1285,7 @@
   font-weight: var(--tug-font-weight-semibold);
 }
 
-/* ---- Section 8: the rail's header over its map ----------------------------- */
+/* ---- Section 8: the cycle header, and a map whose emblem is on the hover -- */
 
 /* The rail at the card's width, on the card's content ground. */
 .sp-rail {
@@ -1296,36 +1296,154 @@
   background: var(--tug7-surface-global-primary-normal-content-rest);
 }
 
+/* A header: its lead and its line centred on one row, apart, with room. The
+   knobs are the item's: every accordion resets them on itself. */
+.sp-rail-item {
+  --tugx-accordion-header-align: center;
+  --tugx-accordion-header-gap: 10px;
+  --tugx-accordion-header-padding-block: 6px;
+}
+
 .sp-rail-map {
   padding-block-start: 4px;
 }
 
-/* The heavy header: the name a step up, with the cycle's emblem before it. */
-/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.sp-rail[data-head="heavy"] .sp-rail-name {
-  display: inline-flex;
+/* A session's masthead line, for reference. */
+.sp-ch-reference {
+  display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+  inline-size: 450px;
   font-size: var(--tug-font-size-md);
 }
 
-.sp-rail-emblem {
+/* The header's lead: the emblem, held as the style under trial says. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-ch-mark {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  block-size: 26px;
+  min-inline-size: 26px;
+  color: var(--tug7-element-global-text-normal-default-rest);
 }
 
-.sp-rail-emblem .tug-callsign {
-  --tug-callsign-glyph: 18px;
+.sp-ch-emblem {
+  display: inline-flex;
+  font-size: 18px;
+}
+
+/* A: a dashed ring, the cycle going round. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-ch-mark[data-style="orbit"] {
+  inline-size: 28px;
+  block-size: 28px;
+  border: 1.5px dashed var(--tug7-element-global-text-normal-muted-rest);
+  border-radius: 50%;
+}
+
+.sp-ch-mark[data-style="orbit"] .sp-ch-emblem {
+  font-size: 16px;
+}
+
+/* B: a rounded square, where a session's capsule is a stadium. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-ch-mark[data-style="tile"] {
+  inline-size: 26px;
+  border: 1.5px solid var(--tug7-element-global-text-normal-muted-rest);
+  border-radius: 6px;
+}
+
+.sp-ch-mark[data-style="tile"] .sp-ch-emblem {
+  font-size: 16px;
+}
+
+/* D: a stadium like a session's capsule, holding the count. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-ch-mark[data-style="tally"] {
+  gap: 6px;
+  block-size: 28px;
+  padding-inline: 9px 11px;
+  border: 1.5px solid var(--tug7-element-global-text-normal-muted-rest);
+  border-radius: 999px;
+}
+
+.sp-ch-mark[data-style="tally"] .sp-ch-emblem {
+  font-size: 16px;
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.sp-rail[data-head="heavy"] .cycle-rail-tally {
-  font-size: var(--tug-font-size-sm);
+.sp-ch-tally {
+  color: var(--tug7-element-global-text-normal-default-rest);
+  font-size: var(--tug-font-size-md);
+  font-weight: var(--tug-font-weight-semibold);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
 }
 
-/* The 40px tile: the 25px callsign with less round its emblem and number. */
-.sp-rail[data-tight] .tug-callsign[data-form="compact"][data-size="25"] {
-  --tug-callsign-glyph: 16px;
-  gap: 3px;
-  padding-inline: 3px;
+/* The header's line: project and name, then the count and the options, all
+   on the lead's centre line. */
+.sp-ch-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-inline-size: 0;
+  flex: 1 1 auto;
+  padding-inline-end: 8px;
+}
+
+/* The title stands proud: a header's size, project and name on one baseline. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-ch-title {
+  display: inline-flex;
+  align-items: baseline;
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  overflow: hidden;
+  color: var(--tug7-element-global-text-normal-default-rest);
+  font-size: var(--tug-font-size-lg);
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-ch-project {
+  flex: none;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.sp-ch-name {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: var(--tug-font-weight-semibold);
+}
+
+/* C: a cycle glyph between the project and the name. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-ch-glyph {
+  display: inline-flex;
+  align-self: center;
+  margin-inline: 1px 4px;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+  font-size: 14px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-ch-count {
+  flex: none;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+  font-size: var(--tug-font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-ch-options {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  block-size: 20px;
+  color: var(--tug7-element-global-text-normal-muted-rest);
 }
