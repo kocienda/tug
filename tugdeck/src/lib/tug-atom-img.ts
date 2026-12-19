@@ -281,9 +281,14 @@ function truncateLabel(label: string, maxWidth: number, fontShorthand: string = 
  * The atom form of `TugCallsign`, in the pixels the bake draws it in. The
  * live pill reads the same numbers from `tug-callsign.css`, and the two are
  * edited together: the dot keeps the pill's own mark span, then
- * {@link dotGap} to the mark, then {@link nameGap} to the name.
+ * {@link dotGap} to the mark, then {@link nameGap} to the name. A lane's
+ * stadium starts at the chip's own left end and holds the dot as well: the
+ * dot's {@link dotBox} is centred in its left cap, and the name stands
+ * {@link laneNameGap} after its right one.
  */
 export const ATOM_CALLSIGN = {
+  /** The live dot's box in the atom, in px, centred in a lane stadium's cap. */
+  dotBox: 12,
   /** Px between the dot's span and the mark. */
   dotGap: 4,
   /** Px between the mark and the name: the emblem belongs to the name. */
@@ -302,9 +307,9 @@ export const ATOM_CALLSIGN = {
 
 /** Where the parts of a session atom's callsign mark sit, in chip px. */
 export interface CallsignMarkLayout {
-  /** The mark's left edge. */
+  /** The mark's left edge: a lane's stadium starts at the chip's, 0. */
   x: number;
-  /** The mark's width: the bare emblem, or the lane's whole stadium. */
+  /** The mark's width: the bare emblem, or the lane's whole stadium, dot and all. */
   width: number;
   /** Whether the mark is a lane's stadium. */
   stadium: boolean;
@@ -315,11 +320,12 @@ export interface CallsignMarkLayout {
 }
 
 /**
- * Lay out a callsign mark that starts at `x` in a chip `height` tall. Pure;
- * `numberWidth` is the lane number's measured width (0 with no lane).
+ * Lay out a callsign mark whose emblem starts at `x` in a chip `height` tall.
+ * Pure; `numberWidth` is the lane number's measured width (0 with no lane).
  *
  * A lane is a stadium as tall as the chip, its band lying on the chip's own
- * edge, padded so the emblem is centred in its cap as the live stadium is.
+ * edge, starting at the chip's left end so it holds the dot too, and padded
+ * so the number's end is centred in its right cap as the live stadium's is.
  * With no lane the mark is the bare emblem.
  */
 export function callsignMarkLayout(
@@ -333,11 +339,10 @@ export function callsignMarkLayout(
     return { x, width: mark.emblem ? glyph : 0, stadium: false, emblemX: mark.emblem ? x : null, numberX: null };
   }
   const pad = (height - glyph) / 2 - band;
-  const inner = x + band + pad;
-  const emblemX = mark.emblem ? inner : null;
-  const numberX = mark.emblem ? inner + glyph + innerGap : inner;
-  const width = numberX + numberWidth + pad + band - x;
-  return { x, width, stadium: true, emblemX, numberX };
+  const emblemX = mark.emblem ? x : null;
+  const numberX = mark.emblem ? x + glyph + innerGap : x;
+  const width = numberX + numberWidth + pad + band;
+  return { x: 0, width, stadium: true, emblemX, numberX };
 }
 
 /** The chart series token a lane's hue paints in. */
@@ -473,20 +478,28 @@ export function computeAtomChipGeometry(
   const marked =
     hasIcon && callsign !== null && (callsign.emblem !== null || callsign.lane !== null);
   const number = marked && callsign.lane !== null ? String(callsign.lane.n) : null;
+  // A lane's stadium holds the dot: the dot is centred in its left cap, as
+  // the live atom centres its 12px box there, and the mark follows it.
+  const laned = marked && callsign.lane !== null;
   const layout = marked
     ? callsignMarkLayout(
-        paddingX + icon_px + ATOM_CALLSIGN.dotGap,
+        laned
+          ? height_px / 2 + ATOM_CALLSIGN.dotBox / 2 + ATOM_CALLSIGN.dotGap
+          : paddingX + icon_px + ATOM_CALLSIGN.dotGap,
         height_px,
         { emblem: callsign.emblem !== null, lane: callsign.lane !== null },
         number === null ? 0 : measureTextWidth(number, `bold ${ATOM_CALLSIGN.numberSize}px ${family}`),
       )
     : null;
-  const iconSpan = layout !== null
-    ? icon_px + ATOM_CALLSIGN.dotGap + layout.width +
-      (layout.stadium ? ATOM_CALLSIGN.laneNameGap : ATOM_CALLSIGN.nameGap)
-    : hasIcon ? icon_px + gap : 0;
-  const width = paddingX + iconSpan + Math.ceil(textWidth) + paddingX;
-  const iconX = paddingX;
+  const textX = layout !== null
+    ? layout.stadium
+      ? layout.x + layout.width + ATOM_CALLSIGN.laneNameGap
+      : paddingX + icon_px + ATOM_CALLSIGN.dotGap + layout.width + ATOM_CALLSIGN.nameGap
+    : paddingX + (hasIcon ? icon_px + gap : 0);
+  const width = textX + Math.ceil(textWidth) + paddingX;
+  // The dot's centre is `iconX + size / 2` to every reader ({@link dotWellFor}),
+  // so a laned dot centred in its cap sets `iconX` back from the middle.
+  const iconX = laned ? height_px / 2 - size / 2 : paddingX;
   const iconY = (height_px - icon_px) / 2;
   const iconScale = icon_px / 24;
   return {
@@ -500,7 +513,7 @@ export function computeAtomChipGeometry(
     iconX,
     iconY,
     iconScale,
-    textX: paddingX + iconSpan,
+    textX,
     textY: height_px / 2 + size * 0.32,
     fontSize: size,
     fontFamily: family,

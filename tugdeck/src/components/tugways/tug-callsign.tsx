@@ -4,9 +4,9 @@
  *
  * What it draws comes from a resolved {@link Callsign} (`@/lib/callsign`):
  *
- * - **A lane:** the emblem and the bold lane number centred in a flush 1.5px
- *   stadium of the lane's hue, its top and bottom lying on the host's own
- *   outer edge. A cycle with no emblem yet draws the bare number there.
+ * - **A lane:** a flush 1.5px stadium of the lane's hue round the dot, the
+ *   emblem and the bold lane number, its top and bottom lying on the host's
+ *   own outer edge. A cycle with no emblem yet draws the bare number there.
  * - **No lane:** the bare emblem, with no stadium — a loose session.
  * - **Neither:** the dot alone.
  *
@@ -14,10 +14,11 @@
  *
  * - `capsule` (default): the dot in the left end and the mark after it, in a
  *   stadium outline of its own, 22 or 26px tall. It leads a masthead or a row.
- *   With a lane the stadium's trailing cap is the capsule's right end.
+ *   With a lane the capsule's own edge is the lane's band.
  * - `atom`: the dot, a 4px gap, then the mark, laid inside a host's pill, the
  *   session atom, whose 1px edge the stadium lies on. The host sets
- *   `--tugx-callsign-height` to its own height and sets its label 1px after.
+ *   `--tugx-callsign-height` to its own height, pulls a lane's stadium out to
+ *   the pill's own left end, and sets its label after it.
  * - `compact`: one stadium in the lane's hue, 20 or 26px tall, holding the
  *   emblem and the number, and a `label` after them when one is given; a
  *   labelled one starts its emblem at `--tugx-callsign-lead`, not centred. It
@@ -152,6 +153,7 @@ export const TugCallsign = React.forwardRef<HTMLSpanElement, TugCallsignProps>(f
       data-standing={compact ? standing : undefined}
       data-selected={compact && selected ? "" : undefined}
       data-labelled={compact && label !== undefined ? "" : undefined}
+      data-dotted={dot !== undefined && !compact ? "" : undefined}
     >
       {dot !== undefined && !compact ? <span className="tug-callsign-dot">{dot}</span> : null}
       {hasMark ? (

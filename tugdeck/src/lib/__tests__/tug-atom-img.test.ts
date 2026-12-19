@@ -138,20 +138,22 @@ describe("callsignMarkLayout — the session chip's callsign, as the bake lays i
     });
   });
 
-  test("a lane is a stadium whose emblem sits centred in its cap", () => {
-    // (22 − 14) / 2 − 1.5 = 2.5px of padding inside the 1.5px band, as
-    // `tug-callsign.css` pads the live stadium.
+  test("a lane is a stadium from the chip's left end, round the dot and the mark", () => {
+    // The stadium starts at 0, so it holds the dot; the emblem starts where
+    // it is told, and (22 − 14) / 2 − 1.5 = 2.5px of padding inside the 1.5px
+    // band follows the number, as `tug-callsign.css` pads the live stadium.
     const layout = callsignMarkLayout(26, 22, { emblem: true, lane: true }, 8);
     expect(layout.stadium).toBe(true);
-    expect(layout.emblemX).toBe(30);
-    expect(layout.numberX).toBe(30 + 14 + ATOM_CALLSIGN.innerGap);
-    expect(layout.width).toBe(1.5 + 2.5 + 14 + 2 + 8 + 2.5 + 1.5);
+    expect(layout.x).toBe(0);
+    expect(layout.emblemX).toBe(26);
+    expect(layout.numberX).toBe(26 + 14 + ATOM_CALLSIGN.innerGap);
+    expect(layout.width).toBe(26 + 14 + 2 + 8 + 2.5 + 1.5);
   });
 
   test("a cycle with no emblem yet draws the bare number in its stadium", () => {
     const layout = callsignMarkLayout(26, 22, { emblem: false, lane: true }, 8);
     expect(layout.emblemX).toBeNull();
-    expect(layout.numberX).toBe(30);
-    expect(layout.width).toBe(1.5 + 2.5 + 8 + 2.5 + 1.5);
+    expect(layout.numberX).toBe(26);
+    expect(layout.width).toBe(26 + 8 + 2.5 + 1.5);
   });
 });

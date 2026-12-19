@@ -135,7 +135,8 @@ const readLane = (app: App): Promise<LaneReading> =>
        probe.remove();
        const run = document.querySelector(${JSON.stringify(RUN)});
        const capsule = document.querySelector(${JSON.stringify(CAPSULE)});
-       const mark = capsule?.querySelector(".tug-callsign-mark") ?? null;
+       // With a lane the stadium is the capsule's own edge.
+       const stadium = capsule?.hasAttribute("data-hue") ? capsule : null;
        return {
          lane: bar?.getAttribute("data-arc-lane") ?? null,
          laneN: bar?.getAttribute("data-arc-lane-n") ?? null,
@@ -147,7 +148,7 @@ const readLane = (app: App): Promise<LaneReading> =>
            ? {
                number: capsule.querySelector(".tug-callsign-number")?.textContent?.trim() ?? null,
                hue: capsule.getAttribute("data-hue"),
-               ring: mark !== null ? getComputedStyle(mark).borderLeftColor : "",
+               ring: stadium !== null ? getComputedStyle(stadium).borderLeftColor : "",
              }
            : null,
        };

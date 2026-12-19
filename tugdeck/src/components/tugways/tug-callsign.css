@@ -60,15 +60,14 @@
 /* tug-callsign.css — a session's graphical callsign.
 
    The capsule: the phase dot's 16px box centred in the left end, 3px, then
-   the mark. With a lane the mark is a stadium of the lane hue as tall as the
-   capsule, pulled out by the outer edge's width so its top and bottom lie on
-   that one edge and its trailing cap is the capsule's right end. The emblem
-   keeps its full size (14px at 22, 16px at 26), and the emblem and the number
-   are centred: as much room after the number as before the emblem, the room
-   that centres the emblem in a cap.
+   the mark. With a lane the capsule's own edge is the lane's 1.5px band, so
+   the stadium holds the dot as well as the mark: one thing, not a dot beside
+   a stadium. The emblem keeps its full size (14px at 22, 16px at 26), and
+   the dot is centred in the left cap and the number's end in the right.
 
-   The atom: the 12px dot, 4px, then the mark, inside a host pill whose 1px
-   edge the stadium lies on.
+   The atom: the 12px dot, 4px, then the mark, inside a host pill. With a lane
+   the atom is itself the stadium, as tall as the pill and lying on its 1px
+   edge, round the dot and the mark; the host pulls it to the pill's left end.
 
    The compact form: one stadium of the lane hue round the emblem and the
    number, on a ground of its own, with no dot and no outer outline. A badge
@@ -108,9 +107,13 @@
   --tug-callsign-glyph: 16px;
 }
 
-/* With a lane, the stadium's trailing cap is the capsule's own right end. */
+/* With a lane, the capsule's edge is the lane's band, round the dot and the
+   mark; the band is thicker than the plain edge, so the padding gives it
+   back and the dot stays centred in its cap. */
 .tug-callsign[data-form="capsule"][data-hue] {
-  padding-inline-end: 0;
+  padding-inline-start: calc((var(--tug-callsign-h) - 16px) / 2 - var(--tug-callsign-band));
+  padding-inline-end: calc((var(--tug-callsign-h) - var(--tug-callsign-glyph)) / 2 - var(--tug-callsign-band));
+  border: var(--tug-callsign-band) solid var(--tug-callsign-hue);
 }
 
 .tug-callsign[data-form="atom"] {
@@ -152,18 +155,26 @@
 
 /* ---- The lane's stadium ---------------------------------------------------- */
 
-/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+/* The stadium is the callsign's own box (the capsule's edge above, the atom
+   here), so the mark inside it is only the emblem and the number. */
 .tug-callsign[data-hue]:not([data-form="compact"]) .tug-callsign-mark {
+  gap: 2px;
+}
+
+/* The atom's stadium: as tall as the host pill, its top and bottom lying on
+   the pill's 1px edge, the dot's 12px box centred in its left cap (or the
+   emblem, when the host passes no dot) and the number's end in its right. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.tug-callsign[data-form="atom"][data-hue] {
   block-size: var(--tug-callsign-h);
   margin-block: calc(-1 * var(--tug-callsign-edge));
-  gap: 2px;
   padding-inline: calc((var(--tug-callsign-h) - var(--tug-callsign-glyph)) / 2 - var(--tug-callsign-band));
   border: var(--tug-callsign-band) solid var(--tug-callsign-hue);
   border-radius: 999px;
 }
 
-.tug-callsign[data-form="capsule"][data-hue] .tug-callsign-mark {
-  margin-inline-end: calc(-1 * var(--tug-callsign-edge));
+.tug-callsign[data-form="atom"][data-hue][data-dotted] {
+  padding-inline-start: calc((var(--tug-callsign-h) - 12px) / 2 - var(--tug-callsign-band));
 }
 
 .tug-callsign[data-hue="1"] {

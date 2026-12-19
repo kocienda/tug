@@ -8,10 +8,11 @@
  * colour. What is read, after a real `tugtool arc bind`:
  *
  *   1. The masthead's capsule carries lane 2: hue 2 and the number `2`, its
- *      stadium in the second series colour and as tall as the capsule.
+ *      stadium in the second series colour, as tall as the capsule, and
+ *      holding the phase dot as well as the mark.
  *   2. The session pill in the masthead's telemetry panel leads with the same
- *      callsign: hue 2 and the number `2`, its stadium in the same colour and
- *      lying on the pill's own edge (as tall as the pill).
+ *      callsign: hue 2 and the number `2`, its stadium in the same colour,
+ *      lying on the pill's own edge (as tall as the pill), round the dot.
  *
  * Before the bind neither carries a lane. The emblem is the cycle's when
  * tugcast has given it one; the assertions hold either way, because a cycle
@@ -109,6 +110,8 @@ interface CallsignReading {
   stadium: string;
   stadiumHeight: number;
   hostHeight: number;
+  /** Whether the phase dot stands inside the stadium. */
+  dotInside: boolean;
 }
 
 /** Read the callsign at `selector`, measured against the box at `host`. */
@@ -117,13 +120,18 @@ const readCallsign = (selector: string, host: string): string =>
      const el = document.querySelector(${JSON.stringify(selector)});
      const hostEl = document.querySelector(${JSON.stringify(host)});
      if (el === null || hostEl === null) return null;
-     const mark = el.querySelector(".tug-callsign-mark");
+     // With a lane the stadium is the callsign's own box, round the dot too.
+     const stadium = el.hasAttribute("data-hue") ? el : null;
+     const dot = el.querySelector(".tug-callsign-dot");
+     const box = stadium?.getBoundingClientRect();
+     const d = dot?.getBoundingClientRect();
      return {
        hue: el.getAttribute("data-hue"),
        number: (el.querySelector(".tug-callsign-number")?.textContent ?? "").trim(),
-       stadium: mark !== null ? getComputedStyle(mark).borderTopColor : "",
-       stadiumHeight: mark !== null ? mark.getBoundingClientRect().height : 0,
+       stadium: stadium !== null ? getComputedStyle(stadium).borderTopColor : "",
+       stadiumHeight: box !== undefined ? box.height : 0,
        hostHeight: hostEl.getBoundingClientRect().height,
+       dotInside: box !== undefined && d !== undefined && d.left > box.left && d.right < box.right,
      };
    })()`;
 
@@ -190,6 +198,7 @@ describe.skipIf(!SHOULD_RUN)("AT0986: the callsign carries the lane", () => {
         expect(capsule!.number, "the capsule reads the entry's number").toBe("2");
         expect(capsule!.stadium, "in a stadium of the lane's colour").toBe(hue2);
         expect(Math.abs(capsule!.stadiumHeight - capsule!.hostHeight), "as tall as the capsule").toBeLessThanOrEqual(1);
+        expect(capsule!.dotInside, "holding the phase dot").toBe(true);
 
         // ── The session pill wears the same callsign ──────────────────────
         await openPanel(app);
@@ -200,6 +209,7 @@ describe.skipIf(!SHOULD_RUN)("AT0986: the callsign carries the lane", () => {
         expect(pill!.number, "and the entry's number").toBe("2");
         expect(pill!.stadium, "in a stadium of the lane's colour").toBe(hue2);
         expect(Math.abs(pill!.stadiumHeight - pill!.hostHeight), "lying on the pill's own edge").toBeLessThanOrEqual(1);
+        expect(pill!.dotInside, "round the phase dot").toBe(true);
         await app.nativeKey("Escape");
       } finally {
         await app.close();

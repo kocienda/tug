@@ -42,6 +42,14 @@ const PILL: React.CSSProperties = {
   fontSize: "13px",
 };
 
+/** A laned atom holds its dot in its stadium, so the host pulls it back over
+ *  its 6px padding and 1px edge to its own left end, and sets the name 4px
+ *  after it, as the session atom does. */
+const LANED_ATOM: React.CSSProperties = {
+  marginInlineStart: "-7px",
+  marginInlineEnd: "3px",
+};
+
 function callsign(emblem: string | null, lane?: number | null): Callsign {
   return {
     emblem: emblemById(emblem) ?? null,
@@ -146,15 +154,15 @@ export function GalleryTugCallsign() {
             <span>tug:rapid-moss</span>
           </span>
           <span style={PILL}>
-            <TugCallsign form="atom" callsign={callsign("anchor", 2)} dot={<Dot phase="idle" size={12} />} />
+            <TugCallsign form="atom" style={LANED_ATOM} callsign={callsign("anchor", 2)} dot={<Dot phase="idle" size={12} />} />
             <span>tug:wide-delta</span>
           </span>
           <span style={PILL}>
-            <TugCallsign form="atom" callsign={callsign("anchor", 12)} dot={<Dot phase="idle" size={12} />} />
+            <TugCallsign form="atom" style={LANED_ATOM} callsign={callsign("anchor", 12)} dot={<Dot phase="idle" size={12} />} />
             <span>tug:odd-kiln</span>
           </span>
           <span style={PILL}>
-            <TugCallsign form="atom" callsign={callsign(null, 5)} dot={<Dot phase="idle" size={12} />} />
+            <TugCallsign form="atom" style={LANED_ATOM} callsign={callsign(null, 5)} dot={<Dot phase="idle" size={12} />} />
             <span>tug:new-cycle</span>
           </span>
         </div>

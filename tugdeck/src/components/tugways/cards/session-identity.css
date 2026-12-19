@@ -364,11 +364,12 @@ body {
   margin-inline-end: calc(1px - var(--tugx-atom-pill-gap));
 }
 
-/* A lane's stadium is a box of its own, not a glyph the name can lean on: at
-   1px the name reads as part of the stadium. It takes the dot's 4px on its
-   far side too, so the stadium sits evenly between the dot and the name
-   (`ATOM_CALLSIGN.laneNameGap`). */
+/* A lane's stadium holds the dot as well as the mark, so it starts at the
+   pill's own left end: pulled back over the pill's padding and its edge, its
+   left cap is the pill's. The name stands 4px after it, a box of its own
+   rather than a glyph the name can lean on (`ATOM_CALLSIGN.laneNameGap`). */
 .tug-session-identity[data-tier="chip"] > .session-identity-callsign[data-hue] {
+  margin-inline-start: calc(-9px - var(--tugx-atom-border-width, 1px));
   margin-inline-end: calc(4px - var(--tugx-atom-pill-gap));
 }
 

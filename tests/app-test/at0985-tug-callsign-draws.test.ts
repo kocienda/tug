@@ -96,17 +96,23 @@ const READ = `(function () {
     hues: capsules.slice(0, 12).map(function (c) { return c.getAttribute("data-hue"); }),
     numbers: capsules.slice(0, 12).map(numberOf),
     emblems: capsules.slice(0, 12).map(emblemDraws),
+    // With a lane the stadium is the capsule's own edge, so it holds the dot
+    // as well as the mark, and the mark inside it draws no band of its own.
     stadiumFlush: hued.every(function (c) {
       var host = c.getBoundingClientRect();
-      var mark = c.querySelector(".tug-callsign-mark").getBoundingClientRect();
-      return near(mark.top, host.top) && near(mark.bottom, host.bottom) && near(mark.right, host.right);
+      var dot = c.querySelector(".tug-callsign-dot").getBoundingClientRect();
+      return dot.left > host.left && dot.right < host.right && band(c.querySelector(".tug-callsign-mark")) === "0px";
     }),
-    stadiumBand: Array.from(new Set(hued.map(function (c) { return band(c.querySelector(".tug-callsign-mark")); }))),
+    stadiumBand: Array.from(new Set(hued.map(function (c) { return band(c); }))),
     looseBand: Array.from(new Set(loose.map(function (c) { return band(c.querySelector(".tug-callsign-mark")); }))),
+    // A laned atom is itself the stadium: lying on its host's edge, round its dot.
     atomFlush: atoms.map(function (a) {
       var pill = a.parentElement.getBoundingClientRect();
-      var mark = a.querySelector(".tug-callsign-mark").getBoundingClientRect();
-      return a.hasAttribute("data-hue") ? near(mark.top, pill.top) && near(mark.bottom, pill.bottom) : band(a.querySelector(".tug-callsign-mark"));
+      var box = a.getBoundingClientRect();
+      var dot = a.querySelector(".tug-callsign-dot").getBoundingClientRect();
+      return a.hasAttribute("data-hue")
+        ? near(box.top, pill.top) && near(box.bottom, pill.bottom) && dot.left > box.left && band(a) === "1.5px"
+        : band(a.querySelector(".tug-callsign-mark"));
     }),
   };
 })()`;
