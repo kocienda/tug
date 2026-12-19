@@ -364,6 +364,14 @@ body {
   margin-inline-end: calc(1px - var(--tugx-atom-pill-gap));
 }
 
+/* A lane's stadium is a box of its own, not a glyph the name can lean on: at
+   1px the name reads as part of the stadium. It takes the dot's 4px on its
+   far side too, so the stadium sits evenly between the dot and the name
+   (`ATOM_CALLSIGN.laneNameGap`). */
+.tug-session-identity[data-tier="chip"] > .session-identity-callsign[data-hue] {
+  margin-inline-end: calc(4px - var(--tugx-atom-pill-gap));
+}
+
 /* State varies on top of the authored rest values rather than deriving them:
    the `currentColor` mix is TugBadge's idiom, and it is legitimate here for
    the same reason it is there — it varies STATE, it does not author a rest

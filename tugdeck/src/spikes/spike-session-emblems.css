@@ -271,3 +271,41 @@
 .sp-se-settled > summary {
   cursor: default;
 }
+
+/* ---- 0 · The stadium encloses the dot -------------------------------------
+
+   A scoped override of `tug-callsign.css` and `session-identity.css`: the
+   lane's band moves from the mark to the callsign's own box, so the dot
+   stands inside the stadium. The mark keeps its emblem and number and loses
+   its border. */
+
+/* The capsule: its 1px neutral edge becomes the lane's band. The dot stays
+   centred in the left cap, the emblem in the right. */
+.sp-se-enclose.sp-se-enclose .tug-callsign[data-form="capsule"][data-hue] {
+  border: var(--tug-callsign-band) solid var(--tug-callsign-hue);
+  padding-inline-start: calc((var(--tug-callsign-h) - 16px) / 2 - var(--tug-callsign-band));
+  padding-inline-end: calc((var(--tug-callsign-h) - var(--tug-callsign-glyph)) / 2 - var(--tug-callsign-band));
+}
+
+/* Doubled class: the product's mark rules are 0,4,0 and would otherwise
+   win or lose on bundle order. */
+.sp-se-enclose.sp-se-enclose .tug-callsign[data-hue]:not([data-form="compact"]) .tug-callsign-mark {
+  block-size: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* The atom: the stadium is as tall as the pill, lies on its 1px edge, and
+   starts at the pill's own left end, so the pill's left cap is the
+   stadium's. The 12px dot box is centred in that cap. */
+.sp-se-enclose.sp-se-enclose .tug-session-identity[data-tier="chip"] > .tug-callsign[data-form="atom"][data-hue] {
+  box-sizing: border-box;
+  block-size: var(--tug-callsign-h);
+  margin-block: calc(-1 * var(--tugx-atom-border-width, 1px));
+  margin-inline-start: calc(-9px - var(--tugx-atom-border-width, 1px));
+  padding-inline-start: calc((var(--tug-callsign-h) - 12px) / 2 - var(--tug-callsign-band));
+  padding-inline-end: calc((var(--tug-callsign-h) - var(--tug-callsign-glyph)) / 2 - var(--tug-callsign-band));
+  border: var(--tug-callsign-band) solid var(--tug-callsign-hue);
+  border-radius: 999px;
+}

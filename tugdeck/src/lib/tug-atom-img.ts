@@ -288,6 +288,8 @@ export const ATOM_CALLSIGN = {
   dotGap: 4,
   /** Px between the mark and the name: the emblem belongs to the name. */
   nameGap: 1,
+  /** Px between a lane's stadium and the name: the stadium is a box of its own. */
+  laneNameGap: 4,
   /** The emblem's size, in px. */
   glyph: 14,
   /** The lane stadium's band, in px. */
@@ -480,7 +482,8 @@ export function computeAtomChipGeometry(
       )
     : null;
   const iconSpan = layout !== null
-    ? icon_px + ATOM_CALLSIGN.dotGap + layout.width + ATOM_CALLSIGN.nameGap
+    ? icon_px + ATOM_CALLSIGN.dotGap + layout.width +
+      (layout.stadium ? ATOM_CALLSIGN.laneNameGap : ATOM_CALLSIGN.nameGap)
     : hasIcon ? icon_px + gap : 0;
   const width = paddingX + iconSpan + Math.ceil(textWidth) + paddingX;
   const iconX = paddingX;

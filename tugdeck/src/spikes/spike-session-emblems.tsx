@@ -18,6 +18,13 @@
  * in the product now (`tuglaws/cycles.md`); the page keeps the before and
  * after.
  *
+ * Reopened 2026-12-19: the lane's stadium holds the mark alone, and the dot
+ * stands outside it, in the capsule's neutral end or the atom pill's. Lived
+ * with, that reads as two things side by side. Section 1's proposed cells
+ * draw the stadium round the dot as well, on the masthead, the Workspaces row
+ * and the session atom, as a scoped override of the product's own CSS
+ * (`.sp-se-enclose` in `spike-session-emblems.css`).
+ *
  * The page proposes one rule, shows it on each surface that breaks it, and
  * leaves one real choice: how the shade's arc line leads. Everything earlier
  * this spike explored (the hundred, the capsule, the tile maps, the ships) is
@@ -422,17 +429,42 @@ function RuleSection(): React.ReactElement {
   );
 }
 
+/** The proposed look: the lane's stadium drawn round the dot as well as the mark. */
+function Enclosed({ children }: { children: React.ReactNode }): React.ReactElement {
+  return <div className="sp-se-enclose">{children}</div>;
+}
+
 function SessionSurfacesSection(): React.ReactElement {
   return (
     <section className="sp-section">
       <h2 className="sp-section-title">1 · Masthead, Workspaces row, session atom: the mark once</h2>
-      <Pair today={<Masthead twice />} proposed={<Masthead twice={false} />} change="Session masthead: the capsule says lane 1; ^video-preview follows bare." />
+      <Pair
+        today={<Masthead twice />}
+        proposed={
+          <Enclosed>
+            <Masthead twice={false} />
+          </Enclosed>
+        }
+        change="Session masthead: the capsule says lane 1, its edge the lane's band round the dot and the mark; ^video-preview follows bare."
+      />
       <Pair
         today={<WorkspacesRow twice />}
-        proposed={<WorkspacesRow twice={false} />}
-        change="Workspaces row: the standing line names the arc and its track, without repeating the mark."
+        proposed={
+          <Enclosed>
+            <WorkspacesRow twice={false} />
+          </Enclosed>
+        }
+        change="Workspaces row: the same capsule, dot inside the band; the standing line names the arc and its track, without repeating the mark."
       />
-      <Pair today={<AtomSentence twice />} proposed={<AtomSentence twice={false} />} change="Session atom: one mark in the pill." />
+      <Pair
+        today={<AtomSentence twice />}
+        proposed={
+          <Enclosed>
+            <AtomSentence twice={false} />
+          </Enclosed>
+        }
+        change="Session atom: one mark in the pill, the stadium taking the pill's left end with the dot in its cap."
+      />
     </section>
   );
 }
