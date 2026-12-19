@@ -246,13 +246,6 @@ export interface CycleMapProps extends Omit<React.ComponentPropsWithoutRef<"div"
    */
   wrap?: boolean;
   /**
-   * Where the cycle's emblem is drawn: on every tile, or only on the hover's
-   * copy, which then grows leftward to hold it, its number staying over the
-   * tile's. Proposed in the emblems spike.
-   * @default "tile"
-   */
-  emblemAt?: "tile" | "hover";
-  /**
    * The selected assets' keys (`entryKey`, `sketchKey`). With more than one,
    * the rest of the map draws back.
    * @selector .cycle-map-tile[data-chosen] | .cycle-map-seal[data-chosen] | .cycle-map-plane[data-filtering]
@@ -332,7 +325,6 @@ export const CycleMap = React.forwardRef<HTMLDivElement, CycleMapProps>(function
     size = "full",
     measures,
     wrap = false,
-    emblemAt = "tile",
     chosen,
     onPress,
     onClear,
@@ -349,8 +341,8 @@ export const CycleMap = React.forwardRef<HTMLDivElement, CycleMapProps>(function
   const scale: CycleMapScale = measures ?? sized;
   const tileH = measuresOf(scale).tileH;
   const face = useMemo(
-    () => ({ emblem: emblemById(emblem) ?? null, tint, height: callsignHeight(tileH), onTile: emblemAt === "tile" }),
-    [emblem, tint, tileH, emblemAt],
+    () => ({ emblem: emblemById(emblem) ?? null, tint, height: callsignHeight(tileH) }),
+    [emblem, tint, tileH],
   );
   const rootRef = useRef<HTMLDivElement | null>(null);
   const stopId = React.useId();
@@ -504,31 +496,21 @@ export const CycleMap = React.forwardRef<HTMLDivElement, CycleMapProps>(function
     const copy = copiesRef.current?.querySelector<HTMLElement>(`.cycle-map-copy[data-key="${tile.dataset.key}"]`) ?? null;
     const ship = tile.querySelector<HTMLElement>(".tug-callsign");
     if (copy === null || ship === null) return;
-    // Over the tile's callsign, in layout px, at least as wide, with its
-    // emblem and number starting where the tile centred them. A tile that
-    // wears no emblem has its copy grow leftward to hold one: the copy's
-    // number stands over the tile's, and its emblem before it, past the
-    // tile's leading edge.
+    // Over the tile's callsign, in layout px. A tile wears its number alone;
+    // its copy grows both ways, leftward to hold the cycle's emblem and
+    // rightward to hold its label, with its number standing over the tile's.
     const r = layoutRectOf(ship);
     copy.style.left = `${r.left}px`;
     copy.style.top = `${r.top}px`;
     copy.style.minWidth = `${r.width}px`;
-    let lead: string | null = null;
     let shift = 0;
-    if (face.onTile) {
-      const mark = ship.querySelector(".tug-callsign-mark");
-      lead = mark === null ? null : `${layoutRectOf(mark).left - r.left}px`;
-      if (lead !== null) copy.style.setProperty("--tugx-callsign-lead", lead);
-    } else {
-      copy.style.removeProperty("--tugx-callsign-lead");
-      const tileNumber = ship.querySelector(".tug-callsign-number");
-      const copyNumber = copy.querySelector(".tug-callsign-number");
-      if (tileNumber !== null && copyNumber !== null) {
-        shift = layoutPxOf(tileNumber.getBoundingClientRect().left - copyNumber.getBoundingClientRect().left);
-      }
-      copy.style.left = `${r.left + shift}px`;
-      copy.style.minWidth = `${r.width - shift}px`;
+    const tileNumber = ship.querySelector(".tug-callsign-number");
+    const copyNumber = copy.querySelector(".tug-callsign-number");
+    if (tileNumber !== null && copyNumber !== null) {
+      shift = layoutPxOf(tileNumber.getBoundingClientRect().left - copyNumber.getBoundingClientRect().left);
     }
+    copy.style.left = `${r.left + shift}px`;
+    copy.style.minWidth = `${r.width - shift}px`;
     if (page.isBody) {
       // Drawn by the overlay, over every card: the copy's own content and
       // sizing, at the callsign's corner in this page's viewport points.
@@ -537,7 +519,7 @@ export const CycleMap = React.forwardRef<HTMLDivElement, CycleMapProps>(function
       cardFloat.set({
         html: copy.innerHTML,
         className: "cycle-map-copy",
-        style: `min-width: ${r.width - shift}px;${lead === null ? "" : ` --tugx-callsign-lead: ${lead};`}`,
+        style: `min-width: ${r.width - shift}px;`,
         x: at.left + shift * scale,
         y: at.top,
       });
@@ -1112,17 +1094,17 @@ interface TileLook {
   tint: number | null;
   /** The compact callsign's height: the tile's own. */
   height: 25 | 26;
-  /** Whether the tile wears the emblem; the hover's copy always does. */
-  onTile: boolean;
 }
 
-/** The compact callsign height a tile of `tileH` draws: 25 for a proposed 25px tile, 26 otherwise. */
+/** The compact callsign height a tile of `tileH` draws: the map's 25, or 26 for a spike's taller tile. */
 const callsignHeight = (tileH: number): 25 | 26 => (tileH === 25 ? 25 : 26);
 
 /**
  * A tile's face: the entry's compact callsign, filling the tile, with its
- * badge, its standing and the chosen wash. As the hover's `copy` it carries
- * its label after the number.
+ * lane number alone, its badge, its standing and the chosen wash. As the
+ * hover's `copy` it carries the cycle's emblem before the number and its
+ * label after it. The emblem is said once, in the cycle's header, and on the
+ * callsigns away from the map, where it tells cycles apart.
  */
 function TileCallsign({
   tile,
@@ -1143,7 +1125,7 @@ function TileCallsign({
       form="compact"
       className="cycle-map-tile-callsign"
       size={face.height}
-      callsign={entryCallsign(tile.n, copy || face.onTile ? face.emblem : null)}
+      callsign={entryCallsign(tile.n, copy ? face.emblem : null)}
       tint={face.tint}
       selected={chosen}
       aria-hidden="true"
@@ -1177,7 +1159,7 @@ function CopyLabel({ tile }: { tile: CycleMapTile }): React.ReactElement {
 
 /**
  * One tile drawn on its own, outside a map, with the face it wears on the
- * map: the entry's compact callsign with its badge and standing, a bar for
+ * map: the entry's compact callsign, its number alone, with its badge and standing, a bar for
  * each want it came from, its corner dot, and the chosen wash. It
  * does not press and joins no walk: it stands inside a host's own control
  * (the shade's arc line), which does both. It is drawn at a map size's
@@ -1187,8 +1169,6 @@ function CopyLabel({ tile }: { tile: CycleMapTile }): React.ReactElement {
 export function CycleMapTileFace({
   tile,
   hues,
-  emblem = null,
-  tint = null,
   chosen = false,
   size = "compact",
   measures,
@@ -1196,10 +1176,6 @@ export function CycleMapTileFace({
   tile: CycleMapTile;
   /** The want colours of the sketches the entry came from; any that is no series is left out. */
   hues: readonly (number | undefined)[];
-  /** The cycle's emblem id, which the tile's callsign wears. */
-  emblem?: string | null;
-  /** The emblem's tint, a series hue 1 to 8; absent or null for the ink. */
-  tint?: number | null;
   /** Wear the chosen ring. */
   chosen?: boolean;
   /** The map size whose measures it is drawn at. */
@@ -1219,7 +1195,7 @@ export function CycleMapTileFace({
         data-chosen={chosen || undefined}
         style={{ width: m.tileW, height: m.tileH }}
       >
-        <TileCallsign tile={tile} face={{ emblem: emblemById(emblem) ?? null, tint, height: callsignHeight(m.tileH), onTile: true }} chosen={chosen} />
+        <TileCallsign tile={tile} face={{ emblem: null, tint: null, height: callsignHeight(m.tileH) }} chosen={chosen} />
         {bars.length > 0 ? (
           <span className="cycle-map-tile-wants" aria-hidden="true">
             {bars.map((hue) => (

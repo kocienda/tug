@@ -11,7 +11,7 @@
  * What only the rendered surfaces can say, and so what is asserted here:
  *
  *   1. The card's name line counts the scoped work and beside it what still
- *      needs a brief, `0/1 · 3 to brief`, and with nothing in hand the
+ *      needs a brief, `0/1 +3` in its tally, and with nothing in hand the
  *      cycle says so in one sentence, `Nothing is ready. 3 entries need a
  *      brief; pick any.`
  *   2. The card's map stands the three on two shelves under the graph,
@@ -162,7 +162,7 @@ describe.skipIf(!SHOULD_RUN)("AT0965: an unbriefed entry stands on a shelf and o
            })()`,
         );
         note(`card: ${JSON.stringify(glance)}`);
-        expect(glance.count, "the scoped work, and beside it what needs a brief").toBe("0/1 · 3 to brief");
+        expect(glance.count, "the scoped work, and beside it what needs a brief").toBe("0/1 +3");
         expect(glance.rest, "nothing in hand, said in one sentence").toBe("Nothing is ready. 3 entries need a brief; pick any.");
         expect(glance.shelves, "one shelf per group, and one for none").toBe(2);
         expect(glance.heads, "each shelf headed by its group and count").toEqual([

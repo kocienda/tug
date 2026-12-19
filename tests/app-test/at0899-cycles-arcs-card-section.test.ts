@@ -43,7 +43,9 @@
  *     `briefs/cycles-card-accordion-brief.md` [B04], [B05], [B07]), and
  *     Option-press on a line opens every line of the cycle, or on an open
  *     one closes them all;
- *   - the name line leads with the ringed CYCLE badge;
+ *   - the name line leads with the cycle's tally, a stadium holding its
+ *     emblem and its count (the CYCLE badge it led with was removed
+ *     2026-12-19: the tally says what the row is);
  *   - the menu's Hide Map puts the map away and leaves the arc in hand's
  *     line, and Show Map brings it back;
  *   - a press on the name line closes the cycle's section to that line, map
@@ -79,7 +81,7 @@ import { basename, join, resolve } from "node:path";
 import { launchTugApp, note } from "./_harness";
 import { kindBody } from "./_harness/card-reach";
 import { sessionCardShape } from "./_harness/shapes";
-import { censusRead, expectCensus } from "./_harness/style-census";
+import { CENSUS_DEFAULT_PROPERTIES, censusRead, expectCensus } from "./_harness/style-census";
 import { chooseCycleOption, cycleOptionItem, cycleOptions, cycleOptionsButton, openCycleOptions } from "./cycle-rail-options-fixture";
 import {
   mkTempTugbank,
@@ -171,6 +173,9 @@ afterAll(() => {
   rmArcScratchRepo(scratch);
   rmScratchSession(fixtureDir);
 });
+
+/** The census's properties less width, for a cell whose text is drawn at random. */
+const UNSIZED = CENSUS_DEFAULT_PROPERTIES.filter((p) => p !== "width" && p !== "min-width" && p !== "max-width");
 
 describe.skipIf(!SHOULD_RUN)("AT0899: a cycle is its name line, its map and its arc in hand on the Cycles & Arcs card", () => {
   test(
@@ -299,8 +304,12 @@ describe.skipIf(!SHOULD_RUN)("AT0899: a cycle is its name line, its map and its 
             { selector: SURFACE },
             { selector: PIN },
             { selector: `${PIN} [data-slot="cycle-surface-header"]` },
-            { selector: `${PIN} [data-slot="cycle-surface-name"]` },
-            { selector: `${PIN} [data-slot="cycle-surface-project"]` },
+            { selector: `${PIN} [data-slot="cycle-rail-tally"]` },
+            // The project is the scratch directory's random name, so its width
+            // and the name's beside it move with the letters drawn: read the
+            // two cells for their look, not their width.
+            { selector: `${PIN} [data-slot="cycle-surface-name"]`, properties: UNSIZED },
+            { selector: `${PIN} [data-slot="cycle-surface-project"]`, properties: UNSIZED },
             { selector: `${SEALS} .tug-seal` },
             { selector: tileOf(1) },
             { selector: `${SURFACE} [data-slot="cycle-map-well"]` },
@@ -460,12 +469,12 @@ describe.skipIf(!SHOULD_RUN)("AT0899: a cycle is its name line, its map and its 
         const swept = await card.evalJS<Glance>(readGlance);
         expect(swept.entries, "Option-press on an open line closes every line, back to the arc in hand").toEqual(["e1"]);
 
-        // ── The badge, the map toggle, and the fold ────────────────────────
+        // ── The tally, the map toggle, and the fold ────────────────────────
         const parts = `({ map: document.querySelectorAll(${JSON.stringify(MAP)}).length, lines: document.querySelectorAll(${JSON.stringify(ENTRIES)}).length })`;
-        const badge = await card.evalJS<string | null>(
-          `document.querySelector(${JSON.stringify(`${PIN} [data-slot="cycle-rail-kind"]`)})?.textContent ?? null`,
+        const tally = await card.evalJS<string | null>(
+          `document.querySelector(${JSON.stringify(`${PIN} [data-slot="cycle-rail-tally"] [data-slot="cycle-surface-landed"]`)})?.textContent?.trim() ?? null`,
         );
-        expect(badge, "the name line leads with the CYCLE badge").toBe("Cycle");
+        expect(tally, "the name line leads with the tally, which holds the count").toBe("0/3");
         await chooseCycleOption(card, SURFACE, "map");
         await card.waitForCondition<boolean>(`${parts}.map === 0`, { timeoutMs: 10000 });
         const away = await card.evalJS<{ map: number; lines: number }>(parts);

@@ -841,30 +841,30 @@ export interface CycleMapMeasures {
 }
 
 /**
- * Each size's measures. A tile is the compact callsign's 26 px stadium at
- * both sizes: 55 wide at full size, the most that keeps five columns across a
- * 450 px card with a 38 px wire gap between them, and 50 wide at compact size
- * with a 21 px gap. A seal is a 30 px circle at both. A row's gap below a
- * tile is the want bars' room and the wires' turn.
+ * Each size's measures. A tile is the compact callsign's 25 px stadium
+ * holding its lane number alone, 36 wide at both sizes: a digit stands
+ * between the stadium's round ends and the badge's disc clears it. The full
+ * size keeps a 38 px wire gap between columns and the compact size a 21 px
+ * one. A seal is a 30 px circle at both. A row's gap below a tile is the want
+ * bars' room and the wires' turn.
  */
 export const CYCLE_MAP_MEASURES: Readonly<Record<CycleMapSize, CycleMapMeasures>> = {
-  full: { colW: 93, rowH: 42, tileW: 55, tileH: 26, seal: 30, pad: 10, blockPad: 4, shelfHead: 20, lead: 6, pitch: 6, head: 9 },
-  compact: { colW: 71, rowH: 36, tileW: 50, tileH: 26, seal: 30, pad: 6, blockPad: 3, shelfHead: 17, lead: 4, pitch: 3.5, head: 6.5 },
+  full: { colW: 74, rowH: 41, tileW: 36, tileH: 25, seal: 30, pad: 10, blockPad: 4, shelfHead: 20, lead: 6, pitch: 6, head: 9 },
+  compact: { colW: 57, rowH: 35, tileW: 36, tileH: 25, seal: 30, pad: 6, blockPad: 3, shelfHead: 17, lead: 4, pitch: 3.5, head: 6.5 },
 };
 
-/** How much wider a compact tile is once a lane number has two digits. */
-const COMPACT_TWO_DIGIT_GROWTH = 10;
+/** How much wider a tile is once a lane number has two digits. */
+const TWO_DIGIT_GROWTH = 10;
 
 /**
- * The measures a map of entries up to `widest` is drawn at. A full tile holds
- * any number; a compact one widens by {@link COMPACT_TWO_DIGIT_GROWTH} once an
- * entry's number reaches 10, so every tile on the map keeps one width and
- * every column one pitch.
+ * The measures a map of entries up to `widest` is drawn at. A tile widens by
+ * {@link TWO_DIGIT_GROWTH} once an entry's number reaches 10, so every tile
+ * on the map keeps one width and every column one pitch.
  */
 export function cycleMapMeasuresFor(size: CycleMapSize, widest: number): CycleMapMeasures {
   const d = CYCLE_MAP_MEASURES[size];
-  if (size === "full" || widest < 10) return d;
-  return { ...d, tileW: d.tileW + COMPACT_TWO_DIGIT_GROWTH, colW: d.colW + COMPACT_TWO_DIGIT_GROWTH };
+  if (widest < 10) return d;
+  return { ...d, tileW: d.tileW + TWO_DIGIT_GROWTH, colW: d.colW + TWO_DIGIT_GROWTH };
 }
 
 /**

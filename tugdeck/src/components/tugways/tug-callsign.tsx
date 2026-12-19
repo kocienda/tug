@@ -70,8 +70,7 @@ export interface TugCallsignProps extends React.ComponentPropsWithoutRef<"span">
   form?: TugCallsignForm;
   /**
    * The height: 22 or 26 for the capsule, 20, 25 or 26 for the compact form.
-   * The atom takes its host's height instead. 25 is a proposed map tile,
-   * under evaluation in the emblems spike.
+   * The atom takes its host's height instead. 25 is a cycle map's tile.
    * @selector [data-size="20"] | [data-size="22"] | [data-size="25"] | [data-size="26"]
    * @default 22 for the capsule, 20 for the compact form
    */

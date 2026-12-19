@@ -226,7 +226,7 @@
   padding-inline: 6px;
 }
 
-/* 25: a map tile a pixel shorter, proposed in the emblems spike. */
+/* 25: a cycle map's tile, which holds its lane number alone. */
 .tug-callsign[data-form="compact"][data-size="25"] {
   --tug-callsign-h: 25px;
   --tug-callsign-glyph: 17px;

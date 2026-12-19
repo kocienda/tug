@@ -2184,13 +2184,12 @@ function UHeftStrip(): React.ReactElement {
             key={arc.n}
             tile={uTileOf(arc)}
             hues={uHues(cycle, arc)}
-            emblem={cycle.emblem}
             chosen={arc.n === 3}
           />
         ))}
       </span>
       <span className="sp-heft-row">
-        <CycleMapTileFace tile={uTileOf(row)} hues={uHues(cycle, row)} emblem={cycle.emblem} />
+        <CycleMapTileFace tile={uTileOf(row)} hues={uHues(cycle, row)} />
         <span className="sp-heft-row-title">{row.title}</span>
       </span>
     </div>
@@ -2330,7 +2329,6 @@ function UCycleRailCard({ cycle, style }: { cycle: UCycle; style: UHeadStyle }):
               wrap
               size="compact"
               measures={measures}
-              emblemAt="hover"
               chosen={chosen}
               onPress={(key) => setChosen((prev) => (prev.has(key) ? new Set() : new Set([key])))}
               onClear={() => setChosen(new Set())}

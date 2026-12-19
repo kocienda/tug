@@ -3,10 +3,12 @@
  * card's accordion, whose header is the cycle's name line and whose content
  * is its map and an accordion of lines for the work in hand.
  *
- * The header is a leading chevron, a ringed CYCLE badge, and beside it two
- * lines that both start at the badge's trailing edge: the cycle's name and a
- * `…` button for the cycle's options, then its project and how much has
- * landed as a count. A press on the header, off its live parts, toggles the
+ * The header is one line: a leading chevron, the cycle's tally (a stadium
+ * holding its emblem and how much has landed, with what is still to brief
+ * beside it), then `project:name` as a session's masthead names a session,
+ * and a `…` button for the cycle's options. The tally is the one place on the
+ * card the cycle's emblem is drawn; the map's tiles carry their numbers
+ * alone. A press on the header, off its live parts, toggles the
  * cycle open or closed; Option-press does every section of the card at once.
  * The header holds the top of the card's scroller while the cycle passes
  * under it (the card's accordion has sticky headers); the map does not, so a
@@ -62,14 +64,12 @@ import "./cycle-surface.css";
 import "./cycle-rail.css";
 
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { TugLabel } from "../tug-label";
 import { MoreHorizontal } from "lucide-react";
 
 import { CycleArcItem } from "@/components/tugways/cycle-surface/cycle-arc-line";
 import {
   cycleCardKeeps,
   cycleCardLines,
-  cycleCountWords,
   cycleKeeperTrouble,
   cycleNoArcWords,
   pressCycleCardTile,
@@ -94,7 +94,9 @@ import { TugIconButton } from "@/components/tugways/tug-icon-button";
 import { TugPopupMenu, type TugPopupMenuEntry } from "@/components/tugways/tug-popup-menu";
 import { useFocusTrap } from "@/components/tugways/use-focus-trap";
 import { useResponderForm } from "@/components/tugways/use-responder-form";
-import { CycleNameAtom } from "@/components/tugways/cycle-surface/cycle-name-atom";
+import { CycleNameAtom, cycleAtomCount } from "@/components/tugways/cycle-surface/cycle-name-atom";
+import { useCycleEmblemMenu } from "@/components/tugways/cycle-surface/cycle-emblem-menu";
+import { emblemById, emblemTint } from "@/lib/emblems";
 import { CYCLE_ITSELF, useCycleDropRefusal } from "@/lib/cycle-drop";
 import { openEmblemPicker } from "@/lib/emblem-picker-store";
 
@@ -362,6 +364,45 @@ export function CycleRailOptions({
   );
 }
 
+/** A checkout's display name: the last part of its path. */
+function cycleProjectName(dir: string): string {
+  return dir.split("/").filter((part) => part.length > 0).pop() ?? dir;
+}
+
+/**
+ * A cycle's tally, which leads its header: a stadium like a session's
+ * capsule, holding the cycle's emblem where a session's holds its dot, and
+ * the count: what landed of the scoped work, and beside it what needs a
+ * brief. It is the one place on the card a cycle's emblem is drawn whole: the
+ * map's tiles carry their numbers alone. A right-click on it offers the
+ * emblem's menu, as a right-click on a tile does.
+ */
+export function CycleRailTally({ read }: { read: Pick<CycleRead, "id" | "emblem" | "tint" | "landed" | "total" | "unbriefed" | "landedText"> }): React.ReactElement {
+  const emblemMenu = useCycleEmblemMenu(read.id);
+  const Icon = read.emblem !== undefined ? emblemById(read.emblem)?.icon : undefined;
+  const count = cycleAtomCount(read);
+  return (
+    <span
+      className="cycle-rail-tally"
+      data-slot="cycle-rail-tally"
+      data-tint={emblemTint(read.tint ?? null) ?? undefined}
+      title={read.landedText}
+      onContextMenu={emblemMenu.onContextMenu}
+    >
+      {Icon !== undefined ? (
+        <span className="cycle-rail-tally-emblem" aria-hidden="true">
+          <Icon size="1em" strokeWidth={2} />
+        </span>
+      ) : null}
+      <span className="cycle-rail-count" data-slot="cycle-surface-landed" aria-label={read.landedText}>
+        {count.landed}
+        {count.unbriefed !== null ? <span className="cycle-rail-unbriefed"> {count.unbriefed}</span> : null}
+      </span>
+      {emblemMenu.menu}
+    </span>
+  );
+}
+
 export interface CycleRailProps extends CycleRailParts {
   /** Drop all of the cycle that has not started. Absent, the cycle has no Drop All. */
   onDropAll?: () => void;
@@ -415,6 +456,9 @@ export function CycleRail({ onDropAll, onShelve, hold, ...parts }: CycleRailProp
   };
 
   const opened = cycleCardKeeps(read, hold.arcs);
+  // The project the name is read in, as a session's masthead reads a
+  // callsign: the surface's own name for it, or its checkout's.
+  const project = read.project ?? cycleProjectName(read.projectDir);
   // The cycle's options: the map, closing its arcs, then what can be done to
   // the cycle itself.
   const menuItems: TugPopupMenuEntry[] = [
@@ -489,42 +533,21 @@ export function CycleRail({ onDropAll, onShelve, hold, ...parts }: CycleRailProp
       data-section-moves={hold.onPointerDown !== undefined ? "" : undefined}
       onPointerDown={hold.onPointerDown}
       fill="trailing"
-      trigger={
-        <TugLabel size="2xs" volume="eyebrow" className="cycle-rail-kind" data-slot="cycle-rail-kind">
-          Cycle
-        </TugLabel>
-      }
+      trigger={<CycleRailTally read={read} />}
       trailing={
         <span className="cycle-rail-head" data-slot="cycle-surface-header" onClick={pressHead}>
-          <CycleNameAtom
-            className="cycle-rail-name"
-            data-slot="cycle-surface-name"
-            title={read.name}
-            id={read.id}
-            name={read.name}
-            projectDir={read.projectDir}
-          />
-          {read.project !== undefined ? (
-            <TugLabel
-              size="2xs"
-              volume="eyebrow"
-              maxLines={1}
-              className="cycle-rail-project"
-              data-slot="cycle-surface-project"
-              title={read.project}
-            >
-              {read.project}
-            </TugLabel>
-          ) : (
-            <span className="cycle-rail-spacer" />
-          )}
-          <span
-            className="cycle-rail-count cycle-rail-tally"
-            data-slot="cycle-surface-landed"
-            title={read.landedText}
-            aria-label={read.landedText}
-          >
-            {cycleCountWords(read)}
+          <span className="cycle-rail-title">
+            <span className="cycle-rail-project" data-slot="cycle-surface-project" title={project}>
+              {project}
+            </span>
+            <CycleNameAtom
+              className="cycle-rail-name"
+              data-slot="cycle-surface-name"
+              title={read.name}
+              id={read.id}
+              name={read.name}
+              projectDir={read.projectDir}
+            />
           </span>
           <CycleRailOptions name={read.name} items={menuItems} onSelect={chooseOption} />
         </span>

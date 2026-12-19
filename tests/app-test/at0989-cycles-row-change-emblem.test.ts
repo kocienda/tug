@@ -10,9 +10,10 @@
  *
  *   - the row's `…` menu offers Change Emblem…;
  *   - choosing it opens the picker in the card's page, on the row's cycle;
- *   - a press on another emblem and on a tint reaches every tile of the
- *     row's map, which is where the row wears its cycle's emblem (its name
- *     line is text);
+ *   - a press on another emblem and on a tint reaches the row's tally, the
+ *     stadium that leads its name line, which is where the row wears its
+ *     cycle's emblem (the map's tiles carry their numbers alone since
+ *     2026-12-19);
  *   - the cycle's record carries both.
  *
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-rail.tsx
@@ -90,7 +91,7 @@ afterAll(() => {
 const GLYPH = `function glyph(el) { var svg = el && el.querySelector("svg"); return svg ? svg.getAttribute("class") || "" : ""; }`;
 
 interface Marks {
-  tiles: Array<{ tint: string | null; glyph: string }>;
+  tally: Array<{ tint: string | null; glyph: string }>;
 }
 
 describe.skipIf(!SHOULD_RUN)("AT0989: the cycle row's … menu opens the emblem picker", () => {
@@ -101,9 +102,9 @@ describe.skipIf(!SHOULD_RUN)("AT0989: the cycle row's … menu opens the emblem 
       const marks = `(() => {
         ${GLYPH}
         return {
-          tiles: Array.from(document.querySelectorAll(${JSON.stringify(`${surface} .cycle-map-tile .tug-callsign`)})).map((s) => ({
+          tally: Array.from(document.querySelectorAll(${JSON.stringify(`${surface} [data-slot="cycle-rail-tally"]`)})).map((s) => ({
             tint: s.getAttribute("data-tint"),
-            glyph: glyph(s.querySelector(".tug-callsign-emblem")),
+            glyph: glyph(s.querySelector(".cycle-rail-tally-emblem")),
           })),
         };
       })()`;
@@ -152,7 +153,7 @@ describe.skipIf(!SHOULD_RUN)("AT0989: the cycle row's … menu opens the emblem 
         const target = await rail.evalJS<{ owner: string | null; emblem: string | null; glyph: string }>(`(() => {
           ${GLYPH}
           const host = document.querySelector(${JSON.stringify(HOST)});
-          const worn = ${JSON.stringify(before.tiles[0]?.glyph ?? "")};
+          const worn = ${JSON.stringify(before.tally[0]?.glyph ?? "")};
           const other = Array.from(host.querySelectorAll(".tug-emblem-picker-emblem"))
             .find((b) => b.getAttribute("aria-pressed") !== "true" && glyph(b) !== worn);
           return { owner: host.getAttribute("data-owner"), emblem: other ? other.getAttribute("data-emblem") : null, glyph: other ? glyph(other) : "" };
@@ -161,22 +162,20 @@ describe.skipIf(!SHOULD_RUN)("AT0989: the cycle row's … menu opens the emblem 
         expect(target.owner, "the picker is open on the row's cycle").toBe(`cycle:${cycleId}`);
         expect(target.emblem, "an emblem the cycle does not wear is offered").not.toBeNull();
 
-        // A pick and a tint reach the row's map tiles.
+        // A pick and a tint reach the row's tally.
         await rail.click(`${PICKER} [data-emblem="${target.emblem}"]`);
         await rail.click(`${PICKER} .tug-emblem-picker-tint[data-hue="${TINT}"]`);
         const want = { tint: TINT, glyph: target.glyph };
         await rail
           .waitForCondition<boolean>(
-            `(() => { const m = ${marks}; const w = ${JSON.stringify(want)}; return m.tiles.length > 0 && m.tiles.every((t) => t.tint === w.tint && t.glyph === w.glyph); })()`,
+            `(() => { const m = ${marks}; const w = ${JSON.stringify(want)}; return m.tally.length === 1 && m.tally.every((t) => t.tint === w.tint && t.glyph === w.glyph); })()`,
             { timeoutMs: 15_000 },
           )
           .catch(() => undefined);
         const after = await rail.evalJS<Marks>(marks);
         note(`after the pick: ${JSON.stringify(after)}`);
-        expect(after.tiles.length, "the row's map draws its tiles").toBeGreaterThan(0);
-        for (const [i, t] of after.tiles.entries()) {
-          expect(t, `the map's tile ${i + 1} wears the emblem and the tint picked`).toEqual(want);
-        }
+        expect(after.tally.length, "the row's name line leads with one tally").toBe(1);
+        expect(after.tally[0], "the tally wears the emblem and the tint picked").toEqual(want);
 
         // The cycle's record carries both.
         const shown = JSON.stringify(JSON.parse(run(["cycle", "show", cycleId, "--json"])));

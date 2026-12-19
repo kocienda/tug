@@ -315,8 +315,6 @@ export function CycleArcLineFace({
           <CycleMapTileFace
             tile={tile}
             hues={tile.from.map((letter) => read.hues.get(letter))}
-            emblem={read.emblem ?? null}
-            tint={read.tint ?? null}
             chosen={chosen}
           />
         ) : (

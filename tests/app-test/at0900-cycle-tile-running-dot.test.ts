@@ -9,7 +9,8 @@
  * size, too narrow for a track to say anything, and the arc's complete track
  * is drawn once, on its line under the map. It then asserted the pulsing dot
  * inside the tile's edge, on its number's line. Reversed 2026-12-18: every
- * tile is the entry's compact callsign, a 55 px stadium at the full size, and
+ * tile is the entry's compact callsign, a 36 px stadium at the full size
+ * holding its number alone (the emblem left the tile 2026-12-19), and
  * what the entry is doing stands as a badge on the stadium's end, an opaque
  * disc riding its edge. The guarantee asserted here: a running tile keeps the
  * map's width whatever its plan holds, draws no track, and wears the pulsing
@@ -17,8 +18,9 @@
  * its top edge.
  *
  * Hovering a tile shows its copy, the same callsign labelled with its arc,
- * drawn over the tile: the copy's stadium starts where the tile's does, on
- * the same line, at least as wide; it names the arc; the tile under it hides
+ * drawn over the tile: the copy's number stands where the tile's does, on
+ * the same line; the copy grows left of the stadium to hold the cycle's
+ * emblem and right of it to hold the arc, and names the arc; the tile under it hides
  * its own callsign and widens its hit area to the copy's width; and leaving
  * the tile hides the copy again. The copy is drawn by the overlay page,
  * above every card (`overlay/overlay-float-drawer.ts`), so a card's edge
@@ -34,7 +36,8 @@
  *   - it draws no track;
  *   - its badge holds one pulsing dot, which is animating;
  *   - the dot stands at the stadium's trailing end, across its top edge;
- *   - hovered, its copy registers over its stadium, in the overlay page, and
+ *   - hovered, its copy's number registers over the tile's number, in the
+ *     overlay page, and the copy reaches past the stadium on both sides and
  *     names its arc.
  *
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-map.tsx
@@ -73,7 +76,7 @@ const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
 const TEST_TIMEOUT_MS = 180_000;
 
 /** A tile's width on the full-scale map (`CYCLE_MAP_MEASURES.full.tileW`). */
-const TILE_WIDTH_PX = 55;
+const TILE_WIDTH_PX = 36;
 
 const SID = "a7c0d1ea-0000-4000-8000-000000000900";
 const CYCLE_NAME = "at0900-cycle";
@@ -174,6 +177,7 @@ interface CopyReading {
   /** The body's own copy, kept hidden: the width the hit area takes. */
   bodyCopyW: number;
   stadium: { left: number; right: number; top: number; bottom: number };
+  number: { left: number; top: number } | null;
 }
 
 /** The copy the overlay page draws: whether it shows, what it says, where it stands in the window. */
@@ -182,6 +186,7 @@ interface FloatReading {
   shown: boolean;
   text: string;
   copy: { left: number; right: number; top: number; bottom: number };
+  number: { left: number; top: number };
 }
 
 /** Hover tile `n` the way the map listens for it, a bubbling `pointerover`, and read the tile and the body's copy. */
@@ -200,6 +205,7 @@ const hoverTile = (n: number): string => `(() => {
     hitW: round(parseFloat(getComputedStyle(el, "::before").width) || 0),
     bodyCopyW: round(copy.getBoundingClientRect().width),
     stadium: { left: round(s.left), right: round(s.right), top: round(s.top), bottom: round(s.bottom) },
+    number: (() => { const r = ship.querySelector(".tug-callsign-number")?.getBoundingClientRect(); return r ? { left: round(r.left), top: round(r.top) } : null; })(),
   };
 })()`;
 
@@ -207,7 +213,7 @@ const hoverTile = (n: number): string => `(() => {
 const readFloat = `(() => {
   const all = document.querySelectorAll(".cycle-map-copy[data-overlay-float]");
   const el = all[0];
-  if (!el) return { count: 0, shown: false, text: "", copy: { left: 0, right: 0, top: 0, bottom: 0 } };
+  if (!el) return { count: 0, shown: false, text: "", copy: { left: 0, right: 0, top: 0, bottom: 0 }, number: { left: 0, top: 0 } };
   const ship = el.querySelector(".tug-callsign") ?? el;
   const c = ship.getBoundingClientRect();
   const round = (v) => Math.round(v * 10) / 10;
@@ -216,6 +222,7 @@ const readFloat = `(() => {
     shown: getComputedStyle(el).visibility === "visible",
     text: el.textContent ?? "",
     copy: { left: round(c.left), right: round(c.right), top: round(c.top), bottom: round(c.bottom) },
+    number: (() => { const r = ship.querySelector(".tug-callsign-number")?.getBoundingClientRect(); return r ? { left: round(r.left), top: round(r.top) } : { left: 0, top: 0 }; })(),
   };
 })()`;
 
@@ -303,9 +310,13 @@ describe.skipIf(!SHOULD_RUN)("AT0900: a running tile wears the pulsing dot as it
         expect(float.shown, "the copy shows").toBe(true);
         expect(float.text, "the copy names the tile's arc").toContain(LONG);
         expect(frame, "the host holds the card's page").not.toBeNull();
-        const at = { left: frame!.x + hovered!.stadium.left, top: frame!.y + hovered!.stadium.top };
-        expect(Math.abs(float.copy.left - at.left), "the copy starts where the stadium does").toBeLessThanOrEqual(1);
-        expect(Math.abs(float.copy.top - at.top), "on the stadium's line").toBeLessThanOrEqual(1);
+        expect(hovered!.number, "the tile shows its number").not.toBeNull();
+        const at = { left: frame!.x + hovered!.number!.left, top: frame!.y + hovered!.number!.top };
+        expect(Math.abs(float.number.left - at.left), "the copy's number stands where the tile's does").toBeLessThanOrEqual(1);
+        expect(Math.abs(float.number.top - at.top), "on the same line").toBeLessThanOrEqual(1);
+        expect(Math.abs(float.copy.top - (frame!.y + hovered!.stadium.top)), "on the stadium's line").toBeLessThanOrEqual(1);
+        expect(float.copy.left, "the copy grows left of the stadium, to hold the cycle's emblem").toBeLessThan(frame!.x + hovered!.stadium.left - 1);
+        expect(float.copy.right, "and right of it, to hold the arc").toBeGreaterThan(frame!.x + hovered!.stadium.right + 1);
         expect(
           Math.abs(float.copy.bottom - float.copy.top - (hovered!.stadium.bottom - hovered!.stadium.top)),
           "as tall as the stadium",
