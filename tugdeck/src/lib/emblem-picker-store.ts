@@ -10,9 +10,12 @@
  * look shown is the written one. The picker stays open for another try, and
  * a press outside it or Escape closes it.
  *
- * The place is where the pointer last went down or asked for a menu, which is
- * where the menu that offered the item stood. The page's `EmblemPickerHost`
- * reports it, and draws the picker from this store ([L02]).
+ * The place is just under the emblem the pressed thing wears, when the press
+ * landed on a row or mark that wears exactly one; otherwise where the pointer
+ * last went down or asked for a menu, which is where the menu that offered
+ * the item stood. A press inside a menu moves neither, so choosing the item
+ * does not carry the picker to the item. The page's `EmblemPickerHost`
+ * reports them, and draws the picker from this store ([L02]).
  *
  * @module lib/emblem-picker-store
  */
@@ -38,6 +41,7 @@ class EmblemPickerStore extends Subscribable {
   private open: EmblemPickerOpen | null = null;
   private used: ReadonlySet<string> = new Set();
   private point = { x: 0, y: 0 };
+  private anchor: Element | null = null;
 
   /** The picker, or null while it is closed. */
   getOpen = (): EmblemPickerOpen | null => this.open;
@@ -45,9 +49,13 @@ class EmblemPickerStore extends Subscribable {
   /** The emblems used this round; empty until tugcast answers, or when it cannot. */
   getUsed = (): ReadonlySet<string> => this.used;
 
-  /** Where the pointer last went down or asked for a menu. */
-  notePoint(x: number, y: number): void {
+  /**
+   * Where the pointer last went down or asked for a menu, and the emblem
+   * mark the pressed thing wears, if it wears one.
+   */
+  notePoint(x: number, y: number, anchor: Element | null = null): void {
     this.point = { x, y };
+    this.anchor = anchor;
   }
 
   /**
@@ -65,7 +73,9 @@ class EmblemPickerStore extends Subscribable {
    * Who wears what is read once, here: a picker is open for moments.
    */
   openOwner(owner: EmblemOwner, worn: ReadonlyMap<string, string> = wornEmblems(wornEmblemsNow(), owner)): boolean {
-    this.open = { owner, x: this.point.x, y: this.point.y, worn };
+    const mark = this.anchor?.isConnected === true ? this.anchor.getBoundingClientRect() : null;
+    const at = mark !== null && mark.width > 0 ? { x: mark.left, y: mark.bottom } : this.point;
+    this.open = { owner, x: at.x, y: at.y, worn };
     const frame = encodeEmblemMarks();
     getConnection()?.send(frame.feedId, frame.payload);
     this.notify();

@@ -29,13 +29,33 @@ import { useCanvasOverlay } from "@/lib/use-canvas-overlay";
 const PICKER_WIDTH = 312;
 const PICKER_HEIGHT = 380;
 const NO_INSET = { top: 0, left: 0, bottom: 0, right: 0 };
+/** The room it keeps from the edge it is kept inside. */
+const EDGE_MARGIN = 8;
+
+/** What draws an owner's emblem: a callsign's mark, a cycle's disc. */
+const EMBLEM_MARK = ".tug-callsign-mark, .cycle-rail-emblem";
+
+/**
+ * The emblem mark the press at `target` belongs to: the one mark inside the
+ * nearest ancestor that holds any, or null when that ancestor holds several
+ * (the press was on a list, not a row) or none does.
+ */
+export function emblemMarkFor(target: Element | null): Element | null {
+  for (let el = target; el !== null; el = el.parentElement) {
+    if (el.matches(EMBLEM_MARK)) return el;
+    const marks = el.querySelectorAll(EMBLEM_MARK);
+    if (marks.length === 1) return marks[0];
+    if (marks.length > 1) return null;
+  }
+  return null;
+}
 
 /**
  * Where the picker stands in an overlay of `width` × `height` laid at
  * `left`, `top` and drawn at `scale`, for a press at `x`, `y` in client px:
  * just below the press, kept inside — and inside `inset`, the room the
  * overlay's edges give up (a body page's apron around its pane), in the
- * overlay's own px.
+ * overlay's own px — with a margin from that edge.
  */
 export function emblemPickerPlace(
   x: number,
@@ -48,8 +68,8 @@ export function emblemPickerPlace(
   const left = (x - overlay.left) / scale;
   const top = (y - overlay.top) / scale + 4;
   return {
-    left: Math.max(inset.left, Math.min(left, overlay.width - inset.right - size.width)),
-    top: Math.max(inset.top, Math.min(top, overlay.height - inset.bottom - size.height)),
+    left: Math.max(inset.left + EDGE_MARGIN, Math.min(left, overlay.width - inset.right - EDGE_MARGIN - size.width)),
+    top: Math.max(inset.top + EDGE_MARGIN, Math.min(top, overlay.height - inset.bottom - EDGE_MARGIN - size.height)),
   };
 }
 
@@ -72,11 +92,15 @@ export function EmblemPickerHost(): React.ReactElement | null {
   const overlay = useCanvasOverlay();
   const boxRef = useRef<HTMLDivElement | null>(null);
 
-  // Where the next picker stands: the last press or menu request.
+  // Where the next picker stands: under the pressed thing's emblem, or at the
+  // last press or menu request. A press inside a menu is choosing its item,
+  // and moves neither.
   useLayoutEffect(() => {
     const note = (e: MouseEvent): void => {
-      if (boxRef.current?.contains(e.target as Node) === true) return;
-      emblemPickerStore.notePoint(e.clientX, e.clientY);
+      const target = e.target instanceof Element ? e.target : null;
+      if (boxRef.current?.contains(target) === true) return;
+      if (target?.closest('[role="menu"]') != null) return;
+      emblemPickerStore.notePoint(e.clientX, e.clientY, emblemMarkFor(target));
     };
     window.addEventListener("contextmenu", note, true);
     window.addEventListener("pointerdown", note, true);

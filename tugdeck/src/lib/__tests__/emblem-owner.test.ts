@@ -22,7 +22,8 @@ import {
   wornEmblems,
 } from "../emblem-owner";
 import { emblemPickerStore } from "../emblem-picker-store";
-import { emblemPickerPlace } from "@/components/chrome/emblem-picker-host";
+import { installJsdom } from "../../__tests__/jsdom-deck";
+import { emblemMarkFor, emblemPickerPlace } from "@/components/chrome/emblem-picker-host";
 import { cycleEmblemMenuItems } from "@/components/tugways/cycle-surface/cycle-emblem-menu";
 
 function entry(n: number, rest: Partial<CycleEntryWire> = {}): CycleEntryWire {
@@ -122,15 +123,33 @@ describe("the picker's store", () => {
   test("stands just below the press, kept inside the overlay, in its own px", () => {
     const overlay = { left: 100, top: 50, width: 1000, height: 800, scale: 2 };
     expect(emblemPickerPlace(300, 250, overlay)).toEqual({ left: 100, top: 104 });
-    // Past the right and bottom edges it is pulled back in.
-    expect(emblemPickerPlace(2100, 1650, overlay)).toEqual({ left: 1000 - 312, top: 800 - 380 });
+    // Past the right and bottom edges it is pulled back in, 8px clear of them.
+    expect(emblemPickerPlace(2100, 1650, overlay)).toEqual({ left: 1000 - 8 - 312, top: 800 - 8 - 380 });
+    expect(emblemPickerPlace(0, 0, overlay)).toEqual({ left: 8, top: 8 });
   });
 
   test("in a body page, stays inside the pane, off the apron past the window edge", () => {
     const overlay = { left: 0, top: 0, width: 400, height: 900, scale: 1 };
     const inset = { top: 12, left: 12, bottom: 30, right: 30 };
-    expect(emblemPickerPlace(200, 800, overlay, inset)).toEqual({ left: 400 - 30 - 312, top: 900 - 30 - 380 });
-    expect(emblemPickerPlace(0, 0, overlay, inset)).toEqual({ left: 12, top: 12 });
+    expect(emblemPickerPlace(200, 800, overlay, inset)).toEqual({ left: 400 - 30 - 8 - 312, top: 900 - 30 - 8 - 380 });
+    expect(emblemPickerPlace(0, 0, overlay, inset)).toEqual({ left: 20, top: 20 });
+  });
+
+  test("finds the emblem of the row pressed, and none for a press on a list of rows", () => {
+    const substrate = installJsdom();
+    const list = document.createElement("div");
+    list.innerHTML =
+      '<div class="row"><span class="tug-callsign-mark" id="a"></span><span class="name">one</span></div>' +
+      '<div class="row"><span class="tug-callsign-mark" id="b"></span><span class="name">two</span></div>';
+    document.body.appendChild(list);
+    try {
+      expect(emblemMarkFor(list.querySelector("#b + .name"))?.id).toBe("b");
+      expect(emblemMarkFor(list.querySelector("#a"))?.id).toBe("a");
+      expect(emblemMarkFor(list)).toBeNull();
+    } finally {
+      list.remove();
+      substrate.restore();
+    }
   });
 });
 
