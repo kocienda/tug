@@ -13,7 +13,9 @@ import {
   PageZoomStore,
   installPageZoomBridge,
   layoutPxAt,
+  isFitInForce,
   normalizeFactor,
+  normalizeFit,
   pageZoomLevelOf,
   pageZoomRowLevels,
   requestPageZoom,
@@ -71,7 +73,7 @@ describe("PageZoomStore", () => {
   test("starts at 1.0, settled, having written nothing", () => {
     const writer = recordingWriter();
     const store = new PageZoomStore(manualFrames().schedule, writer.write);
-    expect(store.getSnapshot()).toEqual({ factor: 1, phase: "settled" });
+    expect(store.getSnapshot()).toEqual({ factor: 1, fit: 1, level: 1, phase: "settled" });
     expect(writer.written).toEqual([]);
   });
 
@@ -79,7 +81,7 @@ describe("PageZoomStore", () => {
     const writer = recordingWriter();
     const store = new PageZoomStore(manualFrames().schedule, writer.write);
     store.report(0.9);
-    expect(store.getSnapshot()).toEqual({ factor: 0.9, phase: "settled" });
+    expect(store.getSnapshot()).toEqual({ factor: 0.9, fit: 1, level: 0.9, phase: "settled" });
     expect(writer.written).toEqual([0.9]);
     // Every frontendReady re-reports; the same factor writes nothing again.
     store.report(0.9);
@@ -98,7 +100,7 @@ describe("PageZoomStore", () => {
     const frames = manualFrames();
     const writer = recordingWriter();
     const store = new PageZoomStore(frames.schedule, writer.write);
-    const seen: Array<{ factor: number; phase: string; written: number }> = [];
+    const seen: Array<{ factor: number; fit: number; level: number; phase: string; written: number }> = [];
     store.subscribe(() => {
       seen.push({ ...store.getSnapshot(), written: writer.written.length });
     });
@@ -108,7 +110,7 @@ describe("PageZoomStore", () => {
       resolved = true;
     });
     // Zooming before the write, written before the task ends.
-    expect(seen).toEqual([{ factor: 0.9, phase: "zooming", written: 0 }]);
+    expect(seen).toEqual([{ factor: 0.9, fit: 1, level: 0.9, phase: "zooming", written: 0 }]);
     expect(writer.written).toEqual([0.9]);
     expect(store.getFactor()).toBe(0.9);
 
@@ -119,7 +121,7 @@ describe("PageZoomStore", () => {
 
     frames.frame();
     await flush();
-    expect(store.getSnapshot()).toEqual({ factor: 0.9, phase: "settled" });
+    expect(store.getSnapshot()).toEqual({ factor: 0.9, fit: 1, level: 0.9, phase: "settled" });
     expect(resolved).toBe(true);
   });
 
@@ -165,10 +167,10 @@ describe("PageZoomStore", () => {
     frames.frame();
     await flush();
     // The first step's two frames are in; it resolves but does not settle.
-    expect(store.getSnapshot()).toEqual({ factor: 0.8, phase: "zooming" });
+    expect(store.getSnapshot()).toEqual({ factor: 0.8, fit: 1, level: 0.8, phase: "zooming" });
     frames.frame();
     await flush();
-    expect(store.getSnapshot()).toEqual({ factor: 0.8, phase: "settled" });
+    expect(store.getSnapshot()).toEqual({ factor: 0.8, fit: 1, level: 0.8, phase: "settled" });
   });
 
   test("a standing report mid-step is ignored", () => {
@@ -186,6 +188,85 @@ describe("PageZoomStore", () => {
     store.report(0.5);
     void store.apply(1);
     expect(writer.written).toEqual([0.5, 1]);
+  });
+
+  test("a report carries the fit and the user's level beside the factor", () => {
+    const writer = recordingWriter();
+    const store = new PageZoomStore(manualFrames().schedule, writer.write);
+    store.report(0.73, 0.7331, 1);
+    expect(store.getSnapshot()).toEqual({ factor: 0.73, fit: 0.733, level: 1, phase: "settled" });
+    expect(isFitInForce(store.getSnapshot())).toBe(true);
+    expect(writer.written).toEqual([0.73]);
+  });
+
+  test("a fit sent ahead of a step is kept, and the step keeps the user's level", async () => {
+    const frames = manualFrames();
+    const writer = recordingWriter();
+    const store = new PageZoomStore(frames.schedule, writer.write);
+    // The host tells the new fit and level at the factor already drawn,
+    // then steps to their product.
+    store.report(1, 0.8, 1);
+    expect(writer.written).toEqual([]);
+    const done = store.apply(0.8);
+    expect(store.getSnapshot()).toEqual({ factor: 0.8, fit: 0.8, level: 1, phase: "zooming" });
+    frames.frame();
+    frames.frame();
+    await done;
+    expect(store.getSnapshot()).toEqual({ factor: 0.8, fit: 0.8, level: 1, phase: "settled" });
+  });
+
+  test("a fit and level sent mid-step are taken; the factor is not", () => {
+    const writer = recordingWriter();
+    const store = new PageZoomStore(manualFrames().schedule, writer.write);
+    void store.apply(0.9);
+    store.report(1, 0.75, 0.9);
+    expect(store.getSnapshot()).toEqual({ factor: 0.9, fit: 0.75, level: 0.9, phase: "zooming" });
+    expect(writer.written).toEqual([0.9]);
+  });
+
+  test("a fit back to 1 makes a step the user's level again", () => {
+    const store = new PageZoomStore(manualFrames().schedule, () => {});
+    store.report(0.5, 0.6, 0.5);
+    store.report(0.5, 1, 0.5);
+    void store.apply(0.9);
+    expect(store.getSnapshot().level).toBe(0.9);
+  });
+
+  test("a report naming no fit leaves the standing fit", () => {
+    const store = new PageZoomStore(manualFrames().schedule, () => {});
+    store.report(0.73, 0.7331, 1);
+    store.report(0.73);
+    expect(store.getSnapshot().fit).toBe(0.733);
+    expect(store.getSnapshot().level).toBe(1);
+  });
+
+  test("a window a few points under the floor keeps the user's level", () => {
+    // 1196 of a 1200 floor: the host draws 99 % at a user level of 100 %.
+    const store = new PageZoomStore(manualFrames().schedule, () => {});
+    store.report(1, 1196 / 1200, 1);
+    expect(isFitInForce(store.getSnapshot())).toBe(true);
+    void store.apply(0.99);
+    expect(store.getSnapshot().level).toBe(1);
+  });
+});
+
+describe("normalizeFit", () => {
+  test("a fit a hair under 1 stays under 1", () => {
+    // The host floors the drawn factor to a whole percent, so any fit below
+    // 1 can draw below the user's level; rounding it up to 1 would lose it.
+    expect(normalizeFit(0.9996)).toBe(0.999);
+    expect(normalizeFit(0.733)).toBe(0.733);
+  });
+
+  test("keeps a fit to a thousandth, never above 1", () => {
+    expect(normalizeFit(0.73312)).toBe(0.733);
+    expect(normalizeFit(1.0000001)).toBe(1);
+  });
+
+  test("anything but a positive finite number is no fit", () => {
+    expect(normalizeFit(undefined)).toBeNull();
+    expect(normalizeFit(0)).toBeNull();
+    expect(normalizeFit("0.8")).toBeNull();
   });
 });
 
@@ -213,7 +294,7 @@ describe("installPageZoomBridge", () => {
       frames.frame();
       frames.frame();
       await done;
-      expect(store.getSnapshot()).toEqual({ factor: 1.3, phase: "settled" });
+      expect(store.getSnapshot()).toEqual({ factor: 1.3, fit: 1, level: 1.3, phase: "settled" });
     } finally {
       g.__tugBridge = before;
     }

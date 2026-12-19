@@ -17,20 +17,25 @@ describe("zoomReadoutText", () => {
     expect(zoomReadoutText(2)).toBe("200%");
     expect(zoomReadoutText(1.1)).toBe("110%");
   });
+
+  test("says the screen chose a factor the fit drew", () => {
+    expect(zoomReadoutText(0.73, true)).toBe("73% · fit to screen");
+    expect(zoomReadoutText(0.73, false)).toBe("73%");
+  });
 });
 
 describe("nextZoomReadoutState", () => {
   test("the factor reported at launch shows nothing", () => {
-    expect(nextZoomReadoutState("hidden", { factor: 1, phase: "settled" })).toBe("hidden");
+    expect(nextZoomReadoutState("hidden", { factor: 1, fit: 1, level: 1, phase: "settled" })).toBe("hidden");
   });
 
   test("a step shows it; settling lets it go", () => {
-    const shown = nextZoomReadoutState("hidden", { factor: 0.9, phase: "zooming" });
+    const shown = nextZoomReadoutState("hidden", { factor: 0.9, fit: 1, level: 0.9, phase: "zooming" });
     expect(shown).toBe("shown");
-    expect(nextZoomReadoutState(shown, { factor: 0.9, phase: "settled" })).toBe("leaving");
+    expect(nextZoomReadoutState(shown, { factor: 0.9, fit: 1, level: 0.9, phase: "settled" })).toBe("leaving");
   });
 
   test("a second step while leaving raises it again", () => {
-    expect(nextZoomReadoutState("leaving", { factor: 0.8, phase: "zooming" })).toBe("shown");
+    expect(nextZoomReadoutState("leaving", { factor: 0.8, fit: 1, level: 0.8, phase: "zooming" })).toBe("shown");
   });
 });

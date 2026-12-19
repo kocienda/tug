@@ -945,9 +945,15 @@ struct ShareRenderHtml: Decodable, Equatable {
     var html: String
 }
 
-/// `pageZoom` and `onPageZoom`: a zoom factor.
+/// `pageZoom` and `onPageZoom`: a zoom factor. Toward the page, `fit` is the
+/// window's fit factor (below 1 when the window is smaller than the deck's
+/// floor and the deck is drawn smaller to stay whole) and `level` the user's
+/// own View › Zoom level, which `factor` is that level × the fit; both are
+/// absent from the page.
 struct PageZoom: Codable, Equatable {
     var factor: Double
+    var fit: Double? = nil
+    var level: Double? = nil
 }
 
 /// `hostFrames`: meter the window's frames for `windowMs`, answered with

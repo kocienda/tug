@@ -830,9 +830,24 @@ class MainWindow: NSWindow, WKNavigationDelegate, WKUIDelegate {
     /// bit-identical to the literal.
     static let pageZoomEpsilon: CGFloat = 0.005
 
-    /// The View › Zoom factor the deck is drawn at — stored state, applied by
-    /// the deck to its own root. Never `webView.pageZoom`.
+    /// The factor the deck is drawn at — the user's zoom × the fit factor,
+    /// clamped to the zoom bounds — applied by the deck to its own root.
+    /// Never `webView.pageZoom`. Everything that draws or measures at the
+    /// deck's scale reads this one.
     private var zoomFactor: CGFloat = MainWindow.defaultPageZoom
+    /// The user's own View › Zoom level: what Zoom In / Zoom Out / Actual
+    /// Size step, what the menu validates against, and the one that
+    /// persists. The fit factor never moves it, so a laptop session leaves a
+    /// large monitor at the zoom the user chose.
+    private var userZoom: CGFloat = MainWindow.defaultPageZoom
+    /// Whether the deck is drawn smaller in a window below `deckFloor`. Off
+    /// under the app-test harness, whose test geometry is its own to control
+    /// (the same reason it pins 100 % at launch).
+    private let fitsDeckToWindow = !InstanceConfig.isAppTest
+    /// The fit factor and user level the deck was last told, so a step that
+    /// moves neither sends nothing extra.
+    private var deckToldFit: CGFloat = 1
+    private var deckToldLevel: CGFloat = 1
     /// The palettes the host knows, by theme name: the shell's on-screen
     /// theme's from `setTheme`, each body page's own from `bodySurface`,
     /// and those this build kept from earlier launches. An app-test instance
@@ -888,10 +903,24 @@ class MainWindow: NSWindow, WKNavigationDelegate, WKUIDelegate {
     private let persistsPageZoom =
         ProcessInfo.processInfo.environment["TUGAPP_APP_TEST"] != "1"
 
-    /// Minimum content size the user can resize the window down to.
-    /// The Session card + the canvas need this much room to lay out without
-    /// clipping the prompt area or stat row.
-    static let minWindowSize = NSSize(width: 1200, height: 1000)
+    /// The deck's floor, in layout px: the size the Session card and the
+    /// canvas need to lay out without clipping the prompt area or stat row.
+    /// A window whose content is smaller is not cramped: the deck lays out
+    /// at the floor and is drawn scaled down to fit (`ScreenFit.fitFactor`).
+    /// The height is measured, not guessed: a Session card alone at 100 %
+    /// stands at its own 600 px floor, composer and status row whole, down to
+    /// a 630 px window (the floor plus the canvas's margin); below that the
+    /// deck squeezes the card under its floor. Read by
+    /// `at0996-deck-floor-height` — keep the two in lockstep ([D239]).
+    static let deckFloor = NSSize(width: 1200, height: 640)
+
+    /// The size the window keeps as its resize minimum where the screen has
+    /// room for it: the deck's floor at the lowest zoom, the smallest window
+    /// the fit can still draw whole. A smaller screen lowers it further
+    /// (`ScreenFit.minimum`).
+    static let preferredWindowMinimum = NSSize(
+        width: deckFloor.width * minPageZoom, height: deckFloor.height * minPageZoom
+    )
 
     /// Fraction of the main screen's visible frame that the default
     /// (first-launch) window occupies, and the cap applied to a
@@ -909,7 +938,7 @@ class MainWindow: NSWindow, WKNavigationDelegate, WKUIDelegate {
         super.init(contentRect: contentRect, styleMask: style, backing: backingStoreType, defer: flag)
 
         self.title = "Tug"
-        self.minSize = MainWindow.minWindowSize
+        self.minSize = MainWindow.preferredWindowMinimum
 
         // The app going inactive or hidden takes the mouse a carried gesture
         // waits on, whether or not this window is told it resigned key.
@@ -933,7 +962,14 @@ class MainWindow: NSWindow, WKNavigationDelegate, WKUIDelegate {
         ]
         for (name, phase) in brackets {
             NotificationCenter.default.addObserver(forName: name, object: self, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.sendToShell(.windowResize(WindowResize(phase: phase))) }
+                MainActor.assumeIsolated {
+                    self?.sendToShell(.windowResize(WindowResize(phase: phase)))
+                    // The fit factor follows the window once its resize
+                    // ends, never on every tick: a zoom step is awaited and
+                    // costs frames, so a drag below the floor keeps the last
+                    // factor until it lets go.
+                    if phase == .end { self?.refitDeck() }
+                }
             }
         }
 
@@ -942,7 +978,7 @@ class MainWindow: NSWindow, WKNavigationDelegate, WKUIDelegate {
         // a fit-to-screen pass.
         //
         // - First launch (no saved frame): size to 80% of the main
-        //   screen's visible frame (floored at `minWindowSize`) and
+        //   screen's visible frame (floored at `preferredWindowMinimum`) and
         //   center.
         // - Subsequent launches: restore, then clamp to 80% of the
         //   current main screen — covers the "moved from 27\" monitor
@@ -953,8 +989,32 @@ class MainWindow: NSWindow, WKNavigationDelegate, WKUIDelegate {
         // move/resize.
         let autosaveName: NSWindow.FrameAutosaveName = "MainWindow"
         let restored = self.setFrameUsingName(autosaveName)
-        MainWindow.applyScreenFitConstraints(to: self, restored: restored)
+        MainWindow.applyScreenFitConstraints(to: self, occasion: restored ? .restored : .firstLaunch)
         self.setFrameAutosaveName(autosaveName)
+
+        // The fit listens: a resolution change, a display added or removed,
+        // a Dock or menu-bar change, or the window moving to another display
+        // re-fits the window to the screen it is now on, so it is never left
+        // larger than its screen or with a minimum the screen cannot hold,
+        // and the deck's fit factor follows the window at once.
+        NotificationCenter.default.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                MainWindow.applyScreenFitConstraints(to: self, occasion: .refit)
+                self.refitDeck()
+            }
+        }
+        NotificationCenter.default.addObserver(
+            forName: NSWindow.didChangeScreenNotification, object: self, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                MainWindow.applyScreenFitConstraints(to: self, occasion: .refit)
+                self.refitDeck()
+            }
+        }
 
         let config = makeWebViewConfiguration(forShell: true)
         contentController = config.userContentController
@@ -1015,10 +1075,11 @@ class MainWindow: NSWindow, WKNavigationDelegate, WKUIDelegate {
         // later run. Test geometry is the harness's to control
         // (`setPageZoom`), not a persisted user preference's.
         if ProcessInfo.processInfo.environment["TUGAPP_APP_TEST"] == "1" {
-            zoomFactor = MainWindow.defaultPageZoom
+            userZoom = MainWindow.defaultPageZoom
         } else if let saved = UserDefaults.standard.object(forKey: MainWindow.pageZoomDefaultsKey) as? Double {
-            zoomFactor = MainWindow.nearestPageZoomLevel(CGFloat(saved))
+            userZoom = MainWindow.nearestPageZoomLevel(CGFloat(saved))
         }
+        zoomFactor = drawnZoom()
         if persistsPageZoom,
            let away = UserDefaults.standard.object(forKey: MainWindow.pageZoomAwayDefaultsKey) as? Double {
             let level = MainWindow.nearestPageZoomLevel(CGFloat(away))
@@ -1485,9 +1546,44 @@ class MainWindow: NSWindow, WKNavigationDelegate, WKUIDelegate {
 
     // MARK: - Page zoom API
 
-    /// Current zoom factor (1.0 == actual size).
+    /// The user's own zoom level (1.0 == actual size): what the View menu
+    /// steps and validates. The factor the deck is drawn at may be smaller,
+    /// when the window is below the deck's floor (`drawnPageZoom`).
     var currentPageZoom: CGFloat {
+        return userZoom
+    }
+
+    /// The factor the deck is drawn at: `currentPageZoom` × the fit factor.
+    var drawnPageZoom: CGFloat {
         return zoomFactor
+    }
+
+    /// The fit factor the window's content asks for now: 1 when it holds
+    /// the deck's floor, and always 1 when the fit is off.
+    var deckFitFactor: CGFloat {
+        guard fitsDeckToWindow else { return 1 }
+        // The shell's web view is the deck's viewport; before it is laid out
+        // the window's content stands for it.
+        var content = webView?.bounds.size ?? .zero
+        if content.width <= 0 || content.height <= 0 {
+            content = contentView?.bounds.size ?? .zero
+        }
+        return ScreenFit.fitFactor(content: content, floor: MainWindow.deckFloor)
+    }
+
+    /// The user's zoom × the fit factor, clamped to the zoom bounds.
+    private func drawnZoom() -> CGFloat {
+        ScreenFit.drawnZoom(
+            user: userZoom, fit: deckFitFactor,
+            lowest: MainWindow.minPageZoom, highest: MainWindow.maxPageZoom
+        )
+    }
+
+    /// Re-derive the drawn factor from the window as it now stands and have
+    /// the deck draw it, when it moved. Taken at a resize's end and on a
+    /// screen change; the user's level is untouched and nothing persists.
+    func refitDeck() {
+        drawPageZoom(drawnZoom(), fit: deckFitFactor)
     }
 
     /// Set page zoom to the level nearest `zoom` and persist it to
@@ -1505,10 +1601,10 @@ class MainWindow: NSWindow, WKNavigationDelegate, WKUIDelegate {
         }
     }
 
-    /// Set the zoom factor, clamped, and have the deck apply it. Returns the
-    /// factor taken. Persists nothing — the View menu's `setPageZoom` does,
-    /// and the app-test harness calls this directly so its zoom stays
-    /// per-launch.
+    /// Set the user's zoom factor, clamped, and have the deck draw it × the
+    /// fit factor. Returns the user's factor taken. Persists nothing — the
+    /// View menu's `setPageZoom` does, and the app-test harness calls this
+    /// directly so its zoom stays per-launch.
     ///
     /// One awaited bridge call: the deck writes its root's transform and size
     /// inside `onPageZoomApply`, waits until the new factor has painted and
@@ -1518,19 +1614,32 @@ class MainWindow: NSWindow, WKNavigationDelegate, WKUIDelegate {
     /// second chord read the target, never the factor being left.
     @discardableResult
     func applyPageZoom(_ zoom: CGFloat, completion: (() -> Void)? = nil) -> CGFloat {
-        let clamped = max(MainWindow.minPageZoom, min(MainWindow.maxPageZoom, zoom))
-        if abs(clamped - zoomFactor) < 0.0001 {
-            completion?()
-            return zoomFactor
+        userZoom = max(MainWindow.minPageZoom, min(MainWindow.maxPageZoom, zoom))
+        drawPageZoom(drawnZoom(), fit: deckFitFactor, completion: completion)
+        return userZoom
+    }
+
+    /// Have the deck draw `factor`, through the one awaited bridge call, when
+    /// it differs from the factor drawn now; `completion` runs once the deck
+    /// has painted it, or at once when nothing moved. The fit factor and the
+    /// user's level go first, on the standing-factor message at the factor
+    /// already drawn, so the deck knows them before the step's readout is
+    /// written.
+    private func drawPageZoom(_ factor: CGFloat, fit: CGFloat, completion: (() -> Void)? = nil) {
+        if abs(fit - deckToldFit) >= 0.0001 || abs(userZoom - deckToldLevel) >= 0.0001 {
+            tellDeckPageZoom(factor: zoomFactor, fit: fit)
         }
-        zoomFactor = clamped
-        hostChannel.call(.pageZoomApply(factor: Double(clamped)), in: webView) { _ in
+        if abs(factor - zoomFactor) < 0.0001 {
+            completion?()
+            return
+        }
+        zoomFactor = factor
+        hostChannel.call(.pageZoomApply(factor: Double(factor)), in: webView) { _ in
             // The ground's lattice follows once the deck has painted the
             // factor, so it moves with the cards standing on it.
-            self.stageGrounds.setZoom(clamped)
+            self.stageGrounds.setZoom(factor)
             completion?()
         }
-        return clamped
     }
 
     /// Tell the deck the standing factor, with no transition. Sent on every
@@ -1538,7 +1647,25 @@ class MainWindow: NSWindow, WKNavigationDelegate, WKUIDelegate {
     /// before the view is unhidden — so a deck that loads or reloads at a
     /// persisted zoom is never seen at 100 %.
     func bridgePageZoom() {
-        hostChannel.send(.pageZoom(PageZoom(factor: Double(zoomFactor))), to: webView)
+        // The fit factor as the window stands at this load, so a launch into
+        // a small window is drawn fitted from its first frame.
+        let drawn = drawnZoom()
+        if abs(drawn - zoomFactor) >= 0.0001 {
+            zoomFactor = drawn
+            stageGrounds?.setZoom(drawn)
+        }
+        tellDeckPageZoom(factor: zoomFactor, fit: deckFitFactor)
+    }
+
+    /// The standing-factor message: `factor`, with the fit and the user's
+    /// level it is the product of.
+    private func tellDeckPageZoom(factor: CGFloat, fit: CGFloat) {
+        deckToldFit = fit
+        deckToldLevel = userZoom
+        hostChannel.send(
+            .pageZoom(PageZoom(factor: Double(factor), fit: Double(fit), level: Double(userZoom))),
+            to: webView
+        )
     }
 
     /// Reset to 100%.
@@ -3000,68 +3127,46 @@ class MainWindow: NSWindow, WKNavigationDelegate, WKUIDelegate {
 
     // MARK: - Screen-fit sizing
 
-    /// Apply the dev/prod canvas sizing policy: first launch sizes
-    /// to 80% of the main screen's visible frame and centers; every
-    /// subsequent launch caps the restored frame to that same target
-    /// so a "saved on big monitor, opened on laptop" frame is brought
-    /// back on-screen.
+    /// Fit the window to the screen it is on (`ScreenFit` holds the
+    /// arithmetic): first launch sizes to 80% of the visible frame and
+    /// centers; a restored frame is capped to that same target, so a "saved
+    /// on big monitor, opened on laptop" frame is brought back on-screen; a
+    /// refit, taken whenever the screen changes under the window, caps the
+    /// frame to the screen alone, so a size the user chose survives whenever
+    /// the screen still holds it.
     ///
-    /// The target is floored at `minWindowSize` but then capped to the
-    /// visible frame, so a display smaller than `minWindowSize` still
-    /// yields a window that fits entirely on-screen rather than one
-    /// forced larger than the display. The window's resize minimum
-    /// (`minSize`) is lowered to match for the same reason. Finally the
-    /// origin is clamped into the visible frame so no edge — top, bottom,
-    /// or side — overhangs the display.
-    static func applyScreenFitConstraints(to window: NSWindow, restored: Bool) {
-        guard let screen = NSScreen.main ?? NSScreen.screens.first else {
-            if !restored {
+    /// The resize minimum is `preferredWindowMinimum` where the screen has room for
+    /// it and the screen itself where it does not, so a display smaller than
+    /// it still yields a window that fits entirely on-screen and
+    /// can be resized down to it. The origin is clamped into the visible
+    /// frame so no edge overhangs the display, except while the user is
+    /// dragging the window between displays, which the fit never fights.
+    static func applyScreenFitConstraints(to window: NSWindow, occasion: ScreenFit.Occasion) {
+        // A full-screen window is sized by the system.
+        if window.styleMask.contains(.fullScreen) { return }
+        // The window's own screen, the main screen only while it has none.
+        guard let screen = window.screen ?? NSScreen.main ?? NSScreen.screens.first else {
+            if occasion == .firstLaunch {
                 window.center()
             }
             return
         }
-        let visible = screen.visibleFrame
-        // The region the window is allowed to occupy: the visible frame
-        // inset by `screenEdgeMargin` on every side, so a fitted window
-        // keeps a small gap from the screen edges instead of sitting flush.
-        let fit = visible.insetBy(dx: screenEdgeMargin, dy: screenEdgeMargin)
-
-        // The resize minimum must never exceed the fit region, or the window
-        // could not be made to fit a laptop smaller than `minWindowSize`.
-        let minW = min(minWindowSize.width, fit.width)
-        let minH = min(minWindowSize.height, fit.height)
-        window.minSize = NSSize(width: minW, height: minH)
-
-        // 80% of the visible frame, floored at the (already display-capped)
-        // minimum and capped at the inset fit region.
-        let targetW = min(fit.width, max(visible.width * defaultScreenFraction, minW))
-        let targetH = min(fit.height, max(visible.height * defaultScreenFraction, minH))
-
-        var frame = window.frame
-        if restored {
-            frame.size.width = min(frame.size.width, targetW)
-            frame.size.height = min(frame.size.height, targetH)
-            frame.origin = clampOrigin(frame: frame, into: fit)
-            window.setFrame(frame, display: false)
-        } else {
-            frame.size = NSSize(width: targetW, height: targetH)
-            window.setFrame(frame, display: false)
+        let result = ScreenFit.fit(
+            frame: window.frame,
+            visible: screen.visibleFrame,
+            occasion: occasion,
+            preferredMinimum: preferredWindowMinimum,
+            fraction: defaultScreenFraction,
+            margin: screenEdgeMargin,
+            clampOrigin: occasion != .refit || NSEvent.pressedMouseButtons == 0
+        )
+        window.minSize = result.minSize
+        if result.frame != window.frame {
+            window.setFrame(result.frame, display: occasion == .refit)
+        }
+        if result.center {
             window.center()
         }
-    }
-
-    /// Shift `frame`'s origin so the whole rect lies within `region`.
-    /// `frame` is assumed no larger than `region` in either dimension
-    /// (the caller caps the size first), so the clamp can always satisfy
-    /// both edges.
-    private static func clampOrigin(frame: NSRect, into region: NSRect) -> NSPoint {
-        var x = frame.origin.x
-        var y = frame.origin.y
-        x = min(x, region.maxX - frame.width)
-        x = max(x, region.minX)
-        y = min(y, region.maxY - frame.height)
-        y = max(y, region.minY)
-        return NSPoint(x: x, y: y)
     }
 }
 

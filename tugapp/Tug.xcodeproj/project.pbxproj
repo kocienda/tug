@@ -138,6 +138,9 @@
 		AA00000100000000000000A7 /* BodyBeatsRunner.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA00000200000000000000A6 /* BodyBeatsRunner.swift */; };
 		AA0000010000000000000061 /* CardGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000020000000000000057 /* CardGeometry.swift */; };
 		AA0000010000000000000062 /* CardGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000020000000000000057 /* CardGeometry.swift */; };
+		AA0000010000000000005F01 /* ScreenFit.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000020000000000005F01 /* ScreenFit.swift */; };
+		AA0000010000000000005F02 /* ScreenFit.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000020000000000005F01 /* ScreenFit.swift */; };
+		AA0000010000000000005F03 /* ScreenFitTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000020000000000005F02 /* ScreenFitTests.swift */; };
 		AA0000010000000000000063 /* CardGeometryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000020000000000000058 /* CardGeometryTests.swift */; };
 		AA0000010000000000000064 /* HostMessages.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000020000000000000059 /* HostMessages.swift */; };
 		AA0000010000000000000065 /* HostMessages.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000020000000000000059 /* HostMessages.swift */; };
@@ -254,6 +257,8 @@
 		AA00000200000000000000A5 /* CardGestureCarrier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardGestureCarrier.swift; sourceTree = "<group>"; };
 		AA00000200000000000000A6 /* BodyBeatsRunner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BodyBeatsRunner.swift; sourceTree = "<group>"; };
 		AA0000020000000000000057 /* CardGeometry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardGeometry.swift; sourceTree = "<group>"; };
+		AA0000020000000000005F01 /* ScreenFit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenFit.swift; sourceTree = "<group>"; };
+		AA0000020000000000005F02 /* ScreenFitTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenFitTests.swift; sourceTree = "<group>"; };
 		AA0000020000000000000058 /* CardGeometryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardGeometryTests.swift; sourceTree = "<group>"; };
 		AA0000020000000000000059 /* HostMessages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HostMessages.swift; sourceTree = "<group>"; };
 		AA000002000000000000005A /* HostChannel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HostChannel.swift; sourceTree = "<group>"; };
@@ -329,6 +334,7 @@
 				AA000002000000000000005D /* RailView.swift */,
 				AA0000020000000000000052 /* BodyGeometry.swift */,
 				AA0000020000000000000057 /* CardGeometry.swift */,
+				AA0000020000000000005F01 /* ScreenFit.swift */,
 				AA0000020000000000000055 /* BodyBeats.swift */,
 				AA0000020000000000000091 /* BodyCovers.swift */,
 				AA00000200000000000000A0 /* BodyState.swift */,
@@ -411,6 +417,7 @@
 				AA0000020000000000000E11 /* VirtualKeyMapTests.swift */,
 				AA0000020000000000000F02 /* SubjectDoorTests.swift */,
 				AA000002000000000000005E /* RailGeometryTests.swift */,
+				AA0000020000000000005F02 /* ScreenFitTests.swift */,
 				AA0000020000000000000056 /* BodyBeatsTests.swift */,
 				AA0000020000000000000E02 /* BodyStagesTests.swift */,
 				AA0000020000000000000092 /* BodyCoversTests.swift */,
@@ -555,6 +562,7 @@
 				AA0000010000000000000069 /* RailView.swift in Sources */,
 				AA000001000000000000005A /* BodyGeometry.swift in Sources */,
 				AA0000010000000000000061 /* CardGeometry.swift in Sources */,
+				AA0000010000000000005F01 /* ScreenFit.swift in Sources */,
 				AA000001000000000000005E /* BodyBeats.swift in Sources */,
 				AA0000010000000000000091 /* BodyCovers.swift in Sources */,
 				AA00000100000000000000A0 /* BodyState.swift in Sources */,
@@ -655,6 +663,8 @@
 				AA0000010000000000000055 /* FrameMeterStats.swift in Sources */,
 				AA000001000000000000005B /* BodyGeometry.swift in Sources */,
 				AA0000010000000000000062 /* CardGeometry.swift in Sources */,
+				AA0000010000000000005F02 /* ScreenFit.swift in Sources */,
+				AA0000010000000000005F03 /* ScreenFitTests.swift in Sources */,
 				AA000001000000000000006A /* RailView.swift in Sources */,
 				AA000001000000000000005F /* BodyBeats.swift in Sources */,
 				AA0000010000000000000092 /* BodyCovers.swift in Sources */,

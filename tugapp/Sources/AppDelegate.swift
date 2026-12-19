@@ -355,8 +355,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         Diagnostics.writeReport(TugbankClient.shared, facts: Diagnostics.launchFacts())
 
         // Placeholder rect — `MainWindow.init` overrides this
-        // immediately (restored autosave frame, else 80% of the main
-        // screen's visible frame, clamped to `minWindowSize`).
+        // immediately (restored autosave frame, else 80% of its
+        // screen's visible frame), fit to that screen (`ScreenFit`).
         let initialRect = NSRect(x: 0, y: 0, width: 1, height: 1)
         window = MainWindow(
             contentRect: initialRect,

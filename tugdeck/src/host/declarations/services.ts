@@ -1190,11 +1190,11 @@ export const updateStateToPage = defineToPage({
 });
 
 /** The window's standing zoom, with no transition. */
-export const pageZoomToPage = defineToPage({
+export const pageZoomToPage = defineToPage<{ factor: number; fit?: number; level?: number }>({
   member: "onPageZoom",
   to: "shell",
-  codec: obj({ factor: num }),
-  samples: [{ factor: 1.25 }],
+  codec: obj({ factor: num, fit: optional(num), level: optional(num) }),
+  samples: [{ factor: 1.25 }, { factor: 0.73, fit: 0.733, level: 1 }],
   refused: [1.25, { factor: "1.25" }],
 });
 

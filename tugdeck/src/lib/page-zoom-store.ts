@@ -39,7 +39,10 @@
  *
  * - `onPageZoom({factor})` — the standing factor, on every `frontendReady`,
  *   sent ahead of the reveal so a deck launched at a persisted factor never
- *   shows at 100 %. Applied with no transition.
+ *   shows at 100 %. Applied with no transition. It also carries `fit`, the
+ *   window's fit factor, and `level`, the user's own View › Zoom level, and
+ *   the host sends it again, at the factor already drawn, whenever either
+ *   moves, ahead of the step that draws the new product.
  * - `onPageZoomApply(factor)` — a zoom step, awaited by the host. The store
  *   goes `zooming`, writes the transform, waits until two frames have been
  *   delivered after it (the first lays out at the new factor, the second is
@@ -48,6 +51,14 @@
  *   settled-resize rail re-tune — keeps the step from reading as done before
  *   it lands. Only the latest step settles the snapshot, so a double-tap
  *   stays `zooming` until its second step is done.
+ *
+ * # The fit
+ *
+ * A window smaller than the deck's floor draws the deck smaller so it stays
+ * whole: the factor drawn is the user's level × the fit factor, which the
+ * host derives from the window and never persists. The snapshot keeps all
+ * three, so the readout and the Layout card's Zoom row can say that the
+ * screen chose the factor drawn and show the level the user chose.
  *
  * [L02] — read through `useSyncExternalStore`. [P11] — no polling: fed by the
  * host's calls and by frames, never by an interval.
@@ -63,10 +74,17 @@ import { pageZoomApplyCall, pageZoomToHost, pageZoomToPage } from "@/host/declar
 export interface PageZoomSnapshot {
   /** The factor the deck is at, or is going to while `zooming`. */
   factor: number;
+  /**
+   * The window's fit factor: 1 when the window holds the deck's floor, below
+   * 1 when the deck is drawn smaller to stay whole in it.
+   */
+  fit: number;
+  /** The user's own View › Zoom level; `factor` is it × `fit`. */
+  level: number;
   phase: "settled" | "zooming";
 }
 
-const INITIAL: PageZoomSnapshot = { factor: 1, phase: "settled" };
+const INITIAL: PageZoomSnapshot = { factor: 1, fit: 1, level: 1, phase: "settled" };
 
 /** Schedules `cb` for the next frame; `requestAnimationFrame` in the deck. */
 export type FrameScheduler = (cb: () => void) => void;
@@ -85,6 +103,22 @@ export const VIEWPORT_HEIGHT_PROPERTY = "--tug-viewport-height";
 export function normalizeFactor(raw: unknown): number | null {
   if (typeof raw !== "number" || !Number.isFinite(raw) || raw <= 0) return null;
   return Math.round(raw * 100) / 100;
+}
+
+/**
+ * A fit factor from the host: in (0, 1], taken down to a thousandth. Never
+ * rounded up: the host floors the drawn factor to a whole percent, so any fit
+ * below 1 may draw below the user's level, and a fit rounded up to 1 would
+ * read that smaller factor as the user's own.
+ */
+export function normalizeFit(raw: unknown): number | null {
+  if (typeof raw !== "number" || !Number.isFinite(raw) || raw <= 0) return null;
+  return Math.min(1, Math.floor(raw * 1000 + 1e-6) / 1000);
+}
+
+/** Whether the deck is drawn smaller than the user's level to fit the window. */
+export function isFitInForce(snapshot: Pick<PageZoomSnapshot, "fit">): boolean {
+  return snapshot.fit < 1;
 }
 
 /** A viewport-px length in layout px at `factor`. */
@@ -146,13 +180,26 @@ export class PageZoomStore extends Subscribable {
     return viewportPxAt(layoutPx, this._snapshot.factor);
   }
 
-  /** The standing factor, applied with no transition. Ignored mid-step. */
-  report(rawFactor: unknown): void {
+  /**
+   * The standing factor, applied with no transition, with the fit and the
+   * user's level it is the product of. The factor is ignored mid-step; the
+   * fit and the level are always taken, since the host sends them ahead of
+   * the step that draws them.
+   */
+  report(rawFactor: unknown, rawFit?: unknown, rawLevel?: unknown): void {
     const factor = normalizeFactor(rawFactor);
-    if (factor === null || this._snapshot.phase === "zooming") return;
-    if (factor === this._snapshot.factor) return;
-    this.writeScale(factor);
-    this.set({ factor, phase: "settled" });
+    // An absent fit leaves the one standing (a body page's report names
+    // none); an absent level is the factor's own when no fit is in force.
+    const fit = rawFit === undefined ? this._snapshot.fit : normalizeFit(rawFit);
+    const level = normalizeFactor(rawLevel);
+    if (factor === null || fit === null) return;
+    if (this._snapshot.phase === "zooming") {
+      this.set({ ...this._snapshot, fit, level: level ?? this._snapshot.level });
+      return;
+    }
+    if (factor !== this._snapshot.factor) this.writeScale(factor);
+    const standing = level ?? (isFitInForce({ fit }) ? this._snapshot.level : factor);
+    this.set({ factor, fit, level: standing, phase: "settled" });
   }
 
   /**
@@ -164,10 +211,13 @@ export class PageZoomStore extends Subscribable {
     if (factor === null) return Promise.resolve();
     this._generation += 1;
     const generation = this._generation;
+    // A step taken with no fit in force is the user's level itself (the View
+    // menu, the harness); under a fit the level came ahead on `report`.
+    const level = isFitInForce(this._snapshot) ? this._snapshot.level : factor;
     // The snapshot first, then the write: a subscriber that answers the
     // step (the readout) and the root's new transform land in one task, so
     // the frame that paints the zoom paints its readout.
-    this.set({ factor, phase: "zooming" });
+    this.set({ factor, fit: this._snapshot.fit, level, phase: "zooming" });
     this.writeScale(factor);
     return new Promise<void>((resolve) => {
       let frames = 0;
@@ -179,7 +229,7 @@ export class PageZoomStore extends Subscribable {
         }
         this.whenUnheld(() => {
           if (generation === this._generation) {
-            this.set({ factor: this._snapshot.factor, phase: "settled" });
+            this.set({ ...this._snapshot, phase: "settled" });
           }
           resolve();
         });
@@ -237,6 +287,8 @@ export class PageZoomStore extends Subscribable {
   private set(next: PageZoomSnapshot): void {
     if (
       next.factor === this._snapshot.factor &&
+      next.fit === this._snapshot.fit &&
+      next.level === this._snapshot.level &&
       next.phase === this._snapshot.phase
     ) {
       return;
@@ -361,7 +413,9 @@ export function installPageZoomBridge(store: PageZoomStore = pageZoomStore): voi
   installHostChannel();
   if (installedZoom?.store === store) return;
   installedZoom?.release();
-  const releaseReport = onHostMessage(pageZoomToPage, (report) => store.report(report.factor));
+  const releaseReport = onHostMessage(pageZoomToPage, (report) =>
+    store.report(report.factor, report.fit, report.level),
+  );
   const releaseApply = answerPageCall(pageZoomApplyCall, (factor) => store.apply(factor).then(() => null));
   installedZoom = {
     store,

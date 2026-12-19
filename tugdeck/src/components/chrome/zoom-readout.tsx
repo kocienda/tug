@@ -31,6 +31,14 @@
  * anywhere, because the frame the readout must be in is the frame the whole
  * deck relays out in.
  *
+ * # The fit says so
+ *
+ * When the window is smaller than the deck's floor the factor drawn is the
+ * user's level × the window's fit factor, and the readout names it as the
+ * screen's choice — "73% · fit to screen" — with `data-fit` on the element,
+ * so a deck that comes up smaller says why, and the user's own level is
+ * plainly not what moved.
+ *
  * Laws: [L02] the overlay root enters through `useSyncExternalStore`; [L03]
  * the subscription is a layout effect, live before the first notice can
  * land; [L06]; [L19] `.tsx`/`.css` pair, `data-slot`.
@@ -45,6 +53,7 @@ import { createPortal } from "react-dom";
 
 import { useCanvasOverlay } from "@/lib/use-canvas-overlay";
 import {
+  isFitInForce,
   pageZoomStore,
   type PageZoomSnapshot,
 } from "@/lib/page-zoom-store";
@@ -52,9 +61,13 @@ import {
 /** The readout's three states, as written to `data-state`. */
 export type ZoomReadoutState = "hidden" | "shown" | "leaving";
 
-/** "90%" for 0.9. */
-export function zoomReadoutText(factor: number): string {
-  return `${Math.round(factor * 100)}%`;
+/**
+ * "90%" for 0.9; "73% · fit to screen" when the deck is drawn smaller than
+ * the user's level to fit the window.
+ */
+export function zoomReadoutText(factor: number, fitted = false): string {
+  const percent = `${Math.round(factor * 100)}%`;
+  return fitted ? `${percent} · fit to screen` : percent;
 }
 
 /**
@@ -82,7 +95,10 @@ export function ZoomReadout(): ReactElement {
       const current = (el.dataset.state ?? "hidden") as ZoomReadoutState;
       const next = nextZoomReadoutState(current, snapshot);
       if (next === "shown") {
-        el.textContent = zoomReadoutText(snapshot.factor);
+        const fitted = isFitInForce(snapshot);
+        el.textContent = zoomReadoutText(snapshot.factor, fitted);
+        if (fitted) el.dataset.fit = "true";
+        else delete el.dataset.fit;
       }
       if (next !== current) el.dataset.state = next;
     };

@@ -226,6 +226,7 @@ import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
 import { TugBlockFoldCue } from "@/components/tugways/tug-block-fold-cue";
 import { getTugbankClient } from "@/lib/tugbank-singleton";
 import {
+  isFitInForce,
   pageZoomRowLevels,
   requestPageZoom,
   usePageZoom,
@@ -1060,8 +1061,12 @@ export function LayoutContent(
   const gap = impositionGapOf(imposition);
   const layout = impositionLayout(imposition);
   const sidebars = sidebarEntries();
-  // The View › Zoom factor, for the Zoom row and the note ([L02]).
-  const zoom = usePageZoom().factor;
+  // The View › Zoom factor the deck is drawn at, for the note, and the
+  // user's own level and the window's fit, for the Zoom row ([L02]).
+  const pageZoom = usePageZoom();
+  const zoom = pageZoom.factor;
+  const zoomLevel = pageZoom.level;
+  const zoomFitted = isFitInForce(pageZoom);
   // Whether the mixer rows stand open. Deck-wide tugbank state, read through
   // `useTugbankValue` ([L02]) rather than held in a `useState` cell, so the
   // fold survives a reload and a card remount alike. Absent means open: the
@@ -1555,7 +1560,12 @@ export function LayoutContent(
   // digits; the caption says what they are. A zoom stepped to any other level
   // with ⌘+ / ⌘− shows as a fifth segment in its place, selected, so the row
   // always says where the deck stands (`pageZoomRowLevels`).
-  const zoomRow = pageZoomRowLevels(zoom);
+  //
+  // The row is the user's own level. When the window is smaller than the
+  // deck's floor the deck is drawn at that level × the fit, and the
+  // subcaption says the screen chose the smaller factor, so the selected
+  // segment never claims a size the user did not pick.
+  const zoomRow = pageZoomRowLevels(zoomLevel);
   const zoomItems: TugSegmentedControlItem[] = zoomRow.map((level) => ({
     value: String(level),
     label: String(Math.round(level * 100)),
@@ -1563,8 +1573,11 @@ export function LayoutContent(
     tooltip: `${Math.round(level * 100)}%`,
   }));
   const zoomValue = String(
-    zoomRow.find((level) => Math.abs(level - zoom) < 0.005) ?? zoom,
+    zoomRow.find((level) => Math.abs(level - zoomLevel) < 0.005) ?? zoomLevel,
   );
+  const zoomSubcaption = zoomFitted
+    ? `Drawn at ${Math.round(zoom * 100)}% to fit the screen`
+    : undefined;
 
   // One row per registered sidebar card: Off, or a side — show/hide and
   // placement as one question, because "where is it" and "is it there at all"
@@ -1801,7 +1814,13 @@ export function LayoutContent(
           {/* View › Zoom, its everyday levels; ⌘+ and ⌘− reach the rest. It scales the
               deck rather than arranging it, so it does not audition: no
               `data-preview-axis`. */}
-          <TugSettingsRow size="md" captionId={ZOOM_CAPTION_ID} label="Zoom">
+          <TugSettingsRow
+            size="md"
+            captionId={ZOOM_CAPTION_ID}
+            label="Zoom"
+            subcaption={zoomSubcaption}
+            data-fit={zoomFitted ? "true" : undefined}
+          >
             <TugSegmentedControl
               items={zoomItems}
               value={zoomValue}

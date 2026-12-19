@@ -3275,6 +3275,11 @@
       "samples": [
         {
           "factor": 1.25
+        },
+        {
+          "factor": 0.73,
+          "fit": 0.733,
+          "level": 1
         }
       ],
       "refused": [
