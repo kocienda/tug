@@ -861,6 +861,16 @@
               ]
             }
           }
+        },
+        {
+          "band": null,
+          "anchor": {
+            "splitTop": 420,
+            "follows": false,
+            "viewport": 540,
+            "center": null,
+            "splitFrom": 200
+          }
         }
       ],
       "refused": [

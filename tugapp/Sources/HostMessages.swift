@@ -532,6 +532,12 @@ struct CrossingSolved: Decodable, Equatable {
         /// head hangs from the top down to it, and the page between it and
         /// the split rides the box's center.
         var center: Center?
+        /// Where a held section's split stood in the picture: its distance
+        /// from the viewport's bottom in the form the cover was taken of.
+        /// The tail is cut there and travels to `splitTop`; nil when the
+        /// page noted none, and the tail is cut a fixed distance from the
+        /// bottom.
+        var splitFrom: Double?
 
         struct Center: Codable, Equatable {
             /// The scroller's top, in the solved form.

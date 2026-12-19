@@ -737,9 +737,10 @@ final class BodyBeatsRunner {
             body.crossingSplit = BodyBeats.CoverSplit(
                 splitTop: anchor.splitTop, follows: anchor.follows, viewport: anchor.viewport,
                 scale: Double(body.webView.frame.height) / anchor.viewport, coverHeight: Double(cover.frame.height),
-                centerTop: anchor.center?.top, ground: anchor.center?.ground
+                centerTop: anchor.center?.top, ground: anchor.center?.ground, splitFrom: anchor.splitFrom
             )
             body.lastCrossing?.split = body.crossingSplit
+            body.lastCrossing?.splitCoverHeight = Double(cover.frame.height)
         }
         if solve.awaited.isEmpty { startPlan(planId, timedOut: false) }
     }

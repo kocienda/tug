@@ -198,6 +198,7 @@ const crossingAnchorCodec: Codec<CrossingAnchor> = obj({
   follows: bool,
   viewport: num,
   center: nullable(obj({ top: num, ground: nullable(rgbaBytes) })),
+  splitFrom: optional(num),
 });
 
 /** The page's own surface as sRGB bytes, or null when it paints none. */
@@ -235,6 +236,7 @@ export const crossingSolvedToHost = defineToHost<CrossingSolved>({
     { band: { restFromBottom: 92, top: 74, height: 46, viewport: 136 }, anchor: null },
     { band: null, anchor: { splitTop: 96, follows: true, viewport: 540, center: null } },
     { band: null, anchor: { splitTop: 500, follows: false, viewport: 540, center: { top: 64, ground: [28, 30, 34, 255] } } },
+    { band: null, anchor: { splitTop: 420, follows: false, viewport: 540, center: null, splitFrom: 200 } },
   ],
   refused: [true, {}, { band: null }, { band: { restFromBottom: 92, top: 74, height: 46 }, anchor: null }],
 });

@@ -362,6 +362,11 @@ enum BodyBeats {
         /// between it and the split rides the box's center, on `ground`.
         var centerY: Double?
         var ground: [Double]?
+        /// How much further the tail travels than the edge it hangs from,
+        /// by the land: the blank room under the content in the cover, less
+        /// the room under it in the solved form. Zero when the page noted
+        /// no picture edge, or that room is the same in both.
+        var tailShift: Double = 0
 
         /// From the page's reading, CSS px in the solved form, scaled by the
         /// page's points per CSS px. A following card splits at its
@@ -371,11 +376,19 @@ enum BodyBeats {
         /// for a split the cover cannot carry.
         init?(
             splitTop: Double, follows: Bool, viewport: Double, scale: Double, coverHeight: Double,
-            centerTop: Double? = nil, ground: [Double]? = nil
+            centerTop: Double? = nil, ground: [Double]? = nil, splitFrom: Double? = nil
         ) {
             guard viewport > 0, scale > 0, splitTop >= 0, splitTop <= viewport else { return nil }
             self.follows = follows
-            self.splitY = follows ? splitTop * scale : coverHeight - (viewport - splitTop) * scale
+            if !follows, centerTop == nil, let splitFrom, splitFrom > 0 {
+                // A held section's split: the tail is cut where the section's
+                // edge stood in the picture, and travels to where the solved
+                // page draws it.
+                self.splitY = coverHeight - splitFrom * scale
+                self.tailShift = (splitFrom - (viewport - splitTop)) * scale
+            } else {
+                self.splitY = follows ? splitTop * scale : coverHeight - (viewport - splitTop) * scale
+            }
             guard splitY > 0, splitY < coverHeight else { return nil }
             if let centerTop {
                 // The head ends above the split in both forms: the solved
@@ -435,8 +448,14 @@ enum BodyBeats {
                 groundRows: heights.map { Span(top: centerY, bottom: max(centerY, $0 - foot)) }
             )
         }
+        // The tail's bottom rides the edge, less its shift in step with the
+        // edge's travel, so it stands where it was cut at the start and
+        // where the page draws its rows at the land.
+        let start = heights.first ?? coverHeight
+        let travel = landingHeight - start
+        let progress = { (h: Double) in abs(travel) < 0.5 ? 1 : (h - start) / travel }
         return SplitRide(
-            tailTops: heights.map { $0 - coverHeight },
+            tailTops: heights.map { $0 - coverHeight + split.tailShift * progress($0) },
             pageOffsets: heights.map { split.follows ? $0 - landingHeight : 0 }
         )
     }

@@ -217,6 +217,44 @@ final class BodyBeatsTests: XCTestCase {
         check("a split at the cover's top is refused", BodyBeats.CoverSplit(splitTop: 0, follows: true, viewport: 300, scale: 1, coverHeight: 600) == nil)
     }
 
+    func testAHeldSectionsTailTravelsFromWhereItStoodToWhereThePageDrawsIt() throws {
+        // A card of 250 with 80 of blank room under its content opens a
+        // section: the section's bottom stood at 170 in the picture, and the
+        // solved card is 370, fitted, the section ending at its bottom.
+        let grow = BodyBeats.Track(
+            delayMs: 0, durationMs: 300, keyTimes: [0, 0.5, 1],
+            rects: [250, 310, 370].map { CGRect(x: 0, y: 0, width: 400, height: $0) },
+            opacities: nil, timings: [.linear, .linear]
+        )
+        let opening = try XCTUnwrap(BodyBeats.CoverSplit(
+            splitTop: 370, follows: false, viewport: 370, scale: 1, coverHeight: 250, splitFrom: 80
+        ))
+        check("the tail is cut where the section's edge stood in the picture", opening.splitY == 170, "\(opening.splitY)")
+        let opened = BodyBeats.splitRide(grow, split: opening, coverHeight: 250, landingHeight: 370)
+        check(
+            "and travels from there to the solved edge, not with the blank room under it",
+            opened.tailTops == [0, 100, 200], "\(opened.tailTops)"
+        )
+
+        // The same card closing it again, with 50 of rows below the section:
+        // fitted in the picture, back at its rest of 250 with 80 of room.
+        let shrink = BodyBeats.Track(
+            delayMs: 0, durationMs: 300, keyTimes: [0, 0.5, 1],
+            rects: [370, 310, 250].map { CGRect(x: 0, y: 0, width: 400, height: $0) },
+            opacities: nil, timings: [.linear, .linear]
+        )
+        let closing = try XCTUnwrap(BodyBeats.CoverSplit(
+            splitTop: 120, follows: false, viewport: 250, scale: 1, coverHeight: 370, splitFrom: 50
+        ))
+        check("the tail is only the rows below the section", closing.splitY == 320, "\(closing.splitY)")
+        let closed = BodyBeats.splitRide(shrink, split: closing, coverHeight: 370, landingHeight: 250)
+        check("and lands where the page draws them", closed.tailTops == [0, -100, -200], "\(closed.tailTops)")
+        check("its page stays put", closed.pageOffsets == [0, 0, 0])
+
+        let unnoted = try XCTUnwrap(BodyBeats.CoverSplit(splitTop: 120, follows: false, viewport: 250, scale: 1, coverHeight: 370))
+        check("without a picture edge the tail is cut from the bottom", unnoted.splitY == 240 && unnoted.tailShift == 0, "\(unnoted.splitY)")
+    }
+
     func testACenteredSplitRidesItsScrollerOnTheBoxCenter() throws {
         // A card of 600 shrinking to 300: a 50-point head, a 10-point foot,
         // and a scroller between whose content is centered in it.

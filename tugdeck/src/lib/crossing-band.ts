@@ -70,6 +70,31 @@ export const CROSSING_SPLIT_AFTER_ATTR = "data-crossing-split-after";
 export const CROSSING_SPLIT_BEFORE_ATTR = "data-crossing-split-before";
 
 /**
+ * On the row that names the split, where that edge stood in the picture: its
+ * distance from the viewport's bottom in the form the cover was taken of, in
+ * CSS px. A card writes it as it holds the section ({@link noteSplitFrom}).
+ * The cover's tail is then the rows below that edge, and it travels from
+ * where it stood to where the solved page draws them, whatever the blank
+ * room under the content in either form; without it the tail is the rows a
+ * fixed distance from the bottom, which only holds when that room is the same
+ * in both.
+ */
+export const CROSSING_SPLIT_FROM_ATTR = "data-crossing-split-from";
+
+/**
+ * Note on `row` where the split's edge stands in the picture the cover is
+ * about to take: `edge` in the viewport's CSS px, kept only when it falls
+ * inside `box`, the scroller's box as it stands.
+ */
+export function noteSplitFrom(row: HTMLElement, edge: number, box: { readonly top: number; readonly bottom: number }): void {
+  if (!(edge > box.top && edge < box.bottom)) {
+    row.removeAttribute(CROSSING_SPLIT_FROM_ATTR);
+    return;
+  }
+  row.setAttribute(CROSSING_SPLIT_FROM_ATTR, String(Math.round((window.innerHeight - edge) * 100) / 100));
+}
+
+/**
  * Where a held section's bottom splits the picture, in the page's CSS px, or
  * null when it cannot: the scroller must show everything it holds in the
  * solved form, so what lies below the section is the same distance from the
@@ -152,6 +177,12 @@ export interface CrossingAnchor {
   readonly viewport: number;
   /** Set when the scroller's content is centered in its box; else null. */
   readonly center: CrossingCenter | null;
+  /**
+   * Where a held section's split stood in the picture, as a distance from
+   * the viewport's bottom in that form ({@link CROSSING_SPLIT_FROM_ATTR});
+   * absent when the split is not a held section's, or the card noted none.
+   */
+  readonly splitFrom?: number;
 }
 
 /** A centered scroller, which rides the box's center between the head and the split. */
@@ -184,7 +215,11 @@ export function readCrossingAnchor(
     const below = held === null ? scroller.querySelector<HTMLElement>(`[${CROSSING_SPLIT_BEFORE_ATTR}]`) : null;
     const edge = held?.getBoundingClientRect().bottom ?? below?.getBoundingClientRect().top ?? null;
     const after = edge === null ? null : splitAfterTop(edge, box, scroller.scrollHeight <= scroller.clientHeight + 1);
-    return { splitTop: after ?? box.bottom, follows, viewport, center: null };
+    if (after === null) return { splitTop: box.bottom, follows, viewport, center: null };
+    const from = Number((held ?? below)?.getAttribute(CROSSING_SPLIT_FROM_ATTR) ?? Number.NaN);
+    return Number.isFinite(from) && from > 0 && from < viewport
+      ? { splitTop: after, follows, viewport, center: null, splitFrom: from }
+      : { splitTop: after, follows, viewport, center: null };
   }
   const top = scroller.getBoundingClientRect().top;
   let splitTop = top;

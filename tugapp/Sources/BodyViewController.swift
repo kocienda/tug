@@ -2814,6 +2814,8 @@ struct CrossingAccount: Equatable {
     var coverPixels: CGSize?
     var band: BodyBeats.CrossingBand?
     var split: BodyBeats.CoverSplit?
+    /// The cover's height when it was split, in points: what `split.splitY` is measured down.
+    var splitCoverHeight: Double?
     var surface: [Double]?
     var restored = false
 
@@ -2838,7 +2840,13 @@ struct CrossingAccount: Equatable {
             "band": band.map {
                 .object(["restTop": .number($0.restTop), "height": .number($0.height), "reach": .number($0.reach)])
             } ?? .null,
-            "split": split.map { .object(["splitY": .number($0.splitY), "follows": .bool($0.follows), "centerY": $0.centerY.map(JSONValue.number) ?? .null]) } ?? .null,
+            "split": split.map {
+                .object([
+                    "splitY": .number($0.splitY), "follows": .bool($0.follows),
+                    "centerY": $0.centerY.map(JSONValue.number) ?? .null, "tailShift": .number($0.tailShift),
+                    "coverHeight": splitCoverHeight.map(JSONValue.number) ?? .null,
+                ])
+            } ?? .null,
         ]
         if let surface { fields["surface"] = .array(surface.map(JSONValue.number)) }
         if restored { fields["restored"] = .bool(true) }

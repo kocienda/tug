@@ -49,7 +49,7 @@ import { useLayoutEffect, useMemo, useRef } from "react";
 
 import { onBodyCrossing } from "@/lib/body-crossing-signal";
 import { SOLVE_GUARD_MS } from "@/lib/card-plan";
-import { CROSSING_SPLIT_AFTER_ATTR, CROSSING_SPLIT_BEFORE_ATTR } from "@/lib/crossing-band";
+import { CROSSING_SPLIT_AFTER_ATTR, CROSSING_SPLIT_BEFORE_ATTR, CROSSING_SPLIT_FROM_ATTR, noteSplitFrom } from "@/lib/crossing-band";
 import { layoutPxOf } from "@/lib/page-zoom-store";
 import {
   railFitAsk,
@@ -272,6 +272,7 @@ function letGo(hold: Hold): void {
 function unmarkSplit(el: HTMLElement | null): void {
   el?.removeAttribute(CROSSING_SPLIT_AFTER_ATTR);
   el?.removeAttribute(CROSSING_SPLIT_BEFORE_ATTR);
+  el?.removeAttribute(CROSSING_SPLIT_FROM_ATTR);
 }
 
 /** A section the press names, as it stood before the press was drawn. */
@@ -319,9 +320,14 @@ export function useRailFit(host: RailFitHost): RailFitPort {
       unmarkSplit(splitRef.current);
       splitRef.current = null;
     };
-    const mark = (el: HTMLElement, attr: string): void => {
+    // The split's row, and where its edge stands in the picture the cover is
+    // about to take: the section is held at its start by now, so this is the
+    // edge the cover's tail is cut at and travels from.
+    const mark = (el: HTMLElement, attr: string, scroller: HTMLElement): void => {
       el.setAttribute(attr, "");
       splitRef.current = el;
+      const rect = el.getBoundingClientRect();
+      noteSplitFrom(el, attr === CROSSING_SPLIT_BEFORE_ATTR ? rect.top : rect.bottom, scroller.getBoundingClientRect());
     };
     const release = (): void => {
       const hold = holdRef.current;
@@ -390,11 +396,12 @@ export function useRailFit(host: RailFitHost): RailFitPort {
                 a.pause();
                 a.currentTime = 0;
               }
-              mark(held, CROSSING_SPLIT_AFTER_ATTR);
+              mark(held, CROSSING_SPLIT_AFTER_ATTR, fit.scroller);
               hold(sections, null);
             } else if (drawnNew) {
-              mark(subject, CROSSING_SPLIT_AFTER_ATTR);
-              hold([], holdNew(subject));
+              const undo = holdNew(subject);
+              mark(subject, CROSSING_SPLIT_AFTER_ATTR, fit.scroller);
+              hold([], undo);
             } else if (removed !== null && fit.contents.length === 0) {
               // The removed section stands again, a picture the page does not
               // own, until the cover is up; then it goes, under the cover.
@@ -402,7 +409,7 @@ export function useRailFit(host: RailFitHost): RailFitPort {
               ghost.setAttribute("aria-hidden", "true");
               ghost.inert = true;
               removed.parent.insertBefore(ghost, next);
-              if (next !== null) mark(next, CROSSING_SPLIT_BEFORE_ATTR);
+              if (next !== null) mark(next, CROSSING_SPLIT_BEFORE_ATTR, fit.scroller);
               hold([], () => ghost.remove());
             } else {
               // Several sections, or none animating: drawn at their end now,
