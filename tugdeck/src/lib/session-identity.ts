@@ -443,12 +443,12 @@ export function useSessionIdentity(
 /**
  * The two runs a surface renders as a session's title.
  *
- * **A custom name means no callsign, full stop.** A user-supplied name is the
- * user saying what the session is called, and the name REPLACES the callsign
- * rather than leading it: showing both harmed legibility and made the title
- * too long for the interface beside it. The callsign stays the permanent
- * citable handle — the tooltip, the citation, and every copy path carry it
- * whole — it just never rides the title.
+ * **A custom name replaces the callsign, never the project.** A user-supplied
+ * name is the user saying what the session is called, and the name REPLACES
+ * the callsign rather than leading it: showing both harmed legibility and made
+ * the title too long for the interface beside it. The callsign stays the
+ * permanent citable handle — the tooltip, the citation, and every copy path
+ * carry it whole — it just never rides the title.
  *
  * There is no collision exception, because a collision can no longer occur:
  * a user-set name is unique across lines at the write, and a name another line
@@ -457,35 +457,24 @@ export function useSessionIdentity(
  * the exception; the callsign the reader would have needed to disambiguate
  * with is a callsign there is nothing to disambiguate.
  *
- * With no name at all, the callsign IS the title and there is no second run.
- * The `project` run therefore appears only for an unnamed session: the
- * project a session works against is how a reader places it in a list of
- * sessions from many projects, so `tugtool:frothy-nurse` is drawn as a muted
- * `tugtool:` and the callsign at full weight. The separator belongs to the
- * project run, so a session with no known project has neither. Joined, the two
- * runs are exactly {@link sessionIdentityLine}, so the title and the Line
- * channel cannot spell the same session two ways.
- *
- * One surface opts out of the rule: the masthead, which passes
- * `keepProject`. It is the card's own title, where the project is what places
- * a renamed session as much as an unnamed one, and it has the width the rows
- * do not. There a named session is drawn `tug:` muted and its name at full
- * weight, the same two runs an unnamed one has.
+ * With no name at all, the callsign IS the name run. The `project` run leads
+ * either one, on every surface: the project a session works against is how a
+ * reader places it in a list of sessions from many projects, and a rename does
+ * not move the session to another project. So `tugtool:frothy-nurse` and
+ * `tugtool:small-screens` are both drawn as a muted `tugtool:` and the name at
+ * full weight. The separator belongs to the project run, so a session with no
+ * known project has neither. Joined, an unnamed session's two runs are exactly
+ * {@link sessionIdentityLine}, so the title and the Line channel cannot spell
+ * the same session two ways.
  *
  * Two runs rather than one joined string, because they are painted
  * separately: the project quiet, the callsign at full weight, and a filter
  * highlight inside each run rather than across the seam.
  */
-export function sessionTitleParts(
-  identity: SessionIdentity,
-  options?: { keepProject?: boolean },
-): {
+export function sessionTitleParts(identity: SessionIdentity): {
   project: string | null;
   name: string;
 } {
-  if (identity.customName !== null && options?.keepProject !== true) {
-    return { project: null, name: identity.customName };
-  }
   const label = identity.customName ?? identity.tag ?? identity.shortId;
   return {
     project:
@@ -506,8 +495,8 @@ export function sessionTitleParts(
  * three would eventually disagree about how the two runs meet.
  *
  * The project run already carries its separator, so the join is a plain
- * concatenation: the name for a named session, and the identity line —
- * `<project>:<callsign>` — for an unnamed one.
+ * concatenation: `<project>:<name>` for a named session, and the identity
+ * line — `<project>:<callsign>` — for an unnamed one.
  */
 export function sessionDisplayTitle(identity: SessionIdentity): string {
   const { project, name } = sessionTitleParts(identity);

@@ -98,12 +98,12 @@ describe("customName and description", () => {
 });
 
 describe("sessionTitleParts", () => {
-  test("a custom name REMOVES the callsign — no run, no residue", () => {
+  test("a custom name REMOVES the callsign and keeps the project", () => {
     const parts = sessionTitleParts(
       identity({ name: "Refactor the deck", tag: "stocky-pixie" }),
     );
     expect(parts).toEqual({
-      project: null,
+      project: "tugtool:",
       name: "Refactor the deck",
     });
   });
@@ -115,28 +115,17 @@ describe("sessionTitleParts", () => {
     for (const record of [
       identity({ name: "Refactor the deck", tag: "stocky-pixie" }),
       identity({ name: "Refactor the deck", tag: null }),
-      identity({ name: "Refactor the deck", projectDir: null }),
       identity({ name: "Refactor the deck", synopsis: "the pane chrome" }),
     ]) {
-      expect(sessionTitleParts(record).project).toBeNull();
+      expect(sessionTitleParts(record).project).toBe("tugtool:");
       expect(sessionTitleParts(record).name).toBe("Refactor the deck");
     }
   });
 
-  test("keepProject (the masthead's) leads a custom name with its project, never the callsign", () => {
+  test("a named session with no known project is the name alone", () => {
     expect(
-      sessionTitleParts(
-        identity({ name: "small-screens", tag: "stocky-pixie" }),
-        { keepProject: true },
-      ),
-    ).toEqual({ project: "tugtool:", name: "small-screens" });
-    // No project known: the name alone, as an unnamed session has no prefix.
-    expect(
-      sessionTitleParts(
-        identity({ name: "small-screens", projectDir: null }),
-        { keepProject: true },
-      ).project,
-    ).toBeNull();
+      sessionTitleParts(identity({ name: "small-screens", projectDir: null })),
+    ).toEqual({ project: null, name: "small-screens" });
   });
 
   test("an unnamed session's title is a quiet project prefix and the callsign", () => {
@@ -159,7 +148,7 @@ describe("sessionTitleParts", () => {
     });
     expect(
       sessionTitleParts(identity({ name: "The mint work", tag: null })),
-    ).toEqual({ project: null, name: "The mint work" });
+    ).toEqual({ project: "tugtool:", name: "The mint work" });
   });
 
   test("the description is not a title candidate — it is the line beneath", () => {
@@ -197,16 +186,16 @@ describe("sessionTitleParts", () => {
 });
 
 describe("sessionDisplayTitle — the flat form of the same rule", () => {
-  test("a custom name is the whole string", () => {
+  test("a custom name follows its project", () => {
     expect(
       sessionDisplayTitle(identity({ name: "Refactor the deck" })),
-    ).toBe("Refactor the deck");
+    ).toBe("tugtool:Refactor the deck");
   });
 
-  test("a named session's flat form carries no separator at all", () => {
-    // The `:` belongs to the project run, and a named session has none.
+  test("a named session with no known project carries no separator at all", () => {
+    // The `:` belongs to the project run, and a session with no project has none.
     expect(
-      sessionDisplayTitle(identity({ name: "Refactor the deck" })),
+      sessionDisplayTitle(identity({ name: "Refactor the deck", projectDir: null })),
     ).toBe("Refactor the deck");
   });
 

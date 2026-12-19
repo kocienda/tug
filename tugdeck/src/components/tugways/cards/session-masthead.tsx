@@ -900,9 +900,6 @@ export const SessionMasthead = React.memo(function SessionMasthead({
           // Led by the session's callsign at the masthead's 26px, in place of
           // the bare dot ([B08]).
           callsign={26}
-          // The card's own title keeps its project when the session is
-          // named, so `tug:small-screens` and never a bare name.
-          keepProject
           // And the tier packs against the COLUMN the dot stands in rather than
           // against the dot's own ink. A masthead is worn by more than one kind
           // of card — a document's glyph fills its box where this dot paints a

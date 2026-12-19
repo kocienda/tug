@@ -49,6 +49,7 @@ import { progressRoleFillToken } from "@/lib/progress-role-token";
 import { sessionSessionPhaseVisual } from "@/lib/code-session-store/session-phase-visual";
 import { sessionPhaseNow } from "@/lib/code-session-store/use-session-phase";
 import {
+  SESSION_PAIR_SEPARATOR,
   isSessionAtomType,
   sessionAtomCallsign,
   sessionAtomProject,
@@ -57,6 +58,7 @@ import {
 } from "@/lib/session-atom-shape";
 import { sessionCitationStore } from "@/lib/session-citation-store";
 import {
+  projectLeafName,
   resolveSessionIdentity,
   sessionTitleParts,
 } from "@/lib/session-identity";
@@ -785,7 +787,14 @@ function sessionChipLabel(
       sessionVerdictAskKey({ value, ...(session !== undefined ? { session } : {}) }),
     );
     if (answer.status === "elsewhere") {
-      if (answer.title !== null) return { text: answer.title, prefix: 0 };
+      // A named session leads with its project, as every title does.
+      if (answer.title !== null) {
+        const project =
+          answer.projectDir.length > 0
+            ? `${projectLeafName(answer.projectDir)}${SESSION_PAIR_SEPARATOR}`
+            : "";
+        return { text: `${project}${answer.title}`, prefix: project.length };
+      }
       if (answer.callsign !== null) return { text: answer.callsign, prefix: 0 };
     }
     // The stored reference, its project half quiet just as a resolved pair's

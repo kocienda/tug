@@ -51,7 +51,7 @@
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { realpathSync, rmSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 
 import { launchTugApp, note, type App } from "./_harness";
 import { sessionCardShape } from "./_harness/shapes";
@@ -172,7 +172,7 @@ describe.skipIf(!SHOULD_RUN)("AT0406: the masthead's arc run", () => {
           ),
         ).toBe(true);
         await app.body("A").waitForCondition<boolean>(
-          `(document.querySelector(${JSON.stringify(IDENTITY_RUN)})?.textContent ?? "").indexOf(${JSON.stringify(RENAME)}) === 0`,
+          `(document.querySelector(${JSON.stringify(`${IDENTITY_RUN} .session-identity-name`)})?.textContent ?? "") === ${JSON.stringify(RENAME)}`,
           { timeoutMs: 10000 },
         );
 
@@ -208,9 +208,9 @@ describe.skipIf(!SHOULD_RUN)("AT0406: the masthead's arc run", () => {
         // ellipsized arc still says it is an arc.
         expect(run.text).toBe(`^${ARC_NAME}`);
         // One format, spelled out end to end. The custom name REMOVED the
-        // callsign run — no `:`, no project, no residue ([D141]) — so the
-        // whole grammar is the name and the flush `^<arc>` after it.
-        expect(run.grammar).toBe(`${RENAME}^${ARC_NAME}`);
+        // callsign and kept the project ([D141]), so the whole grammar is
+        // `<project>:<name>` and the flush `^<arc>` after it.
+        expect(run.grammar).toBe(`${basename(projectDir())}:${RENAME}^${ARC_NAME}`);
         // The glyph left the grammar when the sigil replaced it.
         expect(run.svgCount).toBe(0);
         // Inside the identity itself — the run is part of the title's grammar,

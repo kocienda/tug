@@ -787,12 +787,6 @@ export interface SessionIdentityRowProps
    */
   callsign?: TugCallsignSize;
   /**
-   * Keep the project run ahead of a custom name in the title. The masthead
-   * passes it; a list row leaves it off. Forwarded to `SessionIdentityView`.
-   * @default false
-   */
-  keepProject?: boolean;
-  /**
    * Whether the dot's period is jittered — on in a LIST of separate sessions,
    * each doing its own work, and off where the dots belong to one thing.
    * @default false
@@ -982,7 +976,6 @@ export function SessionIdentityRow({
   dotSize = TUG_SESSION_ROW_STACK_DOT_SIZE,
   indicatorPacking = "ink",
   callsign: callsignSize,
-  keepProject = false,
   drift = false,
   tape = false,
   standingLine = false,
@@ -1377,7 +1370,6 @@ export function SessionIdentityRow({
       // On a row with a standing line, the arc is said THERE, once — the
       // title is the name alone.
       arc={standingLine ? false : (arcFact ?? false)}
-      keepProject={keepProject}
       // Where the row answers a right-click, the hover says nothing. Both were
       // showing the session's name and description over a row already showing
       // both, and only one of them can be acted on.

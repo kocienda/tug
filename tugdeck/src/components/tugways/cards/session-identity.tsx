@@ -256,13 +256,6 @@ export interface SessionIdentityViewProps
    * the name's seat in the run and the `^arc` run keeps its own.
    */
   nameEditor?: React.ReactNode;
-  /**
-   * Keep the muted `<project>:` run ahead of a custom name, as an unnamed
-   * session's title has it. The masthead's alone; every other surface drops
-   * the project once a session is named ({@link sessionTitleParts}).
-   * @default false
-   */
-  keepProject?: boolean;
 }
 
 /**
@@ -411,7 +404,6 @@ export const SessionIdentityView = React.forwardRef<
     tooltip = true,
     arc,
     nameEditor,
-    keepProject = false,
     className,
     style: restStyle,
     ...rest
@@ -426,7 +418,7 @@ export const SessionIdentityView = React.forwardRef<
   // line tier presses only when its caller asks for a link (`linkLine`): a
   // mention in prose is handed `onOpen` too, and its press is the text's.
   const interactive = (isChip || linkLine) && !isMissing && onOpen !== undefined;
-  const title = sessionTitleParts(identity, { keepProject });
+  const title = sessionTitleParts(identity);
   // The register states the dot's PAINTED diameter; the indicator is sized by
   // its glyph box, which paints a fraction of itself. One conversion, here, so
   // the live dot and the bake's circle measure the same.
@@ -535,7 +527,7 @@ export const SessionIdentityView = React.forwardRef<
           "asleep", which is a claim about a session this client cannot make. */}
       {lead}
       {/* One run holding the whole grammar — `project:callsign^arc`, or a
-          custom name in place of the pair. The title runs are boxed together so the tier's truncation
+          custom name in place of the callsign. The title runs are boxed together so the tier's truncation
           rule can pick which of the two elides, and so the box as a whole can
           be clamped rather than shrunk beside the arc. The filter mark is
           painted inside each run, never across two.
@@ -545,11 +537,11 @@ export const SessionIdentityView = React.forwardRef<
           either. Same rule as the privacy marker below. */}
       <span className="session-identity-run">
         <span className="session-identity-title">
-          {/* Two runs for an unnamed session: the project prefix in quiet ink
-              (`tugtool:`, carrying its own separator) and the callsign at full
-              weight. A custom name replaces both ([D141]), so a named session
-              is the one name run. The filter mark paints inside each run,
-              never across the seam. The rename field takes both seats. */}
+          {/* Two runs: the project prefix in quiet ink (`tugtool:`, carrying
+              its own separator) and the callsign — or the custom name that
+              replaces it ([D141]) — at full weight. The filter mark paints
+              inside each run, never across the seam. The rename field takes
+              both seats. */}
           {nameEditor ?? (
             <>
               {title.project !== null ? (
