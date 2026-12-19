@@ -11,11 +11,12 @@
  * - **`^video-preview`**: the arc.
  *
  * The emblem and the number together are the session's **mark**, drawn as
- * one stadium (`TugCallsign`). Today a surface that names a session leads with
- * the mark, then names the arc with the mark again before `^name`
- * (`ArcCallsignOf`, in `SessionIdentityView`, `SessionArcMarker` and the
- * Workspaces row's standing line), and the Cycle:Arc shade puts the map
- * tile's running dot beside the session's own dot.
+ * one stadium (`TugCallsign`). Until 2026-12-19 a surface that named a session
+ * led with the mark, then named the arc with the mark again before `^name`
+ * (`ArcCallsignOf`, since removed), and the Cycle:Arc shade put the map
+ * tile's running dot beside the session's own dot. The rule and option A are
+ * in the product now (`tuglaws/cycles.md`); the page keeps the before and
+ * after.
  *
  * The page proposes one rule, shows it on each surface that breaks it, and
  * leaves one real choice: how the shade's arc line leads. Everything earlier

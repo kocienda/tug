@@ -144,7 +144,7 @@ import { TugTooltip } from "@/components/tugways/tug-tooltip";
 import { useFocusTrap } from "@/components/tugways/use-focus-trap";
 import { useArcRead } from "@/lib/arc-read-store";
 import { CardIdContext } from "@/lib/card-id-context";
-import { CycleNameAtom } from "@/components/tugways/cycle-surface/cycle-name-atom";
+import { CycleRailEmblem, CycleRailHeading, cycleProjectName } from "@/components/tugways/cycle-surface/cycle-rail";
 import { CYCLE_ITSELF, useCycleDropRefusal } from "@/lib/cycle-drop";
 import { useSyncExternalStore } from "@/lib/gesture-scope";
 
@@ -500,39 +500,36 @@ export function CycleMapped({
           >
             <div className="cycle-mapped-head-row">
             <div className="cycle-mapped-head-lead">
-              <CycleNameAtom
-                className="cycle-mapped-name"
-                data-slot="cycle-surface-name"
-                title={read.name}
-                id={read.id}
-                name={read.name}
-                projectDir={read.projectDir}
-                atom={{
-                  ...(read.emblem !== undefined ? { emblem: read.emblem } : {}),
-                  tint: read.tint ?? null,
-                  landed: read.landed,
-                  total: read.total,
-                  unbriefed: read.unbriefed,
-                }}
+              {/* The cycle as the Cycles & Arcs card heads it: its emblem in
+                  the disc, then its project and count over its name. The arc
+                  in hand rides the name's line by its short name, after a
+                  colon, as the CYCLE:ARC cell writes the pair; its whole
+                  title on hover. */}
+              <CycleRailEmblem read={read} />
+              <CycleRailHeading
+                read={read}
+                project={read.project ?? cycleProjectName(read.projectDir)}
+                {...(line !== null
+                  ? {
+                      after: (
+                        <>
+                          <span className="cycle-mapped-colon" aria-hidden="true">
+                            {": "}
+                          </span>
+                          <TugTooltip content={cycleLineTitle(line)}>
+                            <span
+                              className="cycle-mapped-arc-title"
+                              data-slot="cycle-mapped-arc-title"
+                              aria-label={cycleLineTitle(line)}
+                            >
+                              {cycleLineShortTitle(line)}
+                            </span>
+                          </TugTooltip>
+                        </>
+                      ),
+                    }
+                  : {})}
               />
-              {/* The arc in hand by its short name, after a colon, as the
-                  CYCLE:ARC cell writes the pair; its whole title on hover. */}
-              {line !== null ? (
-                <>
-                  <span className="cycle-mapped-colon" aria-hidden="true">
-                    :
-                  </span>
-                  <TugTooltip content={cycleLineTitle(line)}>
-                    <span
-                      className="cycle-mapped-arc-title"
-                      data-slot="cycle-mapped-arc-title"
-                      aria-label={cycleLineTitle(line)}
-                    >
-                      {cycleLineShortTitle(line)}
-                    </span>
-                  </TugTooltip>
-                </>
-              ) : null}
             </div>
             <div className="cycle-mapped-head-trail">
             {confirming ? (

@@ -12,14 +12,17 @@
  *   - a right-click on a tile opens a menu whose item reads Change Emblem…;
  *   - choosing it opens the picker in the card's page, on the tile's cycle;
  *   - a press on another emblem and on a tint is written through tugcast,
- *     and every tile on the map, and the cycle's name atom over it, then wear
- *     the emblem picked and the tint picked;
+ *     and the emblem disc that heads the shade then wears the emblem picked
+ *     and the tint picked, and every tile on the map the tint picked. A tile
+ *     draws its number alone (since `c36eb348d`), so it wears no emblem: the
+ *     head's disc is where the cycle's emblem is drawn;
  *   - the cycle's record carries both;
  *   - Escape closes the picker.
  *
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-map-well.tsx
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-emblem-menu.tsx
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-name-atom.tsx
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-mapped.tsx
  * @covers tugdeck/src/components/chrome/emblem-picker-host.tsx
  * @covers tugdeck/src/lib/emblem-picker-store.ts
  * @covers tugdeck/src/lib/emblem-owner.ts
@@ -58,7 +61,7 @@ const TINT = "5";
 const BODY = '[data-card-id="A"] [data-slot="session-cycle-shade"]';
 const MAP = `${BODY} [data-slot="cycle-surface"] .cycle-map`;
 const TILE_SHIPS = `${MAP} .cycle-map-tile .tug-callsign`;
-const NAME_ATOM = `${BODY} [data-slot="cycle-atom"]`;
+const NAME_ATOM = `${BODY} [data-slot="cycle-surface-header"] [data-slot="cycle-rail-emblem"]`;
 const MENU = ".tug-editor-context-menu";
 const CHANGE = `${MENU} [role="menuitem"][data-item-action="change-emblem"]`;
 const HOST = '[data-slot="emblem-picker-host"]';
@@ -157,13 +160,13 @@ const SURFACES = `(() => {
   const a = document.querySelector(${JSON.stringify(NAME_ATOM)});
   return {
     tiles,
-    atom: a ? { tint: a.getAttribute("data-tint"), glyph: glyph(a.querySelector(".cycle-atom-emblem")) } : null,
+    atom: a ? { tint: a.getAttribute("data-tint"), glyph: glyph(a.querySelector(".cycle-rail-emblem-glyph")) } : null,
   };
 })()`;
 
 describe.skipIf(!SHOULD_RUN)("AT0988: a map tile's Change Emblem… changes its cycle's look everywhere", () => {
   test(
-    "right-click a tile, choose Change Emblem…, pick an emblem and a tint, and every tile and the name atom wear them",
+    "right-click a tile, choose Change Emblem…, pick an emblem and a tint, and the head's emblem disc wears them, every tile the tint",
     async () => {
       const tugbankPath = mkTempTugbank();
       seedTugbankForLaunch(tugbankPath, { sourceTreePath: CHECKOUT });
@@ -216,19 +219,19 @@ describe.skipIf(!SHOULD_RUN)("AT0988: a map tile's Change Emblem… changes its 
         expect(target.emblems, "it offers the hundred").toBe(100);
         expect(target.emblem, "an emblem the cycle does not wear is offered").not.toBeNull();
 
-        // A pick and a tint reach every tile and the name atom.
+        // A pick and a tint reach every tile and the head's emblem disc.
         await card.click(`${PICKER} [data-emblem="${target.emblem}"]`);
         await card.click(`${PICKER} .tug-emblem-picker-tint[data-hue="${TINT}"]`);
         note(`pressed after the tint: ${JSON.stringify(await card.evalJS<string[]>(PRESSED))}`);
-        const wearsIt = `(() => { const s = ${SURFACES}; return s.atom !== null && s.atom.tint === ${JSON.stringify(TINT)} && s.atom.glyph === ${JSON.stringify(target.glyph)} && s.tiles.length === 2 && s.tiles.every((t) => t.tint === ${JSON.stringify(TINT)} && t.glyph === ${JSON.stringify(target.glyph)}); })()`;
+        const wearsIt = `(() => { const s = ${SURFACES}; return s.atom !== null && s.atom.tint === ${JSON.stringify(TINT)} && s.atom.glyph === ${JSON.stringify(target.glyph)} && s.tiles.length === 2 && s.tiles.every((t) => t.tint === ${JSON.stringify(TINT)}); })()`;
         await card.waitForCondition<boolean>(wearsIt, { timeoutMs: 15000 }).catch(() => undefined);
         const after = await card.evalJS<Surfaces>(SURFACES);
         note(`after the pick: ${JSON.stringify(after)}`);
         expect(after.tiles.length, "both tiles are still on the map").toBe(2);
         for (const [i, t] of after.tiles.entries()) {
-          expect(t, `tile ${i + 1} wears the emblem and the tint picked`).toEqual({ tint: TINT, glyph: target.glyph });
+          expect(t, `tile ${i + 1} wears the tint picked, and its number alone`).toEqual({ tint: TINT, glyph: "" });
         }
-        expect(after.atom, "the name atom wears the emblem and the tint picked").toEqual({
+        expect(after.atom, "the head's emblem disc wears the emblem and the tint picked").toEqual({
           tint: TINT,
           glyph: target.glyph,
         });

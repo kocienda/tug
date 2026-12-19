@@ -88,7 +88,6 @@ import { useSyncExternalStore } from "@/lib/gesture-scope";
 import { EyeOff } from "lucide-react";
 
 import { TugArcSigil } from "@/components/tugways/tug-arc-sigil";
-import { ArcCallsignOf } from "@/components/arcs/arc-callsign";
 import { renderFilterHighlight } from "@/components/tugways/filter-highlight";
 import { TugSessionPhaseDot } from "@/components/tugways/tug-session-phase-dot";
 import { TugCallsign } from "@/components/tugways/tug-callsign";
@@ -314,17 +313,15 @@ function SessionArcMarker({
   if (arc === null) return null;
   // The session lookup and the sentence are this component's; the run itself is
   // shared, so the sigil is spelled once for every surface that names an arc.
-  // The arc's callsign leads it when the arc is an entry on a cycle.
+  // The arc's lane is not drawn here: the session's own mark, which leads
+  // every surface that names it, already says it.
   return (
-    <>
-      <ArcCallsignOf name={arc.name} ownerId={arc.ownerId} />
-      <TugArcSigil
-        name={arc.name}
-        data-slot="session-identity-arc"
-        title={arcMarkerTitle(arc)}
-        aria-label={`On arc ${arc.name}`}
-      />
-    </>
+    <TugArcSigil
+      name={arc.name}
+      data-slot="session-identity-arc"
+      title={arcMarkerTitle(arc)}
+      aria-label={`On arc ${arc.name}`}
+    />
   );
 }
 
@@ -560,15 +557,12 @@ export const SessionIdentityView = React.forwardRef<
             opt-out is `arc={false}`, for a surface whose row already names
             the arc as its own subject. */}
         {isMissing || arc === false ? null : arc !== undefined ? (
-          <>
-            <ArcCallsignOf name={arc.name} ownerId={arc.ownerId ?? null} />
-            <TugArcSigil
-              name={arc.name}
-              data-slot="session-identity-arc"
-              title={arcMarkerTitle(arc)}
-              aria-label={`On arc ${arc.name}`}
-            />
-          </>
+          <TugArcSigil
+            name={arc.name}
+            data-slot="session-identity-arc"
+            title={arcMarkerTitle(arc)}
+            aria-label={`On arc ${arc.name}`}
+          />
         ) : (
           <SessionArcMarker sessionId={identity.id} />
         )}

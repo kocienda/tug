@@ -11,21 +11,24 @@
  *      readings: how many entries have landed of how many there are, and
  *      beside it the bound arc's own reading. Both stay inside the cell.
  *   2. A press on the cell raises the shade in its several-entry form, on
- *      its Arc page: the cycle's atom (its emblem, its name and its count,
- *      `0/3`, as one pill) and one arc line, the session's own arc. The
- *      count is the atom's, and the head draws no tally of its own. The arc
+ *      its Arc page: the cycle's head as the Cycles & Arcs card draws it
+ *      (its emblem in a disc, then its project and count, `0/3`, over its
+ *      name) and one arc line, the session's own arc. The arc
  *      is running, so the shade rises with it
  *      open to its live ledger and, in the shade's pinned foot, its own
  *      verbs and the switch between the pages. The key view is on the
  *      header's lowering control. There is no view to choose, no row per
- *      entry, no sketch row and no footer. The atom and the line's number
- *      start on one edge.
+ *      entry, no sketch row and no footer. The line's number is the arc's
+ *      lane in a disc the size of the emblem's, on the same edge, and the
+ *      line's text starts where the cycle's name does.
+ *      (Until 2026-12-19 the head was the cycle's atom, a pill, and the
+ *      line's number the arc's tile.)
  *   3. The arc's title and its track are drawn once, on the line: the
  *      opening repeats neither. A press on the line closes it, and a second
  *      opens it.
  *   4. The switch turns to the Cycle page: the map alone, at full scale, the
  *      only drawing of the cycle, with the tile of the arc in hand selected
- *      and its first mark on the atom's edge.
+ *      and its first mark on the emblem disc's edge.
  *   5. A press on a tile takes that arc in hand and turns to the Arc page,
  *      where it is the line, open. Selection is one arc: a press on a second
  *      tile, Shift held or not, takes the first one's place. A press on the
@@ -195,7 +198,6 @@ interface ShadeReading {
   frameFoot: boolean;
   name: string;
   landed: string;
-  atomCount: string;
   mapHeight: number;
   /** The arcs with a line under the map, by key. */
   assets: string[];
@@ -211,8 +213,10 @@ interface ShadeReading {
   shadeButtons: string[];
   keyViewLabel: string | null;
   hereShown: boolean;
-  /** Left edges: the name, the map's first mark, and the line's number. */
-  edges: { name: number; mark: number; number: number };
+  /** Left edges: the emblem disc, the map's first mark, the line's number, the cycle's name and the line's text. */
+  edges: { name: number; mark: number; number: number; cycleText: number; lineText: number };
+  /** The emblem disc's and the lane disc's sizes, in px. */
+  discs: { emblem: number[]; lane: number[] };
 }
 
 const read = (app: App): Promise<ShadeReading> =>
@@ -225,6 +229,7 @@ const read = (app: App): Promise<ShadeReading> =>
        const text = (el) => (el?.textContent ?? "").replace(/\\s+/g, " ").trim();
        const round = (n) => Math.round(n * 10) / 10;
        const left = (el) => (el ? round(el.getBoundingClientRect().left) : -1);
+       const size = (el) => (el ? [round(el.getBoundingClientRect().width), round(el.getBoundingClientRect().height)] : []);
        const assets = Array.from(list.querySelectorAll('[data-slot="cycle-surface-asset"]'));
        const keyView = document.querySelector("[data-key-view]");
        const marks = Array.from(map?.querySelectorAll(".cycle-map-tile, .cycle-map-seal") ?? []);
@@ -235,7 +240,6 @@ const read = (app: App): Promise<ShadeReading> =>
          frameFoot: shade.querySelector('[data-slot="session-arc-shade-foot"]') !== null,
          name: text(body.querySelector('[data-slot="cycle-surface-name"]')),
          landed: text(body.querySelector('[data-slot="cycle-surface-landed"]')),
-         atomCount: text(body.querySelector('[data-slot="cycle-surface-header"] [data-slot="cycle-atom-count"]')),
          mapHeight: map ? round(map.getBoundingClientRect().height) : 0,
          assets: assets.map((el) => el.getAttribute("data-asset")),
          opened: assets.filter((el) => el.hasAttribute("data-open")).map((el) => el.getAttribute("data-asset")),
@@ -257,9 +261,15 @@ const read = (app: App): Promise<ShadeReading> =>
          keyViewLabel: keyView !== null && shade.contains(keyView) ? keyView.getAttribute("aria-label") : null,
          hereShown: body.querySelector('[data-slot="session-cycle-shade-here"]') !== null,
          edges: {
-           name: left(body.querySelector('[data-slot="cycle-surface-header"] [data-slot="cycle-atom"]')),
+           name: left(body.querySelector('[data-slot="cycle-surface-header"] [data-slot="cycle-rail-emblem"]')),
            mark: marks.length > 0 ? Math.min(...marks.map(left)) : -1,
            number: left(list.querySelector(".cycle-arc-number")),
+           cycleText: left(body.querySelector('[data-slot="cycle-surface-header"] .cycle-rail-stack')),
+           lineText: left(list.querySelector(".cycle-arc-head")),
+         },
+         discs: {
+           emblem: size(body.querySelector('[data-slot="cycle-surface-header"] [data-slot="cycle-rail-emblem"]')),
+           lane: size(list.querySelector('[data-slot="cycle-arc-lane"]')),
          },
        };
      })()`,
@@ -398,8 +408,7 @@ describe.skipIf(!SHOULD_RUN)("AT0898: the cycle shade and the CYCLE cell", () =>
         expect(rest.form, "the shade is in its several-entry form").toBe("several");
         expect(await pageDrawn(), "a card that kept no page rises on Arc").toBe("arc");
         expect(rest.name, "it names the cycle").toBe(CYCLE_NAME);
-        expect(rest.atomCount, "its atom counts what has landed of all the entries").toBe("0/3");
-        expect(rest.landed, "and the head draws no tally beside it").toBe("");
+        expect(rest.landed, "its eyebrow counts what has landed of all the entries").toBe("0/3");
         expect(rest.mapHeight, "the Arc page draws no map").toBe(0);
         expect(rest.assets, "one line stands on the page: the session's own arc").toEqual(["e1"]);
         expect(rest.opened, "and, running, it rises open to its steps").toEqual(["e1"]);
@@ -419,7 +428,13 @@ describe.skipIf(!SHOULD_RUN)("AT0898: the cycle shade and the CYCLE cell", () =>
           rest.shadeButtons.filter((b) => /start/i.test(b)),
           "with no entry ready, the shade holds no Start control",
         ).toEqual([]);
-        expect(Math.abs(rest.edges.number - rest.edges.name), "the line's number starts on the atom's edge").toBeLessThanOrEqual(1);
+        expect(Math.abs(rest.edges.number - rest.edges.name), "the line's number starts on the emblem disc's edge").toBeLessThanOrEqual(1);
+        expect(rest.discs.lane, "the line's number is a disc the size of the emblem's").toEqual(rest.discs.emblem);
+        expect(rest.discs.emblem, "a 28px disc").toEqual([28, 28]);
+        expect(
+          Math.abs(rest.edges.lineText - rest.edges.cycleText),
+          "the line's text starts where the cycle's name does",
+        ).toBeLessThanOrEqual(1);
 
         // ── The switch: both pages named, in the foot, a real target ──────
         const pager = await app.body("A").evalJS<{ labels: string[]; current: string | null; heights: number[]; inFoot: boolean }>(
@@ -453,7 +468,7 @@ describe.skipIf(!SHOULD_RUN)("AT0898: the cycle shade and the CYCLE cell", () =>
           popupFooters: number;
           lists: number;
           overflows: string[];
-          tile: { state: string | null; chosen: boolean; number: string; tracks: number } | null;
+          tile: { number: string; dots: number; tiles: number; tracks: number } | null;
           lockup: { session: string; arc: string; clear: number } | null;
           brief: { below: number; left: number; stepsLeft: number } | null;
           notes: number;
@@ -476,17 +491,17 @@ describe.skipIf(!SHOULD_RUN)("AT0898: the cycle shade and the CYCLE cell", () =>
                lists: body.querySelectorAll('[data-slot="tug-popup-list"]').length,
                overflows: Array.from(body.querySelectorAll(".tug-popup-list-scroller")).map((el) => getComputedStyle(el).overflowY),
                tile: (() => {
-                 const face = list.querySelector('[data-slot="cycle-arc-line"] [data-slot="cycle-map-tile-face"]');
-                 return face === null ? null : {
-                   state: face.getAttribute("data-state"),
-                   chosen: face.hasAttribute("data-chosen"),
-                   number: (face.querySelector(".tug-callsign-number")?.textContent ?? "").trim(),
-                   tracks: face.querySelectorAll('[data-slot="tug-arc-track"]').length,
+                 const lane = list.querySelector('[data-slot="cycle-arc-line"] [data-slot="cycle-arc-lane"]');
+                 return lane === null ? null : {
+                   number: (lane.textContent ?? "").trim(),
+                   dots: lane.querySelectorAll('[data-slot="tug-progress-indicator"]').length,
+                   tiles: list.querySelectorAll('[data-slot="cycle-arc-line"] [data-slot="cycle-map-tile-face"]').length,
+                   tracks: lane.querySelectorAll('[data-slot="tug-arc-track"]').length,
                  };
                })(),
                lockup: (() => {
                  const lock = list.querySelector('[data-slot="cycle-arc-line"] .cycle-arc-lockup');
-                 const tileBox = list.querySelector('[data-slot="cycle-arc-line"] [data-slot="cycle-map-tile-face"]');
+                 const tileBox = list.querySelector('[data-slot="cycle-arc-line"] [data-slot="cycle-arc-lane"]');
                  return lock === null ? null : {
                    session: (lock.querySelector(".session-identity-title")?.textContent ?? "").trim(),
                    arc: (lock.querySelector('[data-slot="session-identity-arc"]')?.textContent ?? "").trim(),
@@ -530,16 +545,18 @@ describe.skipIf(!SHOULD_RUN)("AT0898: the cycle shade and the CYCLE cell", () =>
         expect(own.lineTracks, "its track is drawn on the line, a row of its own under the lockup").toBe(1);
         expect(own.headTracks, "and not in the shade's head").toBe(0);
         expect(own.headWord, "with its reading's word shown whole beside it").toBeGreaterThan(20);
-        expect(own.tile, "the line's number is the arc's tile, as the map draws it").toEqual({
-          state: "running",
-          chosen: true,
+        // Reversed 2026-12-19: the line's number was the arc's map tile, with
+        // its running badge beside the session's own dot. It is the lane in a
+        // disc now, with no badge: the session's dot is the line's one dot.
+        expect(own.tile, "the line's number is the arc's lane in a disc, with no badge and no track").toEqual({
           number: "1",
-          // Reversed 2026-12-15: a running tile holds the pulsing dot on its one line, and the track is the line's alone.
+          dots: 0,
+          tiles: 0,
           tracks: 0,
         });
         expect(own.lockup?.arc, "after the title, the session and then its arc, as one lockup").toBe(`^${ARC_NAME}`);
         expect(own.lockup?.session, "the session named first").not.toBe("");
-        expect(own.lockup?.clear ?? -1, "the lockup stands clear of the tile").toBeGreaterThanOrEqual(8);
+        expect(own.lockup?.clear ?? -1, "the lockup stands clear of the lane disc").toBeGreaterThanOrEqual(8);
         expect(own.brief, "the brief stands under the work").not.toBeNull();
         expect(own.brief!.below, "below the steps, not beside them").toBeGreaterThanOrEqual(0);
         expect(Math.abs(own.brief!.left - own.brief!.stepsLeft), "in the one column the steps stand in").toBeLessThanOrEqual(1);
@@ -576,7 +593,7 @@ describe.skipIf(!SHOULD_RUN)("AT0898: the cycle shade and the CYCLE cell", () =>
         );
         expect(onCycle.tileNames[1]).toBe("2, Second brief · Waits on 1");
         expect(onCycle.chosenTiles, "the tile of the arc in hand shows as selected").toEqual(["1"]);
-        expect(Math.abs(onCycle.edges.mark - onCycle.edges.name), "the map's first mark starts on the atom's edge").toBeLessThanOrEqual(1);
+        expect(Math.abs(onCycle.edges.mark - onCycle.edges.name), "the map's first mark starts on the emblem disc's edge").toBeLessThanOrEqual(1);
 
         // ── The map is at full scale, whole, and its chosen mark quiet ────
         const quiet = await app.body("A").evalJS<{

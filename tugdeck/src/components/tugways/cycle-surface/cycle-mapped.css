@@ -8,8 +8,7 @@
  * @tug-pairings
  * | Element                                          | Surface                                           | Role    | Context |
  * |--------------------------------------------------|---------------------------------------------------|---------|---------|
- * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-content-rest | content | -name, -arc-title (color) |
- * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-content-rest | content | -colon (color) |
+ * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-content-rest | content | -colon, -arc-title (color) |
  * | --tug7-element-global-text-normal-caution-rest   | --tug7-surface-global-primary-normal-content-rest | content | -words (color) |
  *
  * Every class in the Context column is `.cycle-mapped` plus the suffix
@@ -99,23 +98,12 @@
   flex: 0 1 auto;
 }
 
-/* The head leads with the cycle's atom, sized for the head: its name gives
-   way first, and is cut. */
-.cycle-mapped-head-lead > .cycle-atom {
-  --tugx-atom-height: 28px;
-  flex: 0 1 auto;
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.cycle-mapped-name {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--tug7-element-global-text-normal-default-rest);
-  font-size: var(--tug-font-size-lg);
-  font-weight: var(--tug-font-weight-semibold);
+/* The head leads as the Cycles & Arcs card's does: the emblem's 28px disc,
+   10px, then the eyebrow over the name (`cycle-rail.css`). The arc line
+   under it leads with its lane in a disc of the same size, the same gap
+   after, so the two lines of text start on one vertical. */
+.cycle-mapped-head-lead {
+  gap: var(--tugx-cycle-surface-lead-gap);
 }
 
 .cycle-mapped-spacer {
@@ -148,25 +136,16 @@
    cell's label joins its two words. */
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
 .cycle-mapped-colon {
-  flex: none;
-  margin-inline: calc(var(--tug-space-xs) - var(--tug-space-sm));
   color: var(--tug7-element-global-text-normal-muted-rest);
-  font-size: var(--tug-font-size-lg);
-  font-weight: var(--tug-font-weight-semibold);
+  font-weight: var(--tug-font-weight-regular);
 }
 
-/* The arc in hand's short name, set as the cycle's name is. It gives way
-   before the cycle's name does, and is cut. */
+/* The arc in hand's short name, after the cycle's on the name's line: the
+   quieter half of the pair, cut with the name inside its two lines. */
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
 .cycle-mapped-arc-title {
-  flex: 0 100 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--tug7-element-global-text-normal-default-rest);
-  font-size: var(--tug-font-size-lg);
-  font-weight: var(--tug-font-weight-semibold);
+  color: var(--tug7-element-global-text-normal-muted-rest);
+  font-weight: var(--tug-font-weight-regular);
 }
 
 /* The page: the map, or the one line and what it opens. It is the shade's

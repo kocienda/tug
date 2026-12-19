@@ -370,7 +370,7 @@ export function CycleRailOptions({
 }
 
 /** A checkout's display name: the last part of its path. */
-function cycleProjectName(dir: string): string {
+export function cycleProjectName(dir: string): string {
   return dir.split("/").filter((part) => part.length > 0).pop() ?? dir;
 }
 
@@ -411,18 +411,34 @@ export function CycleRailEmblem({
  * count, then its name at body size, which wraps once before it is cut.
  * `slot` prefixes the parts' `data-slot`s: `<slot>-project`, `<slot>-landed`
  * and `<slot>-name`.
+ *
+ * `after` rides the name's line after the name, inside the same two-line
+ * cut: the Cycle:Arc shade puts the arc in hand there, after a colon.
  */
 export function CycleRailHeading({
   read,
   project,
   slot = "cycle-surface",
+  after,
 }: {
   read: Pick<CycleRead, "id" | "name" | "projectDir" | "landed" | "total" | "unbriefed" | "landedText">;
   /** The project the name is read in. */
   project: string;
   slot?: string;
+  /** What follows the name on its line. */
+  after?: React.ReactNode;
 }): React.ReactElement {
   const count = cycleAtomCount(read);
+  const name = (
+    <CycleNameAtom
+      className={after !== undefined ? "cycle-rail-name-text" : "cycle-rail-name"}
+      data-slot={`${slot}-name`}
+      title={read.name}
+      id={read.id}
+      name={read.name}
+      projectDir={read.projectDir}
+    />
+  );
   return (
     <span className="cycle-rail-stack">
       <span className="cycle-rail-eyebrow">
@@ -437,14 +453,14 @@ export function CycleRailHeading({
           {count.unbriefed !== null ? <span className="cycle-rail-unbriefed"> {count.unbriefed}</span> : null}
         </span>
       </span>
-      <CycleNameAtom
-        className="cycle-rail-name"
-        data-slot={`${slot}-name`}
-        title={read.name}
-        id={read.id}
-        name={read.name}
-        projectDir={read.projectDir}
-      />
+      {after !== undefined ? (
+        <span className="cycle-rail-name">
+          {name}
+          {after}
+        </span>
+      ) : (
+        name
+      )}
     </span>
   );
 }

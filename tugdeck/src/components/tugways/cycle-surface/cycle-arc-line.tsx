@@ -25,8 +25,11 @@
  * Its verbs are Brief, which opens a new session, at the leading edge, and
  * Drop at the trailing edge.
  *
- * On both hosts the line's number is the arc's tile, drawn as the map draws
- * it (`CycleMapTileFace`), and beside it the same two lines: on the card the
+ * On the card the line's number is the arc's tile, drawn as the map draws it
+ * (`CycleMapTileFace`); on the shade it is the arc's lane in a disc the size
+ * of the cycle's emblem disc in the shade's head (`CycleArcLaneDisc`), with
+ * no badge, since the session's own dot says what it is doing. Beside it are
+ * the same two lines: on the card the
  * arc's short name over its track, and on the shade, which names the arc in
  * its own head, the session running it and the arc as one lockup over its
  * track (`CycleArcMark`). So the shade's opening starts at the work. Nor are
@@ -100,7 +103,6 @@ import {
   type CycleReadEntry,
 } from "@/components/tugways/cycle-surface/cycle-read";
 import { TugArcSigil } from "@/components/tugways/tug-arc-sigil";
-import { ArcCallsign } from "@/components/arcs/arc-callsign";
 import { useCycleEmblemMenu } from "@/components/tugways/cycle-surface/cycle-emblem-menu";
 import { arcReading } from "@/components/tugways/tug-arc-track";
 import { TugAtomRef } from "@/components/tugways/tug-atom-ref";
@@ -164,26 +166,35 @@ export interface CycleArcOpenShows {
 export const CYCLE_ARC_OPEN_ALL: CycleArcOpenShows = { steps: true, links: true, verbs: true };
 
 /**
- * An arc's callsign and its name, where no session is bound to name it. The
- * callsign wears the cycle's emblem, so a right-click on it offers Change
- * Emblem… for the cycle ([B05], [B06]).
+ * An arc's name, where no session is bound to name it. Its lane and its
+ * cycle's emblem are said once, by the line's number and the cycle's head,
+ * so the name stands bare.
  */
-function CycleArcNameRun({
-  n,
-  read,
-  arc,
-}: {
-  n: number;
-  read: { id: string; emblem?: string | null; tint?: number | null };
-  arc: string;
-}): React.ReactElement {
-  const emblemMenu = useCycleEmblemMenu(read.id);
+function CycleArcNameRun({ arc }: { arc: string }): React.ReactElement {
   return (
     <span className="cycle-arc-name-run">
-      <span className="cycle-arc-callsign" data-slot="cycle-arc-callsign" onContextMenu={emblemMenu.onContextMenu}>
-        <ArcCallsign n={n} emblem={read.emblem ?? null} tint={read.tint ?? null} />
-      </span>
       <TugArcSigil name={arc} data-slot="cycle-arc-name" aria-label={`Arc ${arc}`} />
+    </span>
+  );
+}
+
+/**
+ * The shade's number: the arc's lane in a disc the size of the cycle's
+ * emblem disc in the shade's head, so the two discs and the text after
+ * them stand on one vertical. It wears the cycle's emblem nowhere, since
+ * the head says it, but a right-click on it offers Change Emblem… for the
+ * cycle, as a right-click on a tile does ([B05], [B06]).
+ */
+function CycleArcLaneDisc({ n, read }: { n: number; read: { id: string } }): React.ReactElement {
+  const emblemMenu = useCycleEmblemMenu(read.id);
+  return (
+    <span
+      className="cycle-rail-emblem cycle-arc-lane"
+      data-slot="cycle-arc-lane"
+      aria-label={`Arc ${n}`}
+      onContextMenu={emblemMenu.onContextMenu}
+    >
+      <span className="cycle-rail-emblem-glyph">{n}</span>
       {emblemMenu.menu}
     </span>
   );
@@ -311,7 +322,9 @@ export function CycleArcLineFace({
   return (
     <>
       <span className="cycle-arc-number">
-        {tile !== undefined ? (
+        {host === "shade" ? (
+          <CycleArcLaneDisc n={entry.n} read={read} />
+        ) : tile !== undefined ? (
           <CycleMapTileFace
             tile={tile}
             hues={tile.from.map((letter) => read.hues.get(letter))}
@@ -340,7 +353,7 @@ export function CycleArcLineFace({
         ) : atoms.session !== undefined ? (
           <CycleSessionArcLockup session={atoms.session} {...(atoms.arc !== undefined ? { arc: atoms.arc } : {})} />
         ) : atoms.arc !== undefined ? (
-          <CycleArcNameRun n={entry.n} read={read} arc={atoms.arc} />
+          <CycleArcNameRun arc={atoms.arc} />
         ) : null}
         <CycleArcMark entry={entry} />
       </span>
@@ -516,7 +529,7 @@ export function CycleArcOpen({
                 {...(atoms.arc !== undefined ? { arc: atoms.arc } : {})}
               />
             ) : atoms.arc !== undefined ? (
-              <CycleArcNameRun n={entry.n} read={read} arc={atoms.arc} />
+              <CycleArcNameRun arc={atoms.arc} />
             ) : null}
             {/* A joined arc names the commit it landed as, in the repository
                 it landed in: the arc's project, which may not be the cycle's. */}

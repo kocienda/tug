@@ -11,7 +11,7 @@
  * | Element                                        | Surface                                           | Role          | Context |
  * |------------------------------------------------|---------------------------------------------------|---------------|---------|
  * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-content-rest | content       | -line, -title (color) |
- * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | content       | -number, -words, a joined, waiting or dropped -title, -named dt (color) |
+ * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | content       | -number, -words, a joined, waiting or dropped -title, a muted -lane, -named dt (color) |
  * | --tug7-element-global-text-normal-caution-rest | --tug7-surface-global-primary-normal-content-rest | informational | -dot[data-kind="stale" | "proposed"] (background) |
  * | --tug7-element-tone-icon-normal-agent-rest     | --tug7-surface-global-primary-normal-content-rest | informational | -dot[data-kind="fresh"] (background) |
  * | --tug7-element-tone-border-normal-accent-rest  | --tug7-surface-global-primary-normal-content-rest | decorative    | -line:focus-visible (outline) |
@@ -50,7 +50,7 @@
   box-sizing: border-box;
   display: flex;
   align-items: center;
-  gap: var(--tug-space-sm);
+  gap: var(--tugx-cycle-surface-lead-gap, var(--tug-space-sm));
   inline-size: calc(100% + 2 * var(--tugx-cycle-arc-line-bleed));
   min-width: 0;
   margin-inline: calc(-1 * var(--tugx-cycle-arc-line-bleed));
@@ -77,7 +77,7 @@
 .cycle-arc-face {
   display: flex;
   align-items: center;
-  gap: var(--tug-space-sm);
+  gap: var(--tugx-cycle-surface-lead-gap, var(--tug-space-sm));
   min-width: 0;
   flex: 1 1 auto;
   padding-block: var(--tug-space-xs);
@@ -207,19 +207,11 @@
   font-size: var(--tug-font-size-sm);
 }
 
-/* An arc's name on its row, led by its callsign: one run, so a stacked head
-   keeps the name and its callsign on one line. The callsign opens the run,
-   so it takes no gap before it. */
+/* An arc's name on its row, as one run. */
 .cycle-arc-name-run {
   display: inline-flex;
   align-items: center;
   min-width: 0;
-  --tugx-arc-callsign-gap: 0;
-}
-
-/* The callsign's menu claim: no box of its own, so the run lays out as before. */
-.cycle-arc-callsign {
-  display: contents;
 }
 
 .cycle-arc-work {
@@ -349,13 +341,46 @@
   min-width: 0;
 }
 
-/* ---- The shade: the line is the arc's tile, its lockup and its track -------
+/* ---- The shade: the line is the arc's lane, its lockup and its track -------
 
-   Its number is the arc's tile (the number column is the tile's width, set
-   in `cycle-surface.css`), and after it the head the sidebar card draws: the
+   Its number is the arc's lane in a disc the size of the cycle's emblem disc
+   in the shade's head (the number column is the disc's width, set in
+   `cycle-surface.css`), and after it the head the sidebar card draws: the
    session and the arc as one lockup in the title's place, which takes its
    own width and gives way when the line is short, over the arc's track. The
-   arc's title is in the shade's head. */
+   arc's title is in the shade's head. The lockup starts flush after the
+   disc, as the cycle's eyebrow and name start flush after theirs, so the
+   two discs and the text after them stand on one vertical. */
+
+/* The lane: the head's emblem disc (`.cycle-rail-emblem`), holding the
+   number, set as a numeral. Compounded onto the disc's class, so it does
+   not ride bundle order. */
+.cycle-rail-emblem.cycle-arc-lane {
+  font-size: var(--tug-font-size-sm);
+  font-weight: var(--tug-font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.cycle-arc[data-muted] .cycle-rail-emblem.cycle-arc-lane {
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.cycle-arc[data-host="shade"] .cycle-arc-head,
+.cycle-arc[data-host="shade"] .cycle-arc-head > .cycle-arc-lockup {
+  margin-inline-start: 0;
+}
+
+/* The lockup's edge is on the cycle name's vertical, and its dot still
+   stands in the steps' column of dots: a step centres its 17px dot in a
+   22px lead box (`--tugx-popup-list-leading-width` in `arc-step-list.css`),
+   so the session's dot is centred in a box of the same width. */
+.cycle-arc[data-host="shade"] .cycle-arc-lockup .session-identity-dot {
+  justify-content: center;
+  inline-size: 22px;
+}
+
 .cycle-arc[data-host="shade"] .cycle-arc-head > .cycle-arc-lockup,
 .cycle-arc[data-host="shade"] .cycle-arc-head > [data-slot="cycle-arc-name"] {
   flex: 0 1 auto;

@@ -59,10 +59,13 @@
    against. */
 .session-identity-row-standing-arc {
   display: flex;
+  align-items: center;
   flex: 0 1 auto;
   min-inline-size: 0;
-  /* The arc's callsign opens the run, so it takes no gap before it. */
-  --tugx-arc-callsign-gap: 0;
+  /* The arc stands bare: the row's capsule already says its lane. The line
+     keeps the 20px the lane's mark once gave it (`--tugx-callsign-height`
+     in `arc-callsign.css`), so it does not close up under the title. */
+  min-block-size: 20px;
 }
 
 .session-identity-row-standing-arc > .tug-session-identity-arc {
