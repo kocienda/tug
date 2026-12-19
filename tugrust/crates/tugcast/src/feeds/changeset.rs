@@ -2227,12 +2227,21 @@ fn give_cycle_emblems(
     let mut ours: Vec<EmblemHolder> = Vec::new();
     let workspace = |wire: &CycleWire| stored_project_dir(&wire.project_dir);
     for wire in open.iter() {
-        if let Some(emblem) = wire.emblem.as_deref().filter(|e| !e.is_empty()) {
+        if let Some(emblem) = wire
+            .emblem
+            .as_deref()
+            .filter(|e| tugcore::emblems::is_emblem(e))
+        {
             ours.push(EmblemHolder::new(emblem, workspace(wire)));
         }
     }
     for wire in open.iter_mut() {
-        if wire.emblem.as_deref().is_some_and(|e| !e.is_empty()) {
+        // A cycle wearing a retired id is given a fresh emblem, as one with none is.
+        if wire
+            .emblem
+            .as_deref()
+            .is_some_and(tugcore::emblems::is_emblem)
+        {
             continue;
         }
         let space = workspace(wire);

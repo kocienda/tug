@@ -9889,11 +9889,17 @@ fn birth_line_in(
         if let Some(seat) = seat {
             line.card_id = Some(seat.to_owned());
         }
-        if line.emblem.is_none() {
+        // A line with no emblem, or one wearing a retired id, is given one.
+        if !line
+            .emblem
+            .as_deref()
+            .is_some_and(tugcore::emblems::is_emblem)
+        {
+            let worn = line.emblem.clone();
             let given = give_line_emblem(tx, &line.project_dir, cycles)?;
             tx.execute(
-                "UPDATE lines SET emblem = ?2 WHERE line_id = ?1 AND emblem IS NULL",
-                params![line_id, given],
+                "UPDATE lines SET emblem = ?2 WHERE line_id = ?1 AND emblem IS ?3",
+                params![line_id, given, worn],
             )?;
             line.emblem = Some(given.to_owned());
         }
@@ -12043,6 +12049,32 @@ mod tests {
         l.record_spawn("three", WS_A, "/proj", "card-3", millis(5), "three", None)
             .unwrap();
         assert_eq!(emblem("three").as_deref(), Some("leaf"));
+    }
+
+    #[test]
+    fn a_line_wearing_a_retired_emblem_is_given_a_fresh_one() {
+        // `hammer` left the set: its picture is an arc's implement phase. A
+        // line still wearing it wears nothing the deck can draw, so its next
+        // spawn gives it one, as for a line with none.
+        let l = fresh();
+        let emblem = |id: &str| l.get(id).unwrap().unwrap().emblem;
+        l.record_spawn("old", WS_A, "/proj", "card-1", millis(0), "old", None)
+            .unwrap();
+        l.db.lock()
+            .execute(
+                "UPDATE lines SET emblem = 'hammer' WHERE line_id = 'old'",
+                [],
+            )
+            .unwrap();
+        assert_eq!(emblem("old").as_deref(), Some("hammer"));
+
+        l.record_spawn("old", WS_A, "/proj", "card-1", millis(1), "old", None)
+            .unwrap();
+        let given = emblem("old").expect("an emblem");
+        assert!(
+            tugcore::emblems::is_emblem(&given),
+            "given {given}, one of the set"
+        );
     }
 
     #[test]

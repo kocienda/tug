@@ -442,7 +442,12 @@ pub fn rename_cycle(
 pub fn give_emblem(paths: &Paths, repo: &Path, id: &str, emblem: &str) -> Result<String, ArcError> {
     let _held = hold_cycle(paths, repo, id)?;
     let mut record = load(paths, repo, id)?;
-    if let Some(worn) = record.emblem.clone().filter(|e| !e.is_empty()) {
+    // An emblem the set no longer holds (a retired id) is worn by nobody.
+    if let Some(worn) = record
+        .emblem
+        .clone()
+        .filter(|e| tugcore::emblems::is_emblem(e))
+    {
         return Ok(worn);
     }
     record.emblem = Some(emblem.to_string());
