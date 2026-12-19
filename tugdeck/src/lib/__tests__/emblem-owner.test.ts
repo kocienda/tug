@@ -125,6 +125,13 @@ describe("the picker's store", () => {
     // Past the right and bottom edges it is pulled back in.
     expect(emblemPickerPlace(2100, 1650, overlay)).toEqual({ left: 1000 - 312, top: 800 - 380 });
   });
+
+  test("in a body page, stays inside the pane, off the apron past the window edge", () => {
+    const overlay = { left: 0, top: 0, width: 400, height: 900, scale: 1 };
+    const inset = { top: 12, left: 12, bottom: 30, right: 30 };
+    expect(emblemPickerPlace(200, 800, overlay, inset)).toEqual({ left: 400 - 30 - 312, top: 900 - 30 - 380 });
+    expect(emblemPickerPlace(0, 0, overlay, inset)).toEqual({ left: 12, top: 12 });
+  });
 });
 
 describe("a ship's menu", () => {

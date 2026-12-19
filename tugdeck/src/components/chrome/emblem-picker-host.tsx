@@ -5,8 +5,10 @@
  * ([B05]), and each opens the same picker through `emblem-picker-store`. This
  * host draws it, in the page whose menu asked for it: the shell, or a card's
  * body. It stands where the pointer last went down or asked for a menu, which
- * is where that menu stood, kept inside the overlay it is drawn in. A press
- * outside it or Escape closes it; a pick leaves it open for another try.
+ * is where that menu stood, kept inside the overlay it is drawn in and, in a
+ * card's body page, inside the pane: the page is the card's view, apron and
+ * all, and the apron past a window edge is not on screen. A press outside it
+ * or Escape closes it; a pick leaves it open for another try.
  *
  * Laws: [L02] the picker enters through `useSyncExternalStore`; [L03] the
  * listeners are registered in a layout effect, before the first press they
@@ -23,27 +25,45 @@ import { emblemPickerStore } from "@/lib/emblem-picker-store";
 import { useSyncExternalStore } from "@/lib/gesture-scope";
 import { useCanvasOverlay } from "@/lib/use-canvas-overlay";
 
-/** The picker's size, for keeping it inside the overlay. */
+/** The picker's size before it is laid out; once it is, its own is read. */
 const PICKER_WIDTH = 312;
 const PICKER_HEIGHT = 380;
+const NO_INSET = { top: 0, left: 0, bottom: 0, right: 0 };
 
 /**
  * Where the picker stands in an overlay of `width` × `height` laid at
  * `left`, `top` and drawn at `scale`, for a press at `x`, `y` in client px:
- * just below the press, kept inside.
+ * just below the press, kept inside — and inside `inset`, the room the
+ * overlay's edges give up (a body page's apron around its pane), in the
+ * overlay's own px.
  */
 export function emblemPickerPlace(
   x: number,
   y: number,
   overlay: { left: number; top: number; width: number; height: number; scale: number },
+  inset: { top: number; left: number; bottom: number; right: number } = NO_INSET,
+  size: { width: number; height: number } = { width: PICKER_WIDTH, height: PICKER_HEIGHT },
 ): { left: number; top: number } {
   const scale = overlay.scale > 0 ? overlay.scale : 1;
   const left = (x - overlay.left) / scale;
   const top = (y - overlay.top) / scale + 4;
   return {
-    left: Math.max(0, Math.min(left, overlay.width - PICKER_WIDTH)),
-    top: Math.max(0, Math.min(top, overlay.height - PICKER_HEIGHT)),
+    left: Math.max(inset.left, Math.min(left, overlay.width - inset.right - size.width)),
+    top: Math.max(inset.top, Math.min(top, overlay.height - inset.bottom - size.height)),
   };
+}
+
+/**
+ * The pane's insets within this page, layout px, as the body chrome frame
+ * writes them on `:root`; zero in the shell, which writes none.
+ */
+function paneInsets(): { top: number; left: number; bottom: number; right: number } {
+  const style = getComputedStyle(document.documentElement);
+  const read = (side: string): number => {
+    const value = parseFloat(style.getPropertyValue(`--tug-card-inset-${side}`));
+    return Number.isFinite(value) && value > 0 ? value : 0;
+  };
+  return { top: read("top"), left: read("left"), bottom: read("bottom"), right: read("right") };
 }
 
 export function EmblemPickerHost(): React.ReactElement | null {
@@ -85,15 +105,31 @@ export function EmblemPickerHost(): React.ReactElement | null {
     };
   }, [isOpen]);
 
-  if (open === null) return null;
-  const r = overlay.getBoundingClientRect();
-  const place = emblemPickerPlace(open.x, open.y, {
-    left: r.left,
-    top: r.top,
-    width: overlay.offsetWidth,
-    height: overlay.offsetHeight,
-    scale: overlay.offsetWidth > 0 ? r.width / overlay.offsetWidth : 1,
+  // Where it stands for a size: before layout, the nominal one; after, its own.
+  const placeFor = (size?: { width: number; height: number }): { left: number; top: number } | null => {
+    if (open === null) return null;
+    const r = overlay.getBoundingClientRect();
+    return emblemPickerPlace(open.x, open.y, {
+      left: r.left,
+      top: r.top,
+      width: overlay.offsetWidth,
+      height: overlay.offsetHeight,
+      scale: overlay.offsetWidth > 0 ? r.width / overlay.offsetWidth : 1,
+    }, paneInsets(), size);
+  };
+
+  // Once laid out, kept inside by the size it really is ([L06]: the DOM).
+  useLayoutEffect(() => {
+    const box = boxRef.current;
+    if (box === null) return;
+    const place = placeFor({ width: box.offsetWidth, height: box.offsetHeight });
+    if (place === null) return;
+    box.style.left = `${place.left}px`;
+    box.style.top = `${place.top}px`;
   });
+
+  const place = placeFor();
+  if (open === null || place === null) return null;
   const { owner } = open;
   return createPortal(
     <div
