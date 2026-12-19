@@ -13,7 +13,7 @@
  */
 
 import React, { useId, useState } from "react";
-import { ChevronDown, MoreHorizontal, Palette, Pencil, Trash2 } from "lucide-react";
+import { ChevronDown, MoreHorizontal, Paintbrush, Pencil, Trash2 } from "lucide-react";
 
 import { TugPopupMenu, type TugPopupMenuEntry } from "@/components/tugways/tug-popup-menu";
 import { TugIconButton } from "@/components/tugways/tug-icon-button";
@@ -30,7 +30,7 @@ const OPTIONS: TugPopupMenuEntry[] = [
   {
     type: "sub",
     label: "Theme",
-    icon: <Palette size={12} />,
+    icon: <Paintbrush size={12} />,
     items: [
       { id: "theme-ironclad", label: "Ironclad", selected: true },
       { id: "theme-sloop", label: "Sloop" },

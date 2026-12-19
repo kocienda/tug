@@ -16,6 +16,12 @@
  * 3. **It means nothing in the product already.** No lock, bell, gear, pin,
  *    flask or sparkle, and no letter, digit or typographic sign, which a seal
  *    already uses for a sketch's letter and an arc's lane number.
+ *    No emblem's picture may be drawn anywhere else in the app, and a test
+ *    holds that line: an emblem means its owner and nothing else. Six once
+ *    broke it, and were retired for marks from their own families: Shell
+ *    (shell output) for Snail, Star (a recommended answer) for Satellite,
+ *    Bolt (web fetch) for Wind, Rocket (Configure Tug) for Drone, Hammer (an
+ *    arc's implement phase) for Shovel, Hourglass (the usage limit) for Lamp.
  * 4. **It is not a circle.** A round mark inside a round ring reads as a
  *    second ring. The capsule and the atom draw the emblem bare, so the rule
  *    was relaxed once the set grew to a hundred; Globe is the one round mark.
@@ -32,7 +38,9 @@
  *
  * Reopening the set needs a new reason, such as an emblem that fails on the
  * deck. An id, once given out, is never renamed or reused for another picture:
- * records hold it.
+ * records hold it. A retired id is simply no longer in the set, and a record
+ * still holding one is given a fresh emblem the next time it is opened or
+ * projected, as a record with none is.
  *
  * @module lib/emblems
  */
@@ -61,6 +69,7 @@ import {
   Crown,
   Dice5,
   Dna,
+  Drone,
   Drum,
   Factory,
   Fish,
@@ -73,18 +82,17 @@ import {
   Glasses,
   Globe,
   GraduationCap,
-  Hammer,
   Hand,
   HardHat,
   Headphones,
   Heart,
   Helicopter,
   Hexagon,
-  Hourglass,
   House,
   IceCreamCone,
   Joystick,
   Key,
+  Lamp,
   Landmark,
   Leaf,
   Lightbulb,
@@ -106,22 +114,22 @@ import {
   Rabbit,
   Rainbow,
   Ribbon,
-  Rocket,
   Rose,
   Sailboat,
+  Satellite,
   Scale,
   Scissors,
   Scroll,
-  Shell,
   Shield,
   Shirt,
+  Shovel,
   Shrimp,
   Signpost,
   Skull,
+  Snail,
   Snowflake,
   Spade,
   Sprout,
-  Star,
   Sun,
   Sword,
   Telescope,
@@ -136,8 +144,8 @@ import {
   Utensils,
   VenetianMask,
   Wheat,
+  Wind,
   Worm,
-  Zap,
   type LucideIcon,
 } from "lucide-react";
 
@@ -166,7 +174,7 @@ export const EMBLEM_FAMILIES: readonly EmblemFamily[] = [
       e("anchor", "Anchor", Anchor),
       e("boat", "Boat", Sailboat),
       e("fish", "Fish", Fish),
-      e("shell", "Shell", Shell),
+      e("snail", "Snail", Snail),
       e("shrimp", "Shrimp", Shrimp),
     ],
   },
@@ -175,9 +183,9 @@ export const EMBLEM_FAMILIES: readonly EmblemFamily[] = [
     emblems: [
       e("sun", "Sun", Sun),
       e("moon", "Moon", Moon),
-      e("star", "Star", Star),
+      e("satellite", "Satellite", Satellite),
       e("cloud", "Cloud", Cloud),
-      e("bolt", "Bolt", Zap),
+      e("wind", "Wind", Wind),
     ],
   },
   {
@@ -187,7 +195,7 @@ export const EMBLEM_FAMILIES: readonly EmblemFamily[] = [
       e("rainbow", "Rainbow", Rainbow),
       e("umbrella", "Umbrella", Umbrella),
       e("tornado", "Tornado", Tornado),
-      e("rocket", "Rocket", Rocket),
+      e("drone", "Drone", Drone),
     ],
   },
   {
@@ -243,7 +251,7 @@ export const EMBLEM_FAMILIES: readonly EmblemFamily[] = [
   {
     name: "Tools",
     emblems: [
-      e("hammer", "Hammer", Hammer),
+      e("shovel", "Shovel", Shovel),
       e("scissors", "Scissors", Scissors),
       e("sword", "Sword", Sword),
       e("shield", "Shield", Shield),
@@ -254,7 +262,7 @@ export const EMBLEM_FAMILIES: readonly EmblemFamily[] = [
     name: "Things",
     emblems: [
       e("bulb", "Bulb", Lightbulb),
-      e("hourglass", "Hourglass", Hourglass),
+      e("lamp", "Lamp", Lamp),
       e("glasses", "Glasses", Glasses),
       e("note", "Note", Music),
       e("bike", "Bike", Bike),

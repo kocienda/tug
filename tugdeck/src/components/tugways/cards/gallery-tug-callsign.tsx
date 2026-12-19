@@ -67,7 +67,7 @@ export function GalleryTugCallsign() {
               Capsule · {size}px
             </TugLabel>
             <div style={ROW}>
-              <TugCallsign size={size} callsign={callsign("bolt")} dot={<Dot phase="streaming" size={16} />} />
+              <TugCallsign size={size} callsign={callsign("wind")} dot={<Dot phase="streaming" size={16} />} />
               <TugCallsign size={size} callsign={callsign("rose")} dot={<Dot phase="idle" size={16} />} />
               {LANES.map((lane) => (
                 <TugCallsign
@@ -90,7 +90,7 @@ export function GalleryTugCallsign() {
         </TugLabel>
         <div style={ROW}>
           <span style={PILL}>
-            <TugCallsign form="atom" callsign={callsign("bolt")} dot={<Dot phase="streaming" size={12} />} />
+            <TugCallsign form="atom" callsign={callsign("wind")} dot={<Dot phase="streaming" size={12} />} />
             <span>tug:rapid-moss</span>
           </span>
           <span style={PILL}>

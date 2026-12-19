@@ -13,7 +13,7 @@
  */
 
 import React, { useCallback, useState } from "react";
-import { Clipboard, Copy, Scissors } from "lucide-react";
+import { Clipboard, ClipboardMinus, Copy } from "lucide-react";
 
 import {
   TugEditorContextMenu,
@@ -25,7 +25,7 @@ import { commandShortcut } from "@/components/tugways/keymap-registry";
 
 const ITEMS: TugEditorContextMenuEntry[] = [
   { type: "label", label: "Edit" },
-  { action: TUG_ACTIONS.CUT, label: "Cut", icon: <Scissors size={14} aria-hidden="true" />, shortcut: commandShortcut(TUG_ACTIONS.CUT) },
+  { action: TUG_ACTIONS.CUT, label: "Cut", icon: <ClipboardMinus size={14} aria-hidden="true" />, shortcut: commandShortcut(TUG_ACTIONS.CUT) },
   { action: TUG_ACTIONS.COPY, label: "Copy", icon: <Copy size={14} aria-hidden="true" />, shortcut: commandShortcut(TUG_ACTIONS.COPY) },
   { action: TUG_ACTIONS.PASTE, label: "Paste", icon: <Clipboard size={14} aria-hidden="true" />, disabled: true },
   { type: "separator" },

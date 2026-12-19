@@ -6454,6 +6454,21 @@ mod tests {
     }
 
     #[test]
+    fn a_cycle_wearing_a_retired_emblem_is_given_a_fresh_one() {
+        // `hammer` left the set; a cycle still wearing it wears nothing the
+        // deck can draw, so the next giver's emblem replaces it.
+        let (_t, repo, paths) = scratch();
+        let id = sketched(&paths, &repo, "C");
+        let stored = || find_cycle(&paths, &id).remove(0).1;
+        let mut record = stored();
+        record.emblem = Some("hammer".to_string());
+        save_unmoved(&record).unwrap();
+
+        assert_eq!(give_emblem(&paths, &repo, &id, "sun").unwrap(), "sun");
+        assert_eq!(stored().emblem.as_deref(), Some("sun"));
+    }
+
+    #[test]
     fn work_added_to_a_shelved_cycle_unshelves_it() {
         let (_t, repo, paths) = scratch();
         let id = sketched(&paths, &repo, "C");

@@ -4,6 +4,8 @@
  */
 
 import { describe, expect, test } from "bun:test";
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
 
 import { EMBLEM_FAMILIES, EMBLEMS, emblemById, emblemNode } from "../emblems";
 
@@ -35,10 +37,46 @@ describe("the emblem set", () => {
 
   test("finds an emblem by its id, and nothing for an unknown one", () => {
     expect(emblemById("anchor")?.name).toBe("Anchor");
-    expect(emblemById("bolt")?.name).toBe("Bolt");
+    expect(emblemById("wind")?.name).toBe("Wind");
+    // A retired id is no emblem: the record holding it is given a fresh one.
+    expect(emblemById("hammer")).toBeUndefined();
     expect(emblemById("no-such-emblem")).toBeUndefined();
     expect(emblemById(null)).toBeUndefined();
     expect(emblemById(undefined)).toBeUndefined();
+  });
+});
+
+describe("an emblem means its owner and nothing else", () => {
+  // The lucide components the set draws, by their import name.
+  const SRC = join(import.meta.dir, "..", "..");
+  const lucideImports = (source: string): string[] =>
+    [...source.matchAll(/import\s*\{([^}]*)\}\s*from\s*"lucide-react"/g)].flatMap((m) =>
+      m[1]
+        .split(",")
+        .map((raw) => raw.trim().replace(/^type\s+/, "").split(/\s+as\s+/)[0].trim())
+        .filter((name) => name.length > 0 && name !== "LucideIcon"),
+    );
+  const emblemIcons = new Set(lucideImports(readFileSync(join(SRC, "lib", "emblems.ts"), "utf8")));
+
+  const sources = (dir: string): string[] =>
+    readdirSync(dir).flatMap((name) => {
+      const path = join(dir, name);
+      // Spikes study the set, and tests read it; neither is the product.
+      if (statSync(path).isDirectory()) return name === "spikes" || name === "__tests__" ? [] : sources(path);
+      return /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name) ? [path] : [];
+    });
+
+  test("no other surface draws an emblem's picture", () => {
+    expect(emblemIcons.size).toBe(100);
+    const drawn: string[] = [];
+    for (const path of sources(SRC)) {
+      if (path.endsWith(join("lib", "emblems.ts"))) continue;
+      for (const name of lucideImports(readFileSync(path, "utf8"))) {
+        const base = name.replace(/Icon$/, "");
+        if (emblemIcons.has(name) || emblemIcons.has(base)) drawn.push(`${name} in ${path.slice(SRC.length + 1)}`);
+      }
+    }
+    expect(drawn).toEqual([]);
   });
 });
 

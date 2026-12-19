@@ -824,6 +824,27 @@
   visibility: hidden;
 }
 
+/* And its hit area runs the copy's width: an unseen extension of the tile,
+   so across the whole copy the pointer is over the tile, and its hover, its
+   press and its wires stay its own. Raised over its neighbours, which the
+   copy covers too. */
+.sp-cm[data-ship] .cycle-map-tile[data-covered] {
+  z-index: 2;
+}
+
+.sp-cm[data-ship] .cycle-map-tile[data-covered]::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  inline-size: var(--sp-hit-w, 100%);
+}
+
+/* While a copy is shown, the tile's tooltip stands down: the copy says it. */
+:root[data-sp-copy-shown] [data-slot="tug-tooltip"] {
+  display: none;
+}
+
 /* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
 .sp-ship-title {
   color: var(--tugx-block-text-color-muted);
@@ -1186,4 +1207,297 @@
   grid-template-columns: repeat(2, 450px);
   gap: 14px 20px;
   overflow-x: auto;
+}
+
+/* ============================================================================
+   Section 0: right-click an emblem
+   ========================================================================= */
+
+/**
+ * @tug-pairings
+ * | Element                                          | Surface                                           | Role          | Context |
+ * |--------------------------------------------------|---------------------------------------------------|---------------|---------|
+ * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-global-primary-normal-raised-rest | informational | [data-emblem-tint] .tug-callsign-emblem, .sp-picker-emblem (color) |
+ * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-raised-rest  | content       | .sp-picker, .sp-ctx, .sp-ctx-item, .sp-picker-emblem (color) |
+ * | --tug7-element-global-border-normal-default-rest | --tug7-surface-global-primary-normal-raised-rest  | decorative    | .sp-picker, .sp-ctx (border-color); .sp-ctx-rule (background) |
+ * | --tug7-element-global-border-normal-accent-rest  | --tug7-surface-global-primary-normal-raised-rest  | decorative    | .sp-picker-tint[aria-pressed="true"], .sp-picker-emblem[aria-pressed="true"] (outline-color) |
+ * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-default-rest | informational | .sp-ep-swap-mark[data-out] (color) |
+ */
+
+/* The emblem's tint: a series hue on the emblem alone, wherever it is drawn. */
+[data-emblem-tint="1"] {
+  --sp-emblem-tint: var(--tug7-element-chart-fill-normal-series1-rest);
+}
+
+[data-emblem-tint="2"] {
+  --sp-emblem-tint: var(--tug7-element-chart-fill-normal-series2-rest);
+}
+
+[data-emblem-tint="3"] {
+  --sp-emblem-tint: var(--tug7-element-chart-fill-normal-series3-rest);
+}
+
+[data-emblem-tint="4"] {
+  --sp-emblem-tint: var(--tug7-element-chart-fill-normal-series4-rest);
+}
+
+[data-emblem-tint="5"] {
+  --sp-emblem-tint: var(--tug7-element-chart-fill-normal-series5-rest);
+}
+
+[data-emblem-tint="6"] {
+  --sp-emblem-tint: var(--tug7-element-chart-fill-normal-series6-rest);
+}
+
+[data-emblem-tint="7"] {
+  --sp-emblem-tint: var(--tug7-element-chart-fill-normal-series7-rest);
+}
+
+[data-emblem-tint="8"] {
+  --sp-emblem-tint: var(--tug7-element-chart-fill-normal-series8-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+[data-emblem-tint] .tug-callsign-emblem,
+[data-emblem-tint] .sp-picker-emblem:not(:disabled) {
+  color: var(--sp-emblem-tint);
+}
+
+.sp-cm-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.sp-cm-head-emblem {
+  display: inline-flex;
+  align-items: center;
+  cursor: context-menu;
+}
+
+.sp-cm-head-emblem .tug-callsign {
+  --tug-callsign-glyph: 18px;
+}
+
+.sp-cm-head-name {
+  font-size: 14px;
+  font-weight: var(--tug-font-weight-semibold);
+}
+
+/* The deck the menu and the picker are placed on: every section above. */
+.sp-ep-deck {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: inherit;
+}
+
+.sp-ep-stage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 20px;
+}
+
+.sp-ep-sessions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-block-start: 8px;
+}
+
+.sp-ep-session {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sp-ep-session-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+}
+
+/* The menu's stand-in, and the picker: a popover on the stage. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.sp-ctx,
+.sp-picker {
+  position: absolute;
+  z-index: 10;
+  box-sizing: border-box;
+  border: 1px solid var(--tug7-element-global-border-normal-default-rest);
+  border-radius: 8px;
+  background: var(--tug7-surface-global-primary-normal-raised-rest);
+  color: var(--tug7-element-global-text-normal-default-rest);
+  box-shadow: var(--tug7-element-global-shadow-normal-overlay-rest);
+}
+
+.sp-ctx {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 200px;
+  padding: 4px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.sp-ctx-item {
+  padding: 5px 10px;
+  border: none;
+  border-radius: 5px;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  text-align: start;
+  color: var(--tug7-element-global-text-normal-default-rest);
+  cursor: default;
+}
+
+.sp-ctx-item:hover {
+  background: color-mix(in oklab, currentcolor 12%, transparent);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.sp-ctx-rule {
+  block-size: 1px;
+  margin-block: 4px;
+  background: var(--tug7-element-global-border-normal-default-rest);
+}
+
+.sp-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  inline-size: 312px;
+  padding: 10px;
+}
+
+.sp-picker-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sp-picker-title {
+  font-size: 13px;
+  font-weight: var(--tug-font-weight-semibold);
+}
+
+.sp-picker-tints {
+  display: flex;
+  gap: 6px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.sp-picker-tint {
+  inline-size: 20px;
+  block-size: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  cursor: pointer;
+}
+
+.sp-picker-tint[data-ink] {
+  background: var(--tug7-element-global-text-normal-default-rest);
+}
+
+.sp-picker-tint[data-hue="1"] {
+  background: var(--tug7-element-chart-fill-normal-series1-rest);
+}
+
+.sp-picker-tint[data-hue="2"] {
+  background: var(--tug7-element-chart-fill-normal-series2-rest);
+}
+
+.sp-picker-tint[data-hue="3"] {
+  background: var(--tug7-element-chart-fill-normal-series3-rest);
+}
+
+.sp-picker-tint[data-hue="4"] {
+  background: var(--tug7-element-chart-fill-normal-series4-rest);
+}
+
+.sp-picker-tint[data-hue="5"] {
+  background: var(--tug7-element-chart-fill-normal-series5-rest);
+}
+
+.sp-picker-tint[data-hue="6"] {
+  background: var(--tug7-element-chart-fill-normal-series6-rest);
+}
+
+.sp-picker-tint[data-hue="7"] {
+  background: var(--tug7-element-chart-fill-normal-series7-rest);
+}
+
+.sp-picker-tint[data-hue="8"] {
+  background: var(--tug7-element-chart-fill-normal-series8-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.sp-picker-tint[aria-pressed="true"] {
+  outline-color: var(--tug7-element-global-border-normal-accent-rest);
+}
+
+/* Ten across: two families of five to a row. */
+.sp-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(10, 28px);
+  gap: 1px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.sp-picker-emblem {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 28px;
+  block-size: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  outline: 2px solid transparent;
+  outline-offset: -2px;
+  background: none;
+  color: var(--tug7-element-global-text-normal-default-rest);
+  cursor: pointer;
+}
+
+.sp-picker-emblem:hover:not(:disabled) {
+  background: color-mix(in oklab, currentcolor 14%, transparent);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.sp-picker-emblem[aria-pressed="true"] {
+  outline-color: var(--tug7-element-global-border-normal-accent-rest);
+}
+
+/* Worn by another owner on the deck: shown, and not to be taken. */
+.sp-picker-emblem:disabled {
+  opacity: 0.25;
+  cursor: not-allowed;
+}
+
+.sp-ep-swaps {
+  display: grid;
+  grid-template-columns: 120px 16px 120px minmax(240px, 1fr);
+  align-items: center;
+  gap: 8px 10px;
+}
+
+.sp-ep-swap-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.sp-ep-swap-mark[data-out] {
+  color: var(--tug7-element-global-text-normal-muted-rest);
+  text-decoration: line-through;
 }

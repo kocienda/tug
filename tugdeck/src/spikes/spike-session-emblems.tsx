@@ -44,9 +44,9 @@
 import "./spike.css";
 import "./spike-session-emblems.css";
 
-import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, { useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Check, Play, X } from "lucide-react";
+import { Check, Hammer, Hourglass, Play, Rocket, Shell, Star, X, Zap, type LucideIcon } from "lucide-react";
 
 import { TugProgressIndicator } from "@/components/tugways/tug-progress-indicator";
 import { sessionSessionPhaseVisual } from "@/lib/code-session-store/session-phase-visual";
@@ -74,6 +74,7 @@ import "@/components/tugways/cycle-surface/cycle-surface.css";
 import "@/components/tugways/cycle-surface/cycle-arc-line.css";
 import "@/components/tugways/cards/session-identity.css";
 import { TugCallsign } from "@/components/tugways/tug-callsign";
+import { TugPressable } from "@/components/tugways/tug-pressable";
 import { TugSessionRow } from "@/components/tugways/tug-session-row";
 import { markBoxForDot } from "@/components/tugways/internal/tug-progress-pulsing-dot";
 import { ArcCallsign } from "@/components/arcs/arc-callsign";
@@ -102,7 +103,7 @@ const byId = (id: string): Emblem => {
 const NEAR_GROUPS: readonly { shared: string; ids: readonly string[] }[] = [
   { shared: "Spokes from a centre", ids: ["sun", "snow", "atom"] },
   { shared: "A peak", ids: ["mountain", "tent", "pine", "crown", "temple"] },
-  { shared: "A leaning stroke", ids: ["sword", "rocket", "key", "cane", "dna", "plane"] },
+  { shared: "A leaning stroke", ids: ["sword", "key", "cane", "dna", "plane"] },
   { shared: "A bowl on a stem", ids: ["trophy", "cone", "umbrella", "palm"] },
   { shared: "Ears and a tail", ids: ["cat", "rabbit", "paw"] },
   { shared: "On wheels", ids: ["bike", "car", "bus", "tractor"] },
@@ -114,7 +115,7 @@ const NEAR_GROUPS: readonly { shared: string; ids: readonly string[] }[] = [
 /** A deck's worth of sessions, for the identity-line section. */
 const MOCK_SESSIONS: readonly { emblem: string; callsign: string; arc?: string; lane?: number }[] = [
   { emblem: "anchor", callsign: "mighty-cabin", arc: "sheet-split", lane: 3 },
-  { emblem: "bolt", callsign: "odd-kiln" },
+  { emblem: "wind", callsign: "odd-kiln" },
   { emblem: "pine", callsign: "curly-apple", arc: "list-view-split", lane: 1 },
   { emblem: "ghost", callsign: "quiet-harbor", arc: "text-editor-split", lane: 12 },
   { emblem: "key", callsign: "brisk-lantern" },
@@ -188,7 +189,7 @@ const SIZES: readonly { size: EmblemSize; note: string }[] = [
 /** The phases worth judging the lockup in, by the session phase keys. */
 const LOCKUP_PHASES: readonly { key: string; label: string; emblem: string }[] = [
   { key: "idle", label: "Idle", emblem: "anchor" },
-  { key: "streaming", label: "Working", emblem: "bolt" },
+  { key: "streaming", label: "Working", emblem: "wind" },
   { key: "awaiting_approval", label: "Asking", emblem: "pine" },
   { key: "background", label: "Background", emblem: "ghost" },
   { key: "done", label: "Done", emblem: "key" },
@@ -310,7 +311,7 @@ function LockupSections(): React.ReactElement {
           </div>
           <p className="sp-lockup-prose">
             Asked <MockAtom emblem={byId("pine")} phase="awaiting_approval" label="tug/curly-apple" /> to
-            hold until <MockAtom emblem={byId("bolt")} phase="streaming" label="tug/odd-kiln" /> lands
+            hold until <MockAtom emblem={byId("wind")} phase="streaming" label="tug/odd-kiln" /> lands
             its round, then to rebase onto it.
           </p>
         </div>
@@ -416,7 +417,7 @@ const CYCLE_PINE: MockCycle = {
 
 /** Two sessions on no cycle: an emblem each and no number. */
 const LOOSE: readonly { emblem: string; session: MockArc }[] = [
-  { emblem: "bolt", session: { callsign: "rapid-moss", phase: "streaming", stands: "", title: "Why does the composer jump on paste?", tile: "running" } },
+  { emblem: "wind", session: { callsign: "rapid-moss", phase: "streaming", stands: "", title: "Why does the composer jump on paste?", tile: "running" } },
   { emblem: "ghost", session: { callsign: "pale-wren", phase: "idle", stands: "", title: "Read the release notes for 0.42", tile: "running" } },
 ];
 
@@ -561,7 +562,7 @@ function CallsignLockupSection(): React.ReactElement {
                   {height === 22 ? <span className="sp-emblem-name">lane 12</span> : null}
                 </span>
                 <span className="sp-lockup-cell">
-                  <CallsignLockup emblem={byId("bolt")} phase="streaming" join={join} height={height} />
+                  <CallsignLockup emblem={byId("wind")} phase="streaming" join={join} height={height} />
                   {height === 22 ? <span className="sp-emblem-name">loose</span> : null}
                 </span>
               </div>
@@ -589,7 +590,7 @@ function CallsignLockupSection(): React.ReactElement {
                 />
               ))}
               <CallsignAtom emblem={byId("anchor")} lane={12} phase="idle" join={join} label="tug/wide-delta" />
-              <CallsignAtom emblem={byId("bolt")} phase="streaming" join={join} label="tug/rapid-moss" />
+              <CallsignAtom emblem={byId("wind")} phase="streaming" join={join} label="tug/rapid-moss" />
             </div>
           </div>
         ))}
@@ -693,7 +694,7 @@ function CycleAtomSection(): React.ReactElement {
               {atomOf(CYCLE_ANCHOR, 2, join)} is ready to join, and its first round landed as{" "}
               <TugCommitAtom sha="63de5762a" />. Hold <TugArcSigil name="search-rank" atom /> until{" "}
               <CycleAtom cycle={CYCLE_PINE} /> has {atomOf(CYCLE_PINE, 2, join)} in, then
-              ask <CallsignAtom emblem={byId("bolt")} phase="streaming" join={join} label="tug/rapid-moss" /> whether
+              ask <CallsignAtom emblem={byId("wind")} phase="streaming" join={join} label="tug/rapid-moss" /> whether
               the paste jump is the same bug.
             </p>
           </div>
@@ -976,6 +977,8 @@ interface UCycle {
   id: string;
   name: string;
   emblem: string;
+  /** The emblem's tint, a series hue 1 to 8, when one is given; the ink otherwise. */
+  tint?: number | null;
   sketches: readonly CycleMapSketch[];
   arcs: readonly UArc[];
   shelves: readonly CycleMapShelf[];
@@ -1033,7 +1036,7 @@ const U_PINE_WIDE: UCycle = {
 };
 
 /** A session on no cycle: its own emblem and no lane. */
-const U_LOOSE = { emblem: "bolt", callsign: "rapid-moss", phase: "streaming", title: "Why does the composer jump on paste?" };
+const U_LOOSE = { emblem: "wind", callsign: "rapid-moss", phase: "streaming", title: "Why does the composer jump on paste?" };
 
 const uArc = (cycle: UCycle, n: number): UArc => cycle.arcs.find((a) => a.n === n)!;
 
@@ -1049,6 +1052,88 @@ const uTileOf = (arc: UArc): CycleMapTile => ({
 
 const uHues = (cycle: UCycle, arc: UArc): (number | undefined)[] =>
   arc.from.map((letter) => cycle.sketches.find((s) => s.letter === letter)?.hue);
+
+/**
+ * The six emblems whose picture the app already used for something else, and
+ * what took each one's place in the set: a mark from the same family that no
+ * other surface draws. An emblem must mean only its owner. The retired
+ * pictures are drawn here from lucide directly, since the set no longer holds
+ * them.
+ */
+interface UEmblemSwap {
+  out: string;
+  outName: string;
+  outIcon: LucideIcon;
+  into: string;
+  /** Where the app draws the outgoing picture. */
+  where: string;
+  /** That surface's file. */
+  file: string;
+}
+
+const U_SWAPS: readonly UEmblemSwap[] = [
+  {
+    out: "shell",
+    outName: "Shell",
+    outIcon: Shell,
+    into: "snail",
+    where: "a shell command's output, in the transcript and the context attachments",
+    file: "src/components/tugways/tug-transcript-entry.tsx",
+  },
+  {
+    out: "star",
+    outName: "Star",
+    outIcon: Star,
+    into: "satellite",
+    where: "a question's recommended answer",
+    file: "src/components/tugways/cards/question-summary-list.tsx",
+  },
+  {
+    out: "bolt",
+    outName: "Bolt",
+    outIcon: Zap,
+    into: "wind",
+    where: "the web fetch tool block",
+    file: "src/components/tugways/cards/blocks/web-fetch-tool-block.tsx",
+  },
+  {
+    out: "rocket",
+    outName: "Rocket",
+    outIcon: Rocket,
+    into: "drone",
+    where: "Configure Tug",
+    file: "src/components/chrome/configure-tug.tsx",
+  },
+  {
+    out: "hammer",
+    outName: "Hammer",
+    outIcon: Hammer,
+    into: "shovel",
+    where: "an arc's implement phase",
+    file: "src/components/arcs/arc-phase-mark.tsx",
+  },
+  {
+    out: "hourglass",
+    outName: "Hourglass",
+    outIcon: Hourglass,
+    into: "lamp",
+    where: "the usage-limit notice",
+    file: "src/components/tugways/cards/session-usage-limit-notice.tsx",
+  },
+];
+
+/** The hundred: the set the picker offers. */
+const U_FAMILIES = FAMILIES;
+
+/** An emblem by id, or none. */
+const uEmblem = (id: string): Emblem | null => emblemById(id) ?? null;
+
+/** Entry `n`'s callsign on `cycle`. */
+const uLaneCallsign = (cycle: UCycle, n: number): Callsign => ({
+  emblem: uEmblem(cycle.emblem),
+  lane: { n, hue: laneHue(n) },
+  cycleId: cycle.id,
+});
 
 /** The cycle atom the shade's head carries: emblem, name, landed of all, unbriefed. */
 function UCycleAtom({ cycle }: { cycle: UCycle }): React.ReactElement {
@@ -1109,6 +1194,7 @@ function UShip({
   label,
   state,
   size,
+  tint = null,
 }: {
   callsign: Callsign;
   dot?: React.ReactNode;
@@ -1116,6 +1202,8 @@ function UShip({
   label?: React.ReactNode;
   state?: CycleMapTileState;
   size: MapScale;
+  /** The emblem's tint, a series hue 1 to 8; null keeps the ink. */
+  tint?: number | null;
 }): React.ReactElement {
   return (
     <span
@@ -1124,6 +1212,7 @@ function UShip({
       data-hue={callsign.lane?.hue}
       data-state={state}
       data-dotless={dot === undefined || dot === null || undefined}
+      data-emblem-tint={tint ?? undefined}
     >
       <TugCallsign form="atom" className="sp-ship-face" callsign={callsign} {...(dot !== undefined ? { dot } : {})} />
       {label !== undefined ? <span className="sp-ship-label">{label}</span> : null}
@@ -1154,9 +1243,10 @@ function UArcShip({
   const badged = arc.state === "running" || arc.state === "joined" || arc.state === "ready";
   return (
     <UShip
-      callsign={laneCallsign(arc.n, cycle.emblem)}
+      callsign={uLaneCallsign(cycle, arc.n)}
       size={scale}
       state={arc.state}
+      tint={cycle.tint ?? null}
       {...(badged ? { badge: <UStateMark arc={arc} box={scale === "full" ? 12 : 10} /> } : {})}
       {...(label ? { label: <UShipLabel arc={arc} /> } : {})}
     />
@@ -1254,11 +1344,35 @@ function useTileHosts(rootRef: React.RefObject<HTMLDivElement | null>, on: boole
  * The hover: every entry's labelled ship is drawn once, hidden, in a layer
  * over the map that the map's overflow does not clip. Pointing at a tile
  * writes that ship's place, the tile's own top-left corner, and its least
- * width, the tile's, and shows it; it takes no pointer, so the tile under it
- * keeps the hover, the press and the wires it lights. Nothing is laid out
- * again, and no React state changes: the hover is DOM writes alone ([L06]).
+ * width, the tile's, and shows it. The copy itself takes no pointer: while it
+ * is shown its tile grows an unseen hit area as wide as the copy, so the tile
+ * is what the pointer is over across the whole of it, the session and the
+ * arc included. Its hover, its press, its right-click and the wires it lights
+ * stay the tile's own. Nothing is laid out again, and no React state changes:
+ * the hover is DOM writes alone ([L06]).
+ *
+ * A right-click on any tile, ship or the head asks the deck for the cycle's
+ * emblem menu at the pointer; the map wears the look the deck holds for it.
  */
-function UShipMap({ cycle, ship, scale }: { cycle: UCycle; ship: boolean; scale: MapScale }): React.ReactElement {
+function UShipMap({
+  cycle: given,
+  ship,
+  scale,
+  head = "atom",
+}: {
+  cycle: UCycle;
+  ship: boolean;
+  scale: MapScale;
+  /** The head: the cycle's name atom, or the flat head section 0 draws. */
+  head?: "atom" | "flat";
+}): React.ReactElement {
+  const deck = useContext(UEmblemDeck);
+  const owner = uOwnerOf(given);
+  const look = deck?.looks[owner];
+  const cycle = useMemo(
+    () => (look === undefined ? given : { ...given, emblem: look.emblem, tint: look.tint }),
+    [given, look],
+  );
   const cardRef = useRef<HTMLDivElement | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const [chosen, setChosen] = useState<ReadonlySet<string>>(() =>
@@ -1279,6 +1393,10 @@ function UShipMap({ cycle, ship, scale }: { cycle: UCycle; ship: boolean; scale:
     for (const t of card.querySelectorAll<HTMLElement>(".cycle-map-tile[data-key]")) {
       t.toggleAttribute("data-covered", t.dataset.key === key);
     }
+    // The copy says what the tile's tooltip says, and more: while one is
+    // shown, the tooltip stands down. (In the product the copy replaces the
+    // tile's tooltip in the map itself; the spike cannot reach in.)
+    document.documentElement.toggleAttribute("data-sp-copy-shown", key !== null);
     for (const float of card.querySelectorAll<HTMLElement>(".sp-ship-float")) {
       if (key === null || float.dataset.key !== key) {
         float.removeAttribute("data-shown");
@@ -1297,6 +1415,10 @@ function UShipMap({ cycle, ship, scale }: { cycle: UCycle; ship: boolean; scale:
       const face = (tile as HTMLElement).querySelector(".sp-ship-face");
       if (face !== null) float.style.setProperty("--sp-ship-lead", `${(face.getBoundingClientRect().left - r.left) / scaleBy}px`);
       float.setAttribute("data-shown", "");
+      // The tile's hit area grows to the copy's width, so the whole copy is
+      // the tile's to the pointer.
+      const copy = float.firstElementChild as HTMLElement | null;
+      if (copy !== null) (tile as HTMLElement).style.setProperty("--sp-hit-w", `${copy.offsetWidth}px`);
       // Weld the copy's pulse to the tile's clock, so the dot it covers and
       // the dot it shows are one dot.
       const under = (tile as HTMLElement).getAnimations({ subtree: true });
@@ -1314,12 +1436,28 @@ function UShipMap({ cycle, ship, scale }: { cycle: UCycle; ship: boolean; scale:
     <div
       ref={cardRef}
       className="sp-cm-card"
-      onPointerOver={ship ? (e) => reveal((e.target as Element).closest(".cycle-map-tile[data-key]")) : undefined}
+      onPointerOver={
+        ship
+          ? (e) => {
+              const target = e.target as Element;
+              reveal(target.closest(".cycle-map-tile[data-key]"));
+            }
+          : undefined
+      }
       onPointerLeave={ship ? () => reveal(null) : undefined}
       onScrollCapture={ship ? () => reveal(null) : undefined}
+      onContextMenu={
+        deck !== null
+          ? (e) => {
+              if ((e.target as Element).closest(".sp-ship, .cycle-map-tile, .sp-cm-card-head") === null) return;
+              e.preventDefault();
+              deck.open(owner, e.clientX, e.clientY);
+            }
+          : undefined
+      }
     >
-      <div className="sp-cm-card-head">
-        <UCycleAtom cycle={cycle} />
+      <div className="sp-cm-card-head" data-emblem-tint={cycle.tint ?? undefined}>
+        {head === "flat" ? <UCycleHead cycle={cycle} /> : <UCycleAtom cycle={cycle} />}
         <span className="sp-cm-quiet">
           tile {measures.tileW}×{measures.tileH} · {cols} columns
         </span>
@@ -1348,7 +1486,12 @@ function UShipMap({ cycle, ship, scale }: { cycle: UCycle; ship: boolean; scale:
       {ship ? (
         <div className="sp-ship-layer" aria-hidden="true">
           {cycle.arcs.map((arc) => (
-            <div key={arc.n} className="sp-ship-float" data-key={entryKey(arc.n)} data-chosen={chosen.has(entryKey(arc.n)) || undefined}>
+            <div
+              key={arc.n}
+              className="sp-ship-float"
+              data-key={entryKey(arc.n)}
+              data-chosen={chosen.has(entryKey(arc.n)) || undefined}
+            >
               <UArcShip cycle={cycle} arc={arc} scale={scale} label />
             </div>
           ))}
@@ -1363,6 +1506,352 @@ function UShipMap({ cycle, ship, scale }: { cycle: UCycle; ship: boolean; scale:
           })
         : null}
     </div>
+  );
+}
+
+/**
+ * The cycle's head as the picker section draws it: the cycle's own emblem,
+ * tinted, the name, and the count. A right-click on the emblem asks for the
+ * picker. (The shade's `CycleNameAtom` takes an emblem id from the shipped
+ * set, which does not hold the six swaps.)
+ */
+function UCycleHead({ cycle }: { cycle: UCycle }): React.ReactElement {
+  const briefed = cycle.arcs.filter((a) => a.state !== "unbriefed");
+  const landed = briefed.filter((a) => a.state === "joined").length;
+  const unbriefed = cycle.arcs.length - briefed.length;
+  return (
+    <span className="sp-cm-head">
+      <span className="sp-cm-head-emblem" data-emblem-tint={cycle.tint ?? undefined}>
+        <TugCallsign form="atom" callsign={{ emblem: uEmblem(cycle.emblem), lane: null, cycleId: cycle.id }} />
+      </span>
+      <span className="sp-cm-head-name">{cycle.name}</span>
+      <span className="sp-cm-quiet">
+        {landed}/{briefed.length}
+        {unbriefed > 0 ? ` +${unbriefed}` : ""}
+      </span>
+    </span>
+  );
+}
+
+/** What an owner's emblem looks like: which picture, and its tint. */
+interface ULook {
+  emblem: string;
+  /** A series hue, 1 to 8; null keeps the ink. */
+  tint: number | null;
+}
+
+const U_TINTS: readonly number[] = [1, 2, 3, 4, 5, 6, 7, 8];
+
+/**
+ * The emblem picker: a right-click's popover at the pointer, over the stage.
+ * A row of tints, the ink first, then the hundred in their twenty families.
+ * An emblem another owner on the deck wears is shown and cannot be taken: an
+ * emblem is unique among everything open. A choice applies at once and the
+ * picker stays, so a reader can try several; a click outside or Escape
+ * closes it.
+ */
+function UEmblemPicker({
+  x,
+  y,
+  title,
+  look,
+  taken,
+  onLook,
+  onClose,
+}: {
+  x: number;
+  y: number;
+  title: string;
+  look: ULook;
+  /** Emblem id → the owner that wears it. */
+  taken: ReadonlyMap<string, string>;
+  onLook: (look: ULook) => void;
+  onClose: () => void;
+}): React.ReactElement {
+  const ref = useRef<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    const down = (e: PointerEvent): void => {
+      if (ref.current !== null && !ref.current.contains(e.target as Node)) onClose();
+    };
+    const key = (e: KeyboardEvent): void => {
+      if (e.key === "Escape") onClose();
+    };
+    document.addEventListener("pointerdown", down, true);
+    document.addEventListener("keydown", key);
+    return () => {
+      document.removeEventListener("pointerdown", down, true);
+      document.removeEventListener("keydown", key);
+    };
+  }, [onClose]);
+  const current = uEmblem(look.emblem);
+  return (
+    <div
+      ref={ref}
+      className="sp-picker"
+      role="dialog"
+      aria-label={title}
+      style={{ left: x, top: y }}
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      <div className="sp-picker-head">
+        <span className="sp-picker-title">{title}</span>
+        <span className="sp-cm-quiet">{current?.name ?? "none"}</span>
+      </div>
+      <div className="sp-picker-tints" role="group" aria-label="Tint">
+        <TugPressable
+          type="button"
+          className="sp-picker-tint"
+          data-ink=""
+          aria-pressed={look.tint === null}
+          title="Ink"
+          onClick={() => onLook({ ...look, tint: null })}
+        />
+        {U_TINTS.map((hue) => (
+          <TugPressable
+            key={hue}
+            type="button"
+            className="sp-picker-tint"
+            data-hue={hue}
+            aria-pressed={look.tint === hue}
+            title={`Tint ${hue}`}
+            onClick={() => onLook({ ...look, tint: hue })}
+          />
+        ))}
+      </div>
+      <div className="sp-picker-grid" role="group" aria-label="Emblem" data-emblem-tint={look.tint ?? undefined}>
+        {U_FAMILIES.map((family) =>
+          family.emblems.map((emblem, i) => {
+            const owner = taken.get(emblem.id);
+            const Icon = emblem.icon;
+            return (
+              <TugPressable
+                key={emblem.id}
+                type="button"
+                className="sp-picker-emblem"
+                data-family-start={i === 0 || undefined}
+                aria-pressed={emblem.id === look.emblem}
+                disabled={owner !== undefined}
+                title={owner !== undefined ? `${emblem.name} · worn by ${owner}` : `${emblem.name} · ${family.name}`}
+                onClick={() => onLook({ ...look, emblem: emblem.id })}
+              >
+                <Icon size={16} strokeWidth={2} aria-hidden="true" />
+              </TugPressable>
+            );
+          }),
+        )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The right-click menu's stand-in. In the product this is one more item,
+ * "Change Emblem…", in the `TugContextMenu` every component that draws an
+ * emblem already opens; here it is drawn beside the items such a menu holds,
+ * and choosing it opens the picker where the menu stood.
+ */
+function UEmblemMenu({
+  x,
+  y,
+  onChange,
+  onClose,
+}: {
+  x: number;
+  y: number;
+  onChange: () => void;
+  onClose: () => void;
+}): React.ReactElement {
+  const ref = useRef<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    const down = (e: PointerEvent): void => {
+      if (ref.current !== null && !ref.current.contains(e.target as Node)) onClose();
+    };
+    const key = (e: KeyboardEvent): void => {
+      if (e.key === "Escape") onClose();
+    };
+    document.addEventListener("pointerdown", down, true);
+    document.addEventListener("keydown", key);
+    return () => {
+      document.removeEventListener("pointerdown", down, true);
+      document.removeEventListener("keydown", key);
+    };
+  }, [onClose]);
+  return (
+    <div ref={ref} className="sp-ctx" role="menu" style={{ left: x, top: y }} onContextMenu={(e) => e.preventDefault()}>
+      <TugPressable type="button" className="sp-ctx-item" onClick={onClose}>
+        Copy Callsign
+      </TugPressable>
+      <TugPressable type="button" className="sp-ctx-item" onClick={onClose}>
+        Reveal in Workspaces
+      </TugPressable>
+      <span className="sp-ctx-rule" role="separator" />
+      <TugPressable type="button" className="sp-ctx-item" onClick={onChange}>
+        Change Emblem…
+      </TugPressable>
+    </div>
+  );
+}
+
+/** A session on no cycle, for the picker: its own emblem, tinted. */
+function ULooseSession({ look }: { look: ULook }): React.ReactElement {
+  return (
+    <span className="sp-ep-session">
+      <span className="sp-cm-head-emblem" data-emblem-tint={look.tint ?? undefined}>
+        <TugCallsign
+          form="capsule"
+          size={26}
+          callsign={{ emblem: uEmblem(look.emblem), lane: null, cycleId: null }}
+          dot={<PhaseDot phase={U_LOOSE.phase} size={16} />}
+        />
+      </span>
+      <span className="sp-ep-session-text">
+        <span className="session-identity-name">
+          tug:<b>{U_LOOSE.callsign}</b>
+        </span>
+        <span className="sp-cm-quiet">{U_LOOSE.title}</span>
+      </span>
+    </span>
+  );
+}
+
+/** The owner the loose session's emblem is kept under. */
+const U_SESSION_OWNER = "session";
+
+/** The owner of a cycle's emblem: the later-lanes Pine is Pine itself. */
+function uOwnerOf(cycle: UCycle): string {
+  return cycle.id === U_PINE_WIDE.id ? U_PINE.id : cycle.id;
+}
+
+/** Every emblem on the mock deck, its looks, and the one menu they share. */
+interface UEmblemDeckApi {
+  looks: Readonly<Record<string, ULook>>;
+  open: (owner: string, clientX: number, clientY: number) => void;
+}
+
+const UEmblemDeck = React.createContext<UEmblemDeckApi | null>(null);
+
+/**
+ * Holds every owner's look and draws the one menu and picker over the whole
+ * spike, so a right-click on any map, head or capsule in any section opens it.
+ */
+function UEmblemDeckProvider({ children }: { children: React.ReactNode }): React.ReactElement {
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const [looks, setLooks] = useState<Readonly<Record<string, ULook>>>(() => ({
+    [U_ANCHOR.id]: { emblem: U_ANCHOR.emblem, tint: null },
+    [U_PINE.id]: { emblem: U_PINE.emblem, tint: null },
+    [U_SESSION_OWNER]: { emblem: U_LOOSE.emblem, tint: null },
+  }));
+  const [menu, setMenu] = useState<{ owner: string; x: number; y: number; picking: boolean } | null>(null);
+  const close = useMemo(() => () => setMenu(null), []);
+
+  const open = (owner: string, clientX: number, clientY: number): void => {
+    const stage = stageRef.current;
+    if (stage === null) return;
+    const r = stage.getBoundingClientRect();
+    const scaleBy = stage.offsetWidth > 0 ? r.width / stage.offsetWidth : 1;
+    // Kept inside the stage: the picker is 312px wide.
+    const x = Math.max(0, Math.min((clientX - r.left) / scaleBy, stage.offsetWidth - 312));
+    setMenu({ owner, x, y: (clientY - r.top) / scaleBy + 4, picking: false });
+  };
+
+  const names: Readonly<Record<string, string>> = {
+    [U_ANCHOR.id]: `the cycle ${U_ANCHOR.name}`,
+    [U_PINE.id]: `the cycle ${U_PINE.name}`,
+    [U_SESSION_OWNER]: `tug:${U_LOOSE.callsign}`,
+  };
+  // What every other owner on this mock deck wears.
+  const taken = (owner: string): ReadonlyMap<string, string> =>
+    new Map(
+      Object.entries(looks)
+        .filter(([o]) => o !== owner)
+        .map(([o, look]) => [look.emblem, names[o] ?? o] as const),
+    );
+  const api = useMemo<UEmblemDeckApi>(() => ({ looks, open }), [looks]);
+
+  return (
+    <UEmblemDeck.Provider value={api}>
+      <div ref={stageRef} className="sp-ep-deck">
+        {children}
+        {menu !== null && !menu.picking ? (
+          <UEmblemMenu
+            x={menu.x}
+            y={menu.y}
+            onChange={() => setMenu({ ...menu, picking: true })}
+            onClose={close}
+          />
+        ) : null}
+        {menu !== null && menu.picking ? (
+          <UEmblemPicker
+            x={menu.x}
+            y={menu.y}
+            title={`${names[menu.owner] ?? menu.owner}'s emblem`}
+            look={looks[menu.owner]}
+            taken={taken(menu.owner)}
+            onLook={(look) => setLooks((prev) => ({ ...prev, [menu.owner]: look }))}
+            onClose={close}
+          />
+        ) : null}
+      </div>
+    </UEmblemDeck.Provider>
+  );
+}
+
+/** Section 0: right-click an emblem to change its picture and its tint. */
+function UEmblemSection(): React.ReactElement {
+  const deck = useContext(UEmblemDeck);
+  const session = deck?.looks[U_SESSION_OWNER] ?? { emblem: U_LOOSE.emblem, tint: null };
+
+  return (
+    <section className="sp-section">
+      <h2 className="sp-section-title">0 · Right-click an emblem: its picture and its tint</h2>
+      <span className="sp-emblem-label">
+        Right-click any ship on the map, the cycle&rsquo;s emblem in the head, or the session&rsquo;s capsule, and
+        choose Change Emblem&hellip;: every component that draws an emblem adds that one item to its menu. The picker
+        offers a tint, the ink first, and the hundred; an emblem another owner on the deck wears cannot be taken. A
+        ship wears its cycle&rsquo;s emblem, so a change on any one ship is the cycle&rsquo;s and every ship
+        and the head change with it. The tint colours the emblem alone: the stadium keeps its lane&rsquo;s hue. Point
+        at a ship: the whole copy, the session and the arc included, keeps it shown, and a press on it presses the
+        tile.
+      </span>
+      <div className="sp-ep-stage">
+        <UShipMap cycle={U_ANCHOR} ship scale="full" head="flat" />
+        <div
+          className="sp-ep-sessions"
+          onContextMenu={(e) => {
+            if ((e.target as Element).closest(".sp-cm-head-emblem") === null) return;
+            e.preventDefault();
+            deck?.open(U_SESSION_OWNER, e.clientX, e.clientY);
+          }}
+        >
+          <span className="sp-cs-join-label">A session on no cycle wears its own</span>
+          <ULooseSession look={session} />
+        </div>
+      </div>
+      <span className="sp-cs-join-label">Six emblems meant something else in the app, so each was swapped</span>
+      <div className="sp-ep-swaps">
+        {U_SWAPS.map((swap) => {
+          const Out = swap.outIcon;
+          const into = byId(swap.into);
+          const In = into.icon;
+          return (
+            <React.Fragment key={swap.out}>
+              <span className="sp-ep-swap-mark" data-out="">
+                <Out size={18} strokeWidth={2} aria-hidden="true" />
+                {swap.outName}
+              </span>
+              <span className="sp-cm-quiet">→</span>
+              <span className="sp-ep-swap-mark">
+                <In size={18} strokeWidth={2} aria-hidden="true" />
+                {into.name}
+              </span>
+              <span className="sp-cm-state-note">
+                {swap.where} · <code>{swap.file}</code>
+              </span>
+            </React.Fragment>
+          );
+        })}
+      </div>
+    </section>
   );
 }
 
@@ -1803,12 +2292,13 @@ function UMastheadSection(): React.ReactElement {
 
 function UnifySections(): React.ReactElement {
   return (
-    <>
+    <UEmblemDeckProvider>
+      <UEmblemSection />
       <UTileMapsSection />
       <UTraceSection />
       <UStatesSection />
       <UMastheadSection />
-    </>
+    </UEmblemDeckProvider>
   );
 }
 

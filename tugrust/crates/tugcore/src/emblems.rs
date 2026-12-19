@@ -26,17 +26,24 @@
 
 /// The twenty families of five, in giving-out order. Each id is the deck's
 /// emblem id, which never changes once given out.
+///
+/// An id leaves the set only by retirement, never by being renamed or given
+/// another picture. A record still wearing a retired id wears nothing the
+/// set knows ([`is_emblem`] is false), and is given a fresh emblem when it is
+/// next opened or projected, as a record with none is. Retired: `shell`,
+/// `star`, `bolt`, `rocket`, `hammer` and `hourglass`, whose pictures the app
+/// draws for other things.
 pub const EMBLEM_FAMILIES: [[&str; 5]; 20] = [
-    ["anchor", "boat", "fish", "shell", "shrimp"],
-    ["sun", "moon", "star", "cloud", "bolt"],
-    ["snow", "rainbow", "umbrella", "tornado", "rocket"],
+    ["anchor", "boat", "fish", "snail", "shrimp"],
+    ["sun", "moon", "satellite", "cloud", "wind"],
+    ["snow", "rainbow", "umbrella", "tornado", "drone"],
     ["leaf", "pine", "palm", "sprout", "rose"],
     ["mountain", "flame", "tent", "castle", "temple"],
     ["apple", "cherry", "cone", "pizza", "wheat"],
     ["bird", "cat", "bug", "paw", "ghost"],
     ["key", "crown", "gem", "heart", "trophy"],
-    ["hammer", "scissors", "sword", "shield", "hex"],
-    ["bulb", "hourglass", "glasses", "note", "bike"],
+    ["shovel", "scissors", "sword", "shield", "hex"],
+    ["bulb", "lamp", "glasses", "note", "bike"],
     ["dice", "puzzle", "spade", "knight", "joystick"],
     ["gift", "popper", "mask", "ribbon", "cane"],
     ["atom", "telescope", "globe", "cap", "dna"],
