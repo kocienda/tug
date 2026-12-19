@@ -42,14 +42,16 @@ All pixel figures below are from the oracle run of 2026-12-19 15:13 on the `slim
 
 **[F05] Three things on the pages are defects, not rounding.** **(verified, the first two also by looking at ironclad's diff pictures)**
 
-- Segmented-control: in the five `segmented-control/sizes/*` states, in both themes, the divider between the two unselected segments differs along its whole height. Which side draws it was not determined.
-- Badge: in `badge/sizes/2xs`, in both themes, the last glyphs of the label are displaced.
-- List-row: every list-row state's web box is shorter than slim's, by 0.01875 px in the two-line states and 0.00625 px in the one-line states. The report prints it as `-0.0`.
+- Segmented-control: slim draws no divider. The deck draws a pipe between adjacent unselected segments (the `::before` rule for `data-selection="single"` in `tugdeck/src/components/tugways/tug-segmented-control.css`), and `tugslim/core/components/slim_segmented_control.c` has nothing for it; where the web picture has the divider's colour, slim's has the ground. It shows only in the five `segmented-control/sizes/*` states, because those select the first segment and leave two unselected neighbours; the other states select the middle one, which hides both seams.
+- Badge: in `badge/sizes/2xs`, the one state with 8 px text, the stem of the "d" in "Ready" sits a fraction of a device pixel apart in the two pictures, 17 to 62 levels off over 41 to 50 px. The cause was not found.
+- List-row: every list-row state's web box is shorter than slim's, by 0.01875 px in the ten two-line states and 0.00625 px in the two one-line states. The report prints it as `-0.0`.
 
 **[F06] Connected groups of pixels over 16 levels separate the defects from everything else, with a wide gap.** Grouping 8-connected pixels that differ by more than 16: in every state outside [F05] the largest group is 4 px or fewer, and in each of the twelve segmented-control and badge states of [F05] the largest is 41 to 108 px. **(verified)**
 
 - At more than 24 the gap closes on one side: sloop's dividers differ by only 8 to 23 levels, so four of sloop's five divider states show no group over 4 px.
 - At more than 12 it closes on the other: `push-button/tinted/active` and `push-button/toggle/on` in sloop each show four 11 px groups at their corners, 13 to 16 levels off.
+
+**[F11] The same holds on the other eighteen themes, with one wider rounding group.** The oracle was run over every other theme in slim's token table, 1,692 more states, and scored by the rules below. No flat pixel differs by more than 2, no pixel outside the divider and 2xs states differs by more than 48, and those states' largest groups are 37 px or more in every theme. Outside them the largest group over 16 levels is 4 px or fewer in every state but two: `badge/outlined/action` and `badge/ghost/action` in frigate, where one row along the top of a glyph is 19 to 23 levels off over 8 px. That is coverage rounding like the rest, larger because frigate's action colour stands further from its ground. **(verified; the cause of the 8 px group is inference from its pixel values)**
 
 **[F07] No pixel outside the defects differs by more than 64.** The only pixels over 64 are in `segmented-control/sizes/lg`: 8 in ironclad and 20 in sloop. The largest difference elsewhere is 49, on list-row. **(verified)**
 
@@ -65,11 +67,11 @@ All pixel figures below are from the oracle run of 2026-12-19 15:13 on the `slim
 
 **[B01] Success is judged per state and per class of pixel, and a state passes only when all three rules hold.** Geometry [B02], flat areas [B03] and edges [B04]. The argument: a green must fail on everything a person could see or a port could get wrong (a wrong colour, a missing layer, a misplaced glyph, a box of the wrong size) and pass what only Core Graphics itself could reproduce [F03]. One threshold over every pixel cannot do both, because a fill 10 levels wrong is a defect and a glyph edge 10 levels off is rounding.
 
-**[B02] Geometry is exact.** A state's web box and slim box agree in x, y, width and height to within half a layout unit, 1/128 px. Slim already reproduces WebKit's 1/64 px layout [F01], so any larger difference is a rule still unmatched. List-row's height fails this today [F05] and is to be fixed, not allowed for.
+**[B02] Geometry is exact.** A state's web box and slim box agree in x, y, width and height to within half a layout unit, 1/128 px. Slim already reproduces WebKit's 1/64 px layout [F01], so any larger difference is a rule still unmatched. The two-line list-row states fail this today [F05] and are to be fixed, not allowed for; the one-line states' 0.00625 px is inside it.
 
 **[B03] Flat areas are within 2 levels.** A pixel is flat when the web picture's 3×3 neighbourhood spans at most 3 levels in every channel, and a flat pixel may differ by at most 2. This is the measured worst today [F04], so it lets dither and blend rounding through and nothing else.
 
-**[B04] Edges carry no group and no outlier.** Among all pixels of the state, no 8-connected group of pixels differing by more than 16 levels is larger than 4 px, and no pixel differs by more than 64. The user agreed this rule at 24 levels; it is written at 16 because at 24 it passes four states of a known defect [F06], and 16 is where the measured gap is widest (4 px against 41 px). It is revisited if a new primitive's rounding groups exceed 4 px.
+**[B04] Edges carry no group and no outlier.** Among all pixels of the state, no 8-connected group of pixels differing by more than 16 levels is larger than 12 px, and no pixel differs by more than 64. The user agreed this rule at 24 levels and 4 px. It is written at 16 levels because at 24 it passes four states of a known defect [F06], and at 12 px because rounding reaches 8 px on a high-contrast theme [F11]; over twenty themes the largest rounding group is 8 px and the smallest defect group is 37 px, and 12 leaves room on both sides. It is revisited if a new primitive's rounding groups exceed 8 px.
 
 **[B05] The exact count stays in the report as a reading.** `off` and `max` are still printed per state and per page, so the distance to zero stays visible. They no longer decide anything.
 
@@ -77,7 +79,7 @@ All pixel figures below are from the oracle run of 2026-12-19 15:13 on the `slim
 
 **[B07] The report states the definition and shows the verdict.** Its opening paragraph gives the three rules and their thresholds in place of "no pixel different". The summary table gains passed and failed states per primitive and theme; the per-state table gains a verdict column and the largest flat difference and largest edge group beside `Off` and `Max`. `report.json` carries the thresholds and each state's verdict and failed rules. `SAME_WITHIN` and the `Visible` columns go, since [B04] replaces what they approximated.
 
-**[B08] The three defects of [F05] are fixed in slim.** The divider, the 2xs badge label and the list-row height are ordinary port bugs, and the definition exists to make exactly these red. The arc ends with the oracle green over all 188 states.
+**[B08] The three defects of [F05] are fixed in slim.** The divider, the 2xs badge label and the list-row height are ordinary port bugs, and the definition exists to make exactly these red: 16 states a theme today, 32 of the 188. The arc ends with the oracle green over all 188 states.
 
 **[B09] This is an arc of its own, opened after `slim-spike` joins.** `slim-spike` Step 4 closes as its plan wrote it: the oracle exists and reports the diff per primitive. The user's look-and-feel gate at the end of that arc sits between the two, and this work is wanted only if slim passes it. The files this arc changes also exist only on that branch [F08].
 
@@ -85,8 +87,7 @@ All pixel figures below are from the oracle run of 2026-12-19 15:13 on the `slim
 
 ## Open Questions {#open-questions}
 
-- **Which side draws the segmented-control divider, and why is the 2xs badge label displaced?** Neither cause was read from the code. Each is settled by reading the two pictures and the component's stylesheet, and neither changes the definition.
-- **Do the thresholds hold on the other eighteen themes?** Only ironclad and sloop are rendered. The thresholds rest on arithmetic rather than on colour, so they should; a run over more themes would confirm it.
+- **Why does the "d" of the 8 px badge label sit apart?** The place is known [F05] and the cause is not. It is the only text at 8 px on the six pages, so the likely candidates are a WebKit rule for glyph positions at small sizes or a kerning pair slim does not apply; measuring the glyph origins of "Ready" at 8 px in both would settle it. It does not change the definition.
 
 ---
 
@@ -97,7 +98,7 @@ All pixel figures below are from the oracle run of 2026-12-19 15:13 on the `slim
 - **Reproducing Core Graphics' dither.** [F02] stays unexplained. [B03] allows for it.
 - **A checked-in baseline that edge pixels may not grow past.** Offered and not taken; the three rules are the whole definition.
 - **Putting the oracle in `just ci`.** It needs a browser, as before.
-- **New primitives, themes or states.** The six primitives and two themes of `slim-spike` are the scope.
+- **New primitives, themes or states.** The six primitives and two themes of `slim-spike` are the scope. The other eighteen themes were read once for [F11] and do not join the oracle's default run.
 
 ---
 
@@ -105,7 +106,7 @@ All pixel figures below are from the oracle run of 2026-12-19 15:13 on the `slim
 
 **An arc**, `slim-fidelity`, opened after `slim-spike` has joined. A sketch of its steps, in order:
 
-1. The classifier in `tugdeck/scripts/slim-oracle-pixels.ts`: flat by the web picture's 3×3 neighbourhood, 8-connected groups over a threshold, and a per-state verdict by [B02] to [B04] with the failed rules named. Unit tests over small made pictures: a dithered fill passes, a fill 3 levels off fails, a 1 px line 10 levels off fails as flat, a 5 px group at 17 levels fails, scattered single pixels at 40 pass.
+1. The classifier in `tugdeck/scripts/slim-oracle-pixels.ts`: flat by the web picture's 3×3 neighbourhood, 8-connected groups over a threshold, and a per-state verdict by [B02] to [B04] with the failed rules named. Unit tests over small made pictures: a dithered fill passes, a fill 3 levels off fails, a 1 px line 10 levels off that only slim draws fails as flat, a 20 px line 20 levels off that only the deck draws fails as a group, a 13 px group at 17 levels fails, an 8 px one passes, scattered single pixels at 40 pass.
 2. The verdict in `tugdeck/scripts/slim-oracle.ts`: TAP per theme and state [B06], and the report and `report.json` of [B07].
-3. The three defects of [F05], each fixed in slim against the oracle's own red for it.
+3. The three defects of [F05], each fixed in slim against the oracle's own red for it: the divider drawn, the two-line list-row height matched, and the 8 px label's glyph positions measured and matched.
 4. One run of `just slim-oracle`, green over 188 states, as the arc's verdict.
