@@ -121,6 +121,13 @@
   color: var(--tug7-element-global-text-normal-default-rest);
 }
 
+/* The Workspaces row's standing line keeps the 20px the arc's mark gave it
+   (`--tugx-callsign-height` in `arc-callsign.css`), so dropping the mark does
+   not close the line up under the title. */
+.sp-se-standing {
+  min-block-size: 20px;
+}
+
 /* ---- The track stand-in ---------------------------------------------------- */
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */

@@ -128,7 +128,7 @@ function Track(): React.ReactElement {
 }
 
 /** The session's identity in a run of text, as the line tier draws it. */
-function IdentityLine({ dot, twice }: { dot: boolean; twice: boolean }): React.ReactElement {
+function IdentityLine({ dot, twice, arc = true }: { dot: boolean; twice: boolean; arc?: boolean }): React.ReactElement {
   return (
     <span className="tug-session-identity" data-slot="tug-session-identity" data-tier="line">
       {dot ? (
@@ -138,7 +138,7 @@ function IdentityLine({ dot, twice }: { dot: boolean; twice: boolean }): React.R
       ) : null}
       <span className="session-identity-run">
         <SessionName />
-        <ArcName twice={twice} />
+        {arc ? <ArcName twice={twice} /> : null}
       </span>
     </span>
   );
@@ -206,9 +206,9 @@ function WorkspacesRow({ twice }: { twice: boolean }): React.ReactElement {
         indicatorFit="content"
         subAlign="edge"
         activityLine={false}
-        name={<IdentityLine dot={false} twice={false} />}
+        name={<IdentityLine dot={false} twice={false} arc={false} />}
         standing={
-          <span className="sp-se-run">
+          <span className="sp-se-run sp-se-standing">
             <ArcName twice={twice} />
             <Track />
           </span>
