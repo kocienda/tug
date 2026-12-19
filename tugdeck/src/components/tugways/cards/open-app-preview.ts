@@ -35,6 +35,7 @@ import { registerPathPreviewOpener, type PathPreviewAsk } from "@/lib/path-previ
 import { requestPreview, type PreviewItem } from "@/lib/preview-request";
 
 import type { PreviewLightboxItem, PreviewLightboxItemSource } from "./preview-lightbox";
+import { pathSource } from "./preview-path-source";
 
 /** The attribute a thumbnail names its preview item with. */
 export const PREVIEW_KEY_ATTR = "data-preview-key";
@@ -50,6 +51,8 @@ export function previewItemOf(item: PreviewLightboxItem): PreviewItem {
       return { ...base, source: { kind: "image-path", path: source.path, ...(source.version !== undefined ? { version: source.version } : {}) } };
     case "pdf-path":
       return { ...base, source: { kind: "pdf-path", path: source.path } };
+    case "video-path":
+      return { ...base, source: { kind: "video-path", path: source.path, ...(source.version !== undefined ? { version: source.version } : {}) } };
   }
 }
 
@@ -193,7 +196,7 @@ export function openPathPreview(options: OpenPathPreviewOptions): string {
   const item: PreviewLightboxItem = {
     key,
     title: path.slice(path.lastIndexOf("/") + 1),
-    source: kind === "pdf" ? { kind: "pdf-path", path } : { kind: "image-path", path },
+    source: pathSource(kind, path),
   };
   return openAppPreview({ cardId, items: [item], ...from });
 }

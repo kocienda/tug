@@ -1,6 +1,6 @@
 /**
- * file-preview-sheet.tsx — the header thumbnail of a viewable file (an image
- * or a PDF), and the rule for which files have one.
+ * file-preview-sheet.tsx — the header thumbnail of a viewable file (an image,
+ * a PDF or a video), and the rule for which files have one.
  *
  * A transcript names files the model looked at: a Read of
  * `skull-schematic.png` is a header row and nothing else, so the reader
@@ -11,13 +11,15 @@
  * (`open-app-preview.ts`), which zooms from the thumbnail and back to it, so
  * the thumbnail names its preview item with `data-preview-key`.
  *
- * Pixels come from the path, never from bytes held in JS: an image's and a
- * PDF's thumbnail alike are QuickLook renderings at the chip's size, through
+ * Pixels come from the path, never from bytes held in JS: an image's, a
+ * PDF's and a video's thumbnail alike are QuickLook renderings at the chip's
+ * size (a video's is its poster frame), through
  * the host bridge (`os-thumbnail-store`), so a large image is never loaded
  * whole to paint a chip. The store keys each one by path and the caller's
  * `version`, so a file rewritten between two Reads shows each Read its own
  * picture, and it is asked for only once the thumbnail is on screen. With no
- * host bridge (a browser tab) an image paints from `/api/fs/blob`, lazily.
+ * host bridge (a browser tab) an image paints from `/api/fs/blob`, lazily;
+ * a PDF or a video paints its kind's glyph, since an `<img>` cannot draw one.
  * A transcript replayed long after the Read still shows the file, as long as
  * it is still on disk; a file that is gone paints the glyph instead.
  *
@@ -36,7 +38,7 @@ import "./file-preview-sheet.css";
 
 import React from "react";
 import { TugPressable } from "@/components/tugways/tug-pressable";
-import { FileText, Image as ImageIcon } from "lucide-react";
+import { FileText, Film, Image as ImageIcon } from "lucide-react";
 
 import { TugProgressIndicator } from "@/components/tugways/tug-progress-indicator";
 
@@ -80,6 +82,24 @@ export function basename(path: string): string {
  */
 const QUICKLOOK_EDGE_PX = 96;
 
+/**
+ * Where a thumbnail of `kind` comes from. QuickLook draws every kind; only an
+ * image may paint from the blob route instead, when there is no host bridge
+ * (a browser tab). A PDF or a video has no picture without QuickLook, and an
+ * `<img>` pointed at either draws nothing, so it shows its glyph.
+ */
+export function thumbnailSourceFor(kind: PreviewKind, hasBridge: boolean): "quicklook" | "blob" {
+  return kind === "image" && !hasBridge ? "blob" : "quicklook";
+}
+
+/**
+ * The glyph a thumbnail shows while it has no picture: a film for a video,
+ * the file glyph for the rest.
+ */
+function thumbnailGlyphFor(kind: PreviewKind): typeof FileText {
+  return kind === "video" ? Film : FileText;
+}
+
 // ---------------------------------------------------------------------------
 // The picture
 // ---------------------------------------------------------------------------
@@ -87,8 +107,9 @@ const QUICKLOOK_EDGE_PX = 96;
 /**
  * The picture a thumbnail of `path` paints, or `null` while there is none.
  *
- * QuickLook draws both kinds when the host is there; only an image in a
- * browser tab, with no bridge, paints from the blob route instead. The
+ * QuickLook draws every kind when the host is there; only an image in a
+ * browser tab, with no bridge, paints from the blob route instead, and a PDF
+ * or a video there has no picture ({@link thumbnailSourceFor}). The
  * QuickLook picture is asked for once `elementRef`'s element is on screen,
  * never for a row scrolled away, and is keyed by `version` so a file
  * rewritten between two looks shows each its own picture. Until `ready`
@@ -101,7 +122,7 @@ export function useFileThumbnailSrc(
   ready = true,
   version?: string,
 ): string | null {
-  const viaQuickLook = kind === "pdf" || hasOSThumbnailBridge();
+  const viaQuickLook = thumbnailSourceFor(kind, hasOSThumbnailBridge()) === "quicklook";
   React.useLayoutEffect(() => {
     const element = elementRef.current;
     if (!ready || !viaQuickLook || element === null) return;
@@ -169,6 +190,7 @@ export function FilePreviewThumbnail({
 }: FilePreviewThumbnailProps): React.ReactElement {
   const elementRef = React.useRef<HTMLButtonElement>(null);
   const src = useFileThumbnailSrc(path, kind, elementRef, ready, version);
+  const Glyph = thumbnailGlyphFor(kind);
   return (
     <TugPressable
       ref={elementRef}
@@ -185,7 +207,7 @@ export function FilePreviewThumbnail({
     >
       {src !== null ? <img key={src} src={src} alt="" loading="lazy" onError={handleThumbnailError} /> : null}
       {ready ? (
-        <FileText className="file-preview-thumbnail-glyph" aria-hidden="true" />
+        <Glyph className="file-preview-thumbnail-glyph" aria-hidden="true" />
       ) : (
         // Waiting on the Read, which can sit behind a long command: a spinner
         // says so, where an empty well reads as a failed picture.
@@ -252,7 +274,7 @@ function PathPreviewIcon({
   kind,
   previewKey,
 }: Pick<PathPreviewChipProps, "kind" | "previewKey">): React.ReactElement {
-  const Glyph = kind === "image" ? ImageIcon : FileText;
+  const Glyph = kind === "image" ? ImageIcon : thumbnailGlyphFor(kind);
   return (
     <span
       className="path-preview-chip"
@@ -275,6 +297,7 @@ function PathPreviewThumbnail({
 }: Omit<PathPreviewChipProps, "face">): React.ReactElement {
   const elementRef = React.useRef<HTMLSpanElement>(null);
   const src = useFileThumbnailSrc(path, kind, elementRef, true, version);
+  const Glyph = thumbnailGlyphFor(kind);
   return (
     <span
       ref={elementRef}
@@ -286,7 +309,7 @@ function PathPreviewThumbnail({
       aria-hidden="true"
     >
       {src !== null ? <img key={src} src={src} alt="" loading="lazy" onError={handleThumbnailError} /> : null}
-      <FileText className="path-preview-chip-glyph" aria-hidden="true" />
+      <Glyph className="path-preview-chip-glyph" aria-hidden="true" />
     </span>
   );
 }

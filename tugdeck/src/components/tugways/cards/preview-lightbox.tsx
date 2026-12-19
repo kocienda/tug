@@ -18,6 +18,10 @@
  *  - `pdf-path` — a PDF on disk, shown by the PDF card's own surface
  *    (`PdfView`), so paging, zoom and the text layer come with it. The image
  *    area takes the first page's proportions, so the panel keeps them.
+ *  - `video-path` — a video on disk, played by `VideoPlayer` from
+ *    `/api/fs/blob`: paused on its first frame under a play HUD, with the
+ *    standard media controls, never playing on its own. The image area takes
+ *    the video's proportions once its metadata loads.
  *
  * The chrome is fixed ({@link lightboxVerbs}); the top bar is the title alone:
  *  - **Delete**, in the footer's left cell, when the caller can remove items.
@@ -25,6 +29,8 @@
  *    item-container whose dots page the item with ←/→ while it has focus.
  *    A PDF's own arrows are its own once the reader clicks into it, and a
  *    lone PDF, with no pager, has them from the start.
+ *    A video's Space and arrows are its own once the reader clicks into it,
+ *    as a PDF's are; a lone video has them from the start too.
  *  - **Open in Tug**, the first icon button in the footer's right cell, for
  *    every item, enabled when a file is behind it. It hands the path to
  *    `OPEN_FILE`, so the file becomes a card of its own.
@@ -35,8 +41,9 @@
  *  - **Show in Finder**, next, which opens the file's folder with the file
  *    selected.
  *  - **Copy**, an icon button just before Done, for every item, enabled when
- *    there is an image or a PDF to copy. Its glyph turns to a check on a
- *    confirmed write.
+ *    there is an image or a PDF to copy (never a video: the host's copy path
+ *    takes an `NSImage`, which a movie is not). Its glyph turns to a check on
+ *    a confirmed write.
  *  - **Done**, last, is the default: seeded and wearing the persistent default
  *    ring, so Return dismisses.
  *
@@ -56,7 +63,7 @@
  *    from where the caller lives); Open dispatches `OPEN_FILE`.
  *  - [L19] file pair, module docstring, exported props interfaces,
  *    `data-slot="preview-lightbox"` on the root.
- *  - [L20] composes `TugPushButton`, `BlockCopyButton` and `PdfView`;
+ *  - [L20] composes `TugPushButton`, `BlockCopyButton`, `PdfView` and `VideoPlayer`;
  *    owns the `--tugx-preview-lightbox-*` slot family.
  *
  * @module components/tugways/cards/preview-lightbox
@@ -70,6 +77,8 @@ import { AppWindow, FolderOpenDot, SquareArrowOutUpRight } from "lucide-react";
 
 import { useSyncExternalStore } from "@/lib/gesture-scope";
 import { blobUrl, retryImageLoadOnce } from "@/lib/file-kinds";
+import { mediaFailureText, probeMediaFailure, type MediaFailure } from "@/lib/media-failure";
+import { TugStateLine } from "@/components/tugways/tug-state-line";
 import { dispatchCommand } from "@/command-dispatch";
 import { TUG_ACTIONS } from "@/lib/action-vocabulary";
 import { writeImageToNativeClipboard } from "@/lib/tug-native-clipboard";
@@ -91,6 +100,7 @@ import type { SpatialOrder } from "@/components/tugways/spatial-order";
 import { useOptionalResponder } from "@/components/tugways/use-responder";
 import { ResponderChainContext } from "@/components/tugways/responder-chain";
 import { PdfView } from "./pdf-view";
+import { VideoPlayer } from "./video-player";
 
 // ---------------------------------------------------------------------------
 // Items
@@ -111,7 +121,13 @@ export type PreviewLightboxSource =
       /** Carried on the URL, so this look at the file is its own (`blobUrl`). */
       readonly version?: string;
     }
-  | { readonly kind: "pdf-path"; readonly path: string };
+  | { readonly kind: "pdf-path"; readonly path: string }
+  | {
+      readonly kind: "video-path";
+      readonly path: string;
+      /** Carried on the URL, as an image's is. */
+      readonly version?: string;
+    };
 
 /** One thing the lightbox shows. */
 export interface PreviewLightboxItem {
@@ -147,6 +163,7 @@ export function itemImageUrl(item: PreviewLightboxItem): string | null {
     case "image-path":
       return blobUrl(item.source.path, item.source.version);
     case "pdf-path":
+    case "video-path":
       return null;
   }
 }
@@ -168,7 +185,7 @@ export interface PreviewLightboxVerbs {
  * it, Copy when there are pixels or a PDF. (The host's answer that the file
  * is gone disables Open in Default App on top of this.) Delete appears when
  * the caller can remove, the pager for more than one item. Done is always
- * there.
+ * there. A video has no Copy: the host's clipboard takes images and PDFs.
  */
 export function lightboxVerbs(
   item: PreviewLightboxItem | undefined,
@@ -359,8 +376,8 @@ export interface PreviewLightboxProps {
   onIndexChange?: (index: number) => void;
   /** Open `path` as a card of its own, in place of `OPEN_FILE` from this page: the overlay asks the shell. */
   onOpen?: (path: string) => void;
-  /** Hears the item's proportions as they are learned: an image's natural size, or a PDF's first page. */
-  onAspect?: (width: number, height: number, kind: "image" | "pdf") => void;
+  /** Hears the item's proportions as they are learned: an image's natural size, a PDF's first page, or a video's frame. */
+  onAspect?: (width: number, height: number, kind: "image" | "pdf" | "video") => void;
   /**
    * Space on the pager. The pager pages as its cursor moves, so its own Space
    * has nothing left to commit; the app-wide preview closes on it, as Quick
@@ -405,7 +422,15 @@ export function PreviewLightbox({
   const item = items[index];
   const title = item?.title ?? "";
   const imageUrl = item !== undefined ? itemImageUrl(item) : null;
+  // Why the image in the well failed for good, once the blob route has said.
+  // Keyed by the URL it is about, so a step to another item shows nothing
+  // stale and needs no reset.
+  const [imageFailure, setImageFailure] = React.useState<{
+    url: string;
+    failure: MediaFailure;
+  } | null>(null);
   const pdfPath = item?.source.kind === "pdf-path" ? item.source.path : null;
+  const video = item?.source.kind === "video-path" ? item.source : null;
   const verbs = lightboxVerbs(item, count, onRemove !== undefined);
   React.useEffect(() => {
     onIndexChange?.(index);
@@ -446,17 +471,18 @@ export function PreviewLightbox({
     }
   }, [chainManager, responderId]);
 
-  // Who owns ←/→ is who is on the first-responder walk. A PDF's navigation
-  // keys are registered bindings on its own responder, and bindings resolve
-  // ahead of the engine's arrow plane, so while the PDF surface is first
-  // responder its arrows are its own; while the lightbox root is, the
-  // arrows fall to the key view — the pager when it holds it. So a pointer
-  // into the PDF hands it the walk, a pointer anywhere else in the lightbox
-  // takes it back, and a lone PDF (no pager to own them) is handed the walk
-  // as soon as its document is showing.
-  const pdfAreaRef = React.useRef<HTMLDivElement | null>(null);
-  const makePdfFirst = React.useCallback((): void => {
-    const surface = pdfAreaRef.current?.querySelector<HTMLElement>(
+  // Who owns ←/→ (and a video's Space) is who is on the first-responder
+  // walk. A PDF's navigation keys and a video's playback keys are registered
+  // bindings on the surface's own responder, and bindings resolve ahead of
+  // the engine's arrow plane, so while the surface is first responder its
+  // keys are its own; while the lightbox root is, the arrows fall to the key
+  // view — the pager when it holds it. So a pointer into the surface hands
+  // it the walk, a pointer anywhere else in the lightbox takes it back, and a
+  // lone PDF or video (no pager to own them) is handed the walk as soon as it
+  // is showing.
+  const surfaceAreaRef = React.useRef<HTMLDivElement | null>(null);
+  const makeSurfaceFirst = React.useCallback((): void => {
+    const surface = surfaceAreaRef.current?.querySelector<HTMLElement>(
       "[data-responder-id]",
     );
     const id = surface?.getAttribute("data-responder-id") ?? null;
@@ -464,21 +490,21 @@ export function PreviewLightbox({
       chainManager.makeFirstResponder(id);
     }
   }, [chainManager]);
-  const inPdf = (target: EventTarget | null): boolean =>
-    target instanceof Node && pdfAreaRef.current?.contains(target) === true;
+  const inSurface = (target: EventTarget | null): boolean =>
+    target instanceof Node && surfaceAreaRef.current?.contains(target) === true;
   const handleRootFocus = React.useCallback(
     (event: React.FocusEvent<HTMLDivElement>): void => {
-      if (inPdf(event.target)) return;
+      if (inSurface(event.target)) return;
       makeLightboxFirst();
     },
     [makeLightboxFirst],
   );
   const handleRootPointerDown = React.useCallback(
     (event: React.PointerEvent<HTMLDivElement>): void => {
-      if (inPdf(event.target)) makePdfFirst();
+      if (inSurface(event.target)) makeSurfaceFirst();
       else makeLightboxFirst();
     },
-    [makePdfFirst, makeLightboxFirst],
+    [makeSurfaceFirst, makeLightboxFirst],
   );
 
   // Focus language ([tuglaws/focus-language.md]). The sheet wraps this body
@@ -582,10 +608,24 @@ export function PreviewLightbox({
         setAspect(info.firstPage.width, info.firstPage.height);
         onAspect?.(info.firstPage.width, info.firstPage.height, "pdf");
       }
-      if (lonePdf) makePdfFirst();
+      if (lonePdf) makeSurfaceFirst();
     },
-    [setAspect, onAspect, lonePdf, makePdfFirst],
+    [setAspect, onAspect, lonePdf, makeSurfaceFirst],
   );
+  const loneVideo = video !== null && !verbs.pager;
+  const handleVideoAspect = React.useCallback(
+    (width: number, height: number): void => {
+      setAspect(width, height);
+      onAspect?.(width, height, "video");
+    },
+    [setAspect, onAspect],
+  );
+  // A lone video holds Space and the arrows from the start, as a lone PDF
+  // does. Its responder registers in a layout effect ([L03]), so it is on the
+  // chain by the time this runs.
+  React.useLayoutEffect(() => {
+    if (loneVideo) makeSurfaceFirst();
+  }, [loneVideo, video?.path, makeSurfaceFirst]);
 
   const open = React.useCallback((): void => {
     const path = item !== undefined ? itemPath(item) : null;
@@ -675,18 +715,33 @@ export function PreviewLightbox({
           data-slot="preview-lightbox__image-area"
           data-tug-aspect-region=""
           className="preview-lightbox__image-area"
-          data-kind={pdfPath !== null ? "pdf" : "image"}
+          data-kind={pdfPath !== null ? "pdf" : video !== null ? "video" : "image"}
         >
           {pdfPath !== null ? (
             <div
-              ref={pdfAreaRef}
+              ref={surfaceAreaRef}
               key={pdfPath}
               data-slot="preview-lightbox__pdf"
               className="preview-lightbox__pdf"
             >
               <PdfView path={pdfPath} cardId={cardId ?? ""} onDocumentInfo={handlePdfInfo} />
             </div>
+          ) : video !== null ? (
+            <div
+              ref={surfaceAreaRef}
+              key={`${video.path}\u0000${video.version ?? ""}`}
+              data-slot="preview-lightbox__video"
+              className="preview-lightbox__video"
+            >
+              <VideoPlayer
+                path={video.path}
+                {...(video.version !== undefined ? { version: video.version } : {})}
+                label={title}
+                onAspect={handleVideoAspect}
+              />
+            </div>
           ) : imageUrl !== null ? (
+            <>
             <img
               key={imageUrl}
               data-slot="preview-lightbox__image"
@@ -700,8 +755,25 @@ export function PreviewLightbox({
                 // A second failure is final: the well shows empty rather
                 // than WebKit's broken-image glyph and the alt text [L06].
                 img.setAttribute("data-status", "error");
+                // An empty well says why it is empty: the route is asked
+                // what it answers for the file, once.
+                const failedUrl = imageUrl;
+                void probeMediaFailure(failedUrl).then((failure) =>
+                  setImageFailure({ url: failedUrl, failure }),
+                );
               }}
             />
+            {imageFailure !== null && imageFailure.url === imageUrl ? (
+              <TugStateLine
+                kind="error"
+                layout="fill"
+                className="preview-lightbox__failure"
+                data-slot="preview-lightbox__failure"
+              >
+                {mediaFailureText(imageFailure.failure, "image")}
+              </TugStateLine>
+            ) : null}
+            </>
           ) : (
             <div
               data-slot="preview-lightbox__empty"

@@ -22,7 +22,6 @@
  * split: the cover is cut there, and the tail travels by exactly the change
  * in the room under the content, so it lands on the section's solved edge.
  *
- * @family at0915-cycles-card
  * @covers tugdeck/src/components/arcs/use-rail-fit.ts
  * @covers tugdeck/src/lib/crossing-band.ts
  * @covers tugapp/Sources/BodyBeats.swift

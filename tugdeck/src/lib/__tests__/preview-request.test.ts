@@ -50,6 +50,7 @@ import {
 
 const SHOT: PreviewItem = { key: "a", title: "shot.png", source: { kind: "image-path", path: "/p/shot.png", version: "3" } };
 const DOC: PreviewItem = { key: "b", title: "doc.pdf", source: { kind: "pdf-path", path: "/p/doc.pdf" } };
+const CLIP: PreviewItem = { key: "v", title: "clip.mp4", source: { kind: "video-path", path: "/p/clip.mp4", version: "4" } };
 const PASTE: PreviewItem = { key: "c", title: "Pasted image", source: { kind: "image-bytes", atomId: "atom-1" } };
 
 function ask(overrides: Partial<PreviewAsk> = {}): PreviewAsk {
@@ -484,6 +485,7 @@ describe("an item on the wire", () => {
   test("keeps every field the item has and adds none", () => {
     expect(JSON.parse(JSON.stringify(wireItem(SHOT)))).toEqual(SHOT);
     expect(JSON.parse(JSON.stringify(wireItem(DOC)))).toEqual(DOC);
+    expect(JSON.parse(JSON.stringify(wireItem(CLIP)))).toEqual(CLIP);
     expect(JSON.parse(JSON.stringify(wireItem(PASTE)))).toEqual(PASTE);
   });
 });

@@ -79,6 +79,10 @@ pub(crate) fn mime_for_extension(ext: &str) -> Option<&'static str> {
         "bmp" => Some("image/bmp"),
         "ico" => Some("image/vnd.microsoft.icon"),
         "pdf" => Some("application/pdf"),
+        "mp4" => Some("video/mp4"),
+        "m4v" => Some("video/x-m4v"),
+        "mov" => Some("video/quicktime"),
+        "webm" => Some("video/webm"),
         _ => None,
     }
 }
@@ -361,6 +365,10 @@ mod tests {
         ("bmp", "image/bmp"),
         ("ico", "image/vnd.microsoft.icon"),
         ("pdf", "application/pdf"),
+        ("mp4", "video/mp4"),
+        ("m4v", "video/x-m4v"),
+        ("mov", "video/quicktime"),
+        ("webm", "video/webm"),
     ];
 
     fn headers_with(name: axum::http::HeaderName, value: &str) -> HeaderMap {
@@ -386,7 +394,7 @@ mod tests {
                 "uppercase {ext}"
             );
         }
-        for ext in ["svg", "txt", "rs", "nef", "psd", "mp4", ""] {
+        for ext in ["svg", "txt", "rs", "nef", "psd", "avi", "mkv", ""] {
             assert_eq!(mime_for_extension(ext), None, "extension {ext}");
         }
     }
@@ -496,6 +504,22 @@ mod tests {
         assert_eq!(response.headers()[CONTENT_RANGE], "bytes 10-19/256");
         assert_eq!(response.headers()[CONTENT_LENGTH], "10");
         assert_eq!(body_bytes(response).await, content[10..=19]);
+    }
+
+    /// A `<video>` seeks by asking for a byte range, so a movie has to be
+    /// answered `206` with its own type, not refused as unviewable.
+    #[tokio::test]
+    async fn range_request_over_a_video_is_partial_content() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("clip.mp4");
+        let content: Vec<u8> = (0..=255u8).cycle().take(4096).collect();
+        std::fs::write(&path, &content).unwrap();
+
+        let response = serve_blob(&path, &headers_with(RANGE, "bytes=1024-")).await;
+        assert_eq!(response.status(), StatusCode::PARTIAL_CONTENT);
+        assert_eq!(response.headers()[CONTENT_TYPE], "video/mp4");
+        assert_eq!(response.headers()[CONTENT_RANGE], "bytes 1024-4095/4096");
+        assert_eq!(body_bytes(response).await, content[1024..]);
     }
 
     #[tokio::test]

@@ -54,6 +54,7 @@ import { attachmentLightboxItem } from "./attachment-preview";
 import { basename, previewKindOf, type PreviewKind } from "./file-preview-sheet";
 import { pathPreviewKey } from "./open-app-preview";
 import type { PreviewLightboxItem, PreviewLightboxItemSource } from "./preview-lightbox";
+import { pathSource } from "./preview-path-source";
 
 /**
  * The one lightbox item a Read's thumbnail opens: the file by its path, an
@@ -72,12 +73,7 @@ export function readLightboxItem(
   return {
     key: version ?? path,
     title: basename(path),
-    source:
-      kind === "pdf"
-        ? { kind: "pdf-path", path }
-        : version !== undefined
-          ? { kind: "image-path", path, version }
-          : { kind: "image-path", path },
+    source: pathSource(kind, path, version),
   };
 }
 
@@ -89,7 +85,7 @@ export function textPathLightboxItem(path: string, kind: PreviewKind, scope: str
   return {
     key: pathPreviewKey(path, scope),
     title: basename(path),
-    source: kind === "pdf" ? { kind: "pdf-path", path } : { kind: "image-path", path, version: scope },
+    source: pathSource(kind, path, scope),
   };
 }
 

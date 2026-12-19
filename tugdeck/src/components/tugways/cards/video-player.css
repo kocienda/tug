@@ -1,0 +1,89 @@
+/**
+ * video-player.css — a video played in place, under its play HUD.
+ *
+ * The root's `data-playback` (`paused` | `playing` | `ended`) and
+ * `data-status` (`loading` | `ready` | `error`) are written by the component
+ * from the media's own events; everything here reads them [L06].
+ *
+ * Slot family: `--tugx-video-player-*`.
+ */
+
+/* @tug-pairings:
+   - --tug7-surface-overlay-primary-normal-scrim-rest / --tug7-element-control-icon-filled-action-rest   (the play glyph on the HUD's disc, which sits on the video's own pixels)
+*/
+
+/* ---- Component-tier aliases — resolve to base tier in one hop [L17] ---- */
+body {
+  --tugx-video-player-hud-size: 4rem;
+  --tugx-video-player-hud-bg: var(--tug7-surface-overlay-primary-normal-scrim-rest);
+  --tugx-video-player-hud-fg: var(--tug7-element-control-icon-filled-action-rest);
+  --tugx-video-player-fade: 160ms;
+}
+
+.video-player {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* The video fills its box; the host's aspect lock already carries its ratio. */
+.video-player__video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/**
+ * The play HUD: a disc centred on the picture. It shows while the video is
+ * paused or ended, and fades out while it plays, taking no presses then so
+ * the native controls and the picture beneath answer them.
+ *
+ * @tug-renders-on --tugx-video-player-hud-bg
+ */
+.video-player__hud {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: var(--tugx-video-player-hud-size);
+  height: var(--tugx-video-player-hud-size);
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--tugx-video-player-hud-bg);
+  color: var(--tugx-video-player-hud-fg);
+  opacity: 1;
+  transition: opacity var(--tugx-video-player-fade) ease;
+}
+
+.video-player__hud-glyph {
+  width: 45%;
+  height: 45%;
+  /* The triangle's weight sits left of its box; nudge it to look centred. */
+  translate: 6% 0;
+  fill: currentColor;
+}
+
+.video-player[data-playback="playing"] .video-player__hud,
+.video-player[data-status="error"] .video-player__hud {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* A video that failed for good shows no picture and no controls of its own;
+   the line over it says why. */
+.video-player[data-status="error"] .video-player__video {
+  visibility: hidden;
+}
+
+.video-player__failure {
+  position: absolute;
+  inset: 0;
+}

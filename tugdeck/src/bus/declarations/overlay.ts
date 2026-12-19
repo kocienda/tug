@@ -348,7 +348,7 @@ export const overlayWorkspaceNameAnswer = defineAction({
   codec: obj({ seq: num, name: nullable(str) }),
 });
 
-/** A previewed item as it crosses: its source a path, a PDF, or a pasted image's atom id (`lib/preview-request.ts`). */
+/** A previewed item as it crosses: its source a path, a PDF, a video, or a pasted image's atom id (`lib/preview-request.ts`). */
 const previewItem = obj({
   key: str,
   title: str,
@@ -356,6 +356,7 @@ const previewItem = obj({
   source: oneOf(
     obj({ kind: literal("image-path"), path: str, version: optional(str) }),
     obj({ kind: literal("pdf-path"), path: str }),
+    obj({ kind: literal("video-path"), path: str, version: optional(str) }),
     obj({ kind: literal("image-bytes"), atomId: str, path: optional(str) }),
   ),
 });

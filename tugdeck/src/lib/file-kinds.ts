@@ -19,7 +19,7 @@
  */
 
 /** The card family a path opens into. */
-export type FileKind = "text" | "image" | "pdf";
+export type FileKind = "text" | "image" | "pdf" | "video";
 
 /**
  * Extensions the deck can display, lowercase and without the dot. Any
@@ -40,6 +40,12 @@ export const VIEWABLE_EXTENSIONS: Readonly<Record<string, FileKind>> = {
   bmp: "image",
   ico: "image",
   pdf: "pdf",
+  // Video: what WebKit's `<video>` plays natively. Formats it cannot play
+  // (avi, mkv, wmv, …) stay out, as RAW stays out of the image rows.
+  mp4: "video",
+  m4v: "video",
+  mov: "video",
+  webm: "video",
 };
 
 /**

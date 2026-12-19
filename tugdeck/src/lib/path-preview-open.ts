@@ -12,11 +12,13 @@
  * @module lib/path-preview-open
  */
 
+import type { FileKind } from "./file-kinds";
+
 /** What a path click asks the preview to open. */
 export interface PathPreviewAsk {
-  /** Absolute path of the image or PDF. */
+  /** Absolute path of the image, PDF or video. */
   path: string;
-  kind: "image" | "pdf";
+  kind: Exclude<FileKind, "text">;
   /** The clicked path's mark, which the zoom runs from. */
   element?: Element;
   /** The card the click came from. */

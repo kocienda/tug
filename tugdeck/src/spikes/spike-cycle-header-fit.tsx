@@ -50,7 +50,7 @@ export const FIT_CYCLES: readonly FitCycle[] = [
   { id: "c0000007", project: "tug", name: "Cycles & Arcs card accordion", emblem: "map", tint: 4, landed: 3, total: 12, unbriefed: 4 },
   {
     id: "c0000008",
-    project: "kocienda-dot-com",
+    project: "example-site",
     name: "Writing archive migration and redirects",
     emblem: "scroll",
     tint: 5,

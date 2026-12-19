@@ -40,6 +40,7 @@ function named(key: string, one: string, many: string = one): FileTypeName {
 
 const IMAGE = named("image", "Image", "Images");
 const PDF = named("pdf", "PDF", "PDFs");
+const VIDEO = named("video", "Video", "Videos");
 const TEXT = named("text", "Text");
 
 const MARKDOWN = named("markdown", "Markdown");
@@ -114,6 +115,7 @@ function viewableName(extension: string): FileTypeName | null {
   const kind = VIEWABLE_EXTENSIONS[extension];
   if (kind === "image") return IMAGE;
   if (kind === "pdf") return PDF;
+  if (kind === "video") return VIDEO;
   return null;
 }
 

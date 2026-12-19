@@ -19,7 +19,7 @@ import {
  * `AppDelegate.viewableContentTypes`. A type added to one side and missed
  * here fails this test.
  */
-const EXPECTED: ReadonlyArray<readonly [string, "image" | "pdf"]> = [
+const EXPECTED: ReadonlyArray<readonly [string, "image" | "pdf" | "video"]> = [
   ["png", "image"],
   ["jpg", "image"],
   ["jpeg", "image"],
@@ -34,6 +34,10 @@ const EXPECTED: ReadonlyArray<readonly [string, "image" | "pdf"]> = [
   ["bmp", "image"],
   ["ico", "image"],
   ["pdf", "pdf"],
+  ["mp4", "video"],
+  ["m4v", "video"],
+  ["mov", "video"],
+  ["webm", "video"],
 ];
 
 describe("classifyFileKind", () => {
@@ -60,6 +64,8 @@ describe("classifyFileKind", () => {
       "/tmp/archive.PNG.bak",
       "/tmp/notes.txt",
       "/tmp/raw.nef",
+      "/tmp/clip.avi",
+      "/tmp/clip.mkv",
     ]) {
       expect(classifyFileKind(path)).toBe("text");
       expect(isViewableFile(path)).toBe(false);

@@ -82,6 +82,8 @@ export type PreviewItemSource =
   | { readonly kind: "image-path"; readonly path: string; readonly version?: string }
   /** A PDF on disk. */
   | { readonly kind: "pdf-path"; readonly path: string }
+  /** A video on disk; `version` is carried on the URL, as an image's is. */
+  | { readonly kind: "video-path"; readonly path: string; readonly version?: string }
   /** A pasted image: its bytes stay in the asking card, named by `atomId`; `path` is the file behind them, when there is one. */
   | { readonly kind: "image-bytes"; readonly atomId: string; readonly path?: string };
 
@@ -637,6 +639,7 @@ export interface WirePreviewItem {
   readonly source:
     | { readonly kind: "image-path"; readonly path: string; readonly version: string | undefined }
     | { readonly kind: "pdf-path"; readonly path: string }
+    | { readonly kind: "video-path"; readonly path: string; readonly version: string | undefined }
     | { readonly kind: "image-bytes"; readonly atomId: string; readonly path: string | undefined };
 }
 
@@ -652,7 +655,9 @@ export function wireItem(item: PreviewItem): WirePreviewItem {
         ? { kind: "image-path", path: source.path, version: source.version }
         : source.kind === "pdf-path"
           ? { kind: "pdf-path", path: source.path }
-          : { kind: "image-bytes", atomId: source.atomId, path: source.path },
+          : source.kind === "video-path"
+            ? { kind: "video-path", path: source.path, version: source.version }
+            : { kind: "image-bytes", atomId: source.atomId, path: source.path },
   };
 }
 

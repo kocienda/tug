@@ -13,6 +13,8 @@ describe("fileTypeName", () => {
     expect(fileTypeName("/x/main.rs").one).toBe("Rust");
     expect(fileTypeName("/x/AppDelegate.swift").one).toBe("Swift");
     expect(fileTypeName("/x/paper.pdf").one).toBe("PDF");
+    expect(fileTypeName("/x/clip.mov").one).toBe("Video");
+    expect(countedFileType(fileTypeName("/x/a.mp4"), 2)).toBe("2 Videos");
   });
 
   test("every viewable image is one kind, whatever its format", () => {

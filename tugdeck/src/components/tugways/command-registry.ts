@@ -3877,6 +3877,8 @@ export const ACTIONS_OUTSIDE_THE_TABLE: ReadonlySet<string> = new Set<string>([
   TUG_ACTIONS.CLOSE_FIND,
   TUG_ACTIONS.SHOW_SLASH_COMMAND_NOTICE,
   TUG_ACTIONS.SCROLL_DOCUMENT,
+  TUG_ACTIONS.TOGGLE_PLAYBACK,
+  TUG_ACTIONS.SEEK_MEDIA,
 
   // Substrate text-editing currency. Movement and deletion only ever
   // target the focused text field, so the chain abstraction — and a

@@ -42,7 +42,7 @@ const SHELVED: readonly FitCycle[] = [
   { id: "s0000006", project: "liven", name: "Emoji cast", emblem: "popper", tint: 1, landed: 0, total: 16, unbriefed: 0 },
   {
     id: "s0000007",
-    project: "kocienda-dot-com",
+    project: "example-site",
     name: "Writing archive migration and redirects",
     emblem: "scroll",
     tint: 5,

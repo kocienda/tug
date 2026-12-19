@@ -72,6 +72,8 @@ describe("an item as it crosses", () => {
     });
     expect(previewItemOf(SHOT)).toEqual({ key: "tu-1", title: "shot.png", source: { kind: "image-path", path: "/p/shot.png", version: "tu-1" } });
     expect(previewItemOf(DOC)).toEqual({ key: "tu-2", title: "doc.pdf", source: { kind: "pdf-path", path: "/p/doc.pdf" } });
+    const clip: PreviewLightboxItem = { key: "tu-3", title: "clip.mov", source: { kind: "video-path", path: "/p/clip.mov", version: "tu-3" } };
+    expect(previewItemOf(clip)).toEqual({ key: "tu-3", title: "clip.mov", source: { kind: "video-path", path: "/p/clip.mov", version: "tu-3" } });
   });
 });
 

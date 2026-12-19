@@ -27,6 +27,15 @@
   max-height: 100%;
 }
 
+/* A video takes the whole frame; the player letterboxes its picture inside
+   it (`object-fit: contain`) and draws its own controls and HUD ([L20]). */
+.file-view-card-video {
+  align-self: stretch;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+}
+
 /* Fill: the picture takes the whole frame and crops what does not fit, so the
    block has to be given the frame to fill. Sizing lives here rather than in
    `ImageBlock` because how much room the picture gets is the CARD's question;

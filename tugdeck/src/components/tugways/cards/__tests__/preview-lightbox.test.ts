@@ -20,6 +20,7 @@ import {
   pagerWindow,
   type PreviewLightboxItem,
 } from "../preview-lightbox";
+import { pathSource } from "../preview-path-source";
 import {
   attachmentLightboxItem,
   attachmentLightboxSource,
@@ -156,6 +157,43 @@ describe("lightboxVerbs — a PDF", () => {
   test("a PDF has no pixels of its own to paint, and opens its path", () => {
     expect(itemImageUrl(pdfItem)).toBeNull();
     expect(itemPath(pdfItem)).toBe("/tmp/spec.pdf");
+  });
+});
+
+describe("lightboxVerbs — a video", () => {
+  const videoItem: PreviewLightboxItem = {
+    key: "v",
+    title: "clip.mp4",
+    source: { kind: "video-path", path: "/tmp/clip.mp4" },
+  };
+
+  test("a video opens, opens in its app and shows in Finder, and is never copied", () => {
+    expect(lightboxVerbs(videoItem, 1, false)).toEqual({
+      copy: false,
+      delete: false,
+      pager: false,
+      open: true,
+      openInApp: true,
+      reveal: true,
+    });
+  });
+
+  test("a video paints no pixels of its own, and opens its path", () => {
+    expect(itemImageUrl(videoItem)).toBeNull();
+    expect(itemPath(videoItem)).toBe("/tmp/clip.mp4");
+  });
+});
+
+describe("pathSource — a file on disk by its kind", () => {
+  test("an image and a video carry the look's version; a PDF does not", () => {
+    expect(pathSource("image", "/p/a.png", "v1")).toEqual({ kind: "image-path", path: "/p/a.png", version: "v1" });
+    expect(pathSource("video", "/p/a.mp4", "v1")).toEqual({ kind: "video-path", path: "/p/a.mp4", version: "v1" });
+    expect(pathSource("pdf", "/p/a.pdf", "v1")).toEqual({ kind: "pdf-path", path: "/p/a.pdf" });
+  });
+
+  test("with no version, none is set", () => {
+    expect(pathSource("video", "/p/a.webm")).toEqual({ kind: "video-path", path: "/p/a.webm" });
+    expect(pathSource("image", "/p/a.png")).toEqual({ kind: "image-path", path: "/p/a.png" });
   });
 });
 

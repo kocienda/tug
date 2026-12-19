@@ -15,9 +15,10 @@ enum OpenableFiles {
     /// should only offer what it can actually render. Mirrors the extension
     /// table in `tugdeck/src/lib/file-kinds.ts` and tugcast's `fs_blob.rs`.
     ///
-    /// AVIF has no `UTType` static, so it is constructed by identifier;
-    /// `compactMap` drops it on an OS that doesn't know the type rather than
-    /// trapping.
+    /// AVIF and WebM have no `UTType` static, so they are constructed by
+    /// identifier; `compactMap` drops one on an OS that doesn't know the type
+    /// rather than trapping. The movie rows are the formats WebKit's `<video>`
+    /// plays natively, never `public.movie`, which admits AVI and MKV.
     static let viewableContentTypes: [UTType] = [
         UTType.png,
         UTType.jpeg,
@@ -30,6 +31,10 @@ enum OpenableFiles {
         UTType.bmp,
         UTType.ico,
         UTType.pdf,
+        UTType.mpeg4Movie,
+        UTType("com.apple.m4v-video") ?? UTType(filenameExtension: "m4v"),
+        UTType.quickTimeMovie,
+        UTType("org.webmproject.webm") ?? UTType(filenameExtension: "webm"),
     ].compactMap { $0 }
 
     /// Extensions macOS owns as something other than text, which no

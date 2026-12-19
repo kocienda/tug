@@ -126,7 +126,9 @@ export function lightboxItemOf(item: PreviewItem, dataUrl: string | null = null)
         ? { kind: "image-bytes", dataUrl, ...(source.path !== undefined ? { path: source.path } : {}) }
         : source.kind === "image-path"
           ? { kind: "image-path", path: source.path, ...(source.version !== undefined ? { version: source.version } : {}) }
-          : { kind: "pdf-path", path: source.path },
+          : source.kind === "video-path"
+            ? { kind: "video-path", path: source.path, ...(source.version !== undefined ? { version: source.version } : {}) }
+            : { kind: "pdf-path", path: source.path },
   };
 }
 
@@ -360,7 +362,7 @@ function PreviewPanelBody({ request, bytes, initialShape, onIndex, onClose, onRe
     [onIndex, wantShown],
   );
   const handleAspect = useCallback(
-    (width: number, height: number, kind: "image" | "pdf") => {
+    (width: number, height: number, kind: "image" | "pdf" | "video") => {
       shapeRef.current = { aspect: width / height, ...(kind === "image" ? { naturalWidth: width } : {}) };
       fit();
     },

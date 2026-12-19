@@ -874,6 +874,18 @@ export const TUG_ACTIONS = {
   ZOOM_TOGGLE_ACTUAL: "zoom-toggle-actual",
   ZOOM_TO_FIT: "zoom-to-fit",
 
+  // ---- Media playback ----
+  //
+  // A playing surface — the preview's video player and the viewer card's —
+  // owns these while it is the first responder, which it becomes when the
+  // reader clicks into it. Until then Space and the arrows are the pager's.
+  //
+  // TOGGLE_PLAYBACK: payload — none. Play when paused, pause when playing.
+  // SEEK_MEDIA:      payload — `value: { seconds: number }`. Move the play
+  //                  head by that many seconds, clamped to the media.
+  TOGGLE_PLAYBACK: "toggle-playback",
+  SEEK_MEDIA: "seek-media",
+
   // ---- Accordion / section ----
   //
   // TOGGLE_SECTION: payload — `value: string | string[]` (id or list of

@@ -12,7 +12,8 @@
  * viewer is frontmost, with no Swift-side change.
  *
  * The bytes come from tugcast's `/api/fs/blob`, which streams them, so the
- * card points an `<img>` at a URL rather than holding content in memory.
+ * card points an `<img>` (or, for a video, the shared `VideoPlayer`) at a URL
+ * rather than holding content in memory.
  *
  * Laws:
  *  - [L02] the bound path is card state (the persisted bag), and the open
@@ -32,6 +33,7 @@ import "./file-view-card.css";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { classifyFileKind, blobUrl } from "@/lib/file-kinds";
+import { fileKindLabel, fileMastheadIcon } from "@/lib/file-kind-label";
 import { formatByteSize } from "@/lib/image-card-settings";
 import { useImageCardSettings } from "@/lib/use-image-card-settings";
 import { usePdfCardSettings } from "@/lib/use-pdf-card-settings";
@@ -53,6 +55,7 @@ import { TugLabel } from "@/components/tugways/tug-label";
 import { TugStateLine } from "@/components/tugways/tug-state-line";
 import { ImageBlock } from "@/components/tugways/body-kinds/image-block";
 import { PdfView, type PdfViewState } from "@/components/tugways/cards/pdf-view";
+import { VideoPlayer } from "@/components/tugways/cards/video-player";
 import { useCardStatePreservation } from "@/components/tugways/use-card-state-preservation";
 
 /**
@@ -93,31 +96,6 @@ function coerceViewState(value: unknown): PdfViewState | null {
 function basename(path: string): string {
   const slash = path.lastIndexOf("/");
   return slash === -1 ? path : path.slice(slash + 1);
-}
-
-/**
- * The masthead's third line: what kind of document this is, in the words a
- * reader would use.
- *
- * `classifyFileKind` answers with a coarse `FileKind` — the three branches
- * the card body switches on — and "image" is not what a reader calls a PNG.
- * So the extension supplies the name and the classification supplies the
- * category, which is why this is composed here rather than asked of the
- * classifier. A PDF also says how long it is, once the surface has told the
- * card ([Q03] leaves image dimensions and byte size to a follow-on; the line
- * takes them without changing shape when they arrive).
- */
-function fileKindLabel(path: string, pdfPages: number | null): string {
-  const kind = classifyFileKind(path);
-  if (kind === "pdf") {
-    return pdfPages === null
-      ? "PDF"
-      : `PDF · ${pdfPages} ${pdfPages === 1 ? "page" : "pages"}`;
-  }
-  const dot = basename(path).lastIndexOf(".");
-  const ext = dot <= 0 ? null : basename(path).slice(dot + 1).toUpperCase();
-  if (kind === "image") return ext === null ? "Image" : `${ext} image`;
-  return ext ?? "File";
 }
 
 /**
@@ -291,7 +269,7 @@ export function FileViewCardContent({ cardId }: { cardId: string }) {
     const name = basename(path);
     cardTitleStore.set(cardId, name, {
       kind: "card-masthead",
-      icon: classifyFileKind(path) === "image" ? "Image" : "FileText",
+      icon: fileMastheadIcon(path),
       title: name,
       description: path,
       descriptionKind: "path",
@@ -437,6 +415,13 @@ export function FileViewCardContent({ cardId }: { cardId: string }) {
             onStateChange={setView}
             onDocumentInfo={(info) => setPdfPages(info.pages)}
           />
+        ) : kind === "video" ? (
+          // The same player the preview's well draws. It opens paused on its
+          // first frame and plays only when pressed; a click into it puts it
+          // on the first-responder walk, so Space and the arrows are its own.
+          <div className="file-view-card-video" data-slot="file-view-card-video">
+            <VideoPlayer key={path} path={path} label={name} />
+          </div>
         ) : (
           <TugStateLine layout="fill">
             This file can&rsquo;t be displayed yet.

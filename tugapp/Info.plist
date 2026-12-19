@@ -85,6 +85,10 @@
 				<string>com.microsoft.bmp</string>
 				<string>com.microsoft.ico</string>
 				<string>com.adobe.pdf</string>
+				<string>public.mpeg-4</string>
+				<string>com.apple.m4v-video</string>
+				<string>com.apple.quicktime-movie</string>
+				<string>org.webmproject.webm</string>
 			</array>
 		</dict>
 	</array>
