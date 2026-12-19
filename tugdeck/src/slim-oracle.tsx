@@ -1,0 +1,187 @@
+/**
+ * The slim oracle's web side: one slim gallery page, drawn by the deck's own
+ * components at the places slim drew them.
+ *
+ * It loads as `slim-oracle.html`, built beside the standalone gallery by
+ * `vite.gallery.config.ts`, and boots as that gallery does. It draws nothing
+ * of its own choosing: the driver (`scripts/slim-oracle.ts`) puts the record
+ * `tugslim-gallery --states` wrote on `window.__slimOracle.spec` before the
+ * page loads, and the page renders each state in it — the component its
+ * `spec` names, with those props, at its box's top-left, on the page's
+ * ground — so the two pictures differ only where the components do.
+ *
+ * Pointer states are not drawn here: a state whose spec says `hover` or
+ * `active` is drawn at rest, and the driver puts the real pointer on it
+ * before it reads that state, because the deck draws those looks from
+ * `:hover` and `:active` and nothing else.
+ *
+ * `window.__slimOracle.mounted` turns true once the one render has
+ * committed, or `error` says why it did not.
+ */
+
+import "./css-imports";
+
+import React from "react";
+import { createRoot } from "react-dom/client";
+import { PieceMount, type GalleryPiece, type GalleryStandaloneReadings } from "./gallery-piece-mount";
+import { applyTheme } from "./contexts/theme-provider";
+import { flushSync, installGestureScope } from "./lib/gesture-scope";
+import { TugBadge } from "./components/tugways/tug-badge";
+import { TugChip } from "./components/tugways/tug-chip";
+import { TugListRow } from "./components/tugways/tug-list-row";
+import { TugPushButton } from "./components/tugways/tug-push-button";
+import { TugSegmentedControl } from "./components/tugways/tug-segmented-control";
+import { TugSwitch } from "./components/tugways/tug-switch";
+
+/** What one state is: the web component's props, as slim recorded them. */
+type OracleSpec =
+  | { c: "push-button"; label: string; emphasis: string; role: string; size: string; pointer: string; disabled: boolean; toggle: boolean; on: boolean; plain: boolean }
+  | { c: "switch"; label: string | null; size: string; on: boolean; pointer: string; disabled: boolean; role: string | null }
+  | { c: "chip"; label: string }
+  | { c: "badge"; label: string; emphasis: string; role: string; size: string; disabled: boolean }
+  | { c: "list-row"; title: string; subtitle: string | null; variant: string; selected: boolean; pointer: string }
+  | { c: "segmented-control"; items: string[]; selected: number; hovered: number; size: string; disabled: boolean };
+
+/** One state slim drew: its name, its box in points, and what it is. */
+export interface OracleState {
+  name: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  spec: OracleSpec;
+}
+
+/** The record `tugslim-gallery --states` writes for one page. */
+export interface OracleRecord {
+  page: string;
+  theme: string;
+  scale: number;
+  width: number;
+  height: number;
+  /** The token the page's ground is painted with. */
+  background: string;
+  states: OracleState[];
+}
+
+declare global {
+  interface Window {
+    __slimOracle?: {
+      spec: OracleRecord;
+      mounted: boolean;
+      error: string | null;
+    };
+  }
+}
+
+// The deck's components take narrow unions for these; the record carries
+// slim's names, which are the same words.
+/* eslint-disable @typescript-eslint/no-explicit-any */
+function OracleComponent({ spec, width }: { spec: OracleSpec; width: number }): React.ReactElement {
+  switch (spec.c) {
+    case "push-button":
+      return (
+        <TugPushButton
+          emphasis={spec.emphasis as any}
+          role={spec.role as any}
+          size={spec.size as any}
+          disabled={spec.disabled}
+          pressed={spec.toggle ? spec.on : undefined}
+          labelCase={spec.plain ? "plain" : "caps"}
+        >
+          {spec.label}
+        </TugPushButton>
+      );
+    case "switch":
+      return (
+        <TugSwitch
+          checked={spec.on}
+          size={spec.size as any}
+          label={spec.label ?? undefined}
+          role={(spec.role ?? undefined) as any}
+          disabled={spec.disabled}
+        />
+      );
+    case "chip":
+      return <TugChip>{spec.label}</TugChip>;
+    case "badge":
+      return (
+        <TugBadge emphasis={spec.emphasis as any} role={spec.role as any} size={spec.size as any} disabled={spec.disabled}>
+          {spec.label}
+        </TugBadge>
+      );
+    case "list-row":
+      return (
+        <div style={{ width }}>
+          <TugListRow
+            variant={spec.variant as any}
+            title={spec.title}
+            description={spec.subtitle ?? undefined}
+            selected={spec.selected}
+          />
+        </div>
+      );
+    case "segmented-control":
+      return (
+        <TugSegmentedControl
+          items={spec.items.map((label) => ({ value: label, label }))}
+          value={spec.items[spec.selected] ?? spec.items[0]!}
+          size={spec.size as any}
+          disabled={spec.disabled}
+          animated={false}
+        />
+      );
+  }
+}
+/* eslint-enable @typescript-eslint/no-explicit-any */
+
+/**
+ * Every state, each at its box's top-left, on the page's ground. Each
+ * wrapper is a flex box, so an inline-flex component (a badge, a button)
+ * is laid out as a block at the wrapper's top rather than on a line's
+ * baseline below a strut, which would put it lower than slim's box.
+ */
+function OraclePage({ record }: { record: OracleRecord }): React.ReactElement {
+  return (
+    <div
+      data-slot="slim-oracle-page"
+      style={{ position: "relative", width: record.width, height: record.height, background: `var(--${record.background})` }}
+    >
+      {record.states.map((state) => (
+        <div
+          key={state.name}
+          data-oracle-state={state.name}
+          style={{ position: "absolute", display: "flex", alignItems: "flex-start", left: state.x, top: state.y, width: state.spec.c === "list-row" ? state.w : "max-content" }}
+        >
+          <OracleComponent spec={state.spec} width={state.w} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+async function boot(): Promise<void> {
+  installGestureScope(window);
+  const oracle = window.__slimOracle;
+  if (oracle === undefined) throw new Error("slim oracle: no record on window.__slimOracle");
+  await applyTheme(oracle.spec.theme);
+  const readings: GalleryStandaloneReadings = { pages: [], page: oracle.spec.page, mounted: false, error: null, deckAsked: [] };
+  const piece: GalleryPiece = {
+    componentId: `slim-oracle-${oracle.spec.page}`,
+    render: () => <OraclePage record={oracle.spec} />,
+    size: { width: oracle.spec.width, height: oracle.spec.height },
+  };
+  const container = document.getElementById("oracle-root") ?? document.body;
+  const root = createRoot(container);
+  // One render, at mount ([L01]).
+  flushSync(() => {
+    root.render(<PieceMount piece={piece} readings={readings} />);
+  });
+  oracle.error = readings.error?.message ?? null;
+  oracle.mounted = readings.error === null;
+}
+
+boot().catch((err: unknown) => {
+  if (window.__slimOracle !== undefined) window.__slimOracle.error = err instanceof Error ? err.message : String(err);
+  console.error("slim oracle: boot failed", err);
+});

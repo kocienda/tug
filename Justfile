@@ -129,7 +129,7 @@ ci: lint test-fast
 ci-full:
     #!/usr/bin/env bash
     red=()
-    lanes=(lint-audit lint-ts lint-rust test-rust test-ts test-swift test-standalone test-rust-slow test-ts-slow test-gallery-engines)
+    lanes=(lint-audit lint-ts lint-rust test-rust test-ts test-swift test-standalone test-slim test-rust-slow test-ts-slow test-gallery-engines)
     n=0
     for recipe in "${lanes[@]}"; do
         if [ "$n" -eq 0 ]; then
@@ -149,7 +149,7 @@ ci-full:
 
 # The fast lane's tests: every suite that spawns neither git nor a real tugcast.
 [group('test')]
-test-fast: test-rust test-ts test-swift test-standalone
+test-fast: test-rust test-ts test-swift test-standalone test-slim
 
 # The full lane's tests: the Rust slow set and `tugdeck/full-lane/`.
 [group('test')]
@@ -345,6 +345,57 @@ test-gallery-engines:
         exec bun run scripts/gallery-engines.ts
     fi
     exec "$TUGTOOL_BIN" test run --suite gallery-engines --kind tap --label "gallery · three engines" --needle "just test-gallery-engines" --needle "gallery-engines" -- bun run scripts/gallery-engines.ts
+
+# Slim, the native Metal renderer, is built by its own script and never by
+# Tug.xcodeproj: `libtugslim.a`, the gallery and the test runner land in
+# tugslim/build/. Apple's clang, -Wall -Wextra -Werror; the shaders are
+# compiled from embedded source by the system's Metal framework.
+# Build tugslim: libtugslim.a, tugslim-gallery and tugslim-tests.
+[group('build')]
+slim-build:
+    bash tugslim/scripts/build.sh
+
+# With no arguments the gallery opens its window on the first page; with
+# `--page <name> --out <png>` it draws that page offscreen and opens nothing.
+# `--list` names the pages.
+# Open the slim gallery's window, or draw a page offscreen with `--page --out`.
+[group('build')]
+slim-gallery *ARGS: slim-build
+    tugslim/build/tugslim-gallery {{ARGS}}
+
+# The display list's unit tests and the three Metal pipelines drawn
+# offscreen and read back; one TAP stream. The pipeline cases skip on a
+# machine with no Metal device.
+# Run slim's tests: the display list, and the pipelines offscreen.
+[group('test')]
+test-slim: slim-build
+    #!/usr/bin/env bash
+    TUGTOOL_BIN="$(bash tugrust/scripts/tugtool-recorder.sh)"
+    if [ -z "$TUGTOOL_BIN" ]; then
+        echo "[test] not recorded: no tugtool that knows test run" >&2
+        exec tugslim/build/tugslim-tests
+    fi
+    exec "$TUGTOOL_BIN" test run --suite slim --kind tap --label slim --needle "just test" -- tugslim/build/tugslim-tests
+
+# Draws each slim primitive's states with slim and with the deck in WebKit,
+# diffs them per theme and state, and writes tugslim/build/oracle/report.md
+# with the pictures beside it. Not in `just ci`: it needs a browser.
+# Diff slim's primitives against the web gallery, per theme and state.
+[group('test')]
+slim-oracle *ARGS: slim-build
+    #!/usr/bin/env bash
+    TUGTOOL_BIN="$(bash tugrust/scripts/tugtool-recorder.sh)"
+    cd tugdeck || exit 1
+    if ! bun run scripts/gallery-engines.ts --engines webkit --check-browsers; then
+        echo "slim-oracle: installing Playwright's webkit" >&2
+        bunx playwright install webkit || exit 1
+    fi
+    bunx vite build --config vite.gallery.config.ts --logLevel warn || exit 1
+    if [ -z "$TUGTOOL_BIN" ]; then
+        echo "[test] not recorded: no tugtool that knows test run" >&2
+        exec bun run scripts/slim-oracle.ts {{ARGS}}
+    fi
+    exec "$TUGTOOL_BIN" test run --suite slim-oracle --kind tap --label "slim oracle" --needle "just slim-oracle" -- bun run scripts/slim-oracle.ts {{ARGS}}
 
 # Run the Swift unit tests.
 #
@@ -717,7 +768,7 @@ shellcheck:
         echo "shellcheck is not installed: brew install shellcheck" >&2
         exit 1
     fi
-    shellcheck tests/app-test/scripts/*.sh tugrust/scripts/*.sh scripts/*.sh
+    shellcheck tests/app-test/scripts/*.sh tugrust/scripts/*.sh scripts/*.sh tugslim/scripts/*.sh
 
 # The plugin ships inside Tug.app to projects that are not this one. Refuse
 # every shape under tugplug/ that leans on this checkout or this machine —

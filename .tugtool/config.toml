@@ -135,6 +135,10 @@ match = "just test-standalone"
 unit  = "test"
 
 [[tugtool.report.runner]]
+match = "just test-slim"
+unit  = "test"
+
+[[tugtool.report.runner]]
 match = "just test-fast"
 unit  = "test"
 
@@ -404,6 +408,18 @@ name  = "prose"
 # do — is not a thing a command can check.
 paths = ["tuglaws/", "briefs/", "release-notes/", "CLAUDE.md", "DEVELOPING.md", "README.md", "LICENSE", "THIRD_PARTY_NOTICES.md"]
 check = []
+
+# Slim, the native Metal renderer: a C and Objective-C library built by its
+# own script, checked by its own TAP suite (which builds it first), and its
+# token table, generated from the deck's themes, checked for staleness. A
+# theme edit reaches that check through `deck`'s `just lint-audit`.
+[[tugtool.arc.surface]]
+name  = "slim"
+paths = ["tugslim/"]
+check = [
+  "bun tugslim/tools/tokens.ts --check && bun test tugslim/tools/__tests__/tokens.test.ts",
+  "just test-slim",
+]
 
 [[tugtool.arc.surface]]
 name  = "plugin"

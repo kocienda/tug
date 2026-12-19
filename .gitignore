@@ -64,6 +64,9 @@ tugdeck/dist.previous/
 tugdeck/dist-gallery/
 tugdeck/dist-showcase/
 
+# Slim's build (tugslim/scripts/build.sh)
+/tugslim/build/
+
 # Distribution artifacts produced by tugrust/scripts/build-app.sh land in
 # products/ (tracked via products/.gitkeep so the dir persists). The DMGs
 # themselves are ignored — ~90MB per build, useless in git. Same for the

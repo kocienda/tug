@@ -1,0 +1,131 @@
+/*
+ * slim_list_row.c — TugListRow: tug-list-row.tsx, styled by tug-list-row.css.
+ *
+ * Border-box and full width. The row pads its content by the block and inline
+ * padding tokens, plus the indicator gutter at the leading edge; its content
+ * is a column of the title (TugLabel size md, medium) and, when there is one,
+ * the subtitle (size sm, calm: the muted ink) with the content gap between,
+ * each a line box of 1.4 em at 0.01em tracking.
+ *
+ * Paint, in the stylesheet's order: a flush row is transparent and grazes the
+ * neutral hover wash under the pointer; a pill rests on the outlined-action
+ * surface inside its border. A selected row of either lays its ground and
+ * then the quiet selection wash over it. A row under a press shows the press
+ * layer, the `::after` that sits above the row's fill and below its text.
+ */
+#include "slim_ui.h"
+
+slim_rect slim_list_row_draw(slim_display_list *dl, slim_ui *ui, slim_id id, slim_point origin,
+                             float width, const slim_list_row *row) {
+    origin = slim_layout_point(origin);
+    float pad_block = slim_ui_number(ui, "tugx-list-row-padding-block");
+    float pad_inline = slim_ui_number(ui, "tugx-list-row-padding-inline");
+    float gutter = slim_ui_number(ui, "tugx-list-row-indicator-gutter");
+    float content_gap = slim_ui_number(ui, "tugx-list-row-content-gap");
+    float title_size = slim_ui_number(ui, "tug-font-size-md");
+    float subtitle_size = slim_ui_number(ui, "tug-font-size-sm");
+    int weight = (int)slim_ui_number(ui, "tug-font-weight-medium");
+    bool pill = row->variant == SLIM_LIST_ROW_PILL;
+    float border = pill ? 1 : 0;
+
+    float title_line = title_size * 1.4f;
+    float subtitle_line = subtitle_size * 1.4f;
+    float content_h = title_line + (row->subtitle ? content_gap + subtitle_line : 0);
+    slim_rect box = {origin.x, origin.y, width, content_h + 2 * pad_block + 2 * border};
+
+    bool hover = row->pointer != SLIM_POINTER_REST;
+    slim_corners radii = slim_radius(pill ? slim_ui_number(ui, "tugx-list-row-pill-radius") : 0);
+    slim_color clear = {0, 0, 0, 0};
+    slim_color ground = clear;
+    slim_color edge = clear;
+    if (pill) {
+        ground = slim_ui_color(ui, hover && !row->selected ? "tugx-list-row-pill-hover-bg"
+                                                            : "tugx-list-row-pill-rest-bg");
+        edge = slim_ui_color(ui, hover && !row->selected ? "tugx-list-row-pill-hover-border"
+                                                          : "tugx-list-row-pill-rest-border");
+    } else if (hover && !row->selected) {
+        ground = slim_ui_color(ui, "tugx-list-row-flush-hover-bg");
+    }
+    if (row->selected) {
+        ground = slim_ui_color(ui, "tugx-list-row-ground");
+    }
+    slim_quad q = {
+        .rect = box,
+        .radii = radii,
+        .fill = ground,
+        .fill_end = ground,
+        .border_width = border,
+        .border = edge,
+        .border_later = true,
+    };
+    slim_dl_quad(dl, id, &q);
+    if (row->selected) {
+        slim_color wash = slim_ui_color(
+            ui, hover ? "tugx-list-row-selected-hover-bg" : "tugx-list-row-selected-bg");
+        /* The deck paints the wash as a one-colour `linear-gradient` over the
+         * ground's background-color: a background layer, under the border. */
+        slim_quad w = {.rect = box,
+                       .radii = radii,
+                       .fill = wash,
+                       .fill_end = wash,
+                       .gradient = !pill,
+                       .border_width = border,
+                       .border = edge,
+                       .border_later = true};
+        slim_dl_quad(dl, slim_id_child(id, "selection"), &w);
+        /* A selected flush row's top layer is the chrome's selection rule, a
+         * hard-stopped `linear-gradient` down the leading edge. Both knobs
+         * fall back to nothing, so a theme that sets neither paints none. */
+        float rule_w = slim_token_number(ui->theme, "tugx-chrome-selection-rule-width", 0);
+        slim_color rule =
+            slim_token_color(ui->theme, "tugx-chrome-selection-rule-color", (slim_color){0, 0, 0, 0});
+        if (!pill && rule_w > 0 && rule.a > 0) {
+            slim_quad r = {.rect = {box.x, box.y, rule_w, box.h},
+                           .fill = rule,
+                           .fill_end = rule,
+                           .gradient = true};
+            slim_dl_quad(dl, slim_id_child(id, "rule"), &r);
+        }
+    }
+    /* The border, over every background layer. */
+    if (border > 0) {
+        slim_quad ring = {.rect = box, .radii = radii, .border_width = border, .border = edge};
+        slim_dl_quad(dl, slim_id_child(id, "border"), &ring);
+    }
+    if (row->pointer == SLIM_POINTER_ACTIVE) {
+        slim_color press = slim_ui_color(ui, row->selected ? "tugx-list-row-selected-pressed-bg"
+                                                           : "tugx-list-row-pressed-bg");
+        /* The press is the row's `::after` at `inset: 0`: the padding box,
+         * inside the border and painted above it, with the row's radius
+         * inherited as it is. */
+        slim_quad p = {
+            .rect = {box.x + border, box.y + border, box.w - 2 * border, box.h - 2 * border},
+            .radii = radii,
+            .fill = press,
+            .fill_end = press,
+        };
+        slim_dl_quad(dl, slim_id_child(id, "press"), &p);
+    }
+
+    const char *family = slim_ui_sans(ui);
+    float x = box.x + border + pad_inline + gutter;
+    float top = box.y + border + pad_block;
+    slim_color ink = slim_ui_color(ui, "tugx-list-row-text");
+    const char *title = row->title ? row->title : "";
+    float title_tracking = 0.01f * title_size;
+    slim_text_metrics tm = slim_ui_measure(ui, family, title_size, weight, title_tracking, title);
+    slim_dl_text_tracked(dl, slim_id_child(id, "title"),
+                         (slim_point){x, slim_baseline_in(top, title_line, tm)}, family,
+                         title_size, weight, title_tracking, ink, title);
+    if (row->subtitle) {
+        slim_color muted = slim_ui_color(ui, "tug7-element-global-text-normal-muted-rest");
+        float sub_tracking = 0.01f * subtitle_size;
+        slim_text_metrics sm =
+            slim_ui_measure(ui, family, subtitle_size, weight, sub_tracking, row->subtitle);
+        float sub_top = top + title_line + content_gap;
+        slim_dl_text_tracked(dl, slim_id_child(id, "subtitle"),
+                             (slim_point){x, slim_baseline_in(sub_top, subtitle_line, sm)}, family,
+                             subtitle_size, weight, sub_tracking, muted, row->subtitle);
+    }
+    return box;
+}

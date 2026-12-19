@@ -34,6 +34,7 @@ The arc doctrine, the devise skeleton and the plan review rubric ship in the plu
 | `tugcode/` | Claude Code bridge (stream-json IPC); bun-compiled binary |
 | `tugdeck/` | Web frontend (the Session card lives here) |
 | `tugapp/` | Swift macOS app (Tug.app host) |
+| `tugslim/` | Slim, the native Metal renderer (C and Objective-C): a display list, its Metal pipelines and a gallery, built by `tugslim/scripts/build.sh` (`just slim-build`, `just test-slim`), never by `Tug.xcodeproj`. `just slim-oracle` diffs its primitives against the deck's in WebKit and writes `tugslim/build/oracle/report.md`; it needs a browser, so it is not in `just ci` |
 | `tugplug/` | Claude Code plugin (agentless skills: arc/arc-devise/arc-review/arc-implement/arc-audit/draft). An arc's documents live at `.tug/arcs/<name>/` and are never tracked. |
 | `tuglaws/` | Architecture laws + design decisions — the curated durable doc surface |
 | `briefs/` | Working papers — briefs, audits, sketches that became files. Its address is the Briefs Directory setting; the vocabulary (idea → sketch → brief → plan) is [tuglaws/work-grammar.md](tuglaws/work-grammar.md). |

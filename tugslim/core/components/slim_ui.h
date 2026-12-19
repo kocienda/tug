@@ -1,0 +1,54 @@
+/*
+ * slim_ui.h — what the primitives share: token reads by formatted name,
+ * colour arithmetic as CSS does it, and text placement in a line box.
+ * Private to core/components/.
+ */
+#ifndef SLIM_UI_H
+#define SLIM_UI_H
+
+#include "slim_components.h"
+
+/* The colour token `fmt` names. Absent: counted on `ui`, painted magenta. */
+slim_color slim_ui_color(slim_ui *ui, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
+
+/* A length or number token. Absent: counted, and 0. */
+float slim_ui_number(slim_ui *ui, const char *fmt, ...) __attribute__((format(printf, 2, 3)));
+
+/* A string token (a font stack). Absent: counted, and "system". */
+const char *slim_ui_string(slim_ui *ui, const char *name);
+
+/* The sans stack every primitive's text inherits from the page body. */
+const char *slim_ui_sans(slim_ui *ui);
+
+/* A line's metrics, its width in layout units rounded up, as WebKit sizes a
+ * box around it. */
+slim_text_metrics slim_ui_measure(slim_ui *ui, const char *family, float size, int weight,
+                                  float tracking, const char *utf8);
+
+/* CSS `color-mix(in srgb, a p, b)`: premultiplied interpolation, so a
+ * transparent side contributes no hue. */
+slim_color slim_mix(slim_color a, float p, slim_color b);
+
+/* `v` as WebKit holds a length once it has laid it out: in units of 1/64 px,
+ * truncated toward zero. A box placed at `top: 247.2px` sits at 247.1875,
+ * and everything inside it is measured from there, so a baseline that lands
+ * on a half pixel from the exact value rounds the other way from WebKit's. */
+float slim_layout_unit(float v);
+
+/* `p` with both coordinates in layout units, as a box's origin is. */
+slim_point slim_layout_point(slim_point p);
+
+/* `line-height: normal` for `m`, as WebKit takes it: the ascent, descent and
+ * line gap each rounded to a whole px, so 13px Plex is 17 where its metrics
+ * sum to 16.9. The baseline inside it still sits at the exact ascent. */
+float slim_normal_line_height(slim_text_metrics m);
+
+/* The baseline of a line of `m` set in a line box from `top` of height
+ * `line_height`: the half-leading splits evenly above and below. */
+float slim_baseline_in(float top, float line_height, slim_text_metrics m);
+
+/* `src` with ASCII letters uppercased, as `text-transform: uppercase` treats
+ * the labels the primitives carry. */
+void slim_upper_ascii(char *dst, size_t cap, const char *src);
+
+#endif /* SLIM_UI_H */

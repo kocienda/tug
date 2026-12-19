@@ -1,0 +1,294 @@
+/*
+ * test_pipelines.m — the three pipelines, drawn offscreen and read back.
+ *
+ * No window: each case builds a list, draws it to a texture and reads named
+ * pixels. Every case skips on a machine with no Metal device.
+ */
+#import <Metal/Metal.h>
+
+#import "SlimFonts.h"
+#import "SlimOffscreen.h"
+#import "SlimRenderer.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+
+#include "pages.h"
+#include "slim_test.h"
+
+static SlimRenderer *shared_renderer(void) {
+    static SlimRenderer *renderer;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+      id<MTLDevice> device = MTLCreateSystemDefaultDevice();
+      if (device) {
+          renderer = [[SlimRenderer alloc] initWithDevice:device error:NULL];
+      }
+    });
+    return renderer;
+}
+
+static const slim_color kBackground = {0, 0, 0, 1};
+
+/* Draws `list` at 1x over black and returns the pixels. */
+static SlimPixels *draw(slim_display_list *list, NSUInteger w, NSUInteger h) {
+    return SlimDrawOffscreen(shared_renderer(), list, w, h, 1.0f, kBackground, NULL);
+}
+
+static bool near(uint8_t got, int want, int tolerance) { return abs((int)got - want) <= tolerance; }
+
+static void shaders_compile_clean(void) {
+    id<MTLDevice> device = MTLCreateSystemDefaultDevice();
+    if (!device) {
+        slim_test_skip("no Metal device");
+        return;
+    }
+    MTLCompileOptions *options = [MTLCompileOptions new];
+    options.languageVersion = MTLLanguageVersion3_1;
+    NSError *error = nil;
+    id<MTLLibrary> library = [device newLibraryWithSource:SlimShaderSource()
+                                                  options:options
+                                                    error:&error];
+    SLIM_CHECK_MSG(library != nil, error.localizedDescription.UTF8String);
+    /* A library that compiles with warnings still reports them here; slim's
+     * shaders are held to the same rule as its C. */
+    SLIM_CHECK_MSG(error == nil, error.localizedDescription.UTF8String);
+}
+
+static void quad_fill_and_corners(void) {
+    if (!shared_renderer()) {
+        slim_test_skip("no Metal device");
+        return;
+    }
+    slim_display_list dl;
+    slim_dl_init(&dl);
+    slim_quad q = {
+        .rect = {10, 10, 60, 40},
+        .radii = slim_radius(16),
+        .fill = slim_rgba(1, 0, 0, 1),
+        .fill_end = slim_rgba(1, 0, 0, 1),
+    };
+    slim_dl_quad(&dl, 1, &q);
+    SlimPixels *px = draw(&dl, 80, 60);
+    slim_dl_free(&dl);
+    SLIM_CHECK(px != nil);
+    uint8_t c[4];
+    [px rgbaAtX:40 y:30 into:c];
+    SLIM_CHECK_MSG(c[0] == 255 && c[1] == 0 && c[2] == 0, "the centre is the fill");
+    [px rgbaAtX:10 y:10 into:c];
+    SLIM_CHECK_MSG(c[0] < 8, "the rounded corner is clear");
+    [px rgbaAtX:5 y:30 into:c];
+    SLIM_CHECK_MSG(c[0] == 0, "outside the quad is the background");
+    [px rgbaAtX:10 y:30 into:c];
+    SLIM_CHECK_MSG(c[0] > 100, "the left edge's pixel is covered");
+}
+
+static void quad_border_and_gradient(void) {
+    if (!shared_renderer()) {
+        slim_test_skip("no Metal device");
+        return;
+    }
+    slim_display_list dl;
+    slim_dl_init(&dl);
+    slim_quad q = {
+        .rect = {0, 0, 40, 100},
+        .fill = slim_rgba(0, 0, 1, 1),
+        .fill_end = slim_rgba(0, 1, 0, 1),
+        .border_width = 4,
+        .border = slim_rgba(1, 1, 1, 1),
+    };
+    slim_dl_quad(&dl, 1, &q);
+    SlimPixels *px = draw(&dl, 40, 100);
+    slim_dl_free(&dl);
+    SLIM_CHECK(px != nil);
+    uint8_t c[4];
+    [px rgbaAtX:1 y:50 into:c];
+    SLIM_CHECK_MSG(c[0] == 255 && c[1] == 255 && c[2] == 255, "the border is inside the box");
+    [px rgbaAtX:20 y:6 into:c];
+    SLIM_CHECK_MSG(c[2] > 200 && c[1] < 40, "the top of the gradient is its first colour");
+    [px rgbaAtX:20 y:93 into:c];
+    SLIM_CHECK_MSG(c[1] > 200 && c[2] < 40, "the bottom of the gradient is its last colour");
+}
+
+static void shadow_falls_off(void) {
+    if (!shared_renderer()) {
+        slim_test_skip("no Metal device");
+        return;
+    }
+    slim_display_list dl;
+    slim_dl_init(&dl);
+    slim_shadow s = {
+        .rect = {40, 40, 40, 40},
+        .radius = 6,
+        .offset = {0, 0},
+        .blur = 16,
+        .color = slim_rgba(1, 1, 1, 1),
+    };
+    slim_dl_shadow(&dl, 1, &s);
+    SlimPixels *px = draw(&dl, 120, 120);
+    slim_dl_free(&dl);
+    SLIM_CHECK(px != nil);
+    uint8_t inside[4], edge[4], near_out[4], far_out[4];
+    [px rgbaAtX:60 y:60 into:inside];
+    [px rgbaAtX:40 y:60 into:edge];
+    [px rgbaAtX:34 y:60 into:near_out];
+    [px rgbaAtX:5 y:60 into:far_out];
+    SLIM_CHECK_MSG(inside[0] > 240, "the shadow is full under the box");
+    SLIM_CHECK_MSG(near(edge[0], 128, 20), "the shadow is half at the box's edge");
+    SLIM_CHECK_MSG(near_out[0] > 10 && near_out[0] < edge[0], "the shadow falls off outside");
+    SLIM_CHECK_MSG(far_out[0] == 0, "the shadow is gone three sigma out");
+}
+
+static void text_draws_glyphs(void) {
+    if (!shared_renderer()) {
+        slim_test_skip("no Metal device");
+        return;
+    }
+    slim_display_list dl;
+    slim_dl_init(&dl);
+    slim_dl_text(&dl, 1, (slim_point){4, 24}, "system", 18, 700, slim_rgba(0, 1, 0, 1),
+                 "Hamburgefonts");
+    SlimPixels *px = SlimDrawOffscreen(shared_renderer(), &dl, 160, 32, 2.0f, kBackground, NULL);
+    slim_dl_free(&dl);
+    SLIM_CHECK(px != nil);
+    NSUInteger inked = 0, solid = 0, stray = 0;
+    for (NSUInteger y = 0; y < px.height; y++) {
+        for (NSUInteger x = 0; x < px.width; x++) {
+            uint8_t c[4];
+            [px rgbaAtX:x y:y into:c];
+            if (c[1] > 0) inked++;
+            if (c[1] > 240) solid++;
+            if (c[0] || c[2]) stray++;
+        }
+    }
+    SLIM_CHECK_MSG(inked > 500, "the line inks a few hundred pixels");
+    SLIM_CHECK_MSG(solid > 100, "stems are drawn at full coverage");
+    SLIM_CHECK_MSG(stray == 0, "text is drawn in its own colour only");
+    /* The baseline is at 24pt, 48px: nothing but descenders below 56px. */
+    NSUInteger below = 0;
+    for (NSUInteger y = 58; y < px.height; y++) {
+        for (NSUInteger x = 0; x < px.width; x++) {
+            uint8_t c[4];
+            [px rgbaAtX:x y:y into:c];
+            if (c[1] > 0) below++;
+        }
+    }
+    SLIM_CHECK_MSG(below == 0, "the line sits on its baseline");
+}
+
+static void order_is_painters(void) {
+    if (!shared_renderer()) {
+        slim_test_skip("no Metal device");
+        return;
+    }
+    slim_display_list dl;
+    slim_dl_init(&dl);
+    slim_quad red = {.rect = {0, 0, 20, 20}, .fill = {1, 0, 0, 1}, .fill_end = {1, 0, 0, 1}};
+    slim_quad blue = {.rect = {10, 0, 20, 20}, .fill = {0, 0, 1, 1}, .fill_end = {0, 0, 1, 1}};
+    slim_shadow over = {.rect = {0, 0, 30, 20}, .blur = 0.01f, .color = {0, 1, 0, 0.5f}};
+    slim_dl_quad(&dl, 1, &red);
+    slim_dl_shadow(&dl, 2, &over);
+    slim_dl_quad(&dl, 3, &blue);
+    SlimPixels *px = draw(&dl, 30, 20);
+    slim_dl_free(&dl);
+    SLIM_CHECK(px != nil);
+    uint8_t c[4];
+    [px rgbaAtX:5 y:10 into:c];
+    SLIM_CHECK_MSG(c[0] > 100 && c[1] > 100, "the shadow is drawn over the first quad");
+    [px rgbaAtX:15 y:10 into:c];
+    SLIM_CHECK_MSG(c[2] == 255 && c[0] == 0 && c[1] == 0, "the last quad is drawn over both");
+}
+
+/* Every gallery page, drawn offscreen through Core Text with the deck's own
+ * faces, in a dark and a light theme: each draws, measures nothing missing,
+ * and a filled button's face reads back as the token it was painted with. */
+static void every_page_renders_offscreen(void) {
+    if (!shared_renderer()) {
+        slim_test_skip("no Metal device");
+        return;
+    }
+    NSURL *fonts = SlimDeckFontDirectory();
+    SLIM_CHECK_MSG(fonts != nil, "the deck's fonts are beside the build");
+    SlimRegisterFontsInDirectory(fonts);
+    slim_measurer measurer = SlimCoreTextMeasurer();
+    const char *themes[] = {"ironclad", "sloop"};
+    for (size_t t = 0; t < 2; t++) {
+        const slim_theme *theme = slim_theme_named(themes[t]);
+        SLIM_CHECK(theme != NULL);
+        for (const slim_page *p = slim_pages; p->name; p++) {
+            slim_display_list dl;
+            slim_dl_init(&dl);
+            slim_ui ui;
+            slim_ui_init(&ui, theme, &measurer);
+            p->build(&dl, &ui, p->width, p->height, NULL);
+            slim_color ground = slim_token_color(theme, p->background, slim_rgba(0, 0, 0, 1));
+            SlimPixels *px = SlimDrawOffscreen(shared_renderer(), &dl, (NSUInteger)p->width,
+                                               (NSUInteger)p->height, 2.0f, ground, NULL);
+            char msg[160];
+            snprintf(msg, sizeof(msg), "%s in %s draws with every token", p->name, themes[t]);
+            SLIM_CHECK_MSG(px != nil && ui.missing == 0, msg);
+            if (strcmp(p->name, "push-button") == 0) {
+                slim_id id = slim_id_child(
+                    slim_id_child(slim_id_child(slim_id_root(), "push-button"), "filled"), "rest");
+                const slim_element *face = slim_dl_find(&dl, id);
+                SLIM_CHECK(face != NULL);
+                uint8_t c[4];
+                /* Inside the border, left of the label, halfway down. */
+                [px rgbaAtX:(NSUInteger)((face->quad.rect.x + 4) * 2)
+                          y:(NSUInteger)((face->quad.rect.y + face->quad.rect.h / 2) * 2)
+                       into:c];
+                slim_color want = face->quad.fill;
+                snprintf(msg, sizeof(msg), "filled face in %s is its token: got %d,%d,%d", themes[t],
+                         c[0], c[1], c[2]);
+                SLIM_CHECK_MSG(near(c[0], (int)lroundf(want.r * 255), 1) &&
+                                   near(c[1], (int)lroundf(want.g * 255), 1) &&
+                                   near(c[2], (int)lroundf(want.b * 255), 1),
+                               msg);
+            }
+            slim_dl_free(&dl);
+        }
+    }
+}
+
+/* A group is drawn whole and then faded once, as CSS `opacity` is, and the
+ * fade rounds as Core Graphics ends a transparency layer: grey 200 at 0.65
+ * over grey 64 is 152, and grey 100 drawn over it inside the group is 87.
+ * Faded one element at a time, the inner quad would show the outer through
+ * it and read near 118. */
+static void group_fades_once(void) {
+    if (!shared_renderer()) {
+        slim_test_skip("no Metal device");
+        return;
+    }
+    slim_display_list dl;
+    slim_dl_init(&dl);
+    slim_color light = slim_rgba(200 / 255.0f, 200 / 255.0f, 200 / 255.0f, 1);
+    slim_color dark = slim_rgba(100 / 255.0f, 100 / 255.0f, 100 / 255.0f, 1);
+    slim_quad outer = {.rect = {0, 0, 40, 20}, .fill = light, .fill_end = light};
+    slim_quad inner = {.rect = {20, 0, 20, 20}, .fill = dark, .fill_end = dark};
+    slim_dl_group_begin(&dl, 1, 0.65f);
+    slim_dl_quad(&dl, 1, &outer);
+    slim_dl_quad(&dl, 2, &inner);
+    slim_dl_group_end(&dl, 1);
+    slim_color ground = slim_rgba(64 / 255.0f, 64 / 255.0f, 64 / 255.0f, 1);
+    SlimPixels *px = SlimDrawOffscreen(shared_renderer(), &dl, 40, 20, 1.0f, ground, NULL);
+    slim_dl_free(&dl);
+    SLIM_CHECK(px != nil);
+    uint8_t c[4];
+    [px rgbaAtX:10 y:10 into:c];
+    SLIM_CHECK_MSG(c[0] == 152 && c[1] == 152 && c[2] == 152, "the outer quad fades once");
+    [px rgbaAtX:30 y:10 into:c];
+    SLIM_CHECK_MSG(c[0] == 87 && c[1] == 87 && c[2] == 87, "the inner quad hides the outer");
+}
+
+const slim_test_case slim_pipeline_tests[] = {
+    {"the shaders compile with no warnings", shaders_compile_clean},
+    {"a quad fills and rounds its corners", quad_fill_and_corners},
+    {"a quad draws an inside border over a gradient", quad_border_and_gradient},
+    {"a shadow is half at its edge and falls off", shadow_falls_off},
+    {"a group fades its elements together", group_fades_once},
+    {"text draws its glyphs on the baseline", text_draws_glyphs},
+    {"elements draw in list order", order_is_painters},
+    {"every gallery page renders offscreen in a dark and a light theme", every_page_renders_offscreen},
+    {NULL, NULL},
+};
