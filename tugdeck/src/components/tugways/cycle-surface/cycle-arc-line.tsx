@@ -82,7 +82,6 @@ import {
   cycleArcPromiseRows,
   cycleArcStandsWords,
   cycleBriefCommand,
-  cycleLineDot,
   cycleLineMark,
   cycleLineMuted,
   cycleLineShortTitle,
@@ -138,8 +137,6 @@ export interface CycleArcLineProps {
    * @default false
    */
   picked?: boolean;
-  /** The keeper changes somebody has already opened: they draw no dot. */
-  seen: ReadonlySet<string>;
   /** A press on the line, with the arc's key and whether Shift was held. */
   onPress: (key: string, extend: boolean) => void;
   /**
@@ -228,7 +225,6 @@ export function CycleArcLine({
   host,
   open,
   picked = false,
-  seen,
   onPress,
   focus,
   shows = CYCLE_ARC_OPEN_ALL,
@@ -276,7 +272,7 @@ export function CycleArcLine({
         aria-label={named}
         onClick={(event) => onPress(entry.key, event.shiftKey)}
       >
-        <CycleArcLineFace entry={entry} read={read} host={host} seen={seen} chosen={picked} />
+        <CycleArcLineFace entry={entry} read={read} host={host} chosen={picked} />
       </TugFoldHeader>
       {open ? (
         <CycleArcOpen
@@ -301,18 +297,15 @@ export function CycleArcLineFace({
   entry,
   read,
   host,
-  seen,
   chosen,
 }: {
   entry: CycleReadEntry;
   read: CycleRead;
   host: CycleLinesHost;
-  seen: ReadonlySet<string>;
   /** Whether the tile is drawn chosen: the arc is open, or picked on the shade. */
   chosen: boolean;
 }): React.ReactElement {
   const title = cycleLineTitle(entry);
-  const dot = cycleLineDot(read, seen, entry);
   const tile = read.tiles.find((t) => t.n === entry.n);
   const atoms = cycleArcFootAtoms(entry);
   return (
@@ -320,17 +313,14 @@ export function CycleArcLineFace({
       <span className="cycle-arc-number">
         {tile !== undefined ? (
           <CycleMapTileFace
-            tile={dot !== undefined ? { ...tile, dot } : tile}
+            tile={tile}
             hues={tile.from.map((letter) => read.hues.get(letter))}
             emblem={read.emblem ?? null}
             tint={read.tint ?? null}
             chosen={chosen}
           />
         ) : (
-          <>
-            {entry.n}
-            {dot !== undefined ? <span className="cycle-arc-dot" data-kind={dot} aria-hidden="true" /> : null}
-          </>
+          entry.n
         )}
       </span>
       {/* The name and how the arc stands share the line, except a track,
@@ -371,12 +361,10 @@ export function CycleArcLineFace({
 export function CycleArcItem({
   entry,
   read,
-  seen,
   open,
 }: {
   entry: CycleReadEntry;
   read: CycleRead;
-  seen: ReadonlySet<string>;
   /** Whether the section is open, so its tile is drawn chosen. */
   open: boolean;
 }): React.ReactElement {
@@ -394,7 +382,7 @@ export function CycleArcItem({
       data-chosen={open || undefined}
       trigger={
         <span className="cycle-arc-face" data-slot="cycle-arc-line" aria-label={cycleLineNamed(entry)}>
-          <CycleArcLineFace entry={entry} read={read} host="rail" seen={seen} chosen={open} />
+          <CycleArcLineFace entry={entry} read={read} host="rail" chosen={open} />
         </span>
       }
     >

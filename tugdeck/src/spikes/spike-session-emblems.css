@@ -1244,3 +1244,101 @@
   color: var(--tug7-element-global-text-normal-muted-rest);
   text-decoration: line-through;
 }
+
+/* ---- Round nine: heft on the map --------------------------------------------
+
+   E+: the compact callsign at 26px, and the sketch seals with it. The class
+   rides the map's hover copies too, so a copy keeps its tile's heft and lies
+   in exact register over it. Sizes only; no colour is set here, so the
+   pairings of the callsign, the seal and the map hold. */
+
+.sp-heft {
+  --sp-heft-h: 26px;
+  --sp-heft-glyph: 18px;
+  --sp-heft-num: 16px;
+  --sp-heft-label: 15px;
+  --sp-heft-pad: 6px;
+  --sp-heft-badge: 16px;
+  --sp-heft-badge-mark: 12px;
+  --sp-heft-seal-font: var(--tug-font-size-lg);
+  --sp-heft-seal-grow: 2px;
+}
+
+.sp-heft .tug-callsign[data-form="compact"] {
+  --tug-callsign-h: var(--sp-heft-h);
+  --tug-callsign-glyph: var(--sp-heft-glyph);
+  padding-inline-end: var(--sp-heft-pad);
+}
+
+/* The start padding is the unlabelled tile's alone. A labelled copy starts its
+   emblem at the lead the map measured off the tile, which the callsign's own
+   rule sets; overriding it here is what made the copy hop. */
+.sp-heft .tug-callsign[data-form="compact"]:not([data-labelled]) {
+  padding-inline-start: var(--sp-heft-pad);
+}
+
+.sp-heft .tug-callsign[data-form="compact"] .tug-callsign-number {
+  font-size: var(--sp-heft-num);
+}
+
+.sp-heft .tug-callsign[data-form="compact"] .tug-callsign-label {
+  font-size: var(--sp-heft-label);
+}
+
+.sp-heft .tug-callsign[data-form="compact"] .tug-callsign-badge {
+  inset-block-start: -7px;
+  inset-inline-end: -6px;
+  inline-size: var(--sp-heft-badge);
+  block-size: var(--sp-heft-badge);
+}
+
+.sp-heft .cycle-map-badge svg {
+  inline-size: var(--sp-heft-badge-mark);
+  block-size: var(--sp-heft-badge-mark);
+}
+
+/* The seal's letter, and its ring grown past its box, centred on it. */
+.sp-heft .cycle-map[data-size] .cycle-map-seal {
+  --tugx-seal-font-size: var(--sp-heft-seal-font);
+}
+
+.sp-heft .cycle-map-seal .cycle-map-seal-face {
+  margin: calc(-1 * var(--sp-heft-seal-grow));
+}
+
+.sp-heft .cycle-map-seal[data-chosen] {
+  outline-offset: calc(1px + var(--sp-heft-seal-grow));
+}
+
+.sp-heft-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-block: 6px;
+}
+
+.sp-heft-name {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.sp-heft-tiles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 14px 12px;
+  padding-block-start: 6px;
+  padding-block-end: 10px;
+}
+
+.sp-heft-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sp-heft-row-title {
+  font-size: 14px;
+  font-weight: var(--tug-font-weight-semibold);
+}

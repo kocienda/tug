@@ -180,14 +180,12 @@ describe("projectArcsCard — a cycle is the one reading of it", () => {
     const followed = cycleOf(DATA, BOUND);
     expect(followed.entries[1]!.where).toBe("here");
     expect(followed.now?.n).toBe(2);
-    expect(followed.tiles[1]!.elsewhere).toBeUndefined();
   });
 
   test("a running entry bound to any other session is elsewhere", () => {
     const other = cycleOf(DATA, "sess-other");
     expect(other.entries[1]!.where).toBe("elsewhere");
     expect(other.now).toBeNull();
-    expect(other.tiles.filter((t) => t.elsewhere).length).toBe(1);
   });
 
   // [B06] A card that follows no session used to read a bound running entry as

@@ -780,7 +780,6 @@ export function readCycle(cycle: CycleWire, ctx: CycleReadContext): CycleRead {
       waits: e.waits,
       from: e.from,
       state: e.state,
-      ...(e.where === "elsewhere" ? { elsewhere: true } : {}),
       label: `${calledOf(e)} · ${e.sentence}`,
       title: calledOf(e),
       ...(e.arc !== undefined ? { arc: e.arc } : {}),

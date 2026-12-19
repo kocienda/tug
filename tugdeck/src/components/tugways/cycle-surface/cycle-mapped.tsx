@@ -617,7 +617,6 @@ export function CycleMapped({
           {shows.map ? (
             <CycleMapWell
               read={read}
-              seen={seen}
               chosen={chosen}
               onPress={pressOnMap}
               onClear={pressGround}
@@ -634,7 +633,6 @@ export function CycleMapped({
               host="shade"
               open={open}
               picked={open || (picked.open && ahead?.key === line.key)}
-              seen={seen}
               onPress={pressLine}
               shows={opens}
               {...(lineFocus !== undefined ? { focus: lineFocus } : {})}

@@ -19,7 +19,6 @@ import {
   cycleKeeperTrouble,
   cycleLedgerKeeps,
   cycleLedgerPress,
-  cycleLineDot,
   cycleLineMark,
   cycleLineMuted,
   cycleLineShortTitle,
@@ -272,8 +271,6 @@ describe("cycleLineMuted", () => {
   });
 });
 
-const ACT = { mark: "Placed by the keeper", what: "", why: "", when: "", evidence: [] };
-
 describe("cycleArcStandsWords", () => {
   const kept = { status: "joined" as const, documents: [{ kind: "tasks", path: "/p/tasks.md" }] };
 
@@ -378,27 +375,6 @@ describe("what an unbriefed entry opens to", () => {
     const command = cycleBriefCommand({ id: "7a1b2c3d" }, entry(4, "unbriefed"));
     expect(command).toEqual({ name: "brief", args: "7a1b2c3d/4", text: "/brief 7a1b2c3d/4" });
     expect(command.text).toBe(`/${command.name} ${command.args}`);
-  });
-});
-
-describe("where a dot goes", () => {
-  const entries = [
-    entry(1, "joined"),
-    entry(2, "running"),
-    entry(3, "ready"),
-    entry(4, "waiting", { openWaits: [3] }),
-  ];
-  const keeper: CycleReadKeeper = {
-    acts: [{ ...ACT, id: "a3", on: entryKey(3) }],
-    pins: [],
-    stale: { landed: [1], ahead: [4] },
-  };
-  const read = readOf(entries, keeper);
-
-  test("an arc's line wears the dot its map tile wears", () => {
-    expect(cycleLineDot(read, new Set(), entries[2]!)).toBe("fresh");
-    expect(cycleLineDot(read, new Set(), entries[3]!)).toBe("stale");
-    expect(cycleLineDot(read, new Set(), entries[1]!)).toBeUndefined();
   });
 });
 

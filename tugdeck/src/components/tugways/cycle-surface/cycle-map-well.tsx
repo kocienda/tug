@@ -53,8 +53,6 @@ const WHOLE_SNAP_PX = 6;
 
 export interface CycleMapWellProps {
   read: CycleRead;
-  /** The keeper's changes someone has opened, which take a mark's corner dot away. */
-  seen: ReadonlySet<string>;
   /** The selected marks' keys. */
   chosen: ReadonlySet<string>;
   /** A press on a tile or a seal: its key, whether Shift was held, and the mark pressed. */
@@ -82,7 +80,6 @@ export interface CycleMapWellProps {
 
 export function CycleMapWell({
   read,
-  seen,
   chosen,
   onPress,
   onClear,
@@ -95,10 +92,9 @@ export function CycleMapWell({
   const ownRef = useRef<HTMLDivElement | null>(null);
   const ref = wellRef ?? ownRef;
 
-  // The map's marks, all from the read: each want's colour, the sketch each
-  // follows, and the corner dot for a change nobody has opened, a proposal
-  // waiting or a brief gone stale.
-  const { tiles, sketches } = useMemo(() => cycleMapMarks(read, seen), [read, seen]);
+  // The map's marks, all from the read: each want's colour and the sketch
+  // each follows. No mark wears a corner dot.
+  const { tiles, sketches } = useMemo(() => cycleMapMarks(read), [read]);
   // The entries with no brief, on their shelves under the graph.
   const shelves = useMemo(() => cycleMapShelvesOf(read), [read]);
   // A tile wears the cycle's emblem, so a right-click on one, or on the copy

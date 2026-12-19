@@ -286,7 +286,6 @@ export function CycleRailBody({
         {mapHidden ? null : (
           <CycleMapWell
             read={read}
-            seen={seen}
             chosen={chosen}
             onPress={pressOnMap}
             onClear={pressGround}
@@ -312,7 +311,7 @@ export function CycleRailBody({
             {...(focusGroup !== undefined ? { focusGroup } : {})}
           >
             {lines.map((entry) => (
-              <CycleArcItem key={entry.key} entry={entry} read={read} seen={seen} open={opened.includes(entry.key)} />
+              <CycleArcItem key={entry.key} entry={entry} read={read} open={opened.includes(entry.key)} />
             ))}
           </TugAccordion>
         ) : closed ? null : (

@@ -55,7 +55,6 @@ import { TugSeal } from "@/components/tugways/tug-seal";
 import {
   CycleMap,
   CycleMapTileFace,
-  type CycleMapDot,
   type CycleMapShelf,
   type CycleMapSketch,
   type CycleMapTile,
@@ -968,8 +967,6 @@ interface UArc {
   callsign: string;
   waits: readonly number[];
   from: readonly string[];
-  elsewhere?: boolean;
-  dot?: CycleMapDot;
 }
 
 interface UCycle {
@@ -996,7 +993,7 @@ const U_ANCHOR: UCycle = {
     { n: 2, arc: "sheet-view", title: "Draw the sheet from the new model", state: "joined", phase: "done", stands: "joined", callsign: "tidy-orbit", waits: [1], from: ["A"] },
     { n: 3, arc: "sheet-keys", title: "Give the sheet its own key responder", state: "running", phase: "tool_work", stands: "step 3 of 5", callsign: "odd-kiln", waits: [2], from: ["A"] },
     { n: 4, arc: "sheet-menu", title: "Split the sheet's context menu", state: "running", phase: "awaiting_approval", stands: "asking", callsign: "curly-apple", waits: [2], from: ["A", "B"] },
-    { n: 5, arc: "sheet-docs", title: "Document the sheet modules", state: "running", phase: "ready", stands: "ready to join", callsign: "brisk-lantern", waits: [1], from: ["B"], elsewhere: true },
+    { n: 5, arc: "sheet-docs", title: "Document the sheet modules", state: "running", phase: "ready", stands: "ready to join", callsign: "brisk-lantern", waits: [1], from: ["B"] },
     { n: 6, arc: "sheet-a11y", title: "Label every sheet control", state: "waiting", phase: "", stands: "waits on 3 and 4", callsign: "", waits: [3, 4], from: ["B"] },
     { n: 7, arc: "sheet-print", title: "Print the sheet", state: "dropped", phase: "", stands: "dropped", callsign: "", waits: [1], from: ["A"] },
     { n: 8, arc: "sheet-zoom", title: "Zoom the sheet with the deck", state: "unbriefed", phase: "", stands: "needs a brief", callsign: "", waits: [], from: ["B"] },
@@ -1016,7 +1013,7 @@ const U_PINE: UCycle = {
   arcs: [
     { n: 1, arc: "search-index", title: "Build the search index", state: "joined", phase: "done", stands: "joined", callsign: "lucky-fern", waits: [], from: ["A"] },
     { n: 2, arc: "search-query", title: "Answer queries from the index", state: "running", phase: "streaming", stands: "step 2 of 4", callsign: "salty-gate", waits: [1], from: ["A"] },
-    { n: 3, arc: "search-rank", title: "Rank results by recency", state: "ready", phase: "", stands: "ready", callsign: "", waits: [1], from: ["A"], dot: "stale" },
+    { n: 3, arc: "search-rank", title: "Rank results by recency", state: "ready", phase: "", stands: "ready", callsign: "", waits: [1], from: ["A"] },
     { n: 4, arc: "search-facets", title: "Filter results by kind", state: "waiting", phase: "", stands: "waits on 2 and 3", callsign: "", waits: [2, 3], from: ["A"] },
     { n: 5, arc: "search-ui", title: "Put search in the deck's palette", state: "waiting", phase: "", stands: "waits on 4", callsign: "", waits: [4], from: ["A", "B"] },
     { n: 6, arc: "search-transcripts", title: "Search inside transcripts", state: "dropped", phase: "", stands: "dropped", callsign: "", waits: [1], from: ["B"] },
@@ -1048,8 +1045,6 @@ const uTileOf = (arc: UArc): CycleMapTile => ({
   title: arc.title,
   ...(arc.state !== "unbriefed" && arc.arc !== "" ? { arc: arc.arc } : {}),
   ...(arc.state !== "unbriefed" && arc.callsign !== "" ? { session: arc.callsign } : {}),
-  ...(arc.elsewhere === true ? { elsewhere: true } : {}),
-  ...(arc.dot !== undefined ? { dot: arc.dot } : {}),
 });
 
 const uHues = (cycle: UCycle, arc: UArc): (number | undefined)[] =>
@@ -1329,12 +1324,18 @@ function UShipMap({
   ship,
   scale,
   head = "atom",
+  measures: givenMeasures,
+  copiesClassName,
 }: {
   cycle: UCycle;
   ship: boolean;
   scale: MapScale;
   /** The head: the cycle's name atom, or the flat head section 0 draws. */
   head?: "atom" | "flat";
+  /** Measures given whole, in place of the ship's: how the heft section draws a taller tile. */
+  measures?: CycleMapMeasures;
+  /** A class on the map's hover copies, so they wear the heft its tiles do. */
+  copiesClassName?: string;
 }): React.ReactElement {
   const deck = useContext(UEmblemDeck);
   const owner = uOwnerOf(given);
@@ -1347,7 +1348,7 @@ function UShipMap({
     new Set([entryKey(cycle.arcs.find((a) => a.state === "running")?.n ?? cycle.arcs[0].n)]),
   );
   const tiles = useMemo(() => cycle.arcs.map(uTileOf), [cycle]);
-  const measures = ship ? shipMeasures(cycle, scale) : CYCLE_MAP_MEASURES[scale];
+  const measures = givenMeasures ?? (ship ? shipMeasures(cycle, scale) : CYCLE_MAP_MEASURES[scale]);
   const cols = cycleMapCols(CARD_WIDTH, measures);
 
   return (
@@ -1379,6 +1380,7 @@ function UShipMap({
           wrap
           size={scale}
           {...(ship ? { measures } : {})}
+          {...(copiesClassName !== undefined ? { copiesClassName } : {})}
           chosen={chosen}
           onPress={(key, shift) =>
             setChosen((prev) => {
@@ -2178,9 +2180,101 @@ function UMastheadSection(): React.ReactElement {
   );
 }
 
+// ---- Round nine: heft on the map --------------------------------------------
+
+/**
+ * On the deck the compact callsign reads well beside text, in the masthead
+ * and the atoms, but on the Cycles & Arcs card's map it was too slight: a
+ * 20px stadium holding a 13px emblem and a 12px number. The map has no line
+ * of text to sit in, so its tiles may stand taller.
+ *
+ * Six proportions were drawn; the user chose E+ and asked for the rest to go.
+ * E+ is the shade's full tile at a narrower width: a 26px stadium, an 18px
+ * emblem and a 16px number, 50px wide for one-digit lanes and 60 for two, a
+ * 14px label on the hover's copy, a 16px badge disc, and sketch seals whose
+ * ring grows 2px past its 26px box, to 30px, with a 16px letter.
+ *
+ * It is today's `TugCallsign` compact form with its knobs set from this
+ * spike's stylesheet (`.sp-heft`), and the map takes the matching measures,
+ * so the tile boxes, seals, columns and rows are the real layout's. The copy
+ * the hover lays over a tile stands on the canvas's overlay, so the map takes
+ * `copiesClassName` and `.sp-heft` rides the copy layer too: the copy is the
+ * tile drawn again, in exact register, with its label after the number.
+ */
+const HEFT = { h: 26, w1: 50, w2: 60 } as const;
+
+/** The class that sets the heft, on the map and on its hover copies alike. */
+const HEFT_CLASS = "sp-heft";
+
+/** The map's measures at the heft: today's compact gaps round a 26px tile. */
+function heftMeasures(cycle: UCycle): CycleMapMeasures {
+  const base = CYCLE_MAP_MEASURES.compact;
+  const tileW = Math.max(...cycle.arcs.map((a) => a.n)) >= 10 ? HEFT.w2 : HEFT.w1;
+  return {
+    ...base,
+    tileW,
+    tileH: HEFT.h,
+    colW: tileW + (base.colW - base.tileW),
+    rowH: HEFT.h + (base.rowH - base.tileH),
+  };
+}
+
+/** Every state of one cycle in a row, then the opened arc's row lead beside its title. */
+function UHeftStrip(): React.ReactElement {
+  const cycle = U_ANCHOR;
+  const m = heftMeasures(cycle);
+  const row = uArc(cycle, 3);
+  return (
+    <div className={`${HEFT_CLASS} sp-heft-strip`}>
+      <span className="sp-heft-tiles">
+        {cycle.arcs.map((arc) => (
+          <CycleMapTileFace
+            key={arc.n}
+            tile={uTileOf(arc)}
+            hues={uHues(cycle, arc)}
+            emblem={cycle.emblem}
+            measures={m}
+            chosen={arc.n === 3}
+          />
+        ))}
+      </span>
+      <span className="sp-heft-row">
+        <CycleMapTileFace tile={uTileOf(row)} hues={uHues(cycle, row)} emblem={cycle.emblem} measures={m} />
+        <span className="sp-heft-row-title">{row.title}</span>
+      </span>
+    </div>
+  );
+}
+
+function UHeftSection(): React.ReactElement {
+  return (
+    <section className="sp-section">
+      <h2 className="sp-section-title">9 · Heft: the cycle map at 26px, with larger seals</h2>
+      <span className="sp-emblem-label">
+        The tile is the shade&rsquo;s full callsign at a narrower width: 26px tall, an 18px emblem and a 16px
+        number; the sketch seals ring at 30px with a 16px letter. Every state in a row, with the opened arc&rsquo;s
+        row lead beside its title, then the real map at the card&rsquo;s {CARD_WIDTH}px, one-digit and two-digit.
+        Point at a tile: its copy lies exactly over it, and only its label is new.
+      </span>
+      <UHeftStrip />
+      <div className={`${HEFT_CLASS} sp-cm-maps`}>
+        <UShipMap cycle={U_ANCHOR} ship scale="compact" measures={heftMeasures(U_ANCHOR)} copiesClassName={HEFT_CLASS} />
+        <UShipMap
+          cycle={U_PINE_WIDE}
+          ship
+          scale="compact"
+          measures={heftMeasures(U_PINE_WIDE)}
+          copiesClassName={HEFT_CLASS}
+        />
+      </div>
+    </section>
+  );
+}
+
 function UnifySections(): React.ReactElement {
   return (
     <UEmblemDeckProvider>
+      <UHeftSection />
       <UEmblemSection />
       <UTileMapsSection />
       <UTraceSection />

@@ -96,24 +96,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.cycle-arc-dot {
-  flex: none;
-  inline-size: 6px;
-  block-size: 6px;
-  border-radius: 50%;
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.cycle-arc-dot[data-kind="fresh"] {
-  background: var(--tug7-element-tone-icon-normal-agent-rest);
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.cycle-arc-dot[data-kind="stale"],
-.cycle-arc-dot[data-kind="proposed"] {
-  background: var(--tug7-element-global-text-normal-caution-rest);
-}
-
 /* The card's name and how the arc stands, after the tile: one row, the name
    first and the mark at the trailing edge. It starts where the step dots
    start under it: a step centres its 17px dot in a 22px lead box

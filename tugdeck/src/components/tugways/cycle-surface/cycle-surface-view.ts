@@ -8,7 +8,6 @@
  */
 
 import type { CycleMapDot, CycleMapSketch, CycleMapTile } from "@/components/tugways/cycle-surface/cycle-map";
-import { entryKey } from "@/components/tugways/cycle-surface/cycle-map-layout";
 import type { CycleRead } from "@/components/tugways/cycle-surface/cycle-read";
 
 /**
@@ -29,17 +28,14 @@ export function cycleDotOf(
 }
 
 /**
- * The map's marks for a cycle: each tile with its corner dot, and each
- * sketch with its want's colour and the sketch it follows. A seal wears no
- * dot; a sketch's proposal is its row's to say (`cycleDotOf` on its key).
- * The follows relation is the read's, given for the whole cycle.
+ * The map's marks for a cycle: each tile, and each sketch with its want's
+ * colour and the sketch it follows. No mark on the map wears a dot; a
+ * sketch's proposal is its row's to say (`cycleDotOf` on its key). The
+ * follows relation is the read's, given for the whole cycle.
  */
-export function cycleMapMarks(
-  read: CycleRead,
-  seen: ReadonlySet<string>,
-): { tiles: CycleMapTile[]; sketches: CycleMapSketch[] } {
+export function cycleMapMarks(read: CycleRead): { tiles: CycleMapTile[]; sketches: CycleMapSketch[] } {
   return {
-    tiles: read.tiles.map((t) => ({ ...t, dot: cycleDotOf(read, seen, entryKey(t.n), t.n) })),
+    tiles: read.tiles.map((t) => ({ ...t })),
     sketches: read.sketches.map((s) => ({
       letter: s.letter,
       want: s.want,

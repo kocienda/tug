@@ -245,7 +245,12 @@
 .tug-callsign-label {
   display: inline-flex;
   align-items: center;
-  font-size: 12px;
+  font-size: 13px;
+}
+
+/* At 26 the label stands beside a 16px number, so it is set at 15px. */
+.tug-callsign[data-form="compact"][data-size="26"] .tug-callsign-label {
+  font-size: 15px;
 }
 
 /* The badge on the stadium's end: an opaque disc of the stadium's ground, so

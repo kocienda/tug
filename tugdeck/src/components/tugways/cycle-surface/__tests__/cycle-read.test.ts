@@ -122,7 +122,6 @@ describe("here and elsewhere", () => {
     const read = readCycle(cycle([unbound]), away());
     expect(read.entries[0]!.where).toBe("unbound");
     expect(read.entries[0]!.sentence).toBe("Running");
-    expect(read.tiles[0]!.elsewhere).toBeUndefined();
   });
 
   test("a cycle names its project only when the surface gives one", () => {
@@ -229,18 +228,19 @@ describe("here and elsewhere", () => {
     expect(readCycle(GOLDEN, ctx()).entries[0]!.where).toBeNull();
   });
 
-  test("a running tile is elsewhere only when the surface's session is not its own", () => {
-    const tile = (session: string | null) => readCycle(GOLDEN, { session, lookup: LOOKUP, lineOf: noLines }).tiles[1]!;
-    expect(tile(WRITER).elsewhere).toBeUndefined();
-    expect(tile("sess-other").elsewhere).toBe(true);
-    expect(tile("sess-other").label).toBe("Fix the join · Running in another session");
-    expect(readCycle(GOLDEN, away()).tiles.filter((t) => t.elsewhere).length).toBe(1);
+  test("a running entry is elsewhere only when the surface's session is not its own", () => {
+    const read = (session: string | null) => readCycle(GOLDEN, { session, lookup: LOOKUP, lineOf: noLines });
+    expect(read(WRITER).entries[1]!.where).toBe("here");
+    expect(read("sess-other").entries[1]!.where).toBe("elsewhere");
+    // Where it runs is said in words, never drawn as a dot on the tile.
+    expect(read("sess-other").tiles[1]!.label).toBe("Fix the join · Running in another session");
+    expect(readCycle(GOLDEN, away()).entries.filter((e) => e.where === "elsewhere").length).toBe(1);
     // [B06] of the one-cycle-surface brief: what "running here" means is the
     // shade's rule on both surfaces. The Cycles & Arcs card's projection drew
     // no dot when it followed no session; the shade's rule calls an entry
     // bound to a session elsewhere whenever that session is not the
     // surface's, and a surface with no session is not it.
-    expect(tile(null).elsewhere).toBe(true);
+    expect(read(null).entries[1]!.where).toBe("elsewhere");
   });
 });
 
@@ -346,14 +346,13 @@ describe("entries and tiles", () => {
     expect(read.entries.map((e) => e.sentence)).toEqual(["Ready to start", "Waits on 1"]);
   });
 
-  test("tiles carry state, waits and sketches, and mark elsewhere only", () => {
+  test("tiles carry state, waits and sketches, and no corner dot", () => {
     const here = readCycle(GOLDEN, ctx()).tiles;
     expect(here.map((t) => t.state)).toEqual(["joined", "running", "ready", "waiting"]);
     expect(here[0]!.from).toEqual(["A"]);
     expect(here[1]!.from).toEqual([]);
     expect(here[3]!.waits).toEqual([2, 3]);
-    expect(here.some((t) => t.elsewhere === true)).toBe(false);
-    expect(readCycle(GOLDEN, away()).tiles.map((t) => t.elsewhere)).toEqual([undefined, true, undefined, undefined]);
+    expect(readCycle(GOLDEN, away()).tiles.every((t) => !("elsewhere" in t) && !("dot" in t))).toBe(true);
   });
 
   test("an entry is titled by its brief's title, else its file, never its arc", () => {

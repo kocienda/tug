@@ -559,14 +559,3 @@ export function cycleBriefCommand(
   const at = { cycle: read.id, n: entry.n };
   return { name: BRIEF_COMMAND, args: briefCommandArgs(at), text: briefCommandText(at) };
 }
-
-// ---------------------------------------------------------------------------
-// Where a dot goes
-// ---------------------------------------------------------------------------
-
-/** The dot an arc's line wears by its number: the one its map tile wears. */
-export const cycleLineDot = (
-  read: CycleRead,
-  seen: ReadonlySet<string>,
-  entry: Pick<CycleReadEntry, "key" | "n">,
-): CycleMapDot | undefined => cycleDotOf(read, seen, entry.key, entry.n);

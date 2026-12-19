@@ -75,7 +75,7 @@ describe("a sketch's standing", () => {
 });
 
 describe("the marks a surface hands the map", () => {
-  const marks = cycleMapMarks(read, NONE);
+  const marks = cycleMapMarks(read);
 
   test("say what each sketch follows, for the whole cycle", () => {
     expect(marks.sketches.map((s) => [s.letter, s.follows])).toEqual([
@@ -93,7 +93,7 @@ describe("the marks a surface hands the map", () => {
 });
 
 describe("the map's links", () => {
-  const marks = cycleMapMarks(read, NONE);
+  const marks = cycleMapMarks(read);
   const letters = marks.sketches.map((s) => s.letter);
   const follows = cycleMapFollows(marks.sketches);
 

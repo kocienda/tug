@@ -153,10 +153,10 @@ import { TugArcSigil } from "../tug-arc-sigil";
 export type CycleMapTileState = "joined" | "running" | "dropped" | "ready" | "waiting" | "unbriefed";
 
 /**
- * The corner dot a tile wears: `fresh` for a change to it nobody has opened,
- * `stale` for a brief that work landed ahead of. `proposed` is the reading
- * for a sketch proposed as a want of its own, which a host's rows spell out;
- * the map draws no dot on a seal.
+ * The dot a host's row wears for a map mark: `fresh` for a change to it
+ * nobody has opened, `stale` for a brief that work landed ahead of,
+ * `proposed` for a sketch proposed as a want of its own. The map itself
+ * draws no dot, on a tile or a seal: a callsign carries no corner dots.
  */
 export type CycleMapDot = "fresh" | "stale" | "proposed";
 
@@ -170,20 +170,10 @@ export interface CycleMapTile {
   /** @selector .cycle-map-tile[data-state="joined" | "running" | "dropped" | "ready" | "waiting" | "unbriefed"] */
   state: CycleMapTileState;
   /**
-   * Running in another session: a dot on the tile's corner.
-   * @selector .cycle-map-tile[data-elsewhere]
-   */
-  elsewhere?: boolean;
-  /**
    * The tile's tooltip and, after its number, its accessible name: the brief's
    * title, then ` · `, then the sentence saying where the entry stands.
    */
   label: string;
-  /**
-   * The tile's corner dot.
-   * @selector .cycle-map-dot[data-kind="fresh" | "stale"]
-   */
-  dot?: CycleMapDot;
   /** The entry's own name, its brief's title: what its hover's copy says when it has no arc. */
   title?: string;
   /** The arc that carries the entry, once one does: the copy's `^arc`. */
@@ -245,6 +235,12 @@ export interface CycleMapProps extends Omit<React.ComponentPropsWithoutRef<"div"
    * tile on the real map. The CSS is still `size`'s.
    */
   measures?: CycleMapMeasures;
+  /**
+   * A class on the layer of hover copies, which stands on the canvas's
+   * overlay outside the map: how a spike that restyles its tiles restyles
+   * their copies with them.
+   */
+  copiesClassName?: string;
   /**
    * Fold the map into bands the host's width can hold, in place of one plane
    * that scrolls sideways.
@@ -331,6 +327,7 @@ export const CycleMap = React.forwardRef<HTMLDivElement, CycleMapProps>(function
     tint = null,
     size = "full",
     measures,
+    copiesClassName,
     wrap = false,
     chosen,
     onPress,
@@ -586,7 +583,7 @@ export const CycleMap = React.forwardRef<HTMLDivElement, CycleMapProps>(function
         />
       ))}
       {createPortal(
-        <div ref={copiesRef} className="cycle-map-copies" data-slot="cycle-map-copies" data-size={size} aria-hidden="true">
+        <div ref={copiesRef} className={cn("cycle-map-copies", copiesClassName)} data-slot="cycle-map-copies" data-size={size} aria-hidden="true">
           {tiles.map((tile) => (
             <div key={tile.n} className="cycle-map-copy" data-key={entryKey(tile.n)}>
               <TileCallsign tile={tile} face={face} size={size} chosen={chosen.has(entryKey(tile.n))} copy />
@@ -944,7 +941,6 @@ function MapTile({
         data-key={key}
         data-state={tile.state}
         data-chosen={isChosen || undefined}
-        data-elsewhere={tile.elsewhere === true || undefined}
         data-tug-focusable={stop?.id}
         stealsFocusOnClick
         aria-label={`${tile.n}, ${tile.label}`}
@@ -963,7 +959,6 @@ function MapTile({
             ))}
           </span>
         ) : null}
-        {tile.dot !== undefined ? <span className="cycle-map-dot" data-kind={tile.dot} aria-hidden="true" /> : null}
         {exit ? (
           <span className="cycle-map-exit" data-slot="cycle-map-exit" data-tint={tint} aria-hidden="true">
             <CornerRightDown aria-hidden />
@@ -1180,7 +1175,6 @@ export function CycleMapTileFace({
         data-standalone=""
         data-state={tile.state}
         data-chosen={chosen || undefined}
-        data-elsewhere={tile.elsewhere === true || undefined}
         style={{ width: m.tileW, height: m.tileH }}
       >
         <TileCallsign tile={tile} face={{ emblem: emblemById(emblem) ?? null, tint }} size={size} chosen={chosen} />
@@ -1191,7 +1185,6 @@ export function CycleMapTileFace({
             ))}
           </span>
         ) : null}
-        {tile.dot !== undefined ? <span className="cycle-map-dot" data-kind={tile.dot} aria-hidden="true" /> : null}
       </span>
     </span>
   );
