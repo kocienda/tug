@@ -594,3 +594,69 @@ async fn trash_session_on_live_row_returns_error() {
     assert_eq!(err["reason"], "session_is_live");
     assert!(ledger.get("live1").unwrap().is_some(), "row retained");
 }
+
+/// A pick on a line writes its emblem and tint, pushes the line's row so every
+/// surface redraws it, and acks with what was asked; a pick the ledger cannot
+/// place or the set does not hold is refused with nothing written.
+#[tokio::test]
+async fn set_emblem_on_a_line_writes_its_look_and_pushes_its_row() {
+    let (sup, ledger, mut rx) = make_supervisor_with_ledger();
+    ledger
+        .record_spawn("sess", "ws-1", "/proj", "card-A", 1_000, "line-A", None)
+        .unwrap();
+    let send = |body: serde_json::Value| serde_json::to_vec(&body).unwrap();
+
+    sup.handle_control(
+        "set_emblem",
+        &send(serde_json::json!({"action": "set_emblem", "line_id": "line-A", "emblem": "crane", "tint": 3})),
+        10,
+    )
+    .await
+    .expect_handled();
+    let pushed = drain_until_action(&mut rx, "session_updated");
+    assert_eq!(pushed["fields"]["emblem"], "crane");
+    assert_eq!(pushed["fields"]["tint"], 3);
+    let ack = drain_until_action(&mut rx, "set_emblem_ok");
+    assert_eq!(ack["line_id"], "line-A");
+    assert_eq!(ack["emblem"], "crane");
+    let row = ledger.get("sess").unwrap().unwrap();
+    assert_eq!((row.emblem.as_deref(), row.tint), (Some("crane"), Some(3)));
+
+    for (line, emblem, tint, reason) in [
+        (
+            "line-A",
+            "nonesuch",
+            serde_json::Value::Null,
+            "not_an_emblem",
+        ),
+        ("line-A", "sun", serde_json::json!(0), "bad_tint"),
+        ("nope", "sun", serde_json::Value::Null, "not_found"),
+    ] {
+        sup.handle_control(
+            "set_emblem",
+            &send(serde_json::json!({"action": "set_emblem", "line_id": line, "emblem": emblem, "tint": tint})),
+            10,
+        )
+        .await
+        .expect_handled();
+        let err = drain_until_action(&mut rx, "set_emblem_err");
+        assert_eq!(err["reason"], reason);
+        assert_eq!(err["emblem"], emblem);
+    }
+    let row = ledger.get("sess").unwrap().unwrap();
+    assert_eq!((row.emblem.as_deref(), row.tint), (Some("crane"), Some(3)));
+}
+
+/// The picker's read of the rotation answers, and says when it cannot: a
+/// ledger with no rotation is `known: false` with nothing marked, so the
+/// picker marks nothing rather than guessing.
+#[tokio::test]
+async fn emblem_marks_answers_what_the_rotation_has_used() {
+    let (sup, _ledger, mut rx) = make_supervisor_with_ledger();
+    sup.handle_control("emblem_marks", b"{\"action\":\"emblem_marks\"}", 10)
+        .await
+        .expect_handled();
+    let ack = drain_until_action(&mut rx, "emblem_marks_ok");
+    assert_eq!(ack["known"], false);
+    assert_eq!(ack["used"], serde_json::json!([]));
+}

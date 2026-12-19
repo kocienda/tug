@@ -208,14 +208,19 @@ describe("a cycle's name is where its atom is picked up", () => {
     root: "/repo",
   };
 
-  test("its menu takes the atom and sends it, and reaches nothing", () => {
+  test("its menu takes the atom and sends it, reaches nothing, and changes its emblem last", () => {
     const entries = bareEntries("cycle");
     expect(entries.map((e) => e.label)).toEqual([
       "Copy as Atom",
       "Copy Cycle Id",
       "Insert Atom into Prompt",
+      "Change Emblem…",
     ]);
     expect(entries[0]?.action).toBe(TUG_ACTIONS.COPY_ANNOTATION_ATOM);
+    const change = entries[entries.length - 1];
+    expect(change?.action).toBe(TUG_ACTIONS.CHANGE_EMBLEM);
+    expect(change?.value).toEqual({ cycle: "7a1b2c3d" });
+    expect(change?.separatorBefore).toBe(true);
   });
 
   test("no click is registered, so the row under the name keeps its press", () => {
@@ -652,6 +657,7 @@ describe("a session is offered only the copies its surface can perform", () => {
     expect(bareEntries("session").map((e) => e.action)).toEqual([
       TUG_ACTIONS.COPY_SESSION_ID,
       TUG_ACTIONS.INSERT_INTO_PROMPT,
+      TUG_ACTIONS.CHANGE_EMBLEM,
     ]);
   });
 
@@ -669,6 +675,7 @@ describe("a session is offered only the copies its surface can perform", () => {
         "Copy as Atom",
         "Copy Session ID",
         "Insert Atom into Prompt",
+        "Change Emblem…",
       ]);
       expect(
         entries.find((e) => e.label === "Copy as Atom")?.action,
@@ -697,6 +704,7 @@ describe("a session is offered only the copies its surface can perform", () => {
       "Copy as Citation",
       "Copy Session ID",
       "Insert into Prompt",
+      "Change Emblem…",
     ]);
   });
 
@@ -755,7 +763,7 @@ describe("a session is offered only the copies its surface can perform", () => {
     expect(resume?.[0]?.disabled).toBe(true);
   });
 
-  test("Rename Session… is offered only where the surface can edit the name, at the foot of the menu", () => {
+  test("Rename Session… is offered only where the surface can edit the name, at the foot of the menu above Change Emblem…", () => {
     const facts = {
       kind: "session",
       openCardId: "card-3",
@@ -770,11 +778,12 @@ describe("a session is offered only the copies its surface can perform", () => {
       ) ?? [];
 
     const offered = entries(true);
-    const last = offered[offered.length - 1];
-    // The last row, in a block of its own under a rule.
-    expect(last?.label).toBe("Rename Session…");
-    expect(last?.action).toBe(TUG_ACTIONS.RENAME_SESSION);
-    expect(last?.separatorBefore).toBe(true);
+    const rename = offered[offered.length - 2];
+    // In the block of its own at the foot, under a rule, above Change Emblem….
+    expect(rename?.label).toBe("Rename Session…");
+    expect(rename?.action).toBe(TUG_ACTIONS.RENAME_SESSION);
+    expect(rename?.separatorBefore).toBe(true);
+    expect(offered[offered.length - 1]?.label).toBe("Change Emblem…");
     // The copies follow the go-to row directly.
     expect(offered.map((e) => e.label).slice(0, 2)).toEqual([
       "Current Session",
@@ -793,6 +802,29 @@ describe("a session is offered only the copies its surface can perform", () => {
         (e) => e.action === TUG_ACTIONS.RENAME_SESSION,
       ),
     ).toBe(false);
+  });
+});
+
+describe("a session's emblem is changed from its menu", () => {
+  test("every session menu offers Change Emblem…, last, naming the session", () => {
+    const ID = (SAMPLE.session as { target: string }).target;
+    const facts = {
+      kind: "session",
+      openCardId: null,
+      isOwnCard: false,
+      resumable: true,
+      projectDir: "/repo",
+    } as const;
+    for (const entries of [
+      bareEntries("session"),
+      annotationEntryFor("session")?.menuEntries(SAMPLE.session as SamplePayload, facts) ?? [],
+    ]) {
+      const last = entries[entries.length - 1];
+      expect(last?.label).toBe("Change Emblem…");
+      expect(last?.action).toBe(TUG_ACTIONS.CHANGE_EMBLEM);
+      expect(last?.value).toEqual({ session: ID });
+      expect(last?.separatorBefore).toBe(true);
+    }
   });
 });
 

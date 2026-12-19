@@ -11,6 +11,10 @@
  * - **Otherwise:** the line's own emblem, with no lane. A line keeps its
  *   emblem for life; when its arc binding ends, its own emblem shows again.
  *
+ * The tint, a series hue 1 to 8 or none for the ink, belongs to whichever
+ * emblem is drawn: the cycle's with the cycle's emblem, the line's with the
+ * line's own.
+ *
  * A cycle tugcast has not yet given an emblem resolves to its lane alone, so
  * a surface draws the bare lane number in its hue. An emblem id this build
  * does not know is no emblem, never a guess at another.
@@ -25,7 +29,7 @@ import type { CycleWire } from "./changeset-types";
 import { type ArcLane, arcPlace, laneHue } from "./arc-lane";
 import { useArcForSession } from "./arc-session-index";
 import { cyclesNow, useCycles } from "./cycle-store";
-import { type Emblem, emblemById } from "./emblems";
+import { type Emblem, emblemById, emblemTint } from "./emblems";
 
 /** A resolved callsign: what to draw for one session. */
 export interface Callsign {
@@ -34,6 +38,8 @@ export interface Callsign {
    * line's own otherwise. Null when there is none to draw yet.
    */
   readonly emblem: Emblem | null;
+  /** The emblem's tint, a series hue 1 to 8, from the same owner; null for the ink. */
+  readonly tint: number | null;
   /** The arc's lane while the session runs an arc on a cycle; null otherwise. */
   readonly lane: ArcLane | null;
   /** The cycle the lane is on; null with no lane. */
@@ -48,6 +54,8 @@ export interface CallsignSubject {
   readonly arcOwnerId?: string | null;
   /** The line's own emblem id, as its identity carries it. */
   readonly emblem?: string | null;
+  /** The tint the line's own emblem wears. */
+  readonly tint?: number | null;
 }
 
 /** The emblem a cycle wears, or null when it has none yet. */
@@ -56,20 +64,30 @@ export function cycleEmblem(cycle: CycleWire): Emblem | null {
 }
 
 /**
- * The callsign of entry `n` on a cycle wearing `emblem`: what a surface that
- * already holds the entry draws, with no session to resolve.
+ * The callsign of entry `n` on a cycle wearing `emblem` in `tint`: what a
+ * surface that already holds the entry draws, with no session to resolve.
  */
-export function laneCallsign(n: number, emblem: string | null | undefined, cycleId: string | null = null): Callsign {
-  return { emblem: emblemById(emblem) ?? null, lane: { n, hue: laneHue(n) }, cycleId };
+export function laneCallsign(
+  n: number,
+  emblem: string | null | undefined,
+  cycleId: string | null = null,
+  tint: number | null | undefined = null,
+): Callsign {
+  return { emblem: emblemById(emblem) ?? null, tint: emblemTint(tint), lane: { n, hue: laneHue(n) }, cycleId };
 }
 
 /** Resolve a session's callsign against the projected cycles. */
 export function resolveCallsign(cycles: readonly CycleWire[], subject: CallsignSubject): Callsign {
   const place = arcPlace(cycles, subject.arcName, subject.arcOwnerId);
   if (place !== null) {
-    return { emblem: cycleEmblem(place.cycle), lane: place.lane, cycleId: place.cycle.id };
+    return {
+      emblem: cycleEmblem(place.cycle),
+      tint: emblemTint(place.cycle.tint),
+      lane: place.lane,
+      cycleId: place.cycle.id,
+    };
   }
-  return { emblem: emblemById(subject.emblem) ?? null, lane: null, cycleId: null };
+  return { emblem: emblemById(subject.emblem) ?? null, tint: emblemTint(subject.tint), lane: null, cycleId: null };
 }
 
 /**
@@ -78,21 +96,30 @@ export function resolveCallsign(cycles: readonly CycleWire[], subject: CallsignS
  */
 export function useCallsign(subject: CallsignSubject): Callsign {
   const cycles = useCycles();
-  const { arcName, arcOwnerId, emblem } = subject;
+  const { arcName, arcOwnerId, emblem, tint } = subject;
   return useMemo(
-    () => resolveCallsign(cycles, { arcName, arcOwnerId, emblem }),
-    [cycles, arcName, arcOwnerId, emblem],
+    () => resolveCallsign(cycles, { arcName, arcOwnerId, emblem, tint }),
+    [cycles, arcName, arcOwnerId, emblem, tint],
   );
 }
 
 /**
  * React hook: the callsign of the session `sessionId`, whose line's own
- * emblem is `emblem`. The arc binding is read from the aggregate
+ * emblem is `emblem` in `tint`. The arc binding is read from the aggregate
  * (`useArcForSession`), so the hook moves when the session binds or unbinds.
  */
-export function useSessionCallsign(sessionId: string | null, emblem: string | null | undefined): Callsign {
+export function useSessionCallsign(
+  sessionId: string | null,
+  emblem: string | null | undefined,
+  tint: number | null | undefined = null,
+): Callsign {
   const arc = useArcForSession(sessionId);
-  return useCallsign({ arcName: arc?.name ?? null, arcOwnerId: arc?.ownerId ?? null, emblem: emblem ?? null });
+  return useCallsign({
+    arcName: arc?.name ?? null,
+    arcOwnerId: arc?.ownerId ?? null,
+    emblem: emblem ?? null,
+    tint: tint ?? null,
+  });
 }
 
 /**
@@ -103,10 +130,12 @@ export function useSessionCallsign(sessionId: string | null, emblem: string | nu
 export function callsignNow(
   arc: { readonly name: string; readonly ownerId: string } | null,
   emblem: string | null | undefined,
+  tint: number | null | undefined = null,
 ): Callsign {
   return resolveCallsign(cyclesNow(), {
     arcName: arc?.name ?? null,
     arcOwnerId: arc?.ownerId ?? null,
     emblem: emblem ?? null,
+    tint: tint ?? null,
   });
 }

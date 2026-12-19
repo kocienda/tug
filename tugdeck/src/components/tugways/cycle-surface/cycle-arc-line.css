@@ -235,6 +235,11 @@
   --tugx-arc-callsign-gap: 0;
 }
 
+/* The callsign's menu claim: no box of its own, so the run lays out as before. */
+.cycle-arc-callsign {
+  display: contents;
+}
+
 .cycle-arc-work {
   display: flex;
   flex-direction: column;

@@ -57,6 +57,7 @@ function identityOf(row: SearchedSession): SessionIdentity {
     tag: row.callsign,
     // A searched row may be another instance's; its emblem is not carried.
     emblem: null,
+    tint: null,
     customName: null,
     description: row.title,
     state: null,

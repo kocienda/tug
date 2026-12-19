@@ -398,6 +398,7 @@ export function registerSessionControlActions(filter?: SessionControlFilter): vo
     sessionEmblemStore.seedEmblem(
       ackLineId,
       typeof payload.emblem === "string" ? payload.emblem : null,
+      payload.tint,
     );
     // The description is the second half of the identity's description line;
     // it seeds beside the name for the same reason (a resume binds via this
@@ -556,7 +557,7 @@ export function registerSessionControlActions(filter?: SessionControlFilter): vo
       // row read before the tag landed carries `null`, which must not wipe the
       // optimistic tag back to the id-hash.
       sessionTagStore.seedTag(lineId, decoded.fields.tag);
-      sessionEmblemStore.seedEmblem(lineId, decoded.fields.emblem);
+      sessionEmblemStore.seedEmblem(lineId, decoded.fields.emblem, decoded.fields.tint);
       // The description, unlike the callsign, is authoritative on every push:
       // the Summarize lane rewrites it as the work moves and the ledger row is
       // the only truth, so a push carrying `null` means it really is empty
@@ -729,7 +730,7 @@ export function registerSessionControlActions(filter?: SessionControlFilter): vo
       // Seed the chip's tag cache on restore so a session's mnemonic shows the
       // moment its card rebinds (parity with the name seed).
       sessionTagStore.seedTag(lineId, b.tag ?? null);
-      sessionEmblemStore.seedEmblem(lineId, b.emblem);
+      sessionEmblemStore.seedEmblem(lineId, b.emblem, b.tint);
       sessionSynopsisStore.seedSynopsis(lineId, b.synopsis ?? null);
     }
     // One `list_sessions` per distinct project the deck spans, kicked here
@@ -781,6 +782,7 @@ export function registerSessionControlActions(filter?: SessionControlFilter): vo
     sessionEmblemStore.seedEmblem(
       lineId,
       typeof payload.emblem === "string" ? payload.emblem : null,
+      payload.tint,
     );
     sessionNameStore.setName(
       lineId,

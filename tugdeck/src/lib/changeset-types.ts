@@ -1535,6 +1535,8 @@ export interface CycleWire {
   created_by?: string;
   /** The cycle's emblem id (`@/lib/emblems`), once tugcast has given it one. */
   emblem?: string;
+  /** The emblem's tint, a series hue 1 to 8; absent for the ink. */
+  tint?: number;
   entries: CycleEntryWire[];
   sketches?: CycleSketchWire[];
   /** How many entries have joined. */

@@ -43,6 +43,8 @@ pub fn tugtool() -> Command {
     cmd.env_remove("TUG_SESSION_INDEX_DB");
     // The report-gaps record is machine-global for the same reason.
     cmd.env_remove("TUG_REPORT_GAPS_DB");
+    // So is the emblem rotation.
+    cmd.env_remove("TUG_EMBLEM_ROTATION_DB");
     cmd
 }
 
@@ -64,5 +66,7 @@ pub fn tugedit() -> Command {
     cmd.env_remove("TUG_INSTANCE_ID");
     cmd.env_remove("TUG_SESSION_INDEX_DB");
     cmd.env_remove("TUG_REPORT_GAPS_DB");
+    // So is the emblem rotation.
+    cmd.env_remove("TUG_EMBLEM_ROTATION_DB");
     cmd
 }

@@ -47,6 +47,7 @@ import {
   type CycleMapShelfGroup,
 } from "@/components/tugways/cycle-surface/cycle-map-layout";
 import { arcTrackModelFromEntry, type ArcTrackModel } from "@/lib/arc-track-model";
+import { emblemTint } from "@/lib/emblems";
 import type {
   ArcChangesetEntry,
   ArcStep,
@@ -263,6 +264,8 @@ export interface CycleRead {
   name: string;
   /** The cycle's emblem id; absent while tugcast has not given it one. */
   emblem?: string;
+  /** The emblem's tint, a series hue 1 to 8; absent for the ink. */
+  tint?: number;
   /** The checkout the cycle belongs to: where a row asks for its arc's record. */
   projectDir: string;
   /**
@@ -762,6 +765,7 @@ export function readCycle(cycle: CycleWire, ctx: CycleReadContext): CycleRead {
     id: cycle.id,
     name: cycle.name,
     ...(cycle.emblem !== undefined ? { emblem: cycle.emblem } : {}),
+    ...(cycle.tint !== undefined && emblemTint(cycle.tint) !== null ? { tint: cycle.tint } : {}),
     projectDir: cycle.project_dir,
     ...(ctx.project !== undefined && ctx.project !== "" ? { project: ctx.project } : {}),
     landed,
@@ -778,6 +782,9 @@ export function readCycle(cycle: CycleWire, ctx: CycleReadContext): CycleRead {
       state: e.state,
       ...(e.where === "elsewhere" ? { elsewhere: true } : {}),
       label: `${calledOf(e)} · ${e.sentence}`,
+      title: calledOf(e),
+      ...(e.arc !== undefined ? { arc: e.arc } : {}),
+      ...(e.callsign !== undefined ? { session: e.callsign } : {}),
     })),
     seals: sketches.map((s) => ({ letter: s.letter, want: s.want !== "" ? s.want : `Sketch ${s.letter}` })),
     shelves: cycleMapShelves(

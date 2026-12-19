@@ -17,11 +17,23 @@
   --tug7-element-chart-fill-normal-series6-rest | --tug7-surface-global-primary-normal-content-rest | decorative
   --tug7-element-chart-fill-normal-series7-rest | --tug7-surface-global-primary-normal-content-rest | decorative
   --tug7-element-chart-fill-normal-series8-rest | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-raised-rest | content
+  --tug7-element-global-text-normal-muted-rest | --tug7-surface-global-primary-normal-raised-rest | informational
+  --tug7-element-chart-fill-normal-series1-rest | --tug7-surface-global-primary-normal-raised-rest | decorative
+  --tug7-element-chart-fill-normal-series2-rest | --tug7-surface-global-primary-normal-raised-rest | decorative
+  --tug7-element-chart-fill-normal-series3-rest | --tug7-surface-global-primary-normal-raised-rest | decorative
+  --tug7-element-chart-fill-normal-series4-rest | --tug7-surface-global-primary-normal-raised-rest | decorative
+  --tug7-element-chart-fill-normal-series5-rest | --tug7-surface-global-primary-normal-raised-rest | decorative
+  --tug7-element-chart-fill-normal-series6-rest | --tug7-surface-global-primary-normal-raised-rest | decorative
+  --tug7-element-chart-fill-normal-series7-rest | --tug7-surface-global-primary-normal-raised-rest | decorative
+  --tug7-element-chart-fill-normal-series8-rest | --tug7-surface-global-primary-normal-raised-rest | decorative
 } */
 
 /* Knobs — the tokens this component offers a host to set; any other library
  * token a feature assigns is an override (tuglaws/library-use.md).
  * @knob --tugx-callsign-height — the atom form's height: its host pill's own
+ * @knob --tugx-callsign-ground — the compact form's ground and its badge's disc: the surface it stands on
+ * @knob --tugx-callsign-lead — where a labelled compact form's emblem starts, from its outer edge: a host registering it over an unlabelled one
  */
 
 /**
@@ -32,11 +44,17 @@
  * | --tug7-element-global-text-normal-default-rest                 | --tug7-surface-global-primary-normal-content-rest | content    | .tug-callsign[data-form="capsule"] (color), on a cycle surface |
  * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-global-primary-normal-default-rest | decorative | .tug-callsign[data-hue] .tug-callsign-mark (border-color)      |
  * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-global-primary-normal-content-rest | decorative | .tug-callsign[data-hue] .tug-callsign-mark (border-color)      |
+ * | --tug7-element-global-text-normal-default-rest                 | --tug7-surface-global-primary-normal-raised-rest  | content       | .tug-callsign[data-form="compact"] (color), on its own ground |
+ * | --tug7-element-global-text-normal-muted-rest                   | --tug7-surface-global-primary-normal-raised-rest  | informational | a waiting, dropped or unbriefed compact callsign (color) |
+ * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-global-primary-normal-raised-rest  | decorative    | .tug-callsign[data-form="compact"] (border-color; a selected one's wash); [data-tint] .tug-callsign-emblem (color) |
  *
  * The capsule's own outline is the text colour at 30%, as the session atom's
  * is, so it reads at the host's contrast. The lane's hue only frames the
  * emblem and the number, which stay in the host's ink; the atom form takes
  * its ink from the pill it sits in.
+ *
+ * A tint colours the emblem alone, on whatever ground the form stands on: the
+ * capsule's and the atom's are their host's, the compact form's its own.
  */
 
 /* tug-callsign.css — a session's graphical callsign.
@@ -52,8 +70,13 @@
    The atom: the 12px dot, 4px, then the mark, inside a host pill whose 1px
    edge the stadium lies on.
 
-   Laws: [L06] form, size and hue keyed on `data-*`; [L16] pairings declared;
-   [L19] component authoring guide; [L20] owns `--tugx-callsign-*`. */
+   The compact form: one stadium of the lane hue round the emblem and the
+   number, on a ground of its own, with no dot and no outer outline. A badge
+   stands on its end, an opaque disc of that ground.
+
+   Laws: [L06] form, size, hue, tint, standing and selection keyed on
+   `data-*`; [L16] pairings declared; [L19] component authoring guide; [L20]
+   owns `--tugx-callsign-*`. */
 
 .tug-callsign {
   --tug-callsign-h: var(--tugx-callsign-height, 22px);
@@ -130,7 +153,7 @@
 /* ---- The lane's stadium ---------------------------------------------------- */
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.tug-callsign[data-hue] .tug-callsign-mark {
+.tug-callsign[data-hue]:not([data-form="compact"]) .tug-callsign-mark {
   block-size: var(--tug-callsign-h);
   margin-block: calc(-1 * var(--tug-callsign-edge));
   gap: 2px;
@@ -173,4 +196,147 @@
 
 .tug-callsign[data-hue="8"] {
   --tug-callsign-hue: var(--tug7-element-chart-fill-normal-series8-rest);
+}
+
+/* ---- The compact form ------------------------------------------------------ */
+
+/* One stadium, in the lane's hue, round the emblem and the number and the
+   label after them. It stands on its own ground, so a wire under it never
+   shows through, and it centres its contents when a host makes it wider. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.tug-callsign[data-form="compact"] {
+  --tug-callsign-h: 20px;
+  --tug-callsign-glyph: 13px;
+  --tug-callsign-ground: var(--tugx-callsign-ground, var(--tug7-surface-global-primary-normal-raised-rest));
+  position: relative;
+  justify-content: center;
+  block-size: var(--tug-callsign-h);
+  gap: 6px;
+  padding-inline: 5px;
+  border: var(--tug-callsign-band) solid var(--tug-callsign-hue, color-mix(in oklab, currentcolor 30%, transparent));
+  border-radius: 999px;
+  background: var(--tug-callsign-ground);
+  color: var(--tug7-element-global-text-normal-default-rest);
+  white-space: nowrap;
+}
+
+.tug-callsign[data-form="compact"][data-size="26"] {
+  --tug-callsign-h: 26px;
+  --tug-callsign-glyph: 18px;
+  padding-inline: 6px;
+}
+
+.tug-callsign[data-form="compact"] .tug-callsign-number {
+  font-size: 12px;
+}
+
+.tug-callsign[data-form="compact"][data-size="26"] .tug-callsign-number {
+  font-size: 16px;
+}
+
+/* Labelled, the compact form starts its emblem where it stands, not centred:
+   its label runs on after the number. A host registering it over an
+   unlabelled one sets the lead to where that one's emblem stands. */
+.tug-callsign[data-form="compact"][data-labelled] {
+  justify-content: flex-start;
+  padding-inline-start: calc(var(--tugx-callsign-lead, calc(var(--tug-callsign-band) + 5px)) - var(--tug-callsign-band));
+}
+
+.tug-callsign-label {
+  display: inline-flex;
+  align-items: center;
+  font-size: 12px;
+}
+
+/* The badge on the stadium's end: an opaque disc of the stadium's ground, so
+   it reads over the edge. 16px at 26, 14px at 20; what it holds is the host's. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.tug-callsign-badge {
+  position: absolute;
+  inset-block-start: -6px;
+  inset-inline-end: -5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 14px;
+  block-size: 14px;
+  border-radius: 50%;
+  background: var(--tug-callsign-ground);
+  pointer-events: none;
+}
+
+.tug-callsign[data-form="compact"][data-size="26"] .tug-callsign-badge {
+  inset-block-start: -7px;
+  inset-inline-end: -6px;
+  inline-size: 16px;
+  block-size: 16px;
+}
+
+/* Waiting: the muted ink, the hue held back. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.tug-callsign[data-form="compact"][data-standing="waiting"] {
+  border-color: color-mix(in oklab, var(--tug-callsign-hue, currentcolor) 45%, transparent);
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* Dropped: muted, on a dashed edge, its hue faded further. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.tug-callsign[data-form="compact"][data-standing="dropped"] {
+  border-style: dashed;
+  border-color: color-mix(in oklab, var(--tug-callsign-hue, currentcolor) 35%, transparent);
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* Unbriefed: no arc yet, so no hue. A dotted edge in the muted ink. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.tug-callsign[data-form="compact"][data-standing="unbriefed"] {
+  border-style: dotted;
+  border-color: color-mix(in oklab, currentcolor 55%, transparent);
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* Selected: the one stadium washed in its own hue, never a second ring. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.tug-callsign[data-form="compact"][data-selected] {
+  background: color-mix(in oklab, var(--tug-callsign-hue, currentcolor) 24%, var(--tug-callsign-ground));
+}
+
+/* ---- The emblem's tint ----------------------------------------------------- */
+
+/* A series hue on the emblem alone, in every form. */
+.tug-callsign[data-tint="1"] {
+  --tug-callsign-tint: var(--tug7-element-chart-fill-normal-series1-rest);
+}
+
+.tug-callsign[data-tint="2"] {
+  --tug-callsign-tint: var(--tug7-element-chart-fill-normal-series2-rest);
+}
+
+.tug-callsign[data-tint="3"] {
+  --tug-callsign-tint: var(--tug7-element-chart-fill-normal-series3-rest);
+}
+
+.tug-callsign[data-tint="4"] {
+  --tug-callsign-tint: var(--tug7-element-chart-fill-normal-series4-rest);
+}
+
+.tug-callsign[data-tint="5"] {
+  --tug-callsign-tint: var(--tug7-element-chart-fill-normal-series5-rest);
+}
+
+.tug-callsign[data-tint="6"] {
+  --tug-callsign-tint: var(--tug7-element-chart-fill-normal-series6-rest);
+}
+
+.tug-callsign[data-tint="7"] {
+  --tug-callsign-tint: var(--tug7-element-chart-fill-normal-series7-rest);
+}
+
+.tug-callsign[data-tint="8"] {
+  --tug-callsign-tint: var(--tug7-element-chart-fill-normal-series8-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.tug-callsign[data-tint] .tug-callsign-emblem {
+  color: var(--tug-callsign-tint);
 }

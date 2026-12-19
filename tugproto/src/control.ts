@@ -99,6 +99,10 @@ export const CONTROL_ACTIONS = [
   "rename_session",
   "set_session_private",
   "attend_session",
+  // A cycle's or a line's emblem and tint, picked by hand.
+  "set_emblem",
+  // The emblems the rotation has used this round, for the picker to mark.
+  "emblem_marks",
 
   // Supervisor: telemetry records and reads.
   "record_turn_telemetry",

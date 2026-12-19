@@ -11,7 +11,8 @@
  * - a loose session's mark has no stadium;
  * - the hue follows the lane, wrapping past eight;
  * - an emblem draws, and a cycle with no emblem yet draws the bare number;
- * - the atom form's stadium lies on its pill's edge.
+ * - the atom form's stadium lies on its pill's edge;
+ * - the tints section, read apart, draws each form in each of the eight tints.
  *
  * Read in one evaluation of the gallery card's own page.
  *
@@ -78,13 +79,17 @@ const READ = `(function () {
     var n = el.querySelector(".tug-callsign-number");
     return n === null ? null : n.textContent;
   }
-  var capsules = Array.from(root.querySelectorAll('[data-slot="tug-callsign"][data-form="capsule"]'));
-  var atoms = Array.from(root.querySelectorAll('[data-slot="tug-callsign"][data-form="atom"]'));
+  // Look P's own sections; the tints section is read apart.
+  function untinted(el) { return el.closest('[data-testid="gallery-tug-callsign-tints"]') === null; }
+  var capsules = Array.from(root.querySelectorAll('[data-slot="tug-callsign"][data-form="capsule"]')).filter(untinted);
+  var atoms = Array.from(root.querySelectorAll('[data-slot="tug-callsign"][data-form="atom"]')).filter(untinted);
+  var tints = Array.from(root.querySelectorAll('[data-testid="gallery-tug-callsign-tints"] [data-slot="tug-callsign"]'));
   var hued = capsules.filter(function (c) { return c.hasAttribute("data-hue"); });
   var loose = capsules.filter(function (c) { return !c.hasAttribute("data-hue"); });
   return {
     capsules: capsules.length,
     atoms: atoms.length,
+    tinted: tints.map(function (c) { return c.getAttribute("data-form") + ":" + c.getAttribute("data-tint"); }),
     heights: capsules.every(function (c) {
       return near(c.getBoundingClientRect().height, Number(c.getAttribute("data-size")));
     }),
@@ -117,6 +122,8 @@ describe.skipIf(!SHOULD_RUN)("at0985 — the callsign draws look P", () => {
         expect(reading).toEqual({
           capsules: 24,
           atoms: 4,
+          // The tints section: each form in each of the eight tints.
+          tinted: ["capsule", "capsule", "atom", "compact"].flatMap((form) => [1, 2, 3, 4, 5, 6, 7, 8].map((t) => `${form}:${t}`)),
           heights: true,
           // Two loose sessions, lanes one to eight and twelve, and a cycle
           // with no emblem yet in lane three.

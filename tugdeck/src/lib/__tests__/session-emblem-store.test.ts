@@ -28,6 +28,30 @@ describe("sessionEmblemStore", () => {
     expect(sessionEmblemStore.getEmblem(line)).toBe("bolt");
     expect(sessionEmblemStore.getVersion()).toBe(version + 1);
   });
+
+  test("carries the tint a row says, keeps it when a row says nothing, and clears it on the ink", () => {
+    const line = "emblem-line-0002";
+    expect(sessionEmblemStore.getTint(line)).toBeNull();
+
+    sessionEmblemStore.seedEmblem(line, "anchor", 4);
+    expect(sessionEmblemStore.getTint(line)).toBe(4);
+
+    const version = sessionEmblemStore.getVersion();
+    sessionEmblemStore.seedEmblem(line, "anchor");
+    sessionEmblemStore.seedEmblem(line, "anchor", 4);
+    sessionEmblemStore.seedEmblem(line, null, 6);
+    expect(sessionEmblemStore.getTint(line), "a row with no emblem says nothing").toBe(4);
+    expect(sessionEmblemStore.getVersion()).toBe(version);
+
+    sessionEmblemStore.seedEmblem(line, "anchor", 6);
+    expect(sessionEmblemStore.getTint(line)).toBe(6);
+    expect(sessionEmblemStore.getVersion()).toBe(version + 1);
+
+    sessionEmblemStore.seedEmblem(line, "anchor", null);
+    expect(sessionEmblemStore.getTint(line), "null is the ink").toBeNull();
+    sessionEmblemStore.seedEmblem(line, "anchor", 11);
+    expect(sessionEmblemStore.getTint(line), "a value outside the eight is the ink").toBeNull();
+  });
 });
 
 describe("the identity's emblem", () => {
@@ -42,5 +66,14 @@ describe("the identity's emblem", () => {
     expect(resolveSessionIdentity(session).emblem).toBeNull();
     sessionEmblemStore.seedEmblem(session, "pine");
     expect(resolveSessionIdentity(session).emblem).toBe("pine");
+  });
+
+  test("carries the line's tint beside it", () => {
+    const base = { sessionId: "s", name: null, synopsis: null, tag: "odd-kiln" };
+    expect(composeSessionIdentity(base).tint).toBeNull();
+    expect(composeSessionIdentity({ ...base, emblem: "fish", tint: 3 }).tint).toBe(3);
+    const session = "bbbbbbbb-0000-4000-8000-000000000043";
+    sessionEmblemStore.seedEmblem(session, "pine", 8);
+    expect(resolveSessionIdentity(session).tint).toBe(8);
   });
 });

@@ -1,0 +1,227 @@
+/* @tug-pairings {
+  --tugx-emblem-picker-fg | --tugx-emblem-picker-bg | content
+  --tugx-emblem-picker-muted | --tugx-emblem-picker-bg | informational
+  --tugx-emblem-picker-border | --tugx-emblem-picker-bg | informational
+  --tugx-emblem-picker-pressed | --tugx-emblem-picker-bg | informational
+  --tug7-element-chart-fill-normal-series1-rest | --tugx-emblem-picker-bg | decorative
+  --tug7-element-chart-fill-normal-series2-rest | --tugx-emblem-picker-bg | decorative
+  --tug7-element-chart-fill-normal-series3-rest | --tugx-emblem-picker-bg | decorative
+  --tug7-element-chart-fill-normal-series4-rest | --tugx-emblem-picker-bg | decorative
+  --tug7-element-chart-fill-normal-series5-rest | --tugx-emblem-picker-bg | decorative
+  --tug7-element-chart-fill-normal-series6-rest | --tugx-emblem-picker-bg | decorative
+  --tug7-element-chart-fill-normal-series7-rest | --tugx-emblem-picker-bg | decorative
+  --tug7-element-chart-fill-normal-series8-rest | --tugx-emblem-picker-bg | decorative
+} */
+
+/**
+ * @tug-pairings
+ * | Element                                                        | Surface                   | Role          | Context                                                       |
+ * |----------------------------------------------------------------|---------------------------|---------------|---------------------------------------------------------------|
+ * | --tugx-emblem-picker-fg                                        | --tugx-emblem-picker-bg   | content       | .tug-emblem-picker, .tug-emblem-picker-emblem (color)         |
+ * | --tugx-emblem-picker-muted                                     | --tugx-emblem-picker-bg   | informational | .tug-emblem-picker-current (color); [data-used]::after (background) |
+ * | --tugx-emblem-picker-border                                    | --tugx-emblem-picker-bg   | informational | .tug-emblem-picker (border-color)                             |
+ * | --tugx-emblem-picker-pressed                                   | --tugx-emblem-picker-bg   | informational | [aria-pressed="true"] (outline-color)                         |
+ * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tugx-emblem-picker-bg   | decorative    | .tug-emblem-picker-tint[data-hue] (background); [data-tint] .tug-emblem-picker-emblem (color) |
+ *
+ * The picker stands over the deck on the overlay surface, as a popover does.
+ * A tint colours the emblems alone. An emblem worn by another open owner is
+ * drawn at half strength and stays pressable.
+ */
+
+/* ---- Component-tier aliases — resolve to base tier in one hop [L17] ---- */
+
+body {
+  --tugx-emblem-picker-bg: var(--tug7-surface-global-primary-normal-overlay-rest);
+  --tugx-emblem-picker-fg: var(--tug7-element-global-text-normal-default-rest);
+  --tugx-emblem-picker-muted: var(--tug7-element-global-text-normal-muted-rest);
+  --tugx-emblem-picker-border: var(--tug7-element-global-border-normal-default-rest);
+  --tugx-emblem-picker-pressed: var(--tug7-element-global-border-normal-accent-rest);
+  --tugx-emblem-picker-shadow: var(--tug7-element-global-shadow-normal-overlay-rest);
+}
+
+/* @tug-renders-on: --tugx-emblem-picker-bg */
+.tug-emblem-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-sizing: border-box;
+  inline-size: 312px;
+  padding: 10px;
+  border: 1px solid var(--tugx-emblem-picker-border);
+  border-radius: 8px;
+  background: var(--tugx-emblem-picker-bg);
+  color: var(--tugx-emblem-picker-fg);
+  box-shadow: var(--tugx-emblem-picker-shadow);
+  font-size: 12px;
+}
+
+.tug-emblem-picker-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  min-inline-size: 0;
+}
+
+.tug-emblem-picker-title {
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: var(--tug-font-weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* @tug-renders-on: --tugx-emblem-picker-bg */
+.tug-emblem-picker-current {
+  flex: none;
+  color: var(--tugx-emblem-picker-muted);
+}
+
+.tug-emblem-picker-tints {
+  display: flex;
+  gap: 6px;
+}
+
+/* @tug-renders-on: --tugx-emblem-picker-bg */
+.tug-emblem-picker-tint {
+  inline-size: 20px;
+  block-size: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  cursor: pointer;
+}
+
+/* @tug-renders-on: --tugx-emblem-picker-bg */
+.tug-emblem-picker-tint[data-ink] {
+  background: var(--tugx-emblem-picker-fg);
+}
+
+/* @tug-renders-on: --tugx-emblem-picker-bg */
+.tug-emblem-picker-tint[data-hue="1"] {
+  background: var(--tug7-element-chart-fill-normal-series1-rest);
+}
+
+/* @tug-renders-on: --tugx-emblem-picker-bg */
+.tug-emblem-picker-tint[data-hue="2"] {
+  background: var(--tug7-element-chart-fill-normal-series2-rest);
+}
+
+/* @tug-renders-on: --tugx-emblem-picker-bg */
+.tug-emblem-picker-tint[data-hue="3"] {
+  background: var(--tug7-element-chart-fill-normal-series3-rest);
+}
+
+/* @tug-renders-on: --tugx-emblem-picker-bg */
+.tug-emblem-picker-tint[data-hue="4"] {
+  background: var(--tug7-element-chart-fill-normal-series4-rest);
+}
+
+/* @tug-renders-on: --tugx-emblem-picker-bg */
+.tug-emblem-picker-tint[data-hue="5"] {
+  background: var(--tug7-element-chart-fill-normal-series5-rest);
+}
+
+/* @tug-renders-on: --tugx-emblem-picker-bg */
+.tug-emblem-picker-tint[data-hue="6"] {
+  background: var(--tug7-element-chart-fill-normal-series6-rest);
+}
+
+/* @tug-renders-on: --tugx-emblem-picker-bg */
+.tug-emblem-picker-tint[data-hue="7"] {
+  background: var(--tug7-element-chart-fill-normal-series7-rest);
+}
+
+/* @tug-renders-on: --tugx-emblem-picker-bg */
+.tug-emblem-picker-tint[data-hue="8"] {
+  background: var(--tug7-element-chart-fill-normal-series8-rest);
+}
+
+/* @tug-renders-on: --tugx-emblem-picker-bg */
+.tug-emblem-picker-tint[aria-pressed="true"],
+.tug-emblem-picker-emblem[aria-pressed="true"] {
+  outline-color: var(--tugx-emblem-picker-pressed);
+}
+
+/* Ten across: two families of five to a row. */
+.tug-emblem-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(10, 28px);
+  gap: 1px;
+}
+
+/* The tint the grid is drawn in: what a press on an emblem takes. */
+.tug-emblem-picker-grid[data-tint="1"] {
+  --tug-emblem-picker-tint: var(--tug7-element-chart-fill-normal-series1-rest);
+}
+
+.tug-emblem-picker-grid[data-tint="2"] {
+  --tug-emblem-picker-tint: var(--tug7-element-chart-fill-normal-series2-rest);
+}
+
+.tug-emblem-picker-grid[data-tint="3"] {
+  --tug-emblem-picker-tint: var(--tug7-element-chart-fill-normal-series3-rest);
+}
+
+.tug-emblem-picker-grid[data-tint="4"] {
+  --tug-emblem-picker-tint: var(--tug7-element-chart-fill-normal-series4-rest);
+}
+
+.tug-emblem-picker-grid[data-tint="5"] {
+  --tug-emblem-picker-tint: var(--tug7-element-chart-fill-normal-series5-rest);
+}
+
+.tug-emblem-picker-grid[data-tint="6"] {
+  --tug-emblem-picker-tint: var(--tug7-element-chart-fill-normal-series6-rest);
+}
+
+.tug-emblem-picker-grid[data-tint="7"] {
+  --tug-emblem-picker-tint: var(--tug7-element-chart-fill-normal-series7-rest);
+}
+
+.tug-emblem-picker-grid[data-tint="8"] {
+  --tug-emblem-picker-tint: var(--tug7-element-chart-fill-normal-series8-rest);
+}
+
+/* @tug-renders-on: --tugx-emblem-picker-bg */
+.tug-emblem-picker-emblem {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 28px;
+  block-size: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  outline: 2px solid transparent;
+  outline-offset: -2px;
+  background: none;
+  color: var(--tug-emblem-picker-tint, var(--tugx-emblem-picker-fg));
+  cursor: pointer;
+}
+
+.tug-emblem-picker-emblem:hover {
+  background: color-mix(in oklab, currentcolor 14%, transparent);
+}
+
+/* Worn by another open owner: quieter, never refused. */
+.tug-emblem-picker-emblem[data-worn] {
+  opacity: 0.5;
+}
+
+/* Used this round: a dot under the emblem. */
+/* @tug-renders-on: --tugx-emblem-picker-bg */
+.tug-emblem-picker-emblem[data-used]::after {
+  position: absolute;
+  inset-block-end: 2px;
+  inset-inline-start: 50%;
+  inline-size: 3px;
+  block-size: 3px;
+  border-radius: 50%;
+  background: var(--tugx-emblem-picker-muted);
+  content: "";
+  transform: translateX(-50%);
+}

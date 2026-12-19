@@ -275,6 +275,7 @@ describe.skipIf(!SHOULD_RUN)("AT0899: a cycle is its name line, its map and its 
           { id: "map", label: "Hide Map" },
           { id: "whole-map", label: "Show Whole Map" },
           { id: "close-arcs", label: "Close All Arcs" },
+          { id: "change-emblem", label: "Change Emblem…" },
           { id: "move-up", label: "Move Up" },
           { id: "move-down", label: "Move Down" },
           { id: "shelve", label: "Shelve" },

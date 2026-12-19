@@ -45,7 +45,6 @@ import "./spike.css";
 import "./spike-session-emblems.css";
 
 import React, { useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { Check, Hammer, Hourglass, Play, Rocket, Shell, Star, X, Zap, type LucideIcon } from "lucide-react";
 
 import { TugProgressIndicator } from "@/components/tugways/tug-progress-indicator";
@@ -1046,6 +1045,9 @@ const uTileOf = (arc: UArc): CycleMapTile => ({
   from: arc.from,
   state: arc.state,
   label: `${arc.title} · ${arc.stands}`,
+  title: arc.title,
+  ...(arc.state !== "unbriefed" && arc.arc !== "" ? { arc: arc.arc } : {}),
+  ...(arc.state !== "unbriefed" && arc.callsign !== "" ? { session: arc.callsign } : {}),
   ...(arc.elsewhere === true ? { elsewhere: true } : {}),
   ...(arc.dot !== undefined ? { dot: arc.dot } : {}),
 });
@@ -1131,6 +1133,7 @@ const uEmblem = (id: string): Emblem | null => emblemById(id) ?? null;
 /** Entry `n`'s callsign on `cycle`. */
 const uLaneCallsign = (cycle: UCycle, n: number): Callsign => ({
   emblem: uEmblem(cycle.emblem),
+  tint: cycle.tint ?? null,
   lane: { n, hue: laneHue(n) },
   cycleId: cycle.id,
 });
@@ -1145,6 +1148,7 @@ function UCycleAtom({ cycle }: { cycle: UCycle }): React.ReactElement {
       projectDir=""
       atom={{
         emblem: cycle.emblem,
+        tint: cycle.tint ?? null,
         landed: briefed.filter((a) => a.state === "joined").length,
         total: briefed.length,
         unbriefed: cycle.arcs.length - briefed.length,
@@ -1178,10 +1182,10 @@ function UStateMark({ arc, box }: { arc: UArc; box: 10 | 12 | 16 }): React.React
 }
 
 /**
- * The callsign's compact form, as `TugCallsign` would draw it with
- * `form="compact"`: one stadium in the lane's hue holding the dot, the emblem
- * and the number, and after them the `label`, when one is given. The entry's
- * state rides `data-state` for the stadium's edge and ink.
+ * The callsign's compact form, `TugCallsign` with `form="compact"`: one
+ * stadium in the lane's hue holding the emblem and the number, and after them
+ * the `label`, when one is given. A waiting, dropped or unbriefed entry
+ * stands muted.
  *
  * A `badge` stands on the stadium's end, on a disc of the stadium's ground:
  * the entry's state, on the map. It rides the end, so the labelled copy the
@@ -1189,35 +1193,35 @@ function UStateMark({ arc, box }: { arc: UArc; box: 10 | 12 | 16 }): React.React
  */
 function UShip({
   callsign,
-  dot,
   badge,
   label,
   state,
   size,
   tint = null,
+  selected = false,
 }: {
   callsign: Callsign;
-  dot?: React.ReactNode;
   badge?: React.ReactNode;
   label?: React.ReactNode;
   state?: CycleMapTileState;
   size: MapScale;
   /** The emblem's tint, a series hue 1 to 8; null keeps the ink. */
   tint?: number | null;
+  selected?: boolean;
 }): React.ReactElement {
+  const standing = state === "waiting" || state === "dropped" || state === "unbriefed" ? state : undefined;
   return (
-    <span
+    <TugCallsign
+      form="compact"
       className="sp-ship"
-      data-size={size}
-      data-hue={callsign.lane?.hue}
-      data-state={state}
-      data-dotless={dot === undefined || dot === null || undefined}
-      data-emblem-tint={tint ?? undefined}
-    >
-      <TugCallsign form="atom" className="sp-ship-face" callsign={callsign} {...(dot !== undefined ? { dot } : {})} />
-      {label !== undefined ? <span className="sp-ship-label">{label}</span> : null}
-      {badge !== undefined ? <span className="sp-ship-badge">{badge}</span> : null}
-    </span>
+      size={size === "full" ? 26 : 20}
+      callsign={callsign}
+      tint={tint}
+      selected={selected}
+      {...(badge !== undefined ? { badge } : {})}
+      {...(label !== undefined ? { label } : {})}
+      {...(standing !== undefined ? { standing } : {})}
+    />
   );
 }
 
@@ -1233,12 +1237,14 @@ function UArcShip({
   arc,
   scale,
   label = false,
+  selected = false,
 }: {
   cycle: UCycle;
   arc: UArc;
   scale: MapScale;
   /** Fill the label: the hover's form. */
   label?: boolean;
+  selected?: boolean;
 }): React.ReactElement {
   const badged = arc.state === "running" || arc.state === "joined" || arc.state === "ready";
   return (
@@ -1247,6 +1253,7 @@ function UArcShip({
       size={scale}
       state={arc.state}
       tint={cycle.tint ?? null}
+      selected={selected}
       {...(badged ? { badge: <UStateMark arc={arc} box={scale === "full" ? 12 : 10} /> } : {})}
       {...(label ? { label: <UShipLabel arc={arc} /> } : {})}
     />
@@ -1295,7 +1302,7 @@ function UTileFace({
           data-chosen={chosen || undefined}
           style={{ minWidth: m.tileW, height: m.tileH }}
         >
-          <UArcShip cycle={cycle} arc={arc} scale={scale} label={label} />
+          <UArcShip cycle={cycle} arc={arc} scale={scale} label={label} selected={chosen} />
           {bars.length > 0 ? (
             <span className="cycle-map-tile-wants" aria-hidden="true">
               {bars.map((hue) => (
@@ -1310,46 +1317,9 @@ function UTileFace({
 }
 
 /**
- * The real map's tiles, by entry number, kept current as the map folds and
- * refolds: the elements the ships are put into.
- */
-function useTileHosts(rootRef: React.RefObject<HTMLDivElement | null>, on: boolean): ReadonlyMap<number, HTMLElement> {
-  const [hosts, setHosts] = useState<ReadonlyMap<number, HTMLElement>>(() => new Map());
-  useLayoutEffect(() => {
-    const root = rootRef.current;
-    if (!on || root === null) {
-      setHosts((prev) => (prev.size === 0 ? prev : new Map()));
-      return;
-    }
-    const collect = (): void => {
-      const next = new Map<number, HTMLElement>();
-      for (const el of root.querySelectorAll<HTMLElement>(".cycle-map-tile[data-key]")) {
-        next.set(Number((el.dataset.key ?? "").slice(1)), el);
-      }
-      setHosts((prev) =>
-        prev.size === next.size && [...next].every(([n, el]) => prev.get(n) === el) ? prev : next,
-      );
-    };
-    collect();
-    const observer = new MutationObserver(collect);
-    observer.observe(root, { childList: true, subtree: true });
-    return () => observer.disconnect();
-  }, [rootRef, on]);
-  return hosts;
-}
-
-/**
- * One cycle's whole map at the card's width: today's tiles, or ships.
- *
- * The hover: every entry's labelled ship is drawn once, hidden, in a layer
- * over the map that the map's overflow does not clip. Pointing at a tile
- * writes that ship's place, the tile's own top-left corner, and its least
- * width, the tile's, and shows it. The copy itself takes no pointer: while it
- * is shown its tile grows an unseen hit area as wide as the copy, so the tile
- * is what the pointer is over across the whole of it, the session and the
- * arc included. Its hover, its press, its right-click and the wires it lights
- * stay the tile's own. Nothing is laid out again, and no React state changes:
- * the hover is DOM writes alone ([L06]).
+ * One cycle's whole map at the card's width. The real map now draws every
+ * tile as the compact callsign, and draws the hover's copy itself, so `ship`
+ * only sizes its tiles as the spike proposed.
  *
  * A right-click on any tile, ship or the head asks the deck for the cycle's
  * emblem menu at the pointer; the map wears the look the deck holds for it.
@@ -1373,79 +1343,16 @@ function UShipMap({
     () => (look === undefined ? given : { ...given, emblem: look.emblem, tint: look.tint }),
     [given, look],
   );
-  const cardRef = useRef<HTMLDivElement | null>(null);
-  const rootRef = useRef<HTMLDivElement | null>(null);
   const [chosen, setChosen] = useState<ReadonlySet<string>>(() =>
     new Set([entryKey(cycle.arcs.find((a) => a.state === "running")?.n ?? cycle.arcs[0].n)]),
   );
-  const hosts = useTileHosts(rootRef, ship);
   const tiles = useMemo(() => cycle.arcs.map(uTileOf), [cycle]);
-  const byN = useMemo(() => new Map(cycle.arcs.map((a) => [a.n, a])), [cycle]);
   const measures = ship ? shipMeasures(cycle, scale) : CYCLE_MAP_MEASURES[scale];
   const cols = cycleMapCols(CARD_WIDTH, measures);
 
-  const reveal = (tile: Element | null): void => {
-    const card = cardRef.current;
-    if (card === null) return;
-    const key = tile instanceof HTMLElement ? (tile.dataset.key ?? null) : null;
-    // The tile under a shown copy hides its badge: the badge stands above the
-    // stadium, past the copy's edge, and the copy carries it to its own end.
-    for (const t of card.querySelectorAll<HTMLElement>(".cycle-map-tile[data-key]")) {
-      t.toggleAttribute("data-covered", t.dataset.key === key);
-    }
-    // The copy says what the tile's tooltip says, and more: while one is
-    // shown, the tooltip stands down. (In the product the copy replaces the
-    // tile's tooltip in the map itself; the spike cannot reach in.)
-    document.documentElement.toggleAttribute("data-sp-copy-shown", key !== null);
-    for (const float of card.querySelectorAll<HTMLElement>(".sp-ship-float")) {
-      if (key === null || float.dataset.key !== key) {
-        float.removeAttribute("data-shown");
-        continue;
-      }
-      // In the card's own px, so a card drawn at a scale still registers.
-      // Placed by the ship in the tile, not the tile, which may stand taller.
-      const c = card.getBoundingClientRect();
-      const r = ((tile as HTMLElement).querySelector(".sp-ship") ?? (tile as HTMLElement)).getBoundingClientRect();
-      const scaleBy = card.offsetWidth > 0 ? c.width / card.offsetWidth : 1;
-      float.style.left = `${(r.left - c.left) / scaleBy}px`;
-      float.style.top = `${(r.top - c.top) / scaleBy}px`;
-      float.style.minWidth = `${r.width / scaleBy}px`;
-      // The tile centres its emblem and number; the copy starts them at the
-      // same offset, so they stand exactly over the tile's.
-      const face = (tile as HTMLElement).querySelector(".sp-ship-face");
-      if (face !== null) float.style.setProperty("--sp-ship-lead", `${(face.getBoundingClientRect().left - r.left) / scaleBy}px`);
-      float.setAttribute("data-shown", "");
-      // The tile's hit area grows to the copy's width, so the whole copy is
-      // the tile's to the pointer.
-      const copy = float.firstElementChild as HTMLElement | null;
-      if (copy !== null) (tile as HTMLElement).style.setProperty("--sp-hit-w", `${copy.offsetWidth}px`);
-      // Weld the copy's pulse to the tile's clock, so the dot it covers and
-      // the dot it shows are one dot.
-      const under = (tile as HTMLElement).getAnimations({ subtree: true });
-      float.getAnimations({ subtree: true }).forEach((a, i) => {
-        const t = under[i]?.startTime;
-        if (t !== undefined && t !== null) a.startTime = t;
-      });
-    }
-  };
-
   return (
-    // The handlers sit on the card, not the map: the ships are portalled into
-    // the tiles from here, and React bubbles a portal's events through the
-    // tree it was rendered from.
     <div
-      ref={cardRef}
       className="sp-cm-card"
-      onPointerOver={
-        ship
-          ? (e) => {
-              const target = e.target as Element;
-              reveal(target.closest(".cycle-map-tile[data-key]"));
-            }
-          : undefined
-      }
-      onPointerLeave={ship ? () => reveal(null) : undefined}
-      onScrollCapture={ship ? () => reveal(null) : undefined}
       onContextMenu={
         deck !== null
           ? (e) => {
@@ -1462,11 +1369,13 @@ function UShipMap({
           tile {measures.tileW}×{measures.tileH} · {cols} columns
         </span>
       </div>
-      <div ref={rootRef} className="sp-cm" data-ship={ship ? "" : undefined}>
+      <div className="sp-cm" data-ship={ship ? "" : undefined}>
         <CycleMap
           tiles={tiles}
           sketches={cycle.sketches}
           shelves={cycle.shelves}
+          emblem={cycle.emblem}
+          tint={cycle.tint ?? null}
           wrap
           size={scale}
           {...(ship ? { measures } : {})}
@@ -1483,28 +1392,6 @@ function UShipMap({
           onClear={() => setChosen(new Set())}
         />
       </div>
-      {ship ? (
-        <div className="sp-ship-layer" aria-hidden="true">
-          {cycle.arcs.map((arc) => (
-            <div
-              key={arc.n}
-              className="sp-ship-float"
-              data-key={entryKey(arc.n)}
-              data-chosen={chosen.has(entryKey(arc.n)) || undefined}
-            >
-              <UArcShip cycle={cycle} arc={arc} scale={scale} label />
-            </div>
-          ))}
-        </div>
-      ) : null}
-      {ship
-        ? [...hosts].map(([n, el]) => {
-            const arc = byN.get(n);
-            return arc === undefined
-              ? null
-              : createPortal(<UArcShip cycle={cycle} arc={arc} scale={scale} />, el, `ship-${n}`);
-          })
-        : null}
     </div>
   );
 }
@@ -1522,7 +1409,7 @@ function UCycleHead({ cycle }: { cycle: UCycle }): React.ReactElement {
   return (
     <span className="sp-cm-head">
       <span className="sp-cm-head-emblem" data-emblem-tint={cycle.tint ?? undefined}>
-        <TugCallsign form="atom" callsign={{ emblem: uEmblem(cycle.emblem), lane: null, cycleId: cycle.id }} />
+        <TugCallsign form="atom" tint={cycle.tint ?? null} callsign={{ emblem: uEmblem(cycle.emblem), tint: null, lane: null, cycleId: cycle.id }} />
       </span>
       <span className="sp-cm-head-name">{cycle.name}</span>
       <span className="sp-cm-quiet">
@@ -1700,7 +1587,8 @@ function ULooseSession({ look }: { look: ULook }): React.ReactElement {
         <TugCallsign
           form="capsule"
           size={26}
-          callsign={{ emblem: uEmblem(look.emblem), lane: null, cycleId: null }}
+          tint={look.tint}
+          callsign={{ emblem: uEmblem(look.emblem), tint: null, lane: null, cycleId: null }}
           dot={<PhaseDot phase={U_LOOSE.phase} size={16} />}
         />
       </span>
@@ -1983,7 +1871,7 @@ const TRACED: readonly UTraced[] = [
 const tracedCallsign = (t: UTraced): Callsign =>
   t.cycle !== undefined && t.arc !== undefined
     ? laneCallsign(t.arc.n, t.cycle.emblem)
-    : { emblem: emblemById(U_LOOSE.emblem) ?? null, lane: null, cycleId: null };
+    : { emblem: emblemById(U_LOOSE.emblem) ?? null, tint: null, lane: null, cycleId: null };
 
 const tracedPhase = (t: UTraced): string => t.arc?.phase ?? U_LOOSE.phase;
 const tracedTag = (t: UTraced): string => t.arc?.callsign ?? U_LOOSE.callsign;

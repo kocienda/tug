@@ -194,6 +194,7 @@ interface Ledgers {
   project: string;
   sessionIndexDb: string;
   reportGapsDb: string;
+  emblemRotationDb: string;
   semanticDb: string;
   claudeHome?: string;
   indexHistory?: boolean;
@@ -208,6 +209,7 @@ function helpLedgers(dir: string, runDir: string): Ledgers {
     project,
     sessionIndexDb: join(dir, "session_index.db"),
     reportGapsDb: join(dir, "report_gaps.db"),
+    emblemRotationDb: join(dir, "emblem_rotation.db"),
     semanticDb: join(runDir, "semantic.db"),
   };
 }
@@ -235,6 +237,7 @@ export function placeHistory(source: string, runDir: string): Ledgers {
     project: realProject,
     sessionIndexDb: join(root, "session_index.db"),
     reportGapsDb: join(root, "report_gaps.db"),
+    emblemRotationDb: join(root, "emblem_rotation.db"),
     semanticDb: join(root, "semantic.db"),
     claudeHome,
   };
@@ -281,6 +284,7 @@ async function ask(item: Question, dir: string, ledgers: Ledgers): Promise<Resul
         ...process.env,
         TUG_SESSION_INDEX_DB: ledgers.sessionIndexDb,
         TUG_REPORT_GAPS_DB: ledgers.reportGapsDb,
+        TUG_EMBLEM_ROTATION_DB: ledgers.emblemRotationDb,
       },
     },
   );

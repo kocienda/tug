@@ -16,7 +16,7 @@
  *      brief; pick any.`
  *   2. The card's map stands the three on two shelves under the graph,
  *      headed `Rename stages · 2 to brief · any order` and `To brief · 1`,
- *      each tile drawn with a dotted border.
+ *      each tile's callsign standing on a dotted edge.
  *   3. A press on an unbriefed tile opens its line: the sentence, the
  *      `Promised by` and `Group` rows, the command `/brief <cycle>/2`, and
  *      Brief in a new session in its verb row.
@@ -156,7 +156,7 @@ describe.skipIf(!SHOULD_RUN)("AT0965: an unbriefed entry stands on a shelf and o
                count: text(surface.querySelector('[data-slot="cycle-surface-landed"]')),
                rest: text(surface.querySelector('[data-slot="cycle-rail-rest"]')),
                heads: Array.from(map.querySelectorAll(".cycle-map-shelf-head")).map(text),
-               dotted: Array.from(map.querySelectorAll('.cycle-map-tile[data-state="unbriefed"]')).map((t) => getComputedStyle(t).borderTopStyle),
+               dotted: Array.from(map.querySelectorAll('.cycle-map-tile[data-state="unbriefed"] .tug-callsign')).map((t) => getComputedStyle(t).borderTopStyle),
                shelves: map.querySelectorAll('[data-slot="cycle-map-shelf"]').length,
              };
            })()`,
@@ -169,7 +169,7 @@ describe.skipIf(!SHOULD_RUN)("AT0965: an unbriefed entry stands on a shelf and o
           "Rename stages · 2 to brief · any order",
           "To brief · 1",
         ]);
-        expect(glance.dotted, "every promise is a dotted tile").toEqual(["dotted", "dotted", "dotted"]);
+        expect(glance.dotted, "every promise's callsign stands on a dotted edge").toEqual(["dotted", "dotted", "dotted"]);
 
         // ── 3. An opened promise ──────────────────────────────────────────
         await card.click(`${CARD_MAP} .cycle-map-tile[data-key="e2"]`);

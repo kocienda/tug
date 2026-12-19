@@ -170,6 +170,8 @@ pub struct Paths {
     pub prompt_history_db: PathBuf,
     /// See [`session_index_db_path`].
     pub session_index_db: PathBuf,
+    /// See [`emblem_rotation_db_path`].
+    pub emblem_rotation_db: PathBuf,
     /// See [`report_gaps_db_path`].
     pub report_gaps_db: PathBuf,
     /// See [`apptest_results_db_path`].
@@ -235,6 +237,7 @@ impl Paths {
             changes_db: shared(ENV_CHANGES_DB, "changes.db"),
             prompt_history_db: shared(ENV_PROMPT_HISTORY_DB, "prompt_history.db"),
             session_index_db: shared(ENV_SESSION_INDEX_DB, "session_index.db"),
+            emblem_rotation_db: shared(ENV_EMBLEM_ROTATION_DB, "emblem_rotation.db"),
             report_gaps_db: shared(ENV_REPORT_GAPS_DB, "report_gaps.db"),
             apptest_results_db: shared(ENV_APPTEST_RESULTS_DB, "apptest_results.db"),
             test_results_db: shared(ENV_TEST_RESULTS_DB, "test_results.db"),
@@ -512,6 +515,20 @@ pub const ENV_SESSION_INDEX_DB: &str = "TUG_SESSION_INDEX_DB";
 /// [`ENV_SESSION_INDEX_DB`] override for isolated test runs.
 pub fn session_index_db_path() -> PathBuf {
     Paths::from_env().session_index_db
+}
+
+/// Environment variable overriding the shared emblem rotation record path.
+/// Set by every harness that spawns tugcast or tugtool, so a throwaway
+/// instance's givings never count against the user's real rotation.
+pub const ENV_EMBLEM_ROTATION_DB: &str = "TUG_EMBLEM_ROTATION_DB";
+
+/// The **machine-global** emblem rotation record: one `emblem_rotation.db`
+/// for every app instance, holding how often each emblem has been given
+/// ([`crate::emblem_rotation`]). Independent of `TUG_INSTANCE_ID`, because
+/// emblems are worn across every instance at once. Honors the
+/// [`ENV_EMBLEM_ROTATION_DB`] override for isolated test runs.
+pub fn emblem_rotation_db_path() -> PathBuf {
+    Paths::from_env().emblem_rotation_db
 }
 
 /// Environment variable overriding the shared report-gaps record path. Set by
@@ -957,6 +974,7 @@ mod tests {
             "changes_db_path(",
             "prompt_history_db_path(",
             "session_index_db_path(",
+            "emblem_rotation_db_path(",
             "report_gaps_db_path(",
             "apptest_results_db_path(",
             "test_results_db_path(",
@@ -1038,6 +1056,7 @@ mod tests {
             jots_path(),
             prompt_history_db_path(),
             session_index_db_path(),
+            emblem_rotation_db_path(),
             report_gaps_db_path(),
         ] {
             assert!(p.starts_with(tmp.path()), "{} escaped", p.display());
@@ -1549,12 +1568,13 @@ mod tests {
 
     /// Every per-ledger override this module honours, for tests that set or
     /// clear them all at once.
-    const LEDGER_OVERRIDES: [&str; 9] = [
+    const LEDGER_OVERRIDES: [&str; 10] = [
         ENV_SESSIONS_DB,
         ENV_SEMANTIC_DB,
         ENV_CHANGES_DB,
         ENV_PROMPT_HISTORY_DB,
         ENV_SESSION_INDEX_DB,
+        ENV_EMBLEM_ROTATION_DB,
         ENV_REPORT_GAPS_DB,
         ENV_APPTEST_RESULTS_DB,
         ENV_TEST_RESULTS_DB,
@@ -1576,6 +1596,7 @@ mod tests {
         assert_eq!(p.changes_db, changes_db_path());
         assert_eq!(p.prompt_history_db, prompt_history_db_path());
         assert_eq!(p.session_index_db, session_index_db_path());
+        assert_eq!(p.emblem_rotation_db, emblem_rotation_db_path());
         assert_eq!(p.apptest_results_db, apptest_results_db_path());
         assert_eq!(p.test_results_db, test_results_db_path());
         assert_eq!(p.jots, jots_path());
@@ -1632,6 +1653,7 @@ mod tests {
         assert_eq!(p.changes_db, base.join("changes.db"));
         assert_eq!(p.prompt_history_db, base.join("prompt_history.db"));
         assert_eq!(p.session_index_db, base.join("session_index.db"));
+        assert_eq!(p.emblem_rotation_db, base.join("emblem_rotation.db"));
         assert_eq!(p.apptest_results_db, base.join("apptest_results.db"));
         assert_eq!(p.test_results_db, base.join("test_results.db"));
         assert_eq!(p.jots, base.join("jots.json"));

@@ -1394,6 +1394,9 @@ pub struct CycleWire {
     /// The cycle's emblem id, once tugcast has given it one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub emblem: Option<String>,
+    /// The series hue 1 to 8 the emblem wears; absent for the ink.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tint: Option<u8>,
     pub entries: Vec<CycleEntryWire>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub sketches: Vec<CycleSketchWire>,

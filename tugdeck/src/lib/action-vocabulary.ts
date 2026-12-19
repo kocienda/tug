@@ -1443,6 +1443,16 @@ export const TUG_ACTIONS = {
   //                         the surface.
   RENAME_SESSION:        "rename-session",
 
+  // CHANGE_EMBLEM:          payload — `value: { session: string }` or
+  //                         `{ cycle: string }`, the session or the cycle the
+  //                         right-click landed on. Open the emblem picker on
+  //                         the look it wears: a bound session's is its
+  //                         cycle's, a loose one's its line's. Offered by every
+  //                         surface that draws an emblem, and handled by the
+  //                         menu's own responder, which opens the page's
+  //                         picker (`lib/emblem-picker-store.ts`).
+  CHANGE_EMBLEM:         "change-emblem",
+
   // ---- The commit a right-click landed on ----
   //
   // Every one of these is menu-only over a sampled target — "the commit the

@@ -374,12 +374,14 @@ describe.skipIf(!SHOULD_RUN)("at0387 — the session row's own menu", () => {
         expect(withCard[0].label).toBe("Show Session");
         expect(withCard[0].disabled).toBe(false);
         // The chip carries no description or activity of its own, so those two
-        // rows are absent here rather than permanently dead.
+        // rows are absent here rather than permanently dead. Change Emblem…
+        // closes it, as it closes every menu of a surface that draws an emblem.
         expect(withCard.map((r) => r.action)).toEqual([
           "show-session",
           "copy-session-atom",
           "copy-session-citation",
           "copy-session-id",
+          "change-emblem",
         ]);
         await kindBody(app, "overview").nativeClickAtElement(`${MENU} [data-item-action="show-session"]`);
         await app.expectFocusedCard("S", { timeoutMs: 8_000 });

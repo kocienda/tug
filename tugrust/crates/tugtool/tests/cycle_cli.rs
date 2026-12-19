@@ -581,6 +581,50 @@ fn a_skill_records_a_free_sketch_finds_its_entry_and_renames_by_hand() {
 }
 
 #[test]
+fn a_cycles_emblem_and_tint_are_set_by_the_verb_and_mark_the_rotation() {
+    let s = Scratch::new();
+    let id = s.json(&["cycle", "create", "--name", "Looks"])["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+
+    assert_eq!(
+        s.ok(&["cycle", "emblem", &id, "crane", "--tint", "5"]),
+        "crane"
+    );
+    let shown = s.json(&["cycle", "show", &id]);
+    assert_eq!(shown["emblem"], "crane");
+    assert_eq!(shown["tint"], 5);
+
+    // Back to the ink, by `none` or by leaving the tint out.
+    let set = s.json(&["cycle", "emblem", &id, "sun", "--tint", "none"]);
+    assert_eq!(set["emblem"], "sun");
+    assert!(set["tint"].is_null());
+    s.ok(&["cycle", "emblem", &id, "sun"]);
+    assert!(s.json(&["cycle", "show", &id])["tint"].is_null());
+
+    // Each pick is a mark in the rotation, kept under the data root.
+    let rotation = s.state.join("Tug").join("emblem_rotation.db");
+    let marks = tugcore::emblem_rotation::EmblemRotation::open(&rotation)
+        .unwrap()
+        .marks()
+        .unwrap();
+    assert_eq!(marks.iter().sum::<u64>(), 3);
+
+    // Refused, with nothing written: an id not among the hundred, a hue past
+    // eight, and a cycle this checkout does not hold.
+    for args in [
+        vec!["cycle", "emblem", id.as_str(), "nonesuch"],
+        vec!["cycle", "emblem", id.as_str(), "sun", "--tint", "9"],
+        vec!["cycle", "emblem", id.as_str(), "sun", "--tint", "blue"],
+        vec!["cycle", "emblem", "0badc0de", "sun"],
+    ] {
+        assert!(!s.out(&args).status.success(), "{args:?} is refused");
+    }
+    assert_eq!(s.json(&["cycle", "show", &id])["emblem"], "sun");
+}
+
+#[test]
 fn a_second_sketch_that_stands_alone_is_reported_and_repaired_as_a_follower() {
     let s = Scratch::new();
     let check = |s: &Scratch, args: &[&str]| {

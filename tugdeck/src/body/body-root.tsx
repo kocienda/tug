@@ -32,6 +32,9 @@ import { SheetLifecycleContext, type SheetLifecycle } from "../lib/sheet-lifecyc
 import { BannerLifecycleContext, type BannerLifecycle } from "../lib/banner-lifecycle";
 import { SpaceLayerShownContext } from "../components/chrome/space-layer";
 import { CanvasOverlayRoot } from "../components/chrome/canvas-overlay-root";
+import { EmblemPickerHost } from "../components/chrome/emblem-picker-host";
+import { isEmblemTarget } from "../lib/emblem-owner";
+import { openEmblemPicker } from "../lib/emblem-picker-store";
 import { useResponder } from "../components/tugways/use-responder";
 import type { ActionEvent } from "../components/tugways/responder-chain";
 import { TUG_ACTIONS } from "../components/tugways/action-vocabulary";
@@ -176,6 +179,11 @@ function BodyPane({
       [TUG_ACTIONS.COPY_ALTERNATE]: (_event: ActionEvent) => {
         copySelectionAsPlainText();
       },
+      // Change Emblem…, from any menu in this card: the picker is this
+      // page's, drawn where the menu stood, as the shell's root answers it.
+      [TUG_ACTIONS.CHANGE_EMBLEM]: (event: ActionEvent) => {
+        if (isEmblemTarget(event.value)) openEmblemPicker(event.value);
+      },
     }),
     [deck, paneId, cardId],
   );
@@ -302,6 +310,7 @@ export function renderBodyRoot(props: BodyRootProps): React.ReactElement {
       null,
       React.createElement(BodyPane, { deck, cardId: deck.cardId, componentId }),
       React.createElement(CanvasOverlayRoot, {}),
+      React.createElement(EmblemPickerHost, {}),
     ),
   );
 }

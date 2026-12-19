@@ -28,6 +28,8 @@
  * radius, `--tugx-atom-height` and `--tugx-atom-font-size`), and the contract
  * moves to the pill so the whole of it is the place the atom is picked up. A
  * cycle has no lane, so the emblem stands bare, with no hue and no stadium.
+ * The cycle's tint, a series hue 1 to 8 when it has one, colours the emblem
+ * alone, as `data-tint` on the pill ([L06]).
  * The name keeps the `className` and `data-slot` it is given, inside the pill.
  *
  * @module components/tugways/cycle-surface/cycle-name-atom
@@ -44,13 +46,15 @@ import type { PromptInsertTarget } from "@/components/tugways/prompt-insert-targ
 import { annotationFromEvent } from "@/lib/annotator/annotation-element";
 import { dataAttributesForPayload, type CyclePayload } from "@/lib/annotator/payloads";
 import { ANNOTATION_CLASS } from "@/lib/annotator/types";
-import { emblemById } from "@/lib/emblems";
+import { emblemById, emblemTint } from "@/lib/emblems";
 import { cn } from "@/lib/utils";
 
 /** What a cycle's atom says beside its name. */
 export interface CycleAtomFacts {
   /** The cycle's emblem id; absent while it has none yet. */
   emblem?: string;
+  /** The emblem's tint, a series hue 1 to 8; absent or null for the ink. */
+  tint?: number | null;
   /** How many entries have landed. */
   landed: number;
   /** How many entries there are, unbriefed ones left out. */
@@ -163,6 +167,7 @@ export function CycleNameAtom({
           className={cn("cycle-atom", stamped ? ANNOTATION_CLASS : undefined)}
           data-slot="cycle-atom"
           title={title}
+          data-tint={emblemTint(atom.tint) ?? undefined}
           {...stamp}
           {...press}
         >

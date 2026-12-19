@@ -37,6 +37,7 @@ import React, { useLayoutEffect, useMemo, useRef } from "react";
 import { Maximize2, Minimize2 } from "lucide-react";
 
 import { CycleMap, type CycleMapFocus } from "@/components/tugways/cycle-surface/cycle-map";
+import { useCycleEmblemMenu } from "@/components/tugways/cycle-surface/cycle-emblem-menu";
 import { cycleMapLead, cycleMapShelvesOf } from "@/components/tugways/cycle-surface/cycle-lines";
 import type { CycleRead } from "@/components/tugways/cycle-surface/cycle-read";
 import { cycleMapMarks } from "@/components/tugways/cycle-surface/cycle-surface-view";
@@ -100,6 +101,15 @@ export function CycleMapWell({
   const { tiles, sketches } = useMemo(() => cycleMapMarks(read, seen), [read, seen]);
   // The entries with no brief, on their shelves under the graph.
   const shelves = useMemo(() => cycleMapShelvesOf(read), [read]);
+  // A tile wears the cycle's emblem, so a right-click on one, or on the copy
+  // its hover shows, offers Change Emblem… for the cycle ([B05], [B06]).
+  // A right-click on the map's ground reaches whatever it reached before.
+  const emblemMenu = useCycleEmblemMenu(read.id);
+  const tileMenu = (event: React.MouseEvent): void => {
+    const target = event.target instanceof Element ? event.target : null;
+    if (target?.closest(".cycle-map-tile, .cycle-map-copy") == null) return;
+    emblemMenu.onContextMenu(event);
+  };
 
   // Read from the marks' own placement, which is inline, so nothing is laid
   // out to learn it. The map wraps to its width on its own, a frame after
@@ -192,14 +202,18 @@ export function CycleMapWell({
         className="cycle-surface-map"
         tiles={tiles}
         sketches={sketches}
+        emblem={read.emblem ?? null}
+        tint={read.tint ?? null}
         shelves={shelves}
         wrap
         size={size}
         chosen={chosen}
         onPress={onPress}
         onClear={onClear}
+        onContextMenu={tileMenu}
         {...(focus !== undefined ? { focus } : {})}
       />
+      {emblemMenu.menu}
       {onHeight !== undefined ? (
         <div
           className="cycle-map-well-grip"

@@ -2226,6 +2226,10 @@ fn give_cycle_emblems(
     holders.extend(book.except(root));
     let mut ours: Vec<EmblemHolder> = Vec::new();
     let workspace = |wire: &CycleWire| stored_project_dir(&wire.project_dir);
+    // The rotation is opened only when a cycle needs an emblem, which is
+    // rare beside the projections that need none. Without it the cycle is
+    // given the least-held emblem.
+    let mut rotation: Option<Option<tugcore::emblem_rotation::EmblemRotation>> = None;
     for wire in open.iter() {
         if let Some(emblem) = wire
             .emblem
@@ -2246,9 +2250,35 @@ fn give_cycle_emblems(
         }
         let space = workspace(wire);
         let everything: Vec<EmblemHolder> = holders.iter().chain(&ours).cloned().collect();
-        let chosen = tugcore::emblems::choose_emblem(&everything, &space);
+        let rotation = rotation.get_or_insert_with(|| {
+            tugcore::emblem_rotation::EmblemRotation::open(&paths.emblem_rotation_db)
+                .map_err(|error| {
+                    tracing::warn!(%error, "cannot open the emblem rotation; cycles are given the least-held emblem");
+                })
+                .ok()
+        });
+        let marks = rotation.as_ref().and_then(|r| {
+            r.marks()
+                .map_err(|error| tracing::warn!(%error, "cannot read the emblem rotation"))
+                .ok()
+        });
+        let chosen = tugcore::emblem_rotation::choose_emblem_by_rotation(
+            &everything,
+            &space,
+            marks.as_ref(),
+        );
         match tugarc_core::cycle::give_emblem(paths, root, &wire.id, chosen) {
             Ok(worn) => {
+                // A cycle that gained an emblem in a racing projection keeps
+                // it, and that giving was marked where it was made.
+                let given_here = worn == chosen;
+                if let Some(error) = rotation
+                    .as_ref()
+                    .filter(|_| given_here)
+                    .and_then(|r| r.mark(&worn).err())
+                {
+                    tracing::warn!(%error, emblem = %worn, "cannot mark the emblem rotation");
+                }
                 ours.push(EmblemHolder::new(worn.as_str(), space));
                 wire.emblem = Some(worn);
             }
@@ -2541,6 +2571,7 @@ fn cycle_wire(
         project_dir: view.project_dir,
         created_by: view.created_by,
         emblem: view.emblem,
+        tint: view.tint,
         shelved: view.shelved,
         closed_at: view.closed_at,
         entries,
@@ -6239,6 +6270,39 @@ Some context.
         id
     }
 
+    /// A cycle's look reaches its wire whole: a tint written to the record is
+    /// carried beside the emblem, and a write that changes the tint alone
+    /// changes the wire, which is what every surface redraws from.
+    #[test]
+    fn a_cycle_wire_carries_the_tint_its_record_holds() {
+        use tugarc_core::cycle::{add_sketch, create_cycle, set_look};
+        let data = tempfile::tempdir().unwrap();
+        let paths = Paths::under(data.path());
+        let (_dir, root) = init_repo();
+        let id = create_cycle(&paths, &root, "tinted", None).unwrap().id;
+        let sketch = tugarc_core::sketch::record_free_sketch(
+            &paths,
+            &root,
+            "# Sketch\n\nTint it.\n\nSource: session s, turns 1–1\n",
+            None,
+            &tugarc_core::work_log::By::none(),
+            tugarc_core::sketch::Written::AtTheTime,
+        )
+        .unwrap()
+        .id;
+        add_sketch(&paths, &root, &id, &sketch, None).unwrap();
+        let none = HashMap::new();
+        let look = |paths: &Paths| {
+            let open = cycle_entries_in(paths, &root, &none, &none);
+            (open[0].emblem.clone(), open[0].tint)
+        };
+
+        set_look(&paths, &root, &id, "anchor", None).unwrap();
+        assert_eq!(look(&paths), (Some("anchor".to_owned()), None), "the ink");
+        set_look(&paths, &root, &id, "anchor", Some(5)).unwrap();
+        assert_eq!(look(&paths), (Some("anchor".to_owned()), Some(5)), "the tint alone changed");
+    }
+
     /// An open cycle with no emblem is given one at its projection, unlike
     /// what the open lines and the other checkouts' open cycles wear, and the
     /// emblem is written back to its record, so the next projection reads it
@@ -6282,6 +6346,12 @@ Some context.
         let mut given: Vec<String> = open.iter().map(|c| c.emblem.clone().unwrap()).collect();
         given.sort();
         assert_eq!(given, ["leaf", "snow"]);
+        // Each giving marks the rotation once.
+        let marks = tugcore::emblem_rotation::EmblemRotation::open(&paths.emblem_rotation_db)
+            .unwrap()
+            .marks()
+            .unwrap();
+        assert_eq!(marks.iter().sum::<u64>(), 2);
         for wire in &open {
             let stored = find_cycle(&paths, &wire.id).remove(0).1;
             assert_eq!(stored.emblem, wire.emblem, "the emblem is on the record");
@@ -7409,6 +7479,7 @@ Some context.
             name_user_set: name.is_some(),
             tag: None,
             emblem: None,
+            tint: None,
             synopsis: None,
             private: false,
             arc_id: None,

@@ -63,6 +63,8 @@ pub struct ExternalSessionMeta {
     /// That line's own emblem id, read off it with the callsign. `None` when
     /// the scan had no line, or the line was born before emblems were given.
     pub emblem: Option<String>,
+    /// The series hue 1 to 8 that emblem wears, read with it; `None` for the ink.
+    pub tint: Option<u8>,
     /// That line's id, so a listing can fold a scanned session's segments the
     /// same way it folds a ledger row's.
     pub line_id: Option<String>,
@@ -1202,6 +1204,7 @@ fn parse_session_file_inner(
             // one afterwards and reads the callsign off it ([P07]).
             tag: None,
             emblem: None,
+            tint: None,
             line_id: None,
             line_name: None,
             line_name_user_set: false,
@@ -1585,6 +1588,7 @@ fn meta_from_cache_row(row: ScanCacheRow) -> ExternalSessionMeta {
         // session's callsign comes from now.
         tag: None,
         emblem: None,
+        tint: None,
         line_name: None,
         line_name_user_set: false,
     }
@@ -1784,6 +1788,7 @@ pub fn scan_external_sessions_cached_with_progress(
                     Ok(Some(line)) => {
                         meta.tag = Some(line.tag);
                         meta.emblem = line.emblem;
+                        meta.tint = line.tint;
                         // The line's own name travels with the callsign. A
                         // scanned session's `sessions` row may be long gone
                         // while the name the user typed is still on `lines`,

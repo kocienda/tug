@@ -66,6 +66,7 @@ import {
 import { requestQuit } from "../lib/quit-guard-store";
 import { TUG_ACTIONS } from "../lib/action-vocabulary";
 import { bodyCardFilter, registerSessionControlActions } from "../lib/session-control-actions";
+import { registerEmblemPickerActions } from "../lib/emblem-picker-store";
 import { sessionCitationStore } from "../lib/session-citation-store";
 import { cardSessionBindingStore, followShellArcBinding, seedBindingLines, shareCardBinding } from "../lib/card-session-binding-store";
 import { shareArcPresses } from "../lib/arc-press-store";
@@ -900,6 +901,9 @@ async function bindBody(bind: BodyBind): Promise<void> {
   const bannerLifecycle = new BannerLifecycle();
   registerBannerLifecycle(bannerLifecycle);
   installLifecycleCascade(deck.cardLifecycle, appLifecycle);
+
+  // The emblem picker's answers, for a picker a menu in this card opened.
+  registerEmblemPickerActions();
 
   // The session acks this card holds, and no other card's. The card's
   // sessions are read fresh per ack, so a rebind is admitted at once. The

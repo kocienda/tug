@@ -383,6 +383,18 @@ export function emblemById(id: string | null | undefined): Emblem | undefined {
   return id == null ? undefined : BY_ID.get(id);
 }
 
+/** How many tints an emblem can take: the chart's eight series hues. */
+export const EMBLEM_TINTS = 8;
+
+/**
+ * An emblem's tint, as a record carries it: a series hue 1 to
+ * {@link EMBLEM_TINTS}, or null for the ink. Anything else (a tint a later
+ * build added, a stray value) is the ink, never a guess at another hue.
+ */
+export function emblemTint(value: number | null | undefined): number | null {
+  return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= EMBLEM_TINTS ? value : null;
+}
+
 /** One element of an emblem's picture: a tag and its attributes, on a 24px grid. */
 export type EmblemNodeElement = readonly [string, Readonly<Record<string, string | number>>];
 

@@ -886,6 +886,22 @@ pub enum CycleCommands {
         #[arg(long)]
         name: String,
     },
+    /// Set a cycle's emblem, and its tint, and print the emblem.
+    ///
+    /// The emblem is one of the hundred, by id; the tint is a series hue 1 to
+    /// 8, or `none` for the ink, which is also what an absent `--tint` means.
+    /// The choice marks the emblem rotation as a pick in the app does, and
+    /// every surface redraws the cycle in it. An id not among the hundred, or
+    /// a tint outside the eight hues, is refused.
+    Emblem {
+        /// The cycle's id.
+        id: String,
+        /// The emblem's id, such as `anchor` or `crane`.
+        emblem: String,
+        /// A series hue 1 to 8, or `none` for the ink.
+        #[arg(long)]
+        tint: Option<String>,
+    },
     /// Print the cycle that holds a brief or a sketch in this checkout: its
     /// id and the entry number that holds the brief, or the letter of the
     /// sketch (the one named, or the one the brief wrote up). Nothing when

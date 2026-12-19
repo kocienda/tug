@@ -457,6 +457,10 @@ pub struct SessionRow {
     /// `SessionRow.emblem`.
     #[serde(default)]
     pub emblem: Option<String>,
+    /// The series hue 1 to 8 the line's emblem wears, by the same join;
+    /// `None` for the ink. Keep in lockstep with the TS `SessionRow.tint`.
+    #[serde(default)]
+    pub tint: Option<u8>,
     /// The rolling generated description ([P07]) — a standing line saying what
     /// this session is about, composed on the SharedAgent's Summarize lane and
     /// re-composed as the work moves. `None` until the first one is written.
@@ -815,6 +819,8 @@ pub struct LineRow {
     /// The line's own emblem id, given at birth and kept for its life, as
     /// the callsign is. `None` on a line born before emblems were given.
     pub emblem: Option<String>,
+    /// The series hue 1 to 8 its emblem wears; `None` for the ink.
+    pub tint: Option<u8>,
 }
 
 /// A line a `/rename` took a user-set name away from ([P11]). The newest
@@ -1165,6 +1171,12 @@ pub struct SessionLedger {
     /// records sessions exactly as it always did and simply cannot be
     /// found from outside.
     session_index: Option<tugcore::session_index::SessionIndex>,
+    /// The machine-wide emblem rotation ([`tugcore::emblem_rotation`]): a
+    /// line's emblem is chosen against its marks and marks it. `None` for
+    /// every test constructor unless the test asks for one, and `None` in
+    /// production when the file could not be opened, in which case a line is
+    /// given the least-held emblem, as before the record existed.
+    emblem_rotation: Option<tugcore::emblem_rotation::EmblemRotation>,
     /// Each segment's turn latch, as the supervisor's per-session latch last
     /// said ([`TurnLatch`]). Process state, not a column: a turn does not
     /// outlive the tugcast that ran it, so a restart answers every segment
@@ -1199,6 +1211,8 @@ impl SessionLedger {
         // instrument pointed at a copy must not write the machine-wide
         // index any more than it may claim the changes writer role.
         ledger.session_index = open_session_index(&tugcore::instance::session_index_db_path());
+        ledger.emblem_rotation =
+            open_emblem_rotation(&tugcore::instance::emblem_rotation_db_path());
         // v0.9.5 ran as its own instance, and the app renames that data dir
         // to this one's at launch. The index rows it wrote follow here,
         // before the repair below reads them.
@@ -1378,6 +1392,7 @@ impl SessionLedger {
             changes_db_path: changes_db.clone(),
             writer_identity,
             session_index: None,
+            emblem_rotation: None,
             turn_latches: Mutex::new(HashMap::new()),
         };
         // Journal replay completes a post-quarantine rebuild: salvage
@@ -1441,6 +1456,7 @@ impl SessionLedger {
             changes_db_path: None,
             writer_identity: crate::changes_writer::local_identity(0),
             session_index: None,
+            emblem_rotation: None,
             turn_latches: Mutex::new(HashMap::new()),
         })
     }
@@ -1462,6 +1478,13 @@ impl SessionLedger {
     #[cfg(test)]
     pub fn set_session_index_path(&mut self, path: &Path) {
         self.session_index = open_session_index(path);
+    }
+
+    /// Point this ledger's emblem giving at the rotation record at `path`.
+    /// Test-only, as [`SessionLedger::set_session_index_path`] is.
+    #[cfg(test)]
+    pub fn set_emblem_rotation_path(&mut self, path: &Path) {
+        self.emblem_rotation = open_emblem_rotation(path);
     }
 
     /// Replay a changes journal into the (freshly rebuilt) database. All
@@ -2549,6 +2572,7 @@ impl SessionLedger {
         // After the batch, which creates `lines` with the column on a fresh
         // ledger; an older `lines` gains it here.
         Self::migrate_lines_add_emblem(conn)?;
+        Self::migrate_lines_add_tint(conn)?;
         // After the batch and the lines migration, because it rewrites
         // `lines` and `overview_posts`, which both have to exist.
         Self::migrate_project_dirs_to_claude_form(conn)?;
@@ -2804,6 +2828,20 @@ impl SessionLedger {
             return Ok(());
         }
         match conn.execute("ALTER TABLE lines ADD COLUMN emblem TEXT", []) {
+            Ok(_) => Ok(()),
+            Err(err) if is_duplicate_column(&err) => Ok(()),
+            Err(err) => Err(err.into()),
+        }
+    }
+
+    /// Self-healing add of `lines.tint`: the series hue the line's emblem
+    /// wears. A line from before it reads back in the ink.
+    fn migrate_lines_add_tint(conn: &Connection) -> Result<(), LedgerError> {
+        let cols = Self::table_columns(conn, "lines")?;
+        if cols.is_empty() || cols.iter().any(|(n, _)| n == "tint") {
+            return Ok(());
+        }
+        match conn.execute("ALTER TABLE lines ADD COLUMN tint INTEGER", []) {
             Ok(_) => Ok(()),
             Err(err) if is_duplicate_column(&err) => Ok(()),
             Err(err) => Err(err.into()),
@@ -3961,7 +3999,7 @@ impl SessionLedger {
              SELECT m.session_id, l.project_dir, l.project_dir, l.created_at,
                     l.last_used_at, 0, NULL, 'closed', NULL,
                     l.name, l.name_user_set, l.tag, NULL, 0, NULL, NULL, l.line_id, 0, 0,
-                    l.emblem
+                    l.emblem, l.tint
              FROM lines l
              JOIN minted_tags m ON m.line_id = l.line_id
              WHERE l.project_dir IN ({marks})
@@ -4366,7 +4404,7 @@ impl SessionLedger {
             let conn = self.db.lock();
             let mut stmt = conn.prepare(
                 "SELECT line_id, tag, name, name_user_set, card_id,
-                        project_dir, created_at, last_used_at, emblem
+                        project_dir, created_at, last_used_at, emblem, tint
                  FROM lines
                  WHERE card_id IS NOT NULL AND card_id != ''
                  ORDER BY last_used_at DESC",
@@ -4576,7 +4614,7 @@ impl SessionLedger {
         let row = conn
             .query_row(
                 "SELECT line_id, tag, name, name_user_set, card_id,
-                        project_dir, created_at, last_used_at, emblem
+                        project_dir, created_at, last_used_at, emblem, tint
                  FROM lines WHERE line_id = ?1",
                 params![line_id],
                 line_row_from_query,
@@ -4702,6 +4740,7 @@ impl SessionLedger {
             tag,
             now,
             &cycles,
+            self.emblem_rotation.as_ref(),
         )?;
         tx.commit()?;
         drop(conn);
@@ -4807,6 +4846,7 @@ impl SessionLedger {
                     tag,
                     if created_at > 0 { created_at } else { now },
                     &self.cycle_emblems.lock().all(),
+                    self.emblem_rotation.as_ref(),
                 )?
                 .line_id
             }
@@ -4966,6 +5006,7 @@ impl SessionLedger {
                 Some(&tag),
                 born,
                 &self.cycle_emblems.lock().all(),
+                self.emblem_rotation.as_ref(),
             )?;
             if line.tag != tag {
                 // The claim held but the birth still rerolled: nothing was
@@ -5231,6 +5272,7 @@ impl SessionLedger {
             tag,
             now,
             &self.cycle_emblems.lock().all(),
+            self.emblem_rotation.as_ref(),
         )?;
         tx.execute(
             // `line_id` is left out of the conflict arm: a respawn re-enters
@@ -5513,6 +5555,51 @@ impl SessionLedger {
         }
         self.notify_sessions_changed();
         Ok(displaced)
+    }
+
+    /// Set a line's look by hand: its emblem, one of the hundred, and its
+    /// tint, a series hue 1 to 8 or `None` for the ink. The caller has
+    /// validated both. Written whatever the line wore, since a pick is a
+    /// person's choice, and two open lines may share an emblem by choice.
+    pub fn set_line_look(
+        &self,
+        line_id: &str,
+        emblem: &str,
+        tint: Option<u8>,
+    ) -> Result<(), LedgerError> {
+        let conn = self.db.lock();
+        let affected = conn.execute(
+            "UPDATE lines SET emblem = ?2, tint = ?3 WHERE line_id = ?1",
+            params![line_id, emblem, tint.map(i64::from)],
+        )?;
+        if affected == 0 {
+            return Err(LedgerError::NotFound(line_id.to_owned()));
+        }
+        drop(conn);
+        self.notify_sessions_changed();
+        Ok(())
+    }
+
+    /// The emblems the rotation has used this round, or `None` when there is
+    /// no rotation or its record cannot be read.
+    pub fn emblems_used_this_round(&self) -> Option<Vec<&'static str>> {
+        let marks = self.emblem_rotation.as_ref()?.marks();
+        match marks {
+            Ok(marks) => Some(tugcore::emblem_rotation::used_this_round(&marks)),
+            Err(error) => {
+                tracing::warn!(%error, "cannot read the emblem rotation");
+                None
+            }
+        }
+    }
+
+    /// Add a mark to `emblem` in the emblem rotation: a person picked it. A
+    /// ledger with no rotation marks nothing, and a mark that fails is logged,
+    /// because the pick it records has already been written.
+    pub fn mark_emblem(&self, emblem: &str) {
+        if let Some(Err(error)) = self.emblem_rotation.as_ref().map(|r| r.mark(emblem)) {
+            tracing::warn!(%error, emblem, "cannot mark the emblem rotation");
+        }
     }
 
     /// Mark a session in or out of the Overview ([P05]).
@@ -9712,7 +9799,7 @@ fn resume_ancestors(conn: &Connection, session_id: &str) -> Vec<String> {
 const SESSION_COLUMNS: &str = "s.session_id, s.workspace_key, s.project_dir, s.created_at,
      s.last_used_at, s.turn_count, s.last_user_prompt, s.state, s.card_id,
      l.name, l.name_user_set, l.tag, s.synopsis, s.private, s.arc_id, s.arc_name, s.line_id,
-     s.last_turn_end_at, s.last_attended_at, l.emblem";
+     s.last_turn_end_at, s.last_attended_at, l.emblem, l.tint";
 
 /// The `FROM` clause [`SESSION_COLUMNS`] is written against. `LEFT`, not
 /// inner: a row whose line is somehow missing reads back as a row with no
@@ -9734,7 +9821,7 @@ const RESUME_SEGMENT_ORDER: &str = "ORDER BY (s.state = 'live') DESC,
 /// picker union synthesizes for an unadopted session. Shared by the citation
 /// resolver's fallback and the history union.
 const SCAN_COLUMNS: &str = "c.session_id, c.project_dir, c.created_at, c.last_used_at,
-            c.turn_count, c.last_user_prompt, c.name, l.tag, c.line_id, l.emblem";
+            c.turn_count, c.last_user_prompt, c.name, l.tag, c.line_id, l.emblem, l.tint";
 const SCAN_JOINED: &str = "external_scan_cache c LEFT JOIN lines l ON l.line_id = c.line_id";
 
 fn scan_row_from_query(row: &rusqlite::Row<'_>) -> rusqlite::Result<SessionRow> {
@@ -9753,6 +9840,7 @@ fn scan_row_from_query(row: &rusqlite::Row<'_>) -> rusqlite::Result<SessionRow> 
         name_user_set: false,
         tag: row.get(7)?,
         emblem: row.get(9)?,
+        tint: tugcore::emblems::emblem_tint(row.get(10)?),
         synopsis: None,
         // An unadopted scan row has no `sessions` row to carry a flag, and
         // an absent row reads as public everywhere else too.
@@ -9783,6 +9871,7 @@ fn line_row_from_query(row: &rusqlite::Row<'_>) -> rusqlite::Result<LineRow> {
         created_at: row.get(6)?,
         last_used_at: row.get(7)?,
         emblem: row.get(8)?,
+        tint: tugcore::emblems::emblem_tint(row.get(9)?),
     })
 }
 
@@ -9859,6 +9948,7 @@ fn birth_line_in(
     tag: Option<&str>,
     now: i64,
     cycles: &[EmblemHolder],
+    rotation: Option<&tugcore::emblem_rotation::EmblemRotation>,
 ) -> Result<LineRow, LedgerError> {
     // Every line birth goes through here, so this is where `lines.project_dir`
     // takes the gateway's spelling ([L29]).
@@ -9871,7 +9961,7 @@ fn birth_line_in(
     let existing: Option<LineRow> = tx
         .query_row(
             "SELECT line_id, tag, name, name_user_set, card_id,
-                    project_dir, created_at, last_used_at, emblem
+                    project_dir, created_at, last_used_at, emblem, tint
              FROM lines WHERE line_id = ?1",
             params![line_id],
             line_row_from_query,
@@ -9896,7 +9986,7 @@ fn birth_line_in(
             .is_some_and(tugcore::emblems::is_emblem)
         {
             let worn = line.emblem.clone();
-            let given = give_line_emblem(tx, &line.project_dir, cycles)?;
+            let given = give_line_emblem(tx, &line.project_dir, cycles, rotation)?;
             tx.execute(
                 "UPDATE lines SET emblem = ?2 WHERE line_id = ?1 AND emblem IS ?3",
                 params![line_id, given, worn],
@@ -9932,7 +10022,7 @@ fn birth_line_in(
             }
         }
     };
-    let emblem = give_line_emblem(tx, project_dir, cycles)?;
+    let emblem = give_line_emblem(tx, project_dir, cycles, rotation)?;
     tx.execute(
         "INSERT INTO lines (
             line_id, tag, name, name_user_set, card_id,
@@ -9954,19 +10044,29 @@ fn birth_line_in(
         created_at: now,
         last_used_at: now,
         emblem: Some(emblem.to_owned()),
+        tint: None,
     })
 }
 
 /// The emblem a line in `project_dir` is given ([B11]): the chooser's pick
-/// against every open line's emblem and `cycles`, the open cycles'.
+/// against every open line's emblem and `cycles`, the open cycles', taken in
+/// turn through `rotation` when there is one, which the giving marks.
 fn give_line_emblem(
     tx: &Connection,
     project_dir: &str,
     cycles: &[EmblemHolder],
+    rotation: Option<&tugcore::emblem_rotation::EmblemRotation>,
 ) -> Result<&'static str, LedgerError> {
     let mut holders = open_line_emblems_in(tx)?;
     holders.extend_from_slice(cycles);
-    Ok(tugcore::emblems::choose_emblem(&holders, project_dir))
+    let Some(rotation) = rotation else {
+        return Ok(tugcore::emblems::choose_emblem(&holders, project_dir));
+    };
+    let (given, failure) = rotation.give(&holders, project_dir);
+    if let Some(error) = failure {
+        tracing::warn!(%error, emblem = given, "the emblem rotation could not be read or marked");
+    }
+    Ok(given)
 }
 
 /// What the open lines wear, each with its workspace. A line is open while
@@ -10018,6 +10118,7 @@ fn row_from_query(row: &rusqlite::Row<'_>) -> rusqlite::Result<Result<SessionRow
     let last_turn_end_at: i64 = row.get(17)?;
     let last_attended_at: i64 = row.get(18)?;
     let emblem: Option<String> = row.get(19)?;
+    let tint = tugcore::emblems::emblem_tint(row.get(20)?);
     let state = match state_str.parse::<SessionState>() {
         Ok(s) => s,
         Err(e) => return Ok(Err(e)),
@@ -10036,6 +10137,7 @@ fn row_from_query(row: &rusqlite::Row<'_>) -> rusqlite::Result<Result<SessionRow
         name_user_set,
         tag,
         emblem,
+        tint,
         synopsis,
         private,
         arc_id,
@@ -10339,6 +10441,23 @@ fn open_session_index(path: &Path) -> Option<tugcore::session_index::SessionInde
                 path = %path.display(),
                 error = %err,
                 "cannot open the session index; sessions recorded here will not be findable from other instances"
+            );
+            None
+        }
+    }
+}
+
+/// Open the machine-wide emblem rotation, or `None` with a warning. Without
+/// it a line is given the least-held emblem, which is what every line was
+/// given before the record existed.
+fn open_emblem_rotation(path: &Path) -> Option<tugcore::emblem_rotation::EmblemRotation> {
+    match tugcore::emblem_rotation::EmblemRotation::open(path) {
+        Ok(rotation) => Some(rotation),
+        Err(err) => {
+            tracing::warn!(
+                path = %path.display(),
+                error = %err,
+                "cannot open the emblem rotation; lines are given the least-held emblem"
             );
             None
         }
@@ -12005,6 +12124,43 @@ mod tests {
     }
 
     #[test]
+    fn a_lines_tint_column_heals_onto_an_older_ledger_and_rides_its_rows() {
+        // A ledger written before lines carried a tint grows the column on
+        // the next open, and its lines read in the ink. A written tint rides
+        // every segment's row and the line by the join; one outside the eight
+        // hues reads as the ink.
+        let dir = tempfile::tempdir().expect("tempdir");
+        let path = dir.path().join("sessions.db");
+        {
+            let l = SessionLedger::open(&path, 0).expect("open");
+            l.record_spawn("older", WS_A, "/proj", "card-1", millis(0), "older", None)
+                .expect("record_spawn");
+            let conn = l.db.lock();
+            conn.execute("ALTER TABLE lines DROP COLUMN tint", [])
+                .expect("drop the column so the reopen has to add it");
+        }
+
+        let l = SessionLedger::open(&path, 0).expect("reopen");
+        let row = l.get("older").expect("get").expect("the row is there");
+        assert_eq!(row.tint, None, "a line from before tints wears the ink");
+        let set = |tint: i64| {
+            let conn = l.db.lock();
+            conn.execute(
+                "UPDATE lines SET tint = ?2 WHERE line_id = ?1",
+                params![row.line_id, tint],
+            )
+            .expect("the healed column takes a write");
+        };
+        set(5);
+        let after = l.get("older").expect("get").expect("the row is there");
+        assert_eq!(after.tint, Some(5));
+        let line = l.get_line(&row.line_id).expect("get_line").expect("line");
+        assert_eq!(line.tint, Some(5));
+        set(12);
+        assert_eq!(l.get("older").expect("get").expect("row").tint, None);
+    }
+
+    #[test]
     fn a_born_line_carries_an_emblem_unlike_everything_open() {
         // Each line is given its emblem at birth, from the family the open
         // hold fewest of; an open cycle's emblem counts as held; a line
@@ -12049,6 +12205,71 @@ mod tests {
         l.record_spawn("three", WS_A, "/proj", "card-3", millis(5), "three", None)
             .unwrap();
         assert_eq!(emblem("three").as_deref(), Some("leaf"));
+    }
+
+    #[test]
+    fn a_born_lines_emblem_is_taken_in_turn_and_marks_the_rotation() {
+        // A line that closes gives its emblem back, but the rotation still
+        // counts it: the next line is not given it again until every emblem
+        // has been given once.
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("emblem_rotation.db");
+        let mut l = fresh();
+        l.set_emblem_rotation_path(&path);
+        let emblem = |l: &SessionLedger, id: &str| l.get(id).unwrap().unwrap().emblem;
+        l.record_spawn("one", WS_A, "/proj", "card-1", millis(0), "one", None)
+            .unwrap();
+        assert_eq!(emblem(&l, "one").as_deref(), Some("anchor"));
+        assert!(l.mark_closed("one").unwrap());
+        l.record_spawn("two", WS_A, "/proj", "card-2", millis(1), "two", None)
+            .unwrap();
+        assert_ne!(
+            emblem(&l, "two").as_deref(),
+            Some("anchor"),
+            "a given emblem waits for the round"
+        );
+        let marks = tugcore::emblem_rotation::EmblemRotation::open(&path)
+            .unwrap()
+            .marks()
+            .unwrap();
+        assert_eq!(marks.iter().sum::<u64>(), 2, "each giving marks once");
+        assert_eq!(marks[0], 1, "anchor bears its mark");
+    }
+
+    #[test]
+    fn a_lines_look_is_set_by_hand_and_a_pick_marks_the_rotation() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("emblem_rotation.db");
+        let mut l = fresh();
+        l.set_emblem_rotation_path(&path);
+        l.record_spawn("one", WS_A, "/proj", "card-1", millis(0), "one", None)
+            .unwrap();
+        l.set_line_look("one", "crane", Some(5)).unwrap();
+        l.mark_emblem("crane");
+        let row = l.get("one").unwrap().unwrap();
+        assert_eq!((row.emblem.as_deref(), row.tint), (Some("crane"), Some(5)));
+        l.set_line_look("one", "crane", None).unwrap();
+        assert_eq!(l.get("one").unwrap().unwrap().tint, None);
+        assert!(matches!(
+            l.set_line_look("nope", "crane", None),
+            Err(LedgerError::NotFound(_))
+        ));
+        let crane = tugcore::emblems::emblem_ids()
+            .position(|id| id == "crane")
+            .unwrap();
+        let marks = tugcore::emblem_rotation::EmblemRotation::open(&path)
+            .unwrap()
+            .marks()
+            .unwrap();
+        assert_eq!(marks[crane], 1);
+        // The birth marked the line's first emblem too; the pick is among the used.
+        let used = l.emblems_used_this_round().expect("a rotation answers");
+        assert!(used.contains(&"crane"), "{used:?}");
+        assert_eq!(
+            fresh().emblems_used_this_round(),
+            None,
+            "no rotation, no answer"
+        );
     }
 
     #[test]
@@ -17277,6 +17498,7 @@ mod tests {
             changes_db_path: None,
             writer_identity: crate::changes_writer::local_identity(0),
             session_index: None,
+            emblem_rotation: None,
             turn_latches: Mutex::new(HashMap::new()),
         }
     }

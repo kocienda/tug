@@ -242,7 +242,7 @@ class SessionCitationStore {
         session.name_user_set ? session.name : null,
       );
       sessionTagStore.seedTag(lineId, session.tag);
-      sessionEmblemStore.seedEmblem(lineId, session.emblem);
+      sessionEmblemStore.seedEmblem(lineId, session.emblem, session.tint);
       sessionSynopsisStore.seedSynopsis(lineId, session.synopsis);
       // And the segment's own usage, filed under the segment rather than the
       // line ([P12] the other way round): what a stage cost is not the

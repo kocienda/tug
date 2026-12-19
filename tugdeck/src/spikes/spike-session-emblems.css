@@ -707,11 +707,9 @@
  * |--------------------------------------------------|---------------------------------------------------|---------------|---------|
  * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-default-rest | content       | .sp-cm-sentence, .sp-cm-trace-head (color) |
  * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-default-rest | informational | .sp-cm-quiet, .sp-cm-trace-label, .sp-cm-state-note (color) |
- * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-raised-rest  | content       | .sp-ship (color) |
- * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-raised-rest  | informational | a waiting, dropped or unbriefed .sp-ship (color, border-color); .sp-ship-title (color) |
+ * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-raised-rest  | informational | .sp-ship-title (color) |
  * | --tug7-element-tone-icon-normal-accent-rest      | --tug7-surface-global-primary-normal-raised-rest  | informational | .sp-ship-state[data-state="ready"] (color) |
  * | --tug7-element-tone-icon-normal-success-rest     | --tug7-surface-global-primary-normal-raised-rest  | informational | .sp-ship-state[data-state="joined"] (color) |
- * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-global-primary-normal-raised-rest | decorative | .sp-ship (border-color; a chosen ship's background wash) |
  * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-global-primary-normal-content-rest | decorative | .sp-cm[data-ship] wires, ports and exit marks (through `--tugx-cycle-map-tint`) |
  *
  * A ship stands on the map's raised tile ground, as today's tiles do. Its
@@ -720,196 +718,9 @@
  * under the same ink.
  */
 
-/* ---- The compact callsign: one stadium ------------------------------------- */
-
-/* The stadium, in the lane's hue, round the dot, the emblem and the number
-   that `TugCallsign` lays out, and the label after them when there is one.
-   On the tile's raised ground, so a wire never shows through it. */
-/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
-.sp-ship {
-  --sp-ship-h: 26px;
-  position: relative;
-  box-sizing: border-box;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  block-size: var(--sp-ship-h);
-  padding-inline: 4px 6px;
-  border: 1.5px solid var(--sp-ship-hue, color-mix(in oklab, currentcolor 30%, transparent));
-  border-radius: 999px;
-  background: var(--tugx-block-chrome-bg);
-  color: var(--tugx-block-text-color);
-  line-height: 1;
-  white-space: nowrap;
-}
-
-.sp-ship[data-size="compact"] {
-  --sp-ship-h: 20px;
-  padding-inline: 3px 6px;
-}
-
-/* No dot (an unbriefed entry): as much room before the emblem as after the number. */
-.sp-ship[data-dotless] {
-  padding-inline-start: 6px;
-}
-
-.sp-ship[data-size="compact"][data-dotless] {
-  padding-inline: 5px;
-}
-
-/* `TugCallsign`'s atom lays out the dot, the emblem and the number; the
-   stadium is the ship's own, so the mark's stadium is taken off. */
-.sp-ship .tug-callsign.sp-ship-face {
-  gap: 3px;
-}
-
-.sp-ship .tug-callsign.sp-ship-face .tug-callsign-mark {
-  block-size: auto;
-  margin: 0;
-  padding: 0;
-  gap: 1px;
-  border: none;
-}
-
-.sp-ship[data-size="compact"] .tug-callsign.sp-ship-face {
-  --tug-callsign-glyph: 13px;
-}
-
-.sp-ship[data-size="compact"] .tug-callsign.sp-ship-face .tug-callsign-number {
-  font-size: 12px;
-}
-
-.sp-ship-label {
-  display: inline-flex;
-  align-items: center;
-  font-size: 12px;
-}
-
-/* The full ship: a size up from the atom, its emblem and number to match. */
-.sp-ship[data-size="full"] .tug-callsign.sp-ship-face {
-  --tug-callsign-glyph: 18px;
-}
-
-.sp-ship[data-size="full"] .tug-callsign.sp-ship-face .tug-callsign-number {
-  font-size: 16px;
-}
-
-/* The badge on the stadium's end: the session's pulsing dot, or a joined or
-   ready arc's glyph, on a disc of the stadium's ground so it reads over the
-   edge. It rides the end, so a labelled copy carries it out to its own. */
-/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
-.sp-ship-badge {
-  position: absolute;
-  inset-block-start: -7px;
-  inset-inline-end: -6px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  inline-size: 16px;
-  block-size: 16px;
-  border-radius: 50%;
-  background: var(--tugx-block-chrome-bg);
-  pointer-events: none;
-}
-
-.sp-ship[data-size="compact"] .sp-ship-badge {
-  inset-block-start: -6px;
-  inset-inline-end: -5px;
-  inline-size: 14px;
-  block-size: 14px;
-}
-
-/* The tile under the hover's copy: its badge has moved to the copy's end. */
-.cycle-map-tile[data-covered] .sp-ship-badge {
-  visibility: hidden;
-}
-
-/* And its hit area runs the copy's width: an unseen extension of the tile,
-   so across the whole copy the pointer is over the tile, and its hover, its
-   press and its wires stay its own. Raised over its neighbours, which the
-   copy covers too. */
-.sp-cm[data-ship] .cycle-map-tile[data-covered] {
-  z-index: 2;
-}
-
-.sp-cm[data-ship] .cycle-map-tile[data-covered]::before {
-  content: "";
-  position: absolute;
-  inset-block: 0;
-  inset-inline-start: 0;
-  inline-size: var(--sp-hit-w, 100%);
-}
-
-/* While a copy is shown, the tile's tooltip stands down: the copy says it. */
-:root[data-sp-copy-shown] [data-slot="tug-tooltip"] {
-  display: none;
-}
-
 /* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
 .sp-ship-title {
   color: var(--tugx-block-text-color-muted);
-}
-
-.sp-ship[data-hue="1"] {
-  --sp-ship-hue: var(--tug7-element-chart-fill-normal-series1-rest);
-}
-
-.sp-ship[data-hue="2"] {
-  --sp-ship-hue: var(--tug7-element-chart-fill-normal-series2-rest);
-}
-
-.sp-ship[data-hue="3"] {
-  --sp-ship-hue: var(--tug7-element-chart-fill-normal-series3-rest);
-}
-
-.sp-ship[data-hue="4"] {
-  --sp-ship-hue: var(--tug7-element-chart-fill-normal-series4-rest);
-}
-
-.sp-ship[data-hue="5"] {
-  --sp-ship-hue: var(--tug7-element-chart-fill-normal-series5-rest);
-}
-
-.sp-ship[data-hue="6"] {
-  --sp-ship-hue: var(--tug7-element-chart-fill-normal-series6-rest);
-}
-
-.sp-ship[data-hue="7"] {
-  --sp-ship-hue: var(--tug7-element-chart-fill-normal-series7-rest);
-}
-
-.sp-ship[data-hue="8"] {
-  --sp-ship-hue: var(--tug7-element-chart-fill-normal-series8-rest);
-}
-
-/* Waiting: the tile's muted ink, the hue held back. */
-/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
-.sp-ship[data-state="waiting"] {
-  border-color: color-mix(in oklab, var(--sp-ship-hue) 45%, transparent);
-  color: var(--tugx-block-text-color-muted);
-}
-
-/* Dropped: muted, on a dashed edge, its hue faded further. */
-/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
-.sp-ship[data-state="dropped"] {
-  border-style: dashed;
-  border-color: color-mix(in oklab, var(--sp-ship-hue) 35%, transparent);
-  color: var(--tugx-block-text-color-muted);
-}
-
-/* Unbriefed: no arc yet, so no hue. A dotted edge in the muted ink. */
-/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
-.sp-ship[data-state="unbriefed"] {
-  border-style: dotted;
-  border-color: color-mix(in oklab, currentcolor 55%, transparent);
-  color: var(--tugx-block-text-color-muted);
-}
-
-/* Chosen: the one stadium washed in its own hue, never a second ring. */
-/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
-.cycle-map-tile[data-chosen] .sp-ship,
-.sp-ship-float[data-chosen] .sp-ship {
-  background: color-mix(in oklab, var(--sp-ship-hue, currentcolor) 24%, var(--tugx-block-chrome-bg));
 }
 
 /* What stands where the dot goes, for a state with no session. */
@@ -954,76 +765,9 @@
   border-radius: 50%;
 }
 
-/* ---- The ship in a map tile ------------------------------------------------- */
-
-/* The tile is the ship: no edge, ground or ring of its own, and no corner
-   badge. The map's number and mark give way to it. */
-.sp-cm[data-ship] .cycle-map-tile {
-  justify-content: flex-start;
-  padding: 0;
-  border: none;
-  border-radius: 999px;
-  background: none;
-}
-
-.sp-cm[data-ship] .cycle-map-tile[data-chosen] {
-  outline: none;
-}
-
-.sp-cm[data-ship] .cycle-map-tile-number,
-.sp-cm[data-ship] .cycle-map-tile-mark,
-.sp-cm[data-ship] .cycle-map-tile .cycle-map-dot {
-  display: none;
-}
-
-.sp-cm[data-ship] .cycle-map-tile[data-elsewhere]::after {
-  content: none;
-}
-
-/* The ship fills the tile the layout gave it, so wires meet its ends, and
-   centres its emblem and number; the hover's copy starts them at the same
-   offset. */
-.sp-cm[data-ship] .cycle-map-tile > .sp-ship {
+/* A ship drawn on its own, outside a map: it fills the tile's box. */
+.sp-cm[data-ship] .sp-ship {
   inline-size: 100%;
-  justify-content: center;
-}
-
-/* The want bars stand under the ship, in the row gap. */
-.sp-cm[data-ship] .cycle-map-tile-wants {
-  inset-inline: 10px;
-  inset-block-end: -5px;
-}
-
-/* ---- The hover: the labelled ship, over the map ------------------------------ */
-
-/* A layer over the card, which the map's own overflow does not clip. It takes
-   no pointer, so the tile under a shown ship keeps the hover and the press. */
-.sp-ship-layer {
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  pointer-events: none;
-}
-
-.sp-ship-float {
-  position: absolute;
-  /* Hidden, never undisplayed: a pulsing dot that leaves the screen re-welds
-     its clock when it comes back, so an undisplayed copy would wake out of
-     step with the dot it covers. Hidden, its dot keeps running. */
-  display: flex;
-  visibility: hidden;
-}
-
-.sp-ship-float[data-shown] {
-  visibility: visible;
-}
-
-.sp-ship-float > .sp-ship[data-size] {
-  min-inline-size: 100%;
-  /* Its emblem and number start where the tile centred them. */
-  padding-inline-start: calc(var(--sp-ship-lead, 6px) - 1.5px);
-  /* It stands over the map, so it casts the overlay shadow a tooltip does. */
-  box-shadow: var(--tug7-element-global-shadow-normal-overlay-rest);
 }
 
 /* ---- A wire waited on wears the lane hue of the entry it leaves ------------- */
@@ -1217,7 +961,7 @@
  * @tug-pairings
  * | Element                                          | Surface                                           | Role          | Context |
  * |--------------------------------------------------|---------------------------------------------------|---------------|---------|
- * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-global-primary-normal-raised-rest | informational | [data-emblem-tint] .tug-callsign-emblem, .sp-picker-emblem (color) |
+ * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-global-primary-normal-raised-rest | informational | [data-emblem-tint] .sp-picker-emblem (color) |
  * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-raised-rest  | content       | .sp-picker, .sp-ctx, .sp-ctx-item, .sp-picker-emblem (color) |
  * | --tug7-element-global-border-normal-default-rest | --tug7-surface-global-primary-normal-raised-rest  | decorative    | .sp-picker, .sp-ctx (border-color); .sp-ctx-rule (background) |
  * | --tug7-element-global-border-normal-accent-rest  | --tug7-surface-global-primary-normal-raised-rest  | decorative    | .sp-picker-tint[aria-pressed="true"], .sp-picker-emblem[aria-pressed="true"] (outline-color) |
@@ -1258,7 +1002,6 @@
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
-[data-emblem-tint] .tug-callsign-emblem,
 [data-emblem-tint] .sp-picker-emblem:not(:disabled) {
   color: var(--sp-emblem-tint);
 }

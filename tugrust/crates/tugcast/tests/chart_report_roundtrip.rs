@@ -43,6 +43,7 @@ async fn spawn(repo: &Path, scratch: &Path) -> TestTugcast {
     let index = scratch.join("session_index.db");
     let gaps = scratch.join("report_gaps.db");
     let semantic = scratch.join("semantic.db");
+    let rotation = scratch.join("emblem_rotation.db");
     TestTugcast::spawn_with_env(
         repo,
         bank_path,
@@ -51,6 +52,7 @@ async fn spawn(repo: &Path, scratch: &Path) -> TestTugcast {
             ("TUG_SESSION_INDEX_DB", index.to_str().unwrap()),
             ("TUG_REPORT_GAPS_DB", gaps.to_str().unwrap()),
             ("TUG_SEMANTIC_DB", semantic.to_str().unwrap()),
+            ("TUG_EMBLEM_ROTATION_DB", rotation.to_str().unwrap()),
         ],
     )
     .await

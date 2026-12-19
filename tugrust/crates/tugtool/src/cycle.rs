@@ -62,6 +62,10 @@ pub fn dispatch(cmd: CycleCommands, json: bool) -> ExitCode {
         CycleCommands::Rename { id, name } => {
             ("cycle rename", run_rename(&paths, &id, &name, json))
         }
+        CycleCommands::Emblem { id, emblem, tint } => (
+            "cycle emblem",
+            run_emblem(&paths, &id, &emblem, tint.as_deref(), json),
+        ),
         CycleCommands::Find { brief, sketch, arc } => (
             "cycle find",
             match arc {
@@ -154,6 +158,66 @@ fn repo() -> Result<PathBuf, AppError> {
 struct CreatePayload {
     id: String,
     name: String,
+}
+
+#[derive(Serialize)]
+struct EmblemPayload {
+    id: String,
+    emblem: String,
+    tint: Option<u8>,
+}
+
+/// A `--tint` as typed: `none` is the ink, a whole number 1 to 8 a hue.
+fn typed_tint(tint: Option<&str>) -> Result<Option<u8>, AppError> {
+    match tint.map(str::trim) {
+        None => Ok(None),
+        Some(t) if t.eq_ignore_ascii_case("none") => Ok(None),
+        Some(t) => t
+            .parse::<u8>()
+            .ok()
+            .filter(|n| (1..=tugcore::emblems::EMBLEM_TINTS).contains(n))
+            .map(Some)
+            .ok_or_else(|| {
+                AppError::from(tugarc_core::ArcError::Refused(format!(
+                    "--tint is 1 to {} or none, not `{t}`",
+                    tugcore::emblems::EMBLEM_TINTS
+                )))
+            }),
+    }
+}
+
+fn run_emblem(
+    paths: &Paths,
+    id: &str,
+    emblem: &str,
+    tint: Option<&str>,
+    json: bool,
+) -> Result<(), AppError> {
+    let repo = repo()?;
+    let tint = typed_tint(tint)?;
+    let set = cycle::set_look(paths, &repo, id, emblem, tint)?;
+    // The pick marks the rotation; a record that cannot be opened or written
+    // costs the mark and never the emblem already written.
+    match tugcore::emblem_rotation::EmblemRotation::open(&paths.emblem_rotation_db)
+        .and_then(|rotation| rotation.mark(emblem))
+    {
+        Ok(()) => {}
+        Err(error) => eprintln!("warning: the emblem rotation was not marked: {error}"),
+    }
+    let emblem = set.emblem.unwrap_or_default();
+    if json {
+        print_ok(
+            "cycle emblem",
+            EmblemPayload {
+                id: set.id,
+                emblem,
+                tint: set.tint,
+            },
+        );
+    } else {
+        println!("{emblem}");
+    }
+    Ok(())
 }
 
 /// The calling session's live segment, through the one reader of the

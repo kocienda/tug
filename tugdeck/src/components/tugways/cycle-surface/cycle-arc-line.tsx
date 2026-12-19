@@ -102,6 +102,7 @@ import {
 } from "@/components/tugways/cycle-surface/cycle-read";
 import { TugArcSigil } from "@/components/tugways/tug-arc-sigil";
 import { ArcCallsign } from "@/components/arcs/arc-callsign";
+import { useCycleEmblemMenu } from "@/components/tugways/cycle-surface/cycle-emblem-menu";
 import { arcReading } from "@/components/tugways/tug-arc-track";
 import { TugAtomRef } from "@/components/tugways/tug-atom-ref";
 import { TugCommitShaText } from "@/components/tugways/tug-commit-sha-text";
@@ -164,6 +165,32 @@ export interface CycleArcOpenShows {
 
 /** Every part of the opening, as the sidebar card draws it. */
 export const CYCLE_ARC_OPEN_ALL: CycleArcOpenShows = { steps: true, links: true, verbs: true };
+
+/**
+ * An arc's callsign and its name, where no session is bound to name it. The
+ * callsign wears the cycle's emblem, so a right-click on it offers Change
+ * Emblem… for the cycle ([B05], [B06]).
+ */
+function CycleArcNameRun({
+  n,
+  read,
+  arc,
+}: {
+  n: number;
+  read: { id: string; emblem?: string | null; tint?: number | null };
+  arc: string;
+}): React.ReactElement {
+  const emblemMenu = useCycleEmblemMenu(read.id);
+  return (
+    <span className="cycle-arc-name-run">
+      <span className="cycle-arc-callsign" data-slot="cycle-arc-callsign" onContextMenu={emblemMenu.onContextMenu}>
+        <ArcCallsign n={n} emblem={read.emblem ?? null} tint={read.tint ?? null} />
+      </span>
+      <TugArcSigil name={arc} data-slot="cycle-arc-name" aria-label={`Arc ${arc}`} />
+      {emblemMenu.menu}
+    </span>
+  );
+}
 
 /**
  * How an arc stands, beside the name on the arc's line, or a row of its own
@@ -295,6 +322,8 @@ export function CycleArcLineFace({
           <CycleMapTileFace
             tile={dot !== undefined ? { ...tile, dot } : tile}
             hues={tile.from.map((letter) => read.hues.get(letter))}
+            emblem={read.emblem ?? null}
+            tint={read.tint ?? null}
             chosen={chosen}
           />
         ) : (
@@ -322,10 +351,7 @@ export function CycleArcLineFace({
         ) : atoms.session !== undefined ? (
           <CycleSessionArcLockup session={atoms.session} {...(atoms.arc !== undefined ? { arc: atoms.arc } : {})} />
         ) : atoms.arc !== undefined ? (
-          <span className="cycle-arc-name-run">
-            <ArcCallsign n={entry.n} emblem={read.emblem ?? null} />
-            <TugArcSigil name={atoms.arc} data-slot="cycle-arc-name" aria-label={`Arc ${atoms.arc}`} />
-          </span>
+          <CycleArcNameRun n={entry.n} read={read} arc={atoms.arc} />
         ) : null}
         <CycleArcMark entry={entry} />
       </span>
@@ -503,10 +529,7 @@ export function CycleArcOpen({
                 {...(atoms.arc !== undefined ? { arc: atoms.arc } : {})}
               />
             ) : atoms.arc !== undefined ? (
-              <span className="cycle-arc-name-run">
-                <ArcCallsign n={entry.n} emblem={read.emblem ?? null} />
-                <TugArcSigil name={atoms.arc} data-slot="cycle-arc-name" aria-label={`Arc ${atoms.arc}`} />
-              </span>
+              <CycleArcNameRun n={entry.n} read={read} arc={atoms.arc} />
             ) : null}
             {/* A joined arc names the commit it landed as, in the repository
                 it landed in: the arc's project, which may not be the cycle's. */}

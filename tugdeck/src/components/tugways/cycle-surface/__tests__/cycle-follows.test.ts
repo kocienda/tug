@@ -85,8 +85,8 @@ describe("the marks a surface hands the map", () => {
     ]);
   });
 
-  test("a proposal waiting is a corner dot on its sketch's seal, on the map and the one-line map alike", () => {
-    expect(marks.sketches.map((s) => s.dot)).toEqual([undefined, undefined, "proposed"]);
+  test("a proposal waiting is its sketch's row's dot, and no seal on the map wears one", () => {
+    expect(marks.sketches.every((s) => !("dot" in s))).toBe(true);
     expect(cycleDotOf(read, NONE, sketchKey("C"))).toBe("proposed");
     expect(cycleDotOf(read, NONE, sketchKey("B"))).toBeUndefined();
   });

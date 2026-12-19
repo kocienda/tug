@@ -213,6 +213,7 @@ describe.skipIf(!SHOULD_RUN)("AT0921: Shelve on an opened cycle takes it out of 
           "Hide Map",
           "Show Whole Map",
           "Close All Arcs",
+          "Change Emblem…",
           "Move Up",
           "Move Down",
           "Shelve",

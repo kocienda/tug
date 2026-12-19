@@ -141,6 +141,7 @@ export async function startRealTugcast(): Promise<RealTugcast> {
     TUG_SESSION_INDEX_DB: join(scratch, "session_index.db"),
     TUG_SEMANTIC_DB: join(scratch, "semantic.db"),
     TUG_REPORT_GAPS_DB: join(scratch, "report_gaps.db"),
+    TUG_EMBLEM_ROTATION_DB: join(scratch, "emblem_rotation.db"),
   });
 
   const logPath = join(scratch, "tugcast.log");

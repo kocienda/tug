@@ -21,7 +21,7 @@ function entry(n: number, rest: Partial<CycleEntryWire> = {}): CycleEntryWire {
   };
 }
 
-function cycle(id: string, entries: CycleEntryWire[], emblem?: string): CycleWire {
+function cycle(id: string, entries: CycleEntryWire[], emblem?: string, tint?: number): CycleWire {
   return {
     id,
     name: `cycle ${id}`,
@@ -31,13 +31,35 @@ function cycle(id: string, entries: CycleEntryWire[], emblem?: string): CycleWir
     entries,
     landed: 0,
     ...(emblem === undefined ? {} : { emblem }),
+    ...(tint === undefined ? {} : { tint }),
   };
 }
 
 const cycles = [
   cycle("aaaa0001", [entry(1, { arc: { name: "search-index" } }), entry(10, { arc: { name: "export-csv" } })], "anchor"),
   cycle("bbbb0002", [entry(3, { arc: { name: "fresh-cycle" }, owner_id: "owner-fresh" })]),
+  cycle("cccc0003", [entry(2, { arc: { name: "tinted-arc" } })], "pine", 5),
 ];
+
+describe("the tint", () => {
+  test("a bound session wears its cycle's tint with its cycle's emblem, never its line's", () => {
+    const callsign = resolveCallsign(cycles, { arcName: "tinted-arc", emblem: "sun", tint: 2 });
+    expect(callsign.emblem?.id).toBe("pine");
+    expect(callsign.tint).toBe(5);
+    expect(resolveCallsign(cycles, { arcName: "search-index", tint: 2 }).tint, "a cycle in the ink").toBeNull();
+  });
+
+  test("an unbound session wears its line's tint, and a value outside the eight is the ink", () => {
+    expect(resolveCallsign(cycles, { emblem: "sun", tint: 7 }).tint).toBe(7);
+    expect(resolveCallsign(cycles, { emblem: "sun", tint: 9 }).tint).toBeNull();
+    expect(resolveCallsign(cycles, { emblem: "sun" }).tint).toBeNull();
+  });
+
+  test("a lane's callsign takes the tint it is given", () => {
+    expect(laneCallsign(4, "anchor", null, 3).tint).toBe(3);
+    expect(laneCallsign(4, "anchor").tint).toBeNull();
+  });
+});
 
 describe("resolveCallsign", () => {
   test("a session bound to an arc on a cycle wears the cycle's emblem and the arc's lane", () => {
@@ -81,7 +103,7 @@ describe("resolveCallsign", () => {
   });
 
   test("a line with no emblem, or one this build does not know, has nothing to draw", () => {
-    expect(resolveCallsign(cycles, {})).toEqual({ emblem: null, lane: null, cycleId: null });
+    expect(resolveCallsign(cycles, {})).toEqual({ emblem: null, tint: null, lane: null, cycleId: null });
     expect(resolveCallsign(cycles, { emblem: "nonesuch" }).emblem).toBeNull();
   });
 });

@@ -44,13 +44,15 @@ export interface ArcCallsignProps extends Omit<React.ComponentPropsWithoutRef<"s
   n: number;
   /** The cycle's emblem id; absent while the cycle has none yet. */
   emblem?: string | null;
+  /** The cycle emblem's tint, a series hue 1 to 8; absent or null for the ink. */
+  tint?: number | null;
 }
 
 export const ArcCallsign = React.forwardRef<HTMLSpanElement, ArcCallsignProps>(function ArcCallsign(
-  { n, emblem, className, ...rest },
+  { n, emblem, tint, className, ...rest },
   ref,
 ) {
-  const callsign = React.useMemo(() => laneCallsign(n, emblem), [n, emblem]);
+  const callsign = React.useMemo(() => laneCallsign(n, emblem, null, tint), [n, emblem, tint]);
   return (
     <TugCallsign
       ref={ref}

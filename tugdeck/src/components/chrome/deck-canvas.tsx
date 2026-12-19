@@ -31,6 +31,9 @@ import { pageZoomFactor, pageZoomStore } from "@/lib/page-zoom-store";
 import { onHostMessage } from "@/host/channel";
 import { windowResizeToPage } from "@/host/declarations/geometry";
 import { ZoomReadout } from "./zoom-readout";
+import { EmblemPickerHost } from "./emblem-picker-host";
+import { isEmblemTarget } from "@/lib/emblem-owner";
+import { openEmblemPicker } from "@/lib/emblem-picker-store";
 import { useResponder } from "@/components/tugways/use-responder";
 import { useResponderChain } from "@/components/tugways/responder-chain-provider";
 import type { ActionEvent } from "@/components/tugways/responder-chain";
@@ -3096,6 +3099,13 @@ export function DeckCanvas(_props: DeckCanvasProps) {
         if (!isDictionaryLookupRequest(event.value)) return;
         lookUpInDictionary(event.value);
       },
+      // Change Emblem…, from any surface that draws an emblem. Answered at the
+      // root for Look Up's reason: the item carries the session or the cycle
+      // it was raised on, and the picker is the page's one. A card's body page
+      // answers it at its own root (`body/body-root.tsx`).
+      [TUG_ACTIONS.CHANGE_EMBLEM]: (event: ActionEvent) => {
+        if (isEmblemTarget(event.value)) openEmblemPicker(event.value);
+      },
       [TUG_ACTIONS.SHOW_SETTINGS]: (_event: ActionEvent) => {
         // ⌘, — open (or raise) the Settings singleton card. This
         // handler is why the keybinding owns the chord in-app: with the
@@ -5708,6 +5718,9 @@ export function DeckCanvas(_props: DeckCanvasProps) {
       {hostKeepsOverlay() ? null : <FigureBullseyeOverlay />}
       {hostKeepsOverlay() ? null : <PreviewOverlay />}
       {hostKeepsOverlay() ? null : <ZoomReadout />}
+      {/* The emblem picker a Change Emblem… in this page opens. Drawn in the
+        * page whose menu asked for it, so it is not the overlay page's. */}
+      <EmblemPickerHost />
       </div>
     </ResponderScope>
   );

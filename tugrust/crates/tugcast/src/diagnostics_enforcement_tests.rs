@@ -201,7 +201,7 @@ const ROUTE_COUNT: usize = 43;
 /// actions and tugcast's own. A new one is a decision about whether it joins
 /// `SCRIPTING_VOCABULARY`; with no decision it is refused with the switch off,
 /// which is the safe answer, and this count is where the decision is made.
-const NAMEABLE_ACTION_COUNT: usize = 209;
+const NAMEABLE_ACTION_COUNT: usize = 213;
 
 /// The deck's sources, which the vocabulary test walks whole. Each read out
 /// of the crate is spelled as a climb from it, so the `rust` surface's input

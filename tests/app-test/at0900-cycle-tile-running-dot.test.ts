@@ -1,16 +1,26 @@
 /**
  * at0900-cycle-tile-running-dot.test.ts — a running tile on the Session
- * card's cycle shade is the map's own narrow width and holds the pulsing dot
- * of a working session beside its number, on its one line.
+ * card's cycle shade is the map's own narrow width and wears the pulsing dot
+ * of a working session as the badge on its callsign's end.
  *
  * This file asserted that a running tile drew its arc's track, shrunk into a
  * 64 px tile, with a tick a step, no cell past the tile's edge, and the step
  * in hand breathing. Reversed 2026-12-15: the tile is 46 px wide at the full
  * size, too narrow for a track to say anything, and the arc's complete track
- * is drawn once, on its line under the map. The guarantee that replaces it is
- * the one asserted here: a running tile keeps the map's width whatever its
- * plan holds, draws no track, and wears the pulsing dot inside its edge, on
- * the line its number is on.
+ * is drawn once, on its line under the map. It then asserted the pulsing dot
+ * inside the tile's edge, on its number's line. Reversed 2026-12-18: every
+ * tile is the entry's compact callsign, a 55 px stadium at the full size, and
+ * what the entry is doing stands as a badge on the stadium's end, an opaque
+ * disc riding its edge. The guarantee asserted here: a running tile keeps the
+ * map's width whatever its plan holds, draws no track, and wears the pulsing
+ * dot as its callsign's badge, at the stadium's trailing end and straddling
+ * its top edge.
+ *
+ * Hovering a tile shows its copy, the same callsign labelled with its arc,
+ * drawn over the tile: the copy's stadium starts where the tile's does, on
+ * the same line, at least as wide; it names the arc; the tile under it hides
+ * its own callsign and widens its hit area to the copy's width; and leaving
+ * the tile hides the copy again.
  *
  * The fixture is a real cycle of two entries, each carried by a real arc with
  * a stamped plan whose first step is open: entry 1's arc has thirteen steps,
@@ -19,14 +29,17 @@
  *
  *   - it is running, and drawn at the map's own measure, never widened;
  *   - it draws no track;
- *   - its mark is one pulsing dot, which is animating;
- *   - the dot stands inside the tile's inner edges, and on the number's line.
+ *   - its badge holds one pulsing dot, which is animating;
+ *   - the dot stands at the stadium's trailing end, across its top edge;
+ *   - hovered, its copy registers over its stadium and names its arc.
  *
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-map.tsx
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-map.css
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-map-layout.ts
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-mapped.tsx
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-read.ts
+ * @covers tugdeck/src/components/tugways/tug-callsign.tsx
+ * @covers tugdeck/src/components/tugways/tug-callsign.css
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
@@ -53,7 +66,7 @@ const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
 const TEST_TIMEOUT_MS = 180_000;
 
 /** A tile's width on the full-scale map (`CYCLE_MAP_MEASURES.full.tileW`). */
-const TILE_WIDTH_PX = 46;
+const TILE_WIDTH_PX = 55;
 
 const SID = "a7c0d1ea-0000-4000-8000-000000000900";
 const CYCLE_NAME = "at0900-cycle";
@@ -65,7 +78,7 @@ const MAP = `${BODY} [data-slot="cycle-surface"] .cycle-map`;
 const TILES = `${MAP} .cycle-map-tile`;
 /** A tile by its entry's number: the map names a tile "<n>, <where it stands>". */
 const tile = (n: number): string => `${TILES}[aria-label^="${n}, "]`;
-const DOT = '.cycle-map-tile-mark [data-slot="tug-progress-indicator"][data-variant="pulsing-dot"]';
+const DOT = '.tug-callsign-badge [data-slot="tug-progress-indicator"][data-variant="pulsing-dot"]';
 
 /** This checkout — the build under test, and never the tree a cycle is cut in. */
 const CHECKOUT = realpathSync(resolve(import.meta.dir, "..", ".."));
@@ -115,25 +128,22 @@ interface TileReading {
   tracks: number;
   dots: number;
   animations: number;
-  /** The dot's box against the tile's inner box, and the number's. */
-  inside: boolean;
-  oneLine: boolean;
+  /** The dot's middle stands in the stadium's last cap, and across its top edge. */
+  atEnd: boolean;
+  onTopEdge: boolean;
   dot: { left: number; right: number; top: number; bottom: number };
-  number: { top: number; bottom: number };
+  stadium: { left: number; right: number; top: number; bottom: number };
 }
 
 const readTile = (n: number): string => `(() => {
   const el = document.querySelector(${JSON.stringify(tile(n))});
   if (!el) return null;
   const box = el.getBoundingClientRect();
-  const cs = getComputedStyle(el);
-  const bl = parseFloat(cs.borderLeftWidth) || 0;
-  const br = parseFloat(cs.borderRightWidth) || 0;
-  const bt = parseFloat(cs.borderTopWidth) || 0;
-  const bb = parseFloat(cs.borderBottomWidth) || 0;
   const dots = Array.from(el.querySelectorAll(${JSON.stringify(DOT)}));
   const d = dots[0]?.getBoundingClientRect() ?? { left: 0, right: 0, top: 0, bottom: 0 };
-  const num = el.querySelector(".cycle-map-tile-number").getBoundingClientRect();
+  const s = el.querySelector(".tug-callsign").getBoundingClientRect();
+  const midX = (d.left + d.right) / 2;
+  const midY = (d.top + d.bottom) / 2;
   const round = (v) => Math.round(v * 10) / 10;
   return {
     state: el.getAttribute("data-state") ?? "",
@@ -141,17 +151,60 @@ const readTile = (n: number): string => `(() => {
     tracks: el.querySelectorAll('[data-slot="tug-arc-track"], .tug-arc-track').length,
     dots: dots.length,
     animations: dots[0]?.getAnimations({ subtree: true }).length ?? 0,
-    inside: d.left >= box.left + bl - 0.5 && d.right <= box.right - br + 0.5 && d.top >= box.top + bt - 0.5 && d.bottom <= box.bottom - bb + 0.5,
-    // On the number's line: each box's vertical middle lies within the other's.
-    oneLine: (d.top + d.bottom) / 2 >= num.top && (d.top + d.bottom) / 2 <= num.bottom && (num.top + num.bottom) / 2 >= d.top - 2 && (num.top + num.bottom) / 2 <= d.bottom + 2,
+    // In the stadium's trailing cap: the last stadium-height of its width.
+    atEnd: midX >= s.right - s.height && midX <= s.right + 2,
+    // Across the top edge: the dot's middle stands near it, a few px either way.
+    onTopEdge: Math.abs(midY - s.top) <= 4,
     dot: { left: round(d.left), right: round(d.right), top: round(d.top), bottom: round(d.bottom) },
-    number: { top: round(num.top), bottom: round(num.bottom) },
+    stadium: { left: round(s.left), right: round(s.right), top: round(s.top), bottom: round(s.bottom) },
   };
 })()`;
 
-describe.skipIf(!SHOULD_RUN)("AT0900: a running tile holds the pulsing dot on its one line", () => {
+interface CopyReading {
+  shown: boolean;
+  covered: boolean;
+  tileHidden: boolean;
+  hitW: number;
+  text: string;
+  copy: { left: number; right: number; top: number; bottom: number };
+  stadium: { left: number; right: number; top: number; bottom: number };
+}
+
+/** Hover tile `n` the way the map listens for it, a bubbling `pointerover`, and read its copy against it. */
+const hoverTile = (n: number): string => `(() => {
+  const el = document.querySelector(${JSON.stringify(tile(n))});
+  if (!el) return null;
+  el.dispatchEvent(new PointerEvent("pointerover", { bubbles: true, relatedTarget: null }));
+  const copy = document.querySelector('.cycle-map-copy[data-key="' + el.getAttribute("data-key") + '"]');
+  if (!copy) return null;
+  const c = copy.getBoundingClientRect();
+  const ship = el.querySelector(".tug-callsign");
+  const s = ship.getBoundingClientRect();
+  const round = (v) => Math.round(v * 10) / 10;
+  return {
+    shown: copy.hasAttribute("data-shown") && getComputedStyle(copy).visibility === "visible",
+    covered: el.hasAttribute("data-covered"),
+    tileHidden: getComputedStyle(ship).visibility === "hidden",
+    hitW: round(parseFloat(getComputedStyle(el, "::before").width) || 0),
+    text: copy.textContent ?? "",
+    copy: { left: round(c.left), right: round(c.right), top: round(c.top), bottom: round(c.bottom) },
+    stadium: { left: round(s.left), right: round(s.right), top: round(s.top), bottom: round(s.bottom) },
+  };
+})()`;
+
+/** Leave tile `n` for the card's ground, and say whether any copy still shows. */
+const leaveTile = (n: number): string => `(() => {
+  const el = document.querySelector(${JSON.stringify(tile(n))});
+  el?.dispatchEvent(new PointerEvent("pointerout", { bubbles: true, relatedTarget: document.body }));
+  return {
+    shown: document.querySelectorAll(".cycle-map-copy[data-shown]").length,
+    covered: document.querySelectorAll(".cycle-map-tile[data-covered]").length,
+  };
+})()`;
+
+describe.skipIf(!SHOULD_RUN)("AT0900: a running tile wears the pulsing dot as its callsign's badge", () => {
   test(
-    "thirteen and seven steps alike: the tile keeps the map's width, draws no track, and pulses beside its number",
+    "thirteen and seven steps alike: the tile keeps the map's width, draws no track, and pulses on its stadium's end",
     async () => {
       const tugbankPath = mkTempTugbank();
       seedTugbankForLaunch(tugbankPath, { sourceTreePath: CHECKOUT });
@@ -202,11 +255,31 @@ describe.skipIf(!SHOULD_RUN)("AT0900: a running tile holds the pulsing dot on it
           expect(reading.state, `${steps} steps: the entry is running`).toBe("running");
           expect(reading.width, `${steps} steps: the tile keeps the map's width`).toBeLessThanOrEqual(TILE_WIDTH_PX + 0.5);
           expect(reading.tracks, `${steps} steps: the tile draws no track`).toBe(0);
-          expect(reading.dots, `${steps} steps: its mark is one pulsing dot`).toBe(1);
+          expect(reading.dots, `${steps} steps: its badge is one pulsing dot`).toBe(1);
           expect(reading.animations, `${steps} steps: and the dot pulses`).toBeGreaterThan(0);
-          expect(reading.inside, `${steps} steps: the dot stands inside the tile`).toBe(true);
-          expect(reading.oneLine, `${steps} steps: on the number's line`).toBe(true);
+          expect(reading.atEnd, `${steps} steps: the dot stands at the stadium's trailing end`).toBe(true);
+          expect(reading.onTopEdge, `${steps} steps: across the stadium's top edge`).toBe(true);
         }
+
+        // Hovered, the tile's copy stands over its stadium and names its arc.
+        const hovered = await card.evalJS<CopyReading | null>(hoverTile(1));
+        note(`hovered: ${JSON.stringify(hovered)}`);
+        expect(hovered, "entry 1's tile has a copy").not.toBeNull();
+        expect(hovered!.shown, "the copy shows").toBe(true);
+        expect(hovered!.text, "the copy names the tile's arc").toContain(LONG);
+        expect(Math.abs(hovered!.copy.left - hovered!.stadium.left), "the copy starts where the stadium does").toBeLessThanOrEqual(1);
+        expect(Math.abs(hovered!.copy.top - hovered!.stadium.top), "on the stadium's line").toBeLessThanOrEqual(1);
+        expect(Math.abs(hovered!.copy.bottom - hovered!.stadium.bottom), "as tall as the stadium").toBeLessThanOrEqual(1);
+        expect(hovered!.copy.right, "and runs past the stadium's end, to hold the arc").toBeGreaterThan(hovered!.stadium.right);
+        expect(hovered!.covered && hovered!.tileHidden, "the tile under it stands its callsign down").toBe(true);
+        expect(
+          Math.abs(hovered!.hitW - (hovered!.copy.right - hovered!.copy.left)),
+          "the tile's hit area runs the copy's width",
+        ).toBeLessThanOrEqual(1);
+
+        const left = await card.evalJS<{ shown: number; covered: number }>(leaveTile(1));
+        note(`left: ${JSON.stringify(left)}`);
+        expect(left, "leaving the tile hides its copy and uncovers it").toEqual({ shown: 0, covered: 0 });
       } finally {
         await app.close();
         rmTempTugbank(tugbankPath);

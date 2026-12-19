@@ -2,6 +2,14 @@
  * CycleMap — a cycle's entries as tiles and its sketches as seals, wired by
  * what each waits on, at a surface's size or a sidebar's.
  *
+ * Each tile is the entry's compact callsign (`TugCallsign` with
+ * `form="compact"`): the cycle's emblem and the entry's number in a stadium of
+ * the lane's hue, 26 px tall at full size and 20 at compact. What the entry
+ * is doing stands as a badge on the stadium's end: a running arc's pulsing
+ * dot, a joined arc's check, a ready arc's play mark. Waiting, dropped and
+ * unbriefed entries wear no badge; the stadium's muted ink and its dashed or
+ * dotted edge say them. A chosen tile's stadium is washed in its own hue.
+ *
  * The map is presentational. A host gives it each entry's number, waits,
  * sketches, state and sentence, and each sketch's letter and want; the map
  * lays them out with `layoutCycleMap`, sizes them with `cycleMapGeometry`,
@@ -37,11 +45,11 @@
  *     whole cycle, and every band draws from that: a band that seals a sketch
  *     whose followed sketch stands on another band draws that sketch's seal
  *     again, so a seal with no link into it is a want of its own. A seal
- *     drawn again presses as its sketch does, is marked `data-carried`, and
- *     wears no corner dot, so the sketch's dot is drawn once.
- *   - **The corner dot.** A tile or a seal given a `dot` wears one: `fresh`
- *     for a change nobody has opened, `stale` for a brief that may need
- *     another look, `proposed` for a sketch proposed as a want of its own.
+ *     drawn again presses as its sketch does, and is marked `data-carried`.
+ *   - **The corner dot.** A tile given a `dot` wears one on its stadium's
+ *     leading end, clear of the badge: `fresh` for a change nobody has
+ *     opened, `stale` for a brief that may need another look. A seal wears
+ *     none.
  *   - **Block.** On a folded map, more than four entries with the same waits
  *     and the same dependents are drawn as one block: a grid of their tiles,
  *     in number order, on a quiet frame, with one wire in from each thing they
@@ -74,13 +82,22 @@
  * tooltip names the entry; and it is never a stop in the walk, since the
  * entry's one tile already is.
  *
+ * Hovering a tile shows its copy: the same compact callsign, drawn over the
+ * tile on the canvas's overlay so nothing clips it, and labelled after its
+ * number with the session and the arc (`session^arc`), the arc alone, or the
+ * entry's title. The copy takes no pointer; while it shows, the tile's own
+ * hit area runs the copy's width, so the hover, the press, the wires and the
+ * tooltip stay the tile's.
+ *
  * Laws: [L02] the engine's arrival reaches the map through the gesture
  *       scope's `useSyncExternalStore`; [L06] hover lights wires by writing
- *       `data-hot` on the DOM, never through React state, and a wire into
+ *       `data-hot` on the DOM, never through React state, the hover's copy is
+ *       placed and shown by DOM writes alone, and a wire into
  *       a block is lit by any of its
  *       tiles; state, size, selection, hue and dot are `data-*` the CSS
  *       paints; [L19] component authoring guide; [L20] composes
- *       `TugTooltip` and `TugProgressIndicator`, and owns
+ *       `TugCallsign`, `TugTooltip` and `TugProgressIndicator` through
+ *       their props alone, and owns
  *       `--tugx-cycle-map-*`; [L24] how many columns a folded band holds is
  *       local data, held in `useState`, set from the host's measured width,
  *       and handed to each band's layout
@@ -91,19 +108,25 @@
 import "./cycle-map.css";
 
 import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { TugPressable } from "@/components/tugways/tug-pressable";
-import { Check, CornerDownRight, CornerRightDown, Play, X } from "lucide-react";
+import { Check, CornerDownRight, CornerRightDown, Play } from "lucide-react";
 
 import { useSyncExternalStore } from "@/lib/gesture-scope";
+import { useCanvasOverlay } from "@/lib/use-canvas-overlay";
+import { layoutRectOf } from "@/lib/page-zoom-store";
 import { getTuggraphicsSync, loadTuggraphics } from "@/lib/lazy/load-tuggraphics";
+import { laneHue } from "@/lib/arc-lane";
+import type { Callsign } from "@/lib/callsign";
+import { emblemById, type Emblem } from "@/lib/emblems";
 import { cn } from "@/lib/utils";
 
 import {
-  CYCLE_MAP_MEASURES,
   cycleMapBands,
   cycleMapCols,
   cycleMapFollows,
   cycleMapGeometry,
+  cycleMapMeasuresFor,
   cycleMapPortEntry,
   cycleMapShelfGeometry,
   cycleMapTints,
@@ -123,14 +146,17 @@ import { sessionSessionPhaseVisual } from "@/lib/code-session-store/session-phas
 import { useFocusable } from "../use-focusable";
 import { TugTooltip } from "../tug-tooltip";
 import { TugSeal } from "../tug-seal";
+import { TugCallsign } from "../tug-callsign";
+import { TugArcSigil } from "../tug-arc-sigil";
 
 /** How an entry stands: the cycle record's six words. */
 export type CycleMapTileState = "joined" | "running" | "dropped" | "ready" | "waiting" | "unbriefed";
 
 /**
- * The corner dot a tile or a seal wears: `fresh` for a change to it nobody
- * has opened, `stale` for a brief that work landed ahead of, `proposed` for a
- * sketch that follows another and is proposed as a want of its own.
+ * The corner dot a tile wears: `fresh` for a change to it nobody has opened,
+ * `stale` for a brief that work landed ahead of. `proposed` is the reading
+ * for a sketch proposed as a want of its own, which a host's rows spell out;
+ * the map draws no dot on a seal.
  */
 export type CycleMapDot = "fresh" | "stale" | "proposed";
 
@@ -155,9 +181,15 @@ export interface CycleMapTile {
   label: string;
   /**
    * The tile's corner dot.
-   * @selector .cycle-map-dot[data-kind="fresh" | "stale" | "proposed"]
+   * @selector .cycle-map-dot[data-kind="fresh" | "stale"]
    */
   dot?: CycleMapDot;
+  /** The entry's own name, its brief's title: what its hover's copy says when it has no arc. */
+  title?: string;
+  /** The arc that carries the entry, once one does: the copy's `^arc`. */
+  arc?: string;
+  /** The callsign of the session bound to that arc, when one is: the copy's `session`. */
+  session?: string;
 }
 
 /** One sketch the cycle came from. */
@@ -177,11 +209,6 @@ export interface CycleMapSketch {
    * the map draws from.
    */
   follows?: string;
-  /**
-   * The seal's corner dot.
-   * @selector .cycle-map-dot[data-kind="fresh" | "stale" | "proposed"]
-   */
-  dot?: CycleMapDot;
 }
 
 /** One shelf of entries with no brief, drawn under the graph. */
@@ -197,6 +224,10 @@ export interface CycleMapShelf {
 export interface CycleMapProps extends Omit<React.ComponentPropsWithoutRef<"div">, "children" | "onClick"> {
   tiles: readonly CycleMapTile[];
   sketches: readonly CycleMapSketch[];
+  /** The cycle's emblem id, which every tile's callsign wears; absent or null while it has none. */
+  emblem?: string | null;
+  /** The emblem's tint, a series hue 1 to 8, which every tile's emblem wears; absent or null for the ink. */
+  tint?: number | null;
   /**
    * The shelves of entries with no brief: each member's tile stands on its
    * shelf under the graph, and not in it. Absent, every tile is in the graph.
@@ -292,10 +323,30 @@ function seriesOf(hue: number | undefined): number | undefined {
 }
 
 export const CycleMap = React.forwardRef<HTMLDivElement, CycleMapProps>(function CycleMap(
-  { tiles, sketches, shelves, size = "full", measures, wrap = false, chosen, onPress, onClear, focus, className, ...rest },
+  {
+    tiles,
+    sketches,
+    shelves,
+    emblem = null,
+    tint = null,
+    size = "full",
+    measures,
+    wrap = false,
+    chosen,
+    onPress,
+    onClear,
+    focus,
+    className,
+    ...rest
+  },
   ref,
 ) {
-  const scale: CycleMapScale = measures ?? size;
+  // Every tile on the map is as wide as its widest number needs, so a
+  // compact map with a two-digit entry draws every tile a size wider.
+  const widest = tiles.reduce((most, t) => Math.max(most, t.n), 0);
+  const sized = useMemo(() => cycleMapMeasuresFor(size, widest), [size, widest]);
+  const scale: CycleMapScale = measures ?? sized;
+  const face = useMemo(() => ({ emblem: emblemById(emblem) ?? null, tint }), [emblem, tint]);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const stopId = React.useId();
 
@@ -415,6 +466,67 @@ export const CycleMap = React.forwardRef<HTMLDivElement, CycleMapProps>(function
     onPress(key, shift, tile ?? el);
   };
 
+  // The hover's copy. Every tile's copy is drawn once, hidden, on the
+  // canvas's overlay, which no scroller clips; pointing at a tile places its
+  // copy over the tile's callsign and shows it. Which tile is covered is
+  // appearance, so it lives in a ref and reaches the copy as DOM writes.
+  const overlay = useCanvasOverlay();
+  const copiesRef = useRef<HTMLDivElement | null>(null);
+  const coveredRef = useRef<HTMLElement | null>(null);
+  // One listener for the whole life of the map, so the one it adds is the
+  // one it removes.
+  const revealRef = useRef<(tile: HTMLElement | null) => void>(() => {});
+  const hideRef = useRef(() => revealRef.current(null));
+
+  const reveal = (tile: HTMLElement | null): void => {
+    const was = coveredRef.current;
+    if (was === tile && tile !== null) return;
+    if (was !== null) {
+      was.removeAttribute("data-covered");
+      was.style.removeProperty("--tugx-cycle-map-hit-w");
+      copiesRef.current?.querySelector(`.cycle-map-copy[data-key="${was.dataset.key}"]`)?.removeAttribute("data-shown");
+      document.removeEventListener("scroll", hideRef.current, true);
+    }
+    coveredRef.current = null;
+    if (tile === null) return;
+    const copy = copiesRef.current?.querySelector<HTMLElement>(`.cycle-map-copy[data-key="${tile.dataset.key}"]`) ?? null;
+    const ship = tile.querySelector<HTMLElement>(".tug-callsign");
+    if (copy === null || ship === null) return;
+    // Over the tile's callsign, in layout px, at least as wide, with its
+    // emblem and number starting where the tile centred them.
+    const r = layoutRectOf(ship);
+    copy.style.left = `${r.left}px`;
+    copy.style.top = `${r.top}px`;
+    copy.style.minWidth = `${r.width}px`;
+    const mark = ship.querySelector(".tug-callsign-mark");
+    if (mark !== null) copy.style.setProperty("--tugx-callsign-lead", `${layoutRectOf(mark).left - r.left}px`);
+    copy.setAttribute("data-shown", "");
+    // The tile's hit area runs the copy's width, so across the whole copy
+    // the pointer is over the tile.
+    tile.setAttribute("data-covered", "");
+    tile.style.setProperty("--tugx-cycle-map-hit-w", `${copy.offsetWidth}px`);
+    // One dot: the copy's pulse runs on the tile's clock.
+    const under = tile.getAnimations({ subtree: true });
+    copy.getAnimations({ subtree: true }).forEach((a, i) => {
+      const t = under[i]?.startTime;
+      if (t !== undefined && t !== null) a.startTime = t;
+    });
+    coveredRef.current = tile;
+    // Any scroll moves the tile from under its copy, so it ends the copy.
+    document.addEventListener("scroll", hideRef.current, true);
+  };
+  revealRef.current = reveal;
+  useLayoutEffect(() => () => revealRef.current(null), []);
+
+  // A render may move the covered tile, or redraw it: the copy follows it.
+  useLayoutEffect(() => {
+    const was = coveredRef.current;
+    if (was === null) return;
+    const key = was.dataset.key;
+    reveal(null);
+    reveal(rootRef.current?.querySelector<HTMLElement>(`.cycle-map-tile[data-key="${key}"]`) ?? null);
+  });
+
   return (
     <div
       ref={(el) => {
@@ -427,6 +539,8 @@ export const CycleMap = React.forwardRef<HTMLDivElement, CycleMapProps>(function
       {...rest}
       data-size={size}
       data-wrap={wrap || undefined}
+      onPointerOver={(e) => reveal((e.target as Element).closest<HTMLElement>(".cycle-map-tile[data-key]"))}
+      onPointerLeave={() => reveal(null)}
       onClick={(e) => {
         // The ground only: a press on a tile or a seal has its own meaning.
         if (!(e.target as Element).closest("button")) onClear();
@@ -448,6 +562,8 @@ export const CycleMap = React.forwardRef<HTMLDivElement, CycleMapProps>(function
           scale={scale}
           chosen={chosen}
           barsOf={barsOf}
+          face={face}
+          size={size}
           onPress={onPress}
           onPressPort={pressPort}
           onPoint={point}
@@ -464,9 +580,21 @@ export const CycleMap = React.forwardRef<HTMLDivElement, CycleMapProps>(function
           scale={scale}
           chosen={chosen}
           barsOf={barsOf}
+          face={face}
+          size={size}
           onPress={onPress}
         />
       ))}
+      {createPortal(
+        <div ref={copiesRef} className="cycle-map-copies" data-slot="cycle-map-copies" data-size={size} aria-hidden="true">
+          {tiles.map((tile) => (
+            <div key={tile.n} className="cycle-map-copy" data-key={entryKey(tile.n)}>
+              <TileCallsign tile={tile} face={face} size={size} chosen={chosen.has(entryKey(tile.n))} copy />
+            </div>
+          ))}
+        </div>,
+        overlay,
+      )}
     </div>
   );
 });
@@ -488,6 +616,8 @@ function CycleMapPlane({
   scale,
   chosen,
   barsOf,
+  face,
+  size,
   onPress,
   onPressPort,
   onPoint,
@@ -517,6 +647,9 @@ function CycleMapPlane({
   chosen: ReadonlySet<string>;
   /** Each entry's wants' colours, by its number. */
   barsOf: ReadonlyMap<number, readonly number[]>;
+  /** The cycle's emblem and its tint, which every tile's callsign wears. */
+  face: TileLook;
+  size: CycleMapSize;
   onPress: (key: string, shift: boolean, el: HTMLElement) => void;
   /** A press on the port for the entry numbered `n`. */
   onPressPort: (n: number, shift: boolean, el: HTMLElement) => void;
@@ -634,9 +767,6 @@ function CycleMapPlane({
                   {letter}
                 </TugSeal>
                 {stop !== undefined && stops !== undefined ? <MapStop id={stop.id} group={stops.group} order={stop.order} /> : null}
-                {sketch?.dot !== undefined && !again ? (
-                  <span className="cycle-map-dot" data-kind={sketch.dot} aria-hidden="true" />
-                ) : null}
               </TugPressable>
             </TugTooltip>
           );
@@ -665,6 +795,8 @@ function CycleMapPlane({
             bars={barsOf.get(tile.n) ?? []}
             exit={exits.has(tile.n)}
             tint={tints.get(tile.n)}
+            face={face}
+            size={size}
             stop={stopOf(entryKey(tile.n))}
             group={stops?.group}
             onPress={onPress}
@@ -692,6 +824,8 @@ function CycleMapShelfPlane({
   scale,
   chosen,
   barsOf,
+  face,
+  size,
   onPress,
   plane,
   stops,
@@ -705,6 +839,8 @@ function CycleMapShelfPlane({
   scale: CycleMapScale;
   chosen: ReadonlySet<string>;
   barsOf: ReadonlyMap<number, readonly number[]>;
+  face: TileLook;
+  size: CycleMapSize;
   onPress: (key: string, shift: boolean, el: HTMLElement) => void;
 }): React.ReactElement {
   const geometry = useMemo(
@@ -739,6 +875,8 @@ function CycleMapShelfPlane({
             place={{ left: box.left, top: box.top, width: box.width, height: box.height }}
             chosen={chosen}
             bars={barsOf.get(tile.n) ?? []}
+            face={face}
+            size={size}
             stop={
               stops !== undefined
                 ? { id: `${stops.id}:${plane}:${key}`, order: stops.order + cycleMapMarkOrder(plane, box.top, box.left) }
@@ -758,10 +896,11 @@ function CycleMapShelfPlane({
  * ---------------------------------------------------------------------------*/
 
 /**
- * One entry's tile on the map, in the graph or on a shelf: its number, its
- * mark, a bar for each want it came from, its corner dot, the exit mark when
- * a later band waits on it, and, when the host seats the map, its stop in
- * the walk.
+ * One entry's tile on the map, in the graph or on a shelf: the entry's
+ * compact callsign with its badge, a bar for each want it came from, its
+ * corner dot, the exit mark when a later band waits on it, and, when the host
+ * seats the map, its stop in the walk. The press, the tooltip and the
+ * accessible name are the tile's; the callsign inside it only draws.
  */
 function MapTile({
   tile,
@@ -770,6 +909,8 @@ function MapTile({
   bars,
   exit = false,
   tint,
+  face,
+  size,
   stop,
   group,
   onPress,
@@ -783,6 +924,9 @@ function MapTile({
   exit?: boolean;
   /** The tint its wires still waited on wear, which its exit mark wears too. */
   tint?: number;
+  /** The cycle's emblem and its tint, which the tile's callsign wears. */
+  face: TileLook;
+  size: CycleMapSize;
   /** Its stop's id and order, when the host seats the map. */
   stop: { id: string; order: number } | undefined;
   /** The focus group its stop joins. */
@@ -792,13 +936,14 @@ function MapTile({
   onPoint?: (n: number | null) => void;
 }): React.ReactElement {
   const key = entryKey(tile.n);
+  const isChosen = chosen.has(key);
   return (
     <TugTooltip content={tile.label}>
       <TugPressable
         className="cycle-map-tile"
         data-key={key}
         data-state={tile.state}
-        data-chosen={chosen.has(key) || undefined}
+        data-chosen={isChosen || undefined}
         data-elsewhere={tile.elsewhere === true || undefined}
         data-tug-focusable={stop?.id}
         stealsFocusOnClick
@@ -810,10 +955,7 @@ function MapTile({
           : {})}
       >
         {stop !== undefined && group !== undefined ? <MapStop id={stop.id} group={group} order={stop.order} /> : null}
-        <span className="cycle-map-tile-number">{tile.n}</span>
-        <span className="cycle-map-tile-mark">
-          <TileMark tile={tile} />
-        </span>
+        <TileCallsign tile={tile} face={face} size={size} chosen={isChosen} />
         {bars.length > 0 ? (
           <span className="cycle-map-tile-wants" aria-hidden="true">
             {bars.map((hue) => (
@@ -888,34 +1030,108 @@ function MapPort({
 }
 
 /* ---------------------------------------------------------------------------
- * TileMark
+ * TileCallsign
  * ---------------------------------------------------------------------------*/
 
-/** How wide every mark beside a tile's number is drawn, in px, at either size. */
-const TILE_MARK_SIZE = 10;
+/** How wide a badge's mark is drawn, in px: 12 in a full tile's 16 px disc, 10 in a compact tile's 14. */
+const BADGE_MARK: Readonly<Record<CycleMapSize, number>> = { full: 12, compact: 10 };
 
 /**
- * Beside a tile's number, on its one line: a check once joined, a play mark
- * when ready, a cross when dropped, and while running the pulsing dot a
- * working session wears on its row. Waiting has no mark. The arc's track is
- * drawn on its line under the map, not here.
+ * The badge on a tile's stadium: while running, the pulsing dot a working
+ * session wears on its row; a check once joined; a play mark when ready.
+ * Waiting, dropped and unbriefed wear none: the stadium says them.
  */
-function TileMark({ tile }: { tile: CycleMapTile }): React.ReactElement | null {
-  if (tile.state === "joined") return <Check size={TILE_MARK_SIZE} aria-hidden />;
-  if (tile.state === "ready") return <Play size={TILE_MARK_SIZE} aria-hidden />;
-  if (tile.state === "dropped") return <X size={TILE_MARK_SIZE} aria-hidden />;
-  if (tile.state === "running") {
+function TileBadge({ state, size }: { state: CycleMapTileState; size: CycleMapSize }): React.ReactElement | null {
+  const mark = BADGE_MARK[size];
+  if (state === "running") {
     return (
       <TugProgressIndicator
         variant="pulsing-dot"
-        size={TILE_MARK_SIZE}
+        size={mark}
         phase="streaming"
         phaseVisual={sessionSessionPhaseVisual}
         aria-hidden
       />
     );
   }
-  return null;
+  if (state !== "joined" && state !== "ready") return null;
+  return (
+    <span className="cycle-map-badge" data-slot="cycle-map-badge" data-state={state} aria-hidden="true">
+      {state === "joined" ? <Check size={mark} strokeWidth={2.5} /> : <Play size={mark} strokeWidth={2.5} />}
+    </span>
+  );
+}
+
+/** The standings the callsign mutes; running, joined and ready stand plain. */
+const STANDING: Partial<Record<CycleMapTileState, "waiting" | "dropped" | "unbriefed">> = {
+  waiting: "waiting",
+  dropped: "dropped",
+  unbriefed: "unbriefed",
+};
+
+/** The callsign of entry `n` on a cycle wearing `emblem`: its number, in its lane's hue. */
+function entryCallsign(n: number, emblem: Emblem | null): Callsign {
+  return { emblem, tint: null, lane: { n, hue: laneHue(n) }, cycleId: null };
+}
+
+/** What every tile on a cycle's map wears: the cycle's emblem and its tint. */
+interface TileLook {
+  emblem: Emblem | null;
+  tint: number | null;
+}
+
+/**
+ * A tile's face: the entry's compact callsign, filling the tile, with its
+ * badge, its standing and the chosen wash. As the hover's `copy` it carries
+ * its label after the number.
+ */
+function TileCallsign({
+  tile,
+  face,
+  size,
+  chosen,
+  copy = false,
+}: {
+  tile: CycleMapTile;
+  face: TileLook;
+  size: CycleMapSize;
+  chosen: boolean;
+  /** Draw the hover's copy: the callsign with its label. */
+  copy?: boolean;
+}): React.ReactElement {
+  const badge = TileBadge({ state: tile.state, size });
+  const standing = STANDING[tile.state];
+  return (
+    <TugCallsign
+      form="compact"
+      className="cycle-map-tile-callsign"
+      size={size === "full" ? 26 : 20}
+      callsign={entryCallsign(tile.n, face.emblem)}
+      tint={face.tint}
+      selected={chosen}
+      aria-hidden="true"
+      {...(badge !== null ? { badge } : {})}
+      {...(standing !== undefined ? { standing } : {})}
+      {...(copy ? { label: <CopyLabel tile={tile} /> } : {})}
+    />
+  );
+}
+
+/**
+ * What the hover's copy says after the number: the session bound to the
+ * entry's arc and the arc, as an identity's run says them; the arc alone when
+ * no session is bound; the entry's own name when it has no arc yet.
+ */
+function CopyLabel({ tile }: { tile: CycleMapTile }): React.ReactElement {
+  if (tile.arc === undefined) {
+    return <span className="cycle-map-copy-title">{tile.title ?? tile.label}</span>;
+  }
+  return (
+    <span className="cycle-map-copy-run">
+      {tile.session !== undefined ? <span className="cycle-map-copy-session">{tile.session}</span> : null}
+      <TugArcSigil name={tile.arc} data-slot="cycle-map-copy-arc" />
+    </span>
+  );
 }
 
 /* ---------------------------------------------------------------------------
@@ -924,8 +1140,8 @@ function TileMark({ tile }: { tile: CycleMapTile }): React.ReactElement | null {
 
 /**
  * One tile drawn on its own, outside a map, with the face it wears on the
- * map: its edge in its state's colour, its mark (a running arc's pulsing dot), a
- * bar for each want it came from, its corner dot, and the chosen ring. It
+ * map: the entry's compact callsign with its badge and standing, a bar for
+ * each want it came from, its corner dot, and the chosen wash. It
  * does not press and joins no walk: it stands inside a host's own control
  * (the shade's arc line), which does both. It is drawn at a map size's
  * measures, inside a map root of that size, so every rule of the map's that
@@ -934,6 +1150,8 @@ function TileMark({ tile }: { tile: CycleMapTile }): React.ReactElement | null {
 export function CycleMapTileFace({
   tile,
   hues,
+  emblem = null,
+  tint = null,
   chosen = false,
   size = "compact",
   measures,
@@ -941,6 +1159,10 @@ export function CycleMapTileFace({
   tile: CycleMapTile;
   /** The want colours of the sketches the entry came from; any that is no series is left out. */
   hues: readonly (number | undefined)[];
+  /** The cycle's emblem id, which the tile's callsign wears. */
+  emblem?: string | null;
+  /** The emblem's tint, a series hue 1 to 8; absent or null for the ink. */
+  tint?: number | null;
   /** Wear the chosen ring. */
   chosen?: boolean;
   /** The map size whose measures it is drawn at. */
@@ -948,7 +1170,7 @@ export function CycleMapTileFace({
   /** Measures given whole, in place of `size`'s: how a spike draws a proposed tile. The CSS is still `size`'s. */
   measures?: CycleMapMeasures;
 }): React.ReactElement {
-  const m = measures ?? CYCLE_MAP_MEASURES[size];
+  const m = measures ?? cycleMapMeasuresFor(size, tile.n);
   const bars = [...new Set(hues.map(seriesOf))].filter((h): h is number => h !== undefined);
   return (
     <span className="cycle-map" data-size={size} data-standalone="">
@@ -961,10 +1183,7 @@ export function CycleMapTileFace({
         data-elsewhere={tile.elsewhere === true || undefined}
         style={{ width: m.tileW, height: m.tileH }}
       >
-        <span className="cycle-map-tile-number">{tile.n}</span>
-        <span className="cycle-map-tile-mark" aria-hidden="true">
-          <TileMark tile={tile} />
-        </span>
+        <TileCallsign tile={tile} face={{ emblem: emblemById(emblem) ?? null, tint }} size={size} chosen={chosen} />
         {bars.length > 0 ? (
           <span className="cycle-map-tile-wants" aria-hidden="true">
             {bars.map((hue) => (

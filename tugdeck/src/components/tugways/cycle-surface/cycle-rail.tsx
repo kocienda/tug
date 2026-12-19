@@ -96,6 +96,7 @@ import { useFocusTrap } from "@/components/tugways/use-focus-trap";
 import { useResponderForm } from "@/components/tugways/use-responder-form";
 import { CycleNameAtom } from "@/components/tugways/cycle-surface/cycle-name-atom";
 import { CYCLE_ITSELF, useCycleDropRefusal } from "@/lib/cycle-drop";
+import { openEmblemPicker } from "@/lib/emblem-picker-store";
 
 /**
  * What the card holds for one cycle: whether its section is open, which of
@@ -423,6 +424,8 @@ export function CycleRail({ onDropAll, onShelve, hold, ...parts }: CycleRailProp
       ? [{ id: "whole-map", label: hold.mapHeight === "whole" ? "Limit Map Height" : "Show Whole Map", disabled: hold.mapHidden }]
       : []),
     { id: "close-arcs", label: "Close All Arcs", disabled: opened.length === 0 },
+    // The door to the cycle's look that is not a right-click on a glyph ([B05]).
+    { id: "change-emblem", label: "Change Emblem…" },
     ...(hold.onMove !== undefined
       ? [
           { type: "separator" } as const,
@@ -442,6 +445,7 @@ export function CycleRail({ onDropAll, onShelve, hold, ...parts }: CycleRailProp
     else if (id === "move-down") hold.onMove?.("down");
     else if (id === "shelve") onShelve?.();
     else if (id === "drop-all") setConfirmUp(true);
+    else if (id === "change-emblem") openEmblemPicker({ cycle: read.id });
   };
 
   // The foot stands only for the Drop All confirm and a refusal.

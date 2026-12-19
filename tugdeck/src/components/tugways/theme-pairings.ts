@@ -2792,6 +2792,12 @@ export const ELEMENT_SURFACE_PAIRING_MAP: ElementSurfacePairing[] = [
   { element: "--tugx-popover-fg", surface: "--tugx-popover-bg", role: "content" },
   { element: "--tugx-popover-border", surface: "--tugx-popover-bg", role: "informational" },
 
+  // ---- tug-emblem-picker.css ----
+  { element: "--tugx-emblem-picker-fg", surface: "--tugx-emblem-picker-bg", role: "content" },
+  { element: "--tugx-emblem-picker-muted", surface: "--tugx-emblem-picker-bg", role: "informational" },
+  { element: "--tugx-emblem-picker-border", surface: "--tugx-emblem-picker-bg", role: "informational" },
+  { element: "--tugx-emblem-picker-pressed", surface: "--tugx-emblem-picker-bg", role: "informational" },
+
   // ---- tug-popup-list.css ----
   { element: "--tug7-element-global-text-normal-success-rest", surface: "--tug7-surface-global-primary-normal-overlay-rest", role: "control" },
   { element: "--tug7-element-global-text-normal-caution-rest", surface: "--tug7-surface-global-primary-normal-overlay-rest", role: "control" },

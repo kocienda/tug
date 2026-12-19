@@ -30,7 +30,8 @@ export function cycleDotOf(
 
 /**
  * The map's marks for a cycle: each tile with its corner dot, and each
- * sketch with its want's colour, the sketch it follows and its corner dot.
+ * sketch with its want's colour and the sketch it follows. A seal wears no
+ * dot; a sketch's proposal is its row's to say (`cycleDotOf` on its key).
  * The follows relation is the read's, given for the whole cycle.
  */
 export function cycleMapMarks(
@@ -44,7 +45,6 @@ export function cycleMapMarks(
       want: s.want,
       hue: read.hues.get(s.letter),
       follows: s.follows,
-      dot: cycleDotOf(read, seen, s.key),
     })),
   };
 }

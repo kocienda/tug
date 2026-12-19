@@ -3,9 +3,6 @@
   --tug7-element-global-text-normal-muted-rest         | --tug7-surface-global-primary-normal-raised-rest | content
   --tug7-element-tone-icon-normal-accent-rest          | --tug7-surface-global-primary-normal-raised-rest | informational
   --tug7-element-tone-icon-normal-success-rest         | --tug7-surface-global-primary-normal-raised-rest | informational
-  --tug7-element-tone-border-normal-accent-rest        | --tug7-surface-global-primary-normal-raised-rest | decorative
-  --tug7-element-tone-border-normal-active-rest        | --tug7-surface-global-primary-normal-raised-rest | decorative
-  --tug7-element-tone-border-normal-success-rest       | --tug7-surface-global-primary-normal-raised-rest | informational
   --tug7-element-tone-border-normal-data-rest          | --tug7-surface-global-primary-normal-raised-rest | informational
   --tug7-element-tone-fill-normal-agent-rest           | --tug7-surface-card-primary-normal-well-rest     | decorative
   --tug7-element-global-text-normal-muted-rest         | --tug7-surface-card-primary-normal-well-rest     | informational
@@ -50,19 +47,16 @@
  * | Element                                        | Surface                                          | Role          | Context                                                         |
  * |------------------------------------------------|--------------------------------------------------|---------------|-----------------------------------------------------------------|
  * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-raised-rest | content       | .cycle-map-tile (color)                                     |
- * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-raised-rest | content       | .cycle-map-tile[data-state="waiting" | "dropped" | "unbriefed"] (color, border-color), [data-chosen] tile and seal (outline) |
- * | --tug7-element-tone-icon-normal-accent-rest    | --tug7-surface-global-primary-normal-raised-rest | informational | [data-state="ready"] > .cycle-map-tile-mark (color)         |
- * | --tug7-element-tone-icon-normal-success-rest   | --tug7-surface-global-primary-normal-raised-rest | informational | [data-state="joined"] > .cycle-map-tile-mark (color)        |
- * | --tug7-element-tone-border-normal-accent-rest  | --tug7-surface-global-primary-normal-raised-rest | decorative    | [data-state="ready"] tile (border-color)                        |
- * | --tug7-element-tone-border-normal-active-rest  | --tug7-surface-global-primary-normal-raised-rest | decorative    | [data-state="running"] tile (border-color)                      |
- * | --tug7-element-tone-border-normal-success-rest | --tug7-surface-global-primary-normal-raised-rest | informational | [data-state="joined"] tile (border-color)                       |
+ * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-raised-rest | content       | [data-chosen] seal (outline)                                |
+ * | --tug7-element-tone-icon-normal-accent-rest    | --tug7-surface-global-primary-normal-raised-rest | informational | .cycle-map-badge[data-state="ready"] (color), on the callsign's badge disc |
+ * | --tug7-element-tone-icon-normal-success-rest   | --tug7-surface-global-primary-normal-raised-rest | informational | .cycle-map-badge[data-state="joined"] (color), on the callsign's badge disc |
  * | --tug7-element-tone-fill-normal-agent-rest     | --tug7-surface-card-primary-normal-well-rest     | decorative    | .cycle-map-tile[data-elsewhere]::after (background)         |
  * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-card-primary-normal-well-rest     | informational | .cycle-map-wire-line (stroke), -wire-head and -wire-origin (fill), .cycle-map-shelf-head (color) |
  * | --tug7-element-tone-border-normal-success-rest | --tug7-surface-card-primary-normal-well-rest     | informational | .cycle-map-wire[data-met] (stroke, fill)                    |
  * | --tug7-element-tone-border-normal-data-rest    | --tug7-surface-card-primary-normal-well-rest     | informational | .cycle-map-wire[data-sketch] (stroke, fill)                 |
  * | --tug7-element-global-text-normal-default-rest | --tug7-surface-card-primary-normal-well-rest     | decorative    | .cycle-map-wire[data-hot] (stroke, fill)                    |
  * | --tug7-element-tone-icon-normal-agent-rest     | --tug7-surface-global-primary-normal-raised-rest | decorative    | .cycle-map-dot[data-kind="fresh"] (background)              |
- * | --tug7-element-global-text-normal-caution-rest | --tug7-surface-global-primary-normal-raised-rest | decorative    | .cycle-map-dot[data-kind="stale" | "proposed"] (background) |
+ * | --tug7-element-global-text-normal-caution-rest | --tug7-surface-global-primary-normal-raised-rest | decorative    | .cycle-map-dot[data-kind="stale"] (background) |
  * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-global-primary-normal-raised-rest | decorative   | .cycle-map-tile-wants > span (background); a seal's edge is `TugSeal`'s |
  * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-card-primary-normal-well-rest     | decorative   | .cycle-map-wire[data-sketch][data-hue] (stroke, fill); .cycle-map-wire[data-tint] (stroke, fill), .cycle-map-port-chip[data-tint] (border-color), .cycle-map-exit[data-tint] (color) |
  * | --tug7-element-tone-fill-normal-agent-rest     | --tug7-surface-global-primary-normal-content-rest | decorative    | .cycle-map-tile[data-elsewhere]::after (background), on the shade's ground |
@@ -98,19 +92,11 @@
 }
 
 .cycle-map[data-size="compact"] {
-  --tugx-cycle-map-tile-radius: 6px;
-  /* At the scale of the text it stands among: the shade's lines are `sm`. */
-  --tugx-cycle-map-number-size: var(--tug-font-size-sm);
   --tugx-cycle-map-dot-offset: -4px;
   --tugx-cycle-map-dot-size: 7px;
   --tugx-cycle-map-block-radius: 8px;
   --tugx-cycle-map-port-size: var(--tug-font-size-xs);
   --tugx-cycle-map-port-icon: 10px;
-  /* The tile is 36 px wide: its number keeps 4 px from the edge before it,
-     1 px to the mark, and the mark 2 px from the edge after it. */
-  --tugx-cycle-map-tile-pad-start: 4px;
-  --tugx-cycle-map-tile-pad-end: 2px;
-  --tugx-cycle-map-tile-gap: 1px;
   /* A port's pill fits a seat a tile wide, so a port in a band's first
      column starts where the tiles above it start. */
   --tugx-cycle-map-port-pad-start: 3px;
@@ -352,115 +338,132 @@
 
 /* ---- Tiles -------------------------------------------------------------- */
 
-/* A tile: the entry's number, and beside it on the same line how it stands. */
+/* A tile: the press, the size and the place the layout gives it, holding the
+   entry's compact callsign. It paints nothing of its own: the callsign's
+   stadium is the tile's edge and ground, its badge says how the entry
+   stands, and its standing mutes a waiting, dropped or unbriefed one. */
+/* @tug-renders-on: --tug7-surface-card-primary-normal-well-rest */
 .cycle-map-tile {
   position: absolute;
   box-sizing: border-box;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--tugx-cycle-map-tile-gap, 2px);
-  padding-block: 0;
-  padding-inline: var(--tugx-cycle-map-tile-pad-start, 5px) var(--tugx-cycle-map-tile-pad-end, 5px);
-  border: 1.5px solid var(--tugx-block-hairline);
-  border-radius: var(--tugx-cycle-map-tile-radius, 8px);
-  background: var(--tugx-block-chrome-bg);
+  align-items: stretch;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: none;
   color: var(--tugx-block-text-color);
 }
 
-.cycle-map-tile-number {
-  flex: none;
-  font-size: var(--tugx-cycle-map-number-size, 16px);
-  font-weight: var(--tug-font-weight-semibold);
-  line-height: 1;
-}
-
-/* The mark takes the room the number leaves, and nothing past it. Every mark
-   is drawn 10 px wide at either size (`TileMark`). */
-.cycle-map-tile-mark {
-  display: flex;
+/* The callsign fills the tile, so the wires meet its two ends, and centres
+   its emblem and number. */
+.cycle-map-tile-callsign {
   flex: 1 1 auto;
-  min-width: 0;
-  justify-content: flex-end;
+  min-inline-size: 0;
+}
+
+/* ---- The hover's copy ------------------------------------------------------ */
+
+/* The tile under a shown copy: raised over its neighbours, which the copy
+   covers too, with an unseen hit area as wide as the copy, so across the
+   whole copy the pointer is over the tile and its hover, its press, its
+   wires and its tooltip stay its own. Its callsign stands down under the
+   copy, which draws it again, so its badge does not show past the copy's
+   edge. */
+.cycle-map-tile[data-covered] {
+  z-index: 2;
+}
+
+.cycle-map-tile[data-covered]::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  inline-size: var(--tugx-cycle-map-hit-w, 100%);
+}
+
+.cycle-map-tile[data-covered] .cycle-map-tile-callsign {
+  visibility: hidden;
+}
+
+/* The layer of copies, on the canvas's overlay. It takes no pointer. */
+.cycle-map-copies {
+  pointer-events: none;
+}
+
+/* One tile's copy, placed over the tile in layout px. Hidden, never
+   undisplayed: a pulsing dot that leaves the screen restarts its clock when
+   it comes back, so an undisplayed copy would wake out of step with the dot
+   it covers. It stands over the map, so it casts the overlay's shadow. */
+.cycle-map-copy {
+  position: fixed;
+  display: flex;
+  visibility: hidden;
+  border-radius: 999px;
+  box-shadow: var(--tug7-element-global-shadow-normal-overlay-rest);
+}
+
+.cycle-map-copy[data-shown] {
+  visibility: visible;
+}
+
+.cycle-map-copy-run {
+  display: inline-flex;
+  align-items: baseline;
+  white-space: nowrap;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.cycle-map-copy-title {
+  white-space: nowrap;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* What a joined or ready badge holds: its glyph, centred in the disc. */
+.cycle-map-badge {
+  display: inline-flex;
   align-items: center;
+  justify-content: center;
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
-.cycle-map-tile[data-state="waiting"] {
-  border-color: var(--tugx-block-text-color-muted);
-  color: var(--tugx-block-text-color-muted);
-}
-
-/* Needs a brief: the tile's shape on a dotted edge, its number in the muted
-   ink, and no mark. Dotted is no other tile's edge: a dropped one is dashed
-   and crossed, and the dotted line elsewhere is a link between seals. */
-/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
-.cycle-map-tile[data-state="unbriefed"] {
-  border-style: dotted;
-  border-color: var(--tugx-block-text-color-muted);
-  color: var(--tugx-block-text-color-muted);
-}
-
-/* Given up: the waiting tile's muted ink, on a dashed edge, with a cross. */
-/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
-.cycle-map-tile[data-state="dropped"] {
-  border-style: dashed;
-  border-color: var(--tugx-block-text-color-muted);
-  color: var(--tugx-block-text-color-muted);
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
-.cycle-map-tile[data-state="ready"] {
-  border-color: var(--tug7-element-tone-border-normal-accent-rest);
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
-.cycle-map-tile[data-state="ready"] .cycle-map-tile-mark {
+.cycle-map-badge[data-state="ready"] {
   color: var(--tug7-element-tone-icon-normal-accent-rest);
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
-.cycle-map-tile[data-state="running"] {
-  border-color: var(--tug7-element-tone-border-normal-active-rest);
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
-.cycle-map-tile[data-state="joined"] {
-  border-color: var(--tug7-element-tone-border-normal-success-rest);
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
-.cycle-map-tile[data-state="joined"] .cycle-map-tile-mark {
+.cycle-map-badge[data-state="joined"] {
   color: var(--tug7-element-tone-icon-normal-success-rest);
 }
 
-/* The chosen shape: a thin ring in the muted ink, close to the shape. Its
+/* The chosen seal: a thin ring in the muted ink, close to its shape. Its
    reach past the shape's edge, width and offset together, is what a wire's
-   arrowhead stops short of (`CYCLE_MAP_WIRE_GAP` in the layout). */
+   arrowhead stops short of (`CYCLE_MAP_WIRE_GAP` in the layout). A chosen
+   tile wears no ring: its callsign's stadium is washed in its own hue. */
 /* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
-.cycle-map-tile[data-chosen],
 .cycle-map-seal[data-chosen] {
   outline: 1px solid var(--tugx-block-text-color-muted);
   outline-offset: 1px;
 }
 
-/* Running in another session: a dot on the tile's corner, in the agent tone. */
+/* Running in another session: a dot on the stadium's leading end, in the
+   agent tone, clear of the badge on the other end. */
 .cycle-map-tile[data-elsewhere]::after {
   content: "";
   position: absolute;
   top: var(--tugx-cycle-map-dot-offset, -5px);
-  right: var(--tugx-cycle-map-dot-offset, -5px);
+  left: var(--tugx-cycle-map-dot-offset, -5px);
   width: var(--tugx-cycle-map-dot-size, 9px);
   height: var(--tugx-cycle-map-dot-size, 9px);
   border-radius: 50%;
   background: var(--tug7-element-tone-fill-normal-agent-rest);
 }
 
-/* A bar of each want an entry came from, along the tile's foot. */
+/* A bar of each want an entry came from, under the stadium, in the row gap. */
 .cycle-map-tile-wants {
   position: absolute;
-  inset-inline: 5px;
-  inset-block-end: 2px;
+  inset-inline: 10px;
+  inset-block-end: -5px;
   display: flex;
   gap: 2px;
   block-size: 2px;
@@ -474,13 +477,14 @@
   background: var(--tugx-cycle-map-hue, transparent);
 }
 
-/* The corner dot on a tile or a seal: a change to it nobody has opened, in
-   the agent tone, or a brief gone stale, in the caution tone. It is ringed
-   in the tile's own ground so it reads over the edge it sits on. */
+/* The corner dot on a tile's leading end, clear of its badge: a change to
+   it nobody has opened, in the agent tone, or a brief gone stale, in the
+   caution tone. It is ringed in the tile's own ground so it reads over the
+   edge it sits on. */
 .cycle-map-dot {
   position: absolute;
   inset-block-start: var(--tugx-cycle-map-flag-offset, -4px);
-  inset-inline-end: var(--tugx-cycle-map-flag-offset, -4px);
+  inset-inline-start: var(--tugx-cycle-map-flag-offset, -4px);
   z-index: 1;
   inline-size: var(--tugx-cycle-map-flag-size, 8px);
   block-size: var(--tugx-cycle-map-flag-size, 8px);
@@ -494,8 +498,7 @@
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
-.cycle-map-dot[data-kind="stale"],
-.cycle-map-dot[data-kind="proposed"] {
+.cycle-map-dot[data-kind="stale"] {
   background: var(--tug7-element-global-text-normal-caution-rest);
 }
 
@@ -575,7 +578,7 @@
 }
 
 /* A tile drawn on its own (`CycleMapTileFace`), in a map root of its own
-   size: the root stands inline and cuts nothing, so the ring and the corner
+   size: the root stands inline and cuts nothing, so the badge and the corner
    dot reach past the tile as they do on a map; the tile stands in the flow
    and takes the cursor of the control it stands in. */
 .cycle-map[data-standalone] {

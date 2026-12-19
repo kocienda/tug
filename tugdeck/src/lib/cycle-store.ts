@@ -23,7 +23,7 @@
 import { useMemo } from "react";
 import { useSyncExternalStore } from "@/lib/gesture-scope";
 
-import { getChangesetAllStore, useChangesetAll } from "./changeset-all-store";
+import { getChangesetAllStore, useChangesetAll, whenChangesetAllStoreAttached } from "./changeset-all-store";
 import type { CycleWire, ProjectChangeset, WorkspacesChangesetSnapshot } from "./changeset-types";
 import { sessionLineStore } from "./session-line-store";
 
@@ -212,6 +212,36 @@ function useLineVersion(): number {
 export function cyclesNow(): readonly CycleWire[] {
   const store = getChangesetAllStore();
   return store === null ? [] : cycleIndex(store.getSnapshot()).all;
+}
+
+/** Every cycle's look, its emblem and its tint, as one comparable string. */
+export function cycleLooksSignature(cycles: readonly CycleWire[]): string {
+  return cycles.map((c) => `${c.id}:${c.emblem ?? ""}:${c.tint ?? ""}`).join("|");
+}
+
+/**
+ * Call `listener` whenever a cycle's look, its emblem or its tint, changes,
+ * and on nothing else the aggregate says. For the canvas bake, which cannot
+ * subscribe through React and has to be told to draw again. Waits for the
+ * aggregate when it is not attached yet. Returns the unsubscribe.
+ */
+export function subscribeCycleLooks(listener: () => void): () => void {
+  let off: () => void = () => {};
+  const release = whenChangesetAllStoreAttached(() => {
+    const store = getChangesetAllStore();
+    if (store === null) return;
+    let last = cycleLooksSignature(cyclesNow());
+    off = store.subscribe(() => {
+      const next = cycleLooksSignature(cyclesNow());
+      if (next === last) return;
+      last = next;
+      listener();
+    });
+  });
+  return () => {
+    release();
+    off();
+  };
 }
 
 /** React hook: every cycle, across projects, in frame order. */

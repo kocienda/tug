@@ -558,6 +558,7 @@ describe("session ledger CONTROL encoders / decoders", () => {
         name_user_set: false,
         tag: null,
         emblem: null,
+        tint: null,
         synopsis: null,
         private: false,
         background: false,

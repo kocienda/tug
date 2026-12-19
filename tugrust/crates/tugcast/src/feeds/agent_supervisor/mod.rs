@@ -786,6 +786,7 @@ fn build_listed_union(
             }
             if entry.row.emblem.is_none() {
                 entry.row.emblem = meta.emblem;
+                entry.row.tint = meta.tint;
             }
         }
         let synthetic_workspace_key =
@@ -823,6 +824,7 @@ fn build_listed_union(
                     // line on the card rather than minting a second identity.
                     tag: meta.tag,
                     emblem: meta.emblem,
+                    tint: meta.tint,
                     // A scanned session is a root until it is forked from.
                     // The description is ledger state; a session with no
                     // `sessions` row has none until it is adopted.
@@ -2708,9 +2710,12 @@ impl AgentSupervisor {
             A::DeckSeatings | A::DeckLog | A::DeckProjects => {
                 self.handle_deck_control(action, payload, client_id).await
             }
-            A::TrashSession | A::RenameSession | A::SetSessionPrivate | A::AttendSession => {
-                self.handle_rows_control(action, payload).await
-            }
+            A::TrashSession
+            | A::RenameSession
+            | A::SetSessionPrivate
+            | A::AttendSession
+            | A::SetEmblem
+            | A::EmblemMarks => self.handle_rows_control(action, payload).await,
             A::RecordTurnTelemetry
             | A::RecordContextBreakdown
             | A::RecordSessionStateChange
@@ -7334,6 +7339,7 @@ mod tests {
                 name_user_set: name.is_some(),
                 tag: tag.map(str::to_string),
                 emblem: None,
+                tint: None,
                 synopsis: None,
                 private: false,
                 arc_id: None,
@@ -7462,6 +7468,7 @@ mod tests {
             file_mtime: 100,
             tag: Some("ashen-bagel".to_string()),
             emblem: None,
+            tint: None,
             line_id: Some(line_id.to_string()),
             line_name: line_name.map(str::to_string),
             line_name_user_set: line_name.is_some(),
@@ -7583,6 +7590,7 @@ mod tests {
             name_user_set: false,
             tag: None,
             emblem: None,
+            tint: None,
             private: false,
             synopsis: None,
             arc_id: None,
@@ -7627,6 +7635,7 @@ mod tests {
             name_user_set: false,
             tag: Some("azure-heron".to_owned()),
             emblem: None,
+            tint: None,
             private: false,
             synopsis: Some("Repair ligature fallback in monospace".to_owned()),
             arc_id: None,
@@ -7665,6 +7674,7 @@ mod tests {
             name_user_set: false,
             tag: None,
             emblem: None,
+            tint: None,
             synopsis: None,
             private: false,
             arc_id: None,
@@ -7713,6 +7723,7 @@ mod tests {
             name_user_set: false,
             tag: None,
             emblem: None,
+            tint: None,
             synopsis: None,
             private: false,
             arc_id: None,

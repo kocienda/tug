@@ -153,6 +153,7 @@ import { cardServicesStore } from "./lib/card-services-store";
 import { mark as perfMark, marksEnabled } from "@/lib/perf-marks";
 import { pendingAskStore, showAskInBody } from "./lib/pending-ask-store";
 import { registerSessionControlActions } from "./lib/session-control-actions";
+import { registerEmblemPickerActions } from "./lib/emblem-picker-store";
 import { hostAvailable, postToHost } from "./host/channel";
 import { reloadAllModulesToHost, sourceTreeToHost } from "./host/declarations/services";
 import {
@@ -1629,6 +1630,8 @@ function wireActionDispatch(
   // a body page registers the same set behind its card's filter. The shell
   // takes every one.
   registerSessionControlActions();
+  // The emblem picker's answers: the round's marks and a refused pick.
+  registerEmblemPickerActions();
 
   // The three transport verbs' answers, one pair each. The mating itself rides
   // `bind_arc_ok`, which the server sends beside a start's or a resume's `_ok`
@@ -2166,7 +2169,7 @@ export function registerStoreTailActions(): void {
       // Seed the chip's tag cache from the listed rows so a bound session reads
       // its ledger tag once listed (or re-resumed after a legacy backfill).
       sessionTagStore.seedTag(lineId, row.tag);
-      sessionEmblemStore.seedEmblem(lineId, row.emblem);
+      sessionEmblemStore.seedEmblem(lineId, row.emblem, row.tint);
       sessionSynopsisStore.seedSynopsis(lineId, row.synopsis);
     }
     publishListSessionsOk({

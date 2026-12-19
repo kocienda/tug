@@ -62,9 +62,17 @@
  * and marks a running entry with the pulsing dot on its one line, so the
  * tile beside the line draws no track and the line's own track is the one.
  *
+ * It asserted that the chosen tile wore a thin ring in the muted ink, close
+ * to its edge. Reversed 2026-12-18: every tile is the entry's compact
+ * callsign, and a chosen one is its stadium washed in its own lane hue. The
+ * guarantee held is the same: the chosen mark is quiet and never the accent.
+ * So the chosen tile is asserted to wear no ring and its callsign to be the
+ * selected one, washed apart from an unchosen tile's.
+ *
  *
  *
  * @covers tugdeck/src/components/tugways/cards/session-cycle-shade.tsx
+ * @covers tugdeck/src/components/tugways/tug-callsign.css
  * @covers tugdeck/src/components/arcs/arc-row-verbs.tsx
  * @covers tugdeck/src/components/tugways/cards/session-cycle-shade.css
  * @covers tugdeck/src/components/tugways/cards/session-cycle-shade-model.ts
@@ -472,7 +480,7 @@ describe.skipIf(!SHOULD_RUN)("AT0898: the cycle shade and the CYCLE cell", () =>
                  return face === null ? null : {
                    state: face.getAttribute("data-state"),
                    chosen: face.hasAttribute("data-chosen"),
-                   number: (face.querySelector(".cycle-map-tile-number")?.textContent ?? "").trim(),
+                   number: (face.querySelector(".tug-callsign-number")?.textContent ?? "").trim(),
                    tracks: face.querySelectorAll('[data-slot="tug-arc-track"]').length,
                  };
                })(),
@@ -573,10 +581,10 @@ describe.skipIf(!SHOULD_RUN)("AT0898: the cycle shade and the CYCLE cell", () =>
         // ── The map is at full scale, whole, and its chosen mark quiet ────
         const quiet = await app.body("A").evalJS<{
           size: string | null;
-          ringWidth: string;
-          ringOffset: string;
-          ringColor: string;
-          muted: string;
+          ringStyle: string;
+          selected: boolean;
+          otherSelected: boolean;
+          washed: boolean;
           cut: string[];
         }>(
           `(() => {
@@ -585,13 +593,14 @@ describe.skipIf(!SHOULD_RUN)("AT0898: the cycle shade and the CYCLE cell", () =>
              const one = document.querySelector(${JSON.stringify(tile(1))});
              const two = document.querySelector(${JSON.stringify(tile(2))});
              const ring = getComputedStyle(one);
+             const washOf = (el) => getComputedStyle(el.querySelector(".tug-callsign")).backgroundColor;
              const marks = Array.from(map.querySelectorAll(".cycle-map-tile, .cycle-map-seal"));
              return {
                size: map.getAttribute("data-size"),
-               ringWidth: ring.outlineWidth,
-               ringOffset: ring.outlineOffset,
-               ringColor: ring.outlineColor,
-               muted: getComputedStyle(two).color,
+               ringStyle: ring.outlineStyle,
+               selected: one.querySelector(".tug-callsign")?.hasAttribute("data-selected") ?? false,
+               otherSelected: two.querySelector(".tug-callsign")?.hasAttribute("data-selected") ?? true,
+               washed: washOf(one) !== washOf(two),
                // Every mark stands wholly inside the page's box: none is cut at an edge.
                cut: marks
                  .filter((el) => {
@@ -605,9 +614,10 @@ describe.skipIf(!SHOULD_RUN)("AT0898: the cycle shade and the CYCLE cell", () =>
         note("at0898 the map's measures and marks", JSON.stringify(quiet));
         expect(quiet.size, "the Cycle page draws the map at full scale").toBe("full");
         expect(quiet.cut, "no mark of the map is cut off at the page's edge").toEqual([]);
-        expect(quiet.ringWidth, "the chosen tile's ring is thin").toBe("1px");
-        expect(quiet.ringOffset, "and close to the tile").toBe("1px");
-        expect(quiet.ringColor, "and in the muted ink, never the accent").toBe(quiet.muted);
+        expect(quiet.ringStyle, "the chosen tile wears no ring").toBe("none");
+        expect(quiet.selected, "its callsign is the selected one").toBe(true);
+        expect(quiet.otherSelected, "and an unchosen tile's is not").toBe(false);
+        expect(quiet.washed, "the chosen stadium is washed apart from an unchosen one").toBe(true);
 
         // ── A press on a tile takes that arc to the Arc page, open ────────
         await app.body("A").click(tile(3));

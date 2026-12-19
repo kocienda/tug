@@ -825,10 +825,31 @@ export interface CycleMapMeasures {
   head: number;
 }
 
+/**
+ * Each size's measures. A tile is the compact callsign's stadium: 55 × 26 at
+ * full size, the most that keeps five columns across a 450 px card with a
+ * 38 px wire gap between them, and 36 × 20 at compact size with a 21 px gap.
+ * A row's gap below a tile is the want bars' room and the wires' turn.
+ */
 export const CYCLE_MAP_MEASURES: Readonly<Record<CycleMapSize, CycleMapMeasures>> = {
-  full: { colW: 90, rowH: 58, tileW: 46, tileH: 42, pad: 10, blockPad: 4, shelfHead: 20, lead: 6, pitch: 6, head: 9 },
-  compact: { colW: 60, rowH: 38, tileW: 36, tileH: 28, pad: 6, blockPad: 3, shelfHead: 17, lead: 4, pitch: 3.5, head: 6.5 },
+  full: { colW: 93, rowH: 42, tileW: 55, tileH: 26, pad: 10, blockPad: 4, shelfHead: 20, lead: 6, pitch: 6, head: 9 },
+  compact: { colW: 57, rowH: 30, tileW: 36, tileH: 20, pad: 6, blockPad: 3, shelfHead: 17, lead: 4, pitch: 3.5, head: 6.5 },
 };
+
+/** How much wider a compact tile is once a lane number has two digits. */
+const COMPACT_TWO_DIGIT_GROWTH = 8;
+
+/**
+ * The measures a map of entries up to `widest` is drawn at. A full tile holds
+ * any number; a compact one widens by {@link COMPACT_TWO_DIGIT_GROWTH} once an
+ * entry's number reaches 10, so every tile on the map keeps one width and
+ * every column one pitch.
+ */
+export function cycleMapMeasuresFor(size: CycleMapSize, widest: number): CycleMapMeasures {
+  const d = CYCLE_MAP_MEASURES[size];
+  if (size === "full" || widest < 10) return d;
+  return { ...d, tileW: d.tileW + COMPACT_TWO_DIGIT_GROWTH, colW: d.colW + COMPACT_TWO_DIGIT_GROWTH };
+}
 
 /**
  * What a layout or a geometry is measured at: one of the map's sizes, or a

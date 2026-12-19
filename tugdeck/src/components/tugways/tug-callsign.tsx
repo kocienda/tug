@@ -10,7 +10,7 @@
  * - **No lane:** the bare emblem, with no stadium — a loose session.
  * - **Neither:** the dot alone.
  *
- * Two forms:
+ * Three forms:
  *
  * - `capsule` (default): the dot in the left end and the mark after it, in a
  *   stadium outline of its own, 22 or 26px tall. It leads a masthead or a row.
@@ -18,16 +18,27 @@
  * - `atom`: the dot, a 4px gap, then the mark, laid inside a host's pill, the
  *   session atom, whose 1px edge the stadium lies on. The host sets
  *   `--tugx-callsign-height` to its own height and sets its label 1px after.
+ * - `compact`: one stadium in the lane's hue, 20 or 26px tall, holding the
+ *   emblem and the number, and a `label` after them when one is given; a
+ *   labelled one starts its emblem at `--tugx-callsign-lead`, not centred. It
+ *   draws no dot: what the owner is doing stands as a `badge`, an opaque disc
+ *   on the stadium's end. The stadium stands on a ground of its own
+ *   (`--tugx-callsign-ground`), so a wire under it never shows through. A
+ *   `standing` of waiting, dropped or unbriefed mutes its ink and its edge,
+ *   and `selected` washes it in its hue. A cycle map's tile is this form.
  *
  * The dot is the host's to pass, as `dot`: liveness is a subscription of its
  * own (`TugSessionPhaseDot`), and this component subscribes to nothing. The
  * capsule gives the dot a 16px box, the atom a 12px one.
  *
+ * Every form takes a `tint`: a series hue 1 to 8 that colours the emblem
+ * alone, or null for the ink. The stadium keeps its lane's hue.
+ *
  * Presentational and not pressable. A host that presses wraps it.
  *
- * Laws: [L06] form, size and hue are `data-*`, never React state; [L16]
- *       pairings declared; [L19] component authoring guide; [L20] owns
- *       `--tugx-callsign-*`.
+ * Laws: [L06] form, size, hue, tint, standing and selection are `data-*`,
+ *       never React state; [L16] pairings declared; [L19] component
+ *       authoring guide; [L20] owns `--tugx-callsign-*`.
  *
  * @module components/tugways/tug-callsign
  */
@@ -37,30 +48,61 @@ import "./tug-callsign.css";
 import React from "react";
 
 import type { Callsign } from "@/lib/callsign";
+import { emblemTint } from "@/lib/emblems";
 import { cn } from "@/lib/utils";
 
-/** {@link TugCallsign}'s two forms. */
-export type TugCallsignForm = "capsule" | "atom";
+/** {@link TugCallsign}'s three forms. */
+export type TugCallsignForm = "capsule" | "atom" | "compact";
 
-/** The capsule's two heights, in px. */
-export type TugCallsignSize = 22 | 26;
+/** The heights, in px: the capsule's 22 and 26, the compact form's 20 and 26. */
+export type TugCallsignSize = 20 | 22 | 26;
+
+/** How a compact callsign's owner stands, when it is not simply under way. */
+export type TugCallsignStanding = "waiting" | "dropped" | "unbriefed";
 
 export interface TugCallsignProps extends React.ComponentPropsWithoutRef<"span"> {
   /** What to draw: the emblem, and the lane while the session runs an arc. */
   callsign: Callsign;
   /**
-   * @selector [data-form="capsule"] | [data-form="atom"]
+   * @selector [data-form="capsule"] | [data-form="atom"] | [data-form="compact"]
    * @default "capsule"
    */
   form?: TugCallsignForm;
   /**
-   * The capsule's height. The atom takes its host's height instead.
-   * @selector [data-size="22"] | [data-size="26"]
-   * @default 22
+   * The height: 22 or 26 for the capsule, 20 or 26 for the compact form. The
+   * atom takes its host's height instead.
+   * @selector [data-size="20"] | [data-size="22"] | [data-size="26"]
+   * @default 22 for the capsule, 20 for the compact form
    */
   size?: TugCallsignSize;
-  /** The session's phase dot, drawn in the leading end. */
+  /** The session's phase dot, drawn in the leading end. The compact form draws none. */
   dot?: React.ReactNode;
+  /**
+   * The emblem's tint: a series hue 1 to 8, or null for the ink. Colours the
+   * emblem alone. Absent, the callsign's own tint, the one its owner wears.
+   * @selector [data-tint="1"] … [data-tint="8"]
+   * @default callsign.tint
+   */
+  tint?: number | null;
+  /** The compact form's badge, on the stadium's end: what its owner is doing. */
+  badge?: React.ReactNode;
+  /**
+   * The compact form's label, after the number.
+   * @selector [data-labelled]
+   */
+  label?: React.ReactNode;
+  /**
+   * The compact form's standing: waiting, dropped or unbriefed mute its ink
+   * and its edge.
+   * @selector [data-standing="waiting"] | [data-standing="dropped"] | [data-standing="unbriefed"]
+   */
+  standing?: TugCallsignStanding;
+  /**
+   * The compact form washed in its own hue, as a chosen tile is.
+   * @selector [data-selected]
+   * @default false
+   */
+  selected?: boolean;
   /** The callsign's `data-slot`. Defaults to `"tug-callsign"`. */
   "data-slot"?: string;
 }
@@ -72,28 +114,48 @@ export function callsignWords(callsign: Callsign): string {
 }
 
 export const TugCallsign = React.forwardRef<HTMLSpanElement, TugCallsignProps>(function TugCallsign(
-  { callsign, form = "capsule", size = 22, dot, "data-slot": dataSlot = "tug-callsign", className, ...rest },
+  {
+    callsign,
+    form = "capsule",
+    size,
+    dot,
+    tint,
+    badge,
+    label,
+    standing,
+    selected = false,
+    "data-slot": dataSlot = "tug-callsign",
+    className,
+    ...rest
+  },
   ref,
 ) {
   const { emblem, lane } = callsign;
   const Icon = emblem?.icon;
   const words = callsignWords(callsign);
   const hasMark = emblem !== null || lane !== null;
+  const compact = form === "compact";
+  // A label is read as text, so a labelled callsign is not one image.
+  const asImage = words.length > 0 && !(compact && label !== undefined);
   return (
     <span
       ref={ref}
       data-slot={dataSlot}
       className={cn("tug-callsign", className)}
       {...rest}
-      role={words.length > 0 ? "img" : undefined}
-      aria-label={words.length > 0 ? words : undefined}
+      role={asImage ? "img" : undefined}
+      aria-label={asImage ? words : undefined}
       data-form={form}
-      data-size={form === "capsule" ? size : undefined}
+      data-size={form === "atom" ? undefined : formHeight(form, size)}
       data-hue={lane?.hue}
+      data-tint={emblemTint(tint === undefined ? callsign.tint : tint) ?? undefined}
+      data-standing={compact ? standing : undefined}
+      data-selected={compact && selected ? "" : undefined}
+      data-labelled={compact && label !== undefined ? "" : undefined}
     >
-      {dot !== undefined ? <span className="tug-callsign-dot">{dot}</span> : null}
+      {dot !== undefined && !compact ? <span className="tug-callsign-dot">{dot}</span> : null}
       {hasMark ? (
-        <span className="tug-callsign-mark" aria-hidden="true">
+        <span className="tug-callsign-mark" aria-hidden={asImage ? "true" : undefined}>
           {Icon !== undefined ? (
             <span className="tug-callsign-emblem">
               <Icon size="1em" strokeWidth={2} aria-hidden="true" />
@@ -102,6 +164,18 @@ export const TugCallsign = React.forwardRef<HTMLSpanElement, TugCallsignProps>(f
           {lane !== null ? <span className="tug-callsign-number">{lane.n}</span> : null}
         </span>
       ) : null}
+      {compact && label !== undefined ? <span className="tug-callsign-label">{label}</span> : null}
+      {compact && badge !== undefined ? (
+        <span className="tug-callsign-badge" aria-hidden="true">
+          {badge}
+        </span>
+      ) : null}
     </span>
   );
 });
+
+/** The height a form draws at: the capsule's 22 or 26, the compact form's 20 or 26. */
+function formHeight(form: "capsule" | "compact", size: TugCallsignSize | undefined): TugCallsignSize {
+  if (form === "compact") return size === 26 ? 26 : 20;
+  return size === 26 ? 26 : 22;
+}

@@ -576,6 +576,12 @@ describe("the cycle verbs the brief skill and the door call, from the bundle alo
 
     // A rename by hand keeps the id.
     expect(data(["cycle", "rename", cycle.id, "--name", "Dockets"], writer)).toEqual({ id: cycle.id, name: "Dockets" });
+
+    // So does setting its emblem and tint, which `cycle show` then reports.
+    expect(data(["cycle", "emblem", cycle.id, "crane", "--tint", "5"], writer)).toEqual({ id: cycle.id, emblem: "crane", tint: 5 });
+    const looked = data(["cycle", "show", cycle.id], writer);
+    expect([looked.emblem, looked.tint]).toEqual(["crane", 5]);
+    expect(tugtool(["cycle", "emblem", cycle.id, "nonesuch"], writer).code, "an id not among the hundred is refused").not.toBe(0);
   });
 
   test("the door: a handed-in brief's entry found and attached, and a cycle of one", () => {

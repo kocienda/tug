@@ -77,6 +77,7 @@ final class SubjectDoorTests: XCTestCase {
             "TUG_SESSION_INDEX_DB": "\(dir)/session_index.db",
             "TUG_SEMANTIC_DB": "\(dir)/semantic.db",
             "TUG_REPORT_GAPS_DB": "\(dir)/report_gaps.db",
+            "TUG_EMBLEM_ROTATION_DB": "\(dir)/emblem_rotation.db",
         ]
     }
 

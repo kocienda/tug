@@ -1192,6 +1192,7 @@ pub(crate) fn merged_history_rows(
                     name_user_set: false,
                     tag: entry.callsign,
                     emblem: None,
+                    tint: None,
                     synopsis: None,
                     private: false,
                     arc_id: None,

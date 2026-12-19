@@ -404,6 +404,25 @@ describe("entries and tiles", () => {
     ]);
   });
 
+  test("each tile carries what its hover's copy says: its name, its arc, and the session bound to it", () => {
+    const tiles = readCycle(GOLDEN, ctx()).tiles;
+    expect(tiles.map((t) => t.title)).toEqual([
+      "The arc cockpit",
+      "Fix the join",
+      "arc-hardening-brief.md",
+      "arc-polish-brief.md",
+    ]);
+    expect(tiles.map((t) => t.arc)).toEqual(readCycle(GOLDEN, ctx()).entries.map((e) => e.arc));
+    expect(tiles[1]).toMatchObject({ arc: "fix-join", session: "odd-kiln" });
+    expect(tiles.filter((t) => t.session !== undefined).map((t) => t.n)).toEqual([2]);
+  });
+
+  test("a cycle's tint rides its read beside its emblem, and one outside the eight is the ink", () => {
+    expect(readCycle(GOLDEN, ctx()).tint).toBeUndefined();
+    expect(readCycle({ ...GOLDEN, emblem: "anchor", tint: 6 }, ctx()).tint).toBe(6);
+    expect(readCycle({ ...GOLDEN, emblem: "anchor", tint: 0 }, ctx()).tint).toBeUndefined();
+  });
+
   test("an entry's own name is the label a person gave it, ahead of its brief's title", () => {
     const run = cycle([
       entry(1, "running", { label: "Animals", name: "cast-animals", brief_title: "The cast: 100 more members" }),

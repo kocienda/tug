@@ -130,6 +130,10 @@ control_actions! {
     RenameSession => "rename_session",
     SetSessionPrivate => "set_session_private",
     AttendSession => "attend_session",
+    // A cycle's or a line's emblem and tint, picked by hand.
+    SetEmblem => "set_emblem",
+    // The emblems the rotation has used this round, for the picker to mark.
+    EmblemMarks => "emblem_marks",
 
     // Supervisor: telemetry records and reads.
     RecordTurnTelemetry => "record_turn_telemetry",

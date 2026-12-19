@@ -168,6 +168,9 @@ export interface SessionRow {
    *  `tag`. Absent or `null` on a line born before emblems were given, and on
    *  older tugcast. Keep in lockstep with the Rust `SessionRow.emblem`. */
   emblem?: string | null;
+  /** The series hue 1 to 8 the line's emblem wears; `null` for the ink. Keep
+   *  in lockstep with the Rust `SessionRow.tint`. */
+  tint?: number | null;
   /** The rolling generated description — a standing line saying what the
    *  session is about, composed on tugcast's Summarize lane. `null` until the
    *  first one is written. Independent of `name` — a renamed session keeps
@@ -303,6 +306,7 @@ export function normalizeSessionRow(
     name_user_set: row.name_user_set ?? false,
     tag: row.tag ?? null,
     emblem: row.emblem ?? null,
+    tint: row.tint ?? null,
     synopsis: row.synopsis ?? null,
     private: row.private ?? false,
     line_id: row.line_id ?? "",
@@ -385,6 +389,8 @@ export interface CardBinding {
    *  with `tag`). Absent on older tugcast → treated as `null`. Keep in lockstep
    *  with the Rust binding row. */
   emblem?: string | null;
+  /** The tint the line's emblem wears; `null` for the ink. */
+  tint?: number | null;
   /** The rolling generated description; seeds the description line on card
    *  rebind (parity with `name`). Absent on older tugcast → treated as `null`.
    *  Keep in lockstep with the Rust binding row. */
@@ -1007,6 +1013,31 @@ export function encodeRenameSession(lineId: string, name: string): Frame {
     line_id: lineId,
     name,
   });
+}
+
+/**
+ * Set the look of a cycle or a line: its emblem and the tint it wears, a
+ * series hue 1 to 8 or `null` for the ink ([B09]). The owner is a line by its
+ * id, or a cycle by its id and the checkout that holds it. tugcast refuses an
+ * emblem that is not one of the hundred or a tint out of range, writes the
+ * look, marks the emblem rotation, and lets the feeds carry the change to
+ * every surface; it acks `set_emblem_ok` / `_err`.
+ */
+export function encodeSetEmblem(
+  owner: { line_id: string } | { cycle: string; project_dir: string },
+  emblem: string,
+  tint: number | null,
+): Frame {
+  return controlFrame("set_emblem", { ...owner, emblem, tint });
+}
+
+/**
+ * Ask which emblems the rotation has used this round, for the picker to mark.
+ * Answered by `emblem_marks_ok` carrying `used` and whether the record could
+ * be read (`known`).
+ */
+export function encodeEmblemMarks(): Frame {
+  return controlFrame("emblem_marks");
 }
 
 /**

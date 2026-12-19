@@ -886,6 +886,7 @@ pub fn build_session_updated_frame(
             "name_user_set": row.name_user_set,
             "tag": row.tag,
             "emblem": row.emblem,
+            "tint": row.tint,
             "synopsis": row.synopsis,
             // Privacy is a resting state, so it has to reach the deck: a chip
             // that only showed the transition ack would go quiet on reload and
@@ -938,6 +939,7 @@ pub fn build_session_line_rebound_frame(
         "line_id": line.line_id,
         "tag": line.tag,
         "emblem": line.emblem,
+        "tint": line.tint,
         "name": line.name,
         "name_user_set": line.name_user_set,
     });

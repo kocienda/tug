@@ -509,6 +509,7 @@ export function CycleMapped({
                 projectDir={read.projectDir}
                 atom={{
                   ...(read.emblem !== undefined ? { emblem: read.emblem } : {}),
+                  tint: read.tint ?? null,
                   landed: read.landed,
                   total: read.total,
                   unbriefed: read.unbriefed,

@@ -53,6 +53,7 @@ LEDGERS = [
     ("TUG_SESSION_INDEX_DB", "session_index.db"),
     ("TUG_SEMANTIC_DB", "semantic.db"),
     ("TUG_REPORT_GAPS_DB", "report_gaps.db"),
+    ("TUG_EMBLEM_ROTATION_DB", "emblem_rotation.db"),
 ]
 
 CORE_VERBS = ["hello", "window.get", "window.setContentSize", "locate", "act", "wait", "quit"]

@@ -428,7 +428,11 @@ export const SessionIdentityView = React.forwardRef<
   // The atom leads with the session's callsign: its dot, then its emblem, and
   // its lane number while it runs an arc on a cycle. A citation the ledger
   // cannot find has no line and no binding, so it draws the dot alone.
-  const callsign = useSessionCallsign(isMissing ? null : identity.id, isMissing ? null : identity.emblem);
+  const callsign = useSessionCallsign(
+    isMissing ? null : identity.id,
+    isMissing ? null : identity.emblem,
+    isMissing ? null : identity.tint,
+  );
   const marked = isChip && !isMissing && (callsign.emblem !== null || callsign.lane !== null);
 
   // A chip's click is its own, not the row's. Every citation surface mounts

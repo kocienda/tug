@@ -24,7 +24,8 @@ pub const CREATE_LINES_SQL: &str = "
     -- the line lives through — so an id change has nothing to copy.
     -- `emblem` is the line's own emblem, the id of one of the deck's
     -- hundred, given at birth and kept for the line's life; NULL on a
-    -- line born before emblems were given out.
+    -- line born before emblems were given out. `tint` is the series hue
+    -- 1 to 8 the emblem wears, NULL for the ink.
     CREATE TABLE IF NOT EXISTS lines (
         line_id       TEXT PRIMARY KEY,
         tag           TEXT NOT NULL UNIQUE,
@@ -36,7 +37,8 @@ pub const CREATE_LINES_SQL: &str = "
         project_dir   TEXT NOT NULL,
         created_at    INTEGER NOT NULL,
         last_used_at  INTEGER NOT NULL,
-        emblem        TEXT
+        emblem        TEXT,
+        tint          INTEGER
     );
 
     -- A user-set name is unique across lines, enforced at the write

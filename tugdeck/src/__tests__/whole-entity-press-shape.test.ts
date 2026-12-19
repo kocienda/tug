@@ -80,6 +80,10 @@ const EXEMPT: ReadonlyMap<string, string> = new Map([
     "components/tugways/use-point-menu.tsx",
     "is the open-flag-and-anchor skeleton the menus render through; the press belongs to each menu that composes it, and is checked there",
   ],
+  [
+    "components/tugways/cycle-surface/cycle-emblem-menu.tsx",
+    "opens from a right-click on a map tile or an arc line's callsign, a `user-select: none` glyph — its one item acts on the cycle, and there is no run of text under the press to select whole",
+  ],
 ]);
 
 interface Module {

@@ -55,6 +55,8 @@ const REQUIRED_SCRUBS: &[&str] = &[
     "env_remove(\"TUG_SESSION_INDEX_DB\")",
     // The machine-global report-gaps record, for the same reason.
     "env_remove(\"TUG_REPORT_GAPS_DB\")",
+    // The machine-global emblem rotation, for the same reason.
+    "env_remove(\"TUG_EMBLEM_ROTATION_DB\")",
 ];
 
 /// Test files allowed to name a binary outside the chokepoint, and why.

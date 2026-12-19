@@ -1,7 +1,8 @@
 //! The session-rows family of CONTROL actions: `trash_session`,
 //! `rename_session`, `set_session_private` — the picker's edits to
 //! persisted session records — and `attend_session`, the deck's report that
-//! the user looked at a session.
+//! the user looked at a session — and `set_emblem`, a cycle's or a line's
+//! emblem and tint picked by hand.
 
 use super::super::*;
 use tugcast_core::ControlAction;
@@ -80,6 +81,131 @@ fn parse_attend_session_payload(payload: &[u8]) -> Result<Option<String>, Contro
     }
 }
 
+/// What a `set_emblem` names: a line by its id, or a cycle by its id and the
+/// checkout whose store holds it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(in crate::feeds::agent_supervisor) enum LookOwner {
+    Line(String),
+    Cycle { project_dir: String, cycle: String },
+}
+
+/// A `set_emblem` request: `{ line_id }` or `{ cycle, project_dir }`, beside
+/// `emblem` and `tint`. The emblem and tint are kept as sent and judged by
+/// [`look_refusal`], so a refusal can echo what was asked.
+#[derive(Debug, Clone, PartialEq)]
+pub(in crate::feeds::agent_supervisor) struct SetEmblemRequest {
+    pub owner: LookOwner,
+    pub emblem: String,
+    pub tint: serde_json::Value,
+}
+
+fn parse_set_emblem_payload(payload: &[u8]) -> Result<SetEmblemRequest, ControlError> {
+    let value: serde_json::Value =
+        serde_json::from_slice(payload).map_err(|_| ControlError::Malformed)?;
+    let text = |key: &str| {
+        value
+            .get(key)
+            .and_then(|v| v.as_str())
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_owned)
+    };
+    let owner = match (text("line_id"), text("cycle"), text("project_dir")) {
+        (Some(line), None, _) => LookOwner::Line(line),
+        (None, Some(cycle), Some(project_dir)) => LookOwner::Cycle { project_dir, cycle },
+        _ => return Err(ControlError::Malformed),
+    };
+    Ok(SetEmblemRequest {
+        owner,
+        emblem: text("emblem").unwrap_or_default(),
+        tint: value
+            .get("tint")
+            .cloned()
+            .unwrap_or(serde_json::Value::Null),
+    })
+}
+
+/// The tint a request asks for: `null` or absent is the ink, a whole number
+/// 1 to 8 is a hue, and anything else is refused.
+fn requested_tint(tint: &serde_json::Value) -> Result<Option<u8>, &'static str> {
+    match tint {
+        serde_json::Value::Null => Ok(None),
+        other => other
+            .as_u64()
+            .and_then(|t| u8::try_from(t).ok())
+            .filter(|t| (1..=tugcore::emblems::EMBLEM_TINTS).contains(t))
+            .map(Some)
+            .ok_or("bad_tint"),
+    }
+}
+
+/// Why a look cannot be written, or the tint to write.
+fn look_refusal(request: &SetEmblemRequest) -> Result<Option<u8>, &'static str> {
+    if !tugcore::emblems::is_emblem(&request.emblem) {
+        return Err("not_an_emblem");
+    }
+    requested_tint(&request.tint)
+}
+
+/// The reply's address: what the request named, echoed.
+fn look_body(request: &SetEmblemRequest, action: &str) -> serde_json::Value {
+    let mut body = serde_json::json!({
+        "action": action,
+        "emblem": request.emblem,
+        "tint": request.tint,
+    });
+    match &request.owner {
+        LookOwner::Line(line) => body["line_id"] = serde_json::json!(line),
+        LookOwner::Cycle { project_dir, cycle } => {
+            body["cycle"] = serde_json::json!(cycle);
+            body["project_dir"] = serde_json::json!(project_dir);
+        }
+    }
+    body
+}
+
+/// Write a cycle's look through its record, which holds the cycle's lock, and
+/// mark the rotation through `ledger` when there is one. The changed cycle
+/// reaches every surface by the record's own watcher, so the reply carries
+/// no cycle.
+pub(in crate::feeds::agent_supervisor) fn set_cycle_look_body(
+    paths: &tugcore::instance::Paths,
+    ledger: Option<&crate::session_ledger::SessionLedger>,
+    request: &SetEmblemRequest,
+) -> serde_json::Value {
+    let tint = match look_refusal(request) {
+        Ok(tint) => tint,
+        Err(reason) => {
+            let mut body = look_body(request, "set_emblem_err");
+            body["reason"] = serde_json::json!(reason);
+            return body;
+        }
+    };
+    let LookOwner::Cycle { project_dir, cycle } = &request.owner else {
+        unreachable!("a cycle body is asked only for a cycle");
+    };
+    match tugarc_core::cycle::set_look(
+        paths,
+        std::path::Path::new(project_dir),
+        cycle,
+        &request.emblem,
+        tint,
+    ) {
+        Ok(_) => {
+            if let Some(ledger) = ledger {
+                ledger.mark_emblem(&request.emblem);
+            }
+            look_body(request, "set_emblem_ok")
+        }
+        Err(err) => {
+            let mut body = look_body(request, "set_emblem_err");
+            body["reason"] = serde_json::json!("cycle_write_failed");
+            body["message"] = serde_json::json!(err.to_string());
+            body
+        }
+    }
+}
+
 impl AgentSupervisor {
     /// The session-rows family's share of [`AgentSupervisor::handle_control`]:
     /// the same arms, the same replies, reached through one delegating arm there.
@@ -118,6 +244,17 @@ impl AgentSupervisor {
                 }
                 Err(e) => return ControlOutcome::Error(e),
             },
+            ControlAction::SetEmblem => match parse_set_emblem_payload(payload) {
+                Ok(request) => {
+                    self.do_set_emblem(request).await;
+                    Ok(())
+                }
+                Err(e) => return ControlOutcome::Error(e),
+            },
+            ControlAction::EmblemMarks => {
+                send_control(&self.control_tx, self.emblem_marks_body());
+                Ok(())
+            }
             _ => return ControlOutcome::PassThrough,
         };
 
@@ -373,6 +510,87 @@ impl AgentSupervisor {
         }
     }
 
+    /// The answer to an `emblem_marks` CONTROL read: the emblems the rotation
+    /// has used this round ([`tugcore::emblem_rotation::used_this_round`]), for
+    /// the picker to mark. `known` is false when the record cannot be read, and
+    /// the picker then marks nothing rather than guessing.
+    fn emblem_marks_body(&self) -> serde_json::Value {
+        let used = self
+            .session_ledger
+            .as_ref()
+            .and_then(|l| l.emblems_used_this_round());
+        serde_json::json!({
+            "action": "emblem_marks_ok",
+            "known": used.is_some(),
+            "used": used.unwrap_or_default(),
+        })
+    }
+
+    /// Handle a `set_emblem` CONTROL request: one write of a cycle's or a
+    /// line's emblem and tint, picked by hand ([B09]). The emblem is one of
+    /// the hundred and the tint a hue 1 to 8 or `null` for the ink, else the
+    /// request is refused with nothing written. A written pick marks the
+    /// emblem rotation. A line's look reaches the deck on a `session_updated`
+    /// push for the segment a resume would seat; a cycle's by its record's
+    /// watcher. Acks `set_emblem_ok` / `_err`, echoing what was asked.
+    async fn do_set_emblem(&self, request: SetEmblemRequest) {
+        let refuse = |request: &SetEmblemRequest, reason: &str| {
+            let mut body = look_body(request, "set_emblem_err");
+            body["reason"] = serde_json::json!(reason);
+            send_control(&self.control_tx, body);
+        };
+        let line_id = match &request.owner {
+            LookOwner::Line(line_id) => line_id.clone(),
+            LookOwner::Cycle { .. } => {
+                let ledger = self.session_ledger.clone();
+                let body = tokio::task::spawn_blocking(move || {
+                    set_cycle_look_body(
+                        &tugcore::instance::Paths::from_env(),
+                        ledger.as_deref(),
+                        &request,
+                    )
+                })
+                .await;
+                match body {
+                    Ok(body) => send_control(&self.control_tx, body),
+                    Err(err) => warn!(error = %err, "set_emblem task failed"),
+                }
+                return;
+            }
+        };
+        let tint = match look_refusal(&request) {
+            Ok(tint) => tint,
+            Err(reason) => return refuse(&request, reason),
+        };
+        let Some(ledger) = self.session_ledger.as_ref() else {
+            return refuse(&request, "no_ledger");
+        };
+        match ledger.set_line_look(&line_id, &request.emblem, tint) {
+            Ok(()) => {
+                ledger.mark_emblem(&request.emblem);
+                let segment = ledger.resume_segment_for_line(&line_id).ok().flatten();
+                if let Some(segment) = segment
+                    && let Ok(Some(row)) = ledger.get(&segment.session_id)
+                {
+                    let metrics = ledger.scan_metrics_for(&segment.session_id).unwrap_or(None);
+                    let usage = ledger.usage_for(&segment.session_id).unwrap_or(None);
+                    let _ = self.control_tx.send(build_session_updated_frame(
+                        &row,
+                        metrics,
+                        usage,
+                        ledger.turn_latch(&segment.session_id),
+                    ));
+                }
+                send_control(&self.control_tx, look_body(&request, "set_emblem_ok"));
+            }
+            Err(crate::session_ledger::LedgerError::NotFound(_)) => refuse(&request, "not_found"),
+            Err(err) => {
+                warn!(error = %err, line_id, "set_emblem ledger error");
+                refuse(&request, "ledger_write_failed");
+            }
+        }
+    }
+
     /// Handle a `set_session_private` CONTROL request ([P05], [Q01]).
     ///
     /// Writes the flag, pushes the row so the chip shows the resting state, and
@@ -477,6 +695,113 @@ impl AgentSupervisor {
                 usage,
                 ledger.turn_latch(session_id),
             ));
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn cycle_request(
+        project_dir: &str,
+        cycle: &str,
+        emblem: &str,
+        tint: serde_json::Value,
+    ) -> SetEmblemRequest {
+        SetEmblemRequest {
+            owner: LookOwner::Cycle {
+                project_dir: project_dir.to_owned(),
+                cycle: cycle.to_owned(),
+            },
+            emblem: emblem.to_owned(),
+            tint,
+        }
+    }
+
+    #[test]
+    fn a_cycles_look_is_written_and_a_pick_marks_the_rotation() {
+        let repo_dir = tempfile::tempdir().unwrap();
+        let state_dir = tempfile::tempdir().unwrap();
+        let repo = repo_dir.path().canonicalize().unwrap();
+        let paths = tugcore::instance::Paths::under(&state_dir.path().canonicalize().unwrap());
+        let id = tugarc_core::cycle::create_cycle(&paths, &repo, "Picked", None)
+            .unwrap()
+            .id;
+        let rotation = state_dir.path().join("emblem_rotation.db");
+        let mut ledger = crate::session_ledger::SessionLedger::open_in_memory().unwrap();
+        ledger.set_emblem_rotation_path(&rotation);
+        let project = repo.to_str().unwrap();
+
+        let body = set_cycle_look_body(
+            &paths,
+            Some(&ledger),
+            &cycle_request(project, &id, "crane", serde_json::json!(6)),
+        );
+        assert_eq!(body["action"], "set_emblem_ok");
+        assert_eq!(body["cycle"], id.as_str());
+        assert_eq!(body["tint"], 6);
+        let stored = tugarc_core::cycle::find_cycle(&paths, &id).remove(0).1;
+        assert_eq!(
+            (stored.emblem.as_deref(), stored.tint),
+            (Some("crane"), Some(6))
+        );
+        let crane = tugcore::emblems::emblem_ids()
+            .position(|e| e == "crane")
+            .unwrap();
+        let marks = tugcore::emblem_rotation::EmblemRotation::open(&rotation)
+            .unwrap()
+            .marks()
+            .unwrap();
+        assert_eq!(marks[crane], 1);
+
+        // Refused, with nothing written: an id not among the hundred, a hue
+        // past eight, and a cycle this checkout does not hold.
+        for (emblem, tint, reason) in [
+            ("nonesuch", serde_json::Value::Null, "not_an_emblem"),
+            ("sun", serde_json::json!(9), "bad_tint"),
+            ("sun", serde_json::json!("blue"), "bad_tint"),
+        ] {
+            let body = set_cycle_look_body(
+                &paths,
+                Some(&ledger),
+                &cycle_request(project, &id, emblem, tint),
+            );
+            assert_eq!(body["action"], "set_emblem_err");
+            assert_eq!(body["reason"], reason);
+        }
+        let body = set_cycle_look_body(
+            &paths,
+            None,
+            &cycle_request(project, "0badc0de", "sun", serde_json::Value::Null),
+        );
+        assert_eq!(body["reason"], "cycle_write_failed");
+        let stored = tugarc_core::cycle::find_cycle(&paths, &id).remove(0).1;
+        assert_eq!(stored.emblem.as_deref(), Some("crane"));
+    }
+
+    #[test]
+    fn a_set_emblem_names_a_line_or_a_cycle_in_its_checkout() {
+        let line = parse_set_emblem_payload(br#"{"line_id":"l","emblem":"sun","tint":2}"#).unwrap();
+        assert_eq!(line.owner, LookOwner::Line("l".into()));
+        assert_eq!(line.tint, serde_json::json!(2));
+        let cycle = parse_set_emblem_payload(br#"{"cycle":"c","project_dir":"/p","emblem":"sun"}"#)
+            .unwrap();
+        assert_eq!(
+            cycle.owner,
+            LookOwner::Cycle {
+                project_dir: "/p".into(),
+                cycle: "c".into()
+            }
+        );
+        assert_eq!(cycle.tint, serde_json::Value::Null, "no tint is the ink");
+        for bad in [
+            &br#"{"emblem":"sun"}"#[..],
+            br#"{"cycle":"c","emblem":"sun"}"#,
+            br#"{"line_id":"l","cycle":"c","project_dir":"/p","emblem":"sun"}"#,
+            b"not json",
+        ] {
+            assert!(parse_set_emblem_payload(bad).is_err());
         }
     }
 }

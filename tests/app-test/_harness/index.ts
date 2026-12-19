@@ -3103,6 +3103,9 @@ function resolveLaunchOptions(opts: LaunchTugAppOptions): ResolvedLaunch {
       // The machine-wide record of long Bash calls that reported nothing,
       // redirected for the same reason.
       TUG_REPORT_GAPS_DB: `${instanceDataDir}/report_gaps.db`,
+      // The machine-wide emblem rotation, redirected so a throwaway
+      // instance's givings never count against the developer's rounds.
+      TUG_EMBLEM_ROTATION_DB: `${instanceDataDir}/emblem_rotation.db`,
     },
     logPath,
     expectedSurfaceVersion: opts.expectedSurfaceVersion ?? EXPECTED_SURFACE_VERSION,

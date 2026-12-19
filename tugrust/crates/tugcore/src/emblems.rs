@@ -68,6 +68,18 @@ pub fn is_emblem(id: &str) -> bool {
     emblem_ids().any(|known| known == id)
 }
 
+/// How many tints an emblem may wear: the chart's series hues, 1 to 8. An
+/// emblem with no tint wears the ink.
+pub const EMBLEM_TINTS: u8 = 8;
+
+/// A stored tint as an emblem wears it: a series hue 1 to 8, or `None` for
+/// the ink. Anything else a record holds reads as the ink.
+pub fn emblem_tint(value: Option<i64>) -> Option<u8> {
+    value
+        .filter(|t| (1..=i64::from(EMBLEM_TINTS)).contains(t))
+        .and_then(|t| u8::try_from(t).ok())
+}
+
 /// Something open that holds an emblem, and the workspace it is open in.
 ///
 /// The workspace is a project directory in its stored, canonical form
@@ -90,6 +102,23 @@ impl EmblemHolder {
 /// The emblem to give a newcomer in `workspace`, given what the open already
 /// hold. A holder whose emblem is not one of the hundred is not counted.
 pub fn choose_emblem(holders: &[EmblemHolder], workspace: &str) -> &'static str {
+    let held: Vec<bool> = emblem_ids()
+        .map(|id| holders.iter().any(|h| h.emblem == id))
+        .collect();
+    let any_free = held.iter().any(|h| !h);
+    let eligible: Vec<bool> = held.iter().map(|&h| !any_free || !h).collect();
+    choose_emblem_among(holders, workspace, &eligible)
+}
+
+/// [`choose_emblem`]'s order, applied to the emblems `eligible` allows (one
+/// flag per emblem, in giving-out order): the least-held family first, then
+/// the least-held emblem, then the one fewest neighbours in `workspace` wear.
+/// With nothing eligible, the first emblem.
+pub fn choose_emblem_among(
+    holders: &[EmblemHolder],
+    workspace: &str,
+    eligible: &[bool],
+) -> &'static str {
     // Per emblem, in giving-out order: how many hold it, and how many of
     // those are in the newcomer's own workspace.
     let mut held = [0usize; 100];
@@ -105,9 +134,8 @@ pub fn choose_emblem(holders: &[EmblemHolder], workspace: &str) -> &'static str 
     let family_held: Vec<usize> = (0..EMBLEM_FAMILIES.len())
         .map(|f| held[f * 5..f * 5 + 5].iter().sum())
         .collect();
-    let any_free = held.contains(&0);
     let best = (0..100)
-        .filter(|&i| !any_free || held[i] == 0)
+        .filter(|&i| eligible.get(i).copied().unwrap_or(false))
         .min_by_key(|&i| (family_held[i / 5], held[i], beside[i], i))
         .unwrap_or(0);
     EMBLEM_FAMILIES[best / 5][best % 5]

@@ -168,6 +168,16 @@ export const SURFACE_CENSUS: readonly SurfaceCensusEntry[] = [
     why: "A field's list, under the field, in the field's page.",
   },
   {
+    module: "components/tugways/cycle-surface/cycle-map.tsx",
+    page: "card",
+    why: "A map tile's hover copy, over the tile, in the map's page.",
+  },
+  {
+    module: "components/chrome/emblem-picker-host.tsx",
+    page: "card",
+    why: "The emblem picker, where Change Emblem… was chosen, in the page whose menu offered it.",
+  },
+  {
     module: "components/tugways/tug-popup-menu.tsx",
     page: "card",
     why: "A popup button's menu, in the button's page.",

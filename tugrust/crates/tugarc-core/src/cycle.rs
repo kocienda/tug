@@ -285,6 +285,9 @@ pub struct CycleRecord {
     /// unique among everything open; absent until it is given.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub emblem: Option<String>,
+    /// The series hue 1 to 8 the emblem wears; absent for the ink.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tint: Option<u8>,
     #[serde(default)]
     pub entries: Vec<CycleEntry>,
     #[serde(default)]
@@ -395,6 +398,7 @@ fn new_cycle(
             .filter(|s| !s.is_empty())
             .map(String::from),
         emblem: None,
+        tint: None,
         entries: Vec::new(),
         sketches: Vec::new(),
         next_n: 1,
@@ -453,6 +457,43 @@ pub fn give_emblem(paths: &Paths, repo: &Path, id: &str, emblem: &str) -> Result
     record.emblem = Some(emblem.to_string());
     save_unmoved(&record)?;
     Ok(emblem.to_string())
+}
+
+/// Set cycle `id`'s look by hand: its emblem, one of the hundred, and its
+/// tint, a series hue 1 to 8 or `None` for the ink. Returns the record as
+/// written.
+///
+/// This is a person's choice, from the picker or the command line, so it is
+/// written whatever the cycle wore before, and two open cycles may share an
+/// emblem by choice. Like the emblem given at a projection, it leaves
+/// `updated` where it was: a look is not work. An id that is not one of the
+/// hundred and a tint outside the eight hues are refused.
+pub fn set_look(
+    paths: &Paths,
+    repo: &Path,
+    id: &str,
+    emblem: &str,
+    tint: Option<u8>,
+) -> Result<CycleRecord, ArcError> {
+    if !tugcore::emblems::is_emblem(emblem) {
+        return Err(ArcError::Refused(format!(
+            "`{emblem}` is not one of the hundred emblems"
+        )));
+    }
+    if let Some(t) = tint
+        && !(1..=tugcore::emblems::EMBLEM_TINTS).contains(&t)
+    {
+        return Err(ArcError::Refused(format!(
+            "a tint is 1 to {}, or none for the ink",
+            tugcore::emblems::EMBLEM_TINTS
+        )));
+    }
+    let _held = hold_cycle(paths, repo, id)?;
+    let mut record = load(paths, repo, id)?;
+    record.emblem = Some(emblem.to_string());
+    record.tint = tint;
+    save_unmoved(&record)?;
+    Ok(record)
 }
 
 /// Where a brief sits on a cycle: an entry that holds it, or a sketch it
@@ -3678,6 +3719,9 @@ pub struct CycleView {
     /// The cycle's emblem id, once it has been given one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub emblem: Option<String>,
+    /// The series hue 1 to 8 the emblem wears; absent for the ink.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tint: Option<u8>,
     pub entries: Vec<EntryView>,
     pub sketches: Vec<CycleSketch>,
     /// How many entries have joined.
@@ -3788,6 +3832,7 @@ pub fn view_cycle_with<L: ArcLogLines + ?Sized>(
         project_dir: record.project_dir.clone(),
         created_by: record.created_by.clone(),
         emblem: record.emblem.clone(),
+        tint: tugcore::emblems::emblem_tint(record.tint.map(i64::from)),
         landed: entries
             .iter()
             .filter(|e| e.state == EntryState::Joined)
@@ -5626,6 +5671,7 @@ mod tests {
             project_dir: String::new(),
             created_by: None,
             emblem: None,
+            tint: None,
             entries,
             sketches: Vec::new(),
             next_n: 0,
@@ -6434,6 +6480,60 @@ mod tests {
         // An unrelated write keeps it.
         rename_cycle(&paths, &repo, &id, "C again").unwrap();
         assert_eq!(stored().emblem.as_deref(), Some("anchor"));
+    }
+
+    #[test]
+    fn a_cycles_tint_is_kept_across_a_save_and_shown_on_its_view() {
+        let (_t, repo, paths) = scratch();
+        let id = sketched(&paths, &repo, "C");
+        let stored = || find_cycle(&paths, &id).remove(0).1;
+
+        // A cycle starts in the ink, and its record says nothing of a tint.
+        let mut record = stored();
+        assert_eq!(record.tint, None);
+        assert_eq!(view_cycle(&paths, &record).tint, None);
+
+        record.emblem = Some("anchor".into());
+        record.tint = Some(3);
+        save(&mut record).unwrap();
+        let after = stored();
+        assert_eq!(after.tint, Some(3));
+        assert_eq!(view_cycle(&paths, &after).tint, Some(3));
+        rename_cycle(&paths, &repo, &id, "C again").unwrap();
+        assert_eq!(stored().tint, Some(3), "an unrelated write keeps it");
+
+        // A tint outside the eight hues is shown as the ink.
+        let mut odd = stored();
+        odd.tint = Some(9);
+        assert_eq!(view_cycle(&paths, &odd).tint, None);
+    }
+
+    #[test]
+    fn a_cycles_look_is_set_by_hand_whatever_it_wore_and_leaves_updated_alone() {
+        let (_t, repo, paths) = scratch();
+        let id = sketched(&paths, &repo, "C");
+        let stored = || find_cycle(&paths, &id).remove(0).1;
+        give_emblem(&paths, &repo, &id, "anchor").unwrap();
+        let before = stored().updated;
+
+        let set = set_look(&paths, &repo, &id, "sun", Some(4)).unwrap();
+        assert_eq!((set.emblem.as_deref(), set.tint), (Some("sun"), Some(4)));
+        let after = stored();
+        assert_eq!(
+            (after.emblem.as_deref(), after.tint),
+            (Some("sun"), Some(4))
+        );
+        assert_eq!(after.updated, before, "a look is not work");
+
+        // Back to the ink.
+        set_look(&paths, &repo, &id, "sun", None).unwrap();
+        assert_eq!(stored().tint, None);
+
+        // Neither an unknown emblem nor a ninth hue is written.
+        assert!(set_look(&paths, &repo, &id, "nonesuch", None).is_err());
+        assert!(set_look(&paths, &repo, &id, "sun", Some(9)).is_err());
+        assert!(set_look(&paths, &repo, &id, "sun", Some(0)).is_err());
+        assert_eq!(stored().emblem.as_deref(), Some("sun"));
     }
 
     #[test]

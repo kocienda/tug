@@ -7,7 +7,7 @@ import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-import { EMBLEM_FAMILIES, EMBLEMS, emblemById, emblemNode } from "../emblems";
+import { EMBLEM_FAMILIES, EMBLEM_TINTS, EMBLEMS, emblemById, emblemNode, emblemTint } from "../emblems";
 
 describe("the emblem set", () => {
   test("is twenty families of five", () => {
@@ -97,5 +97,16 @@ describe("an emblem's picture as data", () => {
     const anchor = emblemById("anchor");
     expect(anchor).toBeDefined();
     expect(emblemNode(anchor!)).toContainEqual(["circle", { cx: "12", cy: "4", r: "2" }]);
+  });
+});
+
+describe("an emblem's tint", () => {
+  test("is one of the eight series hues", () => {
+    expect(EMBLEM_TINTS).toBe(8);
+    for (let hue = 1; hue <= EMBLEM_TINTS; hue++) expect(emblemTint(hue)).toBe(hue);
+  });
+
+  test("is the ink for none, and for anything that is not a hue", () => {
+    for (const value of [null, undefined, 0, 9, -1, 2.5, Number.NaN]) expect(emblemTint(value)).toBeNull();
   });
 });

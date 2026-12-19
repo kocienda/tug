@@ -20,6 +20,7 @@ import {
   buildCycleIndex,
   cycleById,
   cycleIndex,
+  cycleLooksSignature,
   cyclesForSession,
 } from "../cycle-store";
 import { sessionLineStore } from "../session-line-store";
@@ -136,5 +137,15 @@ describe("the memoized readers", () => {
     expect(Object.isFrozen(none)).toBe(true);
     expect(cyclesForSession(DATA, null)).toBe(none);
     expect(cyclesForSession({ projects: [] }, WRITER)).toBe(none);
+  });
+});
+
+describe("cycleLooksSignature", () => {
+  test("moves with a cycle's emblem or tint, and with nothing else", () => {
+    const one = { ...GOLDEN_CYCLE, emblem: "anchor" } as CycleWire;
+    const base = cycleLooksSignature([one]);
+    expect(cycleLooksSignature([{ ...one, name: "renamed", landed: 9 }])).toBe(base);
+    expect(cycleLooksSignature([{ ...one, tint: 3 }])).not.toBe(base);
+    expect(cycleLooksSignature([{ ...one, emblem: "pine" }])).not.toBe(base);
   });
 });

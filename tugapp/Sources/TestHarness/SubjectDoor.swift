@@ -91,6 +91,7 @@ enum SubjectDoor {
     static let isolationVariables: [String] = [
         "TUG_CHANGES_DB", "TUG_PROMPT_HISTORY_DB", "TUG_SESSIONS_DB",
         "TUG_SESSION_INDEX_DB", "TUG_SEMANTIC_DB", "TUG_REPORT_GAPS_DB",
+        "TUG_EMBLEM_ROTATION_DB",
     ]
 
     // MARK: Errors

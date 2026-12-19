@@ -8,7 +8,8 @@
  * idempotent and batched, so mounting a composer full of chips costs one
  * request per store; an answer arriving from any of the four is a reason for
  * every chip to rebake, because a baked bitmap can neither subscribe nor
- * cascade.
+ * cascade. So is a change to the look a session chip bakes in: a line's own
+ * emblem or tint, or a cycle's.
  *
  * Laws:
  *  - [L02] the stores are external state; nothing here renders.
@@ -20,6 +21,8 @@
 import { arcCitationStore } from "./arc-citation-store";
 import { arcChipVerdict, requestArcChipVerdict } from "./arc-atom";
 import { cycleCitationStore } from "./cycle-citation-store";
+import { subscribeCycleLooks } from "./cycle-store";
+import { sessionEmblemStore } from "./session-emblem-store";
 import { cycleChipVerdict, requestCycleChipVerdict } from "./cycle-atom";
 import { isArcAtomType, isCycleAtomType, isSketchAtomType } from "./record-atom-shape";
 import { isSessionAtomType, sessionVerdictAskKey } from "./session-atom-shape";
@@ -50,13 +53,18 @@ export const atomChipVerdicts = {
     return sessionChipVerdict(atom);
   },
 
-  /** Called whenever any of the four stores answers; returns the unsubscribe. */
+  /**
+   * Called whenever any of the four stores answers, or a look a chip bakes
+   * in changes; returns the unsubscribe.
+   */
   subscribe(listener: () => void): () => void {
     const offs = [
       sessionCitationStore.subscribe(listener),
       arcCitationStore.subscribe(listener),
       sketchCitationStore.subscribe(listener),
       cycleCitationStore.subscribe(listener),
+      sessionEmblemStore.subscribe(listener),
+      subscribeCycleLooks(listener),
     ];
     return () => {
       for (const off of offs) off();

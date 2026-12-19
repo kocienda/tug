@@ -3,6 +3,22 @@
   --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-content-rest | content
   --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-default-rest | content
   --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | content
+  --tug7-element-chart-fill-normal-series1-rest | --tug7-surface-global-primary-normal-default-rest | decorative
+  --tug7-element-chart-fill-normal-series2-rest | --tug7-surface-global-primary-normal-default-rest | decorative
+  --tug7-element-chart-fill-normal-series3-rest | --tug7-surface-global-primary-normal-default-rest | decorative
+  --tug7-element-chart-fill-normal-series4-rest | --tug7-surface-global-primary-normal-default-rest | decorative
+  --tug7-element-chart-fill-normal-series5-rest | --tug7-surface-global-primary-normal-default-rest | decorative
+  --tug7-element-chart-fill-normal-series6-rest | --tug7-surface-global-primary-normal-default-rest | decorative
+  --tug7-element-chart-fill-normal-series7-rest | --tug7-surface-global-primary-normal-default-rest | decorative
+  --tug7-element-chart-fill-normal-series8-rest | --tug7-surface-global-primary-normal-default-rest | decorative
+  --tug7-element-chart-fill-normal-series1-rest | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-chart-fill-normal-series2-rest | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-chart-fill-normal-series3-rest | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-chart-fill-normal-series4-rest | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-chart-fill-normal-series5-rest | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-chart-fill-normal-series6-rest | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-chart-fill-normal-series7-rest | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-chart-fill-normal-series8-rest | --tug7-surface-global-primary-normal-content-rest | decorative
 } */
 
 /**
@@ -13,9 +29,12 @@
  * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-content-rest | content | .cycle-atom (color), on a cycle surface |
  * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-default-rest | content | .cycle-atom-count (color), in running text |
  * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | content | .cycle-atom-count (color), on a cycle surface |
+ * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-global-primary-normal-default-rest | decorative | .cycle-atom[data-tint] .cycle-atom-emblem (color), in running text |
+ * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-global-primary-normal-content-rest | decorative | .cycle-atom[data-tint] .cycle-atom-emblem (color), on a cycle surface |
  *
  * The outline is the text colour at 30%, as the session atom's is, so it
- * reads at the host's contrast. A cycle has no lane, so nothing is hued.
+ * reads at the host's contrast. A cycle has no lane, so nothing is hued but
+ * the emblem, and that only when the cycle carries a tint.
  */
 
 /* cycle-name-atom.css — a cycle's atom: its emblem, its name, and its count,
@@ -53,6 +72,44 @@
   display: inline-flex;
   flex: none;
   font-size: 14px;
+}
+
+/* The cycle's tint: a series hue on the emblem alone. */
+.cycle-atom[data-tint="1"] {
+  --cycle-atom-tint: var(--tug7-element-chart-fill-normal-series1-rest);
+}
+
+.cycle-atom[data-tint="2"] {
+  --cycle-atom-tint: var(--tug7-element-chart-fill-normal-series2-rest);
+}
+
+.cycle-atom[data-tint="3"] {
+  --cycle-atom-tint: var(--tug7-element-chart-fill-normal-series3-rest);
+}
+
+.cycle-atom[data-tint="4"] {
+  --cycle-atom-tint: var(--tug7-element-chart-fill-normal-series4-rest);
+}
+
+.cycle-atom[data-tint="5"] {
+  --cycle-atom-tint: var(--tug7-element-chart-fill-normal-series5-rest);
+}
+
+.cycle-atom[data-tint="6"] {
+  --cycle-atom-tint: var(--tug7-element-chart-fill-normal-series6-rest);
+}
+
+.cycle-atom[data-tint="7"] {
+  --cycle-atom-tint: var(--tug7-element-chart-fill-normal-series7-rest);
+}
+
+.cycle-atom[data-tint="8"] {
+  --cycle-atom-tint: var(--tug7-element-chart-fill-normal-series8-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.cycle-atom[data-tint] .cycle-atom-emblem {
+  color: var(--cycle-atom-tint);
 }
 
 .cycle-atom-name {

@@ -810,6 +810,11 @@ function sessionMenuEntries(
         action: TUG_ACTIONS.RENAME_SESSION,
         label: "Rename Session…",
       },
+      payload.kind === "session" && {
+        action: TUG_ACTIONS.CHANGE_EMBLEM,
+        label: "Change Emblem…",
+        value: { session: payload.target },
+      },
     ],
   });
 }
@@ -891,6 +896,13 @@ registerAnnotationKind("cycle", {
         { action: TUG_ACTIONS.COPY_ANNOTATION_VALUE, label: "Copy Cycle Id" },
       ],
       send: [insertEntry(payload)],
+      last: [
+        payload.kind === "cycle" && {
+          action: TUG_ACTIONS.CHANGE_EMBLEM,
+          label: "Change Emblem…",
+          value: { cycle: payload.id },
+        },
+      ],
     }),
   suppressStandardItems: false,
 });

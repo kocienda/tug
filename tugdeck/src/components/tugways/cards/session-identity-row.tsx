@@ -1040,6 +1040,7 @@ export function SessionIdentityRow({
     arcName: arcFact?.name ?? null,
     arcOwnerId: arcFact?.ownerId ?? null,
     emblem: identity.emblem,
+    tint: identity.tint,
   });
   // The track's reading of that fact — the title's lifecycle mark and the
   // description's floor rung read the one model, so a row cannot say one

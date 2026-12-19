@@ -353,7 +353,7 @@ function sessionChipCallsign(value: string): Callsign | null {
   const identity = resolveSessionIdentity(sessionId, {
     recordedProject: sessionAtomProject(value),
   });
-  return callsignNow(arcForSessionNow(sessionId), identity.emblem);
+  return callsignNow(arcForSessionNow(sessionId), identity.emblem, identity.tint);
 }
 
 // ---- Chip geometry (shared between data-URI and inline-SVG renderers) ----
@@ -424,6 +424,8 @@ export interface AtomChipCallsign {
   readonly number: string | null;
   /** The token the lane's stadium paints in, or null with no lane. */
   readonly hueToken: string | null;
+  /** The token the emblem paints in, its tint's; null for the chip's ink. */
+  readonly tintToken: string | null;
 }
 
 /**
@@ -505,6 +507,7 @@ export function computeAtomChipGeometry(
           node: callsign.emblem !== null ? emblemNode(callsign.emblem) : null,
           number,
           hueToken: callsign.lane !== null ? laneHueToken(callsign.lane.hue) : null,
+          tintToken: callsign.tint !== null ? laneHueToken(callsign.tint) : null,
         }
       : null,
   };
@@ -634,8 +637,9 @@ function paintEmblemNode(ctx: CanvasRenderingContext2D, node: EmblemNode, ink: s
 
 /**
  * Paint a session chip's callsign mark ({@link AtomChipCallsign}): the lane's
- * stadium in its hue with its band lying on the chip's edge, the emblem in the
- * chip's ink, and the bold lane number beside it on the label's baseline.
+ * stadium in its hue with its band lying on the chip's edge, the emblem in its
+ * tint or else the chip's ink, and the bold lane number beside it on the
+ * label's baseline.
  */
 function paintCallsignMark(ctx: CanvasRenderingContext2D, g: AtomChipGeometry, ink: string): void {
   const c = g.callsign;
@@ -654,11 +658,12 @@ function paintCallsignMark(ctx: CanvasRenderingContext2D, g: AtomChipGeometry, i
     ctx.save();
     ctx.translate(layout.emblemX, (g.height - glyph) / 2);
     ctx.scale(glyph / 24, glyph / 24);
-    ctx.strokeStyle = ink;
+    const emblemInk = c.tintToken !== null ? getTokenValue(c.tintToken) : ink;
+    ctx.strokeStyle = emblemInk;
     ctx.lineWidth = 2;
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
-    paintEmblemNode(ctx, c.node, ink);
+    paintEmblemNode(ctx, c.node, emblemInk);
     ctx.restore();
   }
   if (c.number !== null && layout.numberX !== null) {
