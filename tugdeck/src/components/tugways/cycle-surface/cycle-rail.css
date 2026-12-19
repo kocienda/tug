@@ -9,9 +9,9 @@
  * @tug-pairings
  * | Element                                          | Surface                                           | Role       | Context |
  * |--------------------------------------------------|---------------------------------------------------|------------|---------|
- * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-content-rest | content    | -name, -tally, -count (color) |
- * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-content-rest | content    | -project, -unbriefed, -words (color); -tally (border-color) |
- * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-global-primary-normal-content-rest | decorative | -tally[data-tint] -tally-emblem (color) |
+ * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-content-rest | content    | -name, -count, -emblem (color) |
+ * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-content-rest | content    | -eyebrow, -unbriefed, -words (color); -emblem (border-color) |
+ * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-global-primary-normal-content-rest | decorative | -emblem[data-tint] -emblem-glyph (color) |
  * | --tug7-element-global-border-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | decorative | the hairline between one cycle and the next (border) |
  *
  * Every class in the Context column is `.cycle-rail` plus the suffix
@@ -38,13 +38,13 @@
   border-block-start: 1px solid var(--tug7-element-global-border-normal-muted-rest);
 }
 
-/* The cycle's header: the chevron and the tally, then the name line. It
-   holds the top of the card's scroller while the cycle passes under it (the
-   card's accordion has sticky headers), and it reaches the cycle's edges, so
-   a line's hover wash never shows beside it. */
+/* The cycle's header: the chevron and the emblem's disc, then the cycle's
+   two lines and its options. It holds the top of the card's scroller while
+   the cycle passes under it (the card's accordion has sticky headers), and
+   it reaches the cycle's edges, so a line's hover wash never shows beside
+   it. */
 .cycle-rail-section {
-  /* The chevron, the tally and the name line stand on one centre line, the
-     name line apart from the tally. */
+  /* The chevron, the disc and the two lines stand on one centre line. */
   --tugx-accordion-header-align: center;
   --tugx-accordion-header-gap: 10px;
   --tugx-accordion-header-padding-inline: var(--tugx-cycle-surface-gutter);
@@ -62,86 +62,69 @@
   padding-block-end: var(--tugx-cycle-surface-gutter);
 }
 
-/* The tally: a stadium like a session's capsule, holding the cycle's emblem
-   where a session's holds its dot, and the count. A right-click on it offers
+/* The disc: the cycle's emblem alone, in a ring. A right-click on it offers
    the emblem. */
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.cycle-rail-tally {
+.cycle-rail-emblem {
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: 6px;
+  justify-content: center;
   box-sizing: border-box;
+  inline-size: 28px;
   block-size: 28px;
-  padding-inline: 9px 11px;
   border: 1.5px solid var(--tug7-element-global-text-normal-muted-rest);
   border-radius: 999px;
   color: var(--tug7-element-global-text-normal-default-rest);
-  white-space: nowrap;
-}
-
-.cycle-rail-tally-emblem {
-  display: inline-flex;
   font-size: 16px;
 }
 
+.cycle-rail-emblem-glyph {
+  display: inline-flex;
+}
+
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.cycle-rail-tally[data-tint="1"] .cycle-rail-tally-emblem {
+.cycle-rail-emblem[data-tint="1"] .cycle-rail-emblem-glyph {
   color: var(--tug7-element-chart-fill-normal-series1-rest);
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.cycle-rail-tally[data-tint="2"] .cycle-rail-tally-emblem {
+.cycle-rail-emblem[data-tint="2"] .cycle-rail-emblem-glyph {
   color: var(--tug7-element-chart-fill-normal-series2-rest);
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.cycle-rail-tally[data-tint="3"] .cycle-rail-tally-emblem {
+.cycle-rail-emblem[data-tint="3"] .cycle-rail-emblem-glyph {
   color: var(--tug7-element-chart-fill-normal-series3-rest);
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.cycle-rail-tally[data-tint="4"] .cycle-rail-tally-emblem {
+.cycle-rail-emblem[data-tint="4"] .cycle-rail-emblem-glyph {
   color: var(--tug7-element-chart-fill-normal-series4-rest);
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.cycle-rail-tally[data-tint="5"] .cycle-rail-tally-emblem {
+.cycle-rail-emblem[data-tint="5"] .cycle-rail-emblem-glyph {
   color: var(--tug7-element-chart-fill-normal-series5-rest);
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.cycle-rail-tally[data-tint="6"] .cycle-rail-tally-emblem {
+.cycle-rail-emblem[data-tint="6"] .cycle-rail-emblem-glyph {
   color: var(--tug7-element-chart-fill-normal-series6-rest);
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.cycle-rail-tally[data-tint="7"] .cycle-rail-tally-emblem {
+.cycle-rail-emblem[data-tint="7"] .cycle-rail-emblem-glyph {
   color: var(--tug7-element-chart-fill-normal-series7-rest);
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.cycle-rail-tally[data-tint="8"] .cycle-rail-tally-emblem {
+.cycle-rail-emblem[data-tint="8"] .cycle-rail-emblem-glyph {
   color: var(--tug7-element-chart-fill-normal-series8-rest);
 }
 
-/* The count: what landed of the scoped work, and beside it what needs a brief. */
-.cycle-rail-count {
-  font-size: var(--tug-font-size-md);
-  font-weight: var(--tug-font-weight-semibold);
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.cycle-rail-unbriefed {
-  color: var(--tug7-element-global-text-normal-muted-rest);
-  font-weight: var(--tug-font-weight-regular);
-}
-
-/* The name line: `project:name` as a session's masthead names a session,
-   then the `…` options, all on the tally's centre line. A press on it, off
-   its live parts, toggles the cycle. */
+/* The two lines and the `…` options, on the disc's centre line. A press on
+   it, off its live parts, toggles the cycle. */
 .cycle-rail-head {
   display: flex;
   align-items: center;
@@ -150,44 +133,72 @@
   flex: 1 1 auto;
 }
 
-/* The title stands proud: a header's size, the project and the name on one
-   baseline. The name gives way first, and is cut. */
-/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.cycle-rail-title {
-  display: inline-flex;
-  align-items: baseline;
+/* The eyebrow over the name. The name gets the room: it wraps once before
+   it is cut, and the project gives way before the count does. */
+.cycle-rail-stack {
+  display: flex;
   flex: 1 1 auto;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+/* The eyebrow: the project and the count, quiet, in small capitals. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.cycle-rail-eyebrow {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
   min-width: 0;
   overflow: hidden;
-  color: var(--tug7-element-global-text-normal-default-rest);
-  font-size: var(--tug-font-size-lg);
-  line-height: 1.25;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+  font-size: var(--tug-font-size-2xs);
+  font-weight: var(--tug-font-weight-semibold);
+  letter-spacing: 0.06em;
+  line-height: 1.2;
+  text-transform: uppercase;
   white-space: nowrap;
 }
 
-/* The project, quiet and in ordinary weight; it carries the `:`. */
-/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
 .cycle-rail-project {
-  flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.cycle-rail-dot {
+  flex: none;
+}
+
+/* The count: what landed of the scoped work, and beside it what needs a brief. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.cycle-rail-count {
+  flex: none;
+  color: var(--tug7-element-global-text-normal-default-rest);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.cycle-rail-unbriefed {
   color: var(--tug7-element-global-text-normal-muted-rest);
+  font-weight: var(--tug-font-weight-regular);
 }
 
-.cycle-rail-project::after {
-  content: ":";
-}
-
+/* The name, at body size: it wraps once, then is cut. */
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
 .cycle-rail-name {
-  flex: 0 1 auto;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   min-width: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: break-word;
   color: var(--tug7-element-global-text-normal-default-rest);
+  font-size: var(--tug-font-size-md);
   font-weight: var(--tug-font-weight-semibold);
+  line-height: 1.3;
+  white-space: normal;
 }
 
 .cycle-rail-options {

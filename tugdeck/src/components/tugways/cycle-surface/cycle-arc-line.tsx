@@ -22,7 +22,7 @@
  * An unbriefed entry has no arc and no brief, so it opens to its sentence,
  * then named rows saying where it came from (`Promised by`, `Group`,
  * `after`), then the command that briefs it, as text that can be copied.
- * Its verbs are Brief and Brief in a new session at the leading edge, and
+ * Its verbs are Brief, which opens a new session, at the leading edge, and
  * Drop at the trailing edge.
  *
  * On both hosts the line's number is the arc's tile, drawn as the map draws
@@ -316,6 +316,7 @@ export function CycleArcLineFace({
             tile={tile}
             hues={tile.from.map((letter) => read.hues.get(letter))}
             chosen={chosen}
+            copyLook={{ emblem: read.emblem ?? null, tint: read.tint ?? null }}
           />
         ) : (
           entry.n
@@ -442,7 +443,7 @@ export interface CycleArcOpenProps {
  * edge, the host's as icons that open into their words under the pointer and
  * Drop after them on an arc that has not started, and the next step (Start
  * on a ready arc, or the host's Stop or Resume) alone at the trailing edge.
- * An unbriefed entry's row is led by Brief and Brief in a new session, with
+ * An unbriefed entry's row is led by Brief, which opens a new session, with
  * Drop at the trailing edge. Nothing at all when the arc has no verb. The
  * sidebar card draws it at the foot of an opened arc; the shade pins it in
  * its own foot, for the arc in hand.

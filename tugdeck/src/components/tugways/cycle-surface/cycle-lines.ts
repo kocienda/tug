@@ -548,9 +548,8 @@ export function cycleArcPromiseRows(
 
 /**
  * The command that briefs an unbriefed entry: its name and what follows it,
- * as Brief and Brief in a new session leave it in a prompt, and the text the
- * opened row prints. All three are composed by one function, so they cannot
- * differ.
+ * as Brief leaves it in a new session's prompt, and the text the opened row
+ * prints. Both are composed by one function, so they cannot differ.
  */
 export function cycleBriefCommand(
   read: Pick<CycleRead, "id">,

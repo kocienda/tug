@@ -43,9 +43,13 @@
  *     `briefs/cycles-card-accordion-brief.md` [B04], [B05], [B07]), and
  *     Option-press on a line opens every line of the cycle, or on an open
  *     one closes them all;
- *   - the name line leads with the cycle's tally, a stadium holding its
- *     emblem and its count (the CYCLE badge it led with was removed
- *     2026-12-19: the tally says what the row is);
+ *   - the open line's own tile has the map's hover copy: pointed at, it is
+ *     covered by its callsign with the cycle's emblem and the entry's name,
+ *     its hit area as wide as the copy, and leaving uncovers it;
+ *   - the name line leads with the cycle's emblem alone in a disc, and its
+ *     eyebrow carries the count beside the project (the CYCLE badge it led
+ *     with was removed 2026-12-19, and the tally that replaced it gave way
+ *     to the disc the same day, so a long name has the room);
  *   - the menu's Hide Map puts the map away and leaves the arc in hand's
  *     line, and Show Map brings it back;
  *   - a press on the name line closes the cycle's section to that line, map
@@ -68,6 +72,7 @@
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-rail.css
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-arc-line.tsx
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-arc-line.css
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-map.tsx
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-lines.ts
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-sketch.tsx
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-sketch.css
@@ -274,6 +279,42 @@ describe.skipIf(!SHOULD_RUN)("AT0899: a cycle is its name line, its map and its 
         expect(glance.foot, "with no confirm up there is no row at the foot").toBe(0);
         expect(glance.cells, "a cycle is no row of the list of loose arcs").toBe(0);
 
+        // ── The line's tile has the map's hover copy ────────────────────────
+        // Pointed at, the line's own tile is covered by its copy, which carries
+        // the cycle's emblem before the number and the entry's name after it,
+        // and the tile's hit area runs the copy's width. Leaving uncovers it.
+        // (The card is a body page: the overlay draws the copy over every card,
+        // which at0900 asserts for a tile on the map through the same code.)
+        const FACE = `${lineOf(1)} [data-slot="cycle-map-tile-face"]`;
+        const lineHover = await card.evalJS<{ found: boolean; covered: boolean; hitW: number; copyW: number; tileW: number; emblem: boolean; label: string }>(`(() => {
+          const el = document.querySelector(${JSON.stringify(FACE)});
+          const copy = document.querySelector(".cycle-map-copy[data-face-copy]");
+          if (!el || !copy) return { found: false, covered: false, hitW: 0, copyW: 0, tileW: 0, emblem: false, label: "" };
+          el.dispatchEvent(new PointerEvent("pointerover", { bubbles: true, relatedTarget: null }));
+          return {
+            found: true,
+            covered: el.hasAttribute("data-covered"),
+            hitW: Math.round(parseFloat(getComputedStyle(el, "::before").width) || 0),
+            copyW: Math.round(copy.getBoundingClientRect().width),
+            tileW: Math.round(el.getBoundingClientRect().width),
+            emblem: copy.querySelector(".tug-callsign-emblem svg") !== null,
+            label: (copy.textContent ?? "").trim(),
+          };
+        })()`);
+        note(`line hover: ${JSON.stringify(lineHover)}`);
+        expect(lineHover.found, "the open line draws its tile, with a copy").toBe(true);
+        expect(lineHover.covered, "pointed at, the line's tile is covered by its copy").toBe(true);
+        expect(lineHover.emblem, "the copy carries the cycle's emblem").toBe(true);
+        expect(lineHover.label, "and names the entry after its number").toContain("at0899 brief one");
+        expect(lineHover.copyW, "the copy runs past the tile").toBeGreaterThan(lineHover.tileW);
+        expect(Math.abs(lineHover.hitW - lineHover.copyW), "the tile's hit area runs the copy's width").toBeLessThanOrEqual(1);
+        const lineLeft = await card.evalJS<boolean>(`(() => {
+          const el = document.querySelector(${JSON.stringify(FACE)});
+          el?.dispatchEvent(new PointerEvent("pointerout", { bubbles: true, relatedTarget: document.body }));
+          return el?.hasAttribute("data-covered") ?? true;
+        })()`);
+        expect(lineLeft, "leaving the line's tile uncovers it").toBe(false);
+
         // ── The `…` menu offers the map, the moves, Shelve and Drop All ────
         await openCycleOptions(card, SURFACE);
         expect(await cycleOptions(card), "the menu offers the map, then Move Up and Move Down, then Shelve and Drop All").toEqual([
@@ -304,7 +345,8 @@ describe.skipIf(!SHOULD_RUN)("AT0899: a cycle is its name line, its map and its 
             { selector: SURFACE },
             { selector: PIN },
             { selector: `${PIN} [data-slot="cycle-surface-header"]` },
-            { selector: `${PIN} [data-slot="cycle-rail-tally"]` },
+            { selector: `${PIN} [data-slot="cycle-rail-emblem"]` },
+            { selector: `${PIN} [data-slot="cycle-surface-landed"]` },
             // The project is the scratch directory's random name, so its width
             // and the name's beside it move with the letters drawn: read the
             // two cells for their look, not their width.
@@ -469,12 +511,13 @@ describe.skipIf(!SHOULD_RUN)("AT0899: a cycle is its name line, its map and its 
         const swept = await card.evalJS<Glance>(readGlance);
         expect(swept.entries, "Option-press on an open line closes every line, back to the arc in hand").toEqual(["e1"]);
 
-        // ── The tally, the map toggle, and the fold ────────────────────────
+        // ── The disc and the count, the map toggle, and the fold ───────────
         const parts = `({ map: document.querySelectorAll(${JSON.stringify(MAP)}).length, lines: document.querySelectorAll(${JSON.stringify(ENTRIES)}).length })`;
-        const tally = await card.evalJS<string | null>(
-          `document.querySelector(${JSON.stringify(`${PIN} [data-slot="cycle-rail-tally"] [data-slot="cycle-surface-landed"]`)})?.textContent?.trim() ?? null`,
+        const lead = await card.evalJS<{ disc: boolean; count: string | null }>(
+          `({ disc: document.querySelector(${JSON.stringify(`${PIN} [data-slot="cycle-rail-emblem"] svg`)}) !== null,
+              count: document.querySelector(${JSON.stringify(`${PIN} [data-slot="cycle-surface-header"] [data-slot="cycle-surface-landed"]`)})?.textContent?.trim() ?? null })`,
         );
-        expect(tally, "the name line leads with the tally, which holds the count").toBe("0/3");
+        expect(lead, "the name line leads with the emblem's disc, and its eyebrow holds the count").toEqual({ disc: true, count: "0/3" });
         await chooseCycleOption(card, SURFACE, "map");
         await card.waitForCondition<boolean>(`${parts}.map === 0`, { timeoutMs: 10000 });
         const away = await card.evalJS<{ map: number; lines: number }>(parts);

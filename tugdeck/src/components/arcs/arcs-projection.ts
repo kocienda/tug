@@ -22,7 +22,9 @@
 
 import {
   cycleArcLookup,
+  cycleDropAllItems,
   readCycle,
+  type CycleDropAllItems,
   type CycleRead,
 } from "@/components/tugways/cycle-surface/cycle-read";
 import { compareArcEntries } from "@/lib/arc-order";
@@ -257,6 +259,16 @@ export interface ShelvedCycle {
   dir: string;
   /** How much has landed of the scoped work, and how many still need a brief: "1 of 4 landed, 14 to brief". */
   landedText: string;
+  /** The cycle's emblem id; absent while tugcast has not given it one. */
+  emblem?: string;
+  /** The emblem's tint, a series hue 1 to 8; absent for the ink. */
+  tint?: number;
+  /** What has landed, of how much scoped work, and how much still needs a brief: the row's count. */
+  landed: number;
+  total: number;
+  unbriefed: number;
+  /** What Drop All would drop, for its confirm; null when nothing is left to drop. */
+  drops: CycleDropAllItems | null;
 }
 
 /** One closed cycle, as its row in the Completed or Dropped fold reads. */
@@ -365,12 +377,18 @@ export function projectArcsCard(
         if (entry.owner_id !== undefined) drawn.add(entry.owner_id);
       }
       if (cycle.shelved !== undefined) {
+        const counts = cycleWireCounts(cycle);
+        const read = readCycle(cycle, { session: followed.session, project: project.display_name, lookup });
         shelved.push({
           id: cycle.id,
           name: cycle.name,
           project: project.display_name,
           dir: cycle.project_dir,
-          landedText: cycleCountText(cycleWireCounts(cycle)),
+          landedText: cycleCountText(counts),
+          ...(read.emblem !== undefined ? { emblem: read.emblem } : {}),
+          ...(read.tint !== undefined ? { tint: read.tint } : {}),
+          ...counts,
+          drops: cycleDropAllItems(read),
         });
         continue;
       }

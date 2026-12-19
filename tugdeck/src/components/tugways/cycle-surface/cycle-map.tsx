@@ -474,79 +474,20 @@ export const CycleMap = React.forwardRef<HTMLDivElement, CycleMapProps>(function
   // over every card at the same place (`overlay/overlay-float-drawer.ts`).
   const overlay = useCanvasOverlay();
   const copiesRef = useRef<HTMLDivElement | null>(null);
-  const coveredRef = useRef<HTMLElement | null>(null);
-  // One listener for the whole life of the map, so the one it adds is the
-  // one it removes.
-  const revealRef = useRef<(tile: HTMLElement | null) => void>(() => {});
-  const hideRef = useRef(() => revealRef.current(null));
+  const tileCopy = useTileCopy();
 
   const reveal = (tile: HTMLElement | null): void => {
-    const was = coveredRef.current;
+    const was = tileCopy.covered();
     if (was === tile && tile !== null) return;
-    if (was !== null) {
-      was.removeAttribute("data-covered");
-      was.style.removeProperty("--tugx-cycle-map-hit-w");
-      was.style.removeProperty("--tugx-cycle-map-hit-x");
-      copiesRef.current?.querySelector(`.cycle-map-copy[data-key="${was.dataset.key}"]`)?.removeAttribute("data-shown");
-      document.removeEventListener("scroll", hideRef.current, true);
-      if (page.isBody) cardFloat.set(null);
-    }
-    coveredRef.current = null;
+    tileCopy.hide();
     if (tile === null) return;
     const copy = copiesRef.current?.querySelector<HTMLElement>(`.cycle-map-copy[data-key="${tile.dataset.key}"]`) ?? null;
-    const ship = tile.querySelector<HTMLElement>(".tug-callsign");
-    if (copy === null || ship === null) return;
-    // Over the tile's callsign, in layout px. A tile wears its number alone;
-    // its copy grows both ways, leftward to hold the cycle's emblem and
-    // rightward to hold its label, with its number standing over the tile's.
-    const r = layoutRectOf(ship);
-    copy.style.left = `${r.left}px`;
-    copy.style.top = `${r.top}px`;
-    copy.style.minWidth = `${r.width}px`;
-    let shift = 0;
-    const tileNumber = ship.querySelector(".tug-callsign-number");
-    const copyNumber = copy.querySelector(".tug-callsign-number");
-    if (tileNumber !== null && copyNumber !== null) {
-      shift = layoutPxOf(tileNumber.getBoundingClientRect().left - copyNumber.getBoundingClientRect().left);
-    }
-    copy.style.left = `${r.left + shift}px`;
-    copy.style.minWidth = `${r.width - shift}px`;
-    if (page.isBody) {
-      // Drawn by the overlay, over every card: the copy's own content and
-      // sizing, at the callsign's corner in this page's viewport points.
-      const at = ship.getBoundingClientRect();
-      const scale = r.width > 0 ? at.width / r.width : 1;
-      cardFloat.set({
-        html: copy.innerHTML,
-        className: "cycle-map-copy",
-        style: `min-width: ${r.width - shift}px;`,
-        x: at.left + shift * scale,
-        y: at.top,
-      });
-    } else {
-      copy.setAttribute("data-shown", "");
-    }
-    // The tile's hit area runs the copy's width, so across the whole copy
-    // the pointer is over the tile.
-    tile.setAttribute("data-covered", "");
-    tile.style.setProperty("--tugx-cycle-map-hit-w", `${copy.offsetWidth}px`);
-    tile.style.setProperty("--tugx-cycle-map-hit-x", `${shift}px`);
-    // One dot: the copy's pulse runs on the tile's clock.
-    const under = tile.getAnimations({ subtree: true });
-    copy.getAnimations({ subtree: true }).forEach((a, i) => {
-      const t = under[i]?.startTime;
-      if (t !== undefined && t !== null) a.startTime = t;
-    });
-    coveredRef.current = tile;
-    // Any scroll moves the tile from under its copy, so it ends the copy.
-    document.addEventListener("scroll", hideRef.current, true);
+    if (copy !== null) tileCopy.show(tile, copy);
   };
-  revealRef.current = reveal;
-  useLayoutEffect(() => () => revealRef.current(null), []);
 
   // A render may move the covered tile, or redraw it: the copy follows it.
   useLayoutEffect(() => {
-    const was = coveredRef.current;
+    const was = tileCopy.covered();
     if (was === null) return;
     const key = was.dataset.key;
     reveal(null);
@@ -1083,6 +1024,101 @@ const STANDING: Partial<Record<CycleMapTileState, "waiting" | "dropped" | "unbri
   unbriefed: "unbriefed",
 };
 
+/** Shows one tile's hover copy at a time; see {@link useTileCopy}. */
+interface TileCopy {
+  /** Place `copy` over `tile`'s callsign and show it. */
+  show: (tile: HTMLElement, copy: HTMLElement) => void;
+  /** Hide the copy shown, if any. */
+  hide: () => void;
+  /** The tile whose copy is shown. */
+  covered: () => HTMLElement | null;
+}
+
+/**
+ * The hover's copy of a tile, for the map and for a tile drawn on its own
+ * (`CycleMapTileFace`, on an arc's line): one shown at a time, placed over the
+ * tile's callsign in layout px. A tile wears its number alone; its copy grows
+ * both ways, leftward to hold the cycle's emblem and rightward to hold its
+ * label, with its number standing over the tile's.
+ *
+ * A body page's overlay is its own card's box, so a copy shown there is cut
+ * at the card's edge. In a body the copy is laid out hidden and sent as the
+ * card's float (`card.float`), which the overlay page draws over every card
+ * at the same place (`overlay/overlay-float-drawer.ts`). Which tile is
+ * covered is appearance, so it lives in a ref and reaches the copy as DOM
+ * writes [L06].
+ */
+function useTileCopy(): TileCopy {
+  const ref = useRef<{ tile: HTMLElement; copy: HTMLElement } | null>(null);
+  // One listener for the whole life of the owner, so the one it adds is the
+  // one it removes.
+  const hideRef = useRef<() => void>(() => {});
+  const api = useRef<TileCopy | null>(null);
+  if (api.current === null) {
+    const hide = (): void => {
+      const was = ref.current;
+      if (was === null) return;
+      ref.current = null;
+      was.tile.removeAttribute("data-covered");
+      was.tile.style.removeProperty("--tugx-cycle-map-hit-w");
+      was.tile.style.removeProperty("--tugx-cycle-map-hit-x");
+      was.copy.removeAttribute("data-shown");
+      document.removeEventListener("scroll", hideRef.current, true);
+      if (page.isBody) cardFloat.set(null);
+    };
+    hideRef.current = hide;
+    const show = (tile: HTMLElement, copy: HTMLElement): void => {
+      hide();
+      const ship = tile.querySelector<HTMLElement>(".tug-callsign");
+      if (ship === null) return;
+      const r = layoutRectOf(ship);
+      copy.style.left = `${r.left}px`;
+      copy.style.top = `${r.top}px`;
+      copy.style.minWidth = `${r.width}px`;
+      let shift = 0;
+      const tileNumber = ship.querySelector(".tug-callsign-number");
+      const copyNumber = copy.querySelector(".tug-callsign-number");
+      if (tileNumber !== null && copyNumber !== null) {
+        shift = layoutPxOf(tileNumber.getBoundingClientRect().left - copyNumber.getBoundingClientRect().left);
+      }
+      copy.style.left = `${r.left + shift}px`;
+      copy.style.minWidth = `${r.width - shift}px`;
+      if (page.isBody) {
+        // Drawn by the overlay, over every card: the copy's own content and
+        // sizing, at the callsign's corner in this page's viewport points.
+        const at = ship.getBoundingClientRect();
+        const scale = r.width > 0 ? at.width / r.width : 1;
+        cardFloat.set({
+          html: copy.innerHTML,
+          className: "cycle-map-copy",
+          style: `min-width: ${r.width - shift}px;`,
+          x: at.left + shift * scale,
+          y: at.top,
+        });
+      } else {
+        copy.setAttribute("data-shown", "");
+      }
+      // The tile's hit area runs the copy's width, so across the whole copy
+      // the pointer is over the tile.
+      tile.setAttribute("data-covered", "");
+      tile.style.setProperty("--tugx-cycle-map-hit-w", `${copy.offsetWidth}px`);
+      tile.style.setProperty("--tugx-cycle-map-hit-x", `${shift}px`);
+      // One dot: the copy's pulse runs on the tile's clock.
+      const under = tile.getAnimations({ subtree: true });
+      copy.getAnimations({ subtree: true }).forEach((a, i) => {
+        const t = under[i]?.startTime;
+        if (t !== undefined && t !== null) a.startTime = t;
+      });
+      ref.current = { tile, copy };
+      // Any scroll moves the tile from under its copy, so it ends the copy.
+      document.addEventListener("scroll", hideRef.current, true);
+    };
+    api.current = { show, hide, covered: () => ref.current?.tile ?? null };
+  }
+  useLayoutEffect(() => () => api.current?.hide(), []);
+  return api.current;
+}
+
 /** The callsign of entry `n` on a cycle wearing `emblem`: its number, in its lane's hue. */
 function entryCallsign(n: number, emblem: Emblem | null): Callsign {
   return { emblem, tint: null, lane: { n, hue: laneHue(n) }, cycleId: null };
@@ -1172,6 +1208,7 @@ export function CycleMapTileFace({
   chosen = false,
   size = "compact",
   measures,
+  copyLook,
 }: {
   tile: CycleMapTile;
   /** The want colours of the sketches the entry came from; any that is no series is left out. */
@@ -1182,20 +1219,40 @@ export function CycleMapTileFace({
   size?: CycleMapSize;
   /** Measures given whole, in place of `size`'s: how a spike draws a proposed tile. The CSS is still `size`'s. */
   measures?: CycleMapMeasures;
+  /**
+   * The cycle's look, given to draw the hover's copy: pointing at the tile
+   * shows its callsign with the cycle's emblem before the number and the
+   * session and arc after it, as a tile on the map does. Absent, no copy.
+   */
+  copyLook?: { emblem: string | null; tint: number | null };
 }): React.ReactElement {
   const m = measures ?? cycleMapMeasuresFor(size, tile.n);
   const bars = [...new Set(hues.map(seriesOf))].filter((h): h is number => h !== undefined);
+  const overlay = useCanvasOverlay();
+  const tileCopy = useTileCopy();
+  const tileRef = useRef<HTMLSpanElement | null>(null);
+  const copyRef = useRef<HTMLDivElement | null>(null);
+  const height = callsignHeight(m.tileH);
   return (
     <span className="cycle-map" data-size={size} data-standalone="">
       <span
+        ref={tileRef}
         className="cycle-map-tile"
         data-slot="cycle-map-tile-face"
         data-standalone=""
         data-state={tile.state}
         data-chosen={chosen || undefined}
         style={{ width: m.tileW, height: m.tileH }}
+        {...(copyLook !== undefined
+          ? {
+              onPointerEnter: () => {
+                if (tileRef.current !== null && copyRef.current !== null) tileCopy.show(tileRef.current, copyRef.current);
+              },
+              onPointerLeave: () => tileCopy.hide(),
+            }
+          : {})}
       >
-        <TileCallsign tile={tile} face={{ emblem: null, tint: null, height: callsignHeight(m.tileH) }} chosen={chosen} />
+        <TileCallsign tile={tile} face={{ emblem: null, tint: null, height }} chosen={chosen} />
         {bars.length > 0 ? (
           <span className="cycle-map-tile-wants" aria-hidden="true">
             {bars.map((hue) => (
@@ -1204,6 +1261,21 @@ export function CycleMapTileFace({
           </span>
         ) : null}
       </span>
+      {copyLook !== undefined
+        ? createPortal(
+            <div className="cycle-map-copies" data-slot="cycle-map-copies" data-size={size} aria-hidden="true">
+              <div ref={copyRef} className="cycle-map-copy" data-face-copy="">
+                <TileCallsign
+                  tile={tile}
+                  face={{ emblem: emblemById(copyLook.emblem) ?? null, tint: copyLook.tint, height }}
+                  chosen={chosen}
+                  copy
+                />
+              </div>
+            </div>,
+            overlay,
+          )
+        : null}
     </span>
   );
 }

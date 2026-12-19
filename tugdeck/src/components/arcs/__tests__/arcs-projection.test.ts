@@ -212,6 +212,11 @@ describe("projectArcsCard — a cycle is the one reading of it", () => {
         project: DATA.projects[0]!.display_name,
         dir: GOLDEN_CYCLE.project_dir,
         landedText: "1 of 4 landed",
+        landed: 1,
+        total: 4,
+        unbriefed: 0,
+        // An arc is running on it, so Drop All has nothing to drop yet.
+        drops: null,
       },
     ]);
     // Unshelved, it is drawn again.

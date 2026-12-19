@@ -191,8 +191,9 @@
 
 /* ── Shelved ────────────────────────────────────────────────────────────────
    A section at the card's foot, closed at first, with one row per shelved
-   cycle. It is the card's own, in the card's secondary voice: a shelved
-   cycle is out of view, and its row is where it is brought back. */
+   cycle, named as an open cycle's header names it: the emblem's disc, the
+   project and count over the name, and the `…` menu that brings it back or
+   drops it. Drop All's confirm stands under the row. */
 
 .arcs-shelved-count {
   font-size: var(--tug-font-size-2xs);
@@ -202,10 +203,44 @@
 .arcs-shelved-row {
   display: flex;
   flex-direction: column;
-  gap: var(--tug-space-2xs);
+  gap: var(--tug-space-xs);
   min-width: 0;
   padding-block: var(--tug-space-xs);
   padding-inline: var(--tug-space-md);
+}
+
+/* The row's one line: the disc, the two lines and the `…`, on one centre line. */
+.arcs-shelved-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+/* Drop All's confirm: the words for what it drops, then Cancel and Drop All
+   at the trailing edge. */
+.arcs-shelved-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--tug-space-xs);
+  min-width: 0;
+  font-size: var(--tug-font-size-xs);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.arcs-shelved-words {
+  flex: 1 1 100%;
+  min-width: 0;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+  overflow-wrap: break-word;
+}
+
+.arcs-shelved-buttons {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--tug-space-xs);
 }
 
 .arcs-shelved-line {

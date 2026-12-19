@@ -1,0 +1,241 @@
+/* ============================================================================
+   Cycle header fit (a section of the Session Emblems spike, and the shelf
+   spike's names)
+   ========================================================================= */
+
+/**
+ * @tug-pairings
+ * | Element                                          | Surface                                           | Role          | Context |
+ * |--------------------------------------------------|---------------------------------------------------|---------------|---------|
+ * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-content-rest | content       | .sp-fit-name, .sp-fit-count (color) |
+ * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-content-rest | informational | .sp-fit-eyebrow, .sp-fit-unbriefed, .sp-fit-options, .sp-fit-width (color); .sp-fit-disc (border-color) |
+ * | --tug7-element-global-border-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | decorative    | .sp-fit-card (border-color) |
+ * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-global-primary-normal-content-rest | decorative | .sp-fit-emblem[data-tint] (color) |
+ */
+
+.sp-fit-cards {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+/* A sidebar card's width, on the card's content ground. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-fit-card {
+  position: relative;
+  box-sizing: border-box;
+  padding-block: 18px 4px;
+  border: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+  border-radius: 8px;
+  background: var(--tug7-surface-global-primary-normal-content-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-fit-width {
+  position: absolute;
+  inset-block-start: 3px;
+  inset-inline-end: 8px;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+  font-size: var(--tug-font-size-2xs);
+}
+
+/* The head before E, drawn as the card drew it: the tally, then
+   `project:name` at a header's size on one line. Wrap lets the title run to
+   two lines. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-fit-tally {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  block-size: 28px;
+  padding-inline: 9px 11px;
+  border: 1.5px solid var(--tug7-element-global-text-normal-muted-rest);
+  border-radius: 999px;
+  font-size: 16px;
+  white-space: nowrap;
+}
+
+.sp-fit-tally .sp-fit-count {
+  font-size: var(--tug-font-size-md);
+  font-weight: var(--tug-font-weight-semibold);
+  line-height: 1;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-fit-title {
+  display: inline-flex;
+  align-items: baseline;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--tug7-element-global-text-normal-default-rest);
+  font-size: var(--tug-font-size-lg);
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-fit-old-project {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.sp-fit-old-project::after {
+  content: ":";
+}
+
+.sp-fit-old-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: var(--tug-font-weight-semibold);
+}
+
+.sp-fit-head[data-style="wrap"] .sp-fit-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
+.sp-fit-head[data-style="wrap"] .sp-fit-old-project,
+.sp-fit-head[data-style="wrap"] .sp-fit-old-name {
+  overflow: visible;
+  white-space: normal;
+}
+
+/* The stacked heads: the project as an eyebrow, the name under it. */
+.sp-fit-head {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.sp-fit-stack {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-fit-eyebrow {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+  font-size: var(--tug-font-size-2xs);
+  font-weight: var(--tug-font-weight-semibold);
+  letter-spacing: 0.06em;
+  line-height: 1.2;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.sp-fit-eyebrow-project {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sp-fit-eyebrow .sp-fit-count {
+  letter-spacing: 0;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-fit-name {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--tug7-element-global-text-normal-default-rest);
+  font-size: var(--tug-font-size-lg);
+  font-weight: var(--tug-font-weight-semibold);
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sp-fit-head[data-style="eyebrow-wrap"] .sp-fit-name,
+.sp-fit-head[data-style="disc"] .sp-fit-name,
+.sp-fit-head[data-style="chosen"] .sp-fit-name,
+.sp-fit-stack[data-size="md"] .sp-fit-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-fit-count {
+  color: var(--tug7-element-global-text-normal-default-rest);
+  font-variant-numeric: tabular-nums;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-fit-unbriefed {
+  color: var(--tug7-element-global-text-normal-muted-rest);
+  font-weight: var(--tug-font-weight-regular);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-fit-options {
+  display: inline-flex;
+  flex: none;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* E's lead: the emblem alone, in a ring the tally's height. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-fit-disc {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  inline-size: 28px;
+  block-size: 28px;
+  border: 1.5px solid var(--tug7-element-global-text-normal-muted-rest);
+  border-radius: 999px;
+  font-size: 16px;
+}
+
+.sp-fit-emblem {
+  display: inline-flex;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-fit-emblem[data-tint="1"] { color: var(--tug7-element-chart-fill-normal-series1-rest); }
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-fit-emblem[data-tint="2"] { color: var(--tug7-element-chart-fill-normal-series2-rest); }
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-fit-emblem[data-tint="3"] { color: var(--tug7-element-chart-fill-normal-series3-rest); }
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-fit-emblem[data-tint="4"] { color: var(--tug7-element-chart-fill-normal-series4-rest); }
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-fit-emblem[data-tint="5"] { color: var(--tug7-element-chart-fill-normal-series5-rest); }
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-fit-emblem[data-tint="6"] { color: var(--tug7-element-chart-fill-normal-series6-rest); }
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-fit-emblem[data-tint="7"] { color: var(--tug7-element-chart-fill-normal-series7-rest); }
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-fit-emblem[data-tint="8"] { color: var(--tug7-element-chart-fill-normal-series8-rest); }
+
+/* The chosen header: E, its name a size down from the header size. */
+.sp-fit-head[data-style="chosen"] .sp-fit-name,
+.sp-fit-stack[data-size="md"] .sp-fit-name {
+  font-size: var(--tug-font-size-md);
+  line-height: 1.3;
+}

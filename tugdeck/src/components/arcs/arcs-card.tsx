@@ -182,12 +182,14 @@ import {
 } from "./arc-row-verbs";
 import {
   cycleArcLookup,
+  cycleDropAllWords,
   cycleWhenText,
   readCycle,
   type CycleRead,
   type CycleReadEntry,
 } from "@/components/tugways/cycle-surface/cycle-read";
-import { CycleRailBody, CycleRailOptions, type CycleRailHold } from "@/components/tugways/cycle-surface/cycle-rail";
+import { CycleRailBody, CycleRailEmblem, CycleRailHeading, CycleRailOptions, type CycleRailHold } from "@/components/tugways/cycle-surface/cycle-rail";
+import { useFocusTrap } from "@/components/tugways/use-focus-trap";
 import { CycleSurface } from "@/components/tugways/cycle-surface/cycle-surface";
 import { CycleNameAtom } from "@/components/tugways/cycle-surface/cycle-name-atom";
 import { CYCLE_ITSELF, sendCycleDrop, sendCycleDropAll, sendCycleShelve, sendCycleUnshelve, useCycleDropRefusal } from "@/lib/cycle-drop";
@@ -870,41 +872,67 @@ function ArcsLoose({
 }
 
 /**
- * One shelved cycle's row: its name, its project, how much has landed, and
- * Unshelve. The press is a control action on the cycle; the record's change
- * comes back on the cycle feed, and the cycle is then drawn in its tray
- * again. A refusal is shown on the row in the writer's words.
+ * One shelved cycle's row, named as an open cycle's header names it: the
+ * emblem's disc, then the project and the count over the name. Its `…` menu
+ * holds Unshelve and, while anything is left to drop, Drop All…, which
+ * raises a confirm under the row naming what it drops; Cancel or Escape
+ * takes it down. Each is a control action on the cycle; the record's change
+ * comes back on the cycle feed, and an unshelved cycle is then drawn in its
+ * tray again, a dropped one among the closed. A refusal is shown on the row
+ * in the writer's words.
  */
 function ArcsShelvedRow({ cycle }: { cycle: ShelvedCycle }): React.ReactElement {
   const refusal = useCycleDropRefusal(cycle.id, CYCLE_ITSELF);
+  const [confirmUp, setConfirmUp] = useState(false);
+  const confirming = confirmUp && cycle.drops !== null;
+  // Escape takes the confirm down. It is raised by a pointer and has no stops
+  // to ring, so it engages no keyboard mode: stack presence alone.
+  useFocusTrap({ active: confirming, onEscapeDismiss: () => setConfirmUp(false), kbf: false });
+  const read = {
+    id: cycle.id,
+    name: cycle.name,
+    projectDir: cycle.dir,
+    landed: cycle.landed,
+    total: cycle.total,
+    unbriefed: cycle.unbriefed,
+    landedText: cycle.landedText,
+    ...(cycle.emblem !== undefined ? { emblem: cycle.emblem } : {}),
+    ...(cycle.tint !== undefined ? { tint: cycle.tint } : {}),
+  };
+  const items = [
+    { id: "unshelve", label: "Unshelve" },
+    ...(cycle.drops !== null ? [{ id: "drop-all", label: "Drop All…" }] : []),
+  ];
+  const choose = (id: string): void => {
+    if (id === "unshelve") sendCycleUnshelve(cycle.dir, cycle.id);
+    else if (id === "drop-all") setConfirmUp(true);
+  };
+  const pressDropAll = (): void => {
+    setConfirmUp(false);
+    sendCycleDropAll(cycle.dir, cycle.id);
+  };
   return (
-    <div className="arcs-shelved-row" data-slot="arcs-shelved-row" data-cycle={cycle.id}>
-      <div className="arcs-shelved-line">
-        <CycleNameAtom
-          className="arcs-shelved-name"
-          data-slot="arcs-shelved-name"
-          id={cycle.id}
-          name={cycle.name}
-          projectDir={cycle.dir}
-        />
-        <TugLabel
-          size="2xs"
-          volume="eyebrow"
-          maxLines={1}
-          className="arcs-shelved-project"
-          data-slot="arcs-shelved-project"
-          title={cycle.project}
-        >
-          {cycle.project}
-        </TugLabel>
+    <div className="arcs-shelved-row" data-slot="arcs-shelved-row" data-cycle={cycle.id} data-confirming={confirming || undefined}>
+      <div className="arcs-shelved-main">
+        <CycleRailEmblem read={read} />
+        <CycleRailHeading read={read} project={cycle.project} slot="arcs-shelved" />
+        <CycleRailOptions name={cycle.name} items={items} onSelect={choose} />
       </div>
-      <div className="arcs-shelved-line">
-        <span className="arcs-shelved-landed" data-slot="arcs-shelved-landed">{cycle.landedText}</span>
-        <span className="arcs-shelved-spacer" />
-        <TugPushButton size="2xs" subtype="text" emphasis="ghost" onClick={() => sendCycleUnshelve(cycle.dir, cycle.id)}>
-          Unshelve
-        </TugPushButton>
-      </div>
+      {confirming && cycle.drops !== null ? (
+        <div className="arcs-shelved-confirm" data-slot="arcs-shelved-confirm">
+          <span className="arcs-shelved-words" data-slot="arcs-shelved-drop-words" role="status">
+            {`${cycleDropAllWords(cycle.drops)}, and close the cycle? Nothing undrops.`}
+          </span>
+          <span className="arcs-shelved-buttons">
+            <TugPushButton size="2xs" subtype="text" emphasis="ghost" onClick={() => setConfirmUp(false)}>
+              Cancel
+            </TugPushButton>
+            <TugPushButton size="2xs" subtype="text" emphasis="outlined" role="danger" onClick={pressDropAll}>
+              Drop All
+            </TugPushButton>
+          </span>
+        </div>
+      ) : null}
       {refusal !== null ? (
         <span className="arcs-shelved-refused" data-slot="arcs-shelved-refused" role="status">
           {refusal}

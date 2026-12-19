@@ -25,9 +25,11 @@
  *      it out.
  *   4. The card has no Shelved disclosure until a cycle is shelved. Then it
  *      stands at the card's foot, folded, with its count; open, it has one
- *      row for the cycle with its name, its project and how much has
- *      landed; and Unshelve on that row puts the cycle back on the card with
- *      both entries as they were, and takes the disclosure away.
+ *      row for the cycle, named as an open cycle's header names it: its
+ *      emblem's disc, its project and count (`0/2`) over its name. The row's
+ *      `…` menu's Unshelve puts the cycle back on the card with both
+ *      entries as they were, and takes the disclosure away. (What the menu
+ *      offers, and Drop All… from the shelf, are at0990's.)
  *
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-surface.tsx
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-surface.css
@@ -131,7 +133,11 @@ interface CardReading {
   folded: boolean;
   states: string[];
   /** The Shelved disclosure: null when the card has none. */
-  shelf: { open: boolean; count: string; rows: { id: string; name: string; project: string; landed: string; verbs: string[] }[] } | null;
+  shelf: {
+    open: boolean;
+    count: string;
+    rows: { id: string; name: string; project: string; landed: string; landedLabel: string; emblem: boolean }[];
+  } | null;
   /** Whether the disclosure is the last thing the card draws. */
   shelfLast: boolean;
 }
@@ -143,7 +149,7 @@ describe.skipIf(!SHOULD_RUN)("AT0921: Shelve on an opened cycle takes it out of 
       const surface = `${RAIL} [data-slot="cycle-surface"][data-cycle="${cycleId}"]`;
       const pin = surface;
       const shelfHead = `${RAIL} [data-slot="arcs-shelved-head"]`;
-      const unshelve = `${RAIL} [data-slot="arcs-shelved-row"][data-cycle="${cycleId}"] button`;
+      const shelfRow = `${RAIL} [data-slot="arcs-shelved-row"][data-cycle="${cycleId}"]`;
       const readCard = `(() => {
         const text = (el) => (el ? (el.textContent ?? "").replace(/\\s+/g, " ").trim() : null);
         const pin = document.querySelector(${JSON.stringify(pin)});
@@ -167,7 +173,8 @@ describe.skipIf(!SHOULD_RUN)("AT0921: Shelve on an opened cycle takes it out of 
                 name: text(row.querySelector('[data-slot="arcs-shelved-name"]')) ?? "",
                 project: text(row.querySelector('[data-slot="arcs-shelved-project"]')) ?? "",
                 landed: text(row.querySelector('[data-slot="arcs-shelved-landed"]')) ?? "",
-                verbs: Array.from(row.querySelectorAll("button")).map((b) => (b.textContent ?? "").trim()),
+                landedLabel: row.querySelector('[data-slot="arcs-shelved-landed"]')?.getAttribute("aria-label") ?? "",
+                emblem: row.querySelector('[data-slot="cycle-rail-emblem"] svg') !== null,
               })),
             };
           })(),
@@ -245,7 +252,7 @@ describe.skipIf(!SHOULD_RUN)("AT0921: Shelve on an opened cycle takes it out of 
         expect(shelved.shelfLast, "at the card's foot").toBe(true);
         await rail.click(shelfHead);
         // The head shows the press at once; the row follows at the beat's end.
-        await until(`r.shelf !== null && r.shelf.open && r.shelf.rows.length > 0`);
+        await until(`r.shelf !== null && r.shelf.rows.length > 0`);
         const listed = await card();
         note("at0921 listed", JSON.stringify(listed.shelf));
         expect(listed.shelf?.rows.length, "open, it has one row").toBe(1);
@@ -253,11 +260,13 @@ describe.skipIf(!SHOULD_RUN)("AT0921: Shelve on an opened cycle takes it out of 
         expect(row?.id, "for the shelved cycle").toBe(cycleId);
         expect(row?.name, "with its name").toBe(CYCLE_NAME);
         expect(row?.project.length ?? 0, "its project").toBeGreaterThan(0);
-        expect(row?.landed, "how much has landed").toBe("0 of 2 landed");
-        expect(row?.verbs, "and Unshelve").toEqual(["Unshelve"]);
+        expect(row?.landed, "how much has landed, as a header counts it").toBe("0/2");
+        expect(row?.landedLabel, "and in words").toBe("0 of 2 landed");
+        expect(row?.emblem, "led by the cycle's emblem").toBe(true);
 
-        // ── Unshelve: the cycle is back on the card, whole ────────────────
-        await rail.click(unshelve);
+        // ── Unshelve, from the row's menu: the cycle is back, whole ───────
+        // What the menu offers is at0990's; here it is the way back.
+        await chooseCycleOption(rail, shelfRow, "unshelve");
         await until(`r.cycles.includes(${JSON.stringify(cycleId)})`);
         // The map draws every entry, so both are read with no press.
         await until(`r.states.length === 2`);

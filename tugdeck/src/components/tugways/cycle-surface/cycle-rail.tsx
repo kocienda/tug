@@ -3,11 +3,12 @@
  * card's accordion, whose header is the cycle's name line and whose content
  * is its map and an accordion of lines for the work in hand.
  *
- * The header is one line: a leading chevron, the cycle's tally (a stadium
- * holding its emblem and how much has landed, with what is still to brief
- * beside it), then `project:name` as a session's masthead names a session,
- * and a `…` button for the cycle's options. The tally is the one place on the
- * card the cycle's emblem is drawn; the map's tiles carry their numbers
+ * The header is a leading chevron, the cycle's emblem alone in a ring, then
+ * two lines: an eyebrow naming the project and the count (how much has
+ * landed, with what is still to brief beside it), and under it the cycle's
+ * name at body size, which wraps once before it is cut. A `…` button for the
+ * cycle's options ends it. The disc is the one place on the card the cycle's
+ * emblem is drawn; the map's tiles carry their numbers
  * alone. A press on the header, off its live parts, toggles the
  * cycle open or closed; Option-press does every section of the card at once.
  * The header holds the top of the card's scroller while the cycle passes
@@ -370,35 +371,76 @@ function cycleProjectName(dir: string): string {
 }
 
 /**
- * A cycle's tally, which leads its header: a stadium like a session's
- * capsule, holding the cycle's emblem where a session's holds its dot, and
- * the count: what landed of the scoped work, and beside it what needs a
- * brief. It is the one place on the card a cycle's emblem is drawn whole: the
- * map's tiles carry their numbers alone. A right-click on it offers the
- * emblem's menu, as a right-click on a tile does.
+ * A cycle's emblem disc, which leads its header: the emblem alone in a ring.
+ * It is the one place on the card a cycle's emblem is drawn whole: the map's
+ * tiles carry their numbers alone. A right-click on it offers the emblem's
+ * menu, as a right-click on a tile does. The Shelved section's rows lead with
+ * it too.
  */
-export function CycleRailTally({ read }: { read: Pick<CycleRead, "id" | "emblem" | "tint" | "landed" | "total" | "unbriefed" | "landedText"> }): React.ReactElement {
+export function CycleRailEmblem({
+  read,
+}: {
+  read: Pick<CycleRead, "id" | "emblem" | "tint" | "landedText">;
+}): React.ReactElement {
   const emblemMenu = useCycleEmblemMenu(read.id);
   const Icon = read.emblem !== undefined ? emblemById(read.emblem)?.icon : undefined;
-  const count = cycleAtomCount(read);
   return (
     <span
-      className="cycle-rail-tally"
-      data-slot="cycle-rail-tally"
+      className="cycle-rail-emblem"
+      data-slot="cycle-rail-emblem"
       data-tint={emblemTint(read.tint ?? null) ?? undefined}
       title={read.landedText}
       onContextMenu={emblemMenu.onContextMenu}
     >
       {Icon !== undefined ? (
-        <span className="cycle-rail-tally-emblem" aria-hidden="true">
+        <span className="cycle-rail-emblem-glyph" aria-hidden="true">
           <Icon size="1em" strokeWidth={2} />
         </span>
       ) : null}
-      <span className="cycle-rail-count" data-slot="cycle-surface-landed" aria-label={read.landedText}>
-        {count.landed}
-        {count.unbriefed !== null ? <span className="cycle-rail-unbriefed"> {count.unbriefed}</span> : null}
-      </span>
       {emblemMenu.menu}
+    </span>
+  );
+}
+
+/**
+ * A cycle's two lines beside its disc: the eyebrow, its project and its
+ * count, then its name at body size, which wraps once before it is cut.
+ * `slot` prefixes the parts' `data-slot`s: `<slot>-project`, `<slot>-landed`
+ * and `<slot>-name`.
+ */
+export function CycleRailHeading({
+  read,
+  project,
+  slot = "cycle-surface",
+}: {
+  read: Pick<CycleRead, "id" | "name" | "projectDir" | "landed" | "total" | "unbriefed" | "landedText">;
+  /** The project the name is read in. */
+  project: string;
+  slot?: string;
+}): React.ReactElement {
+  const count = cycleAtomCount(read);
+  return (
+    <span className="cycle-rail-stack">
+      <span className="cycle-rail-eyebrow">
+        <span className="cycle-rail-project" data-slot={`${slot}-project`} title={project}>
+          {project}
+        </span>
+        <span className="cycle-rail-dot" aria-hidden="true">
+          ·
+        </span>
+        <span className="cycle-rail-count" data-slot={`${slot}-landed`} aria-label={read.landedText} title={read.landedText}>
+          {count.landed}
+          {count.unbriefed !== null ? <span className="cycle-rail-unbriefed"> {count.unbriefed}</span> : null}
+        </span>
+      </span>
+      <CycleNameAtom
+        className="cycle-rail-name"
+        data-slot={`${slot}-name`}
+        title={read.name}
+        id={read.id}
+        name={read.name}
+        projectDir={read.projectDir}
+      />
     </span>
   );
 }
@@ -533,22 +575,10 @@ export function CycleRail({ onDropAll, onShelve, hold, ...parts }: CycleRailProp
       data-section-moves={hold.onPointerDown !== undefined ? "" : undefined}
       onPointerDown={hold.onPointerDown}
       fill="trailing"
-      trigger={<CycleRailTally read={read} />}
+      trigger={<CycleRailEmblem read={read} />}
       trailing={
         <span className="cycle-rail-head" data-slot="cycle-surface-header" onClick={pressHead}>
-          <span className="cycle-rail-title">
-            <span className="cycle-rail-project" data-slot="cycle-surface-project" title={project}>
-              {project}
-            </span>
-            <CycleNameAtom
-              className="cycle-rail-name"
-              data-slot="cycle-surface-name"
-              title={read.name}
-              id={read.id}
-              name={read.name}
-              projectDir={read.projectDir}
-            />
-          </span>
+          <CycleRailHeading read={read} project={project} />
           <CycleRailOptions name={read.name} items={menuItems} onSelect={chooseOption} />
         </span>
       }

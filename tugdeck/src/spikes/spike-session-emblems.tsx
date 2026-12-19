@@ -98,6 +98,7 @@ import { laneHue } from "@/lib/arc-lane";
 import { EMBLEM_FAMILIES as FAMILIES, EMBLEMS, emblemById, type Emblem } from "@/lib/emblems";
 
 import type { SpikeDef } from "./spike-registry";
+import { HeaderFitSection } from "./spike-cycle-header-fit";
 
 // ---------------------------------------------------------------------------
 // The set
@@ -2383,6 +2384,7 @@ function URailSection(): React.ReactElement {
 function UnifySections(): React.ReactElement {
   return (
     <UEmblemDeckProvider>
+      <HeaderFitSection />
       <URailSection />
       <UHeftSection />
       <UEmblemSection />

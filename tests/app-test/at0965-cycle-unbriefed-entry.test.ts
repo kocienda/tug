@@ -19,9 +19,11 @@
  *      each tile's callsign standing on a dotted edge.
  *   3. A press on an unbriefed tile opens its line: the sentence, the
  *      `Promised by` and `Group` rows, the command `/brief <cycle>/2`, and
- *      Brief in a new session in its verb row.
+ *      Brief in its verb row, which opens a new session.
  *   4. On the shade the same tile, pressed, puts the entry on the line, and
- *      the shade's foot holds Brief, Brief in a new session and Drop.
+ *      the shade's foot holds Brief and Drop: one Brief, which opens a new
+ *      session (the Brief that seeded the followed card was removed
+ *      2026-12-19).
  *
  * Each body's own paint is kept, the card at `$TMPDIR/at0965-card.png` and
  * the Session card with its shade at `$TMPDIR/at0965-shade.png`, for a
@@ -193,7 +195,7 @@ describe.skipIf(!SHOULD_RUN)("AT0965: an unbriefed entry stands on a shelf and o
         expect(opened.stands, "the sentence in place of steps").toBe("No brief yet. Brief it to make it ready.");
         expect(opened.rows, "where it came from, as named rows").toEqual(["Promised by", "Group"]);
         expect(opened.command, "the command that briefs it").toBe(`/brief ${cycleId}/2`);
-        expect(opened.briefNew, "Brief in a new session needs no followed card").toBe(true);
+        expect(opened.briefNew, "Brief opens a new session, and needs no followed card").toBe(true);
 
         // ── 4. The shade's foot ───────────────────────────────────────────
         const shade = app.body("A");
@@ -209,18 +211,14 @@ describe.skipIf(!SHOULD_RUN)("AT0965: an unbriefed entry stands on a shelf and o
         await shade.click(SHADE_TILE);
         const FOOT = `${SHADE_BODY} [data-slot="cycle-shade-foot"]`;
         await shade.waitForCondition<boolean>(
-          `document.querySelector(${JSON.stringify(`${FOOT} [data-slot="cycle-arc-brief-here"]`)}) !== null`,
+          `document.querySelector(${JSON.stringify(`${FOOT} [data-slot="cycle-arc-brief-new"]`)}) !== null`,
           { timeoutMs: 10000 },
         );
         const foot = await shade.evalJS<string[]>(
           `Array.from(document.querySelectorAll(${JSON.stringify(`${FOOT} [data-slot="cycle-arc-verbs"] button`)})).map((b) => (b.textContent ?? "").trim())`,
         );
         note(`shade foot: ${JSON.stringify(foot)}`);
-        expect(foot, "Brief leads, Brief in a new session beside it, Drop trails").toEqual([
-          "Brief",
-          "Brief in a new session",
-          "Drop",
-        ]);
+        expect(foot, "one Brief leads, Drop trails").toEqual(["Brief", "Drop"]);
 
         for (const [name, body] of [["card", card], ["shade", shade]] as const) {
           const shot = await body.screenshot();
