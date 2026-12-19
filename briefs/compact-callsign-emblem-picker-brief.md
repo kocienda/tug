@@ -96,22 +96,18 @@ Session identity already has a context menu (`session-identity-menu.tsx`), and s
 
 **[B09] One tugcast write sets `{emblem, tint}` for a cycle or a line.** The picker calls it. It validates the id with `is_emblem`, marks the rotation ([B07]), and lets the existing feeds carry the change to every surface.
 
----
-
-## Open Questions {#open-questions}
-
-- **What the picker allows that the rotation would not give.** The rotation decides what is *handed out*. The picker is a person choosing. Two readings:
-  - Mark the emblems already used this round, but let the user pick any of them, including one another open owner is wearing right now. Two owners would then share an emblem by choice.
-  - Disable an emblem an open owner wears, and only mark the round's used ones.
-
-  The spike disabled worn emblems. This needs the user's word, because it decides whether two open owners can look the same.
+**[B10] The picker allows any of the hundred, including one another open owner is wearing.**
+- The rotation decides what is *handed out*; the picker is a person choosing, and they get what they ask for. So two open owners may share an emblem by choice.
+- The picker disables nothing. It marks what the user should know before choosing: an emblem used this round, and an emblem an open owner wears now. A worn one names its owner in its tooltip.
+- A pick still adds a mark to the rotation ([B07]).
+- This reverses the spike, which disabled worn emblems; the picker component drops that.
 
 ---
 
 ## Non-goals {#non-goals}
 
 - **Keeping the boxed tile as an option.** Replaced outright ([B02]); a toggle would keep two maps alive for no user.
-- **Strict uniqueness by refusal.** Earlier the idea was to disable every emblem any open owner holds. The rotation ([B07]) replaced that for giving, because it spreads use over time rather than only across what is open now.
+- **Strict uniqueness by refusal.** Earlier the idea was to disable every emblem any open owner holds. The rotation ([B07]) replaced that for giving, because it spreads use over time rather than only across what is open now, and the picker refuses nothing ([B10]).
 - **Naming the owner in the menu item** ("Change Sheet split's Emblem…"). Rejected in [B06].
 - **Tinting the stadium.** The lane hue is the stadium's; the tint is the emblem's alone ([B04]).
 - **Changing which emblems exist.** The hundred, including the six swapped in `b5d7abcfdf`, are settled.
