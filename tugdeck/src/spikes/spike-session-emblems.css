@@ -1,1449 +1,266 @@
 /* ============================================================================
-   Session Emblems Spike
+   Session Emblems Spike — where a session's dot and mark go
    ========================================================================= */
 
 /**
  * @tug-pairings
  * | Element                                          | Surface                                          | Role          | Context                                   |
  * |--------------------------------------------------|--------------------------------------------------|---------------|-------------------------------------------|
- * | --tug7-element-global-text-normal-muted-rest (element-global-text-normal-muted-rest) | --tug7-surface-global-primary-normal-default-rest (surface-global-primary-normal-default-rest) | informational | .sp-emblem-label, .sp-emblem-name (color) |
- * | --tug7-element-global-text-normal-default-rest (element-global-text-normal-default-rest) | --tug7-surface-global-primary-normal-default-rest (surface-global-primary-normal-default-rest) | content       | .sp-emblem-callsign (color)               |
- * | --tug7-element-global-text-normal-default-rest (element-global-text-normal-default-rest) | --tug7-surface-global-primary-normal-raised-rest (surface-global-primary-normal-raised-rest) | content       | .sp-emblem[data-ground="raised"] (color)  |
- * | --tug7-element-global-text-normal-default-rest (element-global-text-normal-default-rest) | --tug7-surface-global-primary-normal-default-rest (surface-global-primary-normal-default-rest) | content       | .sp-lockup, .sp-lockup-atom, .sp-lockup-masthead-title, .sp-lockup-prose (color) |
- * | --tug7-element-global-text-normal-default-rest (element-global-text-normal-default-rest) | --tug7-surface-global-primary-normal-default-rest (surface-global-primary-normal-default-rest) | content       | .sp-cs-number, .sp-cs-cycle-atom, .sp-cs-row-name, .sp-cs-join-label (color) |
- * | --tug7-element-global-text-normal-muted-rest (element-global-text-normal-muted-rest) | --tug7-surface-global-primary-normal-default-rest (surface-global-primary-normal-default-rest) | informational | .sp-cs-cycle-atom-count, .sp-cs-arc-stands, .sp-cs-row-standing, .sp-cs-row-description (color) |
- * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-global-primary-normal-default-rest (surface-global-primary-normal-default-rest) | decorative | .sp-cs-mark, R and S's .sp-cs-atom-named (border-color; S's color-mix background), through `--sp-cs-hue` on .sp-cs[data-hue], .sp-cs-atom[data-hue] |
- * | --tug7-element-global-text-normal-default-rest (element-global-text-normal-default-rest) | --tug7-surface-card-primary-normal-well-rest (surface-card-primary-normal-well-rest) | content       | .sp-cs-well .sp-cs-cycle-atom (color) |
- * | --tug7-element-global-text-normal-muted-rest (element-global-text-normal-muted-rest) | --tug7-surface-card-primary-normal-well-rest (surface-card-primary-normal-well-rest) | informational | .sp-cs-well .sp-emblem-label, .sp-cs-well .sp-cs-cycle-atom-count (color) |
- * | --tug7-element-global-text-normal-default-rest (element-global-text-normal-default-rest) | --tug7-surface-global-primary-normal-raised-rest (surface-global-primary-normal-raised-rest) | content       | .sp-cs-tile (color) |
- * | --tug7-element-global-text-normal-muted-rest (element-global-text-normal-muted-rest) | --tug7-surface-global-primary-normal-raised-rest (surface-global-primary-normal-raised-rest) | decorative    | .sp-cs-tile (border-color) |
- * | --tug7-element-tone-border-normal-active-rest (element-tone-border-normal-active-rest) | --tug7-surface-global-primary-normal-raised-rest (surface-global-primary-normal-raised-rest) | decorative    | .sp-cs-tile[data-state="running"] (border-color) |
- * | --tug7-element-tone-border-normal-accent-rest (element-tone-border-normal-accent-rest) | --tug7-surface-global-primary-normal-raised-rest (surface-global-primary-normal-raised-rest) | decorative    | .sp-cs-tile[data-state="ready"] (border-color) |
- * | --tug7-element-tone-border-normal-success-rest (element-tone-border-normal-success-rest) | --tug7-surface-global-primary-normal-raised-rest (surface-global-primary-normal-raised-rest) | decorative    | .sp-cs-tile[data-state="joined"] (border-color) |
+ * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-default-rest | content       | .sp-se-prose, .sp-se-sentence, .sp-se-table td (color) |
+ * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-default-rest | informational | .sp-se-label, .sp-se-note, .sp-se-table th (color) |
+ * | --tug7-element-global-border-normal-muted-rest   | --tug7-surface-global-primary-normal-default-rest | decorative    | .sp-se-frame, .sp-se-table td (border-color) |
+ * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-content-rest | content       | .sp-se-shade-title, .sp-se-step (color) |
+ * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-content-rest | informational | .sp-se-track, .sp-se-colon, .sp-se-shade-arc (color); .sp-se-step-ring, .sp-se-track-bar (border-color) |
+ * | --tug7-element-global-fill-normal-accent-rest    | --tug7-surface-global-primary-normal-content-rest | decorative    | .sp-se-track-fill (background-color) |
  */
 
-/* ---- The emblem in its ring --------------------------------------------- */
-
-/* The ring, its edge and its hues are `TugSeal`'s. This sizes the ring and
-   the picture inside it, which is drawn at 1em of the seal's font size.
-   Written compounded onto `.tug-seal` so it does not ride bundle order. */
-.tug-seal.sp-emblem {
-  --tugx-seal-size: 22px;
-  --tugx-seal-font-size: 13px;
-}
-
-.tug-seal.sp-emblem[data-size="14"] {
-  --tugx-seal-size: 14px;
-  --tugx-seal-font-size: 9px;
-}
-
-.tug-seal.sp-emblem[data-size="18"] {
-  --tugx-seal-size: 18px;
-  --tugx-seal-font-size: 11px;
-}
-
-.tug-seal.sp-emblem[data-size="26"] {
-  --tugx-seal-size: 26px;
-  --tugx-seal-font-size: 16px;
-}
-
-/* The lane seal as the deck drew it before the callsign, for the "today"
-   panels: sized for a run of text, spaced from the name before it. */
-.sp-lane-seal {
-  --tugx-seal-size: 18px;
-  --tugx-seal-font-size: 10px;
-  align-self: center;
-  margin-inline: 0.4em 0.2em;
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
-.tug-seal.sp-emblem[data-ground="raised"] {
-  background: var(--tug7-surface-global-primary-normal-raised-rest);
-  color: var(--tug7-element-global-text-normal-default-rest);
-}
-
-/* ---- Layout ------------------------------------------------------------- */
-
 /* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.sp-emblem-label {
-  font-size: 11px;
-  color: var(--tug7-element-global-text-normal-muted-rest);
-  user-select: none;
-}
-
-.sp-emblem-families {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: 18px 28px;
-}
-
-.sp-emblem-family,
-.sp-emblem-block,
-.sp-emblem-near-group {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.sp-emblem-row {
-  display: flex;
-  gap: 6px;
-}
-
-.sp-emblem-row[data-wrap="true"] {
-  flex-wrap: wrap;
-  row-gap: 12px;
-}
-
-.sp-emblem-named {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 5px;
-  inline-size: 56px;
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.sp-emblem-name {
-  font-size: 10px;
-  color: var(--tug7-element-global-text-normal-muted-rest);
-  white-space: nowrap;
-}
-
-.sp-emblem-crowd {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.sp-emblem-near {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-  gap: 20px 28px;
-}
-
-/* ---- The identity line -------------------------------------------------- */
-
-.sp-emblem-lines {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.sp-emblem-line {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.sp-emblem-callsign {
-  color: var(--tug7-element-global-text-normal-default-rest);
-  font-weight: var(--tug-font-weight-semibold);
-}
-
-/* ---- The lockup --------------------------------------------------------- */
-
-/* The capsule: one stadium outline in the session atom's own edge, so the
-   capsule and the atom read as one family. The dot's box and the glyph are
-   each centred on their end's semicircle, with 3px between the dot's box
-   and the glyph. */
-/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.sp-lockup {
-  --sp-lockup-h: 22px;
-  --sp-lockup-glyph: 14px;
-  --sp-lockup-edge: 1px;
-  display: inline-flex;
-  align-items: center;
-  flex: none;
-  box-sizing: border-box;
-  block-size: var(--sp-lockup-h);
-  gap: 3px;
-  padding-inline-start: calc((var(--sp-lockup-h) - 16px) / 2 - var(--sp-lockup-edge));
-  padding-inline-end: calc((var(--sp-lockup-h) - var(--sp-lockup-glyph)) / 2 - var(--sp-lockup-edge));
-  border: var(--sp-lockup-edge) solid color-mix(in oklab, currentcolor 30%, transparent);
-  border-radius: 999px;
-  color: var(--tug7-element-global-text-normal-default-rest);
-}
-
-.sp-lockup[data-height="26"] {
-  --sp-lockup-h: 26px;
-  --sp-lockup-glyph: 16px;
-}
-
-.sp-lockup-dot {
-  position: relative;
-  display: inline-flex;
-  flex: none;
-}
-
-.sp-lockup-emblem {
-  display: inline-flex;
-  flex: none;
-  font-size: var(--sp-lockup-glyph);
-}
-
-/* ---- The lockup's tables ------------------------------------------------ */
-
-.sp-lockup-grid {
-  display: grid;
-  grid-template-columns: 36px repeat(6, 64px);
-  align-items: center;
-  justify-items: center;
-  padding-block: 4px;
-}
-
-.sp-lockup-grid-height {
-  justify-self: start;
-}
-
-.sp-lockup-cell {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 5px;
-}
-
-/* ---- The lockup in place ------------------------------------------------ */
-
-.sp-lockup-masthead {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.sp-lockup-masthead-title {
-  font-size: 15px;
-  font-weight: var(--tug-font-weight-semibold);
-  color: var(--tug7-element-global-text-normal-default-rest);
-}
-
-/* A mock of the session atom's skin: the same height, edge and inset as the
-   chip tier in `session-identity.css`, so the emblem is judged in the room a
-   real atom has. */
-/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.sp-lockup-atom {
-  display: inline-flex;
-  align-items: center;
-  box-sizing: border-box;
-  block-size: var(--tugx-atom-height, 22px);
-  gap: 4px;
-  padding-inline: 6px 9px;
-  border: 1px solid color-mix(in oklab, currentcolor 30%, transparent);
-  border-radius: 999px;
-  vertical-align: middle;
-  font-size: 13px;
-  line-height: normal;
-  color: var(--tug7-element-global-text-normal-default-rest);
-}
-
-/* The emblem and the name, set tight: in an atom the emblem says which
-   session, so it belongs to the name, and the dot keeps its distance. 0
-   touched and 3px floated; 1px is the gap that reads as one word. */
-.sp-lockup-atom-named {
-  display: inline-flex;
-  align-items: center;
-  gap: 1px;
-}
-
-.sp-lockup-atom-emblem {
-  display: inline-flex;
-  font-size: 14px;
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.sp-lockup-prose {
+.sp-se-prose {
   margin: 0;
-  max-inline-size: 560px;
+  max-inline-size: 720px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+/* ---- The table ------------------------------------------------------------ */
+
+.sp-se-table {
+  border-collapse: collapse;
+  font-size: 12px;
+  max-inline-size: 860px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.sp-se-table th {
+  text-align: start;
+  font-weight: var(--tug-font-weight-semibold);
+  padding: 4px 10px 4px 0;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.sp-se-table td {
+  padding: 5px 10px 5px 0;
+  border-block-start: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+  color: var(--tug7-element-global-text-normal-default-rest);
+  vertical-align: top;
+}
+
+/* A row the rule changes is set in the heavier weight. */
+.sp-se-table tr[data-change] td:last-child {
+  font-weight: var(--tug-font-weight-semibold);
+}
+
+/* ---- Pairs and choices ----------------------------------------------------- */
+
+.sp-se-pair,
+.sp-se-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 28px;
+  align-items: flex-start;
+}
+
+.sp-se-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-inline-size: 0;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.sp-se-label {
+  font-size: 11px;
+  font-weight: var(--tug-font-weight-semibold);
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.sp-se-note {
+  max-inline-size: 420px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* A surface stands in a frame of its own width, on the content ground. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.sp-se-frame {
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+  border-radius: 8px;
+  background-color: var(--tug7-surface-global-primary-normal-content-rest);
+}
+
+.sp-se-frame[data-width="rail"] {
+  inline-size: 320px;
+}
+
+.sp-se-frame[data-width="wide"] {
+  inline-size: 420px;
+}
+
+.sp-se-frame[data-width="shade"] {
+  inline-size: 420px;
+}
+
+.sp-se-run {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-inline-size: 0;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.sp-se-sentence {
+  margin: 0;
   font-size: 13px;
   line-height: 1.9;
   color: var(--tug7-element-global-text-normal-default-rest);
 }
 
-/* ============================================================================
-   The graphical callsign: emblem plus lane number
-   ========================================================================= */
+/* ---- The track stand-in ---------------------------------------------------- */
 
-/* ---- The capsule with a number ------------------------------------------ */
-
-/* The lane's hue, keyed on the lane number as the lane seal keys it. Every
-   look reads it through `--sp-cs-hue`; a loose session has none, and each
-   look falls back to the ink. */
-.sp-cs[data-hue="1"],
-.sp-cs-atom[data-hue="1"] {
-  --sp-cs-hue: var(--tug7-element-chart-fill-normal-series1-rest);
-}
-
-.sp-cs[data-hue="2"],
-.sp-cs-atom[data-hue="2"] {
-  --sp-cs-hue: var(--tug7-element-chart-fill-normal-series2-rest);
-}
-
-.sp-cs[data-hue="3"],
-.sp-cs-atom[data-hue="3"] {
-  --sp-cs-hue: var(--tug7-element-chart-fill-normal-series3-rest);
-}
-
-.sp-cs[data-hue="4"],
-.sp-cs-atom[data-hue="4"] {
-  --sp-cs-hue: var(--tug7-element-chart-fill-normal-series4-rest);
-}
-
-.sp-cs[data-hue="5"],
-.sp-cs-atom[data-hue="5"] {
-  --sp-cs-hue: var(--tug7-element-chart-fill-normal-series5-rest);
-}
-
-.sp-cs[data-hue="6"],
-.sp-cs-atom[data-hue="6"] {
-  --sp-cs-hue: var(--tug7-element-chart-fill-normal-series6-rest);
-}
-
-.sp-cs[data-hue="7"],
-.sp-cs-atom[data-hue="7"] {
-  --sp-cs-hue: var(--tug7-element-chart-fill-normal-series7-rest);
-}
-
-.sp-cs[data-hue="8"],
-.sp-cs-atom[data-hue="8"] {
-  --sp-cs-hue: var(--tug7-element-chart-fill-normal-series8-rest);
-}
-
-/* ---- The mark: emblem and number ---------------------------------------- */
-
-/* The emblem and the number, set as one word. */
-.sp-cs-mark {
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-se-track {
   display: inline-flex;
   align-items: center;
-  flex: none;
-  box-sizing: border-box;
-  gap: 1px;
-}
-
-.sp-cs-emblem {
-  display: inline-flex;
-  font-size: var(--sp-lockup-glyph, 14px);
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.sp-cs-number {
+  gap: 6px;
   font-size: 12px;
-  font-weight: var(--tug-font-weight-semibold);
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
-  color: inherit;
+  white-space: nowrap;
+  color: var(--tug7-element-global-text-normal-muted-rest);
 }
 
-.sp-lockup[data-height="26"] .sp-cs-number {
-  font-size: 14px;
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-se-track-bar {
+  position: relative;
+  inline-size: 36px;
+  block-size: 8px;
+  border: 1px solid var(--tug7-element-global-text-normal-muted-rest);
+  border-radius: 4px;
+  overflow: hidden;
 }
 
-/* ---- O, P, R, S: the hued stadium, flush with the outer edge ------------ */
-
-/* The emblem and the number in a stadium of the lane hue as tall as the
-   capsule or the atom itself. Its top and bottom lie on the outer edge, so
-   there is one border, which turns the lane's colour over the name, and its
-   two end caps are the only lines inside. In the capsule its trailing cap is
-   the capsule's own right end. The emblem keeps its full size, and the
-   emblem and the number are centred: as much room after the number as before
-   the emblem, each the room that centres the emblem in a cap. O draws the hue
-   at the outer edge's own 1px, the rest at 1.5px. A loose session has no lane
-   and so no stadium. */
-.sp-lockup.sp-cs:is([data-look="band1"], [data-look="band"], [data-look="name"], [data-look="nametint"])[data-hue] {
-  padding-inline-end: 0;
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-se-track-fill {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  background-color: var(--tug7-element-global-fill-normal-accent-rest);
 }
 
-/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.sp-lockup.sp-cs:is([data-look="band1"], [data-look="band"], [data-look="name"], [data-look="nametint"])[data-hue] .sp-cs-mark {
-  --sp-cs-band: 1.5px;
-  block-size: var(--sp-lockup-h);
-  margin-block: calc(-1 * var(--sp-lockup-edge));
-  margin-inline-end: calc(-1 * var(--sp-lockup-edge));
-  gap: 2px;
-  padding-inline: calc((var(--sp-lockup-h) - var(--sp-lockup-glyph)) / 2 - var(--sp-cs-band));
-  border: var(--sp-cs-band) solid var(--sp-cs-hue);
-  border-radius: 999px;
+/* ---- The shade ------------------------------------------------------------- */
+
+.sp-se-shade {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
-/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.sp-lockup-atom.sp-cs-atom:is([data-look="band1"], [data-look="band"])[data-hue] .sp-cs-mark {
-  --sp-cs-band: 1.5px;
-  block-size: var(--tugx-atom-height, 22px);
-  margin-block: -1px;
-  gap: 2px;
-  padding-inline: calc((var(--tugx-atom-height, 22px) - 14px) / 2 - var(--sp-cs-band));
-  border: var(--sp-cs-band) solid var(--sp-cs-hue);
-  border-radius: 999px;
+.sp-se-shade-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-inline-size: 0;
 }
 
-.sp-lockup.sp-cs[data-look="band1"][data-hue] .sp-cs-mark,
-.sp-lockup-atom.sp-cs-atom[data-look="band1"][data-hue] .sp-cs-mark {
-  --sp-cs-band: 1px;
-}
-
-/* R and S in the atom: the stadium takes the session's name in too, so it
-   runs from the dot's room to the pill's own right end, its trailing cap the
-   pill's. The emblem is centred in the leading cap; the name keeps the
-   pill's own 9px before the end. */
-.sp-lockup-atom.sp-cs-atom:is([data-look="name"], [data-look="nametint"])[data-hue] {
-  padding-inline-end: 0;
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.sp-lockup-atom.sp-cs-atom:is([data-look="name"], [data-look="nametint"])[data-hue] .sp-cs-atom-named {
-  --sp-cs-band: 1.5px;
-  box-sizing: border-box;
-  block-size: var(--tugx-atom-height, 22px);
-  margin-block: -1px;
-  margin-inline-end: -1px;
-  padding-inline: calc((var(--tugx-atom-height, 22px) - 14px) / 2 - var(--sp-cs-band)) 9px;
-  border: var(--sp-cs-band) solid var(--sp-cs-hue);
-  border-radius: 999px;
-}
-
-.sp-lockup-atom.sp-cs-atom:is([data-look="name"], [data-look="nametint"])[data-hue] .sp-cs-mark {
-  gap: 2px;
-}
-
-/* S: a faint wash of the hue inside the stadium. */
-/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.sp-lockup.sp-cs[data-look="nametint"][data-hue] .sp-cs-mark,
-.sp-lockup-atom.sp-cs-atom[data-look="nametint"][data-hue] .sp-cs-atom-named {
-  background: color-mix(in oklab, var(--sp-cs-hue) 16%, transparent);
-}
-
-/* The number, bold beside the full-size emblem. */
-.sp-cs:not([data-look="plain"])[data-hue] .sp-cs-number,
-.sp-cs-atom:not([data-look="plain"])[data-hue] .sp-cs-number {
-  font-size: 13px;
-  font-weight: var(--tug-font-weight-bold);
-}
-
-.sp-lockup.sp-cs:not([data-look="plain"])[data-hue][data-height="26"] .sp-cs-number {
+.sp-se-shade-head[data-look="today"] {
+  gap: 4px;
   font-size: 15px;
+  font-weight: var(--tug-font-weight-semibold);
 }
 
-/* ---- The session atom with a number ------------------------------------- */
-
-.sp-cs-atom .sp-cs-emblem {
-  font-size: 14px;
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-se-colon {
+  color: var(--tug7-element-global-text-normal-muted-rest);
 }
 
-/* A number between the emblem and the name takes a word space before it. */
-.sp-cs-atom[data-numbered] .sp-cs-atom-named {
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-se-shade-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+/* The arc in hand, after the cycle's name: the quieter half of the pair. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-se-shade-arc {
+  font-weight: var(--tug-font-weight-regular);
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.sp-se-line {
+  inline-size: 100%;
+}
+
+.sp-se-line .cycle-arc-number {
+  flex: none;
+}
+
+.sp-se-steps {
+  margin: 0;
+  padding: 0 0 0 4px;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
   gap: 4px;
 }
 
-/* ---- The cycle atom ----------------------------------------------------- */
-
-/* The session atom's skin: 22px, the 30% edge, a stadium. The emblem leads
-   where the session's dot would, centred on the start's semicircle. */
-/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.sp-cs-cycle-atom {
-  display: inline-flex;
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-se-step {
+  display: flex;
   align-items: center;
-  box-sizing: border-box;
-  block-size: 22px;
-  gap: 5px;
-  padding-inline: 5px 9px;
-  border: 1px solid color-mix(in oklab, currentcolor 30%, transparent);
-  border-radius: 999px;
-  vertical-align: middle;
+  gap: 8px;
   font-size: 13px;
-  line-height: normal;
-  white-space: nowrap;
   color: var(--tug7-element-global-text-normal-default-rest);
 }
 
-.sp-cs-cycle-atom-named {
+.sp-se-step-mark {
   display: inline-flex;
-  align-items: center;
-  gap: 2px;
-}
-
-.sp-cs-cycle-atom-emblem {
-  display: inline-flex;
-  font-size: 14px;
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.sp-cs-cycle-atom-count {
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-  color: var(--tug7-element-global-text-normal-muted-rest);
-}
-
-/* ---- The sections' tables ----------------------------------------------- */
-
-.sp-cs-join {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding-block: 6px 10px;
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.sp-cs-join-label {
-  font-size: 12px;
-  font-weight: var(--tug-font-weight-semibold);
-  color: var(--tug7-element-global-text-normal-default-rest);
-}
-
-.sp-cs-grid {
-  display: grid;
-  grid-template-columns: 36px repeat(8, 76px);
-  align-items: center;
-  justify-items: center;
-  padding-block: 2px;
-}
-
-.sp-cs-grid > :first-child {
-  justify-self: start;
-}
-
-.sp-cs-masthead {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.sp-cs-families {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 16px 36px;
-}
-
-.sp-cs-family {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
-}
-
-.sp-cs-family-row {
-  display: flex;
-  gap: 8px;
-}
-
-/* ---- The cycle map ------------------------------------------------------ */
-
-.sp-cs-map-pair {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px;
-}
-
-/* @tug-renders-on: --tug7-surface-card-primary-normal-well-rest */
-.sp-cs-well {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 10px;
-  border-radius: 8px;
-  background: var(--tug7-surface-card-primary-normal-well-rest);
-}
-
-.sp-cs-well-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-/* @tug-renders-on: --tug7-surface-card-primary-normal-well-rest */
-.sp-cs-well .sp-emblem-label,
-.sp-cs-well .sp-cs-cycle-atom-count {
-  color: var(--tug7-element-global-text-normal-muted-rest);
-}
-
-/* @tug-renders-on: --tug7-surface-card-primary-normal-well-rest */
-.sp-cs-well .sp-cs-cycle-atom {
-  color: var(--tug7-element-global-text-normal-default-rest);
-}
-
-.sp-cs-tiles {
-  display: flex;
-  align-items: center;
-  gap: 20px;
-}
-
-/* A proposed tile: the map's full tile, 42px tall, with the emblem and the
-   number where today's number stands, and the session's dot as its mark. */
-/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
-.sp-cs-tile {
-  display: inline-flex;
-  align-items: center;
-  box-sizing: border-box;
-  block-size: 42px;
-  gap: 2px;
-  padding-inline: 6px 5px;
-  border: 1px solid var(--tug7-element-global-text-normal-muted-rest);
-  border-radius: 6px;
-  background: var(--tug7-surface-global-primary-normal-raised-rest);
-  color: var(--tug7-element-global-text-normal-default-rest);
-  font-size: 14px;
-  font-weight: var(--tug-font-weight-semibold);
-  font-variant-numeric: tabular-nums;
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
-.sp-cs-tile[data-state="running"] {
-  border-color: var(--tug7-element-tone-border-normal-active-rest);
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
-.sp-cs-tile[data-state="ready"] {
-  border-color: var(--tug7-element-tone-border-normal-accent-rest);
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
-.sp-cs-tile[data-state="joined"] {
-  border-color: var(--tug7-element-tone-border-normal-success-rest);
-}
-
-.sp-cs-tile-emblem {
-  display: inline-flex;
-  font-size: 15px;
-}
-
-.sp-cs-tile-number {
-  line-height: 1;
-}
-
-.sp-cs-tile-mark {
-  display: inline-flex;
-  margin-inline-start: 2px;
-}
-
-/* ---- The arc line ------------------------------------------------------- */
-
-.sp-cs-lines {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  max-inline-size: 420px;
-}
-
-.sp-cs-arc-line {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: var(--tug-font-size-sm);
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.sp-cs-arc-stands {
-  margin-inline-start: auto;
-  font-size: var(--tug-font-size-xs);
-  color: var(--tug7-element-global-text-normal-muted-rest);
-}
-
-/* ---- The Workspaces row ------------------------------------------------- */
-
-.sp-cs-rows {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  max-inline-size: 460px;
-}
-
-.sp-cs-row {
-  display: grid;
-  grid-template-columns: 92px 1fr;
-  align-items: start;
-  gap: 8px;
-}
-
-.sp-cs-row-lead {
-  display: flex;
-  justify-content: flex-end;
-}
-
-.sp-cs-row-lines {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-inline-size: 0;
-  padding-block-start: 3px;
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.sp-cs-row-name {
-  font-size: 13px;
-  font-weight: var(--tug-font-weight-semibold);
-  color: var(--tug7-element-global-text-normal-default-rest);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.sp-cs-row-standing {
-  display: flex;
-  align-items: center;
-  gap: var(--tug-space-sm);
-  font-size: var(--tug-font-size-xs);
-  color: var(--tug7-element-global-text-normal-muted-rest);
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.sp-cs-row-description {
-  font-size: var(--tug-font-size-sm);
-  color: var(--tug7-element-global-text-normal-muted-rest);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* ============================================================================
-   Round eight: the compact callsign on the cycle map
-   ========================================================================= */
-
-/**
- * @tug-pairings
- * | Element                                          | Surface                                           | Role          | Context |
- * |--------------------------------------------------|---------------------------------------------------|---------------|---------|
- * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-default-rest | content       | .sp-cm-sentence, .sp-cm-trace-head (color) |
- * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-default-rest | informational | .sp-cm-quiet, .sp-cm-trace-label, .sp-cm-state-note (color) |
- * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-raised-rest  | informational | .sp-ship-title (color) |
- * | --tug7-element-tone-icon-normal-accent-rest      | --tug7-surface-global-primary-normal-raised-rest  | informational | .sp-ship-state[data-state="ready"] (color) |
- * | --tug7-element-tone-icon-normal-success-rest     | --tug7-surface-global-primary-normal-raised-rest  | informational | .sp-ship-state[data-state="joined"] (color) |
- * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-global-primary-normal-content-rest | decorative | .sp-cm[data-ship] wires, ports and exit marks (through `--tugx-cycle-map-tint`) |
- *
- * A ship stands on the map's raised tile ground, as today's tiles do. Its
- * hue only frames it; the dot, the emblem, the number and the label keep the
- * tile's ink. A chosen ship's wash is a quarter of its hue over that ground,
- * under the same ink.
- */
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
-.sp-ship-title {
-  color: var(--tugx-block-text-color-muted);
-}
-
-/* What stands where the dot goes, for a state with no session. */
-.sp-ship-state {
-  display: inline-flex;
-  flex: none;
   align-items: center;
   justify-content: center;
+  inline-size: 16px;
 }
 
-.sp-ship-state[data-box="10"] {
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-se-step-ring {
   inline-size: 10px;
   block-size: 10px;
-}
-
-.sp-ship-state[data-box="12"] {
-  inline-size: 12px;
-  block-size: 12px;
-}
-
-.sp-ship-state[data-box="16"] {
-  inline-size: 16px;
-  block-size: 16px;
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
-.sp-ship-state[data-state="ready"] {
-  color: var(--tug7-element-tone-icon-normal-accent-rest);
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
-.sp-ship-state[data-state="joined"] {
-  color: var(--tug7-element-tone-icon-normal-success-rest);
-}
-
-/* Waiting: an empty ring where the dot goes. */
-.sp-ship-ring {
-  box-sizing: border-box;
-  inline-size: 7px;
-  block-size: 7px;
-  border: 1.5px solid currentcolor;
+  border: 1.5px solid var(--tug7-element-global-text-normal-muted-rest);
   border-radius: 50%;
 }
 
-/* A ship drawn on its own, outside a map: it fills the tile's box. */
-.sp-cm[data-ship] .sp-ship {
-  inline-size: 100%;
-}
+/* ---- A: the lane disc ------------------------------------------------------ */
 
-/* ---- A wire waited on wears the lane hue of the entry it leaves ------------- */
-
-/* In place of the map's spare-series tint: the wire, the port standing for
-   the entry on a later band, and the exit mark. A port's wire leaves the
-   port's own number, the entry's past 100000. Lanes 9 to 16 wrap to 1 to 8. */
-.sp-cm[data-ship] .cycle-map-wire:is([data-from="1"], [data-from="9"], [data-from="100001"], [data-from="100009"])[data-tint],
-.sp-cm[data-ship] .cycle-map-port:is([data-port="1"], [data-port="9"]) .cycle-map-port-chip[data-tint],
-.sp-cm[data-ship] .cycle-map-tile:is([data-key="e1"], [data-key="e9"]) .cycle-map-exit[data-tint] {
-  --tugx-cycle-map-tint: var(--tug7-element-chart-fill-normal-series1-rest);
-}
-
-.sp-cm[data-ship] .cycle-map-wire:is([data-from="2"], [data-from="10"], [data-from="100002"], [data-from="100010"])[data-tint],
-.sp-cm[data-ship] .cycle-map-port:is([data-port="2"], [data-port="10"]) .cycle-map-port-chip[data-tint],
-.sp-cm[data-ship] .cycle-map-tile:is([data-key="e2"], [data-key="e10"]) .cycle-map-exit[data-tint] {
-  --tugx-cycle-map-tint: var(--tug7-element-chart-fill-normal-series2-rest);
-}
-
-.sp-cm[data-ship] .cycle-map-wire:is([data-from="3"], [data-from="11"], [data-from="100003"], [data-from="100011"])[data-tint],
-.sp-cm[data-ship] .cycle-map-port:is([data-port="3"], [data-port="11"]) .cycle-map-port-chip[data-tint],
-.sp-cm[data-ship] .cycle-map-tile:is([data-key="e3"], [data-key="e11"]) .cycle-map-exit[data-tint] {
-  --tugx-cycle-map-tint: var(--tug7-element-chart-fill-normal-series3-rest);
-}
-
-.sp-cm[data-ship] .cycle-map-wire:is([data-from="4"], [data-from="12"], [data-from="100004"], [data-from="100012"])[data-tint],
-.sp-cm[data-ship] .cycle-map-port:is([data-port="4"], [data-port="12"]) .cycle-map-port-chip[data-tint],
-.sp-cm[data-ship] .cycle-map-tile:is([data-key="e4"], [data-key="e12"]) .cycle-map-exit[data-tint] {
-  --tugx-cycle-map-tint: var(--tug7-element-chart-fill-normal-series4-rest);
-}
-
-.sp-cm[data-ship] .cycle-map-wire:is([data-from="5"], [data-from="13"], [data-from="100005"], [data-from="100013"])[data-tint],
-.sp-cm[data-ship] .cycle-map-port:is([data-port="5"], [data-port="13"]) .cycle-map-port-chip[data-tint],
-.sp-cm[data-ship] .cycle-map-tile:is([data-key="e5"], [data-key="e13"]) .cycle-map-exit[data-tint] {
-  --tugx-cycle-map-tint: var(--tug7-element-chart-fill-normal-series5-rest);
-}
-
-.sp-cm[data-ship] .cycle-map-wire:is([data-from="6"], [data-from="14"], [data-from="100006"], [data-from="100014"])[data-tint],
-.sp-cm[data-ship] .cycle-map-port:is([data-port="6"], [data-port="14"]) .cycle-map-port-chip[data-tint],
-.sp-cm[data-ship] .cycle-map-tile:is([data-key="e6"], [data-key="e14"]) .cycle-map-exit[data-tint] {
-  --tugx-cycle-map-tint: var(--tug7-element-chart-fill-normal-series6-rest);
-}
-
-.sp-cm[data-ship] .cycle-map-wire:is([data-from="7"], [data-from="15"], [data-from="100007"], [data-from="100015"])[data-tint],
-.sp-cm[data-ship] .cycle-map-port:is([data-port="7"], [data-port="15"]) .cycle-map-port-chip[data-tint],
-.sp-cm[data-ship] .cycle-map-tile:is([data-key="e7"], [data-key="e15"]) .cycle-map-exit[data-tint] {
-  --tugx-cycle-map-tint: var(--tug7-element-chart-fill-normal-series7-rest);
-}
-
-.sp-cm[data-ship] .cycle-map-wire:is([data-from="8"], [data-from="16"], [data-from="100008"], [data-from="100016"])[data-tint],
-.sp-cm[data-ship] .cycle-map-port:is([data-port="8"], [data-port="16"]) .cycle-map-port-chip[data-tint],
-.sp-cm[data-ship] .cycle-map-tile:is([data-key="e8"], [data-key="e16"]) .cycle-map-exit[data-tint] {
-  --tugx-cycle-map-tint: var(--tug7-element-chart-fill-normal-series8-rest);
-}
-
-/* ---- The cards, the trace, the states and the mastheads ---------------------- */
-
-.sp-cm-maps {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 16px;
-}
-
-/* The card at its real width, on the shade's own ground. The map is the
-   card's full width, so its fold is the card's. The hover's layer is placed
-   in it. */
-.sp-cm-card {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  box-sizing: border-box;
-  inline-size: 450px;
-  padding-block: 8px;
-  border-radius: 8px;
-  background: var(--tug7-surface-global-primary-normal-content-rest);
-}
-
-.sp-cm-card-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding-inline: 10px;
-  font-size: 13px;
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.sp-cm-quiet {
-  font-size: 11px;
-  color: var(--tug7-element-global-text-normal-muted-rest);
-  white-space: nowrap;
-}
-
-.sp-cm-trace {
-  display: grid;
-  grid-template-columns: 140px repeat(6, 270px);
-  align-items: center;
-  gap: 12px 16px;
-  padding-block-end: 8px;
-  overflow-x: auto;
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.sp-cm-trace-head {
-  font-size: 11px;
-  font-weight: var(--tug-font-weight-semibold);
-  color: var(--tug7-element-global-text-normal-default-rest);
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.sp-cm-trace-label {
-  font-size: 11px;
-  color: var(--tug7-element-global-text-normal-muted-rest);
-}
-
-.sp-cm-trace-cell {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-}
-
-.sp-cm-arcrow {
-  inline-size: 100%;
-}
-
-/* The tile leads at its own width. */
-.sp-cm-arcrow .cycle-arc-number {
-  flex: none;
-}
-
-.sp-cm-namerun {
-  display: inline-flex;
-  align-items: center;
-  font-size: 13px;
-}
-
-.sp-cm-masthead,
-.sp-cm-workspaces {
-  inline-size: 100%;
-  min-width: 0;
-}
-
-.sp-cm-standing {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.sp-cm-sentence {
-  margin: 0;
-  font-size: 13px;
-  line-height: 1.9;
-  color: var(--tug7-element-global-text-normal-default-rest);
-}
-
-.sp-cm-states {
-  display: grid;
-  grid-template-columns: 96px 70px 80px max-content 80px 200px minmax(240px, 1fr);
-  align-items: center;
-  gap: 12px 14px;
-  overflow-x: auto;
-}
-
-.sp-cm-state-cell {
-  display: flex;
-  align-items: center;
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.sp-cm-state-note {
-  font-size: 11px;
-  line-height: 1.4;
-  color: var(--tug7-element-global-text-normal-muted-rest);
-}
-
-.sp-cm-mastheads {
-  display: grid;
-  grid-template-columns: repeat(2, 450px);
-  gap: 14px 20px;
-  overflow-x: auto;
-}
-
-/* ============================================================================
-   Section 0: right-click an emblem
-   ========================================================================= */
-
-/**
- * @tug-pairings
- * | Element                                          | Surface                                           | Role          | Context |
- * |--------------------------------------------------|---------------------------------------------------|---------------|---------|
- * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-global-primary-normal-raised-rest | informational | [data-emblem-tint] .sp-picker-emblem (color) |
- * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-raised-rest  | content       | .sp-picker, .sp-ctx, .sp-ctx-item, .sp-picker-emblem (color) |
- * | --tug7-element-global-border-normal-default-rest | --tug7-surface-global-primary-normal-raised-rest  | decorative    | .sp-picker, .sp-ctx (border-color); .sp-ctx-rule (background) |
- * | --tug7-element-global-border-normal-accent-rest  | --tug7-surface-global-primary-normal-raised-rest  | decorative    | .sp-picker-tint[aria-pressed="true"], .sp-picker-emblem[aria-pressed="true"] (outline-color) |
- * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-default-rest | informational | .sp-ep-swap-mark[data-out] (color) |
- */
-
-/* The emblem's tint: a series hue on the emblem alone, wherever it is drawn. */
-[data-emblem-tint="1"] {
-  --sp-emblem-tint: var(--tug7-element-chart-fill-normal-series1-rest);
-}
-
-[data-emblem-tint="2"] {
-  --sp-emblem-tint: var(--tug7-element-chart-fill-normal-series2-rest);
-}
-
-[data-emblem-tint="3"] {
-  --sp-emblem-tint: var(--tug7-element-chart-fill-normal-series3-rest);
-}
-
-[data-emblem-tint="4"] {
-  --sp-emblem-tint: var(--tug7-element-chart-fill-normal-series4-rest);
-}
-
-[data-emblem-tint="5"] {
-  --sp-emblem-tint: var(--tug7-element-chart-fill-normal-series5-rest);
-}
-
-[data-emblem-tint="6"] {
-  --sp-emblem-tint: var(--tug7-element-chart-fill-normal-series6-rest);
-}
-
-[data-emblem-tint="7"] {
-  --sp-emblem-tint: var(--tug7-element-chart-fill-normal-series7-rest);
-}
-
-[data-emblem-tint="8"] {
-  --sp-emblem-tint: var(--tug7-element-chart-fill-normal-series8-rest);
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
-[data-emblem-tint] .sp-picker-emblem:not(:disabled) {
-  color: var(--sp-emblem-tint);
-}
-
-.sp-cm-head {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
-.sp-cm-head-emblem {
-  display: inline-flex;
-  align-items: center;
-  cursor: context-menu;
-}
-
-.sp-cm-head-emblem .tug-callsign {
-  --tug-callsign-glyph: 18px;
-}
-
-.sp-cm-head-name {
+/* The number stands in the emblem's disc, at the disc's own size and edge,
+   set as a numeral. */
+.sp-se-lane-disc {
   font-size: 14px;
   font-weight: var(--tug-font-weight-semibold);
-}
-
-/* The deck the menu and the picker are placed on: every section above. */
-.sp-ep-deck {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: inherit;
-}
-
-.sp-ep-stage {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 20px;
-}
-
-.sp-ep-sessions {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding-block-start: 8px;
-}
-
-.sp-ep-session {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.sp-ep-session-text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  font-size: 13px;
-}
-
-/* The menu's stand-in, and the picker: a popover on the stage. */
-/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
-.sp-ctx,
-.sp-picker {
-  position: absolute;
-  z-index: 10;
-  box-sizing: border-box;
-  border: 1px solid var(--tug7-element-global-border-normal-default-rest);
-  border-radius: 8px;
-  background: var(--tug7-surface-global-primary-normal-raised-rest);
-  color: var(--tug7-element-global-text-normal-default-rest);
-  box-shadow: var(--tug7-element-global-shadow-normal-overlay-rest);
-}
-
-.sp-ctx {
-  display: flex;
-  flex-direction: column;
-  min-inline-size: 200px;
-  padding: 4px;
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
-.sp-ctx-item {
-  padding: 5px 10px;
-  border: none;
-  border-radius: 5px;
-  background: none;
-  font: inherit;
-  font-size: 13px;
-  text-align: start;
-  color: var(--tug7-element-global-text-normal-default-rest);
-  cursor: default;
-}
-
-.sp-ctx-item:hover {
-  background: color-mix(in oklab, currentcolor 12%, transparent);
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
-.sp-ctx-rule {
-  block-size: 1px;
-  margin-block: 4px;
-  background: var(--tug7-element-global-border-normal-default-rest);
-}
-
-.sp-picker {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  inline-size: 312px;
-  padding: 10px;
-}
-
-.sp-picker-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.sp-picker-title {
-  font-size: 13px;
-  font-weight: var(--tug-font-weight-semibold);
-}
-
-.sp-picker-tints {
-  display: flex;
-  gap: 6px;
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
-.sp-picker-tint {
-  inline-size: 20px;
-  block-size: 20px;
-  padding: 0;
-  border: none;
-  border-radius: 50%;
-  outline: 2px solid transparent;
-  outline-offset: 2px;
-  cursor: pointer;
-}
-
-.sp-picker-tint[data-ink] {
-  background: var(--tug7-element-global-text-normal-default-rest);
-}
-
-.sp-picker-tint[data-hue="1"] {
-  background: var(--tug7-element-chart-fill-normal-series1-rest);
-}
-
-.sp-picker-tint[data-hue="2"] {
-  background: var(--tug7-element-chart-fill-normal-series2-rest);
-}
-
-.sp-picker-tint[data-hue="3"] {
-  background: var(--tug7-element-chart-fill-normal-series3-rest);
-}
-
-.sp-picker-tint[data-hue="4"] {
-  background: var(--tug7-element-chart-fill-normal-series4-rest);
-}
-
-.sp-picker-tint[data-hue="5"] {
-  background: var(--tug7-element-chart-fill-normal-series5-rest);
-}
-
-.sp-picker-tint[data-hue="6"] {
-  background: var(--tug7-element-chart-fill-normal-series6-rest);
-}
-
-.sp-picker-tint[data-hue="7"] {
-  background: var(--tug7-element-chart-fill-normal-series7-rest);
-}
-
-.sp-picker-tint[data-hue="8"] {
-  background: var(--tug7-element-chart-fill-normal-series8-rest);
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
-.sp-picker-tint[aria-pressed="true"] {
-  outline-color: var(--tug7-element-global-border-normal-accent-rest);
-}
-
-/* Ten across: two families of five to a row. */
-.sp-picker-grid {
-  display: grid;
-  grid-template-columns: repeat(10, 28px);
-  gap: 1px;
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
-.sp-picker-emblem {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  inline-size: 28px;
-  block-size: 28px;
-  padding: 0;
-  border: none;
-  border-radius: 6px;
-  outline: 2px solid transparent;
-  outline-offset: -2px;
-  background: none;
-  color: var(--tug7-element-global-text-normal-default-rest);
-  cursor: pointer;
-}
-
-.sp-picker-emblem:hover:not(:disabled) {
-  background: color-mix(in oklab, currentcolor 14%, transparent);
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
-.sp-picker-emblem[aria-pressed="true"] {
-  outline-color: var(--tug7-element-global-border-normal-accent-rest);
-}
-
-/* Worn by another owner on the deck: shown, and not to be taken. */
-.sp-picker-emblem:disabled {
-  opacity: 0.25;
-  cursor: not-allowed;
-}
-
-.sp-ep-swaps {
-  display: grid;
-  grid-template-columns: 120px 16px 120px minmax(240px, 1fr);
-  align-items: center;
-  gap: 8px 10px;
-}
-
-.sp-ep-swap-mark {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
-.sp-ep-swap-mark[data-out] {
-  color: var(--tug7-element-global-text-normal-muted-rest);
-  text-decoration: line-through;
-}
-
-/* ---- Round nine: heft on the map --------------------------------------------
-
-   E+ landed as the map's compact size (`CYCLE_MAP_MEASURES.compact`, the
-   26px callsign, 30px seals), so this section draws the product map and
-   sets only its own layout here. */
-
-
-.sp-heft-strip {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding-block: 6px;
-}
-
-.sp-heft-name {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-}
-
-.sp-heft-tiles {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 14px 12px;
-  padding-block-start: 6px;
-  padding-block-end: 10px;
-}
-
-.sp-heft-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.sp-heft-row-title {
-  font-size: 14px;
-  font-weight: var(--tug-font-weight-semibold);
-}
-
-/* ---- Section 8: the cycle header, and a map whose emblem is on the hover -- */
-
-/* The rail at the card's width, on the card's content ground. */
-.sp-rail {
-  box-sizing: border-box;
-  inline-size: 450px;
-  padding-block: 4px 8px;
-  border-radius: 8px;
-  background: var(--tug7-surface-global-primary-normal-content-rest);
-}
-
-/* A header: its lead and its line centred on one row, apart, with room. The
-   knobs are the item's: every accordion resets them on itself. */
-.sp-rail-item {
-  --tugx-accordion-header-align: center;
-  --tugx-accordion-header-gap: 10px;
-  --tugx-accordion-header-padding-block: 6px;
-}
-
-.sp-rail-map {
-  padding-block-start: 4px;
-}
-
-/* A session's masthead line, for reference. */
-.sp-ch-reference {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  inline-size: 450px;
-  font-size: var(--tug-font-size-md);
-}
-
-/* The header's lead: the emblem, held as the style under trial says. */
-/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.sp-ch-mark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  box-sizing: border-box;
-  block-size: 26px;
-  min-inline-size: 26px;
-  color: var(--tug7-element-global-text-normal-default-rest);
-}
-
-.sp-ch-emblem {
-  display: inline-flex;
-  font-size: 18px;
-}
-
-/* A: a dashed ring, the cycle going round. */
-/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.sp-ch-mark[data-style="orbit"] {
-  inline-size: 28px;
-  block-size: 28px;
-  border: 1.5px dashed var(--tug7-element-global-text-normal-muted-rest);
-  border-radius: 50%;
-}
-
-.sp-ch-mark[data-style="orbit"] .sp-ch-emblem {
-  font-size: 16px;
-}
-
-/* B: a rounded square, where a session's capsule is a stadium. */
-/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.sp-ch-mark[data-style="tile"] {
-  inline-size: 26px;
-  border: 1.5px solid var(--tug7-element-global-text-normal-muted-rest);
-  border-radius: 6px;
-}
-
-.sp-ch-mark[data-style="tile"] .sp-ch-emblem {
-  font-size: 16px;
-}
-
-/* D: a stadium like a session's capsule, holding the count. */
-/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.sp-ch-mark[data-style="tally"] {
-  gap: 6px;
-  block-size: 28px;
-  padding-inline: 9px 11px;
-  border: 1.5px solid var(--tug7-element-global-text-normal-muted-rest);
-  border-radius: 999px;
-}
-
-.sp-ch-mark[data-style="tally"] .sp-ch-emblem {
-  font-size: 16px;
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.sp-ch-tally {
-  color: var(--tug7-element-global-text-normal-default-rest);
-  font-size: var(--tug-font-size-md);
-  font-weight: var(--tug-font-weight-semibold);
+  font-variant-numeric: tabular-nums;
   line-height: 1;
-  font-variant-numeric: tabular-nums;
 }
 
-/* The header's line: project and name, then the count and the options, all
-   on the lead's centre line. */
-.sp-ch-head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-inline-size: 0;
-  flex: 1 1 auto;
-  padding-inline-end: 8px;
+.sp-se-line-stack {
+  gap: 3px;
 }
 
-/* The title stands proud: a header's size, project and name on one baseline. */
-/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.sp-ch-title {
-  display: inline-flex;
-  align-items: baseline;
-  flex: 1 1 auto;
-  min-inline-size: 0;
-  overflow: hidden;
-  color: var(--tug7-element-global-text-normal-default-rest);
-  font-size: var(--tug-font-size-lg);
-  line-height: 1.25;
-  white-space: nowrap;
+/* The name runs keep their word space, as they do on the product's line. */
+.sp-se-shade .session-identity-run {
+  gap: 4px;
 }
 
-/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.sp-ch-project {
-  flex: none;
-  color: var(--tug7-element-global-text-normal-muted-rest);
+/* Under A the steps hang from the same column as the cycle's name and the
+   arc's line: the disc's 28px and its 10px gap. */
+.sp-se-shade[data-lead="tile"] .sp-se-steps {
+  padding-inline-start: 38px;
 }
 
-.sp-ch-name {
-  min-inline-size: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-weight: var(--tug-font-weight-semibold);
-}
+/* ---- Settled --------------------------------------------------------------- */
 
-/* C: a cycle glyph between the project and the name. */
-/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.sp-ch-glyph {
-  display: inline-flex;
-  align-self: center;
-  margin-inline: 1px 4px;
-  color: var(--tug7-element-global-text-normal-muted-rest);
-  font-size: 14px;
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.sp-ch-count {
-  flex: none;
-  color: var(--tug7-element-global-text-normal-muted-rest);
-  font-size: var(--tug-font-size-sm);
-  font-variant-numeric: tabular-nums;
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.sp-ch-options {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  block-size: 20px;
-  color: var(--tug7-element-global-text-normal-muted-rest);
+.sp-se-settled > summary {
+  cursor: default;
 }

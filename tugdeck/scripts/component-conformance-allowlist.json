@@ -182,10 +182,6 @@
       "count": 6,
       "reason": "marks the route group's changes segment by its bare `button` for the join offer, and styles the landing draft's CodeMirror lines (`.cm-line.cm-landing-…`) inside the text editor; the segment and the editor need a vocabulary prop or a line decoration the editor draws itself"
     },
-    "tugdeck/src/spikes/spike-session-emblems.css": {
-      "count": 6,
-      "reason": "the emblems spike sizes and grounds the seal it is still trying out and sizes the stand-in tiles it draws on their own; held out until the spike's sections are retired"
-    },
     "tugdeck/styles/chrome.css": {
       "count": 12,
       "reason": "the deck chrome draws the pane's frame, focus wash and gesture states on `.tug-pane` from the global stylesheet rather than from the pane's own stylesheet"
