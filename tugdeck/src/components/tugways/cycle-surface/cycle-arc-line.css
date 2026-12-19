@@ -113,7 +113,8 @@
 /* A running arc's track is a row of its own under its name, so the name has
    the line's whole width and the track the same width under it. The two
    rows keep a little air between them, and together they centre on the
-   tile, standing a little taller than it rather than crowding each other. */
+   tile, standing a little taller than it rather than crowding each other.
+   On the shade the lane disc heads the first row instead (below). */
 .cycle-arc-head[data-stacked] {
   flex-direction: column;
   align-items: stretch;
@@ -370,6 +371,13 @@
 .cycle-arc[data-host="shade"] .cycle-arc-head,
 .cycle-arc[data-host="shade"] .cycle-arc-head > .cycle-arc-lockup {
   margin-inline-start: 0;
+}
+
+/* Stacked over its track, the line hangs from its top: the lane disc's top
+   stands on the lockup's, so the disc heads the first row rather than
+   centring on the two. */
+.cycle-arc[data-host="shade"] .cycle-arc-line:has(> .cycle-arc-head[data-stacked]) {
+  align-items: flex-start;
 }
 
 /* The lockup's edge is on the cycle name's vertical, and its dot still
