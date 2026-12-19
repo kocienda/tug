@@ -33,6 +33,7 @@ import {
   type ImpositionLayout,
   type ResizeSlot,
 } from "./lib/layout-imposer";
+import { ONE_CLOCK_SETTLE } from "./lib/pane-flip";
 
 /**
  * Whether a slot arrangement took.
@@ -645,8 +646,13 @@ export function movePaneToSlot(
       ? deck.imposition
       : impositionSeating(deps, deck.imposition, panes, paneId, placed, index),
     panes,
-    { retuneRails: joinsChain, revealPaneId: null },
+    // Under the one-clock policy the slide rides this commit's settle, so the
+    // strip and the crossing start and land together; otherwise it is a
+    // second commit after the crossing ends, as the comment above states.
+    ONE_CLOCK_SETTLE
+      ? { retuneRails: joinsChain, revealPaneId: paneId }
+      : { retuneRails: joinsChain, revealPaneId: null },
   );
-  deps.revealAfterTravel(pane.activeCardId);
+  if (!ONE_CLOCK_SETTLE) deps.revealAfterTravel(pane.activeCardId);
   return { ok: true };
 }

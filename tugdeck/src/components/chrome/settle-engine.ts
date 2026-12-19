@@ -109,6 +109,7 @@ import {
   MAX_FLIP_SCALE_DISTORTION,
   beatLaunchVelocity,
   flipDelta,
+  ONE_CLOCK_SETTLE,
   planSettleBeats,
   scaleDistortion,
   springSettleKeyframes,
@@ -3459,8 +3460,9 @@ export function useSettleEngine({
           // Fused per frame, not per settle: a slot mode flip's survivor
           // rides one `room` beat because its move and its height change are
           // one edge ([B01] of `briefs/column-flip-cover-brief.md`), while every
-          // other frame this settle carries keeps its shrink/move/grow plan.
-          { fused: fused || holdPlan.survivors.has(paneId) || holdPlan.railAsked.has(paneId) },
+          // other frame this settle carries keeps its shrink/move/grow plan —
+          // unless the one-clock policy is on, which fuses every frame.
+          { fused: ONE_CLOCK_SETTLE || fused || holdPlan.survivors.has(paneId) || holdPlan.railAsked.has(paneId) },
         );
         if (beats.length === 0) {
           endEpisode(paneId);

@@ -304,6 +304,22 @@ export interface SettleBeat {
 }
 
 /**
+ * The one-clock policy: every frame of every settle rides the fused `room`
+ * beat, so all of an arrangement change starts on one frame and lands on one
+ * frame. With it off, an everyday arrangement change (no arrival, no
+ * departure) partitions into shrink, move and grow as `three-beat-settle`
+ * planned, and a drop holds its reveal for a second commit.
+ *
+ * A trial. Flip it to `false` to return to the three-beat settle exactly:
+ * the engine reads it where it decides a frame's plan, and
+ * `layout-imposition.ts#movePaneToSlot` reads it where a drop decides whether
+ * the strip's slide rides the crossing or follows it. Nothing else changes.
+ * The arrival and departure fades still bracket the room beat either way;
+ * they are fades, not moves.
+ */
+export const ONE_CLOCK_SETTLE = true;
+
+/**
  * Partition one frame's settle into the beats it runs as — shrink, then move,
  * then grow, skipping any the frame has nothing for — so that no beat carries
  * a size term and a translate together.
