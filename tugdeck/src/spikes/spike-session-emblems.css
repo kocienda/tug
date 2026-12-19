@@ -696,3 +696,494 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* ============================================================================
+   Round eight: the compact callsign on the cycle map
+   ========================================================================= */
+
+/**
+ * @tug-pairings
+ * | Element                                          | Surface                                           | Role          | Context |
+ * |--------------------------------------------------|---------------------------------------------------|---------------|---------|
+ * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-default-rest | content       | .sp-cm-sentence, .sp-cm-trace-head (color) |
+ * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-default-rest | informational | .sp-cm-quiet, .sp-cm-trace-label, .sp-cm-state-note (color) |
+ * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-raised-rest  | content       | .sp-ship (color) |
+ * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-raised-rest  | informational | a waiting, dropped or unbriefed .sp-ship (color, border-color); .sp-ship-title (color) |
+ * | --tug7-element-tone-icon-normal-accent-rest      | --tug7-surface-global-primary-normal-raised-rest  | informational | .sp-ship-state[data-state="ready"] (color) |
+ * | --tug7-element-tone-icon-normal-success-rest     | --tug7-surface-global-primary-normal-raised-rest  | informational | .sp-ship-state[data-state="joined"] (color) |
+ * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-global-primary-normal-raised-rest | decorative | .sp-ship (border-color; a chosen ship's background wash) |
+ * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-global-primary-normal-content-rest | decorative | .sp-cm[data-ship] wires, ports and exit marks (through `--tugx-cycle-map-tint`) |
+ *
+ * A ship stands on the map's raised tile ground, as today's tiles do. Its
+ * hue only frames it; the dot, the emblem, the number and the label keep the
+ * tile's ink. A chosen ship's wash is a quarter of its hue over that ground,
+ * under the same ink.
+ */
+
+/* ---- The compact callsign: one stadium ------------------------------------- */
+
+/* The stadium, in the lane's hue, round the dot, the emblem and the number
+   that `TugCallsign` lays out, and the label after them when there is one.
+   On the tile's raised ground, so a wire never shows through it. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.sp-ship {
+  --sp-ship-h: 26px;
+  position: relative;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  block-size: var(--sp-ship-h);
+  padding-inline: 4px 6px;
+  border: 1.5px solid var(--sp-ship-hue, color-mix(in oklab, currentcolor 30%, transparent));
+  border-radius: 999px;
+  background: var(--tugx-block-chrome-bg);
+  color: var(--tugx-block-text-color);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.sp-ship[data-size="compact"] {
+  --sp-ship-h: 20px;
+  padding-inline: 3px 6px;
+}
+
+/* No dot (an unbriefed entry): as much room before the emblem as after the number. */
+.sp-ship[data-dotless] {
+  padding-inline-start: 6px;
+}
+
+.sp-ship[data-size="compact"][data-dotless] {
+  padding-inline: 5px;
+}
+
+/* `TugCallsign`'s atom lays out the dot, the emblem and the number; the
+   stadium is the ship's own, so the mark's stadium is taken off. */
+.sp-ship .tug-callsign.sp-ship-face {
+  gap: 3px;
+}
+
+.sp-ship .tug-callsign.sp-ship-face .tug-callsign-mark {
+  block-size: auto;
+  margin: 0;
+  padding: 0;
+  gap: 1px;
+  border: none;
+}
+
+.sp-ship[data-size="compact"] .tug-callsign.sp-ship-face {
+  --tug-callsign-glyph: 13px;
+}
+
+.sp-ship[data-size="compact"] .tug-callsign.sp-ship-face .tug-callsign-number {
+  font-size: 12px;
+}
+
+.sp-ship-label {
+  display: inline-flex;
+  align-items: center;
+  font-size: 12px;
+}
+
+/* The full ship: a size up from the atom, its emblem and number to match. */
+.sp-ship[data-size="full"] .tug-callsign.sp-ship-face {
+  --tug-callsign-glyph: 18px;
+}
+
+.sp-ship[data-size="full"] .tug-callsign.sp-ship-face .tug-callsign-number {
+  font-size: 16px;
+}
+
+/* The badge on the stadium's end: the session's pulsing dot, or a joined or
+   ready arc's glyph, on a disc of the stadium's ground so it reads over the
+   edge. It rides the end, so a labelled copy carries it out to its own. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.sp-ship-badge {
+  position: absolute;
+  inset-block-start: -7px;
+  inset-inline-end: -6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 16px;
+  block-size: 16px;
+  border-radius: 50%;
+  background: var(--tugx-block-chrome-bg);
+  pointer-events: none;
+}
+
+.sp-ship[data-size="compact"] .sp-ship-badge {
+  inset-block-start: -6px;
+  inset-inline-end: -5px;
+  inline-size: 14px;
+  block-size: 14px;
+}
+
+/* The tile under the hover's copy: its badge has moved to the copy's end. */
+.cycle-map-tile[data-covered] .sp-ship-badge {
+  visibility: hidden;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.sp-ship-title {
+  color: var(--tugx-block-text-color-muted);
+}
+
+.sp-ship[data-hue="1"] {
+  --sp-ship-hue: var(--tug7-element-chart-fill-normal-series1-rest);
+}
+
+.sp-ship[data-hue="2"] {
+  --sp-ship-hue: var(--tug7-element-chart-fill-normal-series2-rest);
+}
+
+.sp-ship[data-hue="3"] {
+  --sp-ship-hue: var(--tug7-element-chart-fill-normal-series3-rest);
+}
+
+.sp-ship[data-hue="4"] {
+  --sp-ship-hue: var(--tug7-element-chart-fill-normal-series4-rest);
+}
+
+.sp-ship[data-hue="5"] {
+  --sp-ship-hue: var(--tug7-element-chart-fill-normal-series5-rest);
+}
+
+.sp-ship[data-hue="6"] {
+  --sp-ship-hue: var(--tug7-element-chart-fill-normal-series6-rest);
+}
+
+.sp-ship[data-hue="7"] {
+  --sp-ship-hue: var(--tug7-element-chart-fill-normal-series7-rest);
+}
+
+.sp-ship[data-hue="8"] {
+  --sp-ship-hue: var(--tug7-element-chart-fill-normal-series8-rest);
+}
+
+/* Waiting: the tile's muted ink, the hue held back. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.sp-ship[data-state="waiting"] {
+  border-color: color-mix(in oklab, var(--sp-ship-hue) 45%, transparent);
+  color: var(--tugx-block-text-color-muted);
+}
+
+/* Dropped: muted, on a dashed edge, its hue faded further. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.sp-ship[data-state="dropped"] {
+  border-style: dashed;
+  border-color: color-mix(in oklab, var(--sp-ship-hue) 35%, transparent);
+  color: var(--tugx-block-text-color-muted);
+}
+
+/* Unbriefed: no arc yet, so no hue. A dotted edge in the muted ink. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.sp-ship[data-state="unbriefed"] {
+  border-style: dotted;
+  border-color: color-mix(in oklab, currentcolor 55%, transparent);
+  color: var(--tugx-block-text-color-muted);
+}
+
+/* Chosen: the one stadium washed in its own hue, never a second ring. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.cycle-map-tile[data-chosen] .sp-ship,
+.sp-ship-float[data-chosen] .sp-ship {
+  background: color-mix(in oklab, var(--sp-ship-hue, currentcolor) 24%, var(--tugx-block-chrome-bg));
+}
+
+/* What stands where the dot goes, for a state with no session. */
+.sp-ship-state {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+}
+
+.sp-ship-state[data-box="10"] {
+  inline-size: 10px;
+  block-size: 10px;
+}
+
+.sp-ship-state[data-box="12"] {
+  inline-size: 12px;
+  block-size: 12px;
+}
+
+.sp-ship-state[data-box="16"] {
+  inline-size: 16px;
+  block-size: 16px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.sp-ship-state[data-state="ready"] {
+  color: var(--tug7-element-tone-icon-normal-accent-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.sp-ship-state[data-state="joined"] {
+  color: var(--tug7-element-tone-icon-normal-success-rest);
+}
+
+/* Waiting: an empty ring where the dot goes. */
+.sp-ship-ring {
+  box-sizing: border-box;
+  inline-size: 7px;
+  block-size: 7px;
+  border: 1.5px solid currentcolor;
+  border-radius: 50%;
+}
+
+/* ---- The ship in a map tile ------------------------------------------------- */
+
+/* The tile is the ship: no edge, ground or ring of its own, and no corner
+   badge. The map's number and mark give way to it. */
+.sp-cm[data-ship] .cycle-map-tile {
+  justify-content: flex-start;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: none;
+}
+
+.sp-cm[data-ship] .cycle-map-tile[data-chosen] {
+  outline: none;
+}
+
+.sp-cm[data-ship] .cycle-map-tile-number,
+.sp-cm[data-ship] .cycle-map-tile-mark,
+.sp-cm[data-ship] .cycle-map-tile .cycle-map-dot {
+  display: none;
+}
+
+.sp-cm[data-ship] .cycle-map-tile[data-elsewhere]::after {
+  content: none;
+}
+
+/* The ship fills the tile the layout gave it, so wires meet its ends, and
+   centres its emblem and number; the hover's copy starts them at the same
+   offset. */
+.sp-cm[data-ship] .cycle-map-tile > .sp-ship {
+  inline-size: 100%;
+  justify-content: center;
+}
+
+/* The want bars stand under the ship, in the row gap. */
+.sp-cm[data-ship] .cycle-map-tile-wants {
+  inset-inline: 10px;
+  inset-block-end: -5px;
+}
+
+/* ---- The hover: the labelled ship, over the map ------------------------------ */
+
+/* A layer over the card, which the map's own overflow does not clip. It takes
+   no pointer, so the tile under a shown ship keeps the hover and the press. */
+.sp-ship-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.sp-ship-float {
+  position: absolute;
+  /* Hidden, never undisplayed: a pulsing dot that leaves the screen re-welds
+     its clock when it comes back, so an undisplayed copy would wake out of
+     step with the dot it covers. Hidden, its dot keeps running. */
+  display: flex;
+  visibility: hidden;
+}
+
+.sp-ship-float[data-shown] {
+  visibility: visible;
+}
+
+.sp-ship-float > .sp-ship[data-size] {
+  min-inline-size: 100%;
+  /* Its emblem and number start where the tile centred them. */
+  padding-inline-start: calc(var(--sp-ship-lead, 6px) - 1.5px);
+  /* It stands over the map, so it casts the overlay shadow a tooltip does. */
+  box-shadow: var(--tug7-element-global-shadow-normal-overlay-rest);
+}
+
+/* ---- A wire waited on wears the lane hue of the entry it leaves ------------- */
+
+/* In place of the map's spare-series tint: the wire, the port standing for
+   the entry on a later band, and the exit mark. A port's wire leaves the
+   port's own number, the entry's past 100000. Lanes 9 to 16 wrap to 1 to 8. */
+.sp-cm[data-ship] .cycle-map-wire:is([data-from="1"], [data-from="9"], [data-from="100001"], [data-from="100009"])[data-tint],
+.sp-cm[data-ship] .cycle-map-port:is([data-port="1"], [data-port="9"]) .cycle-map-port-chip[data-tint],
+.sp-cm[data-ship] .cycle-map-tile:is([data-key="e1"], [data-key="e9"]) .cycle-map-exit[data-tint] {
+  --tugx-cycle-map-tint: var(--tug7-element-chart-fill-normal-series1-rest);
+}
+
+.sp-cm[data-ship] .cycle-map-wire:is([data-from="2"], [data-from="10"], [data-from="100002"], [data-from="100010"])[data-tint],
+.sp-cm[data-ship] .cycle-map-port:is([data-port="2"], [data-port="10"]) .cycle-map-port-chip[data-tint],
+.sp-cm[data-ship] .cycle-map-tile:is([data-key="e2"], [data-key="e10"]) .cycle-map-exit[data-tint] {
+  --tugx-cycle-map-tint: var(--tug7-element-chart-fill-normal-series2-rest);
+}
+
+.sp-cm[data-ship] .cycle-map-wire:is([data-from="3"], [data-from="11"], [data-from="100003"], [data-from="100011"])[data-tint],
+.sp-cm[data-ship] .cycle-map-port:is([data-port="3"], [data-port="11"]) .cycle-map-port-chip[data-tint],
+.sp-cm[data-ship] .cycle-map-tile:is([data-key="e3"], [data-key="e11"]) .cycle-map-exit[data-tint] {
+  --tugx-cycle-map-tint: var(--tug7-element-chart-fill-normal-series3-rest);
+}
+
+.sp-cm[data-ship] .cycle-map-wire:is([data-from="4"], [data-from="12"], [data-from="100004"], [data-from="100012"])[data-tint],
+.sp-cm[data-ship] .cycle-map-port:is([data-port="4"], [data-port="12"]) .cycle-map-port-chip[data-tint],
+.sp-cm[data-ship] .cycle-map-tile:is([data-key="e4"], [data-key="e12"]) .cycle-map-exit[data-tint] {
+  --tugx-cycle-map-tint: var(--tug7-element-chart-fill-normal-series4-rest);
+}
+
+.sp-cm[data-ship] .cycle-map-wire:is([data-from="5"], [data-from="13"], [data-from="100005"], [data-from="100013"])[data-tint],
+.sp-cm[data-ship] .cycle-map-port:is([data-port="5"], [data-port="13"]) .cycle-map-port-chip[data-tint],
+.sp-cm[data-ship] .cycle-map-tile:is([data-key="e5"], [data-key="e13"]) .cycle-map-exit[data-tint] {
+  --tugx-cycle-map-tint: var(--tug7-element-chart-fill-normal-series5-rest);
+}
+
+.sp-cm[data-ship] .cycle-map-wire:is([data-from="6"], [data-from="14"], [data-from="100006"], [data-from="100014"])[data-tint],
+.sp-cm[data-ship] .cycle-map-port:is([data-port="6"], [data-port="14"]) .cycle-map-port-chip[data-tint],
+.sp-cm[data-ship] .cycle-map-tile:is([data-key="e6"], [data-key="e14"]) .cycle-map-exit[data-tint] {
+  --tugx-cycle-map-tint: var(--tug7-element-chart-fill-normal-series6-rest);
+}
+
+.sp-cm[data-ship] .cycle-map-wire:is([data-from="7"], [data-from="15"], [data-from="100007"], [data-from="100015"])[data-tint],
+.sp-cm[data-ship] .cycle-map-port:is([data-port="7"], [data-port="15"]) .cycle-map-port-chip[data-tint],
+.sp-cm[data-ship] .cycle-map-tile:is([data-key="e7"], [data-key="e15"]) .cycle-map-exit[data-tint] {
+  --tugx-cycle-map-tint: var(--tug7-element-chart-fill-normal-series7-rest);
+}
+
+.sp-cm[data-ship] .cycle-map-wire:is([data-from="8"], [data-from="16"], [data-from="100008"], [data-from="100016"])[data-tint],
+.sp-cm[data-ship] .cycle-map-port:is([data-port="8"], [data-port="16"]) .cycle-map-port-chip[data-tint],
+.sp-cm[data-ship] .cycle-map-tile:is([data-key="e8"], [data-key="e16"]) .cycle-map-exit[data-tint] {
+  --tugx-cycle-map-tint: var(--tug7-element-chart-fill-normal-series8-rest);
+}
+
+/* ---- The cards, the trace, the states and the mastheads ---------------------- */
+
+.sp-cm-maps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+/* The card at its real width, on the shade's own ground. The map is the
+   card's full width, so its fold is the card's. The hover's layer is placed
+   in it. */
+.sp-cm-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  box-sizing: border-box;
+  inline-size: 450px;
+  padding-block: 8px;
+  border-radius: 8px;
+  background: var(--tug7-surface-global-primary-normal-content-rest);
+}
+
+.sp-cm-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-inline: 10px;
+  font-size: 13px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.sp-cm-quiet {
+  font-size: 11px;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+  white-space: nowrap;
+}
+
+.sp-cm-trace {
+  display: grid;
+  grid-template-columns: 140px repeat(6, 270px);
+  align-items: center;
+  gap: 12px 16px;
+  padding-block-end: 8px;
+  overflow-x: auto;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.sp-cm-trace-head {
+  font-size: 11px;
+  font-weight: var(--tug-font-weight-semibold);
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.sp-cm-trace-label {
+  font-size: 11px;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.sp-cm-trace-cell {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.sp-cm-arcrow {
+  inline-size: 100%;
+}
+
+/* The tile leads at its own width. */
+.sp-cm-arcrow .cycle-arc-number {
+  flex: none;
+}
+
+.sp-cm-namerun {
+  display: inline-flex;
+  align-items: center;
+  font-size: 13px;
+}
+
+.sp-cm-masthead,
+.sp-cm-workspaces {
+  inline-size: 100%;
+  min-width: 0;
+}
+
+.sp-cm-standing {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.sp-cm-sentence {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.9;
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+.sp-cm-states {
+  display: grid;
+  grid-template-columns: 96px 70px 80px max-content 80px 200px minmax(240px, 1fr);
+  align-items: center;
+  gap: 12px 14px;
+  overflow-x: auto;
+}
+
+.sp-cm-state-cell {
+  display: flex;
+  align-items: center;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.sp-cm-state-note {
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.sp-cm-mastheads {
+  display: grid;
+  grid-template-columns: repeat(2, 450px);
+  gap: 14px 20px;
+  overflow-x: auto;
+}

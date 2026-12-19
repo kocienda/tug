@@ -44,14 +44,41 @@
 import "./spike.css";
 import "./spike-session-emblems.css";
 
-import React from "react";
+import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { Check, Play, X } from "lucide-react";
 
 import { TugProgressIndicator } from "@/components/tugways/tug-progress-indicator";
 import { sessionSessionPhaseVisual } from "@/lib/code-session-store/session-phase-visual";
 import { TugArcSigil } from "@/components/tugways/tug-arc-sigil";
 import { TugCommitAtom } from "@/components/tugways/tug-commit-atom";
 import { TugSeal } from "@/components/tugways/tug-seal";
-import { CycleMapTileFace, type CycleMapTile } from "@/components/tugways/cycle-surface/cycle-map";
+import {
+  CycleMap,
+  CycleMapTileFace,
+  type CycleMapDot,
+  type CycleMapShelf,
+  type CycleMapSketch,
+  type CycleMapTile,
+  type CycleMapTileState,
+} from "@/components/tugways/cycle-surface/cycle-map";
+import {
+  CYCLE_MAP_MEASURES,
+  cycleMapCols,
+  entryKey,
+  type CycleMapMeasures,
+} from "@/components/tugways/cycle-surface/cycle-map-layout";
+import { CycleNameAtom } from "@/components/tugways/cycle-surface/cycle-name-atom";
+import { CycleEntryMark } from "@/components/tugways/cycle-surface/cycle-entry-mark";
+import "@/components/tugways/cycle-surface/cycle-surface.css";
+import "@/components/tugways/cycle-surface/cycle-arc-line.css";
+import "@/components/tugways/cards/session-identity.css";
+import { TugCallsign } from "@/components/tugways/tug-callsign";
+import { TugSessionRow } from "@/components/tugways/tug-session-row";
+import { markBoxForDot } from "@/components/tugways/internal/tug-progress-pulsing-dot";
+import { ArcCallsign } from "@/components/arcs/arc-callsign";
+import { laneCallsign, type Callsign } from "@/lib/callsign";
+import { atomPillMarkVars, atomRegisterMetrics } from "@/lib/atom-register";
 import { laneHue } from "@/lib/arc-lane";
 import { EMBLEM_FAMILIES as FAMILIES, EMBLEMS, emblemById, type Emblem } from "@/lib/emblems";
 
@@ -855,11 +882,942 @@ function CallsignSections(): React.ReactElement {
   );
 }
 
+// ===========================================================================
+// Round eight: the compact callsign on the cycle map
+// ===========================================================================
+
+/**
+ * Round seven put three tile treatments on the real map. The user kept A, the
+ * callsign as the tile, and asked for it narrower, with no corner badges and
+ * no double border, and with the arc's `session^arc` shown on hover in a
+ * layer above the map, in register with the tile under it.
+ *
+ * So the tile is the callsign's **compact** form: one stadium in the lane's
+ * hue holding the session's dot, the cycle's emblem and the lane number. The
+ * capsule's outer outline is gone (it was the ring round the dot), the
+ * map's chosen ring is gone (a selected tile washes its stadium in its hue),
+ * and the corner dots are gone (the pulsing dot is inside). In the product
+ * this is one more `form` of `TugCallsign`, beside `capsule` and `atom`, with
+ * a `label` slot after the number; the hover is that same form with its label
+ * filled. The spike may not touch `TugCallsign`, so `UShip` stands in for the
+ * form: `TugCallsign` draws the dot, the emblem and the number, and this
+ * spike's stylesheet draws the one stadium round them.
+ *
+ * The maps are the real `CycleMap`, with the ship's measures handed in through
+ * `measures` and each ship put into its real tile through a portal. A tile
+ * is as wide as the ship for the cycle's widest lane: one digit or two.
+ * While a wire is waited on it wears the lane hue of the tile it leaves.
+ */
+type MapScale = "full" | "compact";
+
+/** The ship's height at each map size. */
+const SHIP_H: Readonly<Record<MapScale, number>> = { full: 26, compact: 20 };
+
+/**
+ * The wire gap between columns. Full takes 6px from today's 44, which is
+ * what the ship spends on its own width; compact takes 3 from today's 24.
+ */
+const SHIP_GAP: Readonly<Record<MapScale, number>> = { full: 38, compact: 21 };
+
+/** How many columns the full map keeps at the card's width. */
+const SHIP_FULL_COLS = 5;
+
+/**
+ * A ship's width. Full: one width for every lane, the most that keeps
+ * `SHIP_FULL_COLS` columns at the card's 450px. Compact: as wide as the
+ * cycle's widest lane needs, one digit or two.
+ */
+function shipWidth(cycle: UCycle, scale: MapScale): number {
+  if (scale === "full") {
+    const { pad } = CYCLE_MAP_MEASURES.full;
+    const gap = SHIP_GAP.full;
+    return Math.floor((CARD_WIDTH - pad * 2 - (SHIP_FULL_COLS - 1) * gap) / SHIP_FULL_COLS);
+  }
+  return Math.max(...cycle.arcs.map((a) => a.n)) >= 10 ? 44 : 36;
+}
+
+/**
+ * A cycle's map measures in ships: the ship's wire gap between columns and
+ * today's between rows, around a tile the ship's size.
+ */
+function shipMeasures(cycle: UCycle, scale: MapScale): CycleMapMeasures {
+  const base = CYCLE_MAP_MEASURES[scale];
+  const tileW = shipWidth(cycle, scale);
+  const tileH = SHIP_H[scale];
+  return {
+    ...base,
+    tileW,
+    tileH,
+    colW: tileW + SHIP_GAP[scale],
+    rowH: tileH + (base.rowH - base.tileH),
+  };
+}
+
+/** One entry of a mock cycle. */
+interface UArc {
+  n: number;
+  /** The arc's short name, without the `^`. */
+  arc: string;
+  title: string;
+  state: CycleMapTileState;
+  /** The session's phase key, while a session runs the arc; "" otherwise. */
+  phase: string;
+  /** How the arc stands, in the cycle line's words. */
+  stands: string;
+  /** The callsign of the session that runs or ran the arc; "" when none has. */
+  callsign: string;
+  waits: readonly number[];
+  from: readonly string[];
+  elsewhere?: boolean;
+  dot?: CycleMapDot;
+}
+
+interface UCycle {
+  id: string;
+  name: string;
+  emblem: string;
+  sketches: readonly CycleMapSketch[];
+  arcs: readonly UArc[];
+  shelves: readonly CycleMapShelf[];
+}
+
+const U_ANCHOR: UCycle = {
+  id: "7a1b2c3d",
+  name: "Sheet split",
+  emblem: "anchor",
+  sketches: [
+    { letter: "A", want: "Split the sheet into modules", hue: 1 },
+    { letter: "B", want: "Make the sheet reachable by keyboard", hue: 2, follows: "A" },
+  ],
+  arcs: [
+    { n: 1, arc: "sheet-model", title: "Move the sheet's model out of the view", state: "joined", phase: "done", stands: "joined", callsign: "quiet-harbor", waits: [], from: ["A"] },
+    { n: 2, arc: "sheet-view", title: "Draw the sheet from the new model", state: "joined", phase: "done", stands: "joined", callsign: "tidy-orbit", waits: [1], from: ["A"] },
+    { n: 3, arc: "sheet-keys", title: "Give the sheet its own key responder", state: "running", phase: "tool_work", stands: "step 3 of 5", callsign: "odd-kiln", waits: [2], from: ["A"] },
+    { n: 4, arc: "sheet-menu", title: "Split the sheet's context menu", state: "running", phase: "awaiting_approval", stands: "asking", callsign: "curly-apple", waits: [2], from: ["A", "B"] },
+    { n: 5, arc: "sheet-docs", title: "Document the sheet modules", state: "running", phase: "ready", stands: "ready to join", callsign: "brisk-lantern", waits: [1], from: ["B"], elsewhere: true },
+    { n: 6, arc: "sheet-a11y", title: "Label every sheet control", state: "waiting", phase: "", stands: "waits on 3 and 4", callsign: "", waits: [3, 4], from: ["B"] },
+    { n: 7, arc: "sheet-print", title: "Print the sheet", state: "dropped", phase: "", stands: "dropped", callsign: "", waits: [1], from: ["A"] },
+    { n: 8, arc: "sheet-zoom", title: "Zoom the sheet with the deck", state: "unbriefed", phase: "", stands: "needs a brief", callsign: "", waits: [], from: ["B"] },
+    { n: 9, arc: "sheet-themes", title: "Theme the sheet's chrome", state: "unbriefed", phase: "", stands: "needs a brief", callsign: "", waits: [], from: ["B"] },
+  ],
+  shelves: [{ key: "later", heading: "Later · 2, in any order", members: [8, 9] }],
+};
+
+const U_PINE: UCycle = {
+  id: "3c4d5e6f",
+  name: "Search",
+  emblem: "pine",
+  sketches: [
+    { letter: "A", want: "Find anything on the deck", hue: 1 },
+    { letter: "B", want: "Search inside transcripts", hue: 2 },
+  ],
+  arcs: [
+    { n: 1, arc: "search-index", title: "Build the search index", state: "joined", phase: "done", stands: "joined", callsign: "lucky-fern", waits: [], from: ["A"] },
+    { n: 2, arc: "search-query", title: "Answer queries from the index", state: "running", phase: "streaming", stands: "step 2 of 4", callsign: "salty-gate", waits: [1], from: ["A"] },
+    { n: 3, arc: "search-rank", title: "Rank results by recency", state: "ready", phase: "", stands: "ready", callsign: "", waits: [1], from: ["A"], dot: "stale" },
+    { n: 4, arc: "search-facets", title: "Filter results by kind", state: "waiting", phase: "", stands: "waits on 2 and 3", callsign: "", waits: [2, 3], from: ["A"] },
+    { n: 5, arc: "search-ui", title: "Put search in the deck's palette", state: "waiting", phase: "", stands: "waits on 4", callsign: "", waits: [4], from: ["A", "B"] },
+    { n: 6, arc: "search-transcripts", title: "Search inside transcripts", state: "dropped", phase: "", stands: "dropped", callsign: "", waits: [1], from: ["B"] },
+    { n: 7, arc: "search-i18n", title: "Search in every language", state: "unbriefed", phase: "", stands: "needs a brief", callsign: "", waits: [], from: ["B"] },
+  ],
+  shelves: [{ key: "later", heading: "Later · 1", members: [7] }],
+};
+
+/** Lanes past nine, to see the two-digit width: Pine's entries renumbered from 9. */
+const U_PINE_WIDE: UCycle = {
+  ...U_PINE,
+  id: "3c4d5e70",
+  name: "Search, later lanes",
+  arcs: U_PINE.arcs.map((a) => ({ ...a, n: a.n + 8, waits: a.waits.map((w) => w + 8) })),
+  shelves: [{ key: "later", heading: "Later · 1", members: [15] }],
+};
+
+/** A session on no cycle: its own emblem and no lane. */
+const U_LOOSE = { emblem: "bolt", callsign: "rapid-moss", phase: "streaming", title: "Why does the composer jump on paste?" };
+
+const uArc = (cycle: UCycle, n: number): UArc => cycle.arcs.find((a) => a.n === n)!;
+
+const uTileOf = (arc: UArc): CycleMapTile => ({
+  n: arc.n,
+  waits: arc.waits,
+  from: arc.from,
+  state: arc.state,
+  label: `${arc.title} · ${arc.stands}`,
+  ...(arc.elsewhere === true ? { elsewhere: true } : {}),
+  ...(arc.dot !== undefined ? { dot: arc.dot } : {}),
+});
+
+const uHues = (cycle: UCycle, arc: UArc): (number | undefined)[] =>
+  arc.from.map((letter) => cycle.sketches.find((s) => s.letter === letter)?.hue);
+
+/** The cycle atom the shade's head carries: emblem, name, landed of all, unbriefed. */
+function UCycleAtom({ cycle }: { cycle: UCycle }): React.ReactElement {
+  const briefed = cycle.arcs.filter((a) => a.state !== "unbriefed");
+  return (
+    <CycleNameAtom
+      id={cycle.id}
+      name={cycle.name}
+      projectDir=""
+      atom={{
+        emblem: cycle.emblem,
+        landed: briefed.filter((a) => a.state === "joined").length,
+        total: briefed.length,
+        unbriefed: cycle.arcs.length - briefed.length,
+      }}
+    />
+  );
+}
+
+/**
+ * What stands where the session's dot goes: a running arc's phase dot (so
+ * asking reads as it does on the session), and a glyph for every state with no
+ * session. An unbriefed entry shows nothing.
+ */
+function UStateMark({ arc, box }: { arc: UArc; box: 10 | 12 | 16 }): React.ReactElement | null {
+  if (arc.state === "unbriefed") return null;
+  if (arc.state === "running") return <PhaseDot phase={arc.phase} size={box} />;
+  const glyph = box === 10 ? 10 : 12;
+  return (
+    <span className="sp-ship-state" data-state={arc.state} data-box={box} aria-hidden="true">
+      {arc.state === "joined" ? (
+        <Check size={glyph} strokeWidth={2.5} />
+      ) : arc.state === "ready" ? (
+        <Play size={glyph} strokeWidth={2.5} />
+      ) : arc.state === "dropped" ? (
+        <X size={glyph} strokeWidth={2.5} />
+      ) : (
+        <span className="sp-ship-ring" />
+      )}
+    </span>
+  );
+}
+
+/**
+ * The callsign's compact form, as `TugCallsign` would draw it with
+ * `form="compact"`: one stadium in the lane's hue holding the dot, the emblem
+ * and the number, and after them the `label`, when one is given. The entry's
+ * state rides `data-state` for the stadium's edge and ink.
+ *
+ * A `badge` stands on the stadium's end, on a disc of the stadium's ground:
+ * the entry's state, on the map. It rides the end, so the labelled copy the
+ * hover lays over a tile carries it out to the copy's end.
+ */
+function UShip({
+  callsign,
+  dot,
+  badge,
+  label,
+  state,
+  size,
+}: {
+  callsign: Callsign;
+  dot?: React.ReactNode;
+  badge?: React.ReactNode;
+  label?: React.ReactNode;
+  state?: CycleMapTileState;
+  size: MapScale;
+}): React.ReactElement {
+  return (
+    <span
+      className="sp-ship"
+      data-size={size}
+      data-hue={callsign.lane?.hue}
+      data-state={state}
+      data-dotless={dot === undefined || dot === null || undefined}
+    >
+      <TugCallsign form="atom" className="sp-ship-face" callsign={callsign} {...(dot !== undefined ? { dot } : {})} />
+      {label !== undefined ? <span className="sp-ship-label">{label}</span> : null}
+      {badge !== undefined ? <span className="sp-ship-badge">{badge}</span> : null}
+    </span>
+  );
+}
+
+/**
+ * An entry's ship, as a map tile draws it: the emblem and the number, and
+ * nothing else inside. What the entry is doing is a badge on the corner: a
+ * running arc's pulsing dot, a joined arc's check, a ready arc's play mark.
+ * Waiting, dropped and unbriefed need none: the stadium's edge and its muted
+ * ink say them.
+ */
+function UArcShip({
+  cycle,
+  arc,
+  scale,
+  label = false,
+}: {
+  cycle: UCycle;
+  arc: UArc;
+  scale: MapScale;
+  /** Fill the label: the hover's form. */
+  label?: boolean;
+}): React.ReactElement {
+  const badged = arc.state === "running" || arc.state === "joined" || arc.state === "ready";
+  return (
+    <UShip
+      callsign={laneCallsign(arc.n, cycle.emblem)}
+      size={scale}
+      state={arc.state}
+      {...(badged ? { badge: <UStateMark arc={arc} box={scale === "full" ? 12 : 10} /> } : {})}
+      {...(label ? { label: <UShipLabel arc={arc} /> } : {})}
+    />
+  );
+}
+
+/**
+ * What the hover says after the number: the session that runs or ran the arc
+ * and the arc, as the identity's own run; the arc alone when no session has
+ * run it; the entry's title when it has no arc yet.
+ */
+function UShipLabel({ arc }: { arc: UArc }): React.ReactElement {
+  if (arc.state === "unbriefed") return <span className="sp-ship-title">{arc.title}</span>;
+  if (arc.callsign === "") return <TugArcSigil name={arc.arc} data-slot="session-identity-arc" />;
+  return <UIdentityLine callsign={arc.callsign} arc={arc.arc} />;
+}
+
+/** An entry's tile drawn on its own: today's face, or the ship in a tile's box. */
+function UTileFace({
+  cycle,
+  arc,
+  ship,
+  scale = "full",
+  chosen = false,
+  label = false,
+}: {
+  cycle: UCycle;
+  arc: UArc;
+  ship: boolean;
+  scale?: MapScale;
+  chosen?: boolean;
+  label?: boolean;
+}): React.ReactElement {
+  if (!ship) {
+    return <CycleMapTileFace tile={uTileOf(arc)} hues={uHues(cycle, arc)} size={scale} chosen={chosen} />;
+  }
+  const m = shipMeasures(cycle, scale);
+  const bars = [...new Set(uHues(cycle, arc))].filter((h): h is number => h !== undefined);
+  return (
+    <span className="sp-cm" data-ship="">
+      <span className="cycle-map" data-size={scale} data-standalone="">
+        <span
+          className="cycle-map-tile"
+          data-standalone=""
+          data-state={arc.state}
+          data-chosen={chosen || undefined}
+          style={{ minWidth: m.tileW, height: m.tileH }}
+        >
+          <UArcShip cycle={cycle} arc={arc} scale={scale} label={label} />
+          {bars.length > 0 ? (
+            <span className="cycle-map-tile-wants" aria-hidden="true">
+              {bars.map((hue) => (
+                <span key={hue} data-hue={hue} />
+              ))}
+            </span>
+          ) : null}
+        </span>
+      </span>
+    </span>
+  );
+}
+
+/**
+ * The real map's tiles, by entry number, kept current as the map folds and
+ * refolds: the elements the ships are put into.
+ */
+function useTileHosts(rootRef: React.RefObject<HTMLDivElement | null>, on: boolean): ReadonlyMap<number, HTMLElement> {
+  const [hosts, setHosts] = useState<ReadonlyMap<number, HTMLElement>>(() => new Map());
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    if (!on || root === null) {
+      setHosts((prev) => (prev.size === 0 ? prev : new Map()));
+      return;
+    }
+    const collect = (): void => {
+      const next = new Map<number, HTMLElement>();
+      for (const el of root.querySelectorAll<HTMLElement>(".cycle-map-tile[data-key]")) {
+        next.set(Number((el.dataset.key ?? "").slice(1)), el);
+      }
+      setHosts((prev) =>
+        prev.size === next.size && [...next].every(([n, el]) => prev.get(n) === el) ? prev : next,
+      );
+    };
+    collect();
+    const observer = new MutationObserver(collect);
+    observer.observe(root, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, [rootRef, on]);
+  return hosts;
+}
+
+/**
+ * One cycle's whole map at the card's width: today's tiles, or ships.
+ *
+ * The hover: every entry's labelled ship is drawn once, hidden, in a layer
+ * over the map that the map's overflow does not clip. Pointing at a tile
+ * writes that ship's place, the tile's own top-left corner, and its least
+ * width, the tile's, and shows it; it takes no pointer, so the tile under it
+ * keeps the hover, the press and the wires it lights. Nothing is laid out
+ * again, and no React state changes: the hover is DOM writes alone ([L06]).
+ */
+function UShipMap({ cycle, ship, scale }: { cycle: UCycle; ship: boolean; scale: MapScale }): React.ReactElement {
+  const cardRef = useRef<HTMLDivElement | null>(null);
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const [chosen, setChosen] = useState<ReadonlySet<string>>(() =>
+    new Set([entryKey(cycle.arcs.find((a) => a.state === "running")?.n ?? cycle.arcs[0].n)]),
+  );
+  const hosts = useTileHosts(rootRef, ship);
+  const tiles = useMemo(() => cycle.arcs.map(uTileOf), [cycle]);
+  const byN = useMemo(() => new Map(cycle.arcs.map((a) => [a.n, a])), [cycle]);
+  const measures = ship ? shipMeasures(cycle, scale) : CYCLE_MAP_MEASURES[scale];
+  const cols = cycleMapCols(CARD_WIDTH, measures);
+
+  const reveal = (tile: Element | null): void => {
+    const card = cardRef.current;
+    if (card === null) return;
+    const key = tile instanceof HTMLElement ? (tile.dataset.key ?? null) : null;
+    // The tile under a shown copy hides its badge: the badge stands above the
+    // stadium, past the copy's edge, and the copy carries it to its own end.
+    for (const t of card.querySelectorAll<HTMLElement>(".cycle-map-tile[data-key]")) {
+      t.toggleAttribute("data-covered", t.dataset.key === key);
+    }
+    for (const float of card.querySelectorAll<HTMLElement>(".sp-ship-float")) {
+      if (key === null || float.dataset.key !== key) {
+        float.removeAttribute("data-shown");
+        continue;
+      }
+      // In the card's own px, so a card drawn at a scale still registers.
+      // Placed by the ship in the tile, not the tile, which may stand taller.
+      const c = card.getBoundingClientRect();
+      const r = ((tile as HTMLElement).querySelector(".sp-ship") ?? (tile as HTMLElement)).getBoundingClientRect();
+      const scaleBy = card.offsetWidth > 0 ? c.width / card.offsetWidth : 1;
+      float.style.left = `${(r.left - c.left) / scaleBy}px`;
+      float.style.top = `${(r.top - c.top) / scaleBy}px`;
+      float.style.minWidth = `${r.width / scaleBy}px`;
+      // The tile centres its emblem and number; the copy starts them at the
+      // same offset, so they stand exactly over the tile's.
+      const face = (tile as HTMLElement).querySelector(".sp-ship-face");
+      if (face !== null) float.style.setProperty("--sp-ship-lead", `${(face.getBoundingClientRect().left - r.left) / scaleBy}px`);
+      float.setAttribute("data-shown", "");
+      // Weld the copy's pulse to the tile's clock, so the dot it covers and
+      // the dot it shows are one dot.
+      const under = (tile as HTMLElement).getAnimations({ subtree: true });
+      float.getAnimations({ subtree: true }).forEach((a, i) => {
+        const t = under[i]?.startTime;
+        if (t !== undefined && t !== null) a.startTime = t;
+      });
+    }
+  };
+
+  return (
+    // The handlers sit on the card, not the map: the ships are portalled into
+    // the tiles from here, and React bubbles a portal's events through the
+    // tree it was rendered from.
+    <div
+      ref={cardRef}
+      className="sp-cm-card"
+      onPointerOver={ship ? (e) => reveal((e.target as Element).closest(".cycle-map-tile[data-key]")) : undefined}
+      onPointerLeave={ship ? () => reveal(null) : undefined}
+      onScrollCapture={ship ? () => reveal(null) : undefined}
+    >
+      <div className="sp-cm-card-head">
+        <UCycleAtom cycle={cycle} />
+        <span className="sp-cm-quiet">
+          tile {measures.tileW}×{measures.tileH} · {cols} columns
+        </span>
+      </div>
+      <div ref={rootRef} className="sp-cm" data-ship={ship ? "" : undefined}>
+        <CycleMap
+          tiles={tiles}
+          sketches={cycle.sketches}
+          shelves={cycle.shelves}
+          wrap
+          size={scale}
+          {...(ship ? { measures } : {})}
+          chosen={chosen}
+          onPress={(key, shift) =>
+            setChosen((prev) => {
+              if (!shift) return prev.size === 1 && prev.has(key) ? new Set() : new Set([key]);
+              const next = new Set(prev);
+              if (next.has(key)) next.delete(key);
+              else next.add(key);
+              return next;
+            })
+          }
+          onClear={() => setChosen(new Set())}
+        />
+      </div>
+      {ship ? (
+        <div className="sp-ship-layer" aria-hidden="true">
+          {cycle.arcs.map((arc) => (
+            <div key={arc.n} className="sp-ship-float" data-key={entryKey(arc.n)} data-chosen={chosen.has(entryKey(arc.n)) || undefined}>
+              <UArcShip cycle={cycle} arc={arc} scale={scale} label />
+            </div>
+          ))}
+        </div>
+      ) : null}
+      {ship
+        ? [...hosts].map(([n, el]) => {
+            const arc = byN.get(n);
+            return arc === undefined
+              ? null
+              : createPortal(<UArcShip cycle={cycle} arc={arc} scale={scale} />, el, `ship-${n}`);
+          })
+        : null}
+    </div>
+  );
+}
+
+/** The card's width, which every map here is drawn at. */
+const CARD_WIDTH = 450;
+
+function UTileMapsSection(): React.ReactElement {
+  const rows: readonly { key: string; label: string; ship: boolean; scale: MapScale }[] = [
+    { key: "today-full", label: "Today · full, the Session card's shade", ship: false, scale: "full" },
+    { key: "ship-full", label: "The compact callsign · full", ship: true, scale: "full" },
+    { key: "today-compact", label: "Today · compact, the Cycles & Arcs card", ship: false, scale: "compact" },
+    { key: "ship-compact", label: "The compact callsign · compact", ship: true, scale: "compact" },
+  ];
+  return (
+    <section className="sp-section">
+      <h2 className="sp-section-title">1 · The cycle map in the callsign&rsquo;s compact form</h2>
+      <span className="sp-emblem-label">
+        The real map at the card&rsquo;s {CARD_WIDTH}px: its layout, fold, ports, exit marks, seals, shelves and
+        selection (press a tile; Shift-press for several). Point at a ship: its session and arc are shown in a layer
+        over the map, the ship&rsquo;s dot, emblem and number exactly over the tile&rsquo;s, and nothing under it
+        moves. A selected ship is washed in its hue. The third map runs Pine&rsquo;s lanes from 9, to show a two-digit
+        cycle&rsquo;s width.
+      </span>
+      {rows.map((row) => (
+        <div key={row.key} className="sp-emblem-block">
+          <span className="sp-cs-join-label">{row.label}</span>
+          <div className="sp-cm-maps">
+            <UShipMap cycle={U_ANCHOR} ship={row.ship} scale={row.scale} />
+            <UShipMap cycle={U_PINE} ship={row.ship} scale={row.scale} />
+            {row.ship ? <UShipMap cycle={U_PINE_WIDE} ship scale={row.scale} /> : null}
+          </div>
+        </div>
+      ))}
+    </section>
+  );
+}
+
+// ---- Section 2: one arc traced across every surface ------------------------
+
+/** The session identity's line tier, as `SessionIdentityView` draws it, from mock facts. */
+function UIdentityLine({
+  callsign,
+  arc,
+  lane,
+}: {
+  callsign: string;
+  /** The bound arc's name, when there is one. */
+  arc?: string;
+  /** The lane drawn before `^name`, when the second copy is drawn. */
+  lane?: { n: number; emblem: string };
+}): React.ReactElement {
+  return (
+    <span className="tug-session-identity" data-slot="tug-session-identity" data-tier="line">
+      <span className="session-identity-run">
+        <span className="session-identity-title">
+          <span className="session-identity-project">tug:</span>
+          <span className="session-identity-name">{callsign}</span>
+        </span>
+        {arc !== undefined ? (
+          <>
+            {lane !== undefined ? <ArcCallsign n={lane.n} emblem={lane.emblem} /> : null}
+            <TugArcSigil name={arc} data-slot="session-identity-arc" />
+          </>
+        ) : null}
+      </span>
+    </span>
+  );
+}
+
+/** The session atom, as the chip tier draws it, from mock facts. */
+function UAtom({
+  callsign,
+  mark,
+  phase,
+  arc,
+  lane,
+}: {
+  callsign: string;
+  mark: Callsign;
+  phase: string;
+  arc?: string;
+  lane?: { n: number; emblem: string };
+}): React.ReactElement {
+  return (
+    <span className="tug-session-identity" data-slot="tug-session-identity" data-tier="chip" style={atomPillMarkVars()}>
+      <TugCallsign
+        form="atom"
+        className="session-identity-callsign"
+        callsign={mark}
+        dot={
+          <span className="session-identity-dot">
+            <PhaseDot phase={phase} size={markBoxForDot(atomRegisterMetrics().dotSize)} />
+          </span>
+        }
+      />
+      <span className="session-identity-run">
+        <span className="session-identity-title">
+          <span className="session-identity-project">tug:</span>
+          <span className="session-identity-name">{callsign}</span>
+        </span>
+        {arc !== undefined ? (
+          <>
+            {lane !== undefined ? <ArcCallsign n={lane.n} emblem={lane.emblem} /> : null}
+            <TugArcSigil name={arc} data-slot="session-identity-arc" />
+          </>
+        ) : null}
+      </span>
+    </span>
+  );
+}
+
+/** One subject of the trace: an arc on a cycle, or the loose session. */
+interface UTraced {
+  key: string;
+  heading: string;
+  cycle?: UCycle;
+  arc?: UArc;
+}
+
+const TRACED: readonly UTraced[] = [
+  { key: "a3", heading: "Anchor 3 · running", cycle: U_ANCHOR, arc: uArc(U_ANCHOR, 3) },
+  { key: "a4", heading: "Anchor 4 · asking", cycle: U_ANCHOR, arc: uArc(U_ANCHOR, 4) },
+  { key: "a5", heading: "Anchor 5 · ready to join, elsewhere", cycle: U_ANCHOR, arc: uArc(U_ANCHOR, 5) },
+  { key: "p2", heading: "Pine 2 · running", cycle: U_PINE, arc: uArc(U_PINE, 2) },
+  { key: "p1", heading: "Pine 1 · joined", cycle: U_PINE, arc: uArc(U_PINE, 1) },
+  { key: "loose", heading: "Bolt · on no cycle" },
+];
+
+const tracedCallsign = (t: UTraced): Callsign =>
+  t.cycle !== undefined && t.arc !== undefined
+    ? laneCallsign(t.arc.n, t.cycle.emblem)
+    : { emblem: emblemById(U_LOOSE.emblem) ?? null, lane: null, cycleId: null };
+
+const tracedPhase = (t: UTraced): string => t.arc?.phase ?? U_LOOSE.phase;
+const tracedTag = (t: UTraced): string => t.arc?.callsign ?? U_LOOSE.callsign;
+const tracedTitle = (t: UTraced): string => t.arc?.title ?? U_LOOSE.title;
+const tracedLane = (t: UTraced, second: boolean): { n: number; emblem: string } | undefined =>
+  second && t.cycle !== undefined && t.arc !== undefined ? { n: t.arc.n, emblem: t.cycle.emblem } : undefined;
+
+/** What the arc row says after the name: a word for its state, as the line's mark does. */
+function UArcStands({ arc }: { arc: UArc }): React.ReactElement {
+  return arc.state === "running" ? (
+    <span className="cycle-arc-mark cycle-arc-words" data-kind="words">
+      {arc.stands}
+    </span>
+  ) : (
+    <span className="cycle-arc-mark" data-kind="state">
+      <CycleEntryMark state={arc.state} size="row" name={arc.arc} />
+    </span>
+  );
+}
+
+/**
+ * The opened arc's row under the shade's map, as `CycleArcLineFace` lays it
+ * out for the shade: the tile, then the session and the arc as one run, then
+ * how it stands.
+ */
+function UArcRow({ t, ship }: { t: UTraced; ship: boolean }): React.ReactElement | null {
+  const { cycle, arc } = t;
+  if (cycle === undefined || arc === undefined) return <span className="sp-cm-quiet">no arc, no row</span>;
+  // Today the run repeats the lane before ^name; under the ship it is said once.
+  const lane = tracedLane(t, !ship);
+  return (
+    <div className="cycle-arc sp-cm-arcrow" data-host="shade" data-state={arc.state}>
+      <div className="cycle-arc-line">
+        <span className="cycle-arc-number">
+          <UTileFace cycle={cycle} arc={arc} ship={ship} scale="compact" chosen />
+        </span>
+        <span className="cycle-arc-head">
+          {arc.callsign !== "" ? (
+            <UIdentityLine callsign={arc.callsign} arc={arc.arc} {...(lane !== undefined ? { lane } : {})} />
+          ) : (
+            <span className="cycle-arc-name-run">
+              {lane !== undefined ? <ArcCallsign n={lane.n} emblem={lane.emblem} /> : null}
+              <TugArcSigil name={arc.arc} data-slot="cycle-arc-name" />
+            </span>
+          )}
+          <UArcStands arc={arc} />
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/** The Session card's masthead row, as `SessionMasthead` seats it, from mock facts. */
+function UMasthead({ t, second }: { t: UTraced; second: boolean }): React.ReactElement {
+  const lane = tracedLane(t, second);
+  return (
+    <div className="sp-cm-masthead">
+      <TugSessionRow
+        presentation="masthead"
+        indicator={
+          <TugCallsign
+            form="capsule"
+            size={26}
+            callsign={tracedCallsign(t)}
+            dot={<PhaseDot phase={tracedPhase(t)} size={16} />}
+          />
+        }
+        indicatorFit="content"
+        subAlign="title"
+        name={
+          <UIdentityLine
+            callsign={tracedTag(t)}
+            {...(t.arc !== undefined ? { arc: t.arc.arc } : {})}
+            {...(lane !== undefined ? { lane } : {})}
+          />
+        }
+        description={tracedTitle(t)}
+        activity={t.arc !== undefined ? `Reading ${t.arc.arc}.tsx` : "Reading composer-paste.ts"}
+      />
+    </div>
+  );
+}
+
+/** A Workspaces session row, as the Cards card's cell seats it, from mock facts. */
+function UWorkspacesRow({ t, second }: { t: UTraced; second: boolean }): React.ReactElement {
+  const lane = tracedLane(t, second);
+  return (
+    <div className="sp-cm-workspaces">
+      <TugSessionRow
+        indicator={
+          <TugCallsign
+            form="capsule"
+            size={22}
+            callsign={tracedCallsign(t)}
+            dot={<PhaseDot phase={tracedPhase(t)} size={16} />}
+          />
+        }
+        indicatorFit="content"
+        subAlign="edge"
+        activityLine={false}
+        name={<UIdentityLine callsign={tracedTag(t)} />}
+        standing={
+          t.arc !== undefined ? (
+            <span className="sp-cm-standing">
+              {lane !== undefined ? <ArcCallsign n={lane.n} emblem={lane.emblem} /> : null}
+              <TugArcSigil name={t.arc.arc} data-slot="session-identity-arc" />
+              <span className="sp-cm-quiet">{t.arc.stands}</span>
+            </span>
+          ) : (
+            <span className="sp-cm-quiet">14 turns · 6.8 MB</span>
+          )
+        }
+        description={tracedTitle(t)}
+      />
+    </div>
+  );
+}
+
+/** The atom in a sentence. */
+function UAtomSentence({ t, second }: { t: UTraced; second: boolean }): React.ReactElement {
+  const lane = tracedLane(t, second);
+  return (
+    <p className="sp-cm-sentence">
+      Ask{" "}
+      <UAtom
+        callsign={tracedTag(t)}
+        mark={tracedCallsign(t)}
+        phase={tracedPhase(t)}
+        {...(t.arc !== undefined ? { arc: t.arc.arc } : {})}
+        {...(lane !== undefined ? { lane } : {})}
+      />{" "}
+      to rebase once the index lands.
+    </p>
+  );
+}
+
+/** The `^name` run on its own, as the arc line and the rail name an arc. */
+function UNameRun({ t }: { t: UTraced }): React.ReactElement {
+  if (t.cycle === undefined || t.arc === undefined) return <span className="sp-cm-quiet">no arc</span>;
+  return (
+    <span className="cycle-arc-name-run sp-cm-namerun">
+      <ArcCallsign n={t.arc.n} emblem={t.cycle.emblem} />
+      <TugArcSigil name={t.arc.arc} data-slot="cycle-arc-name" />
+    </span>
+  );
+}
+
+const TRACE_ROWS: readonly { key: string; label: string; cell: (t: UTraced) => React.ReactNode }[] = [
+  {
+    key: "tile-today",
+    label: "Map tile · today",
+    cell: (t) => (t.cycle && t.arc ? <UTileFace cycle={t.cycle} arc={t.arc} ship={false} /> : null),
+  },
+  {
+    key: "tile-ship",
+    label: "Map tile · compact callsign",
+    cell: (t) => (t.cycle && t.arc ? <UTileFace cycle={t.cycle} arc={t.arc} ship /> : null),
+  },
+  {
+    key: "tile-hover",
+    label: "Map tile · pointed at",
+    cell: (t) => (t.cycle && t.arc ? <UTileFace cycle={t.cycle} arc={t.arc} ship label /> : null),
+  },
+  { key: "row-today", label: "Arc row under the map · today", cell: (t) => <UArcRow t={t} ship={false} /> },
+  { key: "row-ship", label: "Arc row · the ship leads, lane once", cell: (t) => <UArcRow t={t} ship /> },
+  { key: "name", label: "The ^name run", cell: (t) => <UNameRun t={t} /> },
+  { key: "masthead", label: "Masthead · today (lane twice)", cell: (t) => <UMasthead t={t} second /> },
+  { key: "masthead-once", label: "Masthead · lane once", cell: (t) => <UMasthead t={t} second={false} /> },
+  { key: "workspaces", label: "Workspaces row · today (lane twice)", cell: (t) => <UWorkspacesRow t={t} second /> },
+  { key: "workspaces-once", label: "Workspaces row · lane once", cell: (t) => <UWorkspacesRow t={t} second={false} /> },
+  { key: "atom", label: "Atom in a sentence · today (lane twice)", cell: (t) => <UAtomSentence t={t} second /> },
+  { key: "atom-once", label: "Atom in a sentence · lane once", cell: (t) => <UAtomSentence t={t} second={false} /> },
+];
+
+function UTraceSection(): React.ReactElement {
+  return (
+    <section className="sp-section">
+      <h2 className="sp-section-title">2 · One arc, every surface: one column each</h2>
+      <span className="sp-emblem-label">
+        Each column is one arc, top to bottom: its tile on the map, pointed at, its row under the map, its ^name run,
+        the masthead of the session running it, its Workspaces row and its atom. The session atom and the identity runs
+        are drawn with the product&rsquo;s own classes from mock facts, because the real ones subscribe to the live
+        session. &ldquo;Today&rdquo; rows show what main draws now.
+      </span>
+      <div className="sp-cm-trace">
+        <span />
+        {TRACED.map((t) => (
+          <span key={t.key} className="sp-cm-trace-head">
+            {t.heading}
+          </span>
+        ))}
+        {TRACE_ROWS.map((row) => (
+          <React.Fragment key={row.key}>
+            <span className="sp-cm-trace-label">{row.label}</span>
+            {TRACED.map((t) => (
+              <span key={t.key} className="sp-cm-trace-cell">
+                {row.cell(t)}
+              </span>
+            ))}
+          </React.Fragment>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+// ---- Section 3: states that agree --------------------------------------------
+
+const STATE_ROWS: readonly { key: string; label: string; cycle: UCycle; n: number; chosen?: boolean; note: string }[] = [
+  { key: "running", label: "Running", cycle: U_ANCHOR, n: 3, note: "Agrees: the session's own phase dot, first in the ship and first in the capsule." },
+  { key: "asking", label: "Asking", cycle: U_ANCHOR, n: 4, note: "Agrees: the same asking dot. Today's tile draws one streaming dot whatever the session is doing, so asking never reached the map." },
+  { key: "join", label: "Ready to join", cycle: U_ANCHOR, n: 5, note: "Agrees by the dot alone; the row's track says it in words." },
+  { key: "ready", label: "Ready", cycle: U_PINE, n: 3, note: "A play mark where the dot goes. No session yet, so no capsule or atom to agree with." },
+  { key: "joined", label: "Joined", cycle: U_PINE, n: 1, note: "A check where the dot goes, and its wires stay green. The capsule cannot say it: at the join the session's binding ends and it wears its own emblem again." },
+  { key: "waiting", label: "Waiting", cycle: U_PINE, n: 4, note: "Muted ink, the hue held back, an empty ring where the dot goes." },
+  { key: "dropped", label: "Dropped", cycle: U_ANCHOR, n: 7, note: "Muted, on a dashed edge, crossed." },
+  { key: "unbriefed", label: "Unbriefed", cycle: U_ANCHOR, n: 8, note: "A dotted edge, no hue, nothing where the dot goes: an entry with no arc yet." },
+  { key: "selected", label: "Selected", cycle: U_ANCHOR, n: 3, chosen: true, note: "The one stadium washed in its own hue; no second ring. The capsule never takes it: selection is the surface's." },
+  { key: "elsewhere", label: "Elsewhere", cycle: U_ANCHOR, n: 5, note: "No corner dot. Pointing names the session; whether it is this card's or another's is no longer drawn on the map." },
+  { key: "stale", label: "Fresh or stale", cycle: U_PINE, n: 3, note: "No corner dot. A change nobody has opened, or a brief gone stale, is no longer drawn on the map." },
+];
+
+function UStatesSection(): React.ReactElement {
+  return (
+    <section className="sp-section">
+      <h2 className="sp-section-title">3 · State on a tile and on a callsign</h2>
+      <span className="sp-emblem-label">
+        The state lives where the session&rsquo;s dot is, first in the stadium, and the lane&rsquo;s hue stays the
+        stadium&rsquo;s edge. Today&rsquo;s tile says state with its edge, which the callsign spends on identity.
+      </span>
+      <div className="sp-cm-states">
+        {["", "Today", "Compact", "Pointed at", "Capsule, 22", "Atom", ""].map((h, i) => (
+          <span key={i} className="sp-cm-trace-head">
+            {h}
+          </span>
+        ))}
+        {STATE_ROWS.map((row) => {
+          const arc = uArc(row.cycle, row.n);
+          const hasSession = arc.callsign !== "" && arc.state !== "joined";
+          const t: UTraced = { key: row.key, heading: row.label, cycle: row.cycle, arc };
+          return (
+            <React.Fragment key={row.key}>
+              <span className="sp-cm-trace-label">{row.label}</span>
+              <span className="sp-cm-state-cell">
+                <UTileFace cycle={row.cycle} arc={arc} ship={false} chosen={row.chosen === true} />
+              </span>
+              <span className="sp-cm-state-cell">
+                <UTileFace cycle={row.cycle} arc={arc} ship chosen={row.chosen === true} />
+              </span>
+              <span className="sp-cm-state-cell">
+                <UTileFace cycle={row.cycle} arc={arc} ship label chosen={row.chosen === true} />
+              </span>
+              <span className="sp-cm-state-cell">
+                {hasSession ? (
+                  <TugCallsign
+                    form="capsule"
+                    size={22}
+                    callsign={tracedCallsign(t)}
+                    dot={<PhaseDot phase={arc.phase} size={16} />}
+                  />
+                ) : (
+                  <span className="sp-cm-quiet">{arc.state === "joined" ? "own emblem again" : "no session"}</span>
+                )}
+              </span>
+              <span className="sp-cm-state-cell">
+                {hasSession ? (
+                  <UAtom callsign={arc.callsign} mark={tracedCallsign(t)} phase={arc.phase} arc={arc.arc} />
+                ) : (
+                  <span className="sp-cm-quiet">{arc.state === "joined" ? "own emblem again" : "no session"}</span>
+                )}
+              </span>
+              <span className="sp-cm-state-note">{row.note}</span>
+            </React.Fragment>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+// ---- Section 4: the masthead's doubled lane ----------------------------------
+
+function UMastheadSection(): React.ReactElement {
+  const subjects = TRACED.filter((t) => t.arc !== undefined).slice(0, 4);
+  return (
+    <section className="sp-section">
+      <h2 className="sp-section-title">4 · The masthead&rsquo;s lane, twice or once</h2>
+      <span className="sp-emblem-label">
+        A bound session&rsquo;s masthead leads with the capsule, which already says the emblem and the lane, and then
+        names the arc with the same callsign before ^name. The same doubling is on main in the Workspaces row&rsquo;s
+        standing line and inside the session atom.
+      </span>
+      <div className="sp-cm-mastheads">
+        <span className="sp-cs-join-label">Today: the capsule, and the callsign again before ^name</span>
+        <span className="sp-cs-join-label">Once: the capsule alone; ^name stands bare</span>
+        {subjects.map((t) => (
+          <React.Fragment key={t.key}>
+            <UMasthead t={t} second />
+            <UMasthead t={t} second={false} />
+          </React.Fragment>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function UnifySections(): React.ReactElement {
+  return (
+    <>
+      <UTileMapsSection />
+      <UTraceSection />
+      <UStatesSection />
+      <UMastheadSection />
+    </>
+  );
+}
+
 const STROKES: readonly number[] = [1.5, 2, 2.5];
 
 function SpikeSessionEmblems(): React.ReactElement {
   return (
     <div className="sp-content">
+      <UnifySections />
       <CallsignSections />
       <LockupSections />
 
