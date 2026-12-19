@@ -108,6 +108,7 @@ import { locateSpaceRow, readZoomSource, zoomSourceInWindow } from "@/lib/worksp
 import { duplicateSpaceName } from "@/spaces";
 import { EMPTY_WINDOW_RAIL, joinRail, lastingRail, splitRail, type WindowRail } from "@/lib/window-rail";
 import { OVERVIEW_CARD_ID } from "@/lib/overview-card-id";
+import { LOOKOUT_CARD_ID } from "@/lib/lookout-card-id";
 import { isBodyKind } from "@/lib/body-handoff";
 import { hostKeepsOverlay } from "@/lib/overlay-shell";
 import { overlayBulletinInsets, overlayMarginCaps } from "@/bus/declarations/overlay";
@@ -3193,6 +3194,9 @@ export function DeckCanvas(_props: DeckCanvasProps) {
       },
       [TUG_ACTIONS.TOGGLE_OVERVIEW]: (_event: ActionEvent) => {
         toggleSidebarCard(store, OVERVIEW_CARD_ID);
+      },
+      [TUG_ACTIONS.TOGGLE_LOOKOUT]: (_event: ActionEvent) => {
+        toggleSidebarCard(store, LOOKOUT_CARD_ID);
       },
       // ⌃⌘← / ⌃⌘→ — the same ladder over the RAIL rather than over a card:
       // show the side and focus its frontmost member, focus that member, hide

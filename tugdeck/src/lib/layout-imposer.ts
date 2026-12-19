@@ -107,6 +107,7 @@ import { CARDS_CARD_ID } from "@/lib/cards-card-id";
 import { JOTS_CARD_ID } from "@/lib/jots-card-id";
 import { LAYOUT_CARD_ID } from "@/lib/layout-card-id";
 import { OVERVIEW_CARD_ID } from "@/lib/overview-card-id";
+import { LOOKOUT_CARD_ID } from "@/lib/lookout-card-id";
 
 /** The active N-up rule. */
 export type ImpositionKind =
@@ -396,6 +397,9 @@ const DEFAULT_SIDEBAR_SIDES: Readonly<Record<string, SidebarSide>> = {
   [ARCS_CARD_ID]: "left",
   [CARDS_CARD_ID]: "right",
   [LAYOUT_CARD_ID]: "right",
+  // Lookout is not on a factory rail; when the user first shows it, it
+  // joins the deck's instruments on the right.
+  [LOOKOUT_CARD_ID]: "right",
 };
 
 /** Where `componentId` stands when it has never been placed. */

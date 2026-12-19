@@ -316,6 +316,7 @@ const SWIFT_WIRES: Readonly<Record<string, WireKind>> = {
   "toggle-cards": "command",
   "toggle-layout": "command",
   "toggle-overview": "command",
+  "toggle-lookout": "command",
   "new-jot": "command",
   "zoom-actual": "command",
   "zoom-in": "command",
@@ -602,6 +603,8 @@ const ADDED_SINCE_THE_MAP: ReadonlyArray<readonly [chord: string, commandId: str
   ["⌃⌘J", TUG_ACTIONS.TOGGLE_JOTS],
   ["⌃⌘L", TUG_ACTIONS.TOGGLE_LAYOUT],
   ["⌃⌘O", TUG_ACTIONS.TOGGLE_OVERVIEW],
+  // A letter of its own noun, as R is the Arcs card's.
+  ["⌃⌘T", TUG_ACTIONS.TOGGLE_LOOKOUT],
   ["⌥⌘[", TUG_ACTIONS.PREVIOUS_STACK_CARD],
   ["⌥⌘]", TUG_ACTIONS.NEXT_STACK_CARD],
   // The card's fold, in the Tug tier. Y is a shape rather than an initial:

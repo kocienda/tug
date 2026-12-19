@@ -202,6 +202,7 @@ An untabled code throws in dev and publishes `null` in production, so a bad bind
 | ⌃⌘P | `select-composer-route:prompt` | Prompt Route | JS, global |
 | ⌃⌘R | `toggle-arcs` | Show Cycles & Arcs | menu bar (swept) |
 | ⌃⌘S | `toggle-sidebars` | Hide Sidebars | menu bar (swept) |
+| ⌃⌘T | `toggle-lookout` | Show Lookout | menu bar (swept) |
 | ⌃⌘U | `run-slash-command:usage` | Show Usage | menu bar (swept) |
 | ⌃⌘V | `run-slash-command:visualize-data` | Visualize Data… | menu bar (swept) |
 | ⌃⌘W | `toggle-cards` | Show Workspaces | menu bar (swept) |
@@ -461,6 +462,9 @@ Every command has several doors: a chord, a menu item, the palette, a control fr
 | `view.sidebar.layout.left` | `set-sidebar-side:layout:left` | registered handler | registry gate |
 | `view.sidebar.layout.right` | `set-sidebar-side:layout:right` | registered handler | registry gate |
 | `view.sidebar.layout.show` | `toggle-layout` | registered handler | registry gate |
+| `view.sidebar.lookout.left` | `set-sidebar-side:lookout:left` | registered handler | registry gate |
+| `view.sidebar.lookout.right` | `set-sidebar-side:lookout:right` | registered handler | registry gate |
+| `view.sidebar.lookout.show` | `toggle-lookout` | registered handler | registry gate |
 | `view.sidebar.overview.left` | `set-sidebar-side:overview:left` | registered handler | registry gate |
 | `view.sidebar.overview.right` | `set-sidebar-side:overview:right` | registered handler | registry gate |
 | `view.sidebar.overview.show` | `toggle-overview` | registered handler | registry gate |

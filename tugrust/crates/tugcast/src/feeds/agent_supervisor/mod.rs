@@ -1511,6 +1511,16 @@ fn parse_tool_result_id(payload: &[u8]) -> Option<String> {
     (!tool_use_id.is_empty()).then(|| tool_use_id.to_owned())
 }
 
+/// The text a `tool_result` carries in its `output`, or `None` for any other
+/// frame.
+fn parse_tool_result_output(payload: &[u8]) -> Option<String> {
+    let value: serde_json::Value = serde_json::from_slice(payload).ok()?;
+    if value.get("type")?.as_str()? != "tool_result" {
+        return None;
+    }
+    Some(value.get("output")?.as_str()?.to_owned())
+}
+
 /// The `tool_use_id` and the task a `tool_result` says its call was **moved**
 /// to — the harness answering a foreground Bash call that outlived its
 /// `timeout`, or was backgrounded to let a message through or by the user,
@@ -4484,7 +4494,50 @@ impl AgentSupervisor {
         let claude_session_id = entry.claude_session_id.clone();
         drop(entry);
         self.record_call_end(&run, &project_dir, session_id.as_str());
+        self.record_pr_link(&run.command, payload, session_id.as_str(), &project_dir);
         self.record_settled(&tool_use_id, &run, claude_session_id);
+    }
+
+    /// Keep the tie between a PR and this session when the Bash call that
+    /// ended ran `gh pr create` and printed the PR's URL — the strongest fact
+    /// the Lookout card links a PR to a session by. A private session is
+    /// never linked. The write is telemetry-grade: it runs off the runtime,
+    /// and a failure is logged and touches nothing else.
+    fn record_pr_link(&self, command: &str, payload: &[u8], session_id: &str, project_dir: &str) {
+        let Some(shell) = self.shell_ledger.clone() else {
+            return;
+        };
+        let Some(output) = parse_tool_result_output(payload) else {
+            return;
+        };
+        let Some((repo, number, url)) = crate::feeds::lookout::created_pr(command, &output) else {
+            return;
+        };
+        let sessions = self.session_ledger.clone();
+        let (session_id, project_dir) = (session_id.to_string(), project_dir.to_string());
+        tokio::spawn(crate::ledger_handle::offload(move || {
+            if let Some(sessions) = sessions.as_ref()
+                && sessions.is_session_private(&session_id).unwrap_or(true)
+            {
+                return;
+            }
+            let line_id = sessions
+                .as_ref()
+                .and_then(|s| s.line_of(&session_id))
+                .unwrap_or_else(|| session_id.clone());
+            let link = crate::shell_ledger::PrLinkRow {
+                url,
+                repo,
+                number,
+                tug_session_id: session_id,
+                line_id,
+                project_dir,
+                created_at_ms: crate::session_ledger::now_millis(),
+            };
+            if let Err(e) = shell.record_pr_link(&link) {
+                tracing::warn!(error = %e, url = %link.url, "failed to keep a PR's session link");
+            }
+        }));
     }
 
     /// Start following a background Bash job's output for its progress, at

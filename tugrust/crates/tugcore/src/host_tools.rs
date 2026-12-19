@@ -1,5 +1,11 @@
-//! Detection of the host tools Tug shells out to but does not ship — today that
-//! is `git`, and only `git` — plus the offer that gets one onto the machine.
+//! Detection of the host tools Tug shells out to but does not ship — `git`,
+//! and GitHub's `gh` — plus the offer that gets git onto the machine.
+//!
+//! `gh` is the simpler of the two and is probed apart, by [`gh_probe`], so
+//! nothing about it can reach the git probe's order: it is resolved on `PATH`
+//! the way `claude` is, then asked whether it is signed in. Tug holds no GitHub
+//! token; the user's `gh` holds the sign-in, and the answer here is only
+//! whether that `gh` is there and can speak for them.
 //!
 //! Tug ships no git. Bundling it the way `tmux` is bundled would work and is
 //! refused on licensing: git is GPLv2-only and Tug takes on no GPL obligations,
@@ -358,6 +364,245 @@ pub fn refusal(tools: &HostTools) -> Option<String> {
     }
 }
 
+/// Where `gh` lands when it was installed by a package manager whose directory
+/// the login `PATH` may not carry yet. Tug.app caches the login shell's `PATH`
+/// across launches, so a `gh` installed into a directory new to it is not seen
+/// until the cache is refreshed; these are the two places Homebrew puts it,
+/// tried after `PATH` the way `claude`'s native-installer directory is.
+const GH_FALLBACKS: [&str; 2] = ["/opt/homebrew/bin/gh", "/usr/local/bin/gh"];
+
+/// How long `gh auth status` may run. It checks the stored token against
+/// github.com, so it is a network round trip: a healthy one answers in about a
+/// second, and this bounds a network that never answers, which would otherwise
+/// be a wait with no end on the path to drawing a card.
+const GH_PROBE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(8);
+
+/// The command a signed-out `gh` is fixed by, run in a terminal because it
+/// asks questions and opens a browser.
+pub const GH_SIGN_IN_COMMAND: &str = "gh auth login";
+
+/// The command a missing `gh` is installed by. GitHub lists other ways at
+/// cli.github.com; this is the one a Mac with Homebrew takes.
+pub const GH_INSTALL_COMMAND: &str = "brew install gh";
+
+/// What the host's `gh` can do for Tug, as [`gh_probe`] found it.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(tag = "state", rename_all = "camelCase")]
+pub enum GhState {
+    /// No `gh` on `PATH` or in the fallbacks.
+    Missing,
+    /// `gh` is here and holds no working sign-in for github.com: none at all,
+    /// or a token github.com refused.
+    SignedOut {
+        path: String,
+        /// `gh`'s own last line, said as it said it.
+        detail: String,
+    },
+    /// `gh` is here and signed in to github.com.
+    SignedIn {
+        path: String,
+        /// The account it is signed in as, when its answer named one.
+        account: Option<String>,
+    },
+    /// `gh` is here but did not say either way: it timed out, could not reach
+    /// github.com, or failed in a way that is not about the sign-in. Telling
+    /// this user to sign in would send them to fix the wrong thing.
+    Unknown { path: String, detail: String },
+}
+
+impl GhState {
+    /// Whether `gh` can be asked for the user's pull requests.
+    pub fn is_ready(&self) -> bool {
+        matches!(self, GhState::SignedIn { .. })
+    }
+
+    /// The command that fixes this state, run in a terminal, or `None` when
+    /// there is nothing to fix or no one command fixes it.
+    pub fn offer_command(&self) -> Option<&'static str> {
+        match self {
+            GhState::Missing => Some(GH_INSTALL_COMMAND),
+            GhState::SignedOut { .. } => Some(GH_SIGN_IN_COMMAND),
+            GhState::SignedIn { .. } | GhState::Unknown { .. } => None,
+        }
+    }
+}
+
+/// Resolve `gh`: the first `gh` on `path`, else the first fallback that exists.
+/// Pure over its inputs, so the order is a testable fact. Nothing is run.
+fn resolve_gh(
+    path: Option<&std::ffi::OsStr>,
+    fallbacks: &[&str],
+    exists: impl Fn(&Path) -> bool,
+) -> Option<PathBuf> {
+    if let Some(path) = path {
+        if let Some(found) = std::env::split_paths(path)
+            .map(|dir| dir.join("gh"))
+            .find(|candidate| exists(candidate))
+        {
+            return Some(found);
+        }
+    }
+    fallbacks
+        .iter()
+        .map(PathBuf::from)
+        .find(|candidate| exists(candidate))
+}
+
+/// Where this machine's `gh` is, or `None` when it has none.
+pub fn gh_executable() -> Option<PathBuf> {
+    resolve_gh(
+        std::env::var_os("PATH").as_deref(),
+        &GH_FALLBACKS,
+        Path::is_file,
+    )
+}
+
+/// A `gh` command that never prompts and never prints the update notice, so
+/// every answer it gives is one a child process can read.
+pub fn gh_command(gh: &Path) -> Command {
+    let mut cmd = Command::new(gh);
+    cmd.env("GH_PROMPT_DISABLED", "1")
+        .env("GH_NO_UPDATE_NOTIFIER", "1")
+        .env("NO_COLOR", "1")
+        .stdin(std::process::Stdio::null());
+    cmd
+}
+
+/// How a `gh auth status` run ended, as [`classify_gh_auth`] reads it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum GhAuthRun {
+    /// It exited, with this code and this combined output.
+    Exited { code: Option<i32>, output: String },
+    /// It ran past [`GH_PROBE_TIMEOUT`] and was stopped.
+    TimedOut,
+    /// It could not be started, with the reason and whether the reason was
+    /// that the file is gone.
+    SpawnFailed { error: String, not_found: bool },
+}
+
+/// Read a `gh auth status --hostname github.com` run into a state. Pure, so
+/// what counts as signed out is decided by tests over `gh`'s real wording
+/// rather than by a comment.
+///
+/// `gh` exits 0 when the active account's token works, and 1 both when it holds
+/// no sign-in and when it could not check one; only its words tell those apart.
+pub fn classify_gh_auth(path: &Path, run: GhAuthRun) -> GhState {
+    let path_text = path.to_string_lossy().into_owned();
+    match run {
+        // Resolved a moment ago and gone now: it was uninstalled in between.
+        GhAuthRun::SpawnFailed {
+            not_found: true, ..
+        } => GhState::Missing,
+        GhAuthRun::SpawnFailed { error, .. } => GhState::Unknown {
+            path: path_text,
+            detail: error,
+        },
+        GhAuthRun::TimedOut => GhState::Unknown {
+            path: path_text,
+            detail: format!(
+                "gh auth status did not answer within {} s",
+                GH_PROBE_TIMEOUT.as_secs()
+            ),
+        },
+        GhAuthRun::Exited {
+            code: Some(0),
+            output,
+        } => GhState::SignedIn {
+            path: path_text,
+            account: gh_account(&output),
+        },
+        GhAuthRun::Exited { output, .. } => {
+            let lower = output.to_lowercase();
+            let detail = last_line(&output)
+                .unwrap_or("gh auth status failed")
+                .to_string();
+            if lower.contains("not logged in")
+                || lower.contains("failed to log in")
+                || lower.contains("token in keyring is invalid")
+                || lower.contains("token is invalid")
+            {
+                GhState::SignedOut {
+                    path: path_text,
+                    detail,
+                }
+            } else {
+                GhState::Unknown {
+                    path: path_text,
+                    detail,
+                }
+            }
+        }
+    }
+}
+
+/// The account named on `gh`'s "Logged in to github.com account <name>" line.
+fn gh_account(output: &str) -> Option<String> {
+    output.lines().find_map(|line| {
+        let (_, rest) = line.split_once("Logged in to github.com account ")?;
+        rest.split_whitespace().next().map(str::to_string)
+    })
+}
+
+/// The last non-empty line of `text`, trimmed.
+fn last_line(text: &str) -> Option<&str> {
+    text.lines().map(str::trim).rfind(|line| !line.is_empty())
+}
+
+/// Probe the host's `gh`: resolve it, then ask `gh auth status` about
+/// github.com, bounded by [`GH_PROBE_TIMEOUT`]. Never prompts.
+pub fn gh_probe() -> GhState {
+    let Some(gh) = gh_executable() else {
+        return GhState::Missing;
+    };
+    classify_gh_auth(&gh, run_gh_auth_status(&gh))
+}
+
+/// Run `gh auth status --hostname github.com`, stopping it at the timeout. The
+/// wait happens on a thread of its own so this one can give up on it; a run
+/// that is given up on is killed, which ends that thread's wait too.
+fn run_gh_auth_status(gh: &Path) -> GhAuthRun {
+    let spawned = gh_command(gh)
+        .args(["auth", "status", "--hostname", "github.com"])
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn();
+    let child = match spawned {
+        Ok(child) => child,
+        Err(e) => {
+            return GhAuthRun::SpawnFailed {
+                not_found: e.kind() == std::io::ErrorKind::NotFound,
+                error: e.to_string(),
+            };
+        }
+    };
+    let pid = child.id();
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = tx.send(child.wait_with_output());
+    });
+    match rx.recv_timeout(GH_PROBE_TIMEOUT) {
+        Ok(Ok(out)) => GhAuthRun::Exited {
+            code: out.status.code(),
+            output: format!(
+                "{}\n{}",
+                String::from_utf8_lossy(&out.stdout),
+                String::from_utf8_lossy(&out.stderr)
+            ),
+        },
+        Ok(Err(e)) => GhAuthRun::SpawnFailed {
+            not_found: false,
+            error: e.to_string(),
+        },
+        Err(_) => {
+            // SAFETY: `pid` is the child this function spawned, whose wait is
+            // still pending on the other thread, so it has not been reaped and
+            // the pid cannot have been reused.
+            unsafe { libc::kill(pid as libc::pid_t, libc::SIGKILL) };
+            GhAuthRun::TimedOut
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -510,5 +755,122 @@ mod tests {
             .is_usable()
         );
         assert!(!HostTools::default().is_usable());
+    }
+
+    #[test]
+    fn gh_is_found_on_path_before_the_fallbacks() {
+        let path = std::env::join_paths(["/nix/bin", "/usr/bin"]).expect("join");
+        let present =
+            |p: &Path| p == Path::new("/usr/bin/gh") || p == Path::new("/opt/homebrew/bin/gh");
+        assert_eq!(
+            resolve_gh(Some(&path), &GH_FALLBACKS, present),
+            Some(PathBuf::from("/usr/bin/gh"))
+        );
+    }
+
+    #[test]
+    fn a_gh_missing_from_path_is_found_where_homebrew_puts_it() {
+        let path = std::env::join_paths(["/usr/bin", "/bin"]).expect("join");
+        let present = |p: &Path| p == Path::new("/usr/local/bin/gh");
+        assert_eq!(
+            resolve_gh(Some(&path), &GH_FALLBACKS, present),
+            Some(PathBuf::from("/usr/local/bin/gh"))
+        );
+        assert_eq!(resolve_gh(None, &GH_FALLBACKS, |_| false), None);
+    }
+
+    fn exited(code: i32, output: &str) -> GhAuthRun {
+        GhAuthRun::Exited {
+            code: Some(code),
+            output: output.to_string(),
+        }
+    }
+
+    #[test]
+    fn a_working_sign_in_names_its_account() {
+        // gh 2.105.0's answer, verbatim but for the token lines.
+        let output = "github.com\n  ✓ Logged in to github.com account octo (keyring)\n  - Active account: true\n  - Git operations protocol: https\n";
+        assert_eq!(
+            classify_gh_auth(Path::new("/opt/homebrew/bin/gh"), exited(0, output)),
+            GhState::SignedIn {
+                path: "/opt/homebrew/bin/gh".into(),
+                account: Some("octo".into()),
+            }
+        );
+    }
+
+    #[test]
+    fn no_sign_in_and_a_refused_token_are_both_signed_out() {
+        let gh = Path::new("/opt/homebrew/bin/gh");
+        let none = classify_gh_auth(
+            gh,
+            exited(
+                1,
+                "You are not logged into any GitHub hosts. To log in, run: gh auth login\n",
+            ),
+        );
+        assert!(matches!(none, GhState::SignedOut { .. }));
+        assert_eq!(none.offer_command(), Some(GH_SIGN_IN_COMMAND));
+
+        let refused = classify_gh_auth(
+            gh,
+            exited(
+                1,
+                "github.com\n  X Failed to log in to github.com account octo (keyring)\n  - The token in keyring is invalid.\n",
+            ),
+        );
+        assert_eq!(
+            refused,
+            GhState::SignedOut {
+                path: "/opt/homebrew/bin/gh".into(),
+                detail: "- The token in keyring is invalid.".into(),
+            }
+        );
+    }
+
+    #[test]
+    fn a_failure_that_is_not_about_the_sign_in_is_not_told_to_sign_in() {
+        let gh = Path::new("/opt/homebrew/bin/gh");
+        let offline = classify_gh_auth(
+            gh,
+            exited(
+                1,
+                "error connecting to api.github.com\ncheck your internet connection or https://githubstatus.com\n",
+            ),
+        );
+        assert!(matches!(offline, GhState::Unknown { .. }));
+        assert_eq!(offline.offer_command(), None);
+        assert!(!offline.is_ready());
+
+        let slow = classify_gh_auth(gh, GhAuthRun::TimedOut);
+        assert!(matches!(slow, GhState::Unknown { .. }));
+    }
+
+    #[test]
+    fn a_gh_gone_since_it_resolved_is_missing() {
+        let state = classify_gh_auth(
+            Path::new("/opt/homebrew/bin/gh"),
+            GhAuthRun::SpawnFailed {
+                error: "No such file or directory (os error 2)".into(),
+                not_found: true,
+            },
+        );
+        assert_eq!(state, GhState::Missing);
+        assert_eq!(state.offer_command(), Some(GH_INSTALL_COMMAND));
+    }
+
+    #[test]
+    fn the_state_serializes_with_its_name_beside_its_facts() {
+        let json = serde_json::to_value(GhState::SignedIn {
+            path: "/opt/homebrew/bin/gh".into(),
+            account: Some("octo".into()),
+        })
+        .expect("serialize");
+        assert_eq!(json["state"], "signedIn");
+        assert_eq!(json["account"], "octo");
+        assert_eq!(
+            serde_json::to_value(GhState::Missing).expect("serialize")["state"],
+            "missing"
+        );
     }
 }

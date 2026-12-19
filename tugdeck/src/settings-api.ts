@@ -522,16 +522,17 @@ export function putMastheadPathStyle(style: MastheadPathStyle): void {
   });
 }
 
-/** tugbank domain holding the two session-notification settings. */
+/** tugbank domain holding the session-notification settings. */
 export const SESSION_NOTIFY_DOMAIN = "dev.tugapp.app";
 
 /**
- * The two moments a session card can ask for the user from the background:
- * a working session that `complete`s its turn and goes idle, and a working
- * session that needs the user's `input` — a question or a permission request
- * — to proceed (`lib/session-notify.ts` decides which, from the card's phase).
+ * The three moments Tug can ask for the user from the background: a working
+ * session that `complete`s its turn and goes idle, a working session that
+ * needs the user's `input` — a question or a permission request — to proceed
+ * (`lib/session-notify.ts` decides which, from the card's phase), and a pull
+ * request whose `checks` Lookout saw running and then saw pass or fail.
  */
-export type SessionNotifyEvent = "complete" | "input";
+export type SessionNotifyEvent = "complete" | "input" | "checks";
 
 /**
  * How the dock icon answers an event: `continued` bounces until the app is
@@ -543,13 +544,36 @@ export type DockBounce = "continued" | "once" | "never";
 export const SESSION_NOTIFY_BOUNCE_KEYS: Readonly<Record<SessionNotifyEvent, string>> = {
   complete: "notify-session-complete-bounce",
   input: "notify-session-input-bounce",
+  checks: "notify-checks-finished-bounce",
 };
 
 /** The macOS-notification key for each event, stored as `Value::Bool`. */
 export const SESSION_NOTIFY_BANNER_KEYS: Readonly<Record<SessionNotifyEvent, string>> = {
   complete: "notify-session-complete-notification",
   input: "notify-session-input-notification",
+  checks: "notify-checks-finished-notification",
 };
+
+/**
+ * The Settings rows for the three moments, in the order the group draws them.
+ * `description` is what the row says under its caption: the checks moment is
+ * caused by Lookout's reads, so it says it cannot fire in Manual, where a
+ * read happens only when the user asks for one while looking.
+ */
+export const SESSION_NOTIFY_ROWS: readonly {
+  event: SessionNotifyEvent;
+  label: string;
+  description: string | null;
+}[] = [
+  { event: "complete", label: "When a session completes", description: null },
+  { event: "input", label: "When a session needs your input", description: null },
+  {
+    event: "checks",
+    label: "When a pull request’s checks finish",
+    description:
+      "Lookout must update Live or every 60 s. It can’t notify when it updates manually. Clicking opens the session that made the pull request, or Lookout.",
+  },
+];
 
 /**
  * An absent key bounces once: a single bounce is the quietest answer that is

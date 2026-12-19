@@ -261,6 +261,7 @@ pub(crate) const SCRIPTING_VOCABULARY: &[&str] = &[
     "toggle-cards",
     "toggle-layout",
     "toggle-overview",
+    "toggle-lookout",
     "toggle-rail",
     "reveal-arcs",
     // Layout and focus.

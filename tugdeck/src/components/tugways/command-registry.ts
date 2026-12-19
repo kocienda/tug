@@ -41,6 +41,7 @@ import { CARDS_CARD_ID } from "@/lib/cards-card-id";
 import { JOTS_CARD_ID } from "@/lib/jots-card-id";
 import { LAYOUT_CARD_ID } from "@/lib/layout-card-id";
 import { OVERVIEW_CARD_ID } from "@/lib/overview-card-id";
+import { LOOKOUT_CARD_ID } from "@/lib/lookout-card-id";
 
 /* ---------------------------------------------------------------------------
  * Chords and bindings (Spec S02)
@@ -1286,7 +1287,7 @@ const RAIL_TOGGLE_COMMANDS: readonly CommandEntry[] = (
 }));
 
 /**
- * The five sidebar cards, in the order the View menu lists them: the
+ * The six sidebar cards, in the order the View menu lists them: the
  * component id the deck knows them by, the noun the rows name them with, the
  * toggle command each row sends, and the chord that runs it.
  *
@@ -1300,8 +1301,10 @@ const RAIL_TOGGLE_COMMANDS: readonly CommandEntry[] = (
  * alphabetical while being wrong. The menu shows nouns, so the nouns order it.
  *
  * **⌃⌘⟨letter⟩ names a sidebar card, one letter per card** ([D172]). The set is
- * closed at five — registration is a boot step — so the grammar is complete
- * rather than open-ended. Three letters are initials; two are not. Cards takes W
+ * closed at six — registration is a boot step — so the grammar is complete
+ * rather than open-ended. Three letters are initials; three are not. Lookout takes
+ * T — a letter of its own noun, as Arcs's R is — because L, O, K and U were
+ * spent, and ⌃⌘G is kept free as the chord the Overview moved from. Cards takes W
  * against its coming rename to Workspaces, because C is the Changes shade, and
  * Arcs takes R — a letter of its own noun — because A goes back to Claim All
  * ([D175]). Jots reads as a pair with ⌘J New Jot: plain-⌘ captures, ⌃⌘ shows
@@ -1335,6 +1338,13 @@ const SIDEBAR_MENU_CARDS = [
     toggle: TUG_ACTIONS.TOGGLE_LAYOUT,
     key: "KeyL",
     label: "l",
+  },
+  {
+    componentId: LOOKOUT_CARD_ID,
+    noun: "Lookout",
+    toggle: TUG_ACTIONS.TOGGLE_LOOKOUT,
+    key: "KeyT",
+    label: "t",
   },
   {
     componentId: OVERVIEW_CARD_ID,
@@ -1673,6 +1683,28 @@ export const COMMANDS: readonly CommandEntry[] = [
     paneChrome: true,
     dynamicTitle: (chain) =>
       chain.queryActionStateInKeyCard(TUG_ACTIONS.TOGGLE_COMPLETED) === true ? "Hide Completed" : "Show Completed",
+  },
+  // The Lookout card's update modes, the rows of its `⋯` menu under an
+  // Updates heading, with no chord. KEY-CARD routed as the rows above are:
+  // the card's own card-content responder asks tugcast for the mode. The
+  // timer's row says its interval rather than naming a speed.
+  {
+    id: TUG_ACTIONS.LOOKOUT_MODE_LIVE,
+    title: "Live",
+    routing: "key-card",
+    paneChrome: true,
+  },
+  {
+    id: TUG_ACTIONS.LOOKOUT_MODE_TIMER,
+    title: "Every 60 s",
+    routing: "key-card",
+    paneChrome: true,
+  },
+  {
+    id: TUG_ACTIONS.LOOKOUT_MODE_MANUAL,
+    title: "Manual",
+    routing: "key-card",
+    paneChrome: true,
   },
 
   // ---- Edit ----
@@ -2586,7 +2618,7 @@ export const COMMANDS: readonly CommandEntry[] = [
   //
   // **The tier, derived** (tuglaws/chord-tiers.md): a card's posture on the
   // deck is Tug's own layout machinery, so it takes the Tug tier ⌃⌘
-  // alongside ⌃⌘←/→ Show Rail, ⌃⌘T Next Theme, and the ⌃⌘1..6 Go to Slot
+  // alongside ⌃⌘←/→ Show Rail, the ⌃⌘⟨letter⟩ sidebar toggles, and the ⌃⌘1..6 Go to Slot
   // row directly above. Plain ⌘ is out under R3 — a deliberate posture change is
   // not a many-times-an-hour verb — and the composed sets are out under R1,
   // because there is no ⌘B base for this to be a variant or counterpart of
@@ -2985,6 +3017,15 @@ export const COMMANDS: readonly CommandEntry[] = [
     // shell can reach from another body.
     id: "seed-command-in-card",
     title: "Seed Command in Card",
+    routing: "registry",
+    internal: true,
+  },
+  {
+    // Its door is a failed check's Hand to Session in the Lookout card, a
+    // body: leave a prompt naming the check in the linked session's composer,
+    // or a new session's, which only the shell can reach from another body.
+    id: "hand-to-session",
+    title: "Hand to Session",
     routing: "registry",
     internal: true,
   },

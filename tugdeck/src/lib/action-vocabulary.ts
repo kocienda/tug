@@ -935,6 +935,8 @@ export const TUG_ACTIONS = {
   //                         above.
   // TOGGLE_OVERVIEW:         payload — none. Show/hide the Overview rail. As
   //                         above.
+  // TOGGLE_LOOKOUT:         payload — none. Show/hide the Lookout rail. As
+  //                         above.
   // CLEAR_OVERVIEW:         payload — none. Empty the Overview's column: the
   //                         card forgets every post up to now, as a
   //                         terminal's Clear does. The ledger keeps every
@@ -965,6 +967,11 @@ export const TUG_ACTIONS = {
   //                         section, as Shelved. All four are dispatched by
   //                         the card's `⋯` menu and handled by its
   //                         card-content responder.
+  // LOOKOUT_MODE_LIVE:      payload — none. The Lookout card's update mode:
+  // LOOKOUT_MODE_TIMER:     Live (a listener per open PR), Every 60 s, or
+  // LOOKOUT_MODE_MANUAL:    Manual. Rows of the card's `⋯` menu, handled by
+  //                         its card-content responder, which asks tugcast
+  //                         for the mode; Live is checked with GitHub first.
   // TOGGLE_RAIL:            payload — `value: "left" | "right"`. ⌃⌘← / ⌃⌘→.
   //                         Show/hide a whole SIDE of the deck, three-state:
   //                         hidden → show it and focus its frontmost member;
@@ -1233,12 +1240,16 @@ export const TUG_ACTIONS = {
   TOGGLE_CARDS:           "toggle-cards",
   TOGGLE_LAYOUT:          "toggle-layout",
   TOGGLE_OVERVIEW:         "toggle-overview",
+  TOGGLE_LOOKOUT:         "toggle-lookout",
   CLEAR_OVERVIEW:         "clear-overview",
   RESIZE_TO_FIT:          "resize-to-fit",
   TOGGLE_ALL_CYCLES_FOLDED: "toggle-all-cycles-folded",
   TOGGLE_ALL_CYCLE_MAPS:  "toggle-all-cycle-maps",
   TOGGLE_SHELVED:         "toggle-shelved",
   TOGGLE_COMPLETED:       "toggle-completed",
+  LOOKOUT_MODE_LIVE:      "lookout-mode-live",
+  LOOKOUT_MODE_TIMER:     "lookout-mode-timer",
+  LOOKOUT_MODE_MANUAL:    "lookout-mode-manual",
   TOGGLE_RAIL:            "toggle-rail",
   NEW_JOT:                "new-jot",
   EDIT_JOT:               "edit-jot",

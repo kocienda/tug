@@ -1187,6 +1187,25 @@ pub(crate) async fn supervisor(
         feed_router.set_defaults_feed(feed);
     }
     snapshot_watches.push(jots_rx);
+    // LOOKOUT — the user's open pull requests across the open projects'
+    // GitHub repos, read through their own `gh`. One snapshot on a watch, so
+    // a deck that connects later is handed the latest reading; a read runs
+    // only when one is asked for on LOOKOUT_INPUT.
+    let lookout_links = shell_ledger
+        .as_ref()
+        .map(|shell| feeds::lookout::SessionLinks {
+            shell: Arc::clone(shell),
+            sessions: Arc::clone(&ledger),
+        });
+    let (lookout_feed, lookout_rx) = feeds::lookout::LookoutFeed::new(
+        Arc::clone(&registry),
+        lookout_links,
+        feeds::lookout::ModeBank::tugbank(bank_client.clone()),
+    );
+    snapshot_watches.push(lookout_rx);
+    let (lookout_input_tx, lookout_input_rx) = mpsc::channel::<Frame>(16);
+    feed_router.register_input(FeedId::LOOKOUT_INPUT, lookout_input_tx);
+    tokio::spawn(feeds::lookout::run_input(lookout_feed, lookout_input_rx));
     // SESSION_SIDEBAND and session_init snapshots moved to supervisor (Step 8).
     feed_router.add_snapshot_watches(snapshot_watches);
     // The query reply lanes — registered once. Every connected client

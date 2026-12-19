@@ -2,7 +2,7 @@
  * session-notify.ts — ask for the user when a session card they are not
  * watching finishes or needs them.
  *
- * Two moments, each set on its own in Settings › General (`settings-api.ts`,
+ * Three moments, each set on its own in Settings › General (`settings-api.ts`,
  * `SESSION_NOTIFY_*`):
  *
  * - **complete** — a working session goes idle: its card's phase falls from a
@@ -20,6 +20,13 @@
  *   its phase key becomes `awaiting_approval` from a live turn. A dialog that
  *   was already standing when the shell first saw the card, or that comes
  *   back with a reconnect, asked once already and does not ask again.
+ * - **checks** — a pull request Lookout saw with its checks running passes or
+ *   fails ({@link checksEventFor}, watched by {@link installChecksNotify}).
+ *   A PR's first reading is a baseline here too, so opening Lookout over a
+ *   red PR asks for nobody. It is posted only while Lookout updates Live or
+ *   every 60 s: in Manual a read happens only when the user asks for one,
+ *   with the card in front of them. Clicking it opens the card of the session
+ *   the PR is tied to, else the Lookout card.
  *
  * Each answers with a dock bounce (Continued, Once or Never) and, if the user
  * turned it on, a macOS notification. The host decides whether to act: both
@@ -46,7 +53,14 @@
  * @module lib/session-notify
  */
 
-import { cardSessionBindingStore, ledgerSegmentForCard } from "@/lib/card-session-binding-store";
+import {
+  cardIdForLine,
+  cardIdForSession,
+  cardSessionBindingStore,
+  ledgerSegmentForCard,
+} from "@/lib/card-session-binding-store";
+import { getLookoutStore, type LookoutCheck, type LookoutPr, type LookoutSnapshot } from "@/lib/lookout-store";
+import { LOOKOUT_CARD_ID } from "@/lib/lookout-card-id";
 import { getSessionLedgerStore } from "@/lib/session-ledger-store";
 import { getTugbankClient } from "@/lib/tugbank-singleton";
 import { cardPhaseNow, subscribeCardPhases } from "@/lib/card-phase-watch";
@@ -173,10 +187,131 @@ export function deckSessionNotifySources(post: (note: SessionNotifyPost) => void
       const name = row?.name ?? row?.tag ?? "A session";
       const project = leafOf(row?.project_dir ?? binding?.projectDir ?? "");
       const where = project === "" ? "" : ` in ${project}`;
-      return event === "complete"
-        ? { title: "Session finished", body: `${name}${where} is done and waiting for you.` }
-        : { title: "Session needs your input", body: `${name}${where} is waiting for your answer.` };
+      return event === "input"
+        ? { title: "Session needs your input", body: `${name}${where} is waiting for your answer.` }
+        : { title: "Session finished", body: `${name}${where} is done and waiting for you.` };
     },
+    post,
+  };
+}
+
+// ── The checks moment ──────────────────────────────────────────────────────
+
+/** What a PR's checks add up to: the reading the edge is taken over. */
+export type ChecksState = "pending" | "passed" | "failed" | "none";
+
+/**
+ * A PR's checks as one state, the way Lookout's row sums them: any failure is
+ * `failed`, else any running check is `pending`, else `passed`. A skipped,
+ * neutral or cancelled check neither fails a PR nor holds it.
+ */
+export function checksStateOf(checks: readonly LookoutCheck[]): ChecksState {
+  if (checks.length === 0) return "none";
+  if (checks.some((c) => c.outcome === "failed")) return "failed";
+  if (checks.some((c) => c.outcome === "pending")) return "pending";
+  return "passed";
+}
+
+/**
+ * Whether a PR's move from `prev` to `next` finished its checks, and how.
+ * Only a PR seen `pending` can finish; `prev` is `null` on the PR's first
+ * reading, which is a baseline. Pure, so the rule is a unit test.
+ */
+export function checksEventFor(prev: ChecksState | null, next: ChecksState): "passed" | "failed" | null {
+  if (prev !== "pending") return null;
+  return next === "passed" || next === "failed" ? next : null;
+}
+
+/** What the checks watcher reads from the page it is installed on. */
+export interface ChecksNotifySources {
+  /** Lookout's latest reading. */
+  snapshot(): LookoutSnapshot;
+  /** Be told whenever the reading changes; returns the release. */
+  subscribe(listener: () => void): () => void;
+  /** The user's choices for the checks moment, read when it happens. */
+  settings(): { bounce: DockBounce; notification: boolean };
+  /** The card a click on `pr`'s notification opens. */
+  cardFor(pr: LookoutPr): string;
+  /** Hand one event to the host. */
+  post(note: SessionNotifyPost): void;
+}
+
+/** The notification's words for `pr`'s checks finishing as `outcome`. */
+export function describeChecks(pr: LookoutPr, outcome: "passed" | "failed"): { title: string; body: string } {
+  return {
+    title: outcome === "passed" ? "Checks passed" : "Checks failed",
+    body: `${pr.repo}#${pr.number}, “${pr.title}”`,
+  };
+}
+
+/** Install the checks watcher. Returns the release ([L27]). */
+export function installChecksNotify(sources: ChecksNotifySources): () => void {
+  const last = new Map<string, ChecksState>();
+
+  const read = (): void => {
+    const snapshot = sources.snapshot();
+    if (!snapshot.received) return;
+    const posting = snapshot.mode === "live" || snapshot.mode === "timer";
+    const seen = new Set<string>();
+    for (const pr of snapshot.prs) {
+      const key = `${pr.repo}#${pr.number}`;
+      seen.add(key);
+      const next = checksStateOf(pr.checks);
+      const prev = last.get(key) ?? null;
+      if (prev === next) continue;
+      last.set(key, next);
+      const outcome = checksEventFor(prev, next);
+      if (outcome === null || !posting) continue;
+      const { bounce, notification } = sources.settings();
+      if (bounce === "never" && !notification) continue;
+      sources.post({
+        event: "checks",
+        bounce,
+        notification,
+        cardId: sources.cardFor(pr),
+        ...describeChecks(pr, outcome),
+      });
+    }
+    for (const key of [...last.keys()]) {
+      if (!seen.has(key)) last.delete(key);
+    }
+  };
+
+  const release = sources.subscribe(read);
+  read();
+  return release;
+}
+
+/**
+ * The card `pr`'s notification opens: the open card on its session's line,
+ * else the card holding that session, else the Lookout card, which the
+ * shell's `focus-session-card` reveals in its sidebar when it is handed
+ * {@link LOOKOUT_CARD_ID}.
+ */
+export function checksCardFor(
+  pr: LookoutPr,
+  cardOfLine: (lineId: string) => string | null,
+  cardOfSession: (sessionId: string) => string | null,
+): string {
+  const session = pr.session;
+  if (session === null) return LOOKOUT_CARD_ID;
+  return cardOfLine(session.lineId) ?? cardOfSession(session.sessionId) ?? LOOKOUT_CARD_ID;
+}
+
+/** The shell's sources for the checks watcher, posting through `post`. */
+export function deckChecksNotifySources(post: (note: SessionNotifyPost) => void): ChecksNotifySources {
+  const store = getLookoutStore();
+  return {
+    snapshot: store.getSnapshot,
+    subscribe: (listener) => store.subscribe(listener),
+    settings: () => {
+      const client = getTugbankClient();
+      return {
+        bounce: parseDockBounce(client?.get(SESSION_NOTIFY_DOMAIN, SESSION_NOTIFY_BOUNCE_KEYS.checks)),
+        notification: parseNotifyBanner(client?.get(SESSION_NOTIFY_DOMAIN, SESSION_NOTIFY_BANNER_KEYS.checks)),
+      };
+    },
+    cardFor: (pr) => checksCardFor(pr, cardIdForLine, cardIdForSession),
     post,
   };
 }

@@ -44,6 +44,8 @@
  * | --tug7-element-global-text-normal-default-rest                 | --tug7-surface-global-primary-normal-content-rest | content    | .tug-callsign[data-form="capsule"] (color), on a cycle surface |
  * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-global-primary-normal-default-rest | decorative | .tug-callsign[data-hue] .tug-callsign-mark (border-color)      |
  * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-global-primary-normal-content-rest | decorative | .tug-callsign[data-hue] .tug-callsign-mark (border-color)      |
+ * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-global-primary-normal-default-rest | decorative | .tug-callsign[data-form="capsule"][data-hue] (border-color), the lane's stadium |
+ * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-global-primary-normal-content-rest | decorative | .tug-callsign[data-form="capsule"][data-hue] (border-color), the lane's stadium |
  * | --tug7-element-global-text-normal-default-rest                 | --tug7-surface-global-primary-normal-raised-rest  | content       | .tug-callsign[data-form="compact"] (color), on its own ground |
  * | --tug7-element-global-text-normal-muted-rest                   | --tug7-surface-global-primary-normal-raised-rest  | informational | a waiting, dropped or unbriefed compact callsign (color) |
  * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-global-primary-normal-raised-rest  | decorative    | .tug-callsign[data-form="compact"] (border-color; a selected one's wash); [data-tint] .tug-callsign-emblem (color) |
@@ -110,6 +112,7 @@
 /* With a lane, the capsule's edge is the lane's band, round the dot and the
    mark; the band is thicker than the plain edge, so the padding gives it
    back and the dot stays centred in its cap. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
 .tug-callsign[data-form="capsule"][data-hue] {
   padding-inline-start: calc((var(--tug-callsign-h) - 16px) / 2 - var(--tug-callsign-band));
   padding-inline-end: calc((var(--tug-callsign-h) - var(--tug-callsign-glyph)) / 2 - var(--tug-callsign-band));

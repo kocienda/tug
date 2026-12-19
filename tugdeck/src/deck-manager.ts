@@ -274,7 +274,12 @@ import {
   type LifecycleCascadeHandle,
 } from "./lib/lifecycle-cascade";
 import { installSessionAttention } from "./lib/session-attention";
-import { deckSessionNotifySources, installSessionNotify } from "./lib/session-notify";
+import {
+  deckChecksNotifySources,
+  deckSessionNotifySources,
+  installChecksNotify,
+  installSessionNotify,
+} from "./lib/session-notify";
 import { postToHost } from "./host/channel";
 import { sessionNotifyToHost } from "./host/declarations/services";
 import { bodyKeptToHost } from "./host/declarations/lifecycle";
@@ -1140,6 +1145,8 @@ export class DeckManager implements IDeckManagerStore {
 
   /** Release for the session-notify watcher (`lib/session-notify.ts`). */
   private readonly releaseSessionNotify: () => void;
+  /** Release for the checks-finished watcher over Lookout's reading. */
+  private readonly releaseChecksNotify: () => void;
   private readonly releaseBodyKept: () => void;
 
   public addCardToPane: (
@@ -2583,6 +2590,9 @@ export class DeckManager implements IDeckManagerStore {
     // is the one page that watches them.
     this.releaseSessionNotify = installSessionNotify(
       deckSessionNotifySources((note) => postToHost(sessionNotifyToHost, note)),
+    );
+    this.releaseChecksNotify = installChecksNotify(
+      deckChecksNotifySources((note) => postToHost(sessionNotifyToHost, note)),
     );
 
     // The cards the host keeps awake while hidden: every Session card, in
@@ -8163,6 +8173,7 @@ export class DeckManager implements IDeckManagerStore {
     this.releaseAppActivity();
     this.releaseSessionAttention();
     this.releaseSessionNotify();
+    this.releaseChecksNotify();
     this.releaseBodyKept();
     // The page's deck slots name this store until another registers; a
     // destroyed deck left in them would take reservations, focus and paint

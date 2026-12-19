@@ -1527,6 +1527,11 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         sendControl("toggle-overview")
     }
 
+    /// Show or hide the Lookout rail — the user's open pull requests.
+    @objc func showLookout(_ sender: Any) {
+        sendControl("toggle-lookout")
+    }
+
     /// Maker ▸ Show Left / Right Rail. The side rides `representedObject`;
     /// which members the rail brings back is the frontend's answer, read off
     /// what was standing when the side was last hidden.

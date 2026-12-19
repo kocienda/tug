@@ -21,6 +21,7 @@ import {
   cardFlash,
   cardRefuseHold,
   cardSeedCommand,
+  cardSeedPrompt,
   cardsShrink,
   commandForCard,
   devtoolsLogEntries,
@@ -50,7 +51,7 @@ import { requestSettingsReveal } from "../lib/settings-reveal";
 import { SETTINGS_SECTION_IDS, type SettingsSectionId } from "../lib/settings-sections-pref";
 import { getOpenCard } from "../lib/open-card-registry";
 import { scrollOpenHelpCard } from "../lib/open-help-in-card";
-import { seedCommandHere } from "../components/tugways/seed-command-in-card";
+import { seedCommandHere, seedPromptHere } from "../components/tugways/seed-command-in-card";
 import { tugDevLogStore } from "../lib/tug-dev-log-store/tug-dev-log-store";
 import { TUG_DEV_LOG_LEVELS, type TugDevLogEntry, type TugDevLogLevel } from "../lib/tug-dev-log-store/types";
 import { parseBodyIntent, type BodyIntent } from "./body-intent";
@@ -115,6 +116,11 @@ export function answerBodyVerbs(bus: PageBus, host: BodyVerbHost): () => void {
     // card's session, so the draft is parked here, unsent.
     cardSeedCommand.on(bus).handle(({ name, args }) => {
       seedCommandHere(cardId, name, args);
+    }),
+    // A prompt another page left for this card's composer, unsent: this page
+    // holds the card's session, so the draft is placed here.
+    cardSeedPrompt.on(bus).handle(({ text }) => {
+      seedPromptHere(cardId, text);
     }),
     // The shell rang this card's pane, or rang another subject: the ring is
     // drawn on this page's frame, which stands opaque over the shell's.

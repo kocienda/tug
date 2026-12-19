@@ -356,6 +356,7 @@ final class MenuStateSync: NSObject, NSMenuDelegate {
             ("Cycles & Arcs", "dashes", #selector(AppDelegate.showArcs(_:))),
             ("Jots", "jots", #selector(AppDelegate.showJots(_:))),
             ("Layout", "layout", #selector(AppDelegate.showLayout(_:))),
+            ("Lookout", "lookout", #selector(AppDelegate.showLookout(_:))),
             ("Overview", "overview", #selector(AppDelegate.showOverview(_:))),
             ("Workspaces", "cards", #selector(AppDelegate.showCards(_:))),
         ] as [(String, String, Selector)] {

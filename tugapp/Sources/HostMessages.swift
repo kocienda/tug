@@ -713,13 +713,14 @@ struct TooltipDelay: Decodable, Equatable {
 }
 
 /// `sessionNotify`: a session card the user is not watching finished its
-/// turn or needs their answer. Bounce the dock as `bounce` says and, when
-/// `notification` is on, post a macOS notification with `title` and `body`
-/// that opens `cardId`'s card when clicked — only while Tug is not the
-/// frontmost app. The shell's watcher has already read the user's settings.
+/// turn or needs their answer, or a pull request's checks finished. Bounce
+/// the dock as `bounce` says and, when `notification` is on, post a macOS
+/// notification with `title` and `body` that opens `cardId`'s card when
+/// clicked — only while Tug is not the frontmost app. The shell's watcher
+/// has already read the user's settings.
 struct SessionNotify: Decodable, Equatable {
     enum Event: String, Decodable, Equatable {
-        case complete, input
+        case complete, input, checks
     }
     enum Bounce: String, Decodable, Equatable {
         case continued, once, never

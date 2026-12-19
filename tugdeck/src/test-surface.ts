@@ -37,6 +37,7 @@
 
 import type { DeckManager } from "./deck-manager";
 import type { UsageStore } from "./lib/usage-store";
+import { getLookoutStore } from "./lib/lookout-store";
 import type { IDeckManagerStore } from "./deck-manager-store";
 import type { DeckState, CardStateBag } from "./layout-tree";
 import {
@@ -4526,7 +4527,18 @@ function autoResumeSurfaceMethods() {
 /** A body page's `window.__tug`: the view methods over its one card. */
 export type BodyTestSurface = { version: typeof SURFACE_VERSION } & ReturnType<
   typeof createViewSurfaceMethods
->;
+> &
+  LookoutSurfaceMethods;
+
+/**
+ * The Lookout store's verbs, on a body's surface: the page holding the
+ * Lookout card holds its store. `ingestLookout` hands it one `LOOKOUT` frame's
+ * JSON as tugcast would; `lookoutSnapshot` reads back what it holds.
+ */
+export interface LookoutSurfaceMethods {
+  ingestLookout(payload: unknown): void;
+  lookoutSnapshot(): unknown;
+}
 
 /**
  * Install a body page's `window.__tug` — the same gate as
@@ -4852,6 +4864,14 @@ export function attachBodyTestSurface(deck: ViewSurfaceStore, stores: { usageSto
     ingestUsage(payload: unknown): void {
       if (stores.usageStore === undefined) throw new Error("ingestUsage: this page holds no usage store");
       stores.usageStore._ingestForTest(payload);
+    },
+    // The Lookout card reads the page's own store: a test hands it a
+    // snapshot frame as tugcast would, and reads back what it holds.
+    ingestLookout(payload: unknown): void {
+      getLookoutStore().applyFrame(payload);
+    },
+    lookoutSnapshot(): unknown {
+      return getLookoutStore().getSnapshot();
     },
   };
   // A body records its trace from boot under the harness. The enable a test

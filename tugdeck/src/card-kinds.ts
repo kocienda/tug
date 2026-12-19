@@ -25,6 +25,7 @@ import { registerOverviewCard } from "./components/overview/overview-card-regist
 import { registerCardsCard } from "./components/cards/cards-card-registration";
 import { registerLayoutCard } from "./components/layout/layout-card-registration";
 import { registerArcsCard } from "./components/arcs/arcs-card-registration";
+import { registerLookoutCard } from "./components/lookout/lookout-card-registration";
 import { registerTextCard } from "./components/tugways/cards/text-card-registration";
 import { registerFileViewCard } from "./components/tugways/cards/file-view-card-registration";
 import { registerDiffCard } from "./components/tugways/cards/diff-card";
@@ -100,6 +101,7 @@ export function registerCardKinds(options: { maker: MakerTooling | null }): void
   registerOverviewCard();
   registerArcsCard();
   registerCardsCard();
+  registerLookoutCard();
   // Registration order is the order the Layout card lists its rows in.
   registerLayoutCard();
   registerTextCard();

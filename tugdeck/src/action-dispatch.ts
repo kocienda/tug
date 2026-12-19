@@ -73,14 +73,17 @@ import { ARCS_CARD_ID } from "@/lib/arcs-card-id";
 import { CARDS_CARD_ID } from "@/lib/cards-card-id";
 import { LAYOUT_CARD_ID } from "@/lib/layout-card-id";
 import { OVERVIEW_CARD_ID } from "@/lib/overview-card-id";
+import { LOOKOUT_CARD_ID } from "@/lib/lookout-card-id";
 import {
+  cardIdForLine,
   cardIdForSession,
   cardSessionBindingStore,
 } from "./lib/card-session-binding-store";
+import { HAND_TO_SESSION, handRoute, parseHand } from "./components/lookout/lookout-model";
 import { arcPressStore } from "./lib/arc-press-store";
 import { joinRevealRequestOf, parkJoinReveal } from "./lib/arc-room";
 import { bodyCardsStore } from "./lib/body-cards-store";
-import { deliverSeedCommand, SEED_COMMAND_IN_CARD } from "./components/tugways/seed-command-in-card";
+import { deliverSeedCommand, deliverSeedPrompt, SEED_COMMAND_IN_CARD } from "./components/tugways/seed-command-in-card";
 import { sessionNameStore } from "./lib/session-name-store";
 import {
   identityKeyForSession,
@@ -766,6 +769,10 @@ function wireActionDispatch(
     toggleSidebarCard(deckManager, OVERVIEW_CARD_ID);
   });
 
+  registerAction("toggle-lookout", () => {
+    toggleSidebarCard(deckManager, LOOKOUT_CARD_ID);
+  });
+
   // toggle-rail: the Maker ▸ Show Left/Right Rail round-trip, the same
   // bare-name / parameterized-id shape the Go to Slot row uses. The host's one
   // wire name hands off to `toggle-rail:left` / `toggle-rail:right`, so the
@@ -1224,6 +1231,12 @@ function wireActionDispatch(
     return true;
   };
   registerAction("focus-session-card", (payload) => {
+    // A checks-finished notification for a PR no open card is tied to names
+    // the Lookout card by its registry id: reveal it in its sidebar.
+    if (payload.cardId === LOOKOUT_CARD_ID) {
+      revealSidebarCard(deckManager, LOOKOUT_CARD_ID);
+      return;
+    }
     focusSessionCard("focus-session-card", payload.cardId);
   });
   // reveal-session-changes: the raise above, then the card's Changes shade —
@@ -1249,6 +1262,31 @@ function wireActionDispatch(
     if (!deliverSeedCommand(payload.cardId, name, args)) {
       console.warn(`${SEED_COMMAND_IN_CARD}: card "${payload.cardId}" has no session to take it`);
     }
+  });
+  // hand-to-session: the Lookout card's hand-off of a failed check. The
+  // prompt goes to the composer of the card on the PR's linked session,
+  // fronted and rung, unsent; with no such card on the deck, a new session
+  // opens in the PR's project holding the same prompt, unsent. The Lookout
+  // card is a body, which can reach no other card, so the shell is asked.
+  registerAction(HAND_TO_SESSION, (payload) => {
+    const hand = parseHand(payload);
+    if (hand === null) {
+      console.warn(`${HAND_TO_SESSION}: missing prompt`, payload);
+      return;
+    }
+    const route = handRoute(hand, cardIdForLine, cardIdForSession);
+    if (route.kind === "card") {
+      if (!focusSessionCard(HAND_TO_SESSION, route.cardId)) return;
+      if (!deliverSeedPrompt(route.cardId, hand.prompt)) {
+        console.warn(`${HAND_TO_SESSION}: card "${route.cardId}" has no session to take it`);
+      }
+      return;
+    }
+    if (route.kind === "new") {
+      dispatchCommand(TUG_ACTIONS.OPEN_IN_NEW_SESSION, { prompt: hand.prompt, projectDir: route.projectDir });
+      return;
+    }
+    console.warn(`${HAND_TO_SESSION}: no session and no project to open one in`, payload);
   });
   // reveal-settings: open or raise the Settings card and show a section of
   // it. The request is parked until a Settings card is mounted — in this

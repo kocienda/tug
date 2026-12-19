@@ -80,7 +80,7 @@ describe("titleBarMenuEntries", () => {
   test("a disabled row carries its reason, and an enabled one does not", () => {
     const item: PaneTitleBarItem = { commandId: "fit", placement: "menu", unavailableHint: "Not on a shared sidebar" };
     expect(titleBarMenuEntries([item], () => ({ label: "Resize to Fit", disabled: true }))).toEqual([
-      { id: "fit", label: "Resize to Fit", disabled: true, hint: "Not on a shared sidebar" },
+      { id: "fit", label: "Resize to Fit", disabled: true, description: "Not on a shared sidebar" },
     ]);
     expect(titleBarMenuEntries([item], () => ({ label: "Resize to Fit", disabled: false }))).toEqual([
       { id: "fit", label: "Resize to Fit", disabled: false },
@@ -93,5 +93,22 @@ describe("titleBarMenuEntries", () => {
       disabled: true,
     }));
     expect(rows).toEqual([{ id: "clear", label: "Clear", disabled: true }]);
+  });
+
+  test("a group of choices wears its heading after its separator, and only the held one is checked", () => {
+    const items: PaneTitleBarItem[] = [
+      { commandId: "fit", placement: "menu" },
+      { commandId: "live", placement: "menu", separatorBefore: true, heading: "Updates", selected: false },
+      { commandId: "timer", placement: "menu", selected: true },
+      { commandId: "manual", placement: "menu", selected: false },
+    ];
+    expect(titleBarMenuEntries(items, resolve)).toEqual([
+      { id: "fit", label: "fit", disabled: false },
+      { type: "separator" },
+      { type: "label", label: "Updates" },
+      { id: "live", label: "live", disabled: false, selected: false },
+      { id: "timer", label: "timer", disabled: false, selected: true },
+      { id: "manual", label: "manual", disabled: false, selected: false },
+    ]);
   });
 });

@@ -43,6 +43,8 @@ pub mod jots;
 pub mod keeper;
 pub mod keeper_agent;
 pub mod keeper_replay;
+pub mod lookout;
+pub mod lookout_live;
 pub mod observer;
 pub mod observer_wake;
 pub mod operator;

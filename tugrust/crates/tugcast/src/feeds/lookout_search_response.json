@@ -1,0 +1,59 @@
+{
+  "data": {
+    "rateLimit": { "cost": 1, "remaining": 4993, "resetAt": "2026-12-19T22:49:35Z" },
+    "s0": {
+      "issueCount": 3,
+      "nodes": [
+        {
+          "number": 165,
+          "title": "Tuglaws Tidy-Up — Consolidation, New Coverage, and Cross-Reference Repair",
+          "url": "https://github.com/octo/tug/pull/165",
+          "state": "OPEN",
+          "isDraft": false,
+          "headRefName": "tugplan/tuglaws-tidyup-20250427-225114",
+          "headRefOid": "8e9f6d0b151aef9083ccfb37dc53d312bbc0dc04",
+          "baseRefName": "main",
+          "mergeable": "MERGEABLE",
+          "reviewDecision": "APPROVED",
+          "updatedAt": "2026-04-28T00:13:08Z",
+          "repository": { "nameWithOwner": "octo/tug" },
+          "commits": { "nodes": [ { "commit": { "statusCheckRollup": {
+            "state": "FAILURE",
+            "contexts": { "nodes": [
+              { "__typename": "CheckRun", "databaseId": 73295670771, "name": "build", "status": "COMPLETED", "conclusion": "FAILURE",
+                "detailsUrl": "https://github.com/octo/tug/actions/runs/25025522958/job/73295670771",
+                "startedAt": "2026-04-27T23:42:20Z", "completedAt": "2026-04-27T23:43:35Z",
+                "checkSuite": { "workflowRun": { "databaseId": 25025522958, "workflow": { "name": "CI" } } } },
+              { "__typename": "CheckRun", "databaseId": 73295670768, "name": "format", "status": "COMPLETED", "conclusion": "SUCCESS",
+                "detailsUrl": "https://github.com/octo/tug/actions/runs/25025522958/job/73295670768",
+                "startedAt": "2026-04-27T23:42:21Z", "completedAt": "2026-04-27T23:42:45Z",
+                "checkSuite": { "workflowRun": { "databaseId": 25025522958, "workflow": { "name": "CI" } } } },
+              { "__typename": "CheckRun", "databaseId": 73295670805, "name": "clippy", "status": "IN_PROGRESS", "conclusion": null,
+                "detailsUrl": "https://github.com/octo/tug/actions/runs/25025522958/job/73295670805",
+                "startedAt": "2026-04-27T23:42:20Z", "completedAt": null,
+                "checkSuite": { "workflowRun": { "databaseId": 25025522958, "workflow": { "name": "CI" } } } },
+              { "__typename": "StatusContext", "context": "ci/legacy", "state": "PENDING",
+                "targetUrl": "https://ci.example.com/build/7", "description": "Waiting" }
+            ] }
+          } } } ] }
+        },
+        {
+          "number": 164,
+          "title": "In-app test harness — Phases 1-3 (deck-trace, __tug surface, TestHarness Swift bridge, M01/M03/M16 regression tests)",
+          "url": "https://github.com/octo/tug/pull/164",
+          "state": "OPEN",
+          "isDraft": true,
+          "headRefName": "tugplan/in-app-test-harness-20250423-203230",
+          "headRefOid": "7ce8db33c5a5dbca02336135bd7a1edeaef7eae8",
+          "baseRefName": "main",
+          "mergeable": "CONFLICTING",
+          "reviewDecision": null,
+          "updatedAt": "2026-04-24T03:07:37Z",
+          "repository": { "nameWithOwner": "octo/tug" },
+          "commits": { "nodes": [ { "commit": { "statusCheckRollup": null } } ] }
+        },
+        {}
+      ]
+    }
+  }
+}

@@ -1227,6 +1227,14 @@
           "cardId": "card-2",
           "title": "Session needs your input",
           "body": "A session is waiting for your answer."
+        },
+        {
+          "event": "checks",
+          "bounce": "once",
+          "notification": true,
+          "cardId": "lookout",
+          "title": "Checks failed",
+          "body": "octo/tug#12, “Add the Lookout card”"
         }
       ],
       "refused": [

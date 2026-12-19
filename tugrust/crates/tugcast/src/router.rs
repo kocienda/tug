@@ -1762,6 +1762,7 @@ pub(crate) const PER_PAGE_INPUTS: &[FeedId] = &[
     FeedId::GIT_COMMIT_FILES_QUERY,
     FeedId::USAGE_QUERY,
     FeedId::RENDER_INPUT,
+    FeedId::LOOKOUT_INPUT,
 ];
 
 /// Release all input keys owned by the given client.

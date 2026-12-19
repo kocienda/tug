@@ -254,6 +254,18 @@ export const cardSeedCommand = defineAction({
   codec: obj({ name: str, args: str }),
 });
 
+/**
+ * A prompt for the card's composer, placed as a draft and not sent: the card
+ * comes forward and its composer holds the words for the user to send. An
+ * empty composer takes them as they are; a draft in progress keeps its text
+ * and gets them on a line of their own.
+ */
+export const cardSeedPrompt = defineAction({
+  id: "card.seedPrompt",
+  owner: "card",
+  codec: obj({ text: str }),
+});
+
 function isColumns(value: unknown): value is [number, number] {
   return Array.isArray(value) && value.length === 2 && value.every((n) => typeof n === "number");
 }

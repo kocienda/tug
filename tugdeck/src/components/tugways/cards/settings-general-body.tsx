@@ -26,7 +26,8 @@
  *
  * The last group is **Session Notifications**: how Tug asks for the user when
  * a session card they are not watching finishes its turn, or needs their
- * answer to go on. Each of the two events has its own dock bounce — Continued,
+ * answer to go on, or when a pull request's checks Lookout saw running pass
+ * or fail. Each of the three events has its own dock bounce — Continued,
  * Once or Never — and its own switch for a macOS notification beside it. The
  * shell's watcher (`lib/session-notify.ts`) reads both at the moment the event
  * happens, and the host acts on them only while Tug is in the background.
@@ -98,6 +99,7 @@ import {
   SESSION_NOTIFY_DOMAIN,
   SESSION_NOTIFY_BOUNCE_KEYS,
   SESSION_NOTIFY_BANNER_KEYS,
+  SESSION_NOTIFY_ROWS,
   DEFAULT_DOCK_BOUNCE,
   parseDockBounce,
   parseNotifyBanner,
@@ -259,6 +261,12 @@ export function SettingsGeneralBody() {
 
   const notifyComplete = useSessionNotifySetting("complete");
   const notifyInput = useSessionNotifySetting("input");
+  const notifyChecks = useSessionNotifySetting("checks");
+  const notifySettings: Record<SessionNotifyEvent, ReturnType<typeof useSessionNotifySetting>> = {
+    complete: notifyComplete,
+    input: notifyInput,
+    checks: notifyChecks,
+  };
 
   // What macOS will do with a notification. Read when the card opens and
   // whenever Tug comes forward again, which is the user returning from
@@ -268,7 +276,7 @@ export function SettingsGeneralBody() {
     askNotify("status");
     return getAppLifecycle()?.observeApplicationDidBecomeActive(() => askNotify("status"));
   }, []);
-  const notifyOn = notifyComplete.notification || notifyInput.notification;
+  const notifyOn = notifyComplete.notification || notifyInput.notification || notifyChecks.notification;
   const notifyLine =
     notifyOn && notifyStatus.status !== null ? notifyStatusLine(notifyStatus.status) : null;
   const notifyTest = notifyOn ? notifyTestLines(notifyStatus.test) : null;
@@ -286,29 +294,16 @@ export function SettingsGeneralBody() {
       [tooltipDelayId]: (v: string) => putTooltipDelay(Number(v)),
       [notifyComplete.bounceId]: (v: string) => putDockBounce("complete", asDockBounce(v)),
       [notifyInput.bounceId]: (v: string) => putDockBounce("input", asDockBounce(v)),
+      [notifyChecks.bounceId]: (v: string) => putDockBounce("checks", asDockBounce(v)),
     },
     toggle: {
       [notifyComplete.notificationId]: (on: boolean) => setNotifyBanner("complete", on),
       [notifyInput.notificationId]: (on: boolean) => setNotifyBanner("input", on),
+      [notifyChecks.notificationId]: (on: boolean) => setNotifyBanner("checks", on),
     },
   });
 
-  const notifyRows: {
-    event: SessionNotifyEvent;
-    label: string;
-    setting: ReturnType<typeof useSessionNotifySetting>;
-  }[] = [
-    {
-      event: "complete",
-      label: "When a session completes",
-      setting: notifyComplete,
-    },
-    {
-      event: "input",
-      label: "When a session needs your input",
-      setting: notifyInput,
-    },
-  ];
+  const notifyRows = SESSION_NOTIFY_ROWS.map((row) => ({ ...row, setting: notifySettings[row.event] }));
 
   return (
     <ResponderScope>
@@ -418,11 +413,12 @@ export function SettingsGeneralBody() {
         </TugSettingsGroup>
 
         <TugSettingsGroup label="Session Notifications">
-          {notifyRows.map(({ event, label, setting }) => (
+          {notifyRows.map(({ event, label, description, setting }) => (
             <TugSettingsRow
               key={event}
               layout="stacked"
               label={label}
+              description={description ?? undefined}
               className="settings-general-notify-row"
               data-testid={`settings-notify-${event}-field`}
             >

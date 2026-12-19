@@ -298,6 +298,19 @@ impl ShellLedger {
                 told_through_id INTEGER NOT NULL,
                 updated_at_ms   INTEGER NOT NULL
             );
+            -- The pull requests a session opened with `gh pr create`, read off
+            -- the Bash call's result as it ended: the strongest tie the
+            -- Lookout card draws between a PR and a session. One row per PR
+            -- URL; a second create for the same URL keeps the first.
+            CREATE TABLE IF NOT EXISTS pr_links (
+                url            TEXT    PRIMARY KEY,
+                repo           TEXT    NOT NULL,
+                number         INTEGER NOT NULL,
+                tug_session_id TEXT    NOT NULL,
+                line_id        TEXT    NOT NULL,
+                project_dir    TEXT    NOT NULL,
+                created_at_ms  INTEGER NOT NULL
+            );
             ",
         )?;
         Self::seed_landing_watermarks(&conn)?;
@@ -779,6 +792,105 @@ fn like_contains(query: &str) -> String {
     pattern
 }
 
+/// A pull request a session opened, as [`ShellLedger::record_pr_link`] kept it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PrLinkRow {
+    pub url: String,
+    /// `owner/repo`.
+    pub repo: String,
+    pub number: i64,
+    pub tug_session_id: String,
+    pub line_id: String,
+    pub project_dir: String,
+    pub created_at_ms: i64,
+}
+
+/// A `/push` receipt, as the Lookout link reads it: the line that pushed, from
+/// which project, and the receipt's text, which names the branch.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PushReceiptRow {
+    pub tug_session_id: String,
+    pub line_id: String,
+    pub cwd: String,
+    pub output: String,
+    pub settled_at_ms: i64,
+}
+
+impl ShellLedger {
+    /// Keep the tie between a PR and the session whose `gh pr create` opened
+    /// it. The first record for a URL stands: a create retried after it
+    /// succeeded prints the same URL, and the session that opened it is the
+    /// one that first did.
+    pub fn record_pr_link(&self, link: &PrLinkRow) -> Result<(), ShellLedgerError> {
+        let conn = self.db.lock();
+        conn.execute(
+            "INSERT OR IGNORE INTO pr_links
+                 (url, repo, number, tug_session_id, line_id, project_dir, created_at_ms)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            params![
+                link.url,
+                link.repo,
+                link.number,
+                link.tug_session_id,
+                link.line_id,
+                link.project_dir,
+                link.created_at_ms
+            ],
+        )?;
+        Ok(())
+    }
+
+    /// Every kept PR link. The table holds one row per PR a session opened,
+    /// so it stays small enough to read whole at each Lookout read.
+    pub fn pr_links(&self) -> Result<Vec<PrLinkRow>, ShellLedgerError> {
+        let conn = self.db.lock();
+        let mut stmt = conn.prepare(
+            "SELECT url, repo, number, tug_session_id, line_id, project_dir, created_at_ms
+             FROM pr_links",
+        )?;
+        let rows = stmt
+            .query_map([], |row| {
+                Ok(PrLinkRow {
+                    url: row.get(0)?,
+                    repo: row.get(1)?,
+                    number: row.get(2)?,
+                    tug_session_id: row.get(3)?,
+                    line_id: row.get(4)?,
+                    project_dir: row.get(5)?,
+                    created_at_ms: row.get(6)?,
+                })
+            })?
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(rows)
+    }
+
+    /// Every `/push` receipt, newest first. The directory each was made from
+    /// is matched to a project by the reader, through the canonicalization
+    /// gateway ([L29]): a raw `cwd IN (…)` here would miss a receipt whose
+    /// request named another spelling of the same directory.
+    pub fn push_receipts(&self) -> Result<Vec<PushReceiptRow>, ShellLedgerError> {
+        let conn = self.db.lock();
+        let mut stmt = conn.prepare(
+            "SELECT tug_session_id, line_id, cwd, output, settled_at_ms
+             FROM shell_exchanges
+             WHERE command = '/push'
+             ORDER BY id DESC",
+        )?;
+        let rows = stmt
+            .query_map([], |row| {
+                Ok(PushReceiptRow {
+                    tug_session_id: row.get(0)?,
+                    line_id: row.get(1)?,
+                    cwd: row.get(2)?,
+                    output: row.get(3)?,
+                    settled_at_ms: row.get(4)?,
+                })
+            })?
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(rows)
+    }
+}
+
 /// Decode one `shell_exchanges` row. The column order matches both reads.
 fn exchange_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<ShellExchangeRow> {
     Ok(ShellExchangeRow {
@@ -801,6 +913,53 @@ fn exchange_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<ShellExchangeR
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn pr_link(url: &str, number: i64, sid: &str) -> PrLinkRow {
+        PrLinkRow {
+            url: url.to_string(),
+            repo: "acme/rocket".to_string(),
+            number,
+            tug_session_id: sid.to_string(),
+            line_id: format!("line-{sid}"),
+            project_dir: "/work/rocket".to_string(),
+            created_at_ms: 5,
+        }
+    }
+
+    #[test]
+    fn a_pr_link_is_kept_once_and_the_first_session_stands() {
+        let ledger = ShellLedger::open_in_memory().unwrap();
+        let url = "https://github.com/acme/rocket/pull/12";
+        ledger.record_pr_link(&pr_link(url, 12, "first")).unwrap();
+        ledger.record_pr_link(&pr_link(url, 12, "second")).unwrap();
+        let links = ledger.pr_links().unwrap();
+        assert_eq!(links.len(), 1);
+        assert_eq!(links[0].tug_session_id, "first");
+        assert_eq!(links[0].line_id, "line-first");
+    }
+
+    #[test]
+    fn push_receipts_are_read_newest_first() {
+        let ledger = ShellLedger::open_in_memory().unwrap();
+        let push = |sid: &str, cwd: &str, branch: &str| NewShellExchange {
+            cwd: cwd.to_string(),
+            output: format!("pushed {branch} → origin/{branch} · 1 commit(s) · aaaa..bbbb"),
+            ..ex(sid, "/push", Some(0))
+        };
+        ledger
+            .record_exchange(&push("a", "/work/rocket", "one"))
+            .unwrap();
+        ledger.record_exchange(&ex("a", "ls", Some(0))).unwrap();
+        ledger
+            .record_exchange(&push("b", "/work/other", "two"))
+            .unwrap();
+        ledger
+            .record_exchange(&push("c", "/work/rocket", "three"))
+            .unwrap();
+        let rows = ledger.push_receipts().unwrap();
+        let sessions: Vec<&str> = rows.iter().map(|r| r.tug_session_id.as_str()).collect();
+        assert_eq!(sessions, ["c", "b", "a"]);
+    }
 
     fn ex(sid: &str, cmd: &str, code: Option<i32>) -> NewShellExchange {
         NewShellExchange {

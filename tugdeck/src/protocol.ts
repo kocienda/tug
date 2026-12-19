@@ -78,6 +78,10 @@ export const FeedId = {
   // answers down; motion hold, display period, resync and find queries up)
   RENDERED: 0xb0,
   RENDER_INPUT: 0xb1,
+  // Lookout (the user's open GitHub pull requests: one snapshot per read
+  // down, refresh asks up)
+  LOOKOUT: 0xe0,
+  LOOKOUT_INPUT: 0xe1,
   // Deck bus (addressed messages between pages, both directions)
   DECK_BUS: 0xd0,
   // Router-internal

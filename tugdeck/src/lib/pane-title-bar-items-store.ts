@@ -96,6 +96,19 @@ export interface PaneTitleBarItem {
    */
   separatorBefore?: boolean;
   /**
+   * For a menu row: a heading drawn above it, naming the group it begins (a
+   * card's "Updates" above its update modes). Drawn after the separator when
+   * the row asks for both. Ignored on a rollup button.
+   */
+  heading?: string;
+  /**
+   * For a menu row that is one choice of several: true draws its check, false
+   * leaves the check column empty so its label aligns with the checked one.
+   * Absent on a row that is a verb rather than a choice. The card's answer,
+   * because which choice holds is the card's state.
+   */
+  selected?: boolean;
+  /**
    * For a menu row whose command the reader should confirm: the chrome raises
    * a confirm popover off the `⋯` with this copy, and dispatches the command
    * only on Confirm.
@@ -130,16 +143,19 @@ export const paneTitleBarItemsStore = new PaneTitleBarItemsStore();
 
 /** A row of the bar's `⋯` menu, in the shape the popup menu draws. */
 export type TitleBarMenuEntry =
-  | { id: string; label: string; disabled: boolean; hint?: string }
-  | { type: "separator" };
+  | { id: string; label: string; disabled: boolean; description?: string; selected?: boolean }
+  | { type: "separator" }
+  | { type: "label"; label: string };
 
 /**
  * The `⋯` menu's entries for `items`, in order: each item a row labelled and
  * enabled as `resolve` answers from the registry, with a separator before
- * every row that asks for one except the first. A disabled row carries its
- * item's `unavailableHint`, which the menu draws on the row: it takes no
- * pointer, so the reason cannot wait in a tooltip. Pure, so the rows the
- * menu builds are read without drawing it.
+ * every row that asks for one except the first, and a heading before every
+ * row that names one. A disabled row carries its item's `unavailableHint` as
+ * its description, which the menu draws on the row: it takes no pointer, so
+ * the reason cannot wait in a tooltip. A choice row carries whether it is
+ * the one that holds. Pure, so the rows the menu builds are read without
+ * drawing it.
  */
 export function titleBarMenuEntries(
   items: readonly PaneTitleBarItem[],
@@ -148,9 +164,16 @@ export function titleBarMenuEntries(
   const entries: TitleBarMenuEntry[] = [];
   for (const item of items) {
     if (item.separatorBefore === true && entries.length > 0) entries.push({ type: "separator" });
+    if (item.heading !== undefined) entries.push({ type: "label", label: item.heading });
     const { label, disabled } = resolve(item);
-    const hint = disabled ? item.unavailableHint : undefined;
-    entries.push({ id: item.commandId, label, disabled, ...(hint !== undefined ? { hint } : {}) });
+    const description = disabled ? item.unavailableHint : undefined;
+    entries.push({
+      id: item.commandId,
+      label,
+      disabled,
+      ...(description !== undefined ? { description } : {}),
+      ...(item.selected !== undefined ? { selected: item.selected } : {}),
+    });
   }
   return entries;
 }

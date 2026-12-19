@@ -6300,7 +6300,11 @@ Some context.
         set_look(&paths, &root, &id, "anchor", None).unwrap();
         assert_eq!(look(&paths), (Some("anchor".to_owned()), None), "the ink");
         set_look(&paths, &root, &id, "anchor", Some(5)).unwrap();
-        assert_eq!(look(&paths), (Some("anchor".to_owned()), Some(5)), "the tint alone changed");
+        assert_eq!(
+            look(&paths),
+            (Some("anchor".to_owned()), Some(5)),
+            "the tint alone changed"
+        );
     }
 
     /// An open cycle with no emblem is given one at its projection, unlike

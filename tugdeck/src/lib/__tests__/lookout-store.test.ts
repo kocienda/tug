@@ -1,0 +1,214 @@
+/**
+ * lookout-store.test.ts — the LOOKOUT frame as the deck reads it, and the
+ * store's once-per-store first read.
+ *
+ * The wire sample is the shape tugcast's `LookoutSnapshot` serializes to
+ * (camelCase, `gh` flattened with its `state` tag and `offer`), with the
+ * values of the recorded response its Rust tests map.
+ */
+
+import { describe, expect, it } from "bun:test";
+
+import {
+  EMPTY_LOOKOUT_SNAPSHOT,
+  LookoutStore,
+  encodeModeAsk,
+  encodeRefreshAsk,
+  parseLookoutFrame,
+} from "@/lib/lookout-store";
+
+const WIRE = {
+  reading: false,
+  readAtMs: 1766180000000,
+  gh: { state: "signedIn", path: "/opt/homebrew/bin/gh", account: "octo", offer: null },
+  repos: [{ nameWithOwner: "octo/tug", projects: ["/u/tug"] }],
+  prs: [
+    {
+      repo: "octo/tug",
+      number: 165,
+      title: "Tuglaws Tidy-Up",
+      url: "https://github.com/octo/tug/pull/165",
+      isDraft: false,
+      headRef: "tugplan/tuglaws-tidyup-20250427-225114",
+      headOid: "8e9f6d0b151aef9083ccfb37dc53d312bbc0dc04",
+      baseRef: "main",
+      mergeable: "MERGEABLE",
+      reviewDecision: "APPROVED",
+      updatedAt: "2026-04-28T00:13:08Z",
+      checksState: "FAILURE",
+      checks: [
+        {
+          name: "build",
+          workflow: "CI",
+          outcome: "failed",
+          jobId: 73295670771,
+          runId: 25025522958,
+          url: "https://github.com/octo/tug/actions/runs/25025522958/job/73295670771",
+        },
+        { name: "ci/legacy", workflow: null, outcome: "pending", jobId: null, runId: null, url: null },
+      ],
+      projects: ["/u/tug"],
+      session: {
+        sessionId: "048e4155-f644-46f7-a839-d22ac02a564f",
+        lineId: "line-1",
+        callsign: "mighty-cabin",
+        name: null,
+        via: "created",
+      },
+    },
+  ],
+  error: null,
+  rateLimit: { cost: 1, remaining: 4993 },
+  mode: "live",
+  modeNotice: null,
+};
+
+describe("parseLookoutFrame", () => {
+  it("reads a signed-in reading into rows with their checks", () => {
+    const snap = parseLookoutFrame(WIRE);
+    expect(snap).not.toBeNull();
+    if (snap === null) return;
+    expect(snap.received).toBe(true);
+    expect(snap.readAtMs).toBe(1766180000000);
+    expect(snap.gh?.state).toBe("signedIn");
+    expect(snap.gh?.account).toBe("octo");
+    expect(snap.repos).toEqual([{ nameWithOwner: "octo/tug", projects: ["/u/tug"] }]);
+    expect(snap.prs).toHaveLength(1);
+    const pr = snap.prs[0];
+    expect(pr.number).toBe(165);
+    expect(pr.reviewDecision).toBe("APPROVED");
+    expect(pr.checks.map((c) => [c.name, c.outcome, c.jobId])).toEqual([
+      ["build", "failed", 73295670771],
+      ["ci/legacy", "pending", null],
+    ]);
+    expect(snap.rateLimit).toEqual({ cost: 1, remaining: 4993 });
+    expect(pr.session).toEqual({
+      sessionId: "048e4155-f644-46f7-a839-d22ac02a564f",
+      lineId: "line-1",
+      callsign: "mighty-cabin",
+      name: null,
+      via: "created",
+    });
+    expect(pr.listenError).toBeNull();
+    expect(snap.mode).toBe("live");
+    expect(snap.modeNotice).toBeNull();
+  });
+
+  it("reads the mode, why it is not the one asked, and a PR's stopped listener", () => {
+    const base = WIRE.prs[0];
+    const fallen = parseLookoutFrame({
+      ...WIRE,
+      mode: "manual",
+      modeNotice: "HTTP 422: Subscription limit exceeded",
+      prs: [{ ...base, listenError: "HTTP 404: Not Found" }],
+    });
+    expect(fallen?.mode).toBe("manual");
+    expect(fallen?.modeNotice).toBe("HTTP 422: Subscription limit exceeded");
+    expect(fallen?.prs[0].listenError).toBe("HTTP 404: Not Found");
+    // Before first use has chosen, and from a tugcast with no modes, no mode.
+    expect(parseLookoutFrame({ ...WIRE, mode: null })?.mode).toBeNull();
+    expect(parseLookoutFrame({ ...WIRE, mode: "hourly" })?.mode).toBeNull();
+  });
+
+  it("reads a PR tugcast tied to no session, or to one it cannot name, as unlinked", () => {
+    const base = WIRE.prs[0];
+    const unlinked = parseLookoutFrame({ ...WIRE, prs: [{ ...base, session: null }] });
+    expect(unlinked?.prs[0].session).toBeNull();
+    const unknownVia = parseLookoutFrame({
+      ...WIRE,
+      prs: [{ ...base, session: { ...base.session, via: "guessed" } }],
+    });
+    expect(unknownVia?.prs[0].session).toBeNull();
+  });
+
+  it("reads the unread frame tugcast seeds its watch with", () => {
+    const snap = parseLookoutFrame({
+      reading: false,
+      readAtMs: null,
+      gh: null,
+      repos: [],
+      prs: [],
+      error: null,
+      rateLimit: null,
+    });
+    expect(snap).toEqual({ ...EMPTY_LOOKOUT_SNAPSHOT, received: true });
+  });
+
+  it("carries a signed-out gh with the command that fixes it", () => {
+    const snap = parseLookoutFrame({
+      ...WIRE,
+      prs: [],
+      gh: {
+        state: "signedOut",
+        path: "/opt/homebrew/bin/gh",
+        detail: "You are not logged into any GitHub hosts.",
+        offer: "gh auth login",
+      },
+    });
+    expect(snap?.gh).toEqual({
+      state: "signedOut",
+      path: "/opt/homebrew/bin/gh",
+      account: null,
+      detail: "You are not logged into any GitHub hosts.",
+      offer: "gh auth login",
+    });
+  });
+
+  it("drops a row missing what identifies it and keeps the rest", () => {
+    const snap = parseLookoutFrame({
+      ...WIRE,
+      prs: [{ title: "no repo, no number" }, ...WIRE.prs],
+    });
+    expect(snap?.prs.map((p) => p.number)).toEqual([165]);
+  });
+
+  it("refuses what is not a LOOKOUT frame", () => {
+    expect(parseLookoutFrame(null)).toBeNull();
+    expect(parseLookoutFrame([])).toBeNull();
+    expect(parseLookoutFrame({ prs: [] })).toBeNull();
+  });
+});
+
+describe("LookoutStore", () => {
+  it("starts empty and takes each frame whole", () => {
+    const store = new LookoutStore(null);
+    expect(store.getSnapshot()).toBe(EMPTY_LOOKOUT_SNAPSHOT);
+    let notified = 0;
+    store.subscribe(() => {
+      notified += 1;
+    });
+    store.applyFrame(WIRE);
+    expect(notified).toBe(1);
+    expect(store.getSnapshot().prs).toHaveLength(1);
+    store.applyFrame({ ...WIRE, prs: [], reading: true });
+    expect(store.getSnapshot().reading).toBe(true);
+    expect(store.getSnapshot().prs).toEqual([]);
+  });
+
+  it("ignores a frame that does not parse, leaving the snapshot as it was", () => {
+    const store = new LookoutStore(null);
+    store.applyFrame(WIRE);
+    const before = store.getSnapshot();
+    store.applyFrame({ nonsense: true });
+    expect(store.getSnapshot()).toBe(before);
+  });
+
+  it("asks for the first read once per store", () => {
+    const store = new LookoutStore(null);
+    expect(store.askedFirstRead).toBe(false);
+    store.requestFirstRead();
+    store.requestFirstRead();
+    expect(store.askedFirstRead).toBe(true);
+  });
+
+  it("asks for a read in the shape tugcast reads", () => {
+    expect(JSON.parse(new TextDecoder().decode(encodeRefreshAsk()))).toEqual({ kind: "refresh" });
+  });
+
+  it("asks for a mode in the shape tugcast reads", () => {
+    expect(JSON.parse(new TextDecoder().decode(encodeModeAsk("timer")))).toEqual({
+      kind: "mode",
+      mode: "timer",
+    });
+  });
+});

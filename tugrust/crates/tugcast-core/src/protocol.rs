@@ -193,6 +193,15 @@ impl FeedId {
     /// period, resync requests and find queries.
     pub const RENDER_INPUT: Self = Self(0xB1);
 
+    // -- Lookout (the user's open GitHub pull requests) --
+    /// Lookout snapshot (tugcast → tugdeck): one `LookoutSnapshot` per read,
+    /// held on a snapshot watch so a deck that connects later is handed the
+    /// latest reading.
+    pub const LOOKOUT: Self = Self(0xE0);
+    /// Lookout asks (tugdeck → tugcast): `{kind: "refresh"}`. Every page may
+    /// ask, and the answer goes to every page.
+    pub const LOOKOUT_INPUT: Self = Self(0xE1);
+
     // -- Deck bus --
     /// Addressed messages between pages (bidirectional): a page sends a
     /// target and a message, and tugcast delivers it on the page lane with
@@ -247,6 +256,8 @@ impl FeedId {
             Self::JOTS => Some("Jots"),
             Self::RENDERED => Some("Rendered"),
             Self::RENDER_INPUT => Some("RenderInput"),
+            Self::LOOKOUT => Some("Lookout"),
+            Self::LOOKOUT_INPUT => Some("LookoutInput"),
             Self::SHELL_OUTPUT => Some("ShellOutput"),
             Self::SHELL_INPUT => Some("ShellInput"),
             Self::REFS_OUTPUT => Some("RefsOutput"),
@@ -574,6 +585,10 @@ mod tests {
         assert_eq!(FeedId::RENDER_INPUT.name(), Some("RenderInput"));
         assert_eq!(FeedId::DECK_BUS.as_byte(), 0xD0);
         assert_eq!(FeedId::DECK_BUS.name(), Some("DeckBus"));
+        assert_eq!(FeedId::LOOKOUT.as_byte(), 0xE0);
+        assert_eq!(FeedId::LOOKOUT_INPUT.as_byte(), 0xE1);
+        assert_eq!(FeedId::LOOKOUT.name(), Some("Lookout"));
+        assert_eq!(FeedId::LOOKOUT_INPUT.name(), Some("LookoutInput"));
         assert_eq!(FeedId::CONTROL.as_byte(), 0xC0);
         assert_eq!(FeedId::HEARTBEAT.as_byte(), 0xFF);
     }
@@ -593,7 +608,7 @@ mod tests {
 
     /// The size both tables must agree on, so a scanner that silently matches
     /// nothing cannot pass vacuously.
-    const FEED_TABLE_LEN: usize = 43;
+    const FEED_TABLE_LEN: usize = 45;
 
     /// A screaming-snake identifier, and nothing else.
     fn is_feed_constant_name(name: &str) -> bool {

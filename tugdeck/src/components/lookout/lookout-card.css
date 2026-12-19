@@ -1,0 +1,112 @@
+/* The Lookout card — appearance only ([L06]), tokens scoped to this card's own
+   slots ([L20]).
+
+   The root is the rail card's one scroller (`.rail-card`) and the rows are the
+   library's `TugListRow`; what is here is the mode line, the `gh` notice, and
+   the tone a check's outcome reads in. */
+
+.lookout-card {
+  padding: 0;
+  outline: none;
+  min-width: 0;
+}
+
+.lookout-card-content {
+  min-width: 0;
+}
+
+/* The mode line: the mode, the last read, and Refresh at the trailing end. */
+.lookout-mode-line {
+  display: flex;
+  align-items: center;
+  gap: var(--tug-space-sm);
+  font-size: 12px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.lookout-mode {
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.lookout-read {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The `gh` notice: what is wrong and the command that fixes it. */
+.lookout-notice {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0 var(--tug-space-lg) var(--tug-space-sm);
+  padding: 6px 10px;
+  font-size: 12px;
+  border-radius: var(--tug-radius-sm, 6px);
+  color: var(--tug7-element-global-text-normal-muted-rest);
+  background: var(--tug7-surface-global-primary-normal-sunken-rest);
+}
+
+.lookout-notice-command {
+  font-family: var(--tug-font-family-mono, ui-monospace, monospace);
+  user-select: text;
+}
+
+/* The session a PR is tied to, ahead of its branch: a callsign, so it reads
+   as a name rather than as prose. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.lookout-pr-session {
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+/* Why this PR's Live listener stopped: its own line under the description,
+   until Refresh starts it again. */
+.lookout-pr-listen {
+  display: block;
+  color: var(--tug7-element-global-text-normal-danger-rest);
+}
+
+/* The list is a rail list, edge to edge, at the rail cards' row measure. */
+.lookout-list {
+  --tugx-list-view-padding-inline: 0;
+  --tugx-list-view-padding-block: 0;
+  --tugx-list-row-padding-block: 2px;
+  --tugx-list-row-padding-inline: var(--tug-space-lg);
+  --tugx-list-row-indicator-gutter: 0px;
+}
+
+/* A PR's checks in a few words, and one check's outcome, in the outcome's tone. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.lookout-checks-summary,
+.lookout-check-outcome {
+  font-size: 11px;
+  white-space: nowrap;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.lookout-checks-summary[data-tone="failed"],
+.lookout-check-outcome[data-outcome="failed"] {
+  color: var(--tug7-element-global-text-normal-danger-rest);
+}
+
+/* A failed check's Hand to Session stands before its outcome. */
+.lookout-hand {
+  margin-inline-end: 6px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.lookout-checks-summary[data-tone="pending"],
+.lookout-check-outcome[data-outcome="pending"] {
+  color: var(--tug7-element-global-text-normal-caution-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.lookout-checks-summary[data-tone="passed"],
+.lookout-check-outcome[data-outcome="passed"] {
+  color: var(--tug7-element-global-text-normal-success-rest);
+}

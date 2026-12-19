@@ -115,7 +115,9 @@ export const tooltipDelayToHost = defineToHost({
 
 /**
  * A session card the user is not watching finished its turn (`complete`) or
- * needs their answer (`input`): bounce the dock as `bounce` says and, when
+ * needs their answer (`input`), or a pull request's checks Lookout saw
+ * running passed or failed (`checks`, whose `cardId` may be the Lookout
+ * card's registry id): bounce the dock as `bounce` says and, when
  * `notification` is on, post a macOS notification with `title` and `body`
  * that opens `cardId`'s card when clicked. The host acts only while Tug is
  * not the frontmost app. Posted by the shell's watcher
@@ -125,7 +127,7 @@ export const sessionNotifyToHost = defineToHost({
   name: "sessionNotify",
   from: "shell",
   codec: obj({
-    event: literal("complete", "input"),
+    event: literal("complete", "input", "checks"),
     bounce: literal("continued", "once", "never"),
     notification: bool,
     cardId: str,
@@ -148,6 +150,14 @@ export const sessionNotifyToHost = defineToHost({
       cardId: "card-2",
       title: "Session needs your input",
       body: "A session is waiting for your answer.",
+    },
+    {
+      event: "checks",
+      bounce: "once",
+      notification: true,
+      cardId: "lookout",
+      title: "Checks failed",
+      body: "octo/tug#12, “Add the Lookout card”",
     },
   ],
   refused: [
