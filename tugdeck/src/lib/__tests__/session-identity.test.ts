@@ -123,6 +123,22 @@ describe("sessionTitleParts", () => {
     }
   });
 
+  test("keepProject (the masthead's) leads a custom name with its project, never the callsign", () => {
+    expect(
+      sessionTitleParts(
+        identity({ name: "small-screens", tag: "stocky-pixie" }),
+        { keepProject: true },
+      ),
+    ).toEqual({ project: "tugtool:", name: "small-screens" });
+    // No project known: the name alone, as an unnamed session has no prefix.
+    expect(
+      sessionTitleParts(
+        identity({ name: "small-screens", projectDir: null }),
+        { keepProject: true },
+      ).project,
+    ).toBeNull();
+  });
+
   test("an unnamed session's title is a quiet project prefix and the callsign", () => {
     expect(sessionTitleParts(identity({ tag: "stocky-pixie" }))).toEqual({
       project: "tugtool:",

@@ -466,18 +466,27 @@ export function useSessionIdentity(
  * runs are exactly {@link sessionIdentityLine}, so the title and the Line
  * channel cannot spell the same session two ways.
  *
+ * One surface opts out of the rule: the masthead, which passes
+ * `keepProject`. It is the card's own title, where the project is what places
+ * a renamed session as much as an unnamed one, and it has the width the rows
+ * do not. There a named session is drawn `tug:` muted and its name at full
+ * weight, the same two runs an unnamed one has.
+ *
  * Two runs rather than one joined string, because they are painted
  * separately: the project quiet, the callsign at full weight, and a filter
  * highlight inside each run rather than across the seam.
  */
-export function sessionTitleParts(identity: SessionIdentity): {
+export function sessionTitleParts(
+  identity: SessionIdentity,
+  options?: { keepProject?: boolean },
+): {
   project: string | null;
   name: string;
 } {
-  if (identity.customName !== null) {
+  if (identity.customName !== null && options?.keepProject !== true) {
     return { project: null, name: identity.customName };
   }
-  const label = identity.tag ?? identity.shortId;
+  const label = identity.customName ?? identity.tag ?? identity.shortId;
   return {
     project:
       identity.project.length > 0

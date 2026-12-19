@@ -256,6 +256,13 @@ export interface SessionIdentityViewProps
    * the name's seat in the run and the `^arc` run keeps its own.
    */
   nameEditor?: React.ReactNode;
+  /**
+   * Keep the muted `<project>:` run ahead of a custom name, as an unnamed
+   * session's title has it. The masthead's alone; every other surface drops
+   * the project once a session is named ({@link sessionTitleParts}).
+   * @default false
+   */
+  keepProject?: boolean;
 }
 
 /**
@@ -404,6 +411,7 @@ export const SessionIdentityView = React.forwardRef<
     tooltip = true,
     arc,
     nameEditor,
+    keepProject = false,
     className,
     style: restStyle,
     ...rest
@@ -418,7 +426,7 @@ export const SessionIdentityView = React.forwardRef<
   // line tier presses only when its caller asks for a link (`linkLine`): a
   // mention in prose is handed `onOpen` too, and its press is the text's.
   const interactive = (isChip || linkLine) && !isMissing && onOpen !== undefined;
-  const title = sessionTitleParts(identity);
+  const title = sessionTitleParts(identity, { keepProject });
   // The register states the dot's PAINTED diameter; the indicator is sized by
   // its glyph box, which paints a fraction of itself. One conversion, here, so
   // the live dot and the bake's circle measure the same.
