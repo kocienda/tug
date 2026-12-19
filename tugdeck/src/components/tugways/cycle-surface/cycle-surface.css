@@ -196,6 +196,16 @@
   transition: max-block-size var(--tugx-cycle-adjust-move, 350ms) var(--tug-motion-easing-standard);
 }
 
+/* On the card the map is drawn at its compact size, which pads itself 6px,
+   and a tile's badge rides up to 7px above the tile's top edge. The map is
+   a scroller, so the badge on a first-row tile was cut. The card's map
+   stands 4px lower in its scroller, the full size's 10px in all, so the
+   badge clears the top. */
+.cycle-rail .cycle-surface-map,
+.cycle-rail-section .cycle-surface-map {
+  padding-block-start: 4px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .cycle-surface-map {
     transition: none;
