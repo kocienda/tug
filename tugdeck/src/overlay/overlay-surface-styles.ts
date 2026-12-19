@@ -12,7 +12,8 @@
  * The list is the CSS closure of the modules whose surfaces the overlay
  * draws, `session-card-telemetry-renderers.tsx` (the Z2 placard) and then
  * `cycle-surface/cycle-sketch.tsx` (a sketch's reading beside a sidebar
- * card), each in import-graph order so the cascade matches the body page's.
+ * card), and `cycle-surface/cycle-map.tsx` (a tile's hover copy, the card's
+ * float), each in import-graph order so the cascade matches the body page's.
  * It is not hand-picked: the four files it replaced were, and the ARC head's
  * block drew unstyled for it.
  * `__tests__/overlay-surface-styles.test.ts` walks the closure and fails on
@@ -129,5 +130,6 @@ import "../components/tugways/cycle-surface/cycle-surface.css";
 import "../components/tugways/cycle-surface/cycle-sketch.css";
 import "../components/tugways/tug-state-line.css";
 import "../components/tugways/tug-seal.css";
+import "../components/tugways/cycle-surface/cycle-map.css";
 import "../components/tugways/cycle-surface/cycle-waits.css";
 import "../components/tugways/cards/file-preview-sheet.css";

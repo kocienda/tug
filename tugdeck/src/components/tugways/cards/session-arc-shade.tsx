@@ -42,7 +42,9 @@
  * children: the footer carries Done at its trailing edge, as the History
  * shade's does, and the key view lands there. For a cycle, a cycle of one
  * included, the body brings its own header and its own two-line footer,
- * which stand where this component's would; the body's lowering control
+ * which stand where this component's would; a shelved cycle's header alone
+ * carries its one verb, Unshelve, and the frame draws no Done under it. The
+ * body's lowering control
  * takes the focus seat this component hands down through
  * `ArcShadeLowerContext`, and the key view lands on it.
  *
@@ -177,6 +179,11 @@ export function SessionArcShade({
   const cycle = useShadeCycle(tugSessionId, arc);
   const form = cycleShadeForm(cycle);
   const several = form === "several";
+  // A shelved cycle's body carries its one verb, Unshelve, at the trailing
+  // edge of its last line, so the frame draws no Done under it: two buttons
+  // stacked at one edge read as two defaults. Escape and the header's
+  // chevron lower it, as they lower a cycle body.
+  const ownsFoot = several || form === "shelved";
   const noun = cycle !== null ? "Cycle" : "Arc";
   const lowerLabel = cycle !== null ? "Lower the cycle" : "Lower the arc";
   // The shade is in use while it is raised and nothing stands over it.
@@ -191,9 +198,9 @@ export function SessionArcShade({
     () => ({ focusGroup, focusOrder: LOWER_FOCUS_ORDER }),
     [focusGroup],
   );
-  // Where the key view lands: Done when the frame carries it, and the body's
-  // lowering control when the body's two-line footer stands in Done's place.
-  const landingOrder = several ? LOWER_FOCUS_ORDER : DONE_FOCUS_ORDER;
+  // Where the key view lands: Done when the frame carries it, and the
+  // lowering control when the body stands in Done's place.
+  const landingOrder = ownsFoot ? LOWER_FOCUS_ORDER : DONE_FOCUS_ORDER;
   const manager = useContext(FocusManagerContext);
   const cardId = useContext(CardIdContext);
   const rootRef = useRef<HTMLElement | null>(null);
@@ -212,7 +219,7 @@ export function SessionArcShade({
       // style, and a chevron that rises filled reads as the shade's default
       // act. Tab from it paints the ring as any keyboard move does. Done is
       // the default act, so it lands with its ring.
-      { modality: several ? "pointer" : "keyboard" },
+      { modality: ownsFoot ? "pointer" : "keyboard" },
     );
     // The shade took the keyboard when it rose, so it owes it back when it
     // lowers. The trap's pop, which runs before this cleanup, restores the key
@@ -241,7 +248,7 @@ export function SessionArcShade({
         else onReturnKeyboardRef.current?.();
       });
     };
-  }, [live, manager, cardId, focusGroup, landingOrder, several, controller]);
+  }, [live, manager, cardId, focusGroup, landingOrder, ownsFoot, controller]);
 
   // The transcript above the shade stays live: the shade pushes it rather
   // than lying over it, so the two are the halves of a split view, and a
@@ -581,7 +588,7 @@ export function SessionArcShade({
             <ArcShadeAdjustContext.Provider value={several ? adjust : null}>{children}</ArcShadeAdjustContext.Provider>
           </ArcShadeLowerContext.Provider>
         </div>
-        {several ? null : (
+        {ownsFoot ? null : (
           <footer className="session-arc-shade-foot" data-slot="session-arc-shade-foot">
             <TugPushButton
               size="sm"

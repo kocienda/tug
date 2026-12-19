@@ -94,7 +94,7 @@
  * @module lib/body-shell
  */
 
-import type { CardSurface } from "../bus/declarations/card";
+import type { CardFloat, CardSurface } from "../bus/declarations/card";
 import { overlaySurfaceActivate, overlaySurfaceDismissed } from "../bus/declarations/overlay";
 import type { TugConnection } from "../connection";
 import type { IDeckManagerStore } from "../deck-manager-store";
@@ -145,7 +145,7 @@ import { CARDS_CARD_ID } from "./cards-card-id";
 import { cardsSpaceVerbRequest } from "./cards-space-verb-request";
 import { answerSpaceRow } from "./workspace-name-zoom";
 import { requestLogout } from "./logout-store";
-import { overlaySurfaceBook } from "./overlay-surfaces";
+import { overlayFloatBook, overlaySurfaceBook } from "./overlay-surfaces";
 import { createSurfaceRelay, overlayRectOf } from "./surface-relay";
 import { indicate } from "./drag-indication";
 import { answerClosePane } from "./close-pane-press";
@@ -186,6 +186,7 @@ import {
   cardPainted,
   cardReservations,
   cardSurface,
+  cardFloat,
   cardTheme,
   devtoolsInspection,
   NO_CARD_GEOMETRY,
@@ -320,6 +321,8 @@ import { canonicalDirStore } from "./canonical-dir-store";
 import { motionBreaker } from "./motion-guard/breaker";
 import { holdOverviewDraftInShell } from "./overview-composer-draft";
 import { CROSSING_FRAME_ATTRS, crossingMirrorOf } from "./fold-crossing";
+import { viewOf } from "./card-plan";
+import { CARD_APRON_PX } from "./chrome-placement";
 import type { TugDevLogEntry } from "./tug-dev-log-store/types";
 import { FeedId } from "../protocol";
 
@@ -687,25 +690,50 @@ export function installBodyShell(connection: TugConnection, deck: IDeckManagerSt
   const reservedUnder = new Map<string, string>();
   /** The member each card's shade claim was made under, so a drop can name it once the card stands in nothing. */
   const shadedUnder = new Map<string, string>();
+  /** Where a body card rests, in the shell's viewport: its content box, its pane, and the visible canvas. */
+  const restOf = (cardId: string) => {
+    const placeholder = document.querySelector<HTMLElement>(
+      `[data-body-placeholder][data-card-id="${CSS.escape(cardId)}"]`,
+    );
+    if (placeholder === null) return null;
+    const pane = placeholder.closest<HTMLElement>(".tug-pane");
+    const canvas = pane === null ? null : paneCanvasOf(pane);
+    return {
+      body: overlayRectOf(placeholder.getBoundingClientRect()),
+      pane: pane === null ? null : overlayRectOf(pane.getBoundingClientRect()),
+      bound: canvas === null ? null : overlayRectOf(canvas.getBoundingClientRect()),
+    };
+  };
   /** Each body card's deck-scope surface, relayed to the overlay at its card's rest rect. */
   const surfaces = createSurfaceRelay({
     book: overlaySurfaceBook,
-    measure: (cardId) => {
-      const placeholder = document.querySelector<HTMLElement>(
-        `[data-body-placeholder][data-card-id="${CSS.escape(cardId)}"]`,
-      );
-      if (placeholder === null) return null;
-      const pane = placeholder.closest<HTMLElement>(".tug-pane");
-      const canvas = pane === null ? null : paneCanvasOf(pane);
-      return {
-        body: overlayRectOf(placeholder.getBoundingClientRect()),
-        pane: pane === null ? null : overlayRectOf(pane.getBoundingClientRect()),
-        bound: canvas === null ? null : overlayRectOf(canvas.getBoundingClientRect()),
-      };
-    },
+    measure: restOf,
     dismiss: (cardId) => surfaceDismissed.dispatch({}, { card: cardId }),
   });
   releases.push(() => surfaces.dispose());
+  /**
+   * Each body card's float (a map tile's hover copy), relayed to the overlay
+   * at its card's rest rect. Nothing dismisses it but the body: it takes no
+   * pointer, and the body sends null when the pointer leaves its tile. Its
+   * book withholds it while the card moves, and re-measures it at rest.
+   *
+   * A float is placed in the body's viewport points, and the body's view is
+   * its stand-in outset by the apron (`card-placement.ts`), so the rect it
+   * rides is the view's, not the stand-in's: the copy lands on the tile it
+   * copies to the pixel.
+   */
+  const floats = new Map<string, CardFloat>();
+  const floatEntryOf = (cardId: string) => {
+    const float = floats.get(cardId);
+    const rest = float === undefined ? null : restOf(cardId);
+    return float === undefined || rest === null ? null : { float, body: viewOf(rest.body, CARD_APRON_PX) };
+  };
+  overlayFloatBook.setRefresher(floatEntryOf);
+  releases.push(() => {
+    for (const cardId of [...floats.keys()]) overlayFloatBook.publish(cardId, null);
+    floats.clear();
+    overlayFloatBook.setRefresher(null);
+  });
   releases.push(
     overlaySurfaceActivate.handle(({ cardId, path }, from) => {
       if (from.cardId === OVERLAY_CARD_ID) surfaceActivate.dispatch({ path }, { card: cardId });
@@ -1575,6 +1603,11 @@ export function installBodyShell(connection: TugConnection, deck: IDeckManagerSt
     if (componentId !== undefined) deck.setRailAsk(componentId, height);
   });
   watchCardStore(cardSurface, (cardId, surface: CardSurface | null) => surfaces.set(cardId, surface));
+  watchCardStore(cardFloat, (cardId, float: CardFloat | null) => {
+    if (float === null) floats.delete(cardId);
+    else floats.set(cardId, float);
+    overlayFloatBook.publish(cardId, floatEntryOf(cardId));
+  });
 
   /** The body card a verb came from, when it is one this shell holds. */
   const fromBody = (from: { cardId: string | null }): string | null =>

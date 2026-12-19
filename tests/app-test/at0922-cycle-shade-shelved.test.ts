@@ -1,7 +1,7 @@
 /**
  * at0922-cycle-shade-shelved.test.ts — a session whose own cycle is shelved:
  * the shade draws that cycle's header alone, marked Shelved, with Unshelve,
- * and the CYCLE:ARC cell reads the cycle's name, dimmed.
+ * and the CYCLE:ARC cell reads `Shelved`, dimmed.
  *
  * The fixture is a real cycle of two entries, written under the session's
  * id so it is the session's own, with no arc opened.
@@ -13,8 +13,8 @@
  *   2. Shelve, pressed in the shade, leaves the shade up over the cycle's
  *      header alone: its name, the Shelved mark, how much has landed, and
  *      Unshelve. There is no cycle body, no map and no row.
- *   3. The cell reads the cycle's name in place of its fraction, in the
- *      cell's dimmed voice, and its label says the cycle is shelved.
+ *   3. The cell reads `Shelved` in place of its fraction, never the name,
+ *      in the cell's dimmed voice, and its label names the shelved cycle.
  *   4. Unshelve brings the cycle body back with both entries as they were,
  *      and the cell reads the fraction again.
  *
@@ -160,9 +160,9 @@ const read = `(() => {
   };
 })()`;
 
-describe.skipIf(!SHOULD_RUN)("AT0922: a session's shelved cycle is a header alone, and its cell reads the name dimmed", () => {
+describe.skipIf(!SHOULD_RUN)("AT0922: a session's shelved cycle is a header alone, and its cell reads Shelved dimmed", () => {
   test(
-    "Shelve in the shade leaves the cycle's header with Unshelve, the cell reads the name dimmed, and Unshelve brings the cycle back",
+    "Shelve in the shade leaves the cycle's header with Unshelve, the cell reads Shelved dimmed, and Unshelve brings the cycle back",
     async () => {
       const tugbankPath = mkTempTugbank();
       seedTugbankForLaunch(tugbankPath, { sourceTreePath: CHECKOUT });
@@ -216,8 +216,8 @@ describe.skipIf(!SHOULD_RUN)("AT0922: a session's shelved cycle is a header alon
           maps: 0,
         });
 
-        // ── The cell: the name, dimmed ────────────────────────────────────
-        expect(shelved.cell.name, "the cell reads the cycle's name").toBe(CYCLE_NAME);
+        // ── The cell: `Shelved`, dimmed, never the name ───────────────────
+        expect(shelved.cell.name, "the cell reads Shelved, not the cycle's name").toBe("Shelved");
         expect(shelved.cell.fraction, "in place of its fraction").toBeNull();
         expect(shelved.cell.empty, "in the cell's dimmed voice").toBe(true);
         expect(shelved.cell.color.length, "which has an ink").toBeGreaterThan(0);

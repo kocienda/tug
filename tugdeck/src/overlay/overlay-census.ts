@@ -130,6 +130,12 @@ export const SURFACE_CENSUS: readonly SurfaceCensusEntry[] = [
     why: "A body's surface that escapes its card — the Z2 placard off its line, a sketch's reading beside its pane — drawn at the card's rest rect from `overlay.surfaces`, which the shell withdraws while the card moves.",
   },
   {
+    module: "overlay/overlay-float-drawer.ts",
+    page: "overlay",
+    how: "relayed",
+    why: "A body's float that must show whole past its card's edge — a cycle map tile's hover copy — drawn at the card's rest rect from `overlay.floats`, which the shell withdraws while the card moves.",
+  },
+  {
     module: "overlay/overlay-drawing.ts",
     page: "overlay",
     how: "relayed",

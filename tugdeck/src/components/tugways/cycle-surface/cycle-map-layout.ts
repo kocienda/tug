@@ -583,13 +583,23 @@ export function sealCycleMap(
 // ---------------------------------------------------------------------------
 
 /**
+ * How far a folded band's exit mark reaches past its tile's right edge, in
+ * px: a 1 px step and the 16 px corner arrow (`.cycle-map-exit` in
+ * `cycle-map.css`). A band's last tile is the one a later band waits on, so
+ * the mark stands past the last column, where only the map's pad is.
+ */
+export const CYCLE_MAP_EXIT_REACH = 17;
+
+/**
  * How many of the map's columns a host `width` px wide holds: the widest
- * layout `cycleMapGeometry` draws no wider than that. Never fewer than two,
- * a seal and the entry it heads.
+ * layout `cycleMapGeometry` draws no wider than that, with room past its
+ * last column for an exit mark ({@link CYCLE_MAP_EXIT_REACH}) beyond what the
+ * pad gives. Never fewer than two, a seal and the entry it heads.
  */
 export function cycleMapCols(width: number, size: CycleMapScale): number {
   const d = measuresOf(size);
-  return Math.max(2, Math.floor((width - d.pad * 2 + (d.colW - d.tileW)) / d.colW));
+  const exit = Math.max(0, CYCLE_MAP_EXIT_REACH - d.pad);
+  return Math.max(2, Math.floor((width - d.pad * 2 - exit + (d.colW - d.tileW)) / d.colW));
 }
 
 /**
@@ -807,6 +817,11 @@ export interface CycleMapMeasures {
   rowH: number;
   tileW: number;
   tileH: number;
+  /**
+   * A seal's diameter. A seal is centred on its row's middle and stands at its
+   * seat's near side, so one taller than the tile reaches into the row gap.
+   */
+  seal: number;
   /** Around the whole map. */
   pad: number;
   /** How far a block's frame stands out from its tiles. */
@@ -826,18 +841,19 @@ export interface CycleMapMeasures {
 }
 
 /**
- * Each size's measures. A tile is the compact callsign's stadium: 55 × 26 at
- * full size, the most that keeps five columns across a 450 px card with a
- * 38 px wire gap between them, and 36 × 20 at compact size with a 21 px gap.
- * A row's gap below a tile is the want bars' room and the wires' turn.
+ * Each size's measures. A tile is the compact callsign's 26 px stadium at
+ * both sizes: 55 wide at full size, the most that keeps five columns across a
+ * 450 px card with a 38 px wire gap between them, and 50 wide at compact size
+ * with a 21 px gap. A seal is a 30 px circle at both. A row's gap below a
+ * tile is the want bars' room and the wires' turn.
  */
 export const CYCLE_MAP_MEASURES: Readonly<Record<CycleMapSize, CycleMapMeasures>> = {
-  full: { colW: 93, rowH: 42, tileW: 55, tileH: 26, pad: 10, blockPad: 4, shelfHead: 20, lead: 6, pitch: 6, head: 9 },
-  compact: { colW: 57, rowH: 30, tileW: 36, tileH: 20, pad: 6, blockPad: 3, shelfHead: 17, lead: 4, pitch: 3.5, head: 6.5 },
+  full: { colW: 93, rowH: 42, tileW: 55, tileH: 26, seal: 30, pad: 10, blockPad: 4, shelfHead: 20, lead: 6, pitch: 6, head: 9 },
+  compact: { colW: 71, rowH: 36, tileW: 50, tileH: 26, seal: 30, pad: 6, blockPad: 3, shelfHead: 17, lead: 4, pitch: 3.5, head: 6.5 },
 };
 
 /** How much wider a compact tile is once a lane number has two digits. */
-const COMPACT_TWO_DIGIT_GROWTH = 8;
+const COMPACT_TWO_DIGIT_GROWTH = 10;
 
 /**
  * The measures a map of entries up to `widest` is drawn at. A full tile holds
@@ -869,7 +885,7 @@ export const measuresOf = (scale: CycleMapScale): CycleMapMeasures =>
  */
 export const CYCLE_MAP_WIRE_GAP = 3;
 
-/** Where one tile or seal is drawn. A seal is a square the tile's height, at the tile's right edge. */
+/** Where one tile or seal is drawn. A seal is a circle `seal` across, centred on its row's middle at its seat's near side. */
 export interface CycleMapBox {
   n: number;
   seal: boolean;
@@ -997,7 +1013,7 @@ function simplify(points: readonly CycleMapPoint[]): CycleMapPoint[] {
  * its lane and on into the next column; across a held seat it runs straight.
  * It ends at the tip of its head, short of a tile's or a block's left edge by
  * `CYCLE_MAP_WIRE_GAP`. A seal stands at its seat's near side, so a wire
- * out of one leaves its own right edge, a tile's height in.
+ * out of one leaves its own right edge, a seal's diameter in.
  */
 function wirePoints(
   d: CycleMapMeasures,
@@ -1008,7 +1024,7 @@ function wirePoints(
 ): CycleMapPoint[] {
   const seats = wire.seats;
   const first = seats[0]!;
-  const fromRight = wire.from < 0 ? d.tileH : d.tileW;
+  const fromRight = wire.from < 0 ? d.seal : d.tileW;
   let x = fromBlock === undefined ? columns.left(first.col) + fromRight : fromBlock.frame.left + fromBlock.frame.width;
   let y = fromBlock === undefined ? yOf(d, first) : fromBlock.mid;
   const points: CycleMapPoint[] = [[x, y]];
@@ -1074,9 +1090,9 @@ export function cycleMapGeometry(layout: CycleMapLayout, size: CycleMapScale): C
         n: node.n,
         seal,
         left: columns.left(node.col) + (node.slot ?? 0) * d.colW,
-        top: d.pad + node.row * d.rowH,
-        width: seal ? d.tileH : d.tileW,
-        height: d.tileH,
+        top: d.pad + node.row * d.rowH + (seal ? (d.tileH - d.seal) / 2 : 0),
+        width: seal ? d.seal : d.tileW,
+        height: seal ? d.seal : d.tileH,
       };
     }),
     blocks: ends.map((end) => end.frame),

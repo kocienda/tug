@@ -632,7 +632,10 @@ export const TugSessionRow = React.forwardRef<
     const row = slot?.closest<HTMLElement>(".tug-session-row") ?? null;
     if (!measureLead || slot === null || row === null) return;
     const publish = (): void => {
-      row.style.setProperty("--tugx-session-row-lead-width", `${slot.getBoundingClientRect().width}px`);
+      // The layout width, never the bounding rect's: the canvas scales a
+      // card by a transform, and the rect reports the scaled width, which
+      // left the lines under the lead short of the title on a zoomed deck.
+      row.style.setProperty("--tugx-session-row-lead-width", `${slot.offsetWidth}px`);
     };
     publish();
     const observer = new ResizeObserver(publish);

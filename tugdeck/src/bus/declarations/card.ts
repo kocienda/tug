@@ -379,6 +379,35 @@ export const cardSurface = defineSharedStore<CardSurface | null>({
   initial: null,
 });
 
+/**
+ * A transient mark a body draws over the deck at an exact place: a cycle
+ * map tile's hover copy, which must lie over its tile in register and may
+ * run past the card's edge. It takes no pointer and asks for nothing: the
+ * overlay draws `html` inside a box of class `className` with inline
+ * `style`, its corner at (`x`, `y`) in the body's viewport points, and takes
+ * it down when the body sends null or the card moves.
+ */
+export interface CardFloat {
+  html: string;
+  className: string;
+  style: string;
+  x: number;
+  y: number;
+}
+
+/** A {@link CardFloat} on the bus. */
+export const cardFloatCodec = obj({ html: str, className: str, style: str, x: num, y: num });
+
+/** What the card floats over the deck — a hover copy — for the overlay to draw. */
+export const cardFloat = defineSharedStore<CardFloat | null>({
+  key: "card.float",
+  owner: "card",
+  scope: { card: true },
+  clearOnDetach: true,
+  codec: nullable(cardFloatCodec),
+  initial: null,
+});
+
 /** The card's first frame of content has gone to the compositor, set after the facts it was drawn with. */
 export const cardPainted = defineSharedStore<boolean>({
   key: "card.painted",

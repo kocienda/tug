@@ -17,31 +17,36 @@
  * @module lib/overlay-surfaces
  */
 
-import { overlaySurfaces, type OverlaySurfaceEntry } from "../bus/declarations/overlay";
+import {
+  overlayFloats,
+  overlaySurfaces,
+  type OverlayFloatEntry,
+  type OverlaySurfaceEntry,
+} from "../bus/declarations/overlay";
 import { deepEqual } from "./deep-equal";
 
 /** Why a card is moving: a gesture the host carries, or a settle's plan. */
 export type MotionReason = "gesture" | "plan";
 
-export class OverlaySurfaceBook {
-  private readonly published = new Map<string, OverlaySurfaceEntry>();
+export class OverlaySurfaceBook<E = OverlaySurfaceEntry> {
+  private readonly published = new Map<string, E>();
   private readonly moving = new Map<string, Set<MotionReason>>();
-  private shown: Record<string, OverlaySurfaceEntry> = {};
-  private refresher: ((cardId: string) => OverlaySurfaceEntry | null) | null = null;
+  private shown: Record<string, E> = {};
+  private refresher: ((cardId: string) => E | null) | null = null;
 
-  constructor(private readonly onChange: (shown: Record<string, OverlaySurfaceEntry>) => void) {}
+  constructor(private readonly onChange: (shown: Record<string, E>) => void) {}
 
   /**
    * Re-read a card's entry as it comes to rest, before it is shown again:
    * what was published while it moved was measured mid-motion, and the
    * entry the overlay is sent must be the rest rect.
    */
-  setRefresher(refresher: ((cardId: string) => OverlaySurfaceEntry | null) | null): void {
+  setRefresher(refresher: ((cardId: string) => E | null) | null): void {
     this.refresher = refresher;
   }
 
   /** `cardId`'s surface at its rest rect, or `null` when it has none. */
-  publish(cardId: string, entry: OverlaySurfaceEntry | null): void {
+  publish(cardId: string, entry: E | null): void {
     if (entry === null) this.published.delete(cardId);
     else this.published.set(cardId, entry);
     this.recompute();
@@ -90,7 +95,7 @@ export class OverlaySurfaceBook {
   }
 
   /** What the overlay is sent: every published entry whose card is at rest. */
-  snapshot(): Record<string, OverlaySurfaceEntry> {
+  snapshot(): Record<string, E> {
     return this.shown;
   }
 
@@ -102,7 +107,7 @@ export class OverlaySurfaceBook {
   }
 
   private recompute(): void {
-    const next: Record<string, OverlaySurfaceEntry> = {};
+    const next: Record<string, E> = {};
     for (const [cardId, entry] of this.published) {
       if (!this.moving.has(cardId)) next[cardId] = entry;
     }
@@ -112,11 +117,32 @@ export class OverlaySurfaceBook {
   }
 }
 
-function sameShown(a: Record<string, OverlaySurfaceEntry>, b: Record<string, OverlaySurfaceEntry>): boolean {
+function sameShown<E>(a: Record<string, E>, b: Record<string, E>): boolean {
   const keys = Object.keys(a);
   if (keys.length !== Object.keys(b).length) return false;
   return keys.every((key) => b[key] !== undefined && deepEqual(a[key], b[key]));
 }
 
 /** The shell's book: what it writes is `overlay.surfaces`. */
-export const overlaySurfaceBook = new OverlaySurfaceBook((shown) => overlaySurfaces.set(shown));
+export const overlaySurfaceBook = new OverlaySurfaceBook<OverlaySurfaceEntry>((shown) => overlaySurfaces.set(shown));
+
+/** The shell's book of floats (a map tile's hover copy): what it writes is `overlay.floats`. */
+export const overlayFloatBook = new OverlaySurfaceBook<OverlayFloatEntry>((shown) => overlayFloats.set(shown));
+
+/** Both of the shell's books, which hold and release together: nothing the overlay draws follows a moving card. */
+const books = [overlaySurfaceBook, overlayFloatBook] as const;
+
+/** `cardId` started to move for `reason`: its surface and its float come off now. */
+export function holdOverlays(cardId: string, reason: MotionReason): void {
+  for (const book of books) book.hold(cardId, reason);
+}
+
+/** `cardId` stopped moving for `reason`: its surface and its float are back once nothing else moves it. */
+export function releaseOverlays(cardId: string, reason: MotionReason): void {
+  for (const book of books) book.release(cardId, reason);
+}
+
+/** Every card held for `reason` is at rest. */
+export function releaseAllOverlays(reason: MotionReason): void {
+  for (const book of books) book.releaseAll(reason);
+}

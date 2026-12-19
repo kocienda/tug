@@ -54,8 +54,8 @@ import { cn } from "@/lib/utils";
 /** {@link TugCallsign}'s three forms. */
 export type TugCallsignForm = "capsule" | "atom" | "compact";
 
-/** The heights, in px: the capsule's 22 and 26, the compact form's 20 and 26. */
-export type TugCallsignSize = 20 | 22 | 26;
+/** The heights, in px: the capsule's 22 and 26, the compact form's 20, 25 and 26. */
+export type TugCallsignSize = 20 | 22 | 25 | 26;
 
 /** How a compact callsign's owner stands, when it is not simply under way. */
 export type TugCallsignStanding = "waiting" | "dropped" | "unbriefed";
@@ -69,9 +69,10 @@ export interface TugCallsignProps extends React.ComponentPropsWithoutRef<"span">
    */
   form?: TugCallsignForm;
   /**
-   * The height: 22 or 26 for the capsule, 20 or 26 for the compact form. The
-   * atom takes its host's height instead.
-   * @selector [data-size="20"] | [data-size="22"] | [data-size="26"]
+   * The height: 22 or 26 for the capsule, 20, 25 or 26 for the compact form.
+   * The atom takes its host's height instead. 25 is a proposed map tile,
+   * under evaluation in the emblems spike.
+   * @selector [data-size="20"] | [data-size="22"] | [data-size="25"] | [data-size="26"]
    * @default 22 for the capsule, 20 for the compact form
    */
   size?: TugCallsignSize;
@@ -174,8 +175,8 @@ export const TugCallsign = React.forwardRef<HTMLSpanElement, TugCallsignProps>(f
   );
 });
 
-/** The height a form draws at: the capsule's 22 or 26, the compact form's 20 or 26. */
+/** The height a form draws at: the capsule's 22 or 26, the compact form's 20, 25 or 26. */
 function formHeight(form: "capsule" | "compact", size: TugCallsignSize | undefined): TugCallsignSize {
-  if (form === "compact") return size === 26 ? 26 : 20;
+  if (form === "compact") return size === 26 || size === 25 ? size : 20;
   return size === 26 ? 26 : 22;
 }

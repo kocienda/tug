@@ -226,12 +226,23 @@
   padding-inline: 6px;
 }
 
+/* 25: a map tile a pixel shorter, proposed in the emblems spike. */
+.tug-callsign[data-form="compact"][data-size="25"] {
+  --tug-callsign-h: 25px;
+  --tug-callsign-glyph: 17px;
+  padding-inline: 5px;
+}
+
 .tug-callsign[data-form="compact"] .tug-callsign-number {
   font-size: 12px;
 }
 
 .tug-callsign[data-form="compact"][data-size="26"] .tug-callsign-number {
   font-size: 16px;
+}
+
+.tug-callsign[data-form="compact"][data-size="25"] .tug-callsign-number {
+  font-size: 15px;
 }
 
 /* Labelled, the compact form starts its emblem where it stands, not centred:
@@ -251,6 +262,10 @@
 /* At 26 the label stands beside a 16px number, so it is set at 15px. */
 .tug-callsign[data-form="compact"][data-size="26"] .tug-callsign-label {
   font-size: 15px;
+}
+
+.tug-callsign[data-form="compact"][data-size="25"] .tug-callsign-label {
+  font-size: 14px;
 }
 
 /* The badge on the stadium's end: an opaque disc of the stadium's ground, so
@@ -275,6 +290,13 @@
   inset-inline-end: -6px;
   inline-size: 16px;
   block-size: 16px;
+}
+
+.tug-callsign[data-form="compact"][data-size="25"] .tug-callsign-badge {
+  inset-block-start: -7px;
+  inset-inline-end: -6px;
+  inline-size: 15px;
+  block-size: 15px;
 }
 
 /* Waiting: the muted ink, the hue held back. */

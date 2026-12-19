@@ -72,7 +72,7 @@ import type { ResizeEdge } from "../bus/declarations/pane";
 import { landCard } from "./card-placement";
 import { createDragAutoscroll, type DragAutoscroll } from "./drag-autoscroll";
 import type { SlotSeamGesture } from "../components/chrome/slot-seam-drag";
-import { overlaySurfaceBook } from "./overlay-surfaces";
+import { holdOverlays, releaseOverlays } from "./overlay-surfaces";
 import { indicate } from "./drag-indication";
 import type { RailWidthAim } from "./rail-width";
 
@@ -494,9 +494,9 @@ export function createHostCardGesture(
     // The card is moving from its first travelled report to its release: its
     // overlay surface comes off for that span ([B07]).
     if (r.phase === "move") {
-      if (r.moved) overlaySurfaceBook.hold(r.cardId, "gesture");
+      if (r.moved) holdOverlays(r.cardId, "gesture");
     } else {
-      overlaySurfaceBook.release(r.cardId, "gesture");
+      releaseOverlays(r.cardId, "gesture");
     }
     // The guides the host snapped the step to, drawn in the overlay for the
     // length of the step ([B08]); none once the hand lets go.

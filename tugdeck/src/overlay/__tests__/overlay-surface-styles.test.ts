@@ -24,10 +24,12 @@ import { dirname, join, relative, resolve } from "node:path";
 
 const SRC = join(import.meta.dir, "..", "..");
 
-/** The modules whose surfaces the overlay draws (`getSurfaceHost` callers). */
+/** The modules whose surfaces and floats the overlay draws (`getSurfaceHost` callers, `card.float` writers). */
 const SURFACE_ROOTS = [
   "components/tugways/cards/session-card-telemetry-renderers.tsx",
   "components/tugways/cycle-surface/cycle-sketch.tsx",
+  // A map tile's hover copy, drawn as the card's float (`overlay-float-drawer.ts`).
+  "components/tugways/cycle-surface/cycle-map.tsx",
 ];
 
 /** Static, value-bearing imports and re-exports; `import type` carries no CSS. */

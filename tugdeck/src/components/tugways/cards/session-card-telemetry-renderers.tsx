@@ -1330,8 +1330,9 @@ export const SessionTelemetryStatusRow = React.forwardRef<
         ? cycleReading.label
         : `${cycleReading.label}; ${ownArcLabel}`;
   // The cell is empty, and reads the dimmed `None`, with no arc and no cycle.
-  // A shelved cycle with no arc of this session's reads as its name alone,
-  // dimmed as `None` is: the cycle is out of view, and the cell says which.
+  // A shelved cycle with no arc of this session's reads the word `Shelved`,
+  // dimmed as `None` is: the cycle is out of view. Never its name, which can
+  // be any length and would break the cell's box; the name is in the label.
   const cycleShelvedAlone = arcFact === null && cycleReading?.shelved === true;
   const arcCellEmpty = arcFact === null && (cycleReading === null || cycleShelvedAlone);
   // The placard's one exit: this card's own Changes shade, where every decision

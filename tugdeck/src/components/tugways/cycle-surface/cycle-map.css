@@ -64,8 +64,8 @@
  * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-card-primary-normal-well-rest     | informational | .cycle-map-port-chip (color, border-color), .cycle-map-exit (color) |
  * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | informational | .cycle-map-port-chip (color, border-color), .cycle-map-exit (color), on the shade's ground |
  *
- * The wires and the elsewhere dot are drawn on the map's ground, which the
- * host paints: a well where a host boxes the map, and the content surface on the Session card's shade, where the map stands on the shade's own ground. The decorative rows only reinforce what a tile already says in its mark, its tooltip and its accessible name. A want's colour tells one line of sketches from another and carries no meaning of its own: each seal still wears its letter, and a host's rows say the same in words. A corner dot repeats a flag its host's row spells out. The accent on the map means "ready" and nothing else: the chosen mark is a thin ring in the muted ink, and the wires into the chosen or hovered tile are drawn in the text's own ink, so choosing adds no second accent.
+ * The wires are drawn on the map's ground, which the
+ * host paints: a well where a host boxes the map, and the content surface on the Session card's shade, where the map stands on the shade's own ground. The decorative rows only reinforce what a tile already says in its mark, its tooltip and its accessible name. A want's colour tells one line of sketches from another and carries no meaning of its own: each seal still wears its letter, and a host's rows say the same in words. The accent on the map means "ready" and nothing else: the chosen mark is a thin ring in the muted ink, and the wires into the chosen or hovered tile are drawn in the text's own ink, so choosing adds no second accent.
  */
 
 /* cycle-map.css — a cycle's tiles, seals and wires, at two sizes.
@@ -89,17 +89,6 @@
 
 .cycle-map[data-size="compact"] {
   --tugx-cycle-map-block-radius: 8px;
-  --tugx-cycle-map-port-size: var(--tug-font-size-xs);
-  --tugx-cycle-map-port-icon: 10px;
-  /* A port's pill fits a seat a tile wide, so a port in a band's first
-     column starts where the tiles above it start. */
-  --tugx-cycle-map-port-pad-start: 3px;
-  --tugx-cycle-map-port-pad-end: 5px;
-  --tugx-cycle-map-port-gap: 2px;
-  /* The exit mark stands in the compact column's 24 px gap, below the
-     wire that leaves the tile's middle. */
-  --tugx-cycle-map-exit-size: 14px;
-  --tugx-cycle-map-exit-drop: 6px;
 }
 
 /* A plane is always drawn at its geometry's height. On a folded map it is a
@@ -401,6 +390,12 @@
   visibility: visible;
 }
 
+/* The copy drawn by the overlay page for a body card (`card.float`), over
+   every card: shown for as long as the overlay holds it. */
+.cycle-map-copy[data-overlay-float] {
+  visibility: visible;
+}
+
 .cycle-map-copy-run {
   display: inline-flex;
   align-items: baseline;
@@ -461,13 +456,15 @@
 /* ---- The fold ----------------------------------------------------------- */
 
 /* A port: a wait on an entry of an earlier band. It fills the seat the
-   layout gave it, a tile wide, so it starts on the map's one left edge and
-   ends where its wire leaves. It is no tile: a pill on a dashed edge, in the
-   muted ink, with a corner arrow and the entry's number and no state mark. */
+   layout gave it, a tile wide and a tile tall, so it starts on the map's one
+   left edge, ends where its wire leaves, and stands as tall as the tiles
+   beside it. It is no tile: a pill on a dashed edge, in the muted ink, with
+   a corner arrow and the entry's number at the tile's number size, and no
+   state mark. Both map sizes draw the 26 px callsign, so one size serves. */
 .cycle-map-port {
   position: absolute;
   display: flex;
-  align-items: center;
+  align-items: stretch;
   justify-content: stretch;
 }
 
@@ -478,12 +475,13 @@
   align-items: center;
   justify-content: center;
   gap: var(--tugx-cycle-map-port-gap, 3px);
-  padding-block: 3px;
+  box-sizing: border-box;
+  padding-block: 0;
   padding-inline: var(--tugx-cycle-map-port-pad-start, 6px) var(--tugx-cycle-map-port-pad-end, 8px);
-  border: 1px dashed var(--tugx-block-text-color-muted);
+  border: 1.5px dashed var(--tugx-block-text-color-muted);
   border-radius: 999px;
-  font-size: var(--tugx-cycle-map-port-size, var(--tug-font-size-sm));
-  font-weight: var(--tug-font-weight-semibold);
+  font-size: var(--tugx-cycle-map-port-size, var(--tug-font-size-lg));
+  font-weight: var(--tug-font-weight-bold);
   font-variant-numeric: tabular-nums;
   line-height: 1;
   white-space: nowrap;
@@ -494,8 +492,8 @@
    `display: contents` span, so the icon is a descendant and not a child. */
 .cycle-map-port-chip svg {
   flex: none;
-  width: var(--tugx-cycle-map-port-icon, 12px);
-  height: var(--tugx-cycle-map-port-icon, 12px);
+  width: var(--tugx-cycle-map-port-icon, 14px);
+  height: var(--tugx-cycle-map-port-icon, 14px);
 }
 
 /* The exit: a corner arrow just past the lower right corner of a tile a
@@ -534,8 +532,8 @@
 }
 
 /* A tile drawn on its own (`CycleMapTileFace`), in a map root of its own
-   size: the root stands inline and cuts nothing, so the badge and the corner
-   dot reach past the tile as they do on a map; the tile stands in the flow
+   size: the root stands inline and cuts nothing, so the badge
+   reaches past the tile as it does on a map; the tile stands in the flow
    and takes the cursor of the control it stands in. */
 .cycle-map[data-standalone] {
   display: inline-flex;
@@ -557,12 +555,8 @@
   position: absolute;
   display: flex;
   border-radius: 50%;
-  --tugx-seal-font-size: var(--tug-font-size-sm);
-}
-
-/* In the compact map, the seal's figure at the scale of the shade's lines. */
-.cycle-map[data-size="compact"] .cycle-map-seal {
-  --tugx-seal-font-size: var(--tug-font-size-xs);
+  /* The letter at the scale of the 26 px tiles' 16 px numbers. */
+  --tugx-seal-font-size: var(--tug-font-size-lg);
 }
 
 /* The tile fills the box the layout gave its press. */

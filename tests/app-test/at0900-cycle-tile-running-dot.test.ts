@@ -20,7 +20,10 @@
  * drawn over the tile: the copy's stadium starts where the tile's does, on
  * the same line, at least as wide; it names the arc; the tile under it hides
  * its own callsign and widens its hit area to the copy's width; and leaving
- * the tile hides the copy again.
+ * the tile hides the copy again. The copy is drawn by the overlay page,
+ * above every card (`overlay/overlay-float-drawer.ts`), so a card's edge
+ * never cuts it: the body keeps its own copy hidden, for the width the hit
+ * area takes, and the overlay's stands at the body's place in the window.
  *
  * The fixture is a real cycle of two entries, each carried by a real arc with
  * a stamped plan whose first step is open: entry 1's arc has thirteen steps,
@@ -31,7 +34,8 @@
  *   - it draws no track;
  *   - its badge holds one pulsing dot, which is animating;
  *   - the dot stands at the stadium's trailing end, across its top edge;
- *   - hovered, its copy registers over its stadium and names its arc.
+ *   - hovered, its copy registers over its stadium, in the overlay page, and
+ *     names its arc.
  *
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-map.tsx
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-map.css
@@ -40,6 +44,8 @@
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-read.ts
  * @covers tugdeck/src/components/tugways/tug-callsign.tsx
  * @covers tugdeck/src/components/tugways/tug-callsign.css
+ * @covers tugdeck/src/overlay/overlay-float-drawer.ts
+ * @covers tugdeck/src/lib/body-shell.ts
  */
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
@@ -61,6 +67,7 @@ import {
   type ArcScratchRepo,
 } from "./arc-fixture";
 import { seedShadePage } from "./cycle-shade-page-fixture";
+import { overlayReady } from "./overlay-fixture";
 
 const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
 const TEST_TIMEOUT_MS = 180_000;
@@ -161,34 +168,54 @@ const readTile = (n: number): string => `(() => {
 })()`;
 
 interface CopyReading {
-  shown: boolean;
   covered: boolean;
   tileHidden: boolean;
   hitW: number;
-  text: string;
-  copy: { left: number; right: number; top: number; bottom: number };
+  /** The body's own copy, kept hidden: the width the hit area takes. */
+  bodyCopyW: number;
   stadium: { left: number; right: number; top: number; bottom: number };
 }
 
-/** Hover tile `n` the way the map listens for it, a bubbling `pointerover`, and read its copy against it. */
+/** The copy the overlay page draws: whether it shows, what it says, where it stands in the window. */
+interface FloatReading {
+  count: number;
+  shown: boolean;
+  text: string;
+  copy: { left: number; right: number; top: number; bottom: number };
+}
+
+/** Hover tile `n` the way the map listens for it, a bubbling `pointerover`, and read the tile and the body's copy. */
 const hoverTile = (n: number): string => `(() => {
   const el = document.querySelector(${JSON.stringify(tile(n))});
   if (!el) return null;
   el.dispatchEvent(new PointerEvent("pointerover", { bubbles: true, relatedTarget: null }));
   const copy = document.querySelector('.cycle-map-copy[data-key="' + el.getAttribute("data-key") + '"]');
   if (!copy) return null;
-  const c = copy.getBoundingClientRect();
   const ship = el.querySelector(".tug-callsign");
   const s = ship.getBoundingClientRect();
   const round = (v) => Math.round(v * 10) / 10;
   return {
-    shown: copy.hasAttribute("data-shown") && getComputedStyle(copy).visibility === "visible",
     covered: el.hasAttribute("data-covered"),
     tileHidden: getComputedStyle(ship).visibility === "hidden",
     hitW: round(parseFloat(getComputedStyle(el, "::before").width) || 0),
-    text: copy.textContent ?? "",
-    copy: { left: round(c.left), right: round(c.right), top: round(c.top), bottom: round(c.bottom) },
+    bodyCopyW: round(copy.getBoundingClientRect().width),
     stadium: { left: round(s.left), right: round(s.right), top: round(s.top), bottom: round(s.bottom) },
+  };
+})()`;
+
+/** The overlay page's copies: how many, and the first one's reading. */
+const readFloat = `(() => {
+  const all = document.querySelectorAll(".cycle-map-copy[data-overlay-float]");
+  const el = all[0];
+  if (!el) return { count: 0, shown: false, text: "", copy: { left: 0, right: 0, top: 0, bottom: 0 } };
+  const ship = el.querySelector(".tug-callsign") ?? el;
+  const c = ship.getBoundingClientRect();
+  const round = (v) => Math.round(v * 10) / 10;
+  return {
+    count: all.length,
+    shown: getComputedStyle(el).visibility === "visible",
+    text: el.textContent ?? "",
+    copy: { left: round(c.left), right: round(c.right), top: round(c.top), bottom: round(c.bottom) },
   };
 })()`;
 
@@ -196,10 +223,7 @@ const hoverTile = (n: number): string => `(() => {
 const leaveTile = (n: number): string => `(() => {
   const el = document.querySelector(${JSON.stringify(tile(n))});
   el?.dispatchEvent(new PointerEvent("pointerout", { bubbles: true, relatedTarget: document.body }));
-  return {
-    shown: document.querySelectorAll(".cycle-map-copy[data-shown]").length,
-    covered: document.querySelectorAll(".cycle-map-tile[data-covered]").length,
-  };
+  return { covered: document.querySelectorAll(".cycle-map-tile[data-covered]").length };
 })()`;
 
 describe.skipIf(!SHOULD_RUN)("AT0900: a running tile wears the pulsing dot as its callsign's badge", () => {
@@ -261,25 +285,48 @@ describe.skipIf(!SHOULD_RUN)("AT0900: a running tile wears the pulsing dot as it
           expect(reading.onTopEdge, `${steps} steps: across the stadium's top edge`).toBe(true);
         }
 
-        // Hovered, the tile's copy stands over its stadium and names its arc.
+        // Hovered, the tile's copy stands over its stadium and names its arc,
+        // drawn by the overlay page above every card. Its place in the window
+        // is the body's view's place plus the stadium's place in the body, to
+        // the pixel.
+        const ui = await overlayReady(app);
         const hovered = await card.evalJS<CopyReading | null>(hoverTile(1));
         note(`hovered: ${JSON.stringify(hovered)}`);
         expect(hovered, "entry 1's tile has a copy").not.toBeNull();
-        expect(hovered!.shown, "the copy shows").toBe(true);
-        expect(hovered!.text, "the copy names the tile's arc").toContain(LONG);
-        expect(Math.abs(hovered!.copy.left - hovered!.stadium.left), "the copy starts where the stadium does").toBeLessThanOrEqual(1);
-        expect(Math.abs(hovered!.copy.top - hovered!.stadium.top), "on the stadium's line").toBeLessThanOrEqual(1);
-        expect(Math.abs(hovered!.copy.bottom - hovered!.stadium.bottom), "as tall as the stadium").toBeLessThanOrEqual(1);
-        expect(hovered!.copy.right, "and runs past the stadium's end, to hold the arc").toBeGreaterThan(hovered!.stadium.right);
+        await ui
+          .waitForCondition<boolean>(`(${readFloat}).count === 1`, { timeoutMs: 5000 })
+          .catch(() => undefined);
+        const float = await ui.evalJS<FloatReading>(readFloat);
+        const frame = (await app.bodies()).find((b) => b.cardId === "A" && b.state === "ready")?.frame ?? null;
+        note(`overlay copy: ${JSON.stringify({ float, frame })}`);
+        expect(float.count, "the overlay draws the one copy").toBe(1);
+        expect(float.shown, "the copy shows").toBe(true);
+        expect(float.text, "the copy names the tile's arc").toContain(LONG);
+        expect(frame, "the host holds the card's page").not.toBeNull();
+        const at = { left: frame!.x + hovered!.stadium.left, top: frame!.y + hovered!.stadium.top };
+        expect(Math.abs(float.copy.left - at.left), "the copy starts where the stadium does").toBeLessThanOrEqual(1);
+        expect(Math.abs(float.copy.top - at.top), "on the stadium's line").toBeLessThanOrEqual(1);
+        expect(
+          Math.abs(float.copy.bottom - float.copy.top - (hovered!.stadium.bottom - hovered!.stadium.top)),
+          "as tall as the stadium",
+        ).toBeLessThanOrEqual(1);
+        expect(
+          float.copy.right - float.copy.left,
+          "and runs past the stadium's end, to hold the arc",
+        ).toBeGreaterThan(hovered!.stadium.right - hovered!.stadium.left);
         expect(hovered!.covered && hovered!.tileHidden, "the tile under it stands its callsign down").toBe(true);
         expect(
-          Math.abs(hovered!.hitW - (hovered!.copy.right - hovered!.copy.left)),
+          Math.abs(hovered!.hitW - hovered!.bodyCopyW),
           "the tile's hit area runs the copy's width",
         ).toBeLessThanOrEqual(1);
 
-        const left = await card.evalJS<{ shown: number; covered: number }>(leaveTile(1));
+        const left = await card.evalJS<{ covered: number }>(leaveTile(1));
         note(`left: ${JSON.stringify(left)}`);
-        expect(left, "leaving the tile hides its copy and uncovers it").toEqual({ shown: 0, covered: 0 });
+        expect(left, "leaving the tile uncovers it").toEqual({ covered: 0 });
+        await ui
+          .waitForCondition<boolean>(`(${readFloat}).count === 0`, { timeoutMs: 5000 })
+          .catch(() => undefined);
+        expect((await ui.evalJS<FloatReading>(readFloat)).count, "and the overlay takes its copy down").toBe(0);
       } finally {
         await app.close();
         rmTempTugbank(tugbankPath);

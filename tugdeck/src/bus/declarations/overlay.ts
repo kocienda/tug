@@ -21,7 +21,7 @@ import { arr, bool, empty, literal, nullable, num, obj, oneOf, opaque, optional,
 import { defineAction } from "../routed-action";
 import { defineRequest } from "../request";
 import { defineSharedStore } from "../shared-store";
-import { cardSurfaceCodec, type CardSurface } from "./card";
+import { cardFloatCodec, cardSurfaceCodec, type CardFloat, type CardSurface } from "./card";
 import { OVERLAY_CARD_ID } from "../../lib/overlay-card";
 import type { PreviewBytes, PreviewRequest } from "../../lib/preview-request";
 import type { UpdateSnapshot } from "../../lib/update-store";
@@ -128,6 +128,24 @@ export const overlaySurfaces = defineSharedStore<Record<string, OverlaySurfaceEn
   owner: "shell",
   scope: overlayOnly,
   codec: rec(obj({ surface: cardSurfaceCodec, body: rect, pane: nullable(rect), bound: nullable(rect) })),
+  initial: {},
+});
+
+/** One card's float at rest: the float as its body sent it, and the card's content box its coordinates are in. */
+export interface OverlayFloatEntry {
+  float: CardFloat;
+  body: OverlayRect;
+}
+
+/**
+ * The floats cards draw over the deck, by card id, each at its card's rest
+ * rect. Withheld for the length of a card's motion, as a surface is.
+ */
+export const overlayFloats = defineSharedStore<Record<string, OverlayFloatEntry>>({
+  key: "overlay.floats",
+  owner: "shell",
+  scope: overlayOnly,
+  codec: rec(obj({ float: cardFloatCodec, body: rect })),
   initial: {},
 });
 

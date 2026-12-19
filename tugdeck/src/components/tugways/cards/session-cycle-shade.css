@@ -33,12 +33,16 @@
 
 /* ── A shelved cycle ────────────────────────────────────────────────────────
    The cycle's header alone, inside the shade's short frame: its name and the
-   Shelved mark on one line, how much has landed and Unshelve on the next. */
+   Shelved mark on one line, how much has landed and Unshelve on the next.
+   It stands at the frame header's inline inset, so the name lines up under
+   the `Cycle` label, and Unshelve is the shade's one button: the frame
+   draws no Done under this form. */
 .session-cycle-shelved {
   display: flex;
   flex-direction: column;
   gap: var(--tug-space-xs);
   min-width: 0;
+  padding: var(--tug-space-sm) var(--tug-space-md) var(--tug-space-md);
 }
 
 .session-cycle-shelved-line {

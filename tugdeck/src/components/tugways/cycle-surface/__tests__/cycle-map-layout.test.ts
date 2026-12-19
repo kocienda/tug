@@ -23,6 +23,7 @@ import { initSync, map_wires } from "../../../../../crates/tuggraphics-wasm/pkg/
 import type { MapWiresOutcome } from "@/lib/lazy/load-tuggraphics";
 
 import {
+  CYCLE_MAP_EXIT_REACH,
   CYCLE_MAP_PORT,
   CYCLE_MAP_MEASURES,
   CYCLE_MAP_WIRE_GAP,
@@ -521,21 +522,21 @@ describe("cycle-map-layout — geometry", () => {
   const layout = layoutCycleMap(sealCycleMap(EIGHT).entries);
 
   // Five columns at the full size's 55 × 26 callsign in a 93 px column, and
-  // the compact size's 36 × 20 callsign in a 57 px column, whose narrower gap
+  // the compact size's 50 × 26 callsign in a 71 px column, whose narrower gap
   // widens by half a pitch for the lanes it carries past its two.
-  it("draws the eight-entry cycle at 447 × 172 full and 279.5 × 122 compact", () => {
+  it("draws the eight-entry cycle at 447 × 172 full and 349.5 × 146 compact", () => {
     const full = cycleMapGeometry(layout, "full");
     const compact = cycleMapGeometry(layout, "compact");
     expect([full.width, full.height]).toEqual([447, 172]);
-    expect([compact.width, compact.height]).toEqual([279.5, 122]);
+    expect([compact.width, compact.height]).toEqual([349.5, 146]);
   });
 
   // The full callsign holds any number; the compact one widens for a
   // two-digit lane, and every tile and column on the map widens with it.
-  it("draws a compact map with a two-digit entry at 44 px tiles, and a full one unchanged", () => {
+  it("draws a compact map with a two-digit entry at 60 px tiles, and a full one unchanged", () => {
     expect(cycleMapMeasuresFor("compact", 9)).toBe(CYCLE_MAP_MEASURES.compact);
     const wide = cycleMapMeasuresFor("compact", 10);
-    expect([wide.tileW, wide.colW, wide.tileH]).toEqual([44, 65, 20]);
+    expect([wide.tileW, wide.colW, wide.tileH]).toEqual([60, 81, 26]);
     expect(cycleMapMeasuresFor("full", 12)).toBe(CYCLE_MAP_MEASURES.full);
   });
 
@@ -549,20 +550,22 @@ describe("cycle-map-layout — geometry", () => {
         expect(box.top).toBeGreaterThanOrEqual(0);
         expect(box.left + box.width).toBeLessThanOrEqual(g.width);
         expect(box.top + box.height).toBeLessThanOrEqual(g.height);
-        expect(box.height).toBe(d.tileH);
-        expect(box.width).toBe(box.seal ? d.tileH : d.tileW);
+        expect(box.height).toBe(box.seal ? d.seal : d.tileH);
+        expect(box.width).toBe(box.seal ? d.seal : d.tileW);
         expect(box.seal).toBe(box.n < 0);
       }
     });
 
-    // One left edge: a seal stands at its seat's near side, where its column's tiles start.
-    it(`${size}: a seal is square and starts where its column's tiles start`, () => {
+    // One left edge: a seal stands at its seat's near side, where its column's
+    // tiles start, a circle `seal` across centred on its row's middle.
+    it(`${size}: a seal is a circle centred on its row, starting where its column's tiles start`, () => {
       const d = CYCLE_MAP_MEASURES[size];
       const g = cycleMapGeometry(layout, size);
       for (const box of g.boxes.filter((b) => b.seal)) {
-        const col = seatOf(layout, box.n).col;
-        expect(box.left).toBe(d.pad + col * d.colW);
-        expect(box.width).toBe(d.tileH);
+        const seat = seatOf(layout, box.n);
+        expect(box.left).toBe(d.pad + seat.col * d.colW);
+        expect(box.width).toBe(d.seal);
+        expect(box.top + box.height / 2).toBe(d.pad + seat.row * d.rowH + d.tileH / 2);
       }
       // A wire out of a seal leaves the seal's own right edge.
       for (const stroke of g.strokes.filter((s) => s.from < 0)) {
@@ -603,12 +606,12 @@ describe("cycle-map-layout — geometry of blocks", () => {
   /** The frame's middle height, where a wire meets it. */
   const midOf = (frame: { top: number; height: number }): number => frame.top + frame.height / 2;
 
-  it("draws sixteen heads at four columns 219 × 182 compact, on one frame", () => {
+  it("draws sixteen heads at four columns 275 × 218 compact, on one frame", () => {
     const geometry = cycleMapGeometry(layoutCycleMap(sixteen, { cols: 4 }), "compact");
-    expect([geometry.width, geometry.height]).toEqual([219, 182]);
-    expect(geometry.blocks).toEqual([{ members: span(1, 16), left: 60, top: 3, width: 156, height: 176 }]);
-    expect(boxOf(geometry, 2).left).toBe(6 + 57 + 57);
-    expect(boxOf(geometry, 4).top).toBe(6 + 30);
+    expect([geometry.width, geometry.height]).toEqual([275, 218]);
+    expect(geometry.blocks).toEqual([{ members: span(1, 16), left: 74, top: 3, width: 198, height: 212 }]);
+    expect(boxOf(geometry, 2).left).toBe(6 + 71 + 71);
+    expect(boxOf(geometry, 4).top).toBe(6 + 36);
   });
 
   // One left edge: a block in the first column moves that column in, so its frame stands where a seal would.
@@ -627,7 +630,7 @@ describe("cycle-map-layout — geometry of blocks", () => {
   it("is less than half as tall as the column it replaces", () => {
     const column = cycleMapGeometry(layoutCycleMap(sixteen), "compact");
     const block = cycleMapGeometry(layoutCycleMap(sixteen, { cols: 4 }), "compact");
-    expect(column.height).toBe(482);
+    expect(column.height).toBe(578);
     expect(block.height).toBeLessThan(column.height / 2);
   });
 
@@ -664,7 +667,7 @@ describe("cycle-map-layout — geometry of blocks", () => {
 
   it("seats a tile after a widened column past the column's whole span", () => {
     const geometry = cycleMapGeometry(layoutCycleMap(sixAndSeven, { cols: 8 }), "compact");
-    expect(boxOf(geometry, 7).left).toBe(6 + (1 + 6) * 57);
+    expect(boxOf(geometry, 7).left).toBe(6 + (1 + 6) * 71);
   });
 
   it("draws the eight-entry cycle's strokes the same with the host's columns", () => {
@@ -713,8 +716,10 @@ describe("cycle-map-layout — the fold", () => {
   it("a host's width holds the columns a layout that wide is drawn in, and never fewer than two", () => {
     for (const size of ["full", "compact"] as const) {
       const d = CYCLE_MAP_MEASURES[size];
-      // A layout of n columns is drawn this wide, and one pixel less holds one column fewer.
-      const widthOf = (n: number): number => d.pad * 2 + n * d.colW - (d.colW - d.tileW);
+      // A layout of n columns is drawn this wide, with room for the exit mark
+      // past its last column, and one pixel less holds one column fewer.
+      const exit = Math.max(0, CYCLE_MAP_EXIT_REACH - d.pad);
+      const widthOf = (n: number): number => d.pad * 2 + n * d.colW - (d.colW - d.tileW) + exit;
       expect(cycleMapCols(widthOf(6), size)).toBe(6);
       expect(cycleMapCols(widthOf(6) - 1, size)).toBe(5);
       expect(cycleMapCols(0, size)).toBe(2);

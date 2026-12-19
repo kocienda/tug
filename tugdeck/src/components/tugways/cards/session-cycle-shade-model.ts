@@ -257,12 +257,14 @@ export const CYCLE_ARC_JOINER = "\u00a0:\u00a0";
 /**
  * The cycle's reading for the cycle a card shows, or null with no cycle: its
  * fraction of the scoped work (`3/3`, with `3 of 3 landed, 14 to brief` in
- * its label when entries still need a brief), or for a shelved cycle its name.
+ * its label when entries still need a brief), or for a shelved cycle the
+ * word `Shelved`, its name riding the label: a name is the one reading that
+ * can be any length, and the cell's width is the Z2 budget's.
  */
 export function cycleCellReading(cycle: CycleWire | null): CycleCellReading | null {
   if (cycle === null || cycle.entries.length === 0) return null;
   if (cycle.shelved !== undefined) {
-    return { text: cycle.name, label: `cycle ${cycle.name}, shelved`, shelved: true };
+    return { text: "Shelved", label: `cycle ${cycle.name}, shelved`, shelved: true };
   }
   const counts = cycleWireCounts(cycle);
   const fraction = `${counts.landed}/${counts.total}`;

@@ -63,10 +63,14 @@ import {
 import {
   CYCLE_MAP_MEASURES,
   cycleMapCols,
+  cycleMapMeasuresFor,
   entryKey,
   type CycleMapMeasures,
 } from "@/components/tugways/cycle-surface/cycle-map-layout";
 import { CycleNameAtom } from "@/components/tugways/cycle-surface/cycle-name-atom";
+import { TugAccordion, TugAccordionItem } from "@/components/tugways/tug-accordion";
+import { TugLabel } from "@/components/tugways/tug-label";
+import "@/components/tugways/cycle-surface/cycle-rail.css";
 import { CycleEntryMark } from "@/components/tugways/cycle-surface/cycle-entry-mark";
 import "@/components/tugways/cycle-surface/cycle-surface.css";
 import "@/components/tugways/cycle-surface/cycle-arc-line.css";
@@ -909,47 +913,12 @@ function CallsignSections(): React.ReactElement {
  */
 type MapScale = "full" | "compact";
 
-/** The ship's height at each map size. */
-const SHIP_H: Readonly<Record<MapScale, number>> = { full: 26, compact: 20 };
-
 /**
- * The wire gap between columns. Full takes 6px from today's 44, which is
- * what the ship spends on its own width; compact takes 3 from today's 24.
- */
-const SHIP_GAP: Readonly<Record<MapScale, number>> = { full: 38, compact: 21 };
-
-/** How many columns the full map keeps at the card's width. */
-const SHIP_FULL_COLS = 5;
-
-/**
- * A ship's width. Full: one width for every lane, the most that keeps
- * `SHIP_FULL_COLS` columns at the card's 450px. Compact: as wide as the
- * cycle's widest lane needs, one digit or two.
- */
-function shipWidth(cycle: UCycle, scale: MapScale): number {
-  if (scale === "full") {
-    const { pad } = CYCLE_MAP_MEASURES.full;
-    const gap = SHIP_GAP.full;
-    return Math.floor((CARD_WIDTH - pad * 2 - (SHIP_FULL_COLS - 1) * gap) / SHIP_FULL_COLS);
-  }
-  return Math.max(...cycle.arcs.map((a) => a.n)) >= 10 ? 44 : 36;
-}
-
-/**
- * A cycle's map measures in ships: the ship's wire gap between columns and
- * today's between rows, around a tile the ship's size.
+ * A cycle's map measures: the product's own, now that the ship and the heft
+ * have both landed as the map's sizes.
  */
 function shipMeasures(cycle: UCycle, scale: MapScale): CycleMapMeasures {
-  const base = CYCLE_MAP_MEASURES[scale];
-  const tileW = shipWidth(cycle, scale);
-  const tileH = SHIP_H[scale];
-  return {
-    ...base,
-    tileW,
-    tileH,
-    colW: tileW + SHIP_GAP[scale],
-    rowH: tileH + (base.rowH - base.tileH),
-  };
+  return cycleMapMeasuresFor(scale, Math.max(...cycle.arcs.map((a) => a.n)));
 }
 
 /** One entry of a mock cycle. */
@@ -1324,18 +1293,12 @@ function UShipMap({
   ship,
   scale,
   head = "atom",
-  measures: givenMeasures,
-  copiesClassName,
 }: {
   cycle: UCycle;
   ship: boolean;
   scale: MapScale;
   /** The head: the cycle's name atom, or the flat head section 0 draws. */
   head?: "atom" | "flat";
-  /** Measures given whole, in place of the ship's: how the heft section draws a taller tile. */
-  measures?: CycleMapMeasures;
-  /** A class on the map's hover copies, so they wear the heft its tiles do. */
-  copiesClassName?: string;
 }): React.ReactElement {
   const deck = useContext(UEmblemDeck);
   const owner = uOwnerOf(given);
@@ -1348,7 +1311,7 @@ function UShipMap({
     new Set([entryKey(cycle.arcs.find((a) => a.state === "running")?.n ?? cycle.arcs[0].n)]),
   );
   const tiles = useMemo(() => cycle.arcs.map(uTileOf), [cycle]);
-  const measures = givenMeasures ?? (ship ? shipMeasures(cycle, scale) : CYCLE_MAP_MEASURES[scale]);
+  const measures = ship ? shipMeasures(cycle, scale) : CYCLE_MAP_MEASURES[scale];
   const cols = cycleMapCols(CARD_WIDTH, measures);
 
   return (
@@ -1380,7 +1343,6 @@ function UShipMap({
           wrap
           size={scale}
           {...(ship ? { measures } : {})}
-          {...(copiesClassName !== undefined ? { copiesClassName } : {})}
           chosen={chosen}
           onPress={(key, shift) =>
             setChosen((prev) => {
@@ -2194,38 +2156,16 @@ function UMastheadSection(): React.ReactElement {
  * 14px label on the hover's copy, a 16px badge disc, and sketch seals whose
  * ring grows 2px past its 26px box, to 30px, with a 16px letter.
  *
- * It is today's `TugCallsign` compact form with its knobs set from this
- * spike's stylesheet (`.sp-heft`), and the map takes the matching measures,
- * so the tile boxes, seals, columns and rows are the real layout's. The copy
- * the hover lays over a tile stands on the canvas's overlay, so the map takes
- * `copiesClassName` and `.sp-heft` rides the copy layer too: the copy is the
- * tile drawn again, in exact register, with its label after the number.
+ * E+ has landed: it is the map's compact size, so this section draws the
+ * product's compact map and tile with nothing of its own set.
  */
-const HEFT = { h: 26, w1: 50, w2: 60 } as const;
-
-/** The class that sets the heft, on the map and on its hover copies alike. */
-const HEFT_CLASS = "sp-heft";
-
-/** The map's measures at the heft: today's compact gaps round a 26px tile. */
-function heftMeasures(cycle: UCycle): CycleMapMeasures {
-  const base = CYCLE_MAP_MEASURES.compact;
-  const tileW = Math.max(...cycle.arcs.map((a) => a.n)) >= 10 ? HEFT.w2 : HEFT.w1;
-  return {
-    ...base,
-    tileW,
-    tileH: HEFT.h,
-    colW: tileW + (base.colW - base.tileW),
-    rowH: HEFT.h + (base.rowH - base.tileH),
-  };
-}
 
 /** Every state of one cycle in a row, then the opened arc's row lead beside its title. */
 function UHeftStrip(): React.ReactElement {
   const cycle = U_ANCHOR;
-  const m = heftMeasures(cycle);
   const row = uArc(cycle, 3);
   return (
-    <div className={`${HEFT_CLASS} sp-heft-strip`}>
+    <div className="sp-heft-strip">
       <span className="sp-heft-tiles">
         {cycle.arcs.map((arc) => (
           <CycleMapTileFace
@@ -2233,13 +2173,12 @@ function UHeftStrip(): React.ReactElement {
             tile={uTileOf(arc)}
             hues={uHues(cycle, arc)}
             emblem={cycle.emblem}
-            measures={m}
             chosen={arc.n === 3}
           />
         ))}
       </span>
       <span className="sp-heft-row">
-        <CycleMapTileFace tile={uTileOf(row)} hues={uHues(cycle, row)} emblem={cycle.emblem} measures={m} />
+        <CycleMapTileFace tile={uTileOf(row)} hues={uHues(cycle, row)} emblem={cycle.emblem} />
         <span className="sp-heft-row-title">{row.title}</span>
       </span>
     </div>
@@ -2257,16 +2196,140 @@ function UHeftSection(): React.ReactElement {
         Point at a tile: its copy lies exactly over it, and only its label is new.
       </span>
       <UHeftStrip />
-      <div className={`${HEFT_CLASS} sp-cm-maps`}>
-        <UShipMap cycle={U_ANCHOR} ship scale="compact" measures={heftMeasures(U_ANCHOR)} copiesClassName={HEFT_CLASS} />
-        <UShipMap
-          cycle={U_PINE_WIDE}
-          ship
-          scale="compact"
-          measures={heftMeasures(U_PINE_WIDE)}
-          copiesClassName={HEFT_CLASS}
-        />
+      <div className="sp-cm-maps">
+        <UShipMap cycle={U_ANCHOR} ship scale="compact" />
+        <UShipMap cycle={U_PINE_WIDE} ship scale="compact" />
       </div>
+    </section>
+  );
+}
+
+// ---- Section 8: the rail's accordion header over the map, at three tile sizes
+
+/**
+ * A proposed tile size: its width and height at one digit. Two digits widen
+ * it by the product's ten pixels, and a row is as much shorter as the tile.
+ */
+interface UTileSize {
+  key: string;
+  label: string;
+  tileW: number;
+  tileH: 25 | 26;
+  /** Tighten the callsign's padding, gap and emblem so one digit fits 40px. */
+  tight?: boolean;
+}
+
+const U_TILE_SIZES: readonly UTileSize[] = [
+  { key: "50x26", label: "50×26 · today", tileW: 50, tileH: 26 },
+  { key: "48x25", label: "48×25 · a 17px emblem, a 15px number", tileW: 48, tileH: 25 },
+  { key: "40x25", label: "40×25 · and a 16px emblem, 3px padding, a 3px gap", tileW: 40, tileH: 25, tight: true },
+];
+
+/** The compact map's measures at a proposed tile size, for a cycle whose widest number is `widest`. */
+function uSizeMeasures(size: UTileSize, widest: number): CycleMapMeasures {
+  const d = CYCLE_MAP_MEASURES.compact;
+  const grow = widest >= 10 ? 10 : 0;
+  return {
+    ...d,
+    tileW: size.tileW + grow,
+    colW: d.colW + (size.tileW - d.tileW) + grow,
+    tileH: size.tileH,
+    rowH: d.rowH - (d.tileH - size.tileH),
+  };
+}
+
+/**
+ * One cycle as the Cycles & Arcs card's rail draws it: the accordion item's
+ * leading chevron and ringed CYCLE badge, the name atom, the project and the
+ * count, and the compact map under it. `heavy` is the proposed header: the
+ * name a step larger with the cycle's emblem before it, once, and the badge,
+ * project and count a step larger, so the header carries the weight of the
+ * map beneath it.
+ */
+function URailCard({ cycle, size, head }: { cycle: UCycle; size: UTileSize; head: "today" | "heavy" }): React.ReactElement {
+  const briefed = cycle.arcs.filter((a) => a.state !== "unbriefed");
+  const landed = briefed.filter((a) => a.state === "joined").length;
+  const unbriefed = cycle.arcs.length - briefed.length;
+  const count = unbriefed > 0 ? `${landed}/${briefed.length} · ${unbriefed} to brief` : `${landed}/${briefed.length}`;
+  const measures = uSizeMeasures(size, Math.max(...cycle.arcs.map((a) => a.n)));
+  const tiles = useMemo(() => cycle.arcs.map(uTileOf), [cycle]);
+  const [chosen, setChosen] = useState<ReadonlySet<string>>(() => new Set());
+  return (
+    <div className="sp-rail" data-head={head} data-tight={size.tight || undefined}>
+      <TugAccordion type="multiple" defaultValue={["cycle"]} variant="plain" density="compact" chevron="leading" contentInset="none">
+        <TugAccordionItem
+          value="cycle"
+          className="cycle-rail-section"
+          fill="trailing"
+          trigger={
+            <TugLabel size={head === "heavy" ? "xs" : "2xs"} volume="eyebrow" className="cycle-rail-kind">
+              Cycle
+            </TugLabel>
+          }
+          trailing={
+            <span className="cycle-rail-head">
+              {head === "heavy" ? (
+                <span className="cycle-rail-name sp-rail-name">
+                  <span className="sp-rail-emblem" data-emblem-tint={cycle.tint ?? undefined}>
+                    <TugCallsign
+                      form="atom"
+                      tint={cycle.tint ?? null}
+                      callsign={{ emblem: uEmblem(cycle.emblem), tint: null, lane: null, cycleId: cycle.id }}
+                    />
+                  </span>
+                  {cycle.name}
+                </span>
+              ) : (
+                <CycleNameAtom className="cycle-rail-name" id={cycle.id} name={cycle.name} projectDir="" />
+              )}
+              <TugLabel size={head === "heavy" ? "xs" : "2xs"} volume="eyebrow" maxLines={1} className="cycle-rail-project">
+                tug
+              </TugLabel>
+              <span className="cycle-rail-count cycle-rail-tally">{count}</span>
+            </span>
+          }
+        >
+          <div className="sp-rail-map">
+            <CycleMap
+              tiles={tiles}
+              sketches={cycle.sketches}
+              shelves={cycle.shelves}
+              emblem={cycle.emblem}
+              tint={cycle.tint ?? null}
+              wrap
+              size="compact"
+              measures={measures}
+              chosen={chosen}
+              onPress={(key) => setChosen((prev) => (prev.has(key) ? new Set() : new Set([key])))}
+              onClear={() => setChosen(new Set())}
+            />
+          </div>
+        </TugAccordionItem>
+      </TugAccordion>
+    </div>
+  );
+}
+
+function URailSection(): React.ReactElement {
+  return (
+    <section className="sp-section">
+      <h2 className="sp-section-title">8 · The rail&rsquo;s cycle header over its map, at three tile sizes</h2>
+      <span className="sp-emblem-label">
+        The Cycles &amp; Arcs card&rsquo;s accordion item at the card&rsquo;s {CARD_WIDTH}px: the CYCLE badge, the
+        name atom, the project and the count, with the compact map under it. Each row is one tile size; on the left
+        the header as it is today, on the right the header a step heavier to carry the map. The right-hand map in
+        each row runs Pine&rsquo;s lanes from 9, for the two-digit width.
+      </span>
+      {U_TILE_SIZES.map((size) => (
+        <div key={size.key} className="sp-emblem-block">
+          <span className="sp-cs-join-label">{size.label}</span>
+          <div className="sp-cm-maps">
+            <URailCard cycle={U_ANCHOR} size={size} head="today" />
+            <URailCard cycle={U_ANCHOR} size={size} head="heavy" />
+            <URailCard cycle={U_PINE_WIDE} size={size} head="heavy" />
+          </div>
+        </div>
+      ))}
     </section>
   );
 }
@@ -2274,6 +2337,7 @@ function UHeftSection(): React.ReactElement {
 function UnifySections(): React.ReactElement {
   return (
     <UEmblemDeckProvider>
+      <URailSection />
       <UHeftSection />
       <UEmblemSection />
       <UTileMapsSection />

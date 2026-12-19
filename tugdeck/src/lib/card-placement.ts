@@ -144,7 +144,7 @@ import { deckTrace } from "../deck-trace";
 import { CARD_APRON_PX } from "./chrome-placement";
 import { CANVAS_BACKGROUND_ATTRIBUTE } from "./pane-frame-selectors";
 import { paneStandingOf } from "./pane-chrome-projection";
-import { overlaySurfaceBook } from "./overlay-surfaces";
+import { holdOverlays, releaseAllOverlays, releaseOverlays } from "./overlay-surfaces";
 import { tugDevLogStore } from "./tug-dev-log-store/tug-dev-log-store";
 
 // ---------------------------------------------------------------------------
@@ -1216,8 +1216,8 @@ export class CardPlacer {
     // carried has landed, and its overlay surface stands again ([B07]) — but
     // for a card whose plan is still in flight, a landing that started late
     // and is landing now; its surface waits for the host's word.
-    overlaySurfaceBook.releaseAll("plan");
-    for (const cardId of this.inFlight.keys()) overlaySurfaceBook.hold(cardId, "plan");
+    releaseAllOverlays("plan");
+    for (const cardId of this.inFlight.keys()) holdOverlays(cardId, "plan");
     // A card a plan is carrying to the rect this measurement reads names its
     // plan, so the host leaves the plan's beats to land it ([B11]).
     const placement = namePlans(measurePlacements(this.deck, container), this.inFlight);
@@ -1393,7 +1393,7 @@ export class CardPlacer {
       const cardIds = bodiesIn(f.frame);
       if (cardIds.length === 0) return;
       // A card a plan names is moving until it rests: its overlay surface comes off now ([B07]).
-      for (const cardId of cardIds) overlaySurfaceBook.hold(cardId, "plan");
+      for (const cardId of cardIds) holdOverlays(cardId, "plan");
       if (f.arrives === true) for (const cardId of cardIds) arriving.add(cardId);
       const box = this.paneBoxes.get(f.frame);
       const first = f.first ?? (box === undefined ? null : { x: box.x, y: box.y, width: box.width, height: box.height });
@@ -1636,7 +1636,7 @@ export class CardPlacer {
     if (flight?.planId !== planId) return;
     this.inFlight.delete(cardId);
     if (flight.lands) this.deck.noteCardDidLand(cardId);
-    overlaySurfaceBook.release(cardId, "plan");
+    releaseOverlays(cardId, "plan");
     this.reportOf(planId)?.shellLanded.push(cardId);
     this.traceAnswer(cardId, planId, false, null);
     tugDevLogStore.warn("placement", "landing guard fired", { cardId, planId, guardMs: LANDING_GUARD_MS });
@@ -1697,13 +1697,13 @@ export class CardPlacer {
     this.inFlight.delete(cardId);
     this.clearHorizon(cardId);
     if (flight.lands) this.deck.noteCardDidLand(cardId);
-    overlaySurfaceBook.release(cardId, "plan");
+    releaseOverlays(cardId, "plan");
   }
 
   /** The host ran `cardId`'s beats of plan `planId` to their end. */
   landed(cardId: string, planId: number, lateMs: number | null): void {
     this.traceAnswer(cardId, planId, true, lateMs);
-    overlaySurfaceBook.release(cardId, "plan");
+    releaseOverlays(cardId, "plan");
     const flight = this.inFlight.get(cardId);
     if (flight?.planId === planId) {
       this.inFlight.delete(cardId);
