@@ -37,6 +37,12 @@ The work is to be chipped away a little at a time, starting with the deck canvas
 
 **[F10] A Metal layer has a memory cost of its own.** A full-window Retina `CAMetalLayer` holds about three drawables of tens of megabytes each. This is an estimate from the pixel arithmetic, not a measurement; step 5 of the spike measures it.
 
+**[F11] A native helper is already built outside Xcode.** `tugembed` is compiled by `tugrust/scripts/compile-tugembed.sh` from `tugapp/tugembed/main.swift`, and the Xcode project's copy phase only places the binary in the bundle. **(verified, read from the `Justfile` and the project file)**
+
+**[F12] Theme colours are written in the deck's own function, not plain CSS.** The theme files spell a colour as `--tug-color(<hue>, l: <n>, c: <n>)`, which `tugdeck/postcss-tug-color.ts` expands at build time; motion durations are `calc()` over `var(--tug-timing)`. A token compiler that parsed the files as plain CSS would resolve no colour. **(verified, read from `tugdeck/styles/themes/ironclad.css`)**
+
+**[F13] The app's deployment target is macOS 15.0.** `MACOSX_DEPLOYMENT_TARGET` in `tugapp/Tug.xcodeproj/project.pbxproj`. **(verified)**
+
 ---
 
 ## Decisions {#decisions}
@@ -65,12 +71,27 @@ The work is to be chipped away a little at a time, starting with the deck canvas
 
 **[B12] One Metal layer per window or stage, never one per small component.** From [F10]; the spike's reading may refine it.
 
+**[B13] Slim lives in a new top-level `tugslim/`.** It is a library that outlives the spike and is in a different language from `tugapp/`, so it is a peer of `tugdeck/` and `tugrust/`. Inside: `core/` (C11: the display list, layout, components and the token table), `metal/` (Objective-C: the renderer and its `.metal` shaders), `appkit/` (Objective-C: the view, the display link and the empty text-input seam), `gallery/` (the spike's executable), `tools/` (the token compiler, TypeScript run by bun), `tests/` (C unit tests over the display list) and `scripts/`.
+
+**[B14] It is built by a script and `just` recipes, never by `Tug.xcodeproj`.** `tugslim/scripts/build.sh` drives `clang` and `xcrun metal` with `-Wall -Wextra -Werror`, the house rule that warnings are errors. The precedent is `tugembed` [F11]: a script builds, the Xcode project only consumes. This is what keeps the spike out of the shipping app [B11].
+
+**[B15] The product is a static library with a C header, plus a gallery executable.** `libtugslim.a` is what the Tug target links, through a bridging header, when the canvas goes into the app after the gate, so nothing about the spike's build is redone.
+
+**[B16] The gallery renders offscreen, by name.** `tugslim-gallery --page <primitive> --theme <name> --out <png>` draws to a texture and writes a file; with no flags it opens the window for the look-and-feel check. The oracle of [B09] then needs no window and takes nothing over on screen.
+
+**[B17] The token table is generated and checked in.** `tugslim/core/gen/tokens.c` is committed, and a lint fails when it is stale against the theme files. Building slim never needs bun, and a theme edit shows as a reviewable diff on the C side. The compiler resolves colours with the deck's own expander [F12], never a second implementation of it.
+
+**[B18] Names: `slim_` for C functions and types, `Slim` for Objective-C classes.** Plain C11 and Objective-C with ARC; no C++ unless something forces it.
+
+**[B19] Recipes: `just slim-build`, `just slim-gallery`, `just slim-oracle` and `just test-slim`.** `test-slim` is declared as a runner in `.tugtool/config.toml` so its block reports, and joins `just ci`, since it is fast. The oracle does not join it, because it needs the browsers.
+
+**[B20] The display link is `CAMetalDisplayLink`, with no fallback.** It needs macOS 14 and the app's deployment target is 15.0 [F13].
+
 ---
 
 ## Open Questions {#open-questions}
 
 - **Does a Metal layer redraw cleanly through a live resize under the host's Core Animation card moves?** A move only composites the layer and is safe; a resize needs a new drawable each frame in step with AppKit's own redraw. The spike's window answers it for a plain resize; the answer under a card's settle is read when the canvas goes into the app.
-- **Where does the target live and how is it built?** A new top-level directory and a `just` recipe are the obvious shape, and nothing in the conversation settled the name or whether it rides the Xcode project. The arc decides when it lays the first file.
 - **Which web processes cost the most on the aged deck?** Step 5's census answers it, and the answer picks the first read-only surface. The expectation, unconfirmed, is the sidebar rail cards: lists built from primitives, each its own process.
 
 ---
@@ -91,10 +112,10 @@ The work is to be chipped away a little at a time, starting with the deck canvas
 
 **An arc**, the slim spike, with these steps in order:
 
-1. The standalone Objective-C and C target: one window, one `CAMetalLayer`, a display link, and the quad, shadow and glyph pipelines, with glyphs shaped and rasterized by Core Text into an atlas.
-2. The token compiler, from `tugdeck/styles/themes/*.css` to a C table.
+1. The standalone target in `tugslim/`, with its build script and recipes: one window, one `CAMetalLayer`, the display link, and the quad, shadow and glyph pipelines, with glyphs shaped and rasterized by Core Text into an atlas.
+2. The token compiler, from `tugdeck/styles/themes/*.css` to the checked-in C table, with its staleness lint.
 3. Five or six primitives ported as functions from state to a display list, each element with a stable id: push button, switch, chip, badge, list row and segmented control. The text-input seam is declared here and left empty.
-4. The pixel oracle: the web gallery page and the slim page diffed per theme and state, with the diff reported per primitive.
+4. The pixel oracle: the web gallery page and the slim gallery's offscreen render diffed per theme and state, with the diff reported per primitive.
 5. The reading: frame time, the layer's memory, lines of code per primitive, the plain live-resize answer, and a census of the web processes on the user's aged deck by card kind, with resident memory and idle CPU for each. The census only reads the running app's processes and never drives it.
 
 The arc ends at the user's look-and-feel gate. Two pieces are promised beyond it and are briefed after the gate, in this order:
