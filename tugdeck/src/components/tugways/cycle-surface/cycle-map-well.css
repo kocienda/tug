@@ -69,8 +69,13 @@
   background: var(--tug7-element-global-border-normal-muted-rest);
 }
 
+/* A map of one line of marks has no height to hand: the grip takes no drag. */
+.cycle-map-well-grip[data-inert] {
+  cursor: default;
+}
+
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.cycle-map-well-grip:hover .cycle-map-well-grip-bar,
+.cycle-map-well-grip:not([data-inert]):hover .cycle-map-well-grip-bar,
 .cycle-map-well[data-resizing] .cycle-map-well-grip-bar {
   background: var(--tug7-element-global-text-normal-muted-rest);
 }

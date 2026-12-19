@@ -975,10 +975,12 @@ function ArcsClosedLedger({
   cycle,
   port,
   mapHidden,
+  onMapRoom,
 }: {
   cycle: ClosedCycle;
   port: ArcsOpenPort;
   mapHidden: boolean;
+  onMapRoom: (toggle: boolean) => void;
 }): React.ReactElement {
   const snapshot = useChangesetAll();
   const followedSession = useFollowedSessionId();
@@ -1007,6 +1009,7 @@ function ArcsClosedLedger({
       mapHidden={mapHidden}
       {...(port.open.mapHeights[cycle.id] !== undefined ? { mapHeight: port.open.mapHeights[cycle.id] } : {})}
       onMapHeight={(height, subject) => port.applyMapHeight(cycle.id, height, subject)}
+      onMapRoom={onMapRoom}
       focusGroup={ARCS_FOCUS_GROUP}
     />
   );
@@ -1031,6 +1034,8 @@ function ArcsClosedItem({
   const itemRef = useRef<HTMLDivElement | null>(null);
   const mapHidden = port.open.mapsHidden.includes(cycle.id);
   const whole = port.open.mapHeights[cycle.id] === "whole";
+  // Whether the whole-map toggle would change what the map shows.
+  const [mapRoom, setMapRoom] = useState(true);
   return (
     <TugAccordionItem
       ref={itemRef}
@@ -1065,7 +1070,7 @@ function ArcsClosedItem({
               name={cycle.name}
               items={[
                 { id: "map", label: mapHidden ? "Show Map" : "Hide Map" },
-                { id: "whole-map", label: whole ? "Limit Map Height" : "Show Whole Map", disabled: mapHidden },
+                { id: "whole-map", label: whole ? "Limit Map Height" : "Show Whole Map", disabled: mapHidden || !mapRoom },
               ]}
               onSelect={(id) => {
                 if (id === "whole-map") port.applyMapHeight(cycle.id, whole ? null : "whole", itemRef.current);
@@ -1084,7 +1089,7 @@ function ArcsClosedItem({
       }
     >
       <div className="arcs-closed-ledger" data-slot="arcs-closed-ledger">
-        <ArcsClosedLedger cycle={cycle} port={port} mapHidden={mapHidden} />
+        <ArcsClosedLedger cycle={cycle} port={port} mapHidden={mapHidden} onMapRoom={setMapRoom} />
       </div>
     </TugAccordionItem>
   );

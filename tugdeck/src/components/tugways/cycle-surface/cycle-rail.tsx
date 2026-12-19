@@ -168,6 +168,8 @@ export interface CycleRailBodyProps extends CycleRailParts {
   mapHeight?: CycleMapWellHeight;
   /** A drag on the map's grip, or its whole-map toggle. Absent, the map has no grip. */
   onMapHeight?: (height: CycleMapWellHeight | null, subject: HTMLElement | null) => void;
+  /** Whether the map's whole-map toggle has room, each time that changes. */
+  onMapRoom?: (toggle: boolean) => void;
   focusGroup?: string;
   /**
    * The cycle is closed: every entry landed or was dropped, and it is read
@@ -207,6 +209,7 @@ export function CycleRailBody({
   mapHidden,
   mapHeight,
   onMapHeight,
+  onMapRoom,
   focusGroup,
   closed = false,
   foot,
@@ -297,6 +300,7 @@ export function CycleRailBody({
             {...(onMapHeight !== undefined
               ? { onHeight: (height: CycleMapWellHeight | null) => onMapHeight(height, rootRef.current) }
               : {})}
+            {...(onMapRoom !== undefined ? { onRoom: onMapRoom } : {})}
           />
         )}
         {lines.length > 0 ? (
@@ -461,6 +465,9 @@ export interface CycleRailProps extends CycleRailParts {
 export function CycleRail({ onDropAll, onShelve, hold, ...parts }: CycleRailProps): React.ReactElement {
   const { read } = parts;
   const itemRef = useRef<HTMLDivElement | null>(null);
+  // Whether the whole-map toggle would change what the map shows, as its
+  // well last read it; the menu item is disabled when it would not.
+  const [mapRoom, setMapRoom] = useState(true);
 
   // Drop All, and its confirm. What it would drop is read from the cycle as
   // it stands, so a confirm left up over a cycle that changed names the
@@ -506,7 +513,7 @@ export function CycleRail({ onDropAll, onShelve, hold, ...parts }: CycleRailProp
   const menuItems: TugPopupMenuEntry[] = [
     { id: "map", label: hold.mapHidden ? "Show Map" : "Hide Map" },
     ...(hold.onMapHeight !== undefined
-      ? [{ id: "whole-map", label: hold.mapHeight === "whole" ? "Limit Map Height" : "Show Whole Map", disabled: hold.mapHidden }]
+      ? [{ id: "whole-map", label: hold.mapHeight === "whole" ? "Limit Map Height" : "Show Whole Map", disabled: hold.mapHidden || !mapRoom }]
       : []),
     { id: "close-arcs", label: "Close All Arcs", disabled: opened.length === 0 },
     // The door to the cycle's look that is not a right-click on a glyph ([B05]).
@@ -591,6 +598,7 @@ export function CycleRail({ onDropAll, onShelve, hold, ...parts }: CycleRailProp
         mapHidden={hold.mapHidden}
         {...(hold.mapHeight !== undefined ? { mapHeight: hold.mapHeight } : {})}
         {...(hold.onMapHeight !== undefined ? { onMapHeight: hold.onMapHeight } : {})}
+        onMapRoom={setMapRoom}
         {...(hold.focusGroup !== undefined ? { focusGroup: hold.focusGroup } : {})}
         foot={foot}
         onClick={pressCycle}
