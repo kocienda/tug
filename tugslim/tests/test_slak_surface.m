@@ -1,0 +1,859 @@
+/*
+ * test_slak_surface.m — a slak surface's parts, stops and state, driven
+ * without a window.
+ *
+ * Each part is drawn as one quad whose colour says its look, so a change of
+ * look changes the part's list and a redraw can be counted; what each part
+ * was last drawn with is kept, so the look itself can be read.
+ */
+#import <AppKit/AppKit.h>
+
+#import "SlakSurface.h"
+#import "SlakView.h"
+
+#include "slak_input.h"
+#include "slim_test.h"
+
+static slim_id test_root(void) {
+    return slim_id_child(slim_id_root(), "surface-test");
+}
+
+static slim_id part_id(const char *name) {
+    return slim_id_child(test_root(), name);
+}
+
+/* What each item was last drawn with, by item id. */
+static NSMutableDictionary<NSNumber *, NSValue *> *g_looks;
+
+static SlakLook last_look(slim_id itemId) {
+    SlakLook look = {0};
+    [g_looks[@(itemId)] getValue:&look];
+    return look;
+}
+
+/* A drawer of `w` × `h` quads whose colour carries the look. */
+static SlakPartDraw quad_drawer(float w, float h) {
+    return ^slim_rect(slim_display_list *list, slim_id itemId, slim_point origin, SlakLook look) {
+      g_looks[@(itemId)] = [NSValue valueWithBytes:&look objCType:@encode(SlakLook)];
+      float r = look.pointer == SLIM_POINTER_HOVER ? 0.5f : look.pointer == SLIM_POINTER_ACTIVE ? 1.0f : 0;
+      float g = look.on ? 1.0f : 0;
+      float b = (float)(look.selected + 1) / 16.0f + (float)(look.hovered + 1) / 64.0f;
+      float a = look.enabled ? 1.0f : 0.5f;
+      slim_color c = slim_rgba(r, g, b, a);
+      slim_quad q = {.rect = {origin.x, origin.y, w, h}, .radii = slim_radius(4), .fill = c, .fill_end = c};
+      slim_dl_quad(list, itemId, &q);
+      return q.rect;
+    };
+}
+
+static void press_key(SlakView *view, unichar key) {
+    NSString *chars = [NSString stringWithFormat:@"%C", key];
+    NSEventModifierFlags flags = key >= 0xF700 ? NSEventModifierFlagFunction | NSEventModifierFlagNumericPad : 0;
+    [view keyDown:[NSEvent keyEventWithType:NSEventTypeKeyDown
+                                   location:NSZeroPoint
+                              modifierFlags:flags
+                                  timestamp:0
+                               windowNumber:0
+                                    context:nil
+                                 characters:chars
+                charactersIgnoringModifiers:chars
+                                  isARepeat:NO
+                                    keyCode:0]];
+}
+
+static NSEvent *mouse_event(SlakView *view, NSEventType type, NSPoint point, NSInteger clicks,
+                            NSEventModifierFlags flags);
+
+/* A single click through the view's own mouse methods, as AppKit sends one. */
+static void click(SlakSurface *surface, NSPoint at) {
+    SlakView *view = surface.view;
+    [view mouseDown:mouse_event(view, NSEventTypeLeftMouseDown, at, 1, 0)];
+    [view mouseUp:mouse_event(view, NSEventTypeLeftMouseUp, at, 1, 0)];
+}
+
+static NSPoint middle(slim_rect r) {
+    return NSMakePoint(r.x + r.w / 2, r.y + r.h / 2);
+}
+
+/* A surface of a button, a toggle, three segments, a shown badge and a list
+ * of `rows` rows, in that order. */
+typedef struct {
+    SlakSurface *surface;
+    SlakPart *button, *toggle, *segments, *badge, *list;
+} fixture;
+
+/* A test's view stands in a window that is visible and key in an active
+ * app, which no test process has. */
+static void light(SlakView *view) {
+    view.appActiveOverride = @YES;
+    view.windowKeyOverride = @YES;
+    view.windowVisibleOverride = @YES;
+}
+
+static fixture make_fixture(int rows) {
+    g_looks = [NSMutableDictionary dictionary];
+    SlakView *view = [[SlakView alloc] initWithFrame:NSMakeRect(0, 0, 400, 600)];
+    view.scale = 2;
+    view.fullKeyboardAccessOverride = @YES;
+    light(view);
+    fixture f;
+    f.surface = [[SlakSurface alloc] initWithView:view root:test_root()];
+    f.button = [f.surface addPart:SlakPartMomentary id:part_id("button") at:(slim_point){20, 20} draw:quad_drawer(60, 24)];
+    f.toggle = [f.surface addPart:SlakPartToggle id:part_id("toggle") at:(slim_point){100, 20} draw:quad_drawer(60, 24)];
+    f.segments = [f.surface addSegments:3 id:part_id("segments") at:(slim_point){20, 60} draw:quad_drawer(90, 24)];
+    f.badge = [f.surface addPart:SlakPartShown id:part_id("badge") at:(slim_point){140, 60} draw:quad_drawer(40, 20)];
+    f.list = [f.surface addList:rows id:part_id("list") at:(slim_point){20, 100} width:200 draw:quad_drawer(200, 20)];
+    [f.surface refresh];
+    return f;
+}
+
+static slim_id row_id(fixture f, int i) {
+    return slim_id_index(f.list.partId, (uint32_t)i);
+}
+
+/* Each part is measured once as it is added, a list's rows tile its box,
+ * and the view holds one item for each part and each row, with the two
+ * marks over them, hidden. */
+static void surface_lays_out_its_parts(void) {
+    fixture f = make_fixture(5);
+    SlakView *view = f.surface.view;
+    SLIM_CHECK(f.surface.parts.count == 5);
+    SLIM_CHECK_MSG(f.button.box.w == 60 && f.button.box.h == 24, "a part's box is the box it drew");
+    SLIM_CHECK_MSG(f.list.box.w == 200 && f.list.box.h == 100 && f.list.count == 5,
+                   "a list's box holds every row");
+    SLIM_CHECK_MSG(view.items.count == 4 + 5 + 2, "an item per part, per row, and the two marks");
+    CALayer *row3 = [view layerForItem:row_id(f, 3)];
+    SLIM_CHECK_MSG(row3 && row3.frame.origin.y == 160 && row3.frame.size.height == 20,
+                   "row 3 stands three rows down the list, with no margin");
+    CALayer *button = [view layerForItem:f.button.partId];
+    SLIM_CHECK_MSG(CGRectEqualToRect(button.frame, CGRectMake(14, 14, 72, 36)),
+                   "a control's item has room around its box");
+    SLIM_CHECK([view layerForItem:f.surface.ringId].hidden);
+    SLIM_CHECK([view layerForItem:f.surface.caretId].hidden);
+    SLIM_CHECK_MSG(f.button.enabled && f.button.tag == 0 && f.list.selected == -1,
+                   "a part starts enabled, tagged 0, with nothing selected");
+    SLIM_CHECK_MSG(f.button.showsKeyPress && f.toggle.showsKeyPress && !f.segments.showsKeyPress,
+                   "push and toggle parts show a key's press");
+}
+
+/* Hovering a row draws that row; moving on draws the row left and the row
+ * reached, and no other item. A shown part takes no hover. */
+static void surface_redraws_only_what_changed(void) {
+    fixture f = make_fixture(40);
+    SlakSurface *s = f.surface;
+    SlakView *view = s.view;
+    NSUInteger total = view.drawCount;
+    [s slakView:view mouse:SlakMouseMoved at:middle([s boxOf:f.list row:2])];
+    SLIM_CHECK_MSG(view.drawCount == total + 1, "hovering a row draws that row alone");
+    SLIM_CHECK(last_look(row_id(f, 2)).pointer == SLIM_POINTER_HOVER);
+    [s slakView:view mouse:SlakMouseMoved at:middle([s boxOf:f.list row:3])];
+    SLIM_CHECK_MSG(view.drawCount == total + 3, "moving a row on draws the row left and the row reached");
+    SLIM_CHECK(last_look(row_id(f, 2)).pointer == SLIM_POINTER_REST);
+    [s slakView:view mouse:SlakMouseMoved at:middle(f.badge.box)];
+    SLIM_CHECK_MSG(s.hoveredPart == nil && view.drawCount == total + 4,
+                   "a shown part takes no hover; the row left redraws");
+    NSUInteger before = view.drawCount;
+    [s refresh];
+    SLIM_CHECK_MSG(view.drawCount == before, "a refresh with nothing changed draws nothing");
+}
+
+/* A click does what the part's kind says: a push button changes nothing, a
+ * toggle flips, a segmented control selects the segment under the release,
+ * a list selects the row; and a list's selection redraws the two rows it
+ * touches. */
+static void surface_activates_by_kind(void) {
+    fixture f = make_fixture(10);
+    SlakSurface *s = f.surface;
+    SlakView *view = s.view;
+    click(s, middle(f.button.box));
+    SLIM_CHECK(!f.button.on && f.button.selected == -1);
+    click(s, middle(f.toggle.box));
+    SLIM_CHECK_MSG(f.toggle.on && last_look(f.toggle.partId).on, "a click flips a toggle");
+    click(s, middle(f.toggle.box));
+    SLIM_CHECK(!f.toggle.on);
+    click(s, middle([s boxOf:f.segments segment:2]));
+    SLIM_CHECK_MSG(f.segments.selected == 2 && last_look(f.segments.partId).selected == 2,
+                   "a click selects the segment under it");
+    click(s, middle([s boxOf:f.list row:4]));
+    SLIM_CHECK_MSG(f.list.selected == 4 && last_look(row_id(f, 4)).selected == 4,
+                   "a click selects the row under it");
+    NSUInteger row4 = [view drawCountForItem:row_id(f, 4)];
+    NSUInteger row6 = [view drawCountForItem:row_id(f, 6)];
+    NSUInteger row5 = [view drawCountForItem:row_id(f, 5)];
+    click(s, middle([s boxOf:f.list row:6]));
+    SLIM_CHECK_MSG(last_look(row_id(f, 4)).selected == -1 && [view drawCountForItem:row_id(f, 4)] > row4 &&
+                       [view drawCountForItem:row_id(f, 6)] > row6 && [view drawCountForItem:row_id(f, 5)] == row5,
+                   "the selection redraws the row it left and the row it reached, and no other");
+}
+
+/* A press dragged off its part and released elsewhere does nothing; one
+ * released over a different segment of the same control selects that
+ * segment. */
+static void surface_release_decides(void) {
+    fixture f = make_fixture(4);
+    SlakSurface *s = f.surface;
+    SlakView *view = s.view;
+    [s slakView:view mouse:SlakMouseDown at:middle(f.toggle.box)];
+    SLIM_CHECK_MSG(s.pressedPart == f.toggle && last_look(f.toggle.partId).pointer == SLIM_POINTER_ACTIVE,
+                   "a press shows active");
+    [s slakView:view mouse:SlakMouseDragged at:NSMakePoint(390, 590)];
+    SLIM_CHECK_MSG(last_look(f.toggle.partId).pointer == SLIM_POINTER_REST, "dragged off, it lets go of its look");
+    [s slakView:view mouse:SlakMouseUp at:NSMakePoint(390, 590)];
+    SLIM_CHECK_MSG(!f.toggle.on && s.pressedPart == nil, "a release off its part does nothing");
+
+    [s slakView:view mouse:SlakMouseDown at:middle([s boxOf:f.segments segment:0])];
+    [s slakView:view mouse:SlakMouseDragged at:middle([s boxOf:f.segments segment:1])];
+    [s slakView:view mouse:SlakMouseUp at:middle([s boxOf:f.segments segment:1])];
+    SLIM_CHECK_MSG(f.segments.selected == 1, "a press released over another segment selects it");
+}
+
+/* A disabled part takes no hover, no press and no stop, and is drawn with
+ * its look saying so; enabled again, it takes all three. */
+static void surface_leaves_a_disabled_part_alone(void) {
+    fixture f = make_fixture(4);
+    SlakSurface *s = f.surface;
+    SlakView *view = s.view;
+    f.toggle.enabled = NO;
+    [s refresh];
+    SLIM_CHECK_MSG(!last_look(f.toggle.partId).enabled, "a disabled part is drawn disabled");
+    [s slakView:view mouse:SlakMouseMoved at:middle(f.toggle.box)];
+    SLIM_CHECK_MSG(s.hoveredPart == nil && last_look(f.toggle.partId).pointer == SLIM_POINTER_REST,
+                   "a disabled part takes no hover");
+    click(s, middle(f.toggle.box));
+    SLIM_CHECK_MSG(!f.toggle.on, "a disabled part takes no press");
+
+    [view becomeFirstResponder];
+    press_key(view, '\t');
+    SLIM_CHECK(s.keyPart == f.button);
+    press_key(view, '\t');
+    SLIM_CHECK_MSG(s.keyPart == f.segments, "Tab steps over a disabled part, and a shown one");
+    press_key(view, '\t');
+    SLIM_CHECK_MSG(s.keyPart == f.list, "a shown part is no stop");
+
+    f.toggle.enabled = YES;
+    [s refresh];
+    click(s, middle(f.toggle.box));
+    SLIM_CHECK_MSG(f.toggle.on, "enabled again, it takes a press");
+}
+
+/* With Keyboard navigation off, Tab reaches the list alone, and a surface
+ * of controls alone is no key view. */
+static void surface_stops_follow_the_setting(void) {
+    fixture f = make_fixture(4);
+    SlakSurface *s = f.surface;
+    SlakView *view = s.view;
+    view.fullKeyboardAccessOverride = @NO;
+    [view becomeFirstResponder];
+    press_key(view, '\t');
+    SLIM_CHECK_MSG(s.keyPart == f.list, "with the setting off, Tab goes past every control to the list");
+    SLIM_CHECK_MSG(![s slakView:view tabBackward:NO] && ![s slakView:view tabBackward:YES],
+                   "and the list is the only stop: Tab either way leaves the view");
+    SLIM_CHECK_MSG([s slakViewHasKeyStop:view], "a surface with a list has a stop");
+    f.list.enabled = NO;
+    SLIM_CHECK_MSG(![s slakViewHasKeyStop:view], "controls alone, with the setting off, are no stop");
+    view.fullKeyboardAccessOverride = @YES;
+    SLIM_CHECK_MSG([s slakViewHasKeyStop:view], "with it on, they are");
+}
+
+/* The keys, stop by stop: Tab rings the button and Space presses it for a
+ * tenth of a second; on the toggle Space flips it; on the segmented control
+ * the arrows move the ring's segment and Space selects it; on the list the
+ * ring gives way to a caret, and Down selects the first row, then the next. */
+static void surface_takes_the_keys(void) {
+    fixture f = make_fixture(6);
+    SlakSurface *s = f.surface;
+    SlakView *view = s.view;
+    CALayer *ring = [view layerForItem:s.ringId];
+    CALayer *caret = [view layerForItem:s.caretId];
+    [view becomeFirstResponder];
+    SLIM_CHECK_MSG(ring.hidden && !s.byKeyboard, "the keyboard arriving by a click leaves no mark");
+
+    press_key(view, '\t');
+    SLIM_CHECK_MSG(s.keyPart == f.button && !ring.hidden && caret.hidden, "Tab rings the button");
+    SLIM_CHECK(CGRectContainsRect(ring.frame, CGRectMake(20, 20, 60, 24)));
+    press_key(view, ' ');
+    SLIM_CHECK_MSG(last_look(f.button.partId).pointer == SLIM_POINTER_ACTIVE, "Space presses the button");
+    [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.3]];
+    SLIM_CHECK_MSG(last_look(f.button.partId).pointer == SLIM_POINTER_REST, "and lets it go a tenth later");
+
+    press_key(view, '\t');
+    press_key(view, ' ');
+    SLIM_CHECK_MSG(s.keyPart == f.toggle && f.toggle.on, "Space flips the toggle");
+
+    f.segments.selected = 0;
+    press_key(view, '\t');
+    SLIM_CHECK_MSG(s.keyPart == f.segments && s.mark == 0, "the mark starts on the selected segment");
+    CGRect first = ring.frame;
+    press_key(view, NSRightArrowFunctionKey);
+    SLIM_CHECK_MSG(s.mark == 1 && f.segments.selected == 0 && ring.frame.origin.x > first.origin.x,
+                   "Right moves the mark and its ring, and selects nothing");
+    press_key(view, ' ');
+    SLIM_CHECK_MSG(f.segments.selected == 1, "Space selects the marked segment");
+
+    press_key(view, '\t');
+    SLIM_CHECK_MSG(s.keyPart == f.list && ring.hidden && !caret.hidden, "the list wears a caret and no ring");
+    SLIM_CHECK(caret.frame.origin.y == 100);
+    press_key(view, NSDownArrowFunctionKey);
+    SLIM_CHECK_MSG(f.list.selected == 0, "Down with nothing selected selects the first row");
+    press_key(view, NSDownArrowFunctionKey);
+    SLIM_CHECK_MSG(f.list.selected == 1 && caret.frame.origin.y == 120, "Down moves the selection and the caret");
+
+    click(s, middle(f.button.box));
+    SLIM_CHECK_MSG(s.keyPart == f.button && caret.hidden && ring.hidden, "a click moves the keyboard and leaves no mark");
+}
+
+/* A list that its scroll view scrolls is scrolled to show the row the keys
+ * selected. */
+static void surface_reveals_the_selection(void) {
+    g_looks = [NSMutableDictionary dictionary];
+    NSScrollView *scrollView = [[NSScrollView alloc] initWithFrame:NSMakeRect(0, 0, 200, 100)];
+    SlakView *view = [[SlakView alloc] initWithFrame:NSMakeRect(0, 0, 200, 2000)];
+    view.scale = 2;
+    light(view);
+    scrollView.documentView = view;
+    SlakSurface *s = [[SlakSurface alloc] initWithView:view root:test_root()];
+    SlakPart *list = [s addList:100 id:part_id("list") at:(slim_point){0, 0} width:200 draw:quad_drawer(200, 20)];
+    [s refresh];
+    [view becomeFirstResponder];
+    [s slakView:view focusEnteredBackward:NO byKeyboard:YES];
+    press_key(view, NSDownArrowFunctionKey);
+    press_key(view, NSDownArrowFunctionKey);
+    SLIM_CHECK_MSG(scrollView.contentView.bounds.origin.y == 0, "a seen row scrolls nothing");
+    for (int i = 0; i < 6; i++) {
+        press_key(view, NSDownArrowFunctionKey);
+    }
+    SLIM_CHECK(list.selected == 7);
+    SLIM_CHECK_MSG(scrollView.contentView.bounds.origin.y == 60,
+                   "the row below what is seen is scrolled to the bottom edge");
+}
+
+/* A mouse event of `type` at `point` in `view`'s points. */
+static NSEvent *mouse_event(SlakView *view, NSEventType type, NSPoint point, NSInteger clicks,
+                            NSEventModifierFlags flags) {
+    return [NSEvent mouseEventWithType:type
+                              location:[view convertPoint:point toView:nil]
+                         modifierFlags:flags
+                             timestamp:0
+                          windowNumber:0
+                               context:nil
+                           eventNumber:0
+                            clickCount:clicks
+                              pressure:1];
+}
+
+/* The view's own mouse methods carry the press: the count is AppKit's,
+ * a press never drags the window, and a Control-click presses as any left
+ * click does. A double click activates at each release. */
+static void surface_press_through_the_view(void) {
+    fixture f = make_fixture(4);
+    SlakSurface *s = f.surface;
+    SlakView *view = s.view;
+    SLIM_CHECK_MSG(!view.mouseDownCanMoveWindow, "a press on a part never drags the window");
+    NSPoint at = middle(f.toggle.box);
+    [view mouseDown:mouse_event(view, NSEventTypeLeftMouseDown, at, 1, 0)];
+    SLIM_CHECK(view.pressing && s.pressedPart == f.toggle && s.clickCount == 1);
+    [view mouseUp:mouse_event(view, NSEventTypeLeftMouseUp, at, 1, 0)];
+    SLIM_CHECK(!view.pressing && f.toggle.on);
+    [view mouseDown:mouse_event(view, NSEventTypeLeftMouseDown, at, 2, 0)];
+    SLIM_CHECK_MSG(view.clickCount == 2 && s.clickCount == 2, "the count is the event's");
+    [view mouseUp:mouse_event(view, NSEventTypeLeftMouseUp, at, 2, 0)];
+    SLIM_CHECK_MSG(!f.toggle.on, "the second release of a double click activates too");
+
+    [view mouseDown:mouse_event(view, NSEventTypeLeftMouseDown, at, 1, NSEventModifierFlagControl)];
+    [view mouseUp:mouse_event(view, NSEventTypeLeftMouseUp, at, 1, NSEventModifierFlagControl)];
+    SLIM_CHECK_MSG(f.toggle.on, "a Control-click presses as a click does");
+}
+
+/* Three things end a press with no activation: AppKit's cancel, the view
+ * hidden, and the view taken from its window; and a part disabled while
+ * pressed lets the press go. The release that follows does nothing. */
+static void surface_press_cancels(void) {
+    fixture f = make_fixture(4);
+    SlakSurface *s = f.surface;
+    SlakView *view = s.view;
+    NSPoint at = middle(f.toggle.box);
+
+    /* AppKit sends its cancel from macOS 26 on; the view answers it there. */
+    if (@available(macOS 26.0, *)) {
+        [view mouseDown:mouse_event(view, NSEventTypeLeftMouseDown, at, 1, 0)];
+        [view mouseCancelled:mouse_event(view, NSEventTypeLeftMouseUp, at, 1, 0)];
+        SLIM_CHECK_MSG(!view.pressing && s.pressedPart == nil, "AppKit's cancel ends the press");
+        SLIM_CHECK(last_look(f.toggle.partId).pointer == SLIM_POINTER_REST);
+        [view mouseUp:mouse_event(view, NSEventTypeLeftMouseUp, at, 1, 0)];
+        SLIM_CHECK_MSG(!f.toggle.on, "and the release after it does nothing");
+    }
+
+    [view mouseDown:mouse_event(view, NSEventTypeLeftMouseDown, at, 1, 0)];
+    view.hidden = YES;
+    view.hidden = NO;
+    [view mouseUp:mouse_event(view, NSEventTypeLeftMouseUp, at, 1, 0)];
+    SLIM_CHECK_MSG(!f.toggle.on && s.pressedPart == nil, "hiding the view cancels the press");
+
+    NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 400, 600)
+                                                   styleMask:NSWindowStyleMaskBorderless
+                                                     backing:NSBackingStoreBuffered
+                                                       defer:YES];
+    window.releasedWhenClosed = NO;
+    [window.contentView addSubview:view];
+    [view mouseDown:mouse_event(view, NSEventTypeLeftMouseDown, at, 1, 0)];
+    SLIM_CHECK(s.pressedPart == f.toggle);
+    [view removeFromSuperview];
+    SLIM_CHECK_MSG(!view.pressing && s.pressedPart == nil, "taking the view from its window cancels the press");
+    [view mouseUp:mouse_event(view, NSEventTypeLeftMouseUp, at, 1, 0)];
+    SLIM_CHECK(!f.toggle.on);
+    [window close];
+
+    [view mouseDown:mouse_event(view, NSEventTypeLeftMouseDown, at, 1, 0)];
+    f.toggle.enabled = NO;
+    [s refresh];
+    SLIM_CHECK_MSG(s.pressedPart == nil, "disabling the pressed part lets the press go");
+    f.toggle.enabled = YES;
+    [s refresh];
+    [view mouseUp:mouse_event(view, NSEventTypeLeftMouseUp, at, 1, 0)];
+    SLIM_CHECK_MSG(!f.toggle.on, "and its release, over it enabled again, does nothing");
+}
+
+/* While a press is down no other part shows hover, and the pressed part
+ * shows active only while the pointer is over it. */
+static void surface_holds_hover_off_during_a_press(void) {
+    fixture f = make_fixture(4);
+    SlakSurface *s = f.surface;
+    SlakView *view = s.view;
+    [view mouseDown:mouse_event(view, NSEventTypeLeftMouseDown, middle(f.button.box), 1, 0)];
+    [view mouseDragged:mouse_event(view, NSEventTypeLeftMouseDragged, middle(f.toggle.box), 1, 0)];
+    SLIM_CHECK_MSG(last_look(f.toggle.partId).pointer == SLIM_POINTER_REST, "no hover on another part");
+    SLIM_CHECK(last_look(f.button.partId).pointer == SLIM_POINTER_REST);
+    [view mouseDragged:mouse_event(view, NSEventTypeLeftMouseDragged, middle(f.button.box), 1, 0)];
+    SLIM_CHECK(last_look(f.button.partId).pointer == SLIM_POINTER_ACTIVE);
+    [view mouseUp:mouse_event(view, NSEventTypeLeftMouseUp, middle(f.toggle.box), 1, 0)];
+    SLIM_CHECK_MSG(last_look(f.toggle.partId).pointer == SLIM_POINTER_HOVER,
+                   "at the release the pointer's place shows hover again");
+}
+
+/* An owner that writes down every action, delegate question and notice in
+ * the order they reach it, and what it read from the sender each time. */
+@interface SurfaceRecorder : NSObject <SlakListDelegate>
+@property(nonatomic) NSMutableArray<NSString *> *log;
+@property(nonatomic) BOOL refuseChange;
+@property(nonatomic) int refuseRow;
+@end
+
+@implementation SurfaceRecorder
+
+- (instancetype)init {
+    if ((self = [super init])) {
+        _log = [NSMutableArray array];
+        _refuseRow = -1;
+    }
+    return self;
+}
+
+- (void)pressed:(SlakPart *)sender {
+    [_log addObject:[NSString stringWithFormat:@"pressed tag=%ld on=%d selected=%d action=%@", (long)sender.tag,
+                                               sender.on, sender.selected, NSStringFromSelector(sender.action)]];
+}
+
+- (void)listAction:(SlakPart *)sender {
+    [_log addObject:[NSString stringWithFormat:@"action clicked=%d selected=%d", sender.clickedRow, sender.selected]];
+}
+
+- (void)listDoubleAction:(SlakPart *)sender {
+    [_log addObject:[NSString stringWithFormat:@"double clicked=%d", sender.clickedRow]];
+}
+
+- (BOOL)selectionShouldChangeInSlakList:(SlakPart *)list {
+    [_log addObject:[NSString stringWithFormat:@"should-change selected=%d", list.selected]];
+    return !_refuseChange;
+}
+
+- (BOOL)slakList:(SlakPart *)list shouldSelectRow:(int)row {
+    (void)list;
+    [_log addObject:[NSString stringWithFormat:@"should-select %d", row]];
+    return row != _refuseRow;
+}
+
+- (void)slakListSelectionIsChanging:(NSNotification *)notification {
+    SlakPart *list = notification.userInfo[SlakListKey];
+    [_log addObject:[NSString stringWithFormat:@"is-changing selected=%d", list.selected]];
+}
+
+- (void)slakListSelectionDidChange:(NSNotification *)notification {
+    SlakPart *list = notification.userInfo[SlakListKey];
+    [_log addObject:[NSString stringWithFormat:@"did-change selected=%d", list.selected]];
+}
+
+- (void)noticed:(NSNotification *)notification {
+    [_log addObject:[notification.name isEqualToString:SlakListSelectionIsChangingNotification] ? @"posted is-changing"
+                                                                                                : @"posted did-change"];
+}
+
+@end
+
+static void expect_log(SurfaceRecorder *recorder, NSArray<NSString *> *expected, const char *what) {
+    static char msg[1024];
+    snprintf(msg, sizeof msg, "%s: got [%s]", what, [recorder.log componentsJoinedByString:@" | "].UTF8String);
+    SLIM_CHECK_MSG([recorder.log isEqualToArray:expected], msg);
+    [recorder.log removeAllObjects];
+}
+
+/* Each control tells its owner through the application's one door, with
+ * itself as sender, after its change: the receiver reads the new state, the
+ * action and the tag from the sender. A part with no action sends nothing,
+ * and a disabled part sends nothing. */
+static void surface_sends_actions_from_its_parts(void) {
+    [NSApplication sharedApplication];
+    fixture f = make_fixture(4);
+    SlakSurface *s = f.surface;
+    SurfaceRecorder *owner = [SurfaceRecorder new];
+    for (SlakPart *p in @[ f.button, f.toggle, f.segments ]) {
+        p.target = owner;
+        p.action = @selector(pressed:);
+    }
+    f.button.tag = 7;
+    f.toggle.tag = 8;
+    f.segments.tag = 9;
+    SLIM_CHECK_MSG([f.button conformsToProtocol:@protocol(NSValidatedUserInterfaceItem)],
+                   "the sender is what a validator reads");
+
+    click(s, middle(f.button.box));
+    click(s, middle(f.toggle.box));
+    click(s, middle([s boxOf:f.segments segment:2]));
+    click(s, middle([s boxOf:f.segments segment:2]));
+    expect_log(owner,
+               @[
+                   @"pressed tag=7 on=0 selected=-1 action=pressed:", @"pressed tag=8 on=1 selected=-1 action=pressed:",
+                   @"pressed tag=9 on=0 selected=2 action=pressed:", @"pressed tag=9 on=0 selected=2 action=pressed:"
+               ],
+               "a click sends once, after the change, whatever was selected before");
+
+    [s.view becomeFirstResponder];
+    [s slakView:s.view focusEnteredBackward:NO byKeyboard:YES];
+    press_key(s.view, ' ');
+    press_key(s.view, '\t');
+    press_key(s.view, ' ');
+    expect_log(owner, @[ @"pressed tag=7 on=0 selected=-1 action=pressed:", @"pressed tag=8 on=0 selected=-1 action=pressed:" ],
+               "Space sends as a click does");
+
+    f.button.enabled = NO;
+    [s refresh];
+    click(s, middle(f.button.box));
+    f.toggle.action = NULL;
+    click(s, middle(f.toggle.box));
+    expect_log(owner, @[], "a disabled part, and a part with no action, send nothing");
+}
+
+/* A click on a list row asks and tells the delegate in the table's order,
+ * draws, and then sends the action with the clicked row; a second click on
+ * the same row sends the action alone; a double click sends the action on
+ * its first press and the double action on its second. Each telling is
+ * posted on the default centre too. */
+static void surface_tells_a_lists_owner_in_the_tables_order(void) {
+    [NSApplication sharedApplication];
+    fixture f = make_fixture(6);
+    SlakSurface *s = f.surface;
+    SurfaceRecorder *owner = [SurfaceRecorder new];
+    f.list.target = owner;
+    f.list.action = @selector(listAction:);
+    f.list.doubleAction = @selector(listDoubleAction:);
+    f.list.delegate = owner;
+    [NSNotificationCenter.defaultCenter addObserver:owner
+                                           selector:@selector(noticed:)
+                                               name:SlakListSelectionIsChangingNotification
+                                             object:s];
+    [NSNotificationCenter.defaultCenter addObserver:owner
+                                           selector:@selector(noticed:)
+                                               name:SlakListSelectionDidChangeNotification
+                                             object:s];
+    SlakView *view = s.view;
+    NSPoint row3 = middle([s boxOf:f.list row:3]);
+
+    click(s, row3);
+    expect_log(owner,
+               @[
+                   @"should-change selected=-1", @"should-select 3", @"is-changing selected=-1", @"posted is-changing",
+                   @"did-change selected=3", @"posted did-change", @"action clicked=3 selected=3"
+               ],
+               "a click asks, tells, and then acts");
+    SLIM_CHECK_MSG(f.list.clickedRow == -1, "the clicked row holds only while the action is sent");
+    SLIM_CHECK(last_look(slim_id_index(f.list.partId, 3)).selected == 3);
+
+    click(s, row3);
+    expect_log(owner, @[ @"action clicked=3 selected=3" ], "a second click on the row sends the action alone");
+
+    NSPoint row1 = middle([s boxOf:f.list row:1]);
+    [view mouseDown:mouse_event(view, NSEventTypeLeftMouseDown, row1, 1, 0)];
+    [view mouseUp:mouse_event(view, NSEventTypeLeftMouseUp, row1, 1, 0)];
+    [view mouseDown:mouse_event(view, NSEventTypeLeftMouseDown, row1, 2, 0)];
+    [view mouseUp:mouse_event(view, NSEventTypeLeftMouseUp, row1, 2, 0)];
+    expect_log(owner,
+               @[
+                   @"should-change selected=3", @"should-select 1", @"is-changing selected=3", @"posted is-changing",
+                   @"did-change selected=1", @"posted did-change", @"action clicked=1 selected=1", @"double clicked=1"
+               ],
+               "a double click: the action on the first press, the double action on the second");
+
+    owner.refuseRow = 4;
+    click(s, middle([s boxOf:f.list row:4]));
+    expect_log(owner, @[ @"should-change selected=1", @"should-select 4", @"action clicked=4 selected=1" ],
+               "a row the delegate refuses is not selected, and the click still acts");
+    owner.refuseChange = YES;
+    click(s, middle([s boxOf:f.list row:5]));
+    expect_log(owner, @[ @"should-change selected=1", @"action clicked=5 selected=1" ],
+               "a selection the delegate holds is not changed");
+    owner.refuseChange = NO;
+    owner.refuseRow = -1;
+
+    /* The clicks left the keyboard on the list. */
+    SLIM_CHECK(s.keyPart == f.list);
+    press_key(view, NSDownArrowFunctionKey);
+    expect_log(owner,
+               @[
+                   @"should-change selected=1", @"should-select 2", @"is-changing selected=1", @"posted is-changing",
+                   @"did-change selected=2", @"posted did-change"
+               ],
+               "an arrow asks and tells as a click does, is-changing included, and sends no action");
+
+    /* A table selects at the press, inside its `mouseDown:`, and acts at the
+     * release (R10). */
+    NSPoint row4 = middle([s boxOf:f.list row:4]);
+    [view mouseDown:mouse_event(view, NSEventTypeLeftMouseDown, row4, 1, 0)];
+    SLIM_CHECK_MSG(f.list.selected == 4, "the press selects its row before the release");
+    expect_log(owner,
+               @[
+                   @"should-change selected=2", @"should-select 4", @"is-changing selected=2", @"posted is-changing",
+                   @"did-change selected=4", @"posted did-change"
+               ],
+               "the press asks and tells, and sends nothing yet");
+    [view mouseUp:mouse_event(view, NSEventTypeLeftMouseUp, row4, 1, 0)];
+    expect_log(owner, @[ @"action clicked=4 selected=4" ], "the release sends the action alone");
+    [NSNotificationCenter.defaultCenter removeObserver:owner];
+}
+
+/* What a view reports of how lit it is, counted. */
+@interface LitRecorder : NSObject <SlakViewInput>
+@property(nonatomic) int reports;
+@end
+
+@implementation LitRecorder
+- (void)slakView:(SlakView *)view litFactsChanged:(slak_lit_facts)facts {
+    (void)view;
+    (void)facts;
+    _reports += 1;
+}
+@end
+
+/* The view reads each fact afresh from where it lives and hands the record
+ * over only when it changed: the first responder from itself, shown from its
+ * window and its hiding, key and active from the window and the app. */
+static void view_keeps_the_lit_record(void) {
+    SlakView *view = [[SlakView alloc] initWithFrame:NSMakeRect(0, 0, 200, 120)];
+    LitRecorder *rec = [LitRecorder new];
+    view.input = rec;
+    SLIM_CHECK_MSG(!view.litFacts.shown && !view.litFacts.window_key && !view.litFacts.first_responder,
+                   "a view in no window is not shown, not key, and not first responder");
+    view.windowKeyOverride = @YES;
+    SLIM_CHECK(view.litFacts.window_key && rec.reports == 1);
+    view.windowKeyOverride = @YES;
+    SLIM_CHECK_MSG(rec.reports == 1, "a report that changes nothing is not handed over");
+    [view becomeFirstResponder];
+    SLIM_CHECK(view.litFacts.first_responder && rec.reports == 2);
+    [view resignFirstResponder];
+    SLIM_CHECK(!view.litFacts.first_responder && rec.reports == 3);
+    view.windowVisibleOverride = @YES;
+    SLIM_CHECK_MSG(view.litFacts.shown, "visible, and not hidden, is shown");
+
+    NSView *parent = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 200, 120)];
+    [parent addSubview:view];
+    int before = rec.reports;
+    parent.hidden = YES;
+    SLIM_CHECK_MSG(!view.litFacts.shown && rec.reports == before + 1, "an ancestor's hiding is the view's");
+    parent.hidden = NO;
+    SLIM_CHECK(view.litFacts.shown && rec.reports == before + 2);
+
+    NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 200, 120)
+                                                   styleMask:NSWindowStyleMaskBorderless
+                                                     backing:NSBackingStoreBuffered
+                                                       defer:YES];
+    window.releasedWhenClosed = NO;
+    view.windowVisibleOverride = nil;
+    view.windowKeyOverride = nil;
+    [window.contentView addSubview:parent];
+    SLIM_CHECK_MSG(!view.litFacts.window_key,
+                   "an off-screen window of an app that is not active is read as it is: not key");
+    [parent removeFromSuperview];
+    SLIM_CHECK_MSG(!view.litFacts.shown, "out of its window, the view is not shown");
+    [window close];
+}
+
+/* The marks show while the surface is lit for the keyboard and hover while
+ * it is lit for the pointer. Going dark keeps the stop, so the ring comes
+ * back where it was; hover goes, but a press down keeps its look and still
+ * activates at its release. */
+static void surface_follows_the_lit_state(void) {
+    SLIM_CHECK_MSG(slak_lit_from((slak_lit_facts){true, true, true, true}).keyboard, "all four: lit");
+    fixture f = make_fixture(4);
+    SlakSurface *s = f.surface;
+    SlakView *view = s.view;
+    CALayer *ring = [view layerForItem:s.ringId];
+    [view becomeFirstResponder];
+    [s slakView:view focusEnteredBackward:NO byKeyboard:YES];
+    SLIM_CHECK(s.keyPart == f.button && !ring.hidden);
+    SLIM_CHECK_MSG(s.lit.emphasized && last_look(f.button.partId).emphasized, "a key window's first responder is emphasized");
+
+    view.windowKeyOverride = @NO;
+    SLIM_CHECK_MSG(!s.lit.keyboard && ring.hidden, "the window resigning key hides the ring");
+    SLIM_CHECK_MSG(!last_look(f.button.partId).emphasized && !last_look(row_id(f, 2)).emphasized,
+                   "and every part is told it is not emphasized");
+    SLIM_CHECK_MSG(s.keyPart == f.button && s.lit.pointer, "the stop stays, and hover is still lit");
+    view.windowKeyOverride = @YES;
+    SLIM_CHECK_MSG(!ring.hidden && s.keyPart == f.button, "key again, the ring comes back where it was");
+
+    [view mouseMoved:mouse_event(view, NSEventTypeMouseMoved, middle(f.toggle.box), 0, 0)];
+    SLIM_CHECK(s.hoveredPart == f.toggle && last_look(f.toggle.partId).pointer == SLIM_POINTER_HOVER);
+    view.appActiveOverride = @NO;
+    SLIM_CHECK_MSG(s.hoveredPart == nil && last_look(f.toggle.partId).pointer == SLIM_POINTER_REST,
+                   "the app resigning active clears hover");
+    SLIM_CHECK_MSG(!ring.hidden, "a key window's ring is the window's business, not the app's");
+    [view mouseMoved:mouse_event(view, NSEventTypeMouseMoved, middle(f.toggle.box), 0, 0)];
+    SLIM_CHECK_MSG(s.hoveredPart == nil, "a move while unlit for the pointer hovers nothing");
+    view.appActiveOverride = @YES;
+    SLIM_CHECK_MSG(s.hoveredPart == nil, "lit again with no window to say where the pointer is, nothing");
+
+    [view mouseDown:mouse_event(view, NSEventTypeLeftMouseDown, middle(f.toggle.box), 1, 0)];
+    view.appActiveOverride = @NO;
+    SLIM_CHECK_MSG(s.pressedPart == f.toggle && last_look(f.toggle.partId).pointer == SLIM_POINTER_ACTIVE,
+                   "a press keeps its look while the app goes away");
+    [view mouseUp:mouse_event(view, NSEventTypeLeftMouseUp, middle(f.toggle.box), 1, 0)];
+    SLIM_CHECK_MSG(f.toggle.on, "and its release activates");
+    SLIM_CHECK_MSG(s.hoveredPart == nil, "with no hover after it while unlit");
+    view.appActiveOverride = @YES;
+
+    view.hidden = YES;
+    SLIM_CHECK_MSG(!s.lit.pointer, "a hidden surface is not lit for the pointer");
+    view.hidden = NO;
+    SLIM_CHECK(s.lit.pointer);
+}
+
+/* A change of size lays the parts out in the view's `layout`: they move
+ * with no draw, the ring moves with its part, and adding a part asks for
+ * another layout. */
+static void surface_lays_out_in_layout(void) {
+    fixture f = make_fixture(3);
+    SlakSurface *s = f.surface;
+    SlakView *view = s.view;
+    __block int laidOut = 0;
+    s.layout = ^(SlakSurface *surface, CGSize size) {
+      laidOut += 1;
+      [surface movePart:f.button to:(slim_point){(float)size.width - 80, 20}];
+      [surface movePart:f.list to:(slim_point){20, (float)size.height - 100}];
+    };
+    [view layoutSubtreeIfNeeded];
+    SLIM_CHECK_MSG(laidOut == 1, "setting the layout asks for one");
+    [view becomeFirstResponder];
+    [s slakView:view focusEnteredBackward:NO byKeyboard:YES];
+    CALayer *ring = [view layerForItem:s.ringId];
+    SLIM_CHECK(s.keyPart == f.button && !ring.hidden);
+    NSUInteger draws = view.drawCount;
+
+    [view setFrameSize:NSMakeSize(500, 700)];
+    [view layoutSubtreeIfNeeded];
+    SLIM_CHECK_MSG(laidOut == 2, "a change of size lays the parts out once");
+    SLIM_CHECK_MSG(f.button.box.x == 420 && f.button.origin.x == 420, "the button follows the right edge");
+    CALayer *button = [view layerForItem:f.button.partId];
+    SLIM_CHECK_MSG(button.frame.origin.x == 414, "its layer moved with it");
+    SLIM_CHECK_MSG(f.list.box.y == 600 && [view layerForItem:row_id(f, 2)].frame.origin.y == 640,
+                   "the list and each row move together");
+    SLIM_CHECK_MSG(ring.frame.origin.x == 420 - SLAK_FOCUS_RING_OFFSET - SLAK_FOCUS_RING_WIDTH,
+                   "the ring stands round the button where it is now");
+    SLIM_CHECK_MSG(view.drawCount == draws, "a part that only moved is not drawn again");
+
+    [view layoutSubtreeIfNeeded];
+    SLIM_CHECK_MSG(laidOut == 2, "no change, no layout");
+    [s addPart:SlakPartMomentary id:part_id("late") at:(slim_point){0, 0} draw:quad_drawer(30, 20)];
+    [view layoutSubtreeIfNeeded];
+    SLIM_CHECK_MSG(laidOut == 3, "a part added asks for a layout");
+}
+
+/* Whether any of the first `n` rows wears the hover look. */
+static bool any_row_hovered(slim_id list, int n) {
+    for (int i = 0; i < n; i++) {
+        if (last_look(slim_id_index(list, (uint32_t)i)).pointer == SLIM_POINTER_HOVER) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/* Hover is cleared when a live scroll starts, rows that move under the
+ * still pointer are not hovered, and the scroll's end, a pointer event or
+ * a move outside a live scroll finds hover again. A scroll view tells the
+ * list's row height as its line amount. */
+static void surface_holds_hover_off_while_scrolling(void) {
+    g_looks = [NSMutableDictionary dictionary];
+    NSScrollView *scrollView = [[NSScrollView alloc] initWithFrame:NSMakeRect(0, 0, 200, 100)];
+    SlakView *view = [[SlakView alloc] initWithFrame:NSMakeRect(0, 0, 200, 2000)];
+    view.scale = 2;
+    light(view);
+    scrollView.documentView = view;
+    SlakSurface *s = [[SlakSurface alloc] initWithView:view root:test_root()];
+    SlakPart *list = [s addList:100 id:part_id("list") at:(slim_point){0, 0} width:200 draw:quad_drawer(200, 20)];
+    [s refresh];
+    [view layoutSubtreeIfNeeded];
+    SLIM_CHECK_MSG(scrollView.verticalLineScroll == 20, "a wheel notch moves one row");
+
+    slim_id rows = list.partId;
+    NSClipView *clip = scrollView.contentView;
+    NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
+    view.pointerLocationOverride = [NSValue valueWithPoint:NSMakePoint(100, 30)];
+    [s slakView:view mouse:SlakMouseMoved at:NSMakePoint(100, 30)];
+    SLIM_CHECK(last_look(slim_id_index(rows, 1)).pointer == SLIM_POINTER_HOVER);
+
+    [center postNotificationName:NSScrollViewWillStartLiveScrollNotification object:scrollView];
+    SLIM_CHECK_MSG(view.liveScrolling, "the view hears the live scroll start");
+    SLIM_CHECK_MSG(!any_row_hovered(rows, 100), "and hover is cleared");
+    /* The pointer stays still in the window while the rows move under it. */
+    view.pointerLocationOverride = [NSValue valueWithPoint:NSMakePoint(100, 70)];
+    [clip scrollToPoint:NSMakePoint(0, 40)];
+    [scrollView reflectScrolledClipView:clip];
+    SLIM_CHECK_MSG(!any_row_hovered(rows, 100), "no row is hovered while the list scrolls");
+
+    [center postNotificationName:NSScrollViewDidEndLiveScrollNotification object:scrollView];
+    SLIM_CHECK_MSG(!view.liveScrolling, "the view hears it end");
+    SLIM_CHECK_MSG(last_look(slim_id_index(rows, 3)).pointer == SLIM_POINTER_HOVER,
+                   "and hover is found again under the pointer");
+
+    view.pointerLocationOverride = [NSValue valueWithPoint:NSMakePoint(100, 110)];
+    [clip scrollToPoint:NSMakePoint(0, 80)];
+    [scrollView reflectScrolledClipView:clip];
+    SLIM_CHECK_MSG(last_look(slim_id_index(rows, 5)).pointer == SLIM_POINTER_HOVER &&
+                       last_look(slim_id_index(rows, 3)).pointer != SLIM_POINTER_HOVER,
+                   "a move outside a live scroll finds hover at once");
+
+    [center postNotificationName:NSScrollViewWillStartLiveScrollNotification object:scrollView];
+    SLIM_CHECK(!any_row_hovered(rows, 100));
+    [s slakView:view mouse:SlakMouseMoved at:NSMakePoint(100, 130)];
+    SLIM_CHECK_MSG(last_look(slim_id_index(rows, 6)).pointer == SLIM_POINTER_HOVER,
+                   "a pointer move ends the hold whatever the scroll view has said");
+    [center postNotificationName:NSScrollViewDidEndLiveScrollNotification object:scrollView];
+}
+
+const slim_test_case slak_surface_tests[] = {
+    {"slak surface: lays out its parts", surface_lays_out_its_parts},
+    {"slak surface: redraws only what changed", surface_redraws_only_what_changed},
+    {"slak surface: a click activates by the part's kind", surface_activates_by_kind},
+    {"slak surface: the release decides", surface_release_decides},
+    {"slak surface: a disabled part takes nothing", surface_leaves_a_disabled_part_alone},
+    {"slak surface: the stops follow the setting", surface_stops_follow_the_setting},
+    {"slak surface: takes the keys", surface_takes_the_keys},
+    {"slak surface: reveals the selection", surface_reveals_the_selection},
+    {"slak surface: a press through the view", surface_press_through_the_view},
+    {"slak surface: three things cancel a press", surface_press_cancels},
+    {"slak surface: hover is held off during a press", surface_holds_hover_off_during_a_press},
+    {"slak surface: parts send their actions through the application", surface_sends_actions_from_its_parts},
+    {"slak surface: a list tells its owner in the table's order", surface_tells_a_lists_owner_in_the_tables_order},
+    {"slak view: keeps the lit record", view_keeps_the_lit_record},
+    {"slak surface: follows the lit state", surface_follows_the_lit_state},
+    {"slak surface: lays its parts out in the view's layout", surface_lays_out_in_layout},
+    {"slak surface: hover is held off while a list scrolls", surface_holds_hover_off_while_scrolling},
+    {NULL, NULL},
+};

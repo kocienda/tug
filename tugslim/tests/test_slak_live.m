@@ -21,11 +21,19 @@ static slim_id row_id(uint32_t i) {
     return slim_id_index(live_id("list"), i);
 }
 
-static void press_key(SlakView *view, unichar key) {
+/* The page stands in a visible key window of the active app, which no test
+ * process has. */
+static void light(SlakView *view) {
+    view.windowVisibleOverride = @YES;
+    view.windowKeyOverride = @YES;
+    view.appActiveOverride = @YES;
+}
+
+static void press_key_with(SlakView *view, unichar key, NSEventModifierFlags flags) {
     NSString *chars = [NSString stringWithFormat:@"%C", key];
     [view keyDown:[NSEvent keyEventWithType:NSEventTypeKeyDown
                                    location:NSZeroPoint
-                              modifierFlags:0
+                              modifierFlags:flags
                                   timestamp:0
                                windowNumber:0
                                     context:nil
@@ -35,20 +43,27 @@ static void press_key(SlakView *view, unichar key) {
                                     keyCode:0]];
 }
 
+static void press_key(SlakView *view, unichar key) {
+    press_key_with(view, key, 0);
+}
+
 static NSPoint centre(CALayer *layer) {
     return NSMakePoint(CGRectGetMidX(layer.frame), CGRectGetMidY(layer.frame));
 }
 
-/* Tab rings the first control; Tab on to the list trades the ring for a
- * caret on the cursor row; Down moves the caret's layer a row without
- * drawing it again; Space selects, redrawing that row alone. A click leaves
- * no mark. */
+/* With Keyboard navigation on, Tab rings the first control; Tab on to the
+ * list trades the ring for a caret on the first row; Down selects there,
+ * and Down again moves the selection and the caret's layer a row without
+ * drawing the caret again; Space changes nothing more. A click leaves no
+ * mark. */
 static void live_page_keys_move_the_marks(void) {
     const slim_theme *theme = slim_theme_named("ironclad");
     SLIM_CHECK(theme);
     SlakLivePage *page = [[SlakLivePage alloc] initWithTheme:theme];
     SlakView *view = page.pageView;
+    light(view);
     view.scale = 2;
+    view.fullKeyboardAccessOverride = @YES;
     CALayer *ring = [view layerForItem:live_id("focus-ring")];
     CALayer *caret = [view layerForItem:live_id("focus-caret")];
     SLIM_CHECK(ring && caret);
@@ -77,17 +92,22 @@ static void live_page_keys_move_the_marks(void) {
     NSUInteger row1Draws = [view drawCountForItem:row_id(1)];
 
     press_key(view, NSDownArrowFunctionKey);
+    SLIM_CHECK_MSG(CGPointEqualToPoint(caret.frame.origin, row0.frame.origin),
+                   "Down with nothing selected selects the first row, under the caret");
+    SLIM_CHECK_MSG([view drawCountForItem:row_id(0)] == row0Draws + 1, "the row it selects redraws");
+    press_key(view, NSDownArrowFunctionKey);
     SLIM_CHECK_MSG(CGPointEqualToPoint(caret.frame.origin, row1.frame.origin),
                    "Down moves the caret to the next row");
     SLIM_CHECK_MSG([view drawCountForItem:live_id("focus-caret")] == caretDraws,
                    "the caret's layer moved and was not drawn again");
-    SLIM_CHECK_MSG([view drawCountForItem:row_id(1)] == row1Draws,
-                   "moving the cursor redraws no row");
+    SLIM_CHECK_MSG([view drawCountForItem:row_id(1)] == row1Draws + 1 &&
+                       [view drawCountForItem:row_id(0)] == row0Draws + 2,
+                   "the selection moved with it, redrawing the row it left and the row it reached");
 
     press_key(view, ' ');
     SLIM_CHECK_MSG([view drawCountForItem:row_id(1)] == row1Draws + 1,
-                   "Space selects the cursor row, redrawing it");
-    SLIM_CHECK([view drawCountForItem:row_id(0)] == row0Draws);
+                   "Space on the selected row redraws nothing");
+    SLIM_CHECK([view drawCountForItem:row_id(0)] == row0Draws + 2);
 
     /* A click on the first button presses it and moves the keyboard there
      * with no mark. */
@@ -107,10 +127,93 @@ static void live_page_keys_move_the_marks(void) {
     SLIM_CHECK([view drawCountForItem:row_id(0)] == row0Draws);
 }
 
+/* With Keyboard navigation off, Tab reaches the list alone: a view whose
+ * only stops are controls is no key view, and the list's view is. On, the
+ * strip's button is a stop too. */
+static void live_page_tab_follows_the_setting(void) {
+    SlakLivePage *page = [[SlakLivePage alloc] initWithTheme:slim_theme_named("ironclad")];
+    SlakView *view = page.pageView;
+    light(view);
+    view.scale = 2;
+    view.fullKeyboardAccessOverride = @NO;
+    page.stripView.fullKeyboardAccessOverride = @NO;
+    SLIM_CHECK_MSG(view.canBecomeKeyView, "the page's list is a stop whatever the setting");
+    SLIM_CHECK_MSG(!page.stripView.canBecomeKeyView, "the strip's lone button is not, setting off");
+    page.stripView.fullKeyboardAccessOverride = @YES;
+    SLIM_CHECK_MSG(page.stripView.canBecomeKeyView, "and is, setting on");
+
+    CALayer *ring = [view layerForItem:live_id("focus-ring")];
+    CALayer *caret = [view layerForItem:live_id("focus-caret")];
+    [view becomeFirstResponder];
+    press_key(view, '\t');
+    SLIM_CHECK_MSG(ring.hidden && !caret.hidden, "Tab passes over the controls to the list");
+    NSUInteger badgeDraws = [view drawCountForItem:live_id("saved")];
+    press_key(view, '\r');
+    SLIM_CHECK_MSG([view drawCountForItem:live_id("saved")] == badgeDraws, "Return does nothing");
+}
+
+/* The segmented control's arrows move a keyboard mark, the ring with it,
+ * and select nothing; Space selects the marked segment. */
+static void live_page_segment_mark_moves_before_space(void) {
+    SlakLivePage *page = [[SlakLivePage alloc] initWithTheme:slim_theme_named("ironclad")];
+    SlakView *view = page.pageView;
+    light(view);
+    view.scale = 2;
+    view.fullKeyboardAccessOverride = @YES;
+    [view becomeFirstResponder];
+    for (int i = 0; i < 4; i++) {
+        press_key(view, '\t');
+    }
+    CALayer *ring = [view layerForItem:live_id("focus-ring")];
+    CALayer *range = [view layerForItem:live_id("range")];
+    SLIM_CHECK_MSG(!ring.hidden && fabs(CGRectGetMidX(ring.frame) - CGRectGetMidX(range.frame)) < 1,
+                   "the ring stands round the selected middle segment");
+    CGFloat was = ring.frame.origin.x;
+    NSUInteger rangeDraws = [view drawCountForItem:live_id("range")];
+    press_key(view, NSRightArrowFunctionKey);
+    SLIM_CHECK_MSG(ring.frame.origin.x > was, "Right moves the mark, and the ring with it");
+    SLIM_CHECK_MSG([view drawCountForItem:live_id("range")] == rangeDraws,
+                   "and selects nothing: the control is not drawn again");
+    press_key(view, NSRightArrowFunctionKey);
+    CGFloat atEnd = ring.frame.origin.x;
+    press_key(view, NSRightArrowFunctionKey);
+    SLIM_CHECK_MSG(ring.frame.origin.x == atEnd, "the mark stops at the last segment");
+    press_key(view, ' ');
+    SLIM_CHECK_MSG([view drawCountForItem:live_id("range")] == rangeDraws + 1,
+                   "Space selects the marked segment");
+}
+
+/* Space acts on a button at the key's press and on every repeat, and the
+ * button shows its pressed look for a tenth of a second and then lets it go
+ * with the key still down. */
+static void live_page_space_presses_for_a_tenth(void) {
+    SlakLivePage *page = [[SlakLivePage alloc] initWithTheme:slim_theme_named("ironclad")];
+    SlakView *view = page.pageView;
+    light(view);
+    view.scale = 2;
+    view.fullKeyboardAccessOverride = @YES;
+    [view becomeFirstResponder];
+    press_key(view, '\t');
+    NSUInteger badgeDraws = [view drawCountForItem:live_id("saved")];
+    NSUInteger saveDraws = [view drawCountForItem:live_id("save")];
+    press_key(view, ' ');
+    SLIM_CHECK_MSG([view drawCountForItem:live_id("saved")] == badgeDraws + 1, "Space acts at once");
+    SLIM_CHECK_MSG([view drawCountForItem:live_id("save")] == saveDraws + 1,
+                   "and the button shows itself pressed");
+    press_key(view, ' ');
+    SLIM_CHECK_MSG([view drawCountForItem:live_id("saved")] == badgeDraws + 2, "a repeat acts again");
+    NSUInteger pressedDraws = [view drawCountForItem:live_id("save")];
+    [NSRunLoop.currentRunLoop
+        runUntilDate:[NSDate dateWithTimeIntervalSinceNow:SLAK_KEY_PRESS_SECONDS * 3]];
+    SLIM_CHECK_MSG([view drawCountForItem:live_id("save")] == pressedDraws + 1,
+                   "the pressed look is let go once, after the last press");
+}
+
 /* A press dragged off its control does not activate it. */
 static void live_page_press_dragged_off_does_nothing(void) {
     SlakLivePage *page = [[SlakLivePage alloc] initWithTheme:slim_theme_named("ironclad")];
     SlakView *view = page.pageView;
+    light(view);
     view.scale = 2;
     CALayer *save = [view layerForItem:live_id("save")];
     NSUInteger badgeDraws = [view drawCountForItem:live_id("saved")];
@@ -120,11 +223,50 @@ static void live_page_press_dragged_off_does_nothing(void) {
     SLIM_CHECK([view drawCountForItem:live_id("saved")] == badgeDraws);
 }
 
+/* A mouse event of `type` at `point` in `view`'s points, the view standing
+ * at its window's origin. */
+static NSEvent *mouse(SlakView *view, NSEventType type, NSPoint point) {
+    NSPoint inWindow = [view convertPoint:point toView:nil];
+    return [NSEvent mouseEventWithType:type
+                              location:inWindow
+                         modifierFlags:0
+                             timestamp:0
+                          windowNumber:0
+                               context:nil
+                           eventNumber:0
+                            clickCount:1
+                              pressure:1];
+}
+
+/* No key acts while a press is down, as a native button's press lets none
+ * reach the app (R22); the release still acts. */
+static void live_page_keys_wait_out_a_press(void) {
+    SlakLivePage *page = [[SlakLivePage alloc] initWithTheme:slim_theme_named("ironclad")];
+    SlakView *view = page.pageView;
+    light(view);
+    view.scale = 2;
+    view.fullKeyboardAccessOverride = @YES;
+    [view becomeFirstResponder];
+    press_key(view, '\t');
+    NSPoint at = centre([view layerForItem:live_id("pin")]);
+    NSUInteger badgeDraws = [view drawCountForItem:live_id("saved")];
+    [view mouseDown:mouse(view, NSEventTypeLeftMouseDown, at)];
+    SLIM_CHECK(view.pressing);
+    NSUInteger pinDraws = [view drawCountForItem:live_id("pin")];
+    press_key(view, ' ');
+    SLIM_CHECK_MSG([view drawCountForItem:live_id("saved")] == badgeDraws &&
+                       [view drawCountForItem:live_id("pin")] == pinDraws,
+                   "Space during a press on Pin acts on nothing");
+    [view mouseUp:mouse(view, NSEventTypeLeftMouseUp, at)];
+    SLIM_CHECK_MSG([view drawCountForItem:live_id("pin")] > pinDraws, "the release still flips the toggle");
+}
+
 /* The count's badge widens as its label does, and its layer with it, so a
  * count of two digits is never cut at the edge one digit drew. */
 static void live_page_badge_grows_with_its_count(void) {
     SlakLivePage *page = [[SlakLivePage alloc] initWithTheme:slim_theme_named("ironclad")];
     SlakView *view = page.pageView;
+    light(view);
     view.scale = 2;
     CALayer *save = [view layerForItem:live_id("save")];
     CALayer *badge = [view layerForItem:live_id("saved")];
@@ -164,7 +306,9 @@ static uint8_t *composite(SlakView *view, size_t *w_out, size_t *h_out) {
 static void live_page_ring_shows_its_control(void) {
     SlakLivePage *page = [[SlakLivePage alloc] initWithTheme:slim_theme_named("ironclad")];
     SlakView *view = page.pageView;
+    light(view);
     view.scale = 2;
+    view.fullKeyboardAccessOverride = @YES;
     CALayer *save = [view layerForItem:live_id("save")];
     NSPoint at = centre(save);
     size_t w, h;
@@ -189,7 +333,13 @@ static void live_page_ring_shows_its_control(void) {
 
 const slim_test_case slak_live_tests[] = {
     {"slak live page: the keys move the focus marks", live_page_keys_move_the_marks},
+    {"slak live page: Tab reaches what the setting says", live_page_tab_follows_the_setting},
+    {"slak live page: the segmented mark moves before Space selects",
+     live_page_segment_mark_moves_before_space},
+    {"slak live page: Space presses a button for a tenth of a second",
+     live_page_space_presses_for_a_tenth},
     {"slak live page: a press dragged off does nothing", live_page_press_dragged_off_does_nothing},
+    {"slak live page: no key acts while a press is down", live_page_keys_wait_out_a_press},
     {"slak live page: the count's badge grows with its label", live_page_badge_grows_with_its_count},
     {"slak live page: the ring hides none of its control", live_page_ring_shows_its_control},
     {NULL, NULL},

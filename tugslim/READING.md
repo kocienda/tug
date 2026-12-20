@@ -455,3 +455,35 @@ No clip move follows, to the momentum run's end at 3084 ms.
 **What the driver itself found.** A window opened by the driver, a program that is not the active app, was made active only in part: its keys and its menu's key equivalents went astray. Opened by the shell script it is active as one opened by hand is, which is why `reading.sh` opens the windows. A menu's key equivalent is not taken in an app's first second or so, before its menu bar is up, so the driver picks File → New Window from the menu. An app shown again after being hidden comes back behind the active app's windows until it is brought forward. And the window server reports a window smaller than it is while it is still opening.
 
 **What a self-driven pass already shows.** `tugslim-reference --script` sends its own window keys and presses made in the process, off screen in an app that is never active, and `just test-slim` checks its log: every kind of line appears, and a native list answers Up, Down, ⌥Down, ⌘Down, ⇧Down, Left, Right, Home, End, Page Up, Page Down, a letter, Space, Return and Escape as `briefs/slak-events-brief.md` records. That pass cannot show what a real device or an active app changes: a table ignores presses made in the process, a key never passes the application's key-equivalent step, no made event reaches AppKit's gesture tracking, and a window off screen in an inactive app never becomes key, never reports occlusion and is never asked to draw. Those are what the readings are for.
+
+### The second set: slak rebuilt (2026-12-20)
+
+Every driven reading taken again by the same command, native beside slak, with slak rebuilt by the events arc: the gallery's two pages are owners of `SlakSurface`, and a strip beneath each shows the surface's lit state, each action and each selection change. The native logs are unchanged in shape from the first set; what is new is slak's side. Two readings showed slak still differing, R21 and R22, and each was fixed and taken a third time; the table gives the last.
+
+| | What slak did, beside native |
+|---|---|
+| R0 | One WillStart, about 50 Did, one DidEnd, as native |
+| R1 | The same live-scroll pair round the moves; both came to rest at y=328 |
+| R2 | The glide is AppKit's in both; DidEnd about 0.1 s after the last move in both. The glide's first steps after the release differ from run to run in either window (+28 to +39), with the driver's timing |
+| R3 | The touch stopped the list in both, and DidEnd came about 0.4 s later, at the lift |
+| R4 | **Slak back in responsive scrolling: the press does not stop its glide.** The clip ran on through the press (+1 +1 +1 +1 +1) to its rest, and the press selected its row and sent the action, as the table did |
+| R5 | A notch moves one row: 56 points, the row's height to the whole point, as the table's 24. A notch stopped the glide in both |
+| R6 | Both stretched past the top (−30 and −27) and came back to 0, DidEnd after the last move |
+| R7 | Hover is held through the scroll. The hovered row was drawn once at WillStart, only rows arriving near were drawn during the glide (each once), and the row under the still pointer once at DidEnd |
+| R8 | Up, Down, ⌥Down and the page keys as the table: Page Down is the scroll view's `pageDown:` inside a live-scroll pair, and End and Home glide the clip on the table's curve, about 0.2 s, with no pair. Two differences stand, each named in the events brief: a letter does not type-select (a later piece), and Space alone is taken by the list, where the table's window passes it on as `performClick:` to nothing |
+| R9 | Off: Tab and Shift-Tab leave the list and come back to it, the only stop. On: Tab reaches the button, Pin, the segmented control and the switch; Space sends each one's action; the arrows on the segmented control move its mark and select nothing, and Space then sends `value=1` |
+| R10 | **The row is selected at the press**, inside `mouseDown:`, and the action sent at the release; the second click sends the action alone; a double-click sends the action and then the double action |
+| R11 | No action for a press dragged off and released; one at the release for a press dragged back |
+| R12 | One action at the release, the third segment selected |
+| R13 | A right-click asks `menuForEvent:` in `rightMouseDown:`; a Control-click asks it with the left press and, answered nil, selects the row as an ordinary press |
+| R14 | The click that activates the app is accepted (`acceptsFirstMouse:` YES) and tracked: the action sent, the row selected |
+| R15 | First responder as the window opens with `direction=1`, no key pressed; the keyboard's mark shows once the window is key, 132 ms after launch |
+| R16 | The keyboard light follows key within the app; both lights go dark with another app in front; no `resignFirstResponder` |
+| R17 | The tracking area reports with the window key and with another window of the app key, and not with another app in front |
+| R18 | Held Down moved the selection at every repeat to the list's end (row 7 of 8; the table's to row 47 of 600). Held Space on the button: 31 key-downs, 31 actions, as native's 31 |
+| R19 | Space sends the action at the press; the button shows its pressed look and lets it go 104 ms later with the key still down; the key-up does nothing. The switch flips and sends at the press with no pressed look |
+| R20 | One `setFrameSize:` and one `layout` for each step of the drag in each of the three slak views, and no draw during the live resize |
+| R21 | Miniaturized and hidden, every slak view went to not shown and **drew nothing until it was shown again**. (Taken a second time the strip drew once as the window miniaturized, asked by the page's lit change before its own occlusion report; the view now reads shown afresh at the draw.) Closing drops every bitmap |
+| R22 | **No key acts during a press**: Escape reaches `keyDown:` and is dropped there, and the action is sent at the release. ⌘Tab during the press resigns slak's app at once, where the native button's tracking loop holds the switch to the release; the press still goes to its release and action, as native. That is the one difference kept, the price of tracking a press with no modal loop |
+| R23 | One action for every release, whatever the count: 5 on the button and 2 on the segment, as native |
+| R26 | In responsive scrolling `prepareContentInRect:` is called once a scroll step, 136 times, with a rect that names what has been seen (`0,1,420x947` with the clip at 388) and nothing ahead, and not at all in the two idle seconds |

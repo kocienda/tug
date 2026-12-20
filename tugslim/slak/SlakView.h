@@ -18,15 +18,19 @@
  * topmost quad in that item's list (`slim_dl_hit`).
  *
  * The pointer and the keys come in through AppKit's own machinery — a
- * tracking area, the mouse events, the responder chain and the window's
- * key-view loop — and go out to the surface's `input`, which keeps the
- * state and rebuilds the items. The view draws no focus ring of its own and
- * asks AppKit for none: a surface's focus marks are items like any other.
+ * tracking area, the mouse events, the responder chain, the key binding
+ * table and the window's key-view loop — and go out to the surface's
+ * `input`, which keeps the state and rebuilds the items. A key reaches the
+ * surface only as the named commands AppKit's `interpretKeyEvents:` made of
+ * it (`slak_command`), never as an event. The view draws no focus ring of
+ * its own and asks AppKit for none: a surface's focus marks are items like
+ * any other.
  */
 #import <AppKit/AppKit.h>
 #import <QuartzCore/QuartzCore.h>
 
 #include "slim.h"
+#include "slak_input.h"
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -57,6 +61,26 @@ typedef NS_ENUM(NSInteger, SlakMousePhase) {
     SlakMouseDown,
     SlakMouseDragged,
     SlakMouseUp,
+    /* The press ends with no release: AppKit cancelled it
+     * (`mouseCancelled:`), or the view was hidden or taken from its window
+     * while it was down. Nothing activates. */
+    SlakMouseCancelled,
+};
+
+/* What a scroll of the enclosing scroll view did, as the view hears it
+ * from AppKit and never from a scroll event's deltas. */
+typedef NS_ENUM(NSInteger, SlakScrollPhase) {
+    /* `NSScrollViewWillStartLiveScrollNotification`: a gesture, a glide, a
+     * scroller drag or the animation of a page key has begun. */
+    SlakScrollBegan,
+    /* The clip view's bounds or frame moved, inside a live scroll or not
+     * (`liveScrolling` says which): a legacy wheel, a key's reveal, a jump
+     * to the top or the bottom, each step of a gesture. */
+    SlakScrollMoved,
+    /* `NSScrollViewDidEndLiveScrollNotification`. It follows the end of a
+     * glide by about a tenth of a second and is not always sent: after a
+     * wheel notch stops a glide it may not come at all. */
+    SlakScrollEnded,
 };
 
 @class SlakView;
@@ -65,15 +89,35 @@ typedef NS_ENUM(NSInteger, SlakMousePhase) {
 @protocol SlakViewInput <NSObject>
 @optional
 - (void)slakView:(SlakView *)view mouse:(SlakMousePhase)phase at:(NSPoint)point;
-/* The keyboard has come into the view: through the key-view loop
- * (`byKeyboard`), going backward when Shift-Tab brought it, or by a click. */
+/* The keyboard has come into the view: by a key through the key-view loop
+ * (`byKeyboard`), going backward when Shift-Tab brought it; or otherwise,
+ * by a click or as the window opened. */
 - (void)slakView:(SlakView *)view focusEnteredBackward:(BOOL)backward byKeyboard:(BOOL)byKeyboard;
 - (void)slakViewFocusLeft:(SlakView *)view;
-/* Tab or Shift-Tab while the view holds the keyboard. YES: the surface moved
- * to a stop of its own. NO: the walk leaves the view for the next key view. */
+/* Whether the surface has a stop Tab reaches now. NO keeps the view out of
+ * the window's key-view loop. Absent, YES. */
+- (BOOL)slakViewHasKeyStop:(SlakView *)view;
+/* Tab or Shift-Tab (`insertTab:`, `insertBacktab:`) while the view holds
+ * the keyboard. YES: the surface moved to a stop of its own. NO: the walk
+ * leaves the view for the next key view. */
 - (BOOL)slakView:(SlakView *)view tabBackward:(BOOL)backward;
-/* Any other key. NO passes it up the responder chain. */
-- (BOOL)slakView:(SlakView *)view keyDown:(NSEvent *)event;
+/* Any other command a key became, repeats included. YES: the surface took
+ * it. NO: the view does what AppKit's own views do with it, which for Page
+ * Up and Down, Home and End is to scroll the enclosing scroll view, and for
+ * the rest is to pass it up the responder chain. */
+- (BOOL)slakView:(SlakView *)view command:(slak_command)command;
+/* How lit the view is changed: the whole record, read afresh, handed over
+ * only when it differs from the last (`slak_lit_from` says what it means). */
+- (void)slakView:(SlakView *)view litFactsChanged:(slak_lit_facts)facts;
+/* The view's size is settled (`layout`): lay the parts out for it. Asked
+ * after each change of size, live resize included, and whenever the view's
+ * `needsLayout` was set. */
+- (void)slakViewLayout:(SlakView *)view;
+/* The enclosing scroll view scrolled. */
+- (void)slakView:(SlakView *)view scroll:(SlakScrollPhase)phase;
+/* macOS's Reduce motion setting changed, or was first read on arrival in a
+ * window and differs from what the view held. */
+- (void)slakView:(SlakView *)view reduceMotionChanged:(BOOL)reduceMotion;
 @end
 
 @interface SlakView : NSView
@@ -88,13 +132,72 @@ typedef NS_ENUM(NSInteger, SlakMousePhase) {
 /* Whether the view holds the keyboard. */
 @property(nonatomic, readonly) BOOL focused;
 
+/* Whether a press is down in the view, from its mouse-down to its release
+ * or cancel. */
+@property(nonatomic, readonly) BOOL pressing;
+/* Whether the enclosing scroll view is between its will-start and did-end
+ * live-scroll notifications. */
+@property(nonatomic, readonly) BOOL liveScrolling;
+/* The click count AppKit gave the press being delivered, or the last one:
+ * 1, 2 for a double click, and on. Never recomputed. */
+@property(nonatomic, readonly) NSInteger clickCount;
+
+/* macOS's Keyboard navigation setting, which says whether Tab reaches
+ * controls (`NSApp.isFullKeyboardAccessEnabled`). No notification says it
+ * changed, so it is read afresh each time it is asked. */
+@property(nonatomic, readonly) BOOL fullKeyboardAccess;
+/* Stands in for the setting where there is no app to read it from, as in a
+ * test. nil, the default, reads the app. */
+@property(nonatomic, nullable) NSNumber *fullKeyboardAccessOverride;
+
+/* macOS's Reduce motion setting
+ * (`accessibilityDisplayShouldReduceMotion`), read when the view is made and
+ * on arrival in a window, and followed by the workspace's display-options
+ * notification for as long as the view is in one. While it is on the view
+ * moves nothing of its own: Home and End jump. */
+@property(nonatomic, readonly) BOOL reduceMotion;
+/* Stands in for the setting, as in a test. nil, the default, reads the
+ * workspace. Setting one reports again. */
+@property(nonatomic, nullable) NSNumber *reduceMotionOverride;
+
+/*
+ * How lit the view is, as last reported: shown, app active, window key and
+ * first responder, read afresh from the window, the application and the view
+ * at each of AppKit's reports of them (moving to a window, hiding and
+ * showing, the window's occlusion, key and resign key, the app's become and
+ * resign active, and becoming and resigning first responder). Shown is the
+ * window's occlusion state visible once the window has reported it; until
+ * then, which at a window's opening is some tens of milliseconds after it is
+ * on screen, the view takes itself as visible, so a window does not open
+ * blank.
+ */
+@property(nonatomic, readonly) slak_lit_facts litFacts;
+/* Stand in for what the app, the window and its occlusion report where no
+ * active app can report them, as in a test, where an off-screen window of an
+ * app that is never active is never key and never visible. nil, the
+ * default, reads AppKit. Setting one reports again. */
+@property(nonatomic, nullable) NSNumber *appActiveOverride;
+@property(nonatomic, nullable) NSNumber *windowKeyOverride;
+@property(nonatomic, nullable) NSNumber *windowVisibleOverride;
+
+/* Where the pointer is now, in the view's points, from the window's own
+ * record of it rather than an event, as a surface lit again for the pointer
+ * finds its hover. NO when the view has no window, or when the pointer is
+ * outside what is seen of the view. */
+- (BOOL)pointerLocation:(NSPoint *)point;
+/* Stands in for the window's record of the pointer, in the view's points,
+ * where there is no window, as in a test. nil, the default, reads the
+ * window. */
+@property(nonatomic, nullable) NSValue *pointerLocationOverride;
+
 /* The view's ground, which its root layer wears. When it is opaque each
  * item is drawn over it, so its text is smoothed against the colour it is
  * seen on and its layer is opaque to the compositor. */
 @property(nonatomic) slim_color background;
 
-/* Device pixels per point the items are drawn at. Follows the window's
- * backing scale; set it directly only where there is no window. */
+/* Device pixels per point the items are drawn at: the window's backing
+ * scale, taken on arrival and followed on every change. 1 until the view is
+ * in a window; set it directly only where there is none. */
 @property(nonatomic) CGFloat scale;
 
 /* The items, bottom to top. Setting them adds a layer for each new id,
@@ -115,10 +218,17 @@ typedef NS_ENUM(NSInteger, SlakMousePhase) {
 /* How many items hold a drawn bitmap. */
 @property(nonatomic, readonly) NSUInteger residentCount;
 
-/* Rebuilds every item's list and redraws the layers whose lists changed. */
+/* Rebuilds every item's list and redraws the layers whose lists changed.
+ * While the view is not shown (`litFacts.shown`), it draws nothing and
+ * records that a change is owed; the return to shown draws it, once. */
 - (void)update;
-/* Rebuilds one item's list and redraws its layer if the list changed. */
+/* Rebuilds one item's list and redraws its layer if the list changed, on
+ * the same terms. */
 - (void)updateItem:(slim_id)itemId;
+/* Whether any item holds a drawn bitmap. The view drops them all when it
+ * leaves its window and draws them again on arrival; hidden, miniaturized
+ * or occluded it keeps them. */
+@property(nonatomic, readonly) BOOL holdsBitmaps;
 
 /* The item under `point` (view points, y down), topmost first, or nil. */
 - (nullable SlakItem *)itemAtPoint:(NSPoint)point;

@@ -22,6 +22,10 @@ NS_ASSUME_NONNULL_BEGIN
  * the process, `slak2` for the second, and so on. NULL in a view that writes
  * none, which is every view while the variable is unset. */
 @property(nonatomic, nullable) const char *traceName;
+/* Called each time the view's lit record changes, after it is stored and
+ * before the surface hears of it. Nothing in `SlakView`; the traced view
+ * writes the record down. */
+- (void)litFactsDidChange;
 @end
 
 @interface SlakTracedView : SlakView

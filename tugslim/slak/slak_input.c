@@ -4,6 +4,7 @@
 #include "slak_input.h"
 
 #include <math.h>
+#include <string.h>
 
 int slak_hit_index(const slim_rect *rects, int count, slim_point p) {
     for (int i = count - 1; i >= 0; i--) {
@@ -27,6 +28,54 @@ slim_pointer slak_pointer_state(int index, int hovered, int pressed) {
 
 int slak_release_target(int hovered, int pressed) {
     return pressed >= 0 && hovered == pressed ? pressed : -1;
+}
+
+slak_press slak_press_none(void) {
+    return (slak_press){.target = -1, .over = false, .click_count = 0, .down = false};
+}
+
+slak_press slak_press_begin(int target, int click_count) {
+    return (slak_press){.target = target, .over = target >= 0, .click_count = click_count, .down = true};
+}
+
+void slak_press_move(slak_press *press, int hovered) {
+    if (press->down) {
+        press->over = press->target >= 0 && hovered == press->target;
+    }
+}
+
+int slak_press_release(slak_press *press, int hovered) {
+    if (!press->down) {
+        return -1;
+    }
+    int target = slak_release_target(hovered, press->target);
+    int count = press->click_count;
+    *press = slak_press_none();
+    /* The count stays with the press that ended, for what reads it after. */
+    press->click_count = count;
+    return target;
+}
+
+void slak_press_cancel(slak_press *press) {
+    *press = slak_press_none();
+}
+
+int slak_press_target(const slak_press *press) {
+    return press->down ? press->target : -1;
+}
+
+slak_lit slak_lit_from(slak_lit_facts facts) {
+    bool keyboard = facts.window_key && facts.first_responder;
+    return (slak_lit){
+        .keyboard = keyboard,
+        .pointer = facts.shown && facts.app_active,
+        .emphasized = keyboard,
+    };
+}
+
+bool slak_lit_facts_equal(slak_lit_facts a, slak_lit_facts b) {
+    return a.shown == b.shown && a.app_active == b.app_active && a.window_key == b.window_key &&
+           a.first_responder == b.first_responder;
 }
 
 int slak_focus_step(int current, int count, bool backward) {
@@ -63,39 +112,99 @@ int slak_cursor_move(int cursor, int count, slak_move move) {
     return cursor;
 }
 
-bool slak_glide_scroll(slak_glide *g, unsigned phase, unsigned momentum_phase) {
-    if (phase & (SLAK_PHASE_BEGAN | SLAK_PHASE_CHANGED)) {
-        /* The fingers are moving: a new gesture, and any glide is over. */
-        g->gliding = false;
-        g->stopped = false;
-        return true;
+int slak_focus_step_among(int current, const bool *reachable, int count, bool backward) {
+    if (count <= 0) {
+        return -1;
     }
-    if (phase != SLAK_PHASE_NONE) {
-        /* A touch that has not moved (MayBegin), or the fingers' run
-         * ending: the glide, if one runs, is unchanged. A click begins as
-         * such a touch, before its press arrives. */
-        return true;
+    int step = backward ? -1 : 1;
+    int i = current < 0 || current >= count ? (backward ? count - 1 : 0) : current + step;
+    for (; i >= 0 && i < count; i += step) {
+        if (reachable[i]) {
+            return i;
+        }
     }
-    if (momentum_phase & (SLAK_PHASE_ENDED | SLAK_PHASE_CANCELLED)) {
-        g->gliding = false;
-        g->stopped = false;
-        return true;
-    }
-    if (momentum_phase & (SLAK_PHASE_BEGAN | SLAK_PHASE_CHANGED | SLAK_PHASE_STATIONARY)) {
-        g->gliding = true;
-        return !g->stopped;
-    }
-    /* A wheel with no phases: a legacy mouse, which never glides. */
-    g->stopped = false;
-    return true;
+    return -1;
 }
 
-bool slak_glide_press(slak_glide *g) {
-    if (!g->gliding) {
-        return false;
+bool slak_stop_reachable(slak_stop_kind kind, bool full_keyboard_access) {
+    return kind == SLAK_STOP_LIST || full_keyboard_access;
+}
+
+bool slak_arrived_by_keyboard(bool selecting, bool current_event_is_key_down) {
+    return selecting && current_event_is_key_down;
+}
+
+static const struct {
+    const char *selector;
+    slak_command command;
+} kCommands[] = {
+    {"insertTab:", SLAK_COMMAND_NEXT_STOP},
+    {"insertBacktab:", SLAK_COMMAND_PREVIOUS_STOP},
+    {"moveUp:", SLAK_COMMAND_UP},
+    {"moveDown:", SLAK_COMMAND_DOWN},
+    {"moveLeft:", SLAK_COMMAND_LEFT},
+    {"moveRight:", SLAK_COMMAND_RIGHT},
+    {"moveToBeginningOfParagraph:", SLAK_COMMAND_FIRST_ROW},
+    {"moveToEndOfParagraph:", SLAK_COMMAND_LAST_ROW},
+    {"scrollToBeginningOfDocument:", SLAK_COMMAND_SCROLL_TOP},
+    {"scrollToEndOfDocument:", SLAK_COMMAND_SCROLL_BOTTOM},
+    {"scrollPageUp:", SLAK_COMMAND_PAGE_UP},
+    {"pageUp:", SLAK_COMMAND_PAGE_UP},
+    {"scrollPageDown:", SLAK_COMMAND_PAGE_DOWN},
+    {"pageDown:", SLAK_COMMAND_PAGE_DOWN},
+};
+
+slak_command slak_command_named(const char *selector) {
+    if (!selector) {
+        return SLAK_COMMAND_NONE;
     }
-    g->stopped = true;
-    return true;
+    for (size_t i = 0; i < sizeof kCommands / sizeof kCommands[0]; i++) {
+        if (strcmp(selector, kCommands[i].selector) == 0) {
+            return kCommands[i].command;
+        }
+    }
+    return SLAK_COMMAND_NONE;
+}
+
+slak_command slak_command_typed(const char *text) {
+    if (!text) {
+        return SLAK_COMMAND_NONE;
+    }
+    if (strcmp(text, " ") == 0) {
+        return SLAK_COMMAND_ACTIVATE;
+    }
+    if (strcmp(text, "\x19") == 0) {
+        return SLAK_COMMAND_PREVIOUS_STOP;
+    }
+    return SLAK_COMMAND_NONE;
+}
+
+int slak_list_command(int cursor, int count, slak_command command) {
+    switch (command) {
+    case SLAK_COMMAND_UP:
+        return slak_cursor_move(cursor, count, SLAK_MOVE_UP);
+    case SLAK_COMMAND_DOWN:
+        return slak_cursor_move(cursor, count, SLAK_MOVE_DOWN);
+    case SLAK_COMMAND_FIRST_ROW:
+        return slak_cursor_move(cursor, count, SLAK_MOVE_HOME);
+    case SLAK_COMMAND_LAST_ROW:
+        return slak_cursor_move(cursor, count, SLAK_MOVE_END);
+    default:
+        return cursor;
+    }
+}
+
+int slak_segment_mark(int mark, int count, slak_command command) {
+    if (count <= 0) {
+        return -1;
+    }
+    int next = mark < 0 || mark >= count ? 0 : mark;
+    if (command == SLAK_COMMAND_LEFT && next > 0) {
+        next -= 1;
+    } else if (command == SLAK_COMMAND_RIGHT && next < count - 1) {
+        next += 1;
+    }
+    return next;
 }
 
 static bool same_rect(slim_rect a, slim_rect b) {

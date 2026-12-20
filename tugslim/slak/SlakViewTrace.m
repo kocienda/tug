@@ -229,6 +229,11 @@ static const char *yes_no(BOOL value) {
     [super mouseUp:event];
 }
 
+- (void)mouseCancelled:(NSEvent *)event {
+    CALL(@"mouseCancelled:");
+    [super mouseCancelled:event];
+}
+
 - (void)rightMouseDown:(NSEvent *)event {
     CALL(@"rightMouseDown: enter id=%llu", [self idUnder:event]);
     [super rightMouseDown:event];
@@ -280,6 +285,17 @@ static const char *yes_no(BOOL value) {
     return resigned;
 }
 
+/* The record the view keeps of how lit it is, and what the rule makes of
+ * it, each time it changes. */
+- (void)litFactsDidChange {
+    slak_lit_facts f = self.litFacts;
+    slak_lit lit = slak_lit_from(f);
+    STATE(@"lit shown=%s active=%s key=%s responder=%s main=%s -> keyboard=%s pointer=%s emphasized=%s",
+          yes_no(f.shown), yes_no(f.app_active), yes_no(f.window_key), yes_no(f.first_responder),
+          yes_no(self.window.isMainWindow), yes_no(lit.keyboard), yes_no(lit.pointer),
+          yes_no(lit.emphasized));
+}
+
 - (void)keyDown:(NSEvent *)event {
     CALL(@"keyDown: enter");
     [super keyDown:event];
@@ -301,6 +317,14 @@ static const char *yes_no(BOOL value) {
     CALL(@"doCommandBySelector: %@ implemented=%s", NSStringFromSelector(selector),
          yes_no([SlakView instancesRespondToSelector:selector]));
     [super doCommandBySelector:selector];
+}
+
+- (void)insertText:(id)string {
+    NSString *text = [string isKindOfClass:NSAttributedString.class]
+                         ? ((NSAttributedString *)string).string
+                         : (NSString *)string;
+    CALL(@"insertText: \"%@\"", text);
+    [super insertText:string];
 }
 
 @end

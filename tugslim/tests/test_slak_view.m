@@ -30,6 +30,8 @@ static SlakView *make_view(void) {
     SlakView *view = [[SlakView alloc] initWithFrame:NSMakeRect(0, 0, 200, 120)];
     view.scale = 2;
     view.background = kGround;
+    /* Off screen in no window, as though in a visible one. */
+    view.windowVisibleOverride = @YES;
     return view;
 }
 
@@ -86,6 +88,20 @@ static void view_holds_a_layer_per_item(void) {
     view.items = @[ box_item(2, CGRectMake(10, 50, 60, 30), 12, &blue) ];
     SLIM_CHECK_MSG(view.layer.sublayers.count == 1 && [view layerForItem:1] == nil,
                    "an item removed takes its layer");
+}
+
+/* A mark that stands nowhere yet, an overlay of no size, is drawn once and
+ * not again at each update, as a hidden focus ring is. */
+static void view_leaves_an_empty_overlay_alone(void) {
+    static const slim_color blue = {0, 0, 1, 1};
+    SlakView *view = make_view();
+    SlakItem *mark = box_item(3, CGRectZero, 13, &blue);
+    mark.overlay = YES;
+    view.items = @[ mark ];
+    NSUInteger draws = [view drawCountForItem:3];
+    [view update];
+    [view update];
+    SLIM_CHECK_MSG([view drawCountForItem:3] == draws, "an update draws nothing that did not change");
 }
 
 /* An update redraws only the item whose list changed; a moved item keeps
@@ -252,9 +268,9 @@ static void view_composites_upright(void) {
     [_calls addObject:[NSString stringWithFormat:@"tab back=%d", backward]];
     return YES;
 }
-- (BOOL)slakView:(SlakView *)view keyDown:(NSEvent *)event {
+- (BOOL)slakView:(SlakView *)view command:(slak_command)command {
     (void)view;
-    [_calls addObject:[@"key " stringByAppendingString:event.charactersIgnoringModifiers]];
+    [_calls addObject:[NSString stringWithFormat:@"command %d", (int)command]];
     return YES;
 }
 @end
@@ -285,8 +301,10 @@ static NSEvent *mouse_event(NSEventType type, NSPoint at) {
 }
 
 /* The view hands its surface the pointer, the keyboard's arrival and
- * departure, Tab and Shift-Tab apart from the other keys, and asks AppKit
- * for no focus ring of its own. */
+ * departure, and the commands the key binding table makes of each key: Tab
+ * and Shift-Tab apart from the rest, a space as activation, and nothing of
+ * a letter or of Return, which no surface takes. It asks AppKit for no
+ * focus ring of its own. */
 static void view_routes_pointer_and_keys(void) {
     SlakView *view = make_view();
     SlakInputRecorder *rec = [SlakInputRecorder new];
@@ -299,8 +317,11 @@ static void view_routes_pointer_and_keys(void) {
     [view keyDown:key_event(@"\t", 0)];
     [view keyDown:key_event([NSString stringWithFormat:@"%C", (unichar)NSBackTabCharacter],
                             NSEventModifierFlagShift)];
-    [view keyDown:key_event(@"\t", NSEventModifierFlagShift)];
     [view keyDown:key_event(@"j", 0)];
+    [view keyDown:key_event(@"\r", 0)];
+    [view keyDown:key_event([NSString stringWithFormat:@"%C", (unichar)NSDownArrowFunctionKey],
+                            NSEventModifierFlagFunction | NSEventModifierFlagNumericPad)];
+    [view keyDown:key_event(@" ", 0)];
     [view mouseDown:mouse_event(NSEventTypeLeftMouseDown, NSMakePoint(30, 40))];
     [view mouseDragged:mouse_event(NSEventTypeLeftMouseDragged, NSMakePoint(31, 40))];
     [view mouseUp:mouse_event(NSEventTypeLeftMouseUp, NSMakePoint(32, 40))];
@@ -308,7 +329,9 @@ static void view_routes_pointer_and_keys(void) {
     SLIM_CHECK(!view.focused);
 
     NSArray<NSString *> *want = @[
-        @"enter back=0 kbd=0", @"tab back=0", @"tab back=1", @"tab back=1", @"key j",
+        @"enter back=0 kbd=0", @"tab back=0", @"tab back=1",
+        [NSString stringWithFormat:@"command %d", (int)SLAK_COMMAND_DOWN],
+        [NSString stringWithFormat:@"command %d", (int)SLAK_COMMAND_ACTIVATE],
         [NSString stringWithFormat:@"mouse %ld x=30", (long)SlakMouseDown],
         [NSString stringWithFormat:@"mouse %ld x=31", (long)SlakMouseDragged],
         [NSString stringWithFormat:@"mouse %ld x=32", (long)SlakMouseUp], @"left"
@@ -319,11 +342,95 @@ static void view_routes_pointer_and_keys(void) {
     SLIM_CHECK_MSG([rec.calls isEqualToArray:want], msg);
 }
 
+/* Nothing is drawn while the view is not shown: a change is owed, and the
+ * return draws it once. Hidden or occluded, the bitmaps are kept; out of
+ * its window, the view holds none, and arriving in one draws them again. */
+static void view_draws_nothing_unseen(void) {
+    __block slim_color fill = {1, 0, 0, 1};
+    static const slim_color blue = {0, 0, 1, 1};
+    SlakView *view = make_view();
+    SlakItem *a = [[SlakItem alloc] initWithId:1
+                                         frame:CGRectMake(0, 0, 80, 40)
+                                         build:^(slim_display_list *list, float w, float h) {
+                                           slim_quad q = {.rect = {0, 0, w, h}, .fill = fill, .fill_end = fill};
+                                           slim_dl_quad(list, 11, &q);
+                                         }];
+    SlakItem *b = box_item(2, CGRectMake(0, 50, 80, 40), 12, &blue);
+    view.items = @[ a, b ];
+    NSUInteger draws = view.drawCount;
+    SLIM_CHECK(draws == 2 && view.holdsBitmaps);
+
+    view.hidden = YES;
+    fill = (slim_color){0, 1, 0, 1};
+    [view update];
+    [view updateItem:1];
+    SLIM_CHECK_MSG(view.drawCount == draws, "hidden, a change draws nothing");
+    SLIM_CHECK_MSG(view.holdsBitmaps, "and the bitmaps are kept");
+    view.hidden = NO;
+    SLIM_CHECK_MSG(view.drawCount == draws + 1 && [view drawCountForItem:1] == 2 &&
+                       [view drawCountForItem:2] == 1,
+                   "shown again, the changed item is drawn once and no other");
+
+    view.windowVisibleOverride = @NO;
+    fill = (slim_color){1, 1, 0, 1};
+    [view updateItem:1];
+    SLIM_CHECK_MSG(view.drawCount == draws + 1 && view.holdsBitmaps, "occluded, the same");
+    view.windowVisibleOverride = @YES;
+    SLIM_CHECK(view.drawCount == draws + 2);
+    [view update];
+    SLIM_CHECK_MSG(view.drawCount == draws + 2, "and nothing is owed after");
+
+    view.windowVisibleOverride = nil;
+    NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 200, 120)
+                                                   styleMask:NSWindowStyleMaskBorderless
+                                                     backing:NSBackingStoreBuffered
+                                                       defer:YES];
+    window.releasedWhenClosed = NO;
+    [window.contentView addSubview:view];
+    SLIM_CHECK_MSG(view.litFacts.shown && view.holdsBitmaps,
+                   "in a window that has not reported its occlusion, the view is shown");
+    [view removeFromSuperview];
+    SLIM_CHECK_MSG(!view.holdsBitmaps && !view.litFacts.shown, "out of its window, it holds no bitmap");
+    NSUInteger before = view.drawCount;
+    [window.contentView addSubview:view];
+    SLIM_CHECK_MSG(view.holdsBitmaps && view.drawCount == before + 2, "arriving, each item is drawn again");
+    [view removeFromSuperview];
+    [window close];
+}
+
+/* The view is opaque only while its ground is, and its scale is its
+ * window's alone: arriving, it draws once, at the window's scale. */
+static void view_takes_its_window_scale_and_ground(void) {
+    static const slim_color blue = {0, 0, 1, 1};
+    SlakView *view = [[SlakView alloc] initWithFrame:NSMakeRect(0, 0, 200, 120)];
+    SLIM_CHECK_MSG(view.scale == 1, "out of a window, no screen's scale is guessed");
+    SLIM_CHECK_MSG(!view.isOpaque, "a clear ground is not opaque");
+    view.background = kGround;
+    SLIM_CHECK_MSG(view.isOpaque, "an opaque ground is");
+    view.items = @[ box_item(1, CGRectMake(0, 0, 80, 40), 11, &blue), box_item(2, CGRectMake(0, 50, 80, 40), 12, &blue) ];
+    SLIM_CHECK_MSG(view.drawCount == 0, "in no window, nothing is drawn");
+
+    NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 200, 120)
+                                                   styleMask:NSWindowStyleMaskBorderless
+                                                     backing:NSBackingStoreBuffered
+                                                       defer:YES];
+    window.releasedWhenClosed = NO;
+    [window.contentView addSubview:view];
+    SLIM_CHECK_MSG(view.scale == window.backingScaleFactor, "arriving, the scale is the window's");
+    SLIM_CHECK_MSG(view.drawCount == 2, "and each item is drawn once, at it");
+    SLIM_CHECK([view layerForItem:1].contentsScale == window.backingScaleFactor);
+    [view removeFromSuperview];
+    [window close];
+}
+
 const slim_test_case slak_view_tests[] = {
     {"slak view: each item stands in a layer of its own", view_holds_a_layer_per_item},
     {"slak view: an update redraws only what changed", view_redraws_only_what_changed},
+    {"slak view: an empty overlay is not drawn again", view_leaves_an_empty_overlay_alone},
     {"slak view: a point hit-tests to a stable id", view_hit_tests_to_stable_ids},
     {"slak view: the layer tree composites upright at the items' frames", view_composites_upright},
     {"slak view: the pointer and the keys reach the surface", view_routes_pointer_and_keys},
+    {"slak view: nothing is drawn that nobody can see", view_draws_nothing_unseen},
+    {"slak view: its scale is its window's and its opacity its ground's", view_takes_its_window_scale_and_ground},
     {NULL, NULL},
 };

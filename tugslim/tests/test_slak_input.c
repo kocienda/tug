@@ -116,37 +116,152 @@ static void focus_marks_wrap_the_box(void) {
     SLIM_CHECK(near(caret.w, SLAK_FOCUS_CARET_WIDTH) && near(caret.h, 32));
 }
 
-/* A press during a glide drops the rest of it and lets its end through; a
- * touch before the press keeps the glide stoppable; moving fingers and the
- * glide's end clear the stop; a press with no glide stops nothing. */
-static void press_stops_a_glide(void) {
-    slak_glide g = {0};
-    SLIM_CHECK_MSG(!slak_glide_press(&g), "a press with nothing gliding stops nothing");
-    SLIM_CHECK(slak_glide_scroll(&g, SLAK_PHASE_BEGAN, SLAK_PHASE_NONE));
-    SLIM_CHECK(slak_glide_scroll(&g, SLAK_PHASE_CHANGED, SLAK_PHASE_NONE));
-    SLIM_CHECK(slak_glide_scroll(&g, SLAK_PHASE_ENDED, SLAK_PHASE_NONE));
-    SLIM_CHECK_MSG(!slak_glide_press(&g), "the fingers' run alone is no glide");
-    SLIM_CHECK(slak_glide_scroll(&g, SLAK_PHASE_NONE, SLAK_PHASE_BEGAN));
-    SLIM_CHECK(slak_glide_scroll(&g, SLAK_PHASE_NONE, SLAK_PHASE_CHANGED));
+/* The binding table's commands, read into a surface's: ⌥Up's paragraph
+ * command carries it and its `moveBackward:` does not; Return, Escape and
+ * ⌘Up are no command of a surface's; only a lone space activates, and a
+ * lone back-tab character steps back. */
+static void commands_are_read_from_their_names(void) {
+    SLIM_CHECK(slak_command_named("insertTab:") == SLAK_COMMAND_NEXT_STOP);
+    SLIM_CHECK(slak_command_named("insertBacktab:") == SLAK_COMMAND_PREVIOUS_STOP);
+    SLIM_CHECK(slak_command_named("moveUp:") == SLAK_COMMAND_UP);
+    SLIM_CHECK(slak_command_named("moveDown:") == SLAK_COMMAND_DOWN);
+    SLIM_CHECK(slak_command_named("moveLeft:") == SLAK_COMMAND_LEFT);
+    SLIM_CHECK(slak_command_named("moveRight:") == SLAK_COMMAND_RIGHT);
+    SLIM_CHECK(slak_command_named("moveToBeginningOfParagraph:") == SLAK_COMMAND_FIRST_ROW);
+    SLIM_CHECK(slak_command_named("moveToEndOfParagraph:") == SLAK_COMMAND_LAST_ROW);
+    SLIM_CHECK(slak_command_named("moveBackward:") == SLAK_COMMAND_NONE);
+    SLIM_CHECK(slak_command_named("moveForward:") == SLAK_COMMAND_NONE);
+    SLIM_CHECK(slak_command_named("scrollToBeginningOfDocument:") == SLAK_COMMAND_SCROLL_TOP);
+    SLIM_CHECK(slak_command_named("scrollToEndOfDocument:") == SLAK_COMMAND_SCROLL_BOTTOM);
+    SLIM_CHECK(slak_command_named("scrollPageUp:") == SLAK_COMMAND_PAGE_UP);
+    SLIM_CHECK(slak_command_named("pageUp:") == SLAK_COMMAND_PAGE_UP);
+    SLIM_CHECK(slak_command_named("scrollPageDown:") == SLAK_COMMAND_PAGE_DOWN);
+    SLIM_CHECK(slak_command_named("pageDown:") == SLAK_COMMAND_PAGE_DOWN);
+    SLIM_CHECK_MSG(slak_command_named("insertNewline:") == SLAK_COMMAND_NONE, "Return is not taken");
+    SLIM_CHECK_MSG(slak_command_named("cancelOperation:") == SLAK_COMMAND_NONE, "Escape is not taken");
+    SLIM_CHECK(slak_command_named("moveToBeginningOfDocument:") == SLAK_COMMAND_NONE);
+    SLIM_CHECK(slak_command_named("selectNextKeyView:") == SLAK_COMMAND_NONE);
+    SLIM_CHECK(slak_command_named(NULL) == SLAK_COMMAND_NONE);
+    SLIM_CHECK(slak_command_typed(" ") == SLAK_COMMAND_ACTIVATE);
+    SLIM_CHECK_MSG(slak_command_typed("\x19") == SLAK_COMMAND_PREVIOUS_STOP,
+                   "Shift-Tab's character, which the table misses with Shift held, is back-tab");
+    SLIM_CHECK(slak_command_typed("j") == SLAK_COMMAND_NONE);
+    SLIM_CHECK(slak_command_typed("  ") == SLAK_COMMAND_NONE);
+    SLIM_CHECK(slak_command_typed(NULL) == SLAK_COMMAND_NONE);
+}
 
-    SLIM_CHECK_MSG(slak_glide_scroll(&g, SLAK_PHASE_MAY_BEGIN, SLAK_PHASE_NONE),
-                   "the click's touch passes");
-    SLIM_CHECK_MSG(slak_glide_press(&g), "and its press stops the glide the touch left running");
-    SLIM_CHECK_MSG(!slak_glide_scroll(&g, SLAK_PHASE_NONE, SLAK_PHASE_CHANGED),
-                   "the rest of the glide is dropped");
-    SLIM_CHECK_MSG(slak_glide_scroll(&g, SLAK_PHASE_NONE, SLAK_PHASE_ENDED),
-                   "its end goes through, so a stretched list springs back");
-    SLIM_CHECK_MSG(slak_glide_scroll(&g, SLAK_PHASE_NONE, SLAK_PHASE_BEGAN),
-                   "the next glide is passed");
+/* A list's cursor walks by command and stops at its ends; the first and
+ * last row are ⌥Up and ⌥Down; Left, Right and the scrolling commands leave
+ * it. A segmented control's mark moves Left and Right, stops at the ends,
+ * and nothing else moves it. */
+static void commands_move_the_cursor_and_the_mark(void) {
+    SLIM_CHECK_MSG(slak_list_command(-1, 600, SLAK_COMMAND_DOWN) == 0,
+                   "Down with nothing selected lands on the first row");
+    SLIM_CHECK(slak_list_command(3, 600, SLAK_COMMAND_DOWN) == 4);
+    SLIM_CHECK(slak_list_command(3, 600, SLAK_COMMAND_UP) == 2);
+    SLIM_CHECK(slak_list_command(0, 600, SLAK_COMMAND_UP) == 0);
+    SLIM_CHECK(slak_list_command(3, 600, SLAK_COMMAND_LAST_ROW) == 599);
+    SLIM_CHECK(slak_list_command(300, 600, SLAK_COMMAND_FIRST_ROW) == 0);
+    SLIM_CHECK_MSG(slak_list_command(3, 600, SLAK_COMMAND_SCROLL_BOTTOM) == 3,
+                   "End scrolls and leaves the cursor");
+    SLIM_CHECK(slak_list_command(3, 600, SLAK_COMMAND_PAGE_DOWN) == 3);
+    SLIM_CHECK(slak_list_command(3, 600, SLAK_COMMAND_LEFT) == 3);
 
-    SLIM_CHECK(slak_glide_press(&g));
-    SLIM_CHECK(!slak_glide_scroll(&g, SLAK_PHASE_NONE, SLAK_PHASE_CHANGED));
-    SLIM_CHECK_MSG(slak_glide_scroll(&g, SLAK_PHASE_BEGAN, SLAK_PHASE_NONE),
-                   "fingers moving again begin a gesture of their own");
-    SLIM_CHECK_MSG(!slak_glide_press(&g), "and leave nothing gliding to stop");
+    SLIM_CHECK(slak_segment_mark(1, 3, SLAK_COMMAND_RIGHT) == 2);
+    SLIM_CHECK(slak_segment_mark(2, 3, SLAK_COMMAND_RIGHT) == 2);
+    SLIM_CHECK(slak_segment_mark(1, 3, SLAK_COMMAND_LEFT) == 0);
+    SLIM_CHECK(slak_segment_mark(0, 3, SLAK_COMMAND_LEFT) == 0);
+    SLIM_CHECK(slak_segment_mark(1, 3, SLAK_COMMAND_DOWN) == 1);
+    SLIM_CHECK(slak_segment_mark(1, 3, SLAK_COMMAND_ACTIVATE) == 1);
+    SLIM_CHECK(slak_segment_mark(-1, 3, SLAK_COMMAND_RIGHT) == 1);
+    SLIM_CHECK(slak_segment_mark(0, 0, SLAK_COMMAND_RIGHT) == -1);
+}
 
-    SLIM_CHECK_MSG(slak_glide_scroll(&g, SLAK_PHASE_NONE, SLAK_PHASE_NONE),
-                   "a wheel with no phases always passes");
+/* Tab reaches a list always and a control only with Keyboard navigation on;
+ * the walk steps over what it does not reach, from wherever a click left
+ * the keyboard; a direction with no key-down is not the keyboard. */
+static void tab_reaches_what_the_setting_says(void) {
+    SLIM_CHECK(slak_stop_reachable(SLAK_STOP_LIST, false));
+    SLIM_CHECK(slak_stop_reachable(SLAK_STOP_LIST, true));
+    SLIM_CHECK(!slak_stop_reachable(SLAK_STOP_CONTROL, false));
+    SLIM_CHECK(slak_stop_reachable(SLAK_STOP_CONTROL, true));
+
+    /* Four controls and a list, as the gallery's live page; the setting off. */
+    bool off[] = {false, false, false, false, true};
+    SLIM_CHECK_MSG(slak_focus_step_among(-1, off, 5, false) == 4, "forward enters at the list");
+    SLIM_CHECK_MSG(slak_focus_step_among(-1, off, 5, true) == 4, "and so does backward");
+    SLIM_CHECK_MSG(slak_focus_step_among(4, off, 5, false) == -1, "and Tab leaves from it");
+    SLIM_CHECK(slak_focus_step_among(4, off, 5, true) == -1);
+    SLIM_CHECK_MSG(slak_focus_step_among(1, off, 5, false) == 4,
+                   "from a control a click put the keyboard on, Tab goes on to the list");
+    SLIM_CHECK(slak_focus_step_among(1, off, 5, true) == -1);
+    bool on[] = {true, true, true, true, true};
+    SLIM_CHECK(slak_focus_step_among(-1, on, 5, false) == 0);
+    SLIM_CHECK(slak_focus_step_among(0, on, 5, false) == 1);
+    SLIM_CHECK(slak_focus_step_among(-1, on, 5, true) == 4);
+    SLIM_CHECK(slak_focus_step_among(0, on, 5, true) == -1);
+    bool none[] = {false, false};
+    SLIM_CHECK(slak_focus_step_among(-1, none, 2, false) == -1);
+    SLIM_CHECK(slak_focus_step_among(-1, NULL, 0, false) == -1);
+
+    SLIM_CHECK(slak_arrived_by_keyboard(true, true));
+    SLIM_CHECK_MSG(!slak_arrived_by_keyboard(true, false), "a window opening is not the keyboard");
+    SLIM_CHECK_MSG(!slak_arrived_by_keyboard(false, true), "a direct selection is not the keyboard");
+    SLIM_CHECK(!slak_arrived_by_keyboard(false, false));
+}
+
+/* A press keeps the target it began on and the count AppKit gave it. Over
+ * the target at the release it activates; dragged off, it does not, and
+ * dragged back, it does again. A cancel activates nothing, and a release
+ * after a cancel is no release. */
+static void press_record_tracks_one_press(void) {
+    slak_press p = slak_press_none();
+    SLIM_CHECK(!p.down && slak_press_target(&p) == -1);
+    SLIM_CHECK_MSG(slak_press_release(&p, 3) == -1, "a release with no press down activates nothing");
+
+    p = slak_press_begin(3, 2);
+    SLIM_CHECK(p.down && p.over && p.click_count == 2 && slak_press_target(&p) == 3);
+    slak_press_move(&p, 5);
+    SLIM_CHECK_MSG(!p.over && slak_press_target(&p) == 3, "dragged off, the press keeps its target");
+    SLIM_CHECK_MSG(slak_press_release(&p, 5) == -1, "a release off the target activates nothing");
+    SLIM_CHECK(!p.down);
+
+    p = slak_press_begin(3, 1);
+    slak_press_move(&p, -1);
+    slak_press_move(&p, 3);
+    SLIM_CHECK_MSG(p.over, "dragged back, it is over its target again");
+    SLIM_CHECK_MSG(slak_press_release(&p, 3) == 3, "released there, it activates");
+    SLIM_CHECK_MSG(!p.down && p.click_count == 1 && slak_press_target(&p) == -1,
+                   "the press is over, and its count stays for what reads it after");
+
+    p = slak_press_begin(3, 1);
+    slak_press_cancel(&p);
+    SLIM_CHECK_MSG(!p.down && slak_press_target(&p) == -1, "a cancel ends the press");
+    SLIM_CHECK_MSG(slak_press_release(&p, 3) == -1, "a release after a cancel activates nothing");
+
+    p = slak_press_begin(-1, 1);
+    SLIM_CHECK_MSG(p.down && !p.over && slak_press_release(&p, -1) == -1,
+                   "a press on nothing activates nothing");
+}
+
+/* Lit for the keyboard and emphasized: window key and first responder.
+ * Lit for the pointer: shown and app active. Every one of the sixteen
+ * records, against the rule written out. */
+static void lit_follows_the_rule(void) {
+    for (int bits = 0; bits < 16; bits++) {
+        slak_lit_facts f = {
+            .shown = bits & 1, .app_active = bits & 2, .window_key = bits & 4, .first_responder = bits & 8};
+        slak_lit lit = slak_lit_from(f);
+        bool keyboard = f.window_key && f.first_responder;
+        SLIM_CHECK_MSG(lit.keyboard == keyboard && lit.emphasized == keyboard,
+                       "keyboard and emphasis: key and first responder");
+        SLIM_CHECK_MSG(lit.pointer == (f.shown && f.app_active), "pointer: shown and active");
+    }
+    slak_lit_facts a = {true, false, true, false};
+    slak_lit_facts b = a;
+    SLIM_CHECK(slak_lit_facts_equal(a, b));
+    b.first_responder = true;
+    SLIM_CHECK(!slak_lit_facts_equal(a, b));
 }
 
 const slim_test_case slak_input_tests[] = {
@@ -157,6 +272,12 @@ const slim_test_case slak_input_tests[] = {
     {"slak input: Tab walks the stops and leaves past the ends", tab_walks_the_stops_and_leaves},
     {"slak input: the arrow-key cursor moves over a list", cursor_moves_over_the_list},
     {"slak input: the focus marks wrap the box", focus_marks_wrap_the_box},
-    {"slak input: a press stops a glide", press_stops_a_glide},
+    {"slak input: commands are read from their names", commands_are_read_from_their_names},
+    {"slak input: commands move a list's cursor and a segmented mark",
+     commands_move_the_cursor_and_the_mark},
+    {"slak input: Tab reaches what the Keyboard navigation setting says",
+     tab_reaches_what_the_setting_says},
+    {"slak input: the press record tracks one press", press_record_tracks_one_press},
+    {"slak input: the lit state follows its rule", lit_follows_the_rule},
     {NULL, NULL},
 };
