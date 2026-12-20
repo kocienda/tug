@@ -2000,9 +2000,9 @@
       "blocks": [
         {
           "depth": 2,
-          "endChar": 26,
-          "hash": "77237148bd1cc79b",
-          "html": "<h2>Reading the render stag</h2>\n",
+          "endChar": 11,
+          "hash": "6799f0653a01f505",
+          "html": "<h2>Reading</h2>\n",
           "itemCount": 0,
           "kind": "heading",
           "rowCount": 0,
@@ -2020,9 +2020,9 @@
         },
         {
           "depth": 0,
-          "endChar": 45,
-          "hash": "221692e1bcadb788",
-          "html": "<p>The stage keeps</p>\n",
+          "endChar": 49,
+          "hash": "fa4e33239d630f0d",
+          "html": "<p>The stage keeps **on</p>\n",
           "itemCount": 0,
           "kind": "paragraph",
           "rowCount": 0,
@@ -2030,9 +2030,9 @@
         },
         {
           "depth": 0,
-          "endChar": 54,
-          "hash": "68a7ab0d1a690e36",
-          "html": "<p>The stage keeps **one doc</p>\n",
+          "endChar": 63,
+          "hash": "124d5954507c4392",
+          "html": "<p>The stage keeps **one document per</p>\n",
           "itemCount": 0,
           "kind": "paragraph",
           "rowCount": 0,
@@ -2040,9 +2040,9 @@
         },
         {
           "depth": 0,
-          "endChar": 73,
-          "hash": "88a78395bf9367a5",
-          "html": "<p>The stage keeps <strong>one document per message</strong></p>\n",
+          "endChar": 80,
+          "hash": "b5eca2b80f9980a1",
+          "html": "<p>The stage keeps <strong>one document per message</strong> and re</p>\n",
           "itemCount": 0,
           "kind": "paragraph",
           "rowCount": 0,
@@ -2050,9 +2050,9 @@
         },
         {
           "depth": 0,
-          "endChar": 89,
-          "hash": "11c1e97866122c7b",
-          "html": "<p>The stage keeps <strong>one document per message</strong> and re-parses i</p>\n",
+          "endChar": 93,
+          "hash": "e86cbd2eb5d968a2",
+          "html": "<p>The stage keeps <strong>one document per message</strong> and re-parses it on</p>\n",
           "itemCount": 0,
           "kind": "paragraph",
           "rowCount": 0,
@@ -2060,9 +2060,9 @@
         },
         {
           "depth": 0,
-          "endChar": 99,
-          "hash": "811aa83c9e8c9b55",
-          "html": "<p>The stage keeps <strong>one document per message</strong> and re-parses it on every</p>\n",
+          "endChar": 116,
+          "hash": "1d46b316e4815f2a",
+          "html": "<p>The stage keeps <strong>one document per message</strong> and re-parses it on every tick. That sound</p>\n",
           "itemCount": 0,
           "kind": "paragraph",
           "rowCount": 0,
@@ -2070,19 +2070,9 @@
         },
         {
           "depth": 0,
-          "endChar": 108,
-          "hash": "50f609290f7d6c8c",
-          "html": "<p>The stage keeps <strong>one document per message</strong> and re-parses it on every tick. Th</p>\n",
-          "itemCount": 0,
-          "kind": "paragraph",
-          "rowCount": 0,
-          "startChar": 29
-        },
-        {
-          "depth": 0,
-          "endChar": 123,
-          "hash": "59320fe776144981",
-          "html": "<p>The stage keeps <strong>one document per message</strong> and re-parses it on every tick. That sounds waste</p>\n",
+          "endChar": 136,
+          "hash": "526836df22fc7102",
+          "html": "<p>The stage keeps <strong>one document per message</strong> and re-parses it on every tick. That sounds wasteful — it isn’</p>\n",
           "itemCount": 0,
           "kind": "paragraph",
           "rowCount": 0,
@@ -2100,9 +2090,9 @@
         },
         {
           "depth": 0,
-          "endChar": 158,
-          "hash": "51041abb1e9f8f68",
-          "html": "<p>The stage keeps <strong>one document per message</strong> and re-parses it on every tick. That sounds wasteful — it isn’t, because a tick is b</p>\n",
+          "endChar": 172,
+          "hash": "1013f894e5492311",
+          "html": "<p>The stage keeps <strong>one document per message</strong> and re-parses it on every tick. That sounds wasteful — it isn’t, because a tick is bounded by the</p>\n",
           "itemCount": 0,
           "kind": "paragraph",
           "rowCount": 0,
@@ -2110,9 +2100,9 @@
         },
         {
           "depth": 0,
-          "endChar": 166,
-          "hash": "2474352aa03affa9",
-          "html": "<p>The stage keeps <strong>one document per message</strong> and re-parses it on every tick. That sounds wasteful — it isn’t, because a tick is bounded b</p>\n",
+          "endChar": 192,
+          "hash": "3a5b8c66ffc0916b",
+          "html": "<p>The stage keeps <strong>one document per message</strong> and re-parses it on every tick. That sounds wasteful — it isn’t, because a tick is bounded by the display period and t</p>\n",
           "itemCount": 0,
           "kind": "paragraph",
           "rowCount": 0,
@@ -2120,19 +2110,9 @@
         },
         {
           "depth": 0,
-          "endChar": 193,
-          "hash": "ea20960494366819",
-          "html": "<p>The stage keeps <strong>one document per message</strong> and re-parses it on every tick. That sounds wasteful — it isn’t, because a tick is bounded by the display period and th</p>\n",
-          "itemCount": 0,
-          "kind": "paragraph",
-          "rowCount": 0,
-          "startChar": 29
-        },
-        {
-          "depth": 0,
-          "endChar": 217,
-          "hash": "b4120f4acb424e2a",
-          "html": "<p>The stage keeps <strong>one document per message</strong> and re-parses it on every tick. That sounds wasteful — it isn’t, because a tick is bounded by the display period and the parse is linear in the</p>\n",
+          "endChar": 220,
+          "hash": "d97511ae206e75e1",
+          "html": "<p>The stage keeps <strong>one document per message</strong> and re-parses it on every tick. That sounds wasteful — it isn’t, because a tick is bounded by the display period and the parse is linear in the te</p>\n",
           "itemCount": 0,
           "kind": "paragraph",
           "rowCount": 0,
@@ -2150,9 +2130,9 @@
         },
         {
           "depth": 0,
-          "endChar": 233,
-          "hash": "f7fff6844b34d1cd",
-          "html": "<p>Three th</p>\n",
+          "endChar": 243,
+          "hash": "0ccb7a3c89baa0c5",
+          "html": "<p>Three things decid</p>\n",
           "itemCount": 0,
           "kind": "paragraph",
           "rowCount": 0,
@@ -2160,9 +2140,9 @@
         },
         {
           "depth": 0,
-          "endChar": 255,
-          "hash": "6594f86d6ffb0161",
-          "html": "<p>Three things decide what a tic</p>\n",
+          "endChar": 263,
+          "hash": "77117999105cda00",
+          "html": "<p>Three things decide what a tick emits:</p>\n",
           "itemCount": 0,
           "kind": "paragraph",
           "rowCount": 0,
@@ -2180,9 +2160,9 @@
         },
         {
           "depth": 0,
-          "endChar": 278,
-          "hash": "b8848f73fef27972",
-          "html": "<ol>\n<li>The *accum</li>\n</ol>\n",
+          "endChar": 291,
+          "hash": "dc192a670c88debe",
+          "html": "<ol>\n<li>The <em>accumulated</em> text,</li>\n</ol>\n",
           "itemCount": 1,
           "kind": "list",
           "rowCount": 0,
@@ -2190,10 +2170,20 @@
         },
         {
           "depth": 0,
-          "endChar": 305,
-          "hash": "f66e1a83486223e1",
-          "html": "<ol>\n<li>The <em>accumulated</em> text, which grows b</li>\n</ol>\n",
+          "endChar": 309,
+          "hash": "7a253f8b1d5f9c5b",
+          "html": "<ol>\n<li>The <em>accumulated</em> text, which grows by pa</li>\n</ol>\n",
           "itemCount": 1,
+          "kind": "list",
+          "rowCount": 0,
+          "startChar": 265
+        },
+        {
+          "depth": 0,
+          "endChar": 325,
+          "hash": "149616e1b4d18308",
+          "html": "<ol>\n<li>The <em>accumulated</em> text, which grows by partial deltas.</li>\n<li></li>\n</ol>\n",
+          "itemCount": 2,
           "kind": "list",
           "rowCount": 0,
           "startChar": 265
@@ -2210,9 +2200,9 @@
         },
         {
           "depth": 0,
-          "endChar": 336,
-          "hash": "d7be36ac97c6c698",
-          "html": "<ol>\n<li>The <em>accumulated</em> text, which grows by partial deltas.</li>\n<li>The previo</li>\n</ol>\n",
+          "endChar": 355,
+          "hash": "f1616ecfb79762a8",
+          "html": "<ol>\n<li>The <em>accumulated</em> text, which grows by partial deltas.</li>\n<li>The previous emission’s block</li>\n</ol>\n",
           "itemCount": 2,
           "kind": "list",
           "rowCount": 0,
@@ -2220,9 +2210,9 @@
         },
         {
           "depth": 0,
-          "endChar": 362,
-          "hash": "539d0b4fb12755ec",
-          "html": "<ol>\n<li>The <em>accumulated</em> text, which grows by partial deltas.</li>\n<li>The previous emission’s block hashes</li>\n</ol>\n",
+          "endChar": 370,
+          "hash": "8baa7237f0b6c062",
+          "html": "<ol>\n<li>The <em>accumulated</em> text, which grows by partial deltas.</li>\n<li>The previous emission’s block hashes, so unc</li>\n</ol>\n",
           "itemCount": 2,
           "kind": "list",
           "rowCount": 0,
@@ -2230,9 +2220,9 @@
         },
         {
           "depth": 0,
-          "endChar": 385,
-          "hash": "7194c23d124e93ca",
-          "html": "<ol>\n<li>The <em>accumulated</em> text, which grows by partial deltas.</li>\n<li>The previous emission’s block hashes, so unchanged blocks s</li>\n</ol>\n",
+          "endChar": 387,
+          "hash": "a741dca0c2c223dd",
+          "html": "<ol>\n<li>The <em>accumulated</em> text, which grows by partial deltas.</li>\n<li>The previous emission’s block hashes, so unchanged blocks shi</li>\n</ol>\n",
           "itemCount": 2,
           "kind": "list",
           "rowCount": 0,
@@ -2240,9 +2230,19 @@
         },
         {
           "depth": 0,
-          "endChar": 409,
-          "hash": "ca0c3353cb165c7b",
-          "html": "<ol>\n<li>The <em>accumulated</em> text, which grows by partial deltas.</li>\n<li>The previous emission’s block hashes, so unchanged blocks ship without HTML.</li>\n<li>Whe</li>\n</ol>\n",
+          "endChar": 404,
+          "hash": "7b2770fdb0844a05",
+          "html": "<ol>\n<li>The <em>accumulated</em> text, which grows by partial deltas.</li>\n<li>The previous emission’s block hashes, so unchanged blocks ship without HTML.<br>\n3</li>\n</ol>\n",
+          "itemCount": 2,
+          "kind": "list",
+          "rowCount": 0,
+          "startChar": 265
+        },
+        {
+          "depth": 0,
+          "endChar": 425,
+          "hash": "bd8284f90e7cb238",
+          "html": "<ol>\n<li>The <em>accumulated</em> text, which grows by partial deltas.</li>\n<li>The previous emission’s block hashes, so unchanged blocks ship without HTML.</li>\n<li>Whether a motion ho</li>\n</ol>\n",
           "itemCount": 3,
           "kind": "list",
           "rowCount": 0,
@@ -2250,9 +2250,9 @@
         },
         {
           "depth": 0,
-          "endChar": 432,
-          "hash": "9b7ba2f2a75deb6d",
-          "html": "<ol>\n<li>The <em>accumulated</em> text, which grows by partial deltas.</li>\n<li>The previous emission’s block hashes, so unchanged blocks ship without HTML.</li>\n<li>Whether a motion hold is o</li>\n</ol>\n",
+          "endChar": 441,
+          "hash": "dfc489382339a912",
+          "html": "<ol>\n<li>The <em>accumulated</em> text, which grows by partial deltas.</li>\n<li>The previous emission’s block hashes, so unchanged blocks ship without HTML.</li>\n<li>Whether a motion hold is open, in w</li>\n</ol>\n",
           "itemCount": 3,
           "kind": "list",
           "rowCount": 0,
@@ -2260,39 +2260,9 @@
         },
         {
           "depth": 0,
-          "endChar": 435,
-          "hash": "98732a9095c2ca78",
-          "html": "<ol>\n<li>The <em>accumulated</em> text, which grows by partial deltas.</li>\n<li>The previous emission’s block hashes, so unchanged blocks ship without HTML.</li>\n<li>Whether a motion hold is open</li>\n</ol>\n",
-          "itemCount": 3,
-          "kind": "list",
-          "rowCount": 0,
-          "startChar": 265
-        },
-        {
-          "depth": 0,
-          "endChar": 438,
-          "hash": "8c3516192f4ccb67",
-          "html": "<ol>\n<li>The <em>accumulated</em> text, which grows by partial deltas.</li>\n<li>The previous emission’s block hashes, so unchanged blocks ship without HTML.</li>\n<li>Whether a motion hold is open, i</li>\n</ol>\n",
-          "itemCount": 3,
-          "kind": "list",
-          "rowCount": 0,
-          "startChar": 265
-        },
-        {
-          "depth": 0,
-          "endChar": 448,
-          "hash": "4c576751ee31205e",
-          "html": "<ol>\n<li>The <em>accumulated</em> text, which grows by partial deltas.</li>\n<li>The previous emission’s block hashes, so unchanged blocks ship without HTML.</li>\n<li>Whether a motion hold is open, in which ca</li>\n</ol>\n",
-          "itemCount": 3,
-          "kind": "list",
-          "rowCount": 0,
-          "startChar": 265
-        },
-        {
-          "depth": 0,
-          "endChar": 454,
-          "hash": "899e5d92166d19c1",
-          "html": "<ol>\n<li>The <em>accumulated</em> text, which grows by partial deltas.</li>\n<li>The previous emission’s block hashes, so unchanged blocks ship without HTML.</li>\n<li>Whether a motion hold is open, in which case the</li>\n</ol>\n",
+          "endChar": 446,
+          "hash": "12acc795a503fc6a",
+          "html": "<ol>\n<li>The <em>accumulated</em> text, which grows by partial deltas.</li>\n<li>The previous emission’s block hashes, so unchanged blocks ship without HTML.</li>\n<li>Whether a motion hold is open, in which</li>\n</ol>\n",
           "itemCount": 3,
           "kind": "list",
           "rowCount": 0,
@@ -2310,19 +2280,9 @@
         },
         {
           "depth": 0,
-          "endChar": 471,
-          "hash": "089f6807b5480b6d",
-          "html": "<p>``</p>\n",
-          "itemCount": 0,
-          "kind": "paragraph",
-          "rowCount": 0,
-          "startChar": 469
-        },
-        {
-          "depth": 0,
-          "endChar": 490,
-          "hash": "3f725e6ae05124da",
-          "html": "<pre><code class=\"language-rust\">fn tick(&amp;mut </code></pre>\n",
+          "endChar": 474,
+          "hash": "3b697531bfb2fd9e",
+          "html": "<pre><code class=\"language-ru\"></code></pre>\n",
           "itemCount": 0,
           "kind": "code",
           "rowCount": 0,
@@ -2330,9 +2290,9 @@
         },
         {
           "depth": 0,
-          "endChar": 499,
-          "hash": "0783810ec67311fe",
-          "html": "<pre><code class=\"language-rust\">fn tick(&amp;mut self) -&gt; </code></pre>\n",
+          "endChar": 489,
+          "hash": "71c63e2970eb969e",
+          "html": "<pre><code class=\"language-rust\">fn tick(&amp;mut</code></pre>\n",
           "itemCount": 0,
           "kind": "code",
           "rowCount": 0,
@@ -2340,9 +2300,9 @@
         },
         {
           "depth": 0,
-          "endChar": 513,
-          "hash": "0305a5a750f4926f",
-          "html": "<pre><code class=\"language-rust\">fn tick(&amp;mut self) -&gt; Vec&lt;RenderedBl</code></pre>\n",
+          "endChar": 512,
+          "hash": "5c2a6859d666f639",
+          "html": "<pre><code class=\"language-rust\">fn tick(&amp;mut self) -&gt; Vec&lt;RenderedB</code></pre>\n",
           "itemCount": 0,
           "kind": "code",
           "rowCount": 0,
@@ -2350,9 +2310,9 @@
         },
         {
           "depth": 0,
-          "endChar": 520,
-          "hash": "50a009beeac8b1f9",
-          "html": "<pre><code class=\"language-rust\">fn tick(&amp;mut self) -&gt; Vec&lt;RenderedBlock&gt; {\n</code></pre>\n",
+          "endChar": 538,
+          "hash": "638f4e0b0ead5fe1",
+          "html": "<pre><code class=\"language-rust\">fn tick(&amp;mut self) -&gt; Vec&lt;RenderedBlock&gt; {\n    let blocks = r</code></pre>\n",
           "itemCount": 0,
           "kind": "code",
           "rowCount": 0,
@@ -2360,19 +2320,9 @@
         },
         {
           "depth": 0,
-          "endChar": 531,
-          "hash": "997a8c132c2366a9",
-          "html": "<pre><code class=\"language-rust\">fn tick(&amp;mut self) -&gt; Vec&lt;RenderedBlock&gt; {\n    let blo</code></pre>\n",
-          "itemCount": 0,
-          "kind": "code",
-          "rowCount": 0,
-          "startChar": 469
-        },
-        {
-          "depth": 0,
-          "endChar": 556,
-          "hash": "ff38e090284ec1e0",
-          "html": "<pre><code class=\"language-rust\">fn tick(&amp;mut self) -&gt; Vec&lt;RenderedBlock&gt; {\n    let blocks = render_blocks(&amp;self</code></pre>\n",
+          "endChar": 559,
+          "hash": "062939612b1772cd",
+          "html": "<pre><code class=\"language-rust\">fn tick(&amp;mut self) -&gt; Vec&lt;RenderedBlock&gt; {\n    let blocks = render_blocks(&amp;self.te</code></pre>\n",
           "itemCount": 0,
           "kind": "code",
           "rowCount": 0,
@@ -2390,9 +2340,9 @@
         },
         {
           "depth": 0,
-          "endChar": 604,
-          "hash": "a41784af45f50969",
-          "html": "<pre><code class=\"language-rust\">fn tick(&amp;mut self) -&gt; Vec&lt;RenderedBlock&gt; {\n    let blocks = render_blocks(&amp;self.text, Highlight::On);\n    blocks.into_iter().fi</code></pre>\n",
+          "endChar": 597,
+          "hash": "13ecaac67cd60df6",
+          "html": "<pre><code class=\"language-rust\">fn tick(&amp;mut self) -&gt; Vec&lt;RenderedBlock&gt; {\n    let blocks = render_blocks(&amp;self.text, Highlight::On);\n    blocks.into_it</code></pre>\n",
           "itemCount": 0,
           "kind": "code",
           "rowCount": 0,
@@ -2400,13 +2350,83 @@
         },
         {
           "depth": 0,
-          "endChar": 616,
-          "hash": "c95814dc110184d0",
-          "html": "<pre><code class=\"language-rust\">fn tick(&amp;mut self) -&gt; Vec&lt;RenderedBlock&gt; {\n    let blocks = render_blocks(&amp;self.text, Highlight::On);\n    blocks.into_iter().filter(|b| sel</code></pre>\n",
+          "endChar": 612,
+          "hash": "3c8cd12995be90e8",
+          "html": "<pre><code class=\"language-rust\">fn tick(&amp;mut self) -&gt; Vec&lt;RenderedBlock&gt; {\n    let blocks = render_blocks(&amp;self.text, Highlight::On);\n    blocks.into_iter().filter(|b|</code></pre>\n",
           "itemCount": 0,
           "kind": "code",
           "rowCount": 0,
           "startChar": 469
+        },
+        {
+          "depth": 0,
+          "endChar": 629,
+          "hash": "acebf2be2a71613e",
+          "html": "<pre><code class=\"language-rust\">fn tick(&amp;mut self) -&gt; Vec&lt;RenderedBlock&gt; {\n    let blocks = render_blocks(&amp;self.text, Highlight::On);\n    blocks.into_iter().filter(|b| self.seen.insert</code></pre>\n",
+          "itemCount": 0,
+          "kind": "code",
+          "rowCount": 0,
+          "startChar": 469
+        },
+        {
+          "depth": 0,
+          "endChar": 649,
+          "hash": "6291cf820813940b",
+          "html": "<pre><code class=\"language-rust\">fn tick(&amp;mut self) -&gt; Vec&lt;RenderedBlock&gt; {\n    let blocks = render_blocks(&amp;self.text, Highlight::On);\n    blocks.into_iter().filter(|b| self.seen.insert(b.hash)).collect()\n</code></pre>\n",
+          "itemCount": 0,
+          "kind": "code",
+          "rowCount": 0,
+          "startChar": 469
+        },
+        {
+          "depth": 0,
+          "endChar": 654,
+          "hash": "239869b984a2a4e8",
+          "html": "<pre><code class=\"language-rust\">fn tick(&amp;mut self) -&gt; Vec&lt;RenderedBlock&gt; {\n    let blocks = render_blocks(&amp;self.text, Highlight::On);\n    blocks.into_iter().filter(|b| self.seen.insert(b.hash)).collect()\n}\n</code></pre>\n",
+          "itemCount": 0,
+          "kind": "code",
+          "rowCount": 0,
+          "startChar": 469
+        },
+        {
+          "depth": 0,
+          "endChar": 672,
+          "hash": "40b3d71ad9ac2628",
+          "html": "<p>| Input | Effect</p>\n",
+          "itemCount": 0,
+          "kind": "paragraph",
+          "rowCount": 0,
+          "startChar": 656
+        },
+        {
+          "depth": 0,
+          "endChar": 693,
+          "hash": "18736d119d7a6516",
+          "html": "<p>| Input | Effect | Cost |<br>\n|:——|:-</p>\n",
+          "itemCount": 0,
+          "kind": "paragraph",
+          "rowCount": 0,
+          "startChar": 656
+        },
+        {
+          "depth": 0,
+          "endChar": 711,
+          "hash": "6ded2405228ea666",
+          "html": "<table><thead><tr><th>Input</th><th>Effect</th><th>Cost</th></tr></thead><tbody>\n<tr><td>p</td><td></td><td></td></tr>\n</tbody></table>\n",
+          "itemCount": 0,
+          "kind": "table",
+          "rowCount": 1,
+          "startChar": 656
+        },
+        {
+          "depth": 0,
+          "endChar": 715,
+          "hash": "5da7d8ce9057db8e",
+          "html": "<table><thead><tr><th>Input</th><th>Effect</th><th>Cost</th></tr></thead><tbody>\n<tr><td>parti</td><td></td><td></td></tr>\n</tbody></table>\n",
+          "itemCount": 0,
+          "kind": "table",
+          "rowCount": 1,
+          "startChar": 656
         }
       ],
       "name": "streams/test-02-longer-response-streaming",
@@ -2415,328 +2435,364 @@
           "blocks": [
             0
           ],
-          "end": 26
+          "end": 11
+        },
+        {
+          "blocks": [
+            1
+          ],
+          "end": 29
         },
         {
           "blocks": [
             1,
             2
           ],
-          "end": 45
+          "end": 49
         },
         {
           "blocks": [
             1,
             3
           ],
-          "end": 54
+          "end": 63
         },
         {
           "blocks": [
             1,
             4
           ],
-          "end": 73
+          "end": 80
         },
         {
           "blocks": [
             1,
             5
           ],
-          "end": 89
+          "end": 93
         },
         {
           "blocks": [
             1,
             6
           ],
-          "end": 99
+          "end": 116
         },
         {
           "blocks": [
             1,
             7
           ],
-          "end": 108
+          "end": 136
         },
         {
           "blocks": [
             1,
             8
           ],
-          "end": 123
+          "end": 154
         },
         {
           "blocks": [
             1,
             9
           ],
-          "end": 154
+          "end": 172
         },
         {
           "blocks": [
             1,
             10
           ],
-          "end": 158
+          "end": 192
         },
         {
           "blocks": [
             1,
             11
           ],
-          "end": 166
+          "end": 220
         },
         {
           "blocks": [
             1,
-            12
-          ],
-          "end": 193
-        },
-        {
-          "blocks": [
-            1,
+            12,
             13
           ],
-          "end": 217
+          "end": 243
         },
         {
           "blocks": [
             1,
-            14,
+            12,
+            14
+          ],
+          "end": 263
+        },
+        {
+          "blocks": [
+            1,
+            12,
             15
           ],
-          "end": 233
+          "end": 265
         },
         {
           "blocks": [
             1,
-            14,
+            12,
+            15,
             16
           ],
-          "end": 255
+          "end": 291
         },
         {
           "blocks": [
             1,
-            14,
-            17,
+            12,
+            15,
+            17
+          ],
+          "end": 309
+        },
+        {
+          "blocks": [
+            1,
+            12,
+            15,
             18
           ],
-          "end": 278
+          "end": 325
         },
         {
           "blocks": [
             1,
-            14,
-            17,
+            12,
+            15,
             19
-          ],
-          "end": 305
-        },
-        {
-          "blocks": [
-            1,
-            14,
-            17,
-            20
           ],
           "end": 330
         },
         {
           "blocks": [
             1,
-            14,
-            17,
+            12,
+            15,
+            20
+          ],
+          "end": 355
+        },
+        {
+          "blocks": [
+            1,
+            12,
+            15,
             21
           ],
-          "end": 336
+          "end": 370
         },
         {
           "blocks": [
             1,
-            14,
-            17,
+            12,
+            15,
             22
           ],
-          "end": 362
+          "end": 387
         },
         {
           "blocks": [
             1,
-            14,
-            17,
+            12,
+            15,
             23
           ],
-          "end": 385
+          "end": 404
         },
         {
           "blocks": [
             1,
-            14,
-            17,
+            12,
+            15,
             24
           ],
-          "end": 409
+          "end": 425
         },
         {
           "blocks": [
             1,
-            14,
-            17,
+            12,
+            15,
             25
           ],
-          "end": 432
+          "end": 441
         },
         {
           "blocks": [
             1,
-            14,
-            17,
+            12,
+            15,
             26
           ],
-          "end": 435
+          "end": 446
         },
         {
           "blocks": [
             1,
-            14,
-            17,
-            27
-          ],
-          "end": 438
-        },
-        {
-          "blocks": [
-            1,
-            14,
-            17,
+            12,
+            15,
+            27,
             28
           ],
-          "end": 448
+          "end": 474
         },
         {
           "blocks": [
             1,
-            14,
-            17,
+            12,
+            15,
+            27,
             29
           ],
-          "end": 454
+          "end": 489
         },
         {
           "blocks": [
             1,
-            14,
-            17,
-            30,
+            12,
+            15,
+            27,
+            30
+          ],
+          "end": 512
+        },
+        {
+          "blocks": [
+            1,
+            12,
+            15,
+            27,
             31
           ],
-          "end": 471
+          "end": 538
         },
         {
           "blocks": [
             1,
-            14,
-            17,
-            30,
+            12,
+            15,
+            27,
             32
           ],
-          "end": 490
+          "end": 559
         },
         {
           "blocks": [
             1,
-            14,
-            17,
-            30,
+            12,
+            15,
+            27,
             33
-          ],
-          "end": 499
-        },
-        {
-          "blocks": [
-            1,
-            14,
-            17,
-            30,
-            34
-          ],
-          "end": 513
-        },
-        {
-          "blocks": [
-            1,
-            14,
-            17,
-            30,
-            35
-          ],
-          "end": 520
-        },
-        {
-          "blocks": [
-            1,
-            14,
-            17,
-            30,
-            36
-          ],
-          "end": 531
-        },
-        {
-          "blocks": [
-            1,
-            14,
-            17,
-            30,
-            37
-          ],
-          "end": 556
-        },
-        {
-          "blocks": [
-            1,
-            14,
-            17,
-            30,
-            38
           ],
           "end": 581
         },
         {
           "blocks": [
             1,
-            14,
-            17,
-            30,
+            12,
+            15,
+            27,
+            34
+          ],
+          "end": 597
+        },
+        {
+          "blocks": [
+            1,
+            12,
+            15,
+            27,
+            35
+          ],
+          "end": 612
+        },
+        {
+          "blocks": [
+            1,
+            12,
+            15,
+            27,
+            36
+          ],
+          "end": 629
+        },
+        {
+          "blocks": [
+            1,
+            12,
+            15,
+            27,
+            37
+          ],
+          "end": 649
+        },
+        {
+          "blocks": [
+            1,
+            12,
+            15,
+            27,
+            38,
             39
           ],
-          "end": 604
+          "end": 672
         },
         {
           "blocks": [
             1,
-            14,
-            17,
-            30,
+            12,
+            15,
+            27,
+            38,
             40
           ],
-          "end": 616
+          "end": 693
         },
         {
           "blocks": [
             1,
-            14,
-            17,
-            30,
-            40
+            12,
+            15,
+            27,
+            38,
+            41
           ],
-          "end": 616
+          "end": 711
+        },
+        {
+          "blocks": [
+            1,
+            12,
+            15,
+            27,
+            38,
+            42
+          ],
+          "end": 715
+        },
+        {
+          "blocks": [
+            1,
+            12,
+            15,
+            27,
+            38,
+            42
+          ],
+          "end": 715
         }
       ],
-      "text": "## Reading the render stage\n\nThe stage keeps **one document per message** and re-parses it on every tick. That sounds wasteful — it isn't, because a tick is bounded by the display period and the parse is linear in the text.\n\nThree things decide what a tick emits:\n\n1. The *accumulated* text, which grows by partial deltas.\n2. The previous emission's block hashes, so unchanged blocks ship without HTML.\n3. Whether a motion hold is open, in which case the batch waits.\n\n```rust\nfn tick(&mut self) -> Vec<RenderedBlock> {\n    let blocks = render_blocks(&self.text, Highlight::On);\n    blocks.into_iter().filter(|b| sel"
+      "text": "## Reading the render stage\n\nThe stage keeps **one document per message** and re-parses it on every tick. That sounds wasteful — it isn't, because a tick is bounded by the display period and the parse is linear in the text.\n\nThree things decide what a tick emits:\n\n1. The *accumulated* text, which grows by partial deltas.\n2. The previous emission's block hashes, so unchanged blocks ship without HTML.\n3. Whether a motion hold is open, in which case the batch waits.\n\n```rust\nfn tick(&mut self) -> Vec<RenderedBlock> {\n    let blocks = render_blocks(&self.text, Highlight::On);\n    blocks.into_iter().filter(|b| self.seen.insert(b.hash)).collect()\n}\n```\n\n| Input | Effect | Cost |\n|:------|:------:|-----:|\n| parti"
     },
     {
       "blocks": [
@@ -2772,9 +2828,9 @@
         },
         {
           "depth": 0,
-          "endChar": 85,
-          "hash": "d229fc21dbb4ffb4",
-          "html": "<p>The stage keeps <strong>one document per message</strong> and re-pars</p>\n",
+          "endChar": 91,
+          "hash": "5ebfcceece182507",
+          "html": "<p>The stage keeps <strong>one document per message</strong> and re-parses it</p>\n",
           "itemCount": 0,
           "kind": "paragraph",
           "rowCount": 0,
@@ -2782,9 +2838,9 @@
         },
         {
           "depth": 0,
-          "endChar": 111,
-          "hash": "adad92acc8d8c49b",
-          "html": "<p>The stage keeps <strong>one document per message</strong> and re-parses it on every tick. That</p>\n",
+          "endChar": 112,
+          "hash": "f6b5239948569638",
+          "html": "<p>The stage keeps <strong>one document per message</strong> and re-parses it on every tick. That s</p>\n",
           "itemCount": 0,
           "kind": "paragraph",
           "rowCount": 0,
@@ -2802,9 +2858,9 @@
         },
         {
           "depth": 0,
-          "endChar": 178,
-          "hash": "45149ec8ed17428a",
-          "html": "<p>The stage keeps <strong>one document per message</strong> and re-parses it on every tick. That sounds wasteful — it isn’t, because a tick is bounded by the displa</p>\n",
+          "endChar": 167,
+          "hash": "2c76276e4440ae70",
+          "html": "<p>The stage keeps <strong>one document per message</strong> and re-parses it on every tick. That sounds wasteful — it isn’t, because a tick is bounded by</p>\n",
           "itemCount": 0,
           "kind": "paragraph",
           "rowCount": 0,
@@ -2812,9 +2868,9 @@
         },
         {
           "depth": 0,
-          "endChar": 201,
-          "hash": "62e2b59f78fdbf51",
-          "html": "<p>The stage keeps <strong>one document per message</strong> and re-parses it on every tick. That sounds wasteful — it isn’t, because a tick is bounded by the display period and the parse</p>\n",
+          "endChar": 187,
+          "hash": "1542947ea017f646",
+          "html": "<p>The stage keeps <strong>one document per message</strong> and re-parses it on every tick. That sounds wasteful — it isn’t, because a tick is bounded by the display period</p>\n",
           "itemCount": 0,
           "kind": "paragraph",
           "rowCount": 0,
@@ -2822,9 +2878,9 @@
         },
         {
           "depth": 0,
-          "endChar": 221,
-          "hash": "f062a3e11bb1d2fb",
-          "html": "<p>The stage keeps <strong>one document per message</strong> and re-parses it on every tick. That sounds wasteful — it isn’t, because a tick is bounded by the display period and the parse is linear in the tex</p>\n",
+          "endChar": 206,
+          "hash": "43c08d49c5c936cc",
+          "html": "<p>The stage keeps <strong>one document per message</strong> and re-parses it on every tick. That sounds wasteful — it isn’t, because a tick is bounded by the display period and the parse is li</p>\n",
           "itemCount": 0,
           "kind": "paragraph",
           "rowCount": 0,
@@ -2842,9 +2898,9 @@
         },
         {
           "depth": 0,
-          "endChar": 251,
-          "hash": "eb2428febd24edd5",
-          "html": "<p>Three things decide what a</p>\n",
+          "endChar": 248,
+          "hash": "ee922cab47308992",
+          "html": "<p>Three things decide wha</p>\n",
           "itemCount": 0,
           "kind": "paragraph",
           "rowCount": 0,
@@ -2862,9 +2918,9 @@
         },
         {
           "depth": 0,
-          "endChar": 274,
-          "hash": "17a9601c84067eae",
-          "html": "<ol>\n<li>The *a</li>\n</ol>\n",
+          "endChar": 278,
+          "hash": "b8848f73fef27972",
+          "html": "<ol>\n<li>The *accum</li>\n</ol>\n",
           "itemCount": 1,
           "kind": "list",
           "rowCount": 0,
@@ -2872,9 +2928,9 @@
         },
         {
           "depth": 0,
-          "endChar": 301,
-          "hash": "b7b0972c4a6b4f81",
-          "html": "<ol>\n<li>The <em>accumulated</em> text, which gro</li>\n</ol>\n",
+          "endChar": 311,
+          "hash": "03194d12b41ab5ed",
+          "html": "<ol>\n<li>The <em>accumulated</em> text, which grows by part</li>\n</ol>\n",
           "itemCount": 1,
           "kind": "list",
           "rowCount": 0,
@@ -2882,9 +2938,9 @@
         },
         {
           "depth": 0,
-          "endChar": 331,
-          "hash": "996ba52ddac6c63b",
-          "html": "<ol>\n<li>The <em>accumulated</em> text, which grows by partial deltas.</li>\n<li>The p</li>\n</ol>\n",
+          "endChar": 330,
+          "hash": "888bf7efa0939529",
+          "html": "<ol>\n<li>The <em>accumulated</em> text, which grows by partial deltas.</li>\n<li>The</li>\n</ol>\n",
           "itemCount": 2,
           "kind": "list",
           "rowCount": 0,
@@ -2892,9 +2948,9 @@
         },
         {
           "depth": 0,
-          "endChar": 363,
-          "hash": "3b2ff86a05d6b540",
-          "html": "<ol>\n<li>The <em>accumulated</em> text, which grows by partial deltas.</li>\n<li>The previous emission’s block hashes,</li>\n</ol>\n",
+          "endChar": 349,
+          "hash": "ed2c97fa0250ebcd",
+          "html": "<ol>\n<li>The <em>accumulated</em> text, which grows by partial deltas.</li>\n<li>The previous emission’s</li>\n</ol>\n",
           "itemCount": 2,
           "kind": "list",
           "rowCount": 0,
@@ -2902,9 +2958,9 @@
         },
         {
           "depth": 0,
-          "endChar": 387,
-          "hash": "a741dca0c2c223dd",
-          "html": "<ol>\n<li>The <em>accumulated</em> text, which grows by partial deltas.</li>\n<li>The previous emission’s block hashes, so unchanged blocks shi</li>\n</ol>\n",
+          "endChar": 384,
+          "hash": "78f9872ea1e1947d",
+          "html": "<ol>\n<li>The <em>accumulated</em> text, which grows by partial deltas.</li>\n<li>The previous emission’s block hashes, so unchanged blocks</li>\n</ol>\n",
           "itemCount": 2,
           "kind": "list",
           "rowCount": 0,
@@ -2912,19 +2968,9 @@
         },
         {
           "depth": 0,
-          "endChar": 411,
-          "hash": "90f9adad12535aaf",
-          "html": "<ol>\n<li>The <em>accumulated</em> text, which grows by partial deltas.</li>\n<li>The previous emission’s block hashes, so unchanged blocks ship without HTML.</li>\n<li>Wheth</li>\n</ol>\n",
-          "itemCount": 3,
-          "kind": "list",
-          "rowCount": 0,
-          "startChar": 265
-        },
-        {
-          "depth": 0,
-          "endChar": 424,
-          "hash": "6e3813c813743887",
-          "html": "<ol>\n<li>The <em>accumulated</em> text, which grows by partial deltas.</li>\n<li>The previous emission’s block hashes, so unchanged blocks ship without HTML.</li>\n<li>Whether a motion h</li>\n</ol>\n",
+          "endChar": 415,
+          "hash": "bda9ad8e840817f7",
+          "html": "<ol>\n<li>The <em>accumulated</em> text, which grows by partial deltas.</li>\n<li>The previous emission’s block hashes, so unchanged blocks ship without HTML.</li>\n<li>Whether a</li>\n</ol>\n",
           "itemCount": 3,
           "kind": "list",
           "rowCount": 0,
@@ -2942,9 +2988,9 @@
         },
         {
           "depth": 0,
-          "endChar": 457,
-          "hash": "4d4fd1af183223c6",
-          "html": "<ol>\n<li>The <em>accumulated</em> text, which grows by partial deltas.</li>\n<li>The previous emission’s block hashes, so unchanged blocks ship without HTML.</li>\n<li>Whether a motion hold is open, in which case the ba</li>\n</ol>\n",
+          "endChar": 468,
+          "hash": "58734e2c398a4d1b",
+          "html": "<ol>\n<li>The <em>accumulated</em> text, which grows by partial deltas.</li>\n<li>The previous emission’s block hashes, so unchanged blocks ship without HTML.</li>\n<li>Whether a motion hold is open, in which case the batch waits.</li>\n</ol>\n",
           "itemCount": 3,
           "kind": "list",
           "rowCount": 0,
@@ -2962,9 +3008,9 @@
         },
         {
           "depth": 0,
-          "endChar": 480,
-          "hash": "4b6faf05643afa8b",
-          "html": "<pre><code class=\"language-rust\">fn </code></pre>\n",
+          "endChar": 483,
+          "hash": "3713f130f011843d",
+          "html": "<pre><code class=\"language-rust\">fn tic</code></pre>\n",
           "itemCount": 0,
           "kind": "code",
           "rowCount": 0,
@@ -2972,9 +3018,9 @@
         },
         {
           "depth": 0,
-          "endChar": 512,
-          "hash": "5c2a6859d666f639",
-          "html": "<pre><code class=\"language-rust\">fn tick(&amp;mut self) -&gt; Vec&lt;RenderedB</code></pre>\n",
+          "endChar": 501,
+          "hash": "df9de73bf4653147",
+          "html": "<pre><code class=\"language-rust\">fn tick(&amp;mut self) -&gt; Ve</code></pre>\n",
           "itemCount": 0,
           "kind": "code",
           "rowCount": 0,
@@ -2982,9 +3028,9 @@
         },
         {
           "depth": 0,
-          "endChar": 534,
-          "hash": "fbdedd268429f094",
-          "html": "<pre><code class=\"language-rust\">fn tick(&amp;mut self) -&gt; Vec&lt;RenderedBlock&gt; {\n    let blocks</code></pre>\n",
+          "endChar": 530,
+          "hash": "fc23c687fd28b05c",
+          "html": "<pre><code class=\"language-rust\">fn tick(&amp;mut self) -&gt; Vec&lt;RenderedBlock&gt; {\n    let bl</code></pre>\n",
           "itemCount": 0,
           "kind": "code",
           "rowCount": 0,
@@ -2992,9 +3038,9 @@
         },
         {
           "depth": 0,
-          "endChar": 559,
-          "hash": "062939612b1772cd",
-          "html": "<pre><code class=\"language-rust\">fn tick(&amp;mut self) -&gt; Vec&lt;RenderedBlock&gt; {\n    let blocks = render_blocks(&amp;self.te</code></pre>\n",
+          "endChar": 557,
+          "hash": "fc6762f47dd3510a",
+          "html": "<pre><code class=\"language-rust\">fn tick(&amp;mut self) -&gt; Vec&lt;RenderedBlock&gt; {\n    let blocks = render_blocks(&amp;self.</code></pre>\n",
           "itemCount": 0,
           "kind": "code",
           "rowCount": 0,
@@ -3002,9 +3048,9 @@
         },
         {
           "depth": 0,
-          "endChar": 574,
-          "hash": "495885ef383011f7",
-          "html": "<pre><code class=\"language-rust\">fn tick(&amp;mut self) -&gt; Vec&lt;RenderedBlock&gt; {\n    let blocks = render_blocks(&amp;self.text, Highlight::</code></pre>\n",
+          "endChar": 572,
+          "hash": "190dabf315d337b7",
+          "html": "<pre><code class=\"language-rust\">fn tick(&amp;mut self) -&gt; Vec&lt;RenderedBlock&gt; {\n    let blocks = render_blocks(&amp;self.text, Highlight</code></pre>\n",
           "itemCount": 0,
           "kind": "code",
           "rowCount": 0,
@@ -3012,9 +3058,9 @@
         },
         {
           "depth": 0,
-          "endChar": 608,
-          "hash": "5fd1978ee5b88f8a",
-          "html": "<pre><code class=\"language-rust\">fn tick(&amp;mut self) -&gt; Vec&lt;RenderedBlock&gt; {\n    let blocks = render_blocks(&amp;self.text, Highlight::On);\n    blocks.into_iter().filter</code></pre>\n",
+          "endChar": 600,
+          "hash": "b9f634ce4fefc2eb",
+          "html": "<pre><code class=\"language-rust\">fn tick(&amp;mut self) -&gt; Vec&lt;RenderedBlock&gt; {\n    let blocks = render_blocks(&amp;self.text, Highlight::On);\n    blocks.into_iter(</code></pre>\n",
           "itemCount": 0,
           "kind": "code",
           "rowCount": 0,
@@ -3022,9 +3068,19 @@
         },
         {
           "depth": 0,
-          "endChar": 641,
-          "hash": "bfd09cb1a0aeffe8",
-          "html": "<pre><code class=\"language-rust\">fn tick(&amp;mut self) -&gt; Vec&lt;RenderedBlock&gt; {\n    let blocks = render_blocks(&amp;self.text, Highlight::On);\n    blocks.into_iter().filter(|b| self.seen.insert(b.hash)).co</code></pre>\n",
+          "endChar": 622,
+          "hash": "43679db52fedb4f3",
+          "html": "<pre><code class=\"language-rust\">fn tick(&amp;mut self) -&gt; Vec&lt;RenderedBlock&gt; {\n    let blocks = render_blocks(&amp;self.text, Highlight::On);\n    blocks.into_iter().filter(|b| self.seen</code></pre>\n",
+          "itemCount": 0,
+          "kind": "code",
+          "rowCount": 0,
+          "startChar": 469
+        },
+        {
+          "depth": 0,
+          "endChar": 640,
+          "hash": "81582ccf8ff6fc17",
+          "html": "<pre><code class=\"language-rust\">fn tick(&amp;mut self) -&gt; Vec&lt;RenderedBlock&gt; {\n    let blocks = render_blocks(&amp;self.text, Highlight::On);\n    blocks.into_iter().filter(|b| self.seen.insert(b.hash)).c</code></pre>\n",
           "itemCount": 0,
           "kind": "code",
           "rowCount": 0,
@@ -3042,9 +3098,9 @@
         },
         {
           "depth": 0,
-          "endChar": 673,
-          "hash": "9dbc8a9fdf849f98",
-          "html": "<p>| Input | Effect</p>\n",
+          "endChar": 668,
+          "hash": "362ef6861636136e",
+          "html": "<p>| Input | Ef</p>\n",
           "itemCount": 0,
           "kind": "paragraph",
           "rowCount": 0,
@@ -3052,19 +3108,19 @@
         },
         {
           "depth": 0,
-          "endChar": 706,
-          "hash": "9ebb5cea82a64d7c",
-          "html": "<table><thead><tr><th>Input</th><th>Effect</th><th>Cost</th></tr></thead><tbody>\n</tbody></table>\n",
+          "endChar": 692,
+          "hash": "7a97e15013c85fbf",
+          "html": "<p>| Input | Effect | Cost |<br>\n|:——|:</p>\n",
           "itemCount": 0,
-          "kind": "table",
+          "kind": "paragraph",
           "rowCount": 0,
           "startChar": 656
         },
         {
           "depth": 0,
-          "endChar": 728,
-          "hash": "f76a54a91d7d49e2",
-          "html": "<table><thead><tr><th>Input</th><th>Effect</th><th>Cost</th></tr></thead><tbody>\n<tr><td>partial delta</td><td>ap</td><td></td></tr>\n</tbody></table>\n",
+          "endChar": 714,
+          "hash": "a7ac260789742353",
+          "html": "<table><thead><tr><th>Input</th><th>Effect</th><th>Cost</th></tr></thead><tbody>\n<tr><td>part</td><td></td><td></td></tr>\n</tbody></table>\n",
           "itemCount": 0,
           "kind": "table",
           "rowCount": 1,
@@ -3072,9 +3128,9 @@
         },
         {
           "depth": 0,
-          "endChar": 755,
-          "hash": "66abd6f50cf67578",
-          "html": "<table><thead><tr><th>Input</th><th>Effect</th><th>Cost</th></tr></thead><tbody>\n<tr><td>partial delta</td><td>append</td><td>O(n)</td></tr>\n<tr><td>final text</td><td></td><td></td></tr>\n</tbody></table>\n",
+          "endChar": 747,
+          "hash": "84c90df55cc45568",
+          "html": "<table><thead><tr><th>Input</th><th>Effect</th><th>Cost</th></tr></thead><tbody>\n<tr><td>partial delta</td><td>append</td><td>O(n)</td></tr>\n<tr><td>fin</td><td></td><td></td></tr>\n</tbody></table>\n",
           "itemCount": 0,
           "kind": "table",
           "rowCount": 2,
@@ -3082,9 +3138,19 @@
         },
         {
           "depth": 0,
-          "endChar": 785,
-          "hash": "da67348ad7cabf95",
-          "html": "<table><thead><tr><th>Input</th><th>Effect</th><th>Cost</th></tr></thead><tbody>\n<tr><td>partial delta</td><td>append</td><td>O(n)</td></tr>\n<tr><td>final text</td><td>replace</td><td>O(n)</td></tr>\n<tr><td>motion op</td><td></td><td></td></tr>\n</tbody></table>\n",
+          "endChar": 762,
+          "hash": "96e9082aace8a9c8",
+          "html": "<table><thead><tr><th>Input</th><th>Effect</th><th>Cost</th></tr></thead><tbody>\n<tr><td>partial delta</td><td>append</td><td>O(n)</td></tr>\n<tr><td>final text</td><td>repla</td><td></td></tr>\n</tbody></table>\n",
+          "itemCount": 0,
+          "kind": "table",
+          "rowCount": 2,
+          "startChar": 656
+        },
+        {
+          "depth": 0,
+          "endChar": 778,
+          "hash": "0445db3bbcd45434",
+          "html": "<table><thead><tr><th>Input</th><th>Effect</th><th>Cost</th></tr></thead><tbody>\n<tr><td>partial delta</td><td>append</td><td>O(n)</td></tr>\n<tr><td>final text</td><td>replace</td><td>O(n)</td></tr>\n<tr><td>mo</td><td></td><td></td></tr>\n</tbody></table>\n",
           "itemCount": 0,
           "kind": "table",
           "rowCount": 3,
@@ -3102,9 +3168,9 @@
         },
         {
           "depth": 0,
-          "endChar": 818,
-          "hash": "3bbf68362d928b1c",
-          "html": "<blockquote>\n<p>A hold is a pr</p>\n</blockquote>\n",
+          "endChar": 828,
+          "hash": "7a212e86436abb98",
+          "html": "<blockquote>\n<p>A hold is a promise, not</p>\n</blockquote>\n",
           "itemCount": 0,
           "kind": "blockquote",
           "rowCount": 0,
@@ -3112,9 +3178,9 @@
         },
         {
           "depth": 0,
-          "endChar": 830,
-          "hash": "1291791de7fc708b",
-          "html": "<blockquote>\n<p>A hold is a promise, not a</p>\n</blockquote>\n",
+          "endChar": 847,
+          "hash": "a6a6c021e747ddcc",
+          "html": "<blockquote>\n<p>A hold is a promise, not a pause: the stage</p>\n</blockquote>\n",
           "itemCount": 0,
           "kind": "blockquote",
           "rowCount": 0,
@@ -3122,9 +3188,9 @@
         },
         {
           "depth": 0,
-          "endChar": 854,
-          "hash": "15ab3d5e91388b7a",
-          "html": "<blockquote>\n<p>A hold is a promise, not a pause: the stage still</p>\n</blockquote>\n",
+          "endChar": 871,
+          "hash": "d0fbdd8ca74b8ca6",
+          "html": "<blockquote>\n<p>A hold is a promise, not a pause: the stage still parses, it only s</p>\n</blockquote>\n",
           "itemCount": 0,
           "kind": "blockquote",
           "rowCount": 0,
@@ -3132,9 +3198,9 @@
         },
         {
           "depth": 0,
-          "endChar": 878,
-          "hash": "0673ac7e0bdc89e9",
-          "html": "<blockquote>\n<p>A hold is a promise, not a pause: the stage still parses, it only stops pu</p>\n</blockquote>\n",
+          "endChar": 888,
+          "hash": "5a56903cedb59543",
+          "html": "<blockquote>\n<p>A hold is a promise, not a pause: the stage still parses, it only stops publishing.</p>\n</blockquote>\n",
           "itemCount": 0,
           "kind": "blockquote",
           "rowCount": 0,
@@ -3142,9 +3208,9 @@
         },
         {
           "depth": 0,
-          "endChar": 913,
-          "hash": "aa38dc0ae817559c",
-          "html": "<blockquote>\n<p>A hold is a promise, not a pause: the stage still parses, it only stops publishing.<br>\nReleasing the hold publ</p>\n</blockquote>\n",
+          "endChar": 901,
+          "hash": "43f312fdbfd7916d",
+          "html": "<blockquote>\n<p>A hold is a promise, not a pause: the stage still parses, it only stops publishing.<br>\nReleasing t</p>\n</blockquote>\n",
           "itemCount": 0,
           "kind": "blockquote",
           "rowCount": 0,
@@ -3152,9 +3218,19 @@
         },
         {
           "depth": 0,
-          "endChar": 930,
-          "hash": "6a1555ecf6e5ab67",
-          "html": "<blockquote>\n<p>A hold is a promise, not a pause: the stage still parses, it only stops publishing.<br>\nReleasing the hold publishes the merged</p>\n</blockquote>\n",
+          "endChar": 926,
+          "hash": "65dfe9d857029103",
+          "html": "<blockquote>\n<p>A hold is a promise, not a pause: the stage still parses, it only stops publishing.<br>\nReleasing the hold publishes the mer</p>\n</blockquote>\n",
+          "itemCount": 0,
+          "kind": "blockquote",
+          "rowCount": 0,
+          "startChar": 802
+        },
+        {
+          "depth": 0,
+          "endChar": 949,
+          "hash": "bb9115ace710647d",
+          "html": "<blockquote>\n<p>A hold is a promise, not a pause: the stage still parses, it only stops publishing.<br>\nReleasing the hold publishes the merged batch as one bundle</p>\n</blockquote>\n",
           "itemCount": 0,
           "kind": "blockquote",
           "rowCount": 0,
@@ -3172,9 +3248,9 @@
         },
         {
           "depth": 0,
-          "endChar": 978,
-          "hash": "c1dba408c00f5218",
-          "html": "<ul>\n<li><input disabled=\"\" type=\"checkbox\" checked=\"\">\nhashes match the pag</li>\n</ul>\n",
+          "endChar": 977,
+          "hash": "0fa055fc7d3469ef",
+          "html": "<ul>\n<li><input disabled=\"\" type=\"checkbox\" checked=\"\">\nhashes match the pa</li>\n</ul>\n",
           "itemCount": 1,
           "kind": "list",
           "rowCount": 0,
@@ -3182,9 +3258,9 @@
         },
         {
           "depth": 0,
-          "endChar": 1013,
-          "hash": "ce0f8df88c4077e4",
-          "html": "<ul>\n<li><input disabled=\"\" type=\"checkbox\" checked=\"\">\nhashes match the page’s</li>\n<li><input disabled=\"\" type=\"checkbox\">\nhighlighting lands later</li>\n</ul>\n",
+          "endChar": 997,
+          "hash": "2c764d8132f6b336",
+          "html": "<ul>\n<li><input disabled=\"\" type=\"checkbox\" checked=\"\">\nhashes match the page’s</li>\n<li><input disabled=\"\" type=\"checkbox\">\nhighlight</li>\n</ul>\n",
           "itemCount": 2,
           "kind": "list",
           "rowCount": 0,
@@ -3192,9 +3268,9 @@
         },
         {
           "depth": 0,
-          "endChar": 1031,
-          "hash": "c8951d3a7738a206",
-          "html": "<ul>\n<li><input disabled=\"\" type=\"checkbox\" checked=\"\">\nhashes match the page’s</li>\n<li><input disabled=\"\" type=\"checkbox\">\nhighlighting lands later</li>\n<li>nested:\n<ul>\n<li>the</li>\n</ul>\n</li>\n</ul>\n",
+          "endChar": 1024,
+          "hash": "c9fc583913194f16",
+          "html": "<ul>\n<li><input disabled=\"\" type=\"checkbox\" checked=\"\">\nhashes match the page’s</li>\n<li><input disabled=\"\" type=\"checkbox\">\nhighlighting lands later</li>\n<li>nested:</li>\n</ul>\n",
           "itemCount": 3,
           "kind": "list",
           "rowCount": 0,
@@ -3202,9 +3278,9 @@
         },
         {
           "depth": 0,
-          "endChar": 1056,
-          "hash": "92db52f63b417621",
-          "html": "<ul>\n<li><input disabled=\"\" type=\"checkbox\" checked=\"\">\nhashes match the page’s</li>\n<li><input disabled=\"\" type=\"checkbox\">\nhighlighting lands later</li>\n<li>nested:\n<ul>\n<li>the first block keeps its has</li>\n</ul>\n</li>\n</ul>\n",
+          "endChar": 1043,
+          "hash": "f76ee9e1d10cbfff",
+          "html": "<ul>\n<li><input disabled=\"\" type=\"checkbox\" checked=\"\">\nhashes match the page’s</li>\n<li><input disabled=\"\" type=\"checkbox\">\nhighlighting lands later</li>\n<li>nested:\n<ul>\n<li>the first block</li>\n</ul>\n</li>\n</ul>\n",
           "itemCount": 3,
           "kind": "list",
           "rowCount": 0,
@@ -3212,9 +3288,9 @@
         },
         {
           "depth": 0,
-          "endChar": 1082,
-          "hash": "d5ee5329f5b35fa9",
-          "html": "<ul>\n<li><input disabled=\"\" type=\"checkbox\" checked=\"\">\nhashes match the page’s</li>\n<li><input disabled=\"\" type=\"checkbox\">\nhighlighting lands later</li>\n<li>nested:\n<ul>\n<li>the first block keeps its hash</li>\n<li>the growing tail blo</li>\n</ul>\n</li>\n</ul>\n",
+          "endChar": 1070,
+          "hash": "a9033281d8ceda04",
+          "html": "<ul>\n<li><input disabled=\"\" type=\"checkbox\" checked=\"\">\nhashes match the page’s</li>\n<li><input disabled=\"\" type=\"checkbox\">\nhighlighting lands later</li>\n<li>nested:\n<ul>\n<li>the first block keeps its hash</li>\n<li>the grow</li>\n</ul>\n</li>\n</ul>\n",
           "itemCount": 3,
           "kind": "list",
           "rowCount": 0,
@@ -3222,19 +3298,9 @@
         },
         {
           "depth": 0,
-          "endChar": 1093,
-          "hash": "43f3b84c0dc7b7f6",
-          "html": "<ul>\n<li><input disabled=\"\" type=\"checkbox\" checked=\"\">\nhashes match the page’s</li>\n<li><input disabled=\"\" type=\"checkbox\">\nhighlighting lands later</li>\n<li>nested:\n<ul>\n<li>the first block keeps its hash</li>\n<li>the growing tail block changes</li>\n</ul>\n</li>\n</ul>\n",
-          "itemCount": 3,
-          "kind": "list",
-          "rowCount": 0,
-          "startChar": 952
-        },
-        {
-          "depth": 0,
-          "endChar": 1097,
-          "hash": "077c35ceac54d9be",
-          "html": "<ul>\n<li><input disabled=\"\" type=\"checkbox\" checked=\"\">\nhashes match the page’s</li>\n<li><input disabled=\"\" type=\"checkbox\">\nhighlighting lands later</li>\n<li>nested:\n<ul>\n<li>the first block keeps its hash</li>\n<li>the growing tail block changes ever</li>\n</ul>\n</li>\n</ul>\n",
+          "endChar": 1104,
+          "hash": "fec392f0feb04bcc",
+          "html": "<ul>\n<li><input disabled=\"\" type=\"checkbox\" checked=\"\">\nhashes match the page’s</li>\n<li><input disabled=\"\" type=\"checkbox\">\nhighlighting lands later</li>\n<li>nested:\n<ul>\n<li>the first block keeps its hash</li>\n<li>the growing tail block changes every tick</li>\n</ul>\n</li>\n</ul>\n",
           "itemCount": 3,
           "kind": "list",
           "rowCount": 0,
@@ -3252,9 +3318,9 @@
         },
         {
           "depth": 0,
-          "endChar": 1119,
-          "hash": "612171808474719d",
-          "html": "<p>Inline math li</p>\n",
+          "endChar": 1125,
+          "hash": "d060520a5626f59a",
+          "html": "<p>Inline math like $a^</p>\n",
           "itemCount": 0,
           "kind": "paragraph",
           "rowCount": 0,
@@ -3262,29 +3328,9 @@
         },
         {
           "depth": 0,
-          "endChar": 1140,
-          "hash": "df642161195569d9",
-          "html": "<p>Inline math like $a^2 + b^2$ stays</p>\n",
-          "itemCount": 0,
-          "kind": "paragraph",
-          "rowCount": 0,
-          "startChar": 1105
-        },
-        {
-          "depth": 0,
-          "endChar": 1157,
-          "hash": "01549dca39bb64d5",
-          "html": "<p>Inline math like $a^2 + b^2$ stays in the paragraph,</p>\n",
-          "itemCount": 0,
-          "kind": "paragraph",
-          "rowCount": 0,
-          "startChar": 1105
-        },
-        {
-          "depth": 0,
-          "endChar": 1177,
-          "hash": "5f0eb653da9e5dad",
-          "html": "<p>Inline math like $a^2 + b^2$ stays in the paragraph, while a fence promo</p>\n",
+          "endChar": 1144,
+          "hash": "04a4ba4c307aa6ce",
+          "html": "<p>Inline math like $a^2 + b^2$ stays in t</p>\n",
           "itemCount": 0,
           "kind": "paragraph",
           "rowCount": 0,
@@ -3302,9 +3348,9 @@
         },
         {
           "depth": 0,
-          "endChar": 1206,
-          "hash": "2eb97f4db0685552",
-          "html": "<div class=\"tugx-katex tugx-katex--display\" data-tugx-math=\"display\" data-tugx-math-pending=\"true\">\\sum_{i=1}^{n} </div>",
+          "endChar": 1207,
+          "hash": "cd887702c148af92",
+          "html": "<div class=\"tugx-katex tugx-katex--display\" data-tugx-math=\"display\" data-tugx-math-pending=\"true\">\\sum_{i=1}^{n} t</div>",
           "itemCount": 0,
           "kind": "tug-math-display",
           "rowCount": 0,
@@ -3322,9 +3368,9 @@
         },
         {
           "depth": 0,
-          "endChar": 1226,
-          "hash": "3b627131bfacd824",
-          "html": "<pre><code class=\"language-tu\"></code></pre>\n",
+          "endChar": 1230,
+          "hash": "f55a3777307cbca9",
+          "html": "<pre><code class=\"language-tugcha\"></code></pre>\n",
           "itemCount": 0,
           "kind": "code",
           "rowCount": 0,
@@ -3332,9 +3378,9 @@
         },
         {
           "depth": 0,
-          "endChar": 1249,
-          "hash": "62e7b229219b1235",
-          "html": "<pre><code class=\"language-tugchart\">{\"tugchart\": 1, </code></pre>\n",
+          "endChar": 1252,
+          "hash": "874bae06fe57a832",
+          "html": "<pre><code class=\"language-tugchart\">{\"tugchart\": 1, \"fo</code></pre>\n",
           "itemCount": 0,
           "kind": "code",
           "rowCount": 0,
@@ -3342,9 +3388,19 @@
         },
         {
           "depth": 0,
-          "endChar": 1288,
-          "hash": "022e42b69a65d775",
-          "html": "<pre><code class=\"language-tugchart\">{\"tugchart\": 1, \"form\": \"sparkline\", \"values\": [3, 5, 4</code></pre>\n",
+          "endChar": 1273,
+          "hash": "0cba2ae7139b7341",
+          "html": "<pre><code class=\"language-tugchart\">{\"tugchart\": 1, \"form\": \"sparkline\", \"va</code></pre>\n",
+          "itemCount": 0,
+          "kind": "code",
+          "rowCount": 0,
+          "startChar": 1221
+        },
+        {
+          "depth": 0,
+          "endChar": 1286,
+          "hash": "47110227bad6aa51",
+          "html": "<pre><code class=\"language-tugchart\">{\"tugchart\": 1, \"form\": \"sparkline\", \"values\": [3, 5,</code></pre>\n",
           "itemCount": 0,
           "kind": "code",
           "rowCount": 0,
@@ -3362,9 +3418,9 @@
         },
         {
           "depth": 0,
-          "endChar": 1317,
-          "hash": "84ecdbde3b653c4e",
-          "html": "<p>Multi-byte text</p>\n",
+          "endChar": 1305,
+          "hash": "1def8519b5034941",
+          "html": "<p>Mul</p>\n",
           "itemCount": 0,
           "kind": "paragraph",
           "rowCount": 0,
@@ -3372,9 +3428,9 @@
         },
         {
           "depth": 0,
-          "endChar": 1332,
-          "hash": "622bf4e8ae3cd6cd",
-          "html": "<p>Multi-byte text streams too: 漢</p>\n",
+          "endChar": 1324,
+          "hash": "e76f921055de8072",
+          "html": "<p>Multi-byte text stream</p>\n",
           "itemCount": 0,
           "kind": "paragraph",
           "rowCount": 0,
@@ -3382,9 +3438,9 @@
         },
         {
           "depth": 0,
-          "endChar": 1344,
-          "hash": "0dcd7a46e5d3e26b",
-          "html": "<p>Multi-byte text streams too: 漢字 and 😀 spl</p>\n",
+          "endChar": 1340,
+          "hash": "5e5dd03911178faa",
+          "html": "<p>Multi-byte text streams too: 漢字 and 😀</p>\n",
           "itemCount": 0,
           "kind": "paragraph",
           "rowCount": 0,
@@ -3392,9 +3448,9 @@
         },
         {
           "depth": 0,
-          "endChar": 1369,
-          "hash": "eb0df49e82c868ab",
-          "html": "<p>Multi-byte text streams too: 漢字 and 😀 split across deltas never la</p>\n",
+          "endChar": 1358,
+          "hash": "c068799971b1a132",
+          "html": "<p>Multi-byte text streams too: 漢字 and 😀 split across delt</p>\n",
           "itemCount": 0,
           "kind": "paragraph",
           "rowCount": 0,
@@ -3402,9 +3458,9 @@
         },
         {
           "depth": 0,
-          "endChar": 1394,
-          "hash": "889768fefd5f7e23",
-          "html": "<p>Multi-byte text streams too: 漢字 and 😀 split across deltas never land mid-character, because</p>\n",
+          "endChar": 1383,
+          "hash": "467066eff14bc82e",
+          "html": "<p>Multi-byte text streams too: 漢字 and 😀 split across deltas never land mid-charact</p>\n",
           "itemCount": 0,
           "kind": "paragraph",
           "rowCount": 0,
@@ -3412,9 +3468,9 @@
         },
         {
           "depth": 0,
-          "endChar": 1411,
-          "hash": "dd07a43485b8f650",
-          "html": "<p>Multi-byte text streams too: 漢字 and 😀 split across deltas never land mid-character, because a delta boundary</p>\n",
+          "endChar": 1419,
+          "hash": "a79cbb899269f30c",
+          "html": "<p>Multi-byte text streams too: 漢字 and 😀 split across deltas never land mid-character, because a delta boundary is snap</p>\n",
           "itemCount": 0,
           "kind": "paragraph",
           "rowCount": 0,
@@ -3422,9 +3478,9 @@
         },
         {
           "depth": 0,
-          "endChar": 1436,
-          "hash": "df833816973dc00b",
-          "html": "<p>Multi-byte text streams too: 漢字 and 😀 split across deltas never land mid-character, because a delta boundary is snapped to the next c</p>\n",
+          "endChar": 1433,
+          "hash": "958b1beddc5e5ace",
+          "html": "<p>Multi-byte text streams too: 漢字 and 😀 split across deltas never land mid-character, because a delta boundary is snapped to the nex</p>\n",
           "itemCount": 0,
           "kind": "paragraph",
           "rowCount": 0,
@@ -3442,9 +3498,9 @@
         },
         {
           "depth": 0,
-          "endChar": 1460,
-          "hash": "e01483d3c08ab07b",
-          "html": "<p>A footnote[^p</p>\n",
+          "endChar": 1463,
+          "hash": "ffc4c260872cb076",
+          "html": "<p>A footnote[^pace</p>\n",
           "itemCount": 0,
           "kind": "paragraph",
           "rowCount": 0,
@@ -3452,9 +3508,9 @@
         },
         {
           "depth": 0,
-          "endChar": 1480,
-          "hash": "7d18643f367ef553",
-          "html": "<p>A footnote[^pace] closes the refe</p>\n",
+          "endChar": 1491,
+          "hash": "8f98a6c891233789",
+          "html": "<p>A footnote[^pace] closes the reference chain</p>\n",
           "itemCount": 0,
           "kind": "paragraph",
           "rowCount": 0,
@@ -3462,9 +3518,9 @@
         },
         {
           "depth": 0,
-          "endChar": 1514,
-          "hash": "7fd70f790648fd73",
-          "html": "<p>A footnote[^pace] closes the reference chain, and a [reference link</p>\n",
+          "endChar": 1505,
+          "hash": "08f05666196e3f46",
+          "html": "<p>A footnote[^pace] closes the reference chain, and a [refer</p>\n",
           "itemCount": 0,
           "kind": "paragraph",
           "rowCount": 0,
@@ -3472,9 +3528,19 @@
         },
         {
           "depth": 0,
-          "endChar": 1540,
-          "hash": "003c48283672460e",
-          "html": "<p>A footnote[^pace] closes the reference chain, and a [reference link][feed] resolves across bl</p>\n",
+          "endChar": 1522,
+          "hash": "997612e586a8e542",
+          "html": "<p>A footnote[^pace] closes the reference chain, and a [reference link][feed]</p>\n",
+          "itemCount": 0,
+          "kind": "paragraph",
+          "rowCount": 0,
+          "startChar": 1447
+        },
+        {
+          "depth": 0,
+          "endChar": 1534,
+          "hash": "9433f834305cfb79",
+          "html": "<p>A footnote[^pace] closes the reference chain, and a [reference link][feed] resolves acr</p>\n",
           "itemCount": 0,
           "kind": "paragraph",
           "rowCount": 0,
@@ -3492,9 +3558,9 @@
         },
         {
           "depth": 0,
-          "endChar": 1552,
-          "hash": "573f15ff0076e064",
-          "html": "<p>[^pac</p>\n",
+          "endChar": 1554,
+          "hash": "12dd452e3bad276a",
+          "html": "<p>[^pace]</p>\n",
           "itemCount": 0,
           "kind": "paragraph",
           "rowCount": 0,
@@ -3512,9 +3578,9 @@
         },
         {
           "depth": 0,
-          "endChar": 1589,
-          "hash": "2105c87e21c83454",
-          "html": "<div class=\"footnote-definition\" id=\"tugfn-pace\"><sup class=\"footnote-definition-label\">1</sup>\n<p>The pace is the display period th</p>\n</div>\n",
+          "endChar": 1574,
+          "hash": "6dab7331b9adba3c",
+          "html": "<div class=\"footnote-definition\" id=\"tugfn-pace\"><sup class=\"footnote-definition-label\">1</sup>\n<p>The pace is the di</p>\n</div>\n",
           "itemCount": 0,
           "kind": "other",
           "rowCount": 0,
@@ -3522,13 +3588,13 @@
         },
         {
           "depth": 0,
-          "endChar": 1546,
-          "hash": "a86a046da0dcb726",
-          "html": "<p>A footnote<sup class=\"footnote-reference\"><a href=\"#tugfn-pace\">1</a></sup> closes the reference chain, and a <a href=\"https\">reference link</a> resolves across blocks.</p>\n",
+          "endChar": 1596,
+          "hash": "cc11b4acf72dd50e",
+          "html": "<div class=\"footnote-definition\" id=\"tugfn-pace\"><sup class=\"footnote-definition-label\">1</sup>\n<p>The pace is the display period the page</p>\n</div>\n",
           "itemCount": 0,
-          "kind": "paragraph",
+          "kind": "other",
           "rowCount": 0,
-          "startChar": 1447
+          "startChar": 1547
         },
         {
           "depth": 0,
@@ -3542,9 +3608,19 @@
         },
         {
           "depth": 0,
+          "endChar": 1611,
+          "hash": "8728a9d0450660e2",
+          "html": "<p>[feed</p>\n",
+          "itemCount": 0,
+          "kind": "paragraph",
+          "rowCount": 0,
+          "startChar": 1606
+        },
+        {
+          "depth": 0,
           "endChar": 1546,
           "hash": "a86a046da0dcb726",
-          "html": "<p>A footnote<sup class=\"footnote-reference\"><a href=\"#tugfn-pace\">1</a></sup> closes the reference chain, and a <a href=\"https://example.invalid/feeds/rendere\">reference link</a> resolves across blocks.</p>\n",
+          "html": "<p>A footnote<sup class=\"footnote-reference\"><a href=\"#tugfn-pace\">1</a></sup> closes the reference chain, and a <a href=\"https://example.invalid/feeds/re\">reference link</a> resolves across blocks.</p>\n",
           "itemCount": 0,
           "kind": "paragraph",
           "rowCount": 0,
@@ -3572,9 +3648,9 @@
         },
         {
           "depth": 3,
-          "endChar": 1681,
-          "hash": "ecef7c296a6718ff",
-          "html": "<h3>Edge ca</h3>\n",
+          "endChar": 1675,
+          "hash": "8d7fd4a03045c19f",
+          "html": "<h3>E</h3>\n",
           "itemCount": 0,
           "kind": "heading",
           "rowCount": 0,
@@ -3592,8 +3668,8 @@
         },
         {
           "depth": 0,
-          "endChar": 1705,
-          "hash": "f999fb199ff49672",
+          "endChar": 1704,
+          "hash": "09083807b5a0a2e6",
           "html": "<p>An</p>\n",
           "itemCount": 0,
           "kind": "paragraph",
@@ -3602,9 +3678,9 @@
         },
         {
           "depth": 0,
-          "endChar": 1729,
-          "hash": "286286f6b2f606ba",
-          "html": "<p>An unclosed **bold run keep</p>\n",
+          "endChar": 1725,
+          "hash": "7dfb5245c98d394b",
+          "html": "<p>An unclosed **bold run</p>\n",
           "itemCount": 0,
           "kind": "paragraph",
           "rowCount": 0,
@@ -3612,9 +3688,9 @@
         },
         {
           "depth": 0,
-          "endChar": 1754,
-          "hash": "6986e056a116983a",
-          "html": "<p>An unclosed **bold run keeps going until the next ti</p>\n",
+          "endChar": 1738,
+          "hash": "90acf8888684e2f2",
+          "html": "<p>An unclosed **bold run keeps going u</p>\n",
           "itemCount": 0,
           "kind": "paragraph",
           "rowCount": 0,
@@ -3622,9 +3698,9 @@
         },
         {
           "depth": 0,
-          "endChar": 1782,
-          "hash": "4efd14ee0dd6c8df",
-          "html": "<p>An unclosed **bold run keeps going until the next tick closes it, and an unclose</p>\n",
+          "endChar": 1759,
+          "hash": "67ded2d893a4a3df",
+          "html": "<p>An unclosed **bold run keeps going until the next tick cl</p>\n",
           "itemCount": 0,
           "kind": "paragraph",
           "rowCount": 0,
@@ -3632,9 +3708,19 @@
         },
         {
           "depth": 0,
-          "endChar": 1817,
-          "hash": "c09c421c8ca09a68",
-          "html": "<p>An unclosed **bold run keeps going until the next tick closes it, and an unclosed fence swallows everything after i</p>\n",
+          "endChar": 1791,
+          "hash": "64b720d8af0faa0d",
+          "html": "<p>An unclosed **bold run keeps going until the next tick closes it, and an unclosed fence s</p>\n",
+          "itemCount": 0,
+          "kind": "paragraph",
+          "rowCount": 0,
+          "startChar": 1702
+        },
+        {
+          "depth": 0,
+          "endChar": 1810,
+          "hash": "3dd2111624d5d183",
+          "html": "<p>An unclosed **bold run keeps going until the next tick closes it, and an unclosed fence swallows everything</p>\n",
           "itemCount": 0,
           "kind": "paragraph",
           "rowCount": 0,
@@ -3662,9 +3748,9 @@
         },
         {
           "depth": 0,
-          "endChar": 1880,
-          "hash": "a70191cd339746b0",
-          "html": "<pre><code class=\"language-ts\">const open = \"fence\";\n// the rest of the message arri</code></pre>\n",
+          "endChar": 1888,
+          "hash": "536274e239fca8d8",
+          "html": "<pre><code class=\"language-ts\">const open = \"fence\";\n// the rest of the message arrives here</code></pre>\n",
           "itemCount": 0,
           "kind": "code",
           "rowCount": 0,
@@ -3672,9 +3758,9 @@
         },
         {
           "depth": 0,
-          "endChar": 1909,
-          "hash": "581fbbbcf5bd17ee",
-          "html": "<pre><code class=\"language-ts\">const open = \"fence\";\n// the rest of the message arrives here\n\nThen the fence clos</code></pre>\n",
+          "endChar": 1922,
+          "hash": "5ea73fc8f594d13c",
+          "html": "<pre><code class=\"language-ts\">const open = \"fence\";\n// the rest of the message arrives here\n\nThen the fence closes, and the t</code></pre>\n",
           "itemCount": 0,
           "kind": "code",
           "rowCount": 0,
@@ -3682,9 +3768,9 @@
         },
         {
           "depth": 0,
-          "endChar": 1942,
-          "hash": "fafbbf2313a7351b",
-          "html": "<pre><code class=\"language-ts\">const open = \"fence\";\n// the rest of the message arrives here\n\nThen the fence closes, and the trailing paragraph re</code></pre>\n",
+          "endChar": 1951,
+          "hash": "e3471331b7123ea2",
+          "html": "<pre><code class=\"language-ts\">const open = \"fence\";\n// the rest of the message arrives here\n\nThen the fence closes, and the trailing paragraph returns to </code></pre>\n",
           "itemCount": 0,
           "kind": "code",
           "rowCount": 0,
@@ -3692,9 +3778,9 @@
         },
         {
           "depth": 0,
-          "endChar": 1982,
-          "hash": "2a95329b1dd028b8",
-          "html": "<pre><code class=\"language-ts\">const open = \"fence\";\n// the rest of the message arrives here\n\nThen the fence closes, and the trailing paragraph returns to normal flow. Lists that start m</code></pre>\n",
+          "endChar": 1974,
+          "hash": "5201c47a153a4bef",
+          "html": "<pre><code class=\"language-ts\">const open = \"fence\";\n// the rest of the message arrives here\n\nThen the fence closes, and the trailing paragraph returns to normal flow. Lists that</code></pre>\n",
           "itemCount": 0,
           "kind": "code",
           "rowCount": 0,
@@ -3702,9 +3788,9 @@
         },
         {
           "depth": 0,
-          "endChar": 1999,
-          "hash": "19a3f745f1d15a03",
-          "html": "<pre><code class=\"language-ts\">const open = \"fence\";\n// the rest of the message arrives here\n\nThen the fence closes, and the trailing paragraph returns to normal flow. Lists that start mid-tick, like\n\n- </code></pre>\n",
+          "endChar": 2009,
+          "hash": "0cd27bb1592ae0ba",
+          "html": "<pre><code class=\"language-ts\">const open = \"fence\";\n// the rest of the message arrives here\n\nThen the fence closes, and the trailing paragraph returns to normal flow. Lists that start mid-tick, like\n\n- this one\n-</code></pre>\n",
           "itemCount": 0,
           "kind": "code",
           "rowCount": 0,
@@ -3712,9 +3798,9 @@
         },
         {
           "depth": 0,
-          "endChar": 2017,
-          "hash": "abf75c9f3736cff8",
-          "html": "<pre><code class=\"language-ts\">const open = \"fence\";\n// the rest of the message arrives here\n\nThen the fence closes, and the trailing paragraph returns to normal flow. Lists that start mid-tick, like\n\n- this one\n- and thi</code></pre>\n",
+          "endChar": 2015,
+          "hash": "28400807815ba053",
+          "html": "<pre><code class=\"language-ts\">const open = \"fence\";\n// the rest of the message arrives here\n\nThen the fence closes, and the trailing paragraph returns to normal flow. Lists that start mid-tick, like\n\n- this one\n- and t</code></pre>\n",
           "itemCount": 0,
           "kind": "code",
           "rowCount": 0,
@@ -3722,9 +3808,9 @@
         },
         {
           "depth": 0,
-          "endChar": 2034,
-          "hash": "429161322449326e",
-          "html": "<pre><code class=\"language-ts\">const open = \"fence\";\n// the rest of the message arrives here\n\nThen the fence closes, and the trailing paragraph returns to normal flow. Lists that start mid-tick, like\n\n- this one\n- and this\n\nshould never f</code></pre>\n",
+          "endChar": 2018,
+          "hash": "6c21ed8ad222a931",
+          "html": "<pre><code class=\"language-ts\">const open = \"fence\";\n// the rest of the message arrives here\n\nThen the fence closes, and the trailing paragraph returns to normal flow. Lists that start mid-tick, like\n\n- this one\n- and this</code></pre>\n",
           "itemCount": 0,
           "kind": "code",
           "rowCount": 0,
@@ -3732,9 +3818,9 @@
         },
         {
           "depth": 0,
-          "endChar": 2056,
-          "hash": "cb2d049a3080d2f8",
-          "html": "<pre><code class=\"language-ts\">const open = \"fence\";\n// the rest of the message arrives here\n\nThen the fence closes, and the trailing paragraph returns to normal flow. Lists that start mid-tick, like\n\n- this one\n- and this\n\nshould never flicker between a parag</code></pre>\n",
+          "endChar": 2027,
+          "hash": "f4b1005a2978e0c2",
+          "html": "<pre><code class=\"language-ts\">const open = \"fence\";\n// the rest of the message arrives here\n\nThen the fence closes, and the trailing paragraph returns to normal flow. Lists that start mid-tick, like\n\n- this one\n- and this\n\nshould </code></pre>\n",
           "itemCount": 0,
           "kind": "code",
           "rowCount": 0,
@@ -3742,9 +3828,9 @@
         },
         {
           "depth": 0,
-          "endChar": 2069,
-          "hash": "80372d59fd1b82b2",
-          "html": "<pre><code class=\"language-ts\">const open = \"fence\";\n// the rest of the message arrives here\n\nThen the fence closes, and the trailing paragraph returns to normal flow. Lists that start mid-tick, like\n\n- this one\n- and this\n\nshould never flicker between a paragraph and a li</code></pre>\n",
+          "endChar": 2035,
+          "hash": "663a2a33a85ff966",
+          "html": "<pre><code class=\"language-ts\">const open = \"fence\";\n// the rest of the message arrives here\n\nThen the fence closes, and the trailing paragraph returns to normal flow. Lists that start mid-tick, like\n\n- this one\n- and this\n\nshould never fl</code></pre>\n",
           "itemCount": 0,
           "kind": "code",
           "rowCount": 0,
@@ -3752,9 +3838,9 @@
         },
         {
           "depth": 0,
-          "endChar": 2072,
-          "hash": "47cef91b5c0ac93f",
-          "html": "<pre><code class=\"language-ts\">const open = \"fence\";\n// the rest of the message arrives here\n\nThen the fence closes, and the trailing paragraph returns to normal flow. Lists that start mid-tick, like\n\n- this one\n- and this\n\nshould never flicker between a paragraph and a list </code></pre>\n",
+          "endChar": 2049,
+          "hash": "71107752892f0840",
+          "html": "<pre><code class=\"language-ts\">const open = \"fence\";\n// the rest of the message arrives here\n\nThen the fence closes, and the trailing paragraph returns to normal flow. Lists that start mid-tick, like\n\n- this one\n- and this\n\nshould never flicker between </code></pre>\n",
           "itemCount": 0,
           "kind": "code",
           "rowCount": 0,
@@ -3762,9 +3848,9 @@
         },
         {
           "depth": 0,
-          "endChar": 2081,
-          "hash": "1aa5ab8f1acc558f",
-          "html": "<pre><code class=\"language-ts\">const open = \"fence\";\n// the rest of the message arrives here\n\nThen the fence closes, and the trailing paragraph returns to normal flow. Lists that start mid-tick, like\n\n- this one\n- and this\n\nshould never flicker between a paragraph and a list once the </code></pre>\n",
+          "endChar": 2063,
+          "hash": "96efa55532001394",
+          "html": "<pre><code class=\"language-ts\">const open = \"fence\";\n// the rest of the message arrives here\n\nThen the fence closes, and the trailing paragraph returns to normal flow. Lists that start mid-tick, like\n\n- this one\n- and this\n\nshould never flicker between a paragraph an</code></pre>\n",
           "itemCount": 0,
           "kind": "code",
           "rowCount": 0,
@@ -3772,9 +3858,9 @@
         },
         {
           "depth": 0,
-          "endChar": 2110,
-          "hash": "aae9ae50ddb0607e",
-          "html": "<pre><code class=\"language-ts\">const open = \"fence\";\n// the rest of the message arrives here\n\nThen the fence closes, and the trailing paragraph returns to normal flow. Lists that start mid-tick, like\n\n- this one\n- and this\n\nshould never flicker between a paragraph and a list once the marker has arrived. Tables ar</code></pre>\n",
+          "endChar": 2070,
+          "hash": "f944d0e915bf2df3",
+          "html": "<pre><code class=\"language-ts\">const open = \"fence\";\n// the rest of the message arrives here\n\nThen the fence closes, and the trailing paragraph returns to normal flow. Lists that start mid-tick, like\n\n- this one\n- and this\n\nshould never flicker between a paragraph and a lis</code></pre>\n",
           "itemCount": 0,
           "kind": "code",
           "rowCount": 0,
@@ -3782,9 +3868,99 @@
         },
         {
           "depth": 0,
-          "endChar": 2108,
-          "hash": "bf32f34e5c695549",
-          "html": "<pre><code class=\"language-ts\">const open = \"fence\";\n// the rest of the message arrives here\n\nThen the fence closes, and the trailing paragraph returns to normal flow. Lists that start mid-tick, like\n\n- this one\n- and this\n\nshould never flicker between a paragraph and a list once the marker has arrived. Tables </code></pre>\n",
+          "endChar": 2086,
+          "hash": "bfa291acad7545ed",
+          "html": "<pre><code class=\"language-ts\">const open = \"fence\";\n// the rest of the message arrives here\n\nThen the fence closes, and the trailing paragraph returns to normal flow. Lists that start mid-tick, like\n\n- this one\n- and this\n\nshould never flicker between a paragraph and a list once the marke</code></pre>\n",
+          "itemCount": 0,
+          "kind": "code",
+          "rowCount": 0,
+          "startChar": 1821
+        },
+        {
+          "depth": 0,
+          "endChar": 2106,
+          "hash": "cf9e3552d722f4f2",
+          "html": "<pre><code class=\"language-ts\">const open = \"fence\";\n// the rest of the message arrives here\n\nThen the fence closes, and the trailing paragraph returns to normal flow. Lists that start mid-tick, like\n\n- this one\n- and this\n\nshould never flicker between a paragraph and a list once the marker has arrived. Table</code></pre>\n",
+          "itemCount": 0,
+          "kind": "code",
+          "rowCount": 0,
+          "startChar": 1821
+        },
+        {
+          "depth": 0,
+          "endChar": 2122,
+          "hash": "4d68b89957e359bb",
+          "html": "<pre><code class=\"language-ts\">const open = \"fence\";\n// the rest of the message arrives here\n\nThen the fence closes, and the trailing paragraph returns to normal flow. Lists that start mid-tick, like\n\n- this one\n- and this\n\nshould never flicker between a paragraph and a list once the marker has arrived. Tables are the hardes</code></pre>\n",
+          "itemCount": 0,
+          "kind": "code",
+          "rowCount": 0,
+          "startChar": 1821
+        },
+        {
+          "depth": 0,
+          "endChar": 2143,
+          "hash": "c576574c17cc99cf",
+          "html": "<pre><code class=\"language-ts\">const open = \"fence\";\n// the rest of the message arrives here\n\nThen the fence closes, and the trailing paragraph returns to normal flow. Lists that start mid-tick, like\n\n- this one\n- and this\n\nshould never flicker between a paragraph and a list once the marker has arrived. Tables are the hardest case: a header row </code></pre>\n",
+          "itemCount": 0,
+          "kind": "code",
+          "rowCount": 0,
+          "startChar": 1821
+        },
+        {
+          "depth": 0,
+          "endChar": 2154,
+          "hash": "ae88c2c9011b7c2f",
+          "html": "<pre><code class=\"language-ts\">const open = \"fence\";\n// the rest of the message arrives here\n\nThen the fence closes, and the trailing paragraph returns to normal flow. Lists that start mid-tick, like\n\n- this one\n- and this\n\nshould never flicker between a paragraph and a list once the marker has arrived. Tables are the hardest case: a header row alone is a </code></pre>\n",
+          "itemCount": 0,
+          "kind": "code",
+          "rowCount": 0,
+          "startChar": 1821
+        },
+        {
+          "depth": 0,
+          "endChar": 2163,
+          "hash": "79f893c4328f7efb",
+          "html": "<pre><code class=\"language-ts\">const open = \"fence\";\n// the rest of the message arrives here\n\nThen the fence closes, and the trailing paragraph returns to normal flow. Lists that start mid-tick, like\n\n- this one\n- and this\n\nshould never flicker between a paragraph and a list once the marker has arrived. Tables are the hardest case: a header row alone is a paragraph</code></pre>\n",
+          "itemCount": 0,
+          "kind": "code",
+          "rowCount": 0,
+          "startChar": 1821
+        },
+        {
+          "depth": 0,
+          "endChar": 2179,
+          "hash": "b39931ba9d5af973",
+          "html": "<pre><code class=\"language-ts\">const open = \"fence\";\n// the rest of the message arrives here\n\nThen the fence closes, and the trailing paragraph returns to normal flow. Lists that start mid-tick, like\n\n- this one\n- and this\n\nshould never flicker between a paragraph and a list once the marker has arrived. Tables are the hardest case: a header row alone is a paragraph until the delim</code></pre>\n",
+          "itemCount": 0,
+          "kind": "code",
+          "rowCount": 0,
+          "startChar": 1821
+        },
+        {
+          "depth": 0,
+          "endChar": 2196,
+          "hash": "01fb01181f0f904d",
+          "html": "<pre><code class=\"language-ts\">const open = \"fence\";\n// the rest of the message arrives here\n\nThen the fence closes, and the trailing paragraph returns to normal flow. Lists that start mid-tick, like\n\n- this one\n- and this\n\nshould never flicker between a paragraph and a list once the marker has arrived. Tables are the hardest case: a header row alone is a paragraph until the delimiter row arrives.</code></pre>\n",
+          "itemCount": 0,
+          "kind": "code",
+          "rowCount": 0,
+          "startChar": 1821
+        },
+        {
+          "depth": 0,
+          "endChar": 2207,
+          "hash": "41bbb19b2dde9a93",
+          "html": "<pre><code class=\"language-ts\">const open = \"fence\";\n// the rest of the message arrives here\n\nThen the fence closes, and the trailing paragraph returns to normal flow. Lists that start mid-tick, like\n\n- this one\n- and this\n\nshould never flicker between a paragraph and a list once the marker has arrived. Tables are the hardest case: a header row alone is a paragraph until the delimiter row arrives.\n\n| Late | </code></pre>\n",
+          "itemCount": 0,
+          "kind": "code",
+          "rowCount": 0,
+          "startChar": 1821
+        },
+        {
+          "depth": 0,
+          "endChar": 2204,
+          "hash": "7d08cc7d1829d4fd",
+          "html": "<pre><code class=\"language-ts\">const open = \"fence\";\n// the rest of the message arrives here\n\nThen the fence closes, and the trailing paragraph returns to normal flow. Lists that start mid-tick, like\n\n- this one\n- and this\n\nshould never flicker between a paragraph and a list once the marker has arrived. Tables are the hardest case: a header row alone is a paragraph until the delimiter row arrives.\n\n| Late</code></pre>\n",
           "itemCount": 0,
           "kind": "code",
           "rowCount": 0,
@@ -3817,14 +3993,14 @@
             1,
             3
           ],
-          "end": 85
+          "end": 91
         },
         {
           "blocks": [
             1,
             4
           ],
-          "end": 111
+          "end": 112
         },
         {
           "blocks": [
@@ -3838,21 +4014,28 @@
             1,
             6
           ],
-          "end": 178
+          "end": 167
         },
         {
           "blocks": [
             1,
             7
           ],
-          "end": 201
+          "end": 187
         },
         {
           "blocks": [
             1,
             8
           ],
-          "end": 221
+          "end": 206
+        },
+        {
+          "blocks": [
+            1,
+            9
+          ],
+          "end": 224
         },
         {
           "blocks": [
@@ -3860,7 +4043,7 @@
             9,
             10
           ],
-          "end": 251
+          "end": 248
         },
         {
           "blocks": [
@@ -3869,7 +4052,7 @@
             11,
             12
           ],
-          "end": 274
+          "end": 278
         },
         {
           "blocks": [
@@ -3878,7 +4061,7 @@
             11,
             13
           ],
-          "end": 301
+          "end": 311
         },
         {
           "blocks": [
@@ -3887,7 +4070,7 @@
             11,
             14
           ],
-          "end": 331
+          "end": 330
         },
         {
           "blocks": [
@@ -3896,7 +4079,7 @@
             11,
             15
           ],
-          "end": 363
+          "end": 349
         },
         {
           "blocks": [
@@ -3905,7 +4088,7 @@
             11,
             16
           ],
-          "end": 387
+          "end": 384
         },
         {
           "blocks": [
@@ -3914,7 +4097,7 @@
             11,
             17
           ],
-          "end": 411
+          "end": 415
         },
         {
           "blocks": [
@@ -3923,7 +4106,7 @@
             11,
             18
           ],
-          "end": 424
+          "end": 440
         },
         {
           "blocks": [
@@ -3932,865 +4115,926 @@
             11,
             19
           ],
-          "end": 440
+          "end": 468
         },
         {
           "blocks": [
             1,
             9,
             11,
-            20
+            20,
+            21
           ],
-          "end": 457
+          "end": 483
         },
         {
           "blocks": [
             1,
             9,
             11,
-            21,
+            20,
             22
           ],
-          "end": 480
+          "end": 501
         },
         {
           "blocks": [
             1,
             9,
             11,
-            21,
+            20,
             23
           ],
-          "end": 512
+          "end": 530
         },
         {
           "blocks": [
             1,
             9,
             11,
-            21,
+            20,
             24
           ],
-          "end": 534
+          "end": 557
         },
         {
           "blocks": [
             1,
             9,
             11,
-            21,
+            20,
             25
           ],
-          "end": 559
+          "end": 572
         },
         {
           "blocks": [
             1,
             9,
             11,
-            21,
+            20,
             26
           ],
-          "end": 574
+          "end": 600
         },
         {
           "blocks": [
             1,
             9,
             11,
-            21,
+            20,
             27
           ],
-          "end": 608
+          "end": 622
         },
         {
           "blocks": [
             1,
             9,
             11,
-            21,
+            20,
             28
           ],
-          "end": 641
+          "end": 640
         },
         {
           "blocks": [
             1,
             9,
             11,
-            21,
+            20,
             29,
             30
           ],
-          "end": 673
+          "end": 668
         },
         {
           "blocks": [
             1,
             9,
             11,
-            21,
+            20,
             29,
             31
           ],
-          "end": 706
+          "end": 692
         },
         {
           "blocks": [
             1,
             9,
             11,
-            21,
+            20,
             29,
             32
           ],
-          "end": 728
+          "end": 714
         },
         {
           "blocks": [
             1,
             9,
             11,
-            21,
+            20,
             29,
             33
           ],
-          "end": 755
+          "end": 747
         },
         {
           "blocks": [
             1,
             9,
             11,
-            21,
+            20,
             29,
             34
           ],
-          "end": 785
+          "end": 762
         },
         {
           "blocks": [
             1,
             9,
             11,
-            21,
+            20,
             29,
             35
           ],
-          "end": 802
+          "end": 778
         },
         {
           "blocks": [
             1,
             9,
             11,
-            21,
+            20,
             29,
-            35,
             36
           ],
-          "end": 818
+          "end": 801
         },
         {
           "blocks": [
             1,
             9,
             11,
-            21,
+            20,
             29,
-            35,
+            36,
             37
           ],
-          "end": 830
+          "end": 828
         },
         {
           "blocks": [
             1,
             9,
             11,
-            21,
+            20,
             29,
-            35,
+            36,
             38
           ],
-          "end": 854
+          "end": 847
         },
         {
           "blocks": [
             1,
             9,
             11,
-            21,
+            20,
             29,
-            35,
+            36,
             39
           ],
-          "end": 878
+          "end": 871
         },
         {
           "blocks": [
             1,
             9,
             11,
-            21,
+            20,
             29,
-            35,
+            36,
             40
           ],
-          "end": 913
+          "end": 888
         },
         {
           "blocks": [
             1,
             9,
             11,
-            21,
+            20,
             29,
-            35,
+            36,
             41
           ],
-          "end": 930
+          "end": 901
         },
         {
           "blocks": [
             1,
             9,
             11,
-            21,
+            20,
             29,
-            35,
+            36,
             42
           ],
-          "end": 952
+          "end": 926
         },
         {
           "blocks": [
             1,
             9,
             11,
-            21,
+            20,
             29,
-            35,
-            42,
+            36,
             43
           ],
-          "end": 978
+          "end": 949
         },
         {
           "blocks": [
             1,
             9,
             11,
-            21,
+            20,
             29,
-            35,
-            42,
-            44
-          ],
-          "end": 1013
-        },
-        {
-          "blocks": [
-            1,
-            9,
-            11,
-            21,
-            29,
-            35,
-            42,
+            36,
+            44,
             45
           ],
-          "end": 1031
+          "end": 977
         },
         {
           "blocks": [
             1,
             9,
             11,
-            21,
+            20,
             29,
-            35,
-            42,
+            36,
+            44,
             46
           ],
-          "end": 1056
+          "end": 997
         },
         {
           "blocks": [
             1,
             9,
             11,
-            21,
+            20,
             29,
-            35,
-            42,
+            36,
+            44,
             47
           ],
-          "end": 1082
+          "end": 1024
         },
         {
           "blocks": [
             1,
             9,
             11,
-            21,
+            20,
             29,
-            35,
-            42,
+            36,
+            44,
             48
           ],
-          "end": 1093
+          "end": 1043
         },
         {
           "blocks": [
             1,
             9,
             11,
-            21,
+            20,
             29,
-            35,
-            42,
+            36,
+            44,
             49
           ],
-          "end": 1097
+          "end": 1070
         },
         {
           "blocks": [
             1,
             9,
             11,
-            21,
+            20,
             29,
-            35,
-            42,
-            50,
-            51
+            36,
+            44,
+            50
           ],
-          "end": 1119
+          "end": 1104
         },
         {
           "blocks": [
             1,
             9,
             11,
-            21,
+            20,
             29,
-            35,
-            42,
-            50,
+            36,
+            44,
+            51,
             52
           ],
-          "end": 1140
+          "end": 1125
         },
         {
           "blocks": [
             1,
             9,
             11,
-            21,
+            20,
             29,
-            35,
-            42,
-            50,
+            36,
+            44,
+            51,
             53
           ],
-          "end": 1157
+          "end": 1144
         },
         {
           "blocks": [
             1,
             9,
             11,
-            21,
+            20,
             29,
-            35,
-            42,
-            50,
+            36,
+            44,
+            51,
             54
           ],
-          "end": 1177
+          "end": 1182
         },
         {
           "blocks": [
             1,
             9,
             11,
-            21,
+            20,
             29,
-            35,
-            42,
-            50,
-            55,
-            56
+            36,
+            44,
+            51,
+            54,
+            55
           ],
-          "end": 1206
+          "end": 1207
         },
         {
           "blocks": [
             1,
             9,
             11,
-            21,
+            20,
             29,
-            35,
-            42,
-            50,
-            55,
-            57,
+            36,
+            44,
+            51,
+            54,
+            56,
+            57
+          ],
+          "end": 1230
+        },
+        {
+          "blocks": [
+            1,
+            9,
+            11,
+            20,
+            29,
+            36,
+            44,
+            51,
+            54,
+            56,
             58
           ],
-          "end": 1226
+          "end": 1252
         },
         {
           "blocks": [
             1,
             9,
             11,
-            21,
+            20,
             29,
-            35,
-            42,
-            50,
-            55,
-            57,
+            36,
+            44,
+            51,
+            54,
+            56,
             59
           ],
-          "end": 1249
+          "end": 1273
         },
         {
           "blocks": [
             1,
             9,
             11,
-            21,
+            20,
             29,
-            35,
-            42,
-            50,
-            55,
-            57,
+            36,
+            44,
+            51,
+            54,
+            56,
             60
           ],
-          "end": 1288
+          "end": 1286
         },
         {
           "blocks": [
             1,
             9,
             11,
-            21,
+            20,
             29,
-            35,
-            42,
-            50,
-            55,
-            57,
+            36,
+            44,
+            51,
+            54,
+            56,
             61,
             62
           ],
-          "end": 1317
+          "end": 1305
         },
         {
           "blocks": [
             1,
             9,
             11,
-            21,
+            20,
             29,
-            35,
-            42,
-            50,
-            55,
-            57,
+            36,
+            44,
+            51,
+            54,
+            56,
             61,
             63
           ],
-          "end": 1332
+          "end": 1324
         },
         {
           "blocks": [
             1,
             9,
             11,
-            21,
+            20,
             29,
-            35,
-            42,
-            50,
-            55,
-            57,
+            36,
+            44,
+            51,
+            54,
+            56,
             61,
             64
           ],
-          "end": 1344
+          "end": 1340
         },
         {
           "blocks": [
             1,
             9,
             11,
-            21,
+            20,
             29,
-            35,
-            42,
-            50,
-            55,
-            57,
+            36,
+            44,
+            51,
+            54,
+            56,
             61,
             65
           ],
-          "end": 1369
+          "end": 1358
         },
         {
           "blocks": [
             1,
             9,
             11,
-            21,
+            20,
             29,
-            35,
-            42,
-            50,
-            55,
-            57,
+            36,
+            44,
+            51,
+            54,
+            56,
             61,
             66
           ],
-          "end": 1394
+          "end": 1383
         },
         {
           "blocks": [
             1,
             9,
             11,
-            21,
+            20,
             29,
-            35,
-            42,
-            50,
-            55,
-            57,
+            36,
+            44,
+            51,
+            54,
+            56,
             61,
             67
           ],
-          "end": 1411
+          "end": 1419
         },
         {
           "blocks": [
             1,
             9,
             11,
-            21,
+            20,
             29,
-            35,
-            42,
-            50,
-            55,
-            57,
+            36,
+            44,
+            51,
+            54,
+            56,
             61,
             68
           ],
-          "end": 1436
+          "end": 1433
         },
         {
           "blocks": [
             1,
             9,
             11,
-            21,
+            20,
             29,
-            35,
-            42,
-            50,
-            55,
-            57,
+            36,
+            44,
+            51,
+            54,
+            56,
             61,
             69,
             70
           ],
-          "end": 1460
+          "end": 1463
         },
         {
           "blocks": [
             1,
             9,
             11,
-            21,
+            20,
             29,
-            35,
-            42,
-            50,
-            55,
-            57,
+            36,
+            44,
+            51,
+            54,
+            56,
             61,
             69,
             71
           ],
-          "end": 1480
+          "end": 1491
         },
         {
           "blocks": [
             1,
             9,
             11,
-            21,
+            20,
             29,
-            35,
-            42,
-            50,
-            55,
-            57,
+            36,
+            44,
+            51,
+            54,
+            56,
             61,
             69,
             72
           ],
-          "end": 1514
+          "end": 1505
         },
         {
           "blocks": [
             1,
             9,
             11,
-            21,
+            20,
             29,
-            35,
-            42,
-            50,
-            55,
-            57,
+            36,
+            44,
+            51,
+            54,
+            56,
             61,
             69,
             73
           ],
-          "end": 1540
+          "end": 1522
         },
         {
           "blocks": [
             1,
             9,
             11,
-            21,
+            20,
             29,
-            35,
-            42,
-            50,
-            55,
-            57,
+            36,
+            44,
+            51,
+            54,
+            56,
             61,
             69,
-            74,
-            75
+            74
           ],
-          "end": 1552
+          "end": 1534
         },
         {
           "blocks": [
             1,
             9,
             11,
-            21,
+            20,
             29,
-            35,
-            42,
-            50,
-            55,
-            57,
+            36,
+            44,
+            51,
+            54,
+            56,
             61,
             69,
-            76,
-            77
+            75,
+            76
           ],
-          "end": 1589
+          "end": 1554
         },
         {
           "blocks": [
             1,
             9,
             11,
-            21,
+            20,
             29,
-            35,
-            42,
-            50,
-            55,
-            57,
+            36,
+            44,
+            51,
+            54,
+            56,
             61,
             69,
-            78,
+            77,
+            78
+          ],
+          "end": 1574
+        },
+        {
+          "blocks": [
+            1,
+            9,
+            11,
+            20,
+            29,
+            36,
+            44,
+            51,
+            54,
+            56,
+            61,
+            69,
+            77,
             79
           ],
-          "end": 1619
+          "end": 1596
         },
         {
           "blocks": [
             1,
             9,
             11,
-            21,
+            20,
             29,
-            35,
-            42,
-            50,
-            55,
-            57,
+            36,
+            44,
+            51,
+            54,
+            56,
             61,
             69,
+            77,
             80,
-            79
+            81
           ],
-          "end": 1651
+          "end": 1611
         },
         {
           "blocks": [
             1,
             9,
             11,
-            21,
+            20,
             29,
-            35,
-            42,
-            50,
-            55,
-            57,
+            36,
+            44,
+            51,
+            54,
+            56,
             61,
             69,
-            81,
-            79,
             82,
-            83
+            80
           ],
-          "end": 1681
+          "end": 1646
         },
         {
           "blocks": [
             1,
             9,
             11,
-            21,
+            20,
             29,
-            35,
-            42,
-            50,
-            55,
-            57,
+            36,
+            44,
+            51,
+            54,
+            56,
             61,
             69,
-            81,
-            79,
-            82,
+            83,
+            80,
             84,
             85
           ],
-          "end": 1705
+          "end": 1675
         },
         {
           "blocks": [
             1,
             9,
             11,
-            21,
+            20,
             29,
-            35,
-            42,
-            50,
-            55,
-            57,
+            36,
+            44,
+            51,
+            54,
+            56,
             61,
             69,
-            81,
-            79,
-            82,
+            83,
+            80,
             84,
-            86
-          ],
-          "end": 1729
-        },
-        {
-          "blocks": [
-            1,
-            9,
-            11,
-            21,
-            29,
-            35,
-            42,
-            50,
-            55,
-            57,
-            61,
-            69,
-            81,
-            79,
-            82,
-            84,
+            86,
             87
           ],
-          "end": 1754
+          "end": 1704
         },
         {
           "blocks": [
             1,
             9,
             11,
-            21,
+            20,
             29,
-            35,
-            42,
-            50,
-            55,
-            57,
+            36,
+            44,
+            51,
+            54,
+            56,
             61,
             69,
-            81,
-            79,
-            82,
+            83,
+            80,
             84,
+            86,
             88
           ],
-          "end": 1782
+          "end": 1725
         },
         {
           "blocks": [
             1,
             9,
             11,
-            21,
+            20,
             29,
-            35,
-            42,
-            50,
-            55,
-            57,
+            36,
+            44,
+            51,
+            54,
+            56,
             61,
             69,
-            81,
-            79,
-            82,
+            83,
+            80,
             84,
+            86,
             89
           ],
-          "end": 1817
+          "end": 1738
         },
         {
           "blocks": [
             1,
             9,
             11,
-            21,
+            20,
             29,
-            35,
-            42,
-            50,
-            55,
-            57,
+            36,
+            44,
+            51,
+            54,
+            56,
             61,
             69,
-            81,
-            79,
-            82,
+            83,
+            80,
             84,
-            90,
+            86,
+            90
+          ],
+          "end": 1759
+        },
+        {
+          "blocks": [
+            1,
+            9,
+            11,
+            20,
+            29,
+            36,
+            44,
+            51,
+            54,
+            56,
+            61,
+            69,
+            83,
+            80,
+            84,
+            86,
             91
+          ],
+          "end": 1791
+        },
+        {
+          "blocks": [
+            1,
+            9,
+            11,
+            20,
+            29,
+            36,
+            44,
+            51,
+            54,
+            56,
+            61,
+            69,
+            83,
+            80,
+            84,
+            86,
+            92
+          ],
+          "end": 1810
+        },
+        {
+          "blocks": [
+            1,
+            9,
+            11,
+            20,
+            29,
+            36,
+            44,
+            51,
+            54,
+            56,
+            61,
+            69,
+            83,
+            80,
+            84,
+            86,
+            93,
+            94
           ],
           "end": 1847
         },
@@ -4799,304 +5043,511 @@
             1,
             9,
             11,
-            21,
+            20,
             29,
-            35,
-            42,
-            50,
-            55,
-            57,
+            36,
+            44,
+            51,
+            54,
+            56,
             61,
             69,
-            81,
-            79,
-            82,
+            83,
+            80,
             84,
-            90,
-            92
-          ],
-          "end": 1880
-        },
-        {
-          "blocks": [
-            1,
-            9,
-            11,
-            21,
-            29,
-            35,
-            42,
-            50,
-            55,
-            57,
-            61,
-            69,
-            81,
-            79,
-            82,
-            84,
-            90,
-            93
-          ],
-          "end": 1909
-        },
-        {
-          "blocks": [
-            1,
-            9,
-            11,
-            21,
-            29,
-            35,
-            42,
-            50,
-            55,
-            57,
-            61,
-            69,
-            81,
-            79,
-            82,
-            84,
-            90,
-            94
-          ],
-          "end": 1942
-        },
-        {
-          "blocks": [
-            1,
-            9,
-            11,
-            21,
-            29,
-            35,
-            42,
-            50,
-            55,
-            57,
-            61,
-            69,
-            81,
-            79,
-            82,
-            84,
-            90,
+            86,
+            93,
             95
           ],
-          "end": 1982
+          "end": 1888
         },
         {
           "blocks": [
             1,
             9,
             11,
-            21,
+            20,
             29,
-            35,
-            42,
-            50,
-            55,
-            57,
+            36,
+            44,
+            51,
+            54,
+            56,
             61,
             69,
-            81,
-            79,
-            82,
+            83,
+            80,
             84,
-            90,
+            86,
+            93,
             96
           ],
-          "end": 1999
+          "end": 1922
         },
         {
           "blocks": [
             1,
             9,
             11,
-            21,
+            20,
             29,
-            35,
-            42,
-            50,
-            55,
-            57,
+            36,
+            44,
+            51,
+            54,
+            56,
             61,
             69,
-            81,
-            79,
-            82,
+            83,
+            80,
             84,
-            90,
+            86,
+            93,
             97
           ],
-          "end": 2017
+          "end": 1951
         },
         {
           "blocks": [
             1,
             9,
             11,
-            21,
+            20,
             29,
-            35,
-            42,
-            50,
-            55,
-            57,
+            36,
+            44,
+            51,
+            54,
+            56,
             61,
             69,
-            81,
-            79,
-            82,
+            83,
+            80,
             84,
-            90,
+            86,
+            93,
             98
           ],
-          "end": 2034
+          "end": 1974
         },
         {
           "blocks": [
             1,
             9,
             11,
-            21,
+            20,
             29,
-            35,
-            42,
-            50,
-            55,
-            57,
+            36,
+            44,
+            51,
+            54,
+            56,
             61,
             69,
-            81,
-            79,
-            82,
+            83,
+            80,
             84,
-            90,
+            86,
+            93,
             99
           ],
-          "end": 2056
+          "end": 2009
         },
         {
           "blocks": [
             1,
             9,
             11,
-            21,
+            20,
             29,
-            35,
-            42,
-            50,
-            55,
-            57,
+            36,
+            44,
+            51,
+            54,
+            56,
             61,
             69,
-            81,
-            79,
-            82,
+            83,
+            80,
             84,
-            90,
+            86,
+            93,
             100
           ],
-          "end": 2069
+          "end": 2015
         },
         {
           "blocks": [
             1,
             9,
             11,
-            21,
+            20,
             29,
-            35,
-            42,
-            50,
-            55,
-            57,
+            36,
+            44,
+            51,
+            54,
+            56,
             61,
             69,
-            81,
-            79,
-            82,
+            83,
+            80,
             84,
-            90,
+            86,
+            93,
             101
           ],
-          "end": 2072
+          "end": 2018
         },
         {
           "blocks": [
             1,
             9,
             11,
-            21,
+            20,
             29,
-            35,
-            42,
-            50,
-            55,
-            57,
+            36,
+            44,
+            51,
+            54,
+            56,
             61,
             69,
-            81,
-            79,
-            82,
+            83,
+            80,
             84,
-            90,
+            86,
+            93,
             102
           ],
-          "end": 2081
+          "end": 2027
         },
         {
           "blocks": [
             1,
             9,
             11,
-            21,
+            20,
             29,
-            35,
-            42,
-            50,
-            55,
-            57,
+            36,
+            44,
+            51,
+            54,
+            56,
             61,
             69,
-            81,
-            79,
-            82,
+            83,
+            80,
             84,
-            90,
+            86,
+            93,
             103
           ],
-          "end": 2110
+          "end": 2035
         },
         {
           "blocks": [
             1,
             9,
             11,
-            21,
+            20,
             29,
-            35,
-            42,
-            50,
-            55,
-            57,
+            36,
+            44,
+            51,
+            54,
+            56,
             61,
             69,
-            81,
-            79,
-            82,
+            83,
+            80,
             84,
-            90,
+            86,
+            93,
             104
           ],
-          "end": 2108
+          "end": 2049
+        },
+        {
+          "blocks": [
+            1,
+            9,
+            11,
+            20,
+            29,
+            36,
+            44,
+            51,
+            54,
+            56,
+            61,
+            69,
+            83,
+            80,
+            84,
+            86,
+            93,
+            105
+          ],
+          "end": 2063
+        },
+        {
+          "blocks": [
+            1,
+            9,
+            11,
+            20,
+            29,
+            36,
+            44,
+            51,
+            54,
+            56,
+            61,
+            69,
+            83,
+            80,
+            84,
+            86,
+            93,
+            106
+          ],
+          "end": 2070
+        },
+        {
+          "blocks": [
+            1,
+            9,
+            11,
+            20,
+            29,
+            36,
+            44,
+            51,
+            54,
+            56,
+            61,
+            69,
+            83,
+            80,
+            84,
+            86,
+            93,
+            107
+          ],
+          "end": 2086
+        },
+        {
+          "blocks": [
+            1,
+            9,
+            11,
+            20,
+            29,
+            36,
+            44,
+            51,
+            54,
+            56,
+            61,
+            69,
+            83,
+            80,
+            84,
+            86,
+            93,
+            108
+          ],
+          "end": 2106
+        },
+        {
+          "blocks": [
+            1,
+            9,
+            11,
+            20,
+            29,
+            36,
+            44,
+            51,
+            54,
+            56,
+            61,
+            69,
+            83,
+            80,
+            84,
+            86,
+            93,
+            109
+          ],
+          "end": 2122
+        },
+        {
+          "blocks": [
+            1,
+            9,
+            11,
+            20,
+            29,
+            36,
+            44,
+            51,
+            54,
+            56,
+            61,
+            69,
+            83,
+            80,
+            84,
+            86,
+            93,
+            110
+          ],
+          "end": 2143
+        },
+        {
+          "blocks": [
+            1,
+            9,
+            11,
+            20,
+            29,
+            36,
+            44,
+            51,
+            54,
+            56,
+            61,
+            69,
+            83,
+            80,
+            84,
+            86,
+            93,
+            111
+          ],
+          "end": 2154
+        },
+        {
+          "blocks": [
+            1,
+            9,
+            11,
+            20,
+            29,
+            36,
+            44,
+            51,
+            54,
+            56,
+            61,
+            69,
+            83,
+            80,
+            84,
+            86,
+            93,
+            112
+          ],
+          "end": 2163
+        },
+        {
+          "blocks": [
+            1,
+            9,
+            11,
+            20,
+            29,
+            36,
+            44,
+            51,
+            54,
+            56,
+            61,
+            69,
+            83,
+            80,
+            84,
+            86,
+            93,
+            113
+          ],
+          "end": 2179
+        },
+        {
+          "blocks": [
+            1,
+            9,
+            11,
+            20,
+            29,
+            36,
+            44,
+            51,
+            54,
+            56,
+            61,
+            69,
+            83,
+            80,
+            84,
+            86,
+            93,
+            114
+          ],
+          "end": 2196
+        },
+        {
+          "blocks": [
+            1,
+            9,
+            11,
+            20,
+            29,
+            36,
+            44,
+            51,
+            54,
+            56,
+            61,
+            69,
+            83,
+            80,
+            84,
+            86,
+            93,
+            115
+          ],
+          "end": 2207
+        },
+        {
+          "blocks": [
+            1,
+            9,
+            11,
+            20,
+            29,
+            36,
+            44,
+            51,
+            54,
+            56,
+            61,
+            69,
+            83,
+            80,
+            84,
+            86,
+            93,
+            116
+          ],
+          "end": 2204
         }
       ],
-      "text": "## Reading the render stage\n\nThe stage keeps **one document per message** and re-parses it on every tick. That sounds wasteful — it isn't, because a tick is bounded by the display period and the parse is linear in the text.\n\nThree things decide what a tick emits:\n\n1. The *accumulated* text, which grows by partial deltas.\n2. The previous emission's block hashes, so unchanged blocks ship without HTML.\n3. Whether a motion hold is open, in which case the batch waits.\n\n```rust\nfn tick(&mut self) -> Vec<RenderedBlock> {\n    let blocks = render_blocks(&self.text, Highlight::On);\n    blocks.into_iter().filter(|b| self.seen.insert(b.hash)).collect()\n}\n```\n\n| Input | Effect | Cost |\n|:------|:------:|-----:|\n| partial delta | append | O(n) |\n| final text | replace | O(n) |\n| motion open | hold | 0 |\n\n> A hold is a promise, not a pause: the stage still parses, it only stops publishing.\n> Releasing the hold publishes the merged batch as one bundle.\n\n- [x] hashes match the page's\n- [ ] highlighting lands later\n- nested:\n  - the first block keeps its hash\n  - the growing tail block changes every tick\n\nInline math like $a^2 + b^2$ stays in the paragraph, while a fence promotes:\n\n```math\n\\sum_{i=1}^{n} t_i \\le P\n```\n\n```tugchart\n{\"tugchart\": 1, \"form\": \"sparkline\", \"values\": [3, 5, 4, 8, 6]}\n```\n\nMulti-byte text streams too: 漢字 and 😀 split across deltas never land mid-character, because a delta boundary is snapped to the next character.\n\nA footnote[^pace] closes the reference chain, and a [reference link][feed] resolves across blocks.\n\n[^pace]: The pace is the display period the page reports.\n\n[feed]: https://example.invalid/feeds/rendered \"RENDERED\"\n\n---\n\n### Edge cases worth streaming\n\nAn unclosed **bold run keeps going until the next tick closes it, and an unclosed fence swallows everything after it:\n\n```ts\nconst open = \"fence\";\n// the rest of the message arrives here\n\nThen the fence closes, and the trailing paragraph returns to normal flow. Lists that start mid-tick, like\n\n- this one\n- and this\n\nshould never flicker between a paragraph and a list once the marker has arrived. Tables ar"
+      "text": "## Reading the render stage\n\nThe stage keeps **one document per message** and re-parses it on every tick. That sounds wasteful — it isn't, because a tick is bounded by the display period and the parse is linear in the text.\n\nThree things decide what a tick emits:\n\n1. The *accumulated* text, which grows by partial deltas.\n2. The previous emission's block hashes, so unchanged blocks ship without HTML.\n3. Whether a motion hold is open, in which case the batch waits.\n\n```rust\nfn tick(&mut self) -> Vec<RenderedBlock> {\n    let blocks = render_blocks(&self.text, Highlight::On);\n    blocks.into_iter().filter(|b| self.seen.insert(b.hash)).collect()\n}\n```\n\n| Input | Effect | Cost |\n|:------|:------:|-----:|\n| partial delta | append | O(n) |\n| final text | replace | O(n) |\n| motion open | hold | 0 |\n\n> A hold is a promise, not a pause: the stage still parses, it only stops publishing.\n> Releasing the hold publishes the merged batch as one bundle.\n\n- [x] hashes match the page's\n- [ ] highlighting lands later\n- nested:\n  - the first block keeps its hash\n  - the growing tail block changes every tick\n\nInline math like $a^2 + b^2$ stays in the paragraph, while a fence promotes:\n\n```math\n\\sum_{i=1}^{n} t_i \\le P\n```\n\n```tugchart\n{\"tugchart\": 1, \"form\": \"sparkline\", \"values\": [3, 5, 4, 8, 6]}\n```\n\nMulti-byte text streams too: 漢字 and 😀 split across deltas never land mid-character, because a delta boundary is snapped to the next character.\n\nA footnote[^pace] closes the reference chain, and a [reference link][feed] resolves across blocks.\n\n[^pace]: The pace is the display period the page reports.\n\n[feed]: https://example.invalid/feeds/rendered \"RENDERED\"\n\n---\n\n### Edge cases worth streaming\n\nAn unclosed **bold run keeps going until the next tick closes it, and an unclosed fence swallows everything after it:\n\n```ts\nconst open = \"fence\";\n// the rest of the message arrives here\n\nThen the fence closes, and the trailing paragraph returns to normal flow. Lists that start mid-tick, like\n\n- this one\n- and this\n\nshould never flicker between a paragraph and a list once the marker has arrived. Tables are the hardest case: a header row alone is a paragraph until the delimiter row arrives.\n\n| Late | "
     }
   ],
-  "catalog": "v2.1.335",
+  "catalog": "v2.1.353",
   "comment": "Derived by tugrust/crates/tugcast/tests/tugmark_drift.rs; regenerate with `just tugmark-golden`."
 }

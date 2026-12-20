@@ -13,7 +13,8 @@
  *
  * That read is fragile — a command whose name the minifier does not write as a
  * `name:"…"` literal is invisible to it — so this is an advisory and never a
- * gate: it prints what it finds and always exits 0 once it has read the binary.
+ * gate: it prints what it finds and exits 0 once it has read a command table,
+ * and 2 when the binary yields none (the recipe runs it under `|| true`).
  * A gate over a minified extraction would go red on a minifier change rather
  * than on a real new command.
  *
@@ -140,7 +141,15 @@ for (const entry of table) {
 console.log(
   `slash-tui-advisory: ${table.length} command-table entries read from ${binary}`,
 );
-if (unclassified.size === 0) {
+if (table.length === 0) {
+  // Claude Code 2.1.353 ships its JS as Bun bytecode with a pooled string
+  // table: the `name:"…"` object literals this read relies on are gone, so
+  // an empty table says the read failed, not that everything is classified.
+  console.log(
+    "slash-tui-advisory: read no command table — this binary does not carry its commands as source text (bytecode build), so TUI-only names cannot be checked this way",
+  );
+  process.exit(2);
+} else if (unclassified.size === 0) {
   console.log(
     "slash-tui-advisory: every TUI-only name read is classified (advisory only; the read can miss entries)",
   );

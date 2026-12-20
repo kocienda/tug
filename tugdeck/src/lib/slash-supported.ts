@@ -257,10 +257,6 @@ export const ACKNOWLEDGED_PASS_THROUGH_SLASH_COMMANDS: ReadonlySet<string> =
     // so a typed line still reaches claude rather than being swallowed.
     "auto-mode-setup",
 
-    // Design-tool consent toggles.
-    "design-consent",
-    "design-revoke",
-
     // Claude-internal, for server-launched sessions only — also unlisted, so
     // the popup does not offer them (see UNLISTED_SLASH_COMMANDS).
     "__remote-workflow",

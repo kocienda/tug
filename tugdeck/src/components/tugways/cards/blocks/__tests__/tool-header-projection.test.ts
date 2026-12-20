@@ -199,6 +199,14 @@ describe("toolHeaderParts — per-wrapper header text", () => {
     ).toEqual(["Design Sync · get_file", "c/button.html"]);
   });
 
+  test("SavePlugin projects its name and the folder", () => {
+    expect(
+      toolHeaderParts(
+        call({ toolName: "SavePlugin", input: { path: "/work/mods/dark-band" } }),
+      ),
+    ).toEqual(["SavePlugin", "/work/mods/dark-band"]);
+  });
+
   test("a tool with no header target projects the name alone", () => {
     expect(toolHeaderParts(call({ toolName: "AskUserQuestion" }))).toEqual([
       "AskUserQuestion",

@@ -45,6 +45,7 @@ import { ListAgentsToolBlock } from "./blocks/list-agents-tool-block";
 import { ReportFindingsToolBlock } from "./blocks/report-findings-tool-block";
 import { WorkflowToolBlock } from "./blocks/workflow-tool-block";
 import { DesignSyncToolBlock } from "./blocks/design-sync-tool-block";
+import { SavePluginToolBlock } from "./blocks/save-plugin-tool-block";
 import {
   TOOL_ALIASES,
   registerToolBlock,
@@ -140,6 +141,9 @@ const BESPOKE_REGISTRATIONS: ReadonlyArray<
   // claude.ai design-system project under `/design-sync`.
   ["workflow", WorkflowToolBlock],
   ["designsync", DesignSyncToolBlock],
+  // `SavePlugin` (2.1.353) uploads a plugin folder to the user's own
+  // claude.ai account after they say yes — an outward act, so it shows.
+  ["saveplugin", SavePluginToolBlock],
 ];
 
 /**

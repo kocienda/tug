@@ -129,6 +129,10 @@ import {
   composeDesignSyncToolName,
   narrowDesignSyncInput,
 } from "./design-sync-tool-block";
+import {
+  SavePluginToolBlock,
+  narrowSavePluginInput,
+} from "./save-plugin-tool-block";
 import { WebFetchToolBlock, narrowWebFetchInput } from "./web-fetch-tool-block";
 import { WebSearchToolBlock, narrowWebSearchInput } from "./web-search-tool-block";
 import {
@@ -336,6 +340,11 @@ function projectHeader(
         target: composeDesignSyncTarget(input),
       };
     }
+    case SavePluginToolBlock:
+      return {
+        name: "SavePlugin",
+        target: narrowSavePluginInput(message.input).path,
+      };
     case NullToolBlock:
       // Hidden policy ([D101]) — the call paints no ink at all.
       return {};
