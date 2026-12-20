@@ -1285,6 +1285,10 @@ export interface CyclePromiseWire {
   brief_path?: string;
   /** The promising brief's first heading, read beside `brief_path`. */
   brief_title?: string;
+  /** The session writing this entry's brief, present only while it is live. */
+  taken_by?: string;
+  /** That session's callsign, when the ledger has named it. */
+  taken_callsign?: string;
 }
 
 /** The arc a cycle entry is tied to: its name and its generation's start. */

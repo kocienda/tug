@@ -29,6 +29,7 @@ import type {
 import {
   cycleArcLookup,
   cycleDropAllItems,
+  cycleEntryBriefing,
   cycleDropAllWords,
   cycleMayShelve,
   cycleDropName,
@@ -392,6 +393,22 @@ describe("entries and tiles", () => {
     ]);
     expect(readCycle(cycle([entry(1, "joined")]), away()).shelves).toEqual([]);
     expect(read.atRest).toBe(false);
+  });
+
+  test("an unbriefed entry a live session took up says it is being briefed, and offers no Brief", () => {
+    const promise = { text: "the motion pass", brief: "briefs/direction.md" };
+    const read = readCycle(
+      cycle([
+        entry(1, "joined"),
+        entry(2, "unbriefed", { brief: "", promise: { ...promise, taken_by: "sess-b", taken_callsign: "brainy-croc" } }),
+        entry(3, "unbriefed", { brief: "", promise }),
+      ]),
+      away(),
+    );
+    expect(read.entries.map((e) => e.sentence)).toEqual(["Joined", "Briefing…", "Needs a brief"]);
+    expect(read.entries[1]!.promise).toEqual({ ...promise, takenBy: "sess-b", takenCallsign: "brainy-croc" });
+    expect(read.entries.map(cycleEntryBriefing)).toEqual([false, true, false]);
+    expect(read.tiles[1]!.label).toBe("the motion pass · Briefing…");
   });
 
   test("each tile names its entry, then says where it stands", () => {

@@ -262,6 +262,11 @@ describe("cycleLineMark", () => {
     expect(cycleLineMark(entry(5, "unbriefed"))).toEqual({ kind: "words", text: "Needs a brief" });
     expect(cycleLineMark(entry(5, "unbriefed", { openWaits: [4] }))).toEqual({ kind: "words", text: "Needs a brief" });
   });
+
+  test("an unbriefed entry a live session took up says it is being briefed", () => {
+    const promise = { text: "the motion pass", brief: "briefs/direction.md", takenBy: "sess-b" };
+    expect(cycleLineMark(entry(5, "unbriefed", { promise }))).toEqual({ kind: "words", text: "Briefing…" });
+  });
 });
 
 describe("cycleLineMuted", () => {

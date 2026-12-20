@@ -15,8 +15,11 @@
  * `open-in-new-session`, as every command a surface offers now opens a card
  * of its own; it needs no followed card, so it is always there. It wears the
  * open-in-new icon a prompt offer's Open in New Session wears. The press sends
- * no turn and writes no record. (Until 2026-12-19 a Brief seeded the followed
- * card's prompt and a smaller Brief in a new session stood beside it.)
+ * no turn and writes no record. Once a live session has taken the entry up
+ * (`tugtool brief take`, the skill's first act), Brief is disabled: the line
+ * says `Briefing…`, and a second session briefing it is not offered. (Until
+ * 2026-12-19 a Brief seeded the followed card's prompt and a smaller Brief in
+ * a new session stood beside it.)
  *
  * @module components/tugways/cycle-surface/cycle-start-button
  */
@@ -27,7 +30,7 @@ import { Play, SquareArrowOutUpRight } from "lucide-react";
 import { dispatchCommand } from "@/command-dispatch";
 import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
 import { cycleBriefCommand } from "@/components/tugways/cycle-surface/cycle-lines";
-import type { CycleRead, CycleReadEntry } from "@/components/tugways/cycle-surface/cycle-read";
+import { cycleEntryBriefing, type CycleRead, type CycleReadEntry } from "@/components/tugways/cycle-surface/cycle-read";
 import { FollowedCardContext } from "@/components/tugways/followed-card";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 
@@ -60,14 +63,16 @@ export interface CycleBriefButtonsProps {
 export function CycleBriefButtons({ entry, read }: CycleBriefButtonsProps): React.ReactElement {
   const followed = React.useContext(FollowedCardContext);
   const command = cycleBriefCommand(read, entry);
+  const briefing = cycleEntryBriefing(entry);
   return (
-    <span className="cycle-arc-brief-verbs" data-slot="cycle-arc-brief-verbs">
+    <span className="cycle-arc-brief-verbs" data-slot="cycle-arc-brief-verbs" data-briefing={briefing || undefined}>
       <span className="cycle-arc-brief-new" data-slot="cycle-arc-brief-new">
         <TugPushButton
           size="xs"
           subtype="icon-text"
           emphasis="outlined"
           icon={<SquareArrowOutUpRight />}
+          disabled={briefing}
           onClick={() =>
             dispatchCommand(TUG_ACTIONS.OPEN_IN_NEW_SESSION, {
               name: command.name,

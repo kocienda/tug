@@ -1653,6 +1653,15 @@ pub struct CyclePromiseWire {
     /// The promising brief's first heading, read beside `brief_path`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub brief_title: Option<String>,
+    /// The session writing this entry's brief, present only while that
+    /// session's line is live: the live segment, which is what a card is
+    /// found by. A session closed mid-brief leaves the entry to be taken up
+    /// again.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub taken_by: Option<String>,
+    /// That session's callsign, when the ledger has named it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub taken_callsign: Option<String>,
 }
 
 /// Who stated a queued arc: a session and, when known, its turn. The session

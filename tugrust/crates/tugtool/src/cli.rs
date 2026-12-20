@@ -1593,6 +1593,21 @@ pub enum BriefCommands {
         #[arg(long)]
         group: Option<String>,
     },
+    /// Take up an unbriefed entry: mark it as being briefed by this session,
+    /// and print the work it holds and the brief that promised it.
+    ///
+    /// `/brief <cycle>/<n>` runs this first. A surface showing the cycle says
+    /// the entry is being briefed, and offers no second Brief, while the
+    /// session that took it up is live. Taking it up from another session
+    /// moves the mark there. Refused for an entry that is not unbriefed; the
+    /// mark goes when `brief record --entry` fills the entry.
+    Take {
+        /// The entry's address: `<cycle>/<n>`.
+        address: String,
+        /// The session taking it up; defaults to `$TUG_SESSION_ID`.
+        #[arg(long)]
+        session: Option<String>,
+    },
     /// Say what became of a brief: open, done, wontfix, or replaced by an
     /// arc or another brief.
     ///

@@ -142,6 +142,22 @@ pub struct Promise {
     /// record written before the field had this name.
     #[serde(alias = "piece")]
     pub text: String,
+    /// The session writing this entry's brief, once `/brief <cycle>/<n>`
+    /// took it up ([`take_promise`]). It goes with the promise when the
+    /// brief is recorded, and a reader shows it only while that session is
+    /// live, so a session closed mid-brief leaves the entry to be taken
+    /// again.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub taken: Option<Taken>,
+}
+
+/// Who took up an unbriefed entry, and when.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Taken {
+    /// The session writing the brief: its full uuid.
+    pub session: String,
+    /// When it took the entry up.
+    pub at: String,
 }
 
 /// Every entry written before the mark existed was planned work.
@@ -2388,6 +2404,7 @@ pub fn promise(
                 brief: record.path.clone(),
                 brief_id: record.id.clone(),
                 text,
+                taken: None,
             }),
             group: group.clone(),
             ..CycleEntry::default()
@@ -2441,6 +2458,102 @@ pub fn set_group(
         save(&mut record)?;
     }
     Ok(moved)
+}
+
+/// What [`take_promise`] did: the entry it marked and the work it holds.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct TakenUp {
+    /// The cycle's id.
+    pub cycle: String,
+    /// The cycle's name.
+    pub name: String,
+    /// The entry's number.
+    pub n: u32,
+    /// The promised work, in the promising brief's words.
+    pub text: String,
+    /// The promising brief's path.
+    pub promised_by: String,
+    /// The promising brief's record id.
+    pub promised_by_id: String,
+    /// The entry's group, when it has one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub group: Option<String>,
+    /// The session now writing the brief.
+    pub session: String,
+    /// The session that held it before, when another one had taken it up.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub from_session: Option<String>,
+}
+
+/// Mark unbriefed entry `n` of cycle `cycle` as taken up by `session`, the
+/// one writing its brief, so a surface can say it is being briefed rather
+/// than offer to brief it again. Taking it up again, from this session or
+/// another, moves the mark: the latest session to take it up is the one
+/// writing it. Refused when the cycle has no entry `n`, when the entry is
+/// not unbriefed (it has a brief, an arc, or was dropped), and for an empty
+/// session. The mark goes with the promise when `brief record --entry`
+/// fills the entry.
+pub fn take_promise(
+    paths: &Paths,
+    repo: &Path,
+    cycle: &str,
+    n: u32,
+    session: &str,
+) -> Result<TakenUp, ArcError> {
+    let session = session.trim();
+    if session.is_empty() {
+        return Err(ArcError::Refused(
+            "name the session taking the entry up".into(),
+        ));
+    }
+    let cycle_id = load(paths, repo, cycle)?.id;
+    let _held = hold_cycle(paths, repo, &cycle_id)?;
+    let mut record = load(paths, repo, &cycle_id)?;
+    let Some(entry) = record.entries.iter_mut().find(|e| e.n == n) else {
+        return Err(ArcError::Refused(format!(
+            "cycle {cycle_id} has no entry {n}"
+        )));
+    };
+    if entry.dropped.is_some() {
+        return Err(ArcError::Refused(format!(
+            "entry {n} of cycle {cycle_id} was dropped"
+        )));
+    }
+    if entry.arc.is_some() {
+        return Err(ArcError::Refused(format!(
+            "entry {n} of cycle {cycle_id} has an arc, so it is not unbriefed"
+        )));
+    }
+    let Some(promise) = entry.promise.as_mut() else {
+        return Err(ArcError::Refused(format!(
+            "entry {n} of cycle {cycle_id} has a brief, so it is not unbriefed"
+        )));
+    };
+    let from_session = promise
+        .taken
+        .as_ref()
+        .map(|t| t.session.clone())
+        .filter(|s| s != session);
+    let up = TakenUp {
+        cycle: cycle_id.clone(),
+        name: record.name.clone(),
+        n,
+        text: promise.text.clone(),
+        promised_by: promise.brief.clone(),
+        promised_by_id: promise.brief_id.clone(),
+        group: entry.group.clone(),
+        session: session.to_string(),
+        from_session,
+    };
+    let unchanged = promise.taken.as_ref().is_some_and(|t| t.session == session);
+    if !unchanged {
+        promise.taken = Some(Taken {
+            session: session.to_string(),
+            at: now_iso8601(),
+        });
+        save(&mut record)?;
+    }
+    Ok(up)
 }
 
 /// The work-log line for a proposal a placement wrote, once the record that
@@ -6980,6 +7093,58 @@ mod tests {
                 .iter()
                 .all(|e| e.arc.is_none())
         );
+    }
+
+    #[test]
+    fn taking_up_an_unbriefed_entry_marks_its_session_and_refuses_anything_else() {
+        let (_t, repo, paths) = scratch();
+        let id = sketched(&paths, &repo, "Frames");
+        add_entry(&paths, &repo, &id, entry("briefs/frames.md", &[])).unwrap();
+        let pieces = vec!["piece two".to_string()];
+        promise(
+            &paths,
+            &repo,
+            "briefs/frames.md",
+            &pieces,
+            None,
+            Some("Later"),
+        )
+        .unwrap();
+
+        let up = take_promise(&paths, &repo, &id, 2, "s-one").unwrap();
+        assert_eq!(
+            (up.n, up.text.as_str(), up.group.as_deref()),
+            (2, "piece two", Some("Later"))
+        );
+        assert_eq!((up.session.as_str(), up.from_session), ("s-one", None));
+        let taken = |n| {
+            load(&paths, &repo, &id)
+                .unwrap()
+                .entry(n)
+                .unwrap()
+                .promise
+                .clone()
+                .unwrap()
+                .taken
+        };
+        assert_eq!(taken(2).unwrap().session, "s-one");
+
+        // Again from the same session: nothing moves. From another: the mark
+        // moves to it, and says whose it was.
+        assert_eq!(
+            take_promise(&paths, &repo, &id, 2, "s-one")
+                .unwrap()
+                .from_session,
+            None
+        );
+        let moved = take_promise(&paths, &repo, &id, 2, "s-two").unwrap();
+        assert_eq!(moved.from_session.as_deref(), Some("s-one"));
+        assert_eq!(taken(2).unwrap().session, "s-two");
+
+        // An entry with a brief, one that is missing, and an empty session are refused.
+        assert!(take_promise(&paths, &repo, &id, 1, "s-one").is_err());
+        assert!(take_promise(&paths, &repo, &id, 9, "s-one").is_err());
+        assert!(take_promise(&paths, &repo, &id, 2, "  ").is_err());
     }
 
     #[test]

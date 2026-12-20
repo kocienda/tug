@@ -2188,7 +2188,7 @@ pub(crate) async fn cycle_entries(
         .and_then(|l| l.open_line_emblems().ok())
         .unwrap_or_default();
     let book = ledger.map(|l| l.cycle_emblems());
-    tokio::task::spawn_blocking(move || {
+    let mut lists = tokio::task::spawn_blocking(move || {
         let paths = Paths::from_env();
         let mut lists = cycle_lists_in(&paths, &root, &bound_by_arc, &callsign_by_arc);
         if let Some(book) = book {
@@ -2203,7 +2203,31 @@ pub(crate) async fn cycle_entries(
         lists
     })
     .await
-    .unwrap_or_default()
+    .unwrap_or_default();
+    mark_briefing(ledger, &mut lists.open);
+    lists
+}
+
+/// Keep each unbriefed entry's taken-up session only while its line is
+/// live, as its live segment and wearing its callsign; drop it otherwise, so
+/// a session closed mid-brief leaves the entry offered to be briefed again.
+/// With no ledger nothing can be judged live, and every mark goes.
+fn mark_briefing(ledger: Option<&crate::session_ledger::SessionLedger>, cycles: &mut [CycleWire]) {
+    for promise in cycles
+        .iter_mut()
+        .flat_map(|c| c.entries.iter_mut())
+        .filter_map(|e| e.promise.as_mut())
+    {
+        let Some(session) = promise.taken_by.take() else {
+            continue;
+        };
+        let Some(ledger) = ledger else { continue };
+        let Some(live) = ledger.live_segment_of(&session).ok().flatten() else {
+            continue;
+        };
+        promise.taken_callsign = ledger.get(&live).ok().flatten().and_then(|row| row.tag);
+        promise.taken_by = Some(live);
+    }
 }
 
 /// Give each of `root`'s open cycles that has no emblem its emblem ([B11]),
@@ -2454,6 +2478,7 @@ fn cycle_wire(
             };
             // The promising brief is read the same way, so the deck can name
             // and open it.
+            let unbriefed = entry.state == EntryState::Unbriefed;
             let promise = entry.entry.promise.map(|p| {
                 let brief = brief_of(stores, &view.project_dir, &p.brief_id).unwrap_or(p.brief);
                 let file = project.join(&brief);
@@ -2470,6 +2495,11 @@ fn cycle_wire(
                     brief,
                     brief_path,
                     brief_title,
+                    // The record's session, as it was written, on an entry
+                    // still unbriefed; the projection keeps it only while
+                    // its line is live ([`mark_briefing`]).
+                    taken_by: p.taken.filter(|_| unbriefed).map(|t| t.session),
+                    taken_callsign: None,
                 }
             });
             CycleEntryWire {
@@ -6557,6 +6587,69 @@ Some context.
                 .filter(|e| e.state != "unbriefed")
                 .all(|e| e.promise.is_none() && e.group.is_none())
         );
+    }
+
+    /// A taken-up unbriefed entry carries the session writing its brief
+    /// only while that session is live: closed, or with no ledger to ask,
+    /// the entry is offered to be briefed again.
+    #[test]
+    fn a_taken_up_entry_names_its_session_only_while_it_is_live() {
+        use tugarc_core::work_log::{By, Privacy};
+        let data = tempfile::tempdir().unwrap();
+        let paths = Paths::under(data.path());
+        let (_dir, root) = init_repo();
+        let id = scratch_cycle(&paths, &root);
+        let by = By {
+            session: Some("sess-q".into()),
+            turn: None,
+            privacy: Privacy::Public,
+            segments: Vec::new(),
+        };
+        tugarc_core::brief::record(&paths, &root, "briefs/a.md", &[], &by).unwrap();
+        let placed = tugarc_core::cycle::promise(
+            &paths,
+            &root,
+            "briefs/a.md",
+            &["the motion pass".to_owned()],
+            Some(&id),
+            None,
+        )
+        .unwrap();
+        let n = placed[0].n.expect("its number");
+        tugarc_core::cycle::take_promise(&paths, &root, &id, n, "sess-b").unwrap();
+
+        let ledger = SessionLedger::open_in_memory().unwrap();
+        ledger
+            .record_spawn(
+                "sess-b",
+                "ws",
+                &root.to_string_lossy(),
+                "card",
+                0,
+                "sess-b",
+                None,
+            )
+            .unwrap();
+        let none = HashMap::new();
+        let taken = |ledger: Option<&SessionLedger>| {
+            let mut cycles = cycle_entries_in(&paths, &root, &none, &none);
+            mark_briefing(ledger, &mut cycles);
+            let entry = cycles[0]
+                .entries
+                .iter()
+                .find(|e| e.n == n)
+                .cloned()
+                .unwrap();
+            entry.promise.expect("its promise").taken_by
+        };
+        assert_eq!(
+            taken(Some(&ledger)).as_deref(),
+            Some("sess-b"),
+            "live: named"
+        );
+        assert_eq!(taken(None), None, "no ledger: nothing judged live");
+        ledger.mark_closed("sess-b").unwrap();
+        assert_eq!(taken(Some(&ledger)), None, "closed: offered again");
     }
 
     /// Closed cycles travel apart from the open ones: newest closed first,

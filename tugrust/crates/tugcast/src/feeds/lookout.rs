@@ -20,11 +20,12 @@
 //! it is asked and coalesces asks that arrive while one is running into a
 //! single read after it. The card's first load and its Refresh ask on
 //! `LOOKOUT_INPUT` in both modes; beyond those, the update mode the user picks
-//! causes reads: a 30 s timer that runs only while a PR's checks are running,
-//! or nothing in Manual ([`super::lookout_modes`]). Two wakes read as the mode
-//! allows ([`run_wakes`]): the open projects changing, and a session opening a
-//! PR or pushing. After every read the feed arms or idles the timer from what
-//! it just read.
+//! causes reads: in Automatic, GitHub's event stream for each open PR and a
+//! 30 s timer that runs only while a PR's checks are running; in Manual,
+//! nothing ([`super::lookout_modes`]). Two wakes read as the mode allows
+//! ([`run_wakes`]): the open projects changing, and a session opening a PR or
+//! pushing. After every read the feed brings the listeners and the timer into
+//! line with what it just read.
 //!
 //! **Nothing is dropped silently.** A search returns at most 100 PRs per batch
 //! and 100 checks per PR; what lies past either is counted (`prsHidden`,
@@ -41,7 +42,10 @@
 //! PR's head branch from one of the PR's projects ([`pushed_branch`]). A PR
 //! with neither shows no session, and a private session is never shown.
 
+use std::collections::{BTreeSet, HashMap};
+use std::future::Future;
 use std::path::{Path, PathBuf};
+use std::pin::Pin;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -54,8 +58,8 @@ use tugcast_core::{FeedId, Frame};
 use tugcore::host_tools::GhState;
 
 use super::lookout_modes::{
-    self, HeadsSeen, PrPulse, TimerState, UpdateMode, Wake, note_heads, timer_state, wake_reads,
-    watching,
+    self, HeadsSeen, ListenerExit, PrPulse, TimerState, UpdateMode, Wake, note_heads,
+    plan_listeners, timer_state, wake_reads, watching,
 };
 use super::workspace_registry::WorkspaceRegistry;
 
@@ -226,10 +230,14 @@ pub struct LookoutSnapshot {
     pub rate_limit: Option<RateLimit>,
     /// How reads are caused.
     pub mode: UpdateMode,
-    /// How the timer stands in the timer mode: running while checks run,
+    /// How the checks timer stands in Automatic: running while checks run,
     /// idle while none do, stopped past its horizon until Refresh. `None` in
     /// Manual.
     pub timer: Option<TimerState>,
+    /// Why GitHub's event stream is off in Automatic, in GitHub's words: the
+    /// account cannot listen, so the timer runs alone until Refresh or a mode
+    /// pick tries again. `None` while it listens, and in Manual.
+    pub events_off: Option<String>,
 }
 
 impl LookoutSnapshot {
@@ -237,6 +245,7 @@ impl LookoutSnapshot {
         Self {
             mode,
             timer: None,
+            events_off: None,
             reading: false,
             read_at_ms: None,
             gh: None,
@@ -858,6 +867,25 @@ type ProjectSource = Arc<dyn Fn() -> Vec<PathBuf> + Send + Sync>;
 /// fixed answer in a test, which must not reach the network.
 type GhProber = Arc<dyn Fn() -> GhState + Send + Sync>;
 
+/// How a listener on one PR is run: [`lookout_modes::run_listener`] in the
+/// product, a stand-in in a test, which must not reach the network. It is
+/// handed the `gh`, the PR's URL, and what to call for each read.
+type ListenerRunner = Arc<
+    dyn Fn(
+            PathBuf,
+            String,
+            Arc<dyn Fn() + Send + Sync>,
+        ) -> Pin<Box<dyn Future<Output = ListenerExit> + Send>>
+        + Send
+        + Sync,
+>;
+
+/// How a done PR's subscriptions are deleted:
+/// [`lookout_modes::delete_subscriptions`] in the product, a recorder in a
+/// test.
+type Retirer =
+    Arc<dyn Fn(PathBuf, String) -> Pin<Box<dyn Future<Output = ()> + Send>> + Send + Sync>;
+
 /// Where the update mode is kept: tugbank in the product, nowhere in a test.
 pub struct ModeBank {
     load: Box<dyn Fn() -> Option<UpdateMode> + Send + Sync>,
@@ -897,13 +925,22 @@ impl ModeBank {
 struct Sources {
     projects: ProjectSource,
     prober: GhProber,
+    listener: ListenerRunner,
+    retirer: Retirer,
     mode_bank: ModeBank,
 }
 
-/// The timer the timer mode runs, and what decides whether it runs.
+/// What Automatic runs: the listeners, the checks timer, and what decides
+/// whether the timer runs.
 #[derive(Default)]
-struct TimerWatch {
-    /// The next read, while one is armed.
+struct Watch {
+    /// Each running listener by its PR's URL, with the id that tells a
+    /// listener from a later one on the same PR.
+    listeners: HashMap<String, (u64, tokio::task::AbortHandle)>,
+    /// PRs whose listener stopped by itself, left to the timer until Refresh.
+    stopped: BTreeSet<String>,
+    next_id: u64,
+    /// The timer's next read, while one is armed.
     timer: Option<tokio::task::AbortHandle>,
     /// Each open PR's head and when it was first seen, so a fresh head with
     /// no checks yet is watched for a few minutes.
@@ -922,7 +959,7 @@ pub struct LookoutFeed {
     links: Option<Arc<SessionLinks>>,
     /// A read was asked for while one was running: run one more after it.
     pending: Mutex<ReadState>,
-    watch: Mutex<TimerWatch>,
+    watch: Mutex<Watch>,
 }
 
 #[derive(Debug, Default)]
@@ -983,6 +1020,16 @@ impl LookoutFeed {
                         .collect()
                 }),
                 prober: Arc::new(tugcore::host_tools::gh_probe),
+                listener: Arc::new(
+                    |gh: PathBuf, url: String, on_read: Arc<dyn Fn() + Send + Sync>| {
+                        Box::pin(async move {
+                            lookout_modes::run_listener(&gh, &url, move || on_read()).await
+                        })
+                    },
+                ),
+                retirer: Arc::new(|gh: PathBuf, url: String| {
+                    Box::pin(async move { lookout_modes::delete_subscriptions(&gh, &url).await })
+                }),
                 mode_bank,
             },
             links.map(Arc::new),
@@ -1003,7 +1050,7 @@ impl LookoutFeed {
                 sources,
                 links,
                 pending: Mutex::new(ReadState::default()),
-                watch: Mutex::new(TimerWatch::default()),
+                watch: Mutex::new(Watch::default()),
             }),
             rx,
         )
@@ -1050,7 +1097,7 @@ impl LookoutFeed {
         tokio::spawn(async move {
             loop {
                 run.feed.read_once().await;
-                run.feed.apply_timer();
+                run.feed.apply_watch();
                 let mut state = run.feed.pending.lock();
                 if state.again {
                     state.again = false;
@@ -1064,10 +1111,16 @@ impl LookoutFeed {
         });
     }
 
-    /// The Refresh button: a read, and a fresh horizon for a timer that
+    /// The Refresh button: a read, a fresh horizon for a timer that stopped,
+    /// and a fresh start for the event stream and every listener that
     /// stopped.
     pub fn refresh(self: &Arc<Self>) {
-        self.watch.lock().running_since = None;
+        {
+            let mut watch = self.watch.lock();
+            watch.running_since = None;
+            watch.stopped.clear();
+        }
+        self.publish_if(|s| s.events_off.take().is_some());
         self.request_read();
     }
 
@@ -1168,31 +1221,68 @@ impl LookoutFeed {
         });
     }
 
-    /// Keep `mode` and show it.
+    /// Keep `mode` and show it. A pick tries the event stream again.
     fn take_mode(&self, mode: UpdateMode) {
         (self.sources.mode_bank.save)(mode);
-        self.publish(|s| s.mode = mode);
+        self.publish(|s| {
+            s.mode = mode;
+            s.events_off = None;
+        });
     }
 
-    /// Arm or idle the timer from the mode and the PRs last read. The timer
-    /// runs while some PR's checks are queued or running, or a fresh head
-    /// shows none yet, and stops at its horizon until Refresh; it never runs
-    /// without `gh` signed in, since a read could only fail.
-    fn apply_timer(self: &Arc<Self>) {
+    /// Bring the listeners and the timer into line with the mode and the PRs
+    /// last read. In Automatic with `gh` signed in, each open PR up to the
+    /// cap has a listener unless the stream is off or its own stopped; the
+    /// timer runs while some PR's checks are queued or running, or a fresh
+    /// head shows none yet, and stops at its horizon until Refresh. Without
+    /// `gh`, or in Manual, nothing runs, since a read could only fail.
+    fn apply_watch(self: &Arc<Self>) {
         let now = now_ms();
-        let (mode, signed_in, pulses) = {
+        let (mode, gh, events_on, pulses, read_repos) = {
             let s = self.snapshot.lock();
-            let signed_in = s.gh.as_ref().is_some_and(|g| g.state.is_ready());
+            let gh = match s.gh.as_ref().map(|g| &g.state) {
+                Some(GhState::SignedIn { path, .. }) => Some(PathBuf::from(path)),
+                _ => None,
+            };
             (
                 s.mode,
-                signed_in,
+                gh,
+                s.events_off.is_none(),
                 s.prs.iter().map(pulse).collect::<Vec<_>>(),
+                s.repos
+                    .iter()
+                    .map(|r| r.name_with_owner.clone())
+                    .collect::<BTreeSet<_>>(),
             )
         };
+        let open: Vec<String> = pulses.iter().map(|p| p.url.clone()).collect();
+        let listen = mode == UpdateMode::Automatic && gh.is_some() && events_on;
         let state = {
             let mut watch = self.watch.lock();
+            watch.stopped.retain(|url| open.contains(url));
+            let running: BTreeSet<String> = watch.listeners.keys().cloned().collect();
+            let plan = plan_listeners(listen, &open, &running, &watch.stopped, &read_repos);
+            for url in &plan.stop {
+                if let Some((_, task)) = watch.listeners.remove(url) {
+                    task.abort();
+                    debug!(%url, "lookout: listener ended");
+                }
+                if let (true, Some(gh)) = (plan.retire.contains(url), gh.as_ref()) {
+                    tokio::spawn((self.sources.retirer)(gh.clone(), url.clone()));
+                }
+            }
+            if let Some(gh) = gh.as_ref() {
+                for url in plan.start {
+                    watch.next_id += 1;
+                    let id = watch.next_id;
+                    let task = self.spawn_listener(gh.clone(), url.clone(), id);
+                    debug!(%url, "lookout: listening");
+                    watch.listeners.insert(url, (id, task));
+                }
+            }
+
             note_heads(&mut watch.heads, &pulses, now);
-            let wanted = signed_in && watching(&pulses, &watch.heads, now);
+            let wanted = gh.is_some() && watching(&pulses, &watch.heads, now);
             let (state, since) = timer_state(mode, wanted, watch.running_since, now);
             watch.running_since = since;
             if state == Some(TimerState::Running) {
@@ -1217,12 +1307,57 @@ impl LookoutFeed {
         });
     }
 
+    /// Start one listener on `url`; its end is answered by
+    /// [`Self::listener_ended`].
+    fn spawn_listener(
+        self: &Arc<Self>,
+        gh: PathBuf,
+        url: String,
+        id: u64,
+    ) -> tokio::task::AbortHandle {
+        let feed = Arc::clone(self);
+        let reader = Arc::clone(self);
+        let on_read: Arc<dyn Fn() + Send + Sync> = Arc::new(move || reader.request_read());
+        let run = (self.sources.listener)(gh, url.clone(), on_read);
+        tokio::spawn(async move {
+            let exit = run.await;
+            feed.listener_ended(&url, id, exit);
+        })
+        .abort_handle()
+    }
+
+    /// A listener exited by itself. It is never restarted on a timer, since
+    /// `gh` already retries what can be retried: an account-wide refusal
+    /// turns the stream off and Automatic runs on the timer alone, and any
+    /// other exit leaves that PR to the timer; Refresh tries both again.
+    fn listener_ended(self: &Arc<Self>, url: &str, id: u64, exit: ListenerExit) {
+        {
+            let mut watch = self.watch.lock();
+            match watch.listeners.get(url) {
+                Some((current, _)) if *current == id => {
+                    watch.listeners.remove(url);
+                }
+                // Ended on purpose, or replaced: nothing to answer.
+                _ => return,
+            }
+            if let ListenerExit::Stopped(reason) = &exit {
+                debug!(%url, %reason, "lookout: listener stopped");
+                watch.stopped.insert(url.to_string());
+            }
+        }
+        if let ListenerExit::Off(reason) = exit {
+            warn!(%url, %reason, "lookout: GitHub's event stream is off; the timer runs alone");
+            self.publish(|s| s.events_off = Some(reason));
+            self.apply_watch();
+        }
+    }
+
     /// The user picked a mode from the card's menu. It is taken as asked,
-    /// and the timer mode reads at once, so it starts from a fresh reading.
+    /// and Automatic reads at once, so it starts from a fresh reading.
     pub fn set_mode(self: &Arc<Self>, mode: UpdateMode) {
         self.take_mode(mode);
-        self.apply_timer();
-        if mode == UpdateMode::Timer {
+        self.apply_watch();
+        if mode == UpdateMode::Automatic {
             self.request_read();
         }
     }
@@ -1253,7 +1388,7 @@ impl LookoutFeed {
 }
 
 /// Serve `LOOKOUT_INPUT`: each frame is one ask, `{"kind": "refresh"}` or
-/// `{"kind": "mode", "mode": "timer" | "manual"}`. A frame that does
+/// `{"kind": "mode", "mode": "automatic" | "manual"}`. A frame that does
 /// not parse is ignored rather than read as an ask.
 pub async fn run_input(feed: Arc<LookoutFeed>, mut rx: mpsc::Receiver<Frame>) {
     #[derive(serde::Deserialize)]
@@ -1279,7 +1414,7 @@ pub async fn run_input(feed: Arc<LookoutFeed>, mut rx: mpsc::Receiver<Frame>) {
 /// Read when a wake says to ([`wake_reads`]): `projects` moves when the open
 /// projects change, and `activity` when a session opens a PR or pushes. A
 /// launch is a wake of its own, since the projects a launch reopens may have
-/// opened before this listened, so the timer mode is current from launch
+/// opened before this listened, so Automatic is current from launch
 /// whether or not the card is ever drawn.
 pub async fn run_wakes(
     feed: Arc<LookoutFeed>,
@@ -1812,7 +1947,7 @@ mod tests {
 
     #[test]
     fn the_snapshot_wears_the_names_the_deck_reads() {
-        let mut snapshot = LookoutSnapshot::unread(UpdateMode::Timer);
+        let mut snapshot = LookoutSnapshot::unread(UpdateMode::Automatic);
         snapshot.gh = Some(GhView::of(GhState::SignedOut {
             path: "/opt/homebrew/bin/gh".into(),
             detail: "You are not logged into any GitHub hosts.".into(),
@@ -1820,8 +1955,9 @@ mod tests {
         snapshot.timer = Some(TimerState::Running);
         let json: Value = serde_json::to_value(&snapshot).expect("serialize");
         assert_eq!(json["reading"], false);
-        assert_eq!(json["mode"], "timer");
+        assert_eq!(json["mode"], "automatic");
         assert_eq!(json["timer"], "running");
+        assert_eq!(json["eventsOff"], Value::Null);
         assert_eq!(json["readAtMs"], Value::Null);
         assert_eq!(json["gh"]["state"], "signedOut");
         assert_eq!(json["gh"]["offer"], "gh auth login");
@@ -1839,6 +1975,10 @@ mod tests {
                 path: "/opt/homebrew/bin/gh".into(),
                 account: Some("octo".into()),
             }),
+            // A listener that never ends and a retirer that does nothing:
+            // no test reaches GitHub.
+            listener: Arc::new(|_gh, _url, _on_read| Box::pin(std::future::pending())),
+            retirer: Arc::new(|_gh, _url| Box::pin(async {})),
             mode_bank: ModeBank {
                 load: Box::new(move || kept),
                 save: Box::new(move |mode| saver.lock().push(mode)),
@@ -1871,10 +2011,10 @@ mod tests {
     async fn with_no_kept_mode_the_timer_is_the_mode_and_nothing_is_saved() {
         let (sources, saved) = quiet_sources(None);
         let (feed, mut rx) = LookoutFeed::with_sources(sources, None);
-        assert_eq!(frame_where(&mut rx, |_| true).await["mode"], "timer");
+        assert_eq!(frame_where(&mut rx, |_| true).await["mode"], "automatic");
         feed.request_read();
         let s = frame_where(&mut rx, settled).await;
-        assert_eq!(s["mode"], "timer");
+        assert_eq!(s["mode"], "automatic");
         assert!(saved.lock().is_empty());
     }
 
@@ -1892,13 +2032,16 @@ mod tests {
 
     #[tokio::test]
     async fn a_picked_mode_is_taken_and_kept() {
-        let (sources, saved) = quiet_sources(Some(UpdateMode::Timer));
+        let (sources, saved) = quiet_sources(Some(UpdateMode::Automatic));
         let (feed, mut rx) = LookoutFeed::with_sources(sources, None);
         feed.set_mode(UpdateMode::Manual);
         assert_eq!(frame_where(&mut rx, |_| true).await["mode"], "manual");
-        feed.set_mode(UpdateMode::Timer);
-        frame_where(&mut rx, |s| s["mode"] == "timer").await;
-        assert_eq!(*saved.lock(), vec![UpdateMode::Manual, UpdateMode::Timer]);
+        feed.set_mode(UpdateMode::Automatic);
+        frame_where(&mut rx, |s| s["mode"] == "automatic").await;
+        assert_eq!(
+            *saved.lock(),
+            vec![UpdateMode::Manual, UpdateMode::Automatic]
+        );
     }
 
     #[tokio::test]
@@ -1991,7 +2134,14 @@ mod tests {
 
     /// A timer-mode feed holding one PR whose check is `outcome`, signed in.
     fn holding(outcome: CheckOutcome) -> (Arc<LookoutFeed>, watch::Receiver<Frame>) {
-        let (sources, _) = quiet_sources(Some(UpdateMode::Timer));
+        holding_with(quiet_sources(Some(UpdateMode::Automatic)).0, outcome)
+    }
+
+    /// [`holding`], from `sources`.
+    fn holding_with(
+        sources: Sources,
+        outcome: CheckOutcome,
+    ) -> (Arc<LookoutFeed>, watch::Receiver<Frame>) {
         let (feed, rx) = LookoutFeed::with_sources(sources, None);
         {
             let mut s = feed.snapshot.lock();
@@ -2010,12 +2160,12 @@ mod tests {
     #[tokio::test]
     async fn a_running_check_arms_the_timer_and_finished_ones_idle_it() {
         let (feed, mut rx) = holding(CheckOutcome::Pending);
-        feed.apply_timer();
+        feed.apply_watch();
         assert_eq!(frame_where(&mut rx, |_| true).await["timer"], "running");
         assert!(feed.watch.lock().timer.is_some());
 
         feed.snapshot.lock().prs[0].checks = vec![check(CheckOutcome::Passed)];
-        feed.apply_timer();
+        feed.apply_watch();
         assert_eq!(frame_where(&mut rx, |_| true).await["timer"], "idle");
         let watch = feed.watch.lock();
         assert!(watch.timer.is_none());
@@ -2026,7 +2176,7 @@ mod tests {
     async fn the_timer_stops_at_its_horizon_and_refresh_starts_it_again() {
         let (feed, mut rx) = holding(CheckOutcome::Pending);
         feed.watch.lock().running_since = Some(now_ms() - lookout_modes::WATCH_HORIZON_MS);
-        feed.apply_timer();
+        feed.apply_watch();
         assert_eq!(frame_where(&mut rx, |_| true).await["timer"], "stopped");
         assert!(feed.watch.lock().timer.is_none());
 
@@ -2043,6 +2193,110 @@ mod tests {
         assert!(feed.watch.lock().timer.is_none());
     }
 
+    /// The PRs a stand-in was handed, in order.
+    type Urls = Arc<Mutex<Vec<String>>>;
+
+    /// Sources whose listener records each PR it is started on and then
+    /// either never ends or ends at once with `exit`, and whose retirer
+    /// records each PR it is asked to retire.
+    fn listening_sources(exit: Option<ListenerExit>) -> (Sources, Urls, Urls) {
+        let (mut sources, _) = quiet_sources(Some(UpdateMode::Automatic));
+        let (started, retired) = (
+            Arc::new(Mutex::new(Vec::new())),
+            Arc::new(Mutex::new(Vec::new())),
+        );
+        let (starts, retires) = (Arc::clone(&started), Arc::clone(&retired));
+        sources.listener = Arc::new(move |_gh, url: String, _on_read| {
+            starts.lock().push(url);
+            let exit = exit.clone();
+            Box::pin(async move {
+                match exit {
+                    Some(exit) => exit,
+                    None => std::future::pending().await,
+                }
+            })
+        });
+        sources.retirer = Arc::new(move |_gh, url: String| {
+            retires.lock().push(url);
+            Box::pin(async {})
+        });
+        (sources, started, retired)
+    }
+
+    const PR_URL: &str = "https://github.com/o/r/pull/1";
+
+    #[tokio::test]
+    async fn automatic_listens_to_each_open_pr_and_manual_ends_every_listener() {
+        let (sources, started, _) = listening_sources(None);
+        let (feed, _rx) = holding_with(sources, CheckOutcome::Passed);
+        feed.apply_watch();
+        feed.apply_watch();
+        assert_eq!(*started.lock(), vec![PR_URL.to_string()], "started once");
+        assert!(feed.watch.lock().listeners.contains_key(PR_URL));
+
+        feed.set_mode(UpdateMode::Manual);
+        assert!(feed.watch.lock().listeners.is_empty());
+    }
+
+    #[tokio::test]
+    async fn an_account_that_cannot_listen_keeps_the_timer_and_refresh_tries_again() {
+        let refusal = "HTTP 403: Event subscriptions are not enabled for this account";
+        let (sources, started, _) = listening_sources(Some(ListenerExit::Off(refusal.into())));
+        let (feed, mut rx) = holding_with(sources, CheckOutcome::Pending);
+        feed.apply_watch();
+        let s = frame_where(&mut rx, |s| !s["eventsOff"].is_null()).await;
+        assert_eq!(s["eventsOff"], refusal);
+        assert_eq!(s["mode"], "automatic", "the mode stays");
+        assert_eq!(s["timer"], "running", "the timer still watches the checks");
+        assert!(feed.watch.lock().listeners.is_empty());
+        assert_eq!(started.lock().len(), 1, "no listener is started while off");
+        feed.apply_watch();
+        assert_eq!(started.lock().len(), 1);
+
+        feed.refresh();
+        let s = frame_where(&mut rx, |s| s["eventsOff"].is_null()).await;
+        assert_eq!(s["mode"], "automatic");
+    }
+
+    #[tokio::test]
+    async fn a_listener_that_stops_leaves_its_pr_to_the_timer_until_refresh() {
+        let (sources, started, _) =
+            listening_sources(Some(ListenerExit::Stopped("HTTP 404: Not Found".into())));
+        let (feed, mut rx) = holding_with(sources, CheckOutcome::Pending);
+        feed.apply_watch();
+        tokio::time::timeout(Duration::from_secs(20), async {
+            while !feed.watch.lock().stopped.contains(PR_URL) {
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .expect("the listener's end is answered");
+        feed.apply_watch();
+        assert_eq!(started.lock().len(), 1, "a stopped PR is not restarted");
+        assert_eq!(
+            frame_where(&mut rx, |_| true).await["eventsOff"],
+            Value::Null
+        );
+        feed.refresh();
+        assert!(feed.watch.lock().stopped.is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_pr_that_closed_has_its_subscription_retired() {
+        let (sources, _, retired) = listening_sources(None);
+        let (feed, _rx) = holding_with(sources, CheckOutcome::Passed);
+        feed.snapshot.lock().repos = vec![LookoutRepo {
+            name_with_owner: "o/r".into(),
+            projects: Vec::new(),
+        }];
+        feed.apply_watch();
+        assert!(retired.lock().is_empty());
+        feed.snapshot.lock().prs.clear();
+        feed.apply_watch();
+        assert_eq!(*retired.lock(), vec![PR_URL.to_string()]);
+        assert!(feed.watch.lock().listeners.is_empty());
+    }
+
     #[test]
     fn a_git_push_is_seen_anywhere_in_a_line_and_nothing_else_is() {
         assert!(runs_git_push("git push"));
@@ -2052,8 +2306,8 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn in_the_timer_mode_a_launch_and_session_activity_each_cause_a_read() {
-        let (mut sources, _) = quiet_sources(Some(UpdateMode::Timer));
+    async fn in_automatic_a_launch_and_session_activity_each_cause_a_read() {
+        let (mut sources, _) = quiet_sources(Some(UpdateMode::Automatic));
         let reads = Arc::new(std::sync::atomic::AtomicUsize::new(0));
         let counter = Arc::clone(&reads);
         sources.projects = Arc::new(move || {

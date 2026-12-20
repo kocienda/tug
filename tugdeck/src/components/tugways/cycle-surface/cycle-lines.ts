@@ -15,6 +15,7 @@
  */
 
 import type { CycleMapDot, CycleMapShelf } from "@/components/tugways/cycle-surface/cycle-map";
+import { CYCLE_BRIEFING } from "@/components/tugways/cycle-surface/cycle-read";
 import type {
   CycleRead,
   CycleReadEntry,
@@ -158,9 +159,9 @@ export const cycleLineShortTitle = (entry: Pick<CycleReadEntry, "label" | "title
  *     Running (no track yet), Ready, Joined, or Dropped.
  *   - `words`: a waiting arc: `after` and the numbers it still waits on, or,
  *     with no wait open, its note, else `Not ready`; an unbriefed entry,
- *     `Needs a brief`, on a row of its own under the name
- *     ({@link cycleLineStacked}). A bare "Waiting" is drawn for no entry: it
- *     never said what was waited on.
+ *     `Needs a brief`, or `Briefing…` while a live session writes it, on a
+ *     row of its own under the name ({@link cycleLineStacked}). A bare
+ *     "Waiting" is drawn for no entry: it never said what was waited on.
  */
 export type CycleLineMark =
   | { kind: "track"; track: ArcTrackModel }
@@ -168,8 +169,12 @@ export type CycleLineMark =
   | { kind: "words"; text: string };
 
 /** The mark an entry's line ends in. */
-export function cycleLineMark(entry: Pick<CycleReadEntry, "state" | "track" | "openWaits" | "note">): CycleLineMark {
-  if (entry.state === "unbriefed") return { kind: "words", text: "Needs a brief" };
+export function cycleLineMark(
+  entry: Pick<CycleReadEntry, "state" | "track" | "openWaits" | "note"> & Partial<Pick<CycleReadEntry, "promise">>,
+): CycleLineMark {
+  if (entry.state === "unbriefed") {
+    return { kind: "words", text: entry.promise?.takenBy !== undefined ? CYCLE_BRIEFING : "Needs a brief" };
+  }
   if (entry.state === "waiting") {
     if (entry.openWaits.length === 0) return { kind: "words", text: entry.note ?? "Not ready" };
     const runs = cycleWaitsRuns(entry.openWaits.map((n) => ({ n })));

@@ -139,6 +139,10 @@ export interface CycleReadPromise {
   briefPath?: string;
   /** The promising brief's title, when the wire carries it. */
   briefTitle?: string;
+  /** The live session writing the brief, once `/brief <cycle>/<n>` took the entry up. */
+  takenBy?: string;
+  /** That session's callsign, when the ledger has named it. */
+  takenCallsign?: string;
 }
 
 /** One place something was written from: a turn of a session, and what was said there. */
@@ -407,6 +411,14 @@ function whereOf(entry: CycleEntryWire, ctx: CycleReadContext): CycleReadWhere |
   return "elsewhere";
 }
 
+/** What an unbriefed entry says while a live session is writing its brief. */
+export const CYCLE_BRIEFING = "Briefing…";
+
+/** Whether a live session is writing an unbriefed entry's brief: its Brief is not offered again. */
+export function cycleEntryBriefing(entry: Pick<CycleReadEntry, "state" | "promise">): boolean {
+  return entry.state === "unbriefed" && entry.promise?.takenBy !== undefined;
+}
+
 function sentenceOf(entry: CycleEntryWire, where: CycleReadWhere | null, openWaits: readonly number[]): string {
   switch (entry.state) {
     case "joined":
@@ -421,7 +433,7 @@ function sentenceOf(entry: CycleEntryWire, where: CycleReadWhere | null, openWai
     case "waiting":
       return openWaits.length > 0 ? `Waits on ${openWaits.join(", ")}` : (entry.note ?? "Not ready");
     case "unbriefed":
-      return "Needs a brief";
+      return entry.promise?.taken_by !== undefined ? CYCLE_BRIEFING : "Needs a brief";
   }
 }
 
@@ -436,6 +448,8 @@ function readPromise(wire: CyclePromiseWire): CycleReadPromise {
     brief: wire.brief,
     ...(wire.brief_path !== undefined ? { briefPath: wire.brief_path } : {}),
     ...(wire.brief_title !== undefined && wire.brief_title !== "" ? { briefTitle: wire.brief_title } : {}),
+    ...(wire.taken_by !== undefined && wire.taken_by !== "" ? { takenBy: wire.taken_by } : {}),
+    ...(wire.taken_callsign !== undefined && wire.taken_callsign !== "" ? { takenCallsign: wire.taken_callsign } : {}),
   };
 }
 

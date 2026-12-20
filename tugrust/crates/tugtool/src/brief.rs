@@ -93,6 +93,10 @@ pub fn dispatch(cmd: BriefCommands, json: bool) -> ExitCode {
             ),
         ),
         BriefCommands::Show { brief } => ("brief show", run_show(&paths, &brief, json)),
+        BriefCommands::Take { address, session } => (
+            "brief take",
+            run_take(&paths, &address, session.as_deref(), json),
+        ),
         BriefCommands::Find {
             path,
             sketch,
@@ -358,6 +362,49 @@ fn run_promise(
             _ => "unbriefed",
         };
         println!("{}  entry {n}  {how}: {}", p.cycle, piece.trim());
+    }
+    Ok(())
+}
+
+/// Take up an unbriefed entry for the calling session, and print what it
+/// holds.
+fn run_take(
+    paths: &Paths,
+    address: &str,
+    session: Option<&str>,
+    json: bool,
+) -> Result<(), AppError> {
+    let repo = repo()?;
+    let (cycle_id, n) = address
+        .rsplit_once('/')
+        .and_then(|(c, n)| Some((c.trim(), n.trim().parse::<u32>().ok()?)))
+        .filter(|(c, _)| !c.is_empty())
+        .ok_or_else(|| {
+            AppError::Exit1(
+                "bad_address",
+                format!("`{address}` is not an entry's address: write `<cycle>/<n>`"),
+            )
+        })?;
+    let session_id = crate::session_identity::resolve_soft(session)
+        .map(|r| r.session_id)
+        .ok_or_else(|| {
+            AppError::Exit1(
+                "failed",
+                "no session — pass --session or set TUG_SESSION_ID".to_string(),
+            )
+        })?;
+    let up = cycle::take_promise(paths, &repo, cycle_id, n, &session_id)?;
+    if json {
+        print_ok("brief take", &up);
+        return Ok(());
+    }
+    println!("{}  entry {}  taken up: {}", up.cycle, up.n, up.text);
+    println!("promised by {}", up.promised_by);
+    if let Some(group) = &up.group {
+        println!("group {group}");
+    }
+    if let Some(from) = &up.from_session {
+        println!("taken over from session {from}");
     }
     Ok(())
 }
