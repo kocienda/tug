@@ -92,6 +92,16 @@ describe("parseLookoutFrame", () => {
     expect(pr.listenError).toBeNull();
     expect(snap.mode).toBe("live");
     expect(snap.modeNotice).toBeNull();
+    // A tugcast that counts nothing past what it read reads as nothing hidden.
+    expect(snap.prsHidden).toBe(0);
+    expect(pr.checksHidden).toBe(0);
+  });
+
+  it("reads the counts past what a read carried", () => {
+    const wirePr = (WIRE.prs as Record<string, unknown>[])[0];
+    const snap = parseLookoutFrame({ ...WIRE, prsHidden: 7, prs: [{ ...wirePr, checksHidden: 129 }] });
+    expect(snap?.prsHidden).toBe(7);
+    expect(snap?.prs[0].checksHidden).toBe(129);
   });
 
   it("reads the mode, why it is not the one asked, and a PR's stopped listener", () => {

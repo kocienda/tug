@@ -1,25 +1,35 @@
 /* The Lookout card — appearance only ([L06]), tokens scoped to this card's own
    slots ([L20]).
 
-   The root is the rail card's one scroller (`.rail-card`) and the rows are the
-   library's `TugListRow`; what is here is the mode line, the `gh` notice, and
-   the tone a check's outcome reads in. */
+   Unlike the other rail cards, the root does not scroll: the list does, under
+   a mode line that stays put, because its rows (PRs times their checks) are
+   windowed to what the list shows ([L36]). The rows are the library's
+   `TugListRow`; what is here is the mode line, the `gh` notice, and the tone
+   a check's outcome reads in. Compound selectors outrank the rail shell's
+   own rules whatever order the bundle lays them in. */
 
-.lookout-card {
+.rail-card.lookout-card {
   padding: 0;
   outline: none;
   min-width: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
 }
 
-.lookout-card-content {
+.rail-card-content.lookout-card-content {
   min-width: 0;
+  flex: 1 1 auto;
+  min-block-size: 0;
 }
 
-/* The mode line: the mode, the last read, and Refresh at the trailing end. */
-.lookout-mode-line {
+/* The mode line: the mode, the last read, and Refresh at the trailing end,
+   with air under the title bar and inset to the rows' own measure. */
+.rail-card-toolbar.lookout-mode-line {
   display: flex;
   align-items: center;
   gap: var(--tug-space-sm);
+  padding: var(--tug-space-lg) var(--tug-space-lg) var(--tug-space-sm);
   font-size: 12px;
 }
 
@@ -70,8 +80,11 @@
   color: var(--tug7-element-global-text-normal-danger-rest);
 }
 
-/* The list is a rail list, edge to edge, at the rail cards' row measure. */
+/* The list, edge to edge at the rail cards' row measure, takes the rest of
+   the card's height and scrolls in it. */
 .lookout-list {
+  flex: 1 1 auto;
+  min-block-size: 0;
   --tugx-list-view-padding-inline: 0;
   --tugx-list-view-padding-block: 0;
   --tugx-list-row-padding-block: 2px;
@@ -97,6 +110,12 @@
 /* A failed check's Hand to Session stands before its outcome. */
 .lookout-hand {
   margin-inline-end: 6px;
+}
+
+/* The count of a PR's checks past those a read carries. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.lookout-more {
+  color: var(--tug7-element-global-text-normal-muted-rest);
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */

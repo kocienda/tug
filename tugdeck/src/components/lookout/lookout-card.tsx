@@ -17,8 +17,15 @@
  *   which leaves a prompt naming the check and the command that reads its
  *   log in the PR's linked session's composer, unsent, or opens a new
  *   session in the PR's project holding it. The shell does the placing,
- *   because this card's body can reach no other card.
+ *   because this card's body can reach no other card, and says in a
+ *   bulletin why when it cannot. Checks past those a read carries are a
+ *   counted row, and PRs past them a counted line under the list.
  * - **the empty line** where the list would stand when there is nothing in it.
+ *
+ * Unlike the other rail cards, the root is not the card's scroller: the list
+ * is, under a mode line that stays put. Rows are PRs times their checks, a
+ * number no viewport bounds, so the list is windowed and mounts only what
+ * its scrollport shows ([L36]).
  *
  * The update mode is picked from the pane's `⋯` menu, three checked rows
  * under an Updates heading that this card contributes and answers; tugcast
@@ -73,6 +80,7 @@ import {
   handOf,
   emptyLine,
   ghNotice,
+  hiddenPrsLine,
   listenWords,
   LOOKOUT_MODE_COMMANDS,
   lookoutMenuItems,
@@ -117,7 +125,7 @@ const PrCell: TugListViewCellRenderer<LookoutDataSource> = function PrCell({
   const row = dataSource.itemAt(index);
   if (row.kind !== "pr") return <></>;
   const pr = row.pr;
-  const summary = checksSummary(pr.checks);
+  const summary = checksSummary(pr.checks, pr.checksHidden, pr.checksState);
   const session = prSessionLabel(pr);
   const listen = listenWords(pr);
   return (
@@ -199,10 +207,30 @@ const CheckCell: TugListViewCellRenderer<LookoutDataSource> = function CheckCell
   );
 };
 
+const MoreCell: TugListViewCellRenderer<LookoutDataSource> = function MoreCell({
+  index,
+  dataSource,
+}: TugListViewCellProps<LookoutDataSource>): React.ReactElement {
+  const row = dataSource.itemAt(index);
+  if (row.kind !== "more") return <></>;
+  return (
+    <TugListRow
+      variant="flush"
+      indent="lg"
+      className="lookout-more"
+      title={row.text}
+      titleSize="sm"
+      data-lookout-row="more"
+      data-pr={`${row.pr.repo}#${row.pr.number}`}
+    />
+  );
+};
+
 const LOOKOUT_CELL_RENDERERS: Record<string, TugListViewCellRenderer<LookoutDataSource>> = {
   repo: RepoCell,
   pr: PrCell,
   check: CheckCell,
+  more: MoreCell,
 };
 
 // ── The card ───────────────────────────────────────────────────────────────
@@ -221,6 +249,7 @@ export function LookoutContent({ cardId }: { cardId: string }): React.ReactEleme
   const dataSource = useMemo(() => new StaticListDataSource(rows, LOOKOUT_SPEC), [rows]);
   const notice = ghNotice(snapshot);
   const empty = emptyLine(snapshot);
+  const hidden = hiddenPrsLine(snapshot);
   const line = modeLine(snapshot);
 
   // The pane's `⋯` menu: the update modes, the one that holds checked. The
@@ -255,6 +284,9 @@ export function LookoutContent({ cardId }: { cardId: string }): React.ReactEleme
         data-testid="lookout-card"
         data-lookout-card-id={cardId}
         data-reading={snapshot.reading ? "true" : undefined}
+        // The list is the scroller here, not the root, so the host's crossing
+        // cover treats the card as one face.
+        crossingScroller={false}
         // Focusable root, so a card focused with nothing else to ring has a
         // target to land on.
         tabIndex={-1}
@@ -313,11 +345,18 @@ export function LookoutContent({ cardId }: { cardId: string }): React.ReactEleme
               dataSource={dataSource}
               cellRenderers={LOOKOUT_CELL_RENDERERS}
               rowVariant="flush"
-              inline
               interactive={false}
               {...RAIL_LIST_PRESENTATION}
+              // Windowed, so the list scrolls itself ([L36]); the rail
+              // presentation's rows, striping and text size stay.
+              presentation="default"
               className="lookout-list"
             />
+          ) : null}
+          {hidden !== null ? (
+            <TugStateLine kind="empty" align="start" data-lookout-line="hidden">
+              {hidden}
+            </TugStateLine>
           ) : null}
         </TugRailCardContent>
       </TugRailCard>

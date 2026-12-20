@@ -398,6 +398,11 @@ pub struct WorkspaceRegistry {
     /// until its log next changed. Its depth-1 channel coalesces: a sweep
     /// already queued reads every open project, this one included.
     work_log_open_tx: OnceLock<mpsc::Sender<()>>,
+    /// A count that moves each time the open-project set changes: a project
+    /// opened, promoted from browse-only, released or swept. A watch rather
+    /// than a channel, so any number of readers each see the latest change
+    /// and a burst of changes reads as one.
+    project_set: watch::Sender<u64>,
 }
 
 impl WorkspaceRegistry {
@@ -425,7 +430,20 @@ impl WorkspaceRegistry {
             workspace_open_tx: OnceLock::new(),
             semantic_open_tx: OnceLock::new(),
             work_log_open_tx: OnceLock::new(),
+            project_set: watch::Sender::new(0),
         }
+    }
+
+    /// Watch the open-project set: the value moves each time it changes.
+    pub fn watch_project_set(&self) -> watch::Receiver<u64> {
+        self.project_set.subscribe()
+    }
+
+    /// The open-project set changed: recompute the aggregate and move the
+    /// project-set watch.
+    fn project_set_changed(&self, why: &'static str) {
+        super::changeset_all::bump(&self.changeset_all_bump, why);
+        self.project_set.send_modify(|n| *n = n.wrapping_add(1));
     }
 
     /// Wire the "a workspace just opened" signal. Called once at boot, beside
@@ -566,7 +584,7 @@ impl WorkspaceRegistry {
             let entry = Arc::clone(existing);
             drop(map);
             if promoted {
-                super::changeset_all::bump(&self.changeset_all_bump, "registry promote");
+                self.project_set_changed("registry promote");
                 if let Some(tx) = self.semantic_open_tx.get() {
                     let _ = tx.try_send(workspace_key.as_ref().to_string());
                 }
@@ -591,7 +609,7 @@ impl WorkspaceRegistry {
         // so its section shows immediately instead of after the poll. A
         // browse-only entry is not in that set, so it skips the bump.
         if !browse_only {
-            super::changeset_all::bump(&self.changeset_all_bump, "registry open");
+            self.project_set_changed("registry open");
             // Tell the base-motion engine to sweep this workspace's arcs: the
             // git watch it just started baselined HEAD, so it will never signal
             // about motion that happened before now. A full channel means a
@@ -898,7 +916,7 @@ impl WorkspaceRegistry {
             // its section drops immediately instead of after the poll. A
             // browse-only entry was never in that set, so it skips the bump.
             if !was_browse_only {
-                super::changeset_all::bump(&self.changeset_all_bump, "registry close");
+                self.project_set_changed("registry close");
             }
         }
         Ok(())
@@ -932,7 +950,7 @@ impl WorkspaceRegistry {
         // A project left the open set — same recompute `release`'s zero path
         // asks for, once for the whole sweep.
         if bump {
-            super::changeset_all::bump(&self.changeset_all_bump, "registry sweep");
+            self.project_set_changed("registry sweep");
         }
     }
 }
@@ -969,6 +987,44 @@ mod tests {
         );
         let _again = registry.get_or_create(dir.path(), cancel.clone()).unwrap();
         assert!(rx.try_recv().is_err(), "a second hold opens nothing new");
+        cancel.cancel();
+    }
+
+    #[tokio::test]
+    async fn the_project_set_watch_moves_on_open_and_close_and_not_on_a_browse_hold() {
+        let (project, browsed) = (TempDir::new().unwrap(), TempDir::new().unwrap());
+        let cancel = CancellationToken::new();
+        let registry = WorkspaceRegistry::new_for_test();
+        let mut rx = registry.watch_project_set();
+        rx.borrow_and_update();
+
+        let _browse = registry
+            .acquire_for_browse(browsed.path(), cancel.clone())
+            .unwrap();
+        assert!(!rx.has_changed().unwrap(), "a browse hold is not a project");
+
+        let entry = registry
+            .get_or_create(project.path(), cancel.clone())
+            .unwrap();
+        assert!(
+            rx.has_changed().unwrap(),
+            "opening a project moves the watch"
+        );
+        rx.borrow_and_update();
+
+        let _again = registry
+            .get_or_create(project.path(), cancel.clone())
+            .unwrap();
+        assert!(!rx.has_changed().unwrap(), "a second hold changes no set");
+
+        let key = entry.workspace_key.clone();
+        registry.release(&key).unwrap();
+        assert!(!rx.has_changed().unwrap(), "one hold is still open");
+        registry.release(&key).unwrap();
+        assert!(
+            rx.has_changed().unwrap(),
+            "the last release moves the watch"
+        );
         cancel.cancel();
     }
 

@@ -25,11 +25,15 @@ import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
 
 // ── Rows ───────────────────────────────────────────────────────────────────
 
-/** One row of the card's list: a repo's header, a PR, or one of its checks. */
+/**
+ * One row of the card's list: a repo's header, a PR, one of its checks, or
+ * the count of its checks past those a read carries.
+ */
 export type LookoutRow =
   | { id: string; kind: "repo"; role: "header"; repo: string }
   | { id: string; kind: "pr"; role: "cell"; pr: LookoutPr }
-  | { id: string; kind: "check"; role: "cell"; pr: LookoutPr; check: LookoutCheck };
+  | { id: string; kind: "check"; role: "cell"; pr: LookoutPr; check: LookoutCheck }
+  | { id: string; kind: "more"; role: "cell"; pr: LookoutPr; text: string };
 
 /** How a check outcome sorts: what needs looking at first. */
 const OUTCOME_ORDER: Record<CheckOutcome, number> = {
@@ -69,9 +73,27 @@ export function buildLookoutRows(prs: readonly LookoutPr[]): LookoutRow[] {
       orderedChecks(pr.checks).forEach((check, i) => {
         rows.push({ id: `check:${prId}:${i}:${check.name}`, kind: "check", role: "cell", pr, check });
       });
+      const more = moreChecksWords(pr.checksHidden);
+      if (more !== null) rows.push({ id: `more:${prId}`, kind: "more", role: "cell", pr, text: more });
     }
   }
   return rows;
+}
+
+/** The row past a PR's last check when a read carried only some of them. */
+export function moreChecksWords(hidden: number): string | null {
+  if (hidden <= 0) return null;
+  return `${hidden} more ${hidden === 1 ? "check" : "checks"} not shown`;
+}
+
+/**
+ * The line under the list when the search matched more open PRs than a read
+ * carries, or null when it carried them all.
+ */
+export function hiddenPrsLine(snapshot: LookoutSnapshot): string | null {
+  const hidden = snapshot.prsHidden;
+  if (hidden <= 0) return null;
+  return `${hidden} more open pull ${hidden === 1 ? "request" : "requests"} not shown.`;
 }
 
 // ── Words ──────────────────────────────────────────────────────────────────
@@ -148,14 +170,25 @@ export interface ChecksSummary {
 /**
  * A PR's checks in a few words: the failures when there are any, else the
  * running ones, else that all passed. A skipped, neutral or cancelled check
- * neither fails a PR nor holds it.
+ * neither fails a PR nor holds it. With checks past those read (`hidden`),
+ * "passed" is never claimed from the ones read: GitHub's roll-up (`rollup`)
+ * of every check speaks for them all.
  */
-export function checksSummary(checks: readonly LookoutCheck[]): ChecksSummary {
-  if (checks.length === 0) return { text: "No checks", tone: "none" };
+export function checksSummary(
+  checks: readonly LookoutCheck[],
+  hidden = 0,
+  rollup: string | null = null,
+): ChecksSummary {
+  if (checks.length === 0 && hidden <= 0) return { text: "No checks", tone: "none" };
   const failed = checks.filter((c) => c.outcome === "failed").length;
   if (failed > 0) return { text: `${failed} failed`, tone: "failed" };
   const running = checks.filter((c) => c.outcome === "pending").length;
   if (running > 0) return { text: `${running} running`, tone: "pending" };
+  if (hidden > 0) {
+    if (rollup === "FAILURE" || rollup === "ERROR") return { text: "Failed", tone: "failed" };
+    if (rollup === "SUCCESS") return { text: "Checks passed", tone: "passed" };
+    return { text: "Running", tone: "pending" };
+  }
   return { text: "Checks passed", tone: "passed" };
 }
 
@@ -295,6 +328,18 @@ export function handPrompt(pr: LookoutPr, check: LookoutCheck): string {
     `Read its log with: gh run view --job ${check.jobId ?? ""} --log-failed --repo ${pr.repo}`
   );
 }
+
+/**
+ * Why a hand-off did not happen, as the bulletin says it ([L31]): every
+ * refusal is shown, never only logged.
+ */
+export const HAND_REFUSALS = {
+  unreadable: "Hand to Session could not tell which check to hand off.",
+  noCard: "The session linked to this pull request is not on the deck any more.",
+  noSession: "That card has no session to take the prompt. Start one there and try again.",
+  nowhere:
+    "No session is linked to this pull request, and it names no open project to start one in.",
+} as const;
 
 /** A hand-off as the shell's command carries it. */
 export interface LookoutHand {

@@ -6,9 +6,9 @@
 //! - **Live.** One `gh event listen --follow` child per open PR. Every event
 //!   it prints on stdout causes one read, and so does every line saying the
 //!   stream attached, because events lost while it was detached are not
-//!   replayed and a read is what covers them. A PR that merges or closes leaves
-//!   the search, so its listener is ended and its subscription deleted, and so
-//!   is every listener when the mode changes.
+//!   replayed and a read is what covers them. Live listens to at most
+//!   [`LIVE_LISTENER_CAP`] PRs, the most recently active; a row past the cap
+//!   says so and is read by every read the others cause.
 //! - **Every 60 s.** One read a minute while at least one PR is open, and none
 //!   otherwise. This is the product's one timer, allowed because the user
 //!   chooses it and its row says its interval; it is never a default and never
@@ -20,6 +20,22 @@
 //! account outside the event preview is refused, and a refusal leaves the mode
 //! where it was with GitHub's words on the card. On first use the same check
 //! picks the default: Live when it passes, Manual when it does not.
+//!
+//! **A subscription is shared, so it is deleted only when its PR is done.**
+//! `gh event listen` reuses the subscription an earlier listener on the same
+//! PR made, so a dev and a release Tug, or a `gh event listen` in a terminal,
+//! all listen through one. Ending a listener therefore never deletes it by
+//! itself: a mode change, the cap, or a project closing leaves it to lapse
+//! after its day. Only a PR that left the search while its repo is still read,
+//! which is a PR merged or closed, has its subscription deleted
+//! ([`ListenerPlan::retire`]), since nothing more will happen on it.
+//!
+//! **Beyond the mode, two things cause a read** ([`wake_reads`]): the open
+//! projects changing, which changes the repos read, and a session opening a
+//! PR with `gh pr create`. In Live and Every 60 s both read, so the card is
+//! current from launch without being drawn; in Manual only a change of
+//! projects does, and only once the card has read, since that is the card's
+//! first load of the new project.
 //!
 //! A listener that exits is never restarted on a timer: `gh` already retries
 //! what can be retried, so an exit is final. A preview refusal or the
@@ -50,6 +66,19 @@ pub const UPDATE_MODE_KEY: &str = "update_mode";
 /// The timer mode's one interval. Sixty reads an hour leave GitHub's 5,000
 /// an hour untouched.
 pub const TIMER_INTERVAL: Duration = Duration::from_secs(60);
+
+/// The most PRs Live listens to at once. Each is one `gh` process, so the
+/// cap bounds what Live costs the machine; the PRs listened to are the most
+/// recently active, the order the search returns.
+pub const LIVE_LISTENER_CAP: usize = 20;
+
+/// What a row past [`LIVE_LISTENER_CAP`] says in Live.
+pub fn over_cap_note() -> String {
+    format!(
+        "Live listens to the {LIVE_LISTENER_CAP} most recently active pull requests; \
+         this one is read when they are"
+    )
+}
 
 /// How long the eligibility check and a subscription delete may run.
 const GH_CALL_TIMEOUT: Duration = Duration::from_secs(15);
@@ -191,37 +220,88 @@ pub fn listener_exit(code: Option<i32>, stderr_tail: &[String]) -> ListenerExit 
 pub struct ListenerPlan {
     pub start: Vec<String>,
     pub stop: Vec<String>,
+    /// The stopped listeners whose PR is done, merged or closed: their
+    /// subscriptions are deleted. Every other stop leaves its subscription.
+    pub retire: Vec<String>,
 }
 
-/// The listeners `mode` wants for the `open` PRs, given those `running` and
-/// those whose listener stopped and waits on Refresh (`stopped`). In Live,
-/// every open PR with neither is started and every running one no longer
-/// open is ended; in any other mode every running one is ended.
+/// The listeners `mode` wants for the `open` PRs, most recently active first,
+/// given those `running` and those whose listener stopped and waits on
+/// Refresh (`stopped`). In Live, each of the first [`LIVE_LISTENER_CAP`] open
+/// PRs with neither is started and every running one outside them is ended;
+/// in any other mode every running one is ended. An ended listener's
+/// subscription is retired only when its PR left the search while its repo
+/// is among `read_repos`, the repos the last read searched.
 pub fn plan_listeners(
     mode: Option<UpdateMode>,
     open: &[String],
     running: &BTreeSet<String>,
     stopped: &BTreeSet<String>,
+    read_repos: &BTreeSet<String>,
 ) -> ListenerPlan {
-    if mode != Some(UpdateMode::Live) {
-        return ListenerPlan {
-            start: Vec::new(),
-            stop: running.iter().cloned().collect(),
-        };
-    }
-    let open_set: BTreeSet<&String> = open.iter().collect();
-    let mut start: Vec<String> = Vec::new();
-    for url in open {
-        if !running.contains(url) && !stopped.contains(url) && !start.contains(url) {
-            start.push(url.clone());
+    let mut wanted: Vec<&String> = Vec::new();
+    if mode == Some(UpdateMode::Live) {
+        for url in open {
+            if wanted.len() == LIVE_LISTENER_CAP {
+                break;
+            }
+            if !wanted.contains(&url) {
+                wanted.push(url);
+            }
         }
     }
-    let stop = running
+    let mut start: Vec<String> = Vec::new();
+    for url in &wanted {
+        if !running.contains(*url) && !stopped.contains(*url) {
+            start.push((*url).clone());
+        }
+    }
+    let stop: Vec<String> = running
         .iter()
-        .filter(|url| !open_set.contains(url))
+        .filter(|url| !wanted.contains(url))
         .cloned()
         .collect();
-    ListenerPlan { start, stop }
+    let read: BTreeSet<String> = read_repos.iter().map(|r| r.to_lowercase()).collect();
+    let retire = stop
+        .iter()
+        .filter(|url| !open.contains(url))
+        .filter(|url| repo_of_pull_url(url).is_some_and(|r| read.contains(&r)))
+        .cloned()
+        .collect();
+    ListenerPlan {
+        start,
+        stop,
+        retire,
+    }
+}
+
+/// The `owner/repo` of a PR URL, lowercased, or `None` for any other URL.
+fn repo_of_pull_url(url: &str) -> Option<String> {
+    let rest = url.strip_prefix("https://github.com/")?;
+    let mut parts = rest.split('/');
+    let owner = parts.next().filter(|s| !s.is_empty())?;
+    let repo = parts.next().filter(|s| !s.is_empty())?;
+    (parts.next()? == "pull").then(|| format!("{owner}/{repo}").to_lowercase())
+}
+
+/// What woke the feed, beyond the mode's own reads.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Wake {
+    /// The open projects changed, so the repos read may have.
+    ProjectSet,
+    /// A session opened a PR with `gh pr create`.
+    PrOpened,
+}
+
+/// Whether `wake` causes a read in `mode`, given whether any read has run
+/// (`read_before`). Live and Every 60 s read on both, so they are current
+/// from launch; Manual, and a card that has not chosen yet, read only on a
+/// change of projects after a first read, which is that project's first load.
+pub fn wake_reads(wake: Wake, mode: Option<UpdateMode>, read_before: bool) -> bool {
+    match mode {
+        Some(UpdateMode::Live) | Some(UpdateMode::Timer) => true,
+        Some(UpdateMode::Manual) | None => wake == Wake::ProjectSet && read_before,
+    }
 }
 
 /// Whether the timer mode wants its next read armed.
@@ -269,9 +349,10 @@ pub async fn check_eligibility(gh: &Path) -> Result<(), String> {
     }
 }
 
-/// Delete every subscription on `url`. `gh event listen` does not delete its
-/// own when it is ended, so a listener ended for a merged PR or a mode change
-/// would otherwise hold one of the account's places for a day.
+/// Delete every subscription on `url`, a PR that merged or closed. `gh event
+/// listen` does not delete its own when it is ended, so a done PR would
+/// otherwise hold one of the account's places for a day. Never called for a
+/// PR still open: its subscription may be another listener's too.
 pub async fn delete_subscriptions(gh: &Path, url: &str) {
     let mut list = tokio::process::Command::from(tugcore::host_tools::gh_command(gh));
     list.args([
@@ -480,6 +561,7 @@ mod tests {
             &list(&["a", "b", "c", "c"]),
             &set(&["a", "gone"]),
             &set(&["c"]),
+            &set(&[]),
         );
         // `a` already runs, `c` waits on Refresh, `gone` merged or closed.
         assert_eq!(plan.start, list(&["b"]));
@@ -489,9 +571,81 @@ mod tests {
     #[test]
     fn leaving_live_ends_every_listener_and_starts_none() {
         for mode in [Some(UpdateMode::Timer), Some(UpdateMode::Manual), None] {
-            let plan = plan_listeners(mode, &list(&["a", "b"]), &set(&["a", "b"]), &set(&[]));
+            let plan = plan_listeners(
+                mode,
+                &list(&["a", "b"]),
+                &set(&["a", "b"]),
+                &set(&[]),
+                &set(&[]),
+            );
             assert_eq!(plan.start, Vec::<String>::new());
             assert_eq!(plan.stop, list(&["a", "b"]));
+        }
+    }
+
+    const PR1: &str = "https://github.com/octo/tug/pull/1";
+    const PR2: &str = "https://github.com/octo/tug/pull/2";
+    const OTHER: &str = "https://github.com/octo/other/pull/3";
+
+    #[test]
+    fn a_mode_change_ends_listeners_but_deletes_no_subscription_another_may_share() {
+        for mode in [Some(UpdateMode::Timer), Some(UpdateMode::Manual), None] {
+            let plan = plan_listeners(
+                mode,
+                &list(&[PR1, PR2]),
+                &set(&[PR1, PR2]),
+                &set(&[]),
+                &set(&["octo/tug"]),
+            );
+            assert_eq!(plan.stop, list(&[PR1, PR2]));
+            assert!(plan.retire.is_empty(), "both PRs are still open");
+        }
+    }
+
+    #[test]
+    fn only_a_pr_that_left_the_search_of_a_repo_still_read_is_retired() {
+        // PR2 merged; OTHER's project closed, so its repo is no longer read
+        // and its PR may well be open: its subscription is left.
+        let plan = plan_listeners(
+            Some(UpdateMode::Live),
+            &list(&[PR1]),
+            &set(&[PR1, PR2, OTHER]),
+            &set(&[]),
+            &set(&["Octo/Tug"]),
+        );
+        assert_eq!(plan.stop, list(&[OTHER, PR2]));
+        assert_eq!(plan.retire, list(&[PR2]));
+    }
+
+    #[test]
+    fn live_listens_to_the_most_recent_up_to_the_cap_and_ends_what_fell_past_it() {
+        let open: Vec<String> = (0..LIVE_LISTENER_CAP + 3)
+            .map(|n| format!("https://github.com/octo/tug/pull/{n}"))
+            .collect();
+        let last = open[LIVE_LISTENER_CAP].clone();
+        let plan = plan_listeners(
+            Some(UpdateMode::Live),
+            &open,
+            &set(&[last.as_str()]),
+            &set(&[]),
+            &set(&["octo/tug"]),
+        );
+        assert_eq!(plan.start, open[..LIVE_LISTENER_CAP].to_vec());
+        assert_eq!(plan.stop, vec![last]);
+        assert!(plan.retire.is_empty(), "past the cap is still open");
+    }
+
+    #[test]
+    fn live_and_the_timer_read_on_every_wake_and_manual_only_on_new_projects_after_a_read() {
+        for mode in [Some(UpdateMode::Live), Some(UpdateMode::Timer)] {
+            for wake in [Wake::ProjectSet, Wake::PrOpened] {
+                assert!(wake_reads(wake, mode, false), "{mode:?} {wake:?}");
+            }
+        }
+        for mode in [Some(UpdateMode::Manual), None] {
+            assert!(wake_reads(Wake::ProjectSet, mode, true));
+            assert!(!wake_reads(Wake::ProjectSet, mode, false));
+            assert!(!wake_reads(Wake::PrOpened, mode, true));
         }
     }
 

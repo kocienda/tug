@@ -214,6 +214,9 @@ pub struct InkCensusRow {
 
 pub struct ShellLedger {
     db: Mutex<Connection>,
+    /// Moves each time a PR link is kept for the first time, so the Lookout
+    /// feed reads the PR a session just opened.
+    pr_links_changed: tokio::sync::watch::Sender<u64>,
 }
 
 impl ShellLedger {
@@ -316,6 +319,7 @@ impl ShellLedger {
         Self::seed_landing_watermarks(&conn)?;
         Ok(Self {
             db: Mutex::new(conn),
+            pr_links_changed: tokio::sync::watch::Sender::new(0),
         })
     }
 
@@ -792,6 +796,11 @@ fn like_contains(query: &str) -> String {
     pattern
 }
 
+/// The most PR links kept: the newest by when the session opened them. Every
+/// open PR a user has was opened long after the oldest of this many, so the
+/// cap drops only links to PRs merged or closed long ago.
+pub const PR_LINKS_KEPT: i64 = 2000;
+
 /// A pull request a session opened, as [`ShellLedger::record_pr_link`] kept it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PrLinkRow {
@@ -823,7 +832,7 @@ impl ShellLedger {
     /// one that first did.
     pub fn record_pr_link(&self, link: &PrLinkRow) -> Result<(), ShellLedgerError> {
         let conn = self.db.lock();
-        conn.execute(
+        let kept = conn.execute(
             "INSERT OR IGNORE INTO pr_links
                  (url, repo, number, tug_session_id, line_id, project_dir, created_at_ms)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
@@ -837,11 +846,28 @@ impl ShellLedger {
                 link.created_at_ms
             ],
         )?;
+        if kept == 0 {
+            return Ok(());
+        }
+        conn.execute(
+            "DELETE FROM pr_links WHERE url NOT IN
+                 (SELECT url FROM pr_links ORDER BY created_at_ms DESC, url LIMIT ?1)",
+            params![PR_LINKS_KEPT],
+        )?;
+        drop(conn);
+        self.pr_links_changed
+            .send_modify(|n| *n = n.wrapping_add(1));
         Ok(())
     }
 
+    /// Watch the PR links: the value moves each time a new one is kept.
+    pub fn watch_pr_links(&self) -> tokio::sync::watch::Receiver<u64> {
+        self.pr_links_changed.subscribe()
+    }
+
     /// Every kept PR link. The table holds one row per PR a session opened,
-    /// so it stays small enough to read whole at each Lookout read.
+    /// at most [`PR_LINKS_KEPT`] of them, so it is read whole at each Lookout
+    /// read.
     pub fn pr_links(&self) -> Result<Vec<PrLinkRow>, ShellLedgerError> {
         let conn = self.db.lock();
         let mut stmt = conn.prepare(
@@ -936,6 +962,31 @@ mod tests {
         assert_eq!(links.len(), 1);
         assert_eq!(links[0].tug_session_id, "first");
         assert_eq!(links[0].line_id, "line-first");
+    }
+
+    #[test]
+    fn only_a_new_link_moves_the_watch_and_the_oldest_past_the_cap_are_dropped() {
+        let ledger = ShellLedger::open_in_memory().unwrap();
+        let mut rx = ledger.watch_pr_links();
+        rx.borrow_and_update();
+        let url = |n: i64| format!("https://github.com/acme/rocket/pull/{n}");
+        let at = |n: i64| PrLinkRow {
+            created_at_ms: n,
+            ..pr_link(&url(n), n, "s")
+        };
+        ledger.record_pr_link(&at(1)).unwrap();
+        assert!(rx.has_changed().unwrap(), "a new link moves the watch");
+        rx.borrow_and_update();
+        ledger.record_pr_link(&at(1)).unwrap();
+        assert!(!rx.has_changed().unwrap(), "a repeat keeps nothing new");
+
+        for n in 2..=PR_LINKS_KEPT + 1 {
+            ledger.record_pr_link(&at(n)).unwrap();
+        }
+        let links = ledger.pr_links().unwrap();
+        assert_eq!(links.len() as i64, PR_LINKS_KEPT);
+        assert!(links.iter().all(|l| l.url != url(1)), "the oldest went");
+        assert!(links.iter().any(|l| l.url == url(PR_LINKS_KEPT + 1)));
     }
 
     #[test]

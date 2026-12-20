@@ -17,6 +17,7 @@ import {
   checksSummary,
   emptyLine,
   ghNotice,
+  hiddenPrsLine,
   canHand,
   handOf,
   handPrompt,
@@ -49,6 +50,7 @@ function pr(repo: string, number: number, over: Partial<LookoutPr> = {}): Lookou
     updatedAt: "2026-12-19T10:00:00Z",
     checksState: null,
     checks: [],
+    checksHidden: 0,
     projects: [],
     session: null,
     listenError: null,
@@ -116,6 +118,32 @@ describe("words", () => {
       text: "Checks passed",
       tone: "passed",
     });
+  });
+
+  test("with checks past those read, passed is the roll-up's word, never the read ones'", () => {
+    const passed = [check("a", "passed")];
+    expect(checksSummary(passed, 30, "FAILURE")).toEqual({ text: "Failed", tone: "failed" });
+    expect(checksSummary(passed, 30, "PENDING")).toEqual({ text: "Running", tone: "pending" });
+    expect(checksSummary(passed, 30, "SUCCESS")).toEqual({ text: "Checks passed", tone: "passed" });
+    expect(checksSummary([check("a", "failed")], 30, "SUCCESS")).toEqual({
+      text: "1 failed",
+      tone: "failed",
+    });
+  });
+
+  test("checks and PRs past what a read carries are counted, never dropped", () => {
+    const rows = buildLookoutRows([pr("a/one", 1, { checks: [check("x", "passed")], checksHidden: 129 })]);
+    expect(rows.map((r) => r.kind)).toEqual(["repo", "pr", "check", "more"]);
+    const more = rows[3];
+    expect(more.kind === "more" ? more.text : null).toBe("129 more checks not shown");
+    const one = buildLookoutRows([pr("a/one", 1, { checksHidden: 1 })]);
+    expect(one[one.length - 1]).toMatchObject({
+      kind: "more",
+      text: "1 more check not shown",
+    });
+    expect(hiddenPrsLine(snap({ prsHidden: 0 }))).toBeNull();
+    expect(hiddenPrsLine(snap({ prsHidden: 3 }))).toBe("3 more open pull requests not shown.");
+    expect(hiddenPrsLine(snap({ prsHidden: 1 }))).toBe("1 more open pull request not shown.");
   });
 });
 

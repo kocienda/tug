@@ -228,6 +228,7 @@ function pr(number: number, outcomes: CheckOutcome[], over: Partial<LookoutPr> =
     projects: [],
     session: null,
     listenError: null,
+    checksHidden: 0,
     ...over,
   };
 }

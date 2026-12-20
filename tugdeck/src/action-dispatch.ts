@@ -79,7 +79,13 @@ import {
   cardIdForSession,
   cardSessionBindingStore,
 } from "./lib/card-session-binding-store";
-import { HAND_TO_SESSION, handRoute, parseHand } from "./components/lookout/lookout-model";
+import {
+  HAND_REFUSALS,
+  HAND_TO_SESSION,
+  handRoute,
+  parseHand,
+} from "./components/lookout/lookout-model";
+import { bulletin } from "./components/tugways/tug-bulletin";
 import { arcPressStore } from "./lib/arc-press-store";
 import { joinRevealRequestOf, parkJoinReveal } from "./lib/arc-room";
 import { bodyCardsStore } from "./lib/body-cards-store";
@@ -1268,17 +1274,25 @@ function wireActionDispatch(
   // fronted and rung, unsent; with no such card on the deck, a new session
   // opens in the PR's project holding the same prompt, unsent. The Lookout
   // card is a body, which can reach no other card, so the shell is asked.
+  // Every refusal is a bulletin in words ([L31]), never only a log line.
   registerAction(HAND_TO_SESSION, (payload) => {
+    const refuse = (words: string, detail: unknown): void => {
+      console.warn(`${HAND_TO_SESSION}: ${words}`, detail);
+      bulletin(words, { tone: "caution" });
+    };
     const hand = parseHand(payload);
     if (hand === null) {
-      console.warn(`${HAND_TO_SESSION}: missing prompt`, payload);
+      refuse(HAND_REFUSALS.unreadable, payload);
       return;
     }
     const route = handRoute(hand, cardIdForLine, cardIdForSession);
     if (route.kind === "card") {
-      if (!focusSessionCard(HAND_TO_SESSION, route.cardId)) return;
+      if (!focusSessionCard(HAND_TO_SESSION, route.cardId)) {
+        refuse(HAND_REFUSALS.noCard, route.cardId);
+        return;
+      }
       if (!deliverSeedPrompt(route.cardId, hand.prompt)) {
-        console.warn(`${HAND_TO_SESSION}: card "${route.cardId}" has no session to take it`);
+        refuse(HAND_REFUSALS.noSession, route.cardId);
       }
       return;
     }
@@ -1286,7 +1300,7 @@ function wireActionDispatch(
       dispatchCommand(TUG_ACTIONS.OPEN_IN_NEW_SESSION, { prompt: hand.prompt, projectDir: route.projectDir });
       return;
     }
-    console.warn(`${HAND_TO_SESSION}: no session and no project to open one in`, payload);
+    refuse(HAND_REFUSALS.nowhere, payload);
   });
   // reveal-settings: open or raise the Settings card and show a section of
   // it. The request is parked until a Settings card is mounted — in this

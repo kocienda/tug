@@ -1205,6 +1205,13 @@ pub(crate) async fn supervisor(
     snapshot_watches.push(lookout_rx);
     let (lookout_input_tx, lookout_input_rx) = mpsc::channel::<Frame>(16);
     feed_router.register_input(FeedId::LOOKOUT_INPUT, lookout_input_tx);
+    // The wakes beyond the mode: the open projects changing, and a session
+    // opening a PR. A kept Live or Every 60 s reads from launch through them.
+    tokio::spawn(feeds::lookout::run_wakes(
+        Arc::clone(&lookout_feed),
+        registry.watch_project_set(),
+        shell_ledger.as_ref().map(|shell| shell.watch_pr_links()),
+    ));
     tokio::spawn(feeds::lookout::run_input(lookout_feed, lookout_input_rx));
     // SESSION_SIDEBAND and session_init snapshots moved to supervisor (Step 8).
     feed_router.add_snapshot_watches(snapshot_watches);

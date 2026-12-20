@@ -71,11 +71,16 @@ export interface LookoutPr {
   /** GitHub's roll-up of every check, or null when there are none. */
   checksState: string | null;
   checks: LookoutCheck[];
+  /** Checks past the 100 a read carries, counted rather than shown. */
+  checksHidden: number;
   /** The open projects whose `origin` is this PR's repo. */
   projects: string[];
   /** The session this PR is tied to, or null when nothing ties it. */
   session: LookoutSession | null;
-  /** Why this PR's Live listener stopped, until Refresh starts it again. */
+  /**
+   * Why Live is not listening to this PR: its listener stopped, until Refresh
+   * starts it again, or the PR is past the number Live listens to.
+   */
   listenError: string | null;
 }
 
@@ -116,6 +121,8 @@ export interface LookoutSnapshot {
   gh: LookoutGh | null;
   repos: LookoutRepo[];
   prs: LookoutPr[];
+  /** Open PRs the search matched past those a read carries. */
+  prsHidden: number;
   /** Why the last read failed, in the words that came back. */
   error: string | null;
   rateLimit: { cost: number; remaining: number } | null;
@@ -134,6 +141,7 @@ export const EMPTY_LOOKOUT_SNAPSHOT: LookoutSnapshot = Object.freeze({
   gh: null,
   repos: [],
   prs: [],
+  prsHidden: 0,
   error: null,
   rateLimit: null,
 }) as LookoutSnapshot;
@@ -217,6 +225,7 @@ function parsePr(v: unknown): LookoutPr | null {
     checks: Array.isArray(v.checks)
       ? v.checks.map(parseCheck).filter((c): c is LookoutCheck => c !== null)
       : [],
+    checksHidden: num(v.checksHidden) ?? 0,
     projects: strs(v.projects),
     session: parseSession(v.session),
     listenError: str(v.listenError),
@@ -253,6 +262,7 @@ export function parseLookoutFrame(payload: unknown): LookoutSnapshot | null {
     prs: Array.isArray(payload.prs)
       ? payload.prs.map(parsePr).filter((p): p is LookoutPr => p !== null)
       : [],
+    prsHidden: num(payload.prsHidden) ?? 0,
     error: str(payload.error),
     rateLimit: cost !== null && remaining !== null ? { cost, remaining } : null,
     mode: parseMode(payload.mode),
