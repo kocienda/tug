@@ -1,0 +1,79 @@
+/*
+ * Reference.h — the native reference window: AppKit's own controls, each
+ * subclassed only to write down what it is asked and what it does.
+ *
+ * This is a study tool. It is what slak is read against, never part of slak:
+ * it is built into `tugslim-reference`, never into `libtugslim.a` and never
+ * into the app. It holds one native control for each slim primitive that
+ * takes input (a table of rows, a push button, a segmented control and a
+ * switch) and one plain view that reports hover, in a key-view loop under a
+ * menu bar with an Edit menu, and writes every event, call, delegate method,
+ * notification, action and change of state as one line of `slak_trace.h`.
+ *
+ * A line names its view by a short fixed name: `table`, `button`,
+ * `segments`, `switch`, `hover`, and beside them `scroll`, `clip`, `window`,
+ * `other` (the second window), `app` and `owner` (the delegate and target).
+ */
+#import <AppKit/AppKit.h>
+
+#import "slak_trace.h"
+
+NS_ASSUME_NONNULL_BEGIN
+
+/* The fixed short name of a view or object of the reference window, or its
+ * class name when it is none of them; `nil` for nil. */
+const char *RefName(id _Nullable object);
+
+/* The table's selected rows, joined by commas, or `none`. */
+NSString *RefSelection(NSTableView *table);
+
+@interface RefWindow : NSWindow
+/* The name the window's lines carry. */
+@property(nonatomic, copy) NSString *name;
+/* Kept where it is put, even off every screen, for the self-driven pass. */
+@property(nonatomic) BOOL staysOffScreen;
+@end
+
+@interface RefApplication : NSApplication
+/* A window the app answers as its key and main window, for the self-driven
+ * pass, whose window can never really be key. */
+@property(nonatomic, weak, nullable) NSWindow *pretendKeyWindow;
+/* Whether an action is on its way through `sendAction:to:from:`. */
+@property(nonatomic, readonly) BOOL sendingAction;
+/* Whether an event is on its way through `sendEvent:`. */
+@property(nonatomic, readonly) BOOL sendingEvent;
+@end
+
+@interface RefOwner : NSObject <NSApplicationDelegate, NSWindowDelegate, NSTableViewDataSource, NSTableViewDelegate>
+
+/* Words shown in the window's title after its name: the gesture a reading
+ * asks for. */
+@property(nonatomic, copy) NSString *note;
+/* The table takes multiple selection. */
+@property(nonatomic) BOOL multi;
+/* The table, the scroll view and the clip view override `scrollWheel:`,
+ * which takes them out of responsive scrolling and shows every scroll event
+ * of a gesture on the main thread. */
+@property(nonatomic) BOOL legacyScroll;
+/* Run the self-driven pass off screen and quit. */
+@property(nonatomic) BOOL script;
+
+@property(nonatomic, readonly) RefWindow *window;
+@property(nonatomic, readonly) NSTableView *table;
+@property(nonatomic, readonly) NSScrollView *scroll;
+@property(nonatomic, readonly) NSButton *button;
+@property(nonatomic, readonly) NSSegmentedControl *segments;
+@property(nonatomic, readonly) NSSwitch *toggle;
+@property(nonatomic, readonly) NSView *hover;
+@property(nonatomic, readonly, nullable) RefWindow *otherWindow;
+
+@end
+
+@interface RefOwner (Script)
+/* Sends the window keys and presses made in the process, each under a line
+ * naming it, then quits. It shows that the tool works; it cannot show what a
+ * real device or an active app changes. */
+- (void)runScript;
+@end
+
+NS_ASSUME_NONNULL_END

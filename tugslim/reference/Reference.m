@@ -1,0 +1,836 @@
+/*
+ * Reference.m — the reference window's views, its window, its application
+ * and the object that owns them.
+ */
+#import "Reference.h"
+
+#define CALL(who, ...) slak_trace(SLAK_TRACE_CALL, who, __VA_ARGS__)
+#define STATE(who, ...) slak_trace(SLAK_TRACE_STATE, who, __VA_ARGS__)
+#define NOTE(who, ...) slak_trace(SLAK_TRACE_NOTE, who, __VA_ARGS__)
+#define ACTION(who, ...) slak_trace(SLAK_TRACE_ACTION, who, __VA_ARGS__)
+#define DELEGATE(who, ...) slak_trace(SLAK_TRACE_DELEGATE, who, __VA_ARGS__)
+
+static const NSInteger kRowCount = 600;
+
+static __weak RefOwner *gOwner;
+
+const char *RefName(id object) {
+    RefOwner *owner = gOwner;
+    if (!object) {
+        return "nil";
+    }
+    if (object == owner) {
+        return "owner";
+    }
+    if (object == NSApp) {
+        return "app";
+    }
+    if (object == owner.table) {
+        return "table";
+    }
+    if (object == owner.button) {
+        return "button";
+    }
+    if (object == owner.segments) {
+        return "segments";
+    }
+    if (object == owner.toggle) {
+        return "switch";
+    }
+    if (object == owner.hover) {
+        return "hover";
+    }
+    if (object == owner.scroll) {
+        return "scroll";
+    }
+    if (object == owner.scroll.contentView) {
+        return "clip";
+    }
+    if (object == owner.window.contentView) {
+        return "content";
+    }
+    if (object == NSWorkspace.sharedWorkspace) {
+        return "workspace";
+    }
+    if ([object isKindOfClass:RefWindow.class]) {
+        return ((RefWindow *)object).name.UTF8String;
+    }
+    if ([object isKindOfClass:NSMenuItem.class] || [object isKindOfClass:NSMenu.class]) {
+        return "menu";
+    }
+    return [object className].UTF8String;
+}
+
+NSString *RefSelection(NSTableView *table) {
+    NSIndexSet *rows = table.selectedRowIndexes;
+    if (rows.count == 0) {
+        return @"none";
+    }
+    NSMutableArray<NSString *> *names = [NSMutableArray array];
+    [rows enumerateIndexesUsingBlock:^(NSUInteger row, BOOL *stop) {
+        (void)stop;
+        [names addObject:[NSString stringWithFormat:@"%lu", (unsigned long)row]];
+    }];
+    return [names componentsJoinedByString:@","];
+}
+
+static const char *YesNo(BOOL value) {
+    return value ? "YES" : "NO";
+}
+
+/*
+ * The responder methods every control of the window logs. Each calls super,
+ * so the control behaves as AppKit's own; a method that is entered and left
+ * around other lines writes one line for each. `scrollWheel:` is not among
+ * them: overriding it takes a view out of responsive scrolling, so only the
+ * legacy classes below do.
+ */
+#define REF_RESPONDER(NAME, SUPER)                                                                                     \
+    -(void)keyDown : (NSEvent *)event {                                                                                \
+        CALL(NAME, @"keyDown: enter");                                                                                 \
+        [super keyDown:event];                                                                                         \
+        CALL(NAME, @"keyDown: return");                                                                                \
+    }                                                                                                                  \
+    -(void)keyUp : (NSEvent *)event {                                                                                  \
+        CALL(NAME, @"keyUp:");                                                                                         \
+        [super keyUp:event];                                                                                           \
+    }                                                                                                                  \
+    -(void)interpretKeyEvents : (NSArray<NSEvent *> *)events {                                                         \
+        CALL(NAME, @"interpretKeyEvents:");                                                                            \
+        [super interpretKeyEvents:events];                                                                             \
+    }                                                                                                                  \
+    -(void)doCommandBySelector : (SEL)selector {                                                                       \
+        CALL(NAME, @"doCommandBySelector: %@ implemented=%s", NSStringFromSelector(selector),                          \
+             YesNo([SUPER instancesRespondToSelector:selector]));                                                      \
+        [super doCommandBySelector:selector];                                                                          \
+    }                                                                                                                  \
+    -(void)insertText : (id)text {                                                                                     \
+        CALL(NAME, @"insertText: text='%@'", text);                                                                    \
+        [super insertText:text];                                                                                       \
+    }                                                                                                                  \
+    -(BOOL)performKeyEquivalent : (NSEvent *)event {                                                                   \
+        BOOL taken = [super performKeyEquivalent:event];                                                               \
+        CALL(NAME, @"performKeyEquivalent: -> %s", YesNo(taken));                                                      \
+        return taken;                                                                                                  \
+    }                                                                                                                  \
+    -(void)cancelOperation : (id)sender {                                                                              \
+        CALL(NAME, @"cancelOperation: implemented=%s", YesNo([SUPER instancesRespondToSelector:_cmd]));                \
+        if ([SUPER instancesRespondToSelector:_cmd]) {                                                                 \
+            [super cancelOperation:sender];                                                                            \
+        }                                                                                                              \
+    }                                                                                                                  \
+    -(BOOL)acceptsFirstMouse : (NSEvent *)event {                                                                      \
+        BOOL accepts = [super acceptsFirstMouse:event];                                                                \
+        CALL(NAME, @"acceptsFirstMouse: -> %s", YesNo(accepts));                                                       \
+        return accepts;                                                                                                \
+    }                                                                                                                  \
+    -(void)mouseDown : (NSEvent *)event {                                                                              \
+        CALL(NAME, @"mouseDown: enter");                                                                               \
+        [super mouseDown:event];                                                                                       \
+        CALL(NAME, @"mouseDown: return");                                                                              \
+    }                                                                                                                  \
+    -(void)mouseDragged : (NSEvent *)event {                                                                           \
+        CALL(NAME, @"mouseDragged:");                                                                                  \
+        [super mouseDragged:event];                                                                                    \
+    }                                                                                                                  \
+    -(void)mouseUp : (NSEvent *)event {                                                                                \
+        CALL(NAME, @"mouseUp:");                                                                                       \
+        [super mouseUp:event];                                                                                         \
+    }                                                                                                                  \
+    -(void)rightMouseDown : (NSEvent *)event {                                                                         \
+        CALL(NAME, @"rightMouseDown: enter");                                                                          \
+        [super rightMouseDown:event];                                                                                  \
+        CALL(NAME, @"rightMouseDown: return");                                                                         \
+    }                                                                                                                  \
+    -(void)rightMouseUp : (NSEvent *)event {                                                                           \
+        CALL(NAME, @"rightMouseUp:");                                                                                  \
+        [super rightMouseUp:event];                                                                                    \
+    }                                                                                                                  \
+    -(void)otherMouseDown : (NSEvent *)event {                                                                         \
+        CALL(NAME, @"otherMouseDown:");                                                                                \
+        [super otherMouseDown:event];                                                                                  \
+    }                                                                                                                  \
+    -(NSMenu *)menuForEvent : (NSEvent *)event {                                                                       \
+        NSMenu *menu = [super menuForEvent:event];                                                                     \
+        CALL(NAME, @"menuForEvent: event=%@ -> %s", [slak_trace_event(event) componentsSeparatedByString:@" "][0],     \
+             menu ? "menu" : "nil");                                                                                   \
+        return menu;                                                                                                   \
+    }                                                                                                                  \
+    -(BOOL)becomeFirstResponder {                                                                                      \
+        BOOL became = [super becomeFirstResponder];                                                                    \
+        CALL(NAME, @"becomeFirstResponder -> %s direction=%lu", YesNo(became),                                         \
+             (unsigned long)self.window.keyViewSelectionDirection);                                                    \
+        return became;                                                                                                 \
+    }                                                                                                                  \
+    -(BOOL)resignFirstResponder {                                                                                      \
+        BOOL resigned = [super resignFirstResponder];                                                                  \
+        CALL(NAME, @"resignFirstResponder -> %s", YesNo(resigned));                                                    \
+        return resigned;                                                                                               \
+    }                                                                                                                  \
+    -(void)mouseEntered : (NSEvent *)event {                                                                           \
+        CALL(NAME, @"mouseEntered:");                                                                                  \
+        [super mouseEntered:event];                                                                                    \
+    }                                                                                                                  \
+    -(void)mouseExited : (NSEvent *)event {                                                                            \
+        CALL(NAME, @"mouseExited:");                                                                                   \
+        [super mouseExited:event];                                                                                     \
+    }                                                                                                                  \
+    -(void)cursorUpdate : (NSEvent *)event {                                                                           \
+        CALL(NAME, @"cursorUpdate:");                                                                                  \
+        [super cursorUpdate:event];                                                                                    \
+    }                                                                                                                  \
+    -(void)pressureChangeWithEvent : (NSEvent *)event {                                                                \
+        CALL(NAME, @"pressureChangeWithEvent: stage=%ld", (long)event.stage);                                          \
+        [super pressureChangeWithEvent:event];                                                                         \
+    }                                                                                                                  \
+    -(BOOL)autoscroll : (NSEvent *)event {                                                                             \
+        BOOL scrolled = [super autoscroll:event];                                                                      \
+        CALL(NAME, @"autoscroll: -> %s", YesNo(scrolled));                                                             \
+        return scrolled;                                                                                               \
+    }
+
+/*
+ * A view's life in its window, on every view of the reference: its arrival
+ * and departure, each layout and change of size, the live-resize pair, being
+ * hidden and shown, and a change of the backing it draws into. None of these
+ * overrides takes a view out of responsive scrolling; the setup lines say
+ * what each class answers.
+ */
+#define REF_LIFECYCLE(NAME)                                                                                            \
+    -(void)viewWillMoveToSuperview : (NSView *)superview {                                                             \
+        CALL(NAME, @"viewWillMoveToSuperview: superview=%s", RefName(superview));                                      \
+        [super viewWillMoveToSuperview:superview];                                                                     \
+    }                                                                                                                  \
+    -(void)viewDidMoveToSuperview {                                                                                    \
+        CALL(NAME, @"viewDidMoveToSuperview superview=%s window=%s", RefName(self.superview), RefName(self.window));   \
+        [super viewDidMoveToSuperview];                                                                                \
+    }                                                                                                                  \
+    -(void)viewWillMoveToWindow : (NSWindow *)window {                                                                 \
+        CALL(NAME, @"viewWillMoveToWindow: window=%s", RefName(window));                                               \
+        [super viewWillMoveToWindow:window];                                                                           \
+    }                                                                                                                  \
+    -(void)viewDidMoveToWindow {                                                                                       \
+        CALL(NAME, @"viewDidMoveToWindow window=%s", RefName(self.window));                                            \
+        [super viewDidMoveToWindow];                                                                                   \
+    }                                                                                                                  \
+    -(void)viewDidChangeBackingProperties {                                                                            \
+        CALL(NAME, @"viewDidChangeBackingProperties");                                                                 \
+        [super viewDidChangeBackingProperties];                                                                        \
+        STATE(NAME, @"backingScale=%.2f", self.window.backingScaleFactor);                                             \
+    }                                                                                                                  \
+    -(void)setFrameSize : (NSSize)size {                                                                               \
+        CALL(NAME, @"setFrameSize: size=%.0fx%.0f", size.width, size.height);                                          \
+        [super setFrameSize:size];                                                                                     \
+    }                                                                                                                  \
+    -(void)layout {                                                                                                    \
+        CALL(NAME, @"layout size=%.0fx%.0f", self.bounds.size.width, self.bounds.size.height);                         \
+        [super layout];                                                                                                \
+    }                                                                                                                  \
+    -(void)updateTrackingAreas {                                                                                       \
+        CALL(NAME, @"updateTrackingAreas");                                                                            \
+        [super updateTrackingAreas];                                                                                   \
+    }                                                                                                                  \
+    -(void)viewWillStartLiveResize {                                                                                   \
+        CALL(NAME, @"viewWillStartLiveResize");                                                                        \
+        [super viewWillStartLiveResize];                                                                               \
+    }                                                                                                                  \
+    -(void)viewDidEndLiveResize {                                                                                      \
+        CALL(NAME, @"viewDidEndLiveResize");                                                                           \
+        [super viewDidEndLiveResize];                                                                                  \
+    }                                                                                                                  \
+    -(void)viewDidHide {                                                                                               \
+        CALL(NAME, @"viewDidHide");                                                                                    \
+        [super viewDidHide];                                                                                           \
+    }                                                                                                                  \
+    -(void)viewDidUnhide {                                                                                             \
+        CALL(NAME, @"viewDidUnhide");                                                                                  \
+        [super viewDidUnhide];                                                                                         \
+    }
+
+/* What every control adds: the two ways an action leaves it. */
+#define REF_CONTROL(NAME)                                                                                              \
+    -(void)performClick : (id)sender {                                                                                 \
+        CALL(NAME, @"performClick: enter");                                                                            \
+        [super performClick:sender];                                                                                   \
+        CALL(NAME, @"performClick: return");                                                                           \
+    }                                                                                                                  \
+    -(BOOL)sendAction : (SEL)action to : (id)target {                                                                  \
+        ACTION(NAME, @"sendAction:to: selector=%@ target=%s", action ? NSStringFromSelector(action) : @"nil",          \
+               RefName(target));                                                                                       \
+        return [super sendAction:action to:target];                                                                    \
+    }
+
+#define REF_SCROLL_WHEEL(NAME)                                                                                         \
+    -(void)scrollWheel : (NSEvent *)event {                                                                            \
+        CALL(NAME, @"scrollWheel: enter %@", slak_trace_event(event));                                                 \
+        [super scrollWheel:event];                                                                                     \
+        CALL(NAME, @"scrollWheel: return");                                                                            \
+    }
+
+@interface RefTable : NSTableView
+@end
+
+@implementation RefTable
+REF_RESPONDER("table", NSTableView)
+REF_CONTROL("table")
+REF_LIFECYCLE("table")
+
+- (BOOL)validateUserInterfaceItem:(id<NSValidatedUserInterfaceItem>)item {
+    BOOL valid = [super validateUserInterfaceItem:item];
+    CALL("table", @"validateUserInterfaceItem: action=%@ -> %s", NSStringFromSelector(item.action), YesNo(valid));
+    return valid;
+}
+
+- (void)selectAll:(id)sender {
+    CALL("table", @"selectAll: sender=%s", RefName(sender));
+    [super selectAll:sender];
+}
+
+@end
+
+@interface RefButton : NSButton
+@end
+
+@implementation RefButton
+REF_RESPONDER("button", NSButton)
+REF_CONTROL("button")
+REF_LIFECYCLE("button")
+@end
+
+@interface RefSegments : NSSegmentedControl
+@end
+
+@implementation RefSegments
+REF_RESPONDER("segments", NSSegmentedControl)
+REF_CONTROL("segments")
+REF_LIFECYCLE("segments")
+@end
+
+@interface RefSwitch : NSSwitch
+@end
+
+@implementation RefSwitch
+REF_RESPONDER("switch", NSSwitch)
+REF_CONTROL("switch")
+REF_LIFECYCLE("switch")
+@end
+
+/* The legacy classes: the three views of a scroll that AppKit asks, each
+ * with the override that turns responsive scrolling off for it. */
+@interface RefLegacyTable : RefTable
+@end
+
+@implementation RefLegacyTable
+REF_SCROLL_WHEEL("table")
+@end
+
+@interface RefLegacyScroll : NSScrollView
+@end
+
+@implementation RefLegacyScroll
+REF_SCROLL_WHEEL("scroll")
+@end
+
+@interface RefLegacyClip : NSClipView
+@end
+
+@implementation RefLegacyClip
+REF_SCROLL_WHEEL("clip")
+@end
+
+/*
+ * A bare view under three tracking areas that differ only in when they are
+ * active: in the key window, in the active app, and always. Each entered and
+ * exited line names the area that reported it. It is the one view here that
+ * draws for itself, so it is also the one that says when a draw is asked for.
+ */
+@interface RefHover : NSView
+@end
+
+@implementation RefHover
+REF_LIFECYCLE("hover")
+
+- (instancetype)initWithFrame:(NSRect)frame {
+    if ((self = [super initWithFrame:frame])) {
+        NSDictionary<NSString *, NSNumber *> *areas = @{
+            @"keyWindow" : @(NSTrackingActiveInKeyWindow),
+            @"activeApp" : @(NSTrackingActiveInActiveApp),
+            @"always" : @(NSTrackingActiveAlways),
+        };
+        for (NSString *name in @[ @"keyWindow", @"activeApp", @"always" ]) {
+            NSTrackingAreaOptions options =
+                NSTrackingMouseEnteredAndExited | NSTrackingInVisibleRect | areas[name].unsignedIntegerValue;
+            [self addTrackingArea:[[NSTrackingArea alloc] initWithRect:NSZeroRect
+                                                               options:options
+                                                                 owner:self
+                                                              userInfo:@{@"area" : name}]];
+        }
+    }
+    return self;
+}
+
+- (void)drawRect:(NSRect)dirtyRect {
+    CALL("hover", @"drawRect: rect=%.0f,%.0f,%.0fx%.0f scale=%.2f", dirtyRect.origin.x, dirtyRect.origin.y,
+         dirtyRect.size.width, dirtyRect.size.height, self.window.backingScaleFactor);
+    [NSColor.quaternaryLabelColor setFill];
+    [[NSBezierPath bezierPathWithRoundedRect:self.bounds xRadius:6 yRadius:6] fill];
+    NSDictionary *attributes = @{
+        NSFontAttributeName : [NSFont systemFontOfSize:NSFont.smallSystemFontSize],
+        NSForegroundColorAttributeName : NSColor.secondaryLabelColor,
+    };
+    NSString *label = @"hover";
+    NSSize size = [label sizeWithAttributes:attributes];
+    [label drawAtPoint:NSMakePoint(NSMidX(self.bounds) - size.width / 2, NSMidY(self.bounds) - size.height / 2)
+        withAttributes:attributes];
+}
+
+- (void)mouseEntered:(NSEvent *)event {
+    CALL("hover", @"mouseEntered: area=%@", event.trackingArea.userInfo[@"area"]);
+}
+
+- (void)mouseExited:(NSEvent *)event {
+    CALL("hover", @"mouseExited: area=%@", event.trackingArea.userInfo[@"area"]);
+}
+
+@end
+
+@implementation RefWindow
+
+- (void)sendEvent:(NSEvent *)event {
+    /* An event the application dispatched has its line already; one handed
+     * straight to the window, as the self-driven pass does, gets it here. */
+    if (!((RefApplication *)NSApp).sendingEvent) {
+        slak_trace(SLAK_TRACE_EVENT, self.name.UTF8String, @"%@", slak_trace_event(event));
+    }
+    [super sendEvent:event];
+}
+
+- (void)keyDown:(NSEvent *)event {
+    CALL(self.name.UTF8String, @"keyDown: enter");
+    [super keyDown:event];
+    CALL(self.name.UTF8String, @"keyDown: return");
+}
+
+- (BOOL)makeFirstResponder:(NSResponder *)responder {
+    NSResponder *before = self.firstResponder;
+    BOOL made = [super makeFirstResponder:responder];
+    CALL(self.name.UTF8String, @"makeFirstResponder: responder=%s -> %s", RefName(responder), YesNo(made));
+    if (self.firstResponder != before) {
+        STATE(self.name.UTF8String, @"firstResponder=%s", RefName(self.firstResponder));
+    }
+    return made;
+}
+
+- (void)selectNextKeyView:(id)sender {
+    CALL(self.name.UTF8String, @"selectNextKeyView:");
+    [super selectNextKeyView:sender];
+}
+
+- (void)selectPreviousKeyView:(id)sender {
+    CALL(self.name.UTF8String, @"selectPreviousKeyView:");
+    [super selectPreviousKeyView:sender];
+}
+
+- (void)selectKeyViewFollowingView:(NSView *)view {
+    CALL(self.name.UTF8String, @"selectKeyViewFollowingView: view=%s", RefName(view));
+    [super selectKeyViewFollowingView:view];
+}
+
+- (void)selectKeyViewPrecedingView:(NSView *)view {
+    CALL(self.name.UTF8String, @"selectKeyViewPrecedingView: view=%s", RefName(view));
+    [super selectKeyViewPrecedingView:view];
+}
+
+- (void)cancelOperation:(id)sender {
+    CALL(self.name.UTF8String, @"cancelOperation: implemented=%s", YesNo([NSWindow instancesRespondToSelector:_cmd]));
+    if ([NSWindow instancesRespondToSelector:_cmd]) {
+        [super cancelOperation:sender];
+    }
+}
+
+- (NSRect)constrainFrameRect:(NSRect)frame toScreen:(NSScreen *)screen {
+    return self.staysOffScreen ? frame : [super constrainFrameRect:frame toScreen:screen];
+}
+
+@end
+
+@implementation RefApplication {
+    NSUInteger _actionDepth;
+    NSUInteger _eventDepth;
+    NSUInteger _moves;
+}
+
+- (BOOL)sendingAction {
+    return _actionDepth > 0;
+}
+
+- (BOOL)sendingEvent {
+    return _eventDepth > 0;
+}
+
+- (NSWindow *)keyWindow {
+    return self.pretendKeyWindow ?: [super keyWindow];
+}
+
+- (NSWindow *)mainWindow {
+    return self.pretendKeyWindow ?: [super mainWindow];
+}
+
+/* Every event the application dispatches is a line. Pointer moves come by
+ * the hundred, so a run of them is one line with its count, written when the
+ * next event of another type arrives. */
+- (void)sendEvent:(NSEvent *)event {
+    if (event.type == NSEventTypeMouseMoved) {
+        _moves++;
+    } else {
+        if (_moves) {
+            slak_trace(SLAK_TRACE_EVENT, "app", @"mouseMoved count=%lu", (unsigned long)_moves);
+            _moves = 0;
+        }
+        slak_trace(SLAK_TRACE_EVENT, "app", @"%@", slak_trace_event(event));
+    }
+    _eventDepth++;
+    [super sendEvent:event];
+    _eventDepth--;
+}
+
+- (BOOL)sendAction:(SEL)action to:(id)target from:(id)sender {
+    ACTION("app", @"sendAction:to:from: selector=%@ target=%s sender=%s", NSStringFromSelector(action), RefName(target),
+           RefName(sender));
+    _actionDepth++;
+    BOOL sent = [super sendAction:action to:target from:sender];
+    _actionDepth--;
+    return sent;
+}
+
+@end
+
+@implementation RefOwner {
+    SlakTraceObserver *_observer;
+}
+
+- (instancetype)init {
+    if ((self = [super init])) {
+        gOwner = self;
+    }
+    return self;
+}
+
+#pragma mark The table's rows
+
+static NSString *RowTitle(NSInteger row) {
+    return [NSString stringWithFormat:@"%c row %ld", (char)('a' + row % 26), (long)row];
+}
+
+- (NSInteger)numberOfRowsInTableView:(NSTableView *)tableView {
+    return kRowCount;
+}
+
+- (NSView *)tableView:(NSTableView *)tableView viewForTableColumn:(NSTableColumn *)column row:(NSInteger)row {
+    NSTextField *field = [tableView makeViewWithIdentifier:@"cell" owner:self];
+    if (!field) {
+        field = [NSTextField labelWithString:@""];
+        field.identifier = @"cell";
+    }
+    field.stringValue = RowTitle(row);
+    return field;
+}
+
+#pragma mark The table's delegate
+
+- (BOOL)selectionShouldChangeInTableView:(NSTableView *)tableView {
+    DELEGATE("table", @"selectionShouldChangeInTableView: -> YES");
+    return YES;
+}
+
+- (BOOL)tableView:(NSTableView *)tableView shouldSelectRow:(NSInteger)row {
+    DELEGATE("table", @"tableView:shouldSelectRow: row=%ld -> YES", (long)row);
+    return YES;
+}
+
+- (void)tableViewSelectionIsChanging:(NSNotification *)notification {
+    DELEGATE("table", @"tableViewSelectionIsChanging: selection=%@", RefSelection(_table));
+}
+
+- (void)tableViewSelectionDidChange:(NSNotification *)notification {
+    DELEGATE("table", @"tableViewSelectionDidChange: selection=%@", RefSelection(_table));
+    STATE("table", @"selection=%@", RefSelection(_table));
+}
+
+- (BOOL)tableView:(NSTableView *)tableView
+    shouldTypeSelectForEvent:(NSEvent *)event
+     withCurrentSearchString:(NSString *)searchString {
+    DELEGATE("table", @"tableView:shouldTypeSelectForEvent:withCurrentSearchString: search='%@' -> YES",
+             searchString ?: @"");
+    return YES;
+}
+
+- (NSString *)tableView:(NSTableView *)tableView typeSelectStringForTableColumn:(NSTableColumn *)column row:(NSInteger)row {
+    return RowTitle(row);
+}
+
+#pragma mark Actions
+
+/* How an action reached its target: through the application's
+ * `sendAction:to:from:`, or by a message sent straight to the target. */
+- (const char *)actionRoute {
+    return ((RefApplication *)NSApp).sendingAction ? "sendAction:to:from:" : "direct";
+}
+
+- (void)tableAction:(id)sender {
+    ACTION("owner", @"tableAction: sender=%s via=%s clickedRow=%ld selection=%@", RefName(sender), [self actionRoute],
+           (long)_table.clickedRow, RefSelection(_table));
+}
+
+- (void)tableDoubleAction:(id)sender {
+    ACTION("owner", @"tableDoubleAction: sender=%s via=%s clickedRow=%ld selection=%@", RefName(sender),
+           [self actionRoute], (long)_table.clickedRow, RefSelection(_table));
+}
+
+- (void)buttonAction:(id)sender {
+    ACTION("owner", @"buttonAction: sender=%s via=%s", RefName(sender), [self actionRoute]);
+}
+
+- (void)segmentsAction:(id)sender {
+    ACTION("owner", @"segmentsAction: sender=%s via=%s", RefName(sender), [self actionRoute]);
+    STATE("segments", @"value=%ld", (long)_segments.selectedSegment);
+}
+
+- (void)switchAction:(id)sender {
+    ACTION("owner", @"switchAction: sender=%s via=%s", RefName(sender), [self actionRoute]);
+    STATE("switch", @"value=%s", _toggle.state == NSControlStateValueOn ? "on" : "off");
+}
+
+/* A second window of the same app, for the readings that ask what the first
+ * does while another window of its app is key. */
+- (void)newWindow:(id)sender {
+    if (!_otherWindow) {
+        NSRect frame = NSOffsetRect(_window.frame, _window.frame.size.width + 20, 0);
+        frame.size = NSMakeSize(280, 160);
+        _otherWindow = [[RefWindow alloc] initWithContentRect:frame
+                                                    styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable
+                                                      backing:NSBackingStoreBuffered
+                                                        defer:NO];
+        _otherWindow.name = @"other";
+        _otherWindow.title = @"Other window";
+        _otherWindow.releasedWhenClosed = NO;
+        [_observer observeWindow:_otherWindow name:@"other"];
+    }
+    [_otherWindow makeKeyAndOrderFront:sender];
+}
+
+#pragma mark Notifications
+
+
+/* The table's selection notifications are the reference's own to write. The
+ * window, the scroll view, the app, the workspace and the scroller style are
+ * watched by the observer slak watches through, so the two logs say the same
+ * thing in the same words. */
+- (void)note:(NSNotification *)notification {
+    NOTE(RefName(notification.object), @"%@", notification.name);
+}
+
+- (void)startObserving {
+    NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
+    [center addObserver:self selector:@selector(note:) name:NSTableViewSelectionIsChangingNotification object:_table];
+    [center addObserver:self selector:@selector(note:) name:NSTableViewSelectionDidChangeNotification object:_table];
+    _observer = [SlakTraceObserver new];
+    [_observer observeEnvironment];
+    [_observer observeWindow:_window name:@"window"];
+    [_observer observeScrollView:_scroll name:@"scroll" clipName:@"clip"];
+    /* The scroll events of a gesture, read before they are dispatched and
+     * with no override of `scrollWheel:`, so the scroll stays responsive. */
+    [_observer monitorEvents:NSEventMaskScrollWheel];
+}
+
+- (void)stopObserving {
+    [NSNotificationCenter.defaultCenter removeObserver:self];
+    [_observer stopAll];
+    _observer = nil;
+}
+
+#pragma mark The window
+
+- (void)buildMenu {
+    NSMenu *bar = [NSMenu new];
+
+    NSMenuItem *appItem = [bar addItemWithTitle:@"" action:nil keyEquivalent:@""];
+    appItem.submenu = [NSMenu new];
+    [appItem.submenu addItemWithTitle:@"Hide Reference" action:@selector(hide:) keyEquivalent:@"h"];
+    [appItem.submenu addItemWithTitle:@"Hide Others" action:@selector(hideOtherApplications:) keyEquivalent:@"h"]
+        .keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagOption;
+    [appItem.submenu addItemWithTitle:@"Show All" action:@selector(unhideAllApplications:) keyEquivalent:@""];
+    [appItem.submenu addItem:NSMenuItem.separatorItem];
+    [appItem.submenu addItemWithTitle:@"Quit Reference" action:@selector(terminate:) keyEquivalent:@"q"];
+
+    NSMenuItem *fileItem = [bar addItemWithTitle:@"File" action:nil keyEquivalent:@""];
+    fileItem.submenu = [[NSMenu alloc] initWithTitle:@"File"];
+    [fileItem.submenu addItemWithTitle:@"New Window" action:@selector(newWindow:) keyEquivalent:@"n"].target = self;
+    [fileItem.submenu addItemWithTitle:@"Close" action:@selector(performClose:) keyEquivalent:@"w"];
+
+    /* An Edit menu, so that Command-A reaches `selectAll:` as a menu's key
+     * equivalent, validated first, and not as a key a view was handed. */
+    NSMenuItem *editItem = [bar addItemWithTitle:@"Edit" action:nil keyEquivalent:@""];
+    editItem.submenu = [[NSMenu alloc] initWithTitle:@"Edit"];
+    [editItem.submenu addItemWithTitle:@"Select All" action:@selector(selectAll:) keyEquivalent:@"a"];
+
+    NSMenuItem *windowItem = [bar addItemWithTitle:@"Window" action:nil keyEquivalent:@""];
+    windowItem.submenu = [[NSMenu alloc] initWithTitle:@"Window"];
+    [windowItem.submenu addItemWithTitle:@"Minimize" action:@selector(performMiniaturize:) keyEquivalent:@"m"];
+    NSApp.windowsMenu = windowItem.submenu;
+
+    NSApp.mainMenu = bar;
+}
+
+- (void)buildWindow {
+    NSRect frame = NSMakeRect(200, 200, 460, 640);
+    _window = [[RefWindow alloc] initWithContentRect:frame
+                                           styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable |
+                                                     NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable
+                                             backing:NSBackingStoreBuffered
+                                               defer:NO];
+    _window.name = @"window";
+    _window.title = self.note.length ? [NSString stringWithFormat:@"AppKit reference — %@", self.note] : @"AppKit reference";
+    _window.releasedWhenClosed = NO;
+    _window.delegate = self;
+    _window.staysOffScreen = _script;
+    _window.contentMinSize = NSMakeSize(460, 300);
+    NSView *content = _window.contentView;
+
+    /* The controls sit in a row along the top and keep their place there. */
+    NSButton *button = [[RefButton alloc] initWithFrame:NSMakeRect(20, 596, 90, 28)];
+    button.title = @"Save";
+    button.bezelStyle = NSBezelStylePush;
+    button.target = self;
+    button.action = @selector(buttonAction:);
+    button.autoresizingMask = NSViewMinYMargin;
+    _button = button;
+
+    NSSegmentedControl *segments = [[RefSegments alloc] initWithFrame:NSMakeRect(124, 596, 220, 28)];
+    segments.segmentCount = 3;
+    [segments setLabel:@"Day" forSegment:0];
+    [segments setLabel:@"Week" forSegment:1];
+    [segments setLabel:@"Month" forSegment:2];
+    segments.trackingMode = NSSegmentSwitchTrackingSelectOne;
+    segments.selectedSegment = 0;
+    segments.target = self;
+    segments.action = @selector(segmentsAction:);
+    segments.autoresizingMask = NSViewMinYMargin;
+    _segments = segments;
+
+    NSSwitch *toggle = [[RefSwitch alloc] initWithFrame:NSMakeRect(364, 598, 60, 24)];
+    toggle.target = self;
+    toggle.action = @selector(switchAction:);
+    toggle.autoresizingMask = NSViewMinYMargin;
+    _toggle = toggle;
+
+    _hover = [[RefHover alloc] initWithFrame:NSMakeRect(20, 548, 420, 36)];
+    _hover.autoresizingMask = NSViewMinYMargin | NSViewWidthSizable;
+
+    NSRect scrollFrame = NSMakeRect(20, 20, 420, 516);
+    _scroll = _legacyScroll ? [[RefLegacyScroll alloc] initWithFrame:scrollFrame]
+                            : [[NSScrollView alloc] initWithFrame:scrollFrame];
+    if (_legacyScroll) {
+        _scroll.contentView = [[RefLegacyClip alloc] initWithFrame:_scroll.bounds];
+    }
+    _scroll.hasVerticalScroller = YES;
+    _scroll.borderType = NSBezelBorder;
+    _scroll.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+
+    NSTableView *table = _legacyScroll ? [[RefLegacyTable alloc] initWithFrame:_scroll.bounds]
+                                       : [[RefTable alloc] initWithFrame:_scroll.bounds];
+    NSTableColumn *column = [[NSTableColumn alloc] initWithIdentifier:@"row"];
+    column.width = 380;
+    [table addTableColumn:column];
+    table.headerView = nil;
+    table.allowsMultipleSelection = _multi;
+    table.dataSource = self;
+    table.delegate = self;
+    table.target = self;
+    table.action = @selector(tableAction:);
+    table.doubleAction = @selector(tableDoubleAction:);
+    _table = table;
+    _scroll.documentView = table;
+
+    for (NSView *view in @[ _button, _segments, _toggle, _hover, _scroll ]) {
+        [content addSubview:view];
+    }
+
+    /* The key-view loop is set by hand, in the order the controls are laid
+     * out, and begins at the table, where a window built round a list puts
+     * its keys. The hover view takes no keys and is not in it. */
+    _window.autorecalculatesKeyViewLoop = NO;
+    _table.nextKeyView = _button;
+    _button.nextKeyView = _segments;
+    _segments.nextKeyView = _toggle;
+    _toggle.nextKeyView = _table;
+    _window.initialFirstResponder = _table;
+}
+
+/* What the window is before anything happens to it: the answers that decide
+ * how the lines after are to be read. */
+- (void)traceSetup {
+    STATE("window", @"firstResponder=%s", RefName(_window.firstResponder));
+    STATE("scroll", @"class=%@ responsiveScrolling=%s", _scroll.className,
+          YesNo([_scroll.class isCompatibleWithResponsiveScrolling]));
+    STATE("clip", @"class=%@ responsiveScrolling=%s", _scroll.contentView.className,
+          YesNo([_scroll.contentView.class isCompatibleWithResponsiveScrolling]));
+    STATE("table", @"class=%@ responsiveScrolling=%s", _table.className,
+          YesNo([_table.class isCompatibleWithResponsiveScrolling]));
+    STATE("table", @"rows=%ld multipleSelection=%s typeSelect=%s selection=%@", (long)kRowCount,
+          YesNo(_table.allowsMultipleSelection), YesNo(_table.allowsTypeSelect), RefSelection(_table));
+    for (NSView *view in @[ _table, _button, _segments, _toggle, _hover ]) {
+        STATE(RefName(view), @"acceptsFirstResponder=%s canBecomeKeyView=%s", YesNo(view.acceptsFirstResponder),
+              YesNo(view.canBecomeKeyView));
+    }
+    STATE("segments", @"value=%ld", (long)_segments.selectedSegment);
+    STATE("switch", @"value=%s", _toggle.state == NSControlStateValueOn ? "on" : "off");
+}
+
+#pragma mark The application
+
+- (void)applicationDidFinishLaunching:(NSNotification *)notification {
+    [self buildMenu];
+    [self buildWindow];
+    [self startObserving];
+    [self traceSetup];
+    if (_script) {
+        /* Off every screen, in an app that is never made active: the pass
+         * takes nothing from the person at the machine. The window cannot be
+         * key there, so the app is told to answer as though it were. */
+        [_window setFrameOrigin:NSMakePoint(-4000, -4000)];
+        [_window orderFrontRegardless];
+        ((RefApplication *)NSApp).pretendKeyWindow = _window;
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [self runScript];
+        });
+        return;
+    }
+    [_window makeKeyAndOrderFront:nil];
+    [NSApp activate];
+}
+
+/* The reference is its one window: closing it ends the run, whatever other
+ * window is open. A closed window that nothing holds is released, and its
+ * views leave it then, so the window is let go here and the observers stay
+ * until that has happened: the views' departure is the log's last lines, and
+ * every observer is removed before the app is asked to quit. */
+- (void)windowWillClose:(NSNotification *)notification {
+    if (notification.object != _window) {
+        return;
+    }
+    dispatch_async(dispatch_get_main_queue(), ^{
+        self->_window = nil;
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [self stopObserving];
+            [NSApp terminate:nil];
+        });
+    });
+}
+
+- (void)applicationWillTerminate:(NSNotification *)notification {
+    [self stopObserving];
+    slak_trace_close();
+}
+
+@end

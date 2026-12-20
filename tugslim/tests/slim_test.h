@@ -45,6 +45,8 @@ extern const slim_test_case slak_backend_tests[];
 extern const slim_test_case slak_input_tests[];
 extern const slim_test_case slak_live_tests[];
 extern const slim_test_case slak_scroll_tests[];
+extern const slim_test_case slak_trace_tests[];
+extern const slim_test_case slak_reference_tests[];
 extern const slim_test_case slak_view_tests[];
 extern const slim_test_case slim_token_tests[];
 

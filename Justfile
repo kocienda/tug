@@ -359,10 +359,12 @@ test-gallery-engines:
     exec "$TUGTOOL_BIN" test run --suite gallery-engines --kind tap --label "gallery · three engines" --needle "just test-gallery-engines" --needle "gallery-engines" -- bun run scripts/gallery-engines.ts
 
 # Slim, the native Metal renderer, is built by its own script and never by
-# Tug.xcodeproj: `libtugslim.a`, the gallery and the test runner land in
-# tugslim/build/. Apple's clang, -Wall -Wextra -Werror; the shaders are
-# compiled from embedded source by the system's Metal framework.
-# Build tugslim: libtugslim.a, tugslim-gallery and tugslim-tests.
+# Tug.xcodeproj: `libtugslim.a`, the gallery, the test runner and the
+# reference window (`tugslim-reference`, AppKit's own controls writing down
+# what they do) land in tugslim/build/. Apple's clang, -Wall -Wextra
+# -Werror; the shaders are compiled from embedded source by the system's
+# Metal framework.
+# Build tugslim: libtugslim.a, tugslim-gallery, tugslim-tests and tugslim-reference.
 [group('build')]
 slim-build:
     bash tugslim/scripts/build.sh
@@ -382,7 +384,8 @@ slim-gallery *ARGS: slim-build
 
 # The display list's unit tests and the three Metal pipelines drawn
 # offscreen and read back; one TAP stream. The pipeline cases skip on a
-# machine with no Metal device.
+# machine with no Metal device. The run also drives `tugslim-reference
+# --script` once, off screen, and checks the log it writes.
 # Run slim's tests: the display list, and the pipelines offscreen.
 [group('test')]
 test-slim: slim-build
@@ -393,6 +396,20 @@ test-slim: slim-build
         exec tugslim/build/tugslim-tests
     fi
     exec "$TUGTOOL_BIN" test run --suite slim --kind tap --label slim --needle "just test" -- tugslim/build/tugslim-tests
+
+# One reading of AppKit beside slak, made by hand: opens the reference
+# window with the gesture in its title, then the slak gallery page the
+# reading names with `SLAK_EVENT_TRACE` set, and leaves
+# tugslim/build/readings/<Rn>-native.log and <Rn>-slak.log as each window
+# closes. R1 to R6 open the reference twice, the second time with
+# `--legacy-scroll` (<Rn>-native-legacy.log); R7 and R26 are slak only. An
+# unknown name, or none, prints the readings and fails. It takes the screen
+# and waits for a person, so nothing automated runs it. What a reading
+# showed goes into `tugslim/READING.md` under *AppKit beside slak*.
+# Take one reading of AppKit beside slak (`just slim-reading R2`).
+[group('build')]
+slim-reading *RN: slim-build
+    bash tugslim/scripts/reading.sh {{RN}}
 
 # Draws each slim primitive's states through both of slim's backends (Metal
 # and slak) and with the deck in WebKit, diffs them per backend, theme and

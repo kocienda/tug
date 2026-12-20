@@ -27,6 +27,9 @@
  *                                             read a slak window's memory and
  *                                             drawing, and the scroll page's
  *                                             scroll, then quit
+ *   tugslim-gallery --backend slak ... --title <text>
+ *       the same window with <text> after its title, which is how a reading
+ *       shows the gesture it asks for (`just slim-reading`)
  *   tugslim-gallery --list                    print the pages
  *   tugslim-gallery --canvas slim|cg --memory <json>
  *                                             read the memory of a window
@@ -61,7 +64,7 @@ static int usage(void) {
     fprintf(stderr, "usage: tugslim-gallery [--list] [--canvas slim|cg --memory <json>] "
                     "[--page <name>] [--theme <name>] "
                     "[--scale <n>] [--backend metal|slak] [--out <png> [--states <json>]] "
-                    "[--measure <json>]\n");
+                    "[--measure <json>] [--title <text>]\n");
     return 2;
 }
 
@@ -157,6 +160,9 @@ static int draw_offscreen(const slim_page *page, const slim_theme *theme, float 
 @property(nonatomic, strong) SlakLivePage *live;
 /* Slak's scrolling page, when it is the one named. */
 @property(nonatomic) BOOL scrollPage;
+/* Words shown in a slak window's title after its name: the gesture a
+ * reading asks for (`--title`). */
+@property(nonatomic, copy) NSString *note;
 @property(nonatomic, strong) SlakScrollPage *scroll;
 @property(nonatomic, strong) NSWindow *window;
 @property(nonatomic, copy) NSString *measurePath;
@@ -236,7 +242,7 @@ static int draw_offscreen(const slim_page *page, const slim_theme *theme, float 
                             NSWindowStyleMaskResizable | NSWindowStyleMaskMiniaturizable
                     backing:NSBackingStoreBuffered
                       defer:NO];
-    window.title = title;
+    window.title = self.note.length ? [NSString stringWithFormat:@"%@ — %@", title, self.note] : title;
     window.delegate = self;
     return window;
 }
@@ -318,6 +324,7 @@ int main(int argc, const char *argv[]) {
         const char *memoryPath = NULL;
         const char *theme = "ironclad";
         const char *backend = "metal";
+        const char *title = NULL;
         float scale = 2.0f;
         for (int i = 1; i < argc; i++) {
             const char *arg = argv[i];
@@ -350,6 +357,9 @@ int main(int argc, const char *argv[]) {
                 i++;
             } else if (strcmp(arg, "--backend") == 0 && next) {
                 backend = next;
+                i++;
+            } else if (strcmp(arg, "--title") == 0 && next) {
+                title = next;
                 i++;
             } else if (strcmp(arg, "--scale") == 0 && next) {
                 scale = strtof(next, NULL);
@@ -417,6 +427,7 @@ int main(int argc, const char *argv[]) {
         delegate.theme = resolved;
         delegate.slak = slak;
         delegate.scrollPage = scrollPage;
+        delegate.note = title ? [NSString stringWithUTF8String:title] : nil;
         delegate.measurePath = measurePath ? [NSString stringWithUTF8String:measurePath] : nil;
         app.delegate = delegate;
         [app run];

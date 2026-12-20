@@ -1,0 +1,306 @@
+/*
+ * SlakViewTrace.m — the slak view that writes down what happens to it.
+ *
+ * Every method here writes its line and calls super, so the view does what
+ * `SlakView` does. Watching is not free of effect all the same: this class
+ * overrides methods `SlakView` leaves alone (`layout`, `setFrameSize:`,
+ * `prepareContentInRect:` and others), and AppKit may treat a view that
+ * overrides them differently from one that does not. A reading taken with
+ * the trace on is a reading of this class.
+ */
+#import "SlakViewTrace.h"
+
+#import "slak_trace.h"
+
+#include <stdlib.h>
+#include <string.h>
+
+#define CALL(...) slak_trace(SLAK_TRACE_CALL, self.traceName, __VA_ARGS__)
+#define STATE(...) slak_trace(SLAK_TRACE_STATE, self.traceName, __VA_ARGS__)
+
+BOOL SlakEventTraceWanted(void) {
+    const char *path = getenv("SLAK_EVENT_TRACE");
+    if (!path || !*path) {
+        return NO;
+    }
+    return slak_trace_is_open() || slak_trace_open(path);
+}
+
+/* One observer for the process: two views in a window watch it once. */
+static SlakTraceObserver *shared_observer(void) {
+    static SlakTraceObserver *observer;
+    if (!observer) {
+        observer = [SlakTraceObserver new];
+    }
+    return observer;
+}
+
+static const char *yes_no(BOOL value) {
+    return value ? "YES" : "NO";
+}
+
+@implementation SlakTracedView {
+    char *_name;
+    /* What this view asked the observer to watch, to be let go when the view
+     * leaves its window. Unretained: the window may be on its way out. */
+    __unsafe_unretained NSWindow *_watchedWindow;
+    __unsafe_unretained NSScrollView *_watchedScrollView;
+    slim_id _hoverId;
+}
+
+- (instancetype)initWithFrame:(NSRect)frame {
+    static unsigned made;
+    if ((self = [super initWithFrame:frame])) {
+        made += 1;
+        char name[32];
+        if (made == 1) {
+            strlcpy(name, "slak", sizeof name);
+        } else {
+            snprintf(name, sizeof name, "slak%u", made);
+        }
+        _name = strdup(name);
+        self.traceName = _name;
+    }
+    return self;
+}
+
+- (void)dealloc {
+    [self stopWatching];
+    free(_name);
+}
+
+/* The stable id under an event's point, which is how a line names a part. */
+- (unsigned long long)idUnder:(NSEvent *)event {
+    return [self idAtPoint:[self convertPoint:event.locationInWindow fromView:nil]];
+}
+
+#pragma mark - What the view watches while it is in a window
+
+- (void)startWatching {
+    NSWindow *window = self.window;
+    if (!window || _watchedWindow) {
+        return;
+    }
+    SlakTraceObserver *observer = shared_observer();
+    _watchedWindow = window;
+    [observer observeEnvironment];
+    [observer observeWindow:window name:@"window"];
+    [observer monitorEvents:NSEventMaskAny];
+    NSScrollView *scrollView = self.enclosingScrollView;
+    if (scrollView) {
+        _watchedScrollView = scrollView;
+        [observer observeScrollView:scrollView name:@"scroll" clipName:@"clip"];
+    }
+}
+
+- (void)stopWatching {
+    if (!_watchedWindow) {
+        return;
+    }
+    SlakTraceObserver *observer = shared_observer();
+    if (_watchedScrollView) {
+        [observer stopObservingScrollView:_watchedScrollView];
+        _watchedScrollView = nil;
+    }
+    [observer stopMonitoringEvents];
+    [observer stopObservingWindow:_watchedWindow];
+    [observer stopObservingEnvironment];
+    _watchedWindow = nil;
+}
+
+#pragma mark - Its life in a window
+
+- (void)viewWillMoveToSuperview:(NSView *)superview {
+    CALL(@"viewWillMoveToSuperview: superview=%s", slak_trace_place(superview));
+    [super viewWillMoveToSuperview:superview];
+}
+
+- (void)viewDidMoveToSuperview {
+    CALL(@"viewDidMoveToSuperview superview=%s window=%s", slak_trace_place(self.superview),
+         slak_trace_place(self.window));
+    [super viewDidMoveToSuperview];
+}
+
+- (void)viewWillMoveToWindow:(NSWindow *)window {
+    CALL(@"viewWillMoveToWindow: window=%s", slak_trace_place(window));
+    [self stopWatching];
+    [super viewWillMoveToWindow:window];
+}
+
+- (void)viewDidMoveToWindow {
+    CALL(@"viewDidMoveToWindow window=%s", slak_trace_place(self.window));
+    [super viewDidMoveToWindow];
+    [self startWatching];
+}
+
+- (void)viewDidChangeBackingProperties {
+    CALL(@"viewDidChangeBackingProperties");
+    [super viewDidChangeBackingProperties];
+    STATE(@"backingScale=%.2f", self.window.backingScaleFactor);
+}
+
+- (void)setFrameSize:(NSSize)size {
+    CALL(@"setFrameSize: size=%.0fx%.0f", size.width, size.height);
+    [super setFrameSize:size];
+}
+
+- (void)layout {
+    CALL(@"layout size=%.0fx%.0f", self.bounds.size.width, self.bounds.size.height);
+    [super layout];
+}
+
+- (void)updateTrackingAreas {
+    CALL(@"updateTrackingAreas");
+    [super updateTrackingAreas];
+}
+
+- (void)viewWillStartLiveResize {
+    CALL(@"viewWillStartLiveResize");
+    [super viewWillStartLiveResize];
+}
+
+- (void)viewDidEndLiveResize {
+    CALL(@"viewDidEndLiveResize");
+    [super viewDidEndLiveResize];
+}
+
+- (void)viewDidHide {
+    CALL(@"viewDidHide");
+    [super viewDidHide];
+}
+
+- (void)viewDidUnhide {
+    CALL(@"viewDidUnhide");
+    [super viewDidUnhide];
+}
+
+/* Whether AppKit asks a layer-hosting document view to draw ahead of a
+ * scroll, and for what rect. */
+- (void)prepareContentInRect:(NSRect)rect {
+    CALL(@"prepareContentInRect: rect=%.0f,%.0f,%.0fx%.0f", rect.origin.x, rect.origin.y, rect.size.width,
+         rect.size.height);
+    [super prepareContentInRect:rect];
+}
+
+#pragma mark - The pointer
+
+- (BOOL)acceptsFirstMouse:(NSEvent *)event {
+    BOOL accepts = [super acceptsFirstMouse:event];
+    CALL(@"acceptsFirstMouse: -> %s", yes_no(accepts));
+    return accepts;
+}
+
+- (void)mouseEntered:(NSEvent *)event {
+    _hoverId = [self idUnder:event];
+    CALL(@"mouseEntered: id=%llu", (unsigned long long)_hoverId);
+    [super mouseEntered:event];
+}
+
+/* Moves come by the hundred, so one is a line only when it crosses onto
+ * another part. */
+- (void)mouseMoved:(NSEvent *)event {
+    slim_id under = [self idUnder:event];
+    if (under != _hoverId) {
+        _hoverId = under;
+        CALL(@"mouseMoved: id=%llu", (unsigned long long)under);
+    }
+    [super mouseMoved:event];
+}
+
+- (void)mouseExited:(NSEvent *)event {
+    _hoverId = 0;
+    CALL(@"mouseExited:");
+    [super mouseExited:event];
+}
+
+- (void)mouseDown:(NSEvent *)event {
+    CALL(@"mouseDown: enter id=%llu", [self idUnder:event]);
+    [super mouseDown:event];
+    CALL(@"mouseDown: return");
+}
+
+- (void)mouseDragged:(NSEvent *)event {
+    CALL(@"mouseDragged: id=%llu", [self idUnder:event]);
+    [super mouseDragged:event];
+}
+
+- (void)mouseUp:(NSEvent *)event {
+    CALL(@"mouseUp: id=%llu", [self idUnder:event]);
+    [super mouseUp:event];
+}
+
+- (void)rightMouseDown:(NSEvent *)event {
+    CALL(@"rightMouseDown: enter id=%llu", [self idUnder:event]);
+    [super rightMouseDown:event];
+    CALL(@"rightMouseDown: return");
+}
+
+- (void)rightMouseUp:(NSEvent *)event {
+    CALL(@"rightMouseUp:");
+    [super rightMouseUp:event];
+}
+
+- (void)otherMouseDown:(NSEvent *)event {
+    CALL(@"otherMouseDown:");
+    [super otherMouseDown:event];
+}
+
+- (NSMenu *)menuForEvent:(NSEvent *)event {
+    NSMenu *menu = [super menuForEvent:event];
+    CALL(@"menuForEvent: event=%@ -> %s", [slak_trace_event(event) componentsSeparatedByString:@" "][0],
+         menu ? "menu" : "nil");
+    return menu;
+}
+
+- (void)scrollWheel:(NSEvent *)event {
+    CALL(@"scrollWheel: enter %@", slak_trace_event(event));
+    [super scrollWheel:event];
+    CALL(@"scrollWheel: return");
+}
+
+- (void)pressureChangeWithEvent:(NSEvent *)event {
+    CALL(@"pressureChangeWithEvent: stage=%ld", (long)event.stage);
+    [super pressureChangeWithEvent:event];
+}
+
+#pragma mark - The keyboard
+
+- (BOOL)becomeFirstResponder {
+    BOOL became = [super becomeFirstResponder];
+    CALL(@"becomeFirstResponder -> %s direction=%lu", yes_no(became),
+         (unsigned long)self.window.keyViewSelectionDirection);
+    STATE(@"focused=%s", yes_no(self.focused));
+    return became;
+}
+
+- (BOOL)resignFirstResponder {
+    BOOL resigned = [super resignFirstResponder];
+    CALL(@"resignFirstResponder -> %s", yes_no(resigned));
+    STATE(@"focused=%s", yes_no(self.focused));
+    return resigned;
+}
+
+- (void)keyDown:(NSEvent *)event {
+    CALL(@"keyDown: enter");
+    [super keyDown:event];
+    CALL(@"keyDown: return");
+}
+
+- (void)keyUp:(NSEvent *)event {
+    CALL(@"keyUp:");
+    [super keyUp:event];
+}
+
+- (BOOL)performKeyEquivalent:(NSEvent *)event {
+    BOOL taken = [super performKeyEquivalent:event];
+    CALL(@"performKeyEquivalent: -> %s", yes_no(taken));
+    return taken;
+}
+
+- (void)doCommandBySelector:(SEL)selector {
+    CALL(@"doCommandBySelector: %@ implemented=%s", NSStringFromSelector(selector),
+         yes_no([SlakView instancesRespondToSelector:selector]));
+    [super doCommandBySelector:selector];
+}
+
+@end

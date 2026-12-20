@@ -311,3 +311,70 @@ Slak's whole-window redraw costs several times Metal's frame, and it is paid onl
 - One layer per row costs nothing the reading can see beyond the pixels: 600 layers, 22 to 42 of them holding bitmaps, add no category to `footprint` of their own.
 
 So every list stands in one layer per row, and a list longer than a few screens drops the bitmaps of rows far from what is seen. **What it leaves open** is the second copy. Each bitmap is held once by slak and once by Core Animation; drawing into the layer's own backing store instead of handing it an image would hold each once, and halve slak's memory. That is a change to how `SlakView` hands its pixels to Core Animation, not to how fine its layers are.
+
+## AppKit beside slak
+
+**The question.** What does AppKit do with each thing a person does to a window, and what does slak do with the same thing today? Each reading below is one gesture, made by hand in a real window in an active app, once in AppKit's own controls and once in slak's, with both sides writing down what they saw in one line vocabulary. The decisions of `briefs/slak-events-brief.md` each wait on one or more of them.
+
+**How one is taken.** `just slim-reading <Rn>` opens `tugslim-reference` with the gesture in its window's title. Make the gesture and close the window; the log is `tugslim/build/readings/<Rn>-native.log`. It then opens the slak gallery page the reading names, with `SLAK_EVENT_TRACE` set and the same title; make the gesture again and close it, and the log is `<Rn>-slak.log`. R1 to R6 open the reference a second time with `--legacy-scroll`, which shows every scroll event of a gesture at the cost of responsive scrolling, and leave `<Rn>-native-legacy.log`. R7 and R26 are slak's alone. `just slim-reading --list` prints them all. The logs are working material in an untracked directory; this section is the record.
+
+**The lines.** Each is `<ms since the trace opened> <kind> <who> <what> <fields>`. The kinds are `event` (an `NSEvent` as it was dispatched or seen by a monitor), `call` (a method AppKit called on a view or a window), `delegate` (a question or a notice to a delegate), `note` (a notification), `action` (a target-action send) and `state` (a value read after something changed). The reference names its parts `table`, `button`, `segments`, `switch`, `hover`, `scroll`, `clip`, `window` and `app`; a slak view is `slak`, a second in the same process `slak2`, and its lines carry the stable id of the part under the pointer.
+
+**Three things to know when reading two logs side by side.**
+
+- The reference logs an event as its application dispatches it (`event app`); slak has no application of its own to log from and sees the same event through a monitor (`event monitor`).
+- Under responsive scrolling a view sees only the first scroll event of a gesture, so for R1 to R6 slak's log is compared on its notifications and clip positions, and the phases are read from the `--legacy-scroll` log.
+- With the trace on, a slak view is a subclass that overrides methods the plain view leaves alone (`layout`, `setFrameSize:`, `prepareContentInRect:` and others), so a traced reading is a reading of that class.
+
+**The readings.** *What it showed* is filled in as each is taken, with a few lines of each log quoted beneath the table under the reading's name. A reading that cannot be taken on this machine is marked *not taken*, and its decision keeps its prediction.
+
+Scrolling:
+
+| | Gesture | Slak page | Decisions it touches | What it showed |
+|---|---|---|---|---|
+| R0 | Any two-finger scroll, default mode | scroll | reference [B04] | |
+| R1 | Two fingers, scroll slowly, lift with no flick | scroll | [B03] | |
+| R2 | Flick and let it stop | scroll | [B03], [B10] | |
+| R3 | Flick, then rest two fingers on the trackpad without moving | scroll | [B02] | |
+| R4 | Flick on the trackpad, then press a button of a separate mouse | scroll | [B02] | |
+| R5 | Turn a mouse wheel several notches alone; then flick on the trackpad and turn it one notch | scroll | [B02], [B10] | |
+| R6 | Flick into the end of the list | scroll | [B03] | |
+| R7 | Flick with the pointer resting on a row (slak only) | scroll | [B10] | |
+| R26 | Scroll slowly, stop, wait two seconds, scroll again (slak only) | scroll | [B03] | |
+
+Keys:
+
+| | Gesture | Slak page | Decisions it touches | What it showed |
+|---|---|---|---|---|
+| R8 | In the list: Up, Down, Page Down, End, Home, ⌥Down, a letter, Space, Return, Escape | scroll | [B05] | |
+| R9 | Tab, Shift-Tab, ⌃Tab and ⌘A; then again with Keyboard navigation on in System Settings | live | [B05], [B06], [B07] | |
+| R18 | Hold Down in the list for two seconds; hold Space on the button; hold Return on the button | live | [B05] | |
+| R19 | With Keyboard navigation on: Space on the button, slowly, down and then up; the same on the switch | live | [B05], [B09] | |
+
+The pointer:
+
+| | Gesture | Slak page | Decisions it touches | What it showed |
+|---|---|---|---|---|
+| R10 | Click a row; click it again; double-click it | live | [B11] | |
+| R11 | Press the button, drag off, release; press, drag off, drag back, release | live | [B09] | |
+| R12 | Press the first segment, drag to the third, release | live | [B09] | |
+| R13 | Right-click a row; Control-click a row; right-click the button | live | [B13] | |
+| R14 | With another app in front, click the button once; then the same on a row | live | [B09] | |
+| R17 | Move the pointer over the hover view with the window key; with another window of the app key; with another app in front | live | [B10] | |
+| R22 | Press the button and hold; press Escape; release. Then press and hold, switch apps with ⌘Tab, release | live | [B09] | |
+| R23 | Double-click the button; triple-click it; double-click a segment | live | [B09], [B11] | |
+
+State and lifecycle:
+
+| | Gesture | Slak page | Decisions it touches | What it showed |
+|---|---|---|---|---|
+| R15 | Open the window and touch nothing; then again with Keyboard navigation on | live | [B07], [B08] | |
+| R16 | Select a row, click another window of the app, click back; then click another app, click back | live | [B14] | |
+| R20 | Drag the window's corner for two seconds | live | [B16] | |
+| R21 | Miniaturize and restore; hide the app and show it; cover the window wholly with another and uncover it | live | [B15] | |
+| R24 | Drag the window to a display of another scale, or change the display's scaling in System Settings | live | [B16] | |
+| R25 | Turn on Reduce motion in System Settings with the window open | live | [B17] | |
+
+The decisions are the events brief's, except R0's, which is the reference brief's own: how far the default scroll mode can be trusted. The reference's second window, for R16 and R17, is File → New Window. The gallery has one window, so the "another window of the app" half of R16 and R17 is read natively only.
+
+**What a self-driven pass already shows.** `tugslim-reference --script` sends its own window keys and presses made in the process, off screen in an app that is never active, and `just test-slim` checks its log: every kind of line appears, and a native list answers Up, Down, ⌥Down, ⌘Down, ⇧Down, Left, Right, Home, End, Page Up, Page Down, a letter, Space, Return and Escape as `briefs/slak-events-brief.md` records. That pass cannot show what a real device or an active app changes: a table ignores presses made in the process, a key never passes the application's key-equivalent step, no made event reaches AppKit's gesture tracking, and a window off screen in an inactive app never becomes key, never reports occlusion and is never asked to draw. Those are what the readings are for.

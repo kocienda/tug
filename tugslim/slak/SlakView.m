@@ -4,6 +4,8 @@
 #import "SlakView.h"
 
 #import "SlakBackend.h"
+#import "SlakViewTrace.h"
+#import "slak_trace.h"
 
 #include "slak_input.h"
 
@@ -93,6 +95,16 @@ static void trace(NSString *format, ...) {
     slak_glide _glide;
 }
 
+/* While `SLAK_EVENT_TRACE` is set, a view asked for is the one that writes
+ * down what happens to it (`SlakViewTrace.h`). Unset, this is a test of the
+ * environment and nothing more. */
++ (instancetype)allocWithZone:(NSZone *)zone {
+    if (self == SlakView.class && SlakEventTraceWanted()) {
+        return [SlakTracedView allocWithZone:zone];
+    }
+    return [super allocWithZone:zone];
+}
+
 - (instancetype)initWithFrame:(NSRect)frame {
     if ((self = [super initWithFrame:frame])) {
         _states = [NSMutableDictionary dictionary];
@@ -150,6 +162,10 @@ static void trace(NSString *format, ...) {
      * not (a row too far from what is seen to draw) holds nothing rather
      * than a stale bitmap it would never drop. */
     for (SlakItemState *state in _states.allValues) {
+        if (_traceName && state.drawn) {
+            slak_trace(SLAK_TRACE_CALL, _traceName, @"drop id=%llu why=ground",
+                       [_states allKeysForObject:state].firstObject.unsignedLongLongValue);
+        }
         state.drawn = NO;
         state.layer.contents = nil;
     }
@@ -193,6 +209,9 @@ static void trace(NSString *format, ...) {
     }
     for (NSNumber *key in _states.allKeys) {
         if (![keep containsObject:key]) {
+            if (_traceName && _states[key].drawn) {
+                slak_trace(SLAK_TRACE_CALL, _traceName, @"drop id=%llu why=removed", key.unsignedLongLongValue);
+            }
             [_states[key].layer removeFromSuperlayer];
             [_states removeObjectForKey:key];
         }
@@ -234,7 +253,7 @@ static void trace(NSString *format, ...) {
     if (_residentMargin > 0) {
         CGRect seen = [self seenRect];
         if (!CGRectIntersectsRect(frame, CGRectInset(seen, 0, -2 * _residentMargin))) {
-            [self evict:state];
+            [self evict:state item:item.itemId];
             return;
         }
         if (!state.drawn && !CGRectIntersectsRect(frame, CGRectInset(seen, 0, -_residentMargin))) {
@@ -257,6 +276,10 @@ static void trace(NSString *format, ...) {
     _scratch = shown;
     state.overlay = item.overlay;
     [self draw:state size:frame.size];
+    if (_traceName) {
+        slak_trace(SLAK_TRACE_CALL, _traceName, @"draw id=%llu size=%.0fx%.0f scale=%.2f",
+                   (unsigned long long)item.itemId, frame.size.width, frame.size.height, _scale);
+    }
 }
 
 - (void)draw:(SlakItemState *)state size:(CGSize)size {
@@ -322,9 +345,12 @@ static void trace(NSString *format, ...) {
     return self.bounds;
 }
 
-- (void)evict:(SlakItemState *)state {
+- (void)evict:(SlakItemState *)state item:(slim_id)itemId {
     if (!state.drawn) {
         return;
+    }
+    if (_traceName) {
+        slak_trace(SLAK_TRACE_CALL, _traceName, @"drop id=%llu why=far", (unsigned long long)itemId);
     }
     state.drawn = NO;
     state.layer.contents = nil;
@@ -342,7 +368,7 @@ static void trace(NSString *format, ...) {
     for (SlakItem *item in _items) {
         SlakItemState *state = _states[@(item.itemId)];
         if (state.drawn && !CGRectIntersectsRect(item.frame, far)) {
-            [self evict:state];
+            [self evict:state item:item.itemId];
         } else if (!state.drawn && CGRectIntersectsRect(item.frame, near)) {
             [self refresh:item];
         }
