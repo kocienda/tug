@@ -141,9 +141,56 @@ static void live_page_badge_grows_with_its_count(void) {
                    "it grows from where it stands");
 }
 
+/* The view's layer tree as Core Animation composites it, top row first. */
+static uint8_t *composite(SlakView *view, size_t *w_out, size_t *h_out) {
+    size_t w = (size_t)view.bounds.size.width, h = (size_t)view.bounds.size.height;
+    uint8_t *px = calloc(w * h * 4, 1);
+    CGColorSpaceRef srgb = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+    CGContextRef ctx = CGBitmapContextCreate(px, w, h, 8, w * 4, srgb,
+                                             (CGBitmapInfo)kCGImageAlphaPremultipliedLast);
+    CGColorSpaceRelease(srgb);
+    view.layer.bounds = CGRectMake(0, 0, w, h);
+    CGContextTranslateCTM(ctx, 0, h);
+    CGContextScaleCTM(ctx, 1, -1);
+    [view.layer renderInContext:ctx];
+    CGContextRelease(ctx);
+    *w_out = w;
+    *h_out = h;
+    return px;
+}
+
+/* The ring stands over the control it marks and hides none of it: Tab to
+ * the Save button leaves its face showing inside the ring, as it was. */
+static void live_page_ring_shows_its_control(void) {
+    SlakLivePage *page = [[SlakLivePage alloc] initWithTheme:slim_theme_named("ironclad")];
+    SlakView *view = page.pageView;
+    view.scale = 2;
+    CALayer *save = [view layerForItem:live_id("save")];
+    NSPoint at = centre(save);
+    size_t w, h;
+    uint8_t *before = composite(view, &w, &h);
+    size_t i = ((size_t)at.y * w + (size_t)at.x) * 4;
+    uint8_t face[4] = {before[i], before[i + 1], before[i + 2], before[i + 3]};
+    free(before);
+
+    [view becomeFirstResponder];
+    press_key(view, '\t');
+    CALayer *ring = [view layerForItem:live_id("focus-ring")];
+    SLIM_CHECK_MSG(!ring.hidden, "Tab rings the button");
+    SLIM_CHECK_MSG(!ring.opaque, "the ring's layer lets what is beneath it show");
+    uint8_t *after = composite(view, &w, &h);
+    static char msg[160];
+    snprintf(msg, sizeof msg, "the button's face under the ring is %d,%d,%d, was %d,%d,%d",
+             after[i], after[i + 1], after[i + 2], face[0], face[1], face[2]);
+    bool same = after[i] == face[0] && after[i + 1] == face[1] && after[i + 2] == face[2];
+    free(after);
+    SLIM_CHECK_MSG(same, msg);
+}
+
 const slim_test_case slak_live_tests[] = {
     {"slak live page: the keys move the focus marks", live_page_keys_move_the_marks},
     {"slak live page: a press dragged off does nothing", live_page_press_dragged_off_does_nothing},
     {"slak live page: the count's badge grows with its label", live_page_badge_grows_with_its_count},
+    {"slak live page: the ring hides none of its control", live_page_ring_shows_its_control},
     {NULL, NULL},
 };

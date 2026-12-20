@@ -28,6 +28,9 @@
 @property(nonatomic) CGSize drawnSize;
 @property(nonatomic) CGFloat drawnScale;
 @property(nonatomic) BOOL drawn;
+/* Whether the item is an overlay: set before each draw, and drawn at. */
+@property(nonatomic) BOOL overlay;
+@property(nonatomic) BOOL drawnOverlay;
 @property(nonatomic) NSUInteger drawCount;
 @end
 
@@ -209,7 +212,8 @@
         item.build(&_scratch, (float)frame.size.width, (float)frame.size.height);
     }
     BOOL same = state.drawn && CGSizeEqualToSize(state.drawnSize, frame.size) &&
-                state.drawnScale == _scale && slim_dl_equal(state.list, &_scratch);
+                state.drawnScale == _scale && state.drawnOverlay == item.overlay &&
+                slim_dl_equal(state.list, &_scratch);
     if (same) {
         return;
     }
@@ -217,6 +221,7 @@
     slim_display_list shown = *state.list;
     *state.list = _scratch;
     _scratch = shown;
+    state.overlay = item.overlay;
     [self draw:state size:frame.size];
 }
 
@@ -248,7 +253,10 @@
     }
     CGContextTranslateCTM(ctx, 0, ph);
     CGContextScaleCTM(ctx, 1, -1);
-    BOOL opaque = _background.a >= 1;
+    /* An overlay is drawn on a clear bitmap: filled with the ground, it
+     * would hide the item it stands over. */
+    state.drawnOverlay = state.overlay;
+    BOOL opaque = _background.a >= 1 && !state.overlay;
     if (opaque) {
         CGContextSetRGBFillColor(ctx, _background.r, _background.g, _background.b, 1);
         CGContextFillRect(ctx, CGRectMake(0, 0, pw, ph));

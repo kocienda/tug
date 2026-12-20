@@ -168,6 +168,8 @@ static const char *const kSubtitles[] = {"unread", "pinned", "from the archive",
                                                   slim_dl_quad(list, s->_caretId, &q);
                                               }
                                             }]];
+    /* The caret stands over the row it marks. */
+    items.lastObject.overlay = YES;
     return items;
 }
 

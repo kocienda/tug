@@ -42,6 +42,12 @@ typedef void (^SlakBuildBlock)(slim_display_list *list, float width, float heigh
 /* In the view's points, y down from its top left. */
 @property(nonatomic) CGRect frame;
 @property(nonatomic, copy) SlakBuildBlock build;
+/* A mark that stands over other items, as a focus ring stands over its
+ * control: drawn on a clear bitmap, never over the view's ground, so what
+ * is beneath it shows through. An item that covers its own frame leaves it
+ * NO and is drawn over the ground, which smooths its text against the
+ * colour it is seen on. */
+@property(nonatomic) BOOL overlay;
 @end
 
 /* What the pointer did, in the view's points. */

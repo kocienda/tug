@@ -272,6 +272,9 @@ static CGRect item_frame(LivePart *part) {
                                                   slim_dl_quad(list, s->_caretId, &q);
                                               }
                                             }]];
+    /* The ring and the caret stand over the controls and rows they mark. */
+    items[items.count - 2].overlay = YES;
+    items[items.count - 1].overlay = YES;
     return items;
 }
 
