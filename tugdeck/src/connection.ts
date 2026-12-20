@@ -681,6 +681,15 @@ export class TugConnection {
   }
 
   /**
+   * Whether {@link trySend} would put a frame on the wire right now. For a
+   * best-effort writer that must not be refused: the dev log's host mirror,
+   * whose refusal warning would itself be mirrored (see `mirrorToHost`).
+   */
+  isSocketOpen(): boolean {
+    return this.socketOpen;
+  }
+
+  /**
    * Send a frame to the server, reporting whether it went out.
    *
    * A socket that is not OPEN drops the frame — there is no outbound queue,

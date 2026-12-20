@@ -478,16 +478,29 @@ const IS_DEV_BUILD = (() => {
  * ledger write, and a dropped frame must never become a second thing to
  * diagnose. Failures fall back to the console rather than re-entering this
  * store, which would recurse.
+ *
+ * A closed socket skips the echo rather than offering it: `trySend` answers a
+ * refusal with a `warn`, and that warn would be mirrored in turn, each
+ * refusal begetting the next until the stack ran out — 937 identical
+ * "a frame was refused" entries in one millisecond, burying the warning that
+ * started it. The entry still lands in the Log tab; only the copy in
+ * `tugcast.log` is lost, which a closed socket loses anyway. `mirroring`
+ * guards the race the check cannot see: should a send still be refused, the
+ * warn it raises is not echoed again.
  */
+let mirroring = false;
+
 function mirrorToHost(
   level: TugDevLogLevel,
   source: string,
   message: string,
   data: unknown,
 ): void {
+  if (mirroring) return;
   try {
     const conn = getConnection();
-    if (!conn) return;
+    if (!conn || !conn.isSocketOpen()) return;
+    mirroring = true;
     conn.trySend(
       FeedId.CONTROL,
       new TextEncoder().encode(
@@ -506,6 +519,8 @@ function mirrorToHost(
   } catch {
     // Cannot recurse into this store; plain console.
     console.warn(`[${source}] host-log mirror failed:`, message);
+  } finally {
+    mirroring = false;
   }
 }
 
