@@ -34,6 +34,10 @@
  * @knob --tugx-callsign-height — the atom form's height: its host pill's own
  * @knob --tugx-callsign-ground — the compact form's ground and its badge's disc: the surface it stands on
  * @knob --tugx-callsign-lead — where a labelled compact form's emblem starts, from its outer edge: a host registering it over an unlabelled one
+ * @knob --tugx-callsign-number-size — the 28px circle's number size
+ * @knob --tugx-callsign-number-family — the 28px circle's number typeface
+ * @knob --tugx-callsign-badge-up — how far the 28px circle's badge stands above it
+ * @knob --tugx-callsign-badge-right — how far the 28px circle's badge stands right of it
  */
 
 /**
@@ -285,8 +289,8 @@
 }
 
 .tug-callsign[data-form="compact"][data-size="28"] .tug-callsign-number {
-  font-size: 13px;
-  font-family: var(--tug-font-family-condensed);
+  font-size: var(--tugx-callsign-number-size, 13px);
+  font-family: var(--tugx-callsign-number-family, var(--tug-font-family-condensed));
 }
 
 /* Labelled, the compact form starts its emblem where it stands, not centred:
@@ -339,8 +343,8 @@
 /* On the circle the badge hangs off the upper right, past the ring, so it
    stays clear of a two-digit number. */
 .tug-callsign[data-form="compact"][data-size="28"] .tug-callsign-badge {
-  inset-block-start: -6px;
-  inset-inline-end: -5px;
+  inset-block-start: calc(-1 * var(--tugx-callsign-badge-up, 6px));
+  inset-inline-end: calc(-1 * var(--tugx-callsign-badge-right, 5px));
   inline-size: 15px;
   block-size: 15px;
 }

@@ -1551,6 +1551,12 @@ export interface CycleWire {
   run_total?: number;
   /** How many entries are unbriefed, counted beside the scoped work. */
   unbriefed?: number;
+  /**
+   * The cycle is finished and waits for the user's move to Completed: every
+   * entry settled, something landed, and not yet moved. Only ever on an open
+   * cycle; absent otherwise.
+   */
+  finished?: boolean;
   /** When the cycle was shelved, while it is: set aside whole, and drawn in no tray. */
   shelved?: string;
   /** When the cycle closed, on a closed cycle: the latest time any entry settled. */

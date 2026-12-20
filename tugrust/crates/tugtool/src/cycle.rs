@@ -1,4 +1,4 @@
-//! `tugtool cycle create|rename|add-entry|add-from|add-sketch|attach|place|queue|statement|stated|keep|drop|shelve|unshelve|find|list|show|check` —
+//! `tugtool cycle create|rename|add-entry|add-from|add-sketch|attach|place|queue|statement|stated|keep|drop|shelve|unshelve|complete|uncomplete|find|list|show|check` —
 //! a cycle's record, written and read back, and the arc statements that
 //! queue its arcs: checked before they are written, and listed after.
 //!
@@ -8,9 +8,11 @@
 //! reads every cycle on the machine for a broken chain, and every checkout
 //! that keeps cycles for a live arc on none of them. Every entry's state
 //! is derived from the arc log as it is read, never stored, and so is
-//! whether the cycle is closed. Shelved is stored, by `shelve`. `list` leaves
-//! a closed or shelved cycle out unless `--all` is passed, and every other
-//! verb reads it like any other.
+//! whether the cycle is finished. Shelved is stored, by `shelve`, and the
+//! move to Completed by `complete`; a finished cycle is closed once it is
+//! moved, or when nothing on it landed. `list` leaves a closed or shelved
+//! cycle out unless `--all` is passed, and every other verb reads it like
+//! any other.
 
 use serde::Serialize;
 use std::path::{Path, PathBuf};
@@ -131,6 +133,10 @@ pub fn dispatch(cmd: CycleCommands, json: bool) -> ExitCode {
         ),
         CycleCommands::Shelve { id } => ("cycle shelve", run_shelve(&paths, &id, true, json)),
         CycleCommands::Unshelve { id } => ("cycle unshelve", run_shelve(&paths, &id, false, json)),
+        CycleCommands::Complete { id } => ("cycle complete", run_complete(&paths, &id, true, json)),
+        CycleCommands::Uncomplete { id } => {
+            ("cycle uncomplete", run_complete(&paths, &id, false, json))
+        }
         CycleCommands::Group {
             id,
             entries,
@@ -813,6 +819,28 @@ fn run_shelve(paths: &Paths, id: &str, shelve: bool, json: bool) -> Result<(), A
     Ok(())
 }
 
+/// `cycle complete` and `cycle uncomplete`: set or clear the cycle's move to
+/// Completed, and print how the cycle now reads.
+fn run_complete(paths: &Paths, id: &str, complete: bool, json: bool) -> Result<(), AppError> {
+    let repo = repo()?;
+    let done = if complete {
+        cycle::complete_cycle(paths, &repo, id)?
+    } else {
+        cycle::uncomplete_cycle(paths, &repo, id)?
+    };
+    if json {
+        let command = if complete {
+            "cycle complete"
+        } else {
+            "cycle uncomplete"
+        };
+        print_ok(command, done);
+    } else {
+        println!("{id}  {}", if done.closed { "closed" } else { "open" });
+    }
+    Ok(())
+}
+
 #[derive(Serialize)]
 struct GroupPayload {
     id: String,
@@ -951,6 +979,9 @@ struct ListRow {
     total: usize,
     /// How many entries are unbriefed, counted beside `total`.
     unbriefed: usize,
+    /// Whether every entry is settled and no sketch pending, moved to
+    /// Completed or not.
+    finished: bool,
     closed: bool,
     /// When the cycle was shelved, while it is.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -971,6 +1002,7 @@ fn run_list(paths: &Paths, all: bool, json: bool) -> Result<(), AppError> {
                 total: view.entries.len() - view.unbriefed,
                 unbriefed: view.unbriefed,
                 landed: view.landed,
+                finished: view.finished,
                 closed: view.closed,
                 shelved: view.shelved,
                 id: view.id,
@@ -1146,7 +1178,13 @@ fn render(view: &CycleView) -> String {
         view.landed,
         view.entries.len() - view.unbriefed,
         to_brief(view.unbriefed),
-        if view.closed { "  closed" } else { "" },
+        if view.closed {
+            "  closed"
+        } else if view.finished {
+            ", finished"
+        } else {
+            ""
+        },
         if view.shelved.is_some() {
             "  shelved"
         } else {

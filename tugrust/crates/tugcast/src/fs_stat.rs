@@ -351,13 +351,23 @@ mod tests {
         std::fs::write(&brief, "x").unwrap();
         let worktree = arthur.join(".tug").join("worktrees").join("fix-sync");
         std::fs::create_dir_all(&worktree).unwrap();
-        std::fs::write(worktree.join(".git"), "gitdir: ../../../.git/worktrees/fix-sync").unwrap();
+        std::fs::write(
+            worktree.join(".git"),
+            "gitdir: ../../../.git/worktrees/fix-sync",
+        )
+        .unwrap();
         let stray = dir.path().join("stray.md");
         std::fs::write(&stray, "x").unwrap();
         let key = |p: &Path| p.to_string_lossy().into_owned();
 
         let body = stat_paths(
-            &[key(&arthur), key(&meerkat), key(&brief), key(&worktree), key(&stray)],
+            &[
+                key(&arthur),
+                key(&meerkat),
+                key(&brief),
+                key(&worktree),
+                key(&stray),
+            ],
             StatKind::Any,
         );
         let arthur_root = body["canonical"][key(&arthur).as_str()].clone();

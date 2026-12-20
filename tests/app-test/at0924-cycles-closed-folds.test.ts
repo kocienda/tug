@@ -5,9 +5,15 @@
  *
  * The fixture is two closed cycles in a scratch project. One is a cycle of
  * one entry whose arc landed through `tugtool arc join`, so something on it
- * landed and it is Completed. The other is a cycle of one entry nobody
+ * landed, and it is moved to Completed through `tugtool cycle complete`, the
+ * verb the band's Move To Completed press runs. The other is a cycle of one entry nobody
  * started, closed with `cycle drop --all`, so nothing on it landed and it is
  * Dropped. No cycle is open, so the folds are all the card has of cycles.
+ *
+ * Reversed, 2026-12-20: the landed cycle was filed under Completed by its
+ * join alone. A finished cycle now stays among the open cycles until the user
+ * moves it (`tuglaws/cycles.md`, *The move to Completed*), so the fixture
+ * makes the move; at0901 reads the band and the move themselves.
  *
  * What only the rendered card can say, and so what is asserted here:
  *
@@ -107,6 +113,8 @@ beforeAll(() => {
   landedId = cycleOfOne(LANDED_NAME, "briefs/landed.md");
   run(["cycle", "attach", landedId, "1", ARC_NAME]);
   run(["arc", "join", ARC_NAME, "--json"]);
+  // Finished is not closed: the move to Completed is the user's.
+  run(["cycle", "complete", landedId]);
   droppedId = cycleOfOne(DROPPED_NAME, "briefs/dropped.md");
   run(["cycle", "drop", droppedId, "--all"]);
 });

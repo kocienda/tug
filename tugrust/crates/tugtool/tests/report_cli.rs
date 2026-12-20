@@ -115,12 +115,14 @@ fn register_fake_instance(tmp: &Path, port: u16) {
 }
 
 /// `tugtool report` isolated to `tmp`'s registry, with no inherited session
-/// or tool-use id — each test says which it has.
+/// or tool-use id — each test says which it has — and no surface a verify
+/// runs it under, which would add `under_unit` to every report it sends.
 fn report(tmp: &Path) -> Command {
     let mut cmd = tugtool();
     cmd.env("TMPDIR", tmp);
     cmd.env("TUG_DATA_DIR", tmp.join("state"));
     cmd.env_remove("TUG_SESSION_ID");
+    cmd.env_remove(tugarc_core::surfaces::REPORT_UNDER_ENV);
     cmd.env("TUG_TOOL_USE_ID", "");
     cmd.env("CLAUDE_CODE_TOOL_USE_ID", "");
     cmd.current_dir(tmp);

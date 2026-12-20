@@ -192,7 +192,16 @@ import { CycleRailBody, CycleRailEmblem, CycleRailHeading, CycleRailOptions, typ
 import { useFocusTrap } from "@/components/tugways/use-focus-trap";
 import { CycleSurface } from "@/components/tugways/cycle-surface/cycle-surface";
 import { CycleNameAtom } from "@/components/tugways/cycle-surface/cycle-name-atom";
-import { CYCLE_ITSELF, sendCycleDrop, sendCycleDropAll, sendCycleShelve, sendCycleUnshelve, useCycleDropRefusal } from "@/lib/cycle-drop";
+import {
+  CYCLE_ITSELF,
+  sendCycleComplete,
+  sendCycleDrop,
+  sendCycleDropAll,
+  sendCycleShelve,
+  sendCycleUncomplete,
+  sendCycleUnshelve,
+  useCycleDropRefusal,
+} from "@/lib/cycle-drop";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { CLOSED_PAGE_SIZE, closedCyclePagesStore, useClosedCyclePages } from "@/lib/closed-cycle-pages-store";
 import type { ClosedCycle, ClosedMore, ShelvedCycle } from "./arcs-projection";
@@ -817,6 +826,10 @@ function ArcsHead({
               const dir = dirs.get(read.id);
               if (dir !== undefined) sendCycleShelve(dir, read.id);
             }}
+            onComplete={() => {
+              const dir = dirs.get(read.id);
+              if (dir !== undefined) sendCycleComplete(dir, read.id);
+            }}
             onStart={(entry) => start(entry, read.projectDir || (dirs.get(read.id) ?? ""))}
           />
         );
@@ -1018,9 +1031,12 @@ function ArcsClosedLedger({
 /**
  * One closed cycle: a section whose header is its name, its project, how
  * much landed and when it closed, and whose content is the cycle's ledger.
- * The header's live parts are the cycle's name and a `…` menu holding only
- * the map item; a closed cycle is reopened only by new work, and nothing
- * undrops.
+ * The header's live parts are the cycle's name and a `…` menu holding the
+ * map items and, on a Completed row, Move Back first: it clears the move and
+ * the cycle returns to the open cycles, where its band offers the move
+ * again. A Dropped row has no Move Back, since nothing landed on it and it
+ * would close again at once; it is reopened only by new work, and nothing
+ * undrops. A refused Move Back is said under the row in the writer's words.
  */
 function ArcsClosedItem({
   cycle,
@@ -1033,6 +1049,7 @@ function ArcsClosedItem({
 }): React.ReactElement {
   const itemRef = useRef<HTMLDivElement | null>(null);
   const mapHidden = port.open.mapsHidden.includes(cycle.id);
+  const refusal = useCycleDropRefusal(cycle.id, CYCLE_ITSELF);
   // A cycle with no height set shows its whole map.
   const whole = (port.open.mapHeights[cycle.id] ?? "whole") === "whole";
   // Whether the whole-map toggle would change what the map shows.
@@ -1070,11 +1087,13 @@ function ArcsClosedItem({
             <CycleRailOptions
               name={cycle.name}
               items={[
+                ...(slot === "completed" ? [{ id: "move-back", label: "Move Back" }, { type: "separator" } as const] : []),
                 { id: "map", label: mapHidden ? "Show Map" : "Hide Map" },
                 { id: "whole-map", label: whole ? "Limit Map Height" : "Show Whole Map", disabled: mapHidden || !mapRoom },
               ]}
               onSelect={(id) => {
-                if (id === "whole-map") port.applyMapHeight(cycle.id, whole ? "cap" : null, itemRef.current);
+                if (id === "move-back") sendCycleUncomplete(cycle.dir, cycle.id);
+                else if (id === "whole-map") port.applyMapHeight(cycle.id, whole ? "cap" : null, itemRef.current);
                 else port.applyMaps([cycle.id], !mapHidden, itemRef.current);
               }}
             />
@@ -1086,6 +1105,11 @@ function ArcsClosedItem({
               {`closed ${cycleWhenText(cycle.closedAt)}`}
             </span>
           </span>
+          {refusal !== null ? (
+            <span className="arcs-shelved-refused" data-slot="arcs-closed-refused" role="status">
+              {refusal}
+            </span>
+          ) : null}
         </span>
       }
     >

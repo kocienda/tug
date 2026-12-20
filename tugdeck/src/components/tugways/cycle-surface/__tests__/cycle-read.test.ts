@@ -31,6 +31,7 @@ import {
   cycleDropAllItems,
   cycleEntryBriefing,
   cycleDropAllWords,
+  cycleFinishedWords,
   cycleMayShelve,
   cycleDropName,
   cycleMayDrop,
@@ -167,6 +168,18 @@ describe("here and elsewhere", () => {
     expect(read.keys).toEqual([sketchKey("A"), entryKey(1), sketchKey("B"), sketchKey("C")]);
     expect(cycleDropName(read.sketches[1]!)).toBe("B");
     expect(cycleDropName(read.entries[0]!)).toBe("1");
+  });
+
+  test("a finished cycle reads as tugcast says it is, and its band counts what landed and what was dropped", () => {
+    const done = readCycle(cycle([entry(1, "joined"), entry(2, "joined"), entry(3, "dropped")], { finished: true }), away());
+    expect(done.finished).toBe(true);
+    expect(cycleFinishedWords(done)).toBe("Finished: 2 landed, 1 dropped. Nothing is running, waiting or left to brief.");
+    // The same entries on a cycle the wire does not call finished, as a
+    // closed one is not: no band is offered.
+    expect(readCycle(cycle([entry(1, "joined"), entry(2, "dropped")]), away()).finished).toBe(false);
+    expect(cycleFinishedWords(readCycle(cycle([entry(1, "joined")]), away()))).toBe(
+      "Finished: 1 landed, 0 dropped. Nothing is running, waiting or left to brief.",
+    );
   });
 
   // The same guarantee as when the control was named Close: the rule of where

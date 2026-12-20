@@ -2704,7 +2704,9 @@ impl AgentSupervisor {
             | A::CycleDrop
             | A::CycleDropAll
             | A::CycleShelve
-            | A::CycleUnshelve => self.handle_records_control(action, payload).await,
+            | A::CycleUnshelve
+            | A::CycleComplete
+            | A::CycleUncomplete => self.handle_records_control(action, payload).await,
             A::ChangesetGitInit
             | A::ChangesetCommit
             | A::ChangesetPush

@@ -9,11 +9,28 @@
  * does, warning through the store, so the loop is the real one.
  */
 
-import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it, mock } from "bun:test";
 
-import { tugDevLogStore } from "@/lib/tug-dev-log-store/tug-dev-log-store";
-import { setConnection } from "@/lib/connection-singleton";
 import type { TugConnection } from "@/connection";
+
+// Other files in the deck's one-process run replace this module with
+// `mock.module`, and a module mock outlives its file, so the store's
+// `getConnection` may already be a neighbour's. This file installs its own,
+// reading the connection this file holds, so the store reads that one
+// whatever ran first. `setConnection` is the real setter, frozen before the
+// mock lands, so this mock swallows no other suite's call to it.
+import { setConnection as _realSetConnection } from "@/lib/connection-singleton";
+const realSetConnection = _realSetConnection;
+let current: TugConnection | null = null;
+const useConnection = (conn: TugConnection | null): void => {
+  current = conn;
+};
+mock.module("@/lib/connection-singleton", () => ({
+  getConnection: () => current,
+  setConnection: realSetConnection,
+}));
+
+const { tugDevLogStore } = await import("@/lib/tug-dev-log-store/tug-dev-log-store");
 
 const REFUSED = "a frame was refused: the socket is not open";
 
@@ -36,13 +53,13 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  setConnection(null as unknown as TugConnection);
+  useConnection(null);
 });
 
 describe("TugDevLogStore — host mirror", () => {
   it("a warn on a closed socket is kept in the log and offers no frame", async () => {
     const { conn, sends } = refusingConnection(false);
-    setConnection(conn);
+    useConnection(conn);
     tugDevLogStore.warn("restore", "ledger restore not yet answered");
     await Promise.resolve();
     expect(sends()).toBe(0);
@@ -53,7 +70,7 @@ describe("TugDevLogStore — host mirror", () => {
 
   it("a send refused after the socket read open raises one refusal, never a chain", async () => {
     const { conn, sends } = refusingConnection(true);
-    setConnection(conn);
+    useConnection(conn);
     tugDevLogStore.warn("restore", "ledger restore not yet answered");
     await Promise.resolve();
     expect(sends()).toBe(1);

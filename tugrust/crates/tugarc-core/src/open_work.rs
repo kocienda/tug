@@ -165,7 +165,7 @@ pub fn open_work(paths: &Paths, repo: &Path, briefs_dir: &Path) -> OpenWork {
     for record in &cycles {
         let outside = reader.outside(record);
         let states = crate::cycle::entry_states_with(&log, record, &outside);
-        if record.moved_to.is_some() || crate::cycle::cycle_closed(record, &states) {
+        if record.moved_to.is_some() || crate::cycle::cycle_closed(&log, record, &states) {
             continue;
         }
         let state_of: BTreeMap<u32, EntryState> = states.iter().copied().collect();

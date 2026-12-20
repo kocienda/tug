@@ -290,6 +290,66 @@ fn drop_all_drops_what_is_left_and_refuses_while_an_arc_runs() {
 }
 
 #[test]
+fn a_finished_cycle_is_moved_to_completed_by_hand_and_moved_back() {
+    let s = Scratch::new();
+    let id = s.ok(&["cycle", "create", "--name", "Done"]);
+    let sketch = s.root.join(".tug/arcs/done/sketch.md");
+    std::fs::create_dir_all(sketch.parent().unwrap()).unwrap();
+    std::fs::write(&sketch, "# Sketch\n\nWant it done.\n").unwrap();
+    let recorded = s.ok(&["sketch", "record", "done"]);
+    let sketch_id = recorded.split_whitespace().nth(1).unwrap().to_string();
+    s.ok(&["cycle", "add-sketch", &id, &sketch_id]);
+    for brief in ["briefs/one.md", "briefs/two.md"] {
+        s.ok(&["cycle", "add-entry", &id, "--brief", brief, "--from", "A"]);
+    }
+
+    // Not finished: refused, naming why, and nothing is written.
+    let out = s.out(&["cycle", "complete", &id]);
+    assert!(!out.status.success());
+    let refusal = String::from_utf8_lossy(&out.stderr).to_string();
+    assert!(
+        refusal.contains("cannot be moved to Completed"),
+        "{refusal}"
+    );
+    assert!(refusal.contains("entry 1 is ready"), "{refusal}");
+    assert!(s.json(&["cycle", "show", &id]).get("completed").is_none());
+
+    // One landed and one dropped: finished, still listed, and the heading
+    // says so.
+    s.write_log("2026-11-01T00:00:00.000Z  alpha  arc-start  brief.md");
+    s.ok(&["cycle", "attach", &id, "1", "alpha"]);
+    s.write_log("2026-11-01T01:00:00.000Z  alpha  302d43b5d1  joined");
+    s.ok(&["cycle", "drop", &id, "2"]);
+    let text = s.ok(&["cycle", "show", &id]);
+    assert!(text.contains("1/2 landed, finished\n"), "{text}");
+    assert_eq!(s.ok(&["cycle", "list"]), format!("{id}  1/2  Done"));
+
+    // Moved, it is closed and leaves the list; moving it again says so.
+    assert_eq!(s.ok(&["cycle", "complete", &id]), format!("{id}  closed"));
+    assert_eq!(s.ok(&["cycle", "list"]), "");
+    let shown = s.json(&["cycle", "show", &id]);
+    assert_eq!(shown["closed"], true);
+    assert!(shown["completed"].is_string());
+    assert!(
+        s.ok(&["cycle", "show", &id])
+            .contains("1/2 landed  closed\n"),
+        "the heading reads closed"
+    );
+    let again = s.json(&["cycle", "complete", &id]);
+    assert_eq!(again["changed"], false);
+    assert_eq!(again["closed"], true);
+
+    // Moved back, it is finished and listed again, never refused.
+    let back = s.json(&["cycle", "uncomplete", &id]);
+    assert_eq!(back["changed"], true);
+    assert_eq!(back["closed"], false);
+    assert!(back.get("completed").is_none());
+    assert_eq!(s.ok(&["cycle", "list"]), format!("{id}  1/2  Done"));
+    assert_eq!(s.ok(&["cycle", "uncomplete", &id]), format!("{id}  open"));
+    assert!(!s.out(&["cycle", "uncomplete", "0000beef"]).status.success());
+}
+
+#[test]
 fn a_shelved_cycle_leaves_the_list_and_comes_back_by_hand_or_by_work() {
     let s = Scratch::new();
     let id = s.ok(&["cycle", "create", "--name", "Later"]);
@@ -359,7 +419,7 @@ fn a_shelved_cycle_leaves_the_list_and_comes_back_by_hand_or_by_work() {
 }
 
 #[test]
-fn a_finished_cycle_leaves_the_list_and_a_drop_settles_what_will_never_run() {
+fn a_finished_cycle_stays_listed_until_drop_all_closes_it() {
     let s = Scratch::new();
     let id = s.ok(&["cycle", "create", "--name", "Closing"]);
     let mut sketches = Vec::new();
@@ -408,7 +468,20 @@ fn a_finished_cycle_leaves_the_list_and_a_drop_settles_what_will_never_run() {
     assert_eq!(dropped["id"], id.as_str());
     assert_eq!(dropped["sketch"], "B");
 
-    // Every entry settled and no sketch pending: closed, and off the list.
+    // Every entry settled and no sketch pending: finished, and it stays on
+    // the list, since moving finished work to Completed is the user's act.
+    // Dropping items one at a time is not that act.
+    let finished = listed(false);
+    assert_eq!(finished.len(), 1);
+    assert_eq!(finished[0]["closed"], false);
+    assert_eq!(finished[0]["finished"], true);
+
+    // Drop All with nothing left to drop is the closing gesture: closed, and
+    // off the list.
+    assert_eq!(
+        s.ok(&["cycle", "drop", &id, "--all"]),
+        format!("{id}  closed")
+    );
     assert!(listed(false).is_empty());
     assert_eq!(s.ok(&["cycle", "list"]), "");
     let all = listed(true);
@@ -438,18 +511,22 @@ fn a_finished_cycle_leaves_the_list_and_a_drop_settles_what_will_never_run() {
         id.as_str()
     );
 
-    // Run after all, the dropped entry reopens the cycle; and undoing the
-    // landing of the other keeps it open once that arc joins.
-    s.write_log("2026-11-02T00:00:00.000Z  beta  arc-start  brief.md");
+    // Run after all, the dropped entry reopens the cycle; when that arc
+    // joins after the move, the cycle has finished again and waits for the
+    // user again; and undoing that landing keeps it open.
+    s.write_log("2099-11-02T00:00:00.000Z  beta  arc-start  brief.md");
     s.ok(&["cycle", "attach", &id, "2", "beta"]);
     assert_eq!(listed(false).len(), 1);
     assert_eq!(
         s.json(&["cycle", "show", &id])["entries"][1]["state"],
         "running"
     );
-    s.write_log("2026-11-02T01:00:00.000Z  beta  9ac1e0f2aa  joined");
-    assert!(listed(false).is_empty());
-    s.write_log("2026-11-02T02:00:00.000Z  beta  undone  reversed join (operation 4)");
+    s.write_log("2099-11-02T01:00:00.000Z  beta  9ac1e0f2aa  joined");
+    let again = listed(false);
+    assert_eq!(again.len(), 1);
+    assert_eq!(again[0]["finished"], true);
+    assert_eq!(again[0]["closed"], false);
+    s.write_log("2099-11-02T02:00:00.000Z  beta  undone  reversed join (operation 4)");
     assert_eq!(listed(false).len(), 1);
 }
 
@@ -1360,10 +1437,16 @@ fn keep_asks_for_an_open_cycle_and_refuses_a_closed_or_unknown_one() {
     assert_eq!(keep_lines(&s).len(), 1);
     s.ok(&["cycle", "unshelve", &id]);
 
-    // Every entry landed and the sketch used: closed, and left alone.
+    // Every entry landed and the sketch used: finished, but still open
+    // until the user moves it, so the keeper may still be asked to look.
     s.write_log("2026-11-01T00:00:00.000Z  alpha  arc-start  briefs/one.md");
     s.ok(&["cycle", "attach", &id, "1", "alpha"]);
     s.write_log("2026-11-01T01:00:00.000Z  alpha  302d43b5d1  joined");
+    s.ok(&["cycle", "keep", &id]);
+    assert_eq!(keep_lines(&s).len(), 2);
+
+    // Closed by Drop All, it is left alone.
+    s.ok(&["cycle", "drop", &id, "--all"]);
     let closed = s.out(&["cycle", "keep", &id]);
     assert!(!closed.status.success());
     assert!(
@@ -1373,7 +1456,7 @@ fn keep_asks_for_an_open_cycle_and_refuses_a_closed_or_unknown_one() {
         "{}",
         String::from_utf8_lossy(&closed.stderr)
     );
-    assert_eq!(keep_lines(&s).len(), 1, "a refused keep appends nothing");
+    assert_eq!(keep_lines(&s).len(), 2, "a refused keep appends nothing");
 }
 
 #[test]
@@ -1396,7 +1479,7 @@ fn a_brief_promises_unbriefed_entries_and_a_brief_for_one_fills_it() {
     s.write_log("2026-11-01T00:00:00.000Z  frames  arc-start  brief.md");
     s.ok(&["cycle", "attach", &id, "1", "frames"]);
     s.write_log("2026-11-01T01:00:00.000Z  frames  302d43b5d1  joined");
-    assert_eq!(s.json(&["cycle", "show", &id])["closed"], true);
+    assert_eq!(s.json(&["cycle", "show", &id])["finished"], true);
 
     let promised = s.ok(&[
         "brief",
@@ -1419,7 +1502,7 @@ fn a_brief_promises_unbriefed_entries_and_a_brief_for_one_fills_it() {
 
     let shown = s.json(&["cycle", "show", &id]);
     assert_eq!(
-        shown["closed"], false,
+        shown["finished"], false,
         "unbriefed entries hold the cycle open"
     );
     assert_eq!(shown["entries"][1]["state"], "unbriefed");
@@ -1498,7 +1581,7 @@ fn a_brief_promises_unbriefed_entries_and_a_brief_for_one_fills_it() {
 
     assert_eq!(s.ok(&["cycle", "drop", &id, "3"]), "3  dropped");
     assert_eq!(s.ok(&["cycle", "drop", &id, "2"]), "2  dropped");
-    assert_eq!(s.json(&["cycle", "show", &id])["closed"], true);
+    assert_eq!(s.json(&["cycle", "show", &id])["finished"], true);
     let refused = s.out(&["brief", "promise", "briefs/none.md", "x"]);
     assert!(!refused.status.success(), "{refused:?}");
     // The retired spellings are gone, not aliased.
@@ -1621,7 +1704,8 @@ fn an_arc_opened_in_another_project_fills_its_briefs_entry_and_its_join_lands_it
     let entry = &shown["entries"][0];
     assert_eq!(entry["state"], "joined", "{shown}");
     assert_eq!(entry["arc"]["name"], "folio-site", "{shown}");
-    assert_eq!(shown["closed"], true, "{shown}");
+    assert_eq!(shown["finished"], true, "{shown}");
+    assert_eq!(shown["closed"], false, "open until it is moved: {shown}");
     // The entry names the commit the arc landed as, in its own project.
     let head = git(&site, &["rev-parse", "HEAD"]);
     let joined_as = entry["joined_as"].as_str().unwrap_or_default().to_string();
@@ -1704,5 +1788,9 @@ fn a_cycle_of_its_own_started_before_the_briefs_cycle_was_found_is_released_to_i
     ok_in(&s, &site, &["arc", "join", "folio-site", "--unaudited"]);
     let shown = s.json(&["cycle", "show", &id]);
     assert_eq!(shown["entries"][0]["state"], "joined", "{shown}");
-    assert_eq!(shown["closed"], true, "{shown}");
+    assert_eq!(shown["finished"], true, "{shown}");
+    assert_eq!(
+        shown["closed"], false,
+        "finished work stays open until it is moved: {shown}"
+    );
 }

@@ -1,6 +1,14 @@
 /**
- * at0901-cycle-closes-when-its-arc-lands.test.ts — a cycle whose last entry
- * lands leaves every surface at once.
+ * at0901-cycle-waits-for-the-move.test.ts — a cycle whose last entry lands is
+ * finished and stays where it is, until the user moves it to Completed.
+ *
+ * Reversed, 2026-12-20: this file asserted that a cycle whose last entry lands
+ * leaves every surface at once, the cell going from `0/1` to `None` and the
+ * card dropping the cycle. The user found that pulled finished work out from
+ * under them, and moving a finished cycle to Completed is now the user's own
+ * step (`tuglaws/cycles.md`, *The move to Completed*). The file is restated to
+ * the new rule rather than deleted, because the join is still the moment it
+ * reads.
  *
  * The fixture is a real cycle of one entry in a scratch project, carried by
  * the arc the session is bound to, with one round committed on it. The arc is
@@ -8,20 +16,26 @@
  * read:
  *
  *   1. Before the join, the CYCLE:ARC cell reads `0/1` beside the arc's own
- *      reading, and the Cycles & Arcs card holds the cycle's pin.
- *   2. After the join, the cell reads `None` and holds no cycle fraction: the
- *      cycle goes from `0/1` to nothing, with no `1/1` drawn for it.
- *   3. The Cycles & Arcs card no longer holds a pin for the cycle and names
- *      it nowhere.
- *   4. A press on the cell raises the shade, which holds the centered `None`
- *      and no cycle body.
+ *      reading, and the Cycles & Arcs card holds the cycle's pin, with no band.
+ *   2. After the join, the card still holds the cycle's pin, and under its map
+ *      stands the band: "Finished: 1 landed, 0 dropped. …" and a Move To
+ *      Completed button. There is no Completed fold yet.
+ *   3. A press on Move To Completed takes the cycle off the open cycles and
+ *      files it under Completed, the cell reads `None`, and the shade raised
+ *      from it says `None` and draws no cycle.
+ *   4. Move Back, the first row of the Completed row's `…` menu, returns the
+ *      cycle to the open cycles, band and all, and Completed is gone.
  *
  * @covers tugrust/crates/tugarc-core/src/cycle.rs
  * @covers tugrust/crates/tugcast/src/feeds/changeset.rs
+ * @covers tugrust/crates/tugcast/src/feeds/agent_supervisor/control/records.rs
  * @covers tugdeck/src/lib/cycle-store.ts
+ * @covers tugdeck/src/lib/cycle-drop.ts
  * @covers tugdeck/src/components/tugways/cards/use-session-cycle.ts
  * @covers tugdeck/src/components/tugways/cards/session-card-telemetry-renderers.tsx
  * @covers tugdeck/src/components/tugways/cards/session-arc-shade-content.tsx
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-rail.tsx
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-read.ts
  * @covers tugdeck/src/components/arcs/arcs-projection.ts
  */
 
@@ -49,6 +63,7 @@ import {
   tugtool,
   type ArcScratchRepo,
 } from "./arc-fixture";
+import { chooseCycleOption } from "./cycle-rail-options-fixture";
 
 const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
 const TEST_TIMEOUT_MS = 180_000;
@@ -63,12 +78,15 @@ const CELL = `${CARD} [data-slot="status-cell"][data-priority="arc"]`;
 const RAIL = ".arcs-section";
 // The name line is the cycle section's sticky header.
 const PIN = `${RAIL} [data-slot="cycle-surface"] > .tug-accordion-header`;
+const BAND = `${RAIL} [data-slot="cycle-rail-band"]`;
+const MOVE = `${BAND} [data-slot="cycle-rail-complete"]`;
 
 /** This checkout — the build under test. */
 const CHECKOUT = realpathSync(resolve(import.meta.dir, "..", ".."));
 
 let scratch: ArcScratchRepo | null = null;
 let fixtureDir = "";
+let cycleId = "";
 const projectDir = (): string => scratch?.repo ?? "";
 
 /** Run one `tugtool` verb in the scratch project. */
@@ -92,12 +110,12 @@ beforeAll(() => {
   // One round, so the join has something to land.
   writeFileSync(join(arc.worktree, "at0901.txt"), "the arc's one change\n");
   commitRound(projectDir(), ARC_NAME, "at0901(round): add a file", scratch.cli);
-  const id = run(["cycle", "create", "--name", CYCLE_NAME]);
+  cycleId = run(["cycle", "create", "--name", CYCLE_NAME]);
   // `sketch record` prints "sketch <id> v1 (minted)"; the id is its second word.
   const recorded = run(["sketch", "record"], "# Sketch\n\nA cycle of one.\n");
-  run(["cycle", "add-sketch", id, recorded.split(/\s+/)[1] ?? ""]);
-  run(["cycle", "add-entry", id, "--brief", "briefs/only.md", "--from", "A"]);
-  run(["cycle", "attach", id, "1", ARC_NAME]);
+  run(["cycle", "add-sketch", cycleId, recorded.split(/\s+/)[1] ?? ""]);
+  run(["cycle", "add-entry", cycleId, "--brief", "briefs/only.md", "--from", "A"]);
+  run(["cycle", "attach", cycleId, "1", ARC_NAME]);
 });
 
 afterAll(() => {
@@ -126,24 +144,40 @@ interface RailReading {
   pins: number;
   names: string[];
   entries: number;
-  text: string;
+  /** The states of the open cycles' map tiles. */
+  tiles: string[];
+  /** The band's words, or null when no band stands. */
+  band: string | null;
+  /** The band's button's words, or null. */
+  move: string | null;
+  /** The Completed fold's count, or null when the fold is absent. */
+  completed: string | null;
 }
 
-const readRail = `(() => ({
-  pins: document.querySelectorAll(${JSON.stringify(PIN)}).length,
-  names: Array.from(document.querySelectorAll(${JSON.stringify(`${PIN} [data-slot="cycle-surface-name"]`)})).map((el) => (el.textContent ?? "").trim()),
-  entries: document.querySelectorAll(${JSON.stringify(`${RAIL} [data-slot="cycle-surface-asset"][data-kind="entry"]`)}).length,
-  text: (document.querySelector(${JSON.stringify(RAIL)})?.textContent ?? "").replace(/\\s+/g, " ").trim(),
-}))()`;
+const readRail = `(() => {
+  const text = (el) => (el ? (el.textContent ?? "").replace(/\\s+/g, " ").trim() : null);
+  const completed = document.querySelector(${JSON.stringify(`${RAIL} [data-slot="arcs-completed"]`)});
+  return {
+    pins: document.querySelectorAll(${JSON.stringify(PIN)}).length,
+    names: Array.from(document.querySelectorAll(${JSON.stringify(`${PIN} [data-slot="cycle-surface-name"]`)})).map((el) => (el.textContent ?? "").trim()),
+    entries: document.querySelectorAll(${JSON.stringify(`${RAIL} .cycle-rail-section [data-slot="cycle-surface-asset"][data-kind="entry"]`)}).length,
+    tiles: Array.from(document.querySelectorAll(${JSON.stringify(`${RAIL} .cycle-rail-section .cycle-map-tile`)})).map((el) => el.getAttribute("data-state") ?? ""),
+    band: text(document.querySelector(${JSON.stringify(`${BAND} [data-slot="cycle-rail-band-words"]`)})),
+    move: text(document.querySelector(${JSON.stringify(MOVE)})),
+    completed: completed ? text(completed.querySelector('[data-slot="arcs-completed-count"]')) : null,
+  };
+})()`;
 
-describe.skipIf(!SHOULD_RUN)("AT0901: a cycle closes when its last arc lands", () => {
+const FINISHED = "Finished: 1 landed, 0 dropped. Nothing is running, waiting or left to brief.";
+
+describe.skipIf(!SHOULD_RUN)("AT0901: a finished cycle waits for the user to move it", () => {
   test(
-    "the cell goes from 0/1 to None, the card drops the cycle, and the shade says None",
+    "the join leaves the cycle in place with its band; Move To Completed files it, and Move Back returns it",
     async () => {
       const tugbankPath = mkTempTugbank();
       seedTugbankForLaunch(tugbankPath, { sourceTreePath: CHECKOUT });
       const app = await launchTugApp({
-        testName: "at0901-cycle-closes-when-its-arc-lands",
+        testName: "at0901-cycle-waits-for-the-move",
         env: { TUGBANK_PATH: tugbankPath, TUG_DATA_DIR: scratch?.dataRoot ?? "" },
       });
       try {
@@ -161,15 +195,17 @@ describe.skipIf(!SHOULD_RUN)("AT0901: a cycle closes when its last arc lands", (
         });
         await app.dispatchControlAction("toggle-arcs");
         const rail = kindBody(app, "dashes");
+        const railUntil = (condition: string): Promise<unknown> =>
+          rail
+            .waitForCondition<boolean>(`(() => { const r = ${readRail}; return ${condition}; })()`, { timeoutMs: 30_000 })
+            .catch(() => undefined);
 
         // ── Open: the cell reads 0/1 and the card holds the pin ───────────
         await app
           .body("A")
           .waitForCondition<boolean>(`(${readCell}).fraction === "0/1"`, { timeoutMs: 30_000 })
           .catch(() => undefined);
-        await rail
-          .waitForCondition<boolean>(`(${readRail}).pins === 1`, { timeoutMs: 30_000 })
-          .catch(() => undefined);
+        await railUntil(`r.pins === 1`);
         const openCell = await app.body("A").evalJS<CellReading>(readCell);
         const openRail = await rail.evalJS<RailReading>(readRail);
         note("at0901 open cell", JSON.stringify(openCell));
@@ -178,12 +214,27 @@ describe.skipIf(!SHOULD_RUN)("AT0901: a cycle closes when its last arc lands", (
         expect(openCell.fraction, "an open cycle of one reads 0/1").toBe("0/1");
         expect(openRail.names, "the card holds the cycle's pin").toEqual([CYCLE_NAME]);
         expect(openRail.entries, "and its one entry").toBe(1);
+        expect(openRail.band, "an unfinished cycle has no band").toBeNull();
 
         // ── The arc lands ─────────────────────────────────────────────────
         const joined = run(["arc", "join", ARC_NAME, "--json"]);
         note("at0901 join", joined.slice(0, 400));
 
-        // ── Closed: the cell reads None, with no fraction ─────────────────
+        // ── Finished: the cycle stays, and the band offers the move ───────
+        await railUntil(`r.band !== null`);
+        const finished = await rail.evalJS<RailReading>(readRail);
+        note("at0901 finished rail", JSON.stringify(finished));
+        note("at0901 finished cell", JSON.stringify(await app.body("A").evalJS<CellReading>(readCell)));
+        expect(finished.names, "the finished cycle keeps its pin").toEqual([CYCLE_NAME]);
+        expect(finished.tiles, "its map draws the landed entry").toEqual(["joined"]);
+        expect(finished.entries, "and, with no arc in hand, no arc line stands").toBe(0);
+        expect(finished.band, "the band says what the cycle holds").toBe(FINISHED);
+        expect(finished.move, "and offers the move").toBe("Move To Completed");
+        expect(finished.completed, "nothing is filed under Completed yet").toBeNull();
+
+        // ── Move To Completed files it ────────────────────────────────────
+        await rail.click(MOVE);
+        await railUntil(`r.pins === 0 && r.completed !== null`);
         await app
           .body("A")
           .waitForCondition<boolean>(
@@ -191,19 +242,15 @@ describe.skipIf(!SHOULD_RUN)("AT0901: a cycle closes when its last arc lands", (
             { timeoutMs: 30_000 },
           )
           .catch(() => undefined);
-        await rail
-          .waitForCondition<boolean>(`(${readRail}).pins === 0`, { timeoutMs: 30_000 })
-          .catch(() => undefined);
-        const closedCell = await app.body("A").evalJS<CellReading>(readCell);
-        const closedRail = await rail.evalJS<RailReading>(readRail);
-        note("at0901 closed cell", JSON.stringify(closedCell));
-        note("at0901 closed rail", JSON.stringify(closedRail));
-        expect(closedCell.label, "the label stays").toBe("CYCLE:ARC");
-        expect(closedCell.fraction, "a closed cycle draws no fraction").toBeNull();
-        expect(closedCell.none, "the cell reads None").toBe("None");
-        expect(closedRail.pins, "the card holds no pin for the cycle").toBe(0);
-        expect(closedRail.entries, "and none of its entries").toBe(0);
-        expect(closedRail.text, "and names it nowhere").not.toContain(CYCLE_NAME);
+        const moved = await rail.evalJS<RailReading>(readRail);
+        const movedCell = await app.body("A").evalJS<CellReading>(readCell);
+        note("at0901 moved rail", JSON.stringify(moved));
+        note("at0901 moved cell", JSON.stringify(movedCell));
+        expect(moved.pins, "the cycle has left the open cycles").toBe(0);
+        expect(moved.band, "and its band with it").toBeNull();
+        expect(moved.completed, "it is filed under Completed").toBe("1");
+        expect(movedCell.fraction, "a closed cycle draws no fraction").toBeNull();
+        expect(movedCell.none, "the cell reads None").toBe("None");
 
         // ── The shade holds the centered None ─────────────────────────────
         await app.body("A").click(CELL);
@@ -230,6 +277,17 @@ describe.skipIf(!SHOULD_RUN)("AT0901: a cycle closes when its last arc lands", (
         expect(shade.cycleBody, "the shade draws no cycle").toBe(false);
         expect(shade.none, "it says None").toBe("None");
         expect(shade.justify, "centered").toBe("center");
+
+        // ── Move Back returns it ──────────────────────────────────────────
+        await rail.click(`${RAIL} [data-slot="arcs-completed-head"]`);
+        await railUntil(`document.querySelector(${JSON.stringify(`${RAIL} [data-slot="arcs-completed"] [data-cycle="${cycleId}"] [data-slot="cycle-rail-options"] button`)}) !== null`);
+        await chooseCycleOption(rail, `${RAIL} [data-slot="arcs-completed"] [data-cycle="${cycleId}"]`, "move-back");
+        await railUntil(`r.pins === 1 && r.band !== null && r.completed === null`);
+        const back = await rail.evalJS<RailReading>(readRail);
+        note("at0901 back rail", JSON.stringify(back));
+        expect(back.names, "the cycle is back among the open cycles").toEqual([CYCLE_NAME]);
+        expect(back.band, "with its band offering the move again").toBe(FINISHED);
+        expect(back.completed, "and Completed is gone").toBeNull();
       } finally {
         await app.close();
         rmTempTugbank(tugbankPath);

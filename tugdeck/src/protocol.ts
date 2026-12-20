@@ -2054,8 +2054,11 @@ export interface ResolveSketchesOk {
   missing: readonly string[];
 }
 
-/** Where a cycle stands: its work still running, finished, or set aside. */
-export type CycleRefState = "open" | "closed" | "shelved";
+/**
+ * Where a cycle stands: work still to do, finished and waiting for the user to
+ * move it to Completed, moved there, or set aside.
+ */
+export type CycleRefState = "open" | "finished" | "closed" | "shelved";
 
 /** One cycle a `resolve_cycles_ok` found. */
 export interface ResolvedCycle {

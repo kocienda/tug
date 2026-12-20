@@ -20,12 +20,14 @@
 //! sketch links its arc, because an arc name is unique only within one
 //! generation. How far an entry has got is never stored: it is derived from
 //! the arc log each time the record is read, and so is whether the cycle is
-//! closed: every entry settled and no sketch still pending.
+//! finished: every entry settled and no sketch still pending.
 //!
-//! Shelved is the one fact about a whole cycle that is stored: the user's
-//! statement that its work can wait. A shelved cycle is open and keeps every
-//! entry and sketch as it was; it is left out of view until it is unshelved
-//! by hand or by work being added to it.
+//! Two facts about a whole cycle are stored, because only the user knows
+//! them. Shelved is the statement that its work can wait: a shelved cycle is
+//! open and keeps every entry and sketch as it was, and is left out of view
+//! until it is unshelved by hand or by work being added to it. Completed is
+//! the move of a finished cycle to Completed: a finished cycle is closed once
+//! it is moved, or when nothing on it landed ([`cycle_closed`]).
 
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
@@ -335,6 +337,21 @@ pub struct CycleRecord {
     /// it. Cleared by [`unshelve_cycle`] and by any write that adds work.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub shelved: Option<String>,
+    /// When the user moved the finished cycle to Completed. Stored, because
+    /// only the user knows it, and read only against when the cycle last
+    /// finished ([`cycle_closed`]): a mark older than that is stale and
+    /// counts for nothing, so work added after the move needs no write to
+    /// undo it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub completed: Option<String>,
+    /// Whether the record has been read under the rule that a finished cycle
+    /// waits for the user's move to Completed. A record written before that
+    /// rule lacks it, and the first read stamps such a cycle that is already
+    /// finished with something landed `completed` at its finish time
+    /// ([`stamp_completion`]), so no cycle closed under the old rule
+    /// reappears among the open ones. A new record holds it from the start.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub completion_rule: bool,
     /// The outcome of the keeper's most recent run on this cycle.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_run: Option<KeeperRun>,
@@ -424,6 +441,8 @@ fn new_cycle(
         taken_off: Vec::new(),
         moved_to: None,
         shelved: None,
+        completed: None,
+        completion_rule: true,
         last_run: None,
     };
     Ok(record)
@@ -3006,11 +3025,13 @@ pub struct ClosedCycle {
 ///
 /// Under one hold of the cycle's lock, every entry that has not started and
 /// every pending sketch is marked dropped, as [`drop_item`] marks one, and
-/// the record is written once. Closed is still derived ([`cycle_closed`]):
-/// nothing is stored that says so, and the cycle reopens when work is added
-/// to it. A cycle with an arc open is refused, naming the arc, and nothing
-/// is written: that arc ends by its own join or discard. A cycle with
-/// nothing to drop changes nothing.
+/// the record is written once. Dropping what was left is the user saying the
+/// cycle is done, so when the drop leaves it finished ([`cycle_finished`])
+/// the same write sets the `completed` mark, and it closes
+/// ([`cycle_closed`]) with no second gesture to move it. The cycle still
+/// reopens when work is added to it. A cycle with an arc open is refused,
+/// naming the arc, and nothing is written: that arc ends by its own join or
+/// discard. A closed cycle with nothing to drop changes nothing.
 ///
 /// An entry whose arc was discarded already reads dropped, so it is left as
 /// it stands and is not among what this returns.
@@ -3045,16 +3066,18 @@ pub fn close_cycle(paths: &Paths, repo: &Path, id: &str) -> Result<ClosedCycle, 
             dropped.push(DroppedItem::Sketch(letter));
         }
     }
-    if !dropped.is_empty() {
+    let after = entry_states_with(&log, &record, &outside.outside(&record));
+    let mark = cycle_finished(&record, &after) && !cycle_closed(&log, &record, &after);
+    if mark {
+        record.completed = Some(now_iso8601());
+    }
+    if mark || !dropped.is_empty() {
         save(&mut record)?;
         for at in entries {
             log_entry_dropped(paths, repo, &record, at);
         }
     }
-    let closed = cycle_closed(
-        &record,
-        &entry_states_with(&log, &record, &outside.outside(&record)),
-    );
+    let closed = cycle_closed(&log, &record, &after);
     Ok(ClosedCycle { dropped, closed })
 }
 
@@ -3118,6 +3141,99 @@ fn shelf(record: &CycleRecord, changed: bool) -> Shelf {
         shelved: record.shelved.clone(),
         changed,
     }
+}
+
+/// What [`complete_cycle`] or [`uncomplete_cycle`] left: the cycle, the
+/// mark the record holds, whether it now reads closed, and whether the call
+/// changed the record.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Completion {
+    pub id: String,
+    pub name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub completed: Option<String>,
+    pub closed: bool,
+    pub changed: bool,
+}
+
+/// Move cycle `id` to Completed: the user's statement that its finished
+/// work has been looked at and can be filed.
+///
+/// Refused, naming why, when the cycle is not finished ([`cycle_finished`]),
+/// and nothing is written. A cycle already closed changes nothing, and keeps
+/// any mark it has. Otherwise the record gains the time of the move, which
+/// counts for as long as the cycle stays finished ([`cycle_closed`]).
+pub fn complete_cycle(paths: &Paths, repo: &Path, id: &str) -> Result<Completion, ArcError> {
+    let _held = hold_cycle(paths, repo, id)?;
+    let mut record = load(paths, repo, id)?;
+    let log = arc_log_text(paths, repo);
+    let outside = crate::waits::OutsideReader::for_checkout(paths, repo);
+    let states = entry_states_with(&log, &record, &outside.outside(&record));
+    if !cycle_finished(&record, &states) {
+        return Err(ArcError::Refused(format!(
+            "cycle {id} cannot be moved to Completed while {}",
+            unfinished(&record, &states)
+        )));
+    }
+    let changed = !cycle_closed(&log, &record, &states);
+    if changed {
+        record.completed = Some(now_iso8601());
+        save(&mut record)?;
+    }
+    Ok(completion(&record, true, changed))
+}
+
+/// Move cycle `id` back from Completed: clear the mark [`complete_cycle`]
+/// wrote, so a finished cycle returns to the open ones and waits for the
+/// user again. Never refused over the cycle's state. A cycle with no mark
+/// changes nothing, and a cycle where nothing landed stays closed, since it
+/// closes on its own.
+pub fn uncomplete_cycle(paths: &Paths, repo: &Path, id: &str) -> Result<Completion, ArcError> {
+    let _held = hold_cycle(paths, repo, id)?;
+    let mut record = load(paths, repo, id)?;
+    let changed = record.completed.is_some();
+    if changed {
+        record.completed = None;
+        save(&mut record)?;
+    }
+    let log = arc_log_text(paths, repo);
+    let outside = crate::waits::OutsideReader::for_checkout(paths, repo);
+    let states = entry_states_with(&log, &record, &outside.outside(&record));
+    let closed = cycle_closed(&log, &record, &states);
+    Ok(completion(&record, closed, changed))
+}
+
+fn completion(record: &CycleRecord, closed: bool, changed: bool) -> Completion {
+    Completion {
+        id: record.id.clone(),
+        name: record.name.clone(),
+        completed: record.completed.clone(),
+        closed,
+        changed,
+    }
+}
+
+/// Why a cycle whose entries read `states` is not finished, as a refusal
+/// ends: what is still running, waiting, unbriefed or pending.
+fn unfinished(record: &CycleRecord, states: &[(u32, EntryState)]) -> String {
+    let running = running_arcs(record, states);
+    if !running.is_empty() {
+        return still_open(&running);
+    }
+    let open: Vec<String> = states
+        .iter()
+        .filter(|(_, state)| !state.is_settled())
+        .map(|(n, state)| format!("entry {n} is {}", state.as_str()))
+        .collect();
+    let pending = pending_sketches(record);
+    let mut why = open;
+    if !pending.is_empty() {
+        why.push(format!("sketch {} has no entry", pending.join(", ")));
+    }
+    if why.is_empty() {
+        return "it has no entries".to_string();
+    }
+    why.join(", ")
 }
 
 /// Each entry of `record` whose arc is open, named as a refusal names it.
@@ -3742,7 +3858,7 @@ pub fn pending_sketches(record: &CycleRecord) -> Vec<String> {
         .collect()
 }
 
-/// Whether a cycle whose entries read `states` is closed: it has at least
+/// Whether a cycle whose entries read `states` is finished: it has at least
 /// one entry, every entry is settled ([`EntryState::is_settled`]), and no
 /// sketch is pending ([`pending_sketches`]). An unbriefed entry is never
 /// settled until it is dropped or its arc lands, so it holds the cycle open
@@ -3755,9 +3871,12 @@ pub fn pending_sketches(record: &CycleRecord) -> Vec<String> {
 /// next not started stays open; and a cycle with no entries yet is open, or
 /// it would close between its creation and its first entry.
 ///
-/// A record whose one entry the keeper moved to another cycle is closed: it
-/// names where its work went and holds nothing.
-pub fn cycle_closed(record: &CycleRecord, states: &[(u32, EntryState)]) -> bool {
+/// A record whose one entry the keeper moved to another cycle is finished:
+/// it names where its work went and holds nothing.
+///
+/// Finished is not closed. A finished cycle stays open until the user moves
+/// it to Completed ([`cycle_closed`]).
+pub fn cycle_finished(record: &CycleRecord, states: &[(u32, EntryState)]) -> bool {
     if record.moved_to.is_some() && record.entries.is_empty() {
         return true;
     }
@@ -3766,21 +3885,73 @@ pub fn cycle_closed(record: &CycleRecord, states: &[(u32, EntryState)]) -> bool 
         && pending_sketches(record).is_empty()
 }
 
-/// When a closed cycle closed: the latest time anything on it settled. An
-/// entry settles when its arc's generation joined or was discarded (the
-/// arc log's line for it), or when it was dropped by hand; a sketch settles
-/// when it was dropped, since a pending sketch holds a cycle open.
+/// Whether a cycle whose entries read `states` is closed: finished
+/// ([`cycle_finished`]), and either moved to Completed by the user since it
+/// last finished, or finished with nothing landed on it.
 ///
-/// Derived from the record and the log on every read and never stored, as
-/// closed itself is. `None` for an open cycle, and for a closed one nothing
-/// on it carries a time for, which is the record the keeper emptied by
-/// moving its one entry away.
+/// The move is the record's `completed` mark, and it counts only while it is
+/// no older than the time the cycle last finished ([`cycle_finished_at`]).
+/// Work added after the move makes the cycle unfinished, and when that work
+/// settles the cycle has finished again after the mark, so it waits for the
+/// user again with no write to clear the mark. A cycle where nothing landed
+/// is one the user emptied by dropping, and it closes on its own, as does
+/// the record the keeper emptied by moving its one entry away.
+///
+/// `log_text` is the arc log `states` were read from: the finish time is
+/// read from it.
+pub fn cycle_closed<L: ArcLogLines + ?Sized>(
+    log_text: &L,
+    record: &CycleRecord,
+    states: &[(u32, EntryState)],
+) -> bool {
+    if !cycle_finished(record, states) {
+        return false;
+    }
+    if !states.iter().any(|(_, state)| *state == EntryState::Joined) {
+        return true;
+    }
+    let Some(mark) = record.completed.as_deref() else {
+        return false;
+    };
+    cycle_finished_at(log_text, record, true).is_none_or(|at| instant(mark) >= instant(&at))
+}
+
+/// An ISO 8601 UTC time as a key that orders by instant: its seconds, then
+/// its milliseconds. The arc log writes whole seconds and the records write
+/// milliseconds, so the plain strings of one instant do not compare equal.
+fn instant(at: &str) -> (&str, u32) {
+    let at = at.trim_end_matches('Z');
+    let (secs, frac) = at.split_once('.').unwrap_or((at, ""));
+    let millis: String = frac.chars().chain("000".chars()).take(3).collect();
+    (secs, millis.parse().unwrap_or(0))
+}
+
+/// When a closed cycle closed ([`cycle_closed`]): the time it last finished
+/// ([`cycle_finished_at`]), so the user's move does not reorder the cycles
+/// already filed. `None` for an open cycle.
 pub fn cycle_closed_at<L: ArcLogLines + ?Sized>(
     log_text: &L,
     record: &CycleRecord,
     closed: bool,
 ) -> Option<String> {
-    if !closed {
+    cycle_finished_at(log_text, record, closed)
+}
+
+/// When a finished cycle finished: the latest time anything on it settled.
+/// An entry settles when its arc's generation joined or was discarded (the
+/// arc log's line for it), or when it was dropped by hand; a sketch settles
+/// when it was dropped, since a pending sketch holds a cycle open.
+///
+/// Derived from the record and the log on every read and never stored, as
+/// finished itself is. `None` for an unfinished cycle, and for a finished one
+/// nothing on it carries a time for, which is the record the keeper emptied
+/// by moving its one entry away.
+pub fn cycle_finished_at<L: ArcLogLines + ?Sized>(
+    log_text: &L,
+    record: &CycleRecord,
+    finished: bool,
+) -> Option<String> {
+    if !finished {
         return None;
     }
     let entries = record.entries.iter().filter_map(|e| {
@@ -3848,7 +4019,11 @@ pub struct CycleView {
     /// How many entries are unbriefed: work promised and not yet scoped,
     /// counted beside the run rather than in it.
     pub unbriefed: usize,
-    /// Whether the cycle's work is finished ([`cycle_closed`]).
+    /// Whether the cycle's work is finished ([`cycle_finished`]): every entry
+    /// settled and no sketch pending, whether or not it has been moved.
+    pub finished: bool,
+    /// Whether the cycle is closed ([`cycle_closed`]): finished, and moved
+    /// to Completed or with nothing landed.
     pub closed: bool,
     /// When the cycle closed, while it is ([`cycle_closed_at`]).
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -3856,6 +4031,11 @@ pub struct CycleView {
     /// When the cycle was shelved, while it is.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub shelved: Option<String>,
+    /// When the user moved the cycle to Completed, while the record holds
+    /// the mark. A mark older than the cycle's last finish is stale and
+    /// counts for nothing ([`cycle_closed`]).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub completed: Option<String>,
     /// The keeper's log, oldest first.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub acts: Vec<KeeperAct>,
@@ -3905,7 +4085,8 @@ pub fn view_cycle_with<L: ArcLogLines + ?Sized>(
 ) -> CycleView {
     let spikes = &outside.spikes;
     let states = entry_states_with(log, record, outside);
-    let closed = cycle_closed(record, &states);
+    let finished = cycle_finished(record, &states);
+    let closed = cycle_closed(log, record, &states);
     let closed_at = cycle_closed_at(log, record, closed);
     let entries: Vec<EntryView> = record
         .entries
@@ -3964,9 +4145,11 @@ pub fn view_cycle_with<L: ArcLogLines + ?Sized>(
             .iter()
             .filter(|e| e.state == EntryState::Unbriefed)
             .count(),
+        finished,
         closed,
         closed_at,
         shelved: record.shelved.clone(),
+        completed: record.completed.clone(),
         entries,
         sketches: record.sketches.clone(),
         acts: record.acts.clone(),
@@ -4033,10 +4216,12 @@ pub(crate) fn load(paths: &Paths, repo: &Path, id: &str) -> Result<CycleRecord, 
     }
     let mut record = read_record(&cycle_root(paths, repo).join(id))
         .ok_or_else(|| ArcError::Refused(format!("this checkout has no cycle {id}")))?;
-    if needs_bring_forward(&record) && bring_forward(paths, &mut record) {
+    let mut changed = needs_bring_forward(&record) && bring_forward(paths, &mut record);
+    load_elsewhere_logs(paths, &mut record, &ElsewhereLogs::default());
+    changed |= stamp_completion(paths, &mut record);
+    if changed {
         write_record(&record)?;
     }
-    load_elsewhere_logs(paths, &mut record, &ElsewhereLogs::default());
     Ok(record)
 }
 
@@ -4107,23 +4292,65 @@ fn bring_forward(paths: &Paths, record: &mut CycleRecord) -> bool {
 /// brought forward in memory and the write is left to its writer.
 fn read_current(paths: &Paths, dir: &Path, logs: &ElsewhereLogs) -> Option<CycleRecord> {
     let mut record = read_record(dir)?;
-    if !needs_bring_forward(&record) {
+    if !needs_bring_forward(&record) && record.completion_rule {
         load_elsewhere_logs(paths, &mut record, logs);
         return Some(record);
     }
     if let Ok(Some(_held)) = hold(dir, CYCLE_LOCK, LockMode::Try) {
         let mut fresh = read_record(dir)?;
-        if bring_forward(paths, &mut fresh) {
+        let mut changed = bring_forward(paths, &mut fresh);
+        load_elsewhere_logs(paths, &mut fresh, logs);
+        changed |= stamp_completion(paths, &mut fresh);
+        if changed {
             if let Err(e) = write_record(&fresh) {
                 eprintln!("could not write cycle {} brought forward: {e}", fresh.id);
             }
         }
-        load_elsewhere_logs(paths, &mut fresh, logs);
         return Some(fresh);
     }
     bring_forward(paths, &mut record);
     load_elsewhere_logs(paths, &mut record, logs);
+    stamp_completion(paths, &mut record);
     Some(record)
+}
+
+/// Read a record written before the move to Completed under that rule, once.
+///
+/// A cycle that already finished with something landed was closed under the
+/// old rule, which closed a cycle the moment it finished; it is stamped
+/// `completed` at its finish time, so it stays where the user last saw it.
+/// A cycle still open, or one where nothing landed, needs no stamp. Either
+/// way the record now holds the rule, and is never read this way again.
+/// Returns whether the record changed. The record's links to arcs elsewhere
+/// are read first ([`load_elsewhere_logs`]), since their states decide
+/// whether the cycle finished.
+fn stamp_completion(paths: &Paths, record: &mut CycleRecord) -> bool {
+    // A record newer than this binary was written by one that knows the
+    // rule, and this one may not save it.
+    if record.completion_rule || record.version > crate::record_version::RECORD_VERSION {
+        return false;
+    }
+    record.completion_rule = true;
+    if record.completed.is_some() {
+        return true;
+    }
+    let repo = PathBuf::from(&record.project_dir);
+    let log = arc_log_text(paths, &repo);
+    // Only the spikes are read from outside: a wait decides between ready
+    // and waiting, and neither is settled, so it cannot decide whether the
+    // cycle finished. Reading the waits would read every cycle, this one
+    // among them.
+    let outside = Outside {
+        spikes: crate::spike::SpikeReader::for_checkout(paths, &repo).entries(record),
+        met: BTreeSet::new(),
+    };
+    let states = entry_states_with(log.as_str(), record, &outside);
+    let landed = states.iter().any(|(_, s)| *s == EntryState::Joined);
+    if landed && cycle_finished(record, &states) {
+        record.completed =
+            Some(cycle_finished_at(log.as_str(), record, true).unwrap_or_else(now_iso8601));
+    }
+    true
 }
 
 /// Read onto every link of `record` to an arc in another checkout that
@@ -5794,6 +6021,8 @@ mod tests {
             taken_off: Vec::new(),
             moved_to: None,
             shelved: None,
+            completed: None,
+            completion_rule: true,
             last_run: None,
             dir: PathBuf::new(),
         }
@@ -6149,7 +6378,7 @@ mod tests {
         assert_eq!(entry_states(&log, &one), vec![(1, EntryState::Joined)]);
         let view = view_cycle_in(&log, &one);
         assert_eq!(view.landed, 1);
-        assert!(view.closed);
+        assert!(view.finished);
 
         // The historical spelling of a discard is held to the same rule.
         let released = log.replace("discarded  via card", "released");
@@ -6209,8 +6438,8 @@ mod tests {
     }
 
     #[test]
-    fn a_cycle_closes_when_every_entry_is_settled_and_reopens_with_work() {
-        let closed = |log: &str, record: &CycleRecord| view_cycle_in(log, record).closed;
+    fn a_cycle_finishes_when_every_entry_is_settled_and_reopens_with_work() {
+        let closed = |log: &str, record: &CycleRecord| view_cycle_in(log, record).finished;
         let start = "2026-11-01T00:00:00Z  a  arc-start  brief.md\n";
         let joined = format!("{start}2026-11-01T01:00:00Z  a  302d43b5d1  joined\n");
         let undone =
@@ -6237,10 +6466,10 @@ mod tests {
         two.entries[1].dropped = Some(T0.into());
         let view = view_cycle_in(&joined, &two);
         assert_eq!(view.entries[1].state, EntryState::Dropped);
-        assert!(view.closed);
+        assert!(view.finished);
         assert_eq!(view.landed, 1);
         let json = serde_json::to_value(&view).unwrap();
-        assert_eq!(json["closed"], true);
+        assert_eq!(json["finished"], true);
         assert_eq!(json["entries"][1]["state"], "dropped");
         assert!(json["entries"][0].get("dropped").is_none());
 
@@ -6272,8 +6501,10 @@ mod tests {
     }
 
     #[test]
-    fn a_closed_cycle_closed_at_its_latest_settle() {
-        let closed_at = |log: &str, record: &CycleRecord| view_cycle_in(log, record).closed_at;
+    fn a_finished_cycle_finished_at_its_latest_settle() {
+        let closed_at = |log: &str, record: &CycleRecord| {
+            cycle_finished_at(log, record, view_cycle_in(log, record).finished)
+        };
         let log = "\
 2026-11-01T00:00:00Z  a  arc-start  brief.md
 2026-11-01T00:00:00Z  b  arc-start  brief.md
@@ -6341,21 +6572,139 @@ mod tests {
         record.sketches = vec![sketch("A", false)];
         assert_eq!(pending_sketches(&record), vec!["A"]);
         assert!(
-            !view_cycle_in(joined, &record).closed,
+            !view_cycle_in(joined, &record).finished,
             "nothing came from A"
         );
 
         record.entries[0].from = vec!["A".into()];
         assert!(pending_sketches(&record).is_empty());
-        assert!(view_cycle_in(joined, &record).closed);
+        assert!(view_cycle_in(joined, &record).finished);
 
         record.sketches.push(sketch("B", false));
-        assert!(!view_cycle_in(joined, &record).closed);
+        assert!(!view_cycle_in(joined, &record).finished);
         record.sketches[1] = sketch("B", true);
         assert!(
-            view_cycle_in(joined, &record).closed,
+            view_cycle_in(joined, &record).finished,
             "a dropped sketch is not pending"
         );
+    }
+
+    #[test]
+    fn a_finished_cycle_closes_only_once_it_is_moved_to_completed() {
+        let log = "\
+2026-11-01T00:00:00Z  a  arc-start  brief.md
+2026-11-01T01:00:00Z  a  302d43b5d1  joined
+";
+        let mut one = of(vec![linked(1, &[], Some(("a", T0)))]);
+        let v = view_cycle_in(log, &one);
+        assert!(v.finished && !v.closed, "finished but unmarked: open");
+        assert_eq!(v.closed_at, None);
+
+        // Moved in the second it finished, in the records' own spelling of
+        // the time: the mark is no older than the finish, so it counts.
+        one.completed = Some("2026-11-01T01:00:00.000Z".into());
+        let v = view_cycle_in(log, &one);
+        assert!(v.finished && v.closed, "marked: closed");
+        assert_eq!(
+            v.closed_at.as_deref(),
+            Some("2026-11-01T01:00:00Z"),
+            "filed at its finish, not at the move"
+        );
+        let json = serde_json::to_value(&v).unwrap();
+        assert_eq!(json["completed"], "2026-11-01T01:00:00.000Z");
+        assert_eq!(json["finished"], true);
+
+        // Work added after the move holds it open, and when that work lands
+        // the cycle has finished again after the mark: the stale mark counts
+        // for nothing, and the cycle waits for the user again.
+        let mut more = one.clone();
+        more.entries.push(linked(2, &[], Some(("b", T2))));
+        let started = format!("{log}2026-11-02T00:00:00Z  b  arc-start  brief.md\n");
+        let v = view_cycle_in(&started, &more);
+        assert!(!v.finished && !v.closed);
+        let landed = format!("{started}2026-11-02T01:00:00Z  b  9ac1e0f2aa  joined\n");
+        let v = view_cycle_in(&landed, &more);
+        assert!(v.finished && !v.closed, "a stale mark is open");
+        more.completed = Some("2026-11-02T01:00:00.001Z".into());
+        assert!(view_cycle_in(&landed, &more).closed, "moved again: closed");
+    }
+
+    #[test]
+    fn a_cycle_where_nothing_landed_closes_on_its_own() {
+        let log = "\
+2026-11-01T00:00:00Z  a  arc-start  brief.md
+2026-11-01T01:00:00Z  a  discarded
+";
+        let mut record = of(vec![linked(1, &[], Some(("a", T0))), linked(2, &[], None)]);
+        let v = view_cycle_in(log, &record);
+        assert!(!v.finished && !v.closed, "entry 2 is still ready");
+        record.entries[1].dropped = Some(T2.into());
+        let v = view_cycle_in(log, &record);
+        assert!(v.finished && v.closed, "drop-only: closed with no mark");
+        assert_eq!(v.completed, None);
+        assert_eq!(v.closed_at.as_deref(), Some(T2));
+    }
+
+    #[test]
+    fn a_cycle_closed_under_the_old_rule_is_stamped_once_at_its_finish() {
+        let (_t, repo, paths) = scratch();
+        let log = |line: &str| log_append(&paths, &repo, line);
+        // A record as a binary before the move to Completed wrote it.
+        let pre_cutover = |id: &str| {
+            let mut r = read_record(&cycle_root(&paths, &repo).join(id)).unwrap();
+            r.completion_rule = false;
+            r.completed = None;
+            save_unmoved(&r).unwrap();
+        };
+        let stored = |id: &str| read_record(&cycle_root(&paths, &repo).join(id)).unwrap();
+        let view = |id: &str| view_cycle(&paths, &find_cycle(&paths, id).remove(0).1);
+
+        let done = sketched(&paths, &repo, "Done");
+        add_entry(&paths, &repo, &done, entry("briefs/a.md", &[])).unwrap();
+        log("2026-11-01T00:00:00Z  aa  arc-start  brief.md");
+        attach(&paths, &repo, &done, 1, "aa").unwrap();
+        log("2026-11-01T01:00:00Z  aa  302d43b5d1  joined");
+        let open = sketched(&paths, &repo, "Open");
+        add_entry(&paths, &repo, &open, entry("briefs/b.md", &[])).unwrap();
+        let dropped = sketched(&paths, &repo, "Dropped");
+        add_entry(&paths, &repo, &dropped, entry("briefs/c.md", &[])).unwrap();
+        drop_item(&paths, &repo, &dropped, "1").unwrap();
+        assert!(stored(&done).completion_rule, "a new record holds the rule");
+        for id in [&done, &open, &dropped] {
+            pre_cutover(id);
+        }
+
+        // Finished with something landed: stamped at its finish, and closed.
+        let v = view(&done);
+        assert!(v.finished && v.closed);
+        assert_eq!(v.completed.as_deref(), Some("2026-11-01T01:00:00Z"));
+        let r = stored(&done);
+        assert!(r.completion_rule);
+        assert_eq!(r.completed.as_deref(), Some("2026-11-01T01:00:00Z"));
+
+        // Still open: untouched but for the rule, so when it finishes later
+        // it waits for the move like any other.
+        let v = view(&open);
+        assert!(!v.finished && !v.closed);
+        let r = stored(&open);
+        assert!(r.completion_rule && r.completed.is_none());
+        log("2026-11-01T02:00:00Z  bb  arc-start  brief.md");
+        attach(&paths, &repo, &open, 1, "bb").unwrap();
+        log("2026-11-01T03:00:00Z  bb  402d43b5d1  joined");
+        let v = view(&open);
+        assert!(v.finished && !v.closed, "stamped once, never again");
+
+        // Nothing landed: it closes on its own and needs no stamp.
+        let v = view(&dropped);
+        assert!(v.finished && v.closed);
+        let r = stored(&dropped);
+        assert!(r.completion_rule && r.completed.is_none());
+
+        // A record read under its lock is stamped the same way.
+        pre_cutover(&done);
+        let r = load(&paths, &repo, &done).unwrap();
+        assert_eq!(r.completed.as_deref(), Some("2026-11-01T01:00:00Z"));
+        assert!(stored(&done).completion_rule);
     }
 
     #[test]
@@ -6392,14 +6741,14 @@ mod tests {
         let v = view();
         assert_eq!(v.entries.len(), 2, "nothing is removed or renumbered");
         assert_eq!(v.entries[1].state, EntryState::Dropped);
-        assert!(!v.closed);
+        assert!(!v.finished);
         assert_eq!(
             drop_item(&paths, &repo, &id, "b").unwrap(),
             DroppedItem::Sketch("B".into())
         );
         let v = view();
         assert!(v.sketches[1].dropped.is_some());
-        assert!(v.closed);
+        assert!(v.finished);
 
         // Dropping the dropped writes nothing.
         let before = find_cycle(&paths, &id).remove(0).1;
@@ -6413,23 +6762,23 @@ mod tests {
         let v = view();
         assert_eq!(v.entries[1].entry.dropped, None);
         assert_eq!(v.entries[1].state, EntryState::Running);
-        assert!(!v.closed);
+        assert!(!v.finished);
 
         // Its arc discarded, it is settled again; a new arc on the same
         // brief relinks it and reopens the cycle.
         log("2026-11-02T01:00:00Z  bb  discarded");
         let v = view();
         assert_eq!(v.entries[1].state, EntryState::Dropped);
-        assert!(v.closed);
+        assert!(v.finished);
         drop_item(&paths, &repo, &id, "2").unwrap();
         log("2026-11-03T00:00:00Z  bb  arc-start  brief.md");
         attach(&paths, &repo, &id, 2, "bb").unwrap();
         let v = view();
         assert_eq!(v.entries[1].entry.dropped, None);
         assert_eq!(v.entries[1].state, EntryState::Running);
-        assert!(!v.closed);
+        assert!(!v.finished);
         log("2026-11-03T01:00:00Z  bb  9ac1e0f2aa  joined");
-        assert!(view().closed);
+        assert!(view().finished);
 
         // An entry written from the dropped sketch reopens the cycle, and
         // the sketch is no longer one nothing came from.
@@ -6439,7 +6788,7 @@ mod tests {
         let v = view();
         assert_eq!(v.sketches[1].dropped, None);
         assert_eq!(v.entries[2].state, EntryState::Ready);
-        assert!(!v.closed);
+        assert!(!v.finished);
     }
 
     #[test]
@@ -6466,7 +6815,8 @@ mod tests {
         assert_eq!(stored(), before);
 
         // The arc joined: one write drops the ready entry, the waiting one
-        // and the pending sketch, and the cycle reads closed by the rule.
+        // and the pending sketch, and marks the cycle moved to Completed, so
+        // it reads closed with no second gesture.
         log("2026-11-01T01:00:00Z  aa  302d43b5d1  joined");
         let done = close_cycle(&paths, &repo, &id).unwrap();
         assert_eq!(
@@ -6486,6 +6836,7 @@ mod tests {
         assert_eq!(v.entries[2].state, EntryState::Dropped);
         assert!(v.sketches[1].dropped.is_some());
         assert!(v.closed);
+        assert!(stored().completed.is_some(), "the same write marks it");
 
         // Closing the closed drops nothing and writes nothing.
         let before = stored();
@@ -6497,6 +6848,73 @@ mod tests {
         // Work added reopens it, as it does any closed cycle.
         add_entry(&paths, &repo, &id, entry("briefs/d.md", &[])).unwrap();
         assert!(!view().closed);
+
+        // Dropped one at a time, the work leaves it finished after the old
+        // mark, so it waits for the user; Drop All with nothing left to
+        // drop is still the closing gesture, and marks it.
+        let mut moved = stored();
+        moved.completed = Some("2026-11-01T02:00:00.000Z".into());
+        save_unmoved(&moved).unwrap();
+        drop_item(&paths, &repo, &id, "4").unwrap();
+        let v = view();
+        assert!(v.finished && !v.closed, "the old mark is stale");
+        let done = close_cycle(&paths, &repo, &id).unwrap();
+        assert!(done.dropped.is_empty());
+        assert!(done.closed);
+        assert!(view().closed);
+    }
+
+    #[test]
+    fn complete_moves_a_finished_cycle_and_uncomplete_brings_it_back() {
+        let (_t, repo, paths) = scratch();
+        let id = sketched(&paths, &repo, "C");
+        add_entry(&paths, &repo, &id, entry("briefs/a.md", &[])).unwrap();
+        let stored = || find_cycle(&paths, &id).remove(0).1;
+        let view = || view_cycle(&paths, &stored());
+
+        // Not finished: refused, naming why, and nothing is written.
+        let before = stored();
+        let err = complete_cycle(&paths, &repo, &id).unwrap_err();
+        assert!(matches!(err, ArcError::Refused(_)), "{err:?}");
+        assert!(err.to_string().contains("entry 1 is ready"), "{err}");
+        assert_eq!(stored(), before);
+        log_append(
+            &paths,
+            &repo,
+            "2026-11-01T00:00:00Z  aa  arc-start  brief.md",
+        );
+        attach(&paths, &repo, &id, 1, "aa").unwrap();
+        let err = complete_cycle(&paths, &repo, &id).unwrap_err();
+        assert!(
+            err.to_string().contains("arc aa (entry 1) is still open"),
+            "{err}"
+        );
+
+        // Finished, it waits; the move closes it.
+        log_append(
+            &paths,
+            &repo,
+            "2026-11-01T01:00:00Z  aa  302d43b5d1  joined",
+        );
+        let v = view();
+        assert!(v.finished && !v.closed);
+        let done = complete_cycle(&paths, &repo, &id).unwrap();
+        assert!(done.closed && done.changed && done.completed.is_some());
+        assert!(view().closed);
+
+        // Moving the moved changes nothing and writes nothing.
+        let before = stored();
+        let again = complete_cycle(&paths, &repo, &id).unwrap();
+        assert!(again.closed && !again.changed);
+        assert_eq!(stored(), before);
+
+        // Moved back, it is finished and open again; moving back what is
+        // not moved changes nothing.
+        let back = uncomplete_cycle(&paths, &repo, &id).unwrap();
+        assert!(back.changed && !back.closed && back.completed.is_none());
+        let v = view();
+        assert!(v.finished && !v.closed);
+        assert!(!uncomplete_cycle(&paths, &repo, &id).unwrap().changed);
     }
 
     #[test]
@@ -7169,11 +7587,11 @@ mod tests {
             let record = load(&paths, &repo, &id).unwrap();
             let log = arc_log_text(&paths, &repo);
             let states = entry_states(&log, &record);
-            let closed = cycle_closed(&record, &states);
+            let closed = cycle_finished(&record, &states);
             let standing = standings(&paths, &repo, std::slice::from_ref(&promising))[0];
             (record, states, closed, standing.outcome)
         };
-        assert!(read().2, "one entry, landed: closed");
+        assert!(read().2, "one entry, landed: finished");
         assert_eq!(read().3, Settled::Done);
 
         let pieces = vec!["piece five".to_string(), " piece six ".to_string()];
@@ -8556,14 +8974,14 @@ mod tests {
     fn a_record_whose_entry_moved_away_is_closed() {
         let mut moved = of(Vec::new());
         moved.moved_to = Some("00000002".into());
-        assert!(cycle_closed(&moved, &entry_states("", &moved)));
+        assert!(cycle_closed("", &moved, &entry_states("", &moved)));
         assert!(
-            !cycle_closed(&of(Vec::new()), &[]),
+            !cycle_closed("", &of(Vec::new()), &[]),
             "an empty cycle is still open"
         );
 
         let mut holding = of(vec![linked(1, &[], None)]);
         holding.moved_to = Some("00000002".into());
-        assert!(!cycle_closed(&holding, &entry_states("", &holding)));
+        assert!(!cycle_closed("", &holding, &entry_states("", &holding)));
     }
 }

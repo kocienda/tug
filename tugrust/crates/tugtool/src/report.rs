@@ -84,8 +84,21 @@ pub(crate) fn tool_use_id() -> Option<String> {
     }
 }
 
+/// The surface a verify runs this report's check for, from the variable it
+/// sets ([`tugarc_core::surfaces::REPORT_UNDER_ENV`]); `None` when it is unset
+/// or empty.
+fn under_unit() -> Option<String> {
+    std::env::var(tugarc_core::surfaces::REPORT_UNDER_ENV)
+        .ok()
+        .filter(|surface| !surface.is_empty())
+}
+
 /// The report's fields, without the session — `session_identity` adds that.
-fn report_fields(report: &RunReport, tool_use_id: Option<String>) -> serde_json::Value {
+fn report_fields(
+    report: &RunReport,
+    tool_use_id: Option<String>,
+    under_unit: Option<String>,
+) -> serde_json::Value {
     let mut fields = serde_json::Map::new();
     if let Some(id) = tool_use_id {
         fields.insert("tool_use_id".into(), id.into());
@@ -121,9 +134,7 @@ fn report_fields(report: &RunReport, tool_use_id: Option<String>) -> serde_json:
     }
     // A check a verify started names the surface it runs for, so the block
     // nests this run under that surface's row even while others run.
-    if let Ok(surface) = std::env::var(tugarc_core::surfaces::REPORT_UNDER_ENV)
-        && !surface.is_empty()
-    {
+    if let Some(surface) = under_unit {
         fields.insert("under_unit".into(), surface.into());
     }
     fields.insert("needles".into(), report.needles.clone().into());
@@ -133,7 +144,8 @@ fn report_fields(report: &RunReport, tool_use_id: Option<String>) -> serde_json:
 /// Post one report. Answers the live session the owning instance attached it
 /// under, or `None` when there was no session, no instance, or no `ok`.
 pub fn post_report(report: &RunReport) -> Option<String> {
-    let answer = tell_calling_session("report", report_fields(report, tool_use_id()))?;
+    let answer =
+        tell_calling_session("report", report_fields(report, tool_use_id(), under_unit()))?;
     answer
         .ok()?
         .get("session_id")
@@ -794,6 +806,7 @@ mod tests {
                 ..RunReport::default()
             },
             None,
+            None,
         );
         assert_eq!(
             fields,
@@ -813,6 +826,7 @@ mod tests {
                 ..RunReport::default()
             },
             None,
+            None,
         );
         assert_eq!(fields["unit"], "file");
         assert_eq!(fields["jobs"], 4);
@@ -829,8 +843,18 @@ mod tests {
                 ..RunReport::default()
             },
             None,
+            None,
         );
         assert_eq!(nesting["nests"], true);
+        let under = report_fields(
+            &RunReport {
+                text: "cargo nextest".into(),
+                ..RunReport::default()
+            },
+            None,
+            Some("rust".into()),
+        );
+        assert_eq!(under["under_unit"], "rust", "a verify's surface rides");
     }
 
     fn names(list: &[&str]) -> Vec<String> {
@@ -934,9 +958,9 @@ mod tests {
         let run = PhaseRun::advance(Some(run), 2, None, &of, 3_000);
         let finished = run.report("x", "done", vec![]);
         assert!(finished.finished);
-        assert_eq!(report_fields(&finished, None)["finished"], true);
+        assert_eq!(report_fields(&finished, None, None)["finished"], true);
         assert!(
-            report_fields(&RunReport::default(), None)
+            report_fields(&RunReport::default(), None, None)
                 .get("finished")
                 .is_none(),
             "never sent as false"

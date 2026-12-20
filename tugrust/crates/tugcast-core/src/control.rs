@@ -102,6 +102,11 @@ control_actions! {
     CycleShelve => "cycle_shelve",
     CycleUnshelve => "cycle_unshelve",
 
+    // Supervisor: moving a finished cycle to Completed and back, from a
+    // cycle surface.
+    CycleComplete => "cycle_complete",
+    CycleUncomplete => "cycle_uncomplete",
+
     // Supervisor: changesets, landings and joins.
     ChangesetGitInit => "changeset_git_init",
     ChangesetCommit => "changeset_commit",

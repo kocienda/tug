@@ -2602,6 +2602,7 @@ fn cycle_wire(
         created_by: view.created_by,
         emblem: view.emblem,
         tint: view.tint,
+        finished: view.finished && !view.closed,
         shelved: view.shelved,
         closed_at: view.closed_at,
         entries,
@@ -6676,8 +6677,10 @@ Some context.
         assert!(lists.closed.is_empty() && lists.closed_more == 0);
         assert!(lists.open[0].closed_at.is_none());
 
-        // Twenty-two cycles of one entry each, every arc joined, the joins
-        // written out of order so the order comes from the close time.
+        // Twenty-two cycles of one entry each, every arc joined and every
+        // cycle then moved to Completed, the joins written out of order so
+        // the order comes from the close time: when the cycle finished, not
+        // when it was moved.
         for i in 0..22u32 {
             let id = create_cycle(&paths, &root, &format!("Closed {i}"), None)
                 .unwrap()
@@ -6706,9 +6709,15 @@ Some context.
         for i in [
             5u32, 0, 21, 13, 2, 8, 17, 1, 19, 3, 11, 20, 4, 6, 15, 7, 9, 18, 10, 12, 14, 16,
         ] {
-            writeln!(log, "2030-01-01T00:00:{i:02}Z  z{i}  302d43b5d1  joined").unwrap();
+            writeln!(log, "2026-01-01T00:00:{i:02}Z  z{i}  302d43b5d1  joined").unwrap();
         }
         drop(log);
+        for record in tugarc_core::cycle::cycles(&paths, &root)
+            .into_iter()
+            .filter(|r| r.name.starts_with("Closed "))
+        {
+            tugarc_core::cycle::close_cycle(&paths, &root, &record.id).unwrap();
+        }
 
         let lists = cycle_lists_in(&paths, &root, &none, &none);
         assert_eq!(lists.open.len(), 1, "the open list is unchanged");
@@ -6741,7 +6750,7 @@ Some context.
         assert_eq!(order, want, "newest closed first");
         assert_eq!(
             lists.closed[0].closed_at.as_deref(),
-            Some("2030-01-01T00:00:21Z")
+            Some("2026-01-01T00:00:21Z")
         );
         assert_eq!(lists.closed[0].entries[0].state, "joined");
         assert_eq!(lists.closed[0].landed, 1);
@@ -6820,9 +6829,13 @@ Some context.
 
         tugarc_core::append_arc_log(&paths, &site, "ss", "02e09cd", "joined via card").unwrap();
         let lists = cycle_lists_in(&paths, &home, &bound, &none);
-        assert!(lists.open.is_empty(), "its one entry landed");
-        let entry = &lists.closed[0].entries[0];
+        assert!(
+            lists.closed.is_empty(),
+            "its one entry landed: finished, and open until it is moved"
+        );
+        let entry = &lists.open[0].entries[0];
         assert_eq!(entry.state, "joined");
+        assert!(lists.open[0].finished, "finished, and offered the move");
         assert_eq!(entry.joined_as.as_deref(), Some("02e09cd"));
         assert_eq!(
             entry.arc.as_ref().and_then(|a| a.project.as_deref()),
@@ -6831,11 +6844,12 @@ Some context.
         assert_eq!(entry.owner_id, None, "a landed entry names no live card");
     }
 
-    /// A cycle whose work is finished is left out of the list, and comes
-    /// back when its landing is undone. An entry whose arc was discarded
-    /// travels as `dropped` while the cycle is still open, and settles it.
+    /// A cycle whose work is finished stays in the list until the user files
+    /// it, through a landing undone and redone alike; Drop All files it. An
+    /// entry whose arc was discarded travels as `dropped` while the cycle is
+    /// still open, and settles it.
     #[test]
-    fn a_closed_cycle_is_left_out_and_returns_when_its_join_is_undone() {
+    fn a_finished_cycle_stays_listed_until_drop_all_files_it() {
         use tugarc_core::cycle::{NewEntry, add_entry, add_sketch, attach, create_cycle};
         let data = tempfile::tempdir().unwrap();
         let paths = Paths::under(data.path());
@@ -6866,8 +6880,10 @@ Some context.
         let listed = || cycle_entries_in(&paths, &root, &none, &none);
 
         assert_eq!(listed().len(), 1, "open while its arc runs");
+        assert!(!listed()[0].finished, "running is not finished");
         tugarc_core::append_arc_log(&paths, &root, "aa", "302d43b5d1", "joined").unwrap();
-        assert!(listed().is_empty(), "its one arc joined");
+        assert_eq!(listed().len(), 1, "its one arc joined: finished, not filed");
+        assert!(listed()[0].finished, "the wire offers the move");
         tugarc_core::append_arc_log(&paths, &root, "aa", "undone", "reversed join (operation 4)")
             .unwrap();
         let back = listed();
@@ -6881,7 +6897,7 @@ Some context.
             "re-applied join (operation 4)",
         )
         .unwrap();
-        assert!(listed().is_empty());
+        assert_eq!(listed().len(), 1, "redone: finished again, still listed");
 
         // A second entry reopens it; its arc discarded, the entry reads
         // dropped. A third, not started, keeps the cycle listed beside it.
@@ -6895,10 +6911,22 @@ Some context.
         let states: Vec<&str> = open[0].entries.iter().map(|e| e.state.as_str()).collect();
         assert_eq!(states, ["joined", "dropped", "ready"]);
         assert_eq!(open[0].landed, 1);
+        assert!(!open[0].finished, "entry 3 is still ready");
         assert!(open[0].entries[1].owner_id.is_none(), "no live card");
 
-        // The last one given up by hand, the cycle is closed again.
+        // The last one given up by hand, the cycle is finished again and
+        // still listed; Drop All, with nothing left to drop, files it. Moved
+        // back, it is listed finished again; moved to Completed, it is gone.
         tugarc_core::cycle::drop_item(&paths, &root, &id, "3").unwrap();
+        assert_eq!(listed().len(), 1);
+        assert!(listed()[0].finished);
+        tugarc_core::cycle::close_cycle(&paths, &root, &id).unwrap();
+        assert!(listed().is_empty());
+        tugarc_core::cycle::uncomplete_cycle(&paths, &root, &id).unwrap();
+        let back = listed();
+        assert_eq!(back.len(), 1, "moved back among the open cycles");
+        assert!(back[0].finished);
+        tugarc_core::cycle::complete_cycle(&paths, &root, &id).unwrap();
         assert!(listed().is_empty());
     }
 

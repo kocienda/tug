@@ -6,7 +6,7 @@
  * the machine, but the store that holds it lives in one checkout's state
  * directory, and an id says nothing a reader can take in, so the block says
  * the cycle's name, which checkout owns it, how much of it has landed, whether
- * it is open, closed or shelved, and whether it can be read from here. How
+ * it is open, finished, closed or shelved, and whether it can be read from here. How
  * much has landed counts the scoped work; the entries a brief promised and
  * nobody has briefed are counted beside it, as `cycle show` heads them.
  *
@@ -38,7 +38,7 @@ const CYCLE_REFS_HEADING =
 export type CycleRefVerdict = "here" | "elsewhere" | "absent" | "unverified";
 
 /** Where a cycle stands, as its reference line says it. */
-export type CycleRefStateWord = "open" | "closed" | "shelved";
+export type CycleRefStateWord = "open" | "finished" | "closed" | "shelved";
 
 /** One reference's row in the block. */
 export interface CycleRefEntry {
@@ -119,7 +119,7 @@ export function buildCycleRefBlock(
  * directory stops at the first tail the line can carry.
  */
 const REF_LINE_RE =
-  /^- @cycle:(\S+) — (?:name ("(?:[^"\\]|\\.)*"), )?(?:project (.+?)(?:, \d+ of \d+ landed)?(?:, \d+ to brief)?(?:, (?:open|closed|shelved))?, )?verdict: (here|elsewhere|absent|unverified)\b/;
+  /^- @cycle:(\S+) — (?:name ("(?:[^"\\]|\\.)*"), )?(?:project (.+?)(?:, \d+ of \d+ landed)?(?:, \d+ to brief)?(?:, (?:open|finished|closed|shelved))?, )?verdict: (here|elsewhere|absent|unverified)\b/;
 
 /**
  * Parse the identities out of a block. Line-based and forgiving: a line this

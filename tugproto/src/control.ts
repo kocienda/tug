@@ -71,6 +71,11 @@ export const CONTROL_ACTIONS = [
   "cycle_shelve",
   "cycle_unshelve",
 
+  // Supervisor: moving a finished cycle to Completed and back, from a
+  // cycle surface.
+  "cycle_complete",
+  "cycle_uncomplete",
+
   // Supervisor: changesets, landings and joins.
   "changeset_git_init",
   "changeset_commit",

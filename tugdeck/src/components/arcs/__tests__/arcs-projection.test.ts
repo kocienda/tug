@@ -197,6 +197,17 @@ describe("projectArcsCard — a cycle is the one reading of it", () => {
     expect(none.now).toBeNull();
   });
 
+  test("a finished cycle keeps its place among the open cycles until it is moved", () => {
+    const joined = GOLDEN_CYCLE.entries.map((e) => ({ ...e, state: "joined" as const }));
+    const done = cycleWith(joined, { finished: true, landed: joined.length });
+    const projection = projectArcsCard(withCycles([done]), NOBODY);
+    expect(projection.cycles.map((c) => c.id)).toEqual(["3f9a1c2e"]);
+    expect(projection.cycles[0]!.finished).toBe(true);
+    expect(projection.completed).toEqual([]);
+    // A cycle still under way is not finished.
+    expect(cycleOf(DATA).finished).toBe(false);
+  });
+
   test("a shelved cycle is in no tray, and its arcs do not fall to the loose list", () => {
     const shelved = { ...GOLDEN_CYCLE, shelved: "2026-11-30T09:00:00Z" };
     const other = cycleWith([GOLDEN_CYCLE.entries[2]!], { id: "0000aaaa", name: "Other" });

@@ -1021,9 +1021,10 @@ pub enum CycleCommands {
     ///
     /// With `--all`, drop everything left on the cycle: every entry that
     /// has not started and every sketch nothing came from, each printed.
-    /// Run it when the user says a cycle is done. Nothing is stored that
-    /// says closed: with everything left dropped, the cycle reads closed by
-    /// the rule that closes any cycle, and reopens when work is added. A
+    /// Run it when the user says a cycle is done. It is the closing gesture:
+    /// with everything left dropped the cycle is finished, and the same
+    /// write moves it to Completed, so it reads closed with nothing more to
+    /// do; it reopens when work is added. A
     /// cycle with an arc running is refused, naming the arc, and nothing is
     /// written: that arc ends by its own join or discard. Nothing undoes a
     /// drop; a cycle that should come back whole is shelved instead, with
@@ -1052,6 +1053,26 @@ pub enum CycleCommands {
     },
     /// Unshelve a cycle: bring it back into view, exactly as it was.
     Unshelve {
+        /// The cycle's id.
+        id: String,
+    },
+    /// Move a finished cycle to Completed: the user's act of filing work
+    /// that is done.
+    ///
+    /// A cycle whose every entry has landed or been dropped is finished, and
+    /// stays with the open cycles until it is moved. Run this only when the
+    /// user asks for the cycle to be moved: it is the user's gesture, never
+    /// a session's tidy-up. Refused, naming why, while anything on the cycle
+    /// is still running, waiting, unbriefed or pending. Work added afterwards
+    /// opens the cycle again, and once that work lands it waits to be moved
+    /// again.
+    Complete {
+        /// The cycle's id.
+        id: String,
+    },
+    /// Move a cycle back from Completed: clear the move, so a finished cycle
+    /// returns to the open cycles. Never refused.
+    Uncomplete {
         /// The cycle's id.
         id: String,
     },

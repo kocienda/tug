@@ -33,6 +33,7 @@
  * token a feature assigns is an override (tuglaws/library-use.md).
  * @knob --tugx-seal-size — the ring's size
  * @knob --tugx-seal-font-size — the mark's size inside it
+ * @knob --tugx-seal-font-family — the mark's typeface; unset, it is the one the seal stands in
  */
 
 /**
@@ -70,6 +71,9 @@
   border: 1.5px solid var(--tug7-element-tone-border-normal-data-rest);
   border-radius: 50%;
   font-size: var(--tugx-seal-font-size, 10px);
+  /* Unset, the knob leaves the declaration invalid at computed-value time,
+     so the seal inherits its typeface as it does with no declaration. */
+  font-family: var(--tugx-seal-font-family);
   font-weight: var(--tug-font-weight-semibold);
   font-variant-numeric: tabular-nums;
   line-height: 1;

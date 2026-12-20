@@ -75,6 +75,12 @@ export interface CycleSurfaceProps {
   onDropAll?: () => void;
   /** Shelve the cycle: out of view, with nothing dropped. Absent, the cycle has no Shelve. */
   onShelve?: () => void;
+  /**
+   * Move the finished cycle to Completed. Absent, the cycle has no band and
+   * no Move To Completed. The shade takes none: the card is where a cycle
+   * is filed.
+   */
+  onComplete?: () => void;
   /** Open the session a chip names. Absent, a chip is not pressable. */
   onOpenSession?: (session: string) => void;
   /**
@@ -98,7 +104,8 @@ export interface CycleSurfaceProps {
  * both from the one read and the same parts.
  */
 export function CycleSurface(props: CycleSurfaceProps): React.ReactElement {
-  const { read, seen, onSeen, verbs, onStart, onProposal, onDrop, onDropAll, onShelve, onOpenSession, adjust } = props;
+  const { read, seen, onSeen, verbs, onStart, onProposal, onDrop, onDropAll, onShelve, onComplete, onOpenSession, adjust } =
+    props;
   if (props.host !== "rail") {
     const { body, onLower, lowerFocus } = props;
     return (
@@ -130,6 +137,7 @@ export function CycleSurface(props: CycleSurfaceProps): React.ReactElement {
     ...(onDrop !== undefined ? { onDrop } : {}),
     ...(onDropAll !== undefined ? { onDropAll } : {}),
     ...(onShelve !== undefined ? { onShelve } : {}),
+    ...(onComplete !== undefined ? { onComplete } : {}),
     ...(onOpenSession !== undefined ? { onOpenSession } : {}),
   };
   return props.rail !== undefined ? <CycleRail {...parts} hold={props.rail} /> : <CycleRailAlone {...parts} />;

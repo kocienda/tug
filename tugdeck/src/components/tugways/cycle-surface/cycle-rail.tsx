@@ -34,13 +34,19 @@
  * The `…` menu holds the cycle's options: Hide Map or Show Map, which puts
  * the map away and leaves the lines; Show Whole Map or Limit Map Height;
  * Close All Arcs, which closes every open
- * line of the cycle; then Shelve and Drop All when they apply. Drop All takes
+ * line of the cycle; then Shelve and Drop All when they apply, and Move To
+ * Completed last on a finished cycle. Drop All takes
  * two presses: its menu item raises a row at the cycle's foot with the words
  * for what will be dropped beside Drop All and Cancel, and Cancel, Escape or
  * a press anywhere else on the cycle takes it down. A refusal of either is
  * said in that row, in the writer's words, and stands until the refusal
  * clears. The keeper speaks in one caution line at the top of the cycle, and
  * only when its last run failed or it could not make a change.
+ *
+ * A finished cycle, every entry settled and something landed, stays where it
+ * is until the user moves it. Under its map stands a band saying so, with the
+ * cycle's count and a Move To Completed button at its lower right. The band is
+ * the body's, so it stands whether the map is shown or hidden.
  *
  * What is open is the card's: it holds whether the cycle is open, which of
  * its arcs are, and whether its map is put away, and persists them. A press
@@ -66,7 +72,7 @@ import "./cycle-surface.css";
 import "./cycle-rail.css";
 
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { MoreHorizontal } from "lucide-react";
+import { CheckCircle2, FolderCheck, MoreHorizontal } from "lucide-react";
 
 import { CycleArcItem } from "@/components/tugways/cycle-surface/cycle-arc-line";
 import {
@@ -85,6 +91,7 @@ import {
 import {
   cycleDropAllItems,
   cycleDropAllWords,
+  cycleFinishedWords,
   cycleMayShelve,
   type CycleRead,
   type CycleReadEntry,
@@ -180,6 +187,8 @@ export interface CycleRailBodyProps extends CycleRailParts {
   closed?: boolean;
   /** The cycle's foot: Drop All's confirm and a refusal. */
   foot?: React.ReactNode;
+  /** The finished cycle's band, under the map. While it stands, no sentence says nothing is in hand. */
+  band?: React.ReactNode;
   /** A press anywhere on the body. */
   onClick?: (event: React.MouseEvent<HTMLDivElement>) => void;
 }
@@ -214,6 +223,7 @@ export function CycleRailBody({
   focusGroup,
   closed = false,
   foot,
+  band,
   onClick,
 }: CycleRailBodyProps): React.ReactElement {
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -304,6 +314,7 @@ export function CycleRailBody({
             {...(onMapRoom !== undefined ? { onRoom: onMapRoom } : {})}
           />
         )}
+        {band}
         {lines.length > 0 ? (
           <TugAccordion
             type="multiple"
@@ -322,7 +333,7 @@ export function CycleRailBody({
               <CycleArcItem key={entry.key} entry={entry} read={read} open={opened.includes(entry.key)} />
             ))}
           </TugAccordion>
-        ) : closed ? null : (
+        ) : closed || band !== undefined ? null : (
           <span className="cycle-rail-rest cycle-surface-quiet" data-slot="cycle-rail-rest">
             {cycleNoArcWords(read)}
           </span>
@@ -471,6 +482,8 @@ export interface CycleRailProps extends CycleRailParts {
   onDropAll?: () => void;
   /** Shelve the cycle: out of view, with nothing dropped. Absent, the cycle has no Shelve. */
   onShelve?: () => void;
+  /** Move the finished cycle to Completed. Absent, the cycle has no band and no Move To Completed. */
+  onComplete?: () => void;
   /** What the card holds for this cycle. */
   hold: CycleRailHold;
 }
@@ -479,7 +492,7 @@ export interface CycleRailProps extends CycleRailParts {
  * One open cycle: a section of the card's accordion. Must stand inside the
  * card's `TugAccordion`, which holds whether it is open.
  */
-export function CycleRail({ onDropAll, onShelve, hold, ...parts }: CycleRailProps): React.ReactElement {
+export function CycleRail({ onDropAll, onShelve, onComplete, hold, ...parts }: CycleRailProps): React.ReactElement {
   const { read } = parts;
   const itemRef = useRef<HTMLDivElement | null>(null);
   // Whether the whole-map toggle would change what the map shows, as its
@@ -492,7 +505,9 @@ export function CycleRail({ onDropAll, onShelve, hold, ...parts }: CycleRailProp
   // gone.
   const dropAll = onDropAll !== undefined ? cycleDropAllItems(read) : null;
   const mayShelve = onShelve !== undefined && cycleMayShelve(read);
-  // What the writer refused of the cycle itself: a Drop All or a Shelve.
+  const mayComplete = onComplete !== undefined && read.finished;
+  // What the writer refused of the cycle itself: a Drop All, a Shelve or a
+  // move to Completed.
   const refusal = useCycleDropRefusal(read.id, CYCLE_ITSELF);
   const [confirmUp, setConfirmUp] = useState(false);
   const confirming = confirmUp && dropAll !== null && hold.open;
@@ -547,6 +562,7 @@ export function CycleRail({ onDropAll, onShelve, hold, ...parts }: CycleRailProp
     ...(mayShelve || dropAll !== null ? [{ type: "separator" } as const] : []),
     ...(mayShelve ? [{ id: "shelve", label: "Shelve" }] : []),
     ...(dropAll !== null ? [{ id: "drop-all", label: "Drop All…" }] : []),
+    ...(mayComplete ? [{ type: "separator" } as const, { id: "complete", label: "Move To Completed" }] : []),
   ];
   const chooseOption = (id: string): void => {
     if (id === "map") hold.onMapHidden(!hold.mapHidden, itemRef.current);
@@ -555,6 +571,7 @@ export function CycleRail({ onDropAll, onShelve, hold, ...parts }: CycleRailProp
     else if (id === "move-up") hold.onMove?.("up");
     else if (id === "move-down") hold.onMove?.("down");
     else if (id === "shelve") onShelve?.();
+    else if (id === "complete") onComplete?.();
     else if (id === "drop-all") setConfirmUp(true);
     else if (id === "change-emblem") openEmblemPicker({ cycle: read.id });
   };
@@ -585,6 +602,26 @@ export function CycleRail({ onDropAll, onShelve, hold, ...parts }: CycleRailProp
         ) : null}
       </div>
     ) : null;
+
+  // The finished cycle's band: what it holds, and the move.
+  const band = mayComplete ? (
+    <div className="cycle-rail-band" data-slot="cycle-rail-band">
+      <span className="cycle-rail-band-words" data-slot="cycle-rail-band-words" role="status">
+        <CheckCircle2 size={14} aria-hidden="true" className="cycle-rail-band-check" />
+        <span>{cycleFinishedWords(read)}</span>
+      </span>
+      <TugPushButton
+        size="xs"
+        subtype="icon-text"
+        emphasis="outlined"
+        icon={<FolderCheck />}
+        data-slot="cycle-rail-complete"
+        onClick={() => onComplete?.()}
+      >
+        Move To Completed
+      </TugPushButton>
+    </div>
+  ) : undefined;
 
   return (
     <TugAccordionItem
@@ -620,6 +657,7 @@ export function CycleRail({ onDropAll, onShelve, hold, ...parts }: CycleRailProp
         onMapRoom={setMapRoom}
         {...(hold.focusGroup !== undefined ? { focusGroup: hold.focusGroup } : {})}
         foot={foot}
+        {...(band !== undefined ? { band } : {})}
         onClick={pressCycle}
       />
     </TugAccordionItem>
@@ -636,6 +674,7 @@ const ALONE_SECTION = "cycle";
 export function CycleRailAlone({
   onDropAll,
   onShelve,
+  onComplete,
   ...parts
 }: Omit<CycleRailProps, "hold">): React.ReactElement {
   const [open, setOpen] = useState<string[]>([ALONE_SECTION]);
@@ -655,6 +694,7 @@ export function CycleRailAlone({
             {...parts}
             {...(onDropAll !== undefined ? { onDropAll } : {})}
             {...(onShelve !== undefined ? { onShelve } : {})}
+            {...(onComplete !== undefined ? { onComplete } : {})}
             hold={{
               section: ALONE_SECTION,
               open: open.includes(ALONE_SECTION),

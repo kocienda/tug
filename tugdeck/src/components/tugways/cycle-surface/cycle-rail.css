@@ -3,16 +3,18 @@
   --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-content-rest | content
   --tug7-element-global-border-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | decorative
   --tug7-element-tone-border-normal-accent-rest    | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-chart-fill-normal-good-rest       | --tug7-surface-global-primary-normal-content-rest | informational
 } */
 
 /**
  * @tug-pairings
  * | Element                                          | Surface                                           | Role       | Context |
  * |--------------------------------------------------|---------------------------------------------------|------------|---------|
- * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-content-rest | content    | -name, -count, -emblem (color) |
+ * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-content-rest | content    | -name, -count, -emblem, -band-words (color) |
  * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-content-rest | content    | -eyebrow, -unbriefed, -words (color); -emblem (border-color) |
  * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-global-primary-normal-content-rest | decorative | -emblem[data-tint] -emblem-glyph (color) |
- * | --tug7-element-global-border-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | decorative | the hairline between one cycle and the next (border) |
+ * | --tug7-element-global-border-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | decorative | the hairline between one cycle and the next (border); -band (border-color) |
+ * | --tug7-element-chart-fill-normal-good-rest       | --tug7-surface-global-primary-normal-content-rest | informational | -band-check (color) |
  *
  * Every class in the Context column is `.cycle-rail` plus the suffix
  * shown. A cycle stands on the card's own ground, the content surface, and
@@ -230,6 +232,40 @@
 .cycle-rail-rest {
   padding-block: var(--tug-space-xs);
   font-size: var(--tug-font-size-xs);
+}
+
+/* A finished cycle's band, under its map: a check and the cycle's count,
+   then Move To Completed at the band's lower right. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.cycle-rail-band {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--tug-space-xs);
+  margin-block: var(--tug-space-xs);
+  padding: var(--tug-space-xs);
+  border: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+  border-radius: 6px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.cycle-rail-band-words {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--tug-space-2xs);
+  font-size: var(--tug-font-size-sm);
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.cycle-rail-band-check {
+  flex: none;
+  margin-block-start: 2px;
+  color: var(--tug7-element-chart-fill-normal-good-rest);
+}
+
+.cycle-rail-band > .tug-push-button {
+  align-self: flex-end;
 }
 
 /* Shelve and Drop All: one quiet row at the cycle's foot, its controls at

@@ -291,6 +291,11 @@ export interface CycleRead {
   landedText: string;
   /** Every entry is settled: joined or dropped. */
   atRest: boolean;
+  /**
+   * The cycle is finished and waits for the user's move to Completed, as
+   * tugcast read it: every entry settled, something landed, not yet moved.
+   */
+  finished: boolean;
   /** Every entry, in number order. */
   entries: readonly CycleReadEntry[];
   /** Every sketch: the ones the record names, then any letter an entry names that it lacks. */
@@ -596,6 +601,16 @@ export function cycleDropAllItems(read: Pick<CycleRead, "entries" | "sketches">)
 export const cycleMayShelve = (read: Pick<CycleRead, "entries" | "sketches">): boolean =>
   cycleDropAllItems(read) !== null;
 
+/**
+ * The band a finished cycle wears under its map: "Finished: 8 landed, 1
+ * dropped. Nothing is running, waiting or left to brief."
+ */
+export function cycleFinishedWords(read: Pick<CycleRead, "entries">): string {
+  const landed = read.entries.filter((e) => e.state === "joined").length;
+  const dropped = read.entries.filter((e) => e.state === "dropped").length;
+  return `Finished: ${landed} landed, ${dropped} dropped. Nothing is running, waiting or left to brief.`;
+}
+
 /** "2", "2 and 3", "2, 3 and 4". */
 const listed = (names: readonly (number | string)[]): string =>
   names.length <= 1 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
@@ -787,6 +802,7 @@ export function readCycle(cycle: CycleWire, ctx: CycleReadContext): CycleRead {
     unbriefed,
     landedText: cycleCountText({ landed, total, unbriefed }),
     atRest: total > 0 && entries.every((e) => e.state === "joined" || e.state === "dropped"),
+    finished: cycle.finished === true,
     entries,
     sketches,
     tiles: entries.map((e) => ({

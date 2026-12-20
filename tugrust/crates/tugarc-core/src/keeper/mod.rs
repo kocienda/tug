@@ -977,7 +977,8 @@ mod tests {
 
     fn closed(paths: &Paths, repo: &Path, id: &str) -> bool {
         let r = record(paths, repo, id);
-        cycle_closed(&r, &entry_states(&arc_log_text(paths, repo), &r))
+        let log = arc_log_text(paths, repo);
+        cycle_closed(&log, &r, &entry_states(&log, &r))
     }
 
     #[test]

@@ -575,10 +575,10 @@
   border-radius: 50%;
   /* The letter at the tiles' 13 px number size. */
   --tugx-seal-font-size: 13px;
+  --tugx-seal-font-family: var(--tug-font-family-condensed);
 }
 
 /* The tile fills the box the layout gave its press. */
 .tug-seal.cycle-map-seal-face {
   flex: 1 1 auto;
-  font-family: var(--tug-font-family-condensed);
 }

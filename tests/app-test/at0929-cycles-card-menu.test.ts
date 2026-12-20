@@ -7,8 +7,11 @@
  * the Arcs card given two thirds of the run, so two cycles at their maps and
  * arcs in hand leave blank room under the card's content. Two cycles are
  * written through `tugtool cycle` in a scratch project by a spawned session,
- * beside a third that is shelved and a fourth whose one arc has landed, so
- * the card draws its Shelved and Completed sections.
+ * beside a third that is shelved and a fourth whose one arc has landed and
+ * that is moved to Completed, so the card draws its Shelved and Completed
+ * sections. Reversed, 2026-12-20: the join alone once filed the fourth under
+ * Completed; a finished cycle now waits for the user's move
+ * (`tuglaws/cycles.md`, *The move to Completed*), so the fixture makes it.
  *
  *   - The card's `⋯` stands in its title bar, and its first row reads Resize
  *     to Fit and is enabled: the card shares its rail.
@@ -123,6 +126,8 @@ beforeAll(() => {
   const landed = makeCycle("at0929 completed", ["briefs/b8.md"]);
   run(["cycle", "attach", landed, "1", ARC_NAME]);
   run(["arc", "join", ARC_NAME, "--json"]);
+  // Finished is not closed: the move to Completed is the user's.
+  run(["cycle", "complete", landed]);
 });
 
 afterAll(() => {

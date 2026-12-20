@@ -33,7 +33,6 @@ import { ArrowDown, ArrowUp, Check, Share } from "lucide-react";
 
 import { ShareActionRow, SHARE_ACTION_LABELS } from "@/components/tugways/cards/share-parts";
 import { TugLabel } from "@/components/tugways/tug-label";
-import { TugLink } from "@/components/tugways/tug-link";
 import { TugPressable } from "@/components/tugways/tug-pressable";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { TugSegmentedControl, type TugSegmentedControlItem } from "@/components/tugways/tug-segmented-control";
@@ -309,16 +308,15 @@ function SpikeShareTurnsOneStep(): React.ReactElement {
           <h2 className="sp-section-title">A Session card in share mode</h2>
           <div className="sp-st-card" data-look={look} data-mark={markStyle} data-empty={count === 0 ? "true" : "false"}>
             <div className="sp-st-pane">
-              <button
+              <TugPressable
                 ref={cueAboveRef}
-                type="button"
                 className="sp-st-cue sp-st-cue--above"
                 data-count="0"
                 onClick={() => scrollToNearest("above")}
               >
                 <ArrowUp aria-hidden="true" />
                 <span className="sp-st-cue-words" />
-              </button>
+              </TugPressable>
               <div className="sp-st-scroller" ref={scrollerRef} onScroll={updateCues}>
                 {TURNS.map((t) => (
                   <React.Fragment key={t.n}>
@@ -339,16 +337,15 @@ function SpikeShareTurnsOneStep(): React.ReactElement {
                   </React.Fragment>
                 ))}
               </div>
-              <button
+              <TugPressable
                 ref={cueBelowRef}
-                type="button"
                 className="sp-st-cue sp-st-cue--below"
                 data-count="0"
                 onClick={() => scrollToNearest("below")}
               >
                 <ArrowDown aria-hidden="true" />
                 <span className="sp-st-cue-words" />
-              </button>
+              </TugPressable>
             </div>
 
             {/* The one-step shade. */}
@@ -422,24 +419,14 @@ function SpikeShareTurnsOneStep(): React.ReactElement {
 }
 
 /**
- * A word in the call to action's sentence that acts: the themed link look,
- * announced as a button. `TugLink` is an anchor and takes an `href`, so the
- * spike hands it `#` and stops the navigation; a graduated version wants an
- * action form of the link primitive rather than this.
+ * A word in the call to action's sentence that acts: the library's press set
+ * in running text, `TugPressable`'s link variant.
  */
 function ActionLink({ onPress, children }: { onPress: () => void; children: React.ReactNode }): React.ReactElement {
   return (
-    <TugLink
-      href="#"
-      role="button"
-      className="sp-st-cta-link"
-      onClick={(event: React.MouseEvent) => {
-        event.preventDefault();
-        onPress();
-      }}
-    >
+    <TugPressable variant="link" className="sp-st-cta-link" onClick={() => onPress()}>
       {children}
-    </TugLink>
+    </TugPressable>
   );
 }
 

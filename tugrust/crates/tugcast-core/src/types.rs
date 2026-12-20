@@ -1414,6 +1414,12 @@ pub struct CycleWire {
     /// How many entries are unbriefed, counted beside the scoped work.
     #[serde(default)]
     pub unbriefed: u32,
+    /// Whether the cycle is finished and waiting for the user's move to
+    /// Completed: every entry settled, something landed, and not yet moved.
+    /// Carried only on an open cycle, so a surface can draw the band that
+    /// offers the move; a closed cycle is already moved and never carries it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub finished: bool,
     /// When the cycle was shelved, while it is. A shelved cycle is open and
     /// is carried so a surface can list it apart; no tray draws it.
     #[serde(default, skip_serializing_if = "Option::is_none")]

@@ -1,7 +1,8 @@
 /**
  * cycle-drop — the presses a cycle surface sends about a cycle's own
- * standing: Drop on one row, Drop All on the cycle, and Shelve and Unshelve,
- * which set the cycle aside whole and bring it back.
+ * standing: Drop on one row, Drop All on the cycle, Shelve and Unshelve,
+ * which set the cycle aside whole and bring it back, and Move To Completed
+ * and Move Back, which file a finished cycle and bring it back.
  *
  * Each is a control action on the cycle's record and nothing else: it fills
  * no prompt and moves no local state. The record's change comes back on the
@@ -9,7 +10,8 @@
  * cycle out of its tray. A refusal comes back as the action's `_err` reply,
  * in the cycle writer's own words, and is kept here for the row that was
  * pressed: it shows until that item is pressed again or dropped. A refused
- * Drop All, Shelve or Unshelve is kept the same way, for the cycle's header.
+ * Drop All, Shelve, Unshelve, Move To Completed or Move Back is kept the
+ * same way, for the cycle's header.
  *
  * **Laws:** [L02] a row reads its refusal through `useCycleDropRefusal`,
  * which is `useSyncExternalStore` over the store. [L31] a press that does
@@ -39,6 +41,12 @@ export const CYCLE_SHELVE_ACTION: ControlAction = "cycle_shelve";
 /** The control action that brings a shelved cycle back. */
 export const CYCLE_UNSHELVE_ACTION: ControlAction = "cycle_unshelve";
 
+/** The control action that moves a finished cycle to Completed. */
+export const CYCLE_COMPLETE_ACTION: ControlAction = "cycle_complete";
+
+/** The control action that moves a Completed cycle back among the open ones. */
+export const CYCLE_UNCOMPLETE_ACTION: ControlAction = "cycle_uncomplete";
+
 /** What a drop names: the cycle's checkout, the cycle, and the item as text. */
 export function cycleDropParams(
   projectDir: string,
@@ -64,6 +72,8 @@ const WHOLE_REPLIES: ReadonlyArray<[verb: string, refused: string]> = [
   ["cycle_drop_all", "The drop was refused."],
   ["cycle_shelve", "The shelve was refused."],
   ["cycle_unshelve", "The unshelve was refused."],
+  ["cycle_complete", "The move to Completed was refused."],
+  ["cycle_uncomplete", "The move back was refused."],
 ];
 
 /**
@@ -158,4 +168,14 @@ export function sendCycleShelve(projectDir: string, cycle: string): void {
 /** Unshelve `cycle`: bring it back into view as it was. */
 export function sendCycleUnshelve(projectDir: string, cycle: string): void {
   sendWhole(CYCLE_UNSHELVE_ACTION, projectDir, cycle);
+}
+
+/** Move `cycle` to Completed: its work is finished and the user files it. */
+export function sendCycleComplete(projectDir: string, cycle: string): void {
+  sendWhole(CYCLE_COMPLETE_ACTION, projectDir, cycle);
+}
+
+/** Move `cycle` back among the open cycles, where its band offers the move again. */
+export function sendCycleUncomplete(projectDir: string, cycle: string): void {
+  sendWhole(CYCLE_UNCOMPLETE_ACTION, projectDir, cycle);
 }

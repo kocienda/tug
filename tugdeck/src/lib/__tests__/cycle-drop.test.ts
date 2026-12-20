@@ -100,6 +100,19 @@ describe("cycle-drop", () => {
     expect(refusals.refusalFor("3f9a1c2e", CYCLE_ITSELF)).toBeNull();
   });
 
+  test("a refused move to Completed or move back is kept for the cycle's header, until one goes through", () => {
+    const refusals = new CycleDropRefusals();
+    const said = "cycle 3f9a1c2e cannot be moved to Completed while entry 3 is ready";
+    refusals.hear({ action: "cycle_complete_err", cycle: "3f9a1c2e", message: said });
+    expect(refusals.refusalFor("3f9a1c2e", CYCLE_ITSELF)).toBe(said);
+    refusals.hear({ action: "cycle_complete_ok", cycle: "3f9a1c2e", completed: "2026-12-20T00:00:00.000Z", closed: true });
+    expect(refusals.refusalFor("3f9a1c2e", CYCLE_ITSELF)).toBeNull();
+    refusals.hear({ action: "cycle_uncomplete_err", cycle: "3f9a1c2e" });
+    expect(refusals.refusalFor("3f9a1c2e", CYCLE_ITSELF)).toBe("The move back was refused.");
+    refusals.hear({ action: "cycle_uncomplete_ok", cycle: "3f9a1c2e", closed: false });
+    expect(refusals.refusalFor("3f9a1c2e", CYCLE_ITSELF)).toBeNull();
+  });
+
   test("a frame that is no drop's reply changes nothing", () => {
     const refusals = new CycleDropRefusals();
     let told = 0;
