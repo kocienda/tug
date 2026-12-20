@@ -1,0 +1,355 @@
+/**
+ * spike-cycle-completion.tsx — when a cycle has no open work left, should it
+ * stay where it is until the user moves it to Completed?
+ *
+ * Today a cycle closes on its own once every entry has landed or been
+ * dropped, and the Cycles & Arcs card files it under Completed at once: the
+ * block of work the user just finished is pulled out from under them the
+ * moment it is done. The idea here: a finished cycle stays among the open
+ * cycles, says it is finished, and offers Move To Completed. Moving it is
+ * the user's step.
+ *
+ * "No open work of any sort" means nothing running, nothing ready or
+ * waiting, nothing queued, and nothing left to brief: every entry landed or
+ * was dropped. While any of that remains the cycle offers nothing, and the
+ * second section draws why.
+ *
+ * Each option draws the same mock card at a sidebar's width: the finished
+ * cycle, open, with its map; another open cycle under it; and the Completed
+ * fold at the card's foot. Move To Completed moves the cycle into the fold;
+ * Move Back in the fold row's `…` brings it back; Reset puts the card back.
+ * The map, the cycle disc and the `…` menu are the product's own.
+ */
+
+import "./spike.css";
+import "./spike-cycle-header-fit.css";
+import "./spike-cycle-completion.css";
+
+import React, { useState } from "react";
+import { ArchiveRestore, CheckCircle2, ChevronDown, ChevronRight, FolderCheck } from "lucide-react";
+
+import { CycleMap, type CycleMapSketch, type CycleMapTile } from "@/components/tugways/cycle-surface/cycle-map";
+import { NO_PICKS } from "@/components/tugways/cycle-surface/cycle-map-layout";
+import { CycleRailEmblem, CycleRailOptions } from "@/components/tugways/cycle-surface/cycle-rail";
+import "@/components/tugways/cycle-surface/cycle-rail.css";
+import "@/components/tugways/cycle-surface/cycle-surface.css";
+import { TugPushButton } from "@/components/tugways/tug-push-button";
+
+import { FitStack, fitRead, type FitCycle } from "./spike-cycle-header-fit";
+import type { SpikeDef } from "./spike-registry";
+
+// ---------------------------------------------------------------------------
+// The cycles
+// ---------------------------------------------------------------------------
+
+/** The cycle just finished: eight entries landed, one dropped, nothing to brief. */
+const DONE: FitCycle = { id: "d0000001", project: "tug", name: "Native drawing layer", emblem: "flag", tint: null, landed: 8, total: 9, unbriefed: 0 };
+
+/** Another open cycle, still under way, under the finished one. */
+const UNDERWAY: FitCycle = { id: "d0000002", project: "tug", name: "Slim and slak in the lab", emblem: "telescope", tint: 6, landed: 3, total: 7, unbriefed: 2 };
+
+/** Cycles already filed under Completed. */
+const FILED: readonly FitCycle[] = [
+  { id: "d0000003", project: "tug", name: "Cycles & Arcs card accordion", emblem: "map", tint: 4, landed: 12, total: 12, unbriefed: 0 },
+  { id: "d0000004", project: "liven", name: "Material patterns", emblem: "bulb", tint: null, landed: 3, total: 3, unbriefed: 0 },
+];
+
+const tile = (n: number, state: CycleMapTile["state"], waits: number[], label: string, from = "A"): CycleMapTile => ({
+  n,
+  state,
+  waits,
+  from: [from],
+  label,
+});
+
+/** The finished cycle's map: every entry joined but one, dropped. */
+const TILES: readonly CycleMapTile[] = [
+  tile(1, "joined", [], "Display list"),
+  tile(2, "joined", [1], "Metal pipelines"),
+  tile(3, "joined", [1], "Slak in AppKit"),
+  tile(4, "joined", [2], "Text runs"),
+  tile(5, "dropped", [2], "Blur pass"),
+  tile(6, "joined", [3], "Event trace"),
+  tile(7, "joined", [4, 6], "Oracle diff"),
+  tile(8, "joined", [], "Gallery", "B"),
+  tile(9, "joined", [7, 8], "Reading report", "B"),
+];
+
+const SKETCHES: readonly CycleMapSketch[] = [
+  { letter: "A", want: "Native drawing layer", hue: 1 },
+  { letter: "B", want: "A gallery to read it by", hue: 3, follows: "A" },
+];
+
+const noop = (): void => {};
+
+/** The finished cycle in words, as the band and the fold row say it. */
+const DONE_WORDS = `${DONE.landed} landed, ${DONE.total - DONE.landed} dropped`;
+
+// ---------------------------------------------------------------------------
+// The card's state
+// ---------------------------------------------------------------------------
+
+function useCard(): {
+  filed: boolean;
+  said: string | null;
+  move: () => void;
+  back: () => void;
+  reset: () => void;
+} {
+  const [filed, setFiled] = useState(false);
+  const [said, setSaid] = useState<string | null>(null);
+  return {
+    filed,
+    said,
+    move: () => {
+      setFiled(true);
+      setSaid(`${DONE.name} is under Completed.`);
+    },
+    back: () => {
+      setFiled(false);
+      setSaid(`${DONE.name} is back among the open cycles.`);
+    },
+    reset: () => {
+      setFiled(false);
+      setSaid(null);
+    },
+  };
+}
+
+type Card = ReturnType<typeof useCard>;
+
+// ---------------------------------------------------------------------------
+// The parts
+// ---------------------------------------------------------------------------
+
+/** The `…` on the finished cycle's header: the map's rows, then Move To Completed. */
+function DoneMenu({ card }: { card: Card }): React.ReactElement {
+  return (
+    <CycleRailOptions
+      name={DONE.name}
+      items={[
+        { id: "map", label: "Hide Map" },
+        { id: "change-emblem", label: "Change Emblem…" },
+        { type: "separator" },
+        { id: "move-to-completed", label: "Move To Completed" },
+      ]}
+      onSelect={(id) => (id === "move-to-completed" ? card.move() : undefined)}
+    />
+  );
+}
+
+function MoveButton({ card, size = "xs" }: { card: Card; size?: "2xs" | "xs" }): React.ReactElement {
+  return (
+    <TugPushButton size={size} subtype="icon-text" emphasis="outlined" icon={<FolderCheck />} onClick={card.move}>
+      Move To Completed
+    </TugPushButton>
+  );
+}
+
+/** An open cycle's header: the chevron, the disc, the eyebrow and the name, then what the header ends on. */
+function Header({ c, open, end, eyebrow }: { c: FitCycle; open: boolean; end?: React.ReactNode; eyebrow?: React.ReactNode }): React.ReactElement {
+  return (
+    <div className="sp-done-head">
+      <span className="sp-done-chevron" aria-hidden="true">
+        {open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+      </span>
+      <CycleRailEmblem read={fitRead(c)} />
+      <span className="sp-done-stack">
+        <FitStack c={c} count size="md" />
+        {eyebrow}
+      </span>
+      {end}
+    </div>
+  );
+}
+
+/** The finished cycle's map, on the map's well. */
+function DoneMap(): React.ReactElement {
+  return (
+    <div className="sp-done-well">
+      <CycleMap tiles={TILES} sketches={SKETCHES} size="compact" wrap chosen={NO_PICKS} onPress={noop} onClear={noop} />
+    </div>
+  );
+}
+
+/** A: under the map, a band says the cycle is finished and holds the button. */
+function DoneAsBand({ card }: { card: Card }): React.ReactElement {
+  return (
+    <div className="sp-done-cycle">
+      <Header c={DONE} open end={<DoneMenu card={card} />} />
+      <DoneMap />
+      <div className="sp-done-band">
+        <span className="sp-done-band-words">
+          <CheckCircle2 size={14} aria-hidden="true" className="sp-done-check" />
+          <span>
+            Finished: {DONE_WORDS}. Nothing is running, waiting or left to brief.
+          </span>
+        </span>
+        <MoveButton card={card} />
+      </div>
+    </div>
+  );
+}
+
+/** B: the header says Finished, and the button stands at its end beside the `…`. */
+function DoneInHeader({ card }: { card: Card }): React.ReactElement {
+  return (
+    <div className="sp-done-cycle">
+      <Header
+        c={DONE}
+        open
+        eyebrow={<span className="sp-done-finished">Finished</span>}
+        end={
+          <span className="sp-done-head-end">
+            <MoveButton card={card} size="2xs" />
+            <DoneMenu card={card} />
+          </span>
+        }
+      />
+      <DoneMap />
+    </div>
+  );
+}
+
+type Placement = "band" | "header";
+
+const PLACEMENTS: readonly { key: Placement; label: string; note: string; Done: (p: { card: Card }) => React.ReactElement }[] = [
+  {
+    key: "band",
+    label: "A · A band under the map",
+    note: "The cycle stays open where it was. Under its map, a band says it is finished and why, and holds Move To Completed. The same verb is the last row of its ….",
+    Done: DoneAsBand,
+  },
+  {
+    key: "header",
+    label: "B · In the header",
+    note: "Finished rides under the name, and Move To Completed stands at the header's end beside the …, so it is there with the cycle folded too.",
+    Done: DoneInHeader,
+  },
+];
+
+/** The Completed fold at the card's foot, open. */
+function CompletedFold({ card }: { card: Card }): React.ReactElement {
+  const rows = card.filed ? [DONE, ...FILED] : FILED;
+  return (
+    <div className="sp-done-fold">
+      <div className="sp-done-fold-head">
+        <ChevronDown size={14} aria-hidden="true" />
+        <span className="sp-fit-eyebrow">Completed</span>
+        <span className="sp-done-fold-count">{rows.length}</span>
+      </div>
+      {rows.map((c) => (
+        <div key={c.id} className="sp-done-fold-row" data-new={c.id === DONE.id || undefined}>
+          <CycleRailEmblem read={fitRead(c)} />
+          <span className="sp-done-stack">
+            <FitStack c={c} count size="md" />
+          </span>
+          <CycleRailOptions
+            name={c.name}
+            items={[{ id: "back", label: "Move Back", disabled: c.id !== DONE.id }]}
+            onSelect={(id) => (id === "back" ? card.back() : undefined)}
+          />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** The mock card, in one placement. */
+function CompletionCard({ placement }: { placement: (typeof PLACEMENTS)[number] }): React.ReactElement {
+  const card = useCard();
+  const { Done } = placement;
+  return (
+    <div className="sp-emblem-block">
+      <span className="sp-cs-join-label">{placement.label}</span>
+      <span className="sp-emblem-label">{placement.note}</span>
+      <div className="sp-done-card">
+        {card.filed ? null : <Done card={card} />}
+        <div className="sp-done-cycle">
+          <Header c={UNDERWAY} open={false} end={<CycleRailOptions name={UNDERWAY.name} items={[{ id: "map", label: "Hide Map" }]} onSelect={noop} />} />
+        </div>
+        <CompletedFold card={card} />
+      </div>
+      <div className="sp-done-foot">
+        {card.said !== null ? <span className="sp-emblem-label">{card.said}</span> : <span />}
+        <TugPushButton size="2xs" subtype="icon-text" emphasis="ghost" icon={<ArchiveRestore />} onClick={card.reset}>
+          Reset
+        </TugPushButton>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Not yet: what keeps the button away
+// ---------------------------------------------------------------------------
+
+const NOT_YET: readonly { c: FitCycle; why: string }[] = [
+  {
+    c: { ...DONE, id: "n1", landed: 8, total: 9, unbriefed: 1 },
+    why: "Every scoped entry is settled, but one piece is still to brief.",
+  },
+  {
+    c: { ...DONE, id: "n2", landed: 7, total: 9, unbriefed: 0 },
+    why: "An arc is running.",
+  },
+  {
+    c: { ...DONE, id: "n3", landed: 7, total: 9, unbriefed: 0 },
+    why: "An entry is ready, or waits on one that is.",
+  },
+];
+
+function NotYet(): React.ReactElement {
+  return (
+    <div className="sp-done-card">
+      {NOT_YET.map(({ c, why }) => (
+        <div key={c.id} className="sp-done-cycle">
+          <Header c={c} open={false} end={<CycleRailOptions name={c.name} items={[{ id: "map", label: "Hide Map" }]} onSelect={noop} />} />
+          <span className="sp-done-why">{why} No Move To Completed.</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// The spike
+// ---------------------------------------------------------------------------
+
+function SpikeCycleCompletion(): React.ReactElement {
+  return (
+    <div className="sp-content">
+      <section className="sp-section">
+        <h2 className="sp-section-title">A finished cycle stays put until it is moved</h2>
+        <span className="sp-emblem-label">
+          Today a cycle whose entries have all landed or been dropped is filed under Completed at once. Here it stays
+          among the open cycles, says it is finished, and offers Move To Completed. Each option is live: move the
+          cycle, then bring it back with Move Back in its row&rsquo;s ….
+        </span>
+        {PLACEMENTS.map((p) => (
+          <CompletionCard key={p.key} placement={p} />
+        ))}
+      </section>
+      <section className="sp-section">
+        <h2 className="sp-section-title">Not offered while any work is open</h2>
+        <span className="sp-emblem-label">
+          Anything still to do keeps the button away: an entry left to brief, an arc running, or an entry ready or
+          waiting.
+        </span>
+        <NotYet />
+      </section>
+    </div>
+  );
+}
+
+export const spike: SpikeDef = {
+  name: "cycle-completion",
+  title: "Cycle Completion",
+  blurb: "Should a finished cycle stay where it is until the user moves it to Completed?",
+  icon: "FolderCheck",
+  size: {
+    min: { width: 420, height: 350 },
+    preferred: { width: 520, height: 760 },
+  },
+  component: () => <SpikeCycleCompletion />,
+};
