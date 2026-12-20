@@ -61,6 +61,8 @@ The work is to be chipped away a little at a time, starting with the deck canvas
 
 **[B07] Text input is a reserved seam, unimplemented.** Slim declares an interface shaped like `NSTextInputClient` and nothing fills it. Editing stays in CodeMirror, inside a web leaf, exactly where it is [F03].
 
+  *Revised 2026-12-19:* `briefs/slak-foundation-brief.md` [B03] fills the seam with AppKit's own text fields and views, in a later piece of slak. CodeMirror surfaces stay web.
+
 **[B08] The theme CSS files are the one source of tokens.** `tugdeck/styles/themes/*.css` stay authoritative and a build step compiles them to a C table, so one look has two consumers and no drift.
 
 **[B09] The existing gallery is the oracle.** A slim primitive is judged by a pixel diff against the same component on the web gallery page [F08], per theme and per state. Without a machine-checkable verdict "retains the look and feel" is opinion, and a port cannot be handed to a loop.
@@ -129,4 +131,4 @@ The work is to be chipped away a little at a time, starting with the deck canvas
 The arc ends at the user's look-and-feel gate. Two pieces are promised beyond it and are briefed after the gate, in this order:
 
 - The deck canvas in the shipping app, drawn by slim in place of `StageGroundView`'s Core Graphics drawing.
-- The first read-only surface, the one the census ranks highest.
+- The first read-only surface, the one the census ranks highest. *Revised 2026-12-19:* the census named the Workspaces card, which is not read-only, so this piece became the slak foundation, `briefs/slak-foundation-brief.md`, with the card itself the last of the pieces that brief promises.
