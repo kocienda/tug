@@ -21,6 +21,7 @@ import {
 const WIRE = {
   reading: false,
   readAtMs: 1766180000000,
+  prsReadAtMs: 1766170000000,
   gh: { state: "signedIn", path: "/opt/homebrew/bin/gh", account: "octo", offer: null },
   repos: [{ nameWithOwner: "octo/tug", projects: ["/u/tug"] }],
   prs: [
@@ -72,6 +73,7 @@ describe("parseLookoutFrame", () => {
     if (snap === null) return;
     expect(snap.received).toBe(true);
     expect(snap.readAtMs).toBe(1766180000000);
+    expect(snap.prsReadAtMs).toBe(1766170000000);
     expect(snap.gh?.state).toBe("signedIn");
     expect(snap.gh?.account).toBe("octo");
     expect(snap.repos).toEqual([{ nameWithOwner: "octo/tug", projects: ["/u/tug"] }]);

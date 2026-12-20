@@ -219,6 +219,10 @@ pub struct LookoutSnapshot {
     /// `None` before the first. A read that failed still sets it: it says
     /// when Lookout last asked, and `error` says what came back.
     pub read_at_ms: Option<i64>,
+    /// When the PRs on show were read, or `None` while there are none from
+    /// a good read. A failed read keeps the last PRs and this time with
+    /// them, so the card can say how old what it shows is.
+    pub prs_read_at_ms: Option<i64>,
     /// `None` until the first read probes `gh`.
     pub gh: Option<GhView>,
     pub repos: Vec<LookoutRepo>,
@@ -248,6 +252,7 @@ impl LookoutSnapshot {
             events_off: None,
             reading: false,
             read_at_ms: None,
+            prs_read_at_ms: None,
             gh: None,
             repos: Vec::new(),
             prs: Vec::new(),
@@ -1260,6 +1265,7 @@ impl LookoutFeed {
                 s.gh = Some(GhView::of(gh));
                 s.repos = repos;
                 s.prs.clear();
+                s.prs_read_at_ms = None;
                 s.prs_hidden = 0;
                 s.error = None;
             });
@@ -1273,6 +1279,7 @@ impl LookoutFeed {
                 s.gh = Some(GhView::of(gh));
                 s.repos = repos;
                 s.prs.clear();
+                s.prs_read_at_ms = None;
                 s.prs_hidden = 0;
                 s.error = None;
             });
@@ -1312,6 +1319,7 @@ impl LookoutFeed {
             match outcome {
                 Ok(((prs, rate_limit), hidden)) => {
                     s.prs = prs;
+                    s.prs_read_at_ms = s.read_at_ms;
                     s.prs_hidden = hidden;
                     s.rate_limit = rate_limit;
                     s.error = None;
@@ -2143,6 +2151,7 @@ mod tests {
         assert_eq!(json["timer"], "running");
         assert_eq!(json["eventsOff"], Value::Null);
         assert_eq!(json["readAtMs"], Value::Null);
+        assert_eq!(json["prsReadAtMs"], Value::Null);
         assert_eq!(json["gh"]["state"], "signedOut");
         assert_eq!(json["gh"]["offer"], "gh auth login");
         assert_eq!(json["prs"], serde_json::json!([]));
@@ -2243,6 +2252,9 @@ mod tests {
         assert_eq!(settled["prs"], serde_json::json!([]));
         assert_eq!(settled["gh"]["state"], "signedIn");
         assert_eq!(settled["error"], Value::Null);
+        // No PRs from a good read, so no time for them.
+        assert_eq!(settled["prsReadAtMs"], Value::Null);
+        assert!(!settled["readAtMs"].is_null());
     }
 
     #[tokio::test]

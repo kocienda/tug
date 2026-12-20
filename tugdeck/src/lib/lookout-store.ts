@@ -119,6 +119,11 @@ export interface LookoutSnapshot {
   reading: boolean;
   /** When the last read finished, ms since the epoch; null before the first. */
   readAtMs: number | null;
+  /**
+   * When the PRs on show were read; null while none came from a good read.
+   * A failed read keeps the last PRs, and this says how old they are.
+   */
+  prsReadAtMs: number | null;
   /** Null until the first read probes `gh`. */
   gh: LookoutGh | null;
   repos: LookoutRepo[];
@@ -146,6 +151,7 @@ export const EMPTY_LOOKOUT_SNAPSHOT: LookoutSnapshot = Object.freeze({
   received: false,
   reading: false,
   readAtMs: null,
+  prsReadAtMs: null,
   gh: null,
   repos: [],
   prs: [],
@@ -264,6 +270,7 @@ export function parseLookoutFrame(payload: unknown): LookoutSnapshot | null {
     received: true,
     reading: payload.reading,
     readAtMs: num(payload.readAtMs),
+    prsReadAtMs: num(payload.prsReadAtMs),
     gh: parseGh(payload.gh),
     repos: Array.isArray(payload.repos)
       ? payload.repos

@@ -1,5 +1,5 @@
 /**
- * lookout-model.test.ts — the Lookout card's rows and words, from snapshots.
+ * lookout-model.test.ts — the Lookout card's parts and words, from snapshots.
  */
 
 import { describe, expect, test } from "bun:test";
@@ -14,9 +14,11 @@ import {
 } from "@/lib/lookout-store";
 import {
   buildLookoutRows,
-  checksSummary,
-  emptyLine,
-  ghNotice,
+  checksBar,
+  checksTally,
+  emptyState,
+  failedChecks,
+  ghStop,
   hiddenPrsLine,
   canHand,
   handOf,
@@ -24,10 +26,13 @@ import {
   handRoute,
   lookoutMenuItems,
   parseHand,
-  modeLine,
-  modeWords,
-  prDescription,
+  prFlags,
   prSessionLabel,
+  statusLine,
+  tilesStale,
+  troubleStrips,
+  whereWords,
+  worstOutcome,
 } from "../lookout-model";
 
 function check(name: string, outcome: LookoutCheck["outcome"]): LookoutCheck {
@@ -68,21 +73,15 @@ const SIGNED_IN = {
   offer: null,
 };
 
+const MISSING = { state: "missing" as const, path: null, account: null, detail: null, offer: "brew install gh" };
+
+const clock = (ms: number): string => `@${ms}`;
+
 describe("buildLookoutRows", () => {
-  test("one section per repo in the order its newest PR came, each PR followed by its checks", () => {
-    const rows = buildLookoutRows([
-      pr("a/one", 3, { checks: [check("lint", "passed"), check("build", "failed")] }),
-      pr("b/two", 7),
-      pr("a/one", 1),
-    ]);
-    expect(rows.map((r) => r.kind)).toEqual(["repo", "pr", "check", "check", "pr", "repo", "pr"]);
-    expect(rows[0]).toMatchObject({ kind: "repo", repo: "a/one" });
-    expect(rows[5]).toMatchObject({ kind: "repo", repo: "b/two" });
-    // Failures first.
-    const checkNames = rows.flatMap((r) => (r.kind === "check" ? [r.check.name] : []));
-    expect(checkNames).toEqual(["build", "lint"]);
-    // Every id is distinct.
-    expect(new Set(rows.map((r) => r.id)).size).toBe(rows.length);
+  test("a tile per PR, in the order the read carried them, each id distinct", () => {
+    const rows = buildLookoutRows([pr("a/one", 3), pr("b/two", 7), pr("a/one", 1)]);
+    expect(rows.map((r) => r.id)).toEqual(["pr:a/one#3", "pr:b/two#7", "pr:a/one#1"]);
+    expect(rows.every((r) => r.kind === "pr")).toBe(true);
   });
 
   test("no PRs is no rows", () => {
@@ -90,60 +89,54 @@ describe("buildLookoutRows", () => {
   });
 });
 
-describe("words", () => {
-  test("a PR's line names its branch, draft, review and mergeability", () => {
-    expect(prDescription(pr("a/one", 1))).toBe("branch-1 → main · No review · Mergeable");
+describe("a PR's tile", () => {
+  test("the badges ask something of the user: draft, the review, conflicts", () => {
+    expect(prFlags(pr("a/one", 1))).toEqual([]);
     expect(
-      prDescription(
-        pr("a/one", 2, { isDraft: true, reviewDecision: "CHANGES_REQUESTED", mergeable: "CONFLICTING" }),
-      ),
-    ).toBe("branch-2 → main · Draft · Changes requested · Conflicts");
-    expect(prDescription(pr("a/one", 3, { reviewDecision: "APPROVED", mergeable: "UNKNOWN" }))).toBe(
-      "branch-3 → main · Approved · Mergeability unknown",
+      prFlags(pr("a/one", 2, { isDraft: true, reviewDecision: "CHANGES_REQUESTED", mergeable: "CONFLICTING" })),
+    ).toEqual([
+      { text: "Draft", tone: "neutral" },
+      { text: "Changes requested", tone: "caution" },
+      { text: "Conflicts", tone: "danger" },
+    ]);
+    expect(prFlags(pr("a/one", 3, { reviewDecision: "APPROVED", mergeable: "UNKNOWN" }))).toEqual([
+      { text: "Approved", tone: "success" },
+    ]);
+    expect(prFlags(pr("a/one", 4, { reviewDecision: "REVIEW_REQUIRED" }))).toEqual([
+      { text: "Review required", tone: "neutral" },
+    ]);
+  });
+
+  test("only failed checks get rows; the bar shows every check, worst first", () => {
+    const p = pr("a/one", 1, {
+      checks: [check("lint", "passed"), check("e2e", "pending"), check("build", "failed"), check("docs", "failed")],
+    });
+    expect(failedChecks(p).map((c) => c.name)).toEqual(["build", "docs"]);
+    expect(checksBar(p)).toEqual(["failed", "failed", "pending", "passed"]);
+    expect(worstOutcome(p)).toBe("failed");
+    expect(worstOutcome(pr("a/one", 2))).toBe("none");
+  });
+
+  test("the tally counts the rest, the failures left to their rows", () => {
+    expect(checksTally(pr("a/one", 1))).toBe("No checks");
+    expect(checksTally(pr("a/one", 1, { checks: [check("a", "passed"), check("b", "passed")] }))).toBe(
+      "All 2 passed",
     );
-  });
-
-  test("the checks roll up to failures, then running, then passed", () => {
-    expect(checksSummary([])).toEqual({ text: "No checks", tone: "none" });
     expect(
-      checksSummary([check("a", "failed"), check("b", "failed"), check("c", "pending")]),
-    ).toEqual({ text: "2 failed", tone: "failed" });
-    expect(checksSummary([check("a", "pending"), check("b", "passed")])).toEqual({
-      text: "1 running",
-      tone: "pending",
-    });
-    expect(checksSummary([check("a", "passed"), check("b", "skipped")])).toEqual({
-      text: "Checks passed",
-      tone: "passed",
-    });
-  });
-
-  test("a PR with no checks says so plainly, whatever the mode", () => {
-    expect(checksSummary([], 0, null)).toEqual({ text: "No checks", tone: "none" });
-    expect(buildLookoutRows([pr("a/one", 1)])[1]).toMatchObject({ kind: "pr" });
-  });
-
-  test("with checks past those read, passed is the roll-up's word, never the read ones'", () => {
-    const passed = [check("a", "passed")];
-    expect(checksSummary(passed, 30, "FAILURE")).toEqual({ text: "Failed", tone: "failed" });
-    expect(checksSummary(passed, 30, "PENDING")).toEqual({ text: "Running", tone: "pending" });
-    expect(checksSummary(passed, 30, "SUCCESS")).toEqual({ text: "Checks passed", tone: "passed" });
-    expect(checksSummary([check("a", "failed")], 30, "SUCCESS")).toEqual({
-      text: "1 failed",
-      tone: "failed",
-    });
+      checksTally(
+        pr("a/one", 1, {
+          checks: [check("a", "failed"), check("b", "pending"), check("c", "passed"), check("d", "skipped")],
+        }),
+      ),
+    ).toBe("1 running · 1 passed · 1 skipped");
   });
 
   test("checks and PRs past what a read carries are counted, never dropped", () => {
-    const rows = buildLookoutRows([pr("a/one", 1, { checks: [check("x", "passed")], checksHidden: 129 })]);
-    expect(rows.map((r) => r.kind)).toEqual(["repo", "pr", "check", "more"]);
-    const more = rows[3];
-    expect(more.kind === "more" ? more.text : null).toBe("129 more checks not shown");
-    const one = buildLookoutRows([pr("a/one", 1, { checksHidden: 1 })]);
-    expect(one[one.length - 1]).toMatchObject({
-      kind: "more",
-      text: "1 more check not shown",
-    });
+    // With checks unread, "all passed" is never claimed from the ones read.
+    expect(checksTally(pr("a/one", 1, { checks: [check("x", "passed")], checksHidden: 129 }))).toBe(
+      "1 passed · 129 more",
+    );
+    expect(checksTally(pr("a/one", 1, { checksHidden: 3 }))).toBe("3 more");
     expect(hiddenPrsLine(snap({ prsHidden: 0 }))).toBeNull();
     expect(hiddenPrsLine(snap({ prsHidden: 3 }))).toBe("3 more open pull requests not shown.");
     expect(hiddenPrsLine(snap({ prsHidden: 1 }))).toBe("1 more open pull request not shown.");
@@ -174,99 +167,138 @@ describe("prSessionLabel", () => {
   });
 });
 
-describe("ghNotice", () => {
+describe("ghStop", () => {
   test("missing and signed out each carry the command that fixes them", () => {
-    const missing = ghNotice(
-      snap({ gh: { state: "missing", path: null, account: null, detail: null, offer: "brew install gh" } }),
-    );
+    const missing = ghStop(snap({ gh: MISSING }));
+    expect(missing).toMatchObject({ kind: "missing", tone: "caution", title: "Install the GitHub CLI" });
     expect(missing?.command).toBe("brew install gh");
-    const out = ghNotice(
+    expect(missing?.message).toContain("Run this in a terminal, then check again.");
+    const out = ghStop(
       snap({
         gh: { state: "signedOut", path: "/x/gh", account: null, detail: "not logged in", offer: "gh auth login" },
       }),
     );
-    expect(out?.command).toBe("gh auth login");
-    expect(out?.text).toContain("not signed in");
+    expect(out).toMatchObject({ kind: "signedOut", title: "Sign in to GitHub", command: "gh auth login" });
   });
 
-  test("unknown says what gh said and offers nothing", () => {
-    const notice = ghNotice(
+  test("with no command to offer, the stop does not tell the user to run one", () => {
+    const missing = ghStop(snap({ gh: { ...MISSING, offer: null } }));
+    expect(missing?.command).toBeNull();
+    expect(missing?.message).not.toContain("Run this");
+  });
+
+  test("unknown says what gh said, offers no command, and is the danger tone", () => {
+    const stop = ghStop(
       snap({ gh: { state: "unknown", path: "/x/gh", account: null, detail: "timed out", offer: null } }),
     );
-    expect(notice).toEqual({
-      text: "The GitHub CLI did not say whether it is signed in: timed out",
-      command: null,
-    });
+    expect(stop).toMatchObject({ kind: "unknown", tone: "danger", command: null, detail: "timed out", action: "Try Again" });
   });
 
-  test("signed in, or not yet probed, is no notice", () => {
-    expect(ghNotice(snap({ gh: SIGNED_IN }))).toBeNull();
-    expect(ghNotice(snap({ gh: null }))).toBeNull();
+  test("signed in, or not yet probed, is no stop", () => {
+    expect(ghStop(snap({ gh: SIGNED_IN }))).toBeNull();
+    expect(ghStop(snap({ gh: null }))).toBeNull();
   });
 });
 
-describe("emptyLine", () => {
-  test("before any frame, and during the first read, it is busy", () => {
-    expect(emptyLine(EMPTY_LOOKOUT_SNAPSHOT)).toEqual({ text: "Reading…", busy: true });
-    expect(emptyLine(snap({ reading: true }))).toEqual({ text: "Reading…", busy: true });
+describe("statusLine", () => {
+  test("live, every 30 s, paused and manual, each with the sentence behind it", () => {
+    const base = { gh: SIGNED_IN, readAtMs: 42 };
+    expect(statusLine(snap({ ...base, mode: "automatic", timer: "idle" }), clock)).toMatchObject({
+      status: "live",
+      word: "Live",
+      read: "Updated @42",
+    });
+    const off = statusLine(snap({ ...base, mode: "automatic", eventsOff: "HTTP 403" }), clock);
+    expect(off).toMatchObject({ status: "polling", word: "Every 30 s" });
+    expect(off.title).toContain("HTTP 403");
+    expect(statusLine(snap({ ...base, mode: "automatic", timer: "stopped" }), clock)).toMatchObject({
+      status: "paused",
+      word: "Paused after 6 h",
+    });
+    expect(statusLine(snap({ ...base, mode: "manual" }), clock)).toMatchObject({ status: "manual", word: "Manual" });
   });
 
-  test("no GitHub repo among the open projects, and no open PRs, are different lines", () => {
-    expect(emptyLine(snap({ gh: SIGNED_IN, readAtMs: 1 }))?.text).toBe(
-      "No open project has a GitHub origin.",
+  test("a read in flight, and a gh that cannot read, come before the mode", () => {
+    expect(statusLine(snap({ gh: SIGNED_IN, mode: "automatic", reading: true, readAtMs: 42 }), clock)).toMatchObject({
+      status: "reading",
+      word: "Reading…",
+      read: "Updated @42",
+    });
+    expect(statusLine(snap({ gh: MISSING, mode: "automatic", readAtMs: 42 }), clock)).toMatchObject({
+      status: "offline",
+      word: "Not connected",
+    });
+  });
+
+  test("before first use chooses, the card reads only as Manual does; never read is no time", () => {
+    expect(statusLine(snap({}), clock)).toMatchObject({ status: "manual", read: "" });
+  });
+});
+
+describe("troubleStrips", () => {
+  const prs = [pr("a/one", 1)];
+
+  test("a failed read says how old the tiles are, with what came back", () => {
+    const strips = troubleStrips(snap({ gh: SIGNED_IN, prs, error: "HTTP 502", prsReadAtMs: 7 }), clock);
+    expect(strips).toEqual([
+      { kind: "error", tone: "danger", text: "Couldn't reach GitHub. Showing @7.", detail: "HTTP 502", action: "retry" },
+    ]);
+    expect(tilesStale(snap({ prs, error: "HTTP 502" }))).toBe(true);
+    // With nothing on show there is no time to give.
+    expect(troubleStrips(snap({ gh: SIGNED_IN, error: "HTTP 502" }), clock)[0].text).toBe("Couldn't reach GitHub.");
+  });
+
+  test("a spent rate limit is caution, not danger", () => {
+    const [strip] = troubleStrips(
+      snap({ gh: SIGNED_IN, prs, error: "API rate limit exceeded for user", prsReadAtMs: 7 }),
+      clock,
     );
-    expect(
-      emptyLine(snap({ gh: SIGNED_IN, readAtMs: 1, repos: [{ nameWithOwner: "a/one", projects: ["/p"] }] }))
-        ?.text,
-    ).toBe("No open pull requests.");
+    expect(strip).toMatchObject({ kind: "rateLimit", tone: "caution", text: "GitHub's rate limit is spent. Showing @7." });
   });
 
-  test("a gh notice or an error stands alone, and rows mean no empty line", () => {
-    expect(
-      emptyLine(
-        snap({ readAtMs: 1, gh: { state: "missing", path: null, account: null, detail: null, offer: "brew install gh" } }),
-      ),
-    ).toBeNull();
-    expect(emptyLine(snap({ gh: SIGNED_IN, readAtMs: 1, error: "HTTP 502" }))).toBeNull();
-    expect(emptyLine(snap({ gh: SIGNED_IN, readAtMs: 1, prs: [pr("a/one", 1)] }))).toBeNull();
+  test("events off is information with GitHub's reason behind Why?, and only in Automatic", () => {
+    const [strip] = troubleStrips(snap({ gh: SIGNED_IN, mode: "automatic", eventsOff: "HTTP 403" }), clock);
+    expect(strip).toEqual({
+      kind: "eventsOff",
+      tone: "info",
+      text: "Live updates are off; checking every 30 s.",
+      detail: "GitHub said: HTTP 403",
+      action: "why",
+    });
+    expect(troubleStrips(snap({ gh: SIGNED_IN, mode: "manual", eventsOff: "HTTP 403" }), clock)).toEqual([]);
+  });
+
+  test("under a stop there are no strips: the stop says it all", () => {
+    expect(troubleStrips(snap({ gh: MISSING, error: "HTTP 502" }), clock)).toEqual([]);
   });
 });
 
-describe("modeLine", () => {
-  const clock = (ms: number): string => `@${ms}`;
+describe("emptyState", () => {
+  test("before any frame, and during the first read, it is reading", () => {
+    expect(emptyState(EMPTY_LOOKOUT_SNAPSHOT)?.kind).toBe("reading");
+    expect(emptyState(snap({ reading: true }))?.kind).toBe("reading");
+  });
 
-  test("says the mode in words beside the last read as a clock time", () => {
-    expect(modeLine(snap({ readAtMs: 42, mode: "manual" }), clock)).toEqual({
-      mode: "Manual",
-      modeTitle: null,
-      read: "Read at @42",
+  test("no GitHub repo among the open projects, and no open PRs, say different things", () => {
+    expect(emptyState(snap({ gh: SIGNED_IN, readAtMs: 1 }))).toEqual({
+      kind: "noRepos",
+      title: "No open project has a GitHub origin",
+      where: null,
     });
-    expect(modeLine(snap({ readAtMs: 42, mode: "automatic" }), clock).mode).toBe("Automatic");
+    expect(
+      emptyState(snap({ gh: SIGNED_IN, readAtMs: 1, repos: [{ nameWithOwner: "a/one", projects: ["/p"] }] })),
+    ).toEqual({ kind: "noPrs", title: "No open pull requests", where: "in a/one" });
   });
 
-  test("Automatic adds what its checks timer is doing, and nothing while it idles", () => {
-    const words = (timer: "running" | "idle" | "stopped"): string =>
-      modeLine(snap({ readAtMs: 42, mode: "automatic", timer }), clock).mode;
-    expect(words("idle")).toBe("Automatic");
-    expect(words("running")).toBe("Automatic · checks every 30 s");
-    expect(words("stopped")).toBe("Automatic · checks timer stopped after 6 h, Refresh resumes");
-    expect(modeLine(snap({ readAtMs: 42, mode: "manual", timer: null }), clock).mode).toBe("Manual");
+  test("where it looked names two repos and counts the rest", () => {
+    expect(whereWords(["a/one", "b/two"])).toBe("in a/one and b/two");
+    expect(whereWords(["a/one", "b/two", "c/three", "d/four"])).toBe("in a/one, b/two and 2 more");
   });
 
-  test("Automatic with the event stream off says so, with GitHub's words on hover", () => {
-    const reason = "HTTP 403: Event subscriptions are not enabled for this account";
-    const line = modeLine(snap({ readAtMs: 42, mode: "automatic", timer: "running", eventsOff: reason }), clock);
-    expect(line.mode).toBe("Automatic · checks every 30 s · no live events");
-    expect(line.modeTitle).toBe(reason);
-  });
-
-  test("before first use chooses, the card reads only as Manual does and says so", () => {
-    expect(modeWords(null)).toBe("Manual");
-  });
-
-  test("a running read and a card never read say so", () => {
-    expect(modeLine(snap({ reading: true, readAtMs: 42 }), clock).read).toBe("Reading…");
-    expect(modeLine(snap({}), clock).read).toBe("Not read yet");
+  test("a stop or a failed read stands alone, and tiles mean no empty state", () => {
+    expect(emptyState(snap({ readAtMs: 1, gh: MISSING }))).toBeNull();
+    expect(emptyState(snap({ gh: SIGNED_IN, readAtMs: 1, error: "HTTP 502" }))).toBeNull();
+    expect(emptyState(snap({ gh: SIGNED_IN, readAtMs: 1, prs: [pr("a/one", 1)] }))).toBeNull();
   });
 });
 

@@ -11,7 +11,8 @@
  * scratch project, and has a failed `deploy`. The mode is kept Manual, so
  * nothing reads over the fixture. What is read:
  *
- *   1. Only the failed checks carry Hand to Session.
+ *   1. Only the failed checks carry Hand to Session: a failed check is a row
+ *      of its own on its PR's tile, and a passed one is only counted.
  *   2. PR 12's press leaves the prompt in card A's composer, and nothing was
  *      sent: no turn is in flight and none is queued.
  *   3. PR 3's press opens a new card whose composer holds PR 3's prompt, and
@@ -161,7 +162,7 @@ describe.skipIf(!SHOULD_RUN)("at1000 — Lookout's Hand to Session", () => {
           );
           await lookout.evalJS<null>(`(window.__tug.ingestLookout(${JSON.stringify(fixture())}), null)`);
           await lookout.waitForCondition<boolean>(
-            `document.querySelectorAll('[data-lookout-row="check"]').length === 3`,
+            `document.querySelectorAll('[data-lookout-row="pr"]').length === 2`,
             { timeoutMs: 5_000 },
           );
 
@@ -170,7 +171,14 @@ describe.skipIf(!SHOULD_RUN)("at1000 — Lookout's Hand to Session", () => {
             `Array.from(document.querySelectorAll('[data-lookout-row="check"]')).map((row) => row.getAttribute("data-outcome") + ":" + (row.querySelector(".lookout-hand") !== null))`,
           );
           note("at1000 check rows", JSON.stringify(hands));
-          expect(hands).toEqual(["failed:true", "passed:false", "failed:true"]);
+          expect(hands).toEqual(["failed:true", "failed:true"]);
+          // The passed lint is counted on its tile, and carries no verb.
+          expect(await lookout.evalJS<number>(`document.querySelectorAll('.lookout-hand').length`)).toBe(2);
+          expect(
+            await lookout.evalJS<string>(
+              `document.querySelector('[data-lookout-row="pr"][data-pr="acme/rocket#12"] [data-slot="lookout-tally"]').textContent.trim()`,
+            ),
+          ).toBe("1 passed");
 
           // ── The linked session's composer takes the prompt, unsent ────────
           expect(await lookout.evalJS<boolean>(pressHand("acme/rocket#12"))).toBe(true);

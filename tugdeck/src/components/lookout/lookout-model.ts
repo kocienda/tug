@@ -1,14 +1,25 @@
 /**
  * lookout-model.ts — what the Lookout card draws, as data.
  *
- * Pure functions from a {@link LookoutSnapshot} to the card's rows and its
- * words: the sections and rows of the list, the words for a PR's review state
- * and mergeability, the roll-up of its checks, the notice above the list when
- * `gh` cannot read, the line that stands where an empty list would, the
- * mode line, the update-mode rows of its `⋯` menu, and the prompt a failed
- * check is handed to a session with, and where it goes. The card renders what
- * these return and decides nothing itself, so every word it shows is tested
- * here.
+ * Pure functions from a {@link LookoutSnapshot} to the card's parts and their
+ * words:
+ *
+ * - **the status header**: a dot's state, a word or two, the sentence behind
+ *   them for the tooltip, and when the card last read;
+ * - **the stop**, which takes the whole card when `gh` cannot read at all:
+ *   what is wrong, what to do, and the command that does it;
+ * - **the strips** under the header for trouble with PRs on hand: a failed
+ *   read, a spent rate limit, live events off;
+ * - **a PR's tile**: the flags that ask something of the user, its checks as
+ *   a bar of segments, the failed checks that get rows of their own, and the
+ *   rest as one line of counts;
+ * - **the empty state** where the tiles would stand;
+ * - the update-mode rows of its `⋯` menu, and the prompt a failed check is
+ *   handed to a session with, and where it goes.
+ *
+ * The card renders what these return and decides nothing itself, so every
+ * word it shows is tested here. The design is the one the `lookout-look`
+ * spike settled.
  *
  * @module components/lookout/lookout-model
  */
@@ -19,22 +30,256 @@ import type {
   LookoutMode,
   LookoutPr,
   LookoutSnapshot,
-  LookoutTimer,
 } from "@/lib/lookout-store";
 import type { PaneTitleBarItem } from "@/lib/pane-title-bar-items-store";
 import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
 
+/** A time of day in the user's own clock, hours and minutes. */
+export function formatClock(ms: number): string {
+  return new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+}
+
 // ── Rows ───────────────────────────────────────────────────────────────────
 
+/** One row of the card's list: a PR's tile. */
+export interface LookoutRow {
+  id: string;
+  kind: "pr";
+  role: "cell";
+  pr: LookoutPr;
+}
+
+/** The list: a tile per PR, newest first, as the snapshot carries them. */
+export function buildLookoutRows(prs: readonly LookoutPr[]): LookoutRow[] {
+  return prs.map((pr) => ({ id: `pr:${pr.repo}#${pr.number}`, kind: "pr", role: "cell", pr }));
+}
+
 /**
- * One row of the card's list: a repo's header, a PR, one of its checks, or
- * the count of its checks past those a read carries.
+ * The line under the tiles when the search matched more open PRs than a read
+ * carries, or null when it carried them all.
  */
-export type LookoutRow =
-  | { id: string; kind: "repo"; role: "header"; repo: string }
-  | { id: string; kind: "pr"; role: "cell"; pr: LookoutPr }
-  | { id: string; kind: "check"; role: "cell"; pr: LookoutPr; check: LookoutCheck }
-  | { id: string; kind: "more"; role: "cell"; pr: LookoutPr; text: string };
+export function hiddenPrsLine(snapshot: LookoutSnapshot): string | null {
+  const hidden = snapshot.prsHidden;
+  if (hidden <= 0) return null;
+  return `${hidden} more open pull ${hidden === 1 ? "request" : "requests"} not shown.`;
+}
+
+// ── The status header ──────────────────────────────────────────────────────
+
+/** What the header's dot says. */
+export type LookoutStatus = "live" | "polling" | "paused" | "manual" | "reading" | "offline";
+
+/** The header: the dot, its word or two, the sentence behind them, the read. */
+export interface LookoutStatusLine {
+  status: LookoutStatus;
+  word: string;
+  /** The sentence the word stands for, on hover. */
+  title: string;
+  /** When the card last read, or "" before it has. */
+  read: string;
+}
+
+/**
+ * The header for the snapshot. A read in flight says so first; a `gh` that
+ * cannot read says the card is not connected; then the mode: Manual, or in
+ * Automatic the checks timer stopped at its horizon, the event stream off so
+ * the timer runs alone, or live. Before the first frame says, the card reads
+ * only as Manual does, so it says so.
+ */
+export function statusLine(
+  snapshot: LookoutSnapshot,
+  clock: (ms: number) => string = formatClock,
+): LookoutStatusLine {
+  const read = snapshot.readAtMs === null ? "" : `Updated ${clock(snapshot.readAtMs)}`;
+  const line = (status: LookoutStatus, word: string, title: string): LookoutStatusLine => ({
+    status,
+    word,
+    title,
+    read,
+  });
+  if (snapshot.reading) return line("reading", "Reading…", "Reading GitHub now.");
+  if (snapshot.gh !== null && snapshot.gh.state !== "signedIn") {
+    return line("offline", "Not connected", "Lookout cannot read GitHub through gh.");
+  }
+  if (snapshot.mode !== "automatic") {
+    return line("manual", "Manual", "Manual: Lookout reads only when you press Refresh.");
+  }
+  if (snapshot.timer === "stopped") {
+    return line(
+      "paused",
+      "Paused after 6 h",
+      "The checks timer stopped after 6 hours of checks. Refresh starts it again.",
+    );
+  }
+  if (snapshot.eventsOff !== null) {
+    return line(
+      "polling",
+      "Every 30 s",
+      `Live events are off for this account, so Lookout checks every 30 s. GitHub said: ${snapshot.eventsOff}`,
+    );
+  }
+  return line(
+    "live",
+    "Live",
+    "Automatic: GitHub's events update the card as they happen, and running checks are read every 30 s.",
+  );
+}
+
+// ── The stop: gh cannot read at all ────────────────────────────────────────
+
+/** What takes the whole card when `gh` cannot read for it. */
+export interface LookoutStop {
+  kind: "missing" | "signedOut" | "unknown";
+  tone: "caution" | "danger";
+  title: string;
+  message: string;
+  /** The command that fixes it, to be run in a terminal. */
+  command: string | null;
+  /** What `gh` said, when it said something. */
+  detail: string | null;
+  /** The button's words; it reads again. */
+  action: string;
+}
+
+/** The stop for the snapshot's `gh`, or null when `gh` is ready or not probed yet. */
+export function ghStop(snapshot: LookoutSnapshot): LookoutStop | null {
+  const gh = snapshot.gh;
+  if (gh === null) return null;
+  const run = (command: string | null): string =>
+    command !== null ? " Run this in a terminal, then check again." : "";
+  switch (gh.state) {
+    case "signedIn":
+      return null;
+    case "missing":
+      return {
+        kind: "missing",
+        tone: "caution",
+        title: "Install the GitHub CLI",
+        message: `Lookout reads your pull requests through gh, GitHub's command-line tool.${run(gh.offer)}`,
+        command: gh.offer,
+        detail: null,
+        action: "Check Again",
+      };
+    case "signedOut":
+      return {
+        kind: "signedOut",
+        tone: "caution",
+        title: "Sign in to GitHub",
+        message: `gh is installed but not signed in to any account.${run(gh.offer)}`,
+        command: gh.offer,
+        detail: null,
+        action: "Check Again",
+      };
+    case "unknown":
+      return {
+        kind: "unknown",
+        tone: "danger",
+        title: "The GitHub CLI isn't answering",
+        message: `Lookout asked gh whether it is signed in and got no answer.${gh.detail ? " gh said:" : ""}`,
+        command: null,
+        detail: gh.detail ?? null,
+        action: "Try Again",
+      };
+  }
+}
+
+// ── Strips: trouble with PRs on hand ───────────────────────────────────────
+
+/** One strip under the header. */
+export interface LookoutStrip {
+  kind: "error" | "rateLimit" | "eventsOff";
+  tone: "danger" | "caution" | "info";
+  text: string;
+  /** The words that came back, under the text; for events off, behind Why?. */
+  detail: string | null;
+  /** The strip reads again (Retry) or shows its detail (Why?). */
+  action: "retry" | "why" | null;
+}
+
+/** Whether a failed read's words say the rate limit is spent. */
+export function isRateLimit(error: string): boolean {
+  return /rate limit/i.test(error);
+}
+
+/**
+ * The strips for the snapshot, at most one about the read and one about the
+ * event stream. Under a stop there are none: the stop says it all.
+ */
+export function troubleStrips(
+  snapshot: LookoutSnapshot,
+  clock: (ms: number) => string = formatClock,
+): LookoutStrip[] {
+  if (ghStop(snapshot) !== null) return [];
+  const strips: LookoutStrip[] = [];
+  const error = snapshot.error;
+  if (error !== null) {
+    const shown =
+      snapshot.prs.length > 0 && snapshot.prsReadAtMs !== null
+        ? ` Showing ${clock(snapshot.prsReadAtMs)}.`
+        : "";
+    strips.push(
+      isRateLimit(error)
+        ? { kind: "rateLimit", tone: "caution", text: `GitHub's rate limit is spent.${shown}`, detail: error, action: "retry" }
+        : { kind: "error", tone: "danger", text: `Couldn't reach GitHub.${shown}`, detail: error, action: "retry" },
+    );
+  }
+  if (snapshot.mode === "automatic" && snapshot.eventsOff !== null) {
+    strips.push({
+      kind: "eventsOff",
+      tone: "info",
+      text: "Live updates are off; checking every 30 s.",
+      detail: `GitHub said: ${snapshot.eventsOff}`,
+      action: "why",
+    });
+  }
+  return strips;
+}
+
+/** Whether the tiles on show are older than the last read: it failed. */
+export function tilesStale(snapshot: LookoutSnapshot): boolean {
+  return snapshot.error !== null && snapshot.prs.length > 0;
+}
+
+// ── A PR's tile ────────────────────────────────────────────────────────────
+
+/** A badge under a PR's title. */
+export interface PrFlag {
+  text: string;
+  tone: "neutral" | "caution" | "success" | "danger";
+}
+
+/**
+ * The badges under a PR's title: Draft, its review decision, and Conflicts.
+ * Mergeable and an unknown mergeability say nothing, since they ask nothing.
+ */
+export function prFlags(pr: LookoutPr): PrFlag[] {
+  const flags: PrFlag[] = [];
+  if (pr.isDraft) flags.push({ text: "Draft", tone: "neutral" });
+  switch (pr.reviewDecision) {
+    case "CHANGES_REQUESTED":
+      flags.push({ text: "Changes requested", tone: "caution" });
+      break;
+    case "APPROVED":
+      flags.push({ text: "Approved", tone: "success" });
+      break;
+    case "REVIEW_REQUIRED":
+      flags.push({ text: "Review required", tone: "neutral" });
+      break;
+  }
+  if (pr.mergeable === "CONFLICTING") flags.push({ text: "Conflicts", tone: "danger" });
+  return flags;
+}
+
+/**
+ * The session a PR's tile names: its line's callsign, else its name, or null
+ * when nothing ties the PR to a session. A callsign is the name the rest of
+ * Tug gives a line, so it is the one a reader can look for.
+ */
+export function prSessionLabel(pr: LookoutPr): string | null {
+  const session = pr.session;
+  if (session === null) return null;
+  return session.callsign ?? session.name ?? null;
+}
 
 /** How a check outcome sorts: what needs looking at first. */
 const OUTCOME_ORDER: Record<CheckOutcome, number> = {
@@ -53,239 +298,79 @@ export function orderedChecks(checks: readonly LookoutCheck[]): LookoutCheck[] {
   );
 }
 
-/**
- * The list: one section per repo, in the order its newest PR came, each PR
- * followed by its checks. The snapshot's PRs arrive newest first, so the
- * repo whose PR moved last heads the card.
- */
-export function buildLookoutRows(prs: readonly LookoutPr[]): LookoutRow[] {
-  const byRepo = new Map<string, LookoutPr[]>();
-  for (const pr of prs) {
-    const list = byRepo.get(pr.repo);
-    if (list === undefined) byRepo.set(pr.repo, [pr]);
-    else list.push(pr);
-  }
-  const rows: LookoutRow[] = [];
-  for (const [repo, list] of byRepo) {
-    rows.push({ id: `repo:${repo}`, kind: "repo", role: "header", repo });
-    for (const pr of list) {
-      const prId = `${pr.repo}#${pr.number}`;
-      rows.push({ id: `pr:${prId}`, kind: "pr", role: "cell", pr });
-      orderedChecks(pr.checks).forEach((check, i) => {
-        rows.push({ id: `check:${prId}:${i}:${check.name}`, kind: "check", role: "cell", pr, check });
-      });
-      const more = moreChecksWords(pr.checksHidden);
-      if (more !== null) rows.push({ id: `more:${prId}`, kind: "more", role: "cell", pr, text: more });
-    }
-  }
-  return rows;
-}
-
-/** The row past a PR's last check when a read carried only some of them. */
-export function moreChecksWords(hidden: number): string | null {
-  if (hidden <= 0) return null;
-  return `${hidden} more ${hidden === 1 ? "check" : "checks"} not shown`;
+/** The failed checks, each a row of its own on the tile. */
+export function failedChecks(pr: LookoutPr): LookoutCheck[] {
+  return orderedChecks(pr.checks).filter((c) => c.outcome === "failed");
 }
 
 /**
- * The line under the list when the search matched more open PRs than a read
- * carries, or null when it carried them all.
+ * The rest of a PR's checks in one line, the failures left to their rows:
+ * the running, then the passed, then any cancelled, neutral or skipped, then
+ * the checks a read did not carry. Every check read and passed is "All N
+ * passed"; none at all is "No checks".
  */
-export function hiddenPrsLine(snapshot: LookoutSnapshot): string | null {
-  const hidden = snapshot.prsHidden;
-  if (hidden <= 0) return null;
-  return `${hidden} more open pull ${hidden === 1 ? "request" : "requests"} not shown.`;
-}
-
-// ── Words ──────────────────────────────────────────────────────────────────
-
-/** A PR's review decision in words. */
-export function reviewWords(decision: string | null): string {
-  switch (decision) {
-    case "APPROVED":
-      return "Approved";
-    case "CHANGES_REQUESTED":
-      return "Changes requested";
-    case "REVIEW_REQUIRED":
-      return "Review required";
-    default:
-      return "No review";
-  }
-}
-
-/** A PR's mergeability in words. */
-export function mergeWords(mergeable: string): string {
-  switch (mergeable) {
-    case "MERGEABLE":
-      return "Mergeable";
-    case "CONFLICTING":
-      return "Conflicts";
-    default:
-      return "Mergeability unknown";
-  }
-}
-
-/** The line under a PR's title: its branch, then its review and merge state. */
-export function prDescription(pr: LookoutPr): string {
-  const parts = [`${pr.headRef} → ${pr.baseRef}`];
-  if (pr.isDraft) parts.push("Draft");
-  parts.push(reviewWords(pr.reviewDecision), mergeWords(pr.mergeable));
+export function checksTally(pr: LookoutPr): string {
+  const counts = (outcome: CheckOutcome): number => pr.checks.filter((c) => c.outcome === outcome).length;
+  if (pr.checks.length === 0 && pr.checksHidden <= 0) return "No checks";
+  const passed = counts("passed");
+  if (passed === pr.checks.length && pr.checksHidden <= 0) return `All ${passed} passed`;
+  const parts: string[] = [];
+  const add = (n: number, words: string): void => {
+    if (n > 0) parts.push(`${n} ${words}`);
+  };
+  add(counts("pending"), "running");
+  add(passed, "passed");
+  add(counts("cancelled"), "cancelled");
+  add(counts("neutral"), "neutral");
+  add(counts("skipped"), "skipped");
+  add(pr.checksHidden, "more");
   return parts.join(" · ");
 }
 
-/**
- * The session a PR row names: its line's callsign, else its name, or null
- * when nothing ties the PR to a session. A callsign is the name the rest of
- * Tug gives a line, so it is the one a reader can look for.
- */
-export function prSessionLabel(pr: LookoutPr): string | null {
-  const session = pr.session;
-  if (session === null) return null;
-  return session.callsign ?? session.name ?? null;
+/** The PR's checks in the bar across its tile's top: one segment each, worst first. */
+export function checksBar(pr: LookoutPr): CheckOutcome[] {
+  return orderedChecks(pr.checks).map((c) => c.outcome);
 }
 
-/** One check's outcome in words. */
-export function outcomeWords(outcome: CheckOutcome): string {
-  switch (outcome) {
-    case "pending":
-      return "Running";
-    case "passed":
-      return "Passed";
-    case "failed":
-      return "Failed";
-    case "cancelled":
-      return "Cancelled";
-    case "skipped":
-      return "Skipped";
-    case "neutral":
-      return "Neutral";
-  }
+/** The worst of a PR's checks, for the tile's own tone. */
+export function worstOutcome(pr: LookoutPr): CheckOutcome | "none" {
+  return orderedChecks(pr.checks)[0]?.outcome ?? "none";
 }
 
-/** What a PR's checks add up to, and the tone the row says it in. */
-export interface ChecksSummary {
-  text: string;
-  tone: "failed" | "pending" | "passed" | "none";
+// ── The empty state ────────────────────────────────────────────────────────
+
+/** What stands where the tiles would. */
+export interface LookoutEmpty {
+  kind: "reading" | "noRepos" | "noPrs";
+  title: string;
+  /** Where Lookout looked. */
+  where: string | null;
+}
+
+/** The repos a read looked in, as words: two by name, more counted. */
+export function whereWords(repos: readonly string[]): string {
+  if (repos.length <= 2) return `in ${repos.join(" and ")}`;
+  return `in ${repos[0]}, ${repos[1]} and ${repos.length - 2} more`;
 }
 
 /**
- * A PR's checks in a few words: the failures when there are any, else the
- * running ones, else that all passed. A skipped, neutral or cancelled check
- * neither fails a PR nor holds it. With checks past those read (`hidden`),
- * "passed" is never claimed from the ones read: GitHub's roll-up (`rollup`)
- * of every check speaks for them all.
+ * The empty state, or null when there are tiles, or when a stop or a failed
+ * read already says why there are none.
  */
-export function checksSummary(
-  checks: readonly LookoutCheck[],
-  hidden = 0,
-  rollup: string | null = null,
-): ChecksSummary {
-  if (checks.length === 0 && hidden <= 0) {
-    return { text: "No checks", tone: "none" };
-  }
-  const failed = checks.filter((c) => c.outcome === "failed").length;
-  if (failed > 0) return { text: `${failed} failed`, tone: "failed" };
-  const running = checks.filter((c) => c.outcome === "pending").length;
-  if (running > 0) return { text: `${running} running`, tone: "pending" };
-  if (hidden > 0) {
-    if (rollup === "FAILURE" || rollup === "ERROR") return { text: "Failed", tone: "failed" };
-    if (rollup === "SUCCESS") return { text: "Checks passed", tone: "passed" };
-    return { text: "Running", tone: "pending" };
-  }
-  return { text: "Checks passed", tone: "passed" };
-}
-
-// ── Notices and empty lines ────────────────────────────────────────────────
-
-/** What stands above the list when `gh` cannot read for the card. */
-export interface GhNotice {
-  text: string;
-  /** The command that fixes it, to be run in a terminal. */
-  command: string | null;
-}
-
-/** The notice for the snapshot's `gh`, or null when `gh` is ready or unknown yet. */
-export function ghNotice(snapshot: LookoutSnapshot): GhNotice | null {
-  const gh = snapshot.gh;
-  if (gh === null) return null;
-  switch (gh.state) {
-    case "signedIn":
-      return null;
-    case "missing":
-      return {
-        text: "Lookout reads your pull requests with the GitHub CLI, which is not installed. Run in a terminal:",
-        command: gh.offer,
-      };
-    case "signedOut":
-      return {
-        text: "The GitHub CLI is not signed in. Run in a terminal:",
-        command: gh.offer,
-      };
-    case "unknown":
-      return {
-        text: `The GitHub CLI did not say whether it is signed in${gh.detail ? `: ${gh.detail}` : "."}`,
-        command: null,
-      };
-  }
-}
-
-/** The line that stands where an empty list would, or null when there are rows. */
-export function emptyLine(snapshot: LookoutSnapshot): { text: string; busy: boolean } | null {
+export function emptyState(snapshot: LookoutSnapshot): LookoutEmpty | null {
   if (snapshot.prs.length > 0) return null;
   if (!snapshot.received || (snapshot.reading && snapshot.readAtMs === null)) {
-    return { text: "Reading…", busy: true };
+    return { kind: "reading", title: "Reading…", where: null };
   }
-  // The notice above says why there is nothing; a second line would repeat it.
-  if (snapshot.gh !== null && snapshot.gh.state !== "signedIn") return null;
-  if (snapshot.error !== null) return null;
+  if (ghStop(snapshot) !== null || snapshot.error !== null) return null;
   if (snapshot.repos.length === 0) {
-    return { text: "No open project has a GitHub origin.", busy: false };
+    return { kind: "noRepos", title: "No open project has a GitHub origin", where: null };
   }
-  return { text: "No open pull requests.", busy: false };
-}
-
-// ── The mode line ──────────────────────────────────────────────────────────
-
-/** A time of day in the user's own clock, hours and minutes. */
-export function formatClock(ms: number): string {
-  return new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-}
-
-/**
- * The words for how the card updates, as the mode line says it. Automatic
- * adds what its checks timer is doing when it is doing something: reading
- * every 30 s while checks run, or stopped at its horizon with what starts it
- * again; and says when GitHub's event stream is off, so the timer runs
- * alone. Before the first frame says, the card reads only as Manual does, so
- * it says so.
- */
-export function modeWords(
-  mode: LookoutMode | null,
-  timer: LookoutTimer | null = null,
-  eventsOff: string | null = null,
-): string {
-  if (mode !== "automatic") return "Manual";
-  const parts = ["Automatic"];
-  if (timer === "running") parts.push("checks every 30 s");
-  if (timer === "stopped") parts.push("checks timer stopped after 6 h, Refresh resumes");
-  if (eventsOff !== null) parts.push("no live events");
-  return parts.join(" · ");
-}
-
-/**
- * The mode line's words: how the card updates, then when it last read. The
- * read is a clock time, so nothing on the card ticks.
- */
-export function modeLine(
-  snapshot: LookoutSnapshot,
-  clock: (ms: number) => string = formatClock,
-): { mode: string; modeTitle: string | null; read: string } {
-  const mode = modeWords(snapshot.mode, snapshot.timer, snapshot.eventsOff);
-  // Why the events are off, in GitHub's words, on hover over the mode.
-  const modeTitle = snapshot.mode === "automatic" ? snapshot.eventsOff : null;
-  if (snapshot.reading) return { mode, modeTitle, read: "Reading…" };
-  if (snapshot.readAtMs === null) return { mode, modeTitle, read: "Not read yet" };
-  return { mode, modeTitle, read: `Read at ${clock(snapshot.readAtMs)}` };
+  return {
+    kind: "noPrs",
+    title: "No open pull requests",
+    where: whereWords(snapshot.repos.map((r) => r.nameWithOwner)),
+  };
 }
 
 // ── The update modes ───────────────────────────────────────────────────────

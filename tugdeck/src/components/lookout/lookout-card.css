@@ -1,12 +1,30 @@
-/* The Lookout card — appearance only ([L06]), tokens scoped to this card's own
-   slots ([L20]).
+/* The Lookout card — appearance only ([L06]), in the design the
+   `lookout-look` spike settled.
 
-   Unlike the other rail cards, the root does not scroll: the list does, under
-   a mode line that stays put, because its rows (PRs times their checks) are
-   windowed to what the list shows ([L36]). The rows are the library's
-   `TugListRow`; what is here is the mode line, the `gh` notice, and the tone
-   a check's outcome reads in. Compound selectors outrank the rail shell's
-   own rules whatever order the bundle lays them in. */
+   Unlike the other rail cards, the root does not scroll: the list of tiles
+   does, under a header that stays put, because PRs are windowed to what the
+   list shows ([L36]). Compound selectors outrank the rail shell's own rules
+   whatever order the bundle lays them in.
+
+   The floor: no text on the card is smaller than 12 px. Badges take the
+   `md` step (12 px words) on a 22 px height, through the badge's own height
+   hook, and buttons the `xs` step and up. */
+
+/**
+ * @tug-pairings
+ * | Element                                          | Surface                                           | Role          | Context |
+ * |--------------------------------------------------|---------------------------------------------------|---------------|---------|
+ * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-raised-rest  | content       | .lookout-title, .lookout-check-name (color) |
+ * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-raised-rest  | informational | .lookout-meta, .lookout-tally (color) |
+ * | --tug7-element-global-text-normal-subtle-rest    | --tug7-surface-global-primary-normal-raised-rest  | informational | .lookout-eyebrow (color) |
+ * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-content-rest | content       | .lookout-status, .lookout-stop-title, .lookout-empty-title (color) |
+ * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-content-rest | informational | .lookout-read, .lookout-stop-message, .lookout-empty-where, .lookout-hidden (color) |
+ * | --tug7-element-global-text-normal-success-rest   | --tug7-surface-global-primary-normal-content-rest | status        | .lookout-empty-icon (color) |
+ * | --tug7-element-global-text-normal-danger-rest    | --tug7-surface-global-primary-normal-sunken-rest  | status        | .lookout-check-glyph, .lookout-strip-icon, .lookout-stop-disc (color) |
+ * | --tug7-element-global-text-normal-caution-rest   | --tug7-surface-global-primary-normal-sunken-rest  | status        | .lookout-strip-icon, .lookout-stop-disc (color) |
+ * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-sunken-rest  | content       | .lookout-command-text, .lookout-strip-text (color) |
+ * | --tug7-element-global-border-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | decorative    | .lookout-tile, .lookout-command (border-color) |
+ */
 
 .rail-card.lookout-card {
   padding: 0;
@@ -21,104 +39,472 @@
   min-width: 0;
   flex: 1 1 auto;
   min-block-size: 0;
+  display: flex;
+  flex-direction: column;
 }
 
-/* The mode line: the mode, the last read, and Refresh at the trailing end,
-   with air under the title bar and inset to the rows' own measure. */
-.rail-card-toolbar.lookout-mode-line {
+/* ── The status header ──────────────────────────────────────────────────── */
+
+.rail-card-toolbar.lookout-header {
   display: flex;
   align-items: center;
-  gap: var(--tug-space-sm);
-  padding: var(--tug-space-lg) var(--tug-space-lg) var(--tug-space-sm);
-  font-size: 12px;
+  gap: 8px;
+  padding: 6px 6px 6px var(--tug-space-lg);
+  border-block-end: 1px solid var(--tug7-element-global-divider-normal-muted-rest);
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.lookout-mode {
+.lookout-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: var(--tug-font-weight-medium);
   color: var(--tug7-element-global-text-normal-default-rest);
+  white-space: nowrap;
+  cursor: default;
+}
+
+.lookout-dot {
+  flex: none;
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: 50%;
+  background: var(--tug7-element-global-icon-normal-muted-rest);
+}
+
+.lookout-header[data-status="live"] .lookout-dot {
+  background: var(--tug7-element-chart-fill-normal-good-rest);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--tug7-element-chart-fill-normal-good-rest) 25%, transparent);
+}
+
+.lookout-header[data-status="polling"] .lookout-dot,
+.lookout-header[data-status="paused"] .lookout-dot {
+  background: var(--tug7-element-chart-fill-normal-caution-rest);
+}
+
+.lookout-header[data-status="reading"] .lookout-dot {
+  background: var(--tug7-element-global-fill-normal-accent-rest);
+}
+
+.lookout-header[data-status="offline"] .lookout-dot {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--tug7-element-global-icon-normal-muted-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.lookout-header[data-status="manual"] .lookout-mode,
+.lookout-header[data-status="offline"] .lookout-mode {
+  color: var(--tug7-element-global-text-normal-muted-rest);
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
 .lookout-read {
   flex: 1 1 auto;
   min-width: 0;
+  text-align: end;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* ── The tiles ──────────────────────────────────────────────────────────── */
+
+/* The list takes the rest of the card's height and scrolls in it. */
+.lookout-list {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  --tugx-list-view-padding-inline: 0;
+  --tugx-list-view-padding-block: 6px;
+  --tugx-list-row-indicator-gutter: 0px;
+}
+
+.lookout-tile-cell {
+  padding: 4px 10px;
+}
+
+/* A failed read keeps the last tiles, dimmed. */
+.lookout-card[data-stale="true"] .lookout-tile {
+  opacity: 0.5;
+  filter: saturate(0.4);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.lookout-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 0 12px 8px;
+  overflow: hidden;
+  border: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+  border-radius: 8px;
+  background: var(--tug7-surface-global-primary-normal-raised-rest);
+}
+
+/* Every check at once, worst first. A PR with none draws an empty rule. */
+.lookout-bar {
+  display: flex;
+  gap: 2px;
+  margin: 0 -12px 5px;
+  block-size: 4px;
+  background: var(--tug7-element-global-divider-normal-muted-rest);
+}
+
+.lookout-seg {
+  flex: 1 1 0;
+  background: var(--tug7-element-chart-fill-normal-good-rest);
+}
+
+.lookout-seg[data-outcome="failed"] {
+  background: var(--tug7-element-chart-fill-normal-bad-rest);
+}
+
+.lookout-seg[data-outcome="pending"] {
+  background: var(--tug7-element-chart-fill-normal-caution-rest);
+}
+
+.lookout-seg[data-outcome="cancelled"],
+.lookout-seg[data-outcome="neutral"],
+.lookout-seg[data-outcome="skipped"] {
+  background: var(--tug7-element-chart-fill-normal-outside-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.lookout-eyebrow {
+  font-size: 12px;
+  color: var(--tug7-element-global-text-normal-subtle-rest);
+}
+
+.lookout-number {
+  font-variant-numeric: tabular-nums;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.lookout-title {
+  font-size: 14px;
+  font-weight: var(--tug-font-weight-medium);
+  line-height: 1.3;
+  color: var(--tug7-element-global-text-normal-default-rest);
+  overflow-wrap: anywhere;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.lookout-meta {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.lookout-branch {
+  min-width: 0;
+  font-family: var(--tug-font-family-mono);
+  font-size: 12px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-/* The `gh` notice: what is wrong and the command that fixes it. */
-.lookout-notice {
+/* The session a PR is tied to: a callsign, so it reads as a name. */
+.lookout-pr-session {
+  flex: none;
+  white-space: nowrap;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.lookout-pr-session::before {
+  content: "◆ ";
+  font-size: 9px;
+  /* @tug-optical-nudge: the 9 px diamond sits low on the 12 px name's baseline */
+  vertical-align: 1px;
+  color: var(--tug7-element-global-text-normal-subtle-rest);
+}
+
+/* The md badge's 12 px words on a 22 px height. */
+.lookout-flags {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin: 0 var(--tug-space-lg) var(--tug-space-sm);
-  padding: 6px 10px;
-  font-size: 12px;
-  border-radius: var(--tug-radius-sm, 6px);
-  color: var(--tug7-element-global-text-normal-muted-rest);
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-block: 2px;
+  --tugx-badge-height: 22px;
+}
+
+/* A failed check, a row of its own on the tile. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.lookout-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 30px;
+  margin-block-start: 2px;
+  padding: 3px 4px 3px 8px;
+  border-radius: 6px;
   background: var(--tug7-surface-global-primary-normal-sunken-rest);
 }
 
-.lookout-notice-command {
-  font-family: var(--tug-font-family-mono, ui-monospace, monospace);
-  user-select: text;
-}
-
-/* The session a PR is tied to, ahead of its branch: a callsign, so it reads
-   as a name rather than as prose. */
-/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.lookout-pr-session {
-  color: var(--tug7-element-global-text-normal-default-rest);
-}
-
-/* The list, edge to edge at the rail cards' row measure, takes the rest of
-   the card's height and scrolls in it. */
-.lookout-list {
-  flex: 1 1 auto;
-  min-block-size: 0;
-  --tugx-list-view-padding-inline: 0;
-  --tugx-list-view-padding-block: 0;
-  --tugx-list-row-padding-block: 2px;
-  --tugx-list-row-padding-inline: var(--tug-space-lg);
-  --tugx-list-row-indicator-gutter: 0px;
-}
-
-/* A PR's checks in a few words, and one check's outcome, in the outcome's tone. */
-/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.lookout-checks-summary,
-.lookout-check-outcome {
-  font-size: 11px;
-  white-space: nowrap;
-  color: var(--tug7-element-global-text-normal-muted-rest);
-}
-
-/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.lookout-checks-summary[data-tone="failed"],
-.lookout-check-outcome[data-outcome="failed"] {
+.lookout-check-glyph {
+  flex: none;
   color: var(--tug7-element-global-text-normal-danger-rest);
 }
 
-/* A failed check's Hand to Session stands before its outcome. */
-.lookout-hand {
-  margin-inline-end: 6px;
+.lookout-check-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-family: var(--tug-font-family-mono);
+  font-size: 12px;
+  color: var(--tug7-element-global-text-normal-default-rest);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-/* The count of a PR's checks past those a read carries. */
-/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.lookout-more {
+.lookout-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-block-start: 2px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.lookout-tally {
+  min-width: 0;
+  font-size: 12px;
   color: var(--tug7-element-global-text-normal-muted-rest);
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.lookout-checks-summary[data-tone="pending"],
-.lookout-check-outcome[data-outcome="pending"] {
+.lookout-hidden {
+  padding: 6px var(--tug-space-lg) 10px;
+  font-size: 12px;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* ── The stop: gh cannot read at all ────────────────────────────────────── */
+
+.lookout-stop {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 24px 18px 16px;
+  overflow-y: auto;
+}
+
+/* The statement, centred: the glyph and the title. */
+.lookout-stop-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin-block-end: 4px;
+  text-align: center;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.lookout-stop-disc {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 48px;
+  block-size: 48px;
+  border-radius: 50%;
+  background: var(--tug7-surface-global-primary-normal-sunken-rest);
   color: var(--tug7-element-global-text-normal-caution-rest);
+  box-shadow: inset 0 0 0 1.5px var(--tug7-element-chart-fill-normal-caution-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.lookout-stop[data-tone="danger"] .lookout-stop-disc {
+  color: var(--tug7-element-global-text-normal-danger-rest);
+  box-shadow: inset 0 0 0 1.5px var(--tug7-element-chart-fill-normal-bad-rest);
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.lookout-checks-summary[data-tone="passed"],
-.lookout-check-outcome[data-outcome="passed"] {
+.lookout-stop-title {
+  font-size: 15px;
+  font-weight: var(--tug-font-weight-semibold);
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+/* What to do, left-aligned under the statement. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.lookout-stop-message {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.lookout-stop-detail {
+  font-family: var(--tug-font-family-mono);
+  font-size: 12px;
+  color: var(--tug7-element-global-text-normal-default-rest);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.lookout-stop-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-block-start: 6px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.lookout-command {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 3px 3px 10px;
+  border: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+  border-radius: 6px;
+  background: var(--tug7-surface-global-primary-normal-sunken-rest);
+}
+
+.lookout-command-prompt {
+  flex: none;
+  color: var(--tug7-element-global-icon-normal-muted-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.lookout-command-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-family: var(--tug-font-family-mono);
+  font-size: 13px;
+  color: var(--tug7-element-global-text-normal-default-rest);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+/* ── Strips: trouble with PRs on hand ───────────────────────────────────── */
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.lookout-strip {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 6px 8px 10px;
+  border-inline-start: 3px solid var(--tug7-element-global-border-normal-accent-rest);
+  border-block-end: 1px solid var(--tug7-element-global-divider-normal-muted-rest);
+  background: var(--tug7-surface-global-primary-normal-sunken-rest);
+}
+
+.lookout-strip[data-tone="danger"] {
+  border-inline-start-color: var(--tug7-element-chart-fill-normal-bad-rest);
+}
+
+.lookout-strip[data-tone="caution"] {
+  border-inline-start-color: var(--tug7-element-chart-fill-normal-caution-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.lookout-strip-icon {
+  display: inline-flex;
+  margin-block-start: 1px;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.lookout-strip[data-tone="danger"] .lookout-strip-icon {
+  color: var(--tug7-element-global-text-normal-danger-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.lookout-strip[data-tone="caution"] .lookout-strip-icon {
+  color: var(--tug7-element-global-text-normal-caution-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.lookout-strip-words {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.lookout-strip-detail {
+  font-family: var(--tug-font-family-mono);
+  font-size: 12px;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+/* ── Empty and first read ───────────────────────────────────────────────── */
+
+.lookout-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 36px 20px;
+  text-align: center;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.lookout-empty-icon {
+  margin-block-end: 6px;
   color: var(--tug7-element-global-text-normal-success-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.lookout-empty-title {
+  font-size: 14px;
+  font-weight: var(--tug-font-weight-medium);
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.lookout-empty-where {
+  font-size: 12px;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.lookout-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+}
+
+.lookout-skel-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 12px;
+  border: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+  border-radius: 8px;
+  background: var(--tug7-surface-global-primary-normal-raised-rest);
+}
+
+.lookout-skel-line {
+  display: block;
+  block-size: 10px;
+  border-radius: 4px;
+  background: var(--tug7-surface-global-primary-normal-sunken-rest);
+}
+
+.lookout-skel-line[data-w="long"] {
+  inline-size: 85%;
+  block-size: 13px;
+}
+
+.lookout-skel-line[data-w="mid"] {
+  inline-size: 55%;
+}
+
+.lookout-skel-line[data-w="short"] {
+  inline-size: 35%;
 }

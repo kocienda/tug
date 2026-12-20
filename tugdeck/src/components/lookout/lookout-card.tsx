@@ -3,31 +3,39 @@
  * repos of the projects they have open, with each PR's checks.
  *
  * The card reads one snapshot, tugcast's last read of GitHub through the
- * user's own `gh`, from the page's {@link getLookoutStore}. It draws:
+ * user's own `gh`, from the page's {@link getLookoutStore}. It draws the
+ * design the `lookout-look` spike settled:
  *
- * - **the mode line** at the top: how the card updates, in words, and the time
- *   of the last read as a clock time, beside a Refresh button that is there in
- *   every mode. Nothing on the card ticks. Under it, when the mode is not what
- *   was asked, the reason: Live refused, or a fall to Manual.
- * - **the `gh` notice** when `gh` is missing or signed out, with the command
- *   that fixes it, to be run in a terminal.
- * - **the list**: one section per repo, each PR's row (title, branch, review
- *   state, mergeability, and its checks in a few words) followed by a row per
- *   check, failures first. A failed check's row carries Hand to Session,
- *   which leaves a prompt naming the check and the command that reads its
- *   log in the PR's linked session's composer, unsent, or opens a new
- *   session in the PR's project holding it. The shell does the placing,
- *   because this card's body can reach no other card, and says in a
- *   bulletin why when it cannot. Checks past those a read carries are a
- *   counted row, and PRs past them a counted line under the list.
- * - **the empty line** where the list would stand when there is nothing in it.
+ * - **the status header**: a dot and a word or two for how the card updates
+ *   (the sentence behind them on hover), when it last read, and Refresh as an
+ *   icon. Nothing on the card ticks.
+ * - **the stop**, which takes the whole card when `gh` is missing, signed
+ *   out, or not answering: the glyph and the title centred, what to do and
+ *   the command that does it left-aligned under them, the command in a
+ *   copyable well, and Check Again at the bottom right.
+ * - **the strips** under the header for trouble with PRs on hand: a failed
+ *   read or a spent rate limit, with Retry, over the last good tiles dimmed;
+ *   and live events off, information rather than an alert, with GitHub's
+ *   reason behind Why?.
+ * - **a tile per PR**: its checks as a bar of segments across the top, the
+ *   repo and number, the title, the branch and its session, the badges that
+ *   ask something of the user, a row per failed check carrying Hand to
+ *   Session, and the rest of its checks as one line of counts beside
+ *   GitHub. Hand to Session leaves a prompt naming the check and the command
+ *   that reads its log in the PR's linked session's composer, unsent, or
+ *   opens a new session in the PR's project holding it; the shell does the
+ *   placing, because this card's body can reach no other card.
+ * - **the empty state** where the tiles would stand: placeholder tiles on
+ *   the first read, and otherwise what was looked at and found empty.
+ *
+ * Nothing on the card is smaller than 12 px, text, badges and buttons alike.
  *
  * Unlike the other rail cards, the root is not the card's scroller: the list
- * is, under a mode line that stays put. Rows are PRs times their checks, a
- * number no viewport bounds, so the list is windowed and mounts only what
- * its scrollport shows ([L36]).
+ * of tiles is, under a header that stays put. PRs are a number no viewport
+ * bounds, so the list is windowed and mounts only what its scrollport shows
+ * ([L36]); it measures each tile's height itself.
  *
- * The update mode is picked from the pane's `⋯` menu, three checked rows
+ * The update mode is picked from the pane's `⋯` menu, two checked rows
  * under an Updates heading that this card contributes and answers; tugcast
  * keeps the mode and runs what it causes.
  *
@@ -37,20 +45,31 @@
  *
  * Laws: [L02] the store enters through `useSyncExternalStore`; [L03] the
  * menu rows are published in a layout effect; [L25] the chrome draws the
- * menu and this card only says what belongs in it; [L06]
- * appearance through CSS and `data-*` attributes; list rows compose
- * `TugListRow` inside `TugListView`, the empty line is `TugStateLine`.
+ * menu and this card only says what belongs in it; [L06] appearance through
+ * CSS and `data-*` attributes; the tiles compose `TugBadge` and
+ * `TugPushButton` inside `TugListView`.
  *
  * @module components/lookout/lookout-card
  */
 
 import "./lookout-card.css";
 
-import React, { useEffect, useLayoutEffect, useMemo } from "react";
-import { ExternalLink, RefreshCw } from "lucide-react";
+import React, { useEffect, useLayoutEffect, useMemo, useState } from "react";
+import {
+  CircleCheck,
+  CircleX,
+  ClockAlert,
+  Copy,
+  ExternalLink,
+  Info,
+  KeyRound,
+  RefreshCw,
+  Terminal,
+  TriangleAlert,
+} from "lucide-react";
 
 import { useSyncExternalStore } from "@/lib/gesture-scope";
-import { getLookoutStore } from "@/lib/lookout-store";
+import { getLookoutStore, type LookoutPr } from "@/lib/lookout-store";
 import { bodyVisibilityStore } from "@/lib/body-visibility-store";
 import { openUrlInOS } from "@/lib/os-open";
 import {
@@ -59,9 +78,7 @@ import {
   type TugListViewCellRenderer,
 } from "@/components/tugways/tug-list-view";
 import { StaticListDataSource } from "@/components/tugways/static-list-data-source";
-import { TugListRow } from "@/components/tugways/tug-list-row";
-import { TugSectionLabel } from "@/components/tugways/tug-section-label";
-import { TugStateLine } from "@/components/tugways/tug-state-line";
+import { TugBadge, type TugBadgeRole } from "@/components/tugways/tug-badge";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { RAIL_LIST_PRESENTATION } from "@/components/tugways/rail-list-presentation";
 import { useResponder } from "@/components/tugways/use-responder";
@@ -77,22 +94,29 @@ import {
 import {
   buildLookoutRows,
   canHand,
-  checksSummary,
+  checksBar,
+  checksTally,
+  emptyState,
+  failedChecks,
+  ghStop,
   HAND_TO_SESSION,
   handOf,
-  emptyLine,
-  ghNotice,
   hiddenPrsLine,
   LOOKOUT_MODE_COMMANDS,
   lookoutMenuItems,
-  modeLine,
-  outcomeWords,
-  prDescription,
+  prFlags,
   prSessionLabel,
+  statusLine,
+  tilesStale,
+  troubleStrips,
+  worstOutcome,
   type LookoutRow,
+  type LookoutStop,
+  type LookoutStrip,
+  type PrFlag,
 } from "./lookout-model";
 
-/** The card's focus group: the Refresh button and each Hand to Session. */
+/** The card's focus group: Refresh and every button on the card. */
 const LOOKOUT_FOCUS_GROUP = "lookout-card";
 
 type LookoutDataSource = StaticListDataSource<LookoutRow>;
@@ -103,99 +127,68 @@ const LOOKOUT_SPEC = {
   role: (row: LookoutRow) => row.role,
 };
 
-// ── Cells ──────────────────────────────────────────────────────────────────
+// ── A PR's tile ────────────────────────────────────────────────────────────
 
-const RepoCell: TugListViewCellRenderer<LookoutDataSource> = function RepoCell({
-  index,
-  dataSource,
-}: TugListViewCellProps<LookoutDataSource>): React.ReactElement {
-  const row = dataSource.itemAt(index);
-  return (
-    <TugSectionLabel
-      className="lookout-repo"
-      data-slot="lookout-repo"
-      label={{ name: row.kind === "repo" ? row.repo : "" }}
-    />
-  );
+const FLAG_ROLE: Record<PrFlag["tone"], TugBadgeRole> = {
+  neutral: "inherit",
+  caution: "caution",
+  success: "success",
+  danger: "danger",
 };
 
-const PrCell: TugListViewCellRenderer<LookoutDataSource> = function PrCell({
-  index,
-  dataSource,
-}: TugListViewCellProps<LookoutDataSource>): React.ReactElement {
-  const row = dataSource.itemAt(index);
-  if (row.kind !== "pr") return <></>;
-  const pr = row.pr;
-  const summary = checksSummary(pr.checks, pr.checksHidden, pr.checksState);
+/** The tile: the checks bar, the PR, its flags, its failures, its counts. */
+function PrTile({ pr }: { pr: LookoutPr }): React.ReactElement {
   const session = prSessionLabel(pr);
+  const flags = prFlags(pr);
+  const id = `${pr.repo}#${pr.number}`;
   return (
-    <TugListRow
-      variant="flush"
-      className="lookout-pr"
-      title={`#${pr.number} ${pr.title}`}
-      description={
-        <>
-          {session === null ? (
-            prDescription(pr)
-          ) : (
-            <>
-              <span
-                className="lookout-pr-session"
-                data-lookout-session={pr.session?.lineId}
-                data-via={pr.session?.via}
-              >
-                {session}
-              </span>
-              {` · ${prDescription(pr)}`}
-            </>
-          )}
-        </>
-      }
-      trailing={
-        <>
-          <TugPushButton
-            size="2xs"
-            emphasis="ghost"
-            icon={<ExternalLink size={11} />}
-            className="lookout-open"
-            focusGroup={LOOKOUT_FOCUS_GROUP}
-            aria-label={`Open #${pr.number} on GitHub`}
-            onClick={() => openUrlInOS(pr.url)}
-          >
-            GitHub
-          </TugPushButton>
-          <span className="lookout-checks-summary" data-tone={summary.tone}>
-            {summary.text}
+    <div className="lookout-tile" data-lookout-row="pr" data-pr={id} data-outcome={worstOutcome(pr)} data-draft={pr.isDraft ? "true" : undefined}>
+      <div className="lookout-bar" aria-hidden="true">
+        {checksBar(pr).map((outcome, i) => (
+          <span key={i} className="lookout-seg" data-outcome={outcome} />
+        ))}
+      </div>
+      <div className="lookout-eyebrow">
+        {pr.repo} <span className="lookout-number">#{pr.number}</span>
+      </div>
+      <div className="lookout-title">{pr.title}</div>
+      <div className="lookout-meta">
+        <span className="lookout-branch">{pr.headRef}</span>
+        {session !== null ? (
+          <span className="lookout-pr-session" data-lookout-session={pr.session?.lineId} data-via={pr.session?.via}>
+            {session}
           </span>
-        </>
-      }
-      data-lookout-row="pr"
-      data-pr={`${pr.repo}#${pr.number}`}
-      data-draft={pr.isDraft ? "true" : undefined}
-    />
-  );
-};
-
-const CheckCell: TugListViewCellRenderer<LookoutDataSource> = function CheckCell({
-  index,
-  dataSource,
-}: TugListViewCellProps<LookoutDataSource>): React.ReactElement {
-  const row = dataSource.itemAt(index);
-  if (row.kind !== "check") return <></>;
-  const { check, pr } = row;
-  return (
-    <TugListRow
-      variant="flush"
-      indent="lg"
-      className="lookout-check"
-      title={check.name}
-      titleSize="sm"
-      trailing={
-        <>
+        ) : null}
+      </div>
+      {flags.length > 0 ? (
+        <div className="lookout-flags" data-slot="lookout-flags">
+          {flags.map((flag) => (
+            <TugBadge
+              key={flag.text}
+              size="md"
+              emphasis={flag.tone === "neutral" ? "outlined" : "tinted"}
+              role={FLAG_ROLE[flag.tone]}
+            >
+              {flag.text}
+            </TugBadge>
+          ))}
+        </div>
+      ) : null}
+      {failedChecks(pr).map((check, i) => (
+        <div
+          key={`${i}:${check.name}`}
+          className="lookout-check"
+          data-lookout-row="check"
+          data-pr={id}
+          data-outcome={check.outcome}
+        >
+          <CircleX size={14} className="lookout-check-glyph" aria-hidden="true" />
+          <span className="lookout-check-name">{check.name}</span>
           {canHand(check) ? (
             <TugPushButton
-              size="2xs"
-              emphasis="ghost"
+              size="xs"
+              emphasis="tinted"
+              role="danger"
               className="lookout-hand"
               focusGroup={LOOKOUT_FOCUS_GROUP}
               onClick={() => dispatchCommand(HAND_TO_SESSION, { ...handOf(pr, check) })}
@@ -203,43 +196,149 @@ const CheckCell: TugListViewCellRenderer<LookoutDataSource> = function CheckCell
               Hand to Session
             </TugPushButton>
           ) : null}
-          <span className="lookout-check-outcome" data-outcome={check.outcome}>
-            {outcomeWords(check.outcome)}
-          </span>
-        </>
-      }
-      data-lookout-row="check"
-      data-pr={`${pr.repo}#${pr.number}`}
-      data-outcome={check.outcome}
-    />
+        </div>
+      ))}
+      <div className="lookout-foot">
+        <span className="lookout-tally" data-slot="lookout-tally">
+          {checksTally(pr)}
+        </span>
+        <TugPushButton
+          size="xs"
+          emphasis="ghost"
+          icon={<ExternalLink size={12} />}
+          className="lookout-open"
+          focusGroup={LOOKOUT_FOCUS_GROUP}
+          aria-label={`Open #${pr.number} on GitHub`}
+          onClick={() => openUrlInOS(pr.url)}
+        >
+          GitHub
+        </TugPushButton>
+      </div>
+    </div>
   );
-};
+}
 
-const MoreCell: TugListViewCellRenderer<LookoutDataSource> = function MoreCell({
+const TileCell: TugListViewCellRenderer<LookoutDataSource> = function TileCell({
   index,
   dataSource,
 }: TugListViewCellProps<LookoutDataSource>): React.ReactElement {
   const row = dataSource.itemAt(index);
-  if (row.kind !== "more") return <></>;
   return (
-    <TugListRow
-      variant="flush"
-      indent="lg"
-      className="lookout-more"
-      title={row.text}
-      titleSize="sm"
-      data-lookout-row="more"
-      data-pr={`${row.pr.repo}#${row.pr.number}`}
-    />
+    <div className="lookout-tile-cell">
+      <PrTile pr={row.pr} />
+    </div>
   );
 };
 
 const LOOKOUT_CELL_RENDERERS: Record<string, TugListViewCellRenderer<LookoutDataSource>> = {
-  repo: RepoCell,
-  pr: PrCell,
-  check: CheckCell,
-  more: MoreCell,
+  pr: TileCell,
 };
+
+// ── The stop ───────────────────────────────────────────────────────────────
+
+const STOP_ICON: Record<LookoutStop["kind"], React.ReactNode> = {
+  missing: <Terminal size={22} />,
+  signedOut: <KeyRound size={22} />,
+  unknown: <ClockAlert size={22} />,
+};
+
+/** The command in a well, with the button that copies it. */
+function CommandWell({ command }: { command: string }): React.ReactElement {
+  return (
+    <div className="lookout-command">
+      <Terminal size={14} className="lookout-command-prompt" aria-hidden="true" />
+      <code className="lookout-command-text" data-slot="lookout-gh-command">
+        {command}
+      </code>
+      <TugPushButton
+        size="sm"
+        subtype="icon"
+        emphasis="ghost"
+        icon={<Copy size={14} />}
+        focusGroup={LOOKOUT_FOCUS_GROUP}
+        aria-label={`Copy ${command}`}
+        onClick={() => void navigator.clipboard?.writeText(command)}
+      />
+    </div>
+  );
+}
+
+/** The stop is the card: nothing else can be shown while `gh` cannot read. */
+function StopCard({ stop, onAgain }: { stop: LookoutStop; onAgain: () => void }): React.ReactElement {
+  return (
+    <div className="lookout-stop" data-slot="lookout-gh-notice" data-stop={stop.kind} data-tone={stop.tone} role="alert">
+      <div className="lookout-stop-head">
+        <span className="lookout-stop-disc" aria-hidden="true">
+          {STOP_ICON[stop.kind]}
+        </span>
+        <div className="lookout-stop-title">{stop.title}</div>
+      </div>
+      <p className="lookout-stop-message">{stop.message}</p>
+      {stop.command !== null ? <CommandWell command={stop.command} /> : null}
+      {stop.detail !== null ? <code className="lookout-stop-detail">{stop.detail}</code> : null}
+      <div className="lookout-stop-actions">
+        <TugPushButton
+          size="sm"
+          emphasis="filled"
+          role="action"
+          icon={<RefreshCw size={14} />}
+          className="lookout-again"
+          focusGroup={LOOKOUT_FOCUS_GROUP}
+          onClick={onAgain}
+        >
+          {stop.action}
+        </TugPushButton>
+      </div>
+    </div>
+  );
+}
+
+// ── Strips ─────────────────────────────────────────────────────────────────
+
+const STRIP_ICON: Record<LookoutStrip["kind"], React.ReactNode> = {
+  error: <TriangleAlert size={15} />,
+  rateLimit: <ClockAlert size={15} />,
+  eventsOff: <Info size={15} />,
+};
+
+/** One strip under the header; Why? shows the reason it holds back. */
+function Strip({ strip, onRetry }: { strip: LookoutStrip; onRetry: () => void }): React.ReactElement {
+  const [open, setOpen] = useState(false);
+  const showDetail = strip.detail !== null && (strip.action !== "why" || open);
+  return (
+    <div
+      className="lookout-strip"
+      data-slot="lookout-strip"
+      data-strip={strip.kind}
+      data-tone={strip.tone}
+      role={strip.tone === "info" ? "status" : "alert"}
+    >
+      <span className="lookout-strip-icon" aria-hidden="true">
+        {STRIP_ICON[strip.kind]}
+      </span>
+      <span className="lookout-strip-words">
+        <span className="lookout-strip-text">{strip.text}</span>
+        {showDetail ? <span className="lookout-strip-detail">{strip.detail}</span> : null}
+      </span>
+      {strip.action === "retry" ? (
+        <TugPushButton size="xs" emphasis="ghost" focusGroup={LOOKOUT_FOCUS_GROUP} onClick={onRetry}>
+          Retry
+        </TugPushButton>
+      ) : null}
+      {strip.action === "why" ? (
+        <TugPushButton
+          size="xs"
+          emphasis="ghost"
+          focusGroup={LOOKOUT_FOCUS_GROUP}
+          aria-expanded={open}
+          onClick={() => setOpen((v) => !v)}
+        >
+          {open ? "Hide" : "Why?"}
+        </TugPushButton>
+      ) : null}
+    </div>
+  );
+}
 
 // ── The card ───────────────────────────────────────────────────────────────
 
@@ -268,15 +367,14 @@ export function LookoutContent({ cardId }: { cardId: string }): React.ReactEleme
     };
   }, [store]);
 
-  const rows = useMemo(
-    () => buildLookoutRows(snapshot.prs),
-    [snapshot.prs, snapshot.mode],
-  );
+  const rows = useMemo(() => buildLookoutRows(snapshot.prs), [snapshot.prs]);
   const dataSource = useMemo(() => new StaticListDataSource(rows, LOOKOUT_SPEC), [rows]);
-  const notice = ghNotice(snapshot);
-  const empty = emptyLine(snapshot);
+  const stop = ghStop(snapshot);
+  const strips = troubleStrips(snapshot);
+  const empty = emptyState(snapshot);
   const hidden = hiddenPrsLine(snapshot);
-  const line = modeLine(snapshot);
+  const line = statusLine(snapshot);
+  const refresh = (): void => store.refresh();
 
   // The pane's `⋯` menu: the update modes, the one that holds checked. The
   // title bar sends a row's command to this card's content responder.
@@ -310,6 +408,8 @@ export function LookoutContent({ cardId }: { cardId: string }): React.ReactEleme
         data-testid="lookout-card"
         data-lookout-card-id={cardId}
         data-reading={snapshot.reading ? "true" : undefined}
+        // A failed read keeps the last tiles, dimmed.
+        data-stale={tilesStale(snapshot) ? "true" : undefined}
         // The list is the scroller here, not the root, so the host's crossing
         // cover treats the card as one face.
         crossingScroller={false}
@@ -318,49 +418,51 @@ export function LookoutContent({ cardId }: { cardId: string }): React.ReactEleme
         tabIndex={-1}
       >
         <TugRailCardContent className="lookout-card-content">
-          <TugRailCardToolbar className="lookout-mode-line" data-slot="lookout-mode-line">
-            <span className="lookout-mode" data-slot="lookout-mode" title={line.modeTitle ?? undefined}>
-              {line.mode}
+          <TugRailCardToolbar className="lookout-header" data-slot="lookout-mode-line" data-status={line.status}>
+            <span className="lookout-status" title={line.title}>
+              <span className="lookout-dot" aria-hidden="true" />
+              <span className="lookout-mode" data-slot="lookout-mode">
+                {line.word}
+              </span>
             </span>
             <span className="lookout-read" data-slot="lookout-read">
               {line.read}
             </span>
             <TugPushButton
-              size="2xs"
-              subtype="icon-text"
+              size="sm"
+              subtype="icon"
               emphasis="ghost"
-              icon={<RefreshCw size={12} />}
+              icon={<RefreshCw size={14} />}
               className="lookout-refresh"
               focusGroup={LOOKOUT_FOCUS_GROUP}
-              onClick={() => store.refresh()}
-            >
-              Refresh
-            </TugPushButton>
+              aria-label="Refresh"
+              onClick={refresh}
+            />
           </TugRailCardToolbar>
-          {notice !== null ? (
-            <div className="lookout-notice" data-slot="lookout-gh-notice" role="status">
-              <span className="lookout-notice-text">{notice.text}</span>
-              {notice.command !== null ? (
-                <code className="lookout-notice-command" data-slot="lookout-gh-command">
-                  {notice.command}
-                </code>
-              ) : null}
-            </div>
+          {stop !== null ? <StopCard stop={stop} onAgain={refresh} /> : null}
+          {strips.map((strip) => (
+            <Strip key={strip.kind} strip={strip} onRetry={refresh} />
+          ))}
+          {stop === null && empty !== null ? (
+            empty.kind === "reading" ? (
+              <div className="lookout-skeleton" data-lookout-line="empty" aria-busy="true" aria-label="Reading">
+                {[0, 1, 2].map((i) => (
+                  <div key={i} className="lookout-skel-tile">
+                    <span className="lookout-skel-line" data-w="short" />
+                    <span className="lookout-skel-line" data-w="long" />
+                    <span className="lookout-skel-line" data-w="mid" />
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="lookout-empty" data-lookout-line="empty" data-empty={empty.kind}>
+                {empty.kind === "noPrs" ? <CircleCheck size={26} className="lookout-empty-icon" aria-hidden="true" /> : null}
+                <div className="lookout-empty-title">{empty.title}</div>
+                {empty.where !== null ? <div className="lookout-empty-where">{empty.where}</div> : null}
+              </div>
+            )
           ) : null}
-          {snapshot.error !== null ? (
-            <TugStateLine kind="error" align="start" data-lookout-line="error">
-              {snapshot.error}
-            </TugStateLine>
-          ) : null}
-          {empty !== null ? (
-            <TugStateLine
-              kind={empty.busy ? "busy" : "empty"}
-              data-lookout-line="empty"
-            >
-              {empty.text}
-            </TugStateLine>
-          ) : null}
-          {rows.length > 0 ? (
+          {stop === null && rows.length > 0 ? (
             <TugListView<LookoutDataSource>
               componentStatePreservationKey="lookout-card"
               dataSource={dataSource}
@@ -368,16 +470,15 @@ export function LookoutContent({ cardId }: { cardId: string }): React.ReactEleme
               rowVariant="flush"
               interactive={false}
               {...RAIL_LIST_PRESENTATION}
-              // Windowed, so the list scrolls itself ([L36]); the rail
-              // presentation's rows, striping and text size stay.
+              // Windowed, so the list scrolls itself ([L36]).
               presentation="default"
               className="lookout-list"
             />
           ) : null}
-          {hidden !== null ? (
-            <TugStateLine kind="empty" align="start" data-lookout-line="hidden">
+          {stop === null && hidden !== null ? (
+            <div className="lookout-hidden" data-lookout-line="hidden">
               {hidden}
-            </TugStateLine>
+            </div>
           ) : null}
         </TugRailCardContent>
       </TugRailCard>

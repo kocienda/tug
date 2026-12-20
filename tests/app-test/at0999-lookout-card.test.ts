@@ -1,8 +1,11 @@
 /**
  * at0999-lookout-card.test.ts — the Lookout card opens as a sidebar card and
- * draws a snapshot: the mode line with its Refresh, saying how the timer
- * stands, a section per repo, a row per PR naming the session it is tied to
- * with its link to GitHub, and a row per check, failures first.
+ * draws a snapshot: the status header with its Refresh, saying how the card
+ * updates; a tile per PR naming its repo, the session it is tied to, the
+ * badges that ask something of the user, a row per failed check, the rest
+ * of its checks as counts, and its link to GitHub. Then the two ways the
+ * card says something is wrong: the stop that takes the whole card when
+ * `gh` cannot read, and the strip under the header when live events are off.
  *
  * The instance's tugbank keeps the mode Manual, so the card's first frame
  * carries the kept mode and first use chooses nothing. The card's first load
@@ -134,10 +137,11 @@ describe.skipIf(!SHOULD_RUN)("at0999 — the Lookout card", () => {
             mode: string;
             read: string;
             refresh: boolean;
-            repos: string[];
+            eyebrows: string[];
             prs: string[];
             outcomes: string[];
-            summaries: string[];
+            tallies: string[];
+            flags: string[][];
             notice: boolean;
             empty: boolean;
             sessions: string[];
@@ -148,10 +152,11 @@ describe.skipIf(!SHOULD_RUN)("at0999 — the Lookout card", () => {
               mode: document.querySelector('[data-slot="lookout-mode"]').textContent.trim(),
               read: document.querySelector('[data-slot="lookout-read"]').textContent.trim(),
               refresh: document.querySelector('.lookout-refresh') !== null,
-              repos: text('[data-slot="lookout-repo"]'),
+              eyebrows: text('.lookout-eyebrow'),
               prs: Array.from(document.querySelectorAll('[data-lookout-row="pr"]')).map((el) => el.getAttribute("data-pr")),
               outcomes: Array.from(document.querySelectorAll('[data-lookout-row="check"]')).map((el) => el.getAttribute("data-outcome")),
-              summaries: text('.lookout-checks-summary'),
+              tallies: text('[data-slot="lookout-tally"]'),
+              flags: Array.from(document.querySelectorAll('[data-lookout-row="pr"]')).map((el) => Array.from(el.querySelectorAll('[data-slot="lookout-flags"] > *')).map((b) => b.textContent.trim())),
               notice: document.querySelector('[data-slot="lookout-gh-notice"]') !== null,
               empty: document.querySelector('[data-lookout-line="empty"]') !== null,
               sessions: Array.from(document.querySelectorAll('[data-lookout-row="pr"]')).map((el) => el.querySelector('.lookout-pr-session')?.textContent.trim() ?? ""),
@@ -160,14 +165,15 @@ describe.skipIf(!SHOULD_RUN)("at0999 — the Lookout card", () => {
           })()`);
           note("at0999 card", JSON.stringify(read));
 
-          expect(read.mode).toBe("Automatic · checks every 30 s");
-          expect(read.read.startsWith("Read at ")).toBe(true);
+          expect(read.mode).toBe("Live");
+          expect(read.read.startsWith("Updated ")).toBe(true);
           expect(read.refresh).toBe(true);
-          expect(read.repos).toEqual(["acme/rocket", "acme/site"]);
+          expect(read.eyebrows).toEqual(["acme/rocket #12", "acme/site #3"]);
           expect(read.prs).toEqual(["acme/rocket#12", "acme/site#3"]);
-          // Failures first within a PR.
-          expect(read.outcomes).toEqual(["failed", "passed", "pending"]);
-          expect(read.summaries).toEqual(["1 failed", "1 running"]);
+          // Only a failed check is a row of its own; the rest are counts.
+          expect(read.outcomes).toEqual(["failed"]);
+          expect(read.tallies).toEqual(["1 passed", "1 running"]);
+          expect(read.flags).toEqual([["Review required"], ["Draft", "Conflicts"]]);
           expect(read.notice).toBe(false);
           expect(read.empty).toBe(false);
           // The PR a session opened names that session's line; the other
@@ -180,14 +186,64 @@ describe.skipIf(!SHOULD_RUN)("at0999 — the Lookout card", () => {
           const stopped = { ...FIXTURE, timer: "stopped" };
           await body.evalJS<null>(`(window.__tug.ingestLookout(${JSON.stringify(stopped)}), null)`);
           await body.waitForCondition<boolean>(
-            `document.querySelector('[data-slot="lookout-mode"]').textContent.includes("stopped")`,
+            `document.querySelector('[data-slot="lookout-mode"]').textContent.includes("Paused")`,
             { timeoutMs: 5_000 },
           );
           expect(
             await body.evalJS<string>(
               `document.querySelector('[data-slot="lookout-mode"]').textContent.trim()`,
             ),
-          ).toBe("Automatic · checks timer stopped after 6 h, Refresh resumes");
+          ).toBe("Paused after 6 h");
+
+          // An account without live events: information under the header,
+          // with GitHub's reason behind Why?, and the tiles still there.
+          const eventsOff = { ...FIXTURE, eventsOff: "HTTP 403: Event subscriptions are not enabled" };
+          await body.evalJS<null>(`(window.__tug.ingestLookout(${JSON.stringify(eventsOff)}), null)`);
+          await body.waitForCondition<boolean>(
+            `document.querySelector('[data-strip="eventsOff"]') !== null`,
+            { timeoutMs: 5_000 },
+          );
+          const strip = await body.evalJS<{ mode: string; text: string; tone: string | null; tiles: number }>(`(() => ({
+            mode: document.querySelector('[data-slot="lookout-mode"]').textContent.trim(),
+            text: document.querySelector('[data-strip="eventsOff"]').textContent.trim(),
+            tone: document.querySelector('[data-strip="eventsOff"]').getAttribute("data-tone"),
+            tiles: document.querySelectorAll('[data-lookout-row="pr"]').length,
+          }))()`);
+          note("at0999 events off", JSON.stringify(strip));
+          expect(strip.mode).toBe("Every 30 s");
+          expect(strip.text.startsWith("Live updates are off; checking every 30 s.")).toBe(true);
+          expect(strip.tone).toBe("info");
+          expect(strip.tiles).toBe(2);
+
+          // gh missing: the stop takes the whole card, with the command that
+          // fixes it, and no tiles.
+          const missing = {
+            ...FIXTURE,
+            prs: [],
+            gh: { state: "missing", path: null, account: null, offer: "brew install gh" },
+          };
+          await body.evalJS<null>(`(window.__tug.ingestLookout(${JSON.stringify(missing)}), null)`);
+          await body.waitForCondition<boolean>(
+            `document.querySelector('[data-stop="missing"]') !== null`,
+            { timeoutMs: 5_000 },
+          );
+          const stop = await body.evalJS<{ mode: string; title: string; command: string; again: boolean; tiles: number; empty: boolean }>(`(() => ({
+            mode: document.querySelector('[data-slot="lookout-mode"]').textContent.trim(),
+            title: document.querySelector('.lookout-stop-title').textContent.trim(),
+            command: document.querySelector('[data-slot="lookout-gh-command"]').textContent.trim(),
+            again: document.querySelector('.lookout-again') !== null,
+            tiles: document.querySelectorAll('[data-lookout-row="pr"]').length,
+            empty: document.querySelector('[data-lookout-line="empty"]') !== null,
+          }))()`);
+          note("at0999 stop", JSON.stringify(stop));
+          expect(stop).toEqual({
+            mode: "Not connected",
+            title: "Install the GitHub CLI",
+            command: "brew install gh",
+            again: true,
+            tiles: 0,
+            empty: false,
+          });
         } finally {
           await app.close();
         }
