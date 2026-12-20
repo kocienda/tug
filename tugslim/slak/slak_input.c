@@ -63,6 +63,41 @@ int slak_cursor_move(int cursor, int count, slak_move move) {
     return cursor;
 }
 
+bool slak_glide_scroll(slak_glide *g, unsigned phase, unsigned momentum_phase) {
+    if (phase & (SLAK_PHASE_BEGAN | SLAK_PHASE_CHANGED)) {
+        /* The fingers are moving: a new gesture, and any glide is over. */
+        g->gliding = false;
+        g->stopped = false;
+        return true;
+    }
+    if (phase != SLAK_PHASE_NONE) {
+        /* A touch that has not moved (MayBegin), or the fingers' run
+         * ending: the glide, if one runs, is unchanged. A click begins as
+         * such a touch, before its press arrives. */
+        return true;
+    }
+    if (momentum_phase & (SLAK_PHASE_ENDED | SLAK_PHASE_CANCELLED)) {
+        g->gliding = false;
+        g->stopped = false;
+        return true;
+    }
+    if (momentum_phase & (SLAK_PHASE_BEGAN | SLAK_PHASE_CHANGED | SLAK_PHASE_STATIONARY)) {
+        g->gliding = true;
+        return !g->stopped;
+    }
+    /* A wheel with no phases: a legacy mouse, which never glides. */
+    g->stopped = false;
+    return true;
+}
+
+bool slak_glide_press(slak_glide *g) {
+    if (!g->gliding) {
+        return false;
+    }
+    g->stopped = true;
+    return true;
+}
+
 static bool same_rect(slim_rect a, slim_rect b) {
     return fabsf(a.x - b.x) < 0.5f && fabsf(a.y - b.y) < 0.5f && fabsf(a.w - b.w) < 0.5f &&
            fabsf(a.h - b.h) < 0.5f;

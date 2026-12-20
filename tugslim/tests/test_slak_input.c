@@ -116,6 +116,39 @@ static void focus_marks_wrap_the_box(void) {
     SLIM_CHECK(near(caret.w, SLAK_FOCUS_CARET_WIDTH) && near(caret.h, 32));
 }
 
+/* A press during a glide drops the rest of it and lets its end through; a
+ * touch before the press keeps the glide stoppable; moving fingers and the
+ * glide's end clear the stop; a press with no glide stops nothing. */
+static void press_stops_a_glide(void) {
+    slak_glide g = {0};
+    SLIM_CHECK_MSG(!slak_glide_press(&g), "a press with nothing gliding stops nothing");
+    SLIM_CHECK(slak_glide_scroll(&g, SLAK_PHASE_BEGAN, SLAK_PHASE_NONE));
+    SLIM_CHECK(slak_glide_scroll(&g, SLAK_PHASE_CHANGED, SLAK_PHASE_NONE));
+    SLIM_CHECK(slak_glide_scroll(&g, SLAK_PHASE_ENDED, SLAK_PHASE_NONE));
+    SLIM_CHECK_MSG(!slak_glide_press(&g), "the fingers' run alone is no glide");
+    SLIM_CHECK(slak_glide_scroll(&g, SLAK_PHASE_NONE, SLAK_PHASE_BEGAN));
+    SLIM_CHECK(slak_glide_scroll(&g, SLAK_PHASE_NONE, SLAK_PHASE_CHANGED));
+
+    SLIM_CHECK_MSG(slak_glide_scroll(&g, SLAK_PHASE_MAY_BEGIN, SLAK_PHASE_NONE),
+                   "the click's touch passes");
+    SLIM_CHECK_MSG(slak_glide_press(&g), "and its press stops the glide the touch left running");
+    SLIM_CHECK_MSG(!slak_glide_scroll(&g, SLAK_PHASE_NONE, SLAK_PHASE_CHANGED),
+                   "the rest of the glide is dropped");
+    SLIM_CHECK_MSG(slak_glide_scroll(&g, SLAK_PHASE_NONE, SLAK_PHASE_ENDED),
+                   "its end goes through, so a stretched list springs back");
+    SLIM_CHECK_MSG(slak_glide_scroll(&g, SLAK_PHASE_NONE, SLAK_PHASE_BEGAN),
+                   "the next glide is passed");
+
+    SLIM_CHECK(slak_glide_press(&g));
+    SLIM_CHECK(!slak_glide_scroll(&g, SLAK_PHASE_NONE, SLAK_PHASE_CHANGED));
+    SLIM_CHECK_MSG(slak_glide_scroll(&g, SLAK_PHASE_BEGAN, SLAK_PHASE_NONE),
+                   "fingers moving again begin a gesture of their own");
+    SLIM_CHECK_MSG(!slak_glide_press(&g), "and leave nothing gliding to stop");
+
+    SLIM_CHECK_MSG(slak_glide_scroll(&g, SLAK_PHASE_NONE, SLAK_PHASE_NONE),
+                   "a wheel with no phases always passes");
+}
+
 const slim_test_case slak_input_tests[] = {
     {"slak input: a point hits the topmost target", hit_takes_the_topmost_rect},
     {"slak input: pointer state follows hover and press", pointer_state_follows_hover_and_press},
@@ -124,5 +157,6 @@ const slim_test_case slak_input_tests[] = {
     {"slak input: Tab walks the stops and leaves past the ends", tab_walks_the_stops_and_leaves},
     {"slak input: the arrow-key cursor moves over a list", cursor_moves_over_the_list},
     {"slak input: the focus marks wrap the box", focus_marks_wrap_the_box},
+    {"slak input: a press stops a glide", press_stops_a_glide},
     {NULL, NULL},
 };

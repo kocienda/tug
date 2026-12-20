@@ -5,6 +5,8 @@
 
 #import "SlakBackend.h"
 
+#include "slak_input.h"
+
 #include <math.h>
 
 @implementation SlakItem
@@ -53,12 +55,42 @@
 
 @end
 
+/* `SLAK_SCROLL_TRACE=<path>`: one line per scroll event, press and live
+ * scroll, for reading at a trackpad what no event made in the process can
+ * show. */
+static FILE *scroll_trace(void) {
+    static FILE *file;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+      const char *path = getenv("SLAK_SCROLL_TRACE");
+      file = path && *path ? fopen(path, "w") : NULL;
+      if (file) {
+          setvbuf(file, NULL, _IOLBF, 0);
+      }
+    });
+    return file;
+}
+
+static void trace(NSString *format, ...) NS_FORMAT_FUNCTION(1, 2);
+static void trace(NSString *format, ...) {
+    FILE *file = scroll_trace();
+    if (!file) {
+        return;
+    }
+    va_list args;
+    va_start(args, format);
+    NSString *line = [[NSString alloc] initWithFormat:format arguments:args];
+    va_end(args);
+    fprintf(file, "%.3f %s\n", CACurrentMediaTime(), line.UTF8String);
+}
+
 @implementation SlakView {
     NSMutableDictionary<NSNumber *, SlakItemState *> *_states;
     NSArray<SlakItem *> *_items;
     slim_display_list _scratch;
     NSUInteger _drawCount;
     double _drawSeconds;
+    slak_glide _glide;
 }
 
 - (instancetype)initWithFrame:(NSRect)frame {
@@ -92,10 +124,12 @@
     slim_dl_free(&_scratch);
 }
 
-/* A scroll moves this view's layers and draws nothing, so AppKit may scroll
- * it off the main thread's drawing path. */
+/* Not compatible: under responsive scrolling AppKit tracks a gesture and
+ * its glide away from the view, so the view never sees the glide's events
+ * and a click cannot stop one. Scrolled on the main thread instead, a
+ * scroll still draws only the rows that come near. */
 + (BOOL)isCompatibleWithResponsiveScrolling {
-    return YES;
+    return NO;
 }
 
 - (BOOL)isFlipped {
@@ -353,6 +387,20 @@
                                            selector:@selector(clipMoved:)
                                                name:NSViewFrameDidChangeNotification
                                              object:clip];
+    if (scroll_trace()) {
+        NSScrollView *scrollView = self.enclosingScrollView;
+        for (NSNotificationName name in @[
+                 NSScrollViewWillStartLiveScrollNotification,
+                 NSScrollViewDidEndLiveScrollNotification
+             ]) {
+            [NSNotificationCenter.defaultCenter addObserverForName:name
+                                                            object:scrollView
+                                                             queue:nil
+                                                        usingBlock:^(NSNotification *note) {
+                                                          trace(@"%@", note.name);
+                                                        }];
+        }
+    }
 }
 
 - (void)clipMoved:(NSNotification *)note {
@@ -387,6 +435,11 @@
 }
 
 - (void)mouseDown:(NSEvent *)event {
+    if (slak_glide_press(&_glide)) {
+        trace(@"press stops the glide");
+    } else {
+        trace(@"press");
+    }
     if (!_focused && self.window) {
         [self.window makeFirstResponder:self];
     }
@@ -402,6 +455,12 @@
 }
 
 - (void)scrollWheel:(NSEvent *)event {
+    bool pass = slak_glide_scroll(&_glide, (unsigned)event.phase, (unsigned)event.momentumPhase);
+    trace(@"scroll phase=%lu momentum=%lu dy=%.2f %@", (unsigned long)event.phase,
+          (unsigned long)event.momentumPhase, event.scrollingDeltaY, pass ? @"pass" : @"DROP");
+    if (!pass) {
+        return;
+    }
     NSResponder *target = self.scrollTarget;
     if (target) {
         [target scrollWheel:event];

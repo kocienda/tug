@@ -60,6 +60,41 @@ typedef enum {
  */
 int slak_cursor_move(int cursor, int count, slak_move move);
 
+/*
+ * A scroll's glide, and a click that stops it. A trackpad's scroll arrives
+ * as events in two runs: the fingers' run (`phase`), then the glide after
+ * they lift (`momentumPhase`), each Began, Changed and Ended. AppKit has no
+ * call that stops a glide, so a surface stops one by not passing it on: a
+ * press while a glide runs drops the rest of that glide, and its end still
+ * goes through, so a list stretched past an end springs back. Only fingers
+ * that move begin a new gesture: a touch alone (MayBegin), which is how a
+ * trackpad click starts, leaves a glide as it was. The values are
+ * `NSEventPhase`'s.
+ */
+enum {
+    SLAK_PHASE_NONE = 0,
+    SLAK_PHASE_BEGAN = 1 << 0,
+    SLAK_PHASE_STATIONARY = 1 << 1,
+    SLAK_PHASE_CHANGED = 1 << 2,
+    SLAK_PHASE_ENDED = 1 << 3,
+    SLAK_PHASE_CANCELLED = 1 << 4,
+    SLAK_PHASE_MAY_BEGIN = 1 << 5,
+};
+
+typedef struct {
+    /* A glide is running: its Began came and its end has not. */
+    bool gliding;
+    /* A press stopped it; its remaining events are dropped. */
+    bool stopped;
+} slak_glide;
+
+/* A scroll event with these phases arrives. True: pass it to what
+ * scrolls. False: drop it, as part of a glide a press stopped. */
+bool slak_glide_scroll(slak_glide *g, unsigned phase, unsigned momentum_phase);
+
+/* A press lands. True when it stopped a running glide. */
+bool slak_glide_press(slak_glide *g);
+
 /* The deck's focus marks, from `tugdeck/styles/focus-ring.css`. */
 #define SLAK_FOCUS_RING_WIDTH 1.5f
 #define SLAK_FOCUS_RING_OFFSET 2.0f

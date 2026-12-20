@@ -49,7 +49,8 @@ static void scroll_view_hides_its_scrollers(void) {
     SLIM_CHECK(!sv.hasVerticalScroller && !sv.hasHorizontalScroller);
     SLIM_CHECK(sv.verticalScrollElasticity == NSScrollElasticityAllowed);
     SLIM_CHECK(sv.documentView == page.listView);
-    SLIM_CHECK([SlakView isCompatibleWithResponsiveScrolling]);
+    /* Off, so the glide's events reach the view and a click can stop one. */
+    SLIM_CHECK(![SlakView isCompatibleWithResponsiveScrolling]);
     SLIM_CHECK(page.scrollerView.scrollTarget == sv);
     SLIM_CHECK(page.listView.frame.size.height == page.rowHeight * 600);
 }
