@@ -73,6 +73,11 @@ import { openUrlInOS, revealDirectoryInFinder, revealPathInFinder } from "@/lib/
 import { dispatchCommand } from "@/command-dispatch";
 import { atomPlainTextFor, atomSegmentFor } from "@/lib/annotator/atom-segment";
 import { TUG_ATOM_CHAR } from "@/lib/tug-atom-img";
+import {
+  peekCommandProject,
+  projectName,
+  resolveCommandProject,
+} from "@/lib/command-project";
 import type { PromptInsertTarget } from "@/components/tugways/prompt-insert-target";
 
 // ---------------------------------------------------------------------------
@@ -122,13 +127,31 @@ export interface UseAnnotationMenuResult {
  *
  * One thing decides whether the run rows are offered: a composer to run in.
  * Nothing dims them — a row this surface offers is a row it can run.
+ *
+ * And one thing decides how Open in New Session is worded: whether the
+ * command's own arguments name a project other than the card's — a brief in
+ * another checkout. Then the menu names both projects, the command's first.
  */
 function slashCommandFacts(
   target: PromptInsertTarget | undefined,
+  payload: AnnotationPayload,
 ): AnnotationMenuFacts {
+  const hasComposer = target?.runCommand !== undefined;
+  const originProjectDir = target?.projectDir?.() ?? null;
+  if (payload.kind !== "slash-command" || originProjectDir === null || originProjectDir === "") {
+    return { kind: "slash-command", hasComposer };
+  }
+  const project = peekCommandProject(payload.args, originProjectDir);
+  if (project.kind !== "elsewhere") return { kind: "slash-command", hasComposer };
   return {
     kind: "slash-command",
-    hasComposer: target?.runCommand !== undefined,
+    hasComposer,
+    elsewhere: {
+      projectDir: project.projectDir,
+      name: project.name,
+      originProjectDir,
+      originName: projectName(originProjectDir),
+    },
   };
 }
 
@@ -159,6 +182,16 @@ function withOpenOrigin(
   if (cardId === null || entry.action !== TUG_ACTIONS.OPEN_FILE) return entry;
   if (typeof entry.value !== "object" || entry.value === null) return entry;
   return { ...entry, value: { ...entry.value, originCardId: cardId } };
+}
+
+/**
+ * The project an Open in New Session row named as its value, or `null` for a
+ * row that named none.
+ */
+function projectDirOf(value: unknown): string | null {
+  if (typeof value !== "object" || value === null) return null;
+  const dir = (value as { projectDir?: unknown }).projectDir;
+  return typeof dir === "string" && dir !== "" ? dir : null;
 }
 
 // ---------------------------------------------------------------------------
@@ -272,29 +305,51 @@ export function useAnnotationMenu({
   }, [insertTarget]);
 
   // Open in New Session: the same command, unsent, in the composer of a NEW
-  // card beside this one on the same project. Deck work rather than composer
-  // work, so it dispatches to the deck's own handler and names the card the
-  // right-click landed in — that card's project is the one the new card
-  // opens on, and its slot is the one the new card lands beside.
+  // card beside this one. Deck work rather than composer work, so it
+  // dispatches to the deck's own handler and names the card the right-click
+  // landed in, whose slot is the one the new card lands beside.
+  //
+  // The project is the command's own when its arguments name one: a brief in
+  // another checkout opens the card on that checkout. A row that named its
+  // project carries it as its value. A plain row asks the same question once
+  // more, waiting for a lookup the menu was built before, so a right-click
+  // faster than the lookup still opens where the command belongs; with no
+  // other project named, the card opens on this card's project.
   //
   // Gated on the same capability Run in This Session is: a surface with no composer of
   // its own is a surface whose card has no session, and a new card opened
   // from one would have no project to open on.
-  const handleOpenInNewSession = useCallback((): ActionHandlerResult => {
+  const handleOpenInNewSession = useCallback((event: ActionEvent): ActionHandlerResult => {
     const payload = contextAnnotationRef.current;
     if (payload === null || payload.kind !== "slash-command") return;
     if (insertTarget?.runCommand === undefined) return;
     const { name, args } = payload;
+    const named = projectDirOf(event.value);
     return () => {
       // The shell's command: the deck work — the card, the slot, the spawn —
       // lives in the shell's `action-dispatch.ts`, the only place holding the
       // DeckManager and the connection, so a menu in a body hands it to the
       // shell.
-      dispatchCommand(TUG_ACTIONS.OPEN_IN_NEW_SESSION, {
-        name,
-        args,
-        ...(cardId != null ? { originCardId: cardId } : {}),
-      });
+      const open = (projectDir: string | null): void => {
+        dispatchCommand(TUG_ACTIONS.OPEN_IN_NEW_SESSION, {
+          name,
+          args,
+          ...(projectDir !== null ? { projectDir } : {}),
+          ...(cardId != null ? { originCardId: cardId } : {}),
+        });
+      };
+      if (named !== null) {
+        open(named);
+        return;
+      }
+      const originProjectDir = insertTarget?.projectDir?.() ?? null;
+      if (originProjectDir === null || originProjectDir === "") {
+        open(null);
+        return;
+      }
+      void resolveCommandProject(args, originProjectDir).then((project) =>
+        open(project.kind === "elsewhere" ? project.projectDir : null),
+      );
     };
   }, [insertTarget, cardId]);
 
@@ -469,7 +524,7 @@ export function useAnnotationMenu({
       // entity and nothing else, which is what `{ kind: "none" }` says.
       const facts: AnnotationMenuFacts =
         hit.payload.kind === "slash-command"
-          ? slashCommandFacts(insertTarget)
+          ? slashCommandFacts(insertTarget, hit.payload)
           : { kind: "none" };
       const entries =
         annotationEntryFor(hit.payload.kind)?.menuEntries(hit.payload, facts) ??

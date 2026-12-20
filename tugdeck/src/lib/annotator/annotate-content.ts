@@ -133,6 +133,7 @@ import {
 } from "./payloads";
 import { AUTOLINK_CLASS, type AnnotationContext } from "./types";
 import { hasUrlScheme } from "./url-grammar";
+import { warmCommandProject } from "@/lib/command-project";
 import {
   collectVerdictKeys,
   dependsOnKeys,
@@ -205,7 +206,15 @@ function annotateInlineCode(
       context.resolvePath,
     );
     if (payload === null) clearAnnotation(code);
-    else stampAnnotation(code, payload);
+    else {
+      stampAnnotation(code, payload);
+      // A command naming a file in another project opens there from its
+      // menu, which is built synchronously on the right-click: start the
+      // checkout lookups now so the menu finds them answered.
+      if (payload.kind === "slash-command") {
+        warmCommandProject(payload.args, context.commitRoot);
+      }
+    }
   }
 }
 

@@ -13,6 +13,7 @@
 //! caller's question is precisely "can I open this?".
 
 use std::net::SocketAddr;
+use std::path::{Path, PathBuf};
 
 use axum::extract::ConnectInfo;
 use axum::http::StatusCode;
@@ -77,6 +78,7 @@ fn stat_paths(paths: &[String], kind: StatKind) -> Value {
     let mut is_dir = Map::new();
     let mut identity = Map::new();
     let mut mtime = Map::new();
+    let mut checkout = Map::new();
     for raw in paths.iter().take(MAX_STAT_PATHS) {
         let reachable = match guard_absolute_path(raw) {
             Ok(resolved) => {
@@ -104,6 +106,12 @@ fn stat_paths(paths: &[String], kind: StatKind) -> Value {
                                 identity.insert(raw.clone(), entry);
                             }
                             mtime.insert(raw.clone(), Value::from(crate::fs_read::mtime_ms(&md)));
+                            if let Some(root) = checkout_of(&resolved, md.is_dir()) {
+                                checkout.insert(
+                                    raw.clone(),
+                                    Value::String(root.to_string_lossy().into_owned()),
+                                );
+                            }
                         }
                         matched
                     })
@@ -125,13 +133,38 @@ fn stat_paths(paths: &[String], kind: StatKind) -> Value {
     // epoch, for the reachable paths only — the same reading `/api/fs/read`
     // reports, so a caller ordering files by when they were last written gets
     // one clock whether it read the file or only probed it.
+    //
+    // `checkout` carries, for the reachable paths inside a git working tree,
+    // the root of the nearest one: the directory holding the `.git` entry. A
+    // command naming a file in another project is read by it, so Open in New
+    // Session can open the card on the project the file belongs to rather
+    // than on the card the command was read in.
     json!({
         "exists": exists,
         "canonical": canonical,
         "isDir": is_dir,
         "identity": identity,
         "mtimeMs": mtime,
+        "checkout": checkout,
     })
+}
+
+/// The root of the git working tree `path` lies in: the nearest directory, at
+/// or above it, holding a `.git` entry (a directory for a repository, a file
+/// for a linked worktree or a submodule). A file starts the walk at its
+/// parent. `None` outside every working tree.
+///
+/// Subprocess-free on purpose: Tug never runs `git` to probe a path ([D171]),
+/// and a handful of `stat`s answers the question.
+fn checkout_of(path: &Path, is_dir: bool) -> Option<PathBuf> {
+    let mut cursor = if is_dir { Some(path) } else { path.parent() };
+    while let Some(current) = cursor {
+        if std::fs::symlink_metadata(current.join(".git")).is_ok() {
+            return Some(current.to_path_buf());
+        }
+        cursor = current.parent();
+    }
+    None
 }
 
 /// Handle `POST /api/fs/stat`. Restricted to loopback.
@@ -300,6 +333,46 @@ mod tests {
         assert!(body["isDir"].get(file.to_string_lossy().as_ref()).is_none());
         // A symlink to a file is a file: `metadata` follows the link.
         assert!(body["isDir"].get(link.to_string_lossy().as_ref()).is_none());
+    }
+
+    #[test]
+    fn stat_names_the_checkout_a_path_lies_in() {
+        // Two projects side by side, a linked worktree inside one, and a file
+        // in neither: each reachable path is answered with the root of the
+        // nearest working tree, in the canonical form the same answer gives
+        // that root itself.
+        let dir = tempfile::tempdir().unwrap();
+        let arthur = dir.path().join("arthur");
+        let meerkat = dir.path().join("meerkat");
+        std::fs::create_dir_all(arthur.join(".git")).unwrap();
+        std::fs::create_dir_all(arthur.join("briefs")).unwrap();
+        std::fs::create_dir_all(meerkat.join(".git")).unwrap();
+        let brief = arthur.join("briefs").join("fix-sync-brief.md");
+        std::fs::write(&brief, "x").unwrap();
+        let worktree = arthur.join(".tug").join("worktrees").join("fix-sync");
+        std::fs::create_dir_all(&worktree).unwrap();
+        std::fs::write(worktree.join(".git"), "gitdir: ../../../.git/worktrees/fix-sync").unwrap();
+        let stray = dir.path().join("stray.md");
+        std::fs::write(&stray, "x").unwrap();
+        let key = |p: &Path| p.to_string_lossy().into_owned();
+
+        let body = stat_paths(
+            &[key(&arthur), key(&meerkat), key(&brief), key(&worktree), key(&stray)],
+            StatKind::Any,
+        );
+        let arthur_root = body["canonical"][key(&arthur).as_str()].clone();
+        assert!(arthur_root.is_string());
+        assert_eq!(body["checkout"][key(&arthur).as_str()], arthur_root);
+        assert_eq!(body["checkout"][key(&brief).as_str()], arthur_root);
+        assert_eq!(
+            body["checkout"][key(&meerkat).as_str()],
+            body["canonical"][key(&meerkat).as_str()],
+        );
+        assert_eq!(
+            body["checkout"][key(&worktree).as_str()],
+            body["canonical"][key(&worktree).as_str()],
+        );
+        assert!(body["checkout"].get(key(&stray).as_str()).is_none());
     }
 
     #[test]

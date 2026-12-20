@@ -76,6 +76,14 @@ export interface PromptInsertTarget {
    */
   runCommand?(name: string, args: string): void;
   /**
+   * The project this composer's session runs in, read per call; `null` while
+   * the card is bound to none. Optional: a composer that is no session's has
+   * no project. A menu reads it to tell a command naming another project's
+   * file from one about this project, so a new session can open where the
+   * command belongs.
+   */
+  projectDir?(): string | null;
+  /**
    * Hand dropped files to the composer, to land at the caret through
    * whatever pipeline that composer uses for an attachment — images become
    * atoms, other files their basename, and this seam decides none of that.

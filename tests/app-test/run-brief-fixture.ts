@@ -106,6 +106,8 @@ const replayComplete = () => ({
 export async function seedCardWithCommandLine(
   projectDir: string,
   testName: string,
+  /** The line the assistant's reply carries, when not the brief's {@link LINE}. */
+  line: string = LINE,
 ): Promise<Awaited<ReturnType<typeof launchTugApp>>> {
   const app = await launchTugApp({ testName });
   const ingest = (decoded: unknown) =>
@@ -123,7 +125,7 @@ export async function seedCardWithCommandLine(
   await app.ingestSessionMetadata("A", capabilities([CMD]));
   await ingest(replayStarted());
   await ingest(userMsg("write a brief"));
-  await ingest(asstText("m1", ASSISTANT_TEXT));
+  await ingest(asstText("m1", line === LINE ? ASSISTANT_TEXT : `Wrote the brief. Run it with \`${line}\`.`));
   await ingest(turnDone("m1"));
   await ingest(replayComplete());
   await app.body("A").waitForCondition<boolean>(

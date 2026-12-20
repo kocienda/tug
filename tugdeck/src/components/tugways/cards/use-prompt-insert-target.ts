@@ -22,6 +22,7 @@ import { useContext, useMemo } from "react";
 import { CardDeckContext } from "@/card-deck-context";
 import { useCardId } from "@/components/tugways/use-card-state-preservation";
 import type { CodeSessionStore } from "@/lib/code-session-store";
+import { cardSessionBindingStore } from "@/lib/card-session-binding-store";
 import {
   sessionPromptInsertTarget,
   type PromptInsertTarget,
@@ -40,8 +41,14 @@ export function useSessionPromptInsertTarget(
   const cardId = useCardId();
   return useMemo(() => {
     if (codeSessionStore === undefined) return undefined;
-    return sessionPromptInsertTarget(codeSessionStore, () => {
-      if (cardId !== null && deck !== null) deck.activateCard(cardId);
-    });
+    return {
+      ...sessionPromptInsertTarget(codeSessionStore, () => {
+        if (cardId !== null && deck !== null) deck.activateCard(cardId);
+      }),
+      // The card's binding, read per call, since it lands after the target
+      // is built and moves when the card changes project.
+      projectDir: () =>
+        cardId === null ? null : (cardSessionBindingStore.getBinding(cardId)?.projectDir ?? null),
+    };
   }, [codeSessionStore, cardId, deck]);
 }

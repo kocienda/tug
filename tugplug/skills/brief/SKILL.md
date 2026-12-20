@@ -34,6 +34,14 @@ Three addresses, in order. Take the first that applies.
 
 **The filename** is a short kebab-case slug of the subject plus `.md` — `atom-copy-paste-fidelity-brief.md`, not `brief.md`. If that file already exists, say so and write `<slug>-2.md`; never overwrite a brief somebody already has.
 
+### A brief for another project
+
+An explicit path can land in **another project's checkout**: the session is in one project, and the work the brief settles belongs in another. Find that checkout's root, the nearest directory at or above the path that holds a `.git` entry. When it is not this project's, the brief belongs to that project in every record, not only on disk:
+
+- **Record it there.** Run step 1's `tugtool sketch record` and step 2's `tugtool brief record` from that root (`cd <root> && tugtool …`, with the brief's path relative to the root). The records live in that checkout's store, so an arc opened there finds its brief on its cycle; a sketch recorded here is not in that store, and `--sketch` naming it is refused there.
+- **Commit it there**, with `tugtool commit --project <root> --paths <path relative to root>`.
+- **Hand off with the absolute path**, `/arc <slug> @<absolute path>`. The path is how the Session card knows where the arc belongs: Open in New Session on that line opens the card on the project the path lies in, by name.
+
 ## What it does not do
 
 No sharpening of its own, save in the address mode below. No plan, no task list, no arc, no worktree, and no file beside the brief: the sketch and the cycle it writes live in the app's own store, outside the project. No second dialog, and no question about the format, the filename, or whether to go ahead. A brief is a document, and writing one is not a decision that needs confirming — and neither is landing it, which is why the commit below asks nothing either.
@@ -158,7 +166,7 @@ where `<slug>` is the filename's stem with a trailing `-brief` removed — the s
 
 This works in **any** project, not only one that has arranged for it. The command is the bundle's own verb, the plugin's hook approves it, and an explicit `--paths` commit consults no session ledger — so a project with no `CLAUDE.md`, no settings, and no live session lands the brief exactly the same way. Nothing in a project's instructions is needed to permit it, and a project instruction saying the model never commits is about the project's code; the brief the user just asked for is the one file this skill is trusted to land.
 
-**Two cases skip the commit, and you say which in the report.** An arc's own brief (address 2) lives under `.tug/arcs/<name>/`, which is never tracked, so there is nothing to commit. And an explicit path that lands outside the project's checkout cannot be committed to it. In every other case — the briefs directory, or an explicit path inside the checkout — the commit runs.
+**Two cases skip the commit, and you say which in the report.** An arc's own brief (address 2) lives under `.tug/arcs/<name>/`, which is never tracked, so there is nothing to commit. And an explicit path that lies in no checkout at all has no repository to commit to. In every other case — the briefs directory, an explicit path inside the checkout, or one inside another project's checkout, which is committed there as *A brief for another project* says — the commit runs.
 
 If `tugtool commit` fails, say so with its output and still hand off; a written brief with a failed commit is a brief the user can land by hand, and a swallowed failure is the straggler this section exists to prevent.
 

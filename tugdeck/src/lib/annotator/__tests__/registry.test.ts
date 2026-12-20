@@ -332,6 +332,29 @@ describe("command kinds replace the standard menu block", () => {
       expect(entries.map((e) => e.disabled)).toEqual([undefined, undefined]);
     });
 
+    test("a command naming another project opens in each by name, its own first", () => {
+      const entries = runs({
+        kind: "slash-command",
+        hasComposer: true,
+        elsewhere: {
+          projectDir: "/src/arthur",
+          name: "arthur",
+          originProjectDir: "/src/meerkat",
+          originName: "meerkat",
+        },
+      });
+      expect(entries.map((e) => e.label)).toEqual([
+        "Run in This Session",
+        "Open in New Session in arthur",
+        "Open in New Session in meerkat",
+      ]);
+      expect(entries.map((e) => e.value)).toEqual([
+        undefined,
+        { projectDir: "/src/arthur" },
+        { projectDir: "/src/meerkat" },
+      ]);
+    });
+
     test("no composer offers neither, and the copies still lead the menu", () => {
       expect(runs({ kind: "slash-command", hasComposer: false })).toEqual([]);
       expect(

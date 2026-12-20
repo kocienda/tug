@@ -153,6 +153,19 @@ export type AnnotationMenuFacts =
        * not offered at all.
        */
       hasComposer: boolean;
+      /**
+       * The project the command's own arguments name, when it is not the
+       * project of the card it was read in: a brief in another checkout. The
+       * menu then offers the new session in each project by name, the one
+       * the command names first. Absent when the arguments name no other
+       * project, or the lookup has not answered yet.
+       */
+      elsewhere?: {
+        projectDir: string;
+        name: string;
+        originProjectDir: string;
+        originName: string;
+      };
     };
 
 /**
@@ -458,10 +471,15 @@ const commandMenuEntries = (
  * existed the only way to do it was to seed the composer and press send, or
  * to copy the line and rebuild it wherever you wanted it. So the runs lead:
  * Run in This Session sends it as this card's next turn, and Open in New
- * Session opens a card beside this one on the same project with the command
+ * Session opens a card beside this one with the command
  * in its composer, unsent, for the user to run there on the model they pick
  * in that card. The copy block is unchanged and sits below a rule, which is
  * the order every other kind's menu takes — reach it, take it, send it.
+ *
+ * The new card opens on the project the command belongs to. That is this
+ * card's, unless the command's arguments name a file in another checkout (a
+ * brief written into another project), and then the row names each project,
+ * the command's first: Open in New Session in arthur, then in meerkat.
  *
  * **An offered run is always live.** A surface with no composer cannot run
  * anything, so it does not offer the rows at all; every surface that offers
@@ -480,11 +498,27 @@ const slashCommandMenuEntries = (
 ): AnnotationMenuEntry[] => {
   const known = facts.kind === "slash-command" ? facts : null;
   const canRun = known === null || known.hasComposer;
+  const elsewhere = known?.elsewhere;
+  const openRows: AnnotationMenuEntry[] =
+    elsewhere === undefined
+      ? [{ action: TUG_ACTIONS.OPEN_IN_NEW_SESSION, label: "Open in New Session" }]
+      : [
+          {
+            action: TUG_ACTIONS.OPEN_IN_NEW_SESSION,
+            label: `Open in New Session in ${elsewhere.name}`,
+            value: { projectDir: elsewhere.projectDir },
+          },
+          {
+            action: TUG_ACTIONS.OPEN_IN_NEW_SESSION,
+            label: `Open in New Session in ${elsewhere.originName}`,
+            value: { projectDir: elsewhere.originProjectDir },
+          },
+        ];
   return buildEntityMenu(payload, {
     act: canRun
       ? [
           { action: TUG_ACTIONS.RUN_COMMAND_HERE, label: "Run in This Session" },
-          { action: TUG_ACTIONS.OPEN_IN_NEW_SESSION, label: "Open in New Session" },
+          ...openRows,
         ]
       : [],
     copy: COMMAND_MENU_ENTRIES,

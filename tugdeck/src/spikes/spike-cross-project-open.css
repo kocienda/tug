@@ -1,0 +1,158 @@
+/* ============================================================================
+   Cross-Project Open Spike
+   ========================================================================= */
+
+/**
+ * @tug-pairings
+ * | Element                                          | Surface                                           | Role          | Context |
+ * |--------------------------------------------------|---------------------------------------------------|---------------|---------|
+ * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-content-rest | content       | .sp-xp-turn, .sp-xp-head-title, .sp-xp-chip-label (color) |
+ * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-content-rest | informational | .sp-xp-head-project, .sp-xp-chip-reason, .sp-xp-transcript[data-empty] (color) |
+ * | --tug7-element-global-text-normal-caution-rest   | --tug7-surface-global-primary-normal-content-rest | informational | .sp-xp-chip[data-caution] .sp-xp-chip-reason (color) |
+ * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-card-primary-normal-well-rest      | content       | .sp-xp-command (color) |
+ * | --tug7-element-global-border-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | decorative    | .sp-xp-card, .sp-xp-head, .sp-xp-composer (border-color) |
+ * | --tug7-element-global-border-normal-accent-rest  | --tug7-surface-global-primary-normal-content-rest | decorative    | .sp-xp-card[data-slot="cross-project-open-new"] (flash outline) |
+ */
+
+.sp-xp-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+/* A mock Session card. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-xp-card {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+  border-radius: 8px;
+  background: var(--tug7-surface-global-primary-normal-content-rest);
+  overflow: hidden;
+}
+
+/* A new card is rung where it lands, as Open in New Session rings it. */
+.sp-xp-card[data-slot="cross-project-open-new"] {
+  animation: sp-xp-ring 900ms ease-out;
+}
+
+@keyframes sp-xp-ring {
+  0% {
+    outline: 2px solid var(--tug7-element-global-border-normal-accent-rest);
+    outline-offset: 0;
+  }
+  100% {
+    outline: 2px solid transparent;
+    outline-offset: 6px;
+  }
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-xp-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 6px 12px;
+  border-block-end: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-xp-head-title {
+  font-size: var(--tug-font-size-sm);
+  font-weight: var(--tug-font-weight-semibold);
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-xp-head-project {
+  font-size: var(--tug-font-size-xs);
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.sp-xp-transcript {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  min-block-size: 48px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-xp-transcript[data-empty="true"] {
+  font-size: var(--tug-font-size-xs);
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-xp-turn {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: var(--tug-font-size-sm);
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+.sp-xp-turn[data-role="user"] {
+  font-weight: var(--tug-font-weight-semibold);
+}
+
+.sp-xp-command-row {
+  display: flex;
+}
+
+/* An inline-code command, the object the right-click lands on. */
+/* @tug-renders-on: --tug7-surface-card-primary-normal-well-rest */
+.sp-xp-command {
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-family: var(--tug-font-family-mono);
+  font-size: var(--tug-font-size-xs);
+  color: var(--tug7-element-global-text-normal-default-rest);
+  background: var(--tug7-surface-card-primary-normal-well-rest);
+  overflow-wrap: anywhere;
+}
+
+/* The composer, holding the opening command unsent. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-xp-composer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-block-start: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+}
+
+.sp-xp-composer-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+/* The project chip: where the card is, and why. */
+.sp-xp-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-xp-chip-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-xp-chip-reason {
+  font-size: var(--tug-font-size-xs);
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-xp-chip[data-caution] .sp-xp-chip-reason {
+  color: var(--tug7-element-global-text-normal-caution-rest);
+}
