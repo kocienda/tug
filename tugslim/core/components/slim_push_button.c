@@ -93,7 +93,7 @@ slim_rect slim_push_button_draw(slim_display_list *dl, slim_ui *ui, slim_id id, 
     }
     slim_dl_quad(dl, id, &q);
     slim_point at = {
-        box.x + border + padding,
+        slim_centred_text_x(box.x + border + padding, m),
         slim_baseline_in(box.y + border, height - 2 * border, m),
     };
     slim_dl_text_tracked(dl, slim_id_child(id, "label"), at, family, font_size, weight, tracking,

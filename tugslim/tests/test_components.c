@@ -20,12 +20,15 @@ static slim_text_metrics fixed_measure(void *ctx, const char *family, float size
     (void)family;
     (void)weight;
     float n = (float)strlen(utf8);
-    return (slim_text_metrics){n * (0.5f * size + tracking), 0.8f * size, 0.2f * size, 0};
+    return (slim_text_metrics){n * (0.5f * size + tracking), 0.8f * size, 0.2f * size, 0, 0};
 }
 
 static const slim_measurer kFixed = {fixed_measure, NULL};
 
 static bool close_to(float a, float b) { return fabsf(a - b) < 0.01f; }
+
+/* A length as a laid-out box holds it: in 1/64 px, truncated. */
+static float unit(float v) { return truncf(v * 64) / 64; }
 
 /* A text width as a box holds it: in 1/64 px, rounded up. */
 static float laid(float w) { return ceilf(w * 64) / 64; }
@@ -242,11 +245,13 @@ static void list_row_layers(void) {
     };
     slim_rect r = slim_list_row_draw(&dl, &ui, 8, (slim_point){0, 0}, 300, &row);
     SLIM_CHECK(ui.missing == 0);
-    SLIM_CHECK_MSG(close_to(r.h, 8 + 14 * 1.4f + 2 + 13 * 1.4f + 8), "padding, title, gap, subtitle");
+    /* Each label's 1.4 em line is held in layout units: 19.6 is 19.59375, 18.2 is 18.1875. */
+    SLIM_CHECK_MSG(r.h == 8 + unit(14 * 1.4f) + 2 + unit(13 * 1.4f) + 8, "padding, title, gap, subtitle");
+    SLIM_CHECK_MSG(r.h == 8 + 19.59375f + 2 + 18.1875f + 8, "each label's height truncated to 1/64 px");
     SLIM_CHECK_MSG(slim_dl_find(&dl, 8)->quad.fill.a == 0, "a flush row at rest paints nothing");
     SLIM_CHECK(slim_dl_find(&dl, slim_id_child(8, "selection")) == NULL);
     const slim_element *title = slim_dl_find(&dl, slim_id_child(8, "title"));
-    SLIM_CHECK_MSG(close_to(title->text.origin.x, 14 + 3.2f), "inline padding plus the gutter");
+    SLIM_CHECK_MSG(title->text.origin.x == unit(14 + 3.2f), "inline padding plus the gutter, on layout units");
     const slim_element *sub = slim_dl_find(&dl, slim_id_child(8, "subtitle"));
     SLIM_CHECK(same_color(sub->text.color,
                           token(ironclad(), "tug7-element-global-text-normal-muted-rest")));
@@ -260,7 +265,7 @@ static void list_row_layers(void) {
     const slim_element *wash = slim_dl_find(&dl, slim_id_child(8, "selection"));
     SLIM_CHECK(wash && same_color(wash->quad.fill, token(ironclad(), "tugx-list-row-selected-bg")));
     SLIM_CHECK(close_to(slim_dl_find(&dl, 8)->quad.border_width, 1));
-    SLIM_CHECK(close_to(r.h, 2 + 8 + 14 * 1.4f + 2 + 13 * 1.4f + 8));
+    SLIM_CHECK(r.h == 2 + 8 + unit(14 * 1.4f) + 2 + unit(13 * 1.4f) + 8);
     slim_dl_free(&dl);
 }
 
@@ -292,6 +297,23 @@ static void segmented_control_equal_columns(void) {
     SLIM_CHECK(slim_dl_find(&dl, slim_id_child(slim_id_index(id, 0), "pill")) == NULL);
     const slim_element *a = slim_dl_find(&dl, slim_id_child(slim_id_index(id, 0), "label"));
     SLIM_CHECK_MSG(close_to(a->text.origin.x, 3 + (col - 6.5f) / 2), "labels centre in their column");
+    for (int i = 0; i < 3; i++) {
+        SLIM_CHECK_MSG(slim_dl_find(&dl, slim_id_child(slim_id_index(id, i), "pipe")) == NULL,
+                       "a selected middle segment hides both seams");
+    }
+
+    /* With the first selected, only the seam between the two unselected
+     * segments carries the pipe: at the later one's left edge, inset an
+     * eighth of its height top and bottom, in the border colour. */
+    slim_dl_reset(&dl);
+    c.selected = 0;
+    slim_segmented_control_draw(&dl, &ui, id, (slim_point){0, 0}, &c);
+    SLIM_CHECK(slim_dl_find(&dl, slim_id_child(slim_id_index(id, 1), "pipe")) == NULL);
+    const slim_element *pipe = slim_dl_find(&dl, slim_id_child(slim_id_index(id, 2), "pipe"));
+    SLIM_CHECK_MSG(pipe != NULL, "two unselected neighbours share a pipe");
+    SLIM_CHECK(close_to(pipe->quad.rect.x, 3 + 2 * (col + 4)) && close_to(pipe->quad.rect.w, 1));
+    SLIM_CHECK(close_to(pipe->quad.rect.y, 3 + 3.75f) && close_to(pipe->quad.rect.h, 30 - 7.5f));
+    SLIM_CHECK(same_color(pipe->quad.fill, token(ironclad(), "tug7-element-segment-border-normal-plain-rest")));
     slim_dl_free(&dl);
 }
 
@@ -426,7 +448,7 @@ const slim_test_case slim_component_tests[] = {
     {"badge: content-box height; filled reads the control slot", badge_slots_and_box},
     {"badge: a ghost badge has no padding and no border", badge_ghost_is_flush},
     {"list row: flush at rest, then pill selected with ground and wash", list_row_layers},
-    {"segmented control: equal columns, the selected pill", segmented_control_equal_columns},
+    {"segmented control: equal columns, the selected pill, the pipes", segmented_control_equal_columns},
     {"every page in every theme: no missing token, no shared id", every_page_every_theme},
     {"every primitive page records its states for the oracle", every_page_records_its_states},
     {"drawing the same state twice gives the same list", drawing_is_deterministic},

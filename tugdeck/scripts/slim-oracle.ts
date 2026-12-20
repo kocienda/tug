@@ -23,18 +23,22 @@
  *    picture, because the deck draws those looks from `:hover` and `:active`
  *    alone.
  * 4. Each state is compared over the union of slim's box and the web
- *    component's box, padded, with {@link SAME_WITHIN} as the per-channel
- *    tolerance; the boxes' sizes are compared too.
+ *    component's box, padded, by `diffRegion`, and judged by `judge`: its
+ *    box exact to half a layout unit, its flat areas within two levels, and
+ *    no group of edge pixels or single pixel far off (the thresholds and
+ *    their reasons are in `slim-oracle-pixels.ts`). The count of pixels that
+ *    differ at all is kept as a reading and decides nothing.
  *
  * The output, under `--out` (`tugslim/build/oracle` by default): per theme
  * and page, `<page>-web.png`, `<page>-slim.png`, `<page>-diff.png` (slim's
  * picture dimmed, what differs in red) and `<page>-sbs.png` (web, slim and
- * diff side by side); `report.json` with every state; and `report.md`, the
- * per-primitive table with each primitive's worst states. stdout is TAP, one
- * unit per theme and page, which passes only when no pixel of the page
- * differs, and fails when any does or when the page could not be read (no
- * record, a mount error, a missing state). The exit status is 1 when a unit
- * is red and 2 when the run could not start.
+ * diff side by side); `report.json` with the thresholds and every state's
+ * reading and verdict; and `report.md`, the per-primitive summary and every
+ * state's row. stdout is TAP, one unit per theme and state, `not ok` naming
+ * each rule the state failed with its figure. A page that could not be read
+ * (no record, a mount error, a missing state) fails every state it recorded,
+ * or one unit for the page when it recorded none. The exit status is 1 when
+ * a unit is red and 2 when the run could not start.
  */
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "fs";
@@ -43,10 +47,16 @@ import { webkit, type Browser, type Page } from "playwright";
 
 import type { OracleRecord, OracleState } from "../src/slim-oracle";
 import {
-  SAME_WITHIN,
+  EDGE_GROUP_MAX,
+  EDGE_OVER,
+  FLAT_SPAN,
+  FLAT_WITHIN,
+  GEOMETRY_WITHIN,
+  OUTLIER_OVER,
   blankPicture,
   clampBox,
   diffRegion,
+  judge,
   paste,
   readPng,
   sideBySide,
@@ -54,6 +64,7 @@ import {
   type Picture,
   type PixelBox,
   type RegionDiff,
+  type Verdict,
 } from "./slim-oracle-pixels";
 
 const ROOT = path.resolve(import.meta.dir, "../..");
@@ -108,6 +119,7 @@ interface StateReading {
   dw: number | null;
   dh: number | null;
   diff: RegionDiff;
+  verdict: Verdict;
 }
 
 /** One theme and page's reading. */
@@ -116,6 +128,8 @@ interface PageReading {
   page: string;
   ok: boolean;
   error: string | null;
+  /** Every state slim drew, by name, read before the web page: what fails when the page cannot be read. */
+  recorded: string[];
   states: StateReading[];
   /** Over every state's region together. */
   share: number;
@@ -184,7 +198,7 @@ function union(a: { x: number; y: number; w: number; h: number }, b: { x: number
 
 async function readOne(browser: Browser, base: string, gallery: string, theme: string, pageName: string, outDir: string): Promise<PageReading> {
   const started = performance.now();
-  const reading: PageReading = { theme, page: pageName, ok: false, error: null, states: [], share: 0, whole: null, ms: 0 };
+  const reading: PageReading = { theme, page: pageName, ok: false, error: null, recorded: [], states: [], share: 0, whole: null, ms: 0 };
   const dir = path.join(outDir, theme);
   mkdirSync(dir, { recursive: true });
   const slimPng = path.join(dir, `${pageName}-slim.png`);
@@ -198,6 +212,7 @@ async function readOne(browser: Browser, base: string, gallery: string, theme: s
     return reading;
   }
   const record = JSON.parse(readFileSync(statesJson, "utf8")) as OracleRecord;
+  reading.recorded = record.states.map((s) => s.name);
   const slim = readPng(new Uint8Array(readFileSync(slimPng)));
 
   const context = await browser.newContext({
@@ -262,28 +277,32 @@ async function readOne(browser: Browser, base: string, gallery: string, theme: s
 
     const heat = blankPicture(slim.width, slim.height);
     heat.data.set(slim.data);
-    let differing = 0;
+    let off = 0;
     let area = 0;
     for (const state of record.states) {
       const webBox = boxes[state.name] ?? null;
       const box = deviceBox(union(state, webBox), record.scale, slim);
       const diff = diffRegion(web, slim, box, heat);
-      differing += diff.differing;
+      off += diff.off;
       area += diff.area;
-      reading.states.push({
-        name: state.name,
-        slim: { x: state.x, y: state.y, w: state.w, h: state.h },
-        web: webBox,
+      const delta = {
         dx: webBox === null ? null : webBox.x - state.x,
         dy: webBox === null ? null : webBox.y - state.y,
         dw: webBox === null ? null : webBox.w - state.w,
         dh: webBox === null ? null : webBox.h - state.h,
+      };
+      reading.states.push({
+        name: state.name,
+        slim: { x: state.x, y: state.y, w: state.w, h: state.h },
+        web: webBox,
+        ...delta,
         diff,
+        verdict: judge(diff, delta),
       });
     }
     const missing = record.states.filter((s) => boxes[s.name] === undefined).map((s) => s.name);
     if (missing.length > 0) throw new Error(`the page drew no ${missing.join(", ")}`);
-    reading.share = area === 0 ? 0 : differing / area;
+    reading.share = area === 0 ? 0 : off / area;
     reading.whole = diffRegion(web, slim, { x: 0, y: 0, w: slim.width, h: slim.height });
     writeFileSync(path.join(dir, `${pageName}-web.png`), writePng(web));
     writeFileSync(path.join(dir, `${pageName}-diff.png`), writePng(heat));
@@ -298,44 +317,82 @@ async function readOne(browser: Browser, base: string, gallery: string, theme: s
   return reading;
 }
 
-const pt = (n: number | null): string => (n === null ? "—" : `${n >= 0 ? "+" : ""}${n.toFixed(1)}`);
+/** A box delta in points, to the thousandth: geometry is judged at 1/128 pt, so a tenth would print a red as `-0.0`. */
+const pt = (n: number | null): string => (n === null ? "—" : `${n >= 0 ? "+" : ""}${n.toFixed(3)}`);
+
+/** The thresholds, as written into `report.json`. */
+const RULES = {
+  geometryWithin: GEOMETRY_WITHIN,
+  flatSpan: FLAT_SPAN,
+  flatWithin: FLAT_WITHIN,
+  edgeOver: EDGE_OVER,
+  edgeGroupMax: EDGE_GROUP_MAX,
+  outlierOver: OUTLIER_OVER,
+};
+
+/** A state's TAP unit and report row: its own verdict, or the page's error when the page was not read. */
+interface Judged {
+  theme: string;
+  page: string;
+  name: string;
+  pass: boolean;
+  failed: string[];
+  state: StateReading | null;
+}
+
+/** Every unit a page contributes: one per state read, every recorded state failed when the page was not, one for the page when it recorded none. */
+function judged(r: PageReading): Judged[] {
+  if (r.ok) return r.states.map((s) => ({ theme: r.theme, page: r.page, name: s.name, pass: s.verdict.pass, failed: s.verdict.failed, state: s }));
+  const why = `not read: ${r.error ?? "unknown"}`;
+  const names = r.recorded.length > 0 ? r.recorded : [r.page];
+  return names.map((name) => ({ theme: r.theme, page: r.page, name, pass: false, failed: [why], state: null }));
+}
 
 function markdown(readings: PageReading[], themes: string[], pages: string[], outDir: string): string {
   const lines: string[] = [];
+  const units = readings.flatMap(judged);
   lines.push("# Slim oracle", "");
   lines.push(
-    `Each state of each primitive, drawn by slim and by the deck in WebKit at 2×. The bar is no pixel different. "Off" counts the device pixels of the whole page that differ in any channel at all, with the largest difference beside it (0 to 255); "Visible" counts those more than ${SAME_WITHIN} apart. Per state, the same is read over its boxes padded by ${PAD} pt; "Δw/Δh" are the web box minus slim's, in points, at the state where they are largest, and every state's row adds where the web box sits against slim's (Δx/Δy).`,
+    `Each state of each primitive, drawn by slim and by the deck in WebKit at 2×, and judged over its boxes padded by ${PAD} pt. A state passes when all three rules hold. **Geometry:** the web box and slim's agree in x, y, width and height to within ${GEOMETRY_WITHIN} pt (half a 1/64 layout unit). **Flat areas:** where the web picture's 3×3 neighbourhood spans at most ${FLAT_SPAN} levels in every channel, no pixel differs by more than ${FLAT_WITHIN}. **Edges:** no 8-connected group of pixels differing by more than ${EDGE_OVER} levels is larger than ${EDGE_GROUP_MAX} px, and no pixel differs by more than ${OUTLIER_OVER}. "Off" counts the device pixels that differ in any channel at all, with the largest difference ("Max", 0 to 255): the distance to zero, kept as a reading that decides nothing. "Δx/Δy/Δw/Δh" are the web box minus slim's, in points.`,
     "",
   );
-  lines.push(`| Primitive | ${themes.map((t) => `${t} off (max)`).join(" | ")} | ${themes.map((t) => `${t} visible`).join(" | ")} | Worst state | Δw / Δh |`);
-  lines.push(`|---|${themes.map(() => "---:").join("|")}|${themes.map(() => "---:").join("|")}|---|---|`);
+  const passed = units.filter((u) => u.pass).length;
+  lines.push(`**${passed} of ${units.length} states pass.**`, "");
+  lines.push(
+    `| Primitive | ${themes.map((t) => `${t} passed`).join(" | ")} | ${themes.map((t) => `${t} off (max)`).join(" | ")} | Failed states |`,
+  );
+  lines.push(`|---|${themes.map(() => "---:").join("|")}|${themes.map(() => "---:").join("|")}|---|`);
   for (const page of pages) {
     const row = readings.filter((r) => r.page === page);
-    const states = row.flatMap((r) => r.states.map((s) => ({ ...s, theme: r.theme })));
-    const worst = states.reduce<(typeof states)[number] | null>((w, s) => (w === null || s.diff.off > w.diff.off ? s : w), null);
-    const widest = states.reduce<(typeof states)[number] | null>(
-      (w, s) => (w === null || Math.abs(s.dw ?? 0) + Math.abs(s.dh ?? 0) > Math.abs(w.dw ?? 0) + Math.abs(w.dh ?? 0) ? s : w),
-      null,
-    );
+    const tally = themes.map((t) => {
+      const r = row.find((x) => x.theme === t);
+      if (r === undefined) return "—";
+      const us = judged(r);
+      return `${us.filter((u) => u.pass).length} of ${us.length}`;
+    });
     const cells = themes.map((t) => {
       const r = row.find((x) => x.theme === t);
       return r === undefined ? "—" : r.whole === null ? "not read" : `${r.whole.off} (${r.whole.max})`;
     });
-    const visible = themes.map((t) => {
-      const r = row.find((x) => x.theme === t);
-      return r === undefined || r.whole === null ? "—" : String(r.whole.differing);
-    });
-    lines.push(
-      `| ${page} | ${cells.join(" | ")} | ${visible.join(" | ")} | ${worst === null ? "—" : `\`${worst.name}\` (${worst.theme}) ${worst.diff.off} off, max ${worst.diff.max}`} | ${widest === null ? "—" : `${pt(widest.dw)} / ${pt(widest.dh)}`} |`,
-    );
+    const failed = units.filter((u) => u.page === page && !u.pass).map((u) => `\`${u.name}\` (${u.theme})`);
+    lines.push(`| ${page} | ${tally.join(" | ")} | ${cells.join(" | ")} | ${failed.length === 0 ? "—" : failed.join(", ")} |`);
   }
   lines.push("");
   for (const r of readings.filter((x) => !x.ok)) lines.push(`- **${r.page}** in ${r.theme} was not read: ${r.error}`);
   lines.push("", "## Every state", "");
-  lines.push("| Theme | State | Off | Visible | Max | Δx | Δy | Δw | Δh |", "|---|---|---:|---:|---:|---:|---:|---:|---:|");
-  for (const r of readings) {
-    for (const s of r.states) {
-      lines.push(`| ${r.theme} | \`${s.name}\` | ${s.diff.off} | ${s.diff.differing} | ${s.diff.max} | ${pt(s.dx)} | ${pt(s.dy)} | ${pt(s.dw)} | ${pt(s.dh)} |`);
+  lines.push(
+    "| Theme | State | Verdict | Off | Max | Flat max | Edge group | Δx | Δy | Δw | Δh |",
+    "|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|",
+  );
+  for (const u of units) {
+    const s = u.state;
+    const verdict = u.pass ? "pass" : u.failed.join("; ");
+    if (s === null) {
+      lines.push(`| ${u.theme} | \`${u.name}\` | ${verdict} | — | — | — | — | — | — | — | — |`);
+    } else {
+      lines.push(
+        `| ${u.theme} | \`${u.name}\` | ${verdict} | ${s.diff.off} | ${s.diff.max} | ${s.diff.flatMax} | ${s.diff.edgeGroup} | ${pt(s.dx)} | ${pt(s.dy)} | ${pt(s.dw)} | ${pt(s.dh)} |`,
+      );
     }
   }
   lines.push("", `Pictures: \`${path.relative(ROOT, outDir)}/<theme>/<page>-{web,slim,diff,sbs}.png\`.`, "");
@@ -366,36 +423,33 @@ async function main(): Promise<void> {
   let red = 0;
   try {
     console.log("TAP version 13");
-    console.log(`1..${themes.length * pages.length}`);
     console.log(`# webkit ${browser.version()}; ${pages.length} primitives × ${themes.length} themes`);
     let unit = 0;
     for (const theme of themes) {
       for (const page of pages) {
         const r = await readOne(browser, server.url, gallery, theme, page, outDir);
         readings.push(r);
-        unit += 1;
-        if (r.ok && r.whole !== null && r.whole.off === 0) {
-          console.log(`ok ${unit} - ${theme} ${page} # no pixel differs over ${r.states.length} states`);
-        } else if (r.ok && r.whole !== null) {
-          red += 1;
-          console.log(`not ok ${unit} - ${theme} ${page}`);
-          console.log("  ---");
-          console.log(`  message: ${JSON.stringify(`${r.whole.off} pixels differ, largest by ${r.whole.max}; ${r.whole.differing} by more than ${SAME_WITHIN}`)}`);
-          console.log("  ...");
-        } else {
-          red += 1;
-          console.log(`not ok ${unit} - ${theme} ${page}`);
-          console.log("  ---");
-          console.log(`  message: ${JSON.stringify(r.error ?? "not read")}`);
-          console.log("  ...");
+        for (const u of judged(r)) {
+          unit += 1;
+          if (u.pass) {
+            console.log(`ok ${unit} - ${theme} ${u.name} # ${u.state?.diff.off ?? 0} off, max ${u.state?.diff.max ?? 0}`);
+          } else {
+            red += 1;
+            console.log(`not ok ${unit} - ${theme} ${u.name}`);
+            console.log("  ---");
+            console.log(`  message: ${JSON.stringify(u.failed.join("; "))}`);
+            console.log("  ...");
+          }
         }
       }
     }
+    // The plan comes last: how many states a page has is known only once slim has drawn it.
+    console.log(`1..${unit}`);
   } finally {
     await browser.close();
     server.stop();
   }
-  writeFileSync(path.join(outDir, "report.json"), JSON.stringify({ themes, pages, sameWithin: SAME_WITHIN, pad: PAD, readings }, null, 2));
+  writeFileSync(path.join(outDir, "report.json"), JSON.stringify({ themes, pages, pad: PAD, rules: RULES, readings }, null, 2));
   const md = markdown(readings, themes, pages, outDir);
   writeFileSync(path.join(outDir, "report.md"), md);
   const report = path.join(outDir, "report.md");

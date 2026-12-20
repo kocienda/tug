@@ -71,12 +71,13 @@ const char *slim_ui_sans(slim_ui *ui) {
 slim_text_metrics slim_ui_measure(slim_ui *ui, const char *family, float size, int weight,
                                   float tracking, const char *utf8) {
     if (!ui->measurer || !ui->measurer->measure) {
-        return (slim_text_metrics){0, size * 0.8f, size * 0.2f, 0};
+        return (slim_text_metrics){0, size * 0.8f, size * 0.2f, 0, 0};
     }
     slim_text_metrics m =
         ui->measurer->measure(ui->measurer->ctx, family, size, weight, tracking, utf8);
     /* A box sized by its text holds the width in layout units, rounded up:
      * "Month" at 37.739 makes a box 37.75 wide. */
+    m.advance = m.width;
     m.width = ceilf(m.width * 64) / 64;
     return m;
 }
@@ -109,6 +110,10 @@ slim_point slim_layout_point(slim_point p) {
 
 float slim_baseline_in(float top, float line_height, slim_text_metrics m) {
     return top + (line_height - (m.ascent + m.descent)) / 2 + m.ascent;
+}
+
+float slim_centred_text_x(float span_x, slim_text_metrics m) {
+    return span_x + (m.width - m.advance) / 2;
 }
 
 void slim_upper_ascii(char *dst, size_t cap, const char *src) {

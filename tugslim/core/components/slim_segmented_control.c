@@ -9,7 +9,10 @@
  * label plus the size's side padding, and stretches to the row's height. The
  * selected segment paints its own pill in the selection blue (the
  * non-animated arm); an unselected segment under the pointer takes the hover
- * ink and a 7% wash of it. A disabled group fades as a whole.
+ * ink and a 7% wash of it. Between two unselected neighbours a 1px pipe in
+ * the border colour stands at the later segment's left edge, inset 12.5% top
+ * and bottom (the `::before` rule); a selected neighbour hides it, since the
+ * selection fill owns that seam. A disabled group fades as a whole.
  */
 #include "slim_ui.h"
 
@@ -110,7 +113,22 @@ slim_rect slim_segmented_control_draw(slim_display_list *dl, slim_ui *ui, slim_i
             };
             slim_dl_quad(dl, slim_id_child(seg, "pill"), &pill);
         }
-        slim_point at = {cell.x + (cell.w - m[i].width) / 2, slim_baseline_in(cell.y, cell.h, m[i])};
+        /* The pipe is the segment's own `::before`, so it paints over the
+         * segment's wash and under its label. Its insets are percentages of
+         * the segment's height, resolved to layout units. */
+        if (i > 0 && !selected && i - 1 != c->selected) {
+            float inset = slim_layout_unit(cell.h * 0.125f);
+            slim_quad pipe = {
+                .rect = {cell.x, cell.y + inset, 1, cell.h - 2 * inset},
+                .fill = frame,
+                .fill_end = frame,
+            };
+            slim_dl_quad(dl, slim_id_child(seg, "pipe"), &pipe);
+        }
+        /* The label's box is centred in the segment, on layout units, and
+         * its text is centred in the box. */
+        float span_x = slim_layout_unit(cell.x + (cell.w - m[i].width) / 2);
+        slim_point at = {slim_centred_text_x(span_x, m[i]), slim_baseline_in(cell.y, cell.h, m[i])};
         slim_dl_text(dl, slim_id_child(seg, "label"), at, family, font_size, weight,
                      text, c->items[i]);
     }

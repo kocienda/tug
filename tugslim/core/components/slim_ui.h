@@ -47,6 +47,14 @@ float slim_normal_line_height(slim_text_metrics m);
  * `line_height`: the half-leading splits evenly above and below. */
 float slim_baseline_in(float top, float line_height, slim_text_metrics m);
 
+/* Where a centred label's text starts in its own box, which is `m.width`
+ * wide at `span_x`: the box holds the advance rounded up to layout units,
+ * and `text-align: center` puts half the rounding before the text, as an
+ * exact float that the glyph quantization then sees. A button's or a
+ * segment's label is centred; a badge's, a chip's, a switch's and a list
+ * row's start at their box. */
+float slim_centred_text_x(float span_x, slim_text_metrics m);
+
 /* `src` with ASCII letters uppercased, as `text-transform: uppercase` treats
  * the labels the primitives carry. */
 void slim_upper_ascii(char *dst, size_t cap, const char *src);

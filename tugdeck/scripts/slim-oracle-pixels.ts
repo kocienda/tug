@@ -1,6 +1,6 @@
 /**
  * The slim oracle's pixels: a PNG reader and writer for the two shapes the
- * oracle meets, and the per-state comparison.
+ * oracle meets, and the per-state comparison and its verdict.
  *
  * Both sides write 8-bit sRGB PNGs without interlacing: Playwright's
  * screenshots (RGB or RGBA) and `tugslim-gallery --out` (RGBA, through
@@ -174,54 +174,199 @@ export function clampBox(box: PixelBox, width: number, height: number): PixelBox
   return { x, y, w: Math.max(0, r - x), h: Math.max(0, b - y) };
 }
 
-/**
- * The per-channel difference a pixel may carry and still count as the same.
- * Twenty-four of 255 is under a tenth of a channel: an antialiased edge
- * placed a fraction of a pixel apart, or a colour a rounding step off, stays
- * the same; a wrong fill, a missing border or a glyph in the wrong place does
- * not.
+/*
+ * The definition of a match. A state passes only when its geometry, its flat
+ * areas and its edges all hold, because one threshold over every pixel cannot
+ * both fail a fill ten levels wrong and pass a glyph edge ten levels off: the
+ * first is a defect a person sees, the second is coverage rounding only Core
+ * Graphics itself could reproduce. Nine tenths of what differs between the
+ * two pictures is one level, and none of it is visible.
  */
-export const SAME_WITHIN = 24;
+
+/**
+ * A pixel is flat when the web picture's 3×3 neighbourhood around it spans at
+ * most this many levels in every channel: a fill, including Core Graphics'
+ * dither of a gradient, and nothing near an edge.
+ */
+export const FLAT_SPAN = 3;
+
+/**
+ * A flat pixel may differ by at most this many levels. It is the measured
+ * worst over twenty themes, so it lets dither and blend rounding through and
+ * fails a fill, a missing layer or a line drawn on one side only.
+ */
+export const FLAT_WITHIN = 2;
+
+/**
+ * Pixels differing by more than this many levels are grouped 8-connected.
+ * At 24 a missing divider on a light theme, only 8 to 23 levels off, would
+ * not group; at 12 a pill's corner rounding, 13 to 16 off, would.
+ */
+export const EDGE_OVER = 16;
+
+/**
+ * No group of {@link EDGE_OVER} pixels may be larger than this. Rounding along
+ * an edge groups to 8 px at most on the highest-contrast theme, and every
+ * defect found groups to 37 px or more; 12 leaves room on both sides.
+ */
+export const EDGE_GROUP_MAX = 12;
+
+/** No pixel anywhere may differ by more than this: rounding reaches 49, a glyph or a fill in the wrong place goes past it. */
+export const OUTLIER_OVER = 64;
+
+/**
+ * The web box and slim's box agree in x, y, width and height to within half a
+ * layout unit, in points. WebKit lays out in 1/64 px and slim reproduces it,
+ * so anything larger is a layout rule still unmatched.
+ */
+export const GEOMETRY_WITHIN = 1 / 128;
 
 /** How one region of two pictures differs. */
 export interface RegionDiff {
   /** Pixels in the region. */
   area: number;
-  /** Pixels that differ in any channel at all. The bar is zero. */
+  /** Pixels that differ in any channel at all: the distance to zero, a reading that decides nothing. */
   off: number;
-  /** Pixels whose largest channel difference exceeds {@link SAME_WITHIN}: what an eye sees at once. */
-  differing: number;
   /** `off / area`, 0 to 1. */
   share: number;
   /** The largest channel difference in the region, 0 to 255. */
   max: number;
   /** The mean of every pixel's largest channel difference, 0 to 255. */
   meanDelta: number;
+  /** Flat pixels that differ by more than {@link FLAT_WITHIN}. */
+  flatOver: number;
+  /** The largest difference at a flat pixel. */
+  flatMax: number;
+  /** The largest 8-connected group of pixels differing by more than {@link EDGE_OVER}, in pixels. */
+  edgeGroup: number;
+  /** Pixels that differ by more than {@link OUTLIER_OVER}. */
+  outliers: number;
 }
 
-/** Compare `box` of `a` and `b`, and paint what differs into `heat`. */
-export function diffRegion(a: Picture, b: Picture, box: PixelBox, heat: Picture | null = null): RegionDiff {
+/** A pixel's difference: its largest channel difference, 0 to 255. */
+function pixelDelta(a: Picture, b: Picture, i: number): number {
+  return Math.max(
+    Math.abs(a.data[i]! - b.data[i]!),
+    Math.abs(a.data[i + 1]! - b.data[i + 1]!),
+    Math.abs(a.data[i + 2]! - b.data[i + 2]!),
+  );
+}
+
+/** Whether `web`'s 3×3 neighbourhood of (x, y), cut to the picture, spans at most {@link FLAT_SPAN} in every channel. */
+function isFlat(web: Picture, x: number, y: number): boolean {
+  for (let c = 0; c < 3; c++) {
+    let lo = 255;
+    let hi = 0;
+    for (let ny = Math.max(0, y - 1); ny <= Math.min(web.height - 1, y + 1); ny++) {
+      for (let nx = Math.max(0, x - 1); nx <= Math.min(web.width - 1, x + 1); nx++) {
+        const v = web.data[(ny * web.width + nx) * 4 + c]!;
+        if (v < lo) lo = v;
+        if (v > hi) hi = v;
+      }
+    }
+    if (hi - lo > FLAT_SPAN) return false;
+  }
+  return true;
+}
+
+/**
+ * Compare `box` of `web` and `slim`, and paint what differs into `heat`.
+ * Flatness is read from the web picture, which is the reference: a line only
+ * slim draws lands on a flat web pixel and fails there.
+ */
+export function diffRegion(web: Picture, slim: Picture, box: PixelBox, heat: Picture | null = null): RegionDiff {
   let off = 0;
-  let differing = 0;
   let max = 0;
   let total = 0;
+  let flatOver = 0;
+  let flatMax = 0;
+  let outliers = 0;
+  const edge = new Uint8Array(box.w * box.h);
   for (let y = box.y; y < box.y + box.h; y++) {
     for (let x = box.x; x < box.x + box.w; x++) {
-      const i = (y * a.width + x) * 4;
-      const d = Math.max(
-        Math.abs(a.data[i]! - b.data[i]!),
-        Math.abs(a.data[i + 1]! - b.data[i + 1]!),
-        Math.abs(a.data[i + 2]! - b.data[i + 2]!),
-      );
+      const i = (y * web.width + x) * 4;
+      const d = pixelDelta(web, slim, i);
       total += d;
       if (d > 0) off += 1;
       if (d > max) max = d;
-      if (d > SAME_WITHIN) differing += 1;
-      if (heat !== null) heatPixel(heat, i, b, d);
+      if (d > OUTLIER_OVER) outliers += 1;
+      if (d > EDGE_OVER) edge[(y - box.y) * box.w + (x - box.x)] = 1;
+      if (d > 0 && isFlat(web, x, y)) {
+        if (d > FLAT_WITHIN) flatOver += 1;
+        if (d > flatMax) flatMax = d;
+      }
+      if (heat !== null) heatPixel(heat, i, slim, d);
     }
   }
   const area = box.w * box.h;
-  return { area, off, differing, share: area === 0 ? 0 : off / area, max, meanDelta: area === 0 ? 0 : total / area };
+  return {
+    area,
+    off,
+    share: area === 0 ? 0 : off / area,
+    max,
+    meanDelta: area === 0 ? 0 : total / area,
+    flatOver,
+    flatMax,
+    edgeGroup: largestGroup(edge, box.w, box.h),
+    outliers,
+  };
+}
+
+/** The size of the largest 8-connected group of set cells in a `w`×`h` mask. The mask is consumed. */
+function largestGroup(mask: Uint8Array, w: number, h: number): number {
+  let largest = 0;
+  const stack: number[] = [];
+  for (let start = 0; start < mask.length; start++) {
+    if (mask[start] !== 1) continue;
+    mask[start] = 0;
+    stack.push(start);
+    let size = 0;
+    while (stack.length > 0) {
+      const at = stack.pop()!;
+      size += 1;
+      const x = at % w;
+      const y = (at - x) / w;
+      for (let ny = Math.max(0, y - 1); ny <= Math.min(h - 1, y + 1); ny++) {
+        for (let nx = Math.max(0, x - 1); nx <= Math.min(w - 1, x + 1); nx++) {
+          const n = ny * w + nx;
+          if (mask[n] === 1) {
+            mask[n] = 0;
+            stack.push(n);
+          }
+        }
+      }
+    }
+    if (size > largest) largest = size;
+  }
+  return largest;
+}
+
+/** The web box minus slim's, in points; null where the web drew no box. */
+export interface BoxDelta {
+  dx: number | null;
+  dy: number | null;
+  dw: number | null;
+  dh: number | null;
+}
+
+/** A state's verdict: whether it passes, and each rule it failed with its figure. */
+export interface Verdict {
+  pass: boolean;
+  /** One line per failed rule, as `geometry Δh -0.019`, `flat 212 px over 2, max 9`, `edge group 108 px`, `edge 20 px over 64`. */
+  failed: string[];
+}
+
+/** Judge one state by the three rules: geometry exact, flat areas within {@link FLAT_WITHIN}, no edge group or outlier. */
+export function judge(diff: RegionDiff, delta: BoxDelta): Verdict {
+  const failed: string[] = [];
+  const axes: [string, number | null][] = [["Δx", delta.dx], ["Δy", delta.dy], ["Δw", delta.dw], ["Δh", delta.dh]];
+  for (const [name, d] of axes) {
+    if (d !== null && Math.abs(d) > GEOMETRY_WITHIN) failed.push(`geometry ${name} ${d.toFixed(3)}`);
+  }
+  if (diff.flatOver > 0) failed.push(`flat ${diff.flatOver} px over ${FLAT_WITHIN}, max ${diff.flatMax}`);
+  if (diff.edgeGroup > EDGE_GROUP_MAX) failed.push(`edge group ${diff.edgeGroup} px`);
+  if (diff.outliers > 0) failed.push(`edge ${diff.outliers} px over ${OUTLIER_OVER}`);
+  return { pass: failed.length === 0, failed };
 }
 
 /**

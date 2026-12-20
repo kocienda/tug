@@ -198,6 +198,10 @@ typedef struct {
     float ascent;
     float descent;
     float leading;
+    /* The line's own advance, before `slim_ui_measure` rounds `width` up to
+     * the layout units a box sized by the text holds; a measurer leaves it
+     * 0 and the measure fills it in. */
+    float advance;
 } slim_text_metrics;
 
 /* How components size a label without knowing what draws it. The renderer's

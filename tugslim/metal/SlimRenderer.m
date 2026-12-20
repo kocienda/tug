@@ -25,8 +25,10 @@ NSString *SlimShaderSource(void) {
 
 enum { kFramesInFlight = 3 };
 static const NSUInteger kAtlasSize = 2048;
-/* Glyphs are rasterized at quarter-pixel horizontal offsets. */
-static const int kSubpixelSteps = 4;
+/* Glyphs are rasterized at twelfths of a device pixel, which holds every
+ * offset the quantization below lands on: halves and thirds at 2x, quarters
+ * and sixths at 1x. */
+static const int kSubpixelSteps = 12;
 
 static simd_float4 premultiplied(slim_color c) {
     /* The colour as WebKit hands it to the blend, measured from swatches of
@@ -470,19 +472,24 @@ typedef struct {
         CGPoint *positions = malloc(sizeof(CGPoint) * (size_t)n);
         CTRunGetGlyphs(run, CFRangeMake(0, 0), glyphs);
         CTRunGetPositions(run, CFRangeMake(0, 0), positions);
-        /* WebKit lays out in units of 1/64 px, truncating: a line set at
-         * 41.2 starts at 41.1875, and that is the x the quantization below
-         * sees, so a glyph a hair past a quarter boundary stays before it. */
-        double origin_x = floor(text->origin.x * 64) / 64;
+        /* The origin is taken as given: a component's box sits on layout
+         * units, but a centred label's text starts half its box's rounding
+         * inside it, an exact float, and that is the x WebKit quantizes. */
+        double origin_x = text->origin.x;
+        /* How finely Core Graphics places a glyph, in user-space units:
+         * a quarter, and a sixth for small text. Measured at 2x by moving a
+         * line 1/64 px at a time: a glyph at 8.3 px steps every 1/6 px and
+         * one at 8.375 px every 1/4 px. */
+        double quantum = text->size < 8.35f ? 6 : 4;
         for (CFIndex i = 0; i < n; i++) {
             /* Where Core Graphics puts the glyph when WebKit draws it: with
-             * subpixel quantization on, a glyph's x is truncated to a quarter
-             * of a user-space unit before it is rasterized, so at 2x it lands
-             * on a whole or a half device pixel. Measured, not assumed: CG
-             * draws a glyph at 20 + k/64 px on 20 for k < 32 and on 20.5 for
-             * k >= 32, and a line placed this way matches the deck's glyphs
-             * to the pixel. */
-            double user = floor((origin_x + positions[i].x) * 4) / 4;
+             * subpixel quantization on, a glyph's x is truncated to the
+             * quantum before it is rasterized, so at 2x a 14 px glyph lands
+             * on a whole or a half device pixel and an 8 px one on a third.
+             * Measured, not assumed: CG draws a 14 px glyph at 20 + k/64 px
+             * on 20 for k < 32 and on 20.5 for k >= 32, and a line placed
+             * this way matches the deck's glyphs to the pixel. */
+            double user = floor((origin_x + positions[i].x) * quantum) / quantum;
             double pen = user * scale;
             double whole = floor(pen);
             int sub = (int)lround((pen - whole) * kSubpixelSteps);

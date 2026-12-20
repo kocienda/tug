@@ -5,7 +5,11 @@
  * padding tokens, plus the indicator gutter at the leading edge; its content
  * is a column of the title (TugLabel size md, medium) and, when there is one,
  * the subtitle (size sm, calm: the muted ink) with the content gap between,
- * each a line box of 1.4 em at 0.01em tracking.
+ * each a line box of 1.4 em at 0.01em tracking. WebKit lays the line out at
+ * the exact 1.4 em, then holds each label's height in layout units, so a
+ * 19.6px line is a 19.59375px box: the row is that much shorter, and the
+ * subtitle starts that much higher, while each baseline still sits where the
+ * exact line puts it.
  *
  * Paint, in the stylesheet's order: a flush row is transparent and grazes the
  * neutral hover wash under the pointer; a pill rests on the outlined-action
@@ -30,7 +34,9 @@ slim_rect slim_list_row_draw(slim_display_list *dl, slim_ui *ui, slim_id id, sli
 
     float title_line = title_size * 1.4f;
     float subtitle_line = subtitle_size * 1.4f;
-    float content_h = title_line + (row->subtitle ? content_gap + subtitle_line : 0);
+    float title_box = slim_layout_unit(title_line);
+    float subtitle_box = slim_layout_unit(subtitle_line);
+    float content_h = title_box + (row->subtitle ? content_gap + subtitle_box : 0);
     slim_rect box = {origin.x, origin.y, width, content_h + 2 * pad_block + 2 * border};
 
     bool hover = row->pointer != SLIM_POINTER_REST;
@@ -108,7 +114,9 @@ slim_rect slim_list_row_draw(slim_display_list *dl, slim_ui *ui, slim_id id, sli
     }
 
     const char *family = slim_ui_sans(ui);
-    float x = box.x + border + pad_inline + gutter;
+    /* The label's box starts on layout units: a row at 24 with 17.2 of
+     * border, padding and gutter sets its text at 41.1875, not 41.2. */
+    float x = slim_layout_unit(box.x + border + pad_inline + gutter);
     float top = box.y + border + pad_block;
     slim_color ink = slim_ui_color(ui, "tugx-list-row-text");
     const char *title = row->title ? row->title : "";
@@ -122,7 +130,7 @@ slim_rect slim_list_row_draw(slim_display_list *dl, slim_ui *ui, slim_id id, sli
         float sub_tracking = 0.01f * subtitle_size;
         slim_text_metrics sm =
             slim_ui_measure(ui, family, subtitle_size, weight, sub_tracking, row->subtitle);
-        float sub_top = top + title_line + content_gap;
+        float sub_top = top + title_box + content_gap;
         slim_dl_text_tracked(dl, slim_id_child(id, "subtitle"),
                              (slim_point){x, slim_baseline_in(sub_top, subtitle_line, sm)}, family,
                              subtitle_size, weight, sub_tracking, muted, row->subtitle);
