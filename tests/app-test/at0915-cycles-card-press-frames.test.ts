@@ -3,8 +3,8 @@
  * kinds of press on the Cycles & Arcs card: one that grows the card into the
  * card below it, one that shrinks it back, and one with no room left to grow,
  * each made both by a map tile (which opens or closes an arc's line) and by
- * the cycle's name line (which folds or unfolds the cycle through the
- * accordion's own animation).
+ * the cycle's header (its name line folds the cycle and its end chevron, a
+ * ghost button, unfolds it, through the accordion's own animation).
  *
  * A press on the card can move three things, each in its own page and on its
  * own clock: the section the press opened or closed, which the card's page
@@ -496,15 +496,18 @@ describe.skipIf(!SHOULD_RUN)("AT0915: a press on the Cycles & Arcs card, recorde
         expectOneMotion(shrink, "shrink");
 
         // 3. The same two through the accordion's own animation: a press on
-        // the name line folds the cycle to that line, and a second unfolds it.
+        // the name line folds the cycle to that line, and a press on the
+        // header's end chevron, a ghost button of its own, unfolds it: the
+        // chevron's press is the same one motion as the line's.
         const nameLine = `${pin} [data-slot="cycle-surface-project"]`;
+        const endChevron = `${pin} > [data-slot="tug-accordion-end-chevron"]`;
         const folded = (): Promise<number> =>
           card.evalJS<number>(`document.querySelectorAll(${JSON.stringify(`${section} [data-slot="cycle-map"]`)}).length`);
         const fold = await record(app, card, nameLine, section, pin, "fold");
         await card.waitForCondition<boolean>(`document.querySelectorAll(${JSON.stringify(`${section} [data-slot="cycle-map"]`)}).length === 0`, { timeoutMs: 5_000 });
         expect(fold.section.start, "fold: the section moved in the card's page").not.toBeNull();
         expectOneMotion(fold, "fold");
-        const unfold = await record(app, card, nameLine, section, pin, "unfold");
+        const unfold = await record(app, card, endChevron, section, pin, "unfold");
         expect(await folded(), "unfold: the cycle's map is back").toBe(1);
         expect(unfold.section.start, "unfold: the section moved in the card's page").not.toBeNull();
         expectOneMotion(unfold, "unfold");

@@ -54,6 +54,8 @@ describe("an Option-press moves every sibling with the pressed section", () => {
 
 describe("the stylesheet", () => {
   const css = readFileSync(join(import.meta.dir, "..", "tug-accordion.css"), "utf8");
+  const tsx = readFileSync(join(import.meta.dir, "..", "tug-accordion.tsx"), "utf8");
+  const buttonCss = readFileSync(join(import.meta.dir, "..", "internal", "tug-button.css"), "utf8");
 
   test("section and chevron timing are tokens on the motion scale, never literals", () => {
     expect(css).toContain(
@@ -100,7 +102,20 @@ describe("the stylesheet", () => {
   });
 
   test("a section with nothing to open dims its chevron, never its row", () => {
-    expect(css).toContain(".tug-accordion-header[data-empty] .tug-accordion-chevron {\n  opacity: var(--tugx-control-disabled-opacity);");
+    // A trigger's chevron is dimmed by the header's rule; an end chevron is a
+    // ghost button, disabled on an empty section, which dims itself.
+    expect(css).toContain(".tug-accordion-header[data-empty] > .tug-accordion-trigger .tug-accordion-chevron {\n  opacity: var(--tugx-control-disabled-opacity);");
+    expect(tsx).toContain("disabled={disabled === true || empty}");
+    expect(buttonCss).toContain(".tug-button:disabled {\n  pointer-events: none;\n  opacity: var(--tugx-control-disabled-opacity);");
     expect(css).not.toContain(".tug-accordion-item[data-empty] {");
+  });
+
+  test("an end chevron is a ghost button that turns with its item and keeps the row's height", () => {
+    expect(tsx).toContain('className="tug-accordion-end-chevron"');
+    expect(tsx).toContain('emphasis="ghost"');
+    expect(css).toContain(
+      '.tug-accordion[data-chevron="end"] > .tug-accordion-item[data-state="open"] > .tug-accordion-header > .tug-accordion-end-chevron .tug-accordion-chevron {\n  transform: rotate(180deg);',
+    );
+    expect(css).toContain("margin-block: calc(-1 * var(--tugx-accordion-end-chevron-pad));");
   });
 });

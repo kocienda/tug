@@ -282,7 +282,7 @@ body {
   cursor: default;
 }
 
-.tug-accordion-header[data-empty] .tug-accordion-chevron {
+.tug-accordion-header[data-empty] > .tug-accordion-trigger .tug-accordion-chevron {
   opacity: var(--tugx-control-disabled-opacity);
 }
 
@@ -445,29 +445,35 @@ body {
 
 /* ---- End chevron ----
    At the header's far edge, after its trailing controls, outside the trigger:
-   a press on it is a press on the header, which toggles the section. It
-   points down when closed and turns to point up when open, as the trailing
-   chevron does, read off the item's own state [L06]. Child combinators keep
-   it to this accordion's own headers. */
+   a ghost icon button whose press toggles the section. It points down when
+   closed and turns to point up when open, as the trailing chevron does, read
+   off the item's own state [L06]. The button's box pads the glyph by
+   `--tugx-accordion-end-chevron-pad` on every side, and the margins give that
+   back, so the glyph stands where a bare one would and the row keeps its
+   height. A disabled button dims itself, so an empty section's chevron is
+   dimmed once. Child combinators keep it to this accordion's own headers. */
 
 .tug-accordion-end-chevron {
-  display: inline-flex;
+  --tugx-accordion-end-chevron-pad: 0.25rem;
   flex: none;
   align-self: center;
-  margin-inline-start: var(--tugx-accordion-item-end-chevron-gap, var(--tugx-accordion-end-chevron-gap, 0.375rem));
-  cursor: pointer;
+  margin-block: calc(-1 * var(--tugx-accordion-end-chevron-pad));
+  margin-inline-start: calc(var(--tugx-accordion-item-end-chevron-gap, var(--tugx-accordion-end-chevron-gap, 0.375rem)) - var(--tugx-accordion-end-chevron-pad));
+  margin-inline-end: calc(-1 * var(--tugx-accordion-end-chevron-pad));
 }
 
-.tug-accordion-end-chevron > .tug-accordion-chevron {
+.tug-button.tug-accordion-end-chevron {
+  width: calc(var(--tugx-accordion-end-chevron-size, 1rem) + 2 * var(--tugx-accordion-end-chevron-pad));
+  height: calc(var(--tugx-accordion-end-chevron-size, 1rem) + 2 * var(--tugx-accordion-end-chevron-pad));
+  padding: 0;
+}
+
+.tug-button.tug-accordion-end-chevron svg.tug-accordion-chevron {
   width: var(--tugx-accordion-end-chevron-size, 1rem);
   height: var(--tugx-accordion-end-chevron-size, 1rem);
 }
 
-.tug-accordion-header[data-empty] > .tug-accordion-end-chevron {
-  cursor: default;
-}
-
-.tug-accordion[data-chevron="end"] > .tug-accordion-item[data-state="open"] > .tug-accordion-header > .tug-accordion-end-chevron > .tug-accordion-chevron {
+.tug-accordion[data-chevron="end"] > .tug-accordion-item[data-state="open"] > .tug-accordion-header > .tug-accordion-end-chevron .tug-accordion-chevron {
   transform: rotate(180deg);
 }
 

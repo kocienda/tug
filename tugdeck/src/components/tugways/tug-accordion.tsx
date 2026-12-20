@@ -63,6 +63,7 @@ import * as Accordion from "@radix-ui/react-accordion";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { multiToggled, siblingsToggled, singleToggled } from "./tug-accordion-press";
 import { cn } from "@/lib/utils";
+import { TugIconButton } from "./tug-icon-button";
 import { useTugBoxDisabled } from "./internal/tug-box-context";
 import { useControlDispatch } from "./use-control-dispatch";
 import { TUG_ACTIONS } from "./action-vocabulary";
@@ -830,6 +831,16 @@ export const TugAccordionItem = React.forwardRef<HTMLDivElement, TugAccordionIte
       pressHeader(value, event.altKey);
     };
 
+    // The end chevron's press: a ghost icon button of its own, outside the
+    // trigger, whose click is the header's toggle. A button, so a press on it
+    // never arms a section carry and never takes focus (TugIconButton refuses
+    // click focus); `tabIndex=-1` because the accordion root is the one stop.
+    const onEndChevronClick = (event?: React.MouseEvent<HTMLButtonElement>) => {
+      if (disabled || empty) return;
+      if (focusEngineActive) notifyCursor(value);
+      pressHeader(value, event?.altKey === true);
+    };
+
     const chevronMark =
       chevron === "leading" ? (
         <ChevronRight className="tug-accordion-chevron" aria-hidden="true" />
@@ -877,9 +888,17 @@ export const TugAccordionItem = React.forwardRef<HTMLDivElement, TugAccordionIte
             </div>
           ) : null}
           {chevron === "end" ? (
-            <span className="tug-accordion-end-chevron" data-slot="tug-accordion-end-chevron" aria-hidden="true">
-              {chevronMark}
-            </span>
+            <TugIconButton
+              className="tug-accordion-end-chevron"
+              data-slot="tug-accordion-end-chevron"
+              size="xs"
+              emphasis="ghost"
+              icon={chevronMark}
+              aria-label="Open or close"
+              tabIndex={-1}
+              disabled={disabled === true || empty}
+              onClick={onEndChevronClick}
+            />
           ) : null}
         </Accordion.Header>
         <Accordion.Content className="tug-accordion-content">
