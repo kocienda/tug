@@ -41,7 +41,9 @@ The user, after the parity audit: "doing macOS 27 only is insufficient", and the
 
 **[B04] The results come back to the Session card that ran the recipe, per system.** The block plans every cell before the first guest boots: one per system for the suite, one per system and reading for readings. Each cell moves as its guest finishes it, so the two running guests fill the panel side by side. Each system's suite is recorded in the test ledger as a suite of its own (`slim@sequoia`, `slim@tahoe`, `slim@golden-gate`), so `tugtool test last --failures` names which test went red on which system. The run ends on one verdict line naming every red system, so `tail -3` reads it.
 
-**[B05] The existing recipes become the lab's, under the same names.** `just test-slim` runs the suite matrix, and so `just ci`, `just ci-full` and the `slim` arc surface run it in the lab. `just slim-reading <Rn…>` runs those readings on all three systems; `--os <key>` narrows it to one. `just slim-oracle` runs in the guests as well. With the lab disk absent, each recipe is red and says so: there is no fallback to the host, which would be the host run this brief retires. The cost is real: the fast lane grows from 18 s to about three minutes for slim [F04], and it now needs the lab disk mounted.
+**[B05] The existing recipes become the lab's, under the same names.** `just test-slim` runs the suite matrix, and the `slim` arc surface and `just ci-full` run it in the lab. `just slim-reading <Rn…>` runs those readings on all three systems; `--os <key>` narrows it to one. `just slim-oracle` runs in the guests as well. With the lab disk absent, each recipe is red and says so: there is no fallback to the host, which would be the host run this brief retires.
+
+**[B09] `just ci` does not get slower.** The user: "Do not slow down `just ci`." A lab matrix is about three minutes where the host suite was 18 s [F04], so `just test-slim` leaves `just test-fast`, and with it `just ci`; it is not replaced there by a host run, which [B01] retires. Slim is checked in the lab by the `slim` arc surface on every arc that touches `tugslim/`, by `just ci-full` nightly and before a release, and by hand with `just test-slim`. The token check stays where it is (`just lint-audit`, in `just ci`), since it is a check of the theme files and runs no slim code. `just ci-full` now needs the lab disk mounted.
 
 **[B06] A case that skips in a guest is not a pass.** The matrix reports skips per system, and a case that skips on all three systems is red, since in the lab it would otherwise test nothing [F06]. The first lab run of the suite says whether the guests have a Metal device.
 
@@ -73,6 +75,6 @@ The user, after the parity audit: "doing macOS 27 only is insufficient", and the
 1. The two slots: the gates, unique clone names, and the sweep of left-behind clones, with `lab-app-test` and `lab-update-rehearsal` taking a slot [B02].
 2. The guest script for slim: run `tugslim-tests` and the readings in a guest, granted what the driver needs [F03].
 3. The matrix recipe and its reporting: cells planned up front, one suite per system in the ledger, the verdict line [B03] [B04].
-4. `just test-slim` moved onto the matrix, proved on all three systems, with skips reported and the Metal answer written down [B05] [B06].
+4. `just test-slim` moved onto the matrix and out of `just test-fast`, proved on all three systems, with skips reported and the Metal answer written down [B05] [B06] [B09].
 5. `just slim-reading` and `just slim-oracle` moved onto the matrix, with R8 taken first to show a headless guest serves a reading that needs a key window [B05].
 6. The rule written into `CLAUDE.md`, `tugslim/READING.md` and `.tugtool/config.toml` [B07].
