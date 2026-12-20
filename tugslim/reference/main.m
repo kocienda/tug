@@ -9,7 +9,7 @@
 
 static void usage(FILE *out) {
     fputs("usage: tugslim-reference [--log <path>] [--title <text>] [--multi] [--legacy-scroll]\n"
-          "                         [--script]\n"
+          "                         [--script] [--parts <path>]\n"
           "\n"
           "A window of AppKit's own table, push button, segmented control and switch,\n"
           "and a plain view that reports hover. Every event, call, delegate method,\n"
@@ -27,6 +27,8 @@ static void usage(FILE *out) {
           "                   and the live-scroll notifications, and stays responsive.\n"
           "  --script         send the window a fixed run of keys and presses made in the\n"
           "                   process, off screen and with the app not active, and quit\n"
+          "  --parts <path>   write where the window's parts are, once it is shown, for\n"
+          "                   tugslim-drive to aim at\n"
           "  --help           print this and exit\n",
           out);
 }
@@ -50,6 +52,8 @@ int main(int argc, const char **argv) {
                 owner.legacyScroll = YES;
             } else if (strcmp(argument, "--script") == 0) {
                 owner.script = YES;
+            } else if (strcmp(argument, "--parts") == 0 && i + 1 < argc) {
+                owner.partsPath = @(argv[++i]);
             } else {
                 fprintf(stderr, "tugslim-reference: unknown or incomplete argument '%s'\n\n", argument);
                 usage(stderr);

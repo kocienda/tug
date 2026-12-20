@@ -32,6 +32,12 @@ NS_ASSUME_NONNULL_BEGIN
 /* The two slak views, for a test to drive without a window. */
 @property(nonatomic, readonly) SlakView *pageView;
 @property(nonatomic, readonly) SlakView *stripView;
+/* Where the page's parts are, as `slak_parts.h` writes them, under the names
+ * the native reference window uses for its own: `button`, `segment1` to
+ * `segment3`, `switch`, `list`, `row0` onward, and `hover`, which here is the
+ * button, the nearest thing to a view that only reports the pointer. Beside
+ * them `toggle` and `outside`, the second view's button. */
+- (NSString *)partLines;
 @end
 
 NS_ASSUME_NONNULL_END

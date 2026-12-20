@@ -26,6 +26,9 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic, readonly) CGFloat rowHeight;
 /* The view the window should make first responder. */
 @property(nonatomic, readonly) NSView *initialFirstResponder;
+/* Where the list and each row in view are, as `slak_parts.h` writes them:
+ * `list`, and `row0` onward. */
+- (NSString *)partLines;
 @end
 
 NS_ASSUME_NONNULL_END

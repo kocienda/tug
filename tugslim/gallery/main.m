@@ -30,6 +30,10 @@
  *   tugslim-gallery --backend slak ... --title <text>
  *       the same window with <text> after its title, which is how a reading
  *       shows the gesture it asks for (`just slim-reading`)
+ *   tugslim-gallery --backend slak ... --parts <path> [--other-window]
+ *       write where the page's parts are once the window is shown, for
+ *       tugslim-drive to aim at; and open a second, empty window beside the
+ *       first, for a reading that makes another window of the app key
  *   tugslim-gallery --list                    print the pages
  *   tugslim-gallery --canvas slim|cg --memory <json>
  *                                             read the memory of a window
@@ -57,6 +61,7 @@
 #import "scroll.h"
 #import "measure.h"
 #import "slak_measure.h"
+#import "slak_parts.h"
 
 #include "pages.h"
 
@@ -64,7 +69,7 @@ static int usage(void) {
     fprintf(stderr, "usage: tugslim-gallery [--list] [--canvas slim|cg --memory <json>] "
                     "[--page <name>] [--theme <name>] "
                     "[--scale <n>] [--backend metal|slak] [--out <png> [--states <json>]] "
-                    "[--measure <json>] [--title <text>]\n");
+                    "[--measure <json>] [--title <text>] [--parts <path>] [--other-window]\n");
     return 2;
 }
 
@@ -164,6 +169,11 @@ static int draw_offscreen(const slim_page *page, const slim_theme *theme, float 
  * reading asks for (`--title`). */
 @property(nonatomic, copy) NSString *note;
 @property(nonatomic, strong) SlakScrollPage *scroll;
+/* Where to write the slak page's parts once its window is shown
+ * (`--parts`), and whether to open a second window (`--other-window`). */
+@property(nonatomic, copy) NSString *partsPath;
+@property(nonatomic) BOOL wantsOtherWindow;
+@property(nonatomic, strong) NSWindow *otherWindow;
 @property(nonatomic, strong) NSWindow *window;
 @property(nonatomic, copy) NSString *measurePath;
 @property(nonatomic, strong) SlimMeasure *measure;
@@ -303,8 +313,25 @@ static int draw_offscreen(const slim_page *page, const slim_theme *theme, float 
         [self.slakMeasure start];
         return;
     }
+    if (self.wantsOtherWindow) {
+        NSRect beside = NSMakeRect(NSMaxX(self.window.frame) + 20, NSMaxY(self.window.frame) - 200, 280, 160);
+        self.otherWindow = [[NSWindow alloc] initWithContentRect:beside
+                                                       styleMask:NSWindowStyleMaskTitled
+                                                         backing:NSBackingStoreBuffered
+                                                           defer:NO];
+        self.otherWindow.title = @"Other window";
+        self.otherWindow.releasedWhenClosed = NO;
+        [self.otherWindow orderFront:nil];
+    }
     [self.window makeKeyAndOrderFront:nil];
     [NSApp activate];
+    if (self.partsPath && (self.scroll || self.live)) {
+        /* After the window has been shown and laid out. */
+        dispatch_async(dispatch_get_main_queue(), ^{
+            NSString *lines = self.scroll ? [self.scroll partLines] : [self.live partLines];
+            slak_parts_write(lines, self.partsPath.UTF8String);
+        });
+    }
 }
 
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication *)app {
@@ -325,6 +352,8 @@ int main(int argc, const char *argv[]) {
         const char *theme = "ironclad";
         const char *backend = "metal";
         const char *title = NULL;
+        const char *partsPath = NULL;
+        BOOL otherWindow = NO;
         float scale = 2.0f;
         for (int i = 1; i < argc; i++) {
             const char *arg = argv[i];
@@ -361,6 +390,11 @@ int main(int argc, const char *argv[]) {
             } else if (strcmp(arg, "--title") == 0 && next) {
                 title = next;
                 i++;
+            } else if (strcmp(arg, "--parts") == 0 && next) {
+                partsPath = next;
+                i++;
+            } else if (strcmp(arg, "--other-window") == 0) {
+                otherWindow = YES;
             } else if (strcmp(arg, "--scale") == 0 && next) {
                 scale = strtof(next, NULL);
                 i++;
@@ -428,6 +462,8 @@ int main(int argc, const char *argv[]) {
         delegate.slak = slak;
         delegate.scrollPage = scrollPage;
         delegate.note = title ? [NSString stringWithUTF8String:title] : nil;
+        delegate.partsPath = partsPath ? [NSString stringWithUTF8String:partsPath] : nil;
+        delegate.wantsOtherWindow = otherWindow;
         delegate.measurePath = measurePath ? [NSString stringWithUTF8String:measurePath] : nil;
         app.delegate = delegate;
         [app run];

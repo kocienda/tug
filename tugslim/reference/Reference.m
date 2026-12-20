@@ -712,6 +712,8 @@ static NSString *RowTitle(NSInteger row) {
     [segments setLabel:@"Week" forSegment:1];
     [segments setLabel:@"Month" forSegment:2];
     segments.trackingMode = NSSegmentSwitchTrackingSelectOne;
+    /* Equal segments, so a program can aim at one by thirds. */
+    segments.segmentDistribution = NSSegmentDistributionFillEqually;
     segments.selectedSegment = 0;
     segments.target = self;
     segments.action = @selector(segmentsAction:);
@@ -808,6 +810,36 @@ static NSString *RowTitle(NSInteger row) {
     }
     [_window makeKeyAndOrderFront:nil];
     [NSApp activate];
+    if (_partsPath) {
+        /* After the window has been shown and laid out. */
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [self writeParts];
+        });
+    }
+}
+
+/* The parts a driven reading aims at: the controls, each segment, the hover
+ * view, the list and each row in view. */
+- (void)writeParts {
+    NSMutableString *lines = [NSMutableString string];
+    slak_parts_add(lines, @"button", _button, _button.bounds);
+    NSRect all = _segments.bounds;
+    for (int i = 0; i < 3; i++) {
+        NSRect third = NSMakeRect(all.origin.x + all.size.width * i / 3, all.origin.y, all.size.width / 3,
+                                  all.size.height);
+        slak_parts_add(lines, [NSString stringWithFormat:@"segment%d", i + 1], _segments, third);
+    }
+    slak_parts_add(lines, @"switch", _toggle, _toggle.bounds);
+    slak_parts_add(lines, @"hover", _hover, _hover.bounds);
+    slak_parts_add(lines, @"list", _scroll, _scroll.bounds);
+    NSRange rows = [_table rowsInRect:_table.visibleRect];
+    for (NSUInteger row = rows.location; row < NSMaxRange(rows); row++) {
+        NSRect rect = NSIntersectionRect([_table rectOfRow:(NSInteger)row], _table.visibleRect);
+        if (rect.size.height >= 12) {
+            slak_parts_add(lines, [NSString stringWithFormat:@"row%lu", (unsigned long)row], _table, rect);
+        }
+    }
+    slak_parts_write(lines, _partsPath.UTF8String);
 }
 
 /* The reference is its one window: closing it ends the run, whatever other

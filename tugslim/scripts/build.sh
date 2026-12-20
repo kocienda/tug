@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# build.sh — build libtugslim.a, tugslim-gallery, tugslim-tests and
-# tugslim-reference.
+# build.sh — build libtugslim.a, tugslim-gallery, tugslim-tests,
+# tugslim-reference and tugslim-drive.
 #
 # The library holds both backends: metal/, the display list on the GPU, and
 # slak/, the same list played with Core Graphics into a bitmap or a layer.
@@ -9,7 +9,9 @@
 # controls that writes down what they do, to read slak against. It takes the
 # line writer from the library and nothing else, and it is never linked into
 # the library or the app. scripts/reading.sh (`just slim-reading <Rn>`) opens
-# it beside the gallery's slak pages for one reading.
+# it beside the gallery's slak pages for one reading, and tugslim-drive
+# (drive/) makes that reading's gesture in each window, by posting the input
+# a hand would have made. It links nothing of slim's.
 #
 # Usage:
 #   build.sh [OUTDIR]        (default: tugslim/build)
@@ -112,4 +114,9 @@ objects reference "$SLIM"/reference/*.m
     -framework Foundation -framework AppKit -framework QuartzCore \
     -o "$OUT/tugslim-reference"
 
-echo "built $OUT/libtugslim.a, $OUT/tugslim-gallery, $OUT/tugslim-tests, $OUT/tugslim-reference"
+objects drive "$SLIM"/drive/*.m
+"${CC[@]}" -target "$TARGET" "${BUILT[@]}" \
+    -framework Foundation -framework AppKit -framework ApplicationServices \
+    -o "$OUT/tugslim-drive"
+
+echo "built $OUT/libtugslim.a, $OUT/tugslim-gallery, $OUT/tugslim-tests, $OUT/tugslim-reference, $OUT/tugslim-drive"

@@ -397,15 +397,18 @@ test-slim: slim-build
     fi
     exec "$TUGTOOL_BIN" test run --suite slim --kind tap --label slim --needle "just test" -- tugslim/build/tugslim-tests
 
-# One reading of AppKit beside slak, made by hand: opens the reference
-# window with the gesture in its title, then the slak gallery page the
-# reading names with `SLAK_EVENT_TRACE` set, and leaves
-# tugslim/build/readings/<Rn>-native.log and <Rn>-slak.log as each window
-# closes. R1 to R6 open the reference twice, the second time with
-# `--legacy-scroll` (<Rn>-native-legacy.log); R7 and R26 are slak only. An
-# unknown name, or none, prints the readings and fails. It takes the screen
-# and waits for a person, so nothing automated runs it. What a reading
-# showed goes into `tugslim/READING.md` under *AppKit beside slak*.
+# One reading of AppKit beside slak, driven: opens the reference window,
+# then the slak gallery page the reading names with `SLAK_EVENT_TRACE` set,
+# and `tugslim-drive` makes the gesture in each (posted input, from
+# tugslim/drive/readings.drive) and closes it, leaving
+# tugslim/build/readings/<Rn>-native.log and <Rn>-slak.log. R1 to R6 open
+# the reference twice, the second time with `--legacy-scroll`
+# (<Rn>-native-legacy.log); R7 and R26 are slak only; R24 and R25 have no
+# driven form. `--by-hand` after the name waits for a person instead. An
+# unknown name, or none, prints the readings and fails. It takes the
+# pointer and the keyboard for a few seconds a window, so nothing automated
+# runs it. What a reading showed is in `tugslim/READING.md` under *AppKit
+# beside slak*.
 # Take one reading of AppKit beside slak (`just slim-reading R2`).
 [group('build')]
 slim-reading *RN: slim-build

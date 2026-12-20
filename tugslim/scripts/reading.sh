@@ -2,11 +2,12 @@
 # reading.sh — take one reading of AppKit beside slak.
 #
 # Usage:
-#   reading.sh <Rn>          take the reading
-#   reading.sh --list        print the readings
+#   reading.sh <Rn>            take the reading, the gesture made by tugslim-drive
+#   reading.sh <Rn> --by-hand  take it with the gesture made by a person
+#   reading.sh --list          print the readings
 #
-# A reading is a gesture made by hand, once in AppKit's own controls and once
-# in slak's, with each side writing down what it saw in the same line
+# A reading is a gesture made once in AppKit's own controls and once in
+# slak's, with each side writing down what it saw in the same line
 # vocabulary. This opens tugslim-reference with the gesture in its title and
 # leaves tugslim/build/readings/<Rn>-native.log when its window closes, then
 # opens the slak gallery page the reading names with SLAK_EVENT_TRACE set and
@@ -14,9 +15,17 @@
 # reference a second time with --legacy-scroll and leaves
 # <Rn>-native-legacy.log. A slak-only reading opens no reference window.
 #
-# The windows take the screen and wait for a person: make the gesture, then
-# close the window. Nothing here sends an event. What a reading showed is
-# written by hand into tugslim/READING.md under "AppKit beside slak".
+# Driven, which is the default, tugslim-drive opens each window, posts the
+# gesture's input as a device would have sent it (tugslim/drive/readings.drive
+# says what, tugslim/drive/main.m how and what that can and cannot show) and
+# closes the window. It takes the pointer and the keyboard for a few seconds
+# a window and puts the pointer back. A reading taken again with Keyboard
+# navigation on leaves <Rn>-kbd-native.log and <Rn>-kbd-slak.log. R24 and R25
+# need a setting of the whole machine changed and have no driven form.
+#
+# By hand, the windows wait for a person: make the gesture, then close the
+# window. What a reading showed is written into tugslim/READING.md under
+# "AppKit beside slak".
 #
 # The table: name | native | slak page | gesture.
 #   native   default   one reference window, responsive scrolling
@@ -73,8 +82,8 @@ list() {
     done
 }
 
-if [ "$#" -ne 1 ]; then
-    echo "usage: reading.sh <Rn> | --list" >&2
+if [ "$#" -lt 1 ] || [ "$#" -gt 2 ] || { [ "$#" -eq 2 ] && [ "$2" != "--by-hand" ]; }; then
+    echo "usage: reading.sh <Rn> [--by-hand] | --list" >&2
     list >&2
     exit 2
 fi
@@ -91,7 +100,7 @@ if [ -z "$row" ]; then
 fi
 IFS='|' read -r name native page gesture <<<"$row"
 
-for tool in tugslim-reference tugslim-gallery; do
+for tool in tugslim-reference tugslim-gallery tugslim-drive; do
     if [ ! -x "$BUILD/$tool" ]; then
         echo "reading.sh: $BUILD/$tool is not built (just slim-build)" >&2
         exit 1
@@ -101,6 +110,82 @@ done
 OUT="$BUILD/readings"
 mkdir -p "$OUT"
 title="$name: $gesture"
+
+if [ "$#" -eq 1 ]; then
+    case "$name" in
+        R24 | R25)
+            echo "reading.sh: $name has no driven form: it needs a setting of the whole machine changed." >&2
+            echo "  Take it by hand: reading.sh $name --by-hand" >&2
+            exit 2
+            ;;
+    esac
+    echo "$name: $gesture"
+    drive="$BUILD/tugslim-drive"
+    script="$SLIM/drive/readings.drive"
+    plan="$("$drive" --plan "$name" --script "$script")" || exit 2
+
+    # macOS's Keyboard navigation is read by an app as it starts. A reading
+    # that wants it on has it on while its window is open, and it is put back
+    # whatever happens.
+    kbd_was="$(defaults read -g AppleKeyboardUIMode 2>/dev/null || echo unset)"
+    kbd_changed=0
+    restore_kbd() {
+        if [ "$kbd_changed" = 1 ]; then
+            if [ "$kbd_was" = unset ]; then
+                defaults delete -g AppleKeyboardUIMode
+            else
+                defaults write -g AppleKeyboardUIMode -int "$kbd_was"
+            fi
+            kbd_changed=0
+        fi
+    }
+    trap restore_kbd EXIT
+
+    status=0
+    while IFS=$'\t' read -r section side page other kbd text; do
+        case "$side" in
+            legacy) stem="$OUT/$section-native-legacy" ;;
+            *) stem="$OUT/$section-$side" ;;
+        esac
+        rm -f "$stem.log" "$stem.parts" "$stem.steps"
+        if [ "$kbd" = 1 ]; then
+            defaults write -g AppleKeyboardUIMode -int 2
+            kbd_changed=1
+        fi
+        # The window is opened here, by a shell, and never by the driver: see
+        # the top of tugslim/drive/main.m.
+        case "$side" in
+            native)
+                "$BUILD/tugslim-reference" --log "$stem.log" --title "$section: $text" --parts "$stem.parts" </dev/null &
+                ;;
+            legacy)
+                "$BUILD/tugslim-reference" --legacy-scroll --log "$stem.log" --title "$section: $text" \
+                    --parts "$stem.parts" </dev/null &
+                ;;
+            *)
+                extra=()
+                [ "$other" = 1 ] && extra=(--other-window)
+                SLAK_EVENT_TRACE="$stem.log" "$BUILD/tugslim-gallery" --backend slak --page "$page" \
+                    --title "$section: $text" --parts "$stem.parts" ${extra[@]+"${extra[@]}"} </dev/null &
+                ;;
+        esac
+        pid=$!
+        "$drive" --run "$section" --side "$side" --pid "$pid" --parts "$stem.parts" --steps "$stem.steps" \
+            --script "$script" </dev/null || status=1
+        kill "$pid" 2>/dev/null
+        wait "$pid" 2>/dev/null
+        restore_kbd
+        rm -f "$stem.parts"
+        if [ -s "$stem.log" ]; then
+            printf '  %-8s %-7s %5d lines  %s\n' "$section" "$side" "$(wc -l <"$stem.log")" "$stem.log"
+        else
+            echo "reading.sh: $section $side wrote nothing to $stem.log" >&2
+            status=1
+        fi
+        sleep 0.5
+    done <<<"$plan"
+    exit "$status"
+fi
 
 # One window, open until a person closes it; its log is whole when it has.
 take() {

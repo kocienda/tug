@@ -314,9 +314,11 @@ So every list stands in one layer per row, and a list longer than a few screens 
 
 ## AppKit beside slak
 
-**The question.** What does AppKit do with each thing a person does to a window, and what does slak do with the same thing today? Each reading below is one gesture, made by hand in a real window in an active app, once in AppKit's own controls and once in slak's, with both sides writing down what they saw in one line vocabulary. The decisions of `briefs/slak-events-brief.md` each wait on one or more of them.
+**The question.** What does AppKit do with each thing a person does to a window, and what does slak do with the same thing today? Each reading below is one gesture, made in a real window in an active app, once in AppKit's own controls and once in slak's, with both sides writing down what they saw in one line vocabulary. The decisions of `briefs/slak-events-brief.md` each wait on one or more of them.
 
-**How one is taken.** `just slim-reading <Rn>` opens `tugslim-reference` with the gesture in its window's title. Make the gesture and close the window; the log is `tugslim/build/readings/<Rn>-native.log`. It then opens the slak gallery page the reading names, with `SLAK_EVENT_TRACE` set and the same title; make the gesture again and close it, and the log is `<Rn>-slak.log`. R1 to R6 open the reference a second time with `--legacy-scroll`, which shows every scroll event of a gesture at the cost of responsive scrolling, and leave `<Rn>-native-legacy.log`. R7 and R26 are slak's alone. `just slim-reading --list` prints them all. The logs are working material in an untracked directory; this section is the record.
+**How one is taken.** `just slim-reading <Rn>` takes it with no hand at the machine. For each window of the reading it opens `tugslim-reference`, or the slak gallery page the reading names with `SLAK_EVENT_TRACE` set, and `tugslim-drive` makes the gesture there and closes the window by its close button. The gesture is input posted where the system takes a device's (`kCGHIDEventTap`), into a window that is on screen in an app that is active, so each event passes the window server, hit testing, the application's dispatch and AppKit's own tracking. `tugslim/drive/readings.drive` says what each reading's gesture is, and the top of `tugslim/drive/main.m` how it is made. The logs are `tugslim/build/readings/<Rn>-native.log` and `<Rn>-slak.log`, with `<Rn>-native-legacy.log` for R1 to R6, which open the reference a second time with `--legacy-scroll` (every scroll event of a gesture, at the cost of responsive scrolling), and `<Rn>-kbd-…` for a reading taken again with macOS's Keyboard navigation on, which the script turns on while the window is open and puts back. Beside each log a `.steps` file gives the time of each step. R7 and R26 are slak's alone. A run takes the pointer and the keyboard for a few seconds a window and puts the pointer back; a key is posted only while the window's app is the active one, and a press or a scroll only while the window under the pointer is the reading's own. `just slim-reading --list` prints the readings, and `just slim-reading <Rn> --by-hand` opens the same windows and waits for a person. The logs are working material in an untracked directory; this section is the record.
+
+**What a driven reading can and cannot show.** Everything AppKit does with an event once it has one is read as it is: routing, keys, the key-view loop, a control's tracking, a delegate's order, responsive scrolling, the live-scroll notifications, a window's and an app's state. What a device decides before AppKit sees anything is made by the driver, so it is not read: a click's count, a held key's repeats (posted at the user's own delay and rate, flagged as repeats) and a glide's momentum events. That last turned out to matter less than feared: R2 shows a scroll view runs a glide by a curve of its own from the release, and does not move by the momentum events' deltas, so what a press, a touch or a wheel notch does to a glide is AppKit's answer and is read (R3 to R5). Three things were not taken, each said in its row: Control-Tab, a display of another scale, and Reduce motion.
 
 **The lines.** Each is `<ms since the trace opened> <kind> <who> <what> <fields>`. The kinds are `event` (an `NSEvent` as it was dispatched or seen by a monitor), `call` (a method AppKit called on a view or a window), `delegate` (a question or a notice to a delegate), `note` (a notification), `action` (a target-action send) and `state` (a value read after something changed). The reference names its parts `table`, `button`, `segments`, `switch`, `hover`, `scroll`, `clip`, `window` and `app`; a slak view is `slak`, a second in the same process `slak2`, and its lines carry the stable id of the part under the pointer.
 
@@ -326,55 +328,130 @@ So every list stands in one layer per row, and a list longer than a few screens 
 - Under responsive scrolling a view sees only the first scroll event of a gesture, so for R1 to R6 slak's log is compared on its notifications and clip positions, and the phases are read from the `--legacy-scroll` log.
 - With the trace on, a slak view is a subclass that overrides methods the plain view leaves alone (`layout`, `setFrameSize:`, `prepareContentInRect:` and others), so a traced reading is a reading of that class.
 
-**The readings.** *What it showed* is filled in as each is taken, with a few lines of each log quoted beneath the table under the reading's name. A reading that cannot be taken on this machine is marked *not taken*, and its decision keeps its prediction.
+**The readings.** Taken 2026-12-20 on macOS 27.0.1, one display at scale 2, Keyboard navigation off unless the row says on. *What it showed* is the native side unless it says slak. The lines quoted beneath the tables are from the logs, times in milliseconds.
 
 Scrolling:
 
 | | Gesture | Slak page | Decisions it touches | What it showed |
 |---|---|---|---|---|
-| R0 | Any two-finger scroll, default mode | scroll | reference [B04] | |
-| R1 | Two fingers, scroll slowly, lift with no flick | scroll | [B03] | |
-| R2 | Flick and let it stop | scroll | [B03], [B10] | |
-| R3 | Flick, then rest two fingers on the trackpad without moving | scroll | [B02] | |
-| R4 | Flick on the trackpad, then press a button of a separate mouse | scroll | [B02] | |
-| R5 | Turn a mouse wheel several notches alone; then flick on the trackpad and turn it one notch | scroll | [B02], [B10] | |
-| R6 | Flick into the end of the list | scroll | [B03] | |
-| R7 | Flick with the pointer resting on a row (slak only) | scroll | [B10] | |
-| R26 | Scroll slowly, stop, wait two seconds, scroll again (slak only) | scroll | [B03] | |
+| R0 | Any two-finger scroll, default mode | scroll | reference [B04] | Under responsive scrolling the monitor and the application each saw one scroll event of the gesture, the first. The default mode is read through the clip's moves and the notifications: one WillStart, 48 Did, one DidEnd |
+| R1 | Two fingers, scroll slowly, lift with no flick | scroll | [B03] | Legacy: `phase` began, 59 changed, ended, no momentum. Both modes: WillStartLiveScroll before the first clip move, one DidLiveScroll a move, DidEndLiveScroll after the last. As predicted |
+| R2 | Flick and let it stop | scroll | [B03], [B10] | The glide is the scroll view's own: after the release the clip slowed by a curve of AppKit's (+24, +22.5, +21, +19.5 a step) while the momentum events posted carried −40, −38, −36, −35, and it came to rest and posted DidEndLiveScroll about 0.8 s after the release, a second before the momentum run posted had ended. So DidEnd follows AppKit's glide, not the momentum events |
+| R3 | Flick, then rest two fingers on the trackpad without moving | scroll | [B02] | The list stopped at the touch, in both modes, where R2's ran on for another 0.25 s. Responsive: DidEndLiveScroll came only when the fingers lifted (`phase=cancelled`), 0.4 s after the list had stopped. Legacy: at the momentum run's end, before `phase=maybegin`. The touch is the driver's own (a momentum end, a may-begin, a cancelled) |
+| R4 | Flick on the trackpad, then press a button of a separate mouse | scroll | [B02] | **Responsive: the press does not stop the glide.** The clip's steps ran on through the press unbroken (+8, +7, press, +6, +6, +5 … +1) to the same rest as R2's, and the table took the press meanwhile. **Legacy: the press ends it.** DidEndLiveScroll was posted before the `leftMouseDown` was dispatched and the clip never moved again, though 60 more momentum events arrived. Slak today is the legacy case |
+| R5 | Turn a mouse wheel several notches alone; then flick on the trackpad and turn it one notch | scroll | [B02], [B10] | A notch alone: `phase` and `momentumPhase` none, `precise=0`, one clip move a notch with no animation, 24 points in the table (a row) and 10 in slak. Responsive: no live-scroll notification for the wheel alone. Legacy: a WillStart and DidEnd pair round the notches. A notch during a glide stopped the list at once in both modes; in the responsive mode no DidEndLiveScroll had been posted when the window closed 0.8 s later |
+| R6 | Flick into the end of the list | scroll | [B03] | Flicked up at the top: the clip went to y=−31.5 and came back to 0 over 0.7 s, DidEndLiveScroll after the last move. Slak the same, to −29. The stretch is AppKit's from posted events too |
+| R7 | Flick with the pointer resting on a row (slak only) | scroll | [B10] | Slak as it stands: hover follows the rows. The row left is redrawn on the first scroll step and each row passing under the still pointer is redrawn as it arrives, a draw every one or two steps. There is no hover line in the trace to read the end from |
+| R26 | Scroll slowly, stop, wait two seconds, scroll again (slak only) | scroll | [B03] | `prepareContentInRect:` is called on `SlakView`, once a scroll step, 145 times. Its rect begins as the visible rect and grows by what has been scrolled over (`0,1,420x560` to `420x753` after 193 points), so it is what has been seen, with nothing ahead. No call in the two idle seconds. Read with slak out of responsive scrolling, as it is today |
 
 Keys:
 
 | | Gesture | Slak page | Decisions it touches | What it showed |
 |---|---|---|---|---|
-| R8 | In the list: Up, Down, Page Down, End, Home, ⌥Down, a letter, Space, Return, Escape | scroll | [B05] | |
-| R9 | Tab, Shift-Tab, ⌃Tab and ⌘A; then again with Keyboard navigation on in System Settings | live | [B05], [B06], [B07] | |
-| R18 | Hold Down in the list for two seconds; hold Space on the button; hold Return on the button | live | [B05] | |
-| R19 | With Keyboard navigation on: Space on the button, slowly, down and then up; the same on the switch | live | [B05], [B09] | |
+| R8 | In the list: Up, Down, Page Down, End, Home, ⌥Down, a letter, Space, Return, Escape | scroll | [B05] | The self-driven pass's table, confirmed in an active app, key for key. Down with nothing selected selected row 0; Page Down left the table as `pageDown:` from the window to a nil target and the scroll view animated it inside a live-scroll pair; End and Home scrolled and selected nothing; ⌥Down selected row 599; `d` selected the first row beginning with it; Space inside the type-select was taken into the search, and Space alone, two seconds later, searched every row and then went on as `performClick:`; Return and Escape changed nothing. The arrows sent is-changing as well as did-change. Slak today answers every key inside `keyDown:`, and Page Down jumps with no live-scroll pair |
+| R9 | Tab, Shift-Tab and ⌘A; then again with Keyboard navigation on | live | [B05], [B06], [B07] | Off: Tab left the table as `selectNextKeyView:` and came back to it, the only key view. On: Tab reached the button, the segmented control and the switch, each reading `keyViewSelectionDirection` 1. Space sent each one's action from `performClick:`. The arrows on the segmented control went out as `moveRight:` and `moveLeft:` and neither selected a segment nor sent an action: they move a keyboard mark among the segments, and Space then selected the marked one (`value=1`) and sent the action. ⌘A reached the table as `validateUserInterfaceItem: action=selectAll:`, which a single-selection table refuses. **Control-Tab not taken**: on this machine another program takes it, and the app lost and regained its active state with no key-down |
+| R18 | Hold Down in the list for two seconds; hold Space on the button; hold Return on the button | live | [B05] | Held Down: every repeat moved the selection, 46 key-downs to row 47. **Held Space on a native button sends its action on every key-down, repeats included**: 31 key-downs, 31 actions. Held Return on a button that is not the window's default sent nothing. The repeats are the driver's, at 0.5 s and then 30 a second |
+| R19 | With Keyboard navigation on: Space on the button, slowly, down and then up; the same on the switch | live | [B05], [B09] | The action is sent at the key's press, from inside `keyDown:`. The button's `performClick:` held for 100 ms, its highlight, and returned while the key was still down; the key-up a second later did nothing. The switch flipped and sent at the press, and its `performClick:` returned at once |
 
 The pointer:
 
 | | Gesture | Slak page | Decisions it touches | What it showed |
 |---|---|---|---|---|
-| R10 | Click a row; click it again; double-click it | live | [B11] | |
-| R11 | Press the button, drag off, release; press, drag off, drag back, release | live | [B09] | |
-| R12 | Press the first segment, drag to the third, release | live | [B09] | |
-| R13 | Right-click a row; Control-click a row; right-click the button | live | [B13] | |
-| R14 | With another app in front, click the button once; then the same on a row | live | [B09] | |
-| R17 | Move the pointer over the hover view with the window key; with another window of the app key; with another app in front | live | [B10] | |
-| R22 | Press the button and hold; press Escape; release. Then press and hold, switch apps with ⌘Tab, release | live | [B09] | |
-| R23 | Double-click the button; triple-click it; double-click a segment | live | [B09], [B11] | |
+| R10 | Click a row; click it again; double-click it | live | [B11] | As predicted. First click: should-change, should-select, is-changing, did-change, then the action, all between `mouseDown:` entering and returning. Second click: the action alone. Double-click: the action on the first press, the double action on the second |
+| R11 | Press the button, drag off, release; press, drag off, drag back, release | live | [B09] | No action the first time, one the second, sent at the release from inside `mouseDown:`, which does not return until the release |
+| R12 | Press the first segment, drag to the third, release | live | [B09] | One action at the release, and the segment selected is the third, the one under the pointer then |
+| R13 | Right-click a row; Control-click a row; right-click the button | live | [B13] | Right-click: `rightMouseDown:` and inside it `menuForEvent:`, on the row and on the button alike. Control-click arrives as a `leftMouseDown` with Control held: `menuForEvent:` is asked first with that event, and when it answers nil the press goes on as an ordinary one and selects the row |
+| R14 | With another app in front, click the button once; then the same on a row | live | [B09] | The one click activated the app, made the window key, asked `acceptsFirstMouse:` (YES) and was then tracked: the action was sent, and the row selected. The app's and the window's reports arrive between the event's dispatch and `mouseDown:` |
+| R17 | Move the pointer over the hover view with the window key; with another window of the app key; with another app in front | live | [B10] | Window key: all three areas report entered and exited. Another window of the app key: the always and the active-app areas. Another app in front: the always area only. Slak's one area, active in the active app, reported in the first two and not the third |
+| R22 | Press the button and hold; press Escape; release. Then press and hold, switch apps with ⌘Tab, release | live | [B09] | **Escape does not let a native press go**: no key event reached the app while the button tracked, and the action was sent at the release. **Nor does a change of app**: with the button held, ⌘Tab did not take the app's active state away until the release, the action was sent at the release, and the app resigned active only after. No `mouseCancelled:` |
+| R23 | Double-click the button; triple-click it; double-click a segment | live | [B09], [B11] | One action for every release, whatever the count: 1, 2 and 1, 2, 3 on the button, 1, 2 on the segment. The counts are the driver's |
 
 State and lifecycle:
 
 | | Gesture | Slak page | Decisions it touches | What it showed |
 |---|---|---|---|---|
-| R15 | Open the window and touch nothing; then again with Keyboard navigation on | live | [B07], [B08] | |
-| R16 | Select a row, click another window of the app, click back; then click another app, click back | live | [B14] | |
-| R20 | Drag the window's corner for two seconds | live | [B16] | |
-| R21 | Miniaturize and restore; hide the app and show it; cover the window wholly with another and uncover it | live | [B15] | |
-| R24 | Drag the window to a display of another scale, or change the display's scaling in System Settings | live | [B16] | |
-| R25 | Turn on Reduce motion in System Settings with the window open | live | [B17] | |
+| R15 | Open the window and touch nothing; then again with Keyboard navigation on | live | [B07], [B08] | Native and slak alike, setting on or off: the window's first view becomes first responder as the window opens and reads `keyViewSelectionDirection` 1, with no key pressed. Slak drew its ring round the first stop 34 ms after launch. Whether the native table shows a ring then is a look, not a log, and was not read |
+| R16 | Select a row, click another window of the app, click back; then click another app, click back | live | [B14] | Within the app: resign key, the other becomes key, resign main, the other becomes main; back the same way. To another app: will-resign-active, resign key, resign main, did-resign-active. Back by a click: will-become-active, did-become-active, become main, become key. At launch the same four came as will-become-active, become main, become key, did-become-active, so **the order of active against key is not fixed**. No `resignFirstResponder` at any point |
+| R20 | Drag the window's corner for two seconds | live | [B16] | `viewWillStartLiveResize` on every view, then a `setFrameSize:` and a `layout` for each step, 119 steps in two seconds at the 60 a second the drag was posted at, then `viewDidEndLiveResize`. Slak the same: 119 `setFrameSize:`, 120 `layout` |
+| R21 | Miniaturize and restore; hide the app and show it; cover the window wholly with another and uncover it | live | [B15] | Miniaturized and hidden each posted the occlusion notification, to occluded and back to visible, for the window and the app. No draw was asked for in between. **Covered wholly by another app's window for 2.5 s posted nothing**: the window stayed "visible". First responder kept throughout |
+| R24 | Drag the window to a display of another scale, or change the display's scaling in System Settings | live | [B16] | *Not taken*: one display, and the other way is a setting of the whole machine. Its decision keeps its prediction |
+| R25 | Turn on Reduce motion in System Settings with the window open | live | [B17] | *Not taken*: a setting of the whole machine. Its decision keeps its prediction |
 
-The decisions are the events brief's, except R0's, which is the reference brief's own: how far the default scroll mode can be trusted. The reference's second window, for R16 and R17, is File → New Window. The gallery has one window, so the "another window of the app" half of R16 and R17 is read natively only.
+The decisions are the events brief's, except R0's, which is the reference brief's own: how far the default scroll mode can be trusted. The reference's second window, for R16 and R17, is File → New Window, which the driver picks from the menu; the gallery opens one of its own when asked (`--other-window`).
+
+**R2, the glide is AppKit's.** Legacy mode, each scroll event and the clip's place after it:
+
+```text
+1084.3 phase=none momentum=began   dy=-40.00 -> y=367.5
+1100.9 phase=none momentum=changed dy=-38.00 -> y=390.0
+1117.5 phase=none momentum=changed dy=-36.00 -> y=411.0
+1134.2 phase=none momentum=changed dy=-35.00 -> y=430.5
+```
+
+**R4, a press during a glide.** Responsive mode, the clip's step at each time from the gesture's start, the press at 507 ms:
+
+```text
+481:+8 498:+7 514:+6 531:+6 548:+5 564:+5 581:+4 598:+3 ... 781:+1 814:+1
+```
+
+Legacy mode, the same press:
+
+```text
+1373.6 note clip NSViewBoundsDidChangeNotification x=0.0 y=713.0
+1389.9 note scroll NSScrollViewDidEndLiveScrollNotification
+1390.0 event app leftMouseDown at=230,278 clicks=1 button=0 pressure=1.00 mods=-
+1678.2 event app scrollWheel phase=none momentum=changed dx=0.00 dy=-17.00 precise=1 inverted=0 mods=-
+```
+
+No clip move follows, to the momentum run's end at 3084 ms.
+
+**R18, a held Space.** Each key-down, repeat or not, is followed by the action:
+
+```text
+1676.4 event app keyDown code=49 char=U+0020 repeat=1 mods=-
+1676.8 action owner buttonAction: sender=button via=sendAction:to:from:
+1713.1 event app keyDown code=49 char=U+0020 repeat=1 mods=-
+1713.4 action owner buttonAction: sender=button via=sendAction:to:from:
+```
+
+**R19, the action at the press.**
+
+```text
+1181.5 event app keyDown code=49 char=U+0020 repeat=0 mods=-
+1181.8 action app sendAction:to:from: selector=performClick: target=nil sender=window
+1182.0 action owner buttonAction: sender=button via=sendAction:to:from:
+1282.9 call button performClick: return
+2189.0 event app keyUp code=49 char=U+0020 repeat=0 mods=-
+```
+
+**R13, a Control-click.**
+
+```text
+1921.7 event app leftMouseDown at=230,451 clicks=1 button=0 pressure=1.00 mods=^
+1921.9 call table menuForEvent: event=leftMouseDown -> nil
+1922.0 call table mouseDown: enter
+1974.3 action owner tableAction: sender=table via=sendAction:to:from: clickedRow=3 selection=3
+```
+
+**R22, a press held through ⌘Tab.** The press at 4240, ⌘Tab at about 4500, the release at about 5590:
+
+```text
+4240.3 call button mouseDown: enter
+5599.1 action owner buttonAction: sender=button via=sendAction:to:from:
+5599.1 call button mouseDown: return
+5599.8 state window key=NO
+5601.2 state app active=NO
+```
+
+**R16, back from another app by a click.**
+
+```text
+6286.7 note app NSApplicationWillBecomeActiveNotification
+6286.7 note app NSApplicationDidBecomeActiveNotification
+6287.0 note window NSWindowDidBecomeMainNotification
+6287.1 note window NSWindowDidBecomeKeyNotification
+```
+
+**What the driver itself found.** A window opened by the driver, a program that is not the active app, was made active only in part: its keys and its menu's key equivalents went astray. Opened by the shell script it is active as one opened by hand is, which is why `reading.sh` opens the windows. A menu's key equivalent is not taken in an app's first second or so, before its menu bar is up, so the driver picks File → New Window from the menu. An app shown again after being hidden comes back behind the active app's windows until it is brought forward. And the window server reports a window smaller than it is while it is still opening.
 
 **What a self-driven pass already shows.** `tugslim-reference --script` sends its own window keys and presses made in the process, off screen in an app that is never active, and `just test-slim` checks its log: every kind of line appears, and a native list answers Up, Down, ⌥Down, ⌘Down, ⇧Down, Left, Right, Home, End, Page Up, Page Down, a letter, Space, Return and Escape as `briefs/slak-events-brief.md` records. That pass cannot show what a real device or an active app changes: a table ignores presses made in the process, a key never passes the application's key-equivalent step, no made event reaches AppKit's gesture tracking, and a window off screen in an inactive app never becomes key, never reports occlusion and is never asked to draw. Those are what the readings are for.

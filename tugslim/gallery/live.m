@@ -9,6 +9,8 @@
  */
 #import "live.h"
 
+#import "slak_parts.h"
+
 #import "SlimFonts.h"
 
 #include "slak_input.h"
@@ -160,6 +162,45 @@ static float after(LivePart *part) {
         /* The row was measured as row -1; it is drawn as its own. */
         p.row = i;
         y = p.box.y + p.box.h;
+    }
+}
+
+- (void)addParts:(NSMutableString *)lines {
+    NSRect list = NSZeroRect;
+    for (LivePart *p in _parts) {
+        NSRect box = NSMakeRect(p.box.x, p.box.y, p.box.w, p.box.h);
+        switch (p.kind) {
+        case LiveButton:
+            if (strcmp(p.label, "Save") == 0) {
+                slak_parts_add(lines, @"button", _view, box);
+                slak_parts_add(lines, @"hover", _view, box);
+            } else {
+                slak_parts_add(lines, @"outside", _view, box);
+            }
+            break;
+        case LiveToggle:
+            slak_parts_add(lines, @"toggle", _view, box);
+            break;
+        case LiveSwitch:
+            slak_parts_add(lines, @"switch", _view, box);
+            break;
+        case LiveSegments:
+            for (int i = 0; i < 3; i++) {
+                NSRect third = NSMakeRect(box.origin.x + box.size.width * i / 3, box.origin.y,
+                                          box.size.width / 3, box.size.height);
+                slak_parts_add(lines, [NSString stringWithFormat:@"segment%d", i + 1], _view, third);
+            }
+            break;
+        case LiveRow:
+            slak_parts_add(lines, [NSString stringWithFormat:@"row%d", p.row], _view, box);
+            list = NSIsEmptyRect(list) ? box : NSUnionRect(list, box);
+            break;
+        default:
+            break;
+        }
+    }
+    if (!NSIsEmptyRect(list)) {
+        slak_parts_add(lines, @"list", _view, list);
     }
 }
 
@@ -511,6 +552,13 @@ static int segment_at(slim_rect box, NSPoint point) {
         _strip.view.nextKeyView = _page.view;
     }
     return self;
+}
+
+- (NSString *)partLines {
+    NSMutableString *lines = [NSMutableString string];
+    [_page addParts:lines];
+    [_strip addParts:lines];
+    return lines;
 }
 
 - (NSView *)initialFirstResponder {

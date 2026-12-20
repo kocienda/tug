@@ -14,6 +14,8 @@
  */
 #import "scroll.h"
 
+#import "slak_parts.h"
+
 #import "SlimFonts.h"
 
 #include "slak_input.h"
@@ -123,6 +125,21 @@ static const char *const kSubtitles[] = {"unread", "pinned", "from the archive",
 - (void)dealloc {
     [NSNotificationCenter.defaultCenter removeObserver:self];
     free(_titles);
+}
+
+- (NSString *)partLines {
+    NSMutableString *lines = [NSMutableString string];
+    slak_parts_add(lines, @"list", _scrollView, _scrollView.bounds);
+    NSRect visible = _listView.visibleRect;
+    for (int i = 0; i < _rows; i++) {
+        NSRect rect = NSIntersectionRect([self rowFrame:i], visible);
+        if (rect.size.height >= 12) {
+            slak_parts_add(lines, [NSString stringWithFormat:@"row%d", i], _listView, rect);
+        } else if (NSMinY([self rowFrame:i]) > NSMaxY(visible)) {
+            break;
+        }
+    }
+    return lines;
 }
 
 - (NSView *)initialFirstResponder {

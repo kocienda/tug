@@ -1,0 +1,315 @@
+# readings.drive — the gesture of each reading, for tugslim-drive to make.
+#
+# One section a reading, named as tugslim/READING.md names it under "AppKit
+# beside slak". A reading taken a second time with macOS's Keyboard
+# navigation on has a second section, `-kbd`. The steps are listed at the
+# top of tugslim/drive/main.m.
+#
+# R24 (a display of another scale) and R25 (Reduce motion) are not here:
+# each needs a system setting changed for the whole machine, and is taken by
+# hand (`just slim-reading R24 --by-hand`) or left not taken.
+#
+# What these cannot show is said in tugslim/READING.md: the driver makes a
+# glide's momentum events, a held key's repeats and a click's count itself,
+# so a reading here is of what AppKit does with them, never of what a
+# trackpad, a keyboard or the window server would have sent.
+
+# Scrolling ---------------------------------------------------------------
+
+[R0]
+title Any two-finger scroll
+page scroll
+move list
+scroll -240 0.6
+
+[R1]
+title Two fingers, scroll slowly, lift with no flick
+page scroll
+sides native legacy slak
+move list
+scroll -300 1.0
+
+[R2]
+title Flick and let it stop
+page scroll
+sides native legacy slak
+move list
+# The strength R3, R4 and R5 flick with, so this is what they are read against.
+flick -40
+
+[R3]
+title Flick, then rest two fingers on the trackpad without moving
+page scroll
+sides native legacy slak
+move list
+at 300 touch
+flick -40
+
+[R4]
+title Flick on the trackpad, then press a button of a separate mouse
+page scroll
+sides native legacy slak
+move list
+at 250 down
+at 320 up
+flick -40
+
+[R5]
+title Turn a mouse wheel several notches alone; then flick on the trackpad and turn it one notch
+page scroll
+sides native legacy slak
+move list
+wheel -4
+wait 0.8
+at 300 wheel -1
+flick -40
+
+[R6]
+title Flick into the end of the list
+page scroll
+sides native legacy slak
+move list
+flick 40
+wait 0.6
+
+[R7]
+title Flick with the pointer resting on a row
+page scroll
+sides slak
+move row3
+wait 0.3
+flick -30
+wait 0.5
+
+[R26]
+title Scroll slowly, stop, wait two seconds, scroll again
+page scroll
+sides slak
+move list
+scroll -200 1.0
+wait 2
+scroll -200 1.0
+
+# Keys --------------------------------------------------------------------
+
+[R8]
+title In the list: Up, Down, Page Down, End, Home, Option-Down, a letter, Space, Return, Escape
+page scroll
+key down
+key down
+key up
+key pagedown
+key end
+key home
+key opt+down
+key d
+key space
+wait 2
+key space
+key return
+key escape
+
+[R9]
+title Tab, Shift-Tab and Command-A
+# Control-Tab is not sent. On the machine these were first taken on, another
+# program took it before the app saw a key-down, and the app lost and
+# regained its active state instead.
+key tab
+key tab
+key shift+tab
+key cmd+a
+
+[R9-kbd]
+title Tab, Space and the arrows with Keyboard navigation on
+keyboard-navigation
+key tab
+key space
+key tab
+slak: key tab
+slak: key tab
+key right
+key right
+key left
+key space
+native: key tab
+native: key space
+slak: key shift+tab
+slak: key space
+key tab
+key tab
+key shift+tab
+key cmd+a
+
+[R18]
+title Hold Down in the list for two seconds
+click row1
+hold down 2
+
+[R18-kbd]
+title Hold Space on the button; hold Return on the button
+keyboard-navigation
+key tab
+hold space 1.5
+wait 0.5
+hold return 1.5
+
+[R19]
+title With Keyboard navigation on: Space on the button, slowly, down and then up; the same on the switch
+keyboard-navigation
+key tab
+keydown space
+wait 1.0
+keyup space
+wait 0.5
+key tab
+key tab
+keydown space
+wait 1.0
+keyup space
+
+# The pointer -------------------------------------------------------------
+
+[R10]
+title Click a row; click it again; double-click it
+click row2
+wait 0.7
+click row2
+wait 0.7
+click row2 x2
+
+[R11]
+title Press the button, drag off, release; press, drag off, drag back, release
+down button
+drag button 0 60
+up
+wait 0.5
+down button
+drag button 0 60
+drag button
+up
+
+[R12]
+title Press the first segment, drag to the third, release
+down segment1
+drag segment2
+drag segment3
+up
+
+[R13]
+title Right-click a row; Control-click a row; right-click the button
+click row2 right
+wait 0.5
+click row3 ctrl
+wait 0.5
+click button right
+
+[R14]
+title With another app in front, click the button once; then the same on a row
+other show
+click other
+wait 0.5
+click button
+wait 0.7
+click other
+wait 0.5
+click row2
+
+[R17]
+title Move the pointer over the hover view with the window key; with another window of the app key; with another app in front
+other-window
+# The reference opens its second window from File > New Window. The item is
+# chosen from the menu and not by Command-N: a key equivalent is not taken
+# until the app's menu bar is up, and nothing says when that is.
+native: menu New Window
+native: click window
+move list
+move hover
+wait 0.3
+move list
+click window2
+move hover
+wait 0.3
+move list
+click window
+other show
+click other
+move hover
+wait 0.3
+move list
+click window
+
+[R22]
+title Press the button and hold; press Escape; release. Then press and hold, switch apps with Command-Tab, release
+down button
+wait 0.3
+key escape
+up
+wait 0.5
+other show
+click other
+click window
+down button
+wait 0.3
+cmdtab
+up
+wait 0.3
+click window
+
+[R23]
+title Double-click the button; triple-click it; double-click a segment
+click button x2
+wait 0.7
+click button x3
+wait 0.7
+click segment3 x2
+
+# State and lifecycle -----------------------------------------------------
+
+[R15]
+title Open the window and touch nothing
+wait 1.0
+
+[R15-kbd]
+title Open the window and touch nothing, with Keyboard navigation on
+keyboard-navigation
+wait 1.0
+
+[R16]
+title Select a row, click another window of the app, click back; then click another app, click back
+other-window
+# The reference opens its second window from File > New Window. The item is
+# chosen from the menu and not by Command-N: a key equivalent is not taken
+# until the app's menu bar is up, and nothing says when that is.
+native: menu New Window
+native: click window
+click row2
+wait 0.3
+click window2
+wait 0.5
+click window
+wait 0.5
+other show
+click other
+wait 0.5
+click window
+
+[R20]
+title Drag the window's corner for two seconds
+resize 120 80 2
+
+[R21]
+title Miniaturize and restore; hide the app and show it; cover the window wholly with another and uncover it
+minimize
+restore
+click window
+hide
+unhide
+click window
+other show
+other cover
+click other
+wait 2.5
+other uncover
+wait 0.5
+click window
+wait 0.5

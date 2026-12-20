@@ -16,6 +16,7 @@
  */
 #import <AppKit/AppKit.h>
 
+#import "slak_parts.h"
 #import "slak_trace.h"
 
 NS_ASSUME_NONNULL_BEGIN
@@ -57,6 +58,9 @@ NSString *RefSelection(NSTableView *table);
 @property(nonatomic) BOOL legacyScroll;
 /* Run the self-driven pass off screen and quit. */
 @property(nonatomic) BOOL script;
+/* Where to write the window's parts once it is shown, for `tugslim-drive`
+ * to aim at (`slak_parts.h`); nil writes nothing. */
+@property(nonatomic, copy, nullable) NSString *partsPath;
 
 @property(nonatomic, readonly) RefWindow *window;
 @property(nonatomic, readonly) NSTableView *table;
