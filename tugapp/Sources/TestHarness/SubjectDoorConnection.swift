@@ -714,7 +714,7 @@ extension TestHarnessConnection {
                 if cardsHere && themeHere {
                     let remaining = max(0, Int(deadline.timeIntervalSinceNow * 1000))
                     self.subjectPoll(
-                        script: Self.subjectSettledScript, in: { [weak shell] in shell }, timeoutMs: remaining, pollMs: 16,
+                        script: Self.subjectSettledScript, in: { shell }, timeoutMs: remaining, pollMs: 16,
                         alsoHolds: { Self.subjectBodiesPainted(shell) }
                     ) { outcome in
                         switch outcome {

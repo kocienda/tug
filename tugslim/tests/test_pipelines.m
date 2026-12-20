@@ -14,6 +14,7 @@
 #include <stdlib.h>
 
 #include "pages.h"
+#include "slim_components.h"
 #include "slim_test.h"
 
 static SlimRenderer *shared_renderer(void) {
@@ -281,6 +282,40 @@ static void group_fades_once(void) {
     SLIM_CHECK_MSG(c[0] == 87 && c[1] == 87 && c[2] == 87, "the inner quad hides the outer");
 }
 
+/* The canvas is plain quads, so a renderer that has drawn only canvases has
+ * made no glyph atlas; the first label it draws makes one. */
+static void canvas_makes_no_atlas(void) {
+    id<MTLDevice> device = MTLCreateSystemDefaultDevice();
+    if (!device) {
+        slim_test_skip("no Metal device");
+        return;
+    }
+    SlimRenderer *renderer = [[SlimRenderer alloc] initWithDevice:device error:NULL];
+    SLIM_CHECK(renderer != nil);
+    SLIM_CHECK(!renderer.madeAtlas);
+    slim_display_list dl;
+    slim_dl_init(&dl);
+    slim_color canvas = slim_rgba(0.2f, 0.2f, 0.2f, 1), grid = slim_rgba(0.6f, 0.6f, 0.6f, 1);
+    slim_canvas c = {60, 60, 1, canvas, grid};
+    SLIM_CHECK(slim_canvas_draw(&dl, slim_id_root(), &c));
+    SlimPixels *px = SlimDrawOffscreen(renderer, &dl, 60, 60, 2.0f, canvas, NULL);
+    SLIM_CHECK(px != nil);
+    SLIM_CHECK_MSG(!renderer.madeAtlas, "a canvas made the atlas");
+    uint8_t at[4];
+    /* At 2x the column at 24 pt covers device pixels 48 and 49. */
+    [px rgbaAtX:48 y:10 into:at];
+    SLIM_CHECK_MSG(near(at[0], 153, 1) && at[3] == 255, "the column is the grid colour");
+    [px rgbaAtX:50 y:10 into:at];
+    SLIM_CHECK_MSG(near(at[0], 51, 1), "past the column is the canvas");
+
+    slim_dl_reset(&dl);
+    slim_dl_text(&dl, slim_id_root(), (slim_point){4, 20}, "system", 13, 400, grid, "label");
+    px = SlimDrawOffscreen(renderer, &dl, 60, 30, 2.0f, canvas, NULL);
+    slim_dl_free(&dl);
+    SLIM_CHECK(px != nil);
+    SLIM_CHECK_MSG(renderer.madeAtlas, "a label made no atlas");
+}
+
 const slim_test_case slim_pipeline_tests[] = {
     {"the shaders compile with no warnings", shaders_compile_clean},
     {"a quad fills and rounds its corners", quad_fill_and_corners},
@@ -289,6 +324,7 @@ const slim_test_case slim_pipeline_tests[] = {
     {"a group fades its elements together", group_fades_once},
     {"text draws its glyphs on the baseline", text_draws_glyphs},
     {"elements draw in list order", order_is_painters},
+    {"a canvas draws with no glyph atlas; a label makes one", canvas_makes_no_atlas},
     {"every gallery page renders offscreen in a dark and a light theme", every_page_renders_offscreen},
     {NULL, NULL},
 };

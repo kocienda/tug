@@ -448,6 +448,7 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = AA0000090000000000000001 /* Build configuration list for PBXNativeTarget "Tug" */;
 			buildPhases = (
+				AA0000200000000000000001 /* Check libtugslim */,
 				AA00000A0000000000000001 /* Sources */,
 				AA0000040000000000000001 /* Frameworks */,
 				AA00000B0000000000000001 /* Resources */,
@@ -753,6 +754,21 @@
 			shellPath = /bin/bash;
 			shellScript = "bash \"$SRCROOT/../tugrust/scripts/assign-bundle-id.sh\"\n";
 		};
+		AA0000200000000000000001 /* Check libtugslim */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+			);
+			name = "Check libtugslim";
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/bash;
+			shellScript = "# Slim is built by tugslim/scripts/build.sh and only linked here.\nLIB=\"$SRCROOT/../tugslim/build/libtugslim.a\"\nif [ ! -f \"$LIB\" ]; then\n  echo \"error: $LIB not found -- run 'just slim-build' first\" >&2\n  exit 1\nfi\n";
+		};
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin XCBuildConfiguration section */
@@ -880,11 +896,32 @@
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_HARDENED_RUNTIME = YES;
+				HEADER_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(SRCROOT)/../tugslim/core",
+					"$(SRCROOT)/../tugslim/metal",
+					"$(SRCROOT)/../tugslim/appkit",
+				);
 				INFOPLIST_FILE = Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"$(SRCROOT)/../tugslim/build/libtugslim.a",
+					"-framework",
+					Metal,
+					"-framework",
+					QuartzCore,
+					"-framework",
+					CoreText,
+					"-framework",
+					ImageIO,
+					"-framework",
+					UniformTypeIdentifiers,
+				);
+				SWIFT_OBJC_BRIDGING_HEADER = "Sources/Tug-Bridging-Header.h";
 				MARKETING_VERSION = 0.5.19;
 				PRODUCT_BUNDLE_IDENTIFIER = dev.tugapp.app;
 				PRODUCT_NAME = "$(TUG_PRODUCT_NAME:default=$(TARGET_NAME))";
@@ -902,11 +939,32 @@
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_HARDENED_RUNTIME = YES;
+				HEADER_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(SRCROOT)/../tugslim/core",
+					"$(SRCROOT)/../tugslim/metal",
+					"$(SRCROOT)/../tugslim/appkit",
+				);
 				INFOPLIST_FILE = Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"$(SRCROOT)/../tugslim/build/libtugslim.a",
+					"-framework",
+					Metal,
+					"-framework",
+					QuartzCore,
+					"-framework",
+					CoreText,
+					"-framework",
+					ImageIO,
+					"-framework",
+					UniformTypeIdentifiers,
+				);
+				SWIFT_OBJC_BRIDGING_HEADER = "Sources/Tug-Bridging-Header.h";
 				MARKETING_VERSION = 0.5.19;
 				PRODUCT_BUNDLE_IDENTIFIER = dev.tugapp.app;
 				PRODUCT_NAME = "$(TUG_PRODUCT_NAME:default=$(TARGET_NAME))";
@@ -921,8 +979,29 @@
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
 				GENERATE_INFOPLIST_FILE = YES;
+				HEADER_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(SRCROOT)/../tugslim/core",
+					"$(SRCROOT)/../tugslim/metal",
+					"$(SRCROOT)/../tugslim/appkit",
+				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"$(SRCROOT)/../tugslim/build/libtugslim.a",
+					"-framework",
+					Metal,
+					"-framework",
+					QuartzCore,
+					"-framework",
+					CoreText,
+					"-framework",
+					ImageIO,
+					"-framework",
+					UniformTypeIdentifiers,
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = dev.tugapp.TugTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_OBJC_BRIDGING_HEADER = "Sources/Tug-Bridging-Header.h";
 				SWIFT_VERSION = 5.0;
 			};
 			name = Debug;
@@ -933,8 +1012,29 @@
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
 				GENERATE_INFOPLIST_FILE = YES;
+				HEADER_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(SRCROOT)/../tugslim/core",
+					"$(SRCROOT)/../tugslim/metal",
+					"$(SRCROOT)/../tugslim/appkit",
+				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"$(SRCROOT)/../tugslim/build/libtugslim.a",
+					"-framework",
+					Metal,
+					"-framework",
+					QuartzCore,
+					"-framework",
+					CoreText,
+					"-framework",
+					ImageIO,
+					"-framework",
+					UniformTypeIdentifiers,
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = dev.tugapp.TugTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_OBJC_BRIDGING_HEADER = "Sources/Tug-Bridging-Header.h";
 				SWIFT_VERSION = 5.0;
 			};
 			name = Release;

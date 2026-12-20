@@ -698,7 +698,7 @@ struct ChoosePath: Decodable, Equatable {
 /// `setTheme`: the window's background, as the theme's canvas colour, and
 /// with it the deck's ground as the shell paints it now — the canvas and a
 /// grid line over it, each an opaque hex — for the ground the host stands
-/// beneath the shell's page (`StageGroundView`), and the on-screen
+/// beneath the shell's page (`StageGroundHostView`), and the on-screen
 /// theme's skeleton palette under its name (`ThemePalettes`).
 struct SetTheme: Decodable, Equatable {
     var color: String

@@ -1,9 +1,11 @@
 import AppKit
+import Metal
 
 // The host's stages: what it knows about each workspace's picture without
 // asking any web process — the palettes it draws a workspace's ground and its
-// cards' skeletons in, learned by theme name, the grounds beneath the shell's
-// page, one per workspace, and the stage views above it holding each
+// cards' skeletons in, learned by theme name, each workspace's ground as a
+// value and the one slim view beneath the shell's page that draws the active
+// one, and the stage views above it holding each
 // workspace's cards — and the policy that picks, from the host's own facts,
 // what each card shows: its live page, its last frame, or a skeleton.
 
@@ -97,89 +99,82 @@ final class DefaultsPaletteStore: PaletteStore {
     func write(_ data: Data) { defaults.set(data, forKey: DefaultsPaletteStore.key) }
 }
 
-/// A workspace's ground: the canvas colour and its grid, drawn by the host.
-/// The shell's document paints no canvas of its own (`globals.css`), so this
-/// is the canvas every card stands on. The grid is the deck's lattice — a
-/// line every 24 layout px from the deck root's corner, one layout px wide,
-/// scaled by View › Zoom. The deck root is the shell's `#deck-container`,
-/// whose corner is the viewport's, so the lattice starts at this view's.
-/// Answers no point.
-final class StageGroundView: NSView {
-    /// The grid's cell, layout px (`globals.css`).
-    static let cell: CGFloat = 24
-    var canvas: NSColor { didSet { needsDisplay = true; markOpaque() } }
-    var grid: NSColor { didSet { needsDisplay = true } }
-    var zoom: CGFloat { didSet { needsDisplay = true } }
-    override var isFlipped: Bool { true }
+/// A workspace's ground as a value: its canvas colour and its grid colour,
+/// in sRGB as the shell's page composites them. The stage holds it; the one
+/// ground view draws the active stage's.
+struct StageGround: Equatable {
+    var canvas: NSColor
+    var grid: NSColor
 
-    init(frame: NSRect, canvas: NSColor, grid: NSColor, zoom: CGFloat) {
-        self.canvas = canvas
-        self.grid = grid
-        self.zoom = zoom
-        super.init(frame: frame)
-        wantsLayer = true
-        layerContentsRedrawPolicy = .duringViewResize
-        markOpaque()
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
-
-    override func hitTest(_ point: NSPoint) -> NSView? { nil }
-
-    /// The ground fills every point with its canvas, so when the canvas has
-    /// no transparency the view and its layer say so: the compositor then
-    /// draws nothing beneath it (the splash, the window's background) and
-    /// blends nothing over it.
-    override var isOpaque: Bool { canvas.alphaComponent >= 1 }
-
-    private func markOpaque() {
-        layer?.isOpaque = isOpaque
-    }
-
-    /// Wear `palette`'s canvas and grid. False when either does not parse.
-    @discardableResult
-    func wear(_ palette: SkeletonPalette) -> Bool {
+    /// `palette`'s canvas and grid; nil when either does not parse.
+    init?(_ palette: SkeletonPalette) {
         guard let canvas = SkeletonPalette.srgb(palette.canvas),
-              let grid = SkeletonPalette.srgb(palette.grid) else { return false }
+              let grid = SkeletonPalette.srgb(palette.grid) else { return nil }
         self.canvas = canvas
         self.grid = grid
-        return true
     }
 
-    override func draw(_ dirtyRect: NSRect) {
-        canvas.setFill()
-        bounds.fill()
-        grid.setFill()
-        let pitch = Self.cell * zoom
-        guard pitch > 0 else { return }
-        var x: CGFloat = 0
-        while x < bounds.width {
-            NSRect(x: x, y: 0, width: zoom, height: bounds.height).fill()
-            x += pitch
-        }
-        var y: CGFloat = 0
-        while y < bounds.height {
-            NSRect(x: 0, y: y, width: bounds.width, height: zoom).fill()
-            y += pitch
-        }
+    /// Whether the canvas has no transparency, so a view filled with it
+    /// hides whatever stands beneath.
+    var isOpaque: Bool { canvas.alphaComponent >= 1 }
+
+    static func slim(_ color: NSColor) -> slim_color {
+        slim_rgba(Float(color.redComponent), Float(color.greenComponent), Float(color.blueComponent), Float(color.alphaComponent))
     }
 }
 
-/// The layer of grounds beneath the shell's page and above the splash: one
-/// ground per workspace's stage, only the active one's shown, each in its
-/// workspace's palette. Before the first placement names any workspace it
-/// holds one boot ground in the on-screen palette, which the first stage's
-/// ground replaces; it is empty until the shell has said a palette. Answers
-/// no point.
+/// The deck's ground beneath the shell's page and above the splash: one slim
+/// view drawing one ground, the active stage's, with the grid at the current
+/// zoom. The shell's document paints no canvas of its own (`globals.css`), so
+/// this is the canvas every card stands on, and the grid is the deck's
+/// lattice, a line every 24 layout px from the deck root's corner (the
+/// viewport's, so this view's), one layout px wide, scaled by View › Zoom.
+///
+/// The view draws on demand, never on a clock: in its size change, so a
+/// resize presents the new ground with the window's own transaction; once at
+/// the end of a run-loop turn that changed its palette or zoom; and inside a
+/// workspace switch's transaction, so the arriving workspace's ground lands
+/// with its cards and never under the departing one's. Before any stage has
+/// a ground it draws the boot palette, the on-screen theme's; before the
+/// shell has said a palette it draws nothing, and the splash shows through.
+/// Answers no point.
 final class StageGroundHostView: NSView {
-    /// The boot ground, standing until a stage stands its own.
-    private var boot: StageGroundView?
-    private var zoom: CGFloat = 1
+    /// The slim view, or nil on a machine with no Metal device.
+    private let slim: SlimView?
+    /// The ground drawn now.
+    private(set) var shown: StageGround?
+    /// A stage has worn a ground: the boot palette no longer applies.
+    private var staged = false
+    /// View › Zoom's factor, which the lattice is drawn at.
+    private(set) var zoom: CGFloat = 1
 
     override init(frame: NSRect) {
+        var made: SlimView?
+        if let device = MTLCreateSystemDefaultDevice() {
+            do {
+                let renderer = try SlimRenderer(device: device)
+                made = SlimView(frame: NSRect(origin: .zero, size: frame.size), renderer: renderer, onDemand: true)
+            } catch {
+                NSLog("bodies: the ground's renderer failed: %@", "\(error)")
+            }
+        } else {
+            NSLog("bodies: the ground has no Metal device")
+        }
+        slim = made
         super.init(frame: frame)
         wantsLayer = true
+        guard let slim else { return }
+        slim.autoresizingMask = [.width, .height]
+        slim.isHidden = true
+        slim.build = { [weak self] list, width, height in
+            guard let self, let ground = self.shown else { return }
+            var canvas = slim_canvas(
+                width: width, height: height, zoom: Float(self.zoom),
+                canvas: StageGround.slim(ground.canvas), grid: StageGround.slim(ground.grid)
+            )
+            slim_canvas_draw(list, slim_id_root(), &canvas)
+        }
+        addSubview(slim)
     }
 
     @available(*, unavailable)
@@ -187,46 +182,55 @@ final class StageGroundHostView: NSView {
 
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-    /// The ground shown now: the active stage's, or the boot ground.
-    var ground: StageGroundView? {
-        subviews.lazy.compactMap { $0 as? StageGroundView }.first { !$0.isHidden }
+    /// Whether the compositor is told the ground hides what stands beneath:
+    /// the slim view's layer is marked opaque, which it is while it draws an
+    /// opaque canvas.
+    var layerOpaque: Bool {
+        guard let slim, !slim.isHidden else { return false }
+        return slim.metalLayer.isOpaque
     }
 
-    /// The boot ground wears `palette`, standing it when none stands yet.
-    /// Once a stage has stood a ground there is no boot ground, and this
-    /// does nothing: each stage wears its own.
+    /// The boot ground: `palette` is drawn until a stage wears a ground of
+    /// its own, and after that this does nothing.
     func show(_ palette: SkeletonPalette) {
-        if let boot {
-            boot.wear(palette)
+        guard !staged, let ground = StageGround(palette) else { return }
+        display(ground, now: false)
+    }
+
+    /// The slim view drawing the ground, for the tests: nil with no Metal device.
+    var slimView: SlimView? { slim }
+
+    /// A stage has worn a ground. The boot palette stays drawn until a stage
+    /// is shown, and no longer applies.
+    func dropBoot() { staged = true }
+
+    /// Draw `ground`: inside the transaction open around the call when `now`,
+    /// so the frame lands with whatever else the caller changes in it, or at
+    /// the end of this turn of the run loop. The ground already drawn is not
+    /// drawn again.
+    func display(_ ground: StageGround?, now: Bool) {
+        let moved = ground != shown
+        shown = ground
+        guard let slim else { return }
+        guard let ground else {
+            slim.isHidden = true
             return
         }
-        guard !subviews.contains(where: { $0 is StageGroundView }), let made = makeGround(palette) else { return }
-        made.isHidden = false
-        boot = made
+        slim.isHidden = false
+        guard moved else { return }
+        slim.background = StageGround.slim(ground.canvas)
+        if now {
+            slim.drawNow()
+        } else {
+            slim.setNeedsSlimDraw()
+        }
     }
 
-    /// A ground in `palette`, standing hidden in this view, at the current
-    /// zoom; nil when the palette does not parse. The boot ground goes.
-    func makeGround(_ palette: SkeletonPalette) -> StageGroundView? {
-        guard let canvas = SkeletonPalette.srgb(palette.canvas),
-              let grid = SkeletonPalette.srgb(palette.grid) else { return nil }
-        let made = StageGroundView(frame: bounds, canvas: canvas, grid: grid, zoom: zoom)
-        made.autoresizingMask = [.width, .height]
-        made.isHidden = true
-        addSubview(made)
-        return made
-    }
-
-    /// The boot ground goes: a stage's ground stands for the canvas now.
-    func dropBoot() {
-        boot?.removeFromSuperview()
-        boot = nil
-    }
-
-    /// View › Zoom moved: every lattice's pitch and line width follow it.
+    /// View › Zoom moved: the lattice's pitch and line width follow it.
     func setZoom(_ zoom: CGFloat) {
+        guard zoom != self.zoom else { return }
         self.zoom = zoom
-        for case let ground as StageGroundView in subviews { ground.zoom = zoom }
+        slim?.setNeedsSlimDraw()
     }
 }
 
@@ -602,7 +606,7 @@ final class Stage {
     var focusedCardId: String?
     let view: StageView
     /// Nil until a palette for its theme, or the on-screen one, is known.
-    var ground: StageGroundView?
+    var ground: StageGround?
     /// Pictures standing alone in the stage, for cards with no body, by card.
     var alone: [String: StageCardPicture] = [:]
 
@@ -720,7 +724,6 @@ final class StageSet {
         for id in order where !named.contains(id) {
             guard let stage = byId.removeValue(forKey: id) else { continue }
             stage.view.removeFromSuperview()
-            stage.ground?.removeFromSuperview()
             dropped.append(stage)
             if activeId == id { activeId = nil }
         }
@@ -742,18 +745,18 @@ final class StageSet {
         return dropped
     }
 
-    /// Show `id`'s stage and hide the rest, its ground with it: the caller
-    /// holds the transaction. False when `id` is already shown or has no stage.
+    /// Show `id`'s stage and hide the rest, and draw its ground inside the
+    /// transaction the caller holds, so the ground lands with the stage.
+    /// False when `id` is already shown or has no stage.
     @discardableResult
     func show(_ id: String) -> Bool {
         guard id != activeId, let stage = byId[id] else { return false }
         activeId = id
         for other in byId.values where other !== stage {
             other.view.layer?.opacity = 0
-            other.ground?.isHidden = true
         }
         stage.view.layer?.opacity = 1
-        stage.ground?.isHidden = false
+        if let ground = stage.ground { grounds.display(ground, now: true) }
         return true
     }
 
@@ -802,9 +805,8 @@ final class StageSet {
         if cuts.count > Self.accountLength { cuts.removeFirst(cuts.count - Self.accountLength) }
     }
 
-    /// A palette arrived: every stage's ground wears its theme's palette,
-    /// standing one where none stood. Before any stage, the boot ground wears
-    /// the on-screen palette.
+    /// A palette arrived: every stage's ground wears its theme's palette.
+    /// Before any stage, the boot ground wears the on-screen palette.
     func paletteArrived() {
         if byId.isEmpty {
             if let onScreen = palettes.onScreen { grounds.show(onScreen) }
@@ -816,15 +818,19 @@ final class StageSet {
     /// The palette `stage` draws in now.
     func palette(of stage: Stage) -> SkeletonPalette? { palettes.palette(for: stage.theme) }
 
+    /// Whether `stage`'s ground is opaque to the compositor: its canvas has
+    /// no transparency, and the ground view's layer is marked opaque.
+    func groundOpaque(_ stage: Stage) -> Bool {
+        (stage.ground?.isOpaque ?? false) && grounds.layerOpaque
+    }
+
+    /// `stage` wears its theme's palette as its ground; the ground view
+    /// redraws when the stage is the one shown and its ground moved.
     private func wear(_ stage: Stage) {
-        guard let palette = palettes.palette(for: stage.theme) else { return }
-        if let ground = stage.ground {
-            ground.wear(palette)
-            return
-        }
-        guard let made = grounds.makeGround(palette) else { return }
-        made.isHidden = stage.id != activeId
-        stage.ground = made
+        guard let palette = palettes.palette(for: stage.theme), let ground = StageGround(palette) else { return }
+        let moved = stage.ground != ground
+        stage.ground = ground
         grounds.dropBoot()
+        if moved, stage.id == activeId { grounds.display(ground, now: false) }
     }
 }

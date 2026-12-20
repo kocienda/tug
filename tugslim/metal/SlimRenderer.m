@@ -356,7 +356,11 @@ typedef struct {
     id<MTLRenderPipelineState> _glyphPipeline;
     id<MTLRenderPipelineState> _layerPipeline;
     id<MTLTexture> _layer;
+    /* Made by the first glyph or Core Graphics box a list draws: 16 MB a
+     * list of plain quads never needs. Until then `_blank` is bound where it
+     * would be, so every pipeline's texture slot still has a texture. */
     SlimGlyphAtlas *_atlas;
+    id<MTLTexture> _blank;
     NSMutableDictionary<NSString *, id> *_fonts;
     id<MTLBuffer> _frameBuffers[kFramesInFlight];
     NSUInteger _frame;
@@ -399,7 +403,14 @@ typedef struct {
     if (!_quadPipeline || !_shadowPipeline || !_glyphPipeline || !_layerPipeline) {
         return nil;
     }
-    _atlas = [[SlimGlyphAtlas alloc] initWithDevice:device];
+    MTLTextureDescriptor *blank =
+        [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm
+                                                           width:1
+                                                          height:1
+                                                       mipmapped:NO];
+    blank.usage = MTLTextureUsageShaderRead;
+    blank.storageMode = MTLStorageModePrivate;
+    _blank = [device newTextureWithDescriptor:blank];
     _fonts = [NSMutableDictionary dictionary];
     _inFlight = dispatch_semaphore_create(kFramesInFlight);
     _quads = [NSMutableData data];
@@ -407,6 +418,17 @@ typedef struct {
     _glyphs = [NSMutableData data];
     _draws = [NSMutableData data];
     return self;
+}
+
+- (SlimGlyphAtlas *)atlas {
+    if (!_atlas) {
+        _atlas = [[SlimGlyphAtlas alloc] initWithDevice:_device];
+    }
+    return _atlas;
+}
+
+- (BOOL)madeAtlas {
+    return _atlas != nil;
 }
 
 - (id<MTLRenderPipelineState>)pipeline:(id<MTLLibrary>)library
@@ -498,7 +520,7 @@ typedef struct {
                 sub = 0;
             }
             SlimGlyphSlot slot;
-            if (![_atlas slot:&slot font:pixelFont glyph:glyphs[i] subpixel:sub rgb:rgb] ||
+            if (![[self atlas] slot:&slot font:pixelFont glyph:glyphs[i] subpixel:sub rgb:rgb] ||
                 slot.w == 0) {
                 continue;
             }
@@ -586,11 +608,17 @@ static NSUInteger align256(NSUInteger n) { return (n + 255) & ~(NSUInteger)255; 
             const slim_quad *q = &el->quad;
             /* WebKit paints a box with its edges snapped to the device-pixel
              * grid, each edge rounded on its own; a fractional edge would be
-             * antialiased across two rows where the deck's is one. */
-            float l = roundf(q->rect.x * scale) / scale;
-            float t = roundf(q->rect.y * scale) / scale;
-            float r = roundf((q->rect.x + q->rect.w) * scale) / scale;
-            float b = roundf((q->rect.y + q->rect.h) * scale) / scale;
+             * antialiased across two rows where the deck's is one. An
+             * unsnapped quad keeps its edges, and the shader's coverage
+             * shades the pixels they cross. */
+            float l = q->rect.x, t = q->rect.y;
+            float r = q->rect.x + q->rect.w, b = q->rect.y + q->rect.h;
+            if (!q->unsnapped) {
+                l = roundf(l * scale) / scale;
+                t = roundf(t * scale) / scale;
+                r = roundf(r * scale) / scale;
+                b = roundf(b * scale) / scale;
+            }
             SlimQuadInstance inst = {
                 .rect = simd_make_float4(l, t, r - l, b - t),
                 .radii = simd_make_float4(q->radii.tl, q->radii.tr, q->radii.br, q->radii.bl),
@@ -611,11 +639,11 @@ static NSUInteger align256(NSUInteger n) { return (n + 255) & ~(NSUInteger)255; 
                                      box.border_width, box.border.r, box.border.g, box.border.b,
                                      box.border.a];
                 SlimGlyphSlot slot;
-                if ([_atlas image:&slot
-                              key:key
-                            width:w
-                           height:h
-                             draw:^uint8_t * {
+                if ([[self atlas] image:&slot
+                                    key:key
+                                  width:w
+                                 height:h
+                                   draw:^uint8_t * {
                                return draw_box(w, h, scale, &box);
                              }]) {
                     inst.uv = simd_make_float4(slot.x, slot.y, slot.w, slot.h);
@@ -691,7 +719,7 @@ static NSUInteger align256(NSUInteger n) { return (n + 255) & ~(NSUInteger)255; 
 
     id<MTLRenderCommandEncoder> enc = [commandBuffer renderCommandEncoderWithDescriptor:pass];
     enc.label = @"slim";
-    id<MTLTexture> atlas = _atlas.texture;
+    id<MTLTexture> atlas = _atlas ? _atlas.texture : _blank;
     void (^prepare)(id<MTLRenderCommandEncoder>) = ^(id<MTLRenderCommandEncoder> e) {
       [e setVertexBytes:&uniforms length:sizeof(uniforms) atIndex:0];
       [e setFragmentBytes:&uniforms length:sizeof(uniforms) atIndex:0];

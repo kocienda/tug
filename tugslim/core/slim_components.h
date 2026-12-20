@@ -26,6 +26,10 @@
  *   slim_badge_draw              tug-badge.tsx, tug-badge.css
  *   slim_list_row_draw           tug-list-row.tsx, tug-list-row.css
  *   slim_segmented_control_draw  tug-segmented-control.tsx, tug-segmented-control.css
+ *
+ * The canvas is the one piece that reads no token: the deck's ground wears
+ * its workspace's palette, which the shell says per workspace, so its colours
+ * are arguments (slim_canvas_draw, at the end of this header).
  */
 #ifndef SLIM_COMPONENTS_H
 #define SLIM_COMPONENTS_H
@@ -184,6 +188,34 @@ typedef struct {
 
 slim_rect slim_segmented_control_draw(slim_display_list *dl, slim_ui *ui, slim_id id,
                                       slim_point origin, const slim_segmented_control *control);
+
+#ifdef __cplusplus
+}
+#endif
+
+/* ---- Canvas ---------------------------------------------------------------- */
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* The deck's ground, as the host draws it beneath the shell: `canvas` fills
+ * the whole size, then a grid line every 24 layout px from the top-left
+ * corner, one layout px thick, both scaled by `zoom`, in `grid`. Columns are
+ * drawn before rows. Sizes are in points, as the view's bounds are. */
+typedef struct {
+    float width;
+    float height;
+    float zoom;
+    slim_color canvas;
+    slim_color grid;
+} slim_canvas;
+
+/* Draws the canvas under `id`: the fill as the child "canvas", the columns as
+ * the indexed children of "column", the rows as those of "row", so the same
+ * line keeps its id across frames. A zero size draws nothing and a zoom of
+ * zero or less draws the fill alone. False when the list could not grow. */
+bool slim_canvas_draw(slim_display_list *dl, slim_id id, const slim_canvas *canvas);
 
 #ifdef __cplusplus
 }

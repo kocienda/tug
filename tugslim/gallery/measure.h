@@ -21,6 +21,10 @@ NS_ASSUME_NONNULL_BEGIN
 /* The process's physical footprint in bytes, as the kernel charges it. */
 uint64_t SlimPhysFootprint(void);
 
+/* `footprint`'s own breakdown of this process, written beside `jsonPath` as
+ * `<name>.footprint.txt`. */
+void SlimWriteFootprint(NSString *jsonPath);
+
 @interface SlimMeasure : NSObject
 
 /* `footprint` and `allocated` are read before the window was made. */

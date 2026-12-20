@@ -70,6 +70,7 @@ import "../components/tugways/tug-markdown-block.css";
 import "../lib/markdown/enhance-arc-statement.css";
 import "../lib/markdown/enhance-prompt-offer.css";
 import "../components/tugways/body-kinds/chart-block.css";
+import "../components/tugways/tug-bulletin.css";
 import "../components/tugways/cards/chart-ref-report.css";
 import "../components/tugways/use-read-only-text-surface.css";
 import "../components/tugways/tug-commit-atom.css";

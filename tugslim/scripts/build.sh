@@ -5,9 +5,11 @@
 #   build.sh [OUTDIR]        (default: tugslim/build)
 #
 # Slim is built here and never by Tug.xcodeproj, the way tugembed is: a
-# script builds and the Xcode project, when it links slim, only consumes the
-# library. Every source compiles with Apple's clang under -Wall -Wextra
-# -Werror, the house rule that a warning is an error.
+# script builds and the Xcode project only consumes the library, linking
+# libtugslim.a into the Tug target through Sources/Tug-Bridging-Header.h. The
+# app's build recipes run this script before xcodebuild. Every source
+# compiles with Apple's clang under -Wall -Wextra -Werror, the house rule
+# that a warning is an error.
 #
 # The shaders are not compiled offline. Their source, with the shared
 # instance header prepended, is embedded in the library and compiled by the

@@ -37,7 +37,9 @@ void slim_test_skip(const char *reason);
 
 /* The tables, each ended by an entry whose name is NULL. */
 extern const slim_test_case slim_component_tests[];
+extern const slim_test_case slim_canvas_tests[];
 extern const slim_test_case slim_display_list_tests[];
+extern const slim_test_case slim_fidelity_tests[];
 extern const slim_test_case slim_pipeline_tests[];
 extern const slim_test_case slim_token_tests[];
 

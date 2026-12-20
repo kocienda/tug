@@ -1938,8 +1938,9 @@ final class BodyViewController {
                 "theme": stage.theme.map(JSONValue.string) ?? .null,
                 "shown": .bool(stage.view.isShown),
                 "grounded": .bool(stage.ground != nil),
-                // Whether the ground's layer is marked opaque to the compositor.
-                "groundOpaque": .bool(stage.ground?.layer?.isOpaque ?? false),
+                // Whether the ground is marked opaque to the compositor: its
+                // canvas has no transparency and the ground view's layer says so.
+                "groundOpaque": .bool(stages.groundOpaque(stage)),
                 "cards": .array(cards),
             ])
         }

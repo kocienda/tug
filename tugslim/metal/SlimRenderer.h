@@ -26,6 +26,11 @@ NSString *SlimShaderSource(void);
 @property(nonatomic, readonly) id<MTLDevice> device;
 @property(nonatomic, readonly) id<MTLCommandQueue> queue;
 
+/* Whether a list has drawn anything that needs the glyph atlas: text, or a
+ * box Core Graphics draws (a gradient or rounded corners). The atlas is made
+ * then and not before, so a view of plain quads never holds its 16 MB. */
+@property(nonatomic, readonly) BOOL madeAtlas;
+
 /* Nil, with `error` set, when the shaders do not compile. */
 - (nullable instancetype)initWithDevice:(id<MTLDevice>)device error:(NSError **)error;
 

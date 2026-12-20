@@ -71,7 +71,7 @@ body {
 }
 
 /* The shell's document paints no ground. The host draws the canvas and its
- * grid beneath the shell's page (`StageGroundView` in `BodyStages.swift`),
+ * grid beneath the shell's page (`StageGroundHostView` in `BodyStages.swift`),
  * from the palette every document reports (`lib/skeleton-palette.ts`), so
  * the shell is transparent wherever a card or chrome does not stand. Only
  * the shell's: a body page loads this same sheet and keeps its own

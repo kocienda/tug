@@ -1,5 +1,5 @@
 /*
- * SlimView.m — the AppKit edge: the layer, its drawable size, the link.
+ * SlimView.m — the AppKit edge: the layer, its drawable size, the link or the display pass.
  */
 #import "SlimView.h"
 
@@ -13,11 +13,19 @@
     CAMetalLayer *_metalLayer;
     CAMetalDisplayLink *_link;
     slim_display_list _list;
+    BOOL _drawScheduled;
 }
 
 - (instancetype)initWithFrame:(NSRect)frame renderer:(SlimRenderer *)renderer {
+    return [self initWithFrame:frame renderer:renderer onDemand:NO];
+}
+
+- (instancetype)initWithFrame:(NSRect)frame
+                     renderer:(SlimRenderer *)renderer
+                     onDemand:(BOOL)onDemand {
     if ((self = [super initWithFrame:frame])) {
         _renderer = renderer;
+        _onDemand = onDemand;
         _background = slim_rgba(0, 0, 0, 1);
         slim_dl_init(&_list);
         self.wantsLayer = YES;
@@ -39,13 +47,23 @@
     _metalLayer.colorspace = srgb;
     CGColorSpaceRelease(srgb);
     _metalLayer.framebufferOnly = YES;
-    _metalLayer.opaque = YES;
+    if (_onDemand) {
+        /* One drawable on the glass and one being drawn is all a view that
+         * draws once per change needs; each is a full-size surface. */
+        _metalLayer.maximumDrawableCount = 2;
+        _metalLayer.presentsWithTransaction = YES;
+    }
     [self wearBackground];
     return _metalLayer;
 }
 
 - (BOOL)isFlipped {
     return YES;
+}
+
+/* The view covers every point it owns when its clear colour does. */
+- (BOOL)isOpaque {
+    return _background.a >= 1;
 }
 
 - (CAMetalLayer *)metalLayer {
@@ -56,6 +74,45 @@
     [super viewDidMoveToWindow];
     [self pinContentsToTopLeft];
     [self attachLink];
+}
+
+/* Core Animation commits the run loop's implicit transaction from an
+ * observer of this order; an on-demand view's coalesced draw runs just
+ * before it, after AppKit's own layout and display, so the frame is
+ * presented with the transaction that turn commits. AppKit's display pass
+ * cannot carry it: a CAMetalLayer backing a view ignores the display request
+ * `needsDisplay` makes of it, so the view is never asked to draw. */
+static const CFIndex kCoreAnimationCommitOrder = 2000000;
+
+- (void)scheduleDraw {
+    if (_drawScheduled) {
+        return;
+    }
+    _drawScheduled = YES;
+    __weak SlimView *weakSelf = self;
+    CFRunLoopObserverRef observer = CFRunLoopObserverCreateWithHandler(
+        kCFAllocatorDefault, kCFRunLoopBeforeWaiting | kCFRunLoopExit, false,
+        kCoreAnimationCommitOrder - 1, ^(CFRunLoopObserverRef o, CFRunLoopActivity activity) {
+          (void)o;
+          (void)activity;
+          SlimView *strongSelf = weakSelf;
+          if (strongSelf && strongSelf->_drawScheduled) {
+              [strongSelf drawNow];
+          }
+        });
+    CFRunLoopAddObserver(CFRunLoopGetMain(), observer, kCFRunLoopCommonModes);
+    CFRelease(observer);
+}
+
+- (void)drawNow {
+    _drawScheduled = NO;
+    if (!_onDemand || !self.window || !_build) {
+        return;
+    }
+    id<CAMetalDrawable> drawable = [_metalLayer nextDrawable];
+    if (drawable) {
+        [self drawTo:drawable];
+    }
 }
 
 /* A frame drawn at an older size is never stretched to the new one: it stays
@@ -73,6 +130,11 @@
 - (void)attachLink {
     [_link invalidate];
     _link = nil;
+    if (_onDemand) {
+        [self updateDrawableSize];
+        [self setNeedsSlimDraw];
+        return;
+    }
     if (!self.window || _drawsInResize) {
         return;
     }
@@ -92,6 +154,13 @@
 - (void)setFrameSize:(NSSize)size {
     [super setFrameSize:size];
     [self updateDrawableSize];
+    if (_onDemand) {
+        /* Drawn now, inside the transaction that carries the new size, so
+         * the two reach the glass together: the path the spike found to
+         * reach the glass through a resize. */
+        [self drawNow];
+        return;
+    }
     if (_drawsInResize && self.window) {
         /* The frame goes out in the same Core Animation transaction as the
          * window's new size, so the two reach the glass together. */
@@ -113,6 +182,10 @@
 }
 
 - (void)setNeedsSlimDraw {
+    if (_onDemand) {
+        [self scheduleDraw];
+        return;
+    }
     _link.paused = NO;
 }
 
@@ -127,6 +200,7 @@
 - (void)setBackground:(slim_color)background {
     _background = background;
     [self wearBackground];
+    [self setNeedsSlimDraw];
 }
 
 - (void)wearBackground {
@@ -138,6 +212,8 @@
     CGFloat parts[4] = {background.r, background.g, background.b, background.a};
     CGColorRef color = CGColorCreate(srgb, parts);
     _metalLayer.backgroundColor = color;
+    /* An opaque clear colour covers every pixel before the list draws. */
+    _metalLayer.opaque = background.a >= 1;
     CGColorRelease(color);
     CGColorSpaceRelease(srgb);
 }
@@ -153,6 +229,10 @@
 
 - (void)setDrawsInResize:(BOOL)draws {
     _drawsInResize = draws;
+    if (_onDemand) {
+        /* Already drawn in every size change, with the transaction. */
+        return;
+    }
     _metalLayer.presentsWithTransaction = draws;
     [self attachLink];
 }

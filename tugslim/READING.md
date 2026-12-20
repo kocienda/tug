@@ -131,7 +131,73 @@ At idle it runs `/usr/bin/footprint` on itself.
   - one 2048×2048 RGBA atlas, holding both the glyphs and the boxes Core Graphics draws: 16 MB;
   - the group-opacity layer, a private texture the size of the target (25.6 MB here), made only when a list draws a group. The list-row page draws none, so this reading holds no such layer.
 
-**What it does not account for.** About 300 MB arrives with the first frame, and only about 93 MB of it is the drawables and the renderer's own atlas. The rest of the graphics-owned memory is not attributed yet, and it has to be before slim goes into the app. As measured, one full-window slim view costs more than any one rail-card web process (146–279 MB). The web processes, though, also lean on the shared GPU process, which the census does not charge to them.
+**What it does not account for.** About 300 MB arrives with the first frame, and only about 93 MB of it is the drawables and the renderer's own atlas. The rest is the GPU driver's per-process context, which any Metal render pass makes and which a continuously drawing view never lets go of; *The canvas's memory* below attributes it. As measured, one full-window slim view drawing every frame costs more than any one rail-card web process (146–279 MB). The web processes, though, also lean on the shared GPU process, which the census does not charge to them.
+
+## The canvas's memory
+
+**The question.** What does a slim view cost that draws only the deck's ground, a fill and a grid, and what does today's Core Graphics ground cost measured the same way? Every megabyte is to be named. Taken 2026-12-19 on an Apple M4 Max at macOS 27, backing scale 2. MB here is 2²⁰ bytes, as `footprint` counts.
+
+**How it was taken.** `tugslim-gallery --canvas slim|cg --memory <json>` opens one 1600×1000-point window (3200×2000 pixels) holding only the ground. Each side runs in its own process, twice:
+
+- `slim` is an on-demand `SlimView`: no display link, two drawables, the layer opaque, drawing `slim_canvas_draw` and nothing else, so the renderer makes no glyph atlas and no font is registered.
+- `cg` is a port of the host's former Core Graphics ground: the same rectangles filled by Core Graphics into the view's layer.
+
+The process reads its own `phys_footprint` (and, for slim, the device's `currentAllocatedSize`) at each stage that could add to it. It draws twice, the second frame as a palette change would ask for it, and reads again one second after the last frame and six seconds after. Then it runs `/usr/bin/footprint` on itself.
+
+| Stage | Core Graphics | Slim | Slim's Metal allocation |
+|---|---:|---:|---:|
+| Launched | 8.6 MB | 8.5 MB | — |
+| Metal device made | — | 9.3 MB | 0.1 MB |
+| Renderer made, shaders compiled | — | 10.0 MB | 0.5 MB |
+| Window and ground view made | 12.9 MB | 13.6 MB | 0.5 MB |
+| First frame | 66.2 MB | 281.2 MB | 25.6 MB |
+| Second frame | 65.9 MB | 306.0 MB | 50.3 MB |
+| One second later | 65.9 MB | 306.0 MB | 50.3 MB |
+| **Six seconds later (settled)** | **65.8 MB** | **79.5 MB** | 50.3 MB |
+
+Each figure is the mean of the two runs, which agreed within 1 MB at every stage.
+
+**Settled, slim's ground costs 13.7 MB more than Core Graphics', and all of it is named.** `footprint`'s breakdown, settled:
+
+| Category | Core Graphics | Slim | What it is |
+|---|---:|---:|---|
+| IOSurface | 49 MB | 49 MB | Two surfaces the size of the window, 24.4 MB each: for slim the layer's two drawables, for Core Graphics the window's and its layer's backing |
+| Owned physical footprint (unmapped) | — | 7.0 MB | arrives with Metal's first frame; the bare Metal program below holds 2.9 MB of the same with no pipelines of its own |
+| Owned physical footprint (unmapped) (graphics) | — | 4.8 MB dirty, 80 MB reclaimable | what the driver keeps of its context once it has handed the rest back; the reclaimable part does not count toward the footprint |
+| IOAccelerator (graphics) | 16 KB | 1.0 MB | the driver's record of the queue, the pipelines and the resources it has seen |
+| Everything else | 16.8 MB | 17.7 MB | the frameworks and the window, alike in both |
+
+The renderer itself is 0.5 MB of Metal allocation: its four pipelines and a one-texel stand-in for the atlas. The glyph atlas (16 MB) is now made by the first glyph or Core Graphics box a list draws, and the canvas draws neither. Metal charges each drawable about 25 MB, half a megabyte over its 24.4 MB of pixels: 25.1 MB for the first and 24.7 MB for the second.
+
+**While it draws, the GPU driver's context costs about 226 MB more.** That is the unattributed part of the spike's reading. It is not slim's, and its size does not depend on what is drawn:
+
+- A bare Metal program, with no slim code, that clears a 64×64 texture once goes from 4.4 MB to 236.4 MB. A single blit takes it to 165.6 MB. The cost is the same at 800×500 pixels as at 3200×2000, apart from the target itself.
+- Footprint names it `Owned physical footprint (unmapped) (graphics)`, 226–229 MB in 39–40 regions.
+- A queue made with a smaller `maxCommandBufferCount` does not change it.
+- **The driver hands it back about two seconds after the last command buffer completes.** In the bare program the footprint falls from 236.4 MB to 10.2 MB between the first and second second, and to 7.3 MB by the eleventh. The canvas readings show the same: 306 MB one second after the last frame, 79.5 MB six seconds after.
+
+So an on-demand canvas pays the context only around a change: for each palette change, zoom change or workspace switch, about 226 MB for about two seconds. Through a resize it is held for the whole drag and two seconds after. A view on a display link never lets it go, which is the spike's 466 MB.
+
+### In the app
+
+**How it was taken.** Two app-test bundles were launched by the app-test harness under its gate: `main`'s, whose ground is the Core Graphics view, and one built with the slim ground. Each ran in its own instance, with the same deck: two workspaces of one Text card each. The `Tug` process was read with `/usr/bin/footprint` only, and the app was not driven beyond the harness's own workspace switch. Three readings were taken: eight seconds after the first card painted, one second after a switch to the other workspace, and eight seconds after that switch. Each bundle ran twice, and the two runs agreed within 1 MB at every reading. Both are Debug builds, so the totals are higher than a release build's would be. Taken 2026-12-19, on the same machine as above.
+
+| Reading | Core Graphics ground | Slim ground |
+|---|---:|---:|
+| Settled after launch | 134 MB | 142 MB |
+| One second after a workspace switch | 349 MB | 131 MB |
+| **Settled after the switch** | **120 MB** | **118 MB** |
+
+**Settled, the slim ground costs the app nothing it keeps.** Its 8 MB at launch are all named, and they are gone once the app has settled after a switch:
+
+| Category, settled after launch | Core Graphics | Slim | What it is |
+|---|---:|---:|---|
+| IOSurface | 53 MB | 55 MB | the slim view's two drawables at the harness window's size, in place of the Core Graphics view's backing |
+| Owned physical footprint (unmapped) | 10 MB | 13 MB | Metal's per-process state; 7 MB and 0 B respectively once settled after the switch |
+| Owned physical footprint (unmapped) (graphics) | 8.6 MB | 12 MB | the driver's context, which `Tug` already holds without slim |
+| IOAccelerator (graphics) | 1.6 MB | 1.7 MB | the driver's record of the queue, pipelines and resources |
+
+**The estimate this replaces was wrong in both directions.** `Tug` was assumed to render nothing with Metal in its own process, so slim was expected to add the driver's whole context, about 226 MB around each change. It already holds one. Without slim, a workspace switch grows that context to 233 MB for about a second. With the slim ground, the same switch draws the arriving ground inside the switch's transaction, and the process reads 131 MB at that moment, with no rise at all.
 
 ## Lines of code per primitive
 

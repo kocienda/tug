@@ -92,6 +92,10 @@ typedef struct {
      * (colour, gradients) and only then the border, so a wash laid over a
      * bordered box never tints its border. */
     bool border_later;
+    /* Its edges stay where they fall and are shaded by how much of each
+     * device pixel they cover, as Core Graphics fills a rectangle, rather
+     * than snapped to the device-pixel grid, as WebKit paints a box. */
+    bool unsnapped;
 } slim_quad;
 
 /* An outer box shadow, as CSS `box-shadow: <x> <y> <blur> <spread> <color>`

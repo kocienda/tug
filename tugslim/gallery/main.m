@@ -10,6 +10,11 @@
  *                                             read the window's frame time,
  *                                             memory and resize, then quit
  *   tugslim-gallery --list                    print the pages
+ *   tugslim-gallery --canvas slim|cg --memory <json>
+ *                                             read the memory of a window
+ *                                             holding only the deck's ground,
+ *                                             drawn by slim or by Core
+ *                                             Graphics, then quit
  *
  * An offscreen draw opens no window and takes nothing over on screen, which
  * is what lets the pixel oracle run beside the user's work.
@@ -24,12 +29,14 @@
 #import "SlimOffscreen.h"
 #import "SlimRenderer.h"
 #import "SlimView.h"
+#import "canvas.h"
 #import "measure.h"
 
 #include "pages.h"
 
 static int usage(void) {
-    fprintf(stderr, "usage: tugslim-gallery [--list] [--page <name>] [--theme <name>] "
+    fprintf(stderr, "usage: tugslim-gallery [--list] [--canvas slim|cg --memory <json>] "
+                    "[--page <name>] [--theme <name>] "
                     "[--scale <n>] [--out <png> [--states <json>]] [--measure <json>]\n");
     return 2;
 }
@@ -118,12 +125,17 @@ static int draw_offscreen(const slim_page *page, const slim_theme *theme, float 
 @property(nonatomic, strong) NSWindow *window;
 @property(nonatomic, copy) NSString *measurePath;
 @property(nonatomic, strong) SlimMeasure *measure;
+@property(nonatomic, strong) SlimCanvasReading *canvasReading;
 @end
 
 @implementation SlimGalleryDelegate
 
 - (void)applicationDidFinishLaunching:(NSNotification *)note {
     (void)note;
+    if (self.canvasReading) {
+        [self.canvasReading start];
+        return;
+    }
     SlimRenderer *renderer = make_renderer();
     if (!renderer) {
         [NSApp terminate:nil];
@@ -185,15 +197,12 @@ static int draw_offscreen(const slim_page *page, const slim_theme *theme, float 
 
 int main(int argc, const char *argv[]) {
     @autoreleasepool {
-        /* The deck's faces, so a label is set in the face the deck sets it in. */
-        NSURL *fonts = SlimDeckFontDirectory();
-        if (fonts) {
-            SlimRegisterFontsInDirectory(fonts);
-        }
         const char *pageName = NULL;
         const char *out = NULL;
         const char *statesPath = NULL;
         const char *measurePath = NULL;
+        const char *canvas = NULL;
+        const char *memoryPath = NULL;
         const char *theme = "ironclad";
         float scale = 2.0f;
         for (int i = 1; i < argc; i++) {
@@ -216,6 +225,12 @@ int main(int argc, const char *argv[]) {
             } else if (strcmp(arg, "--measure") == 0 && next) {
                 measurePath = next;
                 i++;
+            } else if (strcmp(arg, "--canvas") == 0 && next) {
+                canvas = next;
+                i++;
+            } else if (strcmp(arg, "--memory") == 0 && next) {
+                memoryPath = next;
+                i++;
             } else if (strcmp(arg, "--theme") == 0 && next) {
                 theme = next;
                 i++;
@@ -228,6 +243,28 @@ int main(int argc, const char *argv[]) {
         }
         if (!(scale > 0) || (statesPath && !out) || (measurePath && out)) {
             return usage();
+        }
+        if (canvas || memoryPath) {
+            BOOL slim = canvas && strcmp(canvas, "slim") == 0;
+            if (!memoryPath || !(slim || (canvas && strcmp(canvas, "cg") == 0)) || out ||
+                measurePath || pageName) {
+                return usage();
+            }
+            /* No font is registered: a canvas draws no text. */
+            NSApplication *app = NSApplication.sharedApplication;
+            app.activationPolicy = NSApplicationActivationPolicyRegular;
+            SlimGalleryDelegate *delegate = [SlimGalleryDelegate new];
+            delegate.canvasReading = [[SlimCanvasReading alloc]
+                initWithSlim:slim
+                         out:[NSString stringWithUTF8String:memoryPath]];
+            app.delegate = delegate;
+            [app run];
+            return 0;
+        }
+        /* The deck's faces, so a label is set in the face the deck sets it in. */
+        NSURL *fonts = SlimDeckFontDirectory();
+        if (fonts) {
+            SlimRegisterFontsInDirectory(fonts);
         }
         const slim_theme *resolved = slim_theme_named(theme);
         if (!resolved) {

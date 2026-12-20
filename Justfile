@@ -410,6 +410,8 @@ slim-oracle *ARGS: slim-build
 [group('test')]
 test-swift:
     #!/usr/bin/env bash
+    # The bundle compiles BodyStages.swift, which links libtugslim.a.
+    bash tugslim/scripts/build.sh >/dev/null || exit 1
     TUGTOOL_BIN="$(bash tugrust/scripts/tugtool-recorder.sh)"
     run=(bash tugrust/scripts/xcodebuild-quiet.sh "TugTests"
         -project tugapp/Tug.xcodeproj -scheme Tug -configuration Debug
@@ -912,6 +914,8 @@ app-debug: _dev-preflight build wasm
     # ("Multiple commands produce ....bundle").
     DERIVED="$(bash tugrust/scripts/derived-data-path.sh debug)"
     bash tugrust/scripts/report-phase.sh app-debug 0 "Xcode build" --of "Xcode build" "sign" "launch"
+    # The Tug target links libtugslim.a and never builds it.
+    bash tugslim/scripts/build.sh
     bash tugrust/scripts/xcodebuild-quiet.sh "${PRODUCT_NAME}.app (Debug)" \
         -project tugapp/Tug.xcodeproj -scheme Tug -configuration Debug \
         -destination 'platform=macOS,arch=arm64' -derivedDataPath "$DERIVED" build
@@ -2109,6 +2113,8 @@ build-app:
     echo "==> [4/5] Build ${PRODUCT_NAME}.app (Debug)"
     report_phase 3
     find tugapp/Sources -name '*.swift' -exec touch {} +
+    # The Tug target links libtugslim.a and never builds it.
+    bash tugslim/scripts/build.sh
     bash tugrust/scripts/xcodebuild-quiet.sh "${PRODUCT_NAME}.app (Debug)" \
         -project tugapp/Tug.xcodeproj -scheme Tug -configuration Debug \
         -destination 'platform=macOS,arch=arm64' -derivedDataPath "$DERIVED" build

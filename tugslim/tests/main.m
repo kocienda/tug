@@ -29,7 +29,8 @@ void slim_test_skip(const char *reason) { g_skip_reason = reason; }
 int main(void) {
     @autoreleasepool {
         const slim_test_case *tables[] = {slim_display_list_tests, slim_token_tests,
-                                           slim_component_tests, slim_pipeline_tests};
+                                           slim_component_tests, slim_canvas_tests, slim_pipeline_tests,
+                                           slim_fidelity_tests};
         size_t ntables = sizeof(tables) / sizeof(tables[0]);
         int total = 0;
         for (size_t t = 0; t < ntables; t++) {

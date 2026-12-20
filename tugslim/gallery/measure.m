@@ -174,7 +174,7 @@ static NSDictionary *spread(NSArray<NSNumber *> *values, double unit) {
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.5 * NSEC_PER_SEC)),
                        dispatch_get_main_queue(), ^{
                          self->_result[@"memory"][@"idle"] = [self memoryNow];
-                         [self writeFootprint];
+                         SlimWriteFootprint(self->_path);
                          [self startResize];
                        });
     }
@@ -269,11 +269,12 @@ static NSDictionary *spread(NSArray<NSNumber *> *values, double unit) {
 }
 
 /* `footprint`'s own breakdown of this process, written beside the JSON. */
-- (void)writeFootprint {
+void SlimWriteFootprint(NSString *jsonPath) {
     NSTask *task = [NSTask new];
     task.executableURL = [NSURL fileURLWithPath:@"/usr/bin/footprint"];
     task.arguments = @[ @"--pid", @(getpid()).stringValue ];
-    NSString *path = [[_path stringByDeletingPathExtension] stringByAppendingString:@".footprint.txt"];
+    NSString *path =
+        [[jsonPath stringByDeletingPathExtension] stringByAppendingString:@".footprint.txt"];
     [[NSFileManager defaultManager] createFileAtPath:path contents:nil attributes:nil];
     task.standardOutput = [NSFileHandle fileHandleForWritingAtPath:path];
     task.standardError = task.standardOutput;
