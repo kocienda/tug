@@ -11,7 +11,8 @@
  * "AppKit beside slak"). This program makes the gesture, and
  * `scripts/reading.sh` is what runs it: `--plan` prints the windows a
  * reading opens, one a line (section, side, slak page, whether a second
- * window is wanted, whether Keyboard navigation is on, the title, tabs
+ * window is wanted, whether Keyboard navigation is on, whether the
+ * segmented control starts with nothing selected, the title, tabs
  * between), the script opens each, and `--run` drives the one it is given
  * and closes it. The script opens the window, never this program: an app
  * started by a program that is not the active app is made active only in
@@ -50,6 +51,8 @@
  *   other-window              the slak window opens with a second beside it
  *   keyboard-navigation       macOS's Keyboard navigation is on while the
  *                             window is open, and put back after
+ *   segments-none             both windows' segmented control starts with
+ *                             no segment selected
  *
  *   wait <secs>
  *   move <part> [dx dy]       the pointer to a part's centre, moved off by dx dy
@@ -845,6 +848,7 @@ static void step(NSArray<NSString *> *words) {
 @property(nonatomic, copy) NSArray<NSString *> *sides;
 @property(nonatomic) BOOL otherWindow;
 @property(nonatomic) BOOL keyboardNavigation;
+@property(nonatomic) BOOL segmentsNone;
 @property(nonatomic, strong) NSMutableArray<NSString *> *steps;
 @end
 
@@ -894,6 +898,8 @@ static NSArray<Section *> *read_script(NSString *path) {
             section.otherWindow = YES;
         } else if ([line isEqualToString:@"keyboard-navigation"]) {
             section.keyboardNavigation = YES;
+        } else if ([line isEqualToString:@"segments-none"]) {
+            section.segmentsNone = YES;
         } else {
             [section.steps addObject:line];
         }
@@ -1038,9 +1044,9 @@ int main(int argc, const char **argv) {
                 }
                 any = YES;
                 for (NSString *side in section.sides) {
-                    printf("%s\t%s\t%s\t%d\t%d\t%s\n", section.name.UTF8String, side.UTF8String,
+                    printf("%s\t%s\t%s\t%d\t%d\t%d\t%s\n", section.name.UTF8String, side.UTF8String,
                            section.page.UTF8String, section.otherWindow, section.keyboardNavigation,
-                           section.title.UTF8String);
+                           section.segmentsNone, section.title.UTF8String);
                 }
             }
             if (!any) {

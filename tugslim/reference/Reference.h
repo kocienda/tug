@@ -58,9 +58,14 @@ NSString *RefSelection(NSTableView *table);
 @property(nonatomic) BOOL legacyScroll;
 /* Run the self-driven pass off screen and quit. */
 @property(nonatomic) BOOL script;
+/* The segmented control starts with no segment selected. */
+@property(nonatomic) BOOL segmentsNone;
 /* Where to write the window's parts once it is shown, for `tugslim-drive`
  * to aim at (`slak_parts.h`); nil writes nothing. */
 @property(nonatomic, copy, nullable) NSString *partsPath;
+/* Writes where the segmented control's keyboard mark stands when it has
+ * moved since it was last written. */
+- (void)noteSegmentMark;
 
 @property(nonatomic, readonly) RefWindow *window;
 @property(nonatomic, readonly) NSTableView *table;

@@ -45,11 +45,17 @@ static float after(SlakPart *part) {
     SlakPart *_save, *_pin, *_wrap, *_range, *_badge, *_list, *_outside;
     int _saves;
     char _savedLabel[32];
+    BOOL _segmentsNone;
 }
 
 - (instancetype)initWithTheme:(const slim_theme *)theme {
+    return [self initWithTheme:theme segmentsNone:NO];
+}
+
+- (instancetype)initWithTheme:(const slim_theme *)theme segmentsNone:(BOOL)segmentsNone {
     if ((self = [super init])) {
         _theme = theme;
+        _segmentsNone = segmentsNone;
         _measurer = SlimCoreTextMeasurer();
         snprintf(_savedLabel, sizeof _savedLabel, "Saved 0");
         const CGFloat width = 560, pageHeight = 440, stripHeight = 64, statusHeight = 70;
@@ -171,7 +177,9 @@ static float after(SlakPart *part) {
                                                          .size = SLIM_SIZE_MD};
                              return slim_segmented_control_draw(list, &ui, itemId, origin, &c);
                            }];
-    _range.selected = 1;
+    if (!_segmentsNone) {
+        _range.selected = 1;
+    }
     SlakPart *chip = [_page addPart:SlakPartShown id:slim_id_child(root, "chip") at:(slim_point){after(_range), y + 4} draw:[self chip:"draft"]];
     _badge = [_page addPart:SlakPartShown
                          id:slim_id_child(root, "saved")
@@ -294,12 +302,12 @@ static const char *part_name(SlakLivePage *page, id sender) {
 
 - (void)slakListSelectionIsChanging:(NSNotification *)notification {
     SlakPart *list = notification.userInfo[SlakListKey];
-    slak_trace(SLAK_TRACE_DELEGATE, "list", @"slakListSelectionIsChanging: selection=%d", list.selected);
+    slak_trace(SLAK_TRACE_DELEGATE, "list", @"slakListSelectionIsChanging: selection=%@", list.selected < 0 ? @"none" : @(list.selected).stringValue);
 }
 
 - (void)slakListSelectionDidChange:(NSNotification *)notification {
     SlakPart *list = notification.userInfo[SlakListKey];
-    slak_trace(SLAK_TRACE_DELEGATE, "list", @"slakListSelectionDidChange: selection=%d", list.selected);
+    slak_trace(SLAK_TRACE_DELEGATE, "list", @"slakListSelectionDidChange: selection=%@", list.selected < 0 ? @"none" : @(list.selected).stringValue);
     [_status note:[NSString stringWithFormat:@"selection: row %d", list.selected]];
 }
 
@@ -323,6 +331,8 @@ static const char *part_name(SlakLivePage *page, id sender) {
         slak_parts_add(lines, [NSString stringWithFormat:@"row%d", i], page, rect([_page boxOf:_list row:i]));
     }
     slak_parts_add(lines, @"list", page, rect(_list.box));
+    /* A spot of the page's own, right of the list, where no part is. */
+    slak_parts_add(lines, @"background", page, NSMakeRect(_list.box.x + _list.box.w + 24, _list.box.y + 40, 8, 8));
     slak_parts_add(lines, @"outside", _strip.view, rect(_outside.box));
     return lines;
 }

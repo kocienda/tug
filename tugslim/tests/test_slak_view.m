@@ -8,6 +8,7 @@
 #import <AppKit/AppKit.h>
 
 #import "SlakView.h"
+#import "slak_test_window.h"
 
 #include "slim_test.h"
 
@@ -321,7 +322,6 @@ static void view_routes_pointer_and_keys(void) {
     [view keyDown:key_event(@"\r", 0)];
     [view keyDown:key_event([NSString stringWithFormat:@"%C", (unichar)NSDownArrowFunctionKey],
                             NSEventModifierFlagFunction | NSEventModifierFlagNumericPad)];
-    [view keyDown:key_event(@" ", 0)];
     [view mouseDown:mouse_event(NSEventTypeLeftMouseDown, NSMakePoint(30, 40))];
     [view mouseDragged:mouse_event(NSEventTypeLeftMouseDragged, NSMakePoint(31, 40))];
     [view mouseUp:mouse_event(NSEventTypeLeftMouseUp, NSMakePoint(32, 40))];
@@ -331,7 +331,6 @@ static void view_routes_pointer_and_keys(void) {
     NSArray<NSString *> *want = @[
         @"enter back=0 kbd=0", @"tab back=0", @"tab back=1",
         [NSString stringWithFormat:@"command %d", (int)SLAK_COMMAND_DOWN],
-        [NSString stringWithFormat:@"command %d", (int)SLAK_COMMAND_ACTIVATE],
         [NSString stringWithFormat:@"mouse %ld x=30", (long)SlakMouseDown],
         [NSString stringWithFormat:@"mouse %ld x=31", (long)SlakMouseDragged],
         [NSString stringWithFormat:@"mouse %ld x=32", (long)SlakMouseUp], @"left"
@@ -340,6 +339,52 @@ static void view_routes_pointer_and_keys(void) {
     snprintf(msg, sizeof msg, "the surface heard: %s",
              [rec.calls componentsJoinedByString:@" | "].UTF8String);
     SLIM_CHECK_MSG([rec.calls isEqualToArray:want], msg);
+}
+
+/* A window that notes each key that reaches it, as the reference's does. */
+@interface SlakKeyWindow : NSWindow
+@property(nonatomic) NSUInteger keys;
+@end
+
+@implementation SlakKeyWindow
+- (void)keyDown:(NSEvent *)event {
+    self.keys++;
+    [super keyDown:event];
+}
+@end
+
+/* A space is no control's key. A native control's keyDown: passes it up,
+ * and the window sends performClick: to its first responder, which for a
+ * table sends nothing (R8) and for a button presses it (R9-kbd). The view
+ * does the same: the key reaches the window, and the surface hears the
+ * activation the window's performClick: makes of it. */
+static void view_passes_space_to_its_window(void) {
+    SlakView *view = make_view();
+    SlakInputRecorder *rec = [SlakInputRecorder new];
+    view.input = rec;
+    SlakKeyWindow *window = [[SlakKeyWindow alloc] initWithContentRect:NSMakeRect(0, 0, 200, 120)
+                                                             styleMask:NSWindowStyleMaskBorderless
+                                                               backing:NSBackingStoreBuffered
+                                                                 defer:YES];
+    window.releasedWhenClosed = NO;
+    [window.contentView addSubview:view];
+    [window makeFirstResponder:view];
+    slak_test_key_window(view);
+    [rec.calls removeAllObjects];
+
+    [view keyDown:key_event(@" ", 0)];
+    SLIM_CHECK_MSG(window.keys == 1, "Space reaches the window");
+    NSArray<NSString *> *want = @[ [NSString stringWithFormat:@"command %d", (int)SLAK_COMMAND_ACTIVATE] ];
+    static char msg[512];
+    snprintf(msg, sizeof msg, "and the surface hears its performClick: as activation: %s",
+             [rec.calls componentsJoinedByString:@" | "].UTF8String);
+    SLIM_CHECK_MSG([rec.calls isEqualToArray:want], msg);
+
+    [view keyDown:key_event([NSString stringWithFormat:@"%C", (unichar)NSDownArrowFunctionKey],
+                            NSEventModifierFlagFunction | NSEventModifierFlagNumericPad)];
+    SLIM_CHECK_MSG(window.keys == 1, "an arrow the surface takes stays in the view");
+    [view removeFromSuperview];
+    [window close];
 }
 
 /* Nothing is drawn while the view is not shown: a change is owed, and the
@@ -430,6 +475,7 @@ const slim_test_case slak_view_tests[] = {
     {"slak view: a point hit-tests to a stable id", view_hit_tests_to_stable_ids},
     {"slak view: the layer tree composites upright at the items' frames", view_composites_upright},
     {"slak view: the pointer and the keys reach the surface", view_routes_pointer_and_keys},
+    {"slak view: a space goes up to the window, which sends performClick:", view_passes_space_to_its_window},
     {"slak view: nothing is drawn that nobody can see", view_draws_nothing_unseen},
     {"slak view: its scale is its window's and its opacity its ground's", view_takes_its_window_scale_and_ground},
     {NULL, NULL},

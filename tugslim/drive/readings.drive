@@ -167,6 +167,129 @@ keydown space
 wait 1.0
 keyup space
 
+# The segmented control with no segment selected, reached by Tab with
+# Keyboard navigation on: the native window's second key view after the
+# table, slak's fourth stop. Each section is one first key, so what the
+# mark does on it is read from nothing selected, and Space after it says
+# which segment the mark stands on.
+[R28]
+title With nothing selected and Keyboard navigation on: Tab to the segmented control, Right, Space
+keyboard-navigation
+segments-none
+key tab
+key tab
+slak: key tab
+slak: key tab
+key right
+key space
+
+[R28-left]
+title With nothing selected and Keyboard navigation on: Tab to the segmented control, Left, Space
+keyboard-navigation
+segments-none
+key tab
+key tab
+slak: key tab
+slak: key tab
+key left
+key space
+
+[R28-space]
+title With nothing selected and Keyboard navigation on: Tab to the segmented control, Space
+keyboard-navigation
+segments-none
+key tab
+key tab
+slak: key tab
+slak: key tab
+key space
+
+[R28-back]
+title With nothing selected and Keyboard navigation on: Shift-Tab back to the segmented control, Right, Space
+keyboard-navigation
+segments-none
+key shift+tab
+key shift+tab
+key right
+key space
+
+[R28-ends]
+title With nothing selected and Keyboard navigation on: Tab to the segmented control, Right three times, Space
+keyboard-navigation
+segments-none
+key tab
+key tab
+slak: key tab
+slak: key tab
+key right
+key right
+key right
+key space
+
+[R28-return]
+title With nothing selected and Keyboard navigation on: Tab to the segmented control, Right, Tab away, Shift-Tab back, Space
+keyboard-navigation
+segments-none
+key tab
+key tab
+slak: key tab
+slak: key tab
+key right
+key tab
+key shift+tab
+key space
+
+[R28-wrap]
+title With Keyboard navigation on: Tab to the segmented control, Space to select the first, Left, Space
+keyboard-navigation
+segments-none
+key tab
+key tab
+slak: key tab
+slak: key tab
+key space
+key left
+key space
+
+[R28-selected]
+title With Keyboard navigation on: Tab to the segmented control, Space to select the first, Right, Tab away, Shift-Tab back, Space
+keyboard-navigation
+segments-none
+key tab
+key tab
+slak: key tab
+slak: key tab
+key space
+key right
+key tab
+key shift+tab
+key space
+
+# Type-select. Each key comes half a second after the last, and a wait adds
+# to that, so `wait 0.5` puts two keys a second apart and `wait 1` a second
+# and a half: either side of the table's 1.25 s. Down ends a search.
+[R29]
+title In the list, type-select: d, Space, x, y, then Space after 1.5 s; Shift-B after 1.5 s, Down, d; d and Space 1 s apart, then 1.5 s apart
+page scroll
+key d
+key space
+key x
+key y
+wait 1
+key space
+wait 1
+key shift+b
+key down
+key d
+wait 1.5
+key d
+wait 0.5
+key space
+wait 1.5
+key d
+wait 1
+key space
+
 # The pointer -------------------------------------------------------------
 
 [R10]
@@ -262,6 +385,87 @@ wait 0.7
 click button x3
 wait 0.7
 click segment3 x2
+
+# Each press holds two keys: Down, which moves the list's selection when it
+# reaches the window's first responder, and Escape, which cancels.
+[R27]
+title Hold a press while pressing Down and Escape: on the button, a row, a segment, the switch, the background
+down button
+wait 0.3
+key down
+key escape
+wait 0.3
+up
+wait 0.5
+down row2
+wait 0.3
+key down
+key escape
+wait 0.3
+up
+wait 0.5
+down segment1
+wait 0.3
+key down
+key escape
+wait 0.3
+up
+wait 0.5
+down switch
+wait 0.3
+key down
+key escape
+wait 0.3
+up
+wait 0.5
+down background
+wait 0.3
+key down
+key escape
+wait 0.3
+up
+wait 0.5
+
+# Where a click leaves the keyboard. Down after each click moves the list's
+# selection only if the list still holds the keyboard.
+[R30]
+title Click the button, a segment, the switch and the background, each followed by Down; then a row and Down
+wait 0.3
+click button
+wait 0.3
+key down
+click segment2
+wait 0.3
+key down
+click switch
+wait 0.3
+key down
+click background
+wait 0.3
+key down
+click row2
+wait 0.3
+key down
+
+[R30-kbd]
+title The same with Keyboard navigation on
+keyboard-navigation
+wait 0.3
+click button
+wait 0.3
+key down
+click segment2
+wait 0.3
+key down
+click switch
+wait 0.3
+key down
+click background
+wait 0.3
+key down
+click row2
+wait 0.3
+key down
 
 # State and lifecycle -----------------------------------------------------
 

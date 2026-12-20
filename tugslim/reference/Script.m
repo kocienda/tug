@@ -116,8 +116,35 @@
     [self key:NSEndFunctionKey code:119 modifiers:function label:@"End"];
     [self key:NSHomeFunctionKey code:115 modifiers:function label:@"Home"];
     [self key:NSDownArrowFunctionKey code:125 modifiers:arrow | NSEventModifierFlagOption label:@"Option-Down"];
+    [self key:NSDownArrowFunctionKey code:125 modifiers:arrow label:@"Down at the last row"];
+    [self key:NSUpArrowFunctionKey code:126 modifiers:arrow | NSEventModifierFlagOption label:@"Option-Up"];
+    slak_trace(SLAK_TRACE_CALL, "script", @"deselect");
+    [table deselectAll:nil];
+    [self traceResult];
+    [self key:NSUpArrowFunctionKey code:126 modifiers:arrow label:@"Up, no selection"];
+    [table deselectAll:nil];
+    [self traceResult];
+    [self key:NSDownArrowFunctionKey code:125 modifiers:arrow | NSEventModifierFlagOption label:@"Option-Down, no selection"];
+    [table deselectAll:nil];
+    [self traceResult];
+    [self key:NSUpArrowFunctionKey code:126 modifiers:arrow | NSEventModifierFlagOption label:@"Option-Up, no selection"];
+    [table selectRowIndexes:[NSIndexSet indexSetWithIndex:0] byExtendingSelection:NO];
+    [self traceResult];
     [self key:NSDownArrowFunctionKey code:125 modifiers:arrow | NSEventModifierFlagCommand label:@"Command-Down"];
     [self key:NSDownArrowFunctionKey code:125 modifiers:arrow | NSEventModifierFlagShift label:@"Shift-Down"];
+    [self key:NSUpArrowFunctionKey code:126 modifiers:arrow | NSEventModifierFlagCommand label:@"Command-Up"];
+    [self key:NSUpArrowFunctionKey code:126 modifiers:arrow | NSEventModifierFlagShift label:@"Shift-Up"];
+    [self key:NSDownArrowFunctionKey code:125 modifiers:arrow | NSEventModifierFlagControl label:@"Control-Down"];
+    [self key:NSDownArrowFunctionKey
+          code:125
+     modifiers:arrow | NSEventModifierFlagOption | NSEventModifierFlagShift
+         label:@"Option-Shift-Down"];
+    [self key:NSUpArrowFunctionKey
+          code:126
+     modifiers:arrow | NSEventModifierFlagOption | NSEventModifierFlagCommand
+         label:@"Command-Option-Up"];
+    [self key:NSEndFunctionKey code:119 modifiers:function | NSEventModifierFlagShift label:@"Shift-End"];
+    [self key:NSHomeFunctionKey code:115 modifiers:function | NSEventModifierFlagCommand label:@"Command-Home"];
     [self key:NSLeftArrowFunctionKey code:123 modifiers:arrow label:@"Left"];
     [self key:NSRightArrowFunctionKey code:124 modifiers:arrow label:@"Right"];
     [self key:'k' code:40 modifiers:0 label:@"letter k"];

@@ -9,7 +9,7 @@
 
 static void usage(FILE *out) {
     fputs("usage: tugslim-reference [--log <path>] [--title <text>] [--multi] [--legacy-scroll]\n"
-          "                         [--script] [--parts <path>]\n"
+          "                         [--script] [--parts <path>] [--segments-none]\n"
           "\n"
           "A window of AppKit's own table, push button, segmented control and switch,\n"
           "and a plain view that reports hover. Every event, call, delegate method,\n"
@@ -29,6 +29,7 @@ static void usage(FILE *out) {
           "                   process, off screen and with the app not active, and quit\n"
           "  --parts <path>   write where the window's parts are, once it is shown, for\n"
           "                   tugslim-drive to aim at\n"
+          "  --segments-none  start the segmented control with no segment selected\n"
           "  --help           print this and exit\n",
           out);
 }
@@ -52,6 +53,8 @@ int main(int argc, const char **argv) {
                 owner.legacyScroll = YES;
             } else if (strcmp(argument, "--script") == 0) {
                 owner.script = YES;
+            } else if (strcmp(argument, "--segments-none") == 0) {
+                owner.segmentsNone = YES;
             } else if (strcmp(argument, "--parts") == 0 && i + 1 < argc) {
                 owner.partsPath = @(argv[++i]);
             } else {

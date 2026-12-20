@@ -58,6 +58,19 @@ extern NSString *const SlakListKey;
 - (BOOL)slakList:(SlakPart *)list shouldSelectRow:(int)row;
 - (void)slakListSelectionIsChanging:(NSNotification *)notification;
 - (void)slakListSelectionDidChange:(NSNotification *)notification;
+/* Type-select, as `NSTableViewDelegate`'s three. Whether a key should go to
+ * the search, with the search it would extend (nil for none): YES unless
+ * answered. A row's string, which the search matches from its start, case
+ * aside: a list whose delegate gives none has nothing to type-select. And
+ * the next match from `from` to `to` (wrapping; every row when the two are
+ * equal), -1 for none, in place of the surface's own walk, which asks
+ * `selectionShouldChangeInSlakList:` and `slakList:shouldSelectRow:` of
+ * each row it tries before reading its string, as the table asks. */
+- (BOOL)slakList:(SlakPart *)list
+    shouldTypeSelectForEvent:(nullable NSEvent *)event
+     withCurrentSearchString:(nullable NSString *)search;
+- (nullable NSString *)slakList:(SlakPart *)list typeSelectStringForRow:(int)row;
+- (int)slakList:(SlakPart *)list nextTypeSelectMatchFromRow:(int)from toRow:(int)to forString:(NSString *)search;
 @end
 
 typedef NS_ENUM(NSInteger, SlakPartKind) {
@@ -217,6 +230,9 @@ typedef slim_rect (^SlakPartDraw)(slim_display_list *list, slim_id itemId, slim_
 @property(nonatomic, readonly, nullable) SlakPart *pressedPart;
 /* The click count AppKit gave the press now down, or the last one. */
 @property(nonatomic, readonly) int clickCount;
+/* The time type-select reads, in seconds of system uptime; a test sets it
+ * in place of the clock. */
+@property(nonatomic, nullable) NSNumber *uptimeOverride;
 
 /* The items of the keyboard's marks, which stand over the parts. */
 @property(nonatomic, readonly) slim_id ringId;

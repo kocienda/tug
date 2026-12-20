@@ -34,6 +34,8 @@
  *       write where the page's parts are once the window is shown, for
  *       tugslim-drive to aim at; and open a second, empty window beside the
  *       first, for a reading that makes another window of the app key
+ *   tugslim-gallery --backend slak ... --segments-none
+ *       the live page's segmented control starts with nothing selected
  *   tugslim-gallery --list                    print the pages
  *   tugslim-gallery --canvas slim|cg --memory <json>
  *                                             read the memory of a window
@@ -69,7 +71,8 @@ static int usage(void) {
     fprintf(stderr, "usage: tugslim-gallery [--list] [--canvas slim|cg --memory <json>] "
                     "[--page <name>] [--theme <name>] "
                     "[--scale <n>] [--backend metal|slak] [--out <png> [--states <json>]] "
-                    "[--measure <json>] [--title <text>] [--parts <path>] [--other-window]\n");
+                    "[--measure <json>] [--title <text>] [--parts <path>] [--other-window] "
+                    "[--segments-none]\n");
     return 2;
 }
 
@@ -173,6 +176,9 @@ static int draw_offscreen(const slim_page *page, const slim_theme *theme, float 
  * (`--parts`), and whether to open a second window (`--other-window`). */
 @property(nonatomic, copy) NSString *partsPath;
 @property(nonatomic) BOOL wantsOtherWindow;
+/* The live page's segmented control starts with nothing selected
+ * (`--segments-none`). */
+@property(nonatomic) BOOL segmentsNone;
 @property(nonatomic, strong) NSWindow *otherWindow;
 @property(nonatomic, strong) NSWindow *window;
 @property(nonatomic, copy) NSString *measurePath;
@@ -270,7 +276,7 @@ static int draw_offscreen(const slim_page *page, const slim_theme *theme, float 
         self.window.contentView = self.scroll.view;
         self.window.initialFirstResponder = self.scroll.initialFirstResponder;
     } else if (!page) {
-        self.live = [[SlakLivePage alloc] initWithTheme:theme];
+        self.live = [[SlakLivePage alloc] initWithTheme:theme segmentsNone:self.segmentsNone];
         self.window = [self windowWithContentSize:self.live.contentSize
                                             title:[NSString stringWithFormat:@"slak — live — %s",
                                                                              theme->name]];
@@ -354,6 +360,7 @@ int main(int argc, const char *argv[]) {
         const char *title = NULL;
         const char *partsPath = NULL;
         BOOL otherWindow = NO;
+        BOOL segmentsNone = NO;
         float scale = 2.0f;
         for (int i = 1; i < argc; i++) {
             const char *arg = argv[i];
@@ -395,6 +402,8 @@ int main(int argc, const char *argv[]) {
                 i++;
             } else if (strcmp(arg, "--other-window") == 0) {
                 otherWindow = YES;
+            } else if (strcmp(arg, "--segments-none") == 0) {
+                segmentsNone = YES;
             } else if (strcmp(arg, "--scale") == 0 && next) {
                 scale = strtof(next, NULL);
                 i++;
@@ -464,6 +473,7 @@ int main(int argc, const char *argv[]) {
         delegate.note = title ? [NSString stringWithUTF8String:title] : nil;
         delegate.partsPath = partsPath ? [NSString stringWithUTF8String:partsPath] : nil;
         delegate.wantsOtherWindow = otherWindow;
+        delegate.segmentsNone = segmentsNone;
         delegate.measurePath = measurePath ? [NSString stringWithUTF8String:measurePath] : nil;
         app.delegate = delegate;
         [app run];

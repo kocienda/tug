@@ -39,7 +39,7 @@ slim_pointer slak_pointer_state(int index, int hovered, int pressed);
 int slak_release_target(int hovered, int pressed);
 
 /*
- * A press, tracked by the three mouse methods with no modal loop: the
+ * A press, followed by the view's tracking loop inside `mouseDown:`: the
  * target it began on (-1 for none, as a press on nothing), whether the
  * pointer is over that target now, and the click count AppKit gave the
  * mouse-down, which is never recomputed. A press ends in one of two ways:
@@ -75,6 +75,53 @@ void slak_press_cancel(slak_press *press);
 
 /* The target a press down began on, for `slak_pointer_state`, or -1. */
 int slak_press_target(const slak_press *press);
+
+/*
+ * How a press down is followed, read from AppKit's own controls (R11, R12,
+ * R14, R22). Each native control pulls the press's events itself, in the
+ * event-tracking run loop mode, until the release, and what it asks for
+ * depends on where the pointer is:
+ *
+ *   over      a control's press with the pointer over the part it began
+ *             on: left down, up and dragged, flags changed, periodic and
+ *             tablet point, and after each drag the drags already queued
+ *             are drained, the newest kept
+ *   off       a control's press dragged off its part: left up and dragged,
+ *             right down and up, and pressure
+ *   list      a press on a list's row: left up and dragged, and pressure
+ *   none      a press on nothing, which no part tracks: its events come to
+ *             the view's `mouseDragged:` and `mouseUp:` as any view's do
+ */
+typedef enum {
+    SLAK_TRACK_NONE,
+    SLAK_TRACK_OVER,
+    SLAK_TRACK_OFF,
+    SLAK_TRACK_LIST,
+} slak_tracking;
+
+/* How `press` is followed now, the press's target being a list's row when
+ * `on_list`. */
+slak_tracking slak_press_tracking(const slak_press *press, bool on_list);
+
+/*
+ * What a press's loop throws away from the queue as it moves on, read from
+ * AppKit's own controls (R11, R12, R27). A control's loop, leaving its part
+ * by the drag that takes the pointer off or by the release over it, throws
+ * away every event queued before that one but the pointer's crossings,
+ * AppKit's own and a gesture's ends: a key pressed during the press never
+ * reaches the app. A row's loop throws away only the queued scrolls,
+ * at the release, so a key pressed during a row's press acts after it. A
+ * press on nothing runs no loop, and a key during it acts at once.
+ */
+typedef enum {
+    SLAK_DISCARD_NOTHING,
+    SLAK_DISCARD_ALL,
+    SLAK_DISCARD_SCROLLS,
+} slak_discard;
+
+/* What a loop throws away as the press's tracking goes from `was` to `now`
+ * (`SLAK_TRACK_NONE` once released). */
+slak_discard slak_press_discard(slak_tracking was, slak_tracking now);
 
 /*
  * What AppKit reports of a surface's place, read afresh from the window,
@@ -142,6 +189,12 @@ typedef enum {
  * is never a stop, and is left out before this is asked. */
 bool slak_stop_reachable(slak_stop_kind kind, bool full_keyboard_access);
 
+/* Whether a click on a stop of `kind` takes the keyboard to it. A click on
+ * a table makes it first responder; a click on a button, a segmented
+ * control or a switch leaves the keyboard where it was, with Keyboard
+ * navigation on or off (R30). */
+bool slak_click_takes_keyboard(slak_stop_kind kind);
+
 /*
  * Whether the keyboard brought the first responder to a view. A window
  * choosing its first responder as it opens reports a direction of next
@@ -184,22 +237,36 @@ typedef enum {
      * scroll view's own animated page. */
     SLAK_COMMAND_PAGE_UP,
     SLAK_COMMAND_PAGE_DOWN,
-    /* A space typed: what holds the keyboard acts, as `NSWindow` turns an
-     * untaken Space into `performClick:`. Return (`insertNewline:`) is NONE:
-     * it does nothing on a native list or on a button that is not a
-     * window's default. */
+    /* `performClick:`, which `NSWindow` sends its first responder for a
+     * Space no control took: what holds the keyboard acts. A list takes it
+     * and does nothing, as `-[NSTableView performClick:]` sends no action
+     * (R8). Return (`insertNewline:`) is NONE: it does nothing on a native
+     * list or on a button that is not a window's default. */
     SLAK_COMMAND_ACTIVATE,
 } slak_command;
 
 /* The command a selector named `selector` (with its colon) is. */
 slak_command slak_command_named(const char *selector);
 
-/* The command a run of typed text is: a lone space activates, and a lone
- * back-tab character (U+0019) is the previous stop; anything else is NONE.
+/* The command a run of typed text is: a lone back-tab character (U+0019)
+ * is the previous stop; anything else is NONE. A space is no control's: a
+ * native control's `keyDown:` passes it up to the window, which sends
+ * `performClick:` (R8, R9-kbd).
  * The binding table binds U+0019 to `insertBacktab:` with no modifier, and
  * a real Shift-Tab carries the Shift that typed it, so the table misses it
  * and AppKit hands the character on as text. */
 slak_command slak_command_typed(const char *text);
+
+/*
+ * The command a key is to a list, read from the key itself as a table reads
+ * it: a table answers its arrows, Home and End inside its own `keyDown:`,
+ * never through the binding table, and whatever modifiers are held. Up and
+ * Down move a row, or with Option held jump to the first or last row; Home
+ * and End scroll to the top or the bottom. Any other key is NONE, and goes
+ * on to the binding table. `character` is the key's first character with
+ * modifiers ignored (R8, and the sweep the events brief names).
+ */
+slak_command slak_list_key(unsigned int character, bool option);
 
 /* How long a control a key activated shows its pressed look, from the last
  * press: a native button's `performClick:` holds its highlight this long
@@ -228,11 +295,45 @@ int slak_list_command(int cursor, int count, slak_command command);
 
 /*
  * The keyboard's mark among a segmented control's `count` segments after
- * `command`: Left and Right move it one segment and stop at either end, and
- * nothing else moves it. The mark selects nothing; Space selects the marked
- * segment.
+ * `command`, as `NSSegmentedControl` moves its own (R28): Left and Right
+ * move it one segment and wrap at either end, and nothing else moves it. A
+ * mark that stands on no segment moves as from the first. The mark selects
+ * nothing; Space selects the marked segment.
  */
 int slak_segment_mark(int mark, int count, slak_command command);
+
+/*
+ * Where the mark stands once the control's selection is set to `selected`,
+ * as `-[NSSegmentedControl setSelectedSegment:]` moves the cell's own: onto
+ * a selected segment, and left where it was (`mark`) when nothing is. The
+ * mark is the control's, and the keyboard arriving or leaving does not move
+ * it (R28): it is the first segment until an arrow or a selection moves
+ * it. -1 when there are no segments.
+ */
+int slak_segment_mark_selected(int mark, int selected, int count);
+
+/* Type-select, as NSTableView's (read by probe on macOS 27). Typing on a
+ * list builds a search string and selects the first row whose string
+ * begins with it, case aside. A key extends the held search when it comes
+ * within this many seconds of the last key, matched or not; otherwise it
+ * begins a new one. The table's timeout is fixed: neither the key-repeat
+ * delay nor the double-click interval moves it. */
+#define SLAK_TYPE_SELECT_TIMEOUT 1.25
+
+/* Whether a key at `now` extends a search whose last key came at `last`. */
+bool slak_type_select_extends(bool searching, double last, double now);
+
+/* The rows a search tries: from `*from`, wrapping, up to and not including
+ * `*to`, or every row when the two are equal. A new search starts after
+ * the selected row and ends at it (from the first row round to it, with
+ * nothing selected), and `*to` is the search's end until it times out. An
+ * extended search starts at the selected row and ends at `stop`, where the
+ * search it extends ended. */
+void slak_type_select_range(bool extending, int selected, int stop, int count, int *from, int *to);
+
+/* The first row from `from` to `to` (as above) that `try_row` accepts, or
+ * -1. Each row is tried once, in order. */
+int slak_type_select_next(int from, int to, int count, bool (*try_row)(int row, void *ctx), void *ctx);
 
 /* The deck's focus marks, from `tugdeck/styles/focus-ring.css`. */
 #define SLAK_FOCUS_RING_WIDTH 1.5f

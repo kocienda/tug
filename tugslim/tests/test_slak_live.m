@@ -8,7 +8,10 @@
 #import <AppKit/AppKit.h>
 
 #import "SlakView.h"
+#import "SlakViewTrace.h"
 #import "live.h"
+#import "slak_test_press.h"
+#import "slak_test_window.h"
 
 #include "slak_input.h"
 #include "slim_test.h"
@@ -70,6 +73,7 @@ static void live_page_keys_move_the_marks(void) {
     SLIM_CHECK_MSG(ring.hidden && caret.hidden, "no mark shows before the keyboard arrives");
 
     /* Arriving by a click, as a window with no key-view direction does. */
+    slak_test_key_window(view);
     [view becomeFirstResponder];
     SLIM_CHECK_MSG(ring.hidden, "the keyboard arriving by a click leaves no ring");
 
@@ -109,13 +113,13 @@ static void live_page_keys_move_the_marks(void) {
                    "Space on the selected row redraws nothing");
     SLIM_CHECK([view drawCountForItem:row_id(0)] == row0Draws + 2);
 
-    /* A click on the first button presses it and moves the keyboard there
-     * with no mark. */
+    /* A click on the first button presses it and leaves the keyboard on the
+     * list, where the table keeps it through a click on a control (R30). */
     NSPoint at = centre(save);
     NSUInteger badgeDraws = [view drawCountForItem:live_id("saved")];
     [view.input slakView:view mouse:SlakMouseDown at:at];
     [view.input slakView:view mouse:SlakMouseUp at:at];
-    SLIM_CHECK_MSG(ring.hidden && caret.hidden, "a click leaves no mark");
+    SLIM_CHECK_MSG(ring.hidden && !caret.hidden, "a click on a button leaves the list its caret");
     SLIM_CHECK_MSG([view drawCountForItem:live_id("saved")] == badgeDraws + 1,
                    "the press was a click: the count it bumps was drawn again");
 
@@ -153,13 +157,15 @@ static void live_page_tab_follows_the_setting(void) {
 }
 
 /* The segmented control's arrows move a keyboard mark, the ring with it,
- * and select nothing; Space selects the marked segment. */
+ * wrapping at either end, and select nothing; Space selects the marked
+ * segment. */
 static void live_page_segment_mark_moves_before_space(void) {
     SlakLivePage *page = [[SlakLivePage alloc] initWithTheme:slim_theme_named("ironclad")];
     SlakView *view = page.pageView;
     light(view);
     view.scale = 2;
     view.fullKeyboardAccessOverride = @YES;
+    slak_test_key_window(view);
     [view becomeFirstResponder];
     for (int i = 0; i < 4; i++) {
         press_key(view, '\t');
@@ -175,9 +181,7 @@ static void live_page_segment_mark_moves_before_space(void) {
     SLIM_CHECK_MSG([view drawCountForItem:live_id("range")] == rangeDraws,
                    "and selects nothing: the control is not drawn again");
     press_key(view, NSRightArrowFunctionKey);
-    CGFloat atEnd = ring.frame.origin.x;
-    press_key(view, NSRightArrowFunctionKey);
-    SLIM_CHECK_MSG(ring.frame.origin.x == atEnd, "the mark stops at the last segment");
+    SLIM_CHECK_MSG(ring.frame.origin.x < was, "from the last segment Right wraps to the first, as a native one's (R28)");
     press_key(view, ' ');
     SLIM_CHECK_MSG([view drawCountForItem:live_id("range")] == rangeDraws + 1,
                    "Space selects the marked segment");
@@ -192,6 +196,7 @@ static void live_page_space_presses_for_a_tenth(void) {
     light(view);
     view.scale = 2;
     view.fullKeyboardAccessOverride = @YES;
+    slak_test_key_window(view);
     [view becomeFirstResponder];
     press_key(view, '\t');
     NSUInteger badgeDraws = [view drawCountForItem:live_id("saved")];
@@ -238,9 +243,13 @@ static NSEvent *mouse(SlakView *view, NSEventType type, NSPoint point) {
                               pressure:1];
 }
 
-/* No key acts while a press is down, as a native button's press lets none
- * reach the app (R22); the release still acts. */
-static void live_page_keys_wait_out_a_press(void) {
+/* A key pressed while a control is pressed never reaches the app, as a
+ * native control's press lets none through (R22, R27): the key waits in the
+ * queue, which the loop throws away whole as the press leaves its part, and
+ * the release still acts. The view does not drop a key itself: one that
+ * does reach `keyDown:` during a press is a key AppKit let through, and it
+ * acts. */
+static void live_page_keys_during_a_press_are_thrown_away(void) {
     SlakLivePage *page = [[SlakLivePage alloc] initWithTheme:slim_theme_named("ironclad")];
     SlakView *view = page.pageView;
     light(view);
@@ -249,15 +258,21 @@ static void live_page_keys_wait_out_a_press(void) {
     [view becomeFirstResponder];
     press_key(view, '\t');
     NSPoint at = centre([view layerForItem:live_id("pin")]);
-    NSUInteger badgeDraws = [view drawCountForItem:live_id("saved")];
-    [view mouseDown:mouse(view, NSEventTypeLeftMouseDown, at)];
-    SLIM_CHECK(view.pressing);
-    NSUInteger pinDraws = [view drawCountForItem:live_id("pin")];
-    press_key(view, ' ');
-    SLIM_CHECK_MSG([view drawCountForItem:live_id("saved")] == badgeDraws &&
-                       [view drawCountForItem:live_id("pin")] == pinDraws,
-                   "Space during a press on Pin acts on nothing");
-    [view mouseUp:mouse(view, NSEventTypeLeftMouseUp, at)];
+    __block NSUInteger pinDraws = 0;
+    __block BOOL pressing = NO;
+    __block NSUInteger discardsDuring = NSNotFound;
+    slak_test_press(view, mouse(view, NSEventTypeLeftMouseDown, at), @[
+        ^{
+          pressing = view.pressing;
+          pinDraws = [view drawCountForItem:live_id("pin")];
+          discardsDuring = slak_test_press_discards().count;
+        },
+        mouse(view, NSEventTypeLeftMouseUp, at)
+    ]);
+    SLIM_CHECK(pressing);
+    SLIM_CHECK_MSG(discardsDuring == 0, "nothing is thrown away while the press holds its part");
+    SLIM_CHECK_MSG([slak_test_press_discards() isEqualToArray:@[ @(SlakPressDiscardMask) ]],
+                   "the release over Pin throws away every queued event, the key among them");
     SLIM_CHECK_MSG([view drawCountForItem:live_id("pin")] > pinDraws, "the release still flips the toggle");
 }
 
@@ -339,7 +354,7 @@ const slim_test_case slak_live_tests[] = {
     {"slak live page: Space presses a button for a tenth of a second",
      live_page_space_presses_for_a_tenth},
     {"slak live page: a press dragged off does nothing", live_page_press_dragged_off_does_nothing},
-    {"slak live page: no key acts while a press is down", live_page_keys_wait_out_a_press},
+    {"slak live page: a key held by a control's press is thrown away", live_page_keys_during_a_press_are_thrown_away},
     {"slak live page: the count's badge grows with its label", live_page_badge_grows_with_its_count},
     {"slak live page: the ring hides none of its control", live_page_ring_shows_its_control},
     {NULL, NULL},

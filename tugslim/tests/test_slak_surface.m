@@ -10,6 +10,9 @@
 
 #import "SlakSurface.h"
 #import "SlakView.h"
+#import "SlakViewTrace.h"
+#import "slak_test_press.h"
+#import "slak_test_window.h"
 
 #include "slak_input.h"
 #include "slim_test.h"
@@ -46,29 +49,44 @@ static SlakPartDraw quad_drawer(float w, float h) {
     };
 }
 
-static void press_key(SlakView *view, unichar key) {
+static NSEvent *key_event_with(unichar key, NSEventModifierFlags extra) {
     NSString *chars = [NSString stringWithFormat:@"%C", key];
     NSEventModifierFlags flags = key >= 0xF700 ? NSEventModifierFlagFunction | NSEventModifierFlagNumericPad : 0;
-    [view keyDown:[NSEvent keyEventWithType:NSEventTypeKeyDown
-                                   location:NSZeroPoint
-                              modifierFlags:flags
-                                  timestamp:0
-                               windowNumber:0
-                                    context:nil
-                                 characters:chars
-                charactersIgnoringModifiers:chars
-                                  isARepeat:NO
-                                    keyCode:0]];
+    flags |= extra;
+    return [NSEvent keyEventWithType:NSEventTypeKeyDown
+                            location:NSZeroPoint
+                       modifierFlags:flags
+                           timestamp:0
+                        windowNumber:0
+                             context:nil
+                          characters:chars
+         charactersIgnoringModifiers:chars
+                           isARepeat:NO
+                             keyCode:0];
+}
+
+static NSEvent *key_event(unichar key) {
+    return key_event_with(key, 0);
+}
+
+static void press_key(SlakView *view, unichar key) {
+    [view keyDown:key_event(key)];
+}
+
+/* Shift-Tab, as the keyboard sends it: the back-tab character, shifted. */
+static void press_shift_tab(SlakView *view) {
+    [view keyDown:key_event_with(NSBackTabCharacter, NSEventModifierFlagShift)];
 }
 
 static NSEvent *mouse_event(SlakView *view, NSEventType type, NSPoint point, NSInteger clicks,
                             NSEventModifierFlags flags);
 
-/* A single click through the view's own mouse methods, as AppKit sends one. */
+/* A single click through the view's own `mouseDown:` and its tracking loop,
+ * as AppKit's dispatch and a person's release make one. */
 static void click(SlakSurface *surface, NSPoint at) {
     SlakView *view = surface.view;
-    [view mouseDown:mouse_event(view, NSEventTypeLeftMouseDown, at, 1, 0)];
-    [view mouseUp:mouse_event(view, NSEventTypeLeftMouseUp, at, 1, 0)];
+    SLIM_CHECK(slak_test_press(view, mouse_event(view, NSEventTypeLeftMouseDown, at, 1, 0),
+                               @[ mouse_event(view, NSEventTypeLeftMouseUp, at, 1, 0) ]));
 }
 
 static NSPoint middle(slim_rect r) {
@@ -265,6 +283,7 @@ static void surface_takes_the_keys(void) {
     SlakView *view = s.view;
     CALayer *ring = [view layerForItem:s.ringId];
     CALayer *caret = [view layerForItem:s.caretId];
+    slak_test_key_window(view);
     [view becomeFirstResponder];
     SLIM_CHECK_MSG(ring.hidden && !s.byKeyboard, "the keyboard arriving by a click leaves no mark");
 
@@ -280,9 +299,32 @@ static void surface_takes_the_keys(void) {
     press_key(view, ' ');
     SLIM_CHECK_MSG(s.keyPart == f.toggle && f.toggle.on, "Space flips the toggle");
 
-    f.segments.selected = 0;
+    /* With nothing selected the mark stands on the first segment, Space
+     * alone selects it, and an arrow wraps at either end (R28). */
     press_key(view, '\t');
-    SLIM_CHECK_MSG(s.keyPart == f.segments && s.mark == 0, "the mark starts on the selected segment");
+    SLIM_CHECK_MSG(s.keyPart == f.segments && f.segments.selected == -1 && s.mark == 0,
+                   "with nothing selected the mark starts on the first segment");
+    press_key(view, NSLeftArrowFunctionKey);
+    SLIM_CHECK_MSG(s.mark == 2 && f.segments.selected == -1, "Left from the first wraps to the last, selecting nothing");
+    press_key(view, NSRightArrowFunctionKey);
+    SLIM_CHECK_MSG(s.mark == 0, "and Right from the last wraps back");
+    press_key(view, NSRightArrowFunctionKey);
+    press_key(view, '\t');
+    press_shift_tab(view);
+    SLIM_CHECK_MSG(s.keyPart == f.segments && s.mark == 1,
+                   "left with nothing selected and come back to, the mark is where it was left");
+    press_key(view, NSLeftArrowFunctionKey);
+    press_key(view, ' ');
+    SLIM_CHECK_MSG(f.segments.selected == 0, "Space selects the marked segment");
+
+    press_key(view, NSRightArrowFunctionKey);
+    press_key(view, '\t');
+    press_shift_tab(view);
+    SLIM_CHECK_MSG(s.keyPart == f.segments && s.mark == 1 && f.segments.selected == 0,
+                   "with a segment selected too, the mark stays where an arrow left it (R28)");
+    f.segments.selected = 0;
+    [s refresh];
+    SLIM_CHECK_MSG(s.mark == 0, "a selection set moves the mark onto it, as setSelectedSegment: does");
     CGRect first = ring.frame;
     press_key(view, NSRightArrowFunctionKey);
     SLIM_CHECK_MSG(s.mark == 1 && f.segments.selected == 0 && ring.frame.origin.x > first.origin.x,
@@ -297,9 +339,26 @@ static void surface_takes_the_keys(void) {
     SLIM_CHECK_MSG(f.list.selected == 0, "Down with nothing selected selects the first row");
     press_key(view, NSDownArrowFunctionKey);
     SLIM_CHECK_MSG(f.list.selected == 1 && caret.frame.origin.y == 120, "Down moves the selection and the caret");
+    [view keyDown:key_event_with(NSDownArrowFunctionKey, NSEventModifierFlagCommand | NSEventModifierFlagFunction)];
+    SLIM_CHECK_MSG(f.list.selected == 2, "⌘Down moves it a row, as the table's does");
+    [view keyDown:key_event_with(NSUpArrowFunctionKey, NSEventModifierFlagShift | NSEventModifierFlagFunction)];
+    SLIM_CHECK_MSG(f.list.selected == 1, "and ⇧Up a row back");
+    [view keyDown:key_event_with(NSDownArrowFunctionKey,
+                                 NSEventModifierFlagOption | NSEventModifierFlagShift | NSEventModifierFlagFunction)];
+    SLIM_CHECK_MSG(f.list.selected == 5, "⌥⇧Down selects the last row: the list reads Option, as the table does");
+    [view keyDown:key_event_with(NSUpArrowFunctionKey, NSEventModifierFlagControl | NSEventModifierFlagFunction)];
+    [view keyDown:key_event_with(NSUpArrowFunctionKey, NSEventModifierFlagControl | NSEventModifierFlagFunction)];
+    [view keyDown:key_event_with(NSUpArrowFunctionKey, NSEventModifierFlagControl | NSEventModifierFlagFunction)];
+    [view keyDown:key_event_with(NSUpArrowFunctionKey, NSEventModifierFlagControl | NSEventModifierFlagFunction)];
+    SLIM_CHECK_MSG(f.list.selected == 1, "⌃Up moves a row");
 
     click(s, middle(f.button.box));
-    SLIM_CHECK_MSG(s.keyPart == f.button && caret.hidden && ring.hidden, "a click moves the keyboard and leaves no mark");
+    SLIM_CHECK_MSG(s.keyPart == f.list && !caret.hidden && ring.hidden,
+                   "a click on a control leaves the keyboard on the list, its caret showing (R30)");
+    press_key(view, NSDownArrowFunctionKey);
+    SLIM_CHECK_MSG(f.list.selected == 2, "so Down after it moves the list, as the table's does");
+    click(s, middle([s boxOf:f.list row:4]));
+    SLIM_CHECK_MSG(s.keyPart == f.list && caret.hidden, "a click on a row keeps the keyboard there and leaves no mark");
 }
 
 /* A list that its scroll view scrolls is scrolled to show the row the keys
@@ -341,32 +400,51 @@ static NSEvent *mouse_event(SlakView *view, NSEventType type, NSPoint point, NSI
                               pressure:1];
 }
 
-/* The view's own mouse methods carry the press: the count is AppKit's,
- * a press never drags the window, and a Control-click presses as any left
- * click does. A double click activates at each release. */
+/* The view's own `mouseDown:` carries the press and does not return until
+ * the release: its loop pulls the release in the event-tracking mode, as a
+ * native control's does (R11), so the activation happens inside it. The
+ * count is AppKit's, a press never drags the window, and a Control-click
+ * presses as any left click does. A double click activates at each
+ * release. */
 static void surface_press_through_the_view(void) {
     fixture f = make_fixture(4);
     SlakSurface *s = f.surface;
     SlakView *view = s.view;
     SLIM_CHECK_MSG(!view.mouseDownCanMoveWindow, "a press on a part never drags the window");
     NSPoint at = middle(f.toggle.box);
-    [view mouseDown:mouse_event(view, NSEventTypeLeftMouseDown, at, 1, 0)];
-    SLIM_CHECK(view.pressing && s.pressedPart == f.toggle && s.clickCount == 1);
-    [view mouseUp:mouse_event(view, NSEventTypeLeftMouseUp, at, 1, 0)];
-    SLIM_CHECK(!view.pressing && f.toggle.on);
-    [view mouseDown:mouse_event(view, NSEventTypeLeftMouseDown, at, 2, 0)];
-    SLIM_CHECK_MSG(view.clickCount == 2 && s.clickCount == 2, "the count is the event's");
-    [view mouseUp:mouse_event(view, NSEventTypeLeftMouseUp, at, 2, 0)];
+    __block BOOL heldInside = NO;
+    BOOL ended = slak_test_press(view, mouse_event(view, NSEventTypeLeftMouseDown, at, 1, 0), @[
+        ^{
+          heldInside = view.pressing && s.pressedPart == f.toggle && s.clickCount == 1 && !f.toggle.on;
+        },
+        mouse_event(view, NSEventTypeLeftMouseUp, at, 1, 0)
+    ]);
+    SLIM_CHECK_MSG(ended && heldInside, "inside `mouseDown:` the press is down and nothing has acted");
+    SLIM_CHECK_MSG([slak_test_press_last_mode() isEqualToString:NSEventTrackingRunLoopMode],
+                   "the loop waits in the event-tracking mode");
+    SLIM_CHECK_MSG(!view.pressing && f.toggle.on, "and when it returns, the release has acted");
+    __block BOOL counted = NO;
+    slak_test_press(view, mouse_event(view, NSEventTypeLeftMouseDown, at, 2, 0), @[
+        ^{
+          counted = view.clickCount == 2 && s.clickCount == 2;
+        },
+        mouse_event(view, NSEventTypeLeftMouseUp, at, 2, 0)
+    ]);
+    SLIM_CHECK_MSG(counted, "the count is the event's");
     SLIM_CHECK_MSG(!f.toggle.on, "the second release of a double click activates too");
 
-    [view mouseDown:mouse_event(view, NSEventTypeLeftMouseDown, at, 1, NSEventModifierFlagControl)];
-    [view mouseUp:mouse_event(view, NSEventTypeLeftMouseUp, at, 1, NSEventModifierFlagControl)];
+    slak_test_press(view, mouse_event(view, NSEventTypeLeftMouseDown, at, 1, NSEventModifierFlagControl),
+                    @[ mouse_event(view, NSEventTypeLeftMouseUp, at, 1, NSEventModifierFlagControl) ]);
     SLIM_CHECK_MSG(f.toggle.on, "a Control-click presses as a click does");
 }
 
-/* Three things end a press with no activation: AppKit's cancel, the view
- * hidden, and the view taken from its window; and a part disabled while
- * pressed lets the press go. The release that follows does nothing. */
+/* Two things end a press with no activation: AppKit's cancel and the view
+ * taken from its window, and the loop then runs on to the release and
+ * drops it, as a native button's does when it leaves its window. The view
+ * hidden, or the part disabled, under the press ends nothing: a native
+ * button or segmented control hidden, under a hidden superview, or disabled
+ * while pressed still sends its action at the release (the probe the
+ * events brief names). */
 static void surface_press_cancels(void) {
     fixture f = make_fixture(4);
     SlakSurface *s = f.surface;
@@ -375,19 +453,29 @@ static void surface_press_cancels(void) {
 
     /* AppKit sends its cancel from macOS 26 on; the view answers it there. */
     if (@available(macOS 26.0, *)) {
-        [view mouseDown:mouse_event(view, NSEventTypeLeftMouseDown, at, 1, 0)];
-        [view mouseCancelled:mouse_event(view, NSEventTypeLeftMouseUp, at, 1, 0)];
-        SLIM_CHECK_MSG(!view.pressing && s.pressedPart == nil, "AppKit's cancel ends the press");
-        SLIM_CHECK(last_look(f.toggle.partId).pointer == SLIM_POINTER_REST);
-        [view mouseUp:mouse_event(view, NSEventTypeLeftMouseUp, at, 1, 0)];
+        __block BOOL ended = NO;
+        slak_test_press(view, mouse_event(view, NSEventTypeLeftMouseDown, at, 1, 0), @[
+            ^{
+              [view mouseCancelled:mouse_event(view, NSEventTypeLeftMouseUp, at, 1, 0)];
+              ended = !view.pressing && s.pressedPart == nil &&
+                      last_look(f.toggle.partId).pointer == SLIM_POINTER_REST;
+            },
+            mouse_event(view, NSEventTypeLeftMouseUp, at, 1, 0)
+        ]);
+        SLIM_CHECK_MSG(ended, "AppKit's cancel ends the press");
         SLIM_CHECK_MSG(!f.toggle.on, "and the release after it does nothing");
     }
 
-    [view mouseDown:mouse_event(view, NSEventTypeLeftMouseDown, at, 1, 0)];
-    view.hidden = YES;
-    view.hidden = NO;
-    [view mouseUp:mouse_event(view, NSEventTypeLeftMouseUp, at, 1, 0)];
-    SLIM_CHECK_MSG(!f.toggle.on && s.pressedPart == nil, "hiding the view cancels the press");
+    slak_test_press(view, mouse_event(view, NSEventTypeLeftMouseDown, at, 1, 0), @[
+        ^{
+          view.hidden = YES;
+          view.hidden = NO;
+        },
+        mouse_event(view, NSEventTypeLeftMouseUp, at, 1, 0)
+    ]);
+    SLIM_CHECK_MSG(f.toggle.on && s.pressedPart == nil, "hiding the view under a press ends nothing");
+    f.toggle.on = NO;
+    [s refresh];
 
     NSWindow *window = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, 400, 600)
                                                    styleMask:NSWindowStyleMaskBorderless
@@ -395,22 +483,39 @@ static void surface_press_cancels(void) {
                                                        defer:YES];
     window.releasedWhenClosed = NO;
     [window.contentView addSubview:view];
-    [view mouseDown:mouse_event(view, NSEventTypeLeftMouseDown, at, 1, 0)];
-    SLIM_CHECK(s.pressedPart == f.toggle);
-    [view removeFromSuperview];
-    SLIM_CHECK_MSG(!view.pressing && s.pressedPart == nil, "taking the view from its window cancels the press");
-    [view mouseUp:mouse_event(view, NSEventTypeLeftMouseUp, at, 1, 0)];
+    __block BOOL pressedFirst = NO;
+    __block BOOL letGo = NO;
+    __block BOOL heldToRelease = NO;
+    slak_test_press(view, mouse_event(view, NSEventTypeLeftMouseDown, at, 1, 0), @[
+        ^{
+          pressedFirst = s.pressedPart == f.toggle;
+          [view removeFromSuperview];
+          letGo = !view.pressing && s.pressedPart == nil;
+        },
+        mouse_event(view, NSEventTypeLeftMouseDragged, at, 1, 0),
+        ^{
+          heldToRelease = YES;
+        },
+        mouse_event(view, NSEventTypeLeftMouseUp, at, 1, 0)
+    ]);
+    SLIM_CHECK(pressedFirst);
+    SLIM_CHECK_MSG(letGo, "taking the view from its window cancels the press");
+    SLIM_CHECK_MSG(heldToRelease, "and the loop runs on to the release");
     SLIM_CHECK(!f.toggle.on);
     [window close];
 
-    [view mouseDown:mouse_event(view, NSEventTypeLeftMouseDown, at, 1, 0)];
-    f.toggle.enabled = NO;
-    [s refresh];
-    SLIM_CHECK_MSG(s.pressedPart == nil, "disabling the pressed part lets the press go");
+    __block BOOL disabledHeld = NO;
+    slak_test_press(view, mouse_event(view, NSEventTypeLeftMouseDown, at, 1, 0), @[
+        ^{
+          f.toggle.enabled = NO;
+          [s refresh];
+          disabledHeld = s.pressedPart == f.toggle;
+        },
+        mouse_event(view, NSEventTypeLeftMouseUp, at, 1, 0)
+    ]);
+    SLIM_CHECK_MSG(disabledHeld, "disabling the pressed part keeps the press");
+    SLIM_CHECK_MSG(f.toggle.on, "and its release over the part activates it");
     f.toggle.enabled = YES;
-    [s refresh];
-    [view mouseUp:mouse_event(view, NSEventTypeLeftMouseUp, at, 1, 0)];
-    SLIM_CHECK_MSG(!f.toggle.on, "and its release, over it enabled again, does nothing");
 }
 
 /* While a press is down no other part shows hover, and the pressed part
@@ -419,13 +524,34 @@ static void surface_holds_hover_off_during_a_press(void) {
     fixture f = make_fixture(4);
     SlakSurface *s = f.surface;
     SlakView *view = s.view;
-    [view mouseDown:mouse_event(view, NSEventTypeLeftMouseDown, middle(f.button.box), 1, 0)];
-    [view mouseDragged:mouse_event(view, NSEventTypeLeftMouseDragged, middle(f.toggle.box), 1, 0)];
-    SLIM_CHECK_MSG(last_look(f.toggle.partId).pointer == SLIM_POINTER_REST, "no hover on another part");
-    SLIM_CHECK(last_look(f.button.partId).pointer == SLIM_POINTER_REST);
-    [view mouseDragged:mouse_event(view, NSEventTypeLeftMouseDragged, middle(f.button.box), 1, 0)];
-    SLIM_CHECK(last_look(f.button.partId).pointer == SLIM_POINTER_ACTIVE);
-    [view mouseUp:mouse_event(view, NSEventTypeLeftMouseUp, middle(f.toggle.box), 1, 0)];
+    __block BOOL offRest = NO;
+    __block BOOL offMask = NO;
+    __block BOOL backActive = NO;
+    __block BOOL overMask = NO;
+    BOOL ended = slak_test_press(view, mouse_event(view, NSEventTypeLeftMouseDown, middle(f.button.box), 1, 0), @[
+        ^{
+          overMask = slak_test_press_last_mask() & NSEventMaskFlagsChanged;
+        },
+        mouse_event(view, NSEventTypeLeftMouseDragged, middle(f.toggle.box), 1, 0),
+        ^{
+          offRest = last_look(f.toggle.partId).pointer == SLIM_POINTER_REST &&
+                    last_look(f.button.partId).pointer == SLIM_POINTER_REST;
+          offMask = (slak_test_press_last_mask() & NSEventMaskRightMouseDown) &&
+                    !(slak_test_press_last_mask() & NSEventMaskFlagsChanged);
+        },
+        mouse_event(view, NSEventTypeLeftMouseDragged, middle(f.button.box), 1, 0),
+        ^{
+          backActive = last_look(f.button.partId).pointer == SLIM_POINTER_ACTIVE;
+        },
+        mouse_event(view, NSEventTypeLeftMouseUp, middle(f.toggle.box), 1, 0)
+    ]);
+    SLIM_CHECK(ended);
+    SLIM_CHECK_MSG(offRest, "no hover on another part, and the pressed one rests off it");
+    SLIM_CHECK_MSG(overMask && offMask, "over its part the loop asks as a native control does, and off it the same");
+    SLIM_CHECK_MSG(backActive, "dragged back, the pressed part is active");
+    SLIM_CHECK_MSG(([slak_test_press_discards() isEqualToArray:@[ @(SlakPressDiscardMask), @(SlakPressDiscardMask) ]]),
+                   "leaving its part, by the drag off and by the release over it, the loop throws the queue away, "
+                   "as a native control's does (R11, R27)");
     SLIM_CHECK_MSG(last_look(f.toggle.partId).pointer == SLIM_POINTER_HOVER,
                    "at the release the pointer's place shows hover again");
 }
@@ -526,6 +652,7 @@ static void surface_sends_actions_from_its_parts(void) {
                ],
                "a click sends once, after the change, whatever was selected before");
 
+    slak_test_key_window(s.view);
     [s.view becomeFirstResponder];
     [s slakView:s.view focusEnteredBackward:NO byKeyboard:YES];
     press_key(s.view, ' ');
@@ -570,7 +697,7 @@ static void surface_tells_a_lists_owner_in_the_tables_order(void) {
     click(s, row3);
     expect_log(owner,
                @[
-                   @"should-change selected=-1", @"should-select 3", @"is-changing selected=-1", @"posted is-changing",
+                   @"should-change selected=-1", @"should-select 3", @"is-changing selected=3", @"posted is-changing",
                    @"did-change selected=3", @"posted did-change", @"action clicked=3 selected=3"
                ],
                "a click asks, tells, and then acts");
@@ -581,13 +708,13 @@ static void surface_tells_a_lists_owner_in_the_tables_order(void) {
     expect_log(owner, @[ @"action clicked=3 selected=3" ], "a second click on the row sends the action alone");
 
     NSPoint row1 = middle([s boxOf:f.list row:1]);
-    [view mouseDown:mouse_event(view, NSEventTypeLeftMouseDown, row1, 1, 0)];
-    [view mouseUp:mouse_event(view, NSEventTypeLeftMouseUp, row1, 1, 0)];
-    [view mouseDown:mouse_event(view, NSEventTypeLeftMouseDown, row1, 2, 0)];
-    [view mouseUp:mouse_event(view, NSEventTypeLeftMouseUp, row1, 2, 0)];
+    slak_test_press(view, mouse_event(view, NSEventTypeLeftMouseDown, row1, 1, 0),
+                    @[ mouse_event(view, NSEventTypeLeftMouseUp, row1, 1, 0) ]);
+    slak_test_press(view, mouse_event(view, NSEventTypeLeftMouseDown, row1, 2, 0),
+                    @[ mouse_event(view, NSEventTypeLeftMouseUp, row1, 2, 0) ]);
     expect_log(owner,
                @[
-                   @"should-change selected=3", @"should-select 1", @"is-changing selected=3", @"posted is-changing",
+                   @"should-change selected=3", @"should-select 1", @"is-changing selected=1", @"posted is-changing",
                    @"did-change selected=1", @"posted did-change", @"action clicked=1 selected=1", @"double clicked=1"
                ],
                "a double click: the action on the first press, the double action on the second");
@@ -612,20 +739,58 @@ static void surface_tells_a_lists_owner_in_the_tables_order(void) {
                    @"did-change selected=2", @"posted did-change"
                ],
                "an arrow asks and tells as a click does, is-changing included, and sends no action");
-
-    /* A table selects at the press, inside its `mouseDown:`, and acts at the
-     * release (R10). */
-    NSPoint row4 = middle([s boxOf:f.list row:4]);
-    [view mouseDown:mouse_event(view, NSEventTypeLeftMouseDown, row4, 1, 0)];
-    SLIM_CHECK_MSG(f.list.selected == 4, "the press selects its row before the release");
+    slak_test_key_window(view);
+    press_key(view, ' ');
     expect_log(owner,
                @[
-                   @"should-change selected=2", @"should-select 4", @"is-changing selected=2", @"posted is-changing",
-                   @"did-change selected=4", @"posted did-change"
+                   @"should-change selected=2", @"should-select 3", @"should-change selected=2", @"should-select 4",
+                   @"should-change selected=2", @"should-select 5", @"should-change selected=2", @"should-select 0",
+                   @"should-change selected=2", @"should-select 1"
                ],
-               "the press asks and tells, and sends nothing yet");
-    [view mouseUp:mouse_event(view, NSEventTypeLeftMouseUp, row4, 1, 0)];
-    expect_log(owner, @[ @"action clicked=4 selected=4" ], "the release sends the action alone");
+               "Space begins a search of its own, asking of every row after the selection round to it (R8); "
+               "finding none it reaches the list as the window's performClick:, which sends nothing");
+    SLIM_CHECK_MSG(f.list.selected == 2, "and leaves the selection");
+
+    /* A table selects at the press, inside its `mouseDown:`, telling
+     * is-changing with the new row selected, and tells did-change at the
+     * release, before its action (R10, R27). */
+    NSPoint row4 = middle([s boxOf:f.list row:4]);
+    __block BOOL selectedAtPress = NO;
+    __block BOOL listMask = NO;
+    slak_test_press(view, mouse_event(view, NSEventTypeLeftMouseDown, row4, 1, 0), @[
+        ^{
+          selectedAtPress = f.list.selected == 4;
+          NSEventMask mask = slak_test_press_last_mask();
+          listMask = mask == (NSEventMaskLeftMouseUp | NSEventMaskLeftMouseDragged | NSEventMaskPressure);
+          expect_log(owner,
+                     @[
+                         @"should-change selected=2", @"should-select 4", @"is-changing selected=4",
+                         @"posted is-changing"
+                     ],
+                     "the press asks and tells is-changing, and nothing more yet");
+        },
+        mouse_event(view, NSEventTypeLeftMouseUp, row4, 1, 0)
+    ]);
+    SLIM_CHECK_MSG(selectedAtPress, "the press selects its row before the release");
+    SLIM_CHECK_MSG(listMask, "a row's press asks for what a table's does (R14)");
+    SLIM_CHECK_MSG([slak_test_press_discards() isEqualToArray:@[ @(NSEventMaskScrollWheel) ]],
+                   "and at its release throws away only the queued scrolls, as a table's does (R27)");
+    expect_log(owner, @[ @"did-change selected=4", @"posted did-change", @"action clicked=4 selected=4" ],
+               "the release tells did-change and then sends the action");
+
+    /* A press on nothing runs no loop, and a key pressed while it is down
+     * acts at once, as a native window's background lets it (R27). */
+    __block BOOL keyActedDuringPress = NO;
+    slak_test_press(view, mouse_event(view, NSEventTypeLeftMouseDown, NSMakePoint(350, 300), 1, 0), @[
+        key_event(NSDownArrowFunctionKey),
+        ^{
+          keyActedDuringPress = view.pressing && f.list.selected == 5;
+        },
+        mouse_event(view, NSEventTypeLeftMouseUp, NSMakePoint(350, 300), 1, 0)
+    ]);
+    SLIM_CHECK_MSG(keyActedDuringPress, "Down during a press on nothing moves the list's selection at once");
+    SLIM_CHECK_MSG(slak_test_press_discards().count == 0, "and nothing is thrown away");
+    [owner.log removeAllObjects];
     [NSNotificationCenter.defaultCenter removeObserver:owner];
 }
 
@@ -719,11 +884,15 @@ static void surface_follows_the_lit_state(void) {
     view.appActiveOverride = @YES;
     SLIM_CHECK_MSG(s.hoveredPart == nil, "lit again with no window to say where the pointer is, nothing");
 
-    [view mouseDown:mouse_event(view, NSEventTypeLeftMouseDown, middle(f.toggle.box), 1, 0)];
-    view.appActiveOverride = @NO;
-    SLIM_CHECK_MSG(s.pressedPart == f.toggle && last_look(f.toggle.partId).pointer == SLIM_POINTER_ACTIVE,
-                   "a press keeps its look while the app goes away");
-    [view mouseUp:mouse_event(view, NSEventTypeLeftMouseUp, middle(f.toggle.box), 1, 0)];
+    __block BOOL keptLook = NO;
+    slak_test_press(view, mouse_event(view, NSEventTypeLeftMouseDown, middle(f.toggle.box), 1, 0), @[
+        ^{
+          view.appActiveOverride = @NO;
+          keptLook = s.pressedPart == f.toggle && last_look(f.toggle.partId).pointer == SLIM_POINTER_ACTIVE;
+        },
+        mouse_event(view, NSEventTypeLeftMouseUp, middle(f.toggle.box), 1, 0)
+    ]);
+    SLIM_CHECK_MSG(keptLook, "a press keeps its look while the app goes away");
     SLIM_CHECK_MSG(f.toggle.on, "and its release activates");
     SLIM_CHECK_MSG(s.hoveredPart == nil, "with no hover after it while unlit");
     view.appActiveOverride = @YES;
@@ -837,6 +1006,133 @@ static void surface_holds_hover_off_while_scrolling(void) {
     [center postNotificationName:NSScrollViewDidEndLiveScrollNotification object:scrollView];
 }
 
+/* A list's owner for type-select: rows titled as the reference table's
+ * ("d row 3"), each row the search tries written down, and what it is
+ * told. */
+@interface TypeSelectRecorder : NSObject <SlakListDelegate>
+@property(nonatomic) NSMutableArray<NSNumber *> *tried;
+@property(nonatomic) NSMutableArray<NSString *> *log;
+@end
+
+@implementation TypeSelectRecorder
+- (instancetype)init {
+    if ((self = [super init])) {
+        _tried = [NSMutableArray array];
+        _log = [NSMutableArray array];
+    }
+    return self;
+}
+- (BOOL)selectionShouldChangeInSlakList:(SlakPart *)list {
+    (void)list;
+    return YES;
+}
+- (BOOL)slakList:(SlakPart *)list shouldSelectRow:(int)row {
+    (void)list;
+    [_tried addObject:@(row)];
+    return YES;
+}
+- (BOOL)slakList:(SlakPart *)list
+    shouldTypeSelectForEvent:(NSEvent *)event
+     withCurrentSearchString:(NSString *)search {
+    (void)list;
+    [_log addObject:[NSString stringWithFormat:@"type %@ search=%@", event.characters, search ? search : @"nil"]];
+    return YES;
+}
+- (NSString *)slakList:(SlakPart *)list typeSelectStringForRow:(int)row {
+    (void)list;
+    return [NSString stringWithFormat:@"%c row %d", 'a' + row % 26, row];
+}
+- (void)slakListSelectionIsChanging:(NSNotification *)notification {
+    (void)notification;
+    [_log addObject:@"is-changing"];
+}
+- (void)slakListSelectionDidChange:(NSNotification *)notification {
+    SlakPart *list = notification.userInfo[SlakListKey];
+    [_log addObject:[NSString stringWithFormat:@"did-change %d", list.selected]];
+}
+- (void)tableAction:(SlakPart *)sender {
+    (void)sender;
+    [_log addObject:@"action"];
+}
+@end
+
+/* Type a character on the view at `at` seconds. */
+static void type_at(SlakSurface *s, unichar key, double at) {
+    s.uptimeOverride = @(at);
+    press_key(s.view, key);
+}
+
+static void expect_type(TypeSelectRecorder *rec, NSArray<NSString *> *log, NSUInteger tried, int first, int last,
+                        const char *what) {
+    /* A message of its own: a failure keeps the pointer, and a later call
+     * would write over a shared buffer. */
+    const char *msg = strdup([NSString stringWithFormat:@"%s: told [%@], tried %lu rows from %d to %d", what,
+                                                        [rec.log componentsJoinedByString:@" | "],
+                                                        (unsigned long)rec.tried.count,
+                                                        rec.tried.count ? rec.tried.firstObject.intValue : -1,
+                                                        rec.tried.count ? rec.tried.lastObject.intValue : -1]
+                                 .UTF8String);
+    BOOL rows = rec.tried.count == tried &&
+                (tried == 0 || (rec.tried.firstObject.intValue == first && rec.tried.lastObject.intValue == last));
+    BOOL told = [rec.log isEqualToArray:log];
+    [rec.log removeAllObjects];
+    [rec.tried removeAllObjects];
+    SLIM_CHECK_MSG(told && rows, msg);
+}
+
+/* Type-select as the table's (R8, R29 and the probe the events brief
+ * names): a letter selects the first row after the selection that begins
+ * with it, asking of each row it tries and telling only did-change; a key
+ * within 1.25 s extends the search from the selected row; a search that
+ * finds nothing passes its key on and searches no more until it times
+ * out; a space after the timeout begins a search of its own and, finding
+ * nothing, reaches the window as performClick:, which does nothing on a
+ * list; case does not matter; an arrow ends the search; no action is sent. */
+static void surface_type_selects_as_the_table(void) {
+    [NSApplication sharedApplication];
+    fixture f = make_fixture(60);
+    SlakSurface *s = f.surface;
+    SlakView *view = s.view;
+    TypeSelectRecorder *rec = [TypeSelectRecorder new];
+    f.list.delegate = rec;
+    f.list.target = rec;
+    f.list.action = @selector(tableAction:);
+    slak_test_key_window(view);
+    [view becomeFirstResponder];
+    for (int i = 0; i < 6 && s.keyPart != f.list; i++) {
+        press_key(view, '\t');
+    }
+    SLIM_CHECK(s.keyPart == f.list && f.list.selected == -1);
+
+    type_at(s, 'd', 100);
+    expect_type(rec, @[ @"type d search=nil", @"did-change 3" ], 4, 0, 3,
+                "d from nothing selected tries rows 0 to 3 and selects the fourth, telling did-change alone");
+    SLIM_CHECK(f.list.selected == 3 && s.byKeyboard);
+    type_at(s, ' ', 100.5);
+    expect_type(rec, @[ @"type   search=d" ], 1, 3, 3, "a space within the timeout extends the search from the selected row");
+    type_at(s, 'x', 100.6);
+    expect_type(rec, @[ @"type x search=d " ], 57, 3, 59,
+                "d x finds nothing, trying from the selection to where the search began");
+    type_at(s, 'y', 100.7);
+    expect_type(rec, @[ @"type y search=d " ], 0, -1, -1,
+                "a failed search searches no more, and keeps the string it had before the key it failed on");
+    type_at(s, ' ', 101.94);
+    expect_type(rec, @[ @"type   search=d " ], 0, -1, -1, "and each key keeps it, failed, for 1.25 s more");
+    type_at(s, ' ', 103.2);
+    expect_type(rec, @[ @"type   search=nil" ], 59, 4, 2,
+                "after the timeout a space begins a search after the selection, round to it");
+    SLIM_CHECK_MSG(f.list.selected == 3, "and finding nothing, reaches the window, which changes nothing");
+
+    type_at(s, 'B', 105);
+    expect_type(rec, @[ @"type B search=nil", @"did-change 27" ], 24, 4, 27, "case does not matter");
+    s.uptimeOverride = @(105.1);
+    press_key(view, NSDownArrowFunctionKey);
+    [rec.log removeAllObjects];
+    [rec.tried removeAllObjects];
+    type_at(s, 'd', 105.2);
+    expect_type(rec, @[ @"type d search=nil", @"did-change 29" ], 1, 29, 29, "an arrow ends the search");
+}
+
 const slim_test_case slak_surface_tests[] = {
     {"slak surface: lays out its parts", surface_lays_out_its_parts},
     {"slak surface: redraws only what changed", surface_redraws_only_what_changed},
@@ -851,6 +1147,7 @@ const slim_test_case slak_surface_tests[] = {
     {"slak surface: hover is held off during a press", surface_holds_hover_off_during_a_press},
     {"slak surface: parts send their actions through the application", surface_sends_actions_from_its_parts},
     {"slak surface: a list tells its owner in the table's order", surface_tells_a_lists_owner_in_the_tables_order},
+    {"slak surface: a list type-selects as the table does", surface_type_selects_as_the_table},
     {"slak view: keeps the lit record", view_keeps_the_lit_record},
     {"slak surface: follows the lit state", surface_follows_the_lit_state},
     {"slak surface: lays its parts out in the view's layout", surface_lays_out_in_layout},

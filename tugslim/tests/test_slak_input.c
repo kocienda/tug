@@ -63,7 +63,8 @@ static void tab_walks_the_stops_and_leaves(void) {
 }
 
 /* The cursor moves a row at a time and stops at the ends; Home and End jump
- * there; from no cursor, Down lands first and Up last. */
+ * there; from no cursor, Down lands first and Up last, as the table's do in
+ * the reference's own pass. */
 static void cursor_moves_over_the_list(void) {
     SLIM_CHECK(slak_cursor_move(0, 5, SLAK_MOVE_DOWN) == 1);
     SLIM_CHECK(slak_cursor_move(4, 5, SLAK_MOVE_DOWN) == 4);
@@ -117,9 +118,9 @@ static void focus_marks_wrap_the_box(void) {
 }
 
 /* The binding table's commands, read into a surface's: ⌥Up's paragraph
- * command carries it and its `moveBackward:` does not; Return, Escape and
- * ⌘Up are no command of a surface's; only a lone space activates, and a
- * lone back-tab character steps back. */
+ * command carries it and its `moveBackward:` does not; Return and Escape
+ * are no command of a surface's; a typed space is none either, and a lone back-tab character
+ * steps back. */
 static void commands_are_read_from_their_names(void) {
     SLIM_CHECK(slak_command_named("insertTab:") == SLAK_COMMAND_NEXT_STOP);
     SLIM_CHECK(slak_command_named("insertBacktab:") == SLAK_COMMAND_PREVIOUS_STOP);
@@ -139,15 +140,37 @@ static void commands_are_read_from_their_names(void) {
     SLIM_CHECK(slak_command_named("pageDown:") == SLAK_COMMAND_PAGE_DOWN);
     SLIM_CHECK_MSG(slak_command_named("insertNewline:") == SLAK_COMMAND_NONE, "Return is not taken");
     SLIM_CHECK_MSG(slak_command_named("cancelOperation:") == SLAK_COMMAND_NONE, "Escape is not taken");
-    SLIM_CHECK(slak_command_named("moveToBeginningOfDocument:") == SLAK_COMMAND_NONE);
+    SLIM_CHECK_MSG(slak_command_named("moveToBeginningOfDocument:") == SLAK_COMMAND_NONE,
+                   "⌘Up is no command: a list reads its arrows from the key (slak_list_key)");
+    SLIM_CHECK(slak_command_named("moveDownAndModifySelection:") == SLAK_COMMAND_NONE);
     SLIM_CHECK(slak_command_named("selectNextKeyView:") == SLAK_COMMAND_NONE);
     SLIM_CHECK(slak_command_named(NULL) == SLAK_COMMAND_NONE);
-    SLIM_CHECK(slak_command_typed(" ") == SLAK_COMMAND_ACTIVATE);
+    SLIM_CHECK_MSG(slak_command_named("performClick:") == SLAK_COMMAND_ACTIVATE,
+                   "the window's performClick:, which it sends for a Space no control took, activates");
+    SLIM_CHECK_MSG(slak_command_typed(" ") == SLAK_COMMAND_NONE,
+                   "a space typed is no control's: it goes up to the window (R8, R9-kbd)");
     SLIM_CHECK_MSG(slak_command_typed("\x19") == SLAK_COMMAND_PREVIOUS_STOP,
                    "Shift-Tab's character, which the table misses with Shift held, is back-tab");
     SLIM_CHECK(slak_command_typed("j") == SLAK_COMMAND_NONE);
     SLIM_CHECK(slak_command_typed("  ") == SLAK_COMMAND_NONE);
     SLIM_CHECK(slak_command_typed(NULL) == SLAK_COMMAND_NONE);
+}
+
+/* A list reads its arrows, Home and End from the key, as a table does,
+ * whatever modifiers are held: Option on an arrow jumps to an end, any
+ * other modifier moves a row as the bare arrow does, and Home and End
+ * scroll. The sweep the events brief names read each combination of ⇧, ⌃,
+ * ⌥ and ⌘ on a native table, and the reference's pass reads several. */
+static void list_reads_its_keys_as_the_table(void) {
+    SLIM_CHECK(slak_list_key(0xF700, false) == SLAK_COMMAND_UP);
+    SLIM_CHECK(slak_list_key(0xF701, false) == SLAK_COMMAND_DOWN);
+    SLIM_CHECK_MSG(slak_list_key(0xF700, true) == SLAK_COMMAND_FIRST_ROW, "Option-Up selects the first row");
+    SLIM_CHECK_MSG(slak_list_key(0xF701, true) == SLAK_COMMAND_LAST_ROW, "Option-Down selects the last row");
+    SLIM_CHECK(slak_list_key(0xF729, false) == SLAK_COMMAND_SCROLL_TOP);
+    SLIM_CHECK_MSG(slak_list_key(0xF72B, true) == SLAK_COMMAND_SCROLL_BOTTOM, "End scrolls, whatever is held");
+    SLIM_CHECK_MSG(slak_list_key(0xF702, false) == SLAK_COMMAND_NONE, "Left goes on to the binding table");
+    SLIM_CHECK_MSG(slak_list_key(0xF72C, false) == SLAK_COMMAND_NONE, "and so does Page Up");
+    SLIM_CHECK(slak_list_key('a', false) == SLAK_COMMAND_NONE);
 }
 
 /* A list's cursor walks by command and stops at its ends; the first and
@@ -168,13 +191,21 @@ static void commands_move_the_cursor_and_the_mark(void) {
     SLIM_CHECK(slak_list_command(3, 600, SLAK_COMMAND_LEFT) == 3);
 
     SLIM_CHECK(slak_segment_mark(1, 3, SLAK_COMMAND_RIGHT) == 2);
-    SLIM_CHECK(slak_segment_mark(2, 3, SLAK_COMMAND_RIGHT) == 2);
+    SLIM_CHECK_MSG(slak_segment_mark(2, 3, SLAK_COMMAND_RIGHT) == 0, "Right from the last segment wraps to the first (R28)");
     SLIM_CHECK(slak_segment_mark(1, 3, SLAK_COMMAND_LEFT) == 0);
-    SLIM_CHECK(slak_segment_mark(0, 3, SLAK_COMMAND_LEFT) == 0);
+    SLIM_CHECK_MSG(slak_segment_mark(0, 3, SLAK_COMMAND_LEFT) == 2, "Left from the first wraps to the last (R28)");
     SLIM_CHECK(slak_segment_mark(1, 3, SLAK_COMMAND_DOWN) == 1);
     SLIM_CHECK(slak_segment_mark(1, 3, SLAK_COMMAND_ACTIVATE) == 1);
     SLIM_CHECK(slak_segment_mark(-1, 3, SLAK_COMMAND_RIGHT) == 1);
+    SLIM_CHECK(slak_segment_mark(-1, 3, SLAK_COMMAND_LEFT) == 2);
     SLIM_CHECK(slak_segment_mark(0, 0, SLAK_COMMAND_RIGHT) == -1);
+
+    /* A selection set moves the mark onto it, and a selection cleared
+     * leaves the mark where it was, as `setSelectedSegment:` does. */
+    SLIM_CHECK_MSG(slak_segment_mark_selected(0, 2, 3) == 2, "onto the selected segment");
+    SLIM_CHECK_MSG(slak_segment_mark_selected(1, -1, 3) == 1, "with nothing selected, where it was");
+    SLIM_CHECK_MSG(slak_segment_mark_selected(5, -1, 3) == 0, "on the first segment when it was past the end");
+    SLIM_CHECK(slak_segment_mark_selected(0, -1, 0) == -1);
 }
 
 /* Tab reaches a list always and a control only with Keyboard navigation on;
@@ -203,6 +234,10 @@ static void tab_reaches_what_the_setting_says(void) {
     bool none[] = {false, false};
     SLIM_CHECK(slak_focus_step_among(-1, none, 2, false) == -1);
     SLIM_CHECK(slak_focus_step_among(-1, NULL, 0, false) == -1);
+
+    SLIM_CHECK_MSG(slak_click_takes_keyboard(SLAK_STOP_LIST), "a click on a list takes the keyboard, as on a table");
+    SLIM_CHECK_MSG(!slak_click_takes_keyboard(SLAK_STOP_CONTROL),
+                   "a click on a control leaves it, Keyboard navigation on or off (R30)");
 
     SLIM_CHECK(slak_arrived_by_keyboard(true, true));
     SLIM_CHECK_MSG(!slak_arrived_by_keyboard(true, false), "a window opening is not the keyboard");
@@ -244,6 +279,107 @@ static void press_record_tracks_one_press(void) {
                    "a press on nothing activates nothing");
 }
 
+/* How a press is followed is AppKit's own controls' (R11, R12, R14): a
+ * control over its part, off it, and a list's row each ask for their own
+ * events, and a press on nothing, or no press, is followed by no loop. */
+static void press_tracking_follows_the_native_loops(void) {
+    slak_press p = slak_press_none();
+    SLIM_CHECK_MSG(slak_press_tracking(&p, false) == SLAK_TRACK_NONE, "no press, no loop");
+    p = slak_press_begin(-1, 1);
+    SLIM_CHECK_MSG(slak_press_tracking(&p, false) == SLAK_TRACK_NONE, "a press on nothing, no loop");
+
+    p = slak_press_begin(2, 1);
+    SLIM_CHECK_MSG(slak_press_tracking(&p, false) == SLAK_TRACK_OVER, "a control's press over its part");
+    slak_press_move(&p, -1);
+    SLIM_CHECK_MSG(slak_press_tracking(&p, false) == SLAK_TRACK_OFF, "dragged off, the off loop");
+    slak_press_move(&p, 2);
+    SLIM_CHECK_MSG(slak_press_tracking(&p, false) == SLAK_TRACK_OVER, "dragged back, the over loop again");
+    slak_press_release(&p, 2);
+    SLIM_CHECK_MSG(slak_press_tracking(&p, false) == SLAK_TRACK_NONE, "released, no loop");
+
+    p = slak_press_begin(4, 1);
+    SLIM_CHECK_MSG(slak_press_tracking(&p, true) == SLAK_TRACK_LIST, "a row's press is the list's loop");
+    slak_press_move(&p, -1);
+    SLIM_CHECK_MSG(slak_press_tracking(&p, true) == SLAK_TRACK_LIST, "wherever the pointer goes");
+}
+
+/* What a press's loop throws away as it moves on (R11, R12, R27): a control
+ * leaving its part, by the drag that takes it off or by the release over
+ * it, throws away every queued event; a row's release, the queued scrolls;
+ * nothing else throws anything away. */
+static void press_discard_follows_the_native_loops(void) {
+    SLIM_CHECK_MSG(slak_press_discard(SLAK_TRACK_OVER, SLAK_TRACK_NONE) == SLAK_DISCARD_ALL,
+                   "released over its part, a control throws away every queued event");
+    SLIM_CHECK_MSG(slak_press_discard(SLAK_TRACK_OVER, SLAK_TRACK_OFF) == SLAK_DISCARD_ALL,
+                   "dragged off its part, the same");
+    SLIM_CHECK_MSG(slak_press_discard(SLAK_TRACK_OVER, SLAK_TRACK_OVER) == SLAK_DISCARD_NOTHING,
+                   "a drag over its part throws nothing away");
+    SLIM_CHECK_MSG(slak_press_discard(SLAK_TRACK_OFF, SLAK_TRACK_NONE) == SLAK_DISCARD_NOTHING,
+                   "released off its part, nothing");
+    SLIM_CHECK_MSG(slak_press_discard(SLAK_TRACK_OFF, SLAK_TRACK_OVER) == SLAK_DISCARD_NOTHING,
+                   "dragged back over it, nothing");
+    SLIM_CHECK_MSG(slak_press_discard(SLAK_TRACK_LIST, SLAK_TRACK_NONE) == SLAK_DISCARD_SCROLLS,
+                   "a row's release throws away the queued scrolls");
+    SLIM_CHECK_MSG(slak_press_discard(SLAK_TRACK_LIST, SLAK_TRACK_LIST) == SLAK_DISCARD_NOTHING,
+                   "a row's drag, nothing");
+    SLIM_CHECK_MSG(slak_press_discard(SLAK_TRACK_NONE, SLAK_TRACK_NONE) == SLAK_DISCARD_NOTHING,
+                   "a press on nothing runs no loop and throws nothing away");
+}
+
+/* A row type-select tries, recorded; a match is the row given. */
+typedef struct {
+    int tried[16];
+    int n;
+    int match;
+} tried_rows;
+
+static bool try_row(int row, void *ctx) {
+    tried_rows *t = ctx;
+    if (t->n < 16) {
+        t->tried[t->n] = row;
+    }
+    t->n++;
+    return row == t->match;
+}
+
+/* Type-select as NSTableView's, read by probe: a new search starts after
+ * the selected row and ends before it, wrapping; an extended search starts
+ * at the selected row and ends where the search began; a search with
+ * nothing selected tries every row from the first; a key extends the held
+ * search within 1.25 s of the last key, failed or not. */
+static void type_select_follows_the_table(void) {
+    int from, to;
+    slak_type_select_range(false, 3, 0, 600, &from, &to);
+    SLIM_CHECK_MSG(from == 4 && to == 3, "a new search: after the selection, ending before it");
+    slak_type_select_range(false, 599, 0, 600, &from, &to);
+    SLIM_CHECK_MSG(from == 0 && to == 599, "after the last row it wraps to the first");
+    slak_type_select_range(false, -1, 0, 600, &from, &to);
+    SLIM_CHECK_MSG(from == 0 && to == 0, "with nothing selected, from the first round to it");
+    slak_type_select_range(true, 16, 3, 600, &from, &to);
+    SLIM_CHECK_MSG(from == 16 && to == 3, "an extended search: from the selection to where the search began");
+    slak_type_select_range(true, -1, 0, 600, &from, &to);
+    SLIM_CHECK_MSG(from == 0 && to == 0, "an extended search with nothing selected starts where it ends");
+
+    tried_rows t = {.match = 2};
+    SLIM_CHECK(slak_type_select_next(0, 0, 5, try_row, &t) == 2 && t.n == 3);
+    t = (tried_rows){.match = -1};
+    SLIM_CHECK_MSG(slak_type_select_next(0, 0, 5, try_row, &t) == -1 && t.n == 5,
+                   "from a row round to itself, every row is tried once");
+    t = (tried_rows){.match = -1};
+    SLIM_CHECK_MSG(slak_type_select_next(4, 3, 6, try_row, &t) == -1 && t.n == 5 && t.tried[0] == 4 &&
+                       t.tried[1] == 5 && t.tried[2] == 0 && t.tried[4] == 2,
+                   "the end row is not tried, and the search wraps");
+    t = (tried_rows){.match = 1};
+    SLIM_CHECK_MSG(slak_type_select_next(1, 0, 6, try_row, &t) == 1 && t.n == 1, "the start row is tried first");
+    t = (tried_rows){.match = 0};
+    SLIM_CHECK(slak_type_select_next(0, 0, 0, try_row, &t) == -1 && t.n == 0);
+
+    SLIM_CHECK(SLAK_TYPE_SELECT_TIMEOUT == 1.25);
+    SLIM_CHECK_MSG(!slak_type_select_extends(false, 10.0, 10.1), "with no search held, a key begins one");
+    SLIM_CHECK(slak_type_select_extends(true, 10.0, 11.2));
+    SLIM_CHECK_MSG(!slak_type_select_extends(true, 10.0, 11.25), "1.25 s after the last key, a new search");
+}
+
 /* Lit for the keyboard and emphasized: window key and first responder.
  * Lit for the pointer: shown and app active. Every one of the sixteen
  * records, against the rule written out. */
@@ -275,9 +411,13 @@ const slim_test_case slak_input_tests[] = {
     {"slak input: commands are read from their names", commands_are_read_from_their_names},
     {"slak input: commands move a list's cursor and a segmented mark",
      commands_move_the_cursor_and_the_mark},
+    {"slak input: a list reads its keys as the table does", list_reads_its_keys_as_the_table},
     {"slak input: Tab reaches what the Keyboard navigation setting says",
      tab_reaches_what_the_setting_says},
     {"slak input: the press record tracks one press", press_record_tracks_one_press},
+    {"slak input: a press is followed by the loop its native control runs", press_tracking_follows_the_native_loops},
+    {"slak input: a press's loop throws away what its native control's does", press_discard_follows_the_native_loops},
     {"slak input: the lit state follows its rule", lit_follows_the_rule},
+    {"slak input: type-select tries the rows the table tries", type_select_follows_the_table},
     {NULL, NULL},
 };

@@ -236,9 +236,17 @@ static NSValue *address(id object) {
     return [NSValue valueWithPointer:(__bridge void *)object];
 }
 
+static NSValue *key_at(const void *where) {
+    return [NSValue valueWithPointer:where];
+}
+
 @implementation SlakTraceObserver {
     /* Keyed by address and never by a weak reference: a view leaves a
-     * window that is being deallocated, and must still find its watch. */
+     * window that is being deallocated, when a weak reference to it already
+     * reads nil, and must still find its watch. The notifications are
+     * observed for every object while anything is watched and filtered by
+     * these tables, so letting a watch go is removing its key, and nothing
+     * is ever handed a pointer to a window or a scroll view that may be gone. */
     NSMutableDictionary<NSValue *, SlakTraceWatch *> *_windows;
     NSMutableDictionary<NSValue *, SlakTraceWatch *> *_scrollViews;
     NSUInteger _environmentCount;
@@ -295,19 +303,21 @@ static NSArray<NSNotificationName> *window_notifications(void) {
     watch.name = name;
     watch.count = 1;
     _windows[address(window)] = watch;
-    for (NSNotificationName notification in window_notifications()) {
-        [NSNotificationCenter.defaultCenter addObserver:self
-                                               selector:@selector(windowNote:)
-                                                   name:notification
-                                                 object:window];
+    if (_windows.count == 1) {
+        for (NSNotificationName notification in window_notifications()) {
+            [NSNotificationCenter.defaultCenter addObserver:self
+                                                   selector:@selector(windowNote:)
+                                                       name:notification
+                                                     object:nil];
+        }
     }
     slak_trace(SLAK_TRACE_STATE, name.UTF8String, @"key=%s main=%s occlusion=%s backingScale=%.2f",
                yes_no(window.isKeyWindow), yes_no(window.isMainWindow),
                occlusion((window.occlusionState & NSWindowOcclusionStateVisible) != 0), window.backingScaleFactor);
 }
 
-- (void)stopObservingWindow:(NSWindow *)window {
-    SlakTraceWatch *watch = _windows[address(window)];
+- (void)stopObservingWindow:(const void *)window {
+    SlakTraceWatch *watch = _windows[key_at(window)];
     if (!watch) {
         return;
     }
@@ -315,9 +325,11 @@ static NSArray<NSNotificationName> *window_notifications(void) {
     if (watch.count > 0) {
         return;
     }
-    [_windows removeObjectForKey:address(window)];
-    for (NSNotificationName notification in window_notifications()) {
-        [NSNotificationCenter.defaultCenter removeObserver:self name:notification object:window];
+    [_windows removeObjectForKey:key_at(window)];
+    if (_windows.count == 0) {
+        for (NSNotificationName notification in window_notifications()) {
+            [NSNotificationCenter.defaultCenter removeObserver:self name:notification object:nil];
+        }
     }
 }
 
@@ -371,19 +383,18 @@ static NSArray<NSNotificationName> *scroll_notifications(void) {
     watch.clip = (__bridge void *)scrollView.contentView;
     watch.count = 1;
     _scrollViews[address(scrollView)] = watch;
-    NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
-    for (NSNotificationName notification in scroll_notifications()) {
-        [center addObserver:self selector:@selector(scrollNote:) name:notification object:scrollView];
-    }
     scrollView.contentView.postsBoundsChangedNotifications = YES;
-    [center addObserver:self
-               selector:@selector(clipNote:)
-                   name:NSViewBoundsDidChangeNotification
-                 object:scrollView.contentView];
+    if (_scrollViews.count == 1) {
+        NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
+        for (NSNotificationName notification in scroll_notifications()) {
+            [center addObserver:self selector:@selector(scrollNote:) name:notification object:nil];
+        }
+        [center addObserver:self selector:@selector(clipNote:) name:NSViewBoundsDidChangeNotification object:nil];
+    }
 }
 
-- (void)stopObservingScrollView:(NSScrollView *)scrollView {
-    SlakTraceWatch *watch = _scrollViews[address(scrollView)];
+- (void)stopObservingScrollView:(const void *)scrollView {
+    SlakTraceWatch *watch = _scrollViews[key_at(scrollView)];
     if (!watch) {
         return;
     }
@@ -391,13 +402,18 @@ static NSArray<NSNotificationName> *scroll_notifications(void) {
     if (watch.count > 0) {
         return;
     }
-    void *clip = watch.clip;
-    [_scrollViews removeObjectForKey:address(scrollView)];
-    NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
-    for (NSNotificationName notification in scroll_notifications()) {
-        [center removeObserver:self name:notification object:scrollView];
+    [_scrollViews removeObjectForKey:key_at(scrollView)];
+    if (_scrollViews.count == 0) {
+        NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
+        for (NSNotificationName notification in scroll_notifications()) {
+            [center removeObserver:self name:notification object:nil];
+        }
+        [center removeObserver:self name:NSViewBoundsDidChangeNotification object:nil];
     }
-    [center removeObserver:self name:NSViewBoundsDidChangeNotification object:(__bridge id)clip];
+}
+
+- (NSUInteger)watchCount {
+    return _windows.count + _scrollViews.count;
 }
 
 - (void)scrollNote:(NSNotification *)notification {
@@ -409,8 +425,14 @@ static NSArray<NSNotificationName> *scroll_notifications(void) {
 
 - (void)clipNote:(NSNotification *)notification {
     NSClipView *clip = notification.object;
-    NSScrollView *scrollView = (NSScrollView *)clip.superview;
-    const char *who = _scrollViews[address(scrollView)].clipName.UTF8String;
+    if (![clip isKindOfClass:NSClipView.class]) {
+        return;
+    }
+    SlakTraceWatch *watch = _scrollViews[address(clip.superview)];
+    if (watch.clip != (__bridge void *)clip) {
+        return;
+    }
+    const char *who = watch.clipName.UTF8String;
     if (who) {
         slak_trace(SLAK_TRACE_NOTE, who, @"%@ x=%.1f y=%.1f", notification.name, clip.bounds.origin.x,
                    clip.bounds.origin.y);
@@ -548,3 +570,233 @@ static NSArray<NSNotificationName> *app_notifications(void) {
 }
 
 @end
+
+#pragma mark - The press watch
+
+static const char *run_loop_mode_name(NSRunLoopMode mode) {
+    if (!mode) {
+        return "none";
+    }
+    if ([mode isEqualToString:NSDefaultRunLoopMode]) {
+        return "default";
+    }
+    if ([mode isEqualToString:NSEventTrackingRunLoopMode]) {
+        return "tracking";
+    }
+    if ([mode isEqualToString:NSModalPanelRunLoopMode]) {
+        return "modal";
+    }
+    if ([mode isEqualToString:NSRunLoopCommonModes]) {
+        return "common";
+    }
+    return mode.UTF8String;
+}
+
+static const char *event_type_name(NSUInteger type) {
+    switch (type) {
+    case NSEventTypeLeftMouseDown:
+    case NSEventTypeLeftMouseUp:
+    case NSEventTypeLeftMouseDragged:
+    case NSEventTypeRightMouseDown:
+    case NSEventTypeRightMouseUp:
+    case NSEventTypeRightMouseDragged:
+    case NSEventTypeOtherMouseDown:
+    case NSEventTypeOtherMouseUp:
+    case NSEventTypeOtherMouseDragged:
+        return mouse_event_name((NSEventType)type);
+    case NSEventTypeMouseMoved:
+        return "mouseMoved";
+    case NSEventTypeMouseEntered:
+        return "mouseEntered";
+    case NSEventTypeMouseExited:
+        return "mouseExited";
+    case NSEventTypeKeyDown:
+        return "keyDown";
+    case NSEventTypeKeyUp:
+        return "keyUp";
+    case NSEventTypeFlagsChanged:
+        return "flagsChanged";
+    case NSEventTypeAppKitDefined:
+        return "appKitDefined";
+    case NSEventTypeSystemDefined:
+        return "systemDefined";
+    case NSEventTypeApplicationDefined:
+        return "applicationDefined";
+    case NSEventTypePeriodic:
+        return "periodic";
+    case NSEventTypeCursorUpdate:
+        return "cursorUpdate";
+    case NSEventTypeScrollWheel:
+        return "scrollWheel";
+    case NSEventTypeTabletPoint:
+        return "tabletPoint";
+    case NSEventTypeTabletProximity:
+        return "tabletProximity";
+    case NSEventTypeGesture:
+        return "gesture";
+    case NSEventTypeMagnify:
+        return "magnify";
+    case NSEventTypeSwipe:
+        return "swipe";
+    case NSEventTypeRotate:
+        return "rotate";
+    case NSEventTypeBeginGesture:
+        return "beginGesture";
+    case NSEventTypeEndGesture:
+        return "endGesture";
+    case NSEventTypeSmartMagnify:
+        return "smartMagnify";
+    case NSEventTypeQuickLook:
+        return "quickLook";
+    case NSEventTypePressure:
+        return "pressure";
+    case NSEventTypeDirectTouch:
+        return "directTouch";
+    case NSEventTypeChangeMode:
+        return "changeMode";
+    default:
+        return NULL;
+    }
+}
+
+static NSString *mask_names(NSEventMask mask) {
+    if (mask == NSEventMaskAny) {
+        return @"any";
+    }
+    NSMutableArray<NSString *> *names = [NSMutableArray array];
+    for (NSUInteger type = 0; type < 64; type++) {
+        if (!(mask & ((NSEventMask)1 << type))) {
+            continue;
+        }
+        const char *name = event_type_name(type);
+        [names addObject:name ? @(name) : [NSString stringWithFormat:@"type%lu", (unsigned long)type]];
+    }
+    return names.count ? [names componentsJoinedByString:@"|"] : @"none";
+}
+
+/* The timers and display links of one watched press, and what they saw. */
+@interface SlakTracePressWatch : NSObject
+@property(nonatomic) const char *who;
+- (instancetype)initWithView:(NSView *)view;
+- (void)finish;
+@end
+
+@implementation SlakTracePressWatch {
+    NSTimer *_defaultTimer;
+    NSTimer *_commonTimer;
+    CADisplayLink *_defaultLink;
+    CADisplayLink *_commonLink;
+    NSUInteger _defaultTicks;
+    NSUInteger _commonTicks;
+    NSUInteger _defaultFrames;
+    NSUInteger _commonFrames;
+    NSMutableOrderedSet<NSString *> *_modes;
+}
+
+- (instancetype)initWithView:(NSView *)view {
+    if ((self = [super init])) {
+        _modes = [NSMutableOrderedSet orderedSet];
+        NSRunLoop *loop = NSRunLoop.currentRunLoop;
+        _defaultTimer = [NSTimer timerWithTimeInterval:0.02 target:self selector:@selector(defaultTick:) userInfo:nil repeats:YES];
+        [loop addTimer:_defaultTimer forMode:NSDefaultRunLoopMode];
+        _commonTimer = [NSTimer timerWithTimeInterval:0.02 target:self selector:@selector(commonTick:) userInfo:nil repeats:YES];
+        [loop addTimer:_commonTimer forMode:NSRunLoopCommonModes];
+        if (view.window) {
+            _defaultLink = [view displayLinkWithTarget:self selector:@selector(defaultFrame:)];
+            [_defaultLink addToRunLoop:loop forMode:NSDefaultRunLoopMode];
+            _commonLink = [view displayLinkWithTarget:self selector:@selector(commonFrame:)];
+            [_commonLink addToRunLoop:loop forMode:NSRunLoopCommonModes];
+        }
+    }
+    return self;
+}
+
+- (void)sawMode {
+    [_modes addObject:@(run_loop_mode_name(NSRunLoop.currentRunLoop.currentMode))];
+}
+
+- (void)defaultTick:(NSTimer *)timer {
+    (void)timer;
+    _defaultTicks += 1;
+    [self sawMode];
+}
+
+- (void)commonTick:(NSTimer *)timer {
+    (void)timer;
+    _commonTicks += 1;
+    [self sawMode];
+}
+
+- (void)defaultFrame:(CADisplayLink *)link {
+    (void)link;
+    _defaultFrames += 1;
+    [self sawMode];
+}
+
+- (void)commonFrame:(CADisplayLink *)link {
+    (void)link;
+    _commonFrames += 1;
+    [self sawMode];
+}
+
+- (void)finish {
+    [_defaultTimer invalidate];
+    [_commonTimer invalidate];
+    [_defaultLink invalidate];
+    [_commonLink invalidate];
+    slak_trace(SLAK_TRACE_STATE, self.who,
+               @"press timer.default=%s timer.common=%s frames.default=%s frames.common=%s modes=%@",
+               _defaultTicks ? "ran" : "stalled", _commonTicks ? "ran" : "stalled",
+               _defaultLink ? (_defaultFrames ? "ran" : "stalled") : "none",
+               _commonLink ? (_commonFrames ? "ran" : "stalled") : "none",
+               _modes.count ? [_modes.array componentsJoinedByString:@","] : @"none");
+}
+
+@end
+
+static SlakTracePressWatch *g_press;
+static char g_press_who[32];
+
+void slak_trace_press_begin(const char *who, NSView *view) {
+    if (!slak_trace_is_open() || g_press) {
+        return;
+    }
+    strlcpy(g_press_who, who, sizeof g_press_who);
+    g_press = [[SlakTracePressWatch alloc] initWithView:view];
+    g_press.who = g_press_who;
+}
+
+void slak_trace_press_end(void) {
+    SlakTracePressWatch *press = g_press;
+    g_press = nil;
+    [press finish];
+}
+
+BOOL slak_trace_press_active(void) {
+    return g_press != nil;
+}
+
+void slak_trace_next_event(NSEventMask mask, NSDate *until, NSRunLoopMode mode, BOOL dequeue, NSEvent *got) {
+    if (!g_press) {
+        return;
+    }
+    NSString *wait;
+    if (!until) {
+        wait = @"nil";
+    } else if ([until isEqualToDate:NSDate.distantFuture]) {
+        wait = @"distant";
+    } else if ([until isEqualToDate:NSDate.distantPast]) {
+        wait = @"past";
+    } else {
+        wait = [NSString stringWithFormat:@"%.3f", until.timeIntervalSinceNow];
+    }
+    const char *gotName = got ? event_type_name(got.type) : "nil";
+    slak_trace(SLAK_TRACE_CALL, "app", @"nextEventMatchingMask: mask=%@ mode=%s until=%@ dequeue=%s -> %s", mask_names(mask),
+               run_loop_mode_name(mode), wait, yes_no(dequeue), gotName ?: "other");
+}
+
+void slak_trace_discard(NSEventMask mask, NSEvent *before) {
+    const char *beforeName = before ? event_type_name(before.type) : "nil";
+    slak_trace(SLAK_TRACE_CALL, "app", @"discardEventsMatchingMask: mask=%@ before=%s", mask_names(mask),
+               beforeName ?: "other");
+}

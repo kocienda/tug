@@ -15,6 +15,8 @@
  */
 #import "SlakView.h"
 
+@class SlakTraceObserver;
+
 NS_ASSUME_NONNULL_BEGIN
 
 @interface SlakView ()
@@ -26,7 +28,23 @@ NS_ASSUME_NONNULL_BEGIN
  * before the surface hears of it. Nothing in `SlakView`; the traced view
  * writes the record down. */
 - (void)litFactsDidChange;
+/* The one door the view's tracking loop takes an event through: the
+ * application's `nextEventMatchingMask:untilDate:inMode:dequeue:`, which the
+ * traced view writes down as the reference's application does. */
+- (nullable NSEvent *)nextPressEventMatchingMask:(NSEventMask)mask
+                                       untilDate:(nullable NSDate *)until
+                                          inMode:(NSRunLoopMode)mode;
+/* And the one door it throws queued events away through: the
+ * application's `discardEventsMatchingMask:beforeEvent:`, written down by
+ * the traced view as the reference's application writes it. */
+- (void)discardPressEventsMatchingMask:(NSEventMask)mask beforeEvent:(NSEvent *)event;
 @end
+
+/* What a native control's loop throws away as its press leaves its part
+ * (R11, R27): every event but the pointer's crossings, AppKit's own
+ * (the app's change of active state among them) and a gesture's begin and
+ * end, which outlive the press. */
+FOUNDATION_EXPORT const NSEventMask SlakPressDiscardMask;
 
 @interface SlakTracedView : SlakView
 @end
@@ -34,5 +52,8 @@ NS_ASSUME_NONNULL_BEGIN
 /* Whether `SLAK_EVENT_TRACE` names a file and the trace is open at it,
  * opening it if this is the first view to ask. */
 BOOL SlakEventTraceWanted(void);
+
+/* The one observer every traced view in the process watches through. */
+SlakTraceObserver *SlakTraceSharedObserver(void);
 
 NS_ASSUME_NONNULL_END

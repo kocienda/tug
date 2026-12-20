@@ -67,6 +67,10 @@ R23|default|live|Double-click the button; triple-click it; double-click a segmen
 R24|default|live|Drag the window to a display of another scale, or change the display's scaling in System Settings
 R25|default|live|Turn on Reduce motion in System Settings with the window open
 R26|none|scroll|Scroll slowly, stop, wait two seconds, scroll again
+R27|default|live|Hold a press while pressing Down and Escape: on the button, a row, a segment, the switch, the background
+R28|default|live|With nothing selected and Keyboard navigation on: Tab or Shift-Tab to the segmented control, then Right, Left or nothing, then Space
+R29|default|scroll|In the list, type-select: d, Space, x, y, then Space after 1.5 s; Shift-B after 1.5 s, Down, d; d and Space 1 s apart, then 1.5 s apart
+R30|default|live|Click the button, a segment, the switch and the background, each followed by Down; then a row and Down; then again with Keyboard navigation on
 TABLE
 }
 
@@ -142,7 +146,7 @@ if [ "$#" -eq 1 ]; then
     trap restore_kbd EXIT
 
     status=0
-    while IFS=$'\t' read -r section side page other kbd text; do
+    while IFS=$'\t' read -r section side page other kbd none text; do
         case "$side" in
             legacy) stem="$OUT/$section-native-legacy" ;;
             *) stem="$OUT/$section-$side" ;;
@@ -156,7 +160,10 @@ if [ "$#" -eq 1 ]; then
         # the top of tugslim/drive/main.m.
         case "$side" in
             native)
-                "$BUILD/tugslim-reference" --log "$stem.log" --title "$section: $text" --parts "$stem.parts" </dev/null &
+                start=()
+                [ "$none" = 1 ] && start=(--segments-none)
+                "$BUILD/tugslim-reference" --log "$stem.log" --title "$section: $text" --parts "$stem.parts" \
+                    ${start[@]+"${start[@]}"} </dev/null &
                 ;;
             legacy)
                 "$BUILD/tugslim-reference" --legacy-scroll --log "$stem.log" --title "$section: $text" \
@@ -165,6 +172,7 @@ if [ "$#" -eq 1 ]; then
             *)
                 extra=()
                 [ "$other" = 1 ] && extra=(--other-window)
+                [ "$none" = 1 ] && extra+=(--segments-none)
                 SLAK_EVENT_TRACE="$stem.log" "$BUILD/tugslim-gallery" --backend slak --page "$page" \
                     --title "$section: $text" --parts "$stem.parts" ${extra[@]+"${extra[@]}"} </dev/null &
                 ;;

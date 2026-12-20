@@ -169,8 +169,10 @@ static void script_writes_every_kind(void) {
     SLIM_CHECK_MSG([seen containsObject:@"state"], "a state line appears");
 }
 
-/* The arrows: the selection is the cursor, it does not wrap, and only the
- * bare and Option arrows move it. */
+/* The arrows: the selection is the cursor, it does not wrap, the
+ * Option arrows jump to an end, and Command and Shift move a row as the
+ * bare arrows do. With nothing selected, Up selects the
+ * last row and Down the first; at either end the arrow asks nothing. */
 static void script_arrows_move_the_selection(void) {
     key_step step;
     if (!script_lines()) {
@@ -185,8 +187,34 @@ static void script_arrows_move_the_selection(void) {
     SLIM_CHECK_MSG(find_key(@"Up at the first row", &step) && unmoved(&step), "Up at the first row does nothing");
     SLIM_CHECK_MSG(find_key(@"Option-Down", &step) && selection_is(&step, @"599"), "Option-Down selects the last row");
     SLIM_CHECK_MSG(field(step.after, @"clipY").doubleValue > 0, "and scrolls to it");
-    SLIM_CHECK_MSG(find_key(@"Command-Down", &step) && unmoved(&step), "Command-Down does nothing");
-    SLIM_CHECK_MSG(find_key(@"Shift-Down", &step) && unmoved(&step), "Shift-Down does nothing");
+    SLIM_CHECK_MSG(find_key(@"Down at the last row", &step) && unmoved(&step), "Down at the last row does nothing");
+    SLIM_CHECK_MSG(!caused(&step, @" delegate "), "and asks the delegate nothing");
+    SLIM_CHECK_MSG(find_key(@"Option-Up", &step) && selection_is(&step, @"0"), "Option-Up selects the first row");
+    SLIM_CHECK_MSG(find_key(@"Up, no selection", &step) && selection_is(&step, @"599"),
+                   "Up with nothing selected selects the last row");
+    SLIM_CHECK_MSG(caused(&step, @"tableView:shouldSelectRow: row=599"), "asking the delegate for it");
+    SLIM_CHECK_MSG(find_key(@"Option-Down, no selection", &step) && selection_is(&step, @"599"),
+                   "Option-Down with nothing selected selects the last row");
+    SLIM_CHECK_MSG(find_key(@"Option-Up, no selection", &step) && selection_is(&step, @"0"),
+                   "Option-Up with nothing selected selects the first row");
+    SLIM_CHECK_MSG(find_key(@"Command-Down", &step) && selection_is(&step, @"1"),
+                   "Command-Down moves the selection one row down, as Down does");
+    SLIM_CHECK_MSG(caused(&step, @"tableViewSelectionIsChanging:"), "telling is-changing as an arrow does");
+    SLIM_CHECK_MSG(find_key(@"Shift-Down", &step) && selection_is(&step, @"2"),
+                   "Shift-Down in a single-selection table moves it one row down");
+    SLIM_CHECK_MSG(find_key(@"Command-Up", &step) && selection_is(&step, @"1"), "Command-Up moves it one row up");
+    SLIM_CHECK_MSG(find_key(@"Shift-Up", &step) && selection_is(&step, @"0"), "Shift-Up moves it one row up");
+    SLIM_CHECK_MSG(find_key(@"Control-Down", &step) && selection_is(&step, @"1"), "Control-Down moves it one row down");
+    SLIM_CHECK_MSG(find_key(@"Option-Shift-Down", &step) && selection_is(&step, @"599"),
+                   "Option with anything else on Down selects the last row");
+    SLIM_CHECK_MSG(find_key(@"Command-Option-Up", &step) && selection_is(&step, @"0"),
+                   "and on Up the first: the table reads Option, not the binding");
+    SLIM_CHECK_MSG(find_key(@"Shift-End", &step) && selection_is(&step, @"0") &&
+                       field(step.after, @"clipY").doubleValue > 0,
+                   "Shift-End scrolls to the bottom and leaves the selection, as End does");
+    SLIM_CHECK_MSG(find_key(@"Command-Home", &step) && selection_is(&step, @"0") &&
+                       field(step.after, @"clipY").doubleValue == 0,
+                   "Command-Home scrolls to the top, as Home does");
     SLIM_CHECK_MSG(find_key(@"Left", &step) && unmoved(&step), "Left does nothing");
     if (window_names_commands()) {
         SLIM_CHECK_MSG(caused(&step, @"selector=moveLeft:"), "Left is passed on as moveLeft: and unanswered");

@@ -27,7 +27,7 @@ BOOL SlakEventTraceWanted(void) {
 }
 
 /* One observer for the process: two views in a window watch it once. */
-static SlakTraceObserver *shared_observer(void) {
+SlakTraceObserver *SlakTraceSharedObserver(void) {
     static SlakTraceObserver *observer;
     if (!observer) {
         observer = [SlakTraceObserver new];
@@ -42,9 +42,11 @@ static const char *yes_no(BOOL value) {
 @implementation SlakTracedView {
     char *_name;
     /* What this view asked the observer to watch, to be let go when the view
-     * leaves its window. Unretained: the window may be on its way out. */
-    __unsafe_unretained NSWindow *_watchedWindow;
-    __unsafe_unretained NSScrollView *_watchedScrollView;
+     * leaves it. Addresses and never objects, so nothing can message them:
+     * a view leaves a window that is being deallocated, and a scroll view
+     * may be gone by the time the view is. */
+    const void *_watchedWindow;
+    const void *_watchedScrollView;
     slim_id _hoverId;
 }
 
@@ -81,14 +83,31 @@ static const char *yes_no(BOOL value) {
     if (!window || _watchedWindow) {
         return;
     }
-    SlakTraceObserver *observer = shared_observer();
-    _watchedWindow = window;
+    SlakTraceObserver *observer = SlakTraceSharedObserver();
+    _watchedWindow = (__bridge const void *)window;
     [observer observeEnvironment];
     [observer observeWindow:window name:@"window"];
     [observer monitorEvents:NSEventMaskAny];
+    [self watchScrollView];
+}
+
+/* The enclosing scroll view, watched while the view is in one; a view moved
+ * out of a scroll view within its window lets that scroll view go at once. */
+- (void)watchScrollView {
+    if (!_watchedWindow) {
+        return;
+    }
     NSScrollView *scrollView = self.enclosingScrollView;
+    if ((__bridge const void *)scrollView == _watchedScrollView) {
+        return;
+    }
+    SlakTraceObserver *observer = SlakTraceSharedObserver();
+    if (_watchedScrollView) {
+        [observer stopObservingScrollView:_watchedScrollView];
+        _watchedScrollView = NULL;
+    }
     if (scrollView) {
-        _watchedScrollView = scrollView;
+        _watchedScrollView = (__bridge const void *)scrollView;
         [observer observeScrollView:scrollView name:@"scroll" clipName:@"clip"];
     }
 }
@@ -97,15 +116,15 @@ static const char *yes_no(BOOL value) {
     if (!_watchedWindow) {
         return;
     }
-    SlakTraceObserver *observer = shared_observer();
+    SlakTraceObserver *observer = SlakTraceSharedObserver();
     if (_watchedScrollView) {
         [observer stopObservingScrollView:_watchedScrollView];
-        _watchedScrollView = nil;
+        _watchedScrollView = NULL;
     }
     [observer stopMonitoringEvents];
     [observer stopObservingWindow:_watchedWindow];
     [observer stopObservingEnvironment];
-    _watchedWindow = nil;
+    _watchedWindow = NULL;
 }
 
 #pragma mark - Its life in a window
@@ -119,6 +138,7 @@ static const char *yes_no(BOOL value) {
     CALL(@"viewDidMoveToSuperview superview=%s window=%s", slak_trace_place(self.superview),
          slak_trace_place(self.window));
     [super viewDidMoveToSuperview];
+    [self watchScrollView];
 }
 
 - (void)viewWillMoveToWindow:(NSWindow *)window {
@@ -215,8 +235,21 @@ static const char *yes_no(BOOL value) {
 
 - (void)mouseDown:(NSEvent *)event {
     CALL(@"mouseDown: enter id=%llu", [self idUnder:event]);
+    slak_trace_press_begin(self.traceName, self);
     [super mouseDown:event];
+    slak_trace_press_end();
     CALL(@"mouseDown: return");
+}
+
+- (NSEvent *)nextPressEventMatchingMask:(NSEventMask)mask untilDate:(NSDate *)until inMode:(NSRunLoopMode)mode {
+    NSEvent *event = [super nextPressEventMatchingMask:mask untilDate:until inMode:mode];
+    slak_trace_next_event(mask, until, mode, YES, event);
+    return event;
+}
+
+- (void)discardPressEventsMatchingMask:(NSEventMask)mask beforeEvent:(NSEvent *)event {
+    slak_trace_discard(mask, event);
+    [super discardPressEventsMatchingMask:mask beforeEvent:event];
 }
 
 - (void)mouseDragged:(NSEvent *)event {

@@ -23,6 +23,11 @@ NS_ASSUME_NONNULL_BEGIN
  */
 @interface SlakLivePage : NSObject
 - (instancetype)initWithTheme:(const slim_theme *)theme;
+/* With `segmentsNone`, the segmented control is made with no segment ever
+ * selected, as a reading that starts from nothing selected asks
+ * (`--segments-none`): its keyboard mark then stands on the first segment,
+ * as a native one made with none does. */
+- (instancetype)initWithTheme:(const slim_theme *)theme segmentsNone:(BOOL)segmentsNone;
 - (instancetype)init NS_UNAVAILABLE;
 /* The view that holds both surfaces, sized to `contentSize`. */
 @property(nonatomic, readonly) NSView *view;

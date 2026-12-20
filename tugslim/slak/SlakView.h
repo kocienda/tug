@@ -89,6 +89,10 @@ typedef NS_ENUM(NSInteger, SlakScrollPhase) {
 @protocol SlakViewInput <NSObject>
 @optional
 - (void)slakView:(SlakView *)view mouse:(SlakMousePhase)phase at:(NSPoint)point;
+/* How the press down is followed now (`slak_press_tracking`), asked before
+ * each event the view's tracking loop pulls. Absent, `SLAK_TRACK_NONE`: no
+ * loop, and the press's events come to `mouseDragged:` and `mouseUp:`. */
+- (slak_tracking)slakViewPressTracking:(SlakView *)view;
 /* The keyboard has come into the view: by a key through the key-view loop
  * (`byKeyboard`), going backward when Shift-Tab brought it; or otherwise,
  * by a click or as the window opened. */
@@ -106,6 +110,16 @@ typedef NS_ENUM(NSInteger, SlakScrollPhase) {
  * Up and Down, Home and End is to scroll the enclosing scroll view, and for
  * the rest is to pass it up the responder chain. */
 - (BOOL)slakView:(SlakView *)view command:(slak_command)command;
+/* Text a key typed that makes no command, as a letter or a space does, with
+ * the key that typed it (nil when the text came some other way). YES: the
+ * surface took it, as a list's type-select takes a key it matched. NO: the
+ * key goes up the chain, as a native control passes a key it did not take,
+ * and a space reaches the window as `performClick:`. */
+- (BOOL)slakView:(SlakView *)view typed:(NSString *)text key:(nullable NSEvent *)key;
+/* Whether the keyboard is on a list, which reads its arrows, Home and End
+ * from the key itself, as a table does, before the binding table is asked
+ * (`slak_list_key`). */
+- (BOOL)slakViewKeyboardIsOnList:(SlakView *)view;
 /* How lit the view is changed: the whole record, read afresh, handed over
  * only when it differs from the last (`slak_lit_from` says what it means). */
 - (void)slakView:(SlakView *)view litFactsChanged:(slak_lit_facts)facts;
@@ -229,6 +243,10 @@ typedef NS_ENUM(NSInteger, SlakScrollPhase) {
  * leaves its window and draws them again on arrival; hidden, miniaturized
  * or occluded it keeps them. */
 @property(nonatomic, readonly) BOOL holdsBitmaps;
+/* Whether the view follows a window's key and occlusion reports: from its
+ * arrival in a window to its leaving, in whatever order the window is torn
+ * down. */
+@property(nonatomic, readonly) BOOL followsWindow;
 
 /* The item under `point` (view points, y down), topmost first, or nil. */
 - (nullable SlakItem *)itemAtPoint:(NSPoint)point;

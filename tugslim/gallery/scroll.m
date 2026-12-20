@@ -63,7 +63,9 @@ static const char *const kSubtitles[] = {"unread", "pinned", "from the archive",
         _rows = rows;
         _titles = calloc((size_t)rows, sizeof *_titles);
         for (int i = 0; i < rows; i++) {
-            snprintf(_titles[i], sizeof _titles[i], "Row %d", i + 1);
+            /* The reference table's titles, so type-select finds the same
+             * rows on both sides of a reading. */
+            snprintf(_titles[i], sizeof _titles[i], "%c row %d", 'a' + i % 26, i);
         }
         _grab = -1;
         slim_id root = slim_id_child(slim_id_root(), "scroll");
@@ -195,14 +197,41 @@ static const char *const kSubtitles[] = {"unread", "pinned", "from the archive",
                                           sender.clickedRow, sender.selected]];
 }
 
+- (BOOL)selectionShouldChangeInSlakList:(SlakPart *)list {
+    (void)list;
+    slak_trace(SLAK_TRACE_DELEGATE, "list", @"selectionShouldChangeInSlakList: -> YES");
+    return YES;
+}
+
+- (BOOL)slakList:(SlakPart *)list shouldSelectRow:(int)row {
+    (void)list;
+    slak_trace(SLAK_TRACE_DELEGATE, "list", @"slakList:shouldSelectRow: row=%d -> YES", row);
+    return YES;
+}
+
+- (BOOL)slakList:(SlakPart *)list
+    shouldTypeSelectForEvent:(NSEvent *)event
+     withCurrentSearchString:(NSString *)search {
+    (void)list;
+    (void)event;
+    slak_trace(SLAK_TRACE_DELEGATE, "list", @"slakList:shouldTypeSelectForEvent:withCurrentSearchString: search='%@' -> YES",
+               search ?: @"");
+    return YES;
+}
+
+- (NSString *)slakList:(SlakPart *)list typeSelectStringForRow:(int)row {
+    (void)list;
+    return row >= 0 && row < _rows ? @(_titles[row]) : nil;
+}
+
 - (void)slakListSelectionIsChanging:(NSNotification *)notification {
     SlakPart *list = notification.userInfo[SlakListKey];
-    slak_trace(SLAK_TRACE_DELEGATE, "list", @"slakListSelectionIsChanging: selection=%d", list.selected);
+    slak_trace(SLAK_TRACE_DELEGATE, "list", @"slakListSelectionIsChanging: selection=%@", list.selected < 0 ? @"none" : @(list.selected).stringValue);
 }
 
 - (void)slakListSelectionDidChange:(NSNotification *)notification {
     SlakPart *list = notification.userInfo[SlakListKey];
-    slak_trace(SLAK_TRACE_DELEGATE, "list", @"slakListSelectionDidChange: selection=%d", list.selected);
+    slak_trace(SLAK_TRACE_DELEGATE, "list", @"slakListSelectionDidChange: selection=%@", list.selected < 0 ? @"none" : @(list.selected).stringValue);
     [_status note:[NSString stringWithFormat:@"selection: row %d", list.selected]];
 }
 

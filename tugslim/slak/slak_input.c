@@ -64,6 +64,26 @@ int slak_press_target(const slak_press *press) {
     return press->down ? press->target : -1;
 }
 
+slak_tracking slak_press_tracking(const slak_press *press, bool on_list) {
+    if (!press->down || press->target < 0) {
+        return SLAK_TRACK_NONE;
+    }
+    if (on_list) {
+        return SLAK_TRACK_LIST;
+    }
+    return press->over ? SLAK_TRACK_OVER : SLAK_TRACK_OFF;
+}
+
+slak_discard slak_press_discard(slak_tracking was, slak_tracking now) {
+    if (was == SLAK_TRACK_OVER && now != SLAK_TRACK_OVER) {
+        return SLAK_DISCARD_ALL;
+    }
+    if (was == SLAK_TRACK_LIST && now == SLAK_TRACK_NONE) {
+        return SLAK_DISCARD_SCROLLS;
+    }
+    return SLAK_DISCARD_NOTHING;
+}
+
 slak_lit slak_lit_from(slak_lit_facts facts) {
     bool keyboard = facts.window_key && facts.first_responder;
     return (slak_lit){
@@ -130,6 +150,10 @@ bool slak_stop_reachable(slak_stop_kind kind, bool full_keyboard_access) {
     return kind == SLAK_STOP_LIST || full_keyboard_access;
 }
 
+bool slak_click_takes_keyboard(slak_stop_kind kind) {
+    return kind == SLAK_STOP_LIST;
+}
+
 bool slak_arrived_by_keyboard(bool selecting, bool current_event_is_key_down) {
     return selecting && current_event_is_key_down;
 }
@@ -152,6 +176,7 @@ static const struct {
     {"pageUp:", SLAK_COMMAND_PAGE_UP},
     {"scrollPageDown:", SLAK_COMMAND_PAGE_DOWN},
     {"pageDown:", SLAK_COMMAND_PAGE_DOWN},
+    {"performClick:", SLAK_COMMAND_ACTIVATE},
 };
 
 slak_command slak_command_named(const char *selector) {
@@ -170,13 +195,25 @@ slak_command slak_command_typed(const char *text) {
     if (!text) {
         return SLAK_COMMAND_NONE;
     }
-    if (strcmp(text, " ") == 0) {
-        return SLAK_COMMAND_ACTIVATE;
-    }
     if (strcmp(text, "\x19") == 0) {
         return SLAK_COMMAND_PREVIOUS_STOP;
     }
     return SLAK_COMMAND_NONE;
+}
+
+slak_command slak_list_key(unsigned int character, bool option) {
+    switch (character) {
+    case 0xF700: /* NSUpArrowFunctionKey */
+        return option ? SLAK_COMMAND_FIRST_ROW : SLAK_COMMAND_UP;
+    case 0xF701: /* NSDownArrowFunctionKey */
+        return option ? SLAK_COMMAND_LAST_ROW : SLAK_COMMAND_DOWN;
+    case 0xF729: /* NSHomeFunctionKey */
+        return SLAK_COMMAND_SCROLL_TOP;
+    case 0xF72B: /* NSEndFunctionKey */
+        return SLAK_COMMAND_SCROLL_BOTTOM;
+    default:
+        return SLAK_COMMAND_NONE;
+    }
 }
 
 int slak_list_command(int cursor, int count, slak_command command) {
@@ -199,12 +236,51 @@ int slak_segment_mark(int mark, int count, slak_command command) {
         return -1;
     }
     int next = mark < 0 || mark >= count ? 0 : mark;
-    if (command == SLAK_COMMAND_LEFT && next > 0) {
-        next -= 1;
-    } else if (command == SLAK_COMMAND_RIGHT && next < count - 1) {
-        next += 1;
+    if (command == SLAK_COMMAND_LEFT) {
+        next = (next + count - 1) % count;
+    } else if (command == SLAK_COMMAND_RIGHT) {
+        next = (next + 1) % count;
     }
     return next;
+}
+
+int slak_segment_mark_selected(int mark, int selected, int count) {
+    if (count <= 0) {
+        return -1;
+    }
+    if (selected >= 0 && selected < count) {
+        return selected;
+    }
+    return mark >= 0 && mark < count ? mark : 0;
+}
+
+bool slak_type_select_extends(bool searching, double last, double now) {
+    return searching && now - last < SLAK_TYPE_SELECT_TIMEOUT;
+}
+
+void slak_type_select_range(bool extending, int selected, int stop, int count, int *from, int *to) {
+    bool in = count > 0 && selected >= 0 && selected < count;
+    if (extending) {
+        *from = in ? selected : stop;
+        *to = stop;
+        return;
+    }
+    *from = in ? (selected + 1) % count : 0;
+    *to = in ? selected : 0;
+}
+
+int slak_type_select_next(int from, int to, int count, bool (*try_row)(int row, void *ctx), void *ctx) {
+    if (count <= 0 || from < 0 || from >= count) {
+        return -1;
+    }
+    int row = from;
+    do {
+        if (try_row(row, ctx)) {
+            return row;
+        }
+        row = (row + 1) % count;
+    } while (row != to);
+    return -1;
 }
 
 static bool same_rect(slim_rect a, slim_rect b) {

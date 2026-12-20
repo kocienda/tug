@@ -126,7 +126,9 @@ static const char *YesNo(BOOL value) {
     }                                                                                                                  \
     -(void)mouseDown : (NSEvent *)event {                                                                              \
         CALL(NAME, @"mouseDown: enter");                                                                               \
+        slak_trace_press_begin(NAME, self);                                                                            \
         [super mouseDown:event];                                                                                       \
+        slak_trace_press_end();                                                                                        \
         CALL(NAME, @"mouseDown: return");                                                                              \
     }                                                                                                                  \
     -(void)mouseDragged : (NSEvent *)event {                                                                           \
@@ -492,6 +494,24 @@ REF_LIFECYCLE("hover")
     _eventDepth++;
     [super sendEvent:event];
     _eventDepth--;
+    [gOwner noteSegmentMark];
+}
+
+/* While a press is watched, each event a tracking loop asks for is a line:
+ * what it asked for, in which mode, and what it got. */
+- (NSEvent *)nextEventMatchingMask:(NSEventMask)mask
+                         untilDate:(NSDate *)expiration
+                            inMode:(NSRunLoopMode)mode
+                           dequeue:(BOOL)dequeue {
+    NSEvent *event = [super nextEventMatchingMask:mask untilDate:expiration inMode:mode dequeue:dequeue];
+    slak_trace_next_event(mask, expiration, mode, dequeue, event);
+    return event;
+}
+
+/* A loop that throws queued events away says so: which, and up to what. */
+- (void)discardEventsMatchingMask:(NSEventMask)mask beforeEvent:(NSEvent *)lastEvent {
+    slak_trace_discard(mask, lastEvent);
+    [super discardEventsMatchingMask:mask beforeEvent:lastEvent];
 }
 
 - (BOOL)sendAction:(SEL)action to:(id)target from:(id)sender {
@@ -507,6 +527,8 @@ REF_LIFECYCLE("hover")
 
 @implementation RefOwner {
     SlakTraceObserver *_observer;
+    NSInteger _lastMark;
+    BOOL _markWritten;
 }
 
 - (instancetype)init {
@@ -589,6 +611,20 @@ static NSString *RowTitle(NSInteger row) {
 
 - (void)buttonAction:(id)sender {
     ACTION("owner", @"buttonAction: sender=%s via=%s", RefName(sender), [self actionRoute]);
+}
+
+/* The segment the keyboard's mark stands on is the cell's own, with no
+ * public accessor: `_keySegment`, read after each event. */
+- (void)noteSegmentMark {
+    if (!_segments) {
+        return;
+    }
+    NSInteger mark = [[_segments.cell valueForKey:@"_keySegment"] integerValue];
+    if (!_markWritten || mark != _lastMark) {
+        _markWritten = YES;
+        _lastMark = mark;
+        STATE("segments", @"mark=%ld", (long)mark);
+    }
 }
 
 - (void)segmentsAction:(id)sender {
@@ -714,7 +750,9 @@ static NSString *RowTitle(NSInteger row) {
     segments.trackingMode = NSSegmentSwitchTrackingSelectOne;
     /* Equal segments, so a program can aim at one by thirds. */
     segments.segmentDistribution = NSSegmentDistributionFillEqually;
-    segments.selectedSegment = 0;
+    /* The middle segment, as the slak page selects it, so a reading's keys
+     * start from the same place on both sides. */
+    segments.selectedSegment = self.segmentsNone ? -1 : 1;
     segments.target = self;
     segments.action = @selector(segmentsAction:);
     segments.autoresizingMask = NSViewMinYMargin;
@@ -832,6 +870,9 @@ static NSString *RowTitle(NSInteger row) {
     slak_parts_add(lines, @"switch", _toggle, _toggle.bounds);
     slak_parts_add(lines, @"hover", _hover, _hover.bounds);
     slak_parts_add(lines, @"list", _scroll, _scroll.bounds);
+    /* A spot of the content view's own, in the margin right of the list,
+     * where no control is. */
+    slak_parts_add(lines, @"background", _window.contentView, NSMakeRect(444, 300, 8, 8));
     NSRange rows = [_table rowsInRect:_table.visibleRect];
     for (NSUInteger row = rows.location; row < NSMaxRange(rows); row++) {
         NSRect rect = NSIntersectionRect([_table rectOfRow:(NSInteger)row], _table.visibleRect);

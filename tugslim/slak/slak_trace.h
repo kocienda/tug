@@ -78,6 +78,34 @@ NSString *slak_trace_modifiers(NSEventModifierFlags flags);
  * for a clip view and a scroll view, and the class name for anything else. */
 const char *slak_trace_place(id _Nullable object);
 
+/*
+ * The press watch: what runs while a press is down, written the same way on
+ * both sides. `begin` is called as a view's `mouseDown:` is entered and
+ * `end` as it returns. Between them a timer every 20 ms in the default mode
+ * and one in the common modes, and a display link of `view` in each, count
+ * how often they fire and in which run loop mode; `end` writes one `state
+ * <who> press` line of the counts and the modes seen. A second `begin`
+ * while one is open does nothing.
+ */
+void slak_trace_press_begin(const char *who, NSView *view);
+void slak_trace_press_end(void);
+
+/* Whether a press is being watched. */
+BOOL slak_trace_press_active(void);
+
+/* One call to `nextEventMatchingMask:untilDate:inMode:dequeue:` during a
+ * watched press, as a `call app nextEventMatchingMask:` line: the mask by
+ * event name, the mode, the wait (`distant`, `past` or seconds), whether it
+ * dequeues, and the event it returned or `nil`. */
+void slak_trace_next_event(NSEventMask mask, NSDate *_Nullable until, NSRunLoopMode mode, BOOL dequeue,
+                           NSEvent *_Nullable got);
+
+/* One call to `discardEventsMatchingMask:beforeEvent:`, as a `call app
+ * discardEventsMatchingMask:` line: the mask by event name and the type of
+ * the event it discards up to. Written whether or not a press is watched,
+ * since a loop's discard may come as it ends. */
+void slak_trace_discard(NSEventMask mask, NSEvent *_Nullable before);
+
 #ifdef __cplusplus
 }
 #endif
@@ -89,7 +117,9 @@ const char *slak_trace_place(id _Nullable object);
  *
  * Each `observe` is counted and undone by its `stop`, so several views in
  * one window watch it once; whatever is still watched when the observer is
- * deallocated is let go then.
+ * deallocated is let go then. A `stop` takes the address the `observe` was
+ * given and never messages it: a view leaves a window that is already being
+ * deallocated.
  */
 @interface SlakTraceObserver : NSObject
 
@@ -97,12 +127,15 @@ const char *slak_trace_place(id _Nullable object);
  * screen and close notifications of `window`, under `name`. Starting writes
  * a `state` line of where the window stands. */
 - (void)observeWindow:(NSWindow *)window name:(NSString *)name;
-- (void)stopObservingWindow:(NSWindow *)window;
+- (void)stopObservingWindow:(const void *)window;
 
 /* The live-scroll and live-magnify notifications of `scrollView`, under
  * `name`, and each move of its clip view's bounds, under `clipName`. */
 - (void)observeScrollView:(NSScrollView *)scrollView name:(NSString *)name clipName:(NSString *)clipName;
-- (void)stopObservingScrollView:(NSScrollView *)scrollView;
+- (void)stopObservingScrollView:(const void *)scrollView;
+
+/* How many windows and scroll views are watched now. */
+@property(nonatomic, readonly) NSUInteger watchCount;
 
 /* The app's active, hidden, occlusion and screen-parameter notifications,
  * the workspace's accessibility display options and the preferred scroller

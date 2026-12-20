@@ -8,6 +8,7 @@
  * since a list is one stop.
  */
 #import "SlakSurface.h"
+#import "slak_trace.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -25,6 +26,20 @@
 @property(nonatomic) int element;
 @property(nonatomic, weak) SlakSurface *surface;
 @property(nonatomic) int clickedRow;
+/* A segmented control's keyboard mark, which is the control's own as the
+ * native cell's `_keySegment` is: the first segment until an arrow or a
+ * selection moves it, and left where it is as the keyboard comes and goes
+ * (R28). A move is written down for a reading, as the reference writes the
+ * native cell's. */
+@property(nonatomic) int keyMark;
+/* A list's type-select, as the table's (`slak_type_select_*`): the search
+ * string held, nil for none; the row the search ends at, fixed when it
+ * began; whether it has found nothing, so keys extending it search nothing;
+ * and when its last key came. */
+@property(nonatomic, copy, nullable) NSString *searchString;
+@property(nonatomic) int searchStop;
+@property(nonatomic) BOOL searchFailed;
+@property(nonatomic) double searchLast;
 @end
 
 NSNotificationName const SlakListSelectionIsChangingNotification = @"SlakListSelectionIsChangingNotification";
@@ -41,6 +56,20 @@ NSString *const SlakListKey = @"SlakList";
         _clickedRow = -1;
     }
     return self;
+}
+
+- (void)setSelected:(int)selected {
+    _selected = selected;
+    if (_kind == SlakPartSelectOne) {
+        self.keyMark = slak_segment_mark_selected(_keyMark, selected, _count);
+    }
+}
+
+- (void)setKeyMark:(int)keyMark {
+    if (keyMark != _keyMark) {
+        _keyMark = keyMark;
+        slak_trace(SLAK_TRACE_STATE, "slak", @"mark=%d", keyMark);
+    }
 }
 
 @end
@@ -70,6 +99,9 @@ static bool looks_equal(SlakLook a, SlakLook b) {
     /* Elements: the one under the pointer, -1 for none, and the segment
      * under it; and the press, whose target is an element. */
     int _hovered, _segmentHovered;
+    /* A list whose selection a press moved, told is-changing at the press
+     * and owed did-change at the release, as the table tells it (R27). */
+    SlakPart *_changedByPress;
     slak_press _press;
     /* Parts: the stop holding the keyboard, and the one a key pressed,
      * showing its pressed look until that press's timer runs out. */
@@ -95,7 +127,6 @@ static bool looks_equal(SlakLook a, SlakLook b) {
         _caretId = slim_id_child(root, "focus-caret");
         _hovered = _segmentHovered = -1;
         _stop = _keyPressed = -1;
-        _mark = -1;
         _itemsStale = YES;
         _press = slak_press_none();
         _lit = slak_lit_from(view.litFacts);
@@ -372,12 +403,6 @@ static int element_count(SlakPart *part) {
 }
 
 - (void)refresh {
-    /* A part disabled while pressed lets the press go, with no activation,
-     * as a press on a control taken away from under it does. */
-    SlakPart *pressed = self.pressedPart;
-    if (pressed && !pressed.enabled) {
-        slak_press_cancel(&_press);
-    }
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
     if (_itemsStale) {
@@ -424,8 +449,8 @@ static int element_count(SlakPart *part) {
             slim_rect box = part.box;
             slim_dl_reset(&_scratch);
             part.draw(&_scratch, part.partId, part.origin, [self lookOf:part.element]);
-            if (part.kind == SlakPartSelectOne && _mark >= 0) {
-                box = [self boxOf:part segment:_mark];
+            if (part.kind == SlakPartSelectOne && part.keyMark >= 0) {
+                box = [self boxOf:part segment:part.keyMark];
             }
             _ringRadius = slak_box_radius(&_scratch, box);
             slim_rect r = slak_focus_ring_rect(box);
@@ -484,8 +509,17 @@ static int element_count(SlakPart *part) {
         return -1;
     }
     SlakPart *part = _parts[(NSUInteger)hit];
-    if (part.kind == SlakPartShown || !part.enabled) {
+    if (part.kind == SlakPartShown) {
         return -1;
+    }
+    if (!part.enabled) {
+        /* A part disabled under a press still answers it: a native
+         * control's press runs to its release and acts there, whatever
+         * becomes of its enabled state meanwhile. */
+        int pressed = slak_press_target(&_press);
+        if (pressed < 0 || _elements[pressed].part != hit) {
+            return -1;
+        }
     }
     if (part.kind == SlakPartList) {
         int row = (int)floorf((p.y - part.box.y) / (part.box.h / (float)part.count));
@@ -516,27 +550,37 @@ static int element_count(SlakPart *part) {
     if (phase == SlakMouseDown) {
         _press = slak_press_begin(hit, (int)view.clickCount);
         if (hit >= 0) {
-            [self moveToStop:_elements[hit].part];
-            _byKeyboard = NO;
-            /* A table selects the row a press lands on at the press, inside
-             * its `mouseDown:`, and sends its action at the release (R10). */
             SlakPart *part = [self partOfElement:hit];
+            /* A click takes the keyboard to a list, as a table becomes first
+             * responder; on a control it leaves the keyboard where it was,
+             * as the native controls do (R30). */
+            if (slak_click_takes_keyboard(part.kind == SlakPartList ? SLAK_STOP_LIST : SLAK_STOP_CONTROL)) {
+                [self moveToStop:_elements[hit].part];
+                _byKeyboard = NO;
+            }
+            /* A table selects the row a press lands on at the press, inside
+             * its `mouseDown:`, telling is-changing then, and tells
+             * did-change at the release, before its action (R27). */
             if (part.kind == SlakPartList) {
-                [self select:_elements[hit].row inList:part];
+                if ([self ask:_elements[hit].row inList:part]) {
+                    part.selected = _elements[hit].row;
+                    [self refresh];
+                    [self tellChanging:part];
+                    _changedByPress = part;
+                }
             }
         }
     } else if (phase == SlakMouseDragged) {
         slak_press_move(&_press, hit);
     } else if (phase == SlakMouseCancelled) {
         slak_press_cancel(&_press);
+        [self tellChangedByPress];
     } else if (phase == SlakMouseUp) {
         int target = slak_press_release(&_press, hit);
+        [self tellChangedByPress];
         if (target >= 0) {
             SlakPart *part = [self partOfElement:target];
             [self activate:part row:_elements[target].row segment:_segmentHovered clicks:_press.click_count];
-            if (part.kind == SlakPartSelectOne) {
-                _mark = part.selected;
-            }
         }
     }
     /* Hover shows only while the surface is lit for the pointer. A press
@@ -545,6 +589,13 @@ static int element_count(SlakPart *part) {
         _hovered = _segmentHovered = -1;
     }
     [self refresh];
+}
+
+- (slak_tracking)slakViewPressTracking:(SlakView *)view {
+    (void)view;
+    int target = slak_press_target(&_press);
+    bool onList = target >= 0 && [self partOfElement:target].kind == SlakPartList;
+    return slak_press_tracking(&_press, onList);
 }
 
 /* No exit can be relied on when a window or the app goes away, so hover is
@@ -661,14 +712,15 @@ static int element_count(SlakPart *part) {
 }
 
 /*
- * Moves a list's selection to `row`, in the table's order: the delegate is
- * asked whether the selection may change and whether this row may be
- * selected, and either answer NO leaves it; then told it is changing, with
- * the old row still selected; then the rows are drawn; then told it did
- * change. Each telling is posted on the default centre too. YES when the
- * selection moved.
+ * Whether a list's selection may move to `row`, asked as the table asks:
+ * whether the selection may change, then whether this row may be
+ * selected; either answer NO leaves it. `select:inList:` then moves it as
+ * a key does: told it is changing, with the old row still selected; then
+ * the rows are drawn; then told it did change. A press tells it otherwise
+ * (`slakView:mouse:at:`). Each telling is posted on the default centre
+ * too. YES when the selection may move, or moved.
  */
-- (BOOL)select:(int)row inList:(SlakPart *)list {
+- (BOOL)ask:(int)row inList:(SlakPart *)list {
     if (row < 0 || row >= list.count || row == list.selected) {
         return NO;
     }
@@ -681,23 +733,153 @@ static int element_count(SlakPart *part) {
         ![delegate slakList:list shouldSelectRow:row]) {
         return NO;
     }
-    NSDictionary *info = @{SlakListKey : list};
-    NSNotification *changing = [NSNotification notificationWithName:SlakListSelectionIsChangingNotification
-                                                              object:self
-                                                            userInfo:info];
-    if ([delegate respondsToSelector:@selector(slakListSelectionIsChanging:)]) {
-        [delegate slakListSelectionIsChanging:changing];
+    return YES;
+}
+
+- (BOOL)select:(int)row inList:(SlakPart *)list {
+    if (![self ask:row inList:list]) {
+        return NO;
     }
-    [NSNotificationCenter.defaultCenter postNotification:changing];
+    [self change:row inList:list changing:YES];
+    return YES;
+}
+
+/* Selects `row`, asked already, telling the delegate and the default
+ * centre: is-changing first when `changing`, as a click and an arrow tell
+ * it, and did-change after the rows are redrawn. Type-select tells only
+ * did-change, as the table's does (R8). */
+- (void)change:(int)row inList:(SlakPart *)list changing:(BOOL)changing {
+    if (changing) {
+        [self tellChanging:list];
+    }
     list.selected = row;
     [self refresh];
+    [self tellChanged:list];
+}
+
+- (void)tellChanging:(SlakPart *)list {
+    id<SlakListDelegate> delegate = list.delegate;
+    NSNotification *note = [NSNotification notificationWithName:SlakListSelectionIsChangingNotification
+                                                         object:self
+                                                       userInfo:@{SlakListKey : list}];
+    if ([delegate respondsToSelector:@selector(slakListSelectionIsChanging:)]) {
+        [delegate slakListSelectionIsChanging:note];
+    }
+    [NSNotificationCenter.defaultCenter postNotification:note];
+}
+
+- (void)tellChanged:(SlakPart *)list {
+    id<SlakListDelegate> delegate = list.delegate;
     NSNotification *changed = [NSNotification notificationWithName:SlakListSelectionDidChangeNotification
                                                              object:self
-                                                           userInfo:info];
+                                                           userInfo:@{SlakListKey : list}];
     if ([delegate respondsToSelector:@selector(slakListSelectionDidChange:)]) {
         [delegate slakListSelectionDidChange:changed];
     }
     [NSNotificationCenter.defaultCenter postNotification:changed];
+}
+
+/* The did-change a press owes, told once, at its release or its cancel. */
+- (void)tellChangedByPress {
+    SlakPart *list = _changedByPress;
+    _changedByPress = nil;
+    if (list) {
+        [self tellChanged:list];
+    }
+}
+
+#pragma mark - Type-select
+
+/* The time type-select reads. */
+- (double)uptime {
+    return _uptimeOverride ? _uptimeOverride.doubleValue : NSProcessInfo.processInfo.systemUptime;
+}
+
+typedef struct {
+    __unsafe_unretained SlakPart *list;
+    __unsafe_unretained NSString *search;
+} search_walk;
+
+/* Whether the search takes `row`: the delegate is asked whether the
+ * selection may change and whether the row may be selected, as the table
+ * asks of each row it tries (R8), and then the row's string is matched
+ * from its start, case aside. */
+static bool search_takes_row(int row, void *ctx) {
+    search_walk *walk = ctx;
+    SlakPart *list = walk->list;
+    id<SlakListDelegate> delegate = list.delegate;
+    if ([delegate respondsToSelector:@selector(selectionShouldChangeInSlakList:)] &&
+        ![delegate selectionShouldChangeInSlakList:list]) {
+        return false;
+    }
+    if ([delegate respondsToSelector:@selector(slakList:shouldSelectRow:)] &&
+        ![delegate slakList:list shouldSelectRow:row]) {
+        return false;
+    }
+    NSString *string = [delegate respondsToSelector:@selector(slakList:typeSelectStringForRow:)]
+                           ? [delegate slakList:list typeSelectStringForRow:row]
+                           : nil;
+    return string && [string rangeOfString:walk->search options:NSAnchoredSearch | NSCaseInsensitiveSearch].location == 0;
+}
+
+/* Text typed on the stop that holds the keyboard: a list's type-select, as
+ * the table's. A key within the timeout of the last extends the search,
+ * failed or not; one after it begins a new search. A search that has
+ * found nothing searches no more until it times out, and keeps the string
+ * it had before the key it failed on. A match selects its
+ * row, telling only did-change, and scrolls to it; a match on the selected
+ * row changes nothing; neither sends an action. A key the search does not
+ * match goes up the chain, as the table passes it (a space to the window,
+ * as `performClick:`). */
+- (BOOL)slakView:(SlakView *)view typed:(NSString *)text key:(NSEvent *)key {
+    (void)view;
+    if (_stop < 0) {
+        [self moveToStop:[self stepFrom:-1 backward:NO]];
+    }
+    SlakPart *list = self.keyPart;
+    if (!list || !list.enabled || list.kind != SlakPartList || text.length == 0) {
+        return NO;
+    }
+    double now = [self uptime];
+    BOOL extending = slak_type_select_extends(list.searchString != nil, list.searchLast, now);
+    NSString *current = extending ? list.searchString : nil;
+    id<SlakListDelegate> delegate = list.delegate;
+    if ([delegate respondsToSelector:@selector(slakList:shouldTypeSelectForEvent:withCurrentSearchString:)] &&
+        ![delegate slakList:list shouldTypeSelectForEvent:key ?: NSApp.currentEvent withCurrentSearchString:current]) {
+        return NO;
+    }
+    int from, to;
+    slak_type_select_range(extending, list.selected, list.searchStop, list.count, &from, &to);
+    NSString *search = current ? [current stringByAppendingString:text] : text;
+    list.searchStop = to;
+    list.searchLast = now;
+    if (!extending) {
+        list.searchFailed = NO;
+    } else if (list.searchFailed) {
+        /* Searched no more, and the key is not kept. */
+        return NO;
+    }
+    list.searchString = search;
+    int row;
+    if ([delegate respondsToSelector:@selector(slakList:nextTypeSelectMatchFromRow:toRow:forString:)]) {
+        row = [delegate slakList:list nextTypeSelectMatchFromRow:from toRow:to forString:search];
+    } else {
+        search_walk walk = {list, search};
+        row = slak_type_select_next(from, to, list.count, search_takes_row, &walk);
+    }
+    if (row < 0 || row >= list.count) {
+        /* A key the search fails on is not kept: the next is offered the
+         * string as it stood before it (R29). */
+        list.searchString = current ?: @"";
+        list.searchFailed = YES;
+        return NO;
+    }
+    if (row != list.selected) {
+        [self change:row inList:list changing:NO];
+        [self reveal:list row:row];
+    }
+    _byKeyboard = YES;
+    [self refresh];
     return YES;
 }
 
@@ -726,13 +908,21 @@ static int element_count(SlakPart *part) {
     return next;
 }
 
-/* The keyboard is on part `stop`; a segmented control's mark starts on the
- * selected segment each time the keyboard comes to it. */
+- (int)mark {
+    SlakPart *part = self.keyPart;
+    return part.kind == SlakPartSelectOne ? part.keyMark : -1;
+}
+
+/* The keyboard is on part `stop`. A segmented control's mark stays where it
+ * was (R28). */
 - (void)moveToStop:(int)stop {
-    if (stop != _stop && stop >= 0 && _parts[(NSUInteger)stop].kind == SlakPartSelectOne) {
-        _mark = _parts[(NSUInteger)stop].selected;
-    }
     _stop = stop;
+}
+
+- (BOOL)slakViewKeyboardIsOnList:(SlakView *)view {
+    (void)view;
+    SlakPart *part = self.keyPart;
+    return part.kind == SlakPartList && part.enabled;
 }
 
 - (BOOL)slakViewHasKeyStop:(SlakView *)view {
@@ -799,7 +989,8 @@ static int element_count(SlakPart *part) {
  * repeats as the key does. A list takes its arrows and ⌥Up and ⌥Down, and
  * its selection follows its cursor; Home, End and the page keys are the
  * scroll view's. A segmented control's arrows move its mark, and Space
- * selects the marked segment. Space acts on the rest. */
+ * selects the marked segment. Space reaches the surface as the window's
+ * performClick:, which acts on the rest and does nothing on a list. */
 - (BOOL)slakView:(SlakView *)view command:(slak_command)command {
     (void)view;
     if (_stop < 0) {
@@ -817,21 +1008,26 @@ static int element_count(SlakPart *part) {
         if (command == SLAK_COMMAND_UP || command == SLAK_COMMAND_DOWN || command == SLAK_COMMAND_FIRST_ROW ||
             command == SLAK_COMMAND_LAST_ROW) {
             int row = slak_list_command(part.selected, part.count, command);
+            /* An arrow ends a type-select in progress, as the table's does. */
+            part.searchString = nil;
             /* A key moves the selection as a click does, asking and telling
              * the delegate, and sends no action, as a table's arrows do. */
             if ([self select:row inList:part]) {
                 [self reveal:part row:row];
             }
         } else if (command != SLAK_COMMAND_ACTIVATE) {
-            /* Space is taken: the selection is already the cursor. */
+            /* Any other command passes. Activation, the window's
+             * performClick: for a Space, falls through, taken,
+             * and does nothing: a table's performClick: sends no action and
+             * asks nothing (R8). */
             return NO;
         }
         break;
     case SlakPartSelectOne:
         if (command == SLAK_COMMAND_LEFT || command == SLAK_COMMAND_RIGHT) {
-            _mark = slak_segment_mark(_mark, part.count, command);
+            part.keyMark = slak_segment_mark(part.keyMark, part.count, command);
         } else if (command == SLAK_COMMAND_ACTIVATE) {
-            [self activate:part row:-1 segment:_mark clicks:1];
+            [self activate:part row:-1 segment:part.keyMark clicks:1];
         } else {
             return NO;
         }
