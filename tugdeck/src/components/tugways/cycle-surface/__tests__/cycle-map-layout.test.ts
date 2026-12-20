@@ -23,6 +23,7 @@ import { initSync, map_wires } from "../../../../../crates/tuggraphics-wasm/pkg/
 import type { MapWiresOutcome } from "@/lib/lazy/load-tuggraphics";
 
 import {
+  CYCLE_DISC,
   CYCLE_MAP_EXIT_REACH,
   CYCLE_MAP_PORT,
   CYCLE_MAP_MEASURES,
@@ -32,7 +33,6 @@ import {
   cycleMapGeometry,
   cycleMapCols,
   cycleMapGapLanes,
-  cycleMapMeasuresFor,
   cycleMapPortEntry,
   cycleMapShelfGeometry,
   cycleMapShelves,
@@ -521,25 +521,37 @@ describe("cycle-map-layout — sketches as seals", () => {
 describe("cycle-map-layout — geometry", () => {
   const layout = layoutCycleMap(sealCycleMap(EIGHT).entries);
 
-  // Five columns of the 36 × 25 callsign, in a 74 px column at the full size
-  // and a 57 px one at the compact size, whose narrower gap widens by half a
+  // Five columns of the 28 px circle, in a 66 px column at the full size
+  // and a 49 px one at the compact size, whose narrower gap widens by half a
   // pitch for the lanes it carries past its two.
-  it("draws the eight-entry cycle at 352 × 168 full and 279.5 × 142 compact", () => {
+  it("draws the eight-entry cycle at 312 × 180 full and 239.5 × 154 compact", () => {
     const full = cycleMapGeometry(layout, "full");
     const compact = cycleMapGeometry(layout, "compact");
-    expect([full.width, full.height]).toEqual([352, 168]);
-    expect([compact.width, compact.height]).toEqual([279.5, 142]);
+    expect([full.width, full.height]).toEqual([312, 180]);
+    expect([compact.width, compact.height]).toEqual([239.5, 154]);
   });
 
-  // The callsign holds one digit at 36 px; at either size a two-digit lane
-  // widens it, and every tile and column on the map widens with it.
-  it("draws a map with a two-digit entry at 46 px tiles, at either size", () => {
-    expect(cycleMapMeasuresFor("compact", 9)).toBe(CYCLE_MAP_MEASURES.compact);
-    const wide = cycleMapMeasuresFor("compact", 10);
-    expect([wide.tileW, wide.colW, wide.tileH]).toEqual([46, 67, 25]);
-    expect(cycleMapMeasuresFor("full", 9)).toBe(CYCLE_MAP_MEASURES.full);
-    const full = cycleMapMeasuresFor("full", 12);
-    expect([full.tileW, full.colW, full.tileH]).toEqual([46, 84, 25]);
+  // Every round mark is one circle: a tile, one digit or two, and a seal are
+  // `CYCLE_DISC` across at both sizes, and the CSS draws the header's emblem
+  // disc, the shade's lane disc and the card's number column at that width.
+  it("draws every tile and seal as one 28 px circle, at either size, whatever the number", () => {
+    expect(CYCLE_DISC).toBe(28);
+    for (const size of ["full", "compact"] as const) {
+      const d = CYCLE_MAP_MEASURES[size];
+      expect([d.tileW, d.tileH, d.seal]).toEqual([CYCLE_DISC, CYCLE_DISC, CYCLE_DISC]);
+    }
+    expect(CYCLE_MAP_MEASURES.compact.colW).toBe(CYCLE_DISC + 21);
+    expect(CYCLE_MAP_MEASURES.full.colW).toBe(CYCLE_DISC + 38);
+    const dir = dirname(fileURLToPath(import.meta.url));
+    const rail = readFileSync(join(dir, "..", "cycle-rail.css"), "utf8");
+    expect(rail).toContain(`.cycle-rail-emblem {\n  display: inline-flex;\n  flex: none;\n  align-items: center;\n  justify-content: center;\n  box-sizing: border-box;\n  inline-size: ${CYCLE_DISC}px;\n  block-size: ${CYCLE_DISC}px;`);
+    const surface = readFileSync(join(dir, "..", "cycle-surface.css"), "utf8");
+    expect(surface.match(/--tugx-cycle-surface-number: (\d+)px;/g)).toEqual([
+      `--tugx-cycle-surface-number: ${CYCLE_DISC}px;`,
+      `--tugx-cycle-surface-number: ${CYCLE_DISC}px;`,
+    ]);
+    const callsign = readFileSync(join(dir, "..", "..", "tug-callsign.css"), "utf8");
+    expect(callsign).toContain(`.tug-callsign[data-form="compact"][data-size="${CYCLE_DISC}"] {\n  --tug-callsign-h: ${CYCLE_DISC}px;`);
   });
 
   for (const size of ["full", "compact"] as const) {
@@ -608,12 +620,12 @@ describe("cycle-map-layout — geometry of blocks", () => {
   /** The frame's middle height, where a wire meets it. */
   const midOf = (frame: { top: number; height: number }): number => frame.top + frame.height / 2;
 
-  it("draws sixteen heads at four columns 219 × 212 compact, on one frame", () => {
+  it("draws sixteen heads at four columns 187 × 230 compact, on one frame", () => {
     const geometry = cycleMapGeometry(layoutCycleMap(sixteen, { cols: 4 }), "compact");
-    expect([geometry.width, geometry.height]).toEqual([219, 212]);
-    expect(geometry.blocks).toEqual([{ members: span(1, 16), left: 60, top: 3, width: 156, height: 206 }]);
-    expect(boxOf(geometry, 2).left).toBe(6 + 57 + 57);
-    expect(boxOf(geometry, 4).top).toBe(6 + 35);
+    expect([geometry.width, geometry.height]).toEqual([187, 230]);
+    expect(geometry.blocks).toEqual([{ members: span(1, 16), left: 52, top: 3, width: 132, height: 224 }]);
+    expect(boxOf(geometry, 2).left).toBe(6 + 49 + 49);
+    expect(boxOf(geometry, 4).top).toBe(6 + 38);
   });
 
   // One left edge: a block in the first column moves that column in, so its frame stands where a seal would.
@@ -632,7 +644,7 @@ describe("cycle-map-layout — geometry of blocks", () => {
   it("is less than half as tall as the column it replaces", () => {
     const column = cycleMapGeometry(layoutCycleMap(sixteen), "compact");
     const block = cycleMapGeometry(layoutCycleMap(sixteen, { cols: 4 }), "compact");
-    expect(column.height).toBe(562);
+    expect(column.height).toBe(610);
     expect(block.height).toBeLessThan(column.height / 2);
   });
 
@@ -669,7 +681,7 @@ describe("cycle-map-layout — geometry of blocks", () => {
 
   it("seats a tile after a widened column past the column's whole span", () => {
     const geometry = cycleMapGeometry(layoutCycleMap(sixAndSeven, { cols: 8 }), "compact");
-    expect(boxOf(geometry, 7).left).toBe(6 + (1 + 6) * 57);
+    expect(boxOf(geometry, 7).left).toBe(6 + (1 + 6) * 49);
   });
 
   it("draws the eight-entry cycle's strokes the same with the host's columns", () => {
@@ -729,10 +741,10 @@ describe("cycle-map-layout — the fold", () => {
   });
 
   it("a graph six columns deep, its seal among them, is one band in a 600 px host at the full size", () => {
-    // Eight 36 px tiles in 74 px columns fit where five wider ones did.
+    // Nine 28 px circles in 66 px columns fit where five wider tiles did.
     const five = Array.from({ length: 5 }, (_, i) => ({ n: i + 1, waits: i === 0 ? [] : [i], from: ["A"] }));
     expect(layoutCycleMap(sealCycleMap(five, ["A"]).entries).cols).toBe(6);
-    expect(cycleMapCols(600, "full")).toBe(8);
+    expect(cycleMapCols(600, "full")).toBe(9);
     expect(cycleMapBands(five, ["A"], new Map(), cycleMapCols(600, "full"), "full")).toHaveLength(1);
   });
 
@@ -824,14 +836,26 @@ describe("cycle-map-layout — the fold", () => {
   it("on Research bench at the sidebar's width no wire out of a port runs below the band's tiles", () => {
     // Seated in the first column, the ports for 11, 12 and 14 sent their wires
     // past the column of 5 to 8 and down under the band before they turned up.
-    const bands = cycleMapBands(bench, letters, follows, cycleMapCols(400, "full"), "full");
+    // Held at the five columns the sidebar gave it when it was recorded: a
+    // wider column count folds the bench elsewhere and seats other ports.
+    const cols = 5;
+    const bands = cycleMapBands(bench, letters, follows, cols, "full");
     expect(bands).toHaveLength(2);
     const lower = bands[1]!;
     expect([...lower.ports].sort((a, b) => a - b)).toEqual([3, 4, 9, 10, 11, 12, 14]);
-    const geometry = cycleMapGeometry(layoutOf(lower, cycleMapCols(400, "full"), "full"), "full");
+    const geometry = cycleMapGeometry(layoutOf(lower, cols, "full"), "full");
     const floor = Math.max(...geometry.boxes.map((box) => box.top + box.height));
     for (const stroke of geometry.strokes) {
       for (const [, y] of stroke.points) expect(y).toBeLessThanOrEqual(floor);
+    }
+    // And at the columns a 400 px sidebar gives it now, every band keeps it.
+    const now = cycleMapCols(400, "full");
+    for (const band of cycleMapBands(bench, letters, follows, now, "full")) {
+      const g = cycleMapGeometry(layoutOf(band, now, "full"), "full");
+      const bottom = Math.max(...g.boxes.map((box) => box.top + box.height));
+      for (const stroke of g.strokes) {
+        for (const [, y] of stroke.points) expect(y).toBeLessThanOrEqual(bottom);
+      }
     }
   });
 

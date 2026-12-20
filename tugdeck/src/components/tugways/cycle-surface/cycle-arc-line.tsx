@@ -28,8 +28,10 @@
  *
  * On the card the line's number is the arc's tile, drawn as the map draws it
  * (`CycleMapTileFace`); on the shade it is the arc's lane in a disc the size
- * of the cycle's emblem disc in the shade's head (`CycleArcLaneDisc`), with
- * no badge, since the session's own dot says what it is doing. Beside it are
+ * of the cycle's emblem disc in the shade's head (`CycleArcLaneDisc`). Both
+ * wear a badge on the circle's rim: the tile its state's, and the lane disc
+ * the running session's live dot, which the lockup after it then leaves
+ * out, or its state's when no session is bound. Beside it are
  * the same two lines: on the card the
  * arc's short name over its track, and on the shade, which names the arc in
  * its own head, the session running it and the arc as one lockup over its
@@ -79,7 +81,13 @@ import { TugFoldHeader } from "@/components/tugways/tug-fold-header";
 import { ArcLifecycleLine } from "@/components/arcs/arc-lifecycle-line";
 import { ArcStepItems } from "@/components/arcs/arc-step-list";
 import { CycleEntryMark } from "@/components/tugways/cycle-surface/cycle-entry-mark";
-import { CycleMapTileFace } from "@/components/tugways/cycle-surface/cycle-map";
+import {
+  CycleMapTileBadge,
+  CycleMapTileFace,
+  type CycleMapTileState,
+} from "@/components/tugways/cycle-surface/cycle-map";
+import { TugSessionPhaseDot } from "@/components/tugways/tug-session-phase-dot";
+import { useSessionIdentity } from "@/lib/session-identity";
 import { CycleBriefButtons, CycleStartButton } from "@/components/tugways/cycle-surface/cycle-start-button";
 import {
   cycleArcFootAtoms,
@@ -186,9 +194,30 @@ function CycleArcNameRun({ arc }: { arc: string }): React.ReactElement {
  * them stand on one vertical. It wears the cycle's emblem nowhere, since
  * the head says it, but a right-click on it offers Change Emblem… for the
  * cycle, as a right-click on a tile does ([B05], [B06]).
+ *
+ * On its rim it wears a badge, as the card's tile does: the bound session's
+ * live dot, or, with no session bound, the badge its tile's state wears.
  */
-function CycleArcLaneDisc({ n, read }: { n: number; read: { id: string } }): React.ReactElement {
+function CycleArcLaneDisc({
+  n,
+  read,
+  session,
+  state,
+}: {
+  n: number;
+  read: { id: string };
+  /** The session running the arc, whose live dot is the badge. */
+  session: string | undefined;
+  /** The entry's tile state, whose badge stands when no session is bound. */
+  state: CycleMapTileState | undefined;
+}): React.ReactElement {
   const emblemMenu = useCycleEmblemMenu(read.id);
+  const badge =
+    session !== undefined ? (
+      <LaneSessionDot session={session} />
+    ) : state !== undefined ? (
+      <CycleMapTileBadge state={state} />
+    ) : null;
   return (
     <span
       className="cycle-rail-emblem cycle-arc-lane"
@@ -197,9 +226,23 @@ function CycleArcLaneDisc({ n, read }: { n: number; read: { id: string } }): Rea
       onContextMenu={emblemMenu.onContextMenu}
     >
       <span className="cycle-rail-emblem-glyph">{n}</span>
+      {badge !== null ? (
+        <span className="cycle-arc-lane-badge" data-slot="cycle-arc-lane-badge" aria-hidden="true">
+          {badge}
+        </span>
+      ) : null}
       {emblemMenu.menu}
     </span>
   );
+}
+
+/** How wide the lane disc's badge mark is drawn, in px: the tile's badge mark. */
+const LANE_BADGE_MARK = 12;
+
+/** The live dot of the session running an arc, as the lane disc's badge. */
+function LaneSessionDot({ session }: { session: string }): React.ReactElement {
+  const identity = useSessionIdentity(session);
+  return <TugSessionPhaseDot sessionId={identity.id} size={LANE_BADGE_MARK} />;
 }
 
 /**
@@ -325,7 +368,7 @@ export function CycleArcLineFace({
     <>
       <span className="cycle-arc-number">
         {host === "shade" ? (
-          <CycleArcLaneDisc n={entry.n} read={read} />
+          <CycleArcLaneDisc n={entry.n} read={read} session={atoms.session} state={tile?.state} />
         ) : tile !== undefined ? (
           <CycleMapTileFace
             tile={tile}
@@ -353,7 +396,7 @@ export function CycleArcLineFace({
             </span>
           </TugTooltip>
         ) : atoms.session !== undefined ? (
-          <CycleSessionArcLockup session={atoms.session} {...(atoms.arc !== undefined ? { arc: atoms.arc } : {})} />
+          <CycleSessionArcLockup session={atoms.session} dot={false} {...(atoms.arc !== undefined ? { arc: atoms.arc } : {})} />
         ) : atoms.arc !== undefined ? (
           <CycleArcNameRun arc={atoms.arc} />
         ) : null}

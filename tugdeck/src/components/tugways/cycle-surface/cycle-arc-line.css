@@ -347,13 +347,33 @@
    two discs and the text after them stand on one vertical. */
 
 /* The lane: the head's emblem disc (`.cycle-rail-emblem`), holding the
-   number, set as a numeral. Compounded onto the disc's class, so it does
-   not ride bundle order. */
+   number, set as the card's tile sets it (15px bold, `tug-callsign.css`), so
+   an arc's number reads alike on the card and the shade. Compounded onto the
+   disc's class, so it does not ride bundle order. It holds its badge. */
 .cycle-rail-emblem.cycle-arc-lane {
-  font-size: var(--tug-font-size-sm);
-  font-weight: var(--tug-font-weight-semibold);
+  position: relative;
+  font-size: 15px;
+  font-weight: var(--tug-font-weight-bold);
   font-variant-numeric: tabular-nums;
   line-height: 1;
+}
+
+/* The badge on the lane disc's rim, at the upper right, where the card's
+   tile wears its own (`.tug-callsign-badge` at 28): an opaque disc of the
+   shade's ground, so it reads over the ring. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.cycle-arc-lane-badge {
+  position: absolute;
+  inset-block-start: -4px;
+  inset-inline-end: -4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 15px;
+  block-size: 15px;
+  border-radius: 50%;
+  background: var(--tug7-surface-global-primary-normal-content-rest);
+  pointer-events: none;
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
@@ -371,15 +391,6 @@
    centring on the two. */
 .cycle-arc[data-host="shade"] .cycle-arc-line:has(> .cycle-arc-head[data-stacked]) {
   align-items: flex-start;
-}
-
-/* The lockup's edge is on the cycle name's vertical, and its dot still
-   stands in the steps' column of dots: a step centres its 17px dot in a
-   22px lead box (`--tugx-popup-list-leading-width` in `arc-step-list.css`),
-   so the session's dot is centred in a box of the same width. */
-.cycle-arc[data-host="shade"] .cycle-arc-lockup .session-identity-dot {
-  justify-content: center;
-  inline-size: 22px;
 }
 
 .cycle-arc[data-host="shade"] .cycle-arc-head > .cycle-arc-lockup,

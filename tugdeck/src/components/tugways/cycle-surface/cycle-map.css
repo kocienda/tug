@@ -435,10 +435,10 @@
   outline-offset: 1px;
 }
 
-/* A bar of each want an entry came from, under the stadium, in the row gap. */
+/* A bar of each want an entry came from, under the circle, in the row gap. */
 .cycle-map-tile-wants {
   position: absolute;
-  inset-inline: 10px;
+  inset-inline: 6px;
   inset-block-end: -5px;
   display: flex;
   gap: 2px;
@@ -458,9 +458,11 @@
 /* A port: a wait on an entry of an earlier band. It fills the seat the
    layout gave it, a tile wide and a tile tall, so it starts on the map's one
    left edge, ends where its wire leaves, and stands as tall as the tiles
-   beside it. It is no tile: a pill on a dashed edge, in the muted ink, with
-   a corner arrow and the entry's number at the tile's number size, and no
-   state mark. Both map sizes draw the 26 px callsign, so one size serves. */
+   beside it. It is no tile: a circle on a dashed edge, in the muted ink,
+   holding the entry's number at the tile's number size, with a corner arrow
+   on its rim at the upper left where a tile wears its badge at the upper
+   right, and no state mark. Both map sizes draw the one circle, so one size
+   serves. */
 .cycle-map-port {
   position: absolute;
   display: flex;
@@ -470,17 +472,16 @@
 
 /* @tug-renders-on: --tug7-surface-card-primary-normal-well-rest */
 .cycle-map-port-chip {
+  position: relative;
   flex: 1 1 auto;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--tugx-cycle-map-port-gap, 3px);
   box-sizing: border-box;
-  padding-block: 0;
-  padding-inline: var(--tugx-cycle-map-port-pad-start, 6px) var(--tugx-cycle-map-port-pad-end, 8px);
+  padding: 0;
   border: 1.5px dashed var(--tugx-block-text-color-muted);
   border-radius: 999px;
-  font-size: var(--tugx-cycle-map-port-size, var(--tug-font-size-lg));
+  font-size: var(--tugx-cycle-map-port-size, 15px);
   font-weight: var(--tug-font-weight-bold);
   font-variant-numeric: tabular-nums;
   line-height: 1;
@@ -488,12 +489,28 @@
   color: var(--tugx-block-text-color-muted);
 }
 
-/* The chip is a `TugPressable`, which sets its children inside a
-   `display: contents` span, so the icon is a descendant and not a child. */
-.cycle-map-port-chip svg {
+/* The arrow on the rim: a disc of the well's ground, so it reads over the
+   dashed edge, as a tile's badge reads over its ring. The chip is a
+   `TugPressable`, which sets its children inside a `display: contents`
+   span, so the arrow is a descendant and not a child. */
+/* @tug-renders-on: --tug7-surface-card-primary-normal-well-rest */
+.cycle-map-port-chip .cycle-map-port-arrow {
+  position: absolute;
+  inset-block-start: -4px;
+  inset-inline-start: -4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 15px;
+  block-size: 15px;
+  border-radius: 50%;
+  background: var(--tug7-surface-card-primary-normal-well-rest);
+}
+
+.cycle-map-port-chip .cycle-map-port-arrow > svg {
   flex: none;
-  width: var(--tugx-cycle-map-port-icon, 14px);
-  height: var(--tugx-cycle-map-port-icon, 14px);
+  width: var(--tugx-cycle-map-port-icon, 12px);
+  height: var(--tugx-cycle-map-port-icon, 12px);
 }
 
 /* The exit: a corner arrow just past the lower right corner of a tile a
@@ -555,7 +572,7 @@
   position: absolute;
   display: flex;
   border-radius: 50%;
-  /* The letter at the scale of the 26 px tiles' 16 px numbers. */
+  /* The letter at about the scale of the tiles' 15 px numbers. */
   --tugx-seal-font-size: var(--tug-font-size-lg);
 }
 

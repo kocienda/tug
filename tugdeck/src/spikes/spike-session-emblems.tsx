@@ -284,7 +284,7 @@ function Tile({ badge }: { badge: boolean }): React.ReactElement {
   return (
     <TugCallsign
       form="compact"
-      size={25}
+      size={28}
       callsign={laneCallsign(ARC.n, null)}
       selected
       {...(badge ? { badge: <Dot size={12} /> } : {})}

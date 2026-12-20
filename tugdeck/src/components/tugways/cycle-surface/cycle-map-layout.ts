@@ -841,31 +841,24 @@ export interface CycleMapMeasures {
 }
 
 /**
- * Each size's measures. A tile is the compact callsign's 25 px stadium
- * holding its lane number alone, 36 wide at both sizes: a digit stands
- * between the stadium's round ends and the badge's disc clears it. The full
- * size keeps a 38 px wire gap between columns and the compact size a 21 px
- * one. A seal is a 30 px circle at both. A row's gap below a tile is the want
- * bars' room and the wires' turn.
+ * The one diameter of every round mark on a cycle surface: a map's tile and
+ * seal, a port, the emblem disc in a cycle's header (`.cycle-rail-emblem`
+ * in `cycle-rail.css`), and the shade's lane disc, which wears that class.
+ * The CSS states it as a literal, and a test holds the two to one value.
  */
-export const CYCLE_MAP_MEASURES: Readonly<Record<CycleMapSize, CycleMapMeasures>> = {
-  full: { colW: 74, rowH: 41, tileW: 36, tileH: 25, seal: 30, pad: 10, blockPad: 4, shelfHead: 20, lead: 6, pitch: 6, head: 9 },
-  compact: { colW: 57, rowH: 35, tileW: 36, tileH: 25, seal: 30, pad: 6, blockPad: 3, shelfHead: 17, lead: 4, pitch: 3.5, head: 6.5 },
-};
-
-/** How much wider a tile is once a lane number has two digits. */
-const TWO_DIGIT_GROWTH = 10;
+export const CYCLE_DISC = 28;
 
 /**
- * The measures a map of entries up to `widest` is drawn at. A tile widens by
- * {@link TWO_DIGIT_GROWTH} once an entry's number reaches 10, so every tile
- * on the map keeps one width and every column one pitch.
+ * Each size's measures. A tile is the compact callsign drawn as a circle
+ * {@link CYCLE_DISC} across, holding its lane number alone, one or two
+ * digits, and a seal is the same circle. The full size keeps a 38 px wire gap
+ * between columns and the compact size a 21 px one. A row's 10 px gap below
+ * a tile is the want bars' room and the wires' turn.
  */
-export function cycleMapMeasuresFor(size: CycleMapSize, widest: number): CycleMapMeasures {
-  const d = CYCLE_MAP_MEASURES[size];
-  if (widest < 10) return d;
-  return { ...d, tileW: d.tileW + TWO_DIGIT_GROWTH, colW: d.colW + TWO_DIGIT_GROWTH };
-}
+export const CYCLE_MAP_MEASURES: Readonly<Record<CycleMapSize, CycleMapMeasures>> = {
+  full: { colW: CYCLE_DISC + 38, rowH: 44, tileW: CYCLE_DISC, tileH: CYCLE_DISC, seal: CYCLE_DISC, pad: 10, blockPad: 4, shelfHead: 20, lead: 6, pitch: 6, head: 9 },
+  compact: { colW: CYCLE_DISC + 21, rowH: 38, tileW: CYCLE_DISC, tileH: CYCLE_DISC, seal: CYCLE_DISC, pad: 6, blockPad: 3, shelfHead: 17, lead: 4, pitch: 3.5, head: 6.5 },
+};
 
 /**
  * What a layout or a geometry is measured at: one of the map's sizes, or a

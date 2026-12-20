@@ -521,36 +521,51 @@ describe.skipIf(!SHOULD_RUN)("AT0898: the cycle shade and the CYCLE cell", () =>
            })()`,
         );
         note("at0898 the session's arc, opened", JSON.stringify(own));
-        // The session's dot stands in the steps' column of dots: its centre
-        // and every step dot's centre share one vertical line.
-        const dots = await app.body("A").evalJS<{ session: number | null; steps: number[] }>(
+        // Reversed 2026-12-20: the session's dot stood at the head of the
+        // lockup, in the steps' column of dots. It is the lane disc's badge
+        // now, riding the disc's rim at the upper right as a tile's badge
+        // rides its circle on the card, and the lockup leads with the name.
+        const dots = await app.body("A").evalJS<{ lockup: number; badge: { dots: number; upperRight: boolean; onRim: boolean } | null }>(
           `(() => {
              const list = document.querySelector(${JSON.stringify(LIST)});
-             const centre = (el) => { const b = el.getBoundingClientRect(); return Math.round((b.left + b.width / 2) * 2) / 2; };
-             const dot = list.querySelector('[data-slot="cycle-arc-line"] .cycle-arc-lockup .session-identity-dot');
-             const open = list.querySelector('[data-slot="cycle-arc-open"]');
+             const lane = list.querySelector('[data-slot="cycle-arc-line"] [data-slot="cycle-arc-lane"]');
+             const badge = lane?.querySelector('[data-slot="cycle-arc-lane-badge"]') ?? null;
+             const dot = badge?.querySelector('[data-slot="tug-progress-indicator"]') ?? null;
+             const reading = (() => {
+               if (lane === null || badge === null || dot === null) return null;
+               const l = lane.getBoundingClientRect();
+               const d = dot.getBoundingClientRect();
+               const cx = l.left + l.width / 2, cy = l.top + l.height / 2;
+               const mx = d.left + d.width / 2, my = d.top + d.height / 2;
+               return {
+                 dots: badge.querySelectorAll('[data-slot="tug-progress-indicator"]').length,
+                 upperRight: mx > cx && my < cy,
+                 onRim: Math.abs(Math.hypot(mx - cx, my - cy) - l.height / 2) <= 4,
+               };
+             })();
              return {
-               session: dot === null ? null : centre(dot),
-               steps: Array.from(open.querySelectorAll(".arc-step-list-item .tug-popup-list-item-leading > *")).map(centre),
+               lockup: list.querySelectorAll('[data-slot="cycle-arc-line"] .cycle-arc-lockup .session-identity-dot').length,
+               badge: reading,
              };
            })()`,
         );
-        note("at0898 the dots' column", JSON.stringify(dots));
-        expect(dots.session, "the session's dot is drawn").not.toBeNull();
-        expect(dots.steps.length, "and the steps' dots").toBeGreaterThan(0);
-        for (const step of dots.steps) {
-          expect(Math.abs(step - dots.session!), "each step's dot is centred under the session's").toBeLessThanOrEqual(1);
-        }
+        note("at0898 the session's dot", JSON.stringify(dots));
+        expect(dots.badge, "the session's dot is drawn, as the lane disc's badge").not.toBeNull();
+        expect(dots.badge!.dots, "one dot").toBe(1);
+        expect(dots.badge!.upperRight, "at the disc's upper right").toBe(true);
+        expect(dots.badge!.onRim, "riding the disc's rim").toBe(true);
+        expect(dots.lockup, "and the lockup draws no dot of its own").toBe(0);
         expect(own.titles, "the arc's title is drawn once").toBe(1);
         expect(own.lineTracks, "its track is drawn on the line, a row of its own under the lockup").toBe(1);
         expect(own.headTracks, "and not in the shade's head").toBe(0);
         expect(own.headWord, "with its reading's word shown whole beside it").toBeGreaterThan(20);
         // Reversed 2026-12-19: the line's number was the arc's map tile, with
         // its running badge beside the session's own dot. It is the lane in a
-        // disc now, with no badge: the session's dot is the line's one dot.
-        expect(own.tile, "the line's number is the arc's lane in a disc, with no badge and no track").toEqual({
+        // disc now. Reversed 2026-12-20: the disc wears the session's dot as
+        // its badge, the line's one dot.
+        expect(own.tile, "the line's number is the arc's lane in a disc, wearing the session's dot, with no track").toEqual({
           number: "1",
-          dots: 0,
+          dots: 1,
           tiles: 0,
           tracks: 0,
         });

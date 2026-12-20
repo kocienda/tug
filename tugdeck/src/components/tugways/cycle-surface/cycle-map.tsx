@@ -3,12 +3,12 @@
  * what each waits on, at a surface's size or a sidebar's.
  *
  * Each tile is the entry's compact callsign (`TugCallsign` with
- * `form="compact"`): the cycle's emblem and the entry's number in a stadium of
- * the lane's hue, 26 px tall at full size and 20 at compact. What the entry
- * is doing stands as a badge on the stadium's end: a running arc's pulsing
+ * `form="compact"`): the entry's number in a circle of the lane's hue,
+ * `CYCLE_DISC` across at both sizes, as a seal is. What the entry
+ * is doing stands as a badge on the circle's rim: a running arc's pulsing
  * dot, a joined arc's check, a ready arc's play mark. Waiting, dropped and
- * unbriefed entries wear no badge; the stadium's muted ink and its dashed or
- * dotted edge say them. A chosen tile's stadium is washed in its own hue.
+ * unbriefed entries wear no badge; the circle's muted ink and its dashed or
+ * dotted edge say them. A chosen tile's circle is washed in its own hue.
  *
  * The map is presentational. A host gives it each entry's number, waits,
  * sketches, state and sentence, and each sketch's letter and want; the map
@@ -128,7 +128,6 @@ import {
   cycleMapCols,
   cycleMapFollows,
   cycleMapGeometry,
-  cycleMapMeasuresFor,
   cycleMapPortEntry,
   cycleMapShelfGeometry,
   cycleMapTints,
@@ -334,11 +333,9 @@ export const CycleMap = React.forwardRef<HTMLDivElement, CycleMapProps>(function
   },
   ref,
 ) {
-  // Every tile on the map is as wide as its widest number needs, so a
-  // compact map with a two-digit entry draws every tile a size wider.
-  const widest = tiles.reduce((most, t) => Math.max(most, t.n), 0);
-  const sized = useMemo(() => cycleMapMeasuresFor(size, widest), [size, widest]);
-  const scale: CycleMapScale = measures ?? sized;
+  // Every tile is one circle, whatever its number, so a map's measures are
+  // its size's alone.
+  const scale: CycleMapScale = measures ?? size;
   const tileH = measuresOf(scale).tileH;
   const face = useMemo(
     () => ({ emblem: emblemById(emblem) ?? null, tint, height: callsignHeight(tileH) }),
@@ -934,9 +931,9 @@ function MapTile({
  * ---------------------------------------------------------------------------*/
 
 /**
- * A wait across a fold, on the later band: a dashed pill in the muted ink
- * holding a corner arrow and the number of the entry it stands for, at the
- * right edge of the seat the layout gave it, where its wire leaves. It is not
+ * A wait across a fold, on the later band: a dashed circle in the muted ink
+ * holding the number of the entry it stands for, with a corner arrow on its
+ * rim, in the seat the layout gave it, where its wire leaves. It is not
  * a tile: it wears no state mark and no edge in a state's colour, and whether
  * its entry has landed is said by the wire out of it.
  *
@@ -976,7 +973,9 @@ function MapPort({
           onPointerEnter={() => onPoint(true)}
           onPointerLeave={() => onPoint(false)}
         >
-          <CornerDownRight aria-hidden />
+          <span className="cycle-map-port-arrow" aria-hidden="true">
+            <CornerDownRight aria-hidden />
+          </span>
           {n}
         </TugPressable>
       </TugTooltip>
@@ -988,7 +987,7 @@ function MapPort({
  * TileCallsign
  * ---------------------------------------------------------------------------*/
 
-/** How wide a badge's mark is drawn, in px: 12, in the 26 px callsign's 16 px disc, at either size. */
+/** How wide a badge's mark is drawn, in px: 12, in the tile's 15 px disc, at either size. */
 const BADGE_MARK = 12;
 
 /**
@@ -1015,6 +1014,15 @@ function TileBadge({ state }: { state: CycleMapTileState }): React.ReactElement 
       {state === "joined" ? <Check size={mark} strokeWidth={2.5} /> : <Play size={mark} strokeWidth={2.5} />}
     </span>
   );
+}
+
+/**
+ * The badge a tile in `state` wears, drawn alone: for a host that sets an
+ * entry's number in a disc of its own (the shade's lane disc) and has no
+ * session's live dot to put there.
+ */
+export function CycleMapTileBadge({ state }: { state: CycleMapTileState }): React.ReactElement | null {
+  return TileBadge({ state });
 }
 
 /** The standings the callsign mutes; running, joined and ready stand plain. */
@@ -1129,11 +1137,11 @@ interface TileLook {
   emblem: Emblem | null;
   tint: number | null;
   /** The compact callsign's height: the tile's own. */
-  height: 25 | 26;
+  height: 26 | 28;
 }
 
-/** The compact callsign height a tile of `tileH` draws: the map's 25, or 26 for a spike's taller tile. */
-const callsignHeight = (tileH: number): 25 | 26 => (tileH === 25 ? 25 : 26);
+/** The compact callsign height a tile of `tileH` draws: the map's `CYCLE_DISC`, or 26 for a spike's 26 px tile. */
+const callsignHeight = (tileH: number): 26 | 28 => (tileH === 26 ? 26 : 28);
 
 /**
  * A tile's face: the entry's compact callsign, filling the tile, with its
@@ -1226,7 +1234,7 @@ export function CycleMapTileFace({
    */
   copyLook?: { emblem: string | null; tint: number | null };
 }): React.ReactElement {
-  const m = measures ?? cycleMapMeasuresFor(size, tile.n);
+  const m = measures ?? measuresOf(size);
   const bars = [...new Set(hues.map(seriesOf))].filter((h): h is number => h !== undefined);
   const overlay = useCanvasOverlay();
   const tileCopy = useTileCopy();

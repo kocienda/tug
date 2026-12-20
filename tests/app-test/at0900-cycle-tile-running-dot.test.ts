@@ -12,10 +12,12 @@
  * tile is the entry's compact callsign, a 36 px stadium at the full size
  * holding its number alone (the emblem left the tile 2026-12-19), and
  * what the entry is doing stands as a badge on the stadium's end, an opaque
- * disc riding its edge. The guarantee asserted here: a running tile keeps the
- * map's width whatever its plan holds, draws no track, and wears the pulsing
- * dot as its callsign's badge, at the stadium's trailing end and straddling
- * its top edge.
+ * disc riding its edge. Reshaped 2026-12-20: every tile is a 28 px circle
+ * (`CYCLE_DISC`), and the badge rides the circle's rim at the upper right.
+ * The guarantee asserted here: a running tile keeps the map's width whatever
+ * its plan holds, draws no track, and wears the pulsing dot as its callsign's
+ * badge, riding its edge at the trailing side, now the circle's rim at the
+ * upper right.
  *
  * Hovering a tile shows its copy, the same callsign labelled with its arc,
  * drawn over the tile: the copy's number stands where the tile's does, on
@@ -35,7 +37,7 @@
  *   - it is running, and drawn at the map's own measure, never widened;
  *   - it draws no track;
  *   - its badge holds one pulsing dot, which is animating;
- *   - the dot stands at the stadium's trailing end, across its top edge;
+ *   - the dot rides the circle's rim, at its upper right;
  *   - hovered, its copy's number registers over the tile's number, in the
  *     overlay page, and the copy reaches past the stadium on both sides and
  *     names its arc.
@@ -75,8 +77,8 @@ import { overlayReady } from "./overlay-fixture";
 const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
 const TEST_TIMEOUT_MS = 180_000;
 
-/** A tile's width on the full-scale map (`CYCLE_MAP_MEASURES.full.tileW`). */
-const TILE_WIDTH_PX = 36;
+/** A tile's width on the full-scale map (`CYCLE_MAP_MEASURES.full.tileW`, `CYCLE_DISC`). */
+const TILE_WIDTH_PX = 28;
 
 const SID = "a7c0d1ea-0000-4000-8000-000000000900";
 const CYCLE_NAME = "at0900-cycle";
@@ -138,9 +140,9 @@ interface TileReading {
   tracks: number;
   dots: number;
   animations: number;
-  /** The dot's middle stands in the stadium's last cap, and across its top edge. */
-  atEnd: boolean;
-  onTopEdge: boolean;
+  /** The dot's middle stands in the circle's upper right quarter, and on its rim. */
+  upperRight: boolean;
+  onRim: boolean;
   dot: { left: number; right: number; top: number; bottom: number };
   stadium: { left: number; right: number; top: number; bottom: number };
 }
@@ -161,10 +163,11 @@ const readTile = (n: number): string => `(() => {
     tracks: el.querySelectorAll('[data-slot="tug-arc-track"], .tug-arc-track').length,
     dots: dots.length,
     animations: dots[0]?.getAnimations({ subtree: true }).length ?? 0,
-    // In the stadium's trailing cap: the last stadium-height of its width.
-    atEnd: midX >= s.right - s.height && midX <= s.right + 2,
-    // Across the top edge: the dot's middle stands near it, a few px either way.
-    onTopEdge: Math.abs(midY - s.top) <= 4,
+    // In the circle's upper right quarter, past its middle on both axes.
+    upperRight: midX > (s.left + s.right) / 2 && midY < (s.top + s.bottom) / 2,
+    // On the rim: the dot's middle stands a radius from the circle's centre,
+    // a few px either way.
+    onRim: Math.abs(Math.hypot(midX - (s.left + s.right) / 2, midY - (s.top + s.bottom) / 2) - s.height / 2) <= 4,
     dot: { left: round(d.left), right: round(d.right), top: round(d.top), bottom: round(d.bottom) },
     stadium: { left: round(s.left), right: round(s.right), top: round(s.top), bottom: round(s.bottom) },
   };
@@ -288,8 +291,8 @@ describe.skipIf(!SHOULD_RUN)("AT0900: a running tile wears the pulsing dot as it
           expect(reading.tracks, `${steps} steps: the tile draws no track`).toBe(0);
           expect(reading.dots, `${steps} steps: its badge is one pulsing dot`).toBe(1);
           expect(reading.animations, `${steps} steps: and the dot pulses`).toBeGreaterThan(0);
-          expect(reading.atEnd, `${steps} steps: the dot stands at the stadium's trailing end`).toBe(true);
-          expect(reading.onTopEdge, `${steps} steps: across the stadium's top edge`).toBe(true);
+          expect(reading.upperRight, `${steps} steps: the dot stands at the circle's upper right`).toBe(true);
+          expect(reading.onRim, `${steps} steps: riding the circle's rim`).toBe(true);
         }
 
         // Hovered, the tile's copy stands over its stadium and names its arc,

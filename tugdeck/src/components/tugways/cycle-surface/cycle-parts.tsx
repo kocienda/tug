@@ -74,15 +74,20 @@ export function CycleSessionChip({ session }: { session: string }): React.ReactE
  * card through the host's `onOpenSession`: the lockup is the link from the
  * arc to the panel running it. Where it stands inside the arc's line, which
  * is itself the press that opens the line, it is not pressable.
+ *
+ * With `dot` false it leads with the name: the shade's arc line wears the
+ * session's dot as the badge on its lane disc instead.
  */
 export function CycleSessionArcLockup({
   session,
   arc,
   pressable = false,
+  dot = true,
 }: {
   session: string;
   arc?: string;
   pressable?: boolean;
+  dot?: boolean;
 }): React.ReactElement {
   const identity = useSessionIdentity(session);
   const { onOpenSession } = React.useContext(CycleHostPartsContext);
@@ -97,6 +102,7 @@ export function CycleSessionArcLockup({
       identity={identity}
       tier="line"
       arc={arc !== undefined ? { name: arc } : false}
+      dot={dot}
       {...(onOpen !== undefined ? { onOpen, linkLine: true } : {})}
     />
   );
