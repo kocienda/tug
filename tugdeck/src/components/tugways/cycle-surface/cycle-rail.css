@@ -53,10 +53,10 @@
 }
 
 /* The header's own 10px gap already stands before its chevron, so the card's
-   gap is made up to the same 12px here. Set on the header alone: on the
-   section it would reach the arc lines inside it. */
-.cycle-rail-section > .tug-accordion-header {
-  --tugx-accordion-end-chevron-gap: 2px;
+   gap is made up to the same 12px here. The item's own knob, so the arc
+   lines inside the section keep the card's gap. */
+.cycle-rail-section {
+  --tugx-accordion-item-end-chevron-gap: 2px;
 }
 
 /* What the cycle shows when open: the keeper's line, the map, its lines. */
