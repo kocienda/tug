@@ -17,9 +17,11 @@
  *   2. The card's map stands the three on two shelves under the graph,
  *      headed `Rename stages · 2 to brief · any order` and `To brief · 1`,
  *      each tile's callsign standing on a dotted edge.
- *   3. A press on an unbriefed tile opens its line: the sentence, the
- *      `Promised by` and `Group` rows, the command `/brief <cycle>/2`, and
- *      Brief in its verb row, which opens a new session.
+ *   3. A press on an unbriefed tile opens its line, which says `Needs a
+ *      brief` once, on a row of its own under the name, and adds no sentence
+ *      saying it again: the `Promised by` and `Group` rows, the command
+ *      `/brief <cycle>/2`, and Brief in its verb row, which opens a new
+ *      session.
  *   4. On the shade the same tile, pressed, puts the entry on the line, and
  *      the shade's foot holds Brief and Drop: one Brief, which opens a new
  *      session (the Brief that seeded the followed card was removed
@@ -179,12 +181,21 @@ describe.skipIf(!SHOULD_RUN)("AT0965: an unbriefed entry stands on a shelf and o
         await card.waitForCondition<boolean>(`document.querySelector(${JSON.stringify(PROMISE)}) !== null`, {
           timeoutMs: 10000,
         });
-        const opened = await card.evalJS<{ stands: string; rows: string[]; command: string; briefNew: boolean }>(
+        const opened = await card.evalJS<{
+          stands: string;
+          needs: number;
+          stacked: boolean;
+          rows: string[];
+          command: string;
+          briefNew: boolean;
+        }>(
           `(() => {
              const line = document.querySelector(${JSON.stringify(`${SURFACE} [data-asset="e2"]`)});
              const text = (el) => (el?.textContent ?? "").replace(/\\s+/g, " ").trim();
              return {
                stands: text(line.querySelector('[data-slot="cycle-arc-stands"]')),
+               needs: (text(line).match(/needs a brief|no brief/gi) ?? []).length,
+               stacked: line.querySelector('[data-slot="cycle-arc-head"]')?.hasAttribute("data-stacked") === true,
                rows: Array.from(line.querySelectorAll(".cycle-arc-named > dt")).map(text),
                command: text(line.querySelector('[data-slot="cycle-arc-brief-command"]')),
                briefNew: line.querySelector('[data-slot="cycle-arc-brief-new"] button') !== null,
@@ -192,7 +203,9 @@ describe.skipIf(!SHOULD_RUN)("AT0965: an unbriefed entry stands on a shelf and o
            })()`,
         );
         note(`opened: ${JSON.stringify(opened)}`);
-        expect(opened.stands, "the sentence in place of steps").toBe("No brief yet. Brief it to make it ready.");
+        expect(opened.stands, "no sentence says it a second time").toBe("");
+        expect(opened.needs, "the line says it needs a brief once").toBe(1);
+        expect(opened.stacked, "on a row of its own under the name").toBe(true);
         expect(opened.rows, "where it came from, as named rows").toEqual(["Promised by", "Group"]);
         expect(opened.command, "the command that briefs it").toBe(`/brief ${cycleId}/2`);
         expect(opened.briefNew, "Brief opens a new session, and needs no followed card").toBe(true);
