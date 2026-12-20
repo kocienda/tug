@@ -8,7 +8,9 @@
  * (the same reason a test sets `windowKeyOverride`). This seats a view in a
  * window of its own and stands in at the application's door: an action that
  * window sends to nil is tried along the view's responder chain, as it
- * would be were the window key and the view its first responder.
+ * would be were the window key and the view its first responder. macOS 26
+ * and earlier call `performClick:` on the window, its own first responder,
+ * instead, and the window passes that on to the view.
  */
 #import <AppKit/AppKit.h>
 
