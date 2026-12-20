@@ -623,6 +623,9 @@ const ADDED_SINCE_THE_MAP: ReadonlyArray<readonly [chord: string, commandId: str
   ["⌃⌘U", `${TUG_ACTIONS.RUN_SLASH_COMMAND}:usage`],
   ["⌃⌘V", `${TUG_ACTIONS.RUN_SLASH_COMMAND}:visualize-data`],
   ["⌃⌘X", `${TUG_ACTIONS.RUN_SLASH_COMMAND}:explain-code`],
+  // ⌃⌘' is Share Turns', the quote mark for passing turns along; it was a
+  // user binding on ⌃⌘T until Lookout took T.
+  ["⌃⌘'", `${TUG_ACTIONS.RUN_SLASH_COMMAND}:share`],
   // The Go to Slot row. ⌘ digits send the CARD to a place, ⌃⌘ digits send
   // the READER to one — one tier apart, both indexing the same ordered set,
   // which is a tighter fit for the pair than the card widths that held ⌃⌘1/2/3

@@ -180,6 +180,7 @@ An untabled code throws in dev and publishes `null` in production, so a bad bind
 | ⌃⇧⌘A | `disclaim-all-changes` | Disclaim All Changes | JS, responder |
 | ⌃⇧⌘↑ | `move-in-slot:top` | Move Card to Top of Slot | menu bar (swept) |
 | ⌃⇧⌘↓ | `move-in-slot:bottom` | Move Card to Bottom of Slot | menu bar (swept) |
+| ⌃⌘' | `run-slash-command:share` | Share Turns… | menu bar (swept) |
 | ⌃⌘/ | `toggle-slot-split` | Split or Stack Slot | menu bar (swept) |
 | ⌃⌘1 | `go-to-slot:1` | Go to Slot 1 | menu bar (swept) |
 | ⌃⌘2 | `go-to-slot:2` | Go to Slot 2 | menu bar (swept) |

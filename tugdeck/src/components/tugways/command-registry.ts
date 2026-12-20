@@ -701,6 +701,14 @@ const SLASH_BRIDGE_BINDINGS: Readonly<Record<string, readonly CommandBinding[]>>
       { preventDefault: true, menuEligible: true },
     ),
   ],
+  // ⌃⌘' for Share Turns — the quote mark for passing turns along. T is
+  // Lookout's sidebar chord ([D172]), so Share does not take it.
+  share: [
+    chord(
+      { key: "Quote", ctrl: true, meta: true, label: "'" },
+      { preventDefault: true, menuEligible: true },
+    ),
+  ],
 };
 
 const SLASH_BRIDGES: readonly SlashBridge[] = [
