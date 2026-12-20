@@ -25,8 +25,18 @@ beforeAll(() => {
   scope.Element = dom.window.Element;
   scope.MouseEvent = dom.window.MouseEvent;
   scope.MutationObserver = dom.window.MutationObserver;
-  scope.requestAnimationFrame = (cb: () => void) => setTimeout(cb, 0) as unknown as number;
-  scope.cancelAnimationFrame = (id: number) => clearTimeout(id);
+  scope.requestAnimationFrame = (cb: () => void) => {
+    const id = setTimeout(() => {
+      frames.delete(id);
+      cb();
+    }, 0);
+    frames.add(id);
+    return id as unknown as number;
+  };
+  scope.cancelAnimationFrame = (id: number) => {
+    frames.delete(id as unknown as ReturnType<typeof setTimeout>);
+    clearTimeout(id);
+  };
 });
 
 afterAll(() => {
@@ -40,7 +50,19 @@ function tree(html: string): HTMLElement {
   return root;
 }
 
-const tick = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 5));
+/** The frames asked for and not yet run. */
+const frames = new Set<ReturnType<typeof setTimeout>>();
+
+/**
+ * Waits until whatever the last change caused has run: one turn of the
+ * timers, by which the mutation observer has been told and has asked for its
+ * frame, then every frame still waiting. A fixed delay lost the race on a
+ * loaded CI runner, where the observer's frame could land after it.
+ */
+const tick = async (): Promise<void> => {
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  while (frames.size > 0) await new Promise((resolve) => setTimeout(resolve, 0));
+};
 
 describe("paths", () => {
   test("a node's path from the root leads back to it", () => {
