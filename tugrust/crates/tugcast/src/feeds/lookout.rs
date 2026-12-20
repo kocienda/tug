@@ -19,12 +19,12 @@
 //! **What causes a read is the user's choice.** This module runs a read when
 //! it is asked and coalesces asks that arrive while one is running into a
 //! single read after it. The card's first load and its Refresh ask on
-//! `LOOKOUT_INPUT` in every mode; beyond those, the update mode the user picks
-//! causes reads: a listener's events in Live, a 60 s timer, or nothing in
-//! Manual ([`super::lookout_live`]). Two wakes read as the mode allows
-//! ([`run_wakes`]): the open projects changing, and a session opening a PR.
-//! After every read the feed brings the listeners and the timer into line
-//! with the mode and the PRs it just read.
+//! `LOOKOUT_INPUT` in both modes; beyond those, the update mode the user picks
+//! causes reads: a 30 s timer that runs only while a PR's checks are running,
+//! or nothing in Manual ([`super::lookout_modes`]). Two wakes read as the mode
+//! allows ([`run_wakes`]): the open projects changing, and a session opening a
+//! PR or pushing. After every read the feed arms or idles the timer from what
+//! it just read.
 //!
 //! **Nothing is dropped silently.** A search returns at most 100 PRs per batch
 //! and 100 checks per PR; what lies past either is counted (`prsHidden`,
@@ -41,10 +41,7 @@
 //! PR's head branch from one of the PR's projects ([`pushed_branch`]). A PR
 //! with neither shows no session, and a private session is never shown.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
-use std::future::Future;
 use std::path::{Path, PathBuf};
-use std::pin::Pin;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -56,9 +53,9 @@ use tracing::{debug, warn};
 use tugcast_core::{FeedId, Frame};
 use tugcore::host_tools::GhState;
 
-use super::lookout_live::{
-    self, LIVE_LISTENER_CAP, ListenerExit, UpdateMode, Wake, choose_mode, first_use_mode,
-    over_cap_note, plan_listeners, timer_wanted, wake_reads,
+use super::lookout_modes::{
+    self, HeadsSeen, PrPulse, TimerState, UpdateMode, Wake, note_heads, timer_state, wake_reads,
+    watching,
 };
 use super::workspace_registry::WorkspaceRegistry;
 
@@ -154,10 +151,6 @@ pub struct LookoutPr {
     pub projects: Vec<String>,
     /// The session this PR is tied to, or `None` when nothing Tug saw ties it.
     pub session: Option<LookoutSession>,
-    /// Why Live is not listening to this PR: its listener stopped, in `gh`'s
-    /// words, until Refresh starts it again, or the PR is past
-    /// [`LIVE_LISTENER_CAP`]. `None` while it listens and in any other mode.
-    pub listen_error: Option<String>,
 }
 
 /// Which fact tied a PR to its session.
@@ -231,18 +224,19 @@ pub struct LookoutSnapshot {
     /// Why the last read failed, in the words that came back.
     pub error: Option<String>,
     pub rate_limit: Option<RateLimit>,
-    /// How reads are caused, or `None` before first use has chosen.
-    pub mode: Option<UpdateMode>,
-    /// Why the mode is not what was asked: a refusal of Live, or the reason
-    /// the card fell to Manual. Cleared when a mode is next chosen.
-    pub mode_notice: Option<String>,
+    /// How reads are caused.
+    pub mode: UpdateMode,
+    /// How the timer stands in the timer mode: running while checks run,
+    /// idle while none do, stopped past its horizon until Refresh. `None` in
+    /// Manual.
+    pub timer: Option<TimerState>,
 }
 
 impl LookoutSnapshot {
-    fn unread(mode: Option<UpdateMode>) -> Self {
+    fn unread(mode: UpdateMode) -> Self {
         Self {
             mode,
-            mode_notice: None,
+            timer: None,
             reading: false,
             read_at_ms: None,
             gh: None,
@@ -344,8 +338,8 @@ pub fn search_batches(repos: &[LookoutRepo]) -> Vec<String> {
     batches
 }
 
-/// The fields every PR in every batch is read with.
-const PR_FIELDS: &str = "nodes { ... on PullRequest { number title url state isDraft \
+/// The fields every PR is read with, from a search or by its number.
+const PR_BODY: &str = "number title url state isDraft \
     headRefName headRefOid baseRefName mergeable reviewDecision updatedAt \
     repository { nameWithOwner } \
     commits(last: 1) { nodes { commit { statusCheckRollup { state contexts(first: 100) { totalCount nodes { \
@@ -353,21 +347,64 @@ const PR_FIELDS: &str = "nodes { ... on PullRequest { number title url state isD
     ... on CheckRun { databaseId name status conclusion detailsUrl \
       checkSuite { workflowRun { databaseId workflow { name } } } } \
     ... on StatusContext { context state targetUrl } \
-    } } } } } } } }";
+    } } } } } }";
 
-/// The one GraphQL document for `batches`: an aliased `search` per batch,
-/// `s0`, `s1`, …, each taking its string from the variable of the same name.
-pub fn graphql_document(batches: &[String]) -> String {
-    let vars: Vec<String> = (0..batches.len())
+/// How long after a session opens a PR each read also asks for it by number.
+/// GitHub's search is eventually consistent, so a read the moment a PR opens
+/// may not find it; asking by number does not wait on the index. A day is
+/// far past any lag the index has, so a PR older than that is found by search.
+pub const LINK_LOOKUP_HORIZON_MS: i64 = 24 * 60 * 60 * 1000;
+
+/// The most PRs one read asks for by number.
+const LINK_LOOKUPS: usize = 20;
+
+/// The PRs a read asks for by number, `(owner/repo, number)`: those sessions
+/// opened within [`LINK_LOOKUP_HORIZON_MS`] of `now_ms` in a repo the read
+/// searches, newest first, at most [`LINK_LOOKUPS`].
+pub fn recent_links(
+    links: &[crate::shell_ledger::PrLinkRow],
+    repos: &[LookoutRepo],
+    now_ms: i64,
+) -> Vec<(String, i64)> {
+    let mut recent: Vec<&crate::shell_ledger::PrLinkRow> = links
+        .iter()
+        .filter(|l| now_ms - l.created_at_ms <= LINK_LOOKUP_HORIZON_MS)
+        .filter(|l| {
+            repos
+                .iter()
+                .any(|r| r.name_with_owner.eq_ignore_ascii_case(&l.repo))
+        })
+        .collect();
+    recent.sort_by(|a, b| b.created_at_ms.cmp(&a.created_at_ms));
+    recent
+        .into_iter()
+        .take(LINK_LOOKUPS)
+        .map(|l| (l.repo.clone(), l.number))
+        .collect()
+}
+
+/// The one GraphQL document for `batches` and the PRs asked for by number
+/// (`direct`): an aliased `search` per batch, `s0`, `s1`, …, each taking its
+/// string from the variable of the same name, and a `pullRequest` per direct
+/// PR, `p0`, `p1`, …, taking its owner, name and number from `o`, `n` and `k`.
+pub fn graphql_document(batches: &[String], direct: usize) -> String {
+    let mut vars: Vec<String> = (0..batches.len())
         .map(|i| format!("$s{i}: String!"))
         .collect();
-    let fields: Vec<String> = (0..batches.len())
+    let mut fields: Vec<String> = (0..batches.len())
         .map(|i| {
             format!(
-                "s{i}: search(query: $s{i}, type: ISSUE, first: {SEARCH_FIRST}) {{ issueCount {PR_FIELDS} }}"
+                "s{i}: search(query: $s{i}, type: ISSUE, first: {SEARCH_FIRST}) \
+                 {{ issueCount nodes {{ ... on PullRequest {{ {PR_BODY} }} }} }}"
             )
         })
         .collect();
+    for i in 0..direct {
+        vars.push(format!("$o{i}: String!, $n{i}: String!, $k{i}: Int!"));
+        fields.push(format!(
+            "p{i}: repository(owner: $o{i}, name: $n{i}) {{ pullRequest(number: $k{i}) {{ {PR_BODY} }} }}"
+        ));
+    }
     format!(
         "query Lookout({}) {{ rateLimit {{ cost remaining }} {} }}",
         vars.join(", "),
@@ -457,7 +494,6 @@ fn pr_of(node: &Value, repos: &[LookoutRepo]) -> Option<LookoutPr> {
         projects,
         repo,
         session: None,
-        listen_error: None,
     })
 }
 
@@ -495,6 +531,22 @@ pub fn parse_response(
             }
         }
     }
+    // A PR asked for by number is one search had not indexed yet; it counts
+    // only while it is open, as every search hit is.
+    let mut direct: Vec<&String> = data
+        .as_object()
+        .map(|o| o.keys().filter(|k| k.starts_with('p')).collect())
+        .unwrap_or_default();
+    direct.sort();
+    for alias in direct {
+        let node = &data[alias]["pullRequest"];
+        if node["state"] == "OPEN"
+            && let Some(pr) = pr_of(node, repos)
+            && seen.insert((pr.repo.clone(), pr.number))
+        {
+            prs.push(pr);
+        }
+    }
     // Newest activity first, the order a reader scans for what moved.
     prs.sort_by(|a, b| {
         b.updated_at
@@ -524,43 +576,31 @@ pub fn hidden_prs(body: &Value) -> i64 {
         .sum()
 }
 
-/// Set each row's `listen_error` for `mode`: in Live, a stopped listener's
-/// reason, or the cap's note past [`LIVE_LISTENER_CAP`]; in any other mode,
-/// nothing. Whether any row changed.
-fn listen_notes(
-    prs: &mut [LookoutPr],
-    mode: Option<UpdateMode>,
-    stopped: &BTreeMap<String, String>,
-) -> bool {
-    let mut changed = false;
-    for (index, pr) in prs.iter_mut().enumerate() {
-        let note = match mode {
-            Some(UpdateMode::Live) => stopped
-                .get(&pr.url)
-                .cloned()
-                .or_else(|| (index >= LIVE_LISTENER_CAP).then(over_cap_note)),
-            _ => None,
-        };
-        if pr.listen_error != note {
-            pr.listen_error = note;
-            changed = true;
-        }
-    }
-    changed
-}
-
 // ── The session link ───────────────────────────────────────────────────────
 
 /// Whether `command` runs `gh pr create`: the three words in order, with `gh`
 /// spelled bare or as a path, anywhere in a compound line.
 fn runs_gh_pr_create(command: &str) -> bool {
-    let words: Vec<&str> = command
-        .split(|c: char| c.is_whitespace() || matches!(c, ';' | '&' | '|' | '(' | ')'))
-        .filter(|w| !w.is_empty())
-        .collect();
-    words
+    command_words(command)
         .windows(3)
         .any(|w| (w[0] == "gh" || w[0].ends_with("/gh")) && w[1] == "pr" && w[2] == "create")
+}
+
+/// Whether `command` runs `git push`: the two words in order, with `git`
+/// spelled bare or as a path, anywhere in a compound line. A push may start
+/// a PR's checks, which is what wakes the timer.
+pub fn runs_git_push(command: &str) -> bool {
+    command_words(command)
+        .windows(2)
+        .any(|w| (w[0] == "git" || w[0].ends_with("/git")) && w[1] == "push")
+}
+
+/// The words of a shell line, split at whitespace and the shell's operators.
+fn command_words(command: &str) -> Vec<&str> {
+    command
+        .split(|c: char| c.is_whitespace() || matches!(c, ';' | '&' | '|' | '(' | ')'))
+        .filter(|w| !w.is_empty())
+        .collect()
 }
 
 /// The `owner/repo` and number of a `https://github.com/<owner>/<repo>/pull/<n>`
@@ -685,6 +725,21 @@ pub struct SessionLinks {
 }
 
 impl SessionLinks {
+    /// The PRs sessions opened recently in `repos`, which a read asks for by
+    /// number ([`recent_links`]). A ledger that cannot answer names none.
+    async fn recent(self: &Arc<Self>, repos: &[LookoutRepo]) -> Vec<(String, i64)> {
+        let links = Arc::clone(self);
+        let repos = repos.to_vec();
+        crate::ledger_handle::offload(move || {
+            let rows = links.shell.pr_links().unwrap_or_else(|e| {
+                warn!(error = %e, "lookout: could not read PR links");
+                Vec::new()
+            });
+            recent_links(&rows, &repos, now_ms())
+        })
+        .await
+    }
+
     /// Tie `prs` to their sessions, off the runtime: every read here is a
     /// ledger query. A ledger that cannot answer leaves the PRs untied.
     async fn apply(self: &Arc<Self>, prs: Vec<LookoutPr>) -> Vec<LookoutPr> {
@@ -747,12 +802,22 @@ async fn origin_url(project_dir: &Path) -> Option<String> {
 }
 
 /// Run the one query through `gh`, returning the parsed response.
-async fn run_query(gh: &Path, batches: &[String]) -> Result<Value, String> {
+async fn run_query(
+    gh: &Path,
+    batches: &[String],
+    direct: &[(String, i64)],
+) -> Result<Value, String> {
     let mut cmd = tokio::process::Command::from(tugcore::host_tools::gh_command(gh));
     cmd.args(["api", "graphql", "-f"])
-        .arg(format!("query={}", graphql_document(batches)));
+        .arg(format!("query={}", graphql_document(batches, direct.len())));
     for (i, batch) in batches.iter().enumerate() {
         cmd.arg("-f").arg(format!("s{i}={batch}"));
+    }
+    for (i, (repo, number)) in direct.iter().enumerate() {
+        let (owner, name) = repo.split_once('/').unwrap_or((repo, ""));
+        cmd.arg("-f").arg(format!("o{i}={owner}"));
+        cmd.arg("-f").arg(format!("n{i}={name}"));
+        cmd.arg("-F").arg(format!("k{i}={number}"));
     }
     cmd.kill_on_drop(true);
     let out = match tokio::time::timeout(READ_TIMEOUT, cmd.output()).await {
@@ -793,11 +858,6 @@ type ProjectSource = Arc<dyn Fn() -> Vec<PathBuf> + Send + Sync>;
 /// fixed answer in a test, which must not reach the network.
 type GhProber = Arc<dyn Fn() -> GhState + Send + Sync>;
 
-/// How the eligibility for Live is asked: [`lookout_live::check_eligibility`]
-/// in the product, a fixed answer in a test.
-type EligibilityCheck =
-    Arc<dyn Fn(PathBuf) -> Pin<Box<dyn Future<Output = Result<(), String>> + Send>> + Send + Sync>;
-
 /// Where the update mode is kept: tugbank in the product, nowhere in a test.
 pub struct ModeBank {
     load: Box<dyn Fn() -> Option<UpdateMode> + Send + Sync>,
@@ -805,16 +865,16 @@ pub struct ModeBank {
 }
 
 impl ModeBank {
-    /// The mode kept in tugbank under [`lookout_live::LOOKOUT_DOMAIN`]. With
+    /// The mode kept in tugbank under [`lookout_modes::LOOKOUT_DOMAIN`]. With
     /// no bank the mode lives only as long as tugcast does.
     pub fn tugbank(bank: Option<Arc<tugbank_core::TugbankClient>>) -> Self {
         let reader = bank.clone();
         Self {
             load: Box::new(move || {
-                match reader
-                    .as_ref()?
-                    .get(lookout_live::LOOKOUT_DOMAIN, lookout_live::UPDATE_MODE_KEY)
-                {
+                match reader.as_ref()?.get(
+                    lookout_modes::LOOKOUT_DOMAIN,
+                    lookout_modes::UPDATE_MODE_KEY,
+                ) {
                     Ok(Some(tugbank_core::Value::String(s))) => UpdateMode::parse(&s),
                     _ => None,
                 }
@@ -822,8 +882,8 @@ impl ModeBank {
             save: Box::new(move |mode| {
                 let Some(bank) = bank.as_ref() else { return };
                 if let Err(e) = bank.set(
-                    lookout_live::LOOKOUT_DOMAIN,
-                    lookout_live::UPDATE_MODE_KEY,
+                    lookout_modes::LOOKOUT_DOMAIN,
+                    lookout_modes::UPDATE_MODE_KEY,
                     tugbank_core::Value::String(mode.as_str().to_string()),
                 ) {
                     warn!(error = %e, "lookout: could not keep the update mode");
@@ -837,21 +897,20 @@ impl ModeBank {
 struct Sources {
     projects: ProjectSource,
     prober: GhProber,
-    eligibility: EligibilityCheck,
     mode_bank: ModeBank,
 }
 
-/// The listeners and the timer the mode runs.
+/// The timer the timer mode runs, and what decides whether it runs.
 #[derive(Default)]
-struct LiveState {
-    /// Each running listener by its PR's URL, with the id that tells a
-    /// listener from a later one on the same PR.
-    listeners: HashMap<String, (u64, tokio::task::AbortHandle)>,
-    /// PRs whose listener stopped, with the reason, until Refresh.
-    stopped: BTreeMap<String, String>,
-    /// The timer mode's next read, while one is armed.
+struct TimerWatch {
+    /// The next read, while one is armed.
     timer: Option<tokio::task::AbortHandle>,
-    next_id: u64,
+    /// Each open PR's head and when it was first seen, so a fresh head with
+    /// no checks yet is watched for a few minutes.
+    heads: HeadsSeen,
+    /// When the timer last started running, for its horizon. `None` while
+    /// it is idle; Refresh clears it, so a stopped timer starts again.
+    running_since: Option<i64>,
 }
 
 /// The feed: the snapshot watch, and the read loop that fills it.
@@ -863,10 +922,7 @@ pub struct LookoutFeed {
     links: Option<Arc<SessionLinks>>,
     /// A read was asked for while one was running: run one more after it.
     pending: Mutex<ReadState>,
-    live: Mutex<LiveState>,
-    /// How many mode picks have been asked. A pick applies only while it is
-    /// the latest, so a slow Live check never overrides a later pick.
-    mode_asks: Mutex<u64>,
+    watch: Mutex<TimerWatch>,
 }
 
 #[derive(Debug, Default)]
@@ -927,9 +983,6 @@ impl LookoutFeed {
                         .collect()
                 }),
                 prober: Arc::new(tugcore::host_tools::gh_probe),
-                eligibility: Arc::new(|gh: PathBuf| {
-                    Box::pin(async move { lookout_live::check_eligibility(&gh).await })
-                }),
                 mode_bank,
             },
             links.map(Arc::new),
@@ -940,7 +993,8 @@ impl LookoutFeed {
         sources: Sources,
         links: Option<Arc<SessionLinks>>,
     ) -> (Arc<Self>, watch::Receiver<Frame>) {
-        let snapshot = LookoutSnapshot::unread((sources.mode_bank.load)());
+        let snapshot =
+            LookoutSnapshot::unread((sources.mode_bank.load)().unwrap_or(UpdateMode::DEFAULT));
         let (tx, rx) = watch::channel(snapshot.frame());
         (
             Arc::new(Self {
@@ -949,8 +1003,7 @@ impl LookoutFeed {
                 sources,
                 links,
                 pending: Mutex::new(ReadState::default()),
-                live: Mutex::new(LiveState::default()),
-                mode_asks: Mutex::new(0),
+                watch: Mutex::new(TimerWatch::default()),
             }),
             rx,
         )
@@ -979,8 +1032,8 @@ impl LookoutFeed {
 
     /// Ask for a read. One already running absorbs every ask made while it
     /// runs into a single read after it, so a burst of asks is at most two
-    /// reads and never a queue. After each read the listeners and the timer
-    /// are brought into line with what it read.
+    /// reads and never a queue. After each read the timer is armed or idled
+    /// from what it read.
     pub fn request_read(self: &Arc<Self>) {
         {
             let mut state = self.pending.lock();
@@ -997,7 +1050,7 @@ impl LookoutFeed {
         tokio::spawn(async move {
             loop {
                 run.feed.read_once().await;
-                run.feed.reconcile().await;
+                run.feed.apply_timer();
                 let mut state = run.feed.pending.lock();
                 if state.again {
                     state.again = false;
@@ -1011,10 +1064,10 @@ impl LookoutFeed {
         });
     }
 
-    /// The Refresh button: a read, and in Live a fresh start for every
-    /// listener that stopped.
+    /// The Refresh button: a read, and a fresh horizon for a timer that
+    /// stopped.
     pub fn refresh(self: &Arc<Self>) {
-        self.live.lock().stopped.clear();
+        self.watch.lock().running_since = None;
         self.request_read();
     }
 
@@ -1080,7 +1133,11 @@ impl LookoutFeed {
         }
 
         let batches = search_batches(&repos);
-        let mut outcome = run_query(&path, &batches)
+        let direct = match &self.links {
+            Some(links) => links.recent(&repos).await,
+            None => Vec::new(),
+        };
+        let mut outcome = run_query(&path, &batches, &direct)
             .await
             .and_then(|body| parse_response(&body, &repos).map(|r| (r, hidden_prs(&body))));
         if let (Ok(((prs, _), _)), Some(links)) = (&mut outcome, &self.links) {
@@ -1092,15 +1149,13 @@ impl LookoutFeed {
             Ok(_) => gh,
             Err(_) => self.probe_gh().await,
         };
-        let stopped = self.live.lock().stopped.clone();
         self.publish(|s| {
             s.reading = false;
             s.read_at_ms = Some(now_ms());
             s.gh = Some(GhView::of(gh));
             s.repos = repos;
             match outcome {
-                Ok(((mut prs, rate_limit), hidden)) => {
-                    listen_notes(&mut prs, s.mode, &stopped);
+                Ok(((prs, rate_limit), hidden)) => {
                     s.prs = prs;
                     s.prs_hidden = hidden;
                     s.rate_limit = rate_limit;
@@ -1113,201 +1168,80 @@ impl LookoutFeed {
         });
     }
 
-    /// The `gh` the last read found signed in, if it did.
-    fn gh_path(&self) -> Option<PathBuf> {
-        match self.snapshot.lock().gh.as_ref().map(|g| &g.state) {
-            Some(GhState::SignedIn { path, .. }) => Some(PathBuf::from(path)),
-            _ => None,
-        }
-    }
-
-    /// After a read: on first use, choose the default mode from the
-    /// eligibility check; then start and end listeners and arm the timer as
-    /// the mode wants.
-    async fn reconcile(self: &Arc<Self>) {
-        let Some(gh) = self.gh_path() else {
-            // With no `gh` nothing can listen and nothing is worth a timer.
-            self.apply_mode(None);
-            return;
-        };
-        if self.snapshot.lock().mode.is_none() {
-            let (mode, notice) = first_use_mode((self.sources.eligibility)(gh.clone()).await);
-            // A mode the user chose while the check ran stands.
-            if self.snapshot.lock().mode.is_none() {
-                self.take_mode(mode, notice);
-            }
-        }
-        self.apply_mode(Some(&gh));
-    }
-
-    /// Keep `mode` and show it, with `notice` as the reason beside it.
-    fn take_mode(&self, mode: UpdateMode, notice: Option<String>) {
+    /// Keep `mode` and show it.
+    fn take_mode(&self, mode: UpdateMode) {
         (self.sources.mode_bank.save)(mode);
-        self.publish(|s| {
-            s.mode = Some(mode);
-            s.mode_notice = notice;
-        });
+        self.publish(|s| s.mode = mode);
     }
 
-    /// Bring the listeners and the timer into line with the mode and the PRs
-    /// last read. With no `gh`, everything running is ended.
-    fn apply_mode(self: &Arc<Self>, gh: Option<&Path>) {
-        let (mode, open, read_repos) = {
+    /// Arm or idle the timer from the mode and the PRs last read. The timer
+    /// runs while some PR's checks are queued or running, or a fresh head
+    /// shows none yet, and stops at its horizon until Refresh; it never runs
+    /// without `gh` signed in, since a read could only fail.
+    fn apply_timer(self: &Arc<Self>) {
+        let now = now_ms();
+        let (mode, signed_in, pulses) = {
             let s = self.snapshot.lock();
-            let mode = if gh.is_some() { s.mode } else { None };
+            let signed_in = s.gh.as_ref().is_some_and(|g| g.state.is_ready());
             (
-                mode,
-                s.prs.iter().map(|p| p.url.clone()).collect::<Vec<_>>(),
-                s.repos
-                    .iter()
-                    .map(|r| r.name_with_owner.clone())
-                    .collect::<BTreeSet<_>>(),
+                s.mode,
+                signed_in,
+                s.prs.iter().map(pulse).collect::<Vec<_>>(),
             )
         };
-        let plan = {
-            let mut live = self.live.lock();
-            live.stopped.retain(|url, _| open.contains(url));
-            let running: BTreeSet<String> = live.listeners.keys().cloned().collect();
-            let stopped: BTreeSet<String> = live.stopped.keys().cloned().collect();
-            plan_listeners(mode, &open, &running, &stopped, &read_repos)
-        };
-        for url in &plan.stop {
-            let done = plan.retire.contains(url);
-            self.end_listener(url, gh.filter(|_| done));
-        }
-        if let Some(gh) = gh {
-            for url in plan.start {
-                self.start_listener(url, gh.to_path_buf());
-            }
-        }
-        let stopped = self.live.lock().stopped.clone();
-        self.publish_if(|s| listen_notes(&mut s.prs, mode, &stopped));
-        let mut live = self.live.lock();
-        if !timer_wanted(mode, open.len()) {
-            if let Some(timer) = live.timer.take() {
+        let state = {
+            let mut watch = self.watch.lock();
+            note_heads(&mut watch.heads, &pulses, now);
+            let wanted = signed_in && watching(&pulses, &watch.heads, now);
+            let (state, since) = timer_state(mode, wanted, watch.running_since, now);
+            watch.running_since = since;
+            if state == Some(TimerState::Running) {
+                if watch.timer.is_none() {
+                    let feed = Arc::clone(self);
+                    let timer = tokio::spawn(async move {
+                        tokio::time::sleep(lookout_modes::TIMER_INTERVAL).await;
+                        feed.watch.lock().timer = None;
+                        feed.request_read();
+                    });
+                    watch.timer = Some(timer.abort_handle());
+                }
+            } else if let Some(timer) = watch.timer.take() {
                 timer.abort();
             }
-        } else if live.timer.is_none() {
-            let feed = Arc::clone(self);
-            let timer = tokio::spawn(async move {
-                tokio::time::sleep(lookout_live::TIMER_INTERVAL).await;
-                feed.live.lock().timer = None;
-                feed.request_read();
-            });
-            live.timer = Some(timer.abort_handle());
-        }
-    }
-
-    /// Start one listener on `url`, unless one already runs.
-    fn start_listener(self: &Arc<Self>, url: String, gh: PathBuf) {
-        let mut live = self.live.lock();
-        if live.listeners.contains_key(&url) {
-            return;
-        }
-        live.next_id += 1;
-        let id = live.next_id;
-        let feed = Arc::clone(self);
-        let listened = url.clone();
-        let task = tokio::spawn(async move {
-            let reader = Arc::clone(&feed);
-            let exit =
-                lookout_live::run_listener(&gh, &listened, move || reader.request_read()).await;
-            feed.listener_ended(&listened, id, exit, &gh);
+            state
+        };
+        self.publish_if(|s| {
+            let changed = s.timer != state;
+            s.timer = state;
+            changed
         });
-        debug!(%url, "lookout: listening");
-        live.listeners.insert(url, (id, task.abort_handle()));
     }
 
-    /// End the listener on `url`. With `retire_with`, its PR is done, so its
-    /// subscription is deleted through that `gh`; otherwise the subscription
-    /// is left, since another listener may share it.
-    fn end_listener(&self, url: &str, retire_with: Option<&Path>) {
-        let Some((_, task)) = self.live.lock().listeners.remove(url) else {
-            return;
-        };
-        task.abort();
-        debug!(%url, "lookout: listener ended");
-        if let Some(gh) = retire_with {
-            let gh = gh.to_path_buf();
-            let url = url.to_string();
-            tokio::spawn(async move { lookout_live::delete_subscriptions(&gh, &url).await });
+    /// The user picked a mode from the card's menu. It is taken as asked,
+    /// and the timer mode reads at once, so it starts from a fresh reading.
+    pub fn set_mode(self: &Arc<Self>, mode: UpdateMode) {
+        self.take_mode(mode);
+        self.apply_timer();
+        if mode == UpdateMode::Timer {
+            self.request_read();
         }
-    }
-
-    /// A listener exited by itself. It is never restarted on a timer: the
-    /// account's refusal or limit drops the card to Manual, and any other
-    /// reason waits on that PR's row for Refresh.
-    fn listener_ended(self: &Arc<Self>, url: &str, id: u64, exit: ListenerExit, gh: &Path) {
-        {
-            let mut live = self.live.lock();
-            match live.listeners.get(url) {
-                Some((current, _)) if *current == id => {
-                    live.listeners.remove(url);
-                }
-                // Ended on purpose, or replaced: nothing to answer.
-                _ => return,
-            }
-        }
-        match exit {
-            ListenerExit::FallToManual(reason) => {
-                warn!(%url, %reason, "lookout: Live is not available; falling to Manual");
-                self.take_mode(UpdateMode::Manual, Some(reason));
-                self.apply_mode(Some(gh));
-            }
-            ListenerExit::Row(reason) => {
-                debug!(%url, %reason, "lookout: listener stopped");
-                self.live
-                    .lock()
-                    .stopped
-                    .insert(url.to_string(), reason.clone());
-                self.publish(|s| {
-                    for pr in s.prs.iter_mut().filter(|p| p.url == url) {
-                        pr.listen_error = Some(reason.clone());
-                    }
-                });
-            }
-        }
-    }
-
-    /// The user picked a mode from the card's menu. Live is asked of GitHub
-    /// first, and a refusal leaves the mode where it was with the reason
-    /// shown; any other mode is taken as asked. A pick made while this one
-    /// was being asked supersedes it, so this one's answer is dropped.
-    pub async fn set_mode(self: &Arc<Self>, requested: UpdateMode) {
-        let ask = {
-            let mut asks = self.mode_asks.lock();
-            *asks += 1;
-            *asks
-        };
-        let gh = match self.gh_path() {
-            Some(gh) => Some(gh),
-            None => match self.probe_gh().await {
-                GhState::SignedIn { path, .. } => Some(PathBuf::from(path)),
-                _ => None,
-            },
-        };
-        let eligibility = match (&gh, requested) {
-            (Some(gh), UpdateMode::Live) => Some((self.sources.eligibility)(gh.clone()).await),
-            _ => None,
-        };
-        // Held through the take, so no later pick can apply between the
-        // check and it.
-        let latest = self.mode_asks.lock();
-        if *latest != ask {
-            debug!(?requested, "lookout: a later mode pick supersedes this one");
-            return;
-        }
-        match choose_mode(requested, eligibility) {
-            Ok(mode) => {
-                self.take_mode(mode, None);
-                self.apply_mode(gh.as_deref());
-            }
-            Err(reason) => self.publish(|s| s.mode_notice = Some(reason)),
-        }
-        drop(latest);
     }
 }
 
+/// What the timer reads of a PR: its head, how many checks it carries, and
+/// whether any is queued or running, counting those past the 100 a read
+/// carries by the rollup's state.
+fn pulse(pr: &LookoutPr) -> PrPulse {
+    let shown = pr.checks.iter().any(|c| c.outcome == CheckOutcome::Pending);
+    let hidden =
+        pr.checks_hidden > 0 && matches!(pr.checks_state.as_deref(), Some("PENDING" | "EXPECTED"));
+    PrPulse {
+        url: pr.url.clone(),
+        head: pr.head_oid.clone(),
+        checks: pr.checks.len() + pr.checks_hidden.max(0) as usize,
+        pending: shown || hidden,
+    }
+}
 impl LookoutFeed {
     /// Probe `gh` off the runtime: the probe runs a process and waits on it.
     async fn probe_gh(&self) -> GhState {
@@ -1319,7 +1253,7 @@ impl LookoutFeed {
 }
 
 /// Serve `LOOKOUT_INPUT`: each frame is one ask, `{"kind": "refresh"}` or
-/// `{"kind": "mode", "mode": "live" | "timer" | "manual"}`. A frame that does
+/// `{"kind": "mode", "mode": "timer" | "manual"}`. A frame that does
 /// not parse is ignored rather than read as an ask.
 pub async fn run_input(feed: Arc<LookoutFeed>, mut rx: mpsc::Receiver<Frame>) {
     #[derive(serde::Deserialize)]
@@ -1332,12 +1266,7 @@ pub async fn run_input(feed: Arc<LookoutFeed>, mut rx: mpsc::Receiver<Frame>) {
             Ok(ask) if ask.kind == "refresh" => feed.refresh(),
             Ok(ask) if ask.kind == "mode" => {
                 match ask.mode.as_deref().and_then(UpdateMode::parse) {
-                    // The check for Live may take seconds; a Refresh pressed
-                    // meanwhile is not held behind it.
-                    Some(mode) => {
-                        let feed = Arc::clone(&feed);
-                        tokio::spawn(async move { feed.set_mode(mode).await });
-                    }
+                    Some(mode) => feed.set_mode(mode),
                     None => debug!(mode = ?ask.mode, "lookout: unknown mode"),
                 }
             }
@@ -1348,14 +1277,14 @@ pub async fn run_input(feed: Arc<LookoutFeed>, mut rx: mpsc::Receiver<Frame>) {
 }
 
 /// Read when a wake says to ([`wake_reads`]): `projects` moves when the open
-/// projects change, and `pr_links` when a session opens a PR. A launch is a
-/// wake of its own, since the projects a launch reopens may have opened
-/// before this listened, so a kept Live or Every 60 s is current from launch
+/// projects change, and `activity` when a session opens a PR or pushes. A
+/// launch is a wake of its own, since the projects a launch reopens may have
+/// opened before this listened, so the timer mode is current from launch
 /// whether or not the card is ever drawn.
 pub async fn run_wakes(
     feed: Arc<LookoutFeed>,
     mut projects: watch::Receiver<u64>,
-    mut pr_links: Option<watch::Receiver<u64>>,
+    mut activity: Option<watch::Receiver<u64>>,
 ) {
     let mut wake = Some(Wake::ProjectSet);
     loop {
@@ -1365,7 +1294,7 @@ pub async fn run_wakes(
                 (s.mode, s.read_at_ms.is_some())
             };
             if wake_reads(wake, mode, read_before) {
-                debug!(?wake, "lookout: woken to read");
+                tracing::info!(?wake, "lookout: woken to read");
                 feed.request_read();
             }
         }
@@ -1375,13 +1304,13 @@ pub async fn run_wakes(
                 Err(_) => return,
             },
             changed = async {
-                match pr_links.as_mut() {
+                match activity.as_mut() {
                     Some(rx) => rx.changed().await,
                     None => std::future::pending().await,
                 }
             } => match changed {
-                Ok(()) => wake = Some(Wake::PrOpened),
-                Err(_) => pr_links = None,
+                Ok(()) => wake = Some(Wake::SessionActivity),
+                Err(_) => activity = None,
             },
         }
     }
@@ -1409,7 +1338,6 @@ mod tests {
             checks_hidden: 0,
             projects: projects.iter().map(|s| s.to_string()).collect(),
             session: None,
-            listen_error: None,
         }
     }
 
@@ -1689,11 +1617,68 @@ mod tests {
 
     #[test]
     fn the_document_aliases_one_search_per_batch() {
-        let doc = graphql_document(&["a".into(), "b".into()]);
+        let doc = graphql_document(&["a".into(), "b".into()], 0);
         assert!(doc.starts_with("query Lookout($s0: String!, $s1: String!)"));
         assert!(doc.contains("s0: search(query: $s0, type: ISSUE, first: 100)"));
         assert!(doc.contains("s1: search(query: $s1, type: ISSUE, first: 100)"));
         assert!(doc.contains("rateLimit { cost remaining }"));
+    }
+
+    #[test]
+    fn a_recently_opened_pr_is_also_asked_for_by_number() {
+        let doc = graphql_document(&["a".into()], 2);
+        assert!(doc.starts_with(
+            "query Lookout($s0: String!, $o0: String!, $n0: String!, $k0: Int!, \
+             $o1: String!, $n1: String!, $k1: Int!)"
+        ));
+        assert!(doc.contains("p1: repository(owner: $o1, name: $n1) { pullRequest(number: $k1) {"));
+
+        let now = 10 * LINK_LOOKUP_HORIZON_MS;
+        let at = |repo: &str, number: i64, created_at_ms: i64| crate::shell_ledger::PrLinkRow {
+            created_at_ms,
+            ..link_row(repo, number, "s")
+        };
+        let links = vec![
+            at("acme/rocket", 1, now - LINK_LOOKUP_HORIZON_MS - 1),
+            at("acme/rocket", 2, now - 5),
+            at("ACME/Rocket", 3, now - 1),
+            at("acme/other", 4, now),
+        ];
+        let repos = vec![LookoutRepo {
+            name_with_owner: "acme/rocket".into(),
+            projects: vec!["/work/rocket".into()],
+        }];
+        // Past the horizon and outside the repos read are not asked for;
+        // the newest first.
+        assert_eq!(
+            recent_links(&links, &repos, now),
+            vec![
+                ("ACME/Rocket".to_string(), 3),
+                ("acme/rocket".to_string(), 2)
+            ]
+        );
+    }
+
+    #[test]
+    fn a_pr_asked_for_by_number_counts_while_open_and_once() {
+        let mut body = fixture();
+        let open = body["data"]["s0"]["nodes"][0].clone();
+        let mut new_pr = open.clone();
+        new_pr["number"] = 186.into();
+        new_pr["updatedAt"] = "2030-01-01T00:00:00Z".into();
+        let mut closed = open.clone();
+        closed["number"] = 187.into();
+        closed["state"] = "CLOSED".into();
+        body["data"]["p0"] = serde_json::json!({"pullRequest": new_pr});
+        body["data"]["p1"] = serde_json::json!({"pullRequest": closed});
+        body["data"]["p2"] = serde_json::json!({"pullRequest": open});
+        body["data"]["p3"] = serde_json::json!({"pullRequest": null});
+        let (prs, _) = parse_response(&body, &[]).expect("parse");
+        assert_eq!(
+            prs.iter().map(|p| p.number).collect::<Vec<_>>(),
+            vec![186, 165, 164],
+            "the unindexed PR reads; a closed one and a repeat of a search hit do not"
+        );
     }
 
     fn fixture() -> Value {
@@ -1827,28 +1812,25 @@ mod tests {
 
     #[test]
     fn the_snapshot_wears_the_names_the_deck_reads() {
-        let mut snapshot = LookoutSnapshot::unread(Some(UpdateMode::Live));
+        let mut snapshot = LookoutSnapshot::unread(UpdateMode::Timer);
         snapshot.gh = Some(GhView::of(GhState::SignedOut {
             path: "/opt/homebrew/bin/gh".into(),
             detail: "You are not logged into any GitHub hosts.".into(),
         }));
+        snapshot.timer = Some(TimerState::Running);
         let json: Value = serde_json::to_value(&snapshot).expect("serialize");
         assert_eq!(json["reading"], false);
-        assert_eq!(json["mode"], "live");
-        assert_eq!(json["modeNotice"], Value::Null);
+        assert_eq!(json["mode"], "timer");
+        assert_eq!(json["timer"], "running");
         assert_eq!(json["readAtMs"], Value::Null);
         assert_eq!(json["gh"]["state"], "signedOut");
         assert_eq!(json["gh"]["offer"], "gh auth login");
         assert_eq!(json["prs"], serde_json::json!([]));
     }
 
-    /// Sources with no projects, `gh` signed in at a path nothing runs, an
-    /// eligibility check that answers `eligible`, and a bank holding `kept`
-    /// that records every mode saved to it.
-    fn quiet_sources(
-        eligible: Result<(), String>,
-        kept: Option<UpdateMode>,
-    ) -> (Sources, Arc<Mutex<Vec<UpdateMode>>>) {
+    /// Sources with no projects, `gh` signed in at a path nothing runs, and a
+    /// bank holding `kept` that records every mode saved to it.
+    fn quiet_sources(kept: Option<UpdateMode>) -> (Sources, Arc<Mutex<Vec<UpdateMode>>>) {
         let saved = Arc::new(Mutex::new(Vec::new()));
         let saver = Arc::clone(&saved);
         let sources = Sources {
@@ -1856,10 +1838,6 @@ mod tests {
             prober: Arc::new(|| GhState::SignedIn {
                 path: "/opt/homebrew/bin/gh".into(),
                 account: Some("octo".into()),
-            }),
-            eligibility: Arc::new(move |_gh: PathBuf| {
-                let answer = eligible.clone();
-                Box::pin(async move { answer })
             }),
             mode_bank: ModeBank {
                 load: Box::new(move || kept),
@@ -1885,92 +1863,53 @@ mod tests {
         .expect("the frame arrives")
     }
 
-    #[tokio::test]
-    async fn first_use_takes_live_when_eligible_and_keeps_it() {
-        let (sources, saved) = quiet_sources(Ok(()), None);
-        let (feed, mut rx) = LookoutFeed::with_sources(sources, None);
-        assert_eq!(frame_where(&mut rx, |_| true).await["mode"], Value::Null);
-        feed.request_read();
-        let s = frame_where(&mut rx, |s| !s["mode"].is_null()).await;
-        assert_eq!(s["mode"], "live");
-        assert_eq!(s["modeNotice"], Value::Null);
-        assert_eq!(*saved.lock(), vec![UpdateMode::Live]);
+    fn settled(s: &Value) -> bool {
+        !s["readAtMs"].is_null() && s["reading"] == false
     }
 
     #[tokio::test]
-    async fn first_use_takes_manual_with_the_refusal_when_not_eligible() {
-        let refusal = "HTTP 403: Event subscriptions are not enabled for this account";
-        let (sources, saved) = quiet_sources(Err(refusal.into()), None);
-        let (feed, mut rx) = LookoutFeed::with_sources(sources, None);
-        feed.request_read();
-        let s = frame_where(&mut rx, |s| !s["mode"].is_null()).await;
-        assert_eq!(s["mode"], "manual");
-        assert_eq!(s["modeNotice"], refusal);
-        assert_eq!(*saved.lock(), vec![UpdateMode::Manual]);
-    }
-
-    #[tokio::test]
-    async fn a_kept_mode_is_the_first_frame_s_and_first_use_does_not_choose_again() {
-        let (sources, saved) = quiet_sources(Ok(()), Some(UpdateMode::Timer));
+    async fn with_no_kept_mode_the_timer_is_the_mode_and_nothing_is_saved() {
+        let (sources, saved) = quiet_sources(None);
         let (feed, mut rx) = LookoutFeed::with_sources(sources, None);
         assert_eq!(frame_where(&mut rx, |_| true).await["mode"], "timer");
         feed.request_read();
-        let s = frame_where(&mut rx, |s| {
-            !s["readAtMs"].is_null() && s["reading"] == false
-        })
-        .await;
+        let s = frame_where(&mut rx, settled).await;
         assert_eq!(s["mode"], "timer");
         assert!(saved.lock().is_empty());
     }
 
     #[tokio::test]
-    async fn a_refused_live_leaves_the_mode_and_says_why_and_another_mode_clears_it() {
-        let refusal = "Events are only available for pull requests on github.com";
-        let (sources, saved) = quiet_sources(Err(refusal.into()), Some(UpdateMode::Manual));
+    async fn a_kept_mode_is_the_first_frame_s() {
+        let (sources, saved) = quiet_sources(Some(UpdateMode::Manual));
         let (feed, mut rx) = LookoutFeed::with_sources(sources, None);
-        feed.set_mode(UpdateMode::Live).await;
-        let s = frame_where(&mut rx, |s| !s["modeNotice"].is_null()).await;
+        assert_eq!(frame_where(&mut rx, |_| true).await["mode"], "manual");
+        feed.request_read();
+        let s = frame_where(&mut rx, settled).await;
         assert_eq!(s["mode"], "manual");
-        assert_eq!(s["modeNotice"], refusal);
+        assert_eq!(s["timer"], Value::Null, "Manual has no timer");
         assert!(saved.lock().is_empty());
-
-        feed.set_mode(UpdateMode::Timer).await;
-        let s = frame_where(&mut rx, |s| s["mode"] == "timer").await;
-        assert_eq!(s["modeNotice"], Value::Null);
-        assert_eq!(*saved.lock(), vec![UpdateMode::Timer]);
     }
 
     #[tokio::test]
-    async fn an_eligible_live_is_taken_and_kept() {
-        let (sources, saved) = quiet_sources(Ok(()), Some(UpdateMode::Manual));
+    async fn a_picked_mode_is_taken_and_kept() {
+        let (sources, saved) = quiet_sources(Some(UpdateMode::Timer));
         let (feed, mut rx) = LookoutFeed::with_sources(sources, None);
-        feed.set_mode(UpdateMode::Live).await;
-        assert_eq!(
-            frame_where(&mut rx, |s| s["mode"] == "live").await["modeNotice"],
-            Value::Null
-        );
-        assert_eq!(*saved.lock(), vec![UpdateMode::Live]);
+        feed.set_mode(UpdateMode::Manual);
+        assert_eq!(frame_where(&mut rx, |_| true).await["mode"], "manual");
+        feed.set_mode(UpdateMode::Timer);
+        frame_where(&mut rx, |s| s["mode"] == "timer").await;
+        assert_eq!(*saved.lock(), vec![UpdateMode::Manual, UpdateMode::Timer]);
     }
 
     #[tokio::test]
     async fn a_read_with_no_projects_publishes_a_reading_and_no_rows() {
-        let (sources, _) = quiet_sources(Ok(()), Some(UpdateMode::Manual));
+        let (sources, _) = quiet_sources(Some(UpdateMode::Manual));
         let (feed, mut rx) = LookoutFeed::with_sources(sources, None);
         // The first frame on the watch is the unread snapshot.
         let first: Value = serde_json::from_slice(&rx.borrow_and_update().payload).expect("json");
         assert_eq!(first["readAtMs"], Value::Null);
         feed.request_read();
-        let settled = tokio::time::timeout(Duration::from_secs(20), async {
-            loop {
-                rx.changed().await.expect("feed alive");
-                let s: Value = serde_json::from_slice(&rx.borrow().payload).expect("json");
-                if s["reading"] == false && !s["readAtMs"].is_null() {
-                    return s;
-                }
-            }
-        })
-        .await
-        .expect("the read settles");
+        let settled = frame_where(&mut rx, settled).await;
         assert_eq!(settled["repos"], serde_json::json!([]));
         assert_eq!(settled["prs"], serde_json::json!([]));
         assert_eq!(settled["gh"]["state"], "signedIn");
@@ -1978,36 +1917,8 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_later_mode_pick_stands_when_an_earlier_live_check_answers_after_it() {
-        let (mut sources, saved) = quiet_sources(Ok(()), Some(UpdateMode::Timer));
-        let asked = Arc::new(tokio::sync::Notify::new());
-        let answer = Arc::new(tokio::sync::Notify::new());
-        let (asked_tx, answer_rx) = (Arc::clone(&asked), Arc::clone(&answer));
-        sources.eligibility = Arc::new(move |_gh: PathBuf| {
-            let (asked, answer) = (Arc::clone(&asked_tx), Arc::clone(&answer_rx));
-            Box::pin(async move {
-                asked.notify_one();
-                answer.notified().await;
-                Ok(())
-            })
-        });
-        let (feed, mut rx) = LookoutFeed::with_sources(sources, None);
-        let live = tokio::spawn({
-            let feed = Arc::clone(&feed);
-            async move { feed.set_mode(UpdateMode::Live).await }
-        });
-        asked.notified().await;
-        feed.set_mode(UpdateMode::Manual).await;
-        answer.notify_one();
-        live.await.expect("the Live pick ends");
-        let s = frame_where(&mut rx, |s| s["mode"] == "manual").await;
-        assert_eq!(s["modeNotice"], Value::Null);
-        assert_eq!(*saved.lock(), vec![UpdateMode::Manual], "Live never kept");
-    }
-
-    #[tokio::test]
     async fn a_read_that_panics_says_so_and_the_next_read_runs() {
-        let (mut sources, _) = quiet_sources(Ok(()), Some(UpdateMode::Manual));
+        let (mut sources, _) = quiet_sources(Some(UpdateMode::Manual));
         let first = Arc::new(std::sync::atomic::AtomicBool::new(true));
         sources.projects = Arc::new(move || {
             if first.swap(false, std::sync::atomic::Ordering::SeqCst) {
@@ -2020,10 +1931,7 @@ mod tests {
         let s = frame_where(&mut rx, |s| !s["error"].is_null()).await;
         assert_eq!(s["reading"], false);
         feed.request_read();
-        let s = frame_where(&mut rx, |s| {
-            !s["readAtMs"].is_null() && s["reading"] == false
-        })
-        .await;
+        let s = frame_where(&mut rx, settled).await;
         assert_eq!(s["error"], Value::Null, "the next read ran and settled");
     }
 
@@ -2052,19 +1960,118 @@ mod tests {
         assert_eq!(pr.checks_hidden, 129);
     }
 
+    fn check(outcome: CheckOutcome) -> LookoutCheck {
+        LookoutCheck {
+            name: "ci".into(),
+            workflow: None,
+            outcome,
+            job_id: None,
+            run_id: None,
+            url: None,
+        }
+    }
+
     #[test]
-    fn live_notes_a_stopped_listener_and_every_row_past_the_cap_and_no_other_mode_notes() {
-        let mut prs: Vec<LookoutPr> = (0..LIVE_LISTENER_CAP as i64 + 2)
-            .map(|n| bare_pr("o/r", n, "b", &[]))
-            .collect();
-        let stopped: BTreeMap<String, String> =
-            [(prs[0].url.clone(), "HTTP 404: Not Found".to_string())].into();
-        assert!(listen_notes(&mut prs, Some(UpdateMode::Live), &stopped));
-        assert_eq!(prs[0].listen_error.as_deref(), Some("HTTP 404: Not Found"));
-        assert_eq!(prs[1].listen_error, None);
-        assert_eq!(prs[LIVE_LISTENER_CAP].listen_error, Some(over_cap_note()));
-        assert!(!listen_notes(&mut prs, Some(UpdateMode::Live), &stopped));
-        assert!(listen_notes(&mut prs, Some(UpdateMode::Timer), &stopped));
-        assert!(prs.iter().all(|p| p.listen_error.is_none()));
+    fn a_pr_pulses_pending_from_a_shown_check_or_the_rollup_of_hidden_ones() {
+        let mut pr = bare_pr("o/r", 1, "b", &[]);
+        pr.head_oid = "abc".into();
+        pr.checks = vec![check(CheckOutcome::Passed), check(CheckOutcome::Pending)];
+        let p = pulse(&pr);
+        assert_eq!((p.head.as_str(), p.checks, p.pending), ("abc", 2, true));
+
+        pr.checks = vec![check(CheckOutcome::Passed)];
+        assert!(!pulse(&pr).pending);
+        pr.checks_hidden = 40;
+        pr.checks_state = Some("SUCCESS".into());
+        assert!(!pulse(&pr).pending);
+        pr.checks_state = Some("PENDING".into());
+        let p = pulse(&pr);
+        assert_eq!((p.checks, p.pending), (41, true));
+    }
+
+    /// A timer-mode feed holding one PR whose check is `outcome`, signed in.
+    fn holding(outcome: CheckOutcome) -> (Arc<LookoutFeed>, watch::Receiver<Frame>) {
+        let (sources, _) = quiet_sources(Some(UpdateMode::Timer));
+        let (feed, rx) = LookoutFeed::with_sources(sources, None);
+        {
+            let mut s = feed.snapshot.lock();
+            s.gh = Some(GhView::of(GhState::SignedIn {
+                path: "/opt/homebrew/bin/gh".into(),
+                account: Some("octo".into()),
+            }));
+            let mut pr = bare_pr("o/r", 1, "b", &[]);
+            pr.head_oid = "abc".into();
+            pr.checks = vec![check(outcome)];
+            s.prs = vec![pr];
+        }
+        (feed, rx)
+    }
+
+    #[tokio::test]
+    async fn a_running_check_arms_the_timer_and_finished_ones_idle_it() {
+        let (feed, mut rx) = holding(CheckOutcome::Pending);
+        feed.apply_timer();
+        assert_eq!(frame_where(&mut rx, |_| true).await["timer"], "running");
+        assert!(feed.watch.lock().timer.is_some());
+
+        feed.snapshot.lock().prs[0].checks = vec![check(CheckOutcome::Passed)];
+        feed.apply_timer();
+        assert_eq!(frame_where(&mut rx, |_| true).await["timer"], "idle");
+        let watch = feed.watch.lock();
+        assert!(watch.timer.is_none());
+        assert_eq!(watch.running_since, None);
+    }
+
+    #[tokio::test]
+    async fn the_timer_stops_at_its_horizon_and_refresh_starts_it_again() {
+        let (feed, mut rx) = holding(CheckOutcome::Pending);
+        feed.watch.lock().running_since = Some(now_ms() - lookout_modes::WATCH_HORIZON_MS);
+        feed.apply_timer();
+        assert_eq!(frame_where(&mut rx, |_| true).await["timer"], "stopped");
+        assert!(feed.watch.lock().timer.is_none());
+
+        feed.refresh();
+        assert_eq!(feed.watch.lock().running_since, None, "a fresh horizon");
+    }
+
+    #[tokio::test]
+    async fn manual_has_no_timer_whatever_the_checks() {
+        let (feed, mut rx) = holding(CheckOutcome::Pending);
+        feed.set_mode(UpdateMode::Manual);
+        let s = frame_where(&mut rx, |s| s["mode"] == "manual").await;
+        assert_eq!(s["timer"], Value::Null);
+        assert!(feed.watch.lock().timer.is_none());
+    }
+
+    #[test]
+    fn a_git_push_is_seen_anywhere_in_a_line_and_nothing_else_is() {
+        assert!(runs_git_push("git push"));
+        assert!(runs_git_push("cd /w && /usr/bin/git push -u origin topic"));
+        assert!(!runs_git_push("git pull"));
+        assert!(!runs_git_push("git stash push"));
+    }
+
+    #[tokio::test]
+    async fn in_the_timer_mode_a_launch_and_session_activity_each_cause_a_read() {
+        let (mut sources, _) = quiet_sources(Some(UpdateMode::Timer));
+        let reads = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let counter = Arc::clone(&reads);
+        sources.projects = Arc::new(move || {
+            counter.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            Vec::new()
+        });
+        let (feed, mut rx) = LookoutFeed::with_sources(sources, None);
+        let (_projects_tx, projects_rx) = watch::channel(0u64);
+        let (activity_tx, activity_rx) = watch::channel(0u64);
+        tokio::spawn(run_wakes(Arc::clone(&feed), projects_rx, Some(activity_rx)));
+        let count = |n: usize| {
+            let reads = Arc::clone(&reads);
+            move |s: &Value| {
+                reads.load(std::sync::atomic::Ordering::SeqCst) >= n && s["reading"] == false
+            }
+        };
+        frame_where(&mut rx, count(1)).await;
+        activity_tx.send_modify(|n| *n += 1);
+        frame_where(&mut rx, count(2)).await;
     }
 }

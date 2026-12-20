@@ -214,9 +214,10 @@ pub struct InkCensusRow {
 
 pub struct ShellLedger {
     db: Mutex<Connection>,
-    /// Moves each time a PR link is kept for the first time, so the Lookout
-    /// feed reads the PR a session just opened.
-    pr_links_changed: tokio::sync::watch::Sender<u64>,
+    /// Moves each time a PR link is kept for the first time, or a session
+    /// pushes, so the Lookout feed reads the PR a session just opened and the
+    /// checks a push just started.
+    activity: tokio::sync::watch::Sender<u64>,
 }
 
 impl ShellLedger {
@@ -319,7 +320,7 @@ impl ShellLedger {
         Self::seed_landing_watermarks(&conn)?;
         Ok(Self {
             db: Mutex::new(conn),
-            pr_links_changed: tokio::sync::watch::Sender::new(0),
+            activity: tokio::sync::watch::Sender::new(0),
         })
     }
 
@@ -855,14 +856,23 @@ impl ShellLedger {
             params![PR_LINKS_KEPT],
         )?;
         drop(conn);
-        self.pr_links_changed
-            .send_modify(|n| *n = n.wrapping_add(1));
+        self.note_activity();
         Ok(())
     }
 
-    /// Watch the PR links: the value moves each time a new one is kept.
-    pub fn watch_pr_links(&self) -> tokio::sync::watch::Receiver<u64> {
-        self.pr_links_changed.subscribe()
+    /// A session ran `git push`, which may have started a PR's checks.
+    pub fn note_push(&self) {
+        self.note_activity();
+    }
+
+    fn note_activity(&self) {
+        self.activity.send_modify(|n| *n = n.wrapping_add(1));
+    }
+
+    /// Watch the sessions' GitHub activity: the value moves each time a new
+    /// PR link is kept and each time a session pushes.
+    pub fn watch_session_activity(&self) -> tokio::sync::watch::Receiver<u64> {
+        self.activity.subscribe()
     }
 
     /// Every kept PR link. The table holds one row per PR a session opened,
@@ -967,7 +977,7 @@ mod tests {
     #[test]
     fn only_a_new_link_moves_the_watch_and_the_oldest_past_the_cap_are_dropped() {
         let ledger = ShellLedger::open_in_memory().unwrap();
-        let mut rx = ledger.watch_pr_links();
+        let mut rx = ledger.watch_session_activity();
         rx.borrow_and_update();
         let url = |n: i64| format!("https://github.com/acme/rocket/pull/{n}");
         let at = |n: i64| PrLinkRow {
@@ -987,6 +997,9 @@ mod tests {
         assert_eq!(links.len() as i64, PR_LINKS_KEPT);
         assert!(links.iter().all(|l| l.url != url(1)), "the oldest went");
         assert!(links.iter().any(|l| l.url == url(PR_LINKS_KEPT + 1)));
+        rx.borrow_and_update();
+        ledger.note_push();
+        assert!(rx.has_changed().unwrap(), "a push moves the watch");
     }
 
     #[test]

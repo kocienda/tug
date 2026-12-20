@@ -967,11 +967,11 @@ export const TUG_ACTIONS = {
   //                         section, as Shelved. All four are dispatched by
   //                         the card's `⋯` menu and handled by its
   //                         card-content responder.
-  // LOOKOUT_MODE_LIVE:      payload — none. The Lookout card's update mode:
-  // LOOKOUT_MODE_TIMER:     Live (a listener per open PR), Every 60 s, or
-  // LOOKOUT_MODE_MANUAL:    Manual. Rows of the card's `⋯` menu, handled by
-  //                         its card-content responder, which asks tugcast
-  //                         for the mode; Live is checked with GitHub first.
+  // LOOKOUT_MODE_TIMER:     payload — none. The Lookout card's update mode:
+  // LOOKOUT_MODE_MANUAL:    every 30 s while a PR's checks run, or Manual.
+  //                         Rows of the card's `⋯` menu, handled by its
+  //                         card-content responder, which asks tugcast for
+  //                         the mode.
   // TOGGLE_RAIL:            payload — `value: "left" | "right"`. ⌃⌘← / ⌃⌘→.
   //                         Show/hide a whole SIDE of the deck, three-state:
   //                         hidden → show it and focus its frontmost member;
@@ -1247,7 +1247,6 @@ export const TUG_ACTIONS = {
   TOGGLE_ALL_CYCLE_MAPS:  "toggle-all-cycle-maps",
   TOGGLE_SHELVED:         "toggle-shelved",
   TOGGLE_COMPLETED:       "toggle-completed",
-  LOOKOUT_MODE_LIVE:      "lookout-mode-live",
   LOOKOUT_MODE_TIMER:     "lookout-mode-timer",
   LOOKOUT_MODE_MANUAL:    "lookout-mode-manual",
   TOGGLE_RAIL:            "toggle-rail",

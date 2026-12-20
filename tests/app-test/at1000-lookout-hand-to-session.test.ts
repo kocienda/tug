@@ -83,7 +83,7 @@ function fixture(): Record<string, unknown> {
     reviewDecision: null,
     updatedAt: "2026-12-19T14:00:00Z",
     checksState: "FAILURE",
-    listenError: null,
+    checksHidden: 0,
   };
   return {
     reading: false,
@@ -123,7 +123,7 @@ function fixture(): Record<string, unknown> {
     error: null,
     rateLimit: { cost: 1, remaining: 4999 },
     mode: "manual",
-    modeNotice: null,
+    timer: null,
   };
 }
 

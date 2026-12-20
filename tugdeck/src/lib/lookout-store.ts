@@ -77,19 +77,20 @@ export interface LookoutPr {
   projects: string[];
   /** The session this PR is tied to, or null when nothing ties it. */
   session: LookoutSession | null;
-  /**
-   * Why Live is not listening to this PR: its listener stopped, until Refresh
-   * starts it again, or the PR is past the number Live listens to.
-   */
-  listenError: string | null;
 }
 
 /**
- * How the card's reads are caused: a listener per open PR (`live`), one read
- * a minute while a PR is open (`timer`), or only the first load and Refresh
- * (`manual`).
+ * How the card's reads are caused: a read every 30 s while a PR's checks are
+ * running (`timer`), or only the first load and Refresh (`manual`).
  */
-export type LookoutMode = "live" | "timer" | "manual";
+export type LookoutMode = "timer" | "manual";
+
+/**
+ * How the timer stands in the timer mode: reading every 30 s while checks run
+ * (`running`), waiting for checks to start (`idle`), or stopped at its 6 h
+ * horizon until Refresh (`stopped`).
+ */
+export type LookoutTimer = "running" | "idle" | "stopped";
 
 /**
  * The session a PR is tied to: the one whose `gh pr create` opened it
@@ -126,15 +127,15 @@ export interface LookoutSnapshot {
   /** Why the last read failed, in the words that came back. */
   error: string | null;
   rateLimit: { cost: number; remaining: number } | null;
-  /** The update mode, or null before first use has chosen one. */
+  /** The update mode, or null before the first frame says. */
   mode: LookoutMode | null;
-  /** Why the mode is not what was asked: Live refused, or a fall to Manual. */
-  modeNotice: string | null;
+  /** How the timer stands; null in Manual. */
+  timer: LookoutTimer | null;
 }
 
 export const EMPTY_LOOKOUT_SNAPSHOT: LookoutSnapshot = Object.freeze({
   mode: null,
-  modeNotice: null,
+  timer: null,
   received: false,
   reading: false,
   readAtMs: null,
@@ -228,13 +229,17 @@ function parsePr(v: unknown): LookoutPr | null {
     checksHidden: num(v.checksHidden) ?? 0,
     projects: strs(v.projects),
     session: parseSession(v.session),
-    listenError: str(v.listenError),
   };
 }
 
 /** The mode a wire value names, or null for any other. */
 export function parseMode(v: unknown): LookoutMode | null {
-  return v === "live" || v === "timer" || v === "manual" ? v : null;
+  return v === "timer" || v === "manual" ? v : null;
+}
+
+/** The timer state a wire value names, or null for any other. */
+export function parseTimer(v: unknown): LookoutTimer | null {
+  return v === "running" || v === "idle" || v === "stopped" ? v : null;
 }
 
 /**
@@ -266,7 +271,7 @@ export function parseLookoutFrame(payload: unknown): LookoutSnapshot | null {
     error: str(payload.error),
     rateLimit: cost !== null && remaining !== null ? { cost, remaining } : null,
     mode: parseMode(payload.mode),
-    modeNotice: str(payload.modeNotice),
+    timer: parseTimer(payload.timer),
   };
 }
 

@@ -23,9 +23,9 @@
  * - **checks** — a pull request Lookout saw with its checks running passes or
  *   fails ({@link checksEventFor}, watched by {@link installChecksNotify}).
  *   A PR's first reading is a baseline here too, so opening Lookout over a
- *   red PR asks for nobody. It is posted only while Lookout updates Live or
- *   every 60 s: in Manual a read happens only when the user asks for one,
- *   with the card in front of them. Clicking it opens the card of the session
+ *   red PR asks for nobody. It is posted only while Lookout updates every
+ *   30 s while checks run: in Manual a read happens only when the user asks
+ *   for one, with the card in front of them. Clicking it opens the card of the session
  *   the PR is tied to, else the Lookout card.
  *
  * Each answers with a dock bounce (Continued, Once or Never) and, if the user
@@ -251,7 +251,7 @@ export function installChecksNotify(sources: ChecksNotifySources): () => void {
   const read = (): void => {
     const snapshot = sources.snapshot();
     if (!snapshot.received) return;
-    const posting = snapshot.mode === "live" || snapshot.mode === "timer";
+    const posting = snapshot.mode === "timer";
     const seen = new Set<string>();
     for (const pr of snapshot.prs) {
       const key = `${pr.repo}#${pr.number}`;

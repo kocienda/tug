@@ -59,8 +59,8 @@ const WIRE = {
   ],
   error: null,
   rateLimit: { cost: 1, remaining: 4993 },
-  mode: "live",
-  modeNotice: null,
+  mode: "timer",
+  timer: "running",
 };
 
 describe("parseLookoutFrame", () => {
@@ -89,9 +89,8 @@ describe("parseLookoutFrame", () => {
       name: null,
       via: "created",
     });
-    expect(pr.listenError).toBeNull();
-    expect(snap.mode).toBe("live");
-    expect(snap.modeNotice).toBeNull();
+    expect(snap.mode).toBe("timer");
+    expect(snap.timer).toBe("running");
     // A tugcast that counts nothing past what it read reads as nothing hidden.
     expect(snap.prsHidden).toBe(0);
     expect(pr.checksHidden).toBe(0);
@@ -104,20 +103,16 @@ describe("parseLookoutFrame", () => {
     expect(snap?.prs[0].checksHidden).toBe(129);
   });
 
-  it("reads the mode, why it is not the one asked, and a PR's stopped listener", () => {
-    const base = WIRE.prs[0];
-    const fallen = parseLookoutFrame({
-      ...WIRE,
-      mode: "manual",
-      modeNotice: "HTTP 422: Subscription limit exceeded",
-      prs: [{ ...base, listenError: "HTTP 404: Not Found" }],
-    });
-    expect(fallen?.mode).toBe("manual");
-    expect(fallen?.modeNotice).toBe("HTTP 422: Subscription limit exceeded");
-    expect(fallen?.prs[0].listenError).toBe("HTTP 404: Not Found");
-    // Before first use has chosen, and from a tugcast with no modes, no mode.
+  it("reads the mode and how the timer stands, and nothing it does not know", () => {
+    const manual = parseLookoutFrame({ ...WIRE, mode: "manual", timer: null });
+    expect(manual?.mode).toBe("manual");
+    expect(manual?.timer).toBeNull();
+    expect(parseLookoutFrame({ ...WIRE, timer: "idle" })?.timer).toBe("idle");
+    expect(parseLookoutFrame({ ...WIRE, timer: "stopped" })?.timer).toBe("stopped");
+    expect(parseLookoutFrame({ ...WIRE, timer: "ticking" })?.timer).toBeNull();
+    // From a tugcast with another mode, or none, no mode.
+    expect(parseLookoutFrame({ ...WIRE, mode: "live" })?.mode).toBeNull();
     expect(parseLookoutFrame({ ...WIRE, mode: null })?.mode).toBeNull();
-    expect(parseLookoutFrame({ ...WIRE, mode: "hourly" })?.mode).toBeNull();
   });
 
   it("reads a PR tugcast tied to no session, or to one it cannot name, as unlinked", () => {

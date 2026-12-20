@@ -22,11 +22,11 @@ import {
   handOf,
   handPrompt,
   handRoute,
-  listenWords,
   lookoutMenuItems,
   parseHand,
   modeLine,
   modeWords,
+  TIMER_MODE_WORDS,
   prDescription,
   prSessionLabel,
 } from "../lookout-model";
@@ -53,7 +53,6 @@ function pr(repo: string, number: number, over: Partial<LookoutPr> = {}): Lookou
     checksHidden: 0,
     projects: [],
     session: null,
-    listenError: null,
     ...over,
   };
 }
@@ -118,6 +117,11 @@ describe("words", () => {
       text: "Checks passed",
       tone: "passed",
     });
+  });
+
+  test("a PR with no checks says so plainly, whatever the mode", () => {
+    expect(checksSummary([], 0, null)).toEqual({ text: "No checks", tone: "none" });
+    expect(buildLookoutRows([pr("a/one", 1)])[1]).toMatchObject({ kind: "pr" });
   });
 
   test("with checks past those read, passed is the roll-up's word, never the read ones'", () => {
@@ -237,8 +241,16 @@ describe("modeLine", () => {
       mode: "Manual",
       read: "Read at @42",
     });
-    expect(modeLine(snap({ readAtMs: 42, mode: "live" }), clock).mode).toBe("Live");
-    expect(modeLine(snap({ readAtMs: 42, mode: "timer" }), clock).mode).toBe("Every 60 s");
+    expect(modeLine(snap({ readAtMs: 42, mode: "timer" }), clock).mode).toBe(TIMER_MODE_WORDS);
+  });
+
+  test("the timer says how it stands: running, idle, or stopped with what resumes it", () => {
+    const words = (timer: "running" | "idle" | "stopped"): string =>
+      modeLine(snap({ readAtMs: 42, mode: "timer", timer }), clock).mode;
+    expect(words("running")).toBe("Every 30 s");
+    expect(words("idle")).toBe("Idle until checks run");
+    expect(words("stopped")).toBe("Stopped after 6 h · Refresh to resume");
+    expect(modeLine(snap({ readAtMs: 42, mode: "manual", timer: null }), clock).mode).toBe("Manual");
   });
 
   test("before first use chooses, the card reads only as Manual does and says so", () => {
@@ -252,26 +264,16 @@ describe("modeLine", () => {
 });
 
 describe("the update-mode menu", () => {
-  test("three rows under an Updates heading, in order, the mode that holds checked", () => {
+  test("two rows under an Updates heading, in order, the mode that holds checked", () => {
     const items = lookoutMenuItems("timer");
     expect(items.map((i) => [i.commandId, i.selected, i.heading ?? null, i.placement])).toEqual([
-      [TUG_ACTIONS.LOOKOUT_MODE_LIVE, false, "Updates", "menu"],
-      [TUG_ACTIONS.LOOKOUT_MODE_TIMER, true, null, "menu"],
+      [TUG_ACTIONS.LOOKOUT_MODE_TIMER, true, "Updates", "menu"],
       [TUG_ACTIONS.LOOKOUT_MODE_MANUAL, false, null, "menu"],
     ]);
   });
 
   test("before first use chooses, no row is checked", () => {
     expect(lookoutMenuItems(null).some((i) => i.selected === true)).toBe(false);
-  });
-});
-
-describe("listenWords", () => {
-  test("a stopped listener says so in gh's words, and a running one says nothing", () => {
-    expect(listenWords(pr("o/r", 1, { listenError: "HTTP 404: Not Found" }))).toBe(
-      "Not listening: HTTP 404: Not Found",
-    );
-    expect(listenWords(pr("o/r", 1))).toBeNull();
   });
 });
 

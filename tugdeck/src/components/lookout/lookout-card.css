@@ -73,13 +73,6 @@
   color: var(--tug7-element-global-text-normal-default-rest);
 }
 
-/* Why this PR's Live listener stopped: its own line under the description,
-   until Refresh starts it again. */
-.lookout-pr-listen {
-  display: block;
-  color: var(--tug7-element-global-text-normal-danger-rest);
-}
-
 /* The list, edge to edge at the rail cards' row measure, takes the rest of
    the card's height and scrolls in it. */
 .lookout-list {

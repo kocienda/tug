@@ -81,7 +81,6 @@ import {
   emptyLine,
   ghNotice,
   hiddenPrsLine,
-  listenWords,
   LOOKOUT_MODE_COMMANDS,
   lookoutMenuItems,
   modeLine,
@@ -127,7 +126,6 @@ const PrCell: TugListViewCellRenderer<LookoutDataSource> = function PrCell({
   const pr = row.pr;
   const summary = checksSummary(pr.checks, pr.checksHidden, pr.checksState);
   const session = prSessionLabel(pr);
-  const listen = listenWords(pr);
   return (
     <TugListRow
       variant="flush"
@@ -149,11 +147,6 @@ const PrCell: TugListViewCellRenderer<LookoutDataSource> = function PrCell({
               {` · ${prDescription(pr)}`}
             </>
           )}
-          {listen !== null ? (
-            <span className="lookout-pr-listen" data-lookout-listen="stopped">
-              {listen}
-            </span>
-          ) : null}
         </>
       }
       trailing={
@@ -245,7 +238,10 @@ export function LookoutContent({ cardId }: { cardId: string }): React.ReactEleme
     store.requestFirstRead();
   }, [store]);
 
-  const rows = useMemo(() => buildLookoutRows(snapshot.prs), [snapshot.prs]);
+  const rows = useMemo(
+    () => buildLookoutRows(snapshot.prs),
+    [snapshot.prs, snapshot.mode],
+  );
   const dataSource = useMemo(() => new StaticListDataSource(rows, LOOKOUT_SPEC), [rows]);
   const notice = ghNotice(snapshot);
   const empty = emptyLine(snapshot);
@@ -311,11 +307,6 @@ export function LookoutContent({ cardId }: { cardId: string }): React.ReactEleme
               Refresh
             </TugPushButton>
           </TugRailCardToolbar>
-          {snapshot.modeNotice !== null ? (
-            <div className="lookout-notice" data-slot="lookout-mode-notice" role="status">
-              <span className="lookout-notice-text">{snapshot.modeNotice}</span>
-            </div>
-          ) : null}
           {notice !== null ? (
             <div className="lookout-notice" data-slot="lookout-gh-notice" role="status">
               <span className="lookout-notice-text">{notice.text}</span>

@@ -1,9 +1,8 @@
 /**
  * at0999-lookout-card.test.ts — the Lookout card opens as a sidebar card and
- * draws a snapshot: the mode line with its Refresh, a section per repo, a row
- * per PR naming the session it is tied to and, when its Live listener
- * stopped, why, a row per check, failures first, and the reason the mode is
- * not the one asked.
+ * draws a snapshot: the mode line with its Refresh, saying how the timer
+ * stands, a section per repo, a row per PR naming the session it is tied to,
+ * and a row per check, failures first.
  *
  * The instance's tugbank keeps the mode Manual, so the card's first frame
  * carries the kept mode and first use chooses nothing. The card's first load
@@ -82,13 +81,12 @@ const FIXTURE = {
       checks: [{ name: "deploy", workflow: "Pages", outcome: "pending", jobId: 3, runId: 8, url: null }],
       projects: ["/work/site"],
       session: null,
-      listenError: "HTTP 404: Not Found",
     },
   ],
   error: null,
   rateLimit: { cost: 1, remaining: 4999 },
-  mode: "live",
-  modeNotice: null,
+  mode: "timer",
+  timer: "running",
 };
 
 describe.skipIf(!SHOULD_RUN)("at0999 — the Lookout card", () => {
@@ -142,8 +140,6 @@ describe.skipIf(!SHOULD_RUN)("at0999 — the Lookout card", () => {
             notice: boolean;
             empty: boolean;
             sessions: string[];
-            listens: string[];
-            modeNotice: boolean;
           }>(`(() => {
             const text = (sel) => Array.from(document.querySelectorAll(sel)).map((el) => el.textContent.trim());
             return {
@@ -157,14 +153,11 @@ describe.skipIf(!SHOULD_RUN)("at0999 — the Lookout card", () => {
               notice: document.querySelector('[data-slot="lookout-gh-notice"]') !== null,
               empty: document.querySelector('[data-lookout-line="empty"]') !== null,
               sessions: Array.from(document.querySelectorAll('[data-lookout-row="pr"]')).map((el) => el.querySelector('.lookout-pr-session')?.textContent.trim() ?? ""),
-              listens: Array.from(document.querySelectorAll('[data-lookout-row="pr"]')).map((el) => el.querySelector('[data-lookout-listen]')?.textContent.trim() ?? ""),
-              modeNotice: document.querySelector('[data-slot="lookout-mode-notice"]') !== null,
             };
           })()`);
           note("at0999 card", JSON.stringify(read));
 
-          expect(read.mode).toBe("Live");
-          expect(read.modeNotice).toBe(false);
+          expect(read.mode).toBe("Every 30 s");
           expect(read.read.startsWith("Read at ")).toBe(true);
           expect(read.refresh).toBe(true);
           expect(read.repos).toEqual(["acme/rocket", "acme/site"]);
@@ -177,22 +170,19 @@ describe.skipIf(!SHOULD_RUN)("at0999 — the Lookout card", () => {
           // The PR a session opened names that session's line; the other
           // names none.
           expect(read.sessions).toEqual(["mighty-cabin", ""]);
-          // The PR whose listener stopped says why; the other says nothing.
-          expect(read.listens).toEqual(["", "Not listening: HTTP 404: Not Found"]);
 
-          // A fall to Manual: the mode line says Manual and the reason
-          // stands under it.
-          const fallen = { ...FIXTURE, mode: "manual", modeNotice: "HTTP 422: Subscription limit exceeded" };
-          await body.evalJS<null>(`(window.__tug.ingestLookout(${JSON.stringify(fallen)}), null)`);
+          // A timer past its horizon says it stopped and what resumes it.
+          const stopped = { ...FIXTURE, timer: "stopped" };
+          await body.evalJS<null>(`(window.__tug.ingestLookout(${JSON.stringify(stopped)}), null)`);
           await body.waitForCondition<boolean>(
-            `document.querySelector('[data-slot="lookout-mode-notice"]') !== null`,
+            `document.querySelector('[data-slot="lookout-mode"]').textContent.trim().startsWith("Stopped")`,
             { timeoutMs: 5_000 },
           );
-          const after = await body.evalJS<{ mode: string; notice: string }>(`(() => ({
-            mode: document.querySelector('[data-slot="lookout-mode"]').textContent.trim(),
-            notice: document.querySelector('[data-slot="lookout-mode-notice"]').textContent.trim(),
-          }))()`);
-          expect(after).toEqual({ mode: "Manual", notice: "HTTP 422: Subscription limit exceeded" });
+          expect(
+            await body.evalJS<string>(
+              `document.querySelector('[data-slot="lookout-mode"]').textContent.trim()`,
+            ),
+          ).toBe("Stopped after 6 h · Refresh to resume");
         } finally {
           await app.close();
         }

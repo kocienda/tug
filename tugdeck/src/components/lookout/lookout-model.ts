@@ -19,6 +19,7 @@ import type {
   LookoutMode,
   LookoutPr,
   LookoutSnapshot,
+  LookoutTimer,
 } from "@/lib/lookout-store";
 import type { PaneTitleBarItem } from "@/lib/pane-title-bar-items-store";
 import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
@@ -179,7 +180,9 @@ export function checksSummary(
   hidden = 0,
   rollup: string | null = null,
 ): ChecksSummary {
-  if (checks.length === 0 && hidden <= 0) return { text: "No checks", tone: "none" };
+  if (checks.length === 0 && hidden <= 0) {
+    return { text: "No checks", tone: "none" };
+  }
   const failed = checks.filter((c) => c.outcome === "failed").length;
   if (failed > 0) return { text: `${failed} failed`, tone: "failed" };
   const running = checks.filter((c) => c.outcome === "pending").length;
@@ -248,19 +251,26 @@ export function formatClock(ms: number): string {
   return new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 }
 
+/** The timer mode's menu row: its interval and when it runs. */
+export const TIMER_MODE_WORDS = "Every 30 s while checks run";
+
 /**
- * The words for an update mode, as its menu row and the mode line both say
- * it. The timer says its interval, never a named speed. Before first use has
- * chosen, the card reads only as Manual does, so it says so.
+ * The words for how the card updates, as the mode line says it. The timer
+ * says its interval and how it stands: reading while checks run, idle while
+ * none do, or stopped at its horizon, with what starts it again. Before the
+ * first frame says, the card reads only as Manual does, so it says so.
  */
-export function modeWords(mode: LookoutMode | null): string {
-  switch (mode) {
-    case "live":
-      return "Live";
-    case "timer":
-      return "Every 60 s";
+export function modeWords(mode: LookoutMode | null, timer: LookoutTimer | null = null): string {
+  if (mode !== "timer") return "Manual";
+  switch (timer) {
+    case "running":
+      return "Every 30 s";
+    case "idle":
+      return "Idle until checks run";
+    case "stopped":
+      return "Stopped after 6 h · Refresh to resume";
     default:
-      return "Manual";
+      return TIMER_MODE_WORDS;
   }
 }
 
@@ -272,7 +282,7 @@ export function modeLine(
   snapshot: LookoutSnapshot,
   clock: (ms: number) => string = formatClock,
 ): { mode: string; read: string } {
-  const mode = modeWords(snapshot.mode);
+  const mode = modeWords(snapshot.mode, snapshot.timer);
   if (snapshot.reading) return { mode, read: "Reading…" };
   if (snapshot.readAtMs === null) return { mode, read: "Not read yet" };
   return { mode, read: `Read at ${clock(snapshot.readAtMs)}` };
@@ -282,15 +292,13 @@ export function modeLine(
 
 /** Each mode's command, in the order the menu lists them. */
 export const LOOKOUT_MODE_COMMANDS: readonly { mode: LookoutMode; commandId: string }[] = [
-  { mode: "live", commandId: TUG_ACTIONS.LOOKOUT_MODE_LIVE },
   { mode: "timer", commandId: TUG_ACTIONS.LOOKOUT_MODE_TIMER },
   { mode: "manual", commandId: TUG_ACTIONS.LOOKOUT_MODE_MANUAL },
 ];
 
 /**
- * The card's `⋯` rows: the three update modes under an Updates heading, the
- * one that holds checked. Before first use has chosen, none is checked,
- * because none has been chosen.
+ * The card's `⋯` rows: the two update modes under an Updates heading, the
+ * one that holds checked. Before the first frame, none is checked.
  */
 export function lookoutMenuItems(mode: LookoutMode | null): PaneTitleBarItem[] {
   return LOOKOUT_MODE_COMMANDS.map(({ mode: row, commandId }, i) => ({
@@ -299,11 +307,6 @@ export function lookoutMenuItems(mode: LookoutMode | null): PaneTitleBarItem[] {
     selected: row === mode,
     ...(i === 0 ? { heading: "Updates" } : {}),
   }));
-}
-
-/** The words a PR row adds when its Live listener stopped, or null. */
-export function listenWords(pr: LookoutPr): string | null {
-  return pr.listenError === null ? null : `Not listening: ${pr.listenError}`;
 }
 
 // ── Hand to session ────────────────────────────────────────────────────────

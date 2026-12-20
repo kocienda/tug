@@ -60,7 +60,7 @@ import { HeaderFitSection } from "./spike-cycle-header-fit";
 const CYCLE = {
   id: "5e1d0a7c",
   name: "Video previews",
-  projectDir: "/u/src/tug",
+  projectDir: "/Users/you/src/tug",
   emblem: "map",
   landed: 0,
   total: 1,
