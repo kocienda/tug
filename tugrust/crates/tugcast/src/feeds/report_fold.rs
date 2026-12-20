@@ -216,6 +216,16 @@ impl RunState {
         }
     }
 
+    /// The index of the unit row called `name`, if the run has one.
+    fn slot_named(&self, name: &str) -> Option<u64> {
+        self.units
+            .as_ref()?
+            .as_array()?
+            .iter()
+            .find(|row| row.get("name").and_then(|n| n.as_str()) == Some(name))
+            .and_then(|row| row.get("index")?.as_u64())
+    }
+
     /// The slot of the unit this run has running, when it has one: the
     /// running row that started last, ties to the higher index.
     fn running_slot(&self) -> Option<u64> {
@@ -251,14 +261,24 @@ impl CallRuns {
         let at = match self.runs.iter().position(|run| run.run_id == key) {
             Some(at) => at,
             None => {
-                // The parent is the latest-opened run that nests and has a
-                // unit running now, at the child's first report.
-                let under = self
-                    .runs
-                    .iter()
-                    .rev()
-                    .filter(|run| run.nests)
-                    .find_map(|run| run.running_slot().map(|slot| (run.run_id.clone(), slot)));
+                // The parent is the latest-opened run that nests and has the
+                // unit the child names; a child that names none is under the
+                // latest-opened nesting run's unit running now, at the
+                // child's first report.
+                let named = report.under_unit.as_deref().and_then(|name| {
+                    self.runs
+                        .iter()
+                        .rev()
+                        .filter(|run| run.nests)
+                        .find_map(|run| run.slot_named(name).map(|slot| (run.run_id.clone(), slot)))
+                });
+                let under = named.or_else(|| {
+                    self.runs
+                        .iter()
+                        .rev()
+                        .filter(|run| run.nests)
+                        .find_map(|run| run.running_slot().map(|slot| (run.run_id.clone(), slot)))
+                });
                 self.runs.push(RunState {
                     run_id: key,
                     ord: self.runs.len() as u64,
@@ -479,6 +499,36 @@ mod tests {
         // A run first reporting now is under the new running unit.
         let later = call.fold(&report(Some("app"), "app-test", serde_json::json!([])), 14);
         assert_eq!(later.under, Some(("verify".to_string(), 2)));
+    }
+
+    #[test]
+    fn a_child_naming_its_unit_is_under_that_unit_whatever_else_runs() {
+        let mut call = CallRuns::default();
+        call.fold(
+            &Report {
+                nests: true,
+                ..report(
+                    Some("verify"),
+                    "arc verify",
+                    serde_json::json!([
+                        {"name": "rust", "status": "running", "index": 0, "started_at_ms": 3},
+                        {"name": "deck", "status": "running", "index": 1, "started_at_ms": 7},
+                    ]),
+                )
+            },
+            10,
+        );
+        let named = Report {
+            under_unit: Some("rust".to_string()),
+            ..report(Some("nextest"), "cargo nextest", serde_json::json!([]))
+        };
+        assert_eq!(call.fold(&named, 11).under, Some(("verify".to_string(), 0)));
+        // A name no unit carries falls back to the unit started last.
+        let stray = Report {
+            under_unit: Some("nowhere".to_string()),
+            ..report(Some("other"), "other", serde_json::json!([]))
+        };
+        assert_eq!(call.fold(&stray, 12).under, Some(("verify".to_string(), 1)));
     }
 
     #[test]

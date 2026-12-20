@@ -16,7 +16,7 @@ use serde::Serialize;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 use tugcore::instance::Paths;
 use tugtool_core::config::file_name_filter_admits;
 use tugtool_core::config::{Check, Config, Surface, check_reads};
@@ -86,6 +86,9 @@ pub struct PlannedCommand {
     /// The surface that already ran this exact expanded string earlier in the
     /// run, when one did. The runner skips it and the report says so.
     pub already_run_for: Option<String>,
+    /// Run by itself, after every check that is not `alone` has ended.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub alone: bool,
     /// The repo-relative prefixes this check is keyed by — its own `reads`,
     /// else its declarer's `inputs`. Empty is the whole tree.
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -248,6 +251,7 @@ pub fn plan_verification(
                 already_run_for,
                 reads,
                 only: command.only.clone(),
+                alone: command.alone,
             });
         }
 
@@ -354,13 +358,13 @@ pub struct CommandResult {
     pub command: String,
     /// The surface whose `check` list declared it.
     pub declared_by: String,
-    /// `ran`, `already-run`, `not-reached` — a command after a red one in
-    /// the same surface, or any command after a deadline passed —
-    /// `timed-out`, a check that was still running at the run's deadline and
-    /// was killed, or `not-started`, the check the deadline had already
-    /// passed before, which ran nothing — or `recorded`, a check carried on
-    /// the record because nothing it reads moved, which carries the record's
-    /// exit.
+    /// `ran`, `already-run`, `stopped` — a check still running when another
+    /// went red, which was killed, or one not yet started then, which never
+    /// ran — `not-reached`, any check after a deadline passed, `timed-out`,
+    /// a check that was still running at the run's deadline and was killed,
+    /// or `not-started`, the check the deadline had already passed before,
+    /// which ran nothing — or `recorded`, a check carried on the record
+    /// because nothing it reads moved, which carries the record's exit.
     pub status: String,
     /// The process exit code, when it ran.
     pub exit_code: Option<i32>,
@@ -757,6 +761,16 @@ pub enum VerifyEvent<'a> {
     Finished(&'a SurfaceResult),
 }
 
+/// The variable a verify sets on each check it starts: the name of the
+/// surface the check runs for. A report the check posts carries it, so the
+/// block nests the check's run under that surface's row however many surfaces
+/// are running at once.
+pub const REPORT_UNDER_ENV: &str = "TUG_REPORT_UNDER";
+
+/// How long a check stopped by another check's red has to exit after its
+/// process group is sent `SIGTERM`, before the group is killed.
+const STOP_GRACE: Duration = Duration::from_secs(3);
+
 /// Run a surface plan and report what happened. Each command is passed
 /// through `wrap` before it runs — the caller's chance to put a reporting
 /// wrapper in front of a runner it recognises — and is recorded as declared,
@@ -764,19 +778,29 @@ pub enum VerifyEvent<'a> {
 /// `verdict` is asked what its child recorded, and the answer rides the
 /// command's result and, summed, its surface's.
 ///
-/// A red command ends its own surface and nothing else: every surface runs, so
-/// one report names every failure rather than the first one.
+/// Every check of every surface starts at once, each in a process group of
+/// its own and each told its surface in [`REPORT_UNDER_ENV`]. A check declared
+/// `alone` waits until all of those have ended and then runs by itself, the
+/// `alone` checks one at a time in plan order. Each check's output is held in
+/// a file of its own and printed whole when it ends, so checks running side
+/// by side never interleave their lines.
+///
+/// The first red ends the run, in every surface: each check still running is
+/// stopped — `SIGTERM` to its group, then `SIGKILL` after [`STOP_GRACE`] — and
+/// every check not yet started is never started, and both read `stopped`. A
+/// verify is red at its first red, so nothing is kept waiting behind it.
 ///
 /// A `deadline` ends the whole run: a check still running when it passes is
-/// killed and reads `timed-out`, and every command after it, in any surface,
-/// is `not-reached`.
+/// killed and reads `timed-out`, a check the deadline had already passed
+/// before it could start reads `not-started`, and every check after either is
+/// `not-reached`.
 ///
-/// With a `memo`, each check is decided on its own as its surface starts, by
+/// With a `memo`, each check is decided on its own before anything starts, by
 /// the rule [`VerifyMemo`] states: a carried check reads `recorded` and is
 /// recorded as carried; any other runs, seeing its key in
 /// [`test_ledger::CHECK_INPUT_KEY_ENV`], and is recorded once it ends, when
-/// its key after is the key it started from. A surface whose every check was
-/// carried reads `relied_on_record`.
+/// its key after is the key it started from. A stopped check is recorded not
+/// at all. A surface whose every check was carried reads `relied_on_record`.
 ///
 /// `{moved}` runs as the check's reaching paths when it has a green row to
 /// count them from and some reached it, and beside them the files its newest
@@ -801,18 +825,20 @@ fn run_plans(
         .map(|plan| (plan.name.clone(), plan.commands.len()))
         .collect();
     watch(VerifyEvent::Planned(&planned));
-    let mut results = Vec::new();
-    let mut expired = false;
-    // The strings this verify actually ran, so a repeat is skipped only
-    // behind a real run of the same string and never behind a carry.
-    let mut ran: HashSet<String> = HashSet::new();
-    for plan in plans {
-        watch(VerifyEvent::Started(&plan.name));
 
-        // Each check's key as the surface starts, over what that check reads;
-        // one computation per distinct declaration of reads.
+    // Decide every check before any starts: carried, already run under the
+    // same string, or a job to run.
+    let mut board = Board::default();
+    let mut jobs: Vec<Option<Job>> = Vec::new();
+    // The strings this verify will run, so a repeat is skipped only behind a
+    // real run of the same string and never behind a carry.
+    let mut scheduled: HashSet<String> = HashSet::new();
+    for plan in plans {
+        let surface = board.open.len();
+        // Each check's key, over what that check reads; one computation per
+        // distinct declaration of reads.
         let keys: Vec<Option<String>> = match memo.as_deref_mut() {
-            Some(m) if !expired => {
+            Some(m) => {
                 let mut by_reads: HashMap<(Vec<String>, Vec<String>), Option<String>> =
                     HashMap::new();
                 plan.commands
@@ -825,24 +851,29 @@ fn run_plans(
                     })
                     .collect()
             }
-            _ => vec![None; plan.commands.len()],
+            None => vec![None; plan.commands.len()],
         };
-
         let standings: Vec<Standing> = match memo.as_deref_mut() {
-            Some(m) if !expired => plan
+            Some(m) => plan
                 .commands
                 .iter()
                 .zip(&keys)
                 .map(|(c, key)| standing(m, c, key.as_deref()))
                 .collect(),
-            _ => plan.commands.iter().map(|_| Standing::NONE).collect(),
+            None => plan.commands.iter().map(|_| Standing::NONE).collect(),
         };
         let relied_on_record =
             !plan.commands.is_empty() && standings.iter().all(|s| s.carry.is_some());
 
-        let mut commands = Vec::new();
-        let mut red = false;
-        for ((planned, key), standing) in plan.commands.into_iter().zip(keys).zip(standings) {
+        let mut results = Vec::new();
+        let mut owed = 0;
+        for (position, ((planned, key), standing)) in plan
+            .commands
+            .into_iter()
+            .zip(keys)
+            .zip(standings)
+            .enumerate()
+        {
             let Standing {
                 carry,
                 since_head,
@@ -860,7 +891,7 @@ fn run_plans(
                         },
                     );
                 }
-                commands.push(CommandResult {
+                results.push(Some(CommandResult {
                     status: "recorded".to_string(),
                     exit_code: Some(0),
                     relied_on: Some(ReliedOn {
@@ -871,93 +902,297 @@ fn run_plans(
                     since_head,
                     moved,
                     ..CommandResult::idle(planned, "recorded")
-                });
-                continue;
-            }
-            if red || expired {
-                commands.push(CommandResult::idle(planned, "not-reached"));
+                }));
                 continue;
             }
             let reaching = reaching.unwrap_or_default();
-            let owed: Vec<String> = reaching
+            let owed_paths: Vec<String> = reaching
                 .iter()
                 .chain(reds.iter().filter(|r| !reaching.contains(r)))
                 .cloned()
                 .collect();
-            let run_moved: &[String] = if owed.is_empty() || memo.as_ref().is_none_or(|m| m.fresh) {
-                arc_paths
-            } else {
-                &owed
-            };
+            let run_moved: &[String] =
+                if owed_paths.is_empty() || memo.as_ref().is_none_or(|m| m.fresh) {
+                    arc_paths
+                } else {
+                    &owed_paths
+                };
             let run_string = expand_moved(&planned.command, run_moved);
-            // An earlier surface that ran this very string covers it; one that
-            // only carried it covers nothing.
-            if planned.already_run_for.is_some() && ran.contains(&run_string) {
-                commands.push(CommandResult::idle(planned, "already-run"));
+            // An earlier surface that runs this very string covers it; one
+            // that only carried it covers nothing.
+            if planned.already_run_for.is_some() && scheduled.contains(&run_string) {
+                results.push(Some(CommandResult::idle(planned, "already-run")));
                 continue;
             }
-            let mut cmd = Command::new("sh");
-            cmd.arg("-c").arg(wrap(&run_string)).current_dir(worktree);
-            // A check this verify did not key carries no key: one inherited
-            // from an outer verify (this verify running inside its checks)
-            // names bytes this check was never keyed over.
-            match &key {
-                Some(key) => cmd.env(test_ledger::CHECK_INPUT_KEY_ENV, key),
-                None => cmd.env_remove(test_ledger::CHECK_INPUT_KEY_ENV),
-            };
-            if quiet {
-                cmd.stdout(Stdio::null()).stderr(Stdio::null());
-            }
-            let clock = Instant::now();
-            let (exit_code, ended) = run_check(cmd, deadline);
-            let secs = clock.elapsed().as_secs_f64();
-            let timed_out = ended != CheckEnd::Exited;
-            if exit_code != 0 || timed_out {
-                red = true;
-            }
-            expired |= timed_out;
-            ran.insert(run_string.clone());
-            if let (Some(m), Some(before), true) =
-                (memo.as_deref_mut(), key, ended != CheckEnd::NotStarted)
-            {
-                // A check that moved its own inputs vouches for nothing.
-                if m.key(&planned.reads, &planned.only).as_deref() == Some(before.as_str()) {
-                    let status = match ended {
-                        CheckEnd::Killed => check_status::TIMED_OUT,
-                        _ if exit_code == 0 => check_status::PASS,
-                        _ => check_status::FAIL,
-                    };
-                    m.record(
-                        &planned.command,
-                        before,
-                        Ended::Ran {
-                            exit_code: i64::from(exit_code),
-                            status,
-                            secs,
-                        },
-                    );
-                }
-            }
-            let child = verdict(&run_string).unwrap_or_default();
-            let status = match ended {
-                CheckEnd::Exited => "ran",
-                CheckEnd::Killed => "timed-out",
-                CheckEnd::NotStarted => "not-started",
-            };
-            commands.push(CommandResult {
-                exit_code: (ended != CheckEnd::NotStarted).then_some(exit_code),
-                already_run_for: None,
-                passed: child.passed,
-                total: child.total,
-                title: child.title,
-                message: child.message,
+            scheduled.insert(run_string.clone());
+            results.push(None);
+            owed += 1;
+            jobs.push(Some(Job {
+                surface,
+                position,
+                planned,
+                run_string,
+                key,
                 since_head,
                 moved,
                 reaching,
                 reds,
-                ..CommandResult::idle(planned, status)
-            });
+            }));
         }
+        board.open.push(OpenSurface {
+            name: plan.name,
+            paths: plan.paths,
+            borrowed_from: plan.borrowed_from,
+            relied_on_record,
+            results,
+            owed,
+            started: false,
+        });
+        board.landed.push(None);
+    }
+    for surface in 0..board.open.len() {
+        if board.open[surface].owed == 0 {
+            board.land(surface, watch);
+        }
+    }
+
+    let (alone, together): (Vec<usize>, Vec<usize>) =
+        (0..jobs.len()).partition(|&j| jobs[j].as_ref().is_some_and(|job| job.planned.alone));
+    let batches = std::iter::once(together).chain(alone.into_iter().map(|j| vec![j]));
+    let (tx, rx) = std::sync::mpsc::channel::<(usize, i32)>();
+    let mut red = false;
+    let mut expired = false;
+    for batch in batches {
+        let mut live: Vec<Live> = Vec::new();
+        for j in batch {
+            let Some(job) = jobs[j].take() else {
+                continue;
+            };
+            let unstarted = if red {
+                Some("stopped")
+            } else if expired {
+                Some("not-reached")
+            } else if deadline.is_some_and(|d| Instant::now() >= d) {
+                expired = true;
+                Some("not-started")
+            } else {
+                None
+            };
+            if let Some(status) = unstarted {
+                let (surface, position) = (job.surface, job.position);
+                let result = CommandResult {
+                    since_head: job.since_head,
+                    moved: job.moved,
+                    reaching: job.reaching,
+                    reds: job.reds,
+                    ..CommandResult::idle(job.planned, status)
+                };
+                board.settle(surface, position, result, watch);
+                continue;
+            }
+
+            let surface_name = board.open[job.surface].name.clone();
+            let mut cmd = Command::new("sh");
+            cmd.arg("-c")
+                .arg(wrap(&job.run_string))
+                .current_dir(worktree)
+                .env(REPORT_UNDER_ENV, &surface_name)
+                .stdin(Stdio::null());
+            // A check this verify did not key carries no key: one inherited
+            // from an outer verify (this verify running inside its checks)
+            // names bytes this check was never keyed over.
+            match &job.key {
+                Some(key) => cmd.env(test_ledger::CHECK_INPUT_KEY_ENV, key),
+                None => cmd.env_remove(test_ledger::CHECK_INPUT_KEY_ENV),
+            };
+            let output = if quiet {
+                cmd.stdout(Stdio::null()).stderr(Stdio::null());
+                None
+            } else {
+                held_output(&mut cmd)
+            };
+            std::os::unix::process::CommandExt::process_group(&mut cmd, 0);
+            board.start(job.surface, watch);
+            let clock = Instant::now();
+            match cmd.spawn() {
+                Ok(mut child) => {
+                    let group = child.id() as libc::pid_t;
+                    let tx = tx.clone();
+                    std::thread::spawn(move || {
+                        let code = match child.wait() {
+                            Ok(s) => s.code().unwrap_or(-1),
+                            Err(_) => -1,
+                        };
+                        let _ = tx.send((j, code));
+                    });
+                    live.push(Live {
+                        index: j,
+                        job,
+                        group,
+                        clock,
+                        output,
+                        signalled: None,
+                    });
+                }
+                Err(_) => {
+                    red = true;
+                    let (surface, position) = (job.surface, job.position);
+                    let result =
+                        finish_run(job, -1, CheckEnd::Exited, 0.0, None, &mut memo, verdict);
+                    board.settle(surface, position, result, watch);
+                }
+            }
+        }
+
+        // A check that could not even start is a red like any other.
+        let mut kill_at: Option<Instant> = None;
+        if red {
+            kill_at = stop_all(&mut live);
+        }
+        while !live.is_empty() {
+            let wake = [deadline.filter(|_| !expired), kill_at]
+                .into_iter()
+                .flatten()
+                .min();
+            let got = match wake {
+                Some(at) => rx.recv_timeout(at.saturating_duration_since(Instant::now())),
+                None => rx
+                    .recv()
+                    .map_err(|_| std::sync::mpsc::RecvTimeoutError::Disconnected),
+            };
+            match got {
+                Ok((j, code)) => {
+                    let Some(at) = live.iter().position(|l| l.index == j) else {
+                        continue;
+                    };
+                    let done = live.swap_remove(at);
+                    let secs = done.clock.elapsed().as_secs_f64();
+                    // A check stopped after it had already passed is a pass:
+                    // its exit 0 is the run's own, not the signal's.
+                    let ended = match done.signalled {
+                        Some(CheckEnd::Stopped) if code == 0 => CheckEnd::Exited,
+                        signalled => signalled.unwrap_or(CheckEnd::Exited),
+                    };
+                    if ended == CheckEnd::Exited && code != 0 && !red {
+                        red = true;
+                        kill_at = stop_all(&mut live);
+                    }
+                    let (surface, position) = (done.job.surface, done.job.position);
+                    let result =
+                        finish_run(done.job, code, ended, secs, done.output, &mut memo, verdict);
+                    board.settle(surface, position, result, watch);
+                }
+                Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
+                    let now = Instant::now();
+                    if !expired && deadline.is_some_and(|d| now >= d) {
+                        expired = true;
+                        for l in live.iter_mut() {
+                            signal_group(l.group, libc::SIGKILL);
+                            l.signalled.get_or_insert(CheckEnd::Killed);
+                        }
+                    }
+                    if kill_at.is_some_and(|at| now >= at) {
+                        kill_at = None;
+                        for l in &live {
+                            signal_group(l.group, libc::SIGKILL);
+                        }
+                    }
+                }
+                // Unreachable while this loop holds `tx`.
+                Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => break,
+            }
+        }
+    }
+    board
+        .landed
+        .into_iter()
+        .map(|r| r.expect("every surface lands once all its checks settle"))
+        .collect()
+}
+
+/// One check this verify will start, with what its result will carry.
+struct Job {
+    surface: usize,
+    position: usize,
+    planned: PlannedCommand,
+    run_string: String,
+    key: Option<String>,
+    since_head: Option<String>,
+    moved: Option<usize>,
+    reaching: Vec<String>,
+    reds: Vec<String>,
+}
+
+/// A check while it runs.
+struct Live {
+    /// The job's index, which the waiting thread reports it by.
+    index: usize,
+    job: Job,
+    group: libc::pid_t,
+    clock: Instant,
+    output: Option<std::fs::File>,
+    /// Why the check was signalled, once it has been.
+    signalled: Option<CheckEnd>,
+}
+
+/// A surface while its checks are out: its results by position, and how
+/// many are still owed.
+struct OpenSurface {
+    name: String,
+    paths: Vec<String>,
+    borrowed_from: Vec<String>,
+    relied_on_record: bool,
+    results: Vec<Option<CommandResult>>,
+    owed: usize,
+    started: bool,
+}
+
+/// Every surface of a run, open and landed, in plan order.
+#[derive(Default)]
+struct Board {
+    open: Vec<OpenSurface>,
+    landed: Vec<Option<SurfaceResult>>,
+}
+
+impl Board {
+    /// Say a surface has started, once.
+    fn start(&mut self, surface: usize, watch: &mut dyn FnMut(VerifyEvent<'_>)) {
+        let open = &mut self.open[surface];
+        if !open.started {
+            open.started = true;
+            watch(VerifyEvent::Started(&open.name));
+        }
+    }
+
+    /// Put one check's result in its place, and land its surface when that
+    /// was the last one owed.
+    fn settle(
+        &mut self,
+        surface: usize,
+        position: usize,
+        result: CommandResult,
+        watch: &mut dyn FnMut(VerifyEvent<'_>),
+    ) {
+        let open = &mut self.open[surface];
+        open.results[position] = Some(result);
+        open.owed -= 1;
+        if open.owed == 0 {
+            self.land(surface, watch);
+        }
+    }
+
+    /// Sum a surface whose every check has settled, and tell the watcher.
+    fn land(&mut self, surface: usize, watch: &mut dyn FnMut(VerifyEvent<'_>)) {
+        self.start(surface, watch);
+        let open = &mut self.open[surface];
+        let commands: Vec<CommandResult> = open
+            .results
+            .drain(..)
+            .map(|r| r.expect("a landing surface owes nothing"))
+            .collect();
+        let red = commands.iter().any(|c| {
+            c.status == "timed-out" || (c.status == "ran" && c.exit_code.is_some_and(|x| x != 0))
+        });
         let recorded = commands.iter().filter(|c| c.total.is_some());
         let total = recorded.clone().map(|c| c.total.unwrap_or(0)).sum::<u64>();
         let passed = recorded.clone().map(|c| c.passed.unwrap_or(0)).sum::<u64>();
@@ -966,78 +1201,123 @@ fn run_plans(
             .iter()
             .find(|c| c.exit_code.is_some_and(|code| code != 0));
         let result = SurfaceResult {
-            name: plan.name,
-            paths: plan.paths,
+            name: open.name.clone(),
+            paths: std::mem::take(&mut open.paths),
             passed: any_recorded.then_some(passed),
             total: any_recorded.then_some(total),
             title: first_red.and_then(|c| c.title.clone()),
             message: first_red.and_then(|c| c.message.clone()),
             commands,
-            borrowed_from: plan.borrowed_from,
+            borrowed_from: std::mem::take(&mut open.borrowed_from),
             red,
-            relied_on_record,
+            relied_on_record: open.relied_on_record,
         };
         watch(VerifyEvent::Finished(&result));
-        results.push(result);
+        self.landed[surface] = Some(result);
     }
-    results
 }
 
-/// How a check ended: on its own, killed at the deadline, or never started
-/// because the deadline had already passed.
+/// A check's result once it has ended: print what it said, record it, and
+/// ask what its child recorded. A stopped check says nothing, records
+/// nothing and is asked nothing: it was cut short over another's red.
+fn finish_run(
+    job: Job,
+    exit_code: i32,
+    ended: CheckEnd,
+    secs: f64,
+    output: Option<std::fs::File>,
+    memo: &mut Option<&mut MemoRun<'_>>,
+    verdict: &mut dyn FnMut(&str) -> Option<ChildVerdict>,
+) -> CommandResult {
+    let stopped = ended == CheckEnd::Stopped;
+    if let (Some(mut file), false) = (output, stopped) {
+        use std::io::{Seek, Write};
+        if file.seek(std::io::SeekFrom::Start(0)).is_ok() {
+            let mut out = std::io::stdout().lock();
+            let _ = std::io::copy(&mut file, &mut out);
+            let _ = out.flush();
+        }
+    }
+    if let (Some(m), Some(before), false) = (memo.as_deref_mut(), job.key.as_ref(), stopped) {
+        // A check that moved its own inputs vouches for nothing.
+        if m.key(&job.planned.reads, &job.planned.only).as_deref() == Some(before.as_str()) {
+            let status = match ended {
+                CheckEnd::Killed => check_status::TIMED_OUT,
+                _ if exit_code == 0 => check_status::PASS,
+                _ => check_status::FAIL,
+            };
+            m.record(
+                &job.planned.command,
+                before.clone(),
+                Ended::Ran {
+                    exit_code: i64::from(exit_code),
+                    status,
+                    secs,
+                },
+            );
+        }
+    }
+    let child = if stopped {
+        ChildVerdict::default()
+    } else {
+        verdict(&job.run_string).unwrap_or_default()
+    };
+    let status = match ended {
+        CheckEnd::Exited => "ran",
+        CheckEnd::Killed => "timed-out",
+        CheckEnd::Stopped => "stopped",
+    };
+    CommandResult {
+        exit_code: (!stopped).then_some(exit_code),
+        already_run_for: None,
+        passed: child.passed,
+        total: child.total,
+        title: child.title,
+        message: child.message,
+        since_head: job.since_head,
+        moved: job.moved,
+        reaching: job.reaching,
+        reds: job.reds,
+        ..CommandResult::idle(job.planned, status)
+    }
+}
+
+/// Stop every running check not already signalled — `SIGTERM` to its group —
+/// and answer when the ones still running after [`STOP_GRACE`] are killed.
+fn stop_all(live: &mut [Live]) -> Option<Instant> {
+    for l in live.iter_mut().filter(|l| l.signalled.is_none()) {
+        signal_group(l.group, libc::SIGTERM);
+        l.signalled = Some(CheckEnd::Stopped);
+    }
+    (!live.is_empty()).then(|| Instant::now() + STOP_GRACE)
+}
+
+/// Send `cmd`'s output, both streams in the order written, to a file of its
+/// own, and answer that file; `None` leaves the streams inherited.
+fn held_output(cmd: &mut Command) -> Option<std::fs::File> {
+    let file = tempfile::tempfile().ok()?;
+    let out = file.try_clone().ok()?;
+    let err = file.try_clone().ok()?;
+    cmd.stdout(out).stderr(err);
+    Some(file)
+}
+
+/// Signal a check's whole process group: `sh -c` and everything the check
+/// started.
+fn signal_group(group: libc::pid_t, signal: libc::c_int) {
+    // SAFETY: `killpg` takes plain integers and touches no memory of ours; the
+    // group is the one `process_group(0)` made for a check whose exit this
+    // run has not yet received.
+    unsafe { libc::killpg(group, signal) };
+}
+
+/// How a check that started ended: on its own, killed at the deadline, or
+/// stopped because another check went red.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum CheckEnd {
     Exited,
     Killed,
-    NotStarted,
-}
-
-/// Run one check to its exit, or to `deadline` if that comes first, and
-/// answer its exit code and how it ended.
-///
-/// With a deadline the check runs in a process group of its own, and a
-/// watchdog thread waits out the time left on a channel the exit closes. If
-/// the time runs out first it kills the whole group — `sh -c` and everything
-/// the check started, which is what a wedged test run is made of — and the
-/// wait below it returns. A deadline already past runs nothing.
-fn run_check(mut cmd: Command, deadline: Option<Instant>) -> (i32, CheckEnd) {
-    let code_of = |status: std::io::Result<std::process::ExitStatus>| match status {
-        Ok(s) => s.code().unwrap_or(-1),
-        Err(_) => -1,
-    };
-    let Some(deadline) = deadline else {
-        return (code_of(cmd.status()), CheckEnd::Exited);
-    };
-    let Some(remaining) = deadline.checked_duration_since(Instant::now()) else {
-        return (-1, CheckEnd::NotStarted);
-    };
-    std::os::unix::process::CommandExt::process_group(&mut cmd, 0);
-    let Ok(mut child) = cmd.spawn() else {
-        return (-1, CheckEnd::Exited);
-    };
-    let group = child.id() as libc::pid_t;
-    let (exited, exit_seen) = std::sync::mpsc::channel::<()>();
-    let watchdog = std::thread::spawn(move || {
-        match exit_seen.recv_timeout(remaining) {
-            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
-                // SAFETY: `killpg` takes plain integers and touches no memory
-                // of ours; the group is the one `process_group(0)` made for
-                // this check, whose leader has not been waited on yet.
-                unsafe { libc::killpg(group, libc::SIGKILL) };
-                true
-            }
-            _ => false,
-        }
-    });
-    let status = child.wait();
-    let _ = exited.send(());
-    let timed_out = watchdog.join().unwrap_or(false);
-    let ended = if timed_out {
-        CheckEnd::Killed
-    } else {
-        CheckEnd::Exited
-    };
-    (code_of(status), ended)
+    Stopped,
 }
 
 /// The paths a range moved, in the order git reported them, with a rename
@@ -1300,10 +1580,16 @@ fn verify_run(
                 relied_tail.push_str(&format!(" · {carried} checks carried"));
             }
             let reds: Vec<&SurfaceResult> = results.iter().filter(|r| r.red).collect();
-            let expired = results
-                .iter()
-                .flat_map(|r| r.commands.iter().map(move |c| (r, c)))
-                .find(|(_, c)| c.status == "timed-out" || c.status == "not-started");
+            // A check the deadline killed names the horizon before one it
+            // never let start, wherever each sits in the plan.
+            let commands = || {
+                results
+                    .iter()
+                    .flat_map(|r| r.commands.iter().map(move |c| (r, c)))
+            };
+            let expired = commands()
+                .find(|(_, c)| c.status == "timed-out")
+                .or_else(|| commands().find(|(_, c)| c.status == "not-started"));
             let receipt = if let Some((surface, command)) = expired {
                 if command.status == "not-started" {
                     format!(
@@ -1608,6 +1894,7 @@ mod tests {
             run: "lint".to_string(),
             reads: vec!["deck/styles/".to_string()],
             only: vec!["*.css".to_string()],
+            alone: false,
         });
         let mut proto = surface("proto", &["proto/"], &[], &["deck"]);
         proto.inputs = vec!["proto/".to_string()];
@@ -1947,8 +2234,10 @@ mod fit_tests {
         let tmp = tempfile::tempdir().unwrap();
         let root = tmp.path().join("repo");
         std::fs::create_dir_all(&root).unwrap();
+        // Every surface starts at once; the red one is slow, so the green one
+        // lands first and is not stopped by it.
         let config = "[[tugtool.arc.surface]]\nname = \"src\"\npaths = [\"src/\"]\ncheck = [\"true\", \"true -n\"]\n\
-                      [[tugtool.arc.surface]]\nname = \"docs\"\npaths = [\"docs/\"]\ncheck = [\"false\"]\n";
+                      [[tugtool.arc.surface]]\nname = \"docs\"\npaths = [\"docs/\"]\ncheck = [\"sleep 0.5; false\"]\n";
         project(&root, config, &[("src/a.rs", "a\n"), ("docs/a.md", "a\n")]);
 
         let mut seen = Vec::new();
@@ -1975,8 +2264,8 @@ mod fit_tests {
             vec![
                 r#"planned [("src", 2), ("docs", 1)]"#.to_string(),
                 "started src".into(),
-                "finished src red=false".into(),
                 "started docs".into(),
+                "finished src red=false".into(),
                 "finished docs red=true".into(),
             ]
         );
@@ -2045,8 +2334,10 @@ mod fit_tests {
         let tmp = tempfile::tempdir().unwrap();
         let root = tmp.path().join("repo");
         std::fs::create_dir_all(&root).unwrap();
-        let config = "[[tugtool.arc.surface]]\nname = \"src\"\npaths = [\"src/\"]\ncheck = [\"sleep 30 & wait\", \"touch after-in-src\"]\n\n\
-                      [[tugtool.arc.surface]]\nname = \"docs\"\npaths = [\"docs/\"]\ncheck = [\"touch after-in-docs\"]\n";
+        // The touches are `alone`, so they wait on the sleep: everything else
+        // starts at once, and a deadline cannot stop what has already ended.
+        let config = "[[tugtool.arc.surface]]\nname = \"src\"\npaths = [\"src/\"]\ncheck = [\"sleep 30 & wait\", { run = \"touch after-in-src\", alone = true }]\n\n\
+                      [[tugtool.arc.surface]]\nname = \"docs\"\npaths = [\"docs/\"]\ncheck = [{ run = \"touch after-in-docs\", alone = true }]\n";
         let worktree = project(&root, config, &[("src/a.rs", "a\n"), ("docs/a.md", "a\n")]);
 
         let started = Instant::now();
@@ -2090,6 +2381,62 @@ mod fit_tests {
             verified_lines(&paths, &root).is_empty(),
             "a timed-out run records nothing"
         );
+    }
+
+    /// The first red stops every check still running, in every surface, and
+    /// nothing after it starts: the verify is red at its first red.
+    #[test]
+    fn the_first_red_stops_every_check_still_running() {
+        let _state = tempfile::TempDir::new().unwrap();
+        let paths = Paths::under(_state.path());
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().join("repo");
+        std::fs::create_dir_all(&root).unwrap();
+        let config = "[[tugtool.arc.surface]]\nname = \"src\"\npaths = [\"src/\"]\ncheck = [\"sleep 30 & wait\"]\n\n\
+                      [[tugtool.arc.surface]]\nname = \"docs\"\npaths = [\"docs/\"]\ncheck = [\"sleep 0.2; false\", { run = \"touch after-the-red\", alone = true }]\n";
+        let worktree = project(&root, config, &[("src/a.rs", "a\n"), ("docs/a.md", "a\n")]);
+
+        let report = verify_in(&paths, &root, "demo", None, None).expect("the verify runs");
+        assert_eq!(report.verdict, "red");
+        let statuses = |name: &str| -> Vec<String> {
+            report
+                .surfaces
+                .iter()
+                .find(|s| s.name == name)
+                .map(|s| s.commands.iter().map(|c| c.status.clone()).collect())
+                .unwrap_or_default()
+        };
+        assert_eq!(statuses("src"), ["stopped"]);
+        assert_eq!(statuses("docs"), ["ran", "stopped"]);
+        let src = report.surfaces.iter().find(|s| s.name == "src").unwrap();
+        assert!(!src.red, "a stopped surface is not a red one");
+        assert_eq!(src.commands[0].exit_code, None);
+        assert!(!worktree.join("after-the-red").exists());
+        assert!(
+            report.receipt.contains("red 1 surfaces"),
+            "{}",
+            report.receipt
+        );
+    }
+
+    /// Checks run side by side, across surfaces and within one, and an
+    /// `alone` check starts only once every other has ended.
+    #[test]
+    fn checks_run_side_by_side_and_an_alone_check_waits_for_them() {
+        let _state = tempfile::TempDir::new().unwrap();
+        let paths = Paths::under(_state.path());
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().join("repo");
+        std::fs::create_dir_all(&root).unwrap();
+        // The slow check is still sleeping when the quick one looks for its
+        // mark, so the quick one sees none only if the two run at once; the
+        // `alone` check sees both marks only if it ran after both.
+        let config = "[[tugtool.arc.surface]]\nname = \"src\"\npaths = [\"src/\"]\ncheck = [\"sleep 1; touch slow-done\", { run = \"test -e slow-done && test -e quick-saw-none\", alone = true }]\n\n\
+                      [[tugtool.arc.surface]]\nname = \"docs\"\npaths = [\"docs/\"]\ncheck = [\"test ! -e slow-done && touch quick-saw-none\"]\n";
+        project(&root, config, &[("src/a.rs", "a\n"), ("docs/a.md", "a\n")]);
+
+        let report = verify_in(&paths, &root, "demo", None, None).expect("the verify runs");
+        assert_eq!(report.verdict, "verified", "{}", report.receipt);
     }
 
     #[test]
@@ -2656,7 +3003,9 @@ mod fit_tests {
         let root = tmp.path().join("repo");
         std::fs::create_dir_all(&root).unwrap();
         let config = format!(
-            "[[tugtool.arc.surface]]\nname = \"src\"\npaths = [\"src/\"]\ncheck = [\"grep -q good src/a.rs\"]\ninputs = [\"src/\"]\n\n\
+            // The red is slow, so the green check has ended before it stops
+            // anything: a check the red stopped is recorded not at all.
+            "[[tugtool.arc.surface]]\nname = \"src\"\npaths = [\"src/\"]\ncheck = [\"sleep 0.5; grep -q good src/a.rs\"]\ninputs = [\"src/\"]\n\n\
              [[tugtool.arc.surface]]\nname = \"docs\"\npaths = [\"docs/\"]\ncheck = [{:?}]\ninputs = [\"docs/\"]\n",
             counting(&docs_count)
         );

@@ -3,10 +3,12 @@
 #
 #   bash scripts/lint-checks.sh <audit|ts|rust|all>
 #
-# Each check runs from the repository root with its own output passing
-# through, then prints `PASS: <name>` or `FAIL: <name>` on a line of its own.
-# A failure does not stop the group, so one run names every red check; the
-# script exits 1 if any failed. The `PASS:`/`FAIL:` lines are the items
+# Every check in the group starts at once, from the repository root, with
+# its output held in a log of its own. Each log is printed whole, in the order
+# the checks are declared, once that check has ended, followed by `PASS:
+# <name>` or `FAIL: <name>` on a line of its own. A failure does not stop the
+# group, so one run names every red check; the script exits 1 if any failed.
+# Written for the bash 3.2 macOS ships. The `PASS:`/`FAIL:` lines are the items
 # `tugtool test run --kind lines` records, which is how `tugtool test last
 # --failures` names a red check without a second run (the `lint-*` recipes).
 #
@@ -20,14 +22,31 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 1
 guard="--timeout $BUN_HANG_GUARD_MS"
 
 failed=0
+logs="$(mktemp -d)"
+trap 'rm -rf "$logs"' EXIT
+pids=()
+names=()
 check() {
     local name="$1" command="$2"
-    if bash -c "$command"; then
-        echo "PASS: $name"
-    else
-        echo "FAIL: $name"
-        failed=1
-    fi
+    bash -c "$command" >"$logs/$name" 2>&1 &
+    pids+=("$!")
+    names+=("$name")
+}
+
+# Wait for every check started, in the order declared, and print each one's
+# log and verdict.
+settle() {
+    local i verdict
+    for i in "${!pids[@]}"; do
+        if wait "${pids[$i]}"; then
+            verdict=PASS
+        else
+            verdict=FAIL
+            failed=1
+        fi
+        cat "$logs/${names[$i]}"
+        echo "$verdict: ${names[$i]}"
+    done
 }
 
 audit() {
@@ -79,4 +98,5 @@ case "${1:-}" in
         exit 2
         ;;
 esac
+settle
 exit "$failed"

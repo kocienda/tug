@@ -119,6 +119,13 @@ fn report_fields(report: &RunReport, tool_use_id: Option<String>) -> serde_json:
     if let Some(run_id) = &report.run_id {
         fields.insert("run_id".into(), run_id.clone().into());
     }
+    // A check a verify started names the surface it runs for, so the block
+    // nests this run under that surface's row even while others run.
+    if let Ok(surface) = std::env::var(tugarc_core::surfaces::REPORT_UNDER_ENV)
+        && !surface.is_empty()
+    {
+        fields.insert("under_unit".into(), surface.into());
+    }
     fields.insert("needles".into(), report.needles.clone().into());
     serde_json::Value::Object(fields)
 }

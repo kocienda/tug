@@ -1098,6 +1098,11 @@ impl SurfaceReport {
                         None,
                         Some("claimed, unchecked".to_string()),
                     ),
+                    None if result.commands.iter().any(|c| c.status == "stopped") => (
+                        UnitStatus::Skipped,
+                        None,
+                        Some("stopped: another check went red".to_string()),
+                    ),
                     None => (UnitStatus::Pass, None, None),
                 };
                 let landing = Landing {

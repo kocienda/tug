@@ -1369,6 +1369,10 @@ struct SessionApiRequest {
     /// own, so a report under another label nests beneath it on the block.
     #[serde(default)]
     nests: Option<bool>,
+    /// `report`: the name of the parent's unit this run runs under, when
+    /// the reporter was told it (a verify names each check's surface).
+    #[serde(default)]
+    under_unit: Option<String>,
     /// `report`: the reporter says the run is over.
     #[serde(default)]
     finished: Option<bool>,
@@ -1725,6 +1729,7 @@ async fn session_handler(
             units: req.units.clone().filter(|u| u.is_array()),
             needles: req.needles.clone().unwrap_or_default(),
             nests: req.nests.unwrap_or(false),
+            under_unit: req.under_unit.clone().filter(|u| !u.is_empty()),
             finished: req.finished.unwrap_or(false),
             run_id: req.run_id.clone().filter(|id| !id.is_empty()),
         };

@@ -1459,6 +1459,10 @@ pub struct Report {
     /// report under another label while it holds the call is its running
     /// unit's child. Carried to the block, which is what nests them.
     pub nests: bool,
+    /// The name of the parent's unit this run runs under, when the reporter
+    /// knows it: a verify tells each check its surface, which is the only
+    /// way to place a child while several of the parent's units run at once.
+    pub under_unit: Option<String>,
     /// The reporter says the run is over. Carried to the block, which draws
     /// a run that never said so as incomplete rather than green.
     pub finished: bool,
@@ -4495,6 +4499,11 @@ impl AgentSupervisor {
         drop(entry);
         self.record_call_end(&run, &project_dir, session_id.as_str());
         self.record_pr_link(&run.command, payload, session_id.as_str(), &project_dir);
+        if crate::feeds::lookout::runs_git_push(&run.command)
+            && let Some(shell) = self.shell_ledger.as_ref()
+        {
+            shell.note_push();
+        }
         self.record_settled(&tool_use_id, &run, claude_session_id);
     }
 

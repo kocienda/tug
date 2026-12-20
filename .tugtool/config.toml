@@ -206,6 +206,12 @@ unit  = "moment"
 #
 # Schema and placeholder contract: Surface in tugtool-core/src/config.rs.
 #
+# A verify starts every check of every surface at once and stops them all at
+# the first red. A check declared `alone = true` waits until every other check
+# has ended and then runs by itself: the app-test runs, which launch Tug.app
+# and judge frames, and `build-app`, which they read and which would contend
+# with everything else for the machine.
+#
 # `commit_check` is what `tugtool arc commit` runs over a round's claimed paths
 # before anything is staged, narrowed to the file names `commit_check_only`
 # matches; a red one refuses the round. The TypeScript surfaces declare their
@@ -302,8 +308,9 @@ paths = ["tugdeck/"]
 # adds or moves a `tug-*` file under another arc's feet is refused at the
 # re-audit rather than landing a red `main`.
 #
-# Cheapest first, since a red check ends its surface: a seven-second red is
-# never kept waiting behind the unit suite or the app-tests.
+# They run side by side, and the first red stops the rest, so a seven-second
+# red is never kept waiting behind the unit suite; the app-tests, `alone`,
+# start only once everything else is green.
 #
 # Each check is keyed by what it reads and carried on its own when nothing
 # it reads has moved since its last green run, so a fix round re-runs what
@@ -338,7 +345,7 @@ check = [
     "tests/operator-eval/", "tests/subject-door/", "tests/tugembed/", "tests/update/",
   ] },
   "just test-ts-rest",
-  "just app-test-changed {moved}",
+  { run = "just app-test-changed {moved}", alone = true },
 ]
 commit_check = [
   "cd tugdeck && bunx tsc --noEmit",
@@ -388,12 +395,12 @@ checked_by = ["rust", "deck"]
 [[tugtool.arc.surface]]
 name  = "app"
 paths = ["tugapp/"]
-check = ["just test-swift", "just build-app", "just app-test-changed {moved}"]
+check = ["just test-swift", { run = "just build-app", alone = true }, { run = "just app-test-changed {moved}", alone = true }]
 
 [[tugtool.arc.surface]]
 name  = "app-tests"
 paths = ["tests/app-test/"]
-check = ["cd tests/app-test && bunx tsc --noEmit", "just app-test-changed {moved}"]
+check = ["cd tests/app-test && bunx tsc --noEmit", { run = "just app-test-changed {moved}", alone = true }]
 commit_check = [
   "cd tests/app-test && bunx tsc --noEmit",
   "tugdeck/node_modules/.bin/oxlint -c tugdeck/.oxlintrc.json --deny-warnings {paths}",

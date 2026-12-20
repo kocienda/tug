@@ -151,8 +151,8 @@ export type TugAccordionVariant = "separator" | "outline" | "inset" | "plain";
 /** An item's header treatment. `section` rules the header off from what stands above it and mutes its ink, for a section among sections. */
 export type TugAccordionItemVariant = "default" | "section";
 
-/** Where a header's chevron sits: after the line (default) or before it, as an outline's twist. */
-export type TugAccordionChevron = "trailing" | "leading";
+/** Where a header's chevron sits: after the line (default), before it as an outline's twist, or at the header's very end, after its trailing controls. */
+export type TugAccordionChevron = "trailing" | "leading" | "end";
 
 /** How much room a trigger takes: a padded row, or one line of its own text. */
 export type TugAccordionDensity = TugDensity;
@@ -180,8 +180,11 @@ export interface TugAccordionSharedProps
   /**
    * Where each header's chevron sits. `leading` draws an outline's twist before
    * the line — pointing right when closed, down when open — for an accordion
-   * whose headers carry controls at their trailing edge.
-   * @selector [data-chevron="leading"]
+   * whose headers carry controls at their trailing edge. `end` draws it at the
+   * header's far edge, after those controls, so the line's own lead (an
+   * emblem, a tile) stands on the content's edge below it; a press on it is a
+   * press on the header, which toggles the section.
+   * @selector [data-chevron="leading"] | [data-chevron="end"]
    * @default "trailing"
    */
   chevron?: TugAccordionChevron;
@@ -662,7 +665,7 @@ export const TugAccordion = React.forwardRef<HTMLDivElement, TugAccordionProps>(
         ref={setRootRef}
         data-slot="tug-accordion"
         data-density={density === "compact" ? "compact" : undefined}
-        data-chevron={chevron === "leading" ? "leading" : undefined}
+        data-chevron={chevron === "trailing" ? undefined : chevron}
         data-sticky-headers={stickyHeaders ? "" : undefined}
         data-content-inset={contentInset === "none" ? "none" : undefined}
         // Any section open: a host whose own element reads the fold (a
@@ -863,7 +866,7 @@ export const TugAccordionItem = React.forwardRef<HTMLDivElement, TugAccordionIte
           >
             {chevron === "leading" ? chevronMark : null}
             <span className="tug-accordion-trigger-content">{trigger}</span>
-            {chevron === "leading" ? null : chevronMark}
+            {chevron === "trailing" ? chevronMark : null}
           </Accordion.Trigger>
           {trailing !== undefined ? (
             <div
@@ -872,6 +875,11 @@ export const TugAccordionItem = React.forwardRef<HTMLDivElement, TugAccordionIte
             >
               {trailing}
             </div>
+          ) : null}
+          {chevron === "end" ? (
+            <span className="tug-accordion-end-chevron" data-slot="tug-accordion-end-chevron" aria-hidden="true">
+              {chevronMark}
+            </span>
           ) : null}
         </Accordion.Header>
         <Accordion.Content className="tug-accordion-content">

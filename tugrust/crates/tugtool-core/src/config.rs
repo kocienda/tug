@@ -326,6 +326,12 @@ pub struct Surface {
 /// siblings run. A check that declares neither reads its surface's `inputs`
 /// (its lender's, when borrowed), and a surface with none reads the whole
 /// tree: undeclared is the safe default, never a skip.
+///
+/// A verify starts every check of every surface at once. One declared
+/// `alone = true` waits until every other check has ended, then runs by
+/// itself, the `alone` checks one at a time in declaration order: for a check
+/// that needs the whole machine (a GUI test run) or reads what another check
+/// builds.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Check {
     /// The shell command, with its placeholders unexpanded.
@@ -336,6 +342,8 @@ pub struct Check {
     /// File-name patterns (`*.ts` style, the idiom of `commit_check_only`) a
     /// path under `reads` must match to be read. Empty means every file.
     pub only: Vec<String>,
+    /// Run by itself, after every check that is not `alone` has ended.
+    pub alone: bool,
 }
 
 impl Check {
@@ -345,12 +353,13 @@ impl Check {
             run: run.into(),
             reads: Vec::new(),
             only: Vec::new(),
+            alone: false,
         }
     }
 
-    /// True when the check declares neither `reads` nor `only`.
+    /// True when the check declares nothing but its command.
     pub fn is_bare(&self) -> bool {
-        self.reads.is_empty() && self.only.is_empty()
+        self.reads.is_empty() && self.only.is_empty() && !self.alone
     }
 
     /// Whether a path under the check's reads is one it reads by name: every
@@ -377,6 +386,8 @@ enum CheckDecl {
         reads: Vec<String>,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         only: Vec<String>,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        alone: bool,
     },
 }
 
@@ -384,7 +395,17 @@ impl<'de> Deserialize<'de> for Check {
     fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
         Ok(match CheckDecl::deserialize(d)? {
             CheckDecl::Bare(run) => Self::bare(run),
-            CheckDecl::Table { run, reads, only } => Self { run, reads, only },
+            CheckDecl::Table {
+                run,
+                reads,
+                only,
+                alone,
+            } => Self {
+                run,
+                reads,
+                only,
+                alone,
+            },
         })
     }
 }
@@ -400,6 +421,7 @@ impl Serialize for Check {
                 run: self.run.clone(),
                 reads: self.reads.clone(),
                 only: self.only.clone(),
+                alone: self.alone,
             }
             .serialize(s)
         }

@@ -181,14 +181,19 @@ fn an_unclaimed_path_refuses_before_anything_runs() {
     );
 }
 
+/// The first red stops the whole run: every check still running, in any
+/// surface, is killed and reads `stopped`, and nothing waiting starts. This
+/// reverses the rule that a red ended only its own surface so one report
+/// named every failure: a verify is red at its first red, and the time the
+/// rest would take is the time it saves.
 #[test]
-fn a_red_surface_does_not_stop_the_run() {
+fn the_first_red_stops_the_run() {
     let tmp = tempfile::tempdir().unwrap();
     let root = tmp.path().join("repo");
     std::fs::create_dir_all(&root).unwrap();
     let worktree = project(
         &root,
-        "[[tugtool.arc.surface]]\nname = \"first\"\npaths = [\"first/\"]\ncheck = [\"false\", \"touch not-reached.sentinel\"]\n\n[[tugtool.arc.surface]]\nname = \"second\"\npaths = [\"second/\"]\ncheck = [\"touch second-ran.sentinel\"]\n",
+        "[[tugtool.arc.surface]]\nname = \"first\"\npaths = [\"first/\"]\ncheck = [\"false\", { run = \"touch not-reached.sentinel\", alone = true }]\n\n[[tugtool.arc.surface]]\nname = \"second\"\npaths = [\"second/\"]\ncheck = [\"sleep 30 & wait\"]\n",
         &[("first/a.rs", "a\n"), ("second/b.rs", "b\n")],
     );
 
@@ -202,11 +207,11 @@ fn a_red_surface_does_not_stop_the_run() {
     );
     assert!(
         !worktree.join("not-reached.sentinel").exists(),
-        "a red command ends its own surface"
+        "nothing waiting starts after a red"
     );
     assert!(
-        worktree.join("second-ran.sentinel").exists(),
-        "every surface still runs, so one report names every failure"
+        text.contains("second") && text.contains("stopped (another check went red)"),
+        "the running surface is stopped and says so: {text}"
     );
 }
 

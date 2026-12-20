@@ -283,21 +283,33 @@ test-ts-rest:
     TUGTOOL_BIN="$(bash tugrust/scripts/tugtool-recorder.sh)"
     [ -n "$TUGTOOL_BIN" ] || echo "[test] not recorded: no tugtool that knows test run" >&2
     # Every suite runs under the one hang guard, `BUN_HANG_GUARD_MS`.
+    # The suites run side by side, each into a log of its own, and each log
+    # is printed whole, in the order declared, once its suite has ended.
     status=0
+    logs="$(mktemp -d)"
+    trap 'rm -rf "$logs"' EXIT
+    pids=()
+    names=()
     suite() {
         local dir="$1" name="$2"
         shift 2
         if [ -n "$TUGTOOL_BIN" ]; then
-            (cd "$dir" && "$TUGTOOL_BIN" test run --suite "$name" --kind bun --label "bun test · $name" --needle "just test" --needle "bun test" -- "$@") || status=1
+            (cd "$dir" && "$TUGTOOL_BIN" test run --suite "$name" --kind bun --label "bun test · $name" --needle "just test" --needle "bun test" -- "$@") >"$logs/$name" 2>&1 &
         else
-            (cd "$dir" && "$@") || status=1
+            (cd "$dir" && "$@") >"$logs/$name" 2>&1 &
         fi
+        pids+=("$!")
+        names+=("$name")
     }
     suite tugdeck tugdeck-scripts bun test --timeout {{BUN_HANG_GUARD_MS}} ./scripts/__tests__
     suite tugcode tugcode bun test --timeout {{BUN_HANG_GUARD_MS}}
     suite tugproto tugproto bun test --timeout {{BUN_HANG_GUARD_MS}}
     suite tests/tugembed tugembed bun test --timeout {{BUN_HANG_GUARD_MS}}
     suite tests/app-test app-test-logic bun test --timeout {{BUN_HANG_GUARD_MS}} scripts/ _harness/ site-clips/_scene.test.ts
+    for i in "${!pids[@]}"; do
+        wait "${pids[$i]}" || status=1
+        cat "$logs/${names[$i]}"
+    done
     exit "$status"
 
 # Run the TypeScript full lane: `tugdeck/full-lane/`, outside `bunfig.toml`'s

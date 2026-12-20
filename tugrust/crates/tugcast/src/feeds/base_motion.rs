@@ -959,6 +959,12 @@ fn landed_row(
         )
     } else if checks == 0 {
         ("skipped", None, Some("claimed, unchecked".to_string()))
+    } else if result.commands.iter().any(|c| c.status == "stopped") {
+        (
+            "skipped",
+            None,
+            Some("stopped: another check went red".to_string()),
+        )
     } else {
         ("pass", None, None)
     };

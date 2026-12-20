@@ -1456,6 +1456,8 @@ fn print_verify(report: &tugarc_core::surfaces::VerifyReport) {
                 }
             } else if surface.commands.is_empty() {
                 "claimed, unchecked".to_string()
+            } else if surface.commands.iter().any(|c| c.status == "stopped") {
+                "stopped (another check went red)".to_string()
             } else if surface.relied_on_record {
                 "ok (relied on the record)".to_string()
             } else if let carried @ 1.. = surface
@@ -1499,6 +1501,10 @@ fn print_verify(report: &tugarc_core::surfaces::VerifyReport) {
                     "not-reached" => {
                         println!("               not reached: {}", command.command)
                     }
+                    "stopped" => println!(
+                        "               stopped, another check went red: {}",
+                        command.command
+                    ),
                     _ if command.exit_code.is_some_and(|code| code != 0) => {
                         println!(
                             "               failed (exit {}): {}",
