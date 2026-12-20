@@ -125,6 +125,18 @@ static BOOL unmoved(const key_step *step) {
            [field(step->before, @"clipY") isEqualToString:field(step->after, @"clipY")];
 }
 
+/* Whether a key binding the first responder passes up is named in the log.
+ * From macOS 27 the window sends it on through NSApp's sendAction:to:from:,
+ * which the reference writes as an action line. macOS 26 performs it inside
+ * NSWindow's keyDown: through no public method, so the same key leaves no
+ * selector to read, though what it does to the list is the same. */
+static BOOL window_names_commands(void) {
+    if (@available(macOS 27, *)) {
+        return YES;
+    }
+    return NO;
+}
+
 static BOOL selection_is(const key_step *step, NSString *rows) {
     return [field(step->after, @"selection") isEqualToString:rows];
 }
@@ -175,10 +187,14 @@ static void script_arrows_move_the_selection(void) {
     SLIM_CHECK_MSG(field(step.after, @"clipY").doubleValue > 0, "and scrolls to it");
     SLIM_CHECK_MSG(find_key(@"Command-Down", &step) && unmoved(&step), "Command-Down does nothing");
     SLIM_CHECK_MSG(find_key(@"Shift-Down", &step) && unmoved(&step), "Shift-Down does nothing");
-    SLIM_CHECK_MSG(find_key(@"Left", &step) && unmoved(&step) && caused(&step, @"selector=moveLeft:"),
-                   "Left is passed on as moveLeft: and unanswered");
-    SLIM_CHECK_MSG(find_key(@"Right", &step) && unmoved(&step) && caused(&step, @"selector=moveRight:"),
-                   "Right is passed on as moveRight: and unanswered");
+    SLIM_CHECK_MSG(find_key(@"Left", &step) && unmoved(&step), "Left does nothing");
+    if (window_names_commands()) {
+        SLIM_CHECK_MSG(caused(&step, @"selector=moveLeft:"), "Left is passed on as moveLeft: and unanswered");
+    }
+    SLIM_CHECK_MSG(find_key(@"Right", &step) && unmoved(&step), "Right does nothing");
+    if (window_names_commands()) {
+        SLIM_CHECK_MSG(caused(&step, @"selector=moveRight:"), "Right is passed on as moveRight: and unanswered");
+    }
 }
 
 /* Home, End and the page keys scroll and leave the selection alone. */
@@ -191,7 +207,9 @@ static void script_scroll_keys_leave_the_selection(void) {
     SLIM_CHECK_MSG(find_key(@"Page Down", &step) && selection_is(&step, @"0"), "Page Down leaves the selection");
     double page = field(step.after, @"clipY").doubleValue;
     SLIM_CHECK_MSG(page > 0, "Page Down scrolls");
-    SLIM_CHECK_MSG(caused(&step, @"selector=pageDown:"), "it is the scroll view's pageDown:, not the table's");
+    if (window_names_commands()) {
+        SLIM_CHECK_MSG(caused(&step, @"selector=pageDown:"), "it is the scroll view's pageDown:, not the table's");
+    }
     SLIM_CHECK_MSG(find_key(@"Page Up", &step) && selection_is(&step, @"0"), "Page Up leaves the selection");
     SLIM_CHECK_MSG(field(step.after, @"clipY").doubleValue == 0, "Page Up scrolls back to the top");
     SLIM_CHECK_MSG(find_key(@"End", &step) && selection_is(&step, @"0"), "End leaves the selection");
