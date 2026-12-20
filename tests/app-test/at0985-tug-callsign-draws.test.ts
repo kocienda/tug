@@ -114,6 +114,19 @@ const READ = `(function () {
         ? near(box.top, pill.top) && near(box.bottom, pill.bottom) && dot.left > box.left && band(a) === "1.5px"
         : band(a.querySelector(".tug-callsign-mark"));
     }),
+    // The pulse stays inside: the ring's furthest diameter (the glyph box ×
+    // the cap its enclosure publishes) leaves 2px inside the capsule's or the
+    // laned atom's inner edge. Read off every dotted callsign drawn with an
+    // edge of its own.
+    ringContained: capsules.concat(atoms.filter(function (a) { return a.hasAttribute("data-hue"); })).every(function (c) {
+      var wrap = c.querySelector(".tug-callsign-dot");
+      if (wrap === null) return true;
+      var glyph = wrap.firstElementChild;
+      var reach = parseFloat(getComputedStyle(glyph).getPropertyValue("--tugx-progress-pulsing-dot-emit-reach"));
+      var ring = glyph.getBoundingClientRect().width * reach;
+      var opening = c.getBoundingClientRect().height - 2 * parseFloat(band(c));
+      return reach > 0 && ring <= opening - 4 + 0.01;
+    }),
   };
 })()`;
 
@@ -140,6 +153,7 @@ describe.skipIf(!SHOULD_RUN)("at0985 — the callsign draws look P", () => {
           stadiumBand: ["1.5px"],
           looseBand: ["0px"],
           atomFlush: ["0px", true, true, true],
+          ringContained: true,
         });
       } finally {
         await app.close();

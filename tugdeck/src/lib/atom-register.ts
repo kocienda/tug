@@ -145,14 +145,27 @@ export const ATOM_DOT_CLEARANCE = 2;
  * the reading — it carries the phase colour and it is what a glance lands on —
  * so the dot takes the pixels and the ring takes the cap.
  *
- * 4/3 is not a taste: it is `(the pill's opening − 2 × clearance) ÷ box`, the
- * largest throw a 12px box can make and still leave
- * {@link ATOM_DOT_CLEARANCE} inside a 22px pill. The ring still leaves the
- * box — it ends 2px outside it, which is what keeps the pulse a pulse rather
- * than a halo pinned to the dot's own edge. `atom-register.test` holds the
- * arithmetic and `at0493-atom-mark-raster` holds the pixels.
+ * 5/4 is not a taste: it is `(the innermost wall's opening − 2 × clearance) ÷
+ * box`, the largest throw a 12px box can make and still leave
+ * {@link ATOM_DOT_CLEARANCE} inside it. The innermost wall is a lane's
+ * stadium when the chip has one: a 1.5px band
+ * ({@link ATOM_LANE_BAND}) lying on the 22px pill's edge, round the dot, so
+ * the opening is 19px, not the bare pill's 20. One cap serves both, so a chip
+ * reads the same with a lane or without, and the canvas bake (which cannot
+ * tell its dot host which it is) needs no second number. The ring still
+ * leaves the box — it ends 1.5px outside it, which is what keeps the pulse a
+ * pulse rather than a halo pinned to the dot's own edge.
+ * `atom-register.test` holds the arithmetic and `at0493-atom-mark-raster`
+ * holds the pixels.
  */
-export const ATOM_DOT_REACH = 4 / 3;
+export const ATOM_DOT_REACH = 5 / 4;
+
+/**
+ * The width of a lane's stadium round a session chip's dot and mark: the
+ * callsign's `--tug-callsign-band`, which `ATOM_CALLSIGN.band` bakes. It is
+ * the innermost wall the dot's ring has to clear ({@link ATOM_DOT_REACH}).
+ */
+export const ATOM_LANE_BAND = 1.5;
 
 /** The metrics. */
 export function atomRegisterMetrics(): AtomRegisterMetrics {

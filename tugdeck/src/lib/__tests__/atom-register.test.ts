@@ -13,6 +13,7 @@ import { describe, expect, test } from "bun:test";
 import {
   ATOM_DOT_CLEARANCE,
   ATOM_DOT_REACH,
+  ATOM_LANE_BAND,
   atomBaselineOffsetPx,
   atomEditorLineBoxFloorPx,
   atomRegisterMetrics,
@@ -48,13 +49,23 @@ describe("the phase mark stays inside the pill", () => {
     expect(envelope).toBeLessThanOrEqual(opening - 2 * ATOM_DOT_CLEARANCE);
   });
 
+  // A lane's stadium lies on the pill's edge, round the dot, so with a lane the
+  // innermost wall is the band and the opening is narrower. The ring clears it
+  // too: one cap for both chips.
+  test("the ring's furthest reach clears a lane's stadium", () => {
+    const m = atomRegisterMetrics();
+    const envelope = markRingEnvelope(markBoxForDot(m.dotSize), ATOM_DOT_REACH);
+    const opening = m.height - 2 * ATOM_LANE_BAND;
+    expect(envelope).toBeLessThanOrEqual(opening - 2 * ATOM_DOT_CLEARANCE);
+  });
+
   // …and it clears it by the clearance and not by more. The rule is a floor on
   // the air, not an instruction to keep the mark small: every pixel between the
   // ring and that floor is a pixel the dot could have had. The pill is where
   // the mark runs out of room — exactly, to the pixel.
   test("the mark is as big as the clearance allows", () => {
     const m = atomRegisterMetrics();
-    const opening = m.height - 2 * m.borderWidth;
+    const opening = m.height - 2 * ATOM_LANE_BAND;
     const envelope = markRingEnvelope(markBoxForDot(m.dotSize), ATOM_DOT_REACH);
     expect(envelope).toBeCloseTo(opening - 2 * ATOM_DOT_CLEARANCE, 6);
   });

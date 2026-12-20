@@ -129,6 +129,28 @@
   flex: none;
 }
 
+/* The capsule is the dot's enclosure, so it caps the pulse: left to itself a
+   16px glyph throws its ring to 1.75× its box, 28px, straight through a 22px
+   capsule. Each cap is `(the opening − 2 × 2px clearance) ÷ 16`, the opening
+   being the capsule's height less its edge, or less the lane's 1.5px band
+   (the same rule and clearance as `ATOM_DOT_REACH` in `atom-register.ts`).
+   The dot keeps its size; the ring takes the cap. */
+.tug-callsign[data-form="capsule"] .tug-callsign-dot {
+  --tugx-progress-pulsing-dot-emit-reach: 1;
+}
+
+.tug-callsign[data-form="capsule"][data-hue] .tug-callsign-dot {
+  --tugx-progress-pulsing-dot-emit-reach: 0.9375;
+}
+
+.tug-callsign[data-form="capsule"][data-size="26"] .tug-callsign-dot {
+  --tugx-progress-pulsing-dot-emit-reach: 1.25;
+}
+
+.tug-callsign[data-form="capsule"][data-size="26"][data-hue] .tug-callsign-dot {
+  --tugx-progress-pulsing-dot-emit-reach: 1.1875;
+}
+
 /* The emblem and the number, set as one word. */
 .tug-callsign-mark {
   display: inline-flex;

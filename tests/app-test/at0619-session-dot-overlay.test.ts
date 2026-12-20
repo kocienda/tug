@@ -359,13 +359,14 @@ describe.skipIf(!SHOULD_RUN)("at0619 — the live dot in the composer chip", () 
           })()`,
         );
         note("at0619 mark bounds", JSON.stringify(bounded));
-        // 4/3 — `(the pill's opening − 2 × clearance) ÷ box`, the number
-        // `atom-register` derives and `atom-register.test` holds the
-        // arithmetic for.
-        expect(Number.parseFloat(bounded.reach)).toBeCloseTo(4 / 3, 4);
-        // And what that comes to in pixels still clears the 22px pill's 20px
-        // opening by the 2px of air the rule asks for.
-        expect(bounded.envelope).toBeLessThanOrEqual(22 - 2 * 1 - 2 * 2);
+        // 5/4 — `(the innermost wall's opening − 2 × clearance) ÷ box`, the
+        // number `atom-register` derives and `atom-register.test` holds the
+        // arithmetic for. The innermost wall is a lane's 1.5px stadium when
+        // the chip has one, so one cap serves the laned chip and the bare one.
+        expect(Number.parseFloat(bounded.reach)).toBeCloseTo(5 / 4, 4);
+        // And what that comes to in pixels still clears a laned 22px chip's
+        // 19px opening by the 2px of air the rule asks for.
+        expect(bounded.envelope).toBeLessThanOrEqual(22 - 2 * 1.5 - 2 * 2);
 
         // ---- F. The selected face keeps the well empty. -------------------
         //

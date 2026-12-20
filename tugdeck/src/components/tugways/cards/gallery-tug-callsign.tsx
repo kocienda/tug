@@ -24,13 +24,16 @@ import { TugProgressIndicator } from "@/components/tugways/tug-progress-indicato
 import { TugSeparator } from "@/components/tugways/tug-separator";
 import type { Callsign } from "@/lib/callsign";
 import { laneHue } from "@/lib/arc-lane";
+import { atomPillMarkVars } from "@/lib/atom-register";
 import { emblemById } from "@/lib/emblems";
 import { sessionSessionPhaseVisual } from "@/lib/code-session-store/session-phase-visual";
 
 const ROW: React.CSSProperties = { display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" };
 
-/** A stand-in for the session atom's pill, which the atom form sits inside. */
+/** A stand-in for the session atom's pill, which the atom form sits inside.
+ *  Like the real pill it caps the dot's pulse, so the ring stays inside it. */
 const PILL: React.CSSProperties = {
+  ...atomPillMarkVars(),
   display: "inline-flex",
   alignItems: "center",
   boxSizing: "border-box",
