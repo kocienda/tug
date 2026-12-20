@@ -84,6 +84,7 @@ import {
   cycleArcFootAtoms,
   cycleArcPromiseRows,
   cycleArcStandsWords,
+  cycleLineStacked,
   cycleBriefCommand,
   cycleLineMark,
   cycleLineMuted,
@@ -342,7 +343,7 @@ export function CycleArcLineFace({
       <span
         className="cycle-arc-head"
         data-slot="cycle-arc-head"
-        data-stacked={cycleLineMark(entry).kind === "track" || undefined}
+        data-stacked={cycleLineStacked(entry) || undefined}
       >
         {host !== "shade" ? (
           <TugTooltip content={title}>

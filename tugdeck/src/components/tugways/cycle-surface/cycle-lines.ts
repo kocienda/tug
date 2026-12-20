@@ -158,8 +158,9 @@ export const cycleLineShortTitle = (entry: Pick<CycleReadEntry, "label" | "title
  *     Running (no track yet), Ready, Joined, or Dropped.
  *   - `words`: a waiting arc: `after` and the numbers it still waits on, or,
  *     with no wait open, its note, else `Not ready`; an unbriefed entry,
- *     `Needs a brief`. A bare "Waiting" is drawn for no entry: it never said
- *     what was waited on.
+ *     `Needs a brief`, on a row of its own under the name
+ *     ({@link cycleLineStacked}). A bare "Waiting" is drawn for no entry: it
+ *     never said what was waited on.
  */
 export type CycleLineMark =
   | { kind: "track"; track: ArcTrackModel }
@@ -177,6 +178,14 @@ export function cycleLineMark(entry: Pick<CycleReadEntry, "state" | "track" | "o
   if (entry.state === "running" && entry.track !== null) return { kind: "track", track: entry.track };
   return { kind: "state", state: entry.state };
 }
+
+/**
+ * Whether a line's mark takes a row of its own under the name: a running
+ * arc's track, and an unbriefed entry's `Needs a brief`, which is the one
+ * place the line says it (its opened reading says nothing more).
+ */
+export const cycleLineStacked = (entry: Pick<CycleReadEntry, "state" | "track" | "openWaits" | "note">): boolean =>
+  entry.state === "unbriefed" || cycleLineMark(entry).kind === "track";
 
 /** Whether a line is drawn muted: a dropped entry's is. */
 export const cycleLineMuted = (entry: Pick<CycleReadEntry, "state">): boolean => entry.state === "dropped";
@@ -478,7 +487,9 @@ export function cycleArcStandsWords(
       if (entry.openWaits.length > 0) return `Waits on ${entry.openWaits.join(", ")}.`;
       return entry.note !== undefined ? `Not ready: ${entry.note}.` : "Not ready.";
     case "unbriefed":
-      return "No brief yet. Brief it to make it ready.";
+      // The line already says `Needs a brief`, and the rows and the verbs
+      // under it say how: a sentence here would say it a second time.
+      return null;
     case "dropped":
       return "Dropped. Starting its brief again brings it back.";
     case "joined":

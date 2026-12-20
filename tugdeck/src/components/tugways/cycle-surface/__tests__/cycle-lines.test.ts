@@ -21,6 +21,7 @@ import {
   cycleLedgerPress,
   cycleLineMark,
   cycleLineMuted,
+  cycleLineStacked,
   cycleLineShortTitle,
   cycleLineTitle,
   cycleMapLead,
@@ -302,8 +303,9 @@ describe("cycleArcStandsWords", () => {
     expect(cycleArcStandsWords(entry(4, "waiting", { waits: [1] }), 0, undefined)).toBe("Not ready.");
   });
 
-  test("an unbriefed entry says it has no brief and what makes it ready", () => {
-    expect(cycleArcStandsWords(entry(4, "unbriefed"), 0, undefined)).toBe("No brief yet. Brief it to make it ready.");
+  test("an unbriefed entry adds no sentence: its line already says it needs a brief", () => {
+    expect(cycleArcStandsWords(entry(4, "unbriefed"), 0, undefined)).toBeNull();
+    expect(cycleLineStacked(entry(4, "unbriefed"))).toBe(true);
   });
 
   test("a joined arc says nothing until its record answers", () => {

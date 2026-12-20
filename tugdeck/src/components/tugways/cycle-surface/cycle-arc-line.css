@@ -127,7 +127,7 @@
   min-width: 0;
 }
 
-.cycle-arc-head[data-stacked] .cycle-arc-mark[data-kind="track"] {
+.cycle-arc-head[data-stacked] .cycle-arc-mark {
   flex: none;
 }
 
