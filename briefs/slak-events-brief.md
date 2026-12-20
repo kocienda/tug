@@ -1,7 +1,7 @@
 <!-- tug-brief: 05347705 -->
-# Slak events: taking part in AppKit's input instead of deciding beside it
+# Slak as an AppKit citizen: input, state and a view's life in its window
 
-**Purpose:** Slak receives AppKit's events and then makes every decision itself: it reads raw key characters, hand-rolls Tab, the arrows and clicks, listens to none of the scroll view's notifications, and its controls tell nobody what happened. This brief records how AppKit really delivers and handles input, read from the SDK, Apple's guides and a native reference window, and settles how slak takes part in it, before the text field or anything else is built.
+**Purpose:** Slak receives AppKit's events and then makes every decision itself: it reads raw key characters, hand-rolls Tab, the arrows and clicks, listens to none of the scroll view's notifications, and its controls tell nobody what happened. It also knows almost nothing of its own life in a window: whether its window is key, whether anyone can see it, when it is resized or torn down. This brief records how AppKit really delivers input and tells a view about its state, read from the SDK, Apple's guides, probes and a native reference window, and settles how slak takes part in all of it, before the text field or anything else is built.
 
 ---
 
@@ -13,16 +13,21 @@ The scroll episode is the warning. A click during a fling's glide did not stop i
 
 The hard rule of the foundation's [B02] stands: AppKit's technologies, never its look.
 
+The user then widened the piece, and this brief was revised for it (2026-12-20): "I want to you *dig in* on the #12 brief on this cycle and really details and figure out all the details and nuance to help `slak` make views and components that act as the best-possible AppKit citizen, with the most excellent event handling, gestures, delegates, notifications, lifecycle events, and more. Be sure that we bring on all the great features and conventions from AppKit and incorporate them into `slak`." So the brief now covers three things: input ([B01] to [B13]), state and lifecycle ([B14] to [B19]), and what every later slak piece inherits from AppKit ([B20]).
+
+**How this brief stands.** It is written before the hand readings. `briefs/slak-reference-brief.md` builds the native reference window and slak's matching trace, and its arc ends at the user's readings, R0 to R26. A decision here marked **(waits on Rn)** rests on a prediction. After the readings each such decision is rewritten as a fact with its log quoted, or reversed, and this brief's arc opens only then.
+
 ---
 
 ## Evidence {#evidence}
 
-Four sources, named on each finding:
+Five sources, named on each finding:
 
 - **SDK**: the headers of `MacOSX27.2.sdk`, `AppKit.framework/Headers`.
 - **Guide**: Apple's *Cocoa Event Handling Guide* and the OS X 10.9 AppKit release notes, in the documentation archive, quoted.
 - **Reference**: a scratch native window (a real `NSTableView` of 600 rows in an `NSScrollView`, an `NSButton`, an `NSSegmentedControl`, every class subclassed only to log) built for this brief at `/tmp/slak-ref/ref.m` and run on macOS 27.0.1. Its **self-driven pass** sends key and mouse events made in the process to a window kept off screen in an app that is not active. That is good evidence for which method answers a key and in what order delegates are called. It is weak evidence for anything a real device or an active app changes, and each finding says which it is.
 - **Code**: slak and the deck, read.
+- **Probe**: a scratch program for the 2026-12-20 revision, `/tmp/slak-life/life.m`, run on macOS 27.0.1. It puts a layer-hosting view in a window kept off screen, in an app that is not active, and logs every lifecycle call and window notification, and it prints the defaults of a plain `NSView`, that view, an `NSButton` and an `NSTableView`. It is good evidence for call order and defaults. It shows nothing of key, main, active or visible state, which such a window never has ([F20]).
 
 **[F01] Slak today decides everything itself.** `tugslim/slak/SlakView.m`: `keyDown:` reads `charactersIgnoringModifiers`, treats Tab and Back-Tab itself, and hands every other key to the surface as a raw `NSEvent`. The two gallery pages (`tugslim/gallery/live.m`, `tugslim/gallery/scroll.m`) each switch on `NSUpArrowFunctionKey` and its siblings and each keep their own hovered, pressed, cursor, selected and by-keyboard state, twice over. Nothing observes a live-scroll notification, no control has a target or an action, and no list has a delegate: a click on a button bumps a counter inside the page. **(verified, code)**
 
@@ -77,17 +82,47 @@ Four sources, named on each finding:
 
 **[F18] The deck's own rules, which slak's components follow.** `tugdeck/styles/focus-ring.css`: the ring "shows on keyboard focus, never on a mouse click", on the one trigger the focus engine sets when it "moved the key view by keyboard"; the keyboard's marks go quiet "while the OS window is not foreground". `tugdeck/src/components/tugways/use-item-group-keyboard.ts`: Home and End move a list's cursor to its first and last item. `tugdeck/src/components/tugways/focus-manager.ts`: which controls Tab reaches is a deck setting of its own, `standard` or `accessibility`, with a per-control `accept` or `skip`, and it does not read macOS's. The user has confirmed slak keeps the ring rule. **(verified, code)**
 
+The findings below were added in the 2026-12-20 revision.
+
+**[F19] A view is told of its arrival, its size and its departure in a fixed order.** Probe. Added to a window's content view, a layer-hosting view received `viewWillMoveToSuperview:`, `viewDidMoveToSuperview` (its `window` still nil), `viewWillMoveToWindow:`, `viewDidMoveToWindow`, `viewDidChangeBackingProperties` (scale 2), `layout`, `updateTrackingAreas`. A resize of the window gave `setFrameSize:`, then `layout`, then `updateTrackingAreas`. Hiding the view gave `viewDidHide`, and hiding its superview gave the same call. A change of the window's appearance gave `viewDidChangeEffectiveAppearance`, then `layout`. Removal gave the superview pair and then the window pair; closing the window gave `viewWillMoveToWindow:` with nil first. `NSView.h` adds: "it is good practice to call 'super' for the viewWill* and viewDid* methods", and `layout` "will still be called even if Auto Layout is not enabled". **(verified, Probe and SDK)**
+
+**[F20] Key, main, active and visible state cannot be read from a window nobody can see.** Probe: on the off-screen window of an app that is not active, `makeKeyWindow` posted no become-key notification and `isKeyWindow` stayed `NO`; order-front, order-out and close posted no `NSWindowDidChangeOcclusionStateNotification`; and `updateLayer` was never called though `needsDisplay` was set. `NSWindow.h` on the visible bit: "If set, at least part of the window is visible. If not set, the entire window is occluded." What AppKit does with a view's state as a real window gains and loses key, is covered, miniaturized and hidden is readings R16 and R21. **(verified, Probe and SDK; the behaviour in a real window is not read)**
+
+**[F21] Two of a layer-hosting view's defaults are wrong for a surface of controls.** Probe, defaults printed: a plain `NSView` and the layer-hosting view answer `YES` to `mouseDownCanMoveWindow`, where `NSButton` and `NSTableView` answer `NO`; the layer-hosting view, which accepts first responder, answers `YES` to `needsPanelToBecomeKey`, as `NSTableView` does and `NSButton` does not. `SlakView` overrides neither. Its `layerContentsRedrawPolicy` read 0, never, which suits a view that sets its own layers' contents. **(verified, Probe and code)**
+
+**[F22] A window gives first responder at its opening with a direction, and takes it away from a hidden view.** Probe: when the window was first ordered front, with no key pressed, the view's `becomeFirstResponder` read `keyViewSelectionDirection` as 1, `NSSelectingNext`. `SlakView`'s `becomeFirstResponder` reports "by keyboard" whenever the direction is not `NSDirectSelection`, and the gallery sets each page's view as the window's `initialFirstResponder`, so a slak window should open with its keyboard ring lit before any key is pressed. And setting `hidden` on the view while it was first responder sent it `resignFirstResponder` at once. **(verified, Probe and code; the ring at opening is read from the code and not yet looked at in the gallery, reading R15)**
+
+**[F23] What slak knows of its own life today.** `tugslim/slak/SlakView.m`: it takes its scale from `NSScreen.mainScreen` at creation and from the window at `viewDidChangeBackingProperties`; it observes the clip view's bounds and frame from `viewDidMoveToSuperview` and stops in `viewWillMoveToSuperview:`; its tracking area is active whenever the app is, in any window. It has nothing for the window becoming or ceasing to be key, the app's activity, hiding, occlusion, live resize or leaving a window; it draws at once whenever `update` is called, seen or not; and it keeps every bitmap when it leaves a window. The working tree's trace adds two block observers it never removes. **(verified, code)**
+
+**[F24] The settings that reach an app, and how.** SDK: `NSWorkspace` has `accessibilityDisplayShouldReduceMotion` ("UI should avoid large animations"), `…ShouldIncreaseContrast`, `…ShouldDifferentiateWithoutColor`, `…ShouldReduceTransparency` and `…ShouldInvertColors`, with one `NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification` for all of them. `NSScroller.preferredScrollerStyle` has `NSPreferredScrollerStyleDidChangeNotification`, and system colours have `NSSystemColorsDidChangeNotification`. `NSEvent` has `keyRepeatDelay`, `keyRepeatInterval` and `doubleClickInterval` as class properties with no notification, and each event carries `isARepeat` and `clickCount` already worked out. `NSApplication` has `isFullKeyboardAccessEnabled` and `userInterfaceLayoutDirection`, and no header declares a notification for either. On this machine, by probe: every accessibility option off, overlay scrollers, Keyboard navigation off, left to right, repeat after 0.500 s every 0.033 s, double click 0.50 s. **(verified, SDK and Probe)**
+
+**[F25] More of the deck's own rules.** Twenty files under `tugdeck/styles` and `tugdeck/src` honour `prefers-reduced-motion`, `tugdeck/styles/tug.css` among them. None mentions `prefers-contrast`, and `forced-colors` appears once, in the PDF text layer's style sheet. `tugdeck/src/card-drag-coordinator.ts` sets `DRAG_THRESHOLD_PX = 5` for a card, and `tugdeck/src/components/tugways/block-reorder.ts` sets its own `DRAG_THRESHOLD_PX = 4` for a reorder. `tugdeck/src/components/tugways/use-item-group-keyboard.ts`: Space and Return are carried by the focus engine's act dispatch, with a commit that is `deferred` (on Space or Return) or `live`, a `commitOnEnter` choice for each list, and Return descending into an item that can be entered. `tugdeck/src/components/tugways/tug-push-button.css` gives a button the same pressed look for `:active` and for `data-pressing="true"`. **(verified, code; the act dispatch's rules were located and not enumerated)**
+
+**[F26] The events a view may be sent, and the ones slak takes.** `NSResponder.h` declares a method for each: the left, right and other buttons down, up and dragged; `mouseMoved:`, `mouseEntered:`, `mouseExited:`, `mouseCancelled:` (macOS 26); `scrollWheel:`; `keyDown:`, `keyUp:`, `flagsChanged:`; `magnifyWithEvent:`, `rotateWithEvent:`, `swipeWithEvent:`, `smartMagnifyWithEvent:`; the four `touches…WithEvent:`; `pressureChangeWithEvent:`, `quickLookWithEvent:`; `tabletPoint:`, `tabletProximity:`; `cursorUpdate:`, `changeModeWithEvent:`, `contextMenuKeyDown:`. Begin and end gesture events "are no longer delivered". `SlakView` implements the left button's three, moved, entered, exited, `scrollWheel:` and `keyDown:`. **(verified, SDK and code)**
+
+**[F27] Gesture recognizers sit in front of the mouse methods and can hold them back.** `NSGestureRecognizer.h`: a recognizer has a target and an action and a `state`, and `delaysPrimaryMouseButtonEvents`, `delaysKeyEvents` and their siblings, each "default is NO"; macOS 27 adds `cancellableByScrollGesture`. The subclasses are click (`numberOfClicksRequired`), press (`minimumPressDuration`, "Defaults appropriate for touch or mouse", and `allowableMovement`, "in screen points. Defaults to double-click distance"), pan, magnification and rotation. That `allowableMovement` comment is the only place an AppKit header puts a number of any kind on how far a press may wander. **(verified, SDK)**
+
+**[F28] What else a scroll view offers its document view.** `NSView.h`, `prepareContentInRect:`: "Called by NSView with a 'rect' for a recommended area that should be fully rendered for overdraw. Override this method and bring in additional subviews and pre-cached content for the 'rect' in order to perform responsive scrolling", with `preparedContentRect` to "have overdraw start from the visibleRect and automatically grow larger on idle". That is the job slak's `residentMargin` does by a fixed distance. `NSResponder.h`, `wantsForwardedScrollEventsForAxis:`: views that scroll elastically "will forward gesture scroll events up the responder chain" once their content is at its end, for a responder that asks. `NSScrollView.h` has `verticalScrollElasticity`, `usesPredominantAxisScrolling`, `lineScroll` and `pageScroll`, `contentInsets`, `scrollerStyle` and `flashScrollers`. Whether `prepareContentInRect:` is called on a layer-hosting document view is not read. **(verified, SDK; reading R26)**
+
+**[F29] The words AppKit's controls use for their state.** `NSControl.h`: `target`, `action`, `tag`, `enabled`, `highlighted`, `continuous`, `ignoresMultiClick`, `refusesFirstResponder`, `controlSize`, `sendActionOn:`, `performClick:`. `NSButtonCell.h` names the kinds a button can be: momentary, push-on-push-off, toggle, switch, radio and accelerator, with `allowsMixedState` for a third state. `NSButton.h`: a button has a `keyEquivalent`, and `performKeyEquivalent:` "briefly highlights and performs its action". `NSSegmentedControl.h`: tracking is select-one, select-any or momentary. `NSTableView.h`: `allowsEmptySelection`, `allowsMultipleSelection`, `allowsTypeSelect`, `clickedRow`, `doubleAction`, and delegate methods for type-select (the string for a row, the next match, whether an event should begin one), group rows and row actions. `NSTableRowView.h`: a row is `emphasized` when it "should draw with the (typically) blue" selection and not when it should use "the (typically) gray". `NSWindow.h` has `defaultButtonCell`. **(verified, SDK)**
+
+**[F30] Accessibility is offered to a custom view as roles its parts adopt.** `NSAccessibilityProtocols.h` declares a protocol for each role, among them `NSAccessibilityButton` (with `accessibilityPerformPress`), `NSAccessibilitySwitch`, `NSAccessibilityRadioButton`, `NSAccessibilityCheckBox`, `NSAccessibilityStaticText`, `NSAccessibilityList` and `NSAccessibilityRow`; an element reports `accessibilityFrame`, `accessibilityParent` and `isAccessibilityFocused`. `NSAccessibilityElement.h` gives a class for an element that is not a view. A view answers `accessibilityHitTest:` and `accessibilityFocusedUIElement`, and tells of changes with `NSAccessibilityPostNotification`. **(verified, SDK; nothing was run)**
+
+**[F31] Dragging, tooltips and cursors, as AppKit offers them.** `NSView.h`: `beginDraggingSessionWithItems:event:source:` starts a session whose images "may animate (flock)", and `registerForDraggedTypes:` makes a view a destination; `NSDragging.h` has the source's and the destination's methods and spring-loading. `toolTip` and `addToolTipRect:owner:userData:` show the system's own tooltip. `addCursorRect:cursor:` and `cursorUpdate:` set a cursor over a part. `NSHapticFeedback.h` has three patterns, generic, alignment and level change, performed by `NSHapticFeedbackManager.defaultPerformer`. **(verified, SDK; nothing was run)**
+
 ---
 
 ## Decisions {#decisions}
 
 **[B01] AppKit decides what an event means; a slak component decides what its meaning does.** Routing, key interpretation, the key-view loop, hit-testing to a view, click counting, scroll tracking and action dispatch are AppKit's, used as AppKit's own controls use them. What a list does on `moveDown:`, or a toggle on a release, is the Tug component's rule, and it follows the deck's component [F18]. Where the deck has no rule, the native answer recorded in [F11] to [F16] is the default. This is the line [B02] of the foundation draws for pixels, drawn for behaviour.
 
-**[B02] The glide change is backed out, whole.** `slak_glide_scroll`, `slak_glide_press`, the `slak_glide` state and their tests are not carried, and `SlakView` stays compatible with responsive scrolling, as at `HEAD`. A click does not stop a glide natively [F07], so the change copies nothing; it also leaves responsive scrolling [F05] and drops events out of a run AppKit tracks [F04]. What stops a glide is the user's touch or wheel, which reaches AppKit's tracking without slak's help. The trace idea is kept and rebuilt as [B04]. The change was never committed, so the arc starts without it; the working tree's copy, and the "Revised" paragraph it added to `briefs/slak-foundation-brief.md`, are the user's to discard. Reading R4 is what would reverse this: a native log in which a mouse button's press ends a momentum run with no touch.
+**[B02] The glide change is backed out, whole.** `slak_glide_scroll`, `slak_glide_press`, the `slak_glide` state and their tests are not carried, and `SlakView` stays compatible with responsive scrolling, as at `HEAD`. A click does not stop a glide natively [F07], so the change copies nothing; it also leaves responsive scrolling [F05] and drops events out of a run AppKit tracks [F04]. What stops a glide is the user's touch or wheel, which reaches AppKit's tracking without slak's help. The trace idea is kept and rebuilt by `briefs/slak-reference-brief.md`. The change was never committed, so the arc starts without it; the working tree's copy, and the "Revised" paragraph it added to `briefs/slak-foundation-brief.md`, are the user's to discard. Reading R4 is what would reverse this: a native log in which a mouse button's press ends a momentum run with no touch. **(waits on R3, R4, R5)**
 
 **[B03] Slak never reads a scroll event's deltas, and learns of scrolling from notifications.** `NSScrollView` owns the deltas, their precision, the device's direction, momentum and the stretch past an end [F03]. `SlakView`'s only `scrollWheel:` is the overlay's hand-down to the scroll view beneath it, untouched. `SlakView` observes the clip view's bounds, as now, and the scroll view's WillStart, Did and DidEnd LiveScroll [F06], which are the notes' own replacement for a `scrollWheel:` override [F04]. Magnification stays off.
 
-**[B04] A native reference window and a matching slak trace are built first, and stay in the repository as study tools.** `tugslim/reference/`, built by `tugslim/scripts/build.sh` into `tugslim/build/tugslim-reference`, never linked into `libtugslim.a` and never in `Tug.app`: the table, button and segmented control of the scratch tool, logging every event at the window, every responder call, delegate call, notification and action, in order, to `--log <path>`. Using AppKit's widgets here does not touch the foundation's [B02], which rules slak surfaces; this is the instrument slak is read against. Because a `scrollWheel:` override changes what it measures [F04], the reference logs scroll events without one by default and takes `--legacy-scroll` to opt out and show every phase. `--script` keeps the self-driven pass. Slak writes the same line vocabulary to `SLAK_EVENT_TRACE=<path>`, replacing `SLAK_SCROLL_TRACE`, so one gesture done twice gives two logs that read side by side.
+Three additions (2026-12-20). A key that moves a list's cursor brings its row into view with `scrollRectToVisible:`, the view's own call, so the clip view and the notifications see that move as they see any other. The scroll view's elasticity, `usesPredominantAxisScrolling`, line and page amounts and content insets keep AppKit's defaults [F28], since each is something the user feels the same in every app. And drawing ahead: slak's `residentMargin` is a fixed distance of slak's own, where AppKit already tells a document view how far ahead to prepare, through `prepareContentInRect:`, and widens the rect while idle [F28]. If R26 shows AppKit asks a layer-hosting view, slak draws ahead to the rect it is given and keeps its own margin only for dropping bitmaps; if not, residency stays as it is. **(waits on R26)**
+
+**[B04] The instrument is the reference brief's, and this arc keeps it true.** The native reference window, slak's `SLAK_EVENT_TRACE` and the readings moved to `briefs/slak-reference-brief.md` (2026-12-20), whose arc lands before this one opens. As this arc changes `SlakView` it logs each call, notification and state change it adds, in the same vocabulary, so the readings can be taken again at its end against the same native logs.
 
 **[B05] Keys go through `interpretKeyEvents:`.** `SlakView`'s `keyDown:` passes the event to `interpretKeyEvents:` and nothing else [F09]. `doCommandBySelector:` offers the command to the surface; one the surface does not take goes to `super`, which sends it up the chain. `insertText:` offers the text. Native controls do not do this themselves [F10], but they are served by `NSWindow`'s private mapping, which a custom view cannot join; the binding table is the public door to the same commands, it honours the user's own bindings, and it is the path the text field will need. The mapping, each to one named command a surface can answer:
 
@@ -104,23 +139,38 @@ Four sources, named on each finding:
 
 The scroll page's own Page Up and Page Down, which move the cursor a page today, change to the native answer.
 
+Four additions (2026-12-20).
+
+- **Repeats.** A held key arrives as further key-downs with `isARepeat` set, at the user's own delay and rate (0.5 s, then 30 a second, on this machine [F24]), and each goes through `interpretKeyEvents:` like the first. A movement command repeats, so a held Down walks the list. An activation does not: the view passes the repeat flag with the command, and `insertNewline:` and a space are ignored when it is set. **(waits on R18)**
+- **What Space and Return do is the deck's.** The command says a key asked a part to act; the deck's act dispatch says what acting is. A list item commits on Space, commits on Return only where its `commitOnEnter` says so, and may descend on Return instead [F25]. The table above is the default for a part with no such rule.
+- **The pressed look under the keyboard.** A part activated by a key shows its pressed look for as long as the key is down, as the deck's button does with `data-pressing` [F25]. This needs `keyUp:`, which `SlakView` takes for that one purpose and otherwise passes on. Whether the action is sent at the key's press or its release follows the native button. **(waits on R19)**
+- **A key nobody answers is left to AppKit.** A command or a character the surface does not take goes to `super` and up the chain, and whatever AppKit does at the end of it, a beep included, is what a native control's user hears too. Slak neither adds a beep nor swallows a key to prevent one. `flagsChanged:` is not taken: no primitive changes while a modifier is held.
+
 **[B06] `performKeyEquivalent:` is not overridden.** ⌘-keys belong to the menu bar, which sends an action down the responder chain [F08], [F17]. A slak surface answers such an action as it answers a key's command, through one entry. `SlakView` will implement each standard action a surface can take as a named method and answer `validateUserInterfaceItem:` by asking the surface. The shape is settled here and built with the first command that needs it; the gallery has no menu bar, and no component yet takes `selectAll:` or `copy:`.
 
 **[B07] The view is one key view; its stops are the deck's.** `SlakView` stays a single member of the window's key-view loop, entered with `keyViewSelectionDirection` saying which end and whether the keyboard brought it [F16], and left through the window. Inside, the stops and their `accept` or `skip` are the surface's, under the deck's keyboard-access mode [F18]; slak does not read macOS's Keyboard navigation setting, so Tab reaches a slak button on a machine where it skips a native one. That difference is the deck's and is kept. `canBecomeKeyView` is `YES` only while the surface has a stop.
 
-**[B08] The ring follows the keyboard, and goes quiet with the window.** As now: a mark shows after the keyboard brought or moved focus and a press clears it [F18]. Added: every command that arrives through [B05] counts as the keyboard, and `SlakView` hides the marks when its window stops being key and restores them when it is key again, from the window's own notifications.
+Three additions (2026-12-20). **Arrival by keyboard is told from the event, not from the direction alone.** A window choosing its first responder as it opens reports `NSSelectingNext` with no key pressed [F22], which today lights the ring in a window nobody has typed in. The keyboard brought focus only when the direction is next or previous and the application's current event is a key-down. **(waits on R15)** A disabled part is never a stop [B11]. And when AppKit takes first responder away because the view was hidden [F22], the surface drops its keyboard state as for any other loss.
+
+**[B08] The ring follows the keyboard, and goes quiet with the window.** As now: a mark shows after the keyboard brought or moved focus and a press clears it [F18]. Every command that arrives through [B05] counts as the keyboard. The marks show only while the surface is lit for the keyboard, one of the states of [B14], so they go quiet when the window stops being key or the app stops being active and come back with it, and the surface never forgets where its cursor was.
 
 **[B09] A press is tracked by the three mouse methods, by one tracker.** `mouseDown:`, `mouseDragged:` and `mouseUp:` stay [F14]; no modal loop, so nothing stalls a timer or an animation during a press. The rule lives in `slak_input` as a press record: the target the press began on, whether the pointer is over it, the click count from the event, and the release, which activates only over the same target, as now. `clickCount` is AppKit's and is never recomputed. `mouseCancelled:` ends a press with no activation. `acceptsFirstMouse:` stays `YES`, as the native controls answer [F15].
 
+Additions (2026-12-20). `mouseDownCanMoveWindow` answers `NO`: a layer-hosting view answers `YES` by default [F21], and in a window that moves by its background a press on a slak button would drag the window. Only the left button presses; `rightMouseDown:`, `otherMouseDown:` and their siblings are not overridden and travel the chain [B19]. A press ends with no activation in five ways, all through the one cancel in the press record: `mouseCancelled:` (macOS 26 and later; on macOS 15 it is never sent), `cancelOperation:` from Escape, the view hidden or taken from its window, the pressed part disabled or removed by a change of the surface's parts, and, only if R22 shows a native button does the same, the app ceasing to be active. **(waits on R22)** While a press is down no other part shows hover, since the tracking area sends no entered events during a drag [F15], and at the release the pointer's place is hit-tested again. Every release over its target activates, whatever the click count, as a native button does when `ignoresMultiClick` is off [F29]. **(waits on R23)** The count rides in the press record for the parts that read it, a list's double action first.
+
 **[B10] Hover is suspended while a list scrolls.** No pointer event arrives while content moves under a still pointer, so a hover mark would ride the wrong row. At WillStartLiveScroll the surface clears hover; at DidEndLiveScroll it hit-tests the pointer's place in the window again. A clip move outside a live scroll, a legacy wheel or a key's reveal [F06], hit-tests again at once. No row is redrawn for hover during a scroll. `NSTableView` has no hover to copy; this is slak's rule, written to cost nothing per frame.
 
+Additions (2026-12-20). The tracking area stays active while the app is active, in any of its windows, as now. **(waits on R17)** No exit event can be relied on when a window or an app goes away, so hover is cleared when the surface stops being lit for the pointer [B14], and comes back by a hit-test of the window's `mouseLocationOutsideOfEventStream` when it is lit again. Hover never shows on a disabled part.
+
 **[B11] Controls tell their owners as AppKit's do.** A part of a surface carries a target and an action. Activation sends it through `-[NSApplication sendAction:to:from:]` [F13], so a nil target climbs the responder chain exactly as a native button's does, and the sender is an object that carries the part's stable id, its action and a tag, which is what validation reads [F17]. A list carries an action, a double action and a clicked row, and a delegate with the table's four moments in the table's order [F12]: selection should change, should select this row, selection is changing, selection did change. Is-changing is sent for keys as well as the pointer, as the table was seen to do, against its header.
+
+Additions (2026-12-20). **A part's state uses `NSControl`'s words** [F29]: `enabled`, a `tag`, and a kind that fixes what activation does. Momentary (the push button and the chip): nothing changes and the action is sent. Toggle (the switch): the state flips, then the action is sent, so the receiver reads the new state from the sender. Select-one (the segmented control): the pressed segment becomes the selection, then the action is sent. **(waits on R12 for which segment a drag selects)** And list. A disabled part takes no hover, no press, no stop and sends no action, and draws its component's disabled state, which `tugslim/core/slim_components.h` already carries for four components. The sender conforms to `NSValidatedUserInterfaceItem`, so the same object serves validation [B06]. A list's selection-is-changing and selection-did-change are also posted on the default centre, under slak's own names with the surface as the object, as the table posts its own [F12], so an observer that is not the delegate can follow a selection. The delegate is asked before anything changes and told after the rows are redrawn, so what it reads from the surface is what is on screen.
 
 **[B12] The shared work moves into one surface class.** Three layers, each with one job:
 
 - `slak_input` (C, no window, unit-tested): the rules. Hit index, pointer state, the press record, focus stepping, cursor moves named by command, the selection sequence's order, the hover-suspension state.
 - `SlakSurface` (Objective-C, new, in `tugslim/slak/`): one surface's parts, stops, pointer and keyboard state, built once from what `live.m` and `scroll.m` each hand-roll today [F01]. It implements `SlakViewInput`, applies the rules, and holds the targets, actions and list delegates of [B11].
-- `SlakView`: AppKit's machinery and nothing else. Event intake, `interpretKeyEvents:`, the key-view loop, the tracking area, the scroll and window notifications, the trace.
+- `SlakView`: AppKit's machinery and nothing else. Event intake, `interpretKeyEvents:`, the key-view loop, the tracking area, the scroll, window, application and workspace notifications, the lit state [B14], the view's lifecycle [B15] to [B18], the trace.
 
 The gallery pages become users of `SlakSurface`, which is what proves it.
 
@@ -128,46 +178,85 @@ The gallery pages become users of `SlakSurface`, which is what proves it.
 
 | Put off | Until | Why |
 |---|---|---|
-| Type-to-select | the first list with real names | `insertText:` already arrives [B05]; the search string and its timeout are a feature, not plumbing |
-| Multiple selection, ⇧ and ⌘ with arrows and clicks | the components the Workspaces card needs | the six primitives' lists select one row |
+| Type-to-select | the components the Workspaces card needs | `insertText:` already arrives [B05]; the table's three delegate methods are the shape to copy [F29] |
+| Multiple selection, ⇧ and ⌘ with arrows and clicks | the components the Workspaces card needs | the six primitives' lists select one row; `selectionIndexesForProposedSelection:` replaces should-select there [F12] |
+| A mixed state, group rows, continuous actions | the components the Workspaces card needs | none of the six has them [F29] |
 | `validateUserInterfaceItem:` and action methods built | the first chain command | shape settled in [B06] |
+| A part's key equivalent, a window's default and cancel buttons | the first sheet or dialog | natively Return and Escape belong to those buttons [F29]; no slak surface is a dialog yet |
 | `menuForEvent:`, Control-click, `showContextMenuForSelection:` | the menus piece | there is no `NSMenu` on a slak surface; the door will be `menuForEvent:` returning nil after telling the surface |
+| `needsPanelToBecomeKey` | the menus piece | a layer-hosting first responder answers `YES` [F21]; it matters only inside a panel |
 | `cursorUpdate:` | the text field | no primitive wants a cursor other than the arrow |
-| The drag threshold and `autoscroll:` | drag to reorder | no public value for the threshold [F15]; it is read there |
-| Pressure and Force Touch | a component that uses it | none does |
-| Magnify, swipe tracking | not planned | no slak surface zooms or pages |
+| The drag threshold, `autoscroll:`, entered events during a drag, a dragging session, haptics, gesture recognizers | drag to reorder | [F27], [F31]; no primitive drags |
+| Scroll events forwarded to an enclosing scroll view | the first surface with a scroll view inside a scroll view | `wantsForwardedScrollEventsForAxis:` [F28] |
+| A slak-drawn scroller, when it flashes, the preferred scroller style | the first surface that needs one | the foundation's [B10] allows none, and the lists have none |
+| Pressure, Force Touch, Quick Look | a component that uses one | none does |
+| Magnify, rotate, swipe, smart magnify, touches | not planned | no slak surface zooms or pages; they travel the chain [B19] |
+| Dropping bitmaps after long occlusion | a memory reading | [B15], and the open question |
+| Increase contrast, differentiate without colour | the deck's themes following them | [B17] |
+| Right-to-left layout | the deck having one | [B17] |
+| Tooltips | a piece of their own, promised | [B20] |
+| Accessibility | a piece of its own, promised | [B20] |
+
+**[B14] One record says how lit a surface is, and `SlakView` keeps it from AppKit's own reports.** Four facts: shown (in a window, neither hidden nor under a hidden ancestor, the window's occlusion state visible), app active, window key, and first responder. Their sources are `viewDidMoveToWindow`, `viewDidHide` and `viewDidUnhide` (which arrive for an ancestor's hiding too [F19]), `NSWindowDidChangeOcclusionStateNotification`, the window's become-key and resign-key notifications, the application's become-active and resign-active notifications, and `becomeFirstResponder` and `resignFirstResponder`. The surface is handed the whole record at each change and derives three things by a rule in `slak_input`, unit-tested with no window:
+
+- **lit for the keyboard**, key and first responder: the keyboard's marks show [B08];
+- **lit for the pointer**, shown and app active: hover shows [B10];
+- **emphasized**, key and first responder: passed to each component as a native row view is told `emphasized` [F29]. A component whose deck counterpart draws its selection differently in a window that is not foreground uses it; the rest ignore it.
+
+Whether the window is main is logged and used by nothing. A menu's or a tooltip's window must not make its parent read as unlit, which is for those pieces to arrange [B20]. **(waits on R16 for the order the reports arrive in)**
+
+**[B15] Nothing is drawn that nobody can see.** While a surface is not shown [B14], `update` and `updateItem:` record what changed and draw nothing, and the return to shown draws once. Slak has no display link, so there is nothing else to stop. Bitmaps are kept while a window is only covered or miniaturized, because dropping them would mean redrawing everything seen at the moment the user looks. They are dropped when the view leaves its window and drawn again on arrival, at 0.065 ms a row. **(waits on R21 for what AppKit asks of a native view while it cannot be seen)**
+
+**[B16] Scale comes from the window, and size from `layout`.** The scale is the window's `backingScaleFactor`, read at `viewDidChangeBackingProperties`, which arrives on every arrival in a window straight after `viewDidMoveToWindow` and again when the window's display changes [F19]. The initializer's guess from `NSScreen.mainScreen` is dropped: a view with no window draws nothing [B15], and the offscreen renderer sets its scale itself. A surface lays out its parts in the view's `layout`, which AppKit calls after each change of size [F19], and sets `needsLayout` when its parts change, in place of reacting inside `setFrameSize:` or to a frame notification. A part whose size did not change is not redrawn. A live resize runs the same path on each step with nothing held back, since a row draws in 0.065 ms, and `viewDidEndLiveResize` runs residency once more. `isOpaque` answers `YES` only while the surface's ground is opaque. **(waits on R20, R24)**
+
+**[B17] A system setting is followed where the deck follows it.**
+
+| Setting | How it reaches an app | Slak |
+|---|---|---|
+| Reduce motion | `accessibilityDisplayShouldReduceMotion`, and `NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification` [F24] | followed, as the deck follows `prefers-reduced-motion` [F25]. `SlakView` carries the flag to the surface and observes the change. Slak animates nothing yet, so the rule is in place before the first FLIP or menu arrival (R25) |
+| Key repeat, double-click interval | on each event [F24] | AppKit's, never recomputed [B05], [B09] |
+| Scroll direction, speed, momentum, the stretch | inside `NSScrollView` | AppKit's [B03] |
+| Keyboard navigation | `NSApp.isFullKeyboardAccessEnabled` | not followed; the stops are the deck's [B07] |
+| Light or dark appearance, accent, system colours | `viewDidChangeEffectiveAppearance`, `NSSystemColorsDidChangeNotification` | not followed: a slak surface draws Tug's theme tokens, and a change of Tug's theme arrives by the data road [B20] |
+| Increase contrast, differentiate without colour, reduce transparency | the same workspace notification | not followed now: the deck has no rule for them [F25] |
+| Preferred scroller style | `NSPreferredScrollerStyleDidChangeNotification` | put off with the scroller [B13] |
+| Layout direction | the view's `userInterfaceLayoutDirection` | not read: the deck lays out left to right. `moveLeft:` and `moveRight:` are physical directions, so there is nothing to map |
+
+**[B18] Everything a view observes it starts on arrival and stops on departure.** The window's notifications are added in `viewDidMoveToWindow` for the new window and removed in `viewWillMoveToWindow:` from the old one; the scroll view's and the clip view's in the superview pair, as now; the application's and the workspace's for as long as the view is in a window. An observer made with a block keeps its token and removes it, which the working tree's trace does not [F23]. A view in no window observes nothing, holds no bitmaps [B15], has no press in progress [B09] and no hover [B10]. The one tracking area follows the visible rect and needs no work in `updateTrackingAreas`. Every `viewWill` and `viewDid` override calls `super`, as `NSView.h` asks.
+
+**[B19] What slak does not answer, it does not override.** `SlakView` implements no method for the right or other buttons, `flagsChanged:`, magnify, rotate, swipe, smart magnify, Quick Look, pressure, touches or tablet events [F26], and its one `scrollWheel:` only hands the event down [B03]. An event a responder does not take goes to the next responder, so a host can put a slak view inside something that does want those gestures. `allowedTouchTypes`, `wantsRestingTouches` and `pressureConfiguration` keep their defaults. `hitTest:` is not overridden: AppKit finds the view, and slak finds the part inside it. No gesture recognizer is attached, since a recognizer can hold back the mouse events the press record reads [F27]; the drag piece weighs them again.
+
+**[B20] Each later piece inherits a named part of AppKit, written here so that none starts from memory.** This arc builds none of it. Each row says what AppKit offers the piece and what this arc leaves ready for it.
+
+| Piece | What it takes from AppKit | What this arc leaves for it |
+|---|---|---|
+| The text field | the text system's own views, by the foundation's [B03]; first responder passing from `SlakView` to the editor and back; `validateProposedFirstResponder:forEvent:`; `NSControl`'s editing moments (did begin, did change, did end, `control:textView:doCommandBySelector:`) as the shape of what a field tells its owner; `NSTrackingCursorUpdate` and `cursorUpdate:` for the I-beam; the chain's `undoManager` | a part kind whose stop hands the keyboard on, and a lit state [B14] that already knows when the editor holds first responder |
+| Menus | `menuForEvent:` as the one door for a right click and a Control-click (R13); `showContextMenuForSelection:` and `contextMenuKeyDown:` for the keyboard; `needsPanelToBecomeKey` | the press record and target and action for items; the commands of [B05] for arrows, Return and Escape |
+| Drag to reorder | the threshold, where AppKit's only public word is `NSPressGestureRecognizer`'s `allowableMovement`, "Defaults to double-click distance" [F27], against the deck's 4 px for a reorder [F25]; `autoscroll:`, with periodic events while the pointer is still; `NSTrackingEnabledDuringMouseDrag`; `beginDraggingSessionWithItems:event:source:` only if a row must leave its view; `NSHapticFeedbackManager`'s alignment pattern [F31] | the press record, which grows a drag state, its cancels [B09], and the reduce-motion flag for the FLIP [B17] |
+| Icons | nothing | nothing |
+| The data road | nothing of AppKit's; it carries Tug's theme changes [B17] | the surface's one entry for a change of parts |
+| The components beyond the six | type-select's three delegate methods, multiple selection, the mixed state, group rows, continuous actions, key equivalents [F29] | the part kinds and the list delegate [B11] |
+| The Workspaces card | the menu bar's commands through the chain and their validation [B06]; a first run on macOS 15 and 26 | the sender and the action door [B11] |
+| Tooltips, newly promised | timing and dismissal only, read from a native control in the reference window. `toolTip` and `addToolTipRect:owner:userData:` draw the system's look and are out by the foundation's [B02] | hover and the lit state |
+| Accessibility, newly promised | each part as an accessibility element under `SlakView`, with AppKit's role protocols (`NSAccessibilityButton`, `NSAccessibilitySwitch`, `NSAccessibilityRadioButton`, `NSAccessibilityList` and `NSAccessibilityRow`); `accessibilityPerformPress` through the same door as a click; `accessibilityHitTest:` through slak's own hit index; `NSAccessibilityPostNotification` at the delegate's moments [F30] | parts with a stable id, a frame, a kind, `enabled` and a value, which is what an element reports |
+
+The foundation deferred VoiceOver, and this brief builds none of it. It is promised as a piece because a control a screen reader cannot find is not a good citizen, and because the parts of [B11] are already the elements it needs. Where it falls in the run is the user's to say.
 
 ---
 
 ## Readings {#readings}
 
-What only a hand can show. Each is done once in the reference window and once in slak (`tugslim-gallery --backend slak`, the live page or `--page scroll`), each writing its log, and the two logs are compared. R1 to R6 use the reference's `--legacy-scroll` for the phases and its default for the notifications. "Should show" is the prediction; a different log is a finding, and the decision it touches is named.
+The readings, what each should show and the decisions each touches are in `briefs/slak-reference-brief.md`, R0 to R26, with the instrument that takes them. R1 to R14 were first listed here and keep their numbers. Each decision above that rests on one says **(waits on Rn)**.
 
-| | Gesture | The native log should show | Touches |
-|---|---|---|---|
-| R1 | Two fingers, scroll slowly, lift with no flick | `phase` began, changed…, ended; no momentum events; WillStartLiveScroll before the first clip move, DidEndLiveScroll after the last | [B03] |
-| R2 | Flick and let it stop | after `phase` ended, `momentumPhase` began, changed… with shrinking deltas, ended; DidEndLiveScroll only after momentum ended | [B03], [B10] |
-| R3 | Flick, then rest two fingers on the trackpad without moving | the momentum run ends at the touch; whether a MayBegin and a Cancelled follow is the reading | [B02] |
-| R4 | Flick on the trackpad, then press a button of a separate mouse | a `leftMouseDown` in the middle of momentum changed events, which go on to their own end | [B02], reversed if they stop |
-| R5 | Flick, then turn a mouse wheel one notch | a scroll event with both phases none and `precise=0`; whether the glide ends is the reading | [B02] |
-| R6 | Flick into the end of the list | clip positions past the end, then back; DidEndLiveScroll after the spring settles | [B03] |
-| R7 | Flick with the pointer resting on a row (slak only) | hover gone at WillStart, back on the row under the pointer at DidEnd, no row drawn for hover between | [B10] |
-| R8 | In the table: Up, Down, Page Down, End, Home, ⌥Down, a letter, Space, Return, Escape | each line of [F11], now from a real keyboard in an active app | [B05] |
-| R9 | Tab, Shift-Tab, ⌃Tab and ⌘A; then again with Keyboard navigation on in System Settings | off: Tab stays on the table; on: Tab reaches the button and the segmented control, Space sends each action, and the arrows move the segmented control, with the reading being whether each arrow sends the action. ⌘A reaches `selectAll:` through the menu | [B05], [B06], [B07] |
-| R10 | Click a row; click it again; double-click it | should-change, should-select, is-changing, did-change, then the action, between `mouseDown:` entering and returning; nothing but the action on the second click; action then double action on the double-click | [B11] |
-| R11 | Press the button, drag off, release; press, drag off, drag back, release | no action the first time, one the second, sent at the release | [B09] |
-| R12 | Press the first segment, drag to the third, release | one action at the release; which segment is selected is the reading | [B09] |
-| R13 | Right-click a row; Control-click a row | `menuForEvent:` both times; the event type on the second is the reading | [B13] |
-| R14 | With another app in front, click the button once | the action, from the click that brings the window forward | [B09] |
-
-Slak's log for R1 to R6 will differ in one known way: under responsive scrolling it sees a gesture's first scroll event only [F04], so the comparison there is the notifications and the clip positions.
+They are taken twice. The first time is before this arc opens, native beside slak as it stands, and this brief is revised from what they show. The second is at this arc's end, native beside slak as rebuilt, and is the arc's gate.
 
 ---
 
 ## Open Questions {#open-questions}
 
-- **Does a native glide survive a mouse button's press?** [B02] rests on the user's observation [F07]. R4 logs it. It does not block the arc: the decision is made, and R4 either confirms it or reverses it with a log in hand.
 - **Does slak's hover rule feel right at the end of a glide?** [B10] brings hover back when the scroll ends. Whether that reads as late on a long glide is a feel question for the gallery, and the answer may be to bring it back when momentum begins to crawl, which no notification marks.
+- **Should a surface nobody has seen for a long time give its bitmaps back?** [B15] keeps them while a window is covered or miniaturized. The answer is a memory reading of the gallery with its window covered, set beside the cost of redrawing what is seen, and it belongs in `tugslim/READING.md` with the foundation's readings. It changes nothing else in this brief.
+- **Do the findings hold on macOS 15 and 26?** Every probe and reading here is from macOS 27.0.1. The APIs this brief leans on are old (responsive scrolling is from 10.9, the key-binding table older), and only `mouseCancelled:` is newer than macOS 15 [B09]. The reference tool run on the macOS 15 lab base would settle it, and it can wait until slak is on its way into `Tug.app` [B20].
 
 ---
 
@@ -178,22 +267,30 @@ Slak's log for R1 to R6 will differ in one known way: under responsive scrolling
 - **A modal tracking loop in `mouseDown:`.** Considered, as `NSCell` does it [F13]; rejected for the three methods [B09], [F14].
 - **Reading raw key characters anywhere in slak.** Replaced by commands [B05]. A surface never sees an `NSEvent` for a key.
 - **Following macOS's Keyboard navigation setting.** The stops are the deck's [B07].
-- **Any AppKit widget on a slak surface.** The reference window is a study tool beside slak, not a surface [B04].
-- **The text field, menus, drags, type-select, multiple selection.** Each is a later piece [B13].
-- **VoiceOver.** Still deferred, as in the foundation brief.
+- **Following macOS's appearance, accent or system colours.** A slak surface draws Tug's theme [B17].
+- **Overriding an event slak does not answer.** Considered, to keep stray gestures from reaching a host view; rejected, since the chain is how a host that wants them gets them [B19].
+- **Gesture recognizers for clicks and presses.** The three mouse methods do the work; recognizers wait for a drag that needs one [B19], [B20].
+- **AppKit's own tooltips and drag images.** Both draw the system's look [F31].
+- **Any AppKit widget on a slak surface.** The reference window is a study tool beside slak, not a surface.
+- **The text field, menus, drags, tooltips, type-select, multiple selection.** Each is a later piece [B13], [B20].
+- **Building accessibility here.** It is promised as a piece of its own [B20]; this arc only leaves the parts in the shape it needs.
 - **Anything in `Tug.app`.** Gallery only, as the foundation's [B08] rules.
 
 ---
 
 ## Exit {#exit}
 
-**An arc**, `slak-events`. It comes before the text field in the run `briefs/slak-foundation-brief.md` lists under Exit. A sketch of its steps, in order:
+**An arc**, `slak-events`. It opens after the arc of `briefs/slak-reference-brief.md` has landed, the user has taken the readings, and this brief has been revised from them. It comes before the text field in the run `briefs/slak-foundation-brief.md` lists under Exit. A sketch of its steps, in order:
 
-1. The reference window and the trace [B04]: `tugslim/reference/` from the scratch tool, built by `build.sh`, with `--log`, `--legacy-scroll` and `--script`; `SLAK_EVENT_TRACE` in `SlakView` in the same vocabulary. The native half of every reading can be taken from here on.
-2. Keys as commands [B05], [B07], [B08]: `interpretKeyEvents:`, `doCommandBySelector:`, `insertText:`; the command rules in `slak_input` with unit tests; the window-key quieting of the marks.
-3. `SlakSurface` [B12]: the parts, stops and state lifted out of the two gallery pages, with the press record [B09] and `mouseCancelled:`.
-4. Telling the owner [B11]: target and action through `sendAction:to:from:`, the list's action, double action and delegate, tested without a window by a recording delegate that checks the order.
-5. Scrolling [B03], [B10]: the live-scroll notifications, hover suspension, Page Up and Page Down through the scroll view.
-6. The gallery pages on `SlakSurface`, showing an action and a selection change as they are sent, and `tugslim/READING.md` gaining a section that records the readings as taken.
+1. Keys as commands [B05], [B07]: `interpretKeyEvents:`, `doCommandBySelector:`, `insertText:`, the repeat flag, `keyUp:` for the pressed look, and arrival by keyboard told from the event; the command rules in `slak_input` with unit tests.
+2. `SlakSurface` [B12]: the parts, stops and state lifted out of the two gallery pages, each part with its kind, `enabled` and tag [B11].
+3. The press [B09]: the press record, its five cancels, `mouseDownCanMoveWindow`, the click count, hover held off during a press.
+4. Telling the owner [B11]: target and action through `sendAction:to:from:`, the validated sender, the list's action, double action, delegate and notifications, tested without a window by a recording delegate that checks the order.
+5. The lit state [B14], [B08], [B10]: the one record kept from the window's, the application's and the view's reports; the marks, hover and emphasis derived from it by a rule in `slak_input`.
+6. Shown and gone [B15], [B18]: nothing drawn while not shown, bitmaps dropped on leaving a window, every observer paired, tested in an off-screen window as the probe was run [F19].
+7. Scale and size [B16]: the scale from the window alone, parts laid out in `layout`, the live resize.
+8. Scrolling [B03], [B10]: the live-scroll notifications, hover suspension, the page commands through the scroll view, the cursor's reveal through `scrollRectToVisible:`, and drawing ahead as R26 decided.
+9. Settings [B17]: the reduce-motion flag carried to the surface and observed.
+10. The gallery pages on `SlakSurface`, with a strip that shows the lit state, each action and each selection change as it happens, and `tugslim/READING.md` recording the second set of readings under *AppKit beside slak*.
 
-The arc ends at the user's readings R1 to R14, native beside slak. A reading that differs from its prediction is written into this brief with the decision it changes.
+The arc ends at the user's second taking of the readings, native beside slak, and their test of the feel in the gallery window. A reading that still differs from native is a red: it is fixed in the arc, or this brief says in the open that slak keeps the difference and why, as [B07] does for Keyboard navigation.
