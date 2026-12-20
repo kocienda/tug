@@ -967,8 +967,9 @@ export const TUG_ACTIONS = {
   //                         section, as Shelved. All four are dispatched by
   //                         the card's `⋯` menu and handled by its
   //                         card-content responder.
-  // LOOKOUT_MODE_TIMER:     payload — none. The Lookout card's update mode:
-  // LOOKOUT_MODE_MANUAL:    every 30 s while a PR's checks run, or Manual.
+  // LOOKOUT_MODE_AUTOMATIC: payload — none. The Lookout card's update mode:
+  // LOOKOUT_MODE_MANUAL:    Automatic (GitHub's events, and every 30 s while
+  //                         a PR's checks run) or Manual.
   //                         Rows of the card's `⋯` menu, handled by its
   //                         card-content responder, which asks tugcast for
   //                         the mode.
@@ -1247,7 +1248,7 @@ export const TUG_ACTIONS = {
   TOGGLE_ALL_CYCLE_MAPS:  "toggle-all-cycle-maps",
   TOGGLE_SHELVED:         "toggle-shelved",
   TOGGLE_COMPLETED:       "toggle-completed",
-  LOOKOUT_MODE_TIMER:     "lookout-mode-timer",
+  LOOKOUT_MODE_AUTOMATIC: "lookout-mode-automatic",
   LOOKOUT_MODE_MANUAL:    "lookout-mode-manual",
   TOGGLE_RAIL:            "toggle-rail",
   NEW_JOT:                "new-jot",

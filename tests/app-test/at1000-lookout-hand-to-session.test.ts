@@ -124,6 +124,7 @@ function fixture(): Record<string, unknown> {
     rateLimit: { cost: 1, remaining: 4999 },
     mode: "manual",
     timer: null,
+    eventsOff: null,
   };
 }
 

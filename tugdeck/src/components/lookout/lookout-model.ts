@@ -251,27 +251,25 @@ export function formatClock(ms: number): string {
   return new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 }
 
-/** The timer mode's menu row: its interval and when it runs. */
-export const TIMER_MODE_WORDS = "Every 30 s while checks run";
-
 /**
- * The words for how the card updates, as the mode line says it. The timer
- * says its interval and how it stands: reading while checks run, idle while
- * none do, or stopped at its horizon, with what starts it again. Before the
- * first frame says, the card reads only as Manual does, so it says so.
+ * The words for how the card updates, as the mode line says it. Automatic
+ * adds what its checks timer is doing when it is doing something: reading
+ * every 30 s while checks run, or stopped at its horizon with what starts it
+ * again; and says when GitHub's event stream is off, so the timer runs
+ * alone. Before the first frame says, the card reads only as Manual does, so
+ * it says so.
  */
-export function modeWords(mode: LookoutMode | null, timer: LookoutTimer | null = null): string {
-  if (mode !== "timer") return "Manual";
-  switch (timer) {
-    case "running":
-      return "Every 30 s";
-    case "idle":
-      return "Idle until checks run";
-    case "stopped":
-      return "Stopped after 6 h · Refresh to resume";
-    default:
-      return TIMER_MODE_WORDS;
-  }
+export function modeWords(
+  mode: LookoutMode | null,
+  timer: LookoutTimer | null = null,
+  eventsOff: string | null = null,
+): string {
+  if (mode !== "automatic") return "Manual";
+  const parts = ["Automatic"];
+  if (timer === "running") parts.push("checks every 30 s");
+  if (timer === "stopped") parts.push("checks timer stopped after 6 h, Refresh resumes");
+  if (eventsOff !== null) parts.push("no live events");
+  return parts.join(" · ");
 }
 
 /**
@@ -281,18 +279,20 @@ export function modeWords(mode: LookoutMode | null, timer: LookoutTimer | null =
 export function modeLine(
   snapshot: LookoutSnapshot,
   clock: (ms: number) => string = formatClock,
-): { mode: string; read: string } {
-  const mode = modeWords(snapshot.mode, snapshot.timer);
-  if (snapshot.reading) return { mode, read: "Reading…" };
-  if (snapshot.readAtMs === null) return { mode, read: "Not read yet" };
-  return { mode, read: `Read at ${clock(snapshot.readAtMs)}` };
+): { mode: string; modeTitle: string | null; read: string } {
+  const mode = modeWords(snapshot.mode, snapshot.timer, snapshot.eventsOff);
+  // Why the events are off, in GitHub's words, on hover over the mode.
+  const modeTitle = snapshot.mode === "automatic" ? snapshot.eventsOff : null;
+  if (snapshot.reading) return { mode, modeTitle, read: "Reading…" };
+  if (snapshot.readAtMs === null) return { mode, modeTitle, read: "Not read yet" };
+  return { mode, modeTitle, read: `Read at ${clock(snapshot.readAtMs)}` };
 }
 
 // ── The update modes ───────────────────────────────────────────────────────
 
 /** Each mode's command, in the order the menu lists them. */
 export const LOOKOUT_MODE_COMMANDS: readonly { mode: LookoutMode; commandId: string }[] = [
-  { mode: "timer", commandId: TUG_ACTIONS.LOOKOUT_MODE_TIMER },
+  { mode: "automatic", commandId: TUG_ACTIONS.LOOKOUT_MODE_AUTOMATIC },
   { mode: "manual", commandId: TUG_ACTIONS.LOOKOUT_MODE_MANUAL },
 ];
 

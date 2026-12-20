@@ -571,7 +571,7 @@ export const SESSION_NOTIFY_ROWS: readonly {
     event: "checks",
     label: "When a pull request’s checks finish",
     description:
-      "Lookout must update every 30 s while checks run. It can’t notify when it updates manually. Clicking opens the session that made the pull request, or Lookout.",
+      "Lookout must update automatically. It can’t notify when it updates manually. Clicking opens the session that made the pull request, or Lookout.",
   },
 ];
 

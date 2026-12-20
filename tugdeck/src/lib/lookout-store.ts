@@ -80,15 +80,16 @@ export interface LookoutPr {
 }
 
 /**
- * How the card's reads are caused: a read every 30 s while a PR's checks are
- * running (`timer`), or only the first load and Refresh (`manual`).
+ * How the card's reads are caused: GitHub's event stream for each open PR
+ * and a read every 30 s while a PR's checks are running (`automatic`), or
+ * only the first load and Refresh (`manual`).
  */
-export type LookoutMode = "timer" | "manual";
+export type LookoutMode = "automatic" | "manual";
 
 /**
- * How the timer stands in the timer mode: reading every 30 s while checks run
- * (`running`), waiting for checks to start (`idle`), or stopped at its 6 h
- * horizon until Refresh (`stopped`).
+ * How the checks timer stands in Automatic: reading every 30 s while checks
+ * run (`running`), waiting for checks to start (`idle`), or stopped at its
+ * 6 h horizon until Refresh (`stopped`).
  */
 export type LookoutTimer = "running" | "idle" | "stopped";
 
@@ -131,11 +132,17 @@ export interface LookoutSnapshot {
   mode: LookoutMode | null;
   /** How the timer stands; null in Manual. */
   timer: LookoutTimer | null;
+  /**
+   * Why GitHub's event stream is off in Automatic, in GitHub's words, while
+   * the timer runs alone; null while it listens, and in Manual.
+   */
+  eventsOff: string | null;
 }
 
 export const EMPTY_LOOKOUT_SNAPSHOT: LookoutSnapshot = Object.freeze({
   mode: null,
   timer: null,
+  eventsOff: null,
   received: false,
   reading: false,
   readAtMs: null,
@@ -234,7 +241,7 @@ function parsePr(v: unknown): LookoutPr | null {
 
 /** The mode a wire value names, or null for any other. */
 export function parseMode(v: unknown): LookoutMode | null {
-  return v === "timer" || v === "manual" ? v : null;
+  return v === "automatic" || v === "manual" ? v : null;
 }
 
 /** The timer state a wire value names, or null for any other. */
@@ -272,6 +279,7 @@ export function parseLookoutFrame(payload: unknown): LookoutSnapshot | null {
     rateLimit: cost !== null && remaining !== null ? { cost, remaining } : null,
     mode: parseMode(payload.mode),
     timer: parseTimer(payload.timer),
+    eventsOff: str(payload.eventsOff),
   };
 }
 

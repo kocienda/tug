@@ -287,7 +287,7 @@ function fakeLookout(settings: { bounce: DockBounce; notification: boolean }) {
     cardFor: (p) => `card-${p.number}`,
     post: (note) => posts.push(note),
   };
-  const read = (prs: LookoutPr[], mode: LookoutMode | null = "timer"): void => {
+  const read = (prs: LookoutPr[], mode: LookoutMode | null = "automatic"): void => {
     snapshot = { ...EMPTY_LOOKOUT_SNAPSHOT, received: true, mode, prs };
     for (const listener of listeners) listener();
   };
@@ -341,11 +341,11 @@ describe("installChecksNotify", () => {
     expect(lookout.posts.map((p) => p.title)).toEqual(["Checks failed", "Checks passed"]);
   });
 
-  it("posts in the timer mode, never in Manual", () => {
+  it("posts in Automatic, never in Manual", () => {
     const lookout = fakeLookout(once);
     installChecksNotify(lookout.sources);
-    lookout.read([pr(1, ["pending"])], "timer");
-    lookout.read([pr(1, ["passed"])], "timer");
+    lookout.read([pr(1, ["pending"])], "automatic");
+    lookout.read([pr(1, ["passed"])], "automatic");
     expect(lookout.posts.length).toBe(1);
     const manual = fakeLookout(once);
     installChecksNotify(manual.sources);

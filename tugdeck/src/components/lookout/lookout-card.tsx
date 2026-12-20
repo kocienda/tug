@@ -47,10 +47,11 @@
 import "./lookout-card.css";
 
 import React, { useEffect, useLayoutEffect, useMemo } from "react";
-import { RefreshCw } from "lucide-react";
+import { ExternalLink, RefreshCw } from "lucide-react";
 
 import { useSyncExternalStore } from "@/lib/gesture-scope";
 import { getLookoutStore } from "@/lib/lookout-store";
+import { openUrlInOS } from "@/lib/os-open";
 import {
   TugListView,
   type TugListViewCellProps,
@@ -150,9 +151,22 @@ const PrCell: TugListViewCellRenderer<LookoutDataSource> = function PrCell({
         </>
       }
       trailing={
-        <span className="lookout-checks-summary" data-tone={summary.tone}>
-          {summary.text}
-        </span>
+        <>
+          <TugPushButton
+            size="2xs"
+            emphasis="ghost"
+            icon={<ExternalLink size={11} />}
+            className="lookout-open"
+            focusGroup={LOOKOUT_FOCUS_GROUP}
+            aria-label={`Open #${pr.number} on GitHub`}
+            onClick={() => openUrlInOS(pr.url)}
+          >
+            GitHub
+          </TugPushButton>
+          <span className="lookout-checks-summary" data-tone={summary.tone}>
+            {summary.text}
+          </span>
+        </>
       }
       data-lookout-row="pr"
       data-pr={`${pr.repo}#${pr.number}`}
@@ -289,7 +303,7 @@ export function LookoutContent({ cardId }: { cardId: string }): React.ReactEleme
       >
         <TugRailCardContent className="lookout-card-content">
           <TugRailCardToolbar className="lookout-mode-line" data-slot="lookout-mode-line">
-            <span className="lookout-mode" data-slot="lookout-mode">
+            <span className="lookout-mode" data-slot="lookout-mode" title={line.modeTitle ?? undefined}>
               {line.mode}
             </span>
             <span className="lookout-read" data-slot="lookout-read">

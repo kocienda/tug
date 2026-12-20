@@ -1,8 +1,8 @@
 /**
  * at0999-lookout-card.test.ts — the Lookout card opens as a sidebar card and
  * draws a snapshot: the mode line with its Refresh, saying how the timer
- * stands, a section per repo, a row per PR naming the session it is tied to,
- * and a row per check, failures first.
+ * stands, a section per repo, a row per PR naming the session it is tied to
+ * with its link to GitHub, and a row per check, failures first.
  *
  * The instance's tugbank keeps the mode Manual, so the card's first frame
  * carries the kept mode and first use chooses nothing. The card's first load
@@ -85,8 +85,9 @@ const FIXTURE = {
   ],
   error: null,
   rateLimit: { cost: 1, remaining: 4999 },
-  mode: "timer",
+  mode: "automatic",
   timer: "running",
+  eventsOff: null,
 };
 
 describe.skipIf(!SHOULD_RUN)("at0999 — the Lookout card", () => {
@@ -140,6 +141,7 @@ describe.skipIf(!SHOULD_RUN)("at0999 — the Lookout card", () => {
             notice: boolean;
             empty: boolean;
             sessions: string[];
+            opens: string[];
           }>(`(() => {
             const text = (sel) => Array.from(document.querySelectorAll(sel)).map((el) => el.textContent.trim());
             return {
@@ -153,11 +155,12 @@ describe.skipIf(!SHOULD_RUN)("at0999 — the Lookout card", () => {
               notice: document.querySelector('[data-slot="lookout-gh-notice"]') !== null,
               empty: document.querySelector('[data-lookout-line="empty"]') !== null,
               sessions: Array.from(document.querySelectorAll('[data-lookout-row="pr"]')).map((el) => el.querySelector('.lookout-pr-session')?.textContent.trim() ?? ""),
+              opens: Array.from(document.querySelectorAll('[data-lookout-row="pr"]')).map((el) => el.querySelector('.lookout-open')?.textContent.trim() ?? ""),
             };
           })()`);
           note("at0999 card", JSON.stringify(read));
 
-          expect(read.mode).toBe("Every 30 s");
+          expect(read.mode).toBe("Automatic · checks every 30 s");
           expect(read.read.startsWith("Read at ")).toBe(true);
           expect(read.refresh).toBe(true);
           expect(read.repos).toEqual(["acme/rocket", "acme/site"]);
@@ -170,19 +173,21 @@ describe.skipIf(!SHOULD_RUN)("at0999 — the Lookout card", () => {
           // The PR a session opened names that session's line; the other
           // names none.
           expect(read.sessions).toEqual(["mighty-cabin", ""]);
+          // Every PR row carries its link to GitHub.
+          expect(read.opens).toEqual(["GitHub", "GitHub"]);
 
           // A timer past its horizon says it stopped and what resumes it.
           const stopped = { ...FIXTURE, timer: "stopped" };
           await body.evalJS<null>(`(window.__tug.ingestLookout(${JSON.stringify(stopped)}), null)`);
           await body.waitForCondition<boolean>(
-            `document.querySelector('[data-slot="lookout-mode"]').textContent.trim().startsWith("Stopped")`,
+            `document.querySelector('[data-slot="lookout-mode"]').textContent.includes("stopped")`,
             { timeoutMs: 5_000 },
           );
           expect(
             await body.evalJS<string>(
               `document.querySelector('[data-slot="lookout-mode"]').textContent.trim()`,
             ),
-          ).toBe("Stopped after 6 h · Refresh to resume");
+          ).toBe("Automatic · checks timer stopped after 6 h, Refresh resumes");
         } finally {
           await app.close();
         }

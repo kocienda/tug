@@ -59,8 +59,9 @@ const WIRE = {
   ],
   error: null,
   rateLimit: { cost: 1, remaining: 4993 },
-  mode: "timer",
+  mode: "automatic",
   timer: "running",
+  eventsOff: null,
 };
 
 describe("parseLookoutFrame", () => {
@@ -89,7 +90,8 @@ describe("parseLookoutFrame", () => {
       name: null,
       via: "created",
     });
-    expect(snap.mode).toBe("timer");
+    expect(snap.mode).toBe("automatic");
+    expect(snap.eventsOff).toBeNull();
     expect(snap.timer).toBe("running");
     // A tugcast that counts nothing past what it read reads as nothing hidden.
     expect(snap.prsHidden).toBe(0);
@@ -110,6 +112,7 @@ describe("parseLookoutFrame", () => {
     expect(parseLookoutFrame({ ...WIRE, timer: "idle" })?.timer).toBe("idle");
     expect(parseLookoutFrame({ ...WIRE, timer: "stopped" })?.timer).toBe("stopped");
     expect(parseLookoutFrame({ ...WIRE, timer: "ticking" })?.timer).toBeNull();
+    expect(parseLookoutFrame({ ...WIRE, eventsOff: "HTTP 403" })?.eventsOff).toBe("HTTP 403");
     // From a tugcast with another mode, or none, no mode.
     expect(parseLookoutFrame({ ...WIRE, mode: "live" })?.mode).toBeNull();
     expect(parseLookoutFrame({ ...WIRE, mode: null })?.mode).toBeNull();
@@ -211,9 +214,9 @@ describe("LookoutStore", () => {
   });
 
   it("asks for a mode in the shape tugcast reads", () => {
-    expect(JSON.parse(new TextDecoder().decode(encodeModeAsk("timer")))).toEqual({
+    expect(JSON.parse(new TextDecoder().decode(encodeModeAsk("automatic")))).toEqual({
       kind: "mode",
-      mode: "timer",
+      mode: "automatic",
     });
   });
 });

@@ -1686,11 +1686,10 @@ export const COMMANDS: readonly CommandEntry[] = [
   },
   // The Lookout card's update modes, the rows of its `⋯` menu under an
   // Updates heading, with no chord. KEY-CARD routed as the rows above are:
-  // the card's own card-content responder asks tugcast for the mode. The
-  // timer's row says its interval and when it runs rather than naming a speed.
+  // the card's own card-content responder asks tugcast for the mode.
   {
-    id: TUG_ACTIONS.LOOKOUT_MODE_TIMER,
-    title: "Every 30 s while checks run",
+    id: TUG_ACTIONS.LOOKOUT_MODE_AUTOMATIC,
+    title: "Automatic",
     routing: "key-card",
     paneChrome: true,
   },

@@ -26,7 +26,6 @@ import {
   parseHand,
   modeLine,
   modeWords,
-  TIMER_MODE_WORDS,
   prDescription,
   prSessionLabel,
 } from "../lookout-model";
@@ -239,18 +238,26 @@ describe("modeLine", () => {
   test("says the mode in words beside the last read as a clock time", () => {
     expect(modeLine(snap({ readAtMs: 42, mode: "manual" }), clock)).toEqual({
       mode: "Manual",
+      modeTitle: null,
       read: "Read at @42",
     });
-    expect(modeLine(snap({ readAtMs: 42, mode: "timer" }), clock).mode).toBe(TIMER_MODE_WORDS);
+    expect(modeLine(snap({ readAtMs: 42, mode: "automatic" }), clock).mode).toBe("Automatic");
   });
 
-  test("the timer says how it stands: running, idle, or stopped with what resumes it", () => {
+  test("Automatic adds what its checks timer is doing, and nothing while it idles", () => {
     const words = (timer: "running" | "idle" | "stopped"): string =>
-      modeLine(snap({ readAtMs: 42, mode: "timer", timer }), clock).mode;
-    expect(words("running")).toBe("Every 30 s");
-    expect(words("idle")).toBe("Idle until checks run");
-    expect(words("stopped")).toBe("Stopped after 6 h · Refresh to resume");
+      modeLine(snap({ readAtMs: 42, mode: "automatic", timer }), clock).mode;
+    expect(words("idle")).toBe("Automatic");
+    expect(words("running")).toBe("Automatic · checks every 30 s");
+    expect(words("stopped")).toBe("Automatic · checks timer stopped after 6 h, Refresh resumes");
     expect(modeLine(snap({ readAtMs: 42, mode: "manual", timer: null }), clock).mode).toBe("Manual");
+  });
+
+  test("Automatic with the event stream off says so, with GitHub's words on hover", () => {
+    const reason = "HTTP 403: Event subscriptions are not enabled for this account";
+    const line = modeLine(snap({ readAtMs: 42, mode: "automatic", timer: "running", eventsOff: reason }), clock);
+    expect(line.mode).toBe("Automatic · checks every 30 s · no live events");
+    expect(line.modeTitle).toBe(reason);
   });
 
   test("before first use chooses, the card reads only as Manual does and says so", () => {
@@ -265,9 +272,9 @@ describe("modeLine", () => {
 
 describe("the update-mode menu", () => {
   test("two rows under an Updates heading, in order, the mode that holds checked", () => {
-    const items = lookoutMenuItems("timer");
+    const items = lookoutMenuItems("automatic");
     expect(items.map((i) => [i.commandId, i.selected, i.heading ?? null, i.placement])).toEqual([
-      [TUG_ACTIONS.LOOKOUT_MODE_TIMER, true, "Updates", "menu"],
+      [TUG_ACTIONS.LOOKOUT_MODE_AUTOMATIC, true, "Updates", "menu"],
       [TUG_ACTIONS.LOOKOUT_MODE_MANUAL, false, null, "menu"],
     ]);
   });
