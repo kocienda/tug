@@ -128,6 +128,19 @@ if [ "$#" -eq 1 ]; then
     script="$SLIM/drive/readings.drive"
     plan="$("$drive" --plan "$name" --script "$script")" || exit 2
 
+    # Each window is a unit on the calling block's report panel, so a reading
+    # that opens several shows which one it is on. A machine with no tugtool
+    # takes the reading all the same.
+    report() {
+        command -v tugtool >/dev/null 2>&1 && tugtool report unit "$@" >/dev/null 2>&1
+        return 0
+    }
+    units=()
+    while IFS=$'\t' read -r section side _; do
+        units+=("$section-$side")
+    done <<<"$plan"
+    report plan "reading-$name" --unit window --of ${units[@]+"${units[@]}"}
+
     # macOS's Keyboard navigation is read by an app as it starts. A reading
     # that wants it on has it on while its window is open, and it is put back
     # whatever happens.
@@ -152,6 +165,7 @@ if [ "$#" -eq 1 ]; then
             *) stem="$OUT/$section-$side" ;;
         esac
         rm -f "$stem.log" "$stem.parts" "$stem.steps"
+        report start "reading-$name" "$section-$side"
         if [ "$kbd" = 1 ]; then
             defaults write -g AppleKeyboardUIMode -int 2
             kbd_changed=1
@@ -186,12 +200,15 @@ if [ "$#" -eq 1 ]; then
         rm -f "$stem.parts"
         if [ -s "$stem.log" ]; then
             printf '  %-8s %-7s %5d lines  %s\n' "$section" "$side" "$(wc -l <"$stem.log")" "$stem.log"
+            report "done" "reading-$name" "$section-$side" pass
         else
             echo "reading.sh: $section $side wrote nothing to $stem.log" >&2
+            report "done" "reading-$name" "$section-$side" fail --message "wrote nothing to $stem.log"
             status=1
         fi
         sleep 0.5
     done <<<"$plan"
+    report finish "reading-$name"
     exit "$status"
 fi
 
