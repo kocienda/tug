@@ -38,15 +38,18 @@
   border-block-start: 1px solid var(--tug7-element-global-border-normal-muted-rest);
 }
 
-/* The cycle's header: the chevron and the emblem's disc, then the cycle's
-   two lines and its options. It holds the top of the card's scroller while
-   the cycle passes under it (the card's accordion has sticky headers), and
-   it reaches the cycle's edges, so a line's hover wash never shows beside
-   it. */
+/* The cycle's header: the emblem's disc, then the cycle's two lines and its
+   options, and the chevron at the far end, so the disc stands on the same
+   edge as the map and the lines below it. It holds the top of the card's
+   scroller while the cycle passes under it (the card's accordion has sticky
+   headers), and it reaches the cycle's edges, so a line's hover wash never
+   shows beside it. */
 .cycle-rail-section {
-  /* The chevron, the disc and the two lines stand on one centre line. */
+  /* The disc, the two lines and the chevron stand on one centre line. */
   --tugx-accordion-header-align: center;
   --tugx-accordion-header-gap: 10px;
+  /* The header's gap already stands before the chevron. */
+  --tugx-accordion-end-chevron-gap: 0;
   --tugx-accordion-header-padding-inline: var(--tugx-cycle-surface-gutter);
   --tugx-accordion-header-padding-block: var(--tugx-cycle-surface-gutter) var(--tugx-cycle-surface-gap);
 }

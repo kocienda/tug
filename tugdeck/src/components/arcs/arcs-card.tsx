@@ -856,7 +856,7 @@ function ArcsLoose({
         senderId={ARCS_ROWS}
         variant="plain"
         density="compact"
-        chevron="leading"
+        chevron="end"
         contentInset="none"
         focusGroup={ARCS_FOCUS_GROUP}
         className="arcs-list"
@@ -1158,7 +1158,7 @@ function ArcsClosed({
           senderId={sender}
           variant="plain"
           density="compact"
-          chevron="leading"
+          chevron="end"
           contentInset="none"
           focusGroup={ARCS_FOCUS_GROUP}
           className="arcs-closed-list"
@@ -1322,7 +1322,7 @@ function ArcsBody({ cardId }: { cardId: string }): React.ReactElement {
                 senderId={ARCS_OUTER}
                 variant="plain"
                 density="compact"
-                chevron="leading"
+                chevron="end"
                 contentInset="none"
                 stickyHeaders
                 focusGroup={ARCS_FOCUS_GROUP}

@@ -39,7 +39,7 @@
 }
 
 /* A header's name for a reader, where its line is drawn beside the trigger
-   rather than in it: the trigger holds the chevron and these words. */
+   rather than in it: the trigger holds these words. */
 .arcs-sr {
   position: absolute;
   width: 1px;
@@ -65,9 +65,8 @@
   color: var(--tug7-element-global-text-normal-muted-rest);
 }
 
-/* A loose arc's row: the chevron, then the block and what stands under it.
-   The chevron stands on the block's first line, which the block's own air
-   puts a step down. */
+/* A loose arc's row: the block and what stands under it, then the chevron
+   at the far end. The block's own air puts its first line a step down. */
 .arcs-row {
   --tugx-accordion-header-gap: var(--tug-space-xs);
   --tugx-accordion-header-padding-inline: var(--tug-space-md);

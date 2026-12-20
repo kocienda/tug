@@ -279,7 +279,7 @@
     "position": "static",
     "row-gap": "10px",
     "text-transform": "none",
-    "width": "355px"
+    "width": "351px"
   },
   ".arcs-section [data-slot=\"cycle-surface\"] > .tug-accordion-header [data-slot=\"cycle-surface-landed\"]": {
     "align-items": "normal",
@@ -696,7 +696,7 @@
     "position": "static",
     "row-gap": "6px",
     "text-transform": "none",
-    "width": "393px"
+    "width": "399px"
   },
   ".arcs-section [data-slot=\"cycle-surface\"] [data-slot=\"cycle-surface-asset\"][data-kind=\"entry\"][data-asset=\"e1\"] [data-slot=\"cycle-arc-line\"] .cycle-arc-number": {
     "align-items": "center",
@@ -790,7 +790,7 @@
     "position": "static",
     "row-gap": "normal",
     "text-transform": "none",
-    "width": "288.421875px"
+    "width": "294.421875px"
   },
   ".arcs-section [data-slot=\"cycle-surface\"] [data-slot=\"cycle-surface-drop-all\"]": {
     "align-items": "center",

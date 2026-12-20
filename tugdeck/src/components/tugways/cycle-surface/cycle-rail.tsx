@@ -3,11 +3,12 @@
  * card's accordion, whose header is the cycle's name line and whose content
  * is its map and an accordion of lines for the work in hand.
  *
- * The header is a leading chevron, the cycle's emblem alone in a ring, then
- * two lines: an eyebrow naming the project and the count (how much has
- * landed, with what is still to brief beside it), and under it the cycle's
- * name at body size, which wraps once before it is cut. A `…` button for the
- * cycle's options ends it. The disc is the one place on the card the cycle's
+ * The header is the cycle's emblem alone in a ring, on the edge the map and
+ * the lines below it stand on, then two lines: an eyebrow naming the project
+ * and the count (how much has landed, with what is still to brief beside
+ * it), and under it the cycle's name at body size, which wraps once before it
+ * is cut. A `…` button for the cycle's options follows, and the chevron ends
+ * it at the far edge. The disc is the one place on the card the cycle's
  * emblem is drawn; the map's tiles carry their numbers
  * alone. A press on the header, off its live parts, toggles the
  * cycle open or closed; Option-press does every section of the card at once.
@@ -310,7 +311,7 @@ export function CycleRailBody({
             senderId={arcsSender}
             variant="plain"
             density="compact"
-            chevron="leading"
+            chevron="end"
             contentInset="none"
             className="cycle-rail-lines"
             data-slot="cycle-surface-list"
@@ -647,7 +648,7 @@ export function CycleRailAlone({
   return (
     <ResponderScope>
       <div ref={responderRef as (el: HTMLDivElement | null) => void}>
-        <TugAccordion type="multiple" value={open} senderId={outer} variant="plain" density="compact" chevron="leading" contentInset="none" stickyHeaders>
+        <TugAccordion type="multiple" value={open} senderId={outer} variant="plain" density="compact" chevron="end" contentInset="none" stickyHeaders>
           <CycleRail
             {...parts}
             {...(onDropAll !== undefined ? { onDropAll } : {})}
