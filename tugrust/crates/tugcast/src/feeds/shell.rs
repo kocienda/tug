@@ -1551,6 +1551,26 @@ async fn shell_session_task(
             if let Err(e) = ledger.record_exchange(&row) {
                 warn!(error = %e, %tug_session_id, "shell ledger: record_exchange failed");
             }
+            // A `gh pr create` or `git push` run here, from the card's own
+            // shell or a runnable offer, wakes the Lookout card just as one
+            // from Claude's Bash does.
+            if crate::feeds::lookout::concerns_lookout(&command) {
+                let shell = Arc::clone(ledger);
+                let sessions = sessions_ledger.clone();
+                let (command, output, session_id) =
+                    (command.clone(), out.clone(), tug_session_id.to_string());
+                let project_dir = spawn_cwd.to_string_lossy().into_owned();
+                tokio::spawn(crate::ledger_handle::offload(move || {
+                    crate::feeds::lookout::note_session_command(
+                        &shell,
+                        sessions.as_deref(),
+                        &command,
+                        &output,
+                        &session_id,
+                        &project_dir,
+                    );
+                }));
+            }
         }
 
         // The same exchange as a fact. `shell_exchanges` is the verbatim

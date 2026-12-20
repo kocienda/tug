@@ -19,6 +19,14 @@
 //!     watch the timer is idle and reads nothing. A timer that has run for
 //!     [`WATCH_HORIZON_MS`] without going idle stops and says so, and Refresh
 //!     starts it again, so no watch is without a horizon ([L33]).
+//!   - **The card on screen.** GitHub's stream follows only PRs already
+//!     known and says nothing when one opens, so a PR opened from github.com,
+//!     a terminal or another Tug can only be found by asking. While the
+//!     Lookout card is on screen the timer stays armed, and each tick reads
+//!     when the user has touched the keyboard or trackpad within
+//!     [`PRESENT_WITHIN`] ([`tick_reads`]); a tick while they are away reads
+//!     nothing. Showing the card reads at once. This is the exception the
+//!     user set: a timer only while the card is shown and they are active.
 //! - **Manual.** A read when the card first loads and on Refresh, never
 //!   otherwise.
 //!
@@ -41,7 +49,9 @@
 //!
 //! **Beyond the mode, two wakes cause a read** ([`wake_reads`]): the open
 //! projects changing, which changes the repos read, and a session opening a
-//! PR with `gh pr create` or pushing with `git push`. In Automatic both read,
+//! PR with `gh pr create` or pushing with `git push`, from Claude's Bash or
+//! the card's own shell; the event stream listens only to a PR already known,
+//! so this is how a new one is seen. In Automatic both read,
 //! so the card is current from launch; in Manual only a change of projects
 //! does, and only once the card has read, since that is the card's first load
 //! of the new project.
@@ -82,6 +92,20 @@ pub const CHECKS_START_WINDOW_MS: i64 = 5 * 60 * 1000;
 /// How long the timer runs without going idle before it stops and waits on
 /// Refresh: a check stuck queued for a day is not worth a read every 30 s.
 pub const WATCH_HORIZON_MS: i64 = 6 * 60 * 60 * 1000;
+
+/// How recently the user must have touched the keyboard or trackpad for a
+/// tick of the timer to read while the card is on screen and no check runs.
+/// Past this the user is away, and a PR opened meanwhile waits for them.
+pub const PRESENT_WITHIN: Duration = Duration::from_secs(5 * 60);
+
+/// Whether a tick of the timer reads GitHub: always while checks run
+/// (`checks_running`), and otherwise only while the user is at the machine,
+/// read from the input idle clock (`idle`; `None` where it cannot be read,
+/// which counts as present, since the card is on screen). A tick that does
+/// not read costs one look at that clock and nothing on the network.
+pub fn tick_reads(checks_running: bool, idle: Option<Duration>) -> bool {
+    checks_running || idle.is_none_or(|idle| idle < PRESENT_WITHIN)
+}
 
 /// The most PRs listened to at once. Each is one `gh` process, so the cap
 /// bounds what the stream costs the machine; the PRs listened to are the most
@@ -585,6 +609,15 @@ mod tests {
             timer_state(UpdateMode::Automatic, true, Some(50), 50 + WATCH_HORIZON_MS),
             (Some(TimerState::Stopped), Some(50))
         );
+    }
+
+    #[test]
+    fn a_tick_reads_while_checks_run_or_the_user_is_at_the_machine() {
+        let secs = Duration::from_secs;
+        assert!(tick_reads(true, Some(secs(3600))), "checks run: always");
+        assert!(tick_reads(false, Some(secs(10))), "present");
+        assert!(!tick_reads(false, Some(PRESENT_WITHIN)), "away");
+        assert!(tick_reads(false, None), "no reading counts as present");
     }
 
     #[test]

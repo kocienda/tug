@@ -465,6 +465,12 @@ impl InputIdle {
         Self(Arc::new(system_input_idle))
     }
 
+    /// How long since the user last touched the keyboard or trackpad, or
+    /// `None` where it cannot be read.
+    pub(crate) fn idle(&self) -> Option<Duration> {
+        (self.0)()
+    }
+
     /// A reading a test supplies.
     #[cfg(test)]
     pub(crate) fn from_fn(read: impl Fn() -> Option<Duration> + Send + Sync + 'static) -> Self {

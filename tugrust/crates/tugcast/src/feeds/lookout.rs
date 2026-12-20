@@ -364,8 +364,40 @@ const PR_BODY: &str = "number title url state isDraft \
 /// far past any lag the index has, so a PR older than that is found by search.
 pub const LINK_LOOKUP_HORIZON_MS: i64 = 24 * 60 * 60 * 1000;
 
-/// The most PRs one read asks for by number.
+/// The most PRs one read asks for by number because a session opened them.
 const LINK_LOOKUPS: usize = 20;
+
+/// The most PRs one read asks for by number in all: those sessions opened,
+/// then those the card shows. The listeners cover at most
+/// [`lookout_modes::LISTENER_CAP`], so every PR an event can name fits.
+const DIRECT_ASKS: usize = 50;
+
+/// What a read asks for by number: the PRs sessions opened recently
+/// (`recent`), which search may not have indexed yet, then every PR the card
+/// shows (`shown`), most recently active first, which search may still list
+/// after it closed. GitHub's search is eventually consistent both ways, and a
+/// PR read by number is read from the PR itself, so the by-number answer is
+/// what a read believes ([`parse_response`]). Only PRs in `repos` are asked,
+/// each once, at most [`DIRECT_ASKS`].
+pub fn direct_asks(
+    recent: &[(String, i64)],
+    shown: &[(String, i64)],
+    repos: &[LookoutRepo],
+) -> Vec<(String, i64)> {
+    let mut asks: Vec<(String, i64)> = Vec::new();
+    for (repo, number) in recent.iter().chain(shown) {
+        let read = repos
+            .iter()
+            .any(|r| r.name_with_owner.eq_ignore_ascii_case(repo));
+        let asked = asks
+            .iter()
+            .any(|(r, n)| r.eq_ignore_ascii_case(repo) && n == number);
+        if read && !asked && asks.len() < DIRECT_ASKS {
+            asks.push((repo.clone(), *number));
+        }
+    }
+    asks
+}
 
 /// The PRs a read asks for by number, `(owner/repo, number)`: those sessions
 /// opened within [`LINK_LOOKUP_HORIZON_MS`] of `now_ms` in a repo the read
@@ -540,22 +572,28 @@ pub fn parse_response(
             }
         }
     }
-    // A PR asked for by number is one search had not indexed yet; it counts
-    // only while it is open, as every search hit is.
+    // A PR asked for by number is read from the PR itself, so its answer
+    // stands over search's either way: an open one search has not indexed
+    // yet counts, and one that closed or merged is gone even while search
+    // still lists it, which is the moment just after an event says so.
     let mut direct: Vec<&String> = data
         .as_object()
         .map(|o| o.keys().filter(|k| k.starts_with('p')).collect())
         .unwrap_or_default();
     direct.sort();
+    let mut done = std::collections::HashSet::new();
     for alias in direct {
         let node = &data[alias]["pullRequest"];
-        if node["state"] == "OPEN"
-            && let Some(pr) = pr_of(node, repos)
-            && seen.insert((pr.repo.clone(), pr.number))
-        {
+        let Some(pr) = pr_of(node, repos) else {
+            continue;
+        };
+        if node["state"] != "OPEN" {
+            done.insert((pr.repo.to_lowercase(), pr.number));
+        } else if seen.insert((pr.repo.clone(), pr.number)) {
             prs.push(pr);
         }
     }
+    prs.retain(|p| !done.contains(&(p.repo.to_lowercase(), p.number)));
     // Newest activity first, the order a reader scans for what moved.
     prs.sort_by(|a, b| {
         b.updated_at
@@ -631,6 +669,55 @@ fn pull_url_at(text: &str) -> Option<(String, i64, String)> {
     let repo_name = format!("{owner}/{repo}");
     let url = format!("https://github.com/{repo_name}/pull/{number}");
     Some((repo_name, number, url))
+}
+
+/// Whether `command` is one [`note_session_command`] answers: a `gh pr
+/// create` or a `git push`. Cheap, so a caller asks it before spending a
+/// task on the answer.
+pub fn concerns_lookout(command: &str) -> bool {
+    runs_gh_pr_create(command) || runs_git_push(command)
+}
+
+/// Answer a command a session ran, from Claude's Bash or the card's own
+/// shell, the one place both meet. A `gh pr create` that printed its PR's URL
+/// keeps the tie between that PR and the session, the strongest fact the
+/// card links a PR by, unless the session is private; it and a `git push` each
+/// wake the card to read, since GitHub's event stream listens only to PRs
+/// already known and cannot say a new one opened. Telemetry-grade: a failed
+/// write is logged and touches nothing else. Runs off the runtime.
+pub fn note_session_command(
+    shell: &crate::shell_ledger::ShellLedger,
+    sessions: Option<&crate::session_ledger::SessionLedger>,
+    command: &str,
+    output: &str,
+    session_id: &str,
+    project_dir: &str,
+) {
+    if let Some((repo, number, url)) = created_pr(command, output) {
+        let private = sessions.is_some_and(|s| s.is_session_private(session_id).unwrap_or(true));
+        if !private {
+            let line_id = sessions
+                .and_then(|s| s.line_of(session_id))
+                .unwrap_or_else(|| session_id.to_string());
+            let link = crate::shell_ledger::PrLinkRow {
+                url,
+                repo,
+                number,
+                tug_session_id: session_id.to_string(),
+                line_id,
+                project_dir: project_dir.to_string(),
+                created_at_ms: crate::session_ledger::now_millis(),
+            };
+            if let Err(e) = shell.record_pr_link(&link) {
+                warn!(error = %e, url = %link.url, "failed to keep a PR's session link");
+            }
+        }
+        // A link kept for the first time wakes the card by itself; a private
+        // session's PR, or one already linked, still has to be read.
+        shell.note_activity();
+    } else if runs_git_push(command) {
+        shell.note_activity();
+    }
 }
 
 /// The PR a Bash call opened: its `owner/repo`, number and URL, when the
@@ -927,6 +1014,9 @@ struct Sources {
     prober: GhProber,
     listener: ListenerRunner,
     retirer: Retirer,
+    /// The keyboard and trackpad idle clock, which says whether the user is
+    /// at the machine while the card is on screen.
+    input_idle: crate::semantic::InputIdle,
     mode_bank: ModeBank,
 }
 
@@ -959,6 +1049,8 @@ pub struct LookoutFeed {
     links: Option<Arc<SessionLinks>>,
     /// A read was asked for while one was running: run one more after it.
     pending: Mutex<ReadState>,
+    /// The Lookout card is on screen, as its page last said.
+    card_shown: std::sync::atomic::AtomicBool,
     watch: Mutex<Watch>,
 }
 
@@ -1030,6 +1122,7 @@ impl LookoutFeed {
                 retirer: Arc::new(|gh: PathBuf, url: String| {
                     Box::pin(async move { lookout_modes::delete_subscriptions(&gh, &url).await })
                 }),
+                input_idle: crate::semantic::InputIdle::system(),
                 mode_bank,
             },
             links.map(Arc::new),
@@ -1050,6 +1143,7 @@ impl LookoutFeed {
                 sources,
                 links,
                 pending: Mutex::new(ReadState::default()),
+                card_shown: std::sync::atomic::AtomicBool::new(false),
                 watch: Mutex::new(Watch::default()),
             }),
             rx,
@@ -1186,10 +1280,18 @@ impl LookoutFeed {
         }
 
         let batches = search_batches(&repos);
-        let direct = match &self.links {
+        let recent = match &self.links {
             Some(links) => links.recent(&repos).await,
             None => Vec::new(),
         };
+        let shown: Vec<(String, i64)> = self
+            .snapshot
+            .lock()
+            .prs
+            .iter()
+            .map(|p| (p.repo.clone(), p.number))
+            .collect();
+        let direct = direct_asks(&recent, &shown, &repos);
         let mut outcome = run_query(&path, &batches, &direct)
             .await
             .and_then(|body| parse_response(&body, &repos).map(|r| (r, hidden_prs(&body))));
@@ -1285,13 +1387,18 @@ impl LookoutFeed {
             let wanted = gh.is_some() && watching(&pulses, &watch.heads, now);
             let (state, since) = timer_state(mode, wanted, watch.running_since, now);
             watch.running_since = since;
-            if state == Some(TimerState::Running) {
+            // Armed while checks run, and while the card is on screen, since
+            // a PR opened anywhere can only be found by asking.
+            let on_screen = mode == UpdateMode::Automatic
+                && gh.is_some()
+                && self.card_shown.load(std::sync::atomic::Ordering::Relaxed);
+            if state == Some(TimerState::Running) || on_screen {
                 if watch.timer.is_none() {
                     let feed = Arc::clone(self);
                     let timer = tokio::spawn(async move {
                         tokio::time::sleep(lookout_modes::TIMER_INTERVAL).await;
                         feed.watch.lock().timer = None;
-                        feed.request_read();
+                        feed.tick();
                     });
                     watch.timer = Some(timer.abort_handle());
                 }
@@ -1352,6 +1459,37 @@ impl LookoutFeed {
         }
     }
 
+    /// A tick of the timer: a read while checks run or the user is at the
+    /// machine ([`lookout_modes::tick_reads`]), and otherwise nothing but
+    /// arming the next tick, which [`Self::apply_watch`] does after a read too.
+    fn tick(self: &Arc<Self>) {
+        let checks_running = self.snapshot.lock().timer == Some(TimerState::Running);
+        if lookout_modes::tick_reads(checks_running, self.sources.input_idle.idle()) {
+            self.request_read();
+        } else {
+            self.apply_watch();
+        }
+    }
+
+    /// The card's page says whether it is on screen. Shown in Automatic, it
+    /// reads at once, so the card is current the moment it is looked at, and
+    /// the timer stays armed while it stays shown; hidden, the timer falls
+    /// back to watching checks.
+    pub fn set_card_shown(self: &Arc<Self>, shown: bool) {
+        let was = self
+            .card_shown
+            .swap(shown, std::sync::atomic::Ordering::Relaxed);
+        if was == shown {
+            return;
+        }
+        tracing::info!(shown, "lookout: the card is on screen");
+        if shown && self.snapshot.lock().mode == UpdateMode::Automatic {
+            self.request_read();
+        } else {
+            self.apply_watch();
+        }
+    }
+
     /// The user picked a mode from the card's menu. It is taken as asked,
     /// and Automatic reads at once, so it starts from a fresh reading.
     pub fn set_mode(self: &Arc<Self>, mode: UpdateMode) {
@@ -1387,18 +1525,25 @@ impl LookoutFeed {
     }
 }
 
-/// Serve `LOOKOUT_INPUT`: each frame is one ask, `{"kind": "refresh"}` or
-/// `{"kind": "mode", "mode": "automatic" | "manual"}`. A frame that does
-/// not parse is ignored rather than read as an ask.
+/// Serve `LOOKOUT_INPUT`: each frame is one ask, `{"kind": "refresh"}`,
+/// `{"kind": "mode", "mode": "automatic" | "manual"}`, or `{"kind": "shown",
+/// "shown": true | false}`, the card's page saying whether it is on screen.
+/// A frame that does not parse is ignored rather than read as an ask.
 pub async fn run_input(feed: Arc<LookoutFeed>, mut rx: mpsc::Receiver<Frame>) {
     #[derive(serde::Deserialize)]
     struct Ask {
         kind: String,
         mode: Option<String>,
+        shown: Option<bool>,
     }
     while let Some(frame) = rx.recv().await {
         match serde_json::from_slice::<Ask>(&frame.payload) {
             Ok(ask) if ask.kind == "refresh" => feed.refresh(),
+            Ok(Ask {
+                kind,
+                shown: Some(shown),
+                ..
+            }) if kind == "shown" => feed.set_card_shown(shown),
             Ok(ask) if ask.kind == "mode" => {
                 match ask.mode.as_deref().and_then(UpdateMode::parse) {
                     Some(mode) => feed.set_mode(mode),
@@ -1816,6 +1961,45 @@ mod tests {
         );
     }
 
+    #[test]
+    fn a_pr_read_by_number_as_closed_is_gone_though_search_still_lists_it() {
+        let mut body = fixture();
+        let listed = body["data"]["s0"]["nodes"][0].clone();
+        let number = listed["number"].as_i64().expect("a number");
+        let mut closed = listed.clone();
+        closed["state"] = "CLOSED".into();
+        body["data"]["p0"] = serde_json::json!({"pullRequest": closed});
+        let (prs, _) = parse_response(&body, &[]).expect("parse");
+        assert!(
+            prs.iter().all(|p| p.number != number),
+            "the PR's own answer stands over search's"
+        );
+        assert!(!prs.is_empty(), "every other PR stays");
+    }
+
+    #[test]
+    fn a_read_asks_by_number_for_what_sessions_opened_then_what_it_shows_once_each() {
+        let repos = [repo("acme/rocket")];
+        let pr = |repo: &str, n: i64| (repo.to_string(), n);
+        assert_eq!(
+            direct_asks(
+                &[pr("acme/rocket", 9)],
+                &[
+                    pr("ACME/rocket", 9),
+                    pr("acme/rocket", 3),
+                    pr("acme/site", 4)
+                ],
+                &repos,
+            ),
+            vec![pr("acme/rocket", 9), pr("acme/rocket", 3)],
+            "a repeat and a repo not read are not asked"
+        );
+        let shown: Vec<_> = (0..DIRECT_ASKS as i64 + 5)
+            .map(|n| pr("acme/rocket", n))
+            .collect();
+        assert_eq!(direct_asks(&[], &shown, &repos).len(), DIRECT_ASKS);
+    }
+
     fn fixture() -> Value {
         serde_json::from_str(include_str!("lookout_search_response.json")).expect("fixture")
     }
@@ -1979,6 +2163,8 @@ mod tests {
             // no test reaches GitHub.
             listener: Arc::new(|_gh, _url, _on_read| Box::pin(std::future::pending())),
             retirer: Arc::new(|_gh, _url| Box::pin(async {})),
+            // At the machine, so a tick reads.
+            input_idle: crate::semantic::InputIdle::from_fn(|| Some(Duration::ZERO)),
             mode_bank: ModeBank {
                 load: Box::new(move || kept),
                 save: Box::new(move |mode| saver.lock().push(mode)),
@@ -2282,6 +2468,65 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn the_card_on_screen_keeps_the_timer_armed_and_hidden_lets_it_idle() {
+        let (feed, _rx) = holding(CheckOutcome::Passed);
+        feed.apply_watch();
+        assert!(feed.watch.lock().timer.is_none(), "no checks, not shown");
+        feed.set_card_shown(true);
+        tokio::time::timeout(Duration::from_secs(20), async {
+            while feed.watch.lock().timer.is_none() {
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .expect("showing the card arms the timer");
+        feed.set_card_shown(false);
+        tokio::time::timeout(Duration::from_secs(20), async {
+            while feed.watch.lock().timer.is_some() {
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .expect("hiding it lets the timer idle");
+    }
+
+    /// A feed holding one finished PR, shown on screen, whose user has been
+    /// idle for `idle`, and the count of reads it runs.
+    fn shown_with_idle(idle: Duration) -> (Arc<LookoutFeed>, Arc<std::sync::atomic::AtomicUsize>) {
+        let (mut sources, _) = quiet_sources(Some(UpdateMode::Automatic));
+        let reads = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let counter = Arc::clone(&reads);
+        sources.projects = Arc::new(move || {
+            counter.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            Vec::new()
+        });
+        sources.input_idle = crate::semantic::InputIdle::from_fn(move || Some(idle));
+        let (feed, _rx) = holding_with(sources, CheckOutcome::Passed);
+        feed.card_shown
+            .store(true, std::sync::atomic::Ordering::Relaxed);
+        (feed, reads)
+    }
+
+    #[tokio::test]
+    async fn a_tick_reads_while_the_user_is_at_the_machine_and_not_while_away() {
+        let (away, reads) = shown_with_idle(lookout_modes::PRESENT_WITHIN);
+        away.tick();
+        tokio::task::yield_now().await;
+        assert_eq!(reads.load(std::sync::atomic::Ordering::SeqCst), 0);
+        assert!(away.watch.lock().timer.is_some(), "the next tick is armed");
+
+        let (present, reads) = shown_with_idle(Duration::from_secs(5));
+        present.tick();
+        tokio::time::timeout(Duration::from_secs(20), async {
+            while reads.load(std::sync::atomic::Ordering::SeqCst) == 0 {
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .expect("a tick with the user present reads");
+    }
+
+    #[tokio::test]
     async fn a_pr_that_closed_has_its_subscription_retired() {
         let (sources, _, retired) = listening_sources(None);
         let (feed, _rx) = holding_with(sources, CheckOutcome::Passed);
@@ -2295,6 +2540,43 @@ mod tests {
         feed.apply_watch();
         assert_eq!(*retired.lock(), vec![PR_URL.to_string()]);
         assert!(feed.watch.lock().listeners.is_empty());
+    }
+
+    #[test]
+    fn a_pr_opened_or_a_push_from_any_shell_wakes_the_card_and_a_pr_is_linked() {
+        let shell = crate::shell_ledger::ShellLedger::open_in_memory().unwrap();
+        let mut rx = shell.watch_session_activity();
+        rx.borrow_and_update();
+        let answer = |command: &str, output: &str| {
+            note_session_command(&shell, None, command, output, "s-1", "/work/rocket")
+        };
+
+        answer("ls -la", "");
+        assert!(
+            !rx.has_changed().unwrap(),
+            "any other command wakes nothing"
+        );
+        assert!(!concerns_lookout("ls -la"));
+
+        answer("git push -u origin topic", "");
+        assert!(rx.has_changed().unwrap(), "a push wakes the card");
+        rx.borrow_and_update();
+
+        let url = "https://github.com/acme/rocket/pull/7";
+        assert!(concerns_lookout("gh pr create --fill"));
+        answer(
+            "gh pr create --fill",
+            &format!("Creating pull request\n{url}\n"),
+        );
+        assert!(rx.has_changed().unwrap(), "a PR opened wakes the card");
+        rx.borrow_and_update();
+        let links = shell.pr_links().unwrap();
+        assert_eq!(links.len(), 1);
+        assert_eq!(links[0].url, url);
+        assert_eq!(links[0].tug_session_id, "s-1");
+
+        answer("gh pr create --fill", &format!("{url}\n"));
+        assert!(rx.has_changed().unwrap(), "a PR already linked still wakes");
     }
 
     #[test]

@@ -51,6 +51,7 @@ import { ExternalLink, RefreshCw } from "lucide-react";
 
 import { useSyncExternalStore } from "@/lib/gesture-scope";
 import { getLookoutStore } from "@/lib/lookout-store";
+import { bodyVisibilityStore } from "@/lib/body-visibility-store";
 import { openUrlInOS } from "@/lib/os-open";
 import {
   TugListView,
@@ -250,6 +251,21 @@ export function LookoutContent({ cardId }: { cardId: string }): React.ReactEleme
   // The card's first load reads once; the store asks at most once per page.
   useEffect(() => {
     store.requestFirstRead();
+  }, [store]);
+
+  // Tell tugcast whether the card is on screen, as the host says of this
+  // body: while it is, Automatic reads each tick the user is at the
+  // machine, which is how a PR opened anywhere is found. Unmounted, it is
+  // not on screen. A side effect, not a render input, so it subscribes to
+  // the store directly ([L22]).
+  useEffect(() => {
+    const report = (): void => store.reportShown(bodyVisibilityStore.getSnapshot().shown);
+    report();
+    const unsubscribe = bodyVisibilityStore.subscribe(report);
+    return () => {
+      unsubscribe();
+      store.reportShown(false);
+    };
   }, [store]);
 
   const rows = useMemo(

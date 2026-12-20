@@ -13,6 +13,7 @@ import {
   EMPTY_LOOKOUT_SNAPSHOT,
   LookoutStore,
   encodeModeAsk,
+  encodeShownAsk,
   encodeRefreshAsk,
   parseLookoutFrame,
 } from "@/lib/lookout-store";
@@ -218,5 +219,29 @@ describe("LookoutStore", () => {
       kind: "mode",
       mode: "automatic",
     });
+  });
+
+  it("says the card is on screen in the shape tugcast reads, and only a change", () => {
+    expect(JSON.parse(new TextDecoder().decode(encodeShownAsk(true)))).toEqual({
+      kind: "shown",
+      shown: true,
+    });
+    const sent: unknown[] = [];
+    const fake = {
+      onFrame: () => () => {},
+      onDisconnectState: () => () => {},
+      trySend: (_feed: number, bytes: Uint8Array) => {
+        sent.push(JSON.parse(new TextDecoder().decode(bytes)));
+        return true;
+      },
+    };
+    const store = new LookoutStore(fake as unknown as ConstructorParameters<typeof LookoutStore>[0]);
+    store.reportShown(true);
+    store.reportShown(true);
+    store.reportShown(false);
+    expect(sent).toEqual([
+      { kind: "shown", shown: true },
+      { kind: "shown", shown: false },
+    ]);
   });
 });

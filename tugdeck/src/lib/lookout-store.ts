@@ -293,11 +293,19 @@ export function encodeModeAsk(mode: LookoutMode): Uint8Array {
   return new TextEncoder().encode(JSON.stringify({ kind: "mode", mode }));
 }
 
+/** The bytes of the ask that says whether the card is on screen. */
+export function encodeShownAsk(shown: boolean): Uint8Array {
+  return new TextEncoder().encode(JSON.stringify({ kind: "shown", shown }));
+}
+
 export class LookoutStore extends Subscribable {
   private _snapshot: LookoutSnapshot = EMPTY_LOOKOUT_SNAPSHOT;
   private readonly _connection: TugConnection | null;
   private _unsubscribeFeed: (() => void) | null = null;
+  private _unsubscribeWire: (() => void) | null = null;
   private _askedFirstRead = false;
+  /** What the card last said of being on screen, or null before it said. */
+  private _shown: boolean | null = null;
 
   constructor(connection: TugConnection | null) {
     super();
@@ -308,6 +316,11 @@ export class LookoutStore extends Subscribable {
     this._unsubscribeFeed = connection.onFrame(FeedId.LOOKOUT, (payload) =>
       this._onFrame(payload),
     );
+    // tugcast forgets whether the card is on screen when it restarts, so a
+    // reconnect says it again.
+    this._unsubscribeWire = connection.onDisconnectState((state) => {
+      if (!state.disconnected && this._shown !== null) this._sendShown(this._shown);
+    });
   }
 
   private _onFrame(payload: Uint8Array): void {
@@ -361,11 +374,29 @@ export class LookoutStore extends Subscribable {
     this._connection?.trySend(FeedId.LOOKOUT_INPUT, encodeModeAsk(mode));
   }
 
+  /**
+   * Say whether the card is on screen. While it is, Automatic keeps its
+   * timer armed and reads each tick the user is at the machine, since a PR
+   * opened anywhere can only be found by asking GitHub; showing it reads at
+   * once. Only a change is sent.
+   */
+  reportShown(shown: boolean): void {
+    if (this._shown === shown) return;
+    this._shown = shown;
+    this._sendShown(shown);
+  }
+
+  private _sendShown(shown: boolean): void {
+    this._connection?.trySend(FeedId.LOOKOUT_INPUT, encodeShownAsk(shown));
+  }
+
   getSnapshot = (): LookoutSnapshot => this._snapshot;
 
   dispose(): void {
     this._unsubscribeFeed?.();
     this._unsubscribeFeed = null;
+    this._unsubscribeWire?.();
+    this._unsubscribeWire = null;
     this.clearListeners();
   }
 }

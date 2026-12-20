@@ -860,12 +860,9 @@ impl ShellLedger {
         Ok(())
     }
 
-    /// A session ran `git push`, which may have started a PR's checks.
-    pub fn note_push(&self) {
-        self.note_activity();
-    }
-
-    fn note_activity(&self) {
+    /// A session did something on GitHub that the Lookout card should read
+    /// for: it opened a PR, or pushed, which may have started a PR's checks.
+    pub fn note_activity(&self) {
         self.activity.send_modify(|n| *n = n.wrapping_add(1));
     }
 
@@ -998,7 +995,7 @@ mod tests {
         assert!(links.iter().all(|l| l.url != url(1)), "the oldest went");
         assert!(links.iter().any(|l| l.url == url(PR_LINKS_KEPT + 1)));
         rx.borrow_and_update();
-        ledger.note_push();
+        ledger.note_activity();
         assert!(rx.has_changed().unwrap(), "a push moves the watch");
     }
 
