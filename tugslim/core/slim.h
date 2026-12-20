@@ -194,6 +194,19 @@ const slim_element *slim_dl_find(const slim_display_list *dl, slim_id id);
  * `out` when it is not NULL. */
 bool slim_dl_has_duplicate(const slim_display_list *dl, slim_id *out);
 
+/* True when two lists draw the same thing: the same elements in the same
+ * order, field for field, with their strings compared by content. Compared
+ * this way rather than byte for byte, so the padding a struct copy carries
+ * in never decides it. A host redraws a part only when its list changed. */
+bool slim_dl_equal(const slim_display_list *a, const slim_display_list *b);
+
+/* The id under `p`: the last drawn quad (the topmost, in painter's order)
+ * whose box, its rounded corners cut away, holds the point; 0 when none
+ * does. A quad with no fill still takes the pointer, as a CSS box with a
+ * transparent background does; shadows, text and group markers never do,
+ * since a component's label and shadow sit on a box that carries its id. */
+slim_id slim_dl_hit(const slim_display_list *dl, slim_point p);
+
 /* ---- Measuring text ----------------------------------------------------- */
 
 /* A line of text's advance and its font's vertical metrics, in points. */

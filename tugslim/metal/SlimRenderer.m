@@ -43,11 +43,8 @@ static simd_float4 premultiplied(slim_color c) {
     return simd_make_float4(r / 255, g / 255, b / 255, a8 / 255);
 }
 
-/* A rounded rect `w` × `h` with per-corner radii, y down from the top-left,
- * as WebKit builds one: Core Graphics' own rounded rect when the corners
- * agree, else four Béziers with WebKit's control-point factor. */
-static void add_rounded_rect(CGMutablePathRef path, CGRect r, simd_float4 radii) {
-    float tl = radii.x, tr = radii.y, br = radii.z, bl = radii.w;
+void SlimPathAddRoundedRect(CGMutablePathRef path, CGRect r, slim_corners radii) {
+    float tl = radii.tl, tr = radii.tr, br = radii.br, bl = radii.bl;
     if (tl == tr && tr == br && br == bl) {
         CGFloat rr = MIN(tl, MIN(r.size.width, r.size.height) / 2);
         CGPathAddRoundedRect(path, NULL, r, rr, rr);
@@ -65,6 +62,10 @@ static void add_rounded_rect(CGMutablePathRef path, CGRect r, simd_float4 radii)
     CGPathAddLineToPoint(path, NULL, x0, y0 + tl);
     CGPathAddCurveToPoint(path, NULL, x0, y0 + tl * k, x0 + tl * k, y0, x0 + tl, y0);
     CGPathCloseSubpath(path);
+}
+
+static void add_rounded_rect(CGMutablePathRef path, CGRect r, simd_float4 radii) {
+    SlimPathAddRoundedRect(path, r, (slim_corners){radii.x, radii.y, radii.z, radii.w});
 }
 
 /* A quad as WebKit has Core Graphics paint a box, `w` × `h` device pixels at

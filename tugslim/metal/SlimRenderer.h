@@ -6,6 +6,7 @@
  * list's order; text is shaped by Core Text and its glyphs rasterized into an
  * atlas the renderer owns.
  */
+#import <CoreGraphics/CoreGraphics.h>
 #import <Foundation/Foundation.h>
 #import <Metal/Metal.h>
 
@@ -20,6 +21,12 @@ extern const MTLPixelFormat SlimPixelFormat;
 /* The shader source the renderer compiles, with its shared header
  * prepended. Exposed so a test can compile it and read the diagnostics. */
 NSString *SlimShaderSource(void);
+
+/* Adds a rounded rect with per-corner radii (in the rect's own units) to
+ * `path`, y down from the top left, as WebKit builds one: Core Graphics' own
+ * rounded rect when the corners agree, else four Béziers with WebKit's
+ * control-point factor. Both backends draw a box's shape with it. */
+void SlimPathAddRoundedRect(CGMutablePathRef path, CGRect r, slim_corners radii);
 
 @interface SlimRenderer : NSObject
 

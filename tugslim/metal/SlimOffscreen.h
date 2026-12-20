@@ -15,6 +15,13 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic, readonly) NSUInteger height;
 @property(nonatomic, readonly) NSUInteger bytesPerRow;
 @property(nonatomic, readonly) NSData *data;
+/* Pixels another backend drew, in the same layout: premultiplied BGRA
+ * (`kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little`), top row
+ * first. */
+- (instancetype)initWithWidth:(NSUInteger)width
+                       height:(NSUInteger)height
+                  bytesPerRow:(NSUInteger)bytesPerRow
+                         data:(NSData *)data;
 /* The pixel at (x, y) as straight-alpha 0..255 RGBA. */
 - (void)rgbaAtX:(NSUInteger)x y:(NSUInteger)y into:(uint8_t[_Nonnull 4])rgba;
 /* An sRGB image of the pixels. */

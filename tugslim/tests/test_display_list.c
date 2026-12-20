@@ -109,6 +109,61 @@ static void bad_offsets_read_empty(void) {
     slim_dl_free(&dl);
 }
 
+/* Two lists built the same way are equal; any one field moved, an element
+ * missing or a label changed is not. */
+static void equal_compares_fields(void) {
+    slim_display_list a, c;
+    slim_dl_init(&a);
+    slim_dl_init(&c);
+    slim_quad q = {.rect = {1, 2, 3, 4}, .fill = {1, 0, 0, 1}, .fill_end = {1, 0, 0, 1}};
+    slim_dl_quad(&a, 7, &q);
+    slim_dl_text(&a, 8, (slim_point){1, 9}, "system", 12, 400, slim_rgba(1, 1, 1, 1), "Save");
+    slim_dl_quad(&c, 7, &q);
+    slim_dl_text(&c, 8, (slim_point){1, 9}, "system", 12, 400, slim_rgba(1, 1, 1, 1), "Save");
+    SLIM_CHECK_MSG(slim_dl_equal(&a, &c), "the same build is equal");
+
+    slim_dl_reset(&c);
+    slim_dl_quad(&c, 7, &q);
+    slim_dl_text(&c, 8, (slim_point){1, 9}, "system", 12, 400, slim_rgba(1, 1, 1, 1), "Load");
+    SLIM_CHECK_MSG(!slim_dl_equal(&a, &c), "a changed label is a change");
+
+    slim_dl_reset(&c);
+    slim_quad moved = q;
+    moved.rect.x += 0.5f;
+    slim_dl_quad(&c, 7, &moved);
+    slim_dl_text(&c, 8, (slim_point){1, 9}, "system", 12, 400, slim_rgba(1, 1, 1, 1), "Save");
+    SLIM_CHECK_MSG(!slim_dl_equal(&a, &c), "a moved box is a change");
+
+    slim_dl_reset(&c);
+    slim_dl_quad(&c, 7, &q);
+    SLIM_CHECK_MSG(!slim_dl_equal(&a, &c), "a missing element is a change");
+    slim_dl_free(&a);
+    slim_dl_free(&c);
+}
+
+/* The topmost quad under a point is hit, a rounded corner's outside is not,
+ * and text and shadows never are. */
+static void hit_finds_topmost_quad(void) {
+    slim_display_list dl;
+    slim_dl_init(&dl);
+    slim_quad under = {.rect = {0, 0, 100, 40}};
+    slim_quad over = {.rect = {50, 0, 50, 40}, .radii = {10, 10, 10, 10}};
+    slim_shadow shadow = {.rect = {0, 0, 200, 200}, .blur = 8, .color = {0, 0, 0, 1}};
+    slim_dl_quad(&dl, 1, &under);
+    slim_dl_quad(&dl, 2, &over);
+    slim_dl_shadow(&dl, 3, &shadow);
+    slim_dl_text(&dl, 4, (slim_point){10, 20}, "system", 12, 400, slim_rgba(1, 1, 1, 1), "label");
+    SLIM_CHECK_MSG(slim_dl_hit(&dl, (slim_point){20, 20}) == 1, "the box beneath is hit");
+    SLIM_CHECK_MSG(slim_dl_hit(&dl, (slim_point){75, 20}) == 2, "the box on top wins");
+    SLIM_CHECK_MSG(slim_dl_hit(&dl, (slim_point){51, 1}) == 1,
+                   "outside the top box's rounded corner falls through");
+    SLIM_CHECK_MSG(slim_dl_hit(&dl, (slim_point){55, 5}) == 2, "inside the curve is the top box");
+    SLIM_CHECK_MSG(slim_dl_hit(&dl, (slim_point){150, 100}) == 0,
+                   "a shadow alone takes no pointer");
+    SLIM_CHECK_MSG(slim_dl_hit(&dl, (slim_point){100, 20}) == 0, "a box's far edge is outside it");
+    slim_dl_free(&dl);
+}
+
 const slim_test_case slim_display_list_tests[] = {
     {"ids are stable across calls", ids_are_stable},
     {"ids differ by name, nesting and index", ids_are_distinct},
@@ -117,5 +172,7 @@ const slim_test_case slim_display_list_tests[] = {
     {"the list grows and keeps its order", grows_and_keeps_order},
     {"a repeated id is found", duplicates_are_found},
     {"a missing string reads as empty", bad_offsets_read_empty},
+    {"two lists are equal by their fields and strings", equal_compares_fields},
+    {"a point hits the topmost quad under it", hit_finds_topmost_quad},
     {NULL, NULL},
 };

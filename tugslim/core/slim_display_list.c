@@ -263,3 +263,97 @@ bool slim_dl_has_duplicate(const slim_display_list *dl, slim_id *out) {
     free(ids);
     return found;
 }
+
+static bool rect_eq(slim_rect a, slim_rect b) {
+    return a.x == b.x && a.y == b.y && a.w == b.w && a.h == b.h;
+}
+
+static bool color_eq(slim_color a, slim_color b) {
+    return a.r == b.r && a.g == b.g && a.b == b.b && a.a == b.a;
+}
+
+static bool element_eq(const slim_display_list *da, const slim_element *a,
+                       const slim_display_list *db, const slim_element *b) {
+    if (a->kind != b->kind || a->id != b->id) {
+        return false;
+    }
+    switch (a->kind) {
+    case SLIM_EL_QUAD: {
+        const slim_quad *p = &a->quad, *q = &b->quad;
+        return rect_eq(p->rect, q->rect) && p->radii.tl == q->radii.tl &&
+               p->radii.tr == q->radii.tr && p->radii.br == q->radii.br &&
+               p->radii.bl == q->radii.bl && color_eq(p->fill, q->fill) &&
+               color_eq(p->fill_end, q->fill_end) && p->gradient == q->gradient &&
+               p->border_width == q->border_width && color_eq(p->border, q->border) &&
+               p->border_later == q->border_later && p->unsnapped == q->unsnapped;
+    }
+    case SLIM_EL_SHADOW: {
+        const slim_shadow *p = &a->shadow, *q = &b->shadow;
+        return rect_eq(p->rect, q->rect) && p->radius == q->radius &&
+               p->offset.x == q->offset.x && p->offset.y == q->offset.y && p->blur == q->blur &&
+               p->spread == q->spread && color_eq(p->color, q->color);
+    }
+    case SLIM_EL_TEXT: {
+        const slim_text *p = &a->text, *q = &b->text;
+        return p->origin.x == q->origin.x && p->origin.y == q->origin.y && p->size == q->size &&
+               p->weight == q->weight && p->tracking == q->tracking &&
+               color_eq(p->color, q->color) && p->clipped == q->clipped &&
+               (!p->clipped || rect_eq(p->clip, q->clip)) &&
+               strcmp(slim_dl_string(da, p->family), slim_dl_string(db, q->family)) == 0 &&
+               strcmp(slim_dl_string(da, p->text), slim_dl_string(db, q->text)) == 0;
+    }
+    case SLIM_EL_GROUP:
+    case SLIM_EL_GROUP_END:
+        return a->group.opacity == b->group.opacity;
+    }
+    return false;
+}
+
+bool slim_dl_equal(const slim_display_list *a, const slim_display_list *b) {
+    if (a->count != b->count) {
+        return false;
+    }
+    for (size_t i = 0; i < a->count; i++) {
+        if (!element_eq(a, &a->elements[i], b, &b->elements[i])) {
+            return false;
+        }
+    }
+    return true;
+}
+
+/* Whether `p` lies in `r` with its corners rounded by `c`, each radius held
+ * to half the shorter side as CSS holds it. */
+static bool in_rounded(slim_rect r, slim_corners c, slim_point p) {
+    if (p.x < r.x || p.y < r.y || p.x >= r.x + r.w || p.y >= r.y + r.h) {
+        return false;
+    }
+    float most = (r.w < r.h ? r.w : r.h) / 2;
+    float radii[4] = {c.tl, c.tr, c.br, c.bl};
+    for (int i = 0; i < 4; i++) {
+        float rad = radii[i] < most ? radii[i] : most;
+        if (rad <= 0) {
+            continue;
+        }
+        float cx = (i == 0 || i == 3) ? r.x + rad : r.x + r.w - rad;
+        float cy = (i < 2) ? r.y + rad : r.y + r.h - rad;
+        bool beyond_x = (i == 0 || i == 3) ? p.x < cx : p.x > cx;
+        bool beyond_y = (i < 2) ? p.y < cy : p.y > cy;
+        if (beyond_x && beyond_y) {
+            float dx = p.x - cx, dy = p.y - cy;
+            if (dx * dx + dy * dy > rad * rad) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+slim_id slim_dl_hit(const slim_display_list *dl, slim_point p) {
+    for (size_t i = dl->count; i > 0; i--) {
+        const slim_element *el = &dl->elements[i - 1];
+        if (el->kind == SLIM_EL_QUAD && in_rounded(el->quad.rect, el->quad.radii, p)) {
+            return el->id;
+        }
+    }
+    return 0;
+}

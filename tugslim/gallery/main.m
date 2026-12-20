@@ -3,12 +3,30 @@
  *
  *   tugslim-gallery                           open the window on the first page
  *   tugslim-gallery --page <name>             open the window on that page
+ *   tugslim-gallery --backend slak [--theme <name>]
+ *                                             open the live page: the primitives
+ *                                             in slak views, answering the
+ *                                             pointer and the keys
+ *   tugslim-gallery --backend slak --page <name>
+ *                                             open the window on that page,
+ *                                             drawn by slak in one layer
+ *   tugslim-gallery --backend slak --page scroll
+ *                                             open a list of 600 rows scrolled
+ *                                             by AppKit with its scrollers
+ *                                             hidden, beside slak's scroller
  *   tugslim-gallery --page <name> --out <png> [--theme <name>] [--scale <n>]
- *                   [--states <json>]
+ *                   [--states <json>] [--backend metal|slak]
  *                                             draw the page offscreen to a PNG
+ *                                             with the Metal backend (the
+ *                                             default) or with slak, Core
+ *                                             Graphics with no GPU
  *   tugslim-gallery --page <name> --measure <json>
  *                                             read the window's frame time,
  *                                             memory and resize, then quit
+ *   tugslim-gallery --backend slak --page scroll|<name> --measure <json>
+ *                                             read a slak window's memory and
+ *                                             drawing, and the scroll page's
+ *                                             scroll, then quit
  *   tugslim-gallery --list                    print the pages
  *   tugslim-gallery --canvas slim|cg --memory <json>
  *                                             read the memory of a window
@@ -25,19 +43,25 @@
 #import <AppKit/AppKit.h>
 #import <Metal/Metal.h>
 
+#import "SlakBackend.h"
+#import "SlakView.h"
 #import "SlimFonts.h"
 #import "SlimOffscreen.h"
 #import "SlimRenderer.h"
 #import "SlimView.h"
 #import "canvas.h"
+#import "live.h"
+#import "scroll.h"
 #import "measure.h"
+#import "slak_measure.h"
 
 #include "pages.h"
 
 static int usage(void) {
     fprintf(stderr, "usage: tugslim-gallery [--list] [--canvas slim|cg --memory <json>] "
                     "[--page <name>] [--theme <name>] "
-                    "[--scale <n>] [--out <png> [--states <json>]] [--measure <json>]\n");
+                    "[--scale <n>] [--backend metal|slak] [--out <png> [--states <json>]] "
+                    "[--measure <json>]\n");
     return 2;
 }
 
@@ -81,9 +105,10 @@ static BOOL write_states(const slim_page *page, const slim_theme *theme, float s
 }
 
 static int draw_offscreen(const slim_page *page, const slim_theme *theme, float scale,
-                          NSString *out, const char *statesPath) {
-    SlimRenderer *renderer = make_renderer();
-    if (!renderer) {
+                          NSString *out, const char *statesPath, BOOL slak) {
+    /* Slak needs no GPU; only the Metal backend makes a device. */
+    SlimRenderer *renderer = nil;
+    if (!slak && !(renderer = make_renderer())) {
         return 1;
     }
     slim_display_list list;
@@ -106,26 +131,38 @@ static int draw_offscreen(const slim_page *page, const slim_theme *theme, float 
         }
     }
     NSError *error = nil;
-    SlimPixels *pixels = SlimDrawOffscreen(renderer, &list, (NSUInteger)page->width,
-                                           (NSUInteger)page->height, scale,
-                                           page_background(page, theme), &error);
+    SlimPixels *pixels =
+        slak ? SlakDrawOffscreen(&list, (NSUInteger)page->width, (NSUInteger)page->height, scale,
+                                 page_background(page, theme), &error)
+             : SlimDrawOffscreen(renderer, &list, (NSUInteger)page->width,
+                                 (NSUInteger)page->height, scale, page_background(page, theme),
+                                 &error);
     slim_dl_free(&list);
     if (!pixels || ![pixels writePNG:out error:&error]) {
         fprintf(stderr, "tugslim-gallery: %s\n", error.localizedDescription.UTF8String);
         return 1;
     }
-    printf("wrote %s (%lux%lu px, page %s, theme %s)\n", out.UTF8String,
-           (unsigned long)pixels.width, (unsigned long)pixels.height, page->name, theme->name);
+    printf("wrote %s (%lux%lu px, page %s, theme %s, %s)\n", out.UTF8String,
+           (unsigned long)pixels.width, (unsigned long)pixels.height, page->name, theme->name,
+           slak ? "slak" : "metal");
     return 0;
 }
 
 @interface SlimGalleryDelegate : NSObject <NSApplicationDelegate, NSWindowDelegate>
 @property(nonatomic) const slim_page *page;
 @property(nonatomic) const slim_theme *theme;
+/* Slak's window: the live page when `page` is NULL, else `page` in a
+ * slak view. */
+@property(nonatomic) BOOL slak;
+@property(nonatomic, strong) SlakLivePage *live;
+/* Slak's scrolling page, when it is the one named. */
+@property(nonatomic) BOOL scrollPage;
+@property(nonatomic, strong) SlakScrollPage *scroll;
 @property(nonatomic, strong) NSWindow *window;
 @property(nonatomic, copy) NSString *measurePath;
 @property(nonatomic, strong) SlimMeasure *measure;
 @property(nonatomic, strong) SlimCanvasReading *canvasReading;
+@property(nonatomic, strong) SlakMeasure *slakMeasure;
 @end
 
 @implementation SlimGalleryDelegate
@@ -134,6 +171,10 @@ static int draw_offscreen(const slim_page *page, const slim_theme *theme, float 
     (void)note;
     if (self.canvasReading) {
         [self.canvasReading start];
+        return;
+    }
+    if (self.slak) {
+        [self openSlakWindow];
         return;
     }
     SlimRenderer *renderer = make_renderer();
@@ -188,6 +229,78 @@ static int draw_offscreen(const slim_page *page, const slim_theme *theme, float 
     [NSApp activate];
 }
 
+- (NSWindow *)windowWithContentSize:(NSSize)size title:(NSString *)title {
+    NSWindow *window = [[NSWindow alloc]
+        initWithContentRect:NSMakeRect(0, 0, size.width, size.height)
+                  styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable |
+                            NSWindowStyleMaskResizable | NSWindowStyleMaskMiniaturizable
+                    backing:NSBackingStoreBuffered
+                      defer:NO];
+    window.title = title;
+    window.delegate = self;
+    return window;
+}
+
+- (void)openSlakWindow {
+    const slim_theme *theme = self.theme;
+    const slim_page *page = self.page;
+    /* Read before the page draws its first item. */
+    uint64_t footprintBefore = SlimPhysFootprint();
+    if (self.scrollPage) {
+        self.scroll = [[SlakScrollPage alloc] initWithTheme:theme rows:600];
+        self.window = [self windowWithContentSize:self.scroll.contentSize
+                                            title:[NSString stringWithFormat:@"slak — scroll — %s",
+                                                                             theme->name]];
+        self.window.contentView = self.scroll.view;
+        self.window.initialFirstResponder = self.scroll.initialFirstResponder;
+    } else if (!page) {
+        self.live = [[SlakLivePage alloc] initWithTheme:theme];
+        self.window = [self windowWithContentSize:self.live.contentSize
+                                            title:[NSString stringWithFormat:@"slak — live — %s",
+                                                                             theme->name]];
+        self.window.contentView = self.live.view;
+        self.window.initialFirstResponder = self.live.initialFirstResponder;
+    } else {
+        NSSize size = NSMakeSize(page->width, page->height);
+        if (self.measurePath) {
+            /* The size of the Metal reading's window, so the two compare. */
+            NSRect visible = NSScreen.mainScreen.visibleFrame;
+            size = NSMakeSize(MIN(1600, visible.size.width - 40),
+                              MIN(1000, visible.size.height - 80));
+        }
+        self.window = [self windowWithContentSize:size
+                                            title:[NSString stringWithFormat:@"slak — %s — %s",
+                                                                             page->name, theme->name]];
+        SlakView *view = [[SlakView alloc] initWithFrame:NSMakeRect(0, 0, size.width, size.height)];
+        view.background = page_background(page, theme);
+        void (*build)(slim_display_list *, slim_ui *, float, float, slim_page_states *) = page->build;
+        view.items = @[ [[SlakItem alloc] initWithId:slim_id_child(slim_id_root(), page->name)
+                                               frame:CGRectMake(0, 0, size.width, size.height)
+                                               build:^(slim_display_list *list, float w, float h) {
+                                                 slim_measurer measurer = SlimCoreTextMeasurer();
+                                                 slim_ui ui;
+                                                 slim_ui_init(&ui, theme, &measurer);
+                                                 build(list, &ui, w, h, NULL);
+                                               }] ];
+        self.window.contentView = view;
+    }
+    [self.window center];
+    if (self.measurePath) {
+        /* Shown without taking the user's focus. */
+        [self.window orderFrontRegardless];
+        SlakView *read = self.scroll ? self.scroll.listView : (SlakView *)self.window.contentView;
+        self.slakMeasure = [[SlakMeasure alloc] initWithWindow:self.window
+                                                          view:read
+                                                    scrollView:self.scroll.scrollView
+                                                           out:self.measurePath
+                                               footprintBefore:footprintBefore];
+        [self.slakMeasure start];
+        return;
+    }
+    [self.window makeKeyAndOrderFront:nil];
+    [NSApp activate];
+}
+
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication *)app {
     (void)app;
     return YES;
@@ -204,6 +317,7 @@ int main(int argc, const char *argv[]) {
         const char *canvas = NULL;
         const char *memoryPath = NULL;
         const char *theme = "ironclad";
+        const char *backend = "metal";
         float scale = 2.0f;
         for (int i = 1; i < argc; i++) {
             const char *arg = argv[i];
@@ -234,6 +348,9 @@ int main(int argc, const char *argv[]) {
             } else if (strcmp(arg, "--theme") == 0 && next) {
                 theme = next;
                 i++;
+            } else if (strcmp(arg, "--backend") == 0 && next) {
+                backend = next;
+                i++;
             } else if (strcmp(arg, "--scale") == 0 && next) {
                 scale = strtof(next, NULL);
                 i++;
@@ -241,7 +358,11 @@ int main(int argc, const char *argv[]) {
                 return usage();
             }
         }
-        if (!(scale > 0) || (statesPath && !out) || (measurePath && out)) {
+        BOOL slak = strcmp(backend, "slak") == 0;
+        /* Slak's reading is of a named page or the scroll page. */
+        if (!(scale > 0) || (statesPath && !out) || (measurePath && out) ||
+            !(slak || strcmp(backend, "metal") == 0) ||
+            (slak && measurePath && (!pageName || strcmp(pageName, "live") == 0))) {
             return usage();
         }
         if (canvas || memoryPath) {
@@ -275,20 +396,27 @@ int main(int argc, const char *argv[]) {
             fprintf(stderr, "\n");
             return 2;
         }
-        const slim_page *page = pageName ? slim_page_named(pageName) : &slim_pages[0];
-        if (!page) {
+        /* Slak's window opens on the live page unless a page is named, and
+         * has a scrolling page of its own. */
+        BOOL scrollPage = slak && !out && pageName && strcmp(pageName, "scroll") == 0;
+        BOOL slakOwn = scrollPage || (slak && !out && (!pageName || strcmp(pageName, "live") == 0));
+        const slim_page *page =
+            slakOwn ? NULL : pageName ? slim_page_named(pageName) : &slim_pages[0];
+        if (!page && !slakOwn) {
             fprintf(stderr, "tugslim-gallery: no page called %s (try --list)\n", pageName);
             return 2;
         }
         if (out) {
             return draw_offscreen(page, resolved, scale, [NSString stringWithUTF8String:out],
-                                  statesPath);
+                                  statesPath, slak);
         }
         NSApplication *app = NSApplication.sharedApplication;
         app.activationPolicy = NSApplicationActivationPolicyRegular;
         SlimGalleryDelegate *delegate = [SlimGalleryDelegate new];
         delegate.page = page;
         delegate.theme = resolved;
+        delegate.slak = slak;
+        delegate.scrollPage = scrollPage;
         delegate.measurePath = measurePath ? [NSString stringWithUTF8String:measurePath] : nil;
         app.delegate = delegate;
         [app run];

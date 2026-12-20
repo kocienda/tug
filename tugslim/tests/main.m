@@ -30,7 +30,8 @@ int main(void) {
     @autoreleasepool {
         const slim_test_case *tables[] = {slim_display_list_tests, slim_token_tests,
                                            slim_component_tests, slim_canvas_tests, slim_pipeline_tests,
-                                           slim_fidelity_tests};
+                                           slim_fidelity_tests, slak_backend_tests, slak_input_tests,
+                                           slak_view_tests, slak_live_tests, slak_scroll_tests};
         size_t ntables = sizeof(tables) / sizeof(tables[0]);
         int total = 0;
         for (size_t t = 0; t < ntables; t++) {

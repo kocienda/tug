@@ -257,3 +257,57 @@ The control shows that a zero during a resize is a frame Core Animation threw aw
 **What this does not settle.** The resize was driven programmatically, not by a mouse. AppKit paces a real drag through live resize, which is a different path, and the canvas must be read there before it goes into the app.
 
 **What it does settle.** A display link with no fallback cannot be the whole story for a window that resizes. A drag needs frames drawn in step with AppKit's own redraw, and that needs the link out of the way while it lasts.
+
+## Slak beside Metal
+
+**The question.** Slak draws slim's display list with Core Graphics into one bitmap per item and lets Core Animation hold and move the bitmaps, with no display link and no Metal in the process. What does that cost in memory, settled and while a long list scrolls, and in time to redraw, beside the Metal readings above? And should a still list stand in one layer or one per row? Taken 2026-12-19 on an Apple M4 Max at macOS 27.0.1, backing scale 2, a 60 Hz display. MB here is 2²⁰ bytes, as `footprint` counts.
+
+**How it was taken.** `tugslim-gallery --backend slak --page <name> --measure <json>` shows a slak window without taking focus, reads it for about ten seconds and quits. It reads the process's `phys_footprint` before the page draws anything, a quarter second after the window is shown, and three seconds later, when it also runs `/usr/bin/footprint` on itself. It times every item drawn into its bitmap (playing the list with Core Graphics and making the image), and asks for a redraw of every drawn item twenty times over. Two windows, each read twice; the runs agreed within 1 MB and a few hundredths of a millisecond, and the figures are their means.
+
+- **The `list-row` page as one item** in a window of 1600×1000 points, the size of the Metal reading's window, so its one bitmap is 3200×2000 pixels, 24.4 MB.
+- **The scroll page**: 600 rows of 55.8 points in a 420×560-point `NSScrollView`, each row its own item and layer, drawn when it comes within a screen of what is seen and dropped past two. Each row's bitmap is 840×112 pixels, 0.36 MB. The reading then scrolls the list to the bottom and back in 180 steps, one per display frame, by moving the clip view's bounds as AppKit's scrolling does: 366 points a step, about 22,000 points a second, far faster than a fling, so rows come near as fast as they ever will.
+
+**Memory.**
+
+| Reading | `list-row`, one 1600×1000 item | Scroll page, 600 rows |
+|---|---:|---:|
+| Before the page draws | 75.5 MB | 93.1 MB |
+| First frame | 161.2 MB | 122.2 MB |
+| **Settled, three seconds later** | **161.2 MB** | **122.2 MB** |
+| Most while scrolling | — | 143.0 MB |
+| Settled after the scroll | — | 134.7 MB |
+
+The two programs start 18 MB apart before either draws anything; that difference is not slak's and was not run down.
+
+**What `footprint` names, settled.** Slak's own memory is its bitmaps, and each is held twice: once as the image slak made (`CG Raster Data`) and once as Core Animation's copy for the compositor (`CoreAnimation`).
+
+| Category | `list-row` | Scroll page | What it is |
+|---|---:|---:|---|
+| CG Raster Data | 24 MB | 7.5 MB | the bitmaps slak drew: the window's one, or the 22 resident rows' (22 × 0.36 MB) |
+| CoreAnimation | 25 MB | 8 MB | Core Animation's copy of the same pixels |
+| IOAccelerator, both kinds | 80 KB | 80 KB | no GPU driver context: the process renders nothing with Metal |
+
+**Settled, slak holds nothing but its pixels, and nothing rises around a change.** The first frame and the settled reading are the same to within a few kilobytes. Metal's on-demand canvas settles at 79.5 MB but holds the GPU driver's context, about 226 MB, for two seconds around every frame it draws; a Metal view on a display link never lets it go (466 MB at idle, above). Slak's process has no such context to hold. Its cost is pixels: a whole-window slak item costs about 49 MB, its 24.4 MB bitmap twice, where the Metal view's three drawables at the same size are 73.2 MB and the canvas's two are 49 MB. The rest of the `list-row` window's 86 MB rise is spread over the allocator's categories, chiefly `Malloc Large`, and was not run down; it is the same at the first frame as settled. Core Animation's compositing of slak's layers happens in the window server and is not charged to the process, as it is not charged for the Metal drawables either.
+
+**While a long list scrolls, the bitmaps held stay bounded.** 22 rows are drawn at rest, at most 42 during the fling, and 32 once it stops, because a row is dropped only when it goes past twice the margin. The footprint rose 21 MB at its peak and kept 12.5 MB of it after the scroll; the 10 rows more than at rest account for 7 MB of that, and the rest is the allocator not handing back what it freed. Every row of the 600 kept would be 215 MB, twice over.
+
+**Time.**
+
+| Work | Slak | Metal (`list-row`, above) |
+|---|---:|---:|
+| The `list-row` page, whole window, drawn | 5.9 ms to draw, 23 ms with building and comparing its list and handing the image over | 2.1 ms CPU and 0.35 ms GPU per frame |
+| One row redrawn | 0.065 ms | — |
+| One row drawn as it comes near in a scroll | 0.12 ms | — |
+| One scroll step, drawing about 7 rows | 1.4 ms p50, 1.8 ms p95, 2.5 ms max | — |
+
+Slak's whole-window redraw costs several times Metal's frame, and it is paid only when something changes, never per frame; Metal's is paid every frame on a display link, or on demand with the driver's context held for two seconds after. A row is the size of what usually changes, a hover, a press, a selection, and it redraws in under a tenth of a millisecond. The fastest scroll the reading could ask for spent under 2.5 ms of a 16.7 ms frame drawing the rows that came near, so drawing on the main thread does not threaten a frame.
+
+**What it does not read.** The physics of a real gesture, which no event made in the process reaches (the brief's first open question); the window server's own memory for slak's layers; and the feel, which is read by hand in `tugslim-gallery --backend slak --page scroll`.
+
+**The layer question: one layer per row.** A still list as one layer holds the same pixels as its rows do, and gives back nothing for it:
+
+- A long list cannot be one layer. The 600-row list would be one bitmap of 840×66,938 pixels, 215 MB held twice, and taller than the 16,384 pixels a texture may be. Splitting it into tiles to stay under that limit is one layer per row under another name.
+- A short list as one layer redraws all of it for any change: a hover on one row of ten would draw ten rows' pixels, where one layer per row draws one in 0.065 ms.
+- One layer per row costs nothing the reading can see beyond the pixels: 600 layers, 22 to 42 of them holding bitmaps, add no category to `footprint` of their own.
+
+So every list stands in one layer per row, and a list longer than a few screens drops the bitmaps of rows far from what is seen. **What it leaves open** is the second copy. Each bitmap is held once by slak and once by Core Animation; drawing into the layer's own backing store instead of handing it an image would hold each once, and halve slak's memory. That is a change to how `SlakView` hands its pixels to Core Animation, not to how fine its layers are.

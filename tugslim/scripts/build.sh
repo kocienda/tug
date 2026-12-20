@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # build.sh — build libtugslim.a, tugslim-gallery and tugslim-tests.
 #
+# The library holds both backends: metal/, the display list on the GPU, and
+# slak/, the same list played with Core Graphics into a bitmap or a layer.
+#
 # Usage:
 #   build.sh [OUTDIR]        (default: tugslim/build)
 #
@@ -31,7 +34,7 @@ TARGET="$(uname -m)-apple-macos$MIN_MACOS"
 
 CC=(xcrun -sdk macosx clang)
 WARN=(-Wall -Wextra -Werror)
-INCLUDES=(-I"$SLIM/core" -I"$SLIM/metal" -I"$SLIM/appkit" -I"$SLIM/gallery" -I"$SLIM/tests")
+INCLUDES=(-I"$SLIM/core" -I"$SLIM/metal" -I"$SLIM/slak" -I"$SLIM/appkit" -I"$SLIM/gallery" -I"$SLIM/tests")
 COMMON=(-target "$TARGET" -O2 -g "${WARN[@]}" "${INCLUDES[@]}")
 CFLAGS=("${COMMON[@]}" -std=c11)
 OBJCFLAGS=("${COMMON[@]}" -fobjc-arc -fmodules)
@@ -77,6 +80,8 @@ LIB_SOURCES=(
     "$SLIM"/core/gen/*.c
     "$SLIM"/core/components/*.c
     "$SLIM"/metal/*.m
+    "$SLIM"/slak/*.c
+    "$SLIM"/slak/*.m
     "$SLIM"/appkit/*.m
 )
 objects lib "${LIB_SOURCES[@]}"
@@ -91,7 +96,7 @@ objects gallery "$SLIM"/gallery/*.c "$SLIM"/gallery/*.m
 "${CC[@]}" -target "$TARGET" "${BUILT[@]}" "$OUT/libtugslim.a" "${FRAMEWORKS[@]}" \
     -o "$OUT/tugslim-gallery"
 
-objects tests "$SLIM"/tests/*.c "$SLIM"/tests/*.m "$SLIM"/gallery/pages.c
+objects tests "$SLIM"/tests/*.c "$SLIM"/tests/*.m "$SLIM"/gallery/pages.c "$SLIM"/gallery/live.m "$SLIM"/gallery/scroll.m
 "${CC[@]}" -target "$TARGET" "${BUILT[@]}" "$OUT/libtugslim.a" "${FRAMEWORKS[@]}" \
     -o "$OUT/tugslim-tests"
 

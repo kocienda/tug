@@ -369,7 +369,12 @@ slim-build:
 
 # With no arguments the gallery opens its window on the first page; with
 # `--page <name> --out <png>` it draws that page offscreen and opens nothing.
-# `--list` names the pages.
+# `--list` names the pages. `--backend slak` opens the live page instead: the
+# primitives in slak views, answering the pointer, Tab and the arrow keys;
+# `--backend slak --page scroll` opens 600 rows scrolled by AppKit with its
+# scrollers hidden, beside a scroller slak draws. `--backend slak --page
+# <name> --measure <json>` reads a slak window's memory and drawing in about
+# ten seconds, shown without taking focus (`tugslim/READING.md`).
 # Open the slim gallery's window, or draw a page offscreen with `--page --out`.
 [group('build')]
 slim-gallery *ARGS: slim-build
@@ -389,10 +394,12 @@ test-slim: slim-build
     fi
     exec "$TUGTOOL_BIN" test run --suite slim --kind tap --label slim --needle "just test" -- tugslim/build/tugslim-tests
 
-# Draws each slim primitive's states with slim and with the deck in WebKit,
-# diffs them per theme and state, and writes tugslim/build/oracle/report.md
-# with the pictures beside it. Not in `just ci`: it needs a browser.
-# Diff slim's primitives against the web gallery, per theme and state.
+# Draws each slim primitive's states through both of slim's backends (Metal
+# and slak) and with the deck in WebKit, diffs them per backend, theme and
+# state, and writes tugslim/build/oracle/report.md with the pictures beside
+# it. `--backends metal` or `--backends slak` judges one. Not in `just ci`:
+# it needs a browser.
+# Diff slim's primitives, through both backends, against the web gallery.
 [group('test')]
 slim-oracle *ARGS: slim-build
     #!/usr/bin/env bash
