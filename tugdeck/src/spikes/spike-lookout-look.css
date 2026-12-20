@@ -1,0 +1,500 @@
+/* ============================================================================
+   Lookout Look Spike
+   ========================================================================= */
+
+/**
+ * Mock sidebar cards at the rail's width, and the chosen header, tile, stop
+ * and strip drawn in them. Layout only; the tones come from the theme's
+ * global text, border and chart-fill tokens.
+ *
+ * The floor: no text on the card is smaller than 12 px. Badges take the
+ * `md` step (12 px words) on a 22 px height, and buttons the `xs` step and up.
+ *
+ * @tug-pairings
+ * | Element                                          | Surface                                           | Role          | Context |
+ * |--------------------------------------------------|---------------------------------------------------|---------------|---------|
+ * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-raised-rest  | content       | .sp-lk-title, .sp-lk-check-name (color) |
+ * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-raised-rest  | informational | .sp-lk-meta, .sp-lk-tally (color) |
+ * | --tug7-element-global-text-normal-subtle-rest    | --tug7-surface-global-primary-normal-raised-rest  | informational | .sp-lk-eyebrow (color) |
+ * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-content-rest | content       | .sp-lk-status, .sp-lk-stop-title (color) |
+ * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-content-rest | informational | .sp-lk-read, .sp-lk-stop-message (color) |
+ * | --tug7-element-global-text-normal-danger-rest    | --tug7-surface-global-primary-normal-sunken-rest  | status        | .sp-lk-check-glyph, .sp-lk-strip-icon (color) |
+ * | --tug7-element-global-text-normal-caution-rest   | --tug7-surface-global-primary-normal-sunken-rest  | status        | .sp-lk-strip-icon, .sp-lk-stop-disc (color) |
+ * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-sunken-rest  | content       | .sp-lk-command-text, .sp-lk-strip-words (color) |
+ * | --tug7-element-global-border-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | decorative    | .sp-lk-card, .sp-lk-tile, .sp-lk-command (border-color) |
+ */
+
+.sp-lk {
+  gap: 36px;
+}
+
+.sp-lk-lead {
+  margin: -8px 0 0;
+  max-inline-size: 70ch;
+  font-size: 13px;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.sp-lk-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 24px;
+}
+
+/* ── Frames ─────────────────────────────────────────────────────────────── */
+
+.sp-lk-figure {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sp-lk-caption {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  inline-size: 320px;
+}
+
+.sp-lk-caption-label {
+  font-size: 13px;
+  font-weight: var(--tug-font-weight-semibold);
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+.sp-lk-caption-note {
+  font-size: 12px;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-lk-card {
+  box-sizing: border-box;
+  inline-size: 320px;
+  min-block-size: 200px;
+  overflow: hidden;
+  border: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+  border-radius: 8px;
+  background: var(--tug7-surface-global-primary-normal-content-rest);
+  font-family: var(--tug-font-family-sans);
+}
+
+.sp-lk-card-strip {
+  min-block-size: 0;
+}
+
+.sp-lk-titlebar {
+  padding: 7px 12px;
+  font-size: 12px;
+  font-weight: var(--tug-font-weight-semibold);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  text-align: center;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+  border-block-end: 1px solid var(--tug7-element-global-divider-normal-muted-rest);
+}
+
+/* ── Header ─────────────────────────────────────────────────────────────── */
+
+.sp-lk-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 6px 6px 12px;
+  border-block-end: 1px solid var(--tug7-element-global-divider-normal-muted-rest);
+}
+
+.sp-lk-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: var(--tug-font-weight-medium);
+  color: var(--tug7-element-global-text-normal-default-rest);
+  cursor: default;
+}
+
+.sp-lk-dot {
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: 50%;
+  background: var(--tug7-element-global-icon-normal-muted-rest);
+}
+
+.sp-lk-head[data-state="live"] .sp-lk-dot {
+  background: var(--tug7-element-chart-fill-normal-good-rest);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--tug7-element-chart-fill-normal-good-rest) 25%, transparent);
+}
+
+.sp-lk-head[data-state="polling"] .sp-lk-dot,
+.sp-lk-head[data-state="paused"] .sp-lk-dot {
+  background: var(--tug7-element-chart-fill-normal-caution-rest);
+}
+
+.sp-lk-head[data-state="reading"] .sp-lk-dot {
+  background: var(--tug7-element-global-fill-normal-accent-rest);
+}
+
+.sp-lk-head[data-state="offline"] .sp-lk-dot {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--tug7-element-global-icon-normal-muted-rest);
+}
+
+.sp-lk-head[data-state="manual"] .sp-lk-status-word,
+.sp-lk-head[data-state="offline"] .sp-lk-status-word {
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.sp-lk-read {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: end;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.sp-lk-headers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 24px;
+}
+
+.sp-lk-header-sample {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* ── Tiles ──────────────────────────────────────────────────────────────── */
+
+.sp-lk-tiles {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+}
+
+.sp-lk-tiles[data-stale="true"] {
+  opacity: 0.5;
+  filter: saturate(0.4);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.sp-lk-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 0 12px 8px;
+  overflow: hidden;
+  border: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+  border-radius: 8px;
+  background: var(--tug7-surface-global-primary-normal-raised-rest);
+}
+
+.sp-lk-bar {
+  display: flex;
+  gap: 2px;
+  margin: 0 -12px 5px;
+  block-size: 4px;
+}
+
+.sp-lk-seg {
+  flex: 1 1 0;
+  background: var(--tug7-element-chart-fill-normal-good-rest);
+}
+
+.sp-lk-seg[data-outcome="failed"] {
+  background: var(--tug7-element-chart-fill-normal-bad-rest);
+}
+
+.sp-lk-seg[data-outcome="running"],
+.sp-lk-seg[data-outcome="queued"] {
+  background: var(--tug7-element-chart-fill-normal-caution-rest);
+}
+
+.sp-lk-eyebrow {
+  font-size: 12px;
+  color: var(--tug7-element-global-text-normal-subtle-rest);
+}
+
+.sp-lk-number {
+  font-variant-numeric: tabular-nums;
+}
+
+.sp-lk-title {
+  font-size: 14px;
+  font-weight: var(--tug-font-weight-medium);
+  line-height: 1.3;
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+.sp-lk-meta {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.sp-lk-branch {
+  font-family: var(--tug-font-family-mono);
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sp-lk-session::before {
+  content: "◆ ";
+  font-size: 9px;
+  vertical-align: 1px;
+  color: var(--tug7-element-global-text-normal-subtle-rest);
+}
+
+/* The md badge's 12 px words on a 22 px height, through the badge's own
+   height hook. */
+.sp-lk-flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-block: 2px;
+  --tugx-badge-height: 22px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.sp-lk-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-block-start: 2px;
+  padding: 3px 4px 3px 8px;
+  border-radius: 6px;
+  background: var(--tug7-surface-global-primary-normal-sunken-rest);
+}
+
+.sp-lk-check-glyph {
+  flex: none;
+  color: var(--tug7-element-global-text-normal-danger-rest);
+}
+
+.sp-lk-check-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-family: var(--tug-font-family-mono);
+  font-size: 12px;
+  color: var(--tug7-element-global-text-normal-default-rest);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sp-lk-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-block-start: 2px;
+}
+
+.sp-lk-tally {
+  font-size: 12px;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* ── Stops: GitHub can't be read at all ─────────────────────────────────── */
+
+.sp-lk-stop {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 24px 18px 16px;
+}
+
+/* The statement, centred: the glyph and the title. */
+.sp-lk-stop-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin-block-end: 4px;
+  text-align: center;
+}
+
+.sp-lk-stop-disc {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 48px;
+  block-size: 48px;
+  border-radius: 50%;
+  background: var(--tug7-surface-global-primary-normal-sunken-rest);
+  color: var(--tug7-element-global-text-normal-caution-rest);
+  box-shadow: inset 0 0 0 1.5px var(--tug7-element-chart-fill-normal-caution-rest);
+}
+
+.sp-lk-stop[data-tone="danger"] .sp-lk-stop-disc {
+  color: var(--tug7-element-global-text-normal-danger-rest);
+  box-shadow: inset 0 0 0 1.5px var(--tug7-element-chart-fill-normal-bad-rest);
+}
+
+.sp-lk-stop-title {
+  font-size: 15px;
+  font-weight: var(--tug-font-weight-semibold);
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+/* What to do, left-aligned under the statement. */
+.sp-lk-stop-message {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.sp-lk-stop-detail {
+  font-family: var(--tug-font-family-mono);
+  font-size: 12px;
+  color: var(--tug7-element-global-text-normal-default-rest);
+  overflow-wrap: anywhere;
+}
+
+.sp-lk-stop-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-block-start: 6px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.sp-lk-command {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 3px 3px 10px;
+  border: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+  border-radius: 6px;
+  background: var(--tug7-surface-global-primary-normal-sunken-rest);
+}
+
+.sp-lk-command-prompt {
+  flex: none;
+  color: var(--tug7-element-global-icon-normal-muted-rest);
+}
+
+.sp-lk-command-text {
+  flex: 1 1 auto;
+  font-family: var(--tug-font-family-mono);
+  font-size: 13px;
+  color: var(--tug7-element-global-text-normal-default-rest);
+  user-select: text;
+}
+
+/* ── Strips: trouble with PRs on hand ───────────────────────────────────── */
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-sunken-rest */
+.sp-lk-strip {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 6px 8px 10px;
+  border-inline-start: 3px solid var(--tug7-element-global-border-normal-accent-rest);
+  border-block-end: 1px solid var(--tug7-element-global-divider-normal-muted-rest);
+  background: var(--tug7-surface-global-primary-normal-sunken-rest);
+}
+
+.sp-lk-strip[data-tone="danger"] {
+  border-inline-start-color: var(--tug7-element-chart-fill-normal-bad-rest);
+}
+
+.sp-lk-strip[data-tone="caution"] {
+  border-inline-start-color: var(--tug7-element-chart-fill-normal-caution-rest);
+}
+
+.sp-lk-strip-icon {
+  display: inline-flex;
+  margin-block-start: 1px;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.sp-lk-strip[data-tone="danger"] .sp-lk-strip-icon {
+  color: var(--tug7-element-global-text-normal-danger-rest);
+}
+
+.sp-lk-strip[data-tone="caution"] .sp-lk-strip-icon {
+  color: var(--tug7-element-global-text-normal-caution-rest);
+}
+
+.sp-lk-strip-words {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+.sp-lk-strip-detail {
+  font-family: var(--tug-font-family-mono);
+  font-size: 12px;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+  overflow-wrap: anywhere;
+}
+
+/* ── Empty and first read ───────────────────────────────────────────────── */
+
+.sp-lk-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 36px 20px;
+}
+
+.sp-lk-empty-icon {
+  margin-block-end: 6px;
+  color: var(--tug7-element-global-text-normal-success-rest);
+}
+
+.sp-lk-empty-title {
+  font-size: 14px;
+  font-weight: var(--tug-font-weight-medium);
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+.sp-lk-empty-where {
+  font-size: 12px;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.sp-lk-skel {
+  gap: 8px;
+  padding-block: 14px;
+}
+
+.sp-lk-skel-line {
+  display: block;
+  block-size: 10px;
+  border-radius: 4px;
+  background: var(--tug7-surface-global-primary-normal-sunken-rest);
+}
+
+.sp-lk-skel-line[data-w="long"] {
+  inline-size: 85%;
+  block-size: 13px;
+}
+
+.sp-lk-skel-line[data-w="mid"] {
+  inline-size: 55%;
+}
+
+.sp-lk-skel-line[data-w="short"] {
+  inline-size: 35%;
+}

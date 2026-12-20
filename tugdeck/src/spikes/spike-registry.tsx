@@ -34,6 +34,7 @@ import { SpikeHome, spikeComponentId } from "./spike-home";
 import { spike as sessionEmblemsSpike } from "./spike-session-emblems";
 import { spike as cycleMapFoldSpike } from "./spike-cycle-map-fold";
 import { spike as cycleShelfSpike } from "./spike-cycle-shelf";
+import { spike as lookoutLookSpike } from "./spike-lookout-look";
 
 /**
  * One design spike. The shape a spike file exports as `spike`.
@@ -95,6 +96,7 @@ export const SPIKES: readonly SpikeDef[] = byTitle([
   sessionEmblemsSpike,
   cycleMapFoldSpike,
   cycleShelfSpike,
+  lookoutLookSpike,
 ]);
 
 /** A copy of `defs`, alphabetized by title. */
