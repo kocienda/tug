@@ -53,12 +53,15 @@ export const cycleArcsSet = (id: string): string => `cycle-arcs:${id}`;
 /** The closed cycles' accordion inside Completed or Dropped. */
 export const closedSet = (slot: "completed" | "dropped"): string => `closed:${slot}`;
 
-/** A map's height set by hand: a length in px, or the whole map. */
-export type CycleMapHeight = number | "whole";
+/**
+ * A map's height set by hand: a length in px, the whole map, or the map's own
+ * cap. A map with none set shows the whole of itself.
+ */
+export type CycleMapHeight = number | "whole" | "cap";
 
 /** Whether `v` is a height the card can hold. */
 export const isCycleMapHeight = (v: unknown): v is CycleMapHeight =>
-  v === "whole" || (typeof v === "number" && Number.isFinite(v) && v > 0);
+  v === "whole" || v === "cap" || (typeof v === "number" && Number.isFinite(v) && v > 0);
 
 /** What is open on the card. */
 export interface ArcsOpen {
@@ -69,8 +72,8 @@ export interface ArcsOpen {
   /** The cycles whose map is put away. */
   readonly mapsHidden: readonly string[];
   /**
-   * Each cycle's map height, set by hand: a length in px, or `"whole"` for
-   * the whole map. A cycle absent here has the map's own cap.
+   * Each cycle's map height, set by hand: a length in px, or `"cap"` for the
+   * map's own cap. A cycle absent here shows its whole map.
    */
   readonly mapHeights: Readonly<Record<string, CycleMapHeight>>;
   /** The movable sections in the order the user set them down, absent ones included. */
@@ -170,10 +173,14 @@ export function withMapsHidden(open: ArcsOpen, ids: readonly string[], hidden: b
   return { ...open, mapsHidden: hidden ? [...kept, ...ids] : kept };
 }
 
-/** `open` with the map of `id` at `height`, or back at its own cap when `null`. */
+/**
+ * `open` with the map of `id` at `height`, or back to the whole map when
+ * `null`. The whole map is what a cycle with no height has, so `"whole"` is
+ * held as no height.
+ */
 export function withMapHeight(open: ArcsOpen, id: string, height: CycleMapHeight | null): ArcsOpen {
   const mapHeights: Record<string, CycleMapHeight> = { ...open.mapHeights };
-  if (height === null) delete mapHeights[id];
+  if (height === null || height === "whole") delete mapHeights[id];
   else mapHeights[id] = height;
   return { ...open, mapHeights };
 }

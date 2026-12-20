@@ -74,10 +74,12 @@ describe("the nested accordions", () => {
     expect(withMapsHidden(hidden, ["a"], true).mapsHidden).toEqual(["b", "a"]);
   });
 
-  test("a map's height, set by hand per cycle, and put back to its own cap", () => {
-    const set = withMapHeight(withMapHeight(ARCS_OPEN_REST, "a", 480), "b", "whole");
-    expect(set.mapHeights).toEqual({ a: 480, b: "whole" });
-    expect(withMapHeight(set, "a", null).mapHeights).toEqual({ b: "whole" });
+  test("a map's height, set by hand per cycle, and put back to the whole map", () => {
+    const set = withMapHeight(withMapHeight(ARCS_OPEN_REST, "a", 480), "b", "cap");
+    expect(set.mapHeights).toEqual({ a: 480, b: "cap" });
+    expect(withMapHeight(set, "a", null).mapHeights).toEqual({ b: "cap" });
+    // The whole map is what a cycle with no height has, so it is held as none.
+    expect(withMapHeight(set, "b", "whole").mapHeights).toEqual({ a: 480 });
     expect(ARCS_OPEN_REST.mapHeights).toEqual({});
   });
 });

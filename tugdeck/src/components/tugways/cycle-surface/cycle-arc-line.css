@@ -367,7 +367,7 @@
 .cycle-arc-lane-badge {
   position: absolute;
   inset-block-start: -6px;
-  inset-inline-end: -7px;
+  inset-inline-end: -5px;
   display: inline-flex;
   align-items: center;
   justify-content: center;

@@ -1033,7 +1033,8 @@ function ArcsClosedItem({
 }): React.ReactElement {
   const itemRef = useRef<HTMLDivElement | null>(null);
   const mapHidden = port.open.mapsHidden.includes(cycle.id);
-  const whole = port.open.mapHeights[cycle.id] === "whole";
+  // A cycle with no height set shows its whole map.
+  const whole = (port.open.mapHeights[cycle.id] ?? "whole") === "whole";
   // Whether the whole-map toggle would change what the map shows.
   const [mapRoom, setMapRoom] = useState(true);
   return (
@@ -1073,7 +1074,7 @@ function ArcsClosedItem({
                 { id: "whole-map", label: whole ? "Limit Map Height" : "Show Whole Map", disabled: mapHidden || !mapRoom },
               ]}
               onSelect={(id) => {
-                if (id === "whole-map") port.applyMapHeight(cycle.id, whole ? null : "whole", itemRef.current);
+                if (id === "whole-map") port.applyMapHeight(cycle.id, whole ? "cap" : null, itemRef.current);
                 else port.applyMaps([cycle.id], !mapHidden, itemRef.current);
               }}
             />

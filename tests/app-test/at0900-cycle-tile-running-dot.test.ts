@@ -14,7 +14,7 @@
  * what the entry is doing stands as a badge on the stadium's end, an opaque
  * disc riding its edge. Reshaped 2026-12-20: every tile is a 28 px circle
  * (`CYCLE_DISC`), and the badge stands just off the circle's upper right,
- * 7 px right of it and 6 px above, clear of a two-digit number.
+ * 5 px right of it and 6 px above, clear of a two-digit number.
  * The guarantee asserted here: a running tile keeps the map's width whatever
  * its plan holds, draws no track, and wears the pulsing dot as its callsign's
  * badge, riding its edge at the trailing side, now just off the circle's
@@ -166,9 +166,10 @@ const readTile = (n: number): string => `(() => {
     animations: dots[0]?.getAnimations({ subtree: true }).length ?? 0,
     // In the circle's upper right quarter, past its middle on both axes.
     upperRight: midX > (s.left + s.right) / 2 && midY < (s.top + s.bottom) / 2,
-    // Off the corner: the dot's middle stands 1 to 8 px outside the ring
-    // (7px right, 6px up puts it about 4.4 px out), clear of the number.
-    offCorner: ((r) => r >= 1 && r <= 8)(Math.hypot(midX - (s.left + s.right) / 2, midY - (s.top + s.bottom) / 2) - s.height / 2),
+    // Off the corner: the dot's middle stands on the ring or up to 8 px
+    // outside it (5px right, 6px up puts it about 1 px out), clear of the
+    // number.
+    offCorner: ((r) => r >= 0 && r <= 8)(Math.hypot(midX - (s.left + s.right) / 2, midY - (s.top + s.bottom) / 2) - s.height / 2),
     dot: { left: round(d.left), right: round(d.right), top: round(d.top), bottom: round(d.bottom) },
     stadium: { left: round(s.left), right: round(s.right), top: round(s.top), bottom: round(s.bottom) },
   };

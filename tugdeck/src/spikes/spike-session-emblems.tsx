@@ -553,7 +553,7 @@ const DISC_FONTS: readonly { font: "plex" | "condensed"; size: 13 | 15; label: s
 ];
 
 const DISC_BADGES: readonly { badge: "corner" | "rim"; label: string }[] = [
-  { badge: "corner", label: "Badge off the corner (now: 7px right, 6px up)" },
+  { badge: "corner", label: "Badge off the corner (now: 5px right, 6px up)" },
   { badge: "rim", label: "Badge on the rim (4px out, the first cut)" },
 ];
 
@@ -563,7 +563,7 @@ function DiscSection(): React.ReactElement {
   // Plex Condensed Bold, badge off the corner, tuned live: the number's
   // size and how far the badge stands right of and above the circle.
   const [type, setType] = React.useState(13);
-  const [right, setRight] = React.useState(7);
+  const [right, setRight] = React.useState(5);
   const [up, setUp] = React.useState(6);
   const typeId = React.useId();
   const rightId = React.useId();

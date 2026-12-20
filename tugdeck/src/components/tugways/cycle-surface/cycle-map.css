@@ -498,7 +498,7 @@
 .cycle-map-port-chip .cycle-map-port-arrow {
   position: absolute;
   inset-block-start: -6px;
-  inset-inline-start: -7px;
+  inset-inline-start: -5px;
   display: inline-flex;
   align-items: center;
   justify-content: center;

@@ -7,7 +7,9 @@
  * session: one sketch and sixty entries from it, each waiting on the
  * one before, so the graph is sixty-one columns deep, folds on the Cycles &
  * Arcs card and on the Session card's shade alike, and on the card stands
- * taller than its map's cap, so the map scrolls.
+ * taller than its map's cap, so the map, limited to its cap, scrolls. A
+ * cycle's map shows whole until its height is limited (2026-12-20), so the
+ * test limits it first, with the toggle on the map's grip.
  *
  * What only the rendered map can say, and so what is asserted here:
  *
@@ -202,6 +204,13 @@ describe.skipIf(!SHOULD_RUN)("AT0969: a folded map's port acts for its entry's t
         expect(await card.evalJS<string[]>(hot(false)), "leaving it puts the wire out").toEqual([]);
 
         // ── 3. A press on the port chooses its entry and shows its tile ────
+        // The map shows whole by default; limited to its cap it scrolls.
+        const WELL = `${SURFACE} [data-slot="cycle-map-well"]`;
+        await card.click(`${WELL} [data-slot="cycle-map-well-whole"]`);
+        await card.waitForCondition<boolean>(
+          `document.querySelector(${JSON.stringify(WELL)})?.dataset.height === undefined`,
+          { timeoutMs: 10000 },
+        );
         const placed = await card.evalJS<{ scrolled: boolean; hidden: boolean; tall: number }>(
           `(() => {
              const chip = document.querySelector(${JSON.stringify(portChip(CARD_MAP, k))});

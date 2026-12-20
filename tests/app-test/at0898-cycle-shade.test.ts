@@ -525,8 +525,8 @@ describe.skipIf(!SHOULD_RUN)("AT0898: the cycle shade and the CYCLE cell", () =>
         // lockup, in the steps' column of dots. It is the lane disc's badge
         // now, just off the disc's upper right as a tile's badge stands off
         // its circle on the card, and the lockup leads with the name.
-        // Moved 2026-12-20: the badge stands 7px right of and 6px above the
-        // disc, its middle a few px outside the ring, clear of the number.
+        // Moved 2026-12-20: the badge stands 5px right of and 6px above the
+        // disc, its middle on the ring or just outside it, clear of the number.
         const dots = await app.body("A").evalJS<{ lockup: number; badge: { dots: number; upperRight: boolean; offCorner: boolean } | null }>(
           `(() => {
              const list = document.querySelector(${JSON.stringify(LIST)});
@@ -542,7 +542,7 @@ describe.skipIf(!SHOULD_RUN)("AT0898: the cycle shade and the CYCLE cell", () =>
                return {
                  dots: badge.querySelectorAll('[data-slot="tug-progress-indicator"]').length,
                  upperRight: mx > cx && my < cy,
-                 offCorner: Math.hypot(mx - cx, my - cy) - l.height / 2 >= 1 && Math.hypot(mx - cx, my - cy) - l.height / 2 <= 8,
+                 offCorner: Math.hypot(mx - cx, my - cy) - l.height / 2 >= 0 && Math.hypot(mx - cx, my - cy) - l.height / 2 <= 8,
                };
              })();
              return {

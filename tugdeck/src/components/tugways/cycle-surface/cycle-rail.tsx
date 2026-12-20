@@ -525,12 +525,14 @@ export function CycleRail({ onDropAll, onShelve, hold, ...parts }: CycleRailProp
   // The project the name is read in, as a session's masthead reads a
   // callsign: the surface's own name for it, or its checkout's.
   const project = read.project ?? cycleProjectName(read.projectDir);
+  // A cycle with no height set shows its whole map.
+  const mapWhole = (hold.mapHeight ?? "whole") === "whole";
   // The cycle's options: the map, closing its arcs, then what can be done to
   // the cycle itself.
   const menuItems: TugPopupMenuEntry[] = [
     { id: "map", label: hold.mapHidden ? "Show Map" : "Hide Map" },
     ...(hold.onMapHeight !== undefined
-      ? [{ id: "whole-map", label: hold.mapHeight === "whole" ? "Limit Map Height" : "Show Whole Map", disabled: hold.mapHidden || !mapRoom }]
+      ? [{ id: "whole-map", label: mapWhole ? "Limit Map Height" : "Show Whole Map", disabled: hold.mapHidden || !mapRoom }]
       : []),
     { id: "close-arcs", label: "Close All Arcs", disabled: opened.length === 0 },
     // The door to the cycle's look that is not a right-click on a glyph ([B05]).
@@ -548,7 +550,7 @@ export function CycleRail({ onDropAll, onShelve, hold, ...parts }: CycleRailProp
   ];
   const chooseOption = (id: string): void => {
     if (id === "map") hold.onMapHidden(!hold.mapHidden, itemRef.current);
-    else if (id === "whole-map") hold.onMapHeight?.(hold.mapHeight === "whole" ? null : "whole", itemRef.current);
+    else if (id === "whole-map") hold.onMapHeight?.(mapWhole ? "cap" : null, itemRef.current);
     else if (id === "close-arcs") hold.onArcs([], itemRef.current);
     else if (id === "move-up") hold.onMove?.("up");
     else if (id === "move-down") hold.onMove?.("down");

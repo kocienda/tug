@@ -19,7 +19,8 @@
  * it to set the map's height by hand, from one line of marks to the whole
  * map, and a drag to the map's foot takes the whole map, which then grows
  * with the cycle. A double-click on the grip, or its trailing button, toggles
- * between the whole map and the map's own cap. Absent `onHeight`, the map
+ * between the whole map and the map's own cap. Such a host's map shows the
+ * whole of itself until a hand sets it otherwise. Absent `onHeight`, the map
  * keeps its own cap and there is no grip.
  *
  * A map that shows all of itself has nothing to hold: when the toggle would
@@ -51,8 +52,8 @@ import { CYCLE_MAP_CAP_PX, CYCLE_MAP_COMPACT_FLOOR_PX, CYCLE_MAP_FLOOR_PX } from
 import { TugIconButton } from "@/components/tugways/tug-icon-button";
 import { layoutPxOf } from "@/lib/page-zoom-store";
 
-/** A map's height set by hand: a length in px, or the whole map. */
-export type CycleMapWellHeight = number | "whole";
+/** A map's height set by hand: a length in px, the whole map, or the map's own cap. */
+export type CycleMapWellHeight = number | "whole" | "cap";
 
 /** How near the map's foot a drag must end to take the whole map, in px. */
 const WHOLE_SNAP_PX = 6;
@@ -103,11 +104,14 @@ export interface CycleMapWellProps {
    * @default "compact"
    */
   size?: "compact" | "full";
-  /** The map's height set by hand. Absent, the map has its own cap. */
+  /**
+   * The map's height set by hand. Absent, a host that passes `onHeight`
+   * shows the whole map, and any other host the map's own cap.
+   */
   height?: CycleMapWellHeight;
   /**
    * A drag, a double-click or the toggle set the map's height: a length, the
-   * whole map, or `null` for the map's own cap. Absent, there is no grip.
+   * map's own cap, or `null` for the whole map. Absent, there is no grip.
    */
   onHeight?: (height: CycleMapWellHeight | null) => void;
   /** Whether the whole-map toggle has room, each time that changes. */
@@ -122,12 +126,16 @@ export function CycleMapWell({
   focus,
   wellRef,
   size = "compact",
-  height,
+  height: heightSet,
   onHeight,
   onRoom,
 }: CycleMapWellProps): React.ReactElement {
   const ownRef = useRef<HTMLDivElement | null>(null);
   const ref = wellRef ?? ownRef;
+  // The height the map stands at: what was set, else the whole map for a
+  // host that holds heights and the map's own cap for one that does not.
+  const held = heightSet ?? (onHeight !== undefined ? "whole" : "cap");
+  const height: CycleMapWellHeight | undefined = held === "cap" ? undefined : held;
 
   // The map's marks, all from the read: each want's colour and the sketch
   // each follows. No mark wears a corner dot.
@@ -240,14 +248,14 @@ export function CycleMapWell({
         else well.style.setProperty("--tugx-cycle-map-well-height", `${height}px`);
         return;
       }
-      onHeight(at >= whole - WHOLE_SNAP_PX ? "whole" : at);
+      onHeight(at >= whole - WHOLE_SNAP_PX ? null : at);
     };
     grip.addEventListener("pointermove", move);
     grip.addEventListener("pointerup", end);
     grip.addEventListener("pointercancel", end);
   };
   const toggleWhole = (): void => {
-    if (room.toggle) onHeight?.(height === "whole" ? null : "whole");
+    if (room.toggle) onHeight?.(height === "whole" ? "cap" : null);
   };
 
   return (
