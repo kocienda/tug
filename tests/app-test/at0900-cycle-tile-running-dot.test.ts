@@ -13,10 +13,11 @@
  * holding its number alone (the emblem left the tile 2026-12-19), and
  * what the entry is doing stands as a badge on the stadium's end, an opaque
  * disc riding its edge. Reshaped 2026-12-20: every tile is a 28 px circle
- * (`CYCLE_DISC`), and the badge rides the circle's rim at the upper right.
+ * (`CYCLE_DISC`), and the badge stands just off the circle's upper right,
+ * 7 px right of it and 6 px above, clear of a two-digit number.
  * The guarantee asserted here: a running tile keeps the map's width whatever
  * its plan holds, draws no track, and wears the pulsing dot as its callsign's
- * badge, riding its edge at the trailing side, now the circle's rim at the
+ * badge, riding its edge at the trailing side, now just off the circle's
  * upper right.
  *
  * Hovering a tile shows its copy, the same callsign labelled with its arc,
@@ -140,9 +141,9 @@ interface TileReading {
   tracks: number;
   dots: number;
   animations: number;
-  /** The dot's middle stands in the circle's upper right quarter, and on its rim. */
+  /** The dot's middle stands in the circle's upper right quarter, just outside its ring. */
   upperRight: boolean;
-  onRim: boolean;
+  offCorner: boolean;
   dot: { left: number; right: number; top: number; bottom: number };
   stadium: { left: number; right: number; top: number; bottom: number };
 }
@@ -165,9 +166,9 @@ const readTile = (n: number): string => `(() => {
     animations: dots[0]?.getAnimations({ subtree: true }).length ?? 0,
     // In the circle's upper right quarter, past its middle on both axes.
     upperRight: midX > (s.left + s.right) / 2 && midY < (s.top + s.bottom) / 2,
-    // On the rim: the dot's middle stands a radius from the circle's centre,
-    // a few px either way.
-    onRim: Math.abs(Math.hypot(midX - (s.left + s.right) / 2, midY - (s.top + s.bottom) / 2) - s.height / 2) <= 4,
+    // Off the corner: the dot's middle stands 1 to 8 px outside the ring
+    // (7px right, 6px up puts it about 4.4 px out), clear of the number.
+    offCorner: ((r) => r >= 1 && r <= 8)(Math.hypot(midX - (s.left + s.right) / 2, midY - (s.top + s.bottom) / 2) - s.height / 2),
     dot: { left: round(d.left), right: round(d.right), top: round(d.top), bottom: round(d.bottom) },
     stadium: { left: round(s.left), right: round(s.right), top: round(s.top), bottom: round(s.bottom) },
   };
@@ -292,7 +293,7 @@ describe.skipIf(!SHOULD_RUN)("AT0900: a running tile wears the pulsing dot as it
           expect(reading.dots, `${steps} steps: its badge is one pulsing dot`).toBe(1);
           expect(reading.animations, `${steps} steps: and the dot pulses`).toBeGreaterThan(0);
           expect(reading.upperRight, `${steps} steps: the dot stands at the circle's upper right`).toBe(true);
-          expect(reading.onRim, `${steps} steps: riding the circle's rim`).toBe(true);
+          expect(reading.offCorner, `${steps} steps: standing just off the circle's ring`).toBe(true);
         }
 
         // Hovered, the tile's copy stands over its stadium and names its arc,

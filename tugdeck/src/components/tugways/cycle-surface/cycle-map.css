@@ -481,7 +481,8 @@
   padding: 0;
   border: 1.5px dashed var(--tugx-block-text-color-muted);
   border-radius: 999px;
-  font-size: var(--tugx-cycle-map-port-size, 15px);
+  font-size: var(--tugx-cycle-map-port-size, 13px);
+  font-family: var(--tug-font-family-condensed);
   font-weight: var(--tug-font-weight-bold);
   font-variant-numeric: tabular-nums;
   line-height: 1;
@@ -496,8 +497,8 @@
 /* @tug-renders-on: --tug7-surface-card-primary-normal-well-rest */
 .cycle-map-port-chip .cycle-map-port-arrow {
   position: absolute;
-  inset-block-start: -4px;
-  inset-inline-start: -4px;
+  inset-block-start: -6px;
+  inset-inline-start: -7px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -572,11 +573,12 @@
   position: absolute;
   display: flex;
   border-radius: 50%;
-  /* The letter at about the scale of the tiles' 15 px numbers. */
-  --tugx-seal-font-size: var(--tug-font-size-lg);
+  /* The letter at the tiles' 13 px number size. */
+  --tugx-seal-font-size: 13px;
 }
 
 /* The tile fills the box the layout gave its press. */
 .tug-seal.cycle-map-seal-face {
   flex: 1 1 auto;
+  font-family: var(--tug-font-family-condensed);
 }

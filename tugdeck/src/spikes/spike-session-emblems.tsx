@@ -37,6 +37,7 @@ import "@/components/tugways/cycle-surface/cycle-arc-line.css";
 import "@/components/tugways/cards/session-identity.css";
 
 import React from "react";
+import { CornerDownRight } from "lucide-react";
 
 import { TugProgressIndicator } from "@/components/tugways/tug-progress-indicator";
 import { sessionSessionPhaseVisual } from "@/lib/code-session-store/session-phase-visual";
@@ -47,6 +48,11 @@ import { CycleNameAtom } from "@/components/tugways/cycle-surface/cycle-name-ato
 import { CycleRailEmblem } from "@/components/tugways/cycle-surface/cycle-rail";
 import { markBoxForDot } from "@/components/tugways/internal/tug-progress-pulsing-dot";
 import { ArcCallsign } from "@/components/arcs/arc-callsign";
+import { CycleMapTileBadge, type CycleMapTileState } from "@/components/tugways/cycle-surface/cycle-map";
+import { TugSeal } from "@/components/tugways/tug-seal";
+import { TugSlider } from "@/components/tugways/tug-slider";
+import { useResponderForm } from "@/components/tugways/use-responder-form";
+import { createNumberFormatter } from "@/lib/tug-format";
 import { laneCallsign, type Callsign } from "@/lib/callsign";
 import { atomPillMarkVars, atomRegisterMetrics } from "@/lib/atom-register";
 
@@ -480,6 +486,153 @@ function ShadeSection(): React.ReactElement {
   );
 }
 
+// ---------------------------------------------------------------------------
+// 0 · The circles: type and badge
+// ---------------------------------------------------------------------------
+
+/** The marks a map holds, in the order a strip shows them. */
+const DISC_MARKS: readonly (
+  | { kind: "seal"; letter: string; hue: number }
+  | { kind: "tile"; n: number; state: CycleMapTileState }
+  | { kind: "port"; n: number }
+)[] = [
+  { kind: "seal", letter: "A", hue: 1 },
+  { kind: "seal", letter: "G", hue: 3 },
+  { kind: "tile", n: 1, state: "running" },
+  { kind: "tile", n: 9, state: "ready" },
+  { kind: "tile", n: 12, state: "joined" },
+  { kind: "tile", n: 19, state: "running" },
+  { kind: "tile", n: 88, state: "ready" },
+  { kind: "tile", n: 14, state: "waiting" },
+  { kind: "port", n: 19 },
+];
+
+/** One strip of the map's marks, drawn with the product's own parts. */
+function DiscStrip(): React.ReactElement {
+  return (
+    <div className="sp-se-discs">
+      {DISC_MARKS.map((mark) =>
+        mark.kind === "seal" ? (
+          <span key={`s${mark.letter}`} className="sp-se-disc">
+            <TugSeal variant="tile" hue={mark.hue} className="cycle-map-seal-face">
+              {mark.letter}
+            </TugSeal>
+          </span>
+        ) : mark.kind === "port" ? (
+          <span key={`p${mark.n}`} className="sp-se-disc">
+            <span className="cycle-map-port-chip">
+              <span className="cycle-map-port-arrow" aria-hidden="true">
+                <CornerDownRight aria-hidden />
+              </span>
+              {mark.n}
+            </span>
+          </span>
+        ) : (
+          <span key={`t${mark.n}`} className="sp-se-disc">
+            <TugCallsign
+              form="compact"
+              size={28}
+              callsign={laneCallsign(mark.n, null)}
+              {...(mark.state === "waiting" ? { standing: "waiting" as const } : {})}
+              {...(CycleMapTileBadge({ state: mark.state }) !== null
+                ? { badge: <CycleMapTileBadge state={mark.state} /> }
+                : {})}
+            />
+          </span>
+        ),
+      )}
+    </div>
+  );
+}
+
+const DISC_FONTS: readonly { font: "plex" | "condensed"; size: 13 | 15; label: string }[] = [
+  { font: "plex", size: 13, label: "Plex Sans Bold 13px (in the product now)" },
+  { font: "condensed", size: 13, label: "Plex Sans Condensed Bold 13px" },
+  { font: "condensed", size: 15, label: "Plex Sans Condensed Bold 15px" },
+  { font: "plex", size: 15, label: "Plex Sans Bold 15px (the first cut)" },
+];
+
+const DISC_BADGES: readonly { badge: "corner" | "rim"; label: string }[] = [
+  { badge: "corner", label: "Badge off the corner (now: 7px right, 6px up)" },
+  { badge: "rim", label: "Badge on the rim (4px out, the first cut)" },
+];
+
+const SLIDER_PX = createNumberFormatter({ decimals: 1, grouping: false, suffix: "px" });
+
+function DiscSection(): React.ReactElement {
+  // Plex Condensed Bold, badge off the corner, tuned live: the number's
+  // size and how far the badge stands right of and above the circle.
+  const [type, setType] = React.useState(13);
+  const [right, setRight] = React.useState(7);
+  const [up, setUp] = React.useState(6);
+  const typeId = React.useId();
+  const rightId = React.useId();
+  const upId = React.useId();
+  const { ResponderScope, responderRef } = useResponderForm({
+    setValueNumber: { [typeId]: setType, [rightId]: setRight, [upId]: setUp },
+  });
+  return (
+    <section className="sp-section">
+      <h2 className="sp-section-title">0 · The 28px circles: the number&rsquo;s face and size, and where the badge sits</h2>
+      <ResponderScope>
+        <div className="sp-se-disc-live" ref={responderRef as (el: HTMLDivElement | null) => void}>
+          <span className="sp-se-label">
+            Plex Sans Condensed Bold, badge off the corner: {type}px, {right}px right, {up}px up
+          </span>
+          <div className="sp-se-disc-sliders">
+            <TugSlider value={type} senderId={typeId} min={10} max={16} step={0.5} label="Number and letter size" layout="stacked" size="sm" formatter={SLIDER_PX} />
+            <TugSlider value={right} senderId={rightId} min={-2} max={14} step={1} label="Badge right of the circle" layout="stacked" size="sm" formatter={SLIDER_PX} />
+            <TugSlider value={up} senderId={upId} min={-2} max={14} step={1} label="Badge above the circle" layout="stacked" size="sm" formatter={SLIDER_PX} />
+          </div>
+          <div
+            className="sp-se-disc-cell"
+            data-font="condensed"
+            data-badge="live"
+            style={
+              {
+                "--sp-se-disc-type": `${type}px`,
+                "--sp-se-badge-right": `${right}px`,
+                "--sp-se-badge-up": `${up}px`,
+              } as React.CSSProperties
+            }
+          >
+            <DiscStrip />
+          </div>
+        </div>
+      </ResponderScope>
+      <p className="sp-se-prose">
+        Each strip is a map&rsquo;s marks as the product draws them: two sketch seals, tiles running, ready,
+        joined and waiting, one and two digits, and a port. Rows change the type of every letter and number;
+        columns move the badge (and the port&rsquo;s arrow, mirrored).
+      </p>
+      <div className="sp-se-disc-grid">
+        <span />
+        {DISC_BADGES.map((b) => (
+          <span key={b.badge} className="sp-se-label">
+            {b.label}
+          </span>
+        ))}
+        {DISC_FONTS.map((f) => (
+          <React.Fragment key={`${f.font}${f.size}`}>
+            <span className="sp-se-label">{f.label}</span>
+            {DISC_BADGES.map((b) => (
+              <div
+                key={b.badge}
+                className="sp-se-disc-cell"
+                data-font={f.font}
+                data-badge={b.badge}
+                style={{ "--sp-se-disc-type": `${f.size}px` } as React.CSSProperties}
+              >
+                <DiscStrip />
+              </div>
+            ))}
+          </React.Fragment>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 function SettledSection(): React.ReactElement {
   return (
     <details className="sp-se-settled">
@@ -492,6 +645,7 @@ function SettledSection(): React.ReactElement {
 function SpikeSessionEmblems(): React.ReactElement {
   return (
     <div className="sp-content">
+      <DiscSection />
       <RuleSection />
       <SessionSurfacesSection />
       <ShadeSection />

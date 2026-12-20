@@ -285,7 +285,8 @@
 }
 
 .tug-callsign[data-form="compact"][data-size="28"] .tug-callsign-number {
-  font-size: 15px;
+  font-size: 13px;
+  font-family: var(--tug-font-family-condensed);
 }
 
 /* Labelled, the compact form starts its emblem where it stands, not centred:
@@ -335,11 +336,11 @@
   block-size: 16px;
 }
 
-/* On the circle the badge sits on the rim at the upper right, its centre
-   close to the 45° point of the ring. */
+/* On the circle the badge hangs off the upper right, past the ring, so it
+   stays clear of a two-digit number. */
 .tug-callsign[data-form="compact"][data-size="28"] .tug-callsign-badge {
-  inset-block-start: -4px;
-  inset-inline-end: -4px;
+  inset-block-start: -6px;
+  inset-inline-end: -7px;
   inline-size: 15px;
   block-size: 15px;
 }

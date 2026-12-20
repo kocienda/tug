@@ -347,12 +347,14 @@
    two discs and the text after them stand on one vertical. */
 
 /* The lane: the head's emblem disc (`.cycle-rail-emblem`), holding the
-   number, set as the card's tile sets it (15px bold, `tug-callsign.css`), so
-   an arc's number reads alike on the card and the shade. Compounded onto the
-   disc's class, so it does not ride bundle order. It holds its badge. */
+   number, set as the card's tile sets it (13px condensed bold,
+   `tug-callsign.css`), so an arc's number reads alike on the card and the
+   shade. Compounded onto the disc's class, so it does not ride bundle order.
+   It holds its badge. */
 .cycle-rail-emblem.cycle-arc-lane {
   position: relative;
-  font-size: 15px;
+  font-size: 13px;
+  font-family: var(--tug-font-family-condensed);
   font-weight: var(--tug-font-weight-bold);
   font-variant-numeric: tabular-nums;
   line-height: 1;
@@ -364,8 +366,8 @@
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
 .cycle-arc-lane-badge {
   position: absolute;
-  inset-block-start: -4px;
-  inset-inline-end: -4px;
+  inset-block-start: -6px;
+  inset-inline-end: -7px;
   display: inline-flex;
   align-items: center;
   justify-content: center;

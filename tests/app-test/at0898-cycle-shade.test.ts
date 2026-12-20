@@ -523,9 +523,11 @@ describe.skipIf(!SHOULD_RUN)("AT0898: the cycle shade and the CYCLE cell", () =>
         note("at0898 the session's arc, opened", JSON.stringify(own));
         // Reversed 2026-12-20: the session's dot stood at the head of the
         // lockup, in the steps' column of dots. It is the lane disc's badge
-        // now, riding the disc's rim at the upper right as a tile's badge
-        // rides its circle on the card, and the lockup leads with the name.
-        const dots = await app.body("A").evalJS<{ lockup: number; badge: { dots: number; upperRight: boolean; onRim: boolean } | null }>(
+        // now, just off the disc's upper right as a tile's badge stands off
+        // its circle on the card, and the lockup leads with the name.
+        // Moved 2026-12-20: the badge stands 7px right of and 6px above the
+        // disc, its middle a few px outside the ring, clear of the number.
+        const dots = await app.body("A").evalJS<{ lockup: number; badge: { dots: number; upperRight: boolean; offCorner: boolean } | null }>(
           `(() => {
              const list = document.querySelector(${JSON.stringify(LIST)});
              const lane = list.querySelector('[data-slot="cycle-arc-line"] [data-slot="cycle-arc-lane"]');
@@ -540,7 +542,7 @@ describe.skipIf(!SHOULD_RUN)("AT0898: the cycle shade and the CYCLE cell", () =>
                return {
                  dots: badge.querySelectorAll('[data-slot="tug-progress-indicator"]').length,
                  upperRight: mx > cx && my < cy,
-                 onRim: Math.abs(Math.hypot(mx - cx, my - cy) - l.height / 2) <= 4,
+                 offCorner: Math.hypot(mx - cx, my - cy) - l.height / 2 >= 1 && Math.hypot(mx - cx, my - cy) - l.height / 2 <= 8,
                };
              })();
              return {
@@ -553,7 +555,7 @@ describe.skipIf(!SHOULD_RUN)("AT0898: the cycle shade and the CYCLE cell", () =>
         expect(dots.badge, "the session's dot is drawn, as the lane disc's badge").not.toBeNull();
         expect(dots.badge!.dots, "one dot").toBe(1);
         expect(dots.badge!.upperRight, "at the disc's upper right").toBe(true);
-        expect(dots.badge!.onRim, "riding the disc's rim").toBe(true);
+        expect(dots.badge!.offCorner, "standing just off the disc's ring").toBe(true);
         expect(dots.lockup, "and the lockup draws no dot of its own").toBe(0);
         expect(own.titles, "the arc's title is drawn once").toBe(1);
         expect(own.lineTracks, "its track is drawn on the line, a row of its own under the lockup").toBe(1);

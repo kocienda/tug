@@ -271,3 +271,90 @@
 .sp-se-settled > summary {
   cursor: default;
 }
+
+/* ---- 0 · The circles ------------------------------------------------------ */
+
+.sp-se-disc-grid {
+  display: grid;
+  grid-template-columns: max-content max-content max-content;
+  gap: 14px 24px;
+  align-items: center;
+}
+
+/* A strip on the map's well, the ground a tile's badge is cut from. */
+/* @tug-renders-on: --tug7-surface-card-primary-normal-well-rest */
+.sp-se-discs {
+  --tugx-callsign-ground: var(--tug7-surface-card-primary-normal-well-rest);
+  display: flex;
+  gap: 21px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--tug7-surface-card-primary-normal-well-rest);
+}
+
+/* One mark's 28px seat, as the map's layout gives it. */
+.sp-se-disc {
+  display: flex;
+  inline-size: 28px;
+  block-size: 28px;
+  flex: none;
+}
+
+.sp-se-disc > .tug-callsign {
+  flex: 1 1 auto;
+}
+
+.sp-se-disc .tug-seal.cycle-map-seal-face {
+  flex: 1 1 auto;
+  font-size: var(--sp-se-disc-type);
+}
+
+.sp-se-disc-cell .tug-callsign[data-form="compact"][data-size="28"] .tug-callsign-number,
+.sp-se-disc-cell .cycle-map-port-chip {
+  font-size: var(--sp-se-disc-type);
+}
+
+.sp-se-disc-cell[data-font="condensed"] .tug-callsign-number,
+.sp-se-disc-cell[data-font="condensed"] .tug-seal,
+.sp-se-disc-cell[data-font="condensed"] .cycle-map-port-chip {
+  font-family: var(--tug-font-family-condensed);
+}
+
+.sp-se-disc-cell[data-badge="rim"] .tug-callsign[data-form="compact"][data-size="28"] .tug-callsign-badge {
+  inset-block-start: -4px;
+  inset-inline-end: -4px;
+}
+
+.sp-se-disc-cell[data-badge="rim"] .cycle-map-port-chip .cycle-map-port-arrow {
+  inset-block-start: -4px;
+  inset-inline-start: -4px;
+}
+
+/* The live cell: Plex Condensed Bold at the sliders' size, the badge (and
+   the port's arrow, mirrored) at the sliders' offsets. */
+.sp-se-disc-live {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-block-end: 18px;
+}
+
+.sp-se-disc-sliders {
+  display: grid;
+  grid-template-columns: repeat(3, 200px);
+  gap: 18px;
+}
+
+.sp-se-disc-live > .sp-se-disc-cell {
+  align-self: flex-start;
+}
+
+.sp-se-disc-cell[data-badge="live"] .tug-callsign[data-form="compact"][data-size="28"] .tug-callsign-badge {
+  inset-block-start: calc(-1 * var(--sp-se-badge-up));
+  inset-inline-end: calc(-1 * var(--sp-se-badge-right));
+}
+
+.sp-se-disc-cell[data-badge="live"] .cycle-map-port-chip .cycle-map-port-arrow {
+  inset-block-start: calc(-1 * var(--sp-se-badge-up));
+  inset-inline-start: calc(-1 * var(--sp-se-badge-right));
+}
