@@ -48,10 +48,15 @@
   /* The disc, the two lines and the chevron stand on one centre line. */
   --tugx-accordion-header-align: center;
   --tugx-accordion-header-gap: 10px;
-  /* The header's gap already stands before the chevron. */
-  --tugx-accordion-end-chevron-gap: 0;
   --tugx-accordion-header-padding-inline: var(--tugx-cycle-surface-gutter);
   --tugx-accordion-header-padding-block: var(--tugx-cycle-surface-gutter) var(--tugx-cycle-surface-gap);
+}
+
+/* The header's own 10px gap already stands before its chevron, so the card's
+   gap is made up to the same 12px here. Set on the header alone: on the
+   section it would reach the arc lines inside it. */
+.cycle-rail-section > .tug-accordion-header {
+  --tugx-accordion-end-chevron-gap: 2px;
 }
 
 /* What the cycle shows when open: the keeper's line, the map, its lines. */

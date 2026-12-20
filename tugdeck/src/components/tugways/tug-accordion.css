@@ -24,6 +24,7 @@
  * @knob --tugx-accordion-header-align — how a header's trigger and trailing cell align across the row (`center`, or `flex-start` under `fill="trailing"`)
  * @knob --tugx-accordion-trigger-padding-block-start — the trigger's top padding, to set the chevron on the first line of a trailing block that stands a step down
  * @knob --tugx-accordion-end-chevron-gap — the space before an `end` chevron, between it and the header's trailing controls
+ * @knob --tugx-accordion-end-chevron-size — an `end` chevron's size, for a host whose rows want the fold to stand out
  */
 
 /* ---- Component-tier aliases — resolve to base tier in one hop [L17] ---- */
@@ -454,6 +455,11 @@ body {
   align-self: center;
   margin-inline-start: var(--tugx-accordion-end-chevron-gap, 0.375rem);
   cursor: pointer;
+}
+
+.tug-accordion-end-chevron > .tug-accordion-chevron {
+  width: var(--tugx-accordion-end-chevron-size, 1rem);
+  height: var(--tugx-accordion-end-chevron-size, 1rem);
 }
 
 .tug-accordion-header[data-empty] > .tug-accordion-end-chevron {

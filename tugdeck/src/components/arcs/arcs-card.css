@@ -17,6 +17,10 @@
    card. */
 .arcs-card-content {
   min-width: 0;
+  /* Every row's fold stands proud at its far end: a larger chevron, clear of
+     what the row says before it. */
+  --tugx-accordion-end-chevron-size: 20px;
+  --tugx-accordion-end-chevron-gap: 12px;
 }
 
 /* ── The accordion ──────────────────────────────────────────────────────────
