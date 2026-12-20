@@ -21,9 +21,9 @@
  *      brief` once, on a row of its own under the name, and adds no sentence
  *      saying it again: the `Promised by` and `Group` rows, the command
  *      `/brief <cycle>/2`, and Brief in its verb row, which opens a new
- *      session.
+ *      session, at the trailing edge, with Drop alone at the leading edge.
  *   4. On the shade the same tile, pressed, puts the entry on the line, and
- *      the shade's foot holds Brief and Drop: one Brief, which opens a new
+ *      the shade's foot holds Drop then Brief: one Brief, which opens a new
  *      session (the Brief that seeded the followed card was removed
  *      2026-12-19).
  *
@@ -188,6 +188,7 @@ describe.skipIf(!SHOULD_RUN)("AT0965: an unbriefed entry stands on a shelf and o
           rows: string[];
           command: string;
           briefNew: boolean;
+          dropLeads: boolean;
         }>(
           `(() => {
              const line = document.querySelector(${JSON.stringify(`${SURFACE} [data-asset="e2"]`)});
@@ -199,6 +200,15 @@ describe.skipIf(!SHOULD_RUN)("AT0965: an unbriefed entry stands on a shelf and o
                rows: Array.from(line.querySelectorAll(".cycle-arc-named > dt")).map(text),
                command: text(line.querySelector('[data-slot="cycle-arc-brief-command"]')),
                briefNew: line.querySelector('[data-slot="cycle-arc-brief-new"] button') !== null,
+               dropLeads: (() => {
+                 const row = line.querySelector('[data-slot="cycle-arc-verbs"]');
+                 const drop = row?.querySelector('[data-slot="cycle-surface-drop"]');
+                 const brief = row?.querySelector('[data-slot="cycle-arc-brief-new"]');
+                 if (!row || !drop || !brief) return false;
+                 const r = row.getBoundingClientRect();
+                 return Math.abs(drop.getBoundingClientRect().left - r.left) < 1 &&
+                   Math.abs(brief.getBoundingClientRect().right - r.right) < 1;
+               })(),
              };
            })()`,
         );
@@ -209,6 +219,7 @@ describe.skipIf(!SHOULD_RUN)("AT0965: an unbriefed entry stands on a shelf and o
         expect(opened.rows, "where it came from, as named rows").toEqual(["Promised by", "Group"]);
         expect(opened.command, "the command that briefs it").toBe(`/brief ${cycleId}/2`);
         expect(opened.briefNew, "Brief opens a new session, and needs no followed card").toBe(true);
+        expect(opened.dropLeads, "Drop at the leading edge, Brief at the trailing").toBe(true);
 
         // ── 4. The shade's foot ───────────────────────────────────────────
         const shade = app.body("A");
@@ -231,7 +242,7 @@ describe.skipIf(!SHOULD_RUN)("AT0965: an unbriefed entry stands on a shelf and o
           `Array.from(document.querySelectorAll(${JSON.stringify(`${FOOT} [data-slot="cycle-arc-verbs"] button`)})).map((b) => (b.textContent ?? "").trim())`,
         );
         note(`shade foot: ${JSON.stringify(foot)}`);
-        expect(foot, "one Brief leads, Drop trails").toEqual(["Brief", "Drop"]);
+        expect(foot, "Drop leads, one Brief trails").toEqual(["Drop", "Brief"]);
 
         for (const [name, body] of [["card", card], ["shade", shade]] as const) {
           const shot = await body.screenshot();

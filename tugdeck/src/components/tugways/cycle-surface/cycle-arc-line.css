@@ -284,22 +284,15 @@
   min-width: 0;
 }
 
+/* Drop stands alone at the leading edge, whatever else the row holds: the
+   auto margin sends every other verb to the trailing edge. */
 .cycle-arc-drop {
   flex: none;
+  margin-inline-end: auto;
 }
 
 .cycle-arc-verbs:has(> .cycle-arc-start) > .cycle-arc-verbs-host {
   flex: 0 1 auto;
-}
-
-/* An unbriefed entry's row is led by its next step, Brief, with Brief in a
-   new session smaller beside it, and Drop goes to the trailing edge. */
-.cycle-arc-verbs[data-lead] {
-  justify-content: flex-start;
-}
-
-.cycle-arc-verbs[data-lead] > .cycle-arc-drop {
-  margin-inline-start: auto;
 }
 
 .cycle-arc-brief-verbs {

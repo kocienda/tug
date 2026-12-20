@@ -13,10 +13,11 @@
  * arc, as one lockup the way a Session card's masthead names its session
  * (`CycleSessionArcLockup`); then the work, the arc's steps; the keeper's
  * account; the brief alone, bare, a size smaller and cut in the middle so its
- * `-brief.md` end stays in view; and last the verbs, one cluster at the
- * trailing edge with the next step (the host's Stop or Resume, or Start on a
- * ready arc) last, every other verb before it as an icon that opens into its
- * word under the pointer, and Drop on an arc that has not started. An arc
+ * `-brief.md` end stays in view; and last the verbs: Drop, on an arc that has
+ * not started, alone at the leading edge, and one cluster at the trailing
+ * edge with the next step (the host's Stop or Resume, Start on a ready arc,
+ * or Brief on an unbriefed entry) last, every other verb before it as an
+ * icon that opens into its word under the pointer. An arc
  * with no steps yet says where it stands in one sentence instead.
  *
  * An unbriefed entry has no arc and no brief, so it opens to its sentence,
@@ -453,12 +454,11 @@ export interface CycleArcOpenProps {
 }
 
 /**
- * An arc's verbs, one row: every verb but the next step from the leading
- * edge, the host's as icons that open into their words under the pointer and
- * Drop after them on an arc that has not started, and the next step (Start
- * on a ready arc, or the host's Stop or Resume) alone at the trailing edge.
- * An unbriefed entry's row is led by Brief, which opens a new session, with
- * Drop at the trailing edge. Nothing at all when the arc has no verb. The
+ * An arc's verbs, one row: Drop, on an arc that has not started, always
+ * alone at the leading edge, then the host's verbs as icons that open into
+ * their words under the pointer, and the next step (Start on a ready arc,
+ * Brief on an unbriefed entry, which opens a new session, or the host's Stop
+ * or Resume) last at the trailing edge. Nothing at all when the arc has no verb. The
  * sidebar card draws it at the foot of an opened arc; the shade pins it in
  * its own foot, for the arc in hand.
  */
@@ -477,9 +477,7 @@ export function CycleArcVerbs({
   const brief = entry.state === "unbriefed";
   if (!start && !hosted && !drop && !brief) return null;
   return (
-    <div className="cycle-arc-verbs" data-slot="cycle-arc-verbs" data-lead={brief || undefined}>
-      {brief ? <CycleBriefButtons entry={entry} read={read} /> : null}
-      {hosted ? <div className="cycle-arc-verbs-host">{verbRow}</div> : null}
+    <div className="cycle-arc-verbs" data-slot="cycle-arc-verbs">
       {drop ? (
         <span className="cycle-arc-drop" data-slot="cycle-surface-drop">
           <TugPushButton size="xs" subtype="text" emphasis="ghost" onClick={() => onDrop(cycleDropName(entry))}>
@@ -487,6 +485,8 @@ export function CycleArcVerbs({
           </TugPushButton>
         </span>
       ) : null}
+      {hosted ? <div className="cycle-arc-verbs-host">{verbRow}</div> : null}
+      {brief ? <CycleBriefButtons entry={entry} read={read} /> : null}
       {start ? <CycleStartButton entry={entry} onStart={onStart} /> : null}
     </div>
   );
