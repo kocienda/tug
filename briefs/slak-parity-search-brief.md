@@ -67,12 +67,15 @@ The rule from the first pass stands: slak does not differ from AppKit without a 
 
 **[B08] Changing a list's rows, and a list that holds only the rows near what is seen, is a piece of its own, promised here.** It is recorded as an unbriefed entry on cycle `d26e2d9d`: "Lists that change: rows inserted, removed and reloaded, and only the rows near what is seen kept". It shares no gesture with this search and wants its own reading of how a table tells its delegate of a change.
 
+**[B09] The pressed colours for a switch and a segment are tokens.** Slim has none for either [F07], so the deck's theme files gain them, in every theme, and slim's token table carries them as it carries the push button's and the list row's. A colour derived in the component from its hover token was rejected: it would be a second source of truth. The census in [B05] says which tokens are needed, and they are named on the pattern of the ones beside them. `ironclad` is authored first as the exemplar, and `bun run audit:theme-contrast` passes for every theme.
+
+**[B10] The first lab run of R8 settles whether a headless guest serves the readings.** R8 needs a key window and the frontmost app. If the headless guest gives it both, every reading runs headless; if it does not, the recipe boots the guest with its display and the brief's step 1 says so in `tugslim/READING.md`.
+
 ---
 
 ## Open Questions {#open-questions}
 
-- **Where the pressed colours for a switch and a segment come from.** Slim has no token for either [F07]. Either the deck's theme files gain the tokens, across twenty themes, or the component derives the pressed colour from its hover token by a fixed step. I lean to the tokens, since a derived colour is a second source of truth; the census in [B05] says how many are needed before that is decided.
-- **Whether a headless guest serves the readings that need a key window and the frontmost app.** `lab-app-test` boots headless and the app-tests run there, which suggests it does; the first lab run of R8 settles it.
+None. The two this brief first carried are settled by [B09] and [B10].
 
 ---
 
@@ -90,12 +93,12 @@ The rule from the first pass stands: slak does not differ from AppKit without a 
 
 **An arc**, `slak-parity-search`. Steps, in the order they must land:
 
-1. The lab recipes: `lab-slim-reading` and the suite run in a guest, proved by taking R8 and R11 on all three systems [B02].
+1. The lab recipes: `lab-slim-reading` and the suite run in a guest, proved by taking R8 and R11 on all three systems, R8 first to settle headless or not [B02], [B10].
 2. Every existing reading (R0 to R23, R26 to R30) taken on 15 and 26, each difference from 27 written into `tugslim/READING.md` and closed or named [B01].
 3. The row drag: read, tested, built, with the list loop's deadline [B04].
 4. The three hardenings and their tests [B06].
 5. The real-loop test [B07].
 6. The `look` line in the reference and the census of states on three systems [B05].
-7. The components' pressed looks, once the colours' source is settled.
+7. The pressed tokens in every theme file and in slim's token table, and the components' pressed looks drawn with them [B09].
 8. The rest of the search, pass by pass, until one finds nothing new [B03].
 9. `tugslim/READING.md` gains its fourth set, with the suite's count and each system's agreement; the events brief records what closed.
