@@ -504,11 +504,17 @@ interface RunGroup {
  * Runs that share one parent (or none), in list order, as panels: a phase run
  * pairs with the unit run under another label beside it — the one after it
  * first, a build before its files, else the one before — and rides it as its
- * phase band. Every other run is a group of its own.
+ * phase band. A wait is never that partner: it has no units for phases to
+ * precede, and a phase run beside one (`lab golden-gate` beside the `lab slot`
+ * it waited in) is a run of its own whose rows the wait would hide. Every
+ * other run is a group of its own.
  */
 function groupRuns(runs: readonly Run[]): RunGroup[] {
   const pairs = (phase: Run, other: Run | undefined): other is Run =>
-    other !== undefined && other.unit !== "phase" && other.label !== phase.label;
+    other !== undefined &&
+    other.unit !== "phase" &&
+    !WAIT_UNITS.has(other.unit ?? "unit") &&
+    other.label !== phase.label;
   const groups: RunGroup[] = [];
   const phasesFor = new Map<number, readonly RunUnit[]>();
   runs.forEach((run, i) => {

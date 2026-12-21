@@ -504,6 +504,50 @@ describe("reportPanels", () => {
     expect(child.underName).toBe("deck");
   });
 
+  test("a phase run beside a wait under one row is a child of its own, its rows itemized", () => {
+    // lab-slim-matrix: golden-gate plans its phases, then waits for a lab slot
+    // under the same row; once the slot is held its phases must still be drawn.
+    const matrix: Run = {
+      runId: "m",
+      label: "slim lab",
+      unit: "system",
+      nests: true,
+      done: 2,
+      total: 3,
+      units: [
+        file("sequoia", 0, { status: "pass" }),
+        file("tahoe", 1, { status: "pass" }),
+        file("golden-gate", 2, { status: "running", startedAtMs: NOW - 400_000 }),
+      ],
+    };
+    const under = { under: { runId: "m", slot: 2 } };
+    const lab: Run = {
+      runId: "gg",
+      label: "lab golden-gate",
+      unit: "phase",
+      done: 2,
+      total: 4,
+      units: [
+        file("slot", 0, { status: "pass", secs: 319 }),
+        file("boot", 1, { status: "pass", secs: 20 }),
+        file("R0", 2, { status: "running", startedAtMs: NOW - 5_000 }),
+        file("stop", 3, {}),
+      ],
+      ...under,
+    };
+    const wait: Run = { runId: "w", label: "lab slot", unit: "probe", done: 64, finished: true, ...under };
+    for (const runs of [[matrix, lab, wait], [matrix, wait, lab]]) {
+      const [panel] = reportPanels(entry(runs), "running", NOW);
+      const kids = panel!.children;
+      expect(kids.map((c) => c.model.runId).sort()).toEqual(["gg", "w"]);
+      const gg = kids.find((c) => c.model.runId === "gg")!;
+      expect(gg.underName).toBe("golden-gate");
+      expect(gg.folded).toBe(false);
+      expect(gg.model.units.map((u) => u.name)).toEqual(["slot", "boot", "R0", "stop"]);
+      expect(kids.find((c) => c.model.runId === "w")!.model.phases).toEqual([]);
+    }
+  });
+
   test("two unit runs are two panels in order", () => {
     const panels = reportPanels(entry([{ ...MID_RUN, runId: "one" }, { ...MID_RUN, runId: "two", label: "rust" }]), "running", NOW);
     expect(panels.map((m) => m.runId)).toEqual(["one", "two"]);
