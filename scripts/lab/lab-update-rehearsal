@@ -29,11 +29,14 @@
 # The guest is not rehearsing Gatekeeper, so an unsigned candidate is enough.
 #
 # <base> is a golden base key (sequoia | tahoe | golden-gate). Every run clones
-# a fresh `run-rehearsal-<base>` and deletes it afterwards (`--keep` leaves it
+# a fresh `run-rehearsal-<base>-p<pid>r<n>` and deletes it afterwards (`--keep` leaves it
 # stopped). The golden bases are never booted or written.
 #
 # LAB_ROOT (default /Volumes/Lab-A) is the lab disk; TART_HOME defaults to
-# $LAB_ROOT/tart. Its four phases report through tugrust/scripts/report-phase.sh.
+# $LAB_ROOT/tart. The guest runs in one of the lab's two slots
+# (scripts/lab/lab-slot), waiting for one when both are held. Its five phases
+# (slot, stage, clone, boot, guest run) report through
+# tugrust/scripts/report-phase.sh.
 
 set -euo pipefail
 LAB_ROOT="${LAB_ROOT:-/Volumes/Lab-A}"
@@ -41,6 +44,7 @@ export TART_HOME="${TART_HOME:-$LAB_ROOT/tart}"
 
 usage() { echo "usage: lab-update-rehearsal <base> [--keep] [--run <run-id> | --release <version> | --candidate <Tug.dmg>]" >&2; exit 2; }
 [ $# -ge 1 ] || usage
+ARGS=("$@")
 BASE="$1"; shift
 KEEP=0
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
@@ -79,10 +83,19 @@ command -v tart >/dev/null 2>&1 || { echo "error: tart is not installed (see scr
 command -v gh >/dev/null 2>&1 || { echo "error: gh is not installed — it is how a release is fetched" >&2; exit 1; }
 
 cd "$REPO_ROOT"
+# shellcheck source=scripts/lab/lab-lib.sh
+. "$REPO_ROOT/scripts/lab/lab-lib.sh"
 REPORT="$REPO_ROOT/tugrust/scripts/report-phase.sh"
-bash "$REPORT" lab-update-rehearsal 0 "stage" --of "stage" "clone" "boot" "guest run"
 
-RUN="rehearsal-$BASE"
+# Everything from here on runs holding a lab slot: the script runs itself again
+# under lab-slot, which sets LAB_SLOT.
+if [ -z "${LAB_SLOT:-}" ]; then
+    bash "$REPORT" lab-update-rehearsal 0 "slot" --of "slot" "stage" "clone" "boot" "guest run"
+    exec "$REPO_ROOT/scripts/lab/lab-slot" "lab-update-rehearsal $BASE" -- "$REPO_ROOT/scripts/lab/lab-update-rehearsal" "${ARGS[@]}"
+fi
+bash "$REPORT" lab-update-rehearsal 1 "stage"
+
+RUN="$(lab_run_name rehearsal "$BASE")"
 VM="run-$RUN"
 STAGE="$(mktemp -d -t tug-lab-rehearsal)"
 for v in 0.9.4 0.9.5; do
@@ -119,21 +132,26 @@ cleanup() {
         wait "$TART_PID" 2>/dev/null || true
     fi
     if [ "$KEEP" -eq 1 ]; then
-        echo "==> kept $VM (stopped); wipe it with: just lab-wipe $RUN"
+        lab_keep rehearsal "$BASE" "$RUN"
     else
         scripts/lab/lab-wipe "$RUN" >/dev/null 2>&1 || true
     fi
     rm -rf "$STAGE" "$STAGE.boot.log"
-    bash "$REPORT" lab-update-rehearsal 4
+    bash "$REPORT" lab-update-rehearsal 5
 }
-trap cleanup EXIT INT TERM
+# A signal ends the run; the EXIT trap then cleans up, once. (A trap that ran
+# cleanup on INT or TERM itself would let the script carry on afterwards and
+# clean up a second time at its exit.)
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
-bash "$REPORT" lab-update-rehearsal 1 "clone"
+bash "$REPORT" lab-update-rehearsal 2 "clone"
+lab_sweep
 echo "==> fresh $VM from base-$BASE"
-scripts/lab/lab-wipe "$RUN" >/dev/null 2>&1 || true
 scripts/lab/lab-new "$BASE" "$RUN" >/dev/null
 
-bash "$REPORT" lab-update-rehearsal 2 "boot"
+bash "$REPORT" lab-update-rehearsal 3 "boot"
 echo "==> booting $VM headless"
 tart run "$VM" --no-graphics --dir=stage:"$STAGE":ro > "$STAGE.boot.log" 2>&1 &
 TART_PID=$!
@@ -153,5 +171,5 @@ until tart exec "$VM" true >/dev/null 2>&1; do
 done
 echo "==> $VM is up (${waited} s); running the guest half"
 
-bash "$REPORT" lab-update-rehearsal 3 "guest run"
+bash "$REPORT" lab-update-rehearsal 4 "guest run"
 tart exec "$VM" /bin/bash "/Volumes/My Shared Files/stage/guest-update-rehearsal"

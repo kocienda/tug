@@ -45,7 +45,11 @@ On the host, `scripts/lab/lab-app-test`:
    `tugrust/scripts/fetch-tmux.sh` (built from source on the first run, then
    cached per checkout), the guest script, and one-line files naming the
    branch, product, DerivedData leaf and bundle id.
-3. Clones a fresh `run-apptest-<os>` from `base-<os>`, boots it headless with
+3. Takes one of the lab's two slots (`scripts/lab/lab-slot`, the gates
+   `lab-vm-1` and `lab-vm-2`), waiting on the calling block when both are held,
+   since the host runs at most two macOS guests. Clones a fresh
+   `run-apptest-<os>-p<pid>r<n>` from `base-<os>` (sweeping clones a killed run
+   left behind), boots it headless with
    that folder shared read-only, waits for the guest agent, and runs
    `scripts/lab/guest-app-test` over `tart exec`.
 4. Stops the guest and deletes the clone when the run ends, even if it fails.
@@ -86,7 +90,8 @@ The first runs failed in three ways, and each shaped a step above.
 
 The app's stderr goes to `tests/app-test/logs/<test>.log` inside the guest.
 When a run fails before the deck loads, rerun with `--keep`, boot the clone
-(`TART_HOME=/Volumes/Lab-A/tart tart run run-apptest-<os> --no-graphics`), and
+under the `run-apptest-<os>-kept-<n>` name the run prints
+(`TART_HOME=/Volumes/Lab-A/tart tart run <that name> --no-graphics`), and
 read that log with `tart exec`. tugcast's panics are there, and nowhere else.
 
 ## The lab flag

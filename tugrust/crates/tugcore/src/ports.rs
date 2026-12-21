@@ -54,12 +54,25 @@ pub const APPTEST_ID_PREFIX: &str = "apptest-";
 /// `tuglaws/app-test-harness.md`.
 pub const APPTEST_GATE_PORT: u16 = 55600;
 
+/// Well-known ports for the two VM-lab slot gates (`lab-vm-1`, `lab-vm-2`).
+/// The Virtualization framework runs at most two macOS guests per host, so
+/// every lab guest a script boots first takes one of these two gates
+/// (`scripts/lab/lab-slot`), and a third run waits for a slot rather than
+/// meeting the framework's refusal. Fixed, outside every hashed window, like
+/// the `apptest` gate beside them.
+pub const LAB_VM_GATE_PORTS: [u16; 2] = [55601, 55602];
+
+/// Every gate name `gate_port` knows, for the refusal that names them.
+pub const GATE_NAMES: [&str; 3] = ["apptest", "lab-vm-1", "lab-vm-2"];
+
 /// Resolve a gate name to its reserved well-known port. Gates are
 /// enumerated here (never hashed) so nothing can collide with the
 /// windowed allocations above.
 pub fn gate_port(name: &str) -> Option<u16> {
     match name {
         "apptest" => Some(APPTEST_GATE_PORT),
+        "lab-vm-1" => Some(LAB_VM_GATE_PORTS[0]),
+        "lab-vm-2" => Some(LAB_VM_GATE_PORTS[1]),
         _ => None,
     }
 }
@@ -174,6 +187,26 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_gate_name_has_its_own_port_outside_the_windows() {
+        let ports: Vec<u16> = GATE_NAMES
+            .iter()
+            .map(|n| gate_port(n).unwrap_or_else(|| panic!("{n} has no port")))
+            .collect();
+        let mut unique = ports.clone();
+        unique.sort_unstable();
+        unique.dedup();
+        assert_eq!(unique.len(), ports.len(), "two gates share a port: {ports:?}");
+        for p in ports {
+            assert!(
+                !(TUGCAST_PORT_BASE..APPTEST_VITE_PORT_BASE + APPTEST_VITE_PORT_WINDOW).contains(&p)
+                    && !(VITE_PORT_BASE..VITE_PORT_BASE + VITE_PORT_WINDOW).contains(&p),
+                "gate port {p} falls inside a hashed window"
+            );
+        }
+        assert_eq!(gate_port("lab-vm-3"), None);
+    }
 
     #[test]
     fn fnv1a_32_known_vectors() {

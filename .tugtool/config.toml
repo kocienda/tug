@@ -70,6 +70,14 @@ audit_model = "opus"
 #
 # Schema and refusals: Runner in tugtool-core/src/config.rs.
 
+# slim's lab matrix: one row per system, its steps beneath it, moved by each
+# guest's lab-slim as it runs (scripts/lab/lab-slim-matrix). Slim and slak
+# are tested only there: `just test-slim`, `just slim-reading` and
+# `just slim-oracle` below all run the matrix, never the host.
+[[tugtool.report.runner]]
+match = "scripts/lab/lab-slim-matrix"
+unit  = "system"
+
 [[tugtool.report.runner]]
 match = "just app-test"
 unit  = "file"
@@ -136,7 +144,15 @@ unit  = "test"
 
 [[tugtool.report.runner]]
 match = "just test-slim"
-unit  = "test"
+unit  = "system"
+
+[[tugtool.report.runner]]
+match = "just slim-reading"
+unit  = "system"
+
+[[tugtool.report.runner]]
+match = "just slim-oracle"
+unit  = "system"
 
 [[tugtool.report.runner]]
 match = "just test-fast"
@@ -417,7 +433,8 @@ paths = ["tuglaws/", "briefs/", "release-notes/", "CLAUDE.md", "DEVELOPING.md", 
 check = []
 
 # Slim, the native Metal renderer: a C and Objective-C library built by its
-# own script, checked by its own TAP suite (which builds it first), and its
+# own script, checked by its own TAP suite in the lab on 15, 26 and 27 (the
+# matrix builds it first; red without the lab disk), and its
 # token table, generated from the deck's themes, checked for staleness. A
 # theme edit reaches that check through `deck`'s `just lint-audit`.
 [[tugtool.arc.surface]]

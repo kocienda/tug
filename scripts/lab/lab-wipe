@@ -13,9 +13,11 @@ export TART_HOME="${TART_HOME:-$LAB_ROOT/tart}"
 
 arg="${1:?usage: lab-wipe <run-name> | --all}"
 
+# shellcheck source=scripts/lab/lab-lib.sh
+. "$(dirname "${BASH_SOURCE[0]}")/lab-lib.sh"
+
 runs_local() {
-  tart list --format json | /usr/bin/python3 -c \
-    "import sys,json; [print(v['Name']) for v in json.load(sys.stdin) if v.get('Source')=='local' and v['Name'].startswith('run-')]"
+  lab_vm_names | grep '^run-' || true
 }
 
 if [ "$arg" = "--all" ]; then
@@ -32,8 +34,7 @@ if [ "$arg" = "--all" ]; then
 fi
 
 dst="run-${arg}"
-if ! tart list --format json | /usr/bin/python3 -c \
-    "import sys,json; sys.exit(0 if any(v['Name']==sys.argv[1] for v in json.load(sys.stdin)) else 1)" "$dst"; then
+if ! lab_vm_exists "$dst"; then
   echo "no such run: $dst" >&2; exit 1
 fi
 tart delete "$dst"

@@ -98,7 +98,10 @@ fn run_gated(name: &str, label: &str, no_wait: bool, command: &[String], json: b
         return refuse(
             json,
             "unknown_gate",
-            format!("tugtool host gate: unknown gate name '{name}' (known: apptest)"),
+            format!(
+                "tugtool host gate: unknown gate name '{name}' (known: {})",
+                tugcore::ports::GATE_NAMES.join(", ")
+            ),
             EXIT_USAGE,
         );
     };

@@ -38,40 +38,40 @@ stageProps?: React.ComponentProps<"span"> // 1 caller
 ### TugButtonProps extends `Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'role' | 'onClick' | 'children' | 'value' | 'aria-disabled'>`
 
 ```ts
-subtype?: TugButtonSubtype // 84 callers
-emphasis?: TugButtonEmphasis // 203 callers
-role?: TugButtonRole | (string & {}) // 139 callers
-size?: TugButtonSize // 211 callers
+subtype?: TugButtonSubtype // 88 callers
+emphasis?: TugButtonEmphasis // 208 callers
+role?: TugButtonRole | (string & {}) // 137 callers
+size?: TugButtonSize // 216 callers
 labelSize?: TugButtonSize // 2 callers
 iconSize?: TugButtonSize // 1 caller
 fillFollowsFocus?: boolean // 1 caller
 showLabel?: boolean | "engaged" // 1 caller
 layout?: TugButtonLayout // 4 callers
 label?: React.ReactNode // 4 callers
-onClick?: (e?: React.MouseEvent<HTMLButtonElement>) => void // 232 callers
+onClick?: (e?: React.MouseEvent<HTMLButtonElement>) => void // 241 callers
 action?: TugAction // 12 callers
 target?: string // 6 callers
 value?: unknown // 0 callers
 senderId?: string // 1 caller
-disabled?: boolean // 61 callers
+disabled?: boolean // 59 callers
 refused?: boolean // 3 callers
 children?: React.ReactNode // 0 callers
-icon?: React.ReactNode // 55 callers
+icon?: React.ReactNode // 60 callers
 activity?: TugButtonActivity // 5 callers
 activityIcon?: React.ReactNode // 5 callers
 trailing?: React.ReactNode // 2 callers
-"aria-label"?: string // 80 callers
+"aria-label"?: string // 82 callers
 confirmation?: TugButtonConfirmation // 4 callers
 isConfirming?: boolean // 4 callers
 widthStabilize?: {alternateLabel: React.ReactNode; align?: TugStableOverlayAlign} // 6 callers
 rounded?: TugButtonRounded // 3 callers
 minWidth?: TugButtonMinWidth // 11 callers
-className?: string // 77 callers
+className?: string // 82 callers
 asChild?: boolean // 0 callers
-focusGroup?: string // 92 callers
-focusOrder?: number // 89 callers
+focusGroup?: string // 93 callers
+focusOrder?: number // 86 callers
 focusPolicy?: FocusPolicy // 2 callers
-persistentDefaultRing?: boolean // 25 callers
+persistentDefaultRing?: boolean // 24 callers
 neverDefaultButton?: boolean // 5 callers
 stealsFocusOnClick?: boolean // 3 callers
 menuTrigger?: boolean // 1 caller
@@ -441,9 +441,9 @@ ellipsis?: TugAtomRefEllipsis // 5 callers
 ### TugBadgeProps extends `Omit<React.ComponentPropsWithoutRef<"span">, "role">`
 
 ```ts
-emphasis?: TugBadgeEmphasis // 43 callers
-role?: TugBadgeRole // 41 callers
-size?: TugBadgeSize // 44 callers
+emphasis?: TugBadgeEmphasis // 45 callers
+role?: TugBadgeRole // 43 callers
+size?: TugBadgeSize // 46 callers
 layout?: TugBadgeLayout // 1 caller
 label?: string // 1 caller
 children: React.ReactNode // 0 callers
@@ -554,9 +554,9 @@ children?: React.ReactNode
 ### TugCallsignProps extends `React.ComponentPropsWithoutRef<"span">`
 
 ```ts
-callsign: Callsign // 7 callers
-form?: TugCallsignForm // 7 callers
-size?: TugCallsignSize // 4 callers
+callsign: Callsign // 8 callers
+form?: TugCallsignForm // 8 callers
+size?: TugCallsignSize // 5 callers
 dot?: React.ReactNode // 4 callers
 tint?: number | null // 1 caller
 badge?: React.ReactNode // 0 callers
@@ -784,8 +784,8 @@ children?: React.ReactElement // 0 callers
 ### TugContextMenuProps extends `Omit<React.HTMLAttributes<HTMLDivElement>, "children" | "onSelect" | "defaultValue">`
 
 ```ts
-items: TugContextMenuEntry<V>[] // 1 caller
-senderId?: string // 0 callers
+items: TugContextMenuEntry<V>[] // 2 callers
+senderId?: string // 1 caller
 children: React.ReactElement // 0 callers
 ```
 
@@ -848,6 +848,7 @@ size?: TugDisclosureSize // 6 callers
 - component: `TugEdgePill`
 - ref: `HTMLDivElement`
 - data-slot: `tug-edge-pill`
+- other slots: `tug-edge-pill-row`
 
 ### TugEdgePillProps extends `Omit<React.ComponentPropsWithoutRef<"div">, "children">`
 
@@ -860,13 +861,18 @@ onPress?: () => void // 2 callers
 openLabel?: string // 2 callers
 openTestId?: string // 2 callers
 button?: TugEdgePillButton // 1 caller
-onDismissPress?: () => void // 1 caller
-dismissLabel?: string // 1 caller
-dismissTestId?: string // 1 caller
+onDismissPress?: () => void // 2 callers
+dismissLabel?: string // 2 callers
+dismissTestId?: string // 2 callers
 anchorSlot?: string // 3 callers
-align?: "center" | "end" // 1 caller
 anchorClassName?: string // 0 callers
 fading?: boolean // 1 caller
+```
+
+### TugEdgePillRowProps extends `Omit<React.ComponentPropsWithoutRef<"div">, "children">`
+
+```ts
+children?: React.ReactNode // 0 callers
 ```
 
 ## tug-editor-context-menu
@@ -1046,26 +1052,26 @@ onOpenChange?: (open: boolean, event: React.MouseEvent<HTMLButtonElement>) => vo
 ### TugIconButtonProps extends `Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "onClick" | "title" | "disabled" | "aria-label" | "role" | "value">`
 
 ```ts
-icon: React.ReactNode // 50 callers
-"aria-label": string // 50 callers
+icon: React.ReactNode // 51 callers
+"aria-label": string // 51 callers
 tooltip?: React.ReactNode // 24 callers
 tooltipShortcut?: string // 0 callers
 tooltipAction?: string // 3 callers
 action?: TugAction // 3 callers
 value?: unknown // 3 callers
-onClick?: (e?: React.MouseEvent<HTMLButtonElement>) => void // 39 callers
-disabled?: boolean // 7 callers
-size?: Extract<TugSize, "2xs" | "xs" | "sm" | "md"> // 49 callers
+onClick?: (e?: React.MouseEvent<HTMLButtonElement>) => void // 40 callers
+disabled?: boolean // 8 callers
+size?: Extract<TugSize, "2xs" | "xs" | "sm" | "md"> // 50 callers
 role?: Extract<TugButtonRole, "action" | "danger"> // 5 callers
-emphasis?: Extract<TugButtonEmphasis, "ghost" | "outlined" | "filled" | "inverse"> // 3 callers
+emphasis?: Extract<TugButtonEmphasis, "ghost" | "outlined" | "filled" | "inverse"> // 4 callers
 rounded?: TugButtonRounded // 0 callers
 senderId?: string // 1 caller
 focusGroup?: string // 6 callers
 focusOrder?: number // 6 callers
 focusPolicy?: FocusPolicy // 0 callers
 popoverOpen?: boolean // 1 caller
-className?: string // 21 callers
-"data-slot"?: string // 7 callers
+className?: string // 22 callers
+"data-slot"?: string // 8 callers
 ```
 
 ## tug-icons
@@ -1092,12 +1098,12 @@ className?: string
 ### TugInlineAlertProps extends `Omit<React.HTMLAttributes<HTMLDivElement>, "children" | "title" | "role">`
 
 ```ts
-title: string // 7 callers
-message?: string | React.ReactNode // 6 callers
+title: string // 11 callers
+message?: string | React.ReactNode // 10 callers
 description?: React.ReactNode // 2 callers
 icon?: React.ReactNode // 5 callers
-tone?: TugInlineAlertTone // 7 callers
-trailing?: React.ReactNode // 4 callers
+tone?: TugInlineAlertTone // 11 callers
+trailing?: React.ReactNode // 5 callers
 live?: "status" | "alert" // 5 callers
 accent?: boolean // 2 callers
 ```
@@ -1189,9 +1195,9 @@ suppressed?: boolean // 1 caller
 ### TugKeyValueRowProps extends `Omit<React.HTMLAttributes<HTMLDivElement>, "children">`
 
 ```ts
-label: React.ReactNode // 69 callers
+label: React.ReactNode // 72 callers
 children: React.ReactNode // 0 callers
-layout?: TugKeyValueRowLayout // 33 callers
+layout?: TugKeyValueRowLayout // 34 callers
 middle?: React.ReactNode // 8 callers
 trailing?: React.ReactNode // 3 callers
 labelClassName?: string // 16 callers
@@ -1211,9 +1217,9 @@ trailingClassName?: string // 3 callers
 
 ```ts
 children: React.ReactNode // 0 callers
-size?: TugLabelSize // 99 callers
+size?: TugLabelSize // 102 callers
 role?: TugLabelRole // 2 callers
-volume?: TugLabelVolume // 86 callers
+volume?: TugLabelVolume // 89 callers
 mono?: boolean // 6 callers
 align?: TugLabelAlign // 8 callers
 maxLines?: number // 8 callers
@@ -1266,19 +1272,19 @@ children?: React.ReactNode // 0 callers
 ### TugListRowProps extends `Omit<React.ComponentPropsWithoutRef<"div">, "title">`
 
 ```ts
-variant?: TugListRowVariant // 21 callers
+variant?: TugListRowVariant // 18 callers
 density?: TugListRowDensity // 7 callers
 leading?: React.ReactNode // 8 callers
-trailing?: React.ReactNode // 17 callers
+trailing?: React.ReactNode // 15 callers
 trailingReveal?: TugListRowTrailingReveal // 4 callers
 trailingOpen?: boolean // 1 caller
-indent?: TugSize // 3 callers
+indent?: TugSize // 1 caller
 inset?: TugListRowInset // 1 caller
-title?: React.ReactNode // 19 callers
-titleSize?: TugLabelSize // 2 callers
+title?: React.ReactNode // 16 callers
+titleSize?: TugLabelSize // 0 callers
 titleVolume?: TugLabelVolume // 2 callers
 titleMaxLines?: number // 2 callers
-description?: React.ReactNode // 11 callers
+description?: React.ReactNode // 10 callers
 descriptionMaxLines?: number // 3 callers
 children?: React.ReactNode // 0 callers
 selected?: boolean // 15 callers
@@ -1676,11 +1682,11 @@ children: React.ReactNode // 0 callers
 ### TugPopupButtonProps extends `Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "children" | "onClick" | "onSelect" | "onChange" | "role" | "value" | "type">`
 
 ```ts
-label: React.ReactNode // 6 callers
+label: React.ReactNode // 7 callers
 topLabel?: string // 2 callers
-items: TugPopupButtonItem<V>[] // 6 callers
-senderId?: string // 6 callers
-size?: TugButtonSize // 6 callers
+items: TugPopupButtonItem<V>[] // 7 callers
+senderId?: string // 7 callers
+size?: TugButtonSize // 7 callers
 stableWidth?: boolean // 1 caller
 menuTestId?: string // 2 callers
 focusGroup?: string // 3 callers
@@ -1816,8 +1822,8 @@ open: () => void
 ### TugPressableProps extends `Omit<TugButtonProps, TugButtonPaint | "unstyled" | "onClick">`
 
 ```ts
-variant?: TugPressableVariant // 4 callers
-onClick?: (event: React.MouseEvent<HTMLButtonElement>) => void // 27 callers
+variant?: TugPressableVariant // 6 callers
+onClick?: (event: React.MouseEvent<HTMLButtonElement>) => void // 31 callers
 ```
 
 ## tug-progress-indicator
@@ -1839,7 +1845,7 @@ value?: number // 5 callers
 max?: number // 5 callers
 showValue?: boolean // 2 callers
 formatValue?: (value: number, max: number) => string // 2 callers
-size?: number // 52 callers
+size?: number // 53 callers
 phase?: string // 8 callers
 phaseLabels?: Record<string, string> // 1 caller
 phaseVisual?: (phase: string) => TugProgressIndicatorPhaseVisual // 8 callers
@@ -1962,8 +1968,8 @@ children?: React.ReactNode // 0 callers
 ### TugSealProps extends `React.ComponentPropsWithoutRef<"span">`
 
 ```ts
-hue?: number // 5 callers
-variant?: TugSealVariant // 1 caller
+hue?: number // 6 callers
+variant?: TugSealVariant // 2 callers
 "data-slot"?: string // 0 callers
 ```
 
@@ -1978,9 +1984,9 @@ variant?: TugSealVariant // 1 caller
 ### TugSectionLabelProps extends `Omit<React.ComponentPropsWithoutRef<"div">, "children">`
 
 ```ts
-label: SectionLabel // 14 callers
+label: SectionLabel // 13 callers
 count?: React.ReactNode // 0 callers
-"data-slot"?: string // 9 callers
+"data-slot"?: string // 8 callers
 ```
 
 ## tug-segmented-control
@@ -2064,8 +2070,8 @@ decorative?: boolean // 1 caller
 ### TugSessionPhaseDotProps extends `Omit<TugProgressIndicatorProps, "variant" | "size" | "tone" | "state" | "shape">`
 
 ```ts
-sessionId: string // 5 callers
-size: number // 5 callers
+sessionId: string // 6 callers
+size: number // 6 callers
 drift?: boolean // 2 callers
 ```
 
@@ -2255,7 +2261,7 @@ children: React.ReactNode // 0 callers
 ### TugSheetActionsProps extends `React.ComponentPropsWithoutRef<"div">`
 
 ```ts
-leading?: React.ReactNode // 3 callers
+leading?: React.ReactNode // 2 callers
 status?: React.ReactNode // 1 caller
 children?: React.ReactNode // 0 callers
 ```
@@ -2270,11 +2276,11 @@ children?: React.ReactNode // 0 callers
 ### TugSheetHeaderProps extends `Omit<React.ComponentPropsWithoutRef<"div">, "title">`
 
 ```ts
-title: React.ReactNode // 3 callers
-icon?: React.ReactNode // 3 callers
-iconTone?: TugSheetIconTone // 3 callers
-description?: React.ReactNode // 3 callers
-trailing?: React.ReactNode // 2 callers
+title: React.ReactNode // 2 callers
+icon?: React.ReactNode // 2 callers
+iconTone?: TugSheetIconTone // 2 callers
+description?: React.ReactNode // 1 caller
+trailing?: React.ReactNode // 0 callers
 showRule?: boolean // 1 caller
 titleId?: string // 1 caller
 descriptionId?: string // 1 caller
@@ -2311,16 +2317,16 @@ footerGap?: "xl" | "2xl" // 4 callers
 ### TugSliderProps extends `Omit<React.ComponentPropsWithoutRef<"div">, "onChange">`
 
 ```ts
-value: number // 2 callers
-senderId?: string // 2 callers
-min?: number // 2 callers
-max?: number // 2 callers
-step?: number // 2 callers
-label?: string // 0 callers
-layout?: TugSliderLayout // 0 callers
+value: number // 7 callers
+senderId?: string // 7 callers
+min?: number // 7 callers
+max?: number // 7 callers
+step?: number // 7 callers
+label?: string // 5 callers
+layout?: TugSliderLayout // 5 callers
 showValue?: boolean // 1 caller
-formatter?: TugFormatter<number> // 1 caller
-size?: TugSliderSize // 2 callers
+formatter?: TugFormatter<number> // 6 callers
+size?: TugSliderSize // 7 callers
 showTicks?: boolean // 1 caller
 tickLabel?: (value: number, index: number) => string | undefined // 1 caller
 leading?: React.ReactNode // 0 callers
@@ -2451,9 +2457,9 @@ size?: number // 0 callers
 ### TugStateLineProps extends `React.HTMLAttributes<HTMLElement>`
 
 ```ts
-kind?: TugStateLineKind // 27 callers
+kind?: TugStateLineKind // 24 callers
 layout?: TugStateLineLayout // 26 callers
-align?: TugStateLineAlign // 3 callers
+align?: TugStateLineAlign // 1 caller
 mono?: boolean // 1 caller
 volume?: TugStateLineVolume // 1 caller
 as?: "div" | "p" // 22 callers

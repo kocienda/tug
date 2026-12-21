@@ -1,0 +1,88 @@
+#!/bin/bash
+# lab-slot — run a command while holding one of the lab's two VM slots.
+#
+#   lab-slot <label> -- <command…>
+#   lab-slot --free
+#
+# The Virtualization framework runs at most two macOS guests on one host and
+# refuses a third ("The number of VMs exceeds the system limit"). So the lab has
+# two slots, the machine-wide gates `lab-vm-1` and `lab-vm-2`
+# (`tugtool host gate`), and every script that boots a guest runs under one:
+# `lab-slot` takes whichever is free and runs the command holding it, with
+# LAB_SLOT set to the gate's name. With both held it waits, on the calling Bash
+# block (`tugtool report wait`), and takes the first that frees. The kernel
+# frees a gate whenever its holder dies, so a killed run never wedges a slot.
+#
+# <label> is what a waiter is shown as the holder (`lab-app-test tahoe`). The
+# exit status is the command's.
+#
+# `--free` exits 0 when a slot is free and otherwise prints who holds the two;
+# it is the probe the wait runs.
+#
+# The workspace's own tugtool is used, else PATH's; a tugtool that predates the
+# slot gates is refused with how to build one that knows them.
+
+set -uo pipefail
+SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/$(basename "${BASH_SOURCE[0]}")"
+REPO_ROOT="$(cd "$(dirname "$SELF")/../.." && pwd -P)"
+TUGTOOL="$REPO_ROOT/tugrust/target/debug/tugtool"
+[ -x "$TUGTOOL" ] || TUGTOOL="$(command -v tugtool 2>/dev/null || true)"
+[ -n "$TUGTOOL" ] || { echo "error: lab-slot needs tugtool (cd tugrust && cargo build -p tugtool)" >&2; exit 1; }
+
+SLOTS=(lab-vm-1 lab-vm-2)
+TMP="$(mktemp -d -t tug-lab-slot)"
+trap 'rm -rf "$TMP"' EXIT
+
+stale_tugtool() {
+    echo "error: $TUGTOOL does not know the lab's slot gates; build the workspace's: cd tugrust && cargo build -p tugtool" >&2
+    exit 1
+}
+
+if [ "${1:-}" = "--free" ]; then
+    held=()
+    for slot in "${SLOTS[@]}"; do
+        "$TUGTOOL" host gate run --name "$slot" --no-wait -- true 2>"$TMP/err"
+        case $? in
+            0) exit 0 ;;
+            64) stale_tugtool ;;
+        esac
+        who="$(sed -n "s/^gate '[^']*' held by \(.*\) (pid .*/\1/p" "$TMP/err")"
+        held+=("$slot: ${who:-held}")
+    done
+    printf '%s · %s\n' "${held[0]}" "${held[1]}"
+    exit 1
+fi
+
+[ $# -ge 3 ] && [ "$2" = "--" ] || { echo "usage: lab-slot <label> -- <command…> | lab-slot --free" >&2; exit 2; }
+LABEL="$1"; shift 2
+
+# Run the command under one slot's gate. Sets STATUS; returns 0 when the command
+# ran (STATUS is its exit status), 2 when the slot is held. The gate's own
+# stderr goes to a file so a held slot is quiet; the command gets the caller's
+# stderr back through fd 3. The started mark is what tells the command's own
+# exit 2 from the gate's "held".
+try_slot() {
+    local slot="$1"; shift
+    rm -f "$TMP/started"
+    "$TUGTOOL" host gate run --name "$slot" --label "$LABEL" --no-wait -- \
+        /bin/bash -c ': > "$1"; export LAB_SLOT="$2"; shift 2; echo "==> holding lab slot $LAB_SLOT"; exec "$@" 2>&3 3>&-' \
+        lab-slot "$TMP/started" "$slot" "$@" 3>&2 2>"$TMP/err"
+    STATUS=$?
+    [ -e "$TMP/started" ] && return 0
+    case "$STATUS" in
+        2) return 2 ;;
+        64) stale_tugtool ;;
+        *) cat "$TMP/err" >&2; exit "$STATUS" ;;
+    esac
+}
+
+while :; do
+    for slot in "${SLOTS[@]}"; do
+        if try_slot "$slot" "$@"; then
+            exit "$STATUS"
+        fi
+    done
+    echo "==> both lab slots are held; waiting for one ($("$SELF" --free))"
+    "$TUGTOOL" report wait --label "lab slot" --until "$(printf '%q' "$SELF") --free" --every 5 --for 7200 \
+        || { echo "error: no lab slot came free within 2 h" >&2; exit 1; }
+done

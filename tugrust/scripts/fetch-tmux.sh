@@ -18,6 +18,17 @@ set -euo pipefail
 #   ./fetch-tmux.sh [--force]
 #   Prints the output dir on the last line (consumed by build-app.sh).
 
+# Every build in one checkout shares the cache below, and a cold build wipes its
+# work tree first, so two at once (two lab runs, a lab run beside build-app)
+# each delete the other's half-built sources. The whole script therefore runs
+# under one kernel lock on the cache: the second waits, then finds the first's
+# build in the cache. The lock is flock(2), freed when its holder dies.
+if [ -z "${FETCH_TMUX_LOCKED:-}" ]; then
+    LOCK_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/.tmux-build"
+    mkdir -p "$LOCK_ROOT"
+    FETCH_TMUX_LOCKED=1 exec /usr/bin/lockf -k "$LOCK_ROOT/lock" "${BASH_SOURCE[0]}" ${1+"$@"}
+fi
+
 FORCE=0
 [ "${1:-}" = "--force" ] && FORCE=1
 

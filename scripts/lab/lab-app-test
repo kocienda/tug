@@ -4,9 +4,11 @@
 #   lab-app-test <base> [--keep] [--fetch <path>]... [app-test files...]
 #
 # <base> is a golden base key (sequoia | tahoe | golden-gate). Every run clones
-# a fresh `run-apptest-<base>` from `base-<base>`, boots it headless with one
+# a fresh `run-apptest-<base>-p<pid>r<n>` from `base-<base>` (a name of its own,
+# so two runs never collide), boots it headless with one
 # read-only share, runs `scripts/lab/guest-app-test` in it over `tart exec`, and
-# deletes the clone afterwards (`--keep` leaves it stopped, for a look). The
+# deletes the clone afterwards (`--keep` leaves it stopped, for a look, under a
+# `-kept-` name). Clones a killed run left behind are swept first. The
 # golden bases are never booted or written. What crosses into the guest is one
 # staged folder, shared read-only: the tree and the bundle as archives, the
 # guest script, and the host's `bun` and `just`.
@@ -25,7 +27,11 @@
 # LAB_ROOT (default /Volumes/Lab-A) is the lab disk; TART_HOME defaults to
 # $LAB_ROOT/tart.
 #
-# Its four phases (stage, clone, boot, guest run) report to the calling Bash
+# The guest runs in one of the lab's two slots (scripts/lab/lab-slot): with both
+# held by other runs, it waits for one rather than meet the host's refusal of a
+# third guest.
+#
+# Its five phases (slot, stage, clone, boot, guest run) report to the calling Bash
 # block through tugrust/scripts/report-phase.sh, which is silent with no session.
 
 set -euo pipefail
@@ -34,6 +40,7 @@ export TART_HOME="${TART_HOME:-$LAB_ROOT/tart}"
 
 usage() { echo "usage: lab-app-test <base> [--keep] [--fetch <path>]... [app-test files...]" >&2; exit 2; }
 [ $# -ge 1 ] || usage
+ARGS=("$@")
 BASE="$1"; shift
 KEEP=0
 FILES=()
@@ -52,8 +59,9 @@ command -v tart >/dev/null 2>&1 || { echo "error: tart is not installed (see scr
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 cd "$REPO_ROOT"
+# shellcheck source=scripts/lab/lab-lib.sh
+. "$REPO_ROOT/scripts/lab/lab-lib.sh"
 REPORT="$REPO_ROOT/tugrust/scripts/report-phase.sh"
-bash "$REPORT" lab-app-test 0 "stage" --of "stage" "clone" "boot" "guest run"
 
 export TUG_FORCE_BUNDLE_ID="${TUG_FORCE_BUNDLE_ID:-dev.tugapp.app.apptest}"
 PRODUCT="$(bash tugrust/scripts/product-name-from-cwd.sh debug)"
@@ -63,10 +71,24 @@ if [ ! -x "$PRODUCTS_DIR/$PRODUCT.app/Contents/MacOS/$PRODUCT" ]; then
     echo "==> $PRODUCT.app not built yet — building it once"
     just build-app
 fi
+
+# A self-contained tmux crosses into the guest (see below). Its first build is
+# minutes long, so it happens here, before a slot is taken; the run under the
+# slot then finds it in the cache.
+tugrust/scripts/fetch-tmux.sh >/dev/null
+
+# Everything from here on runs holding a lab slot: the script runs itself again
+# under lab-slot, which sets LAB_SLOT.
+if [ -z "${LAB_SLOT:-}" ]; then
+    bash "$REPORT" lab-app-test 0 "slot" --of "slot" "stage" "clone" "boot" "guest run"
+    exec "$REPO_ROOT/scripts/lab/lab-slot" "lab-app-test $BASE" -- "$REPO_ROOT/scripts/lab/lab-app-test" "${ARGS[@]}"
+fi
+bash "$REPORT" lab-app-test 1 "stage"
+
 BRANCH="$(git rev-parse --abbrev-ref HEAD)"
 [ "$BRANCH" != "HEAD" ] || BRANCH="detached-$(git rev-parse HEAD | cut -c1-8)"
 
-RUN="apptest-$BASE"
+RUN="$(lab_run_name apptest "$BASE")"
 VM="run-$RUN"
 
 # Everything the guest reads, written fresh for every run.
@@ -116,21 +138,26 @@ cleanup() {
         wait "$TART_PID" 2>/dev/null || true
     fi
     if [ "$KEEP" -eq 1 ]; then
-        echo "==> kept $VM (stopped); wipe it with: just lab-wipe $RUN"
+        lab_keep apptest "$BASE" "$RUN"
     else
         scripts/lab/lab-wipe "$RUN" >/dev/null 2>&1 || true
     fi
     rm -rf "$STAGE" "$STAGE.boot.log"
-    bash "$REPORT" lab-app-test 4
+    bash "$REPORT" lab-app-test 5
 }
-trap cleanup EXIT INT TERM
+# A signal ends the run; the EXIT trap then cleans up, once. (A trap that ran
+# cleanup on INT or TERM itself would let the script carry on afterwards and
+# clean up a second time at its exit.)
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
-bash "$REPORT" lab-app-test 1 "clone"
+bash "$REPORT" lab-app-test 2 "clone"
+lab_sweep
 echo "==> fresh $VM from base-$BASE"
-scripts/lab/lab-wipe "$RUN" >/dev/null 2>&1 || true
 scripts/lab/lab-new "$BASE" "$RUN" >/dev/null
 
-bash "$REPORT" lab-app-test 2 "boot"
+bash "$REPORT" lab-app-test 3 "boot"
 echo "==> booting $VM headless"
 tart run "$VM" --no-graphics --dir=stage:"$STAGE":ro > "$STAGE.boot.log" 2>&1 &
 TART_PID=$!
@@ -151,7 +178,7 @@ until tart exec "$VM" true >/dev/null 2>&1; do
 done
 rm -f "$STAGE.boot.log"
 echo "==> $VM is up (${waited} s); running the guest half"
-bash "$REPORT" lab-app-test 3 "guest run"
+bash "$REPORT" lab-app-test 4 "guest run"
 
 set +e
 tart exec "$VM" /bin/bash "/Volumes/My Shared Files/stage/guest-app-test" ${FILES[@]+"${FILES[@]}"}

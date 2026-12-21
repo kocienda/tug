@@ -3014,5 +3014,9 @@ export const ELEMENT_SURFACE_PAIRING_MAP: ElementSurfacePairing[] = [
   { element: "--tug7-element-tone-icon-normal-active-rest", surface: "--tug7-surface-global-primary-normal-content-rest", role: "decorative" },
   { element: "--tug7-element-tone-icon-normal-data-rest", surface: "--tug7-surface-global-primary-normal-content-rest", role: "decorative" },
   { element: "--tug7-element-tone-icon-normal-success-rest", surface: "--tug7-surface-global-primary-normal-content-rest", role: "decorative" },
+  // A checked entry (Share Turns) lays the selected wash under its whole body,
+  // so its text and its timestamp are read on that wash.
+  { element: "--tug7-element-global-text-normal-default-rest", surface: "--tug7-surface-control-primary-normal-selected-rest", role: "content" },
+  { element: "--tug7-element-global-text-normal-muted-rest", surface: "--tug7-surface-control-primary-normal-selected-rest", role: "content" },
 ];
 

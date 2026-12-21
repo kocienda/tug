@@ -959,6 +959,18 @@ static void run_side(Section *section, NSString *side, pid_t pid, NSString *part
     for (int tries = 0; tries < 60 && !target_active(); tries++) {
         nap(0.05);
     }
+    /* Started from a shell nobody is typing in — a lab guest's, run by its
+     * agent — the app asks to be made active and nothing yields to it. Bring
+     * it forward as the unhide step does, which is what a click on its Dock
+     * icon would do. Where it became active by itself this does nothing. */
+    if (!target_active()) {
+        AXUIElementRef app = AXUIElementCreateApplication(gTarget);
+        for (int tries = 0; tries < 10 && !target_active(); tries++) {
+            AXUIElementSetAttributeValue(app, kAXFrontmostAttribute, kCFBooleanTrue);
+            nap(0.3);
+        }
+        CFRelease(app);
+    }
     if (!target_active()) {
         fail(@"the window opened but its app did not become the active one; nothing was sent");
     }

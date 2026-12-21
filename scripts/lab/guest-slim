@@ -1,0 +1,172 @@
+#!/bin/bash
+# guest-slim — the guest half of a slim lab run. Runs INSIDE a Tart lab guest,
+# started by `scripts/lab/lab-slim` over `tart exec`; never on the host.
+#
+#   guest-slim [--suite] [--oracle [--themes …] [--pages …] [--backends …]] [Rn…]
+#
+# `--suite` runs `tugslim-tests`; each Rn takes that reading with
+# `tugslim/scripts/reading.sh`, its gesture posted by `tugslim-drive`. Either or
+# both, in that order. `--oracle` runs the slim oracle
+# (`tugdeck/scripts/slim-oracle.ts`) between the two: slim's gallery and the
+# deck in WebKit drawn on this guest's macOS and diffed, its `--themes`,
+# `--pages` and `--backends` passed through.
+#
+# The host shares two folders. `stage`, read-only, holds `slim.tar`: slim's
+# built binaries, `tugslim/drive/readings.drive` and `tugslim/scripts/reading.sh`,
+# and the deck's fonts, at their paths in the checkout. `out`, writable, is the host's
+# `tugslim/build/lab/<os>/`, and everything this run reports goes there:
+#
+#   system          the guest's macOS version and build
+#   suite.tap       tugslim-tests' TAP stream          suite.status   its exit status
+#   oracle.tap      the oracle's TAP stream            oracle.status  its exit status
+#   oracle/         the oracle's pictures, report.json and report.md
+#   readings/       each reading's logs                <Rn>.status    each reading's exit status
+#   guest.log       what this script said
+#
+# They are unpacked onto the guest's own disk, under ~/tug, and run from there.
+# For the oracle the stage also holds `oracle.tar` (the oracle script, the
+# built gallery and Playwright's packages) and `bun`, and a third share, `pw`,
+# read-only, holds `webkit.tar`, the WebKit build for this guest's macOS that
+# the host downloaded into the lab disk's cache. It is unpacked onto the
+# guest's disk and run from there; nothing here touches the network. (An
+# archive, because a shared folder does not carry the framework's symlinks.)
+# `tugslim-drive` posts the gestures, which macOS allows only with PostEvent and
+# Accessibility granted; this grants both, in the system TCC database (the
+# bases boot with SIP off), to the driver and to the guest agent `tart exec`
+# runs it under, since TCC may charge either. Everything it writes is inside
+# this throwaway guest.
+#
+# The guest's admin password is the Cirrus base's `admin`, which `sudo` reads
+# from stdin here and nowhere else.
+#
+# The exit status is 0 only when the suite and every reading passed.
+
+set -uo pipefail
+
+SHARE="/Volumes/My Shared Files"
+STAGE="$SHARE/stage"
+OUT="$SHARE/out"
+
+[ -f "$STAGE/slim.tar" ] || { echo "[lab] missing $STAGE/slim.tar (was the guest booted by lab-slim?)" >&2; exit 1; }
+[ -d "$OUT" ] || { echo "[lab] missing the writable $OUT share" >&2; exit 1; }
+
+SUITE=0
+ORACLE=0
+ORACLE_ARGS=()
+READINGS=()
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --suite) SUITE=1 ;;
+        --oracle) ORACLE=1 ;;
+        --themes | --pages | --backends)
+            [ $# -ge 2 ] || { echo "guest-slim: $1 takes a value" >&2; exit 2; }
+            ORACLE_ARGS+=("$1" "$2"); shift ;;
+        R[0-9]*) READINGS+=("$1") ;;
+        *) echo "usage: guest-slim [--suite] [--oracle [--themes …] [--pages …] [--backends …]] [Rn…]" >&2; exit 2 ;;
+    esac
+    shift
+done
+
+exec > >(tee -a "$OUT/guest.log") 2>&1
+
+printf '%s %s\n' "$(sw_vers -productVersion)" "$(sw_vers -buildVersion)" > "$OUT/system"
+echo "==> [lab] guest $(cat "$OUT/system") — unpacking slim"
+ROOT="$HOME/tug"
+SLIM="$ROOT/tugslim"
+rm -rf "$ROOT"
+mkdir -p "$ROOT"
+tar -xf "$STAGE/slim.tar" -C "$ROOT"
+if [ "$ORACLE" = 1 ]; then
+    [ -f "$STAGE/oracle.tar" ] && [ -x "$STAGE/bun" ] || { echo "[lab] the stage has no oracle.tar or bun (was it staged with stage_oracle?)" >&2; exit 1; }
+    tar -xf "$STAGE/oracle.tar" -C "$ROOT"
+    cp "$STAGE/bun" "$ROOT/bun"
+fi
+
+# PostEvent and Accessibility for a client, keyed on its designated requirement
+# the way a System Settings grant would be: grant <client> <type> <code path>,
+# type 0 for a bundle id and 1 for an executable's path.
+TCC_DB="/Library/Application Support/com.apple.TCC/TCC.db"
+grant() {
+    local client="$1" type="$2" code="$3" dr req_bin req_hex svc
+    dr="$(codesign -d -r- "$code" 2>&1 | sed -nE 's/^#?[[:space:]]*designated[[:space:]]+=>[[:space:]]+(.*)$/\1/p' | head -1)"
+    [ -n "$dr" ] || { echo "[lab] no designated requirement for $code; not granting it" >&2; return 0; }
+    req_bin="$(mktemp -t lab-csreq)"
+    csreq -r- -b "$req_bin" <<< "$dr" || { rm -f "$req_bin"; return 0; }
+    req_hex="$(xxd -p "$req_bin" | tr -d '\n')"
+    rm -f "$req_bin"
+    for svc in kTCCServiceAccessibility kTCCServicePostEvent; do
+        echo admin | sudo -S -p "" sqlite3 -cmd ".timeout 10000" "$TCC_DB" \
+            "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, csreq, flags, last_modified) VALUES ('$svc', '$client', $type, 2, 4, 1, X'$req_hex', 0, CAST(strftime('%s','now') AS INTEGER));"
+    done
+    echo "==> [lab] granted PostEvent and Accessibility to $client"
+}
+
+if [ "${#READINGS[@]}" -gt 0 ]; then
+    grant "$SLIM/build/tugslim-drive" 1 "$SLIM/build/tugslim-drive"
+    # The process `tart exec` started this under: the first ancestor that is
+    # not a shell. A tool a daemon spawns is charged to its responsible process.
+    pid=$$
+    agent=""
+    while [ "$pid" -gt 1 ]; do
+        pid="$(ps -o ppid= -p "$pid" | tr -d ' ')"
+        [ -n "$pid" ] || break
+        comm="$(ps -o comm= -p "$pid")"
+        case "$(basename "$comm")" in
+            bash | sh | zsh | sudo) continue ;;
+        esac
+        agent="$comm"
+        break
+    done
+    if [ -n "$agent" ] && [ -x "$agent" ]; then
+        grant "$agent" 1 "$agent"
+        # TCC charges the agent by its resolved path (Homebrew's Cellar), not
+        # by the link `ps` names, so the grant has to name that path too.
+        real="$(realpath "$agent" 2>/dev/null || true)"
+        if [ -n "$real" ] && [ "$real" != "$agent" ]; then
+            grant "$real" 1 "$real"
+        fi
+    fi
+    echo admin | sudo -S -p "" killall tccd 2>/dev/null || true
+fi
+echo "==> [lab] ready"
+
+status=0
+if [ "$SUITE" = 1 ]; then
+    echo "==> [lab] tugslim-tests"
+    "$SLIM/build/tugslim-tests" > "$OUT/suite.tap" 2>&1
+    s=$?
+    echo "$s" > "$OUT/suite.status"
+    echo "==> [lab] tugslim-tests exited $s ($(grep -c '^ok ' "$OUT/suite.tap") ok, $(grep -c '^not ok ' "$OUT/suite.tap") not ok, $(grep -c '# SKIP' "$OUT/suite.tap") skipped)"
+    [ "$s" -eq 0 ] || status=1
+fi
+
+if [ "$ORACLE" = 1 ]; then
+    echo "==> [lab] slim-oracle"
+    export PLAYWRIGHT_BROWSERS_PATH="$HOME/pw"
+    rm -rf "$PLAYWRIGHT_BROWSERS_PATH"
+    mkdir -p "$PLAYWRIGHT_BROWSERS_PATH"
+    if [ -f "$SHARE/pw/webkit.tar" ]; then
+        tar -xf "$SHARE/pw/webkit.tar" -C "$PLAYWRIGHT_BROWSERS_PATH"
+    else
+        echo "[lab] no pw/webkit.tar share: the host shares the WebKit build for this macOS (lab_fetch_webkit)" >&2
+    fi
+    (cd "$ROOT/tugdeck" && "$ROOT/bun" run scripts/slim-oracle.ts --out "$OUT/oracle" ${ORACLE_ARGS[@]+"${ORACLE_ARGS[@]}"}) > "$OUT/oracle.tap"
+    s=$?
+    echo "$s" > "$OUT/oracle.status"
+    echo "==> [lab] slim-oracle exited $s ($(grep -c '^ok ' "$OUT/oracle.tap") ok, $(grep -c '^not ok ' "$OUT/oracle.tap") not ok)"
+    [ "$s" -eq 0 ] || status=1
+fi
+
+if [ "${#READINGS[@]}" -gt 0 ]; then
+    mkdir -p "$OUT/readings"
+    for r in "${READINGS[@]}"; do
+        echo "==> [lab] reading $r"
+        bash "$SLIM/scripts/reading.sh" "$r"
+        s=$?
+        echo "$s" > "$OUT/$r.status"
+        cp -p "$SLIM/build/readings/$r"-* "$OUT/readings/" 2>/dev/null || true
+        echo "==> [lab] reading $r exited $s"
+        [ "$s" -eq 0 ] || status=1
+    done
+fi
+exit "$status"

@@ -20,15 +20,13 @@ run="${2:-$base}"
 src="base-${base}"
 dst="run-${run}"
 
-# Membership test that consumes all of tart's output (no SIGPIPE / pipefail trap).
-vm_exists() {
-  tart list --format json | /usr/bin/python3 -c \
-    "import sys,json; sys.exit(0 if any(v['Name']==sys.argv[1] for v in json.load(sys.stdin)) else 1)" "$1"
-}
+# shellcheck source=scripts/lab/lab-lib.sh
+. "$(dirname "${BASH_SOURCE[0]}")/lab-lib.sh"
+vm_exists() { lab_vm_exists "$1"; }
 
 if ! vm_exists "$src"; then
   echo "no such base VM: $src" >&2
-  echo "available:" >&2; tart list >&2
+  echo "available:" >&2; lab_vm_names >&2
   exit 1
 fi
 if vm_exists "$dst"; then

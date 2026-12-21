@@ -306,6 +306,8 @@ const SWIFT_WIRES: Readonly<Record<string, WireKind>> = {
   "open-file": "command",
   "show-card": "command",
   "show-settings": "command",
+  // Tug ▸ Diagnostics On…: Settings, opened on the section the frame names.
+  "reveal-settings": "command",
   "show-keyboard-shortcuts": "command",
   "configure-tug": "command",
   logout: "command",

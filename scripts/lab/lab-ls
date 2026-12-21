@@ -12,7 +12,11 @@ export TART_HOME="${TART_HOME:-$LAB_ROOT/tart}"
 
 echo "TART_HOME=$TART_HOME"
 echo
-tart list
+# `tart list` fails while a macOS 27 guest is running (see lab_vm_names in
+# lab-lib.sh); the names alone, from Tart's directory, stand in then.
+# shellcheck source=scripts/lab/lab-lib.sh
+. "$(dirname "${BASH_SOURCE[0]}")/lab-lib.sh"
+tart list 2>/dev/null || { echo "(tart list is unavailable while a macOS 27 guest runs; names only)"; lab_vm_names; }
 echo
 echo "disk free on $LAB_ROOT:"
 df -h "$LAB_ROOT" | tail -1 | awk '{print "  "$4" available ("$5" used)"}'

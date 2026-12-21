@@ -149,7 +149,7 @@ ci-full:
 
 # The fast lane's tests: every suite that spawns neither git nor a real tugcast.
 [group('test')]
-test-fast: test-rust test-ts test-swift test-standalone test-slim
+test-fast: test-rust test-ts test-swift test-standalone
 
 # The full lane's tests: the Rust slow set and `tugdeck/full-lane/`.
 [group('test')]
@@ -383,58 +383,60 @@ slim-gallery *ARGS: slim-build
     tugslim/build/tugslim-gallery {{ARGS}}
 
 # The display list's unit tests and the three Metal pipelines drawn
-# offscreen and read back; one TAP stream. The pipeline cases skip on a
-# machine with no Metal device. The run also drives `tugslim-reference
-# --script` once, off screen, and checks the log it writes.
-# Run slim's tests: the display list, and the pipelines offscreen.
+# offscreen and read back, run in Tart guests on macOS 15, 26 and 27 in the
+# lab's two slots (scripts/lab/lab-slim-matrix). Slim and slak are tested
+# only in the lab: with the lab disk absent this is red and says so, and it
+# never falls back to the host. Each system's suite is recorded as
+# `slim@<os>`; skips are reported per system, and a case skipped on every
+# system is red. It is in `ci-full` and the `slim` arc surface, not in
+# `test-fast`, so `just ci` does not wait on the lab.
+# Run slim's tests in the lab, on macOS 15, 26 and 27.
 [group('test')]
-test-slim: slim-build
+test-slim:
     #!/usr/bin/env bash
-    TUGTOOL_BIN="$(bash tugrust/scripts/tugtool-recorder.sh)"
-    if [ -z "$TUGTOOL_BIN" ]; then
-        echo "[test] not recorded: no tugtool that knows test run" >&2
-        exec tugslim/build/tugslim-tests
-    fi
-    exec "$TUGTOOL_BIN" test run --suite slim --kind tap --label slim --needle "just test" -- tugslim/build/tugslim-tests
+    exec scripts/lab/lab-slim-matrix --suite
 
-# One reading of AppKit beside slak, driven: opens the reference window,
+# Readings of AppKit beside slak, driven, in Tart guests on macOS 15, 26 and
+# 27 (scripts/lab/lab-slim-matrix): each guest opens the reference window,
 # then the slak gallery page the reading names with `SLAK_EVENT_TRACE` set,
 # and `tugslim-drive` makes the gesture in each (posted input, from
-# tugslim/drive/readings.drive) and closes it, leaving
-# tugslim/build/readings/<Rn>-native.log and <Rn>-slak.log. R1 to R6 open
-# the reference twice, the second time with `--legacy-scroll`
+# tugslim/drive/readings.drive), leaving
+# tugslim/build/lab/<os>/readings/<Rn>-native.log and <Rn>-slak.log. R1 to
+# R6 open the reference twice, the second time with `--legacy-scroll`
 # (<Rn>-native-legacy.log); R7 and R26 are slak only; R24 and R25 have no
-# driven form. `--by-hand` after the name waits for a person instead. An
-# unknown name, or none, prints the readings and fails. It takes the
-# pointer and the keyboard for a few seconds a window, so nothing automated
-# runs it. What a reading showed is in `tugslim/READING.md` under *AppKit
-# beside slak*.
-# Take one reading of AppKit beside slak (`just slim-reading R2`).
+# driven form. `--os <key>` (sequoia, tahoe, golden-gate) narrows the run to
+# one system, repeatable. With the lab disk absent this is red: a driven
+# reading never runs on the host. `--by-hand` after the name is the one
+# exception: it waits for a person to make the gesture at this Mac's screen,
+# so it runs here (`tugslim/scripts/reading.sh`), as does `--list`. What a
+# reading showed is in `tugslim/READING.md` under *AppKit beside slak*.
+# Take readings of AppKit beside slak in the lab (`just slim-reading R2`).
 [group('build')]
-slim-reading *RN: slim-build
-    bash tugslim/scripts/reading.sh {{RN}}
+slim-reading *RN:
+    #!/usr/bin/env bash
+    case " {{RN}} " in
+        *" --by-hand "* | *" --list "*)
+            bash tugslim/scripts/build.sh >/dev/null || exit 1
+            exec bash tugslim/scripts/reading.sh {{RN}} ;;
+    esac
+    [ -n "{{RN}}" ] || { bash tugslim/scripts/reading.sh --list; echo "slim-reading: name the readings to take" >&2; exit 2; }
+    exec scripts/lab/lab-slim-matrix {{RN}}
 
 # Draws each slim primitive's states through both of slim's backends (Metal
 # and slak) and with the deck in WebKit, diffs them per backend, theme and
-# state, and writes tugslim/build/oracle/report.md with the pictures beside
-# it. `--backends metal` or `--backends slak` judges one. Not in `just ci`:
-# it needs a browser.
-# Diff slim's primitives, through both backends, against the web gallery.
+# state, in Tart guests on macOS 15, 26 and 27 (scripts/lab/lab-slim-matrix),
+# each guest drawing both sides on its own macOS, and writes
+# tugslim/build/lab/<os>/oracle/report.md with the pictures beside it.
+# `--backends metal` or `--backends slak` judges one, `--themes` and
+# `--pages` narrow the rest, and `--os <key>` narrows the systems. The
+# gallery is built here; each guest installs its own WebKit, kept between
+# runs on the lab disk. With the lab disk absent this is red. Not in
+# `just ci`.
+# Diff slim's primitives, through both backends, against the web gallery, in the lab.
 [group('test')]
-slim-oracle *ARGS: slim-build
+slim-oracle *ARGS:
     #!/usr/bin/env bash
-    TUGTOOL_BIN="$(bash tugrust/scripts/tugtool-recorder.sh)"
-    cd tugdeck || exit 1
-    if ! bun run scripts/gallery-engines.ts --engines webkit --check-browsers; then
-        echo "slim-oracle: installing Playwright's webkit" >&2
-        bunx playwright install webkit || exit 1
-    fi
-    bunx vite build --config vite.gallery.config.ts --logLevel warn || exit 1
-    if [ -z "$TUGTOOL_BIN" ]; then
-        echo "[test] not recorded: no tugtool that knows test run" >&2
-        exec bun run scripts/slim-oracle.ts {{ARGS}}
-    fi
-    exec "$TUGTOOL_BIN" test run --suite slim-oracle --kind tap --label "slim oracle" --needle "just slim-oracle" -- bun run scripts/slim-oracle.ts {{ARGS}}
+    exec scripts/lab/lab-slim-matrix --oracle {{ARGS}}
 
 # Run the Swift unit tests.
 #
@@ -1935,7 +1937,8 @@ lab-wipe *ARGS:
     scripts/lab/lab-wipe {{ARGS}}
 
 # Run app-tests inside a fresh lab guest, with this checkout's app-test bundle
-# and working tree. Clones `run-apptest-<os>` from the golden base, boots it
+# and working tree. Takes one of the lab's two slots (scripts/lab/lab-slot),
+# clones a fresh `run-apptest-<os>-…` from the golden base, boots it
 # headless, installs the bundle, the tree, bun, just and tmux, grants the
 # bundle Accessibility, sets the lab flag (TUG_LAB=1), runs `just app-test`
 # there, and deletes the clone (`--keep` leaves it stopped). The bases are

@@ -6,8 +6,9 @@
  *                                  [--backends metal,slak] [--out <dir>]
  *                                  [--gallery <tugslim-gallery>]
  *
- * `just slim-oracle` builds both galleries and runs this; it stays out of
- * `just ci` because it needs a browser.
+ * `just slim-oracle` builds both galleries on the host and runs this in a
+ * Tart guest on each of macOS 15, 26 and 27 (`scripts/lab/lab-slim-matrix`);
+ * it stays out of `just ci` because it needs the lab and a browser.
  *
  * Slim has two backends over one display list: `metal`, the GPU renderer,
  * and `slak`, Core Graphics and Core Text with no GPU. Both are judged, by
