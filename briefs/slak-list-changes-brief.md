@@ -69,6 +69,8 @@ So this brief makes each call by what `NSTableView` does, and names the native r
 
 **[B11] The arc ends at no gate the user holds.** Every reading is by machine against the table on three systems, animation included [B06]. The gallery page lets the changes be seen by hand, and nothing waits on that.
 
+**[B12] Where the table's behaviour needs something slak's components cannot do, the components gain it.** The user: "if slak components need to be revised or extended in their UX features to match AppKit behaviors, we *must* add support. I'm talking mostly about list row animations and highlighting. Obviously, my goal is not to copy AppKit *pixels*, but to copy AppKit UX." So a gap in a component is never a reason to name a difference and leave it. It covers `tugslim/core/components/slim_list_row.c`, the list part in `SlakSurface.m` and the view's layers alike. Two areas are named. Row animation: a row fades, slides and opens a gap as the table's does, with whatever a row's layer needs for it (opacity, a clip, a place outside its resting frame). Highlighting: the reading records what a row's highlight does through a change, and slak's row does the same: the selected row's highlight as its row moves, is removed or slides in; whether the highlight travels with the row or is redrawn at the end; a pressed or hovered row while rows move under the pointer; and the keyboard's caret through the same. What is copied is when a state shows, for how long and how it moves. The colours and shapes stay slak's own, from its tokens; a state the table shows that slak has no token for gets one, in every theme, as the parity search's pressed tokens did.
+
 ---
 
 ## Open Questions {#open-questions}
@@ -85,7 +87,7 @@ None that wait on the user. What is unread is named in [B03], [B05], [B06], [B07
 - **Hiding and unhiding rows, group rows, floating rows, columns, sorting.** The table has them; no slak list needs them yet.
 - **Row heights from Auto Layout.** [B09].
 - **Multiple selection.** A slak list selects one row. The selection is carried through a change as one index.
-- **AppKit's look.** The fade and the slides take the table's timing, in slak's own drawing.
+- **AppKit's pixels.** The animations and the highlighting take the table's behaviour and timing, in slak's own drawing [B12].
 
 ---
 
@@ -93,11 +95,11 @@ None that wait on the user. What is unread is named in [B03], [B05], [B06], [B07
 
 **An arc**, `slak-list-changes`. Steps, in the order they must land:
 
-1. The reference's change steps and its new log lines, and the readings on 15, 26 and 27: the verbs singly and paired, the selection, cursor, search, press and scroll position across each, the data source's count, the row views added and removed, the heights asked, and the animation timings [B10], [B05], [B06]. Written into `tugslim/READING.md`.
+1. The reference's change steps and its new log lines, and the readings on 15, 26 and 27: the verbs singly and paired, the selection, cursor, search, press and scroll position across each, what a row's highlight, hover and pressed look do through each [B12], the data source's count, the row views added and removed, the heights asked, and the animation timings [B10], [B05], [B06]. Written into `tugslim/READING.md`.
 2. Row keys inside the list, with the view's states keyed by them and found without a walk [B04], [B08].
 3. The data source's count and the full reload [B03].
 4. Insert, remove, move, reload of rows and the nested pair, without animation, with selection, cursor and search following as read [B02], [B05].
 5. Layers only for rows near what is seen, the delegate told of each, and the 100,000-row test [B07], [B08].
 6. Row heights by delegate and the note that they changed [B09].
-7. The animation options, on the timings read [B06].
+7. The animation options, on the timings read, with the row component and its layers extended wherever the table's fade, slide, gap or highlighting needs it, and any token that calls for [B06], [B12].
 8. The gallery's steps, and the readings taken again, slak beside the table, on three systems; `tugslim/READING.md` gains the set and each system's agreement [B10].
