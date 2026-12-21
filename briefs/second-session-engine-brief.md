@@ -1,181 +1,232 @@
-# A second session engine: Codex CLI beside Claude Code
+<!-- tug-brief: 08e556ba -->
+# A second session engine: OpenAI Codex beside Claude Code
 
-**Purpose:** Tug's sessions run only on Claude Code. This brief maps what ties Tug to it and settles the shape of adding Codex CLI as a second engine that a session or an arc can choose.
+**Purpose:** Tug's sessions run only on Claude Code. This brief settles the first phase of a second engine: a session that runs on OpenAI's models through Codex CLI, signed in with the user's ChatGPT plan, chosen and switched with a control of its own.
 
 ---
 
 ## Purpose {#purpose}
 
-The question as asked: "Let's say I wanted to wire a different AI backend into Tug, so that it wasn't tied to Claude Code exclusively. What would I need to do?" It named three areas to cover (the tugcast multiplexer, how the frontend reducer parses and formats messages, the UI touch points) and asked for whatever else was being skipped.
+The work began on 2026-11-11 with a question: "Let's say I wanted to wire a different AI backend into Tug, so that it wasn't tied to Claude Code exclusively. What would I need to do?" It became a project on 2026-12-20, in the user's words: "My goal is to add alternative model support to Tug that can be chosen from the AI Settings session card chip and shade, as well as from the app-wide settings. We'll eventually need to add usage and log in token support as well, just like we have with our current Anthropic models." And, stressed: "I should be able to sign in to these separate services (Anthropic/Claude and OpenAI/Codex) and switch the model a session uses between the services."
 
-The central finding is that Tug depends on Claude Code as a *harness*, not as a model. Claude Code supplies the tool loop, permissions, hooks, plugins and skills, transcript storage, resume, fork, rewind, compaction and subscription login. Very little of the work is the wire; most of it is replacing, borrowing or gating those services.
+The central finding has not changed since November. Tug depends on Claude Code as a *harness*, not as a model: the tool loop, permissions, hooks, skills, transcript storage, resume, compaction and subscription login all come from it. So the second engine is a second harness, Codex CLI, driven over its app-server protocol, with Tug owning the sign-in.
+
+This brief was rewritten whole on 2026-12-21. Labels from the earlier versions keep their numbers, so a commit or a note that cites `[B18]` still finds it. [F13]–[F16] were unverified reports about Codex; the capture replaced them and they are retired.
 
 ---
 
 ## Evidence {#evidence}
 
-How these were established: [F01]–[F12] come from three read-only exploration sweeps run in this session on 2026-11-11, which read the cited code or its module headers. The author of this brief read the sweeps' reports, not each file, so line-level claims should be re-read before they are built on. [F13]–[F16] come from a web search the same day whose results were mostly third-party write-ups; none is confirmed against OpenAI's own documentation or a Codex binary.
+### Tug today
 
-**[F01] No backend abstraction exists, and no document contemplates one.** A search of `tuglaws/`, `briefs/`, `docs/` and all sources for provider, backend, codex, gemini, openai, ACP and similar terms found nothing about a second agent backend. The seams that exist (`ChildSpawner`, `ScribeSpawner`, `AgentWorkerSpawner`, `CrossingResolverSpawner`) are documented as test seams. **(verified by sweep)**
+[F01]–[F12] were first established by exploration sweeps on 2026-11-11. On 2026-12-21 the paths, symbols and counts below were checked again by search against the tree at `322ea7b15`. That check confirms each named file and symbol exists and reads as described at the cited place; it did not re-read whole files, so a behaviour described in a sentence without a symbol beside it still rests on the November sweep.
 
-**[F02] The wire and feed framework are backend-neutral.** Frames are `[FeedId][flags][len][payload]` (`tugrust/crates/tugcast-core/src/protocol.rs`); the conversation rides `CODE_OUTPUT 0x40` and `CODE_INPUT 0x41`, each frame stamped with `tug_session_id`. `StreamFeed` and `SnapshotFeed` carry nothing agent-specific. The deck's Worker, frame peeler and per-session routing (`tugdeck/src/lib/ingest/`) are equally generic. **(verified by sweep)**
+**[F01] No engine abstraction exists.** The seams are test seams: `ChildSpawner` and `TugcodeSpawner` (`tugrust/crates/tugcast/src/feeds/agent_bridge.rs`), `ScribeSpawner` (`tugcast/src/scribe.rs`), `AgentWorkerSpawner` (`tugcast/src/shared_agent.rs`), `CrossingResolverSpawner` (`tugcast/src/feeds/crossing_resolver.rs`). `LedgerEntry` (`tugcast/src/feeds/agent_supervisor/ledger_entry.rs`) carries `tug_session_id`, `claude_session_id`, `project_dir`, `permission_mode` and `effort`, and no field naming an engine. **(verified 2026-12-21)**
 
-**[F03] tugcast's supervisor has a process seam, but the relay above it reads Claude facts.** `default_spawner_factory` always builds `TugcodeSpawner` (`tugcast/src/agent_supervisor/mod.rs`). The relay in `feeds/agent_bridge.rs` recomputes turn counts from Claude's JSONL at `replay_complete`, gates respawn on `claude auth status --json`, and carries `claude_session_id` on the ledger entry. `feeds/attribution.rs` matches `Write`, `Edit`, `MultiEdit` and `NotebookEdit` by name; Claude tool-name literals recur in about ten other tugcast files (digest, Observer, arc runner, semantic transcript). **(verified by sweep)**
+**[F02] The wire and feed framework are engine-neutral.** `FeedId::CODE_OUTPUT` is `0x40` and `CODE_INPUT` is `0x41` (`tugrust/crates/tugcast-core/src/protocol.rs`); each conversation frame is stamped with `tug_session_id`. The deck's ingest and per-session routing carry nothing agent-specific. **(constants verified 2026-12-21; the rest by the November sweep)**
 
-**[F04] tugcode is entirely Claude-shaped, and already hosts a second engine for tests.** `spawn-config.ts` builds the `claude` argv; `session.ts` (`SessionManager`) drives Claude's stdin control requests (`initialize`, `interrupt`, `set_permission_mode`, `set_model`, `rewind_files`, `side_question`); `event-mapping.ts` normalizes stream-json into Tug's outbound messages. `--stub-transcript` routes the same IPC loop through `StubReplayEngine` (`stub-replay.ts`) instead, which shows tugcast accepts a non-Claude producer for the subset of frames it emits. **(verified by sweep; the last clause is inference)**
+**[F03] tugcast's supervisor has a process seam, and the code above it reads Claude facts.** `default_spawner_factory` (`tugcast/src/feeds/agent_supervisor/mod.rs`) builds the spawner. `agent_bridge.rs` gates respawn on `claude auth status --json`. `claude_session_id` is read or written in 14 non-test files under `tugcast/src`, the supervisor's `control/`, `spawn.rs` and `recorder.rs`, `arc_runner.rs`, `draft_engine.rs` and `external_sessions.rs` among them, and in `tugcore/src/claude_home.rs`. `feeds/attribution.rs` matches `Write`, `Edit`, `MultiEdit` and `NotebookEdit` by name, and Claude tool names appear as literals in 23 non-test files under `tugcast/src`: more than twice the November count of "about ten". **(verified 2026-12-21)**
 
-**[F05] The IPC vocabulary has Tug's names and Claude's semantics.** `tugproto/src/outbound.ts` defines 56 outbound tags and `inbound.ts` 20 inbound verbs. Content is keyed `(msg_id, block_index)` after the Anthropic streaming API, tool results pair by `tool_use_id`, usage is Anthropic's four token fields, `PermissionMode` is exactly Claude's set, and `ToolApproval` answers `can_use_tool`. **(verified by sweep)**
+**[F04] tugcode is Claude-shaped, and already hosts a second producer.** `spawn-config.ts` builds the `claude` argv. `session.ts` (`SessionManager`) sends Claude's control requests: `initialize`, `interrupt`, `set_permission_mode`, `set_model`, `side_question`, `stop_task`, `cancel_async_message` and `apply_flag_settings`. `event-mapping.ts` turns stream-json into Tug's outbound messages. `main.ts` builds either a `SessionManager` or, under `--stub-transcript`, a `StubReplayEngine` (`stub-replay.ts`), so the IPC loop already runs with a producer that is not Claude. The two are separate variables in `main.ts`, not implementations of one interface. **(verified 2026-12-21)**
 
-**[F06] The frontend never sees raw stream-json, and restore uses the live path.** `session-engine.ts` decodes frames against `OUTBOUND_DECODERS` and feeds `reduce()` (`tugdeck/src/lib/code-session-store/reducer.ts`). History is replayed by tugcode as the same frames inside `replay_started` / `replay_complete` brackets. The reducer's skeleton (turns of ordered messages, a phase machine, replay brackets) is generic; its inputs are Claude's. It also parses Claude's English in places, such as "Command running in background with ID:" for the jobs ledger and the `<command-name>` echo envelope. **(verified by sweep)**
+**[F05] The IPC vocabulary has Tug's names and Claude's semantics.** `tugproto/src/outbound.ts` declares 63 message types and `inbound.ts` 26, counted by their `type:` literals; November's counts were 56 and 20. Content is keyed `(msg_id, block_index)`, tool results pair by `tool_use_id`, and `PermissionMode` (`inbound.ts`) is Claude's set: `default`, `acceptEdits`, `bypassPermissions`, `plan`, `auto`, `dontAsk`, `delegate`. The model list and the engine's version already travel as data: `SessionCapabilities` with `CapabilityModel` and `CapabilityCommand`, and `SystemMetadata`. **(verified 2026-12-21)**
 
-**[F07] Tool rendering is keyed on Claude Code's tool names and result shapes, with a generic fallback.** The registry in `session-assistant-renderer-dispatch.ts` resolves about 25 bespoke blocks under `cards/blocks/`, each reading Claude's input keys and `tool_use_result` shapes. An unknown tool resolves to `DefaultToolBlock`, which shows input and result as JSON trees and raises a drift caution. **(verified by sweep)**
+**[F06] The deck never sees raw stream-json, and restore uses the live path.** `tugdeck/src/lib/code-session-store/session-engine.ts` decodes frames against `OUTBOUND_DECODERS` and feeds `reducer.ts`. History arrives as the same frames inside replay brackets. The deck reads Claude's English in places: `select-jobs.ts` matches "Command running in background with ID". **(verified 2026-12-21)**
 
-**[F08] Markdown, the annotator and charts take text in.** The only Claude assumptions are the slash-command catalog (`payloads.ts`) and the `WRITING_TOOLS` list (`lib/annotator/written-paths.ts`). **(verified by sweep)**
+**[F07] Tool rendering is keyed on Claude Code's tool names, with a generic fallback.** `tugdeck/src/components/tugways/cards/session-assistant-renderer-dispatch.ts` resolves bespoke blocks; `cards/blocks/` holds 26 files named `*tool-block.tsx`. An unknown tool resolves to `DefaultToolBlock`. **(verified 2026-12-21)**
 
-**[F09] The Session card chrome mirrors Claude Code's terminal.** The model list is data from Claude's `initialize` response, parsed for selectors like `opus[1m]`; the permission-mode cycle is Claude's; about 40 local slash commands re-create Claude's terminal commands, and the skills, agents, hooks, memory and permissions sheets read and write `~/.claude/`. `/usage` parses the text of `claude -p "/usage"`; rate limits use Claude's subscription enum. The setup wizard (`configure-tug.tsx`, `feeds/claude_auth.rs`, `feeds/claude_download.rs`) installs, versions and logs in `claude`. **(verified by sweep)**
+**[F08] Markdown, the annotator and charts take text in.** The Claude assumptions are the slash-command catalog (`tugdeck/src/lib/annotator/payloads.ts`) and `WRITING_TOOLS` in `lib/annotator/written-paths.ts`, which is `Write`, `Edit`, `MultiEdit`, `NotebookEdit`. **(verified 2026-12-21)**
 
-**[F10] Much of Tug's tool-call behaviour rides Claude's PreToolUse hook.** `tugplug/hooks/hooks.json` routes Bash, Skill and the Edit family through `tugtool hook pre-tool-use`, which uses `updatedInput` to prefix each Bash call with `# tug-call: <id>`. That prefix is how output links to its block, how test runs are wrapped, how the report panel is fed, and how the arc turn boundary and the unreadable-edit gate are enforced. Bash attribution by snapshot, `TUG-FILE-RECEIPT`, `TUG_SESSION_ID` inheritance, and the landings and session-refs blocks do not depend on the hook. **(verified by sweep)**
+**[F09] The Session card chrome mirrors Claude Code's terminal.** The model list is data from Claude's `initialize`; the permission-mode cycle is Claude's; local slash commands re-create Claude's terminal commands; the skills, agents, hooks, memory and permissions sheets read and write `~/.claude/`. Sign-in, install and usage for Claude live in `tugcast/src/feeds/claude_auth.rs`, `claude_download.rs` and `claude_usage.rs`, and the setup wizard is Configure Tug. **(files verified 2026-12-21; the count of about 40 slash commands and the `/usage` text parsing rest on the November sweep)**
 
-**[F11] Arcs are the deepest dependency.** Stage prompts are skill invocations (`/tugplug:arc-implement …`, `tugcast/src/wheel/prompt.rs`); the wheel rotates sessions with a per-stage `--model`, compacts with `/compact`, and `feeds/arc_runner.rs` tracks `claude_session_id`. Skills read doctrine at `${CLAUDE_PLUGIN_ROOT}` and carry Claude-only frontmatter. Nine `tugplug/*.md` prompt files ride `--append-system-prompt` and name Claude's tools. **(verified by sweep)**
+**[F10] Much of Tug's tool-call behaviour rides Claude's PreToolUse hook.** `tugplug/hooks/hooks.json` routes `Skill`, `Bash` and `Edit|Write|MultiEdit|NotebookEdit` through `hooks/pre-tool-use.sh`, which runs `tugtool hook pre-tool-use` (`tugrust/crates/tugtool/src/commands/hook.rs`). The hook records every Bash call under its id, wraps known test runners, and refuses the shapes the change ledger cannot read. **(verified 2026-12-21)**
 
-**[F12] Claude's on-disk transcript is read directly in many places, and all background model work shells out to `claude`.** JSONL readers: `external_sessions.rs` (picker), `turn_engine.rs`, `dead_branch.rs`, `semantic/transcript.rs`, `tugcore/src/session_transcript.rs` (`tugtool session show`), and tugcode's `replay.ts` and `rewind.ts`. Background work: `scribe.rs` (commit drafts), `shared_agent.rs` (classifier, Observer, Operator), `crossing_resolver.rs`, `claude_usage.rs`; session auto-titles are Claude Code's own `aiTitle`. The capability captures, golden catalog and drift tests pin a Claude Code version. **(verified by sweep)**
+**[F11] Arcs are the deepest dependency.** Stage prompts are skill invocations built in `tugcast/src/wheel/prompt.rs`; the wheel rotates sessions with a per-stage model and compacts between stages; `feeds/arc_runner.rs` tracks `claude_session_id`. Fifteen `tugplug/*.md` prompt files, listed in `tugcode/src/spawn-config.ts`, ride `--append-system-prompt`; in November there were nine. Several name Claude's tools. **(verified 2026-12-21)**
 
-**[F13] Codex has a long-lived control protocol.** `codex app-server` reportedly speaks newline-delimited JSON-RPC over stdio: `initialize`, `thread/start`, `turn/start`, then `item/started` and `item/completed` notifications until `turn/completed`. Its schema can be dumped with `codex app-server generate-ts` or `generate-json-schema`. **(not verified; third-party sources and one OpenAI engineering post)**
+**[F12] Claude's on-disk transcript is read directly in many places, and all background model work shells out to `claude`.** Readers: `tugcast/src/external_sessions.rs`, `turn_engine.rs`, `dead_branch.rs`, `semantic/transcript.rs`, `tugcore/src/session_transcript.rs`, and tugcode's `replay.ts` and `rewind.ts`. Background work: `scribe.rs`, `shared_agent.rs`, `feeds/crossing_resolver.rs`, `feeds/claude_usage.rs`. tugcode already has a `journal.ts`. **(each file's existence verified 2026-12-21; whether later code added a reader this list misses was not searched)**
 
-**[F14] Codex approvals are server-initiated requests that pause the turn.** `item/commandExecution/requestApproval` and a file-change equivalent, answered by the client. **(not verified)**
+**[F36] The control the user named is two components, and one name differs.** On the Code route the Session card's Z4B strip renders `SessionRouteIndicatorBadge` (`tugdeck/src/components/tugways/chrome/session-route-indicator-badge.tsx`), the chip that reads "Claude Code" and its version, and then `AiChip` (`cards/ai-chip.tsx`), in `session-card.tsx` under the comment "Static Code chip set". Pressing the badge opens a report of running and validated versions; the last-known version comes from `tugdeck/src/lib/claude-code-versions.ts`. No component is called `TugChoiceGroup`: the choice group the Settings card uses is `TugSegmentedControl` (`tugways/tug-segmented-control.tsx`), and `TugRadioGroup` sits beside it. The confirm popover is `TugConfirmPopover` (`tugways/tug-confirm-popover.tsx`). **(verified 2026-12-21)**
 
-**[F15] Codex reportedly has a PreToolUse hook with Claude's output shape.** It returns `permissionDecision` and `updatedInput`; the rewrite is said to be honoured for shell calls and rejected for other tools, and `apply_patch` is said to emit hook events from v0.123. **(not verified; confirm by running a hook against a Codex binary)**
+**[F37] Model and mode settings are stored per card with an app-wide default.** The model is `dev.model/<cardId>` with the default at `dev.tugapp.model/default` and the catalog at `dev.tugapp.models/catalog`. The mode is under `dev.permission-mode` with the default under `dev.tugapp.permission-mode`, and the default mode is `auto`. `tugdeck/src/lib/permission-mode.ts` offers five modes in the sheet: Default, Accept Edits, Plan, Auto and Bypass; the Shift+Tab cycle steps through the first four. The app-wide defaults are edited in `settings-session-card-body.tsx` through `AiConfigEditor`. **(verified 2026-12-21)**
 
-**[F16] Codex reads `SKILL.md` but invokes skills differently.** Invocation is reportedly `$skill-name`; skills live under `.agents/skills/`; `AGENTS.override.md` overrides instructions. **(not verified)**
+### Sign in with ChatGPT
 
-[F17]–[F21] come from the first spike, run on 2026-12-20 with `tugtool openai` against a ChatGPT Plus account. The raw model list and one request's event stream were kept as capture material.
+[F17]–[F21] and [F35] come from runs of `tugtool openai` on 2026-12-20 and 2026-12-21 against a ChatGPT Plus account. The protocol itself is OpenAI's documentation at `https://developers.openai.com/siwc/llms.txt`.
 
 **[F17] Dynamic registration admits an open-source client today.** A first sign-in with `client_id=dynamic_agent_client` returned an issued `oaiapp_…` client id and a grant carrying all six scopes, `chatgpt.tokens.use.direct` among them. No interest form or review was needed. **(verified by run)**
 
-**[F18] A refresh replaces the refresh token, and may be made early.** `earliest_refresh_at` is unix seconds, 55 minutes after issue, which is five minutes before the access token expires. A refresh made one minute after sign-in succeeded all the same, so the field is advice and not a gate. **(verified by run)**
+**[F18] A refresh replaces the refresh token, and may be made early.** The access token lasts one hour and the refresh token thirty days. `earliest_refresh_at` is unix seconds, 55 minutes after issue. A refresh made one minute after sign-in succeeded all the same, so the field is advice and not a gate. A reused refresh token ends the sign-in, by the documentation. **(verified by run, except the last sentence)**
 
-**[F19] The model list is rich enough to drive the chip without Codex.** `GET /v1/models` answered 13 models, 9 of them listed, Astra, Sol, Terra and Luna among them. Each entry carries `display_name`, `description`, `visibility`, `priority`, `context_window`, `max_context_window`, `supported_reasoning_levels` with a default, `service_tiers`, `input_modalities`, and Codex's own settings for the model: `base_instructions`, `shell_type`, `apply_patch_tool_type`, `minimal_client_version`. **(verified by run)**
+**[F19] The model list is rich enough to drive the model settings without Codex.** `GET /v1/models` answered 13 models, 9 of them listed, Astra, Sol, Terra and Luna among them. Each entry carries `display_name`, `description`, `visibility`, `priority`, `context_window`, `supported_reasoning_levels` with a default, `service_tiers`, `input_modalities`, and Codex's own settings for the model, `minimal_client_version` among them. Astra and Sol name `0.166.0`. **(verified by run)**
 
-**[F20] A request reports its tokens and nothing about the plan.** `response.completed` carries `usage` with `input_tokens`, `output_tokens`, `total_tokens`, cached and cache-write counts, and `reasoning_tokens`. The response headers carried a request id and no limit, quota or reset value. **(verified by run)**
+**[F20] A request reports its tokens and nothing about the plan.** `response.completed` carries `usage` with input, output, cached and reasoning token counts. The response headers carried a request id and no limit, quota or reset value. **(verified by run)**
 
-**[F21] The stream carries more events than the documentation names.** Beside `response.output_text.delta` and `response.completed`: `response.created`, `response.in_progress`, `response.output_item.added` and `.done`, `response.content_part.added` and `.done`, `response.output_text.done`, and a `response.metadata` event holding moderation results. **(verified by run)**
+**[F21] The stream carries more events than the documentation names.** Beside `response.output_text.delta` and `response.completed`: `response.created`, `response.in_progress`, the `output_item` and `content_part` pairs, `response.output_text.done`, and a `response.metadata` event holding moderation results. **(verified by run)**
 
-[F22]–[F33] come from the second spike, run on 2026-12-20 against `codex-cli 0.179.0` (installed by Homebrew) with `just capture-codex-capabilities`. The capture is `capabilities-codex/0.179.0/`: Codex's own schema bundle, its method list, every line of traffic from sixteen probes, and a summary. They settle [F13]–[F16] and the open questions below.
+**[F35] Renewing the sign-in does not end the previous access token.** A token kept answering `GET /v1/models` after a refresh had replaced it, at once and fifteen seconds later. A running Codex is therefore not cut off when another process renews. **(verified by run)**
 
-**[F22] [F13] holds, and the protocol is far larger than reported.** `codex app-server generate-json-schema` and `generate-ts` write the whole protocol. Version 0.179.0 has 110 client requests, 10 requests the server makes of the client, and 88 notifications. Messages are newline-delimited JSON with `id` and `method` and no `jsonrpc` field. **(verified by run)**
+**[F38] The sign-in already exists as code, outside tugcast.** `tugrust/crates/tugopenai-core` holds the authorize URL, the callback reader, the token forms, ID-token verification, the model-list reader and a server-sent-event parser, with 24 unit tests. `tugtool openai login | status | models | request | run | refresh | logout` drives it, keeping the credential in the Keychain (service `dev.tugapp.openai`) behind a file lock. `logout` and a second sign-in with the saved client have not been run. **(verified by run, except as said)**
 
-**[F23] OpenAI's documented launch works with Tug's token and no Codex login.** With the `openai_chatgpt_plan` provider given by `-c` flags, the token in `ACCESS_TOKEN` and a scratch `CODEX_HOME`, turns ran on the plan. Codex calls `-c` deprecated in its help; it still works. **(verified by run)**
+### Codex
 
-**[F24] [F14] holds.** A shell command and a patch each arrive as a request that pauses the turn, `item/commandExecution/requestApproval` and `item/fileChange/requestApproval`, answered `accept`, `acceptForSession`, `decline` or `cancel`. The finished items are `commandExecution` (command, exit code, output, duration) and `fileChange` (path, kind, diff). **(verified by run)**
+[F22]–[F34] come from `just capture-codex-capabilities` against `codex-cli 0.179.0`, installed by Homebrew. The capture is `capabilities-codex/0.179.0/`: Codex's own schema, its method list, every line of traffic from seventeen probes, and a summary. No other version has been captured.
 
-**[F25] Interrupt, compaction, and model and effort per turn are all requests.** `turn/interrupt` ended a streaming turn as `interrupted`. `thread/compact/start` compacted in six seconds and the thread kept its content. `turn/start` takes `model` and `effort`, and a turn moved from `gpt-6.3-astra` to `gpt-6.2-astra` inside one thread. `thread/start` takes `developerInstructions`. **(verified by run)**
+**[F22] `codex app-server` is a long-lived control protocol, and a large one.** Messages are newline-delimited JSON over stdio with `id` and `method` and no `jsonrpc` field. Version 0.179.0 has 110 client requests, 10 requests the server makes of the client, and 88 notifications. `codex app-server generate-json-schema` writes the whole of it. **(verified by run)**
 
-**[F26] A question to the user arrives as an agent message, not a request.** The model's question came as an `agentMessage` item with `delivery: "async"` and a `questions` list of titles and options; the turn stayed open and `turn/steer` carried the answer in. The blocking `item/tool/requestUserInput` request exists in the schema and was not used by this model. **(verified by run)**
+**[F23] OpenAI's documented launch works with Tug's token and no Codex login.** With the `openai_chatgpt_plan` provider given by `-c` flags, the token in the environment variable `ACCESS_TOKEN` and a scratch `CODEX_HOME`, turns ran on the plan. Codex's help calls `-c` deprecated; it still works. **(verified by run)**
 
-**[F27] Earlier turns can be given to a thread as real history.** `thread/inject_items` appends raw Responses items to what the model sees, and the model answered from an injected exchange. This is the handover [B18] needs. **(verified by run)**
+**[F24] Approvals are requests that pause the turn.** A shell command and a patch arrive as `item/commandExecution/requestApproval` and `item/fileChange/requestApproval`, answered `accept`, `acceptForSession`, `decline` or `cancel`. The finished items are `commandExecution` (command, exit code, output, duration) and `fileChange` (path, kind, diff). **(verified by run)**
+
+**[F25] Interrupt, compaction, and model and effort per turn are all requests.** `turn/interrupt` ended a streaming turn as `interrupted`. `thread/compact/start` compacted in six seconds and the thread kept its content. `turn/start` takes `model` and `effort`, and a turn moved from one model to another inside one thread. `thread/start` takes `developerInstructions`. **(verified by run)**
+
+**[F26] A question to the user arrives as an agent message, not a request.** It came as an `agentMessage` item with `delivery: "async"` and a `questions` list of titles and options; the turn stayed open and `turn/steer` carried the answer in. The blocking `item/tool/requestUserInput` request is in the schema and this model did not use it. **(verified by run)**
+
+**[F27] Earlier turns can be given to a thread as real history.** `thread/inject_items` appends raw Responses items to what the model sees, and the model answered from an injected exchange. **(verified by run)**
 
 **[F28] A restarted process resumes a thread.** After the process was stopped, a new one answered `thread/resume` with the thread's seven turns and the model still held the earlier content. **(verified by run)**
 
-**[F29] A refused token fails the turn with a status Tug can read.** Codex retried five times, reporting `Reconnecting... n/5`, and ended the turn `failed` with `codexErrorInfo.httpConnectionFailed.httpStatusCode: 401`. What a token expiring in the middle of a long turn does was not run. **(verified by run, for a token refused from the start)**
+**[F29] A refused token fails the turn with a status Tug can read.** Codex retried five times, reporting `Reconnecting... n/5`, and ended the turn `failed` with `codexErrorInfo.httpConnectionFailed.httpStatusCode: 401`. The schema also holds a request the server makes of its client, `account/chatgptAuthTokens/refresh`; it belongs to a way of signing Codex in that Tug's launch does not use, and was not exercised. **(verified by run, for a token refused from the start)**
 
-**[F30] [F15] holds, and the hook's input is Claude's shape.** A `hooks.json` in `CODEX_HOME` with a `PreToolUse` command hook was read. Its input carried `tool_name: "Bash"`, `tool_input.command`, `tool_use_id`, `session_id`, `cwd` and `transcript_path`, and its `updatedInput` rewrote the command that ran. **(verified by run)**
+**[F30] Codex has a PreToolUse hook whose input is Claude's shape.** A `hooks.json` in `CODEX_HOME` with a `PreToolUse` command hook was read. Its input carried `tool_name: "Bash"`, `tool_input.command`, `tool_use_id`, `session_id`, `cwd`, `transcript_path`, `model` and `permission_mode`, and its `updatedInput` rewrote the command that ran. Only a shell call was tested; what the hook sees for a patch was not. **(verified by run)**
 
 **[F31] Codex runs a hook only once its hash is trusted.** A new hook lists as `untrusted` and is skipped. Writing `[hooks.state."<key>"] trusted_hash = "<hash>"` into that home's `config.toml` made it `trusted`, with both values read from `hooks/list`. **(verified by run)**
 
 **[F32] Codex reports tokens per turn and nothing about the plan under Tug's token.** `thread/tokenUsage/updated` carries input, cached, output and reasoning tokens and the model's context window. `account/rateLimits/updated` arrives with every field null, and `account/rateLimits/read` and `account/usage/read` are refused without Codex's own login. A turn of two words cost about 9,100 input tokens, most of them Codex's instructions, cached. **(verified by run)**
 
-**[F33] [F16] holds for a skill in the Codex home.** A `SKILL.md` under `CODEX_HOME/skills/<name>/` was found by `skills/list` and ran when invoked as `$name` in the prompt's text, and again when sent as a `skill` input item. **(verified by run, 2026-12-21)**
+**[F33] A skill in the Codex home runs.** A `SKILL.md` under `CODEX_HOME/skills/<name>/` was found by `skills/list` and ran when invoked as `$name` in the prompt's text, and again when sent as a `skill` input item. **(verified by run)**
 
-**[F34] Codex CLI is Apache-2.0, and is installed four ways.** The repository's LICENSE is the Apache License 2.0. Its README lists a standalone installer (`curl -fsSL https://chatgpt.com/codex/install.sh | sh`), `npm install -g @openai/codex`, `brew install --cask codex`, and archives on GitHub Releases. The Homebrew install is 452 MB. **(verified by reading the repository, 2026-12-21)**
+**[F34] Codex CLI is Apache-2.0, and is installed four ways.** Its README lists a standalone installer, `npm install -g @openai/codex`, `brew install --cask codex`, and archives on GitHub Releases. The Homebrew install is 452 MB. **(verified by reading the repository)**
 
-**[F35] Renewing the sign-in does not end the previous access token.** A token kept answering `GET /v1/models` after a refresh had replaced it. A running Codex is therefore not cut off when another process renews. **(verified by run, 2026-12-21)**
+**[F39] Codex's permission vocabulary is three settings, not one mode.** From the captured schema: an approval policy of `untrusted`, `on-request` or `never`; a sandbox of `read-only`, `workspace-write` or `danger-full-access`; and a reviewer for approvals of `user` or `auto_review`, the second being a model that decides in the user's place. How each combination behaves was read from the schema's descriptions and not run. **(enums verified from the capture; behaviour not run)**
 
 ---
 
 ## Decisions {#decisions}
 
-**[B01] The target is another agent CLI, and Codex CLI is first.** A borrowed harness keeps someone else's tool loop, sandbox, session storage and login, so the work is one adapter plus deciding what degrades. A raw model API would have Tug build all of that; a generic agent protocol would cap features at what the protocol exposes. Revisit if the spike in Exit shows the app-server cannot carry approvals or interrupts.
+### The shape
 
-**[B02] Plain sessions come first; arcs on Codex are the second phase.** Reversed on 2026-12-20. The first cut is a session the user can run on an OpenAI model; arcs follow as a fast second phase, because they pull in skill invocation, compaction, per-stage model choice and turn-boundary enforcement all at once.
-
-**[B03] Claude Code stays a required install and keeps all background model work.** Commit drafts, the classifier, the Observer and Operator, the merge resolver and auto-titles stay on `claude -p`. Codex is a second engine beside Claude, so the setup wizard gains a row and none of the background jobs needs a Codex path.
-
-**[B04] Engine is a property of each stretch of a session, not of the whole session.** Amended on 2026-12-20; see [B18]. The engine is carried from the ledger row to the spawner, and `claude_session_id` generalises to one engine thread id per engine the session has used. A deck can hold Claude and Codex sessions side by side, and one session can move between them.
-
-**[B05] The existing `tugproto` IPC stays the contract, and the Codex engine imitates it.** The engine sits beside `SessionManager` in tugcode and synthesises the `(msg_id, block_index)` keys, `tool_use_id` pairing and usage fields the reducer expects. Names are neutralised only after a second producer shows which ones hurt. This keeps the reducer and transport untouched in the first cut.
-
-**[B06] Codex's shell and patch items are emitted in the `Bash` and `Edit`/`Write` shapes.** They then get the real blocks, and `feeds/attribution.rs` attributes them unchanged because it matches by name. Everything else lands in `DefaultToolBlock`.
-
-**[B07] The adapter journals the outbound frames it emits, and replay reads the journal.** Codex's own thread id is still used for model context on resume. This gives the picker, turn counts, semantic ingest and `tugtool session show` a Tug-owned source and avoids tracking a second on-disk transcript format across versions.
-
-**[B08] The chrome gates on a capabilities frame from the engine.** Rewind, `/compact`, `/btw`, effort and the permission-mode cycle appear only when the engine claims them. Claude-only sheets stay Claude-only.
-
-**[B09] The adapter targets `codex app-server`, not `codex exec --json`.** The exec stream is one process per turn with no approval round-trip, which would cost the permission dialog and mid-turn interrupt. Rests on [F13] and [F14].
-
-**[B10] Tug never writes into the user's Codex configuration or project to inject hooks or instructions.** Whatever Codex is given is supplied per launch. If no per-launch route exists, that is a finding to bring back, not a licence to write `AGENTS.md` or `~/.codex/hooks.json`.
-
----
-
-Decisions [B11]–[B17] were settled on 2026-12-20, after reading OpenAI's Sign in with ChatGPT documentation (`https://developers.openai.com/siwc/llms.txt`). The facts above have not yet been re-read against today's code, and [F13]–[F16] are still unverified against a Codex binary; the two spikes in Exit do both, and this brief is rewritten when they report.
-
-**[B11] Tug owns the OpenAI sign-in, and hands Codex the token.** tugcast runs the documented OAuth flow (dynamic client registration, PKCE, a loopback callback), refreshes and revokes, and reads the model list from `GET /v1/models`. `codex app-server` is launched with the access token in its environment and runs no login of its own, which OpenAI's documentation describes. Sign-in and the model list are therefore Tug surfaces: a row in Configure Tug and Settings, and models in the AI chip and shade beside Claude's.
-
-**[B12] The credential lives in the Keychain, machine-wide, behind one lock.** The refresh token is replaced on every refresh and a reused one ends the sign-in, so two instances must never refresh at once.
+**[B01] The target is another agent CLI, and Codex CLI is first.** A borrowed harness keeps someone else's tool loop, sandbox, session storage and model instructions, so the work is one adapter plus deciding what differs. A raw model API would have Tug build all of that. The capture bears it out: approvals, interrupt, compaction, resume and per-turn model choice are all there ([F24], [F25], [F28]).
 
 **[B13] No Claude model sits between the user and an OpenAI model.** No orchestrator and no negotiator: the Codex engine is plain machinery.
 
-**[B14] `codex` is installed by the user and never bundled.** Configure Tug gains an optional row for it, as it has one for `claude`. A user who wants only Claude's models installs nothing more.
+**[B09] The adapter targets `codex app-server`.** `codex exec --json` is one process per turn with no approval round trip, which would cost the permission dialog and the mid-turn interrupt.
 
-**[B15] A capture of Codex's surface exists from the start.** The app-server schema, its `initialize` and `model/list` answers and a recorded turn are captured per Codex version beside the Claude captures, by the same recipe family as `just capture-claude-capabilities`, and is run as `just capture-codex-capabilities`. The adapter is written against the capture, and the capture is the drift guard.
+**[B02] Plain sessions come first; arcs on Codex are the second phase.** The first phase is a session the user can run on an OpenAI model. Arcs follow, because they pull in skill invocation, compaction between stages, a model per stage and turn-boundary enforcement all at once ([F11]).
 
-**[B16] A direct Responses API client exists in tugcast, and stays small.** It is what sign-in, refresh and the model list need, and one streamed request through it is the first end-to-end proof. It runs no tool loop.
+**[B03] Claude Code stays a required install and keeps all background model work.** Commit drafts, the classifier, the Observer and Operator, the merge resolver and auto-titles stay on `claude -p`, and a Codex session's title comes from that same pool. Revisit only if someone wants an OpenAI-only setup.
 
-**[B17] An API key or interest-form path is a second phase.** The first cut is the subscription sign-in alone.
+**[B14] `codex` is installed by the user and never bundled.** Tug does not bundle `claude` either. Configure Tug gains an optional row for it, and a user who wants only Claude's models installs nothing more.
 
-**[B18] A session can be moved from one engine to the other and keeps its conversation.** Amended on 2026-12-21: the move is made with the engine control of [B20], never by picking a model. The session keeps one thread per engine, created the first time that engine is used. A switch hands the incoming engine the turns it has not seen: user and assistant prose and one line per tool call, as `tugtool session show` renders them. Switching back resumes the old thread and hands it only the turns made while it was away. A switch is refused mid-turn. What it costs is accepted: the incoming model reads earlier turns rather than having produced them, reasoning never transfers, tool output arrives summarised, the first turn after a switch pays for the handed-over history uncached, and a history larger than the incoming model's window is handed over as a summary. This is first-phase work, after the chip and Settings.
+**[B21] The oldest Codex Tug runs against is `0.166.0`.** The user's call on 2026-12-21, so that Astra and Sol are usable ([F19]). It is kept in `capabilities-codex/FLOOR` beside a `LATEST`, as `capabilities/` keeps Claude's. Only `0.179.0` has been captured, so the floor is a claim until an older version is captured or a user reports one; a Codex below the floor is refused with the upgrade named, and one between the floor and the capture runs.
 
-**[B19] Tug starts Codex with a `CODEX_HOME` of its own.** Agreed on 2026-12-21, from [F23], [F30] and [F31]. The home lives under Tug's data directory and holds the hook, its trust and Tug's settings, so Tug never reads or writes `~/.codex` and [B10] holds without a per-launch flag for each thing. The cost is that a user's own Codex configuration, such as their MCP servers, does not apply to a Tug session until Tug offers a way to bring it in.
+### Sign-in and the credential
 
-**[B20] The engine is chosen with its own control, and the model control follows it.** Decided by the user on 2026-12-21, reversing the earlier idea that picking an OpenAI model would move a session to Codex. The chip in the Session card's Z4B that shows "Claude Code" and its version today becomes the engine control: a `TugChoiceGroup` whose items are Claude Code and OpenAI Codex. Changing it asks for confirmation in a popover and then re-seats the session on the other engine, as a session reload does, with the handover of [B18]. AI Model Settings shows only the models of the session's engine, and each engine keeps its own last model and effort. The control is named AI Engine, the user's pick on 2026-12-21.
+**[B11] Tug owns the OpenAI sign-in, and hands Codex the token.** tugcast runs the documented flow (dynamic registration, PKCE, a loopback callback), refreshes and revokes, and reads the model list from `GET /v1/models`. Codex is launched with the access token in its environment and runs no login of its own ([F23]). Sign-in and the model list are therefore Tug surfaces: a row in Configure Tug and in Settings beside Claude's, following `feeds/claude_auth.rs`.
+
+**[B16] The direct OpenAI client in tugcast stays small.** It is `tugopenai-core` ([F38]): sign-in, refresh, revoke and the model list. It runs no tool loop. `tugtool openai` keeps its verbs and shares the store and the lock.
+
+**[B12] The credential lives in the Keychain, machine-wide, behind one lock.** The refresh token is replaced on every refresh and a reused one ends the sign-in ([F18]), so two instances, or tugcast and `tugtool`, must never refresh at once. No surface prints a token, and a token reaches a child process only through its environment.
+
+**[B22] A Codex process never outlives its token.** The token in a running process's environment cannot be replaced, and it stays good for its own hour whoever renews ([F35]). So tugcast renews before a launch when the token is near its end, and a session's Codex process is restarted between turns, with `thread/resume` ([F28]), once its token is within the renewal margin. A turn that fails with 401 ([F29]) is answered the same way, and the user is offered the turn again.
+
+**[B23] OpenAI's required surfaces are built as its guidelines give them.** The sign-in button reads "Continue with ChatGPT"; a session on the plan is labelled "Using ChatGPT plan" with a "Manage usage" link to `https://chatgpt.com/settings/usage`; a first sign-in shows the one-time notice. A plan-limit error pauses the session and shows that link. Tug shows per-turn tokens and context use from [F32], and no plan meter, because the plan's limits are not readable under Tug's token.
+
+**[B17] An API key or interest-form path is the second phase.** The first phase is the subscription sign-in alone.
+
+### The engine
+
+**[B04] Engine is a property of each stretch of a session, not of the whole session.** The engine is carried from the ledger entry to the spawner ([F01], [F03]), and `claude_session_id` generalises to one engine thread id per engine the session has used. A deck can hold Claude and Codex sessions side by side, and one session can move between them ([B18]).
+
+**[B05] The existing `tugproto` IPC stays the contract, and the Codex engine imitates it.** The engine sits beside `SessionManager` and `StubReplayEngine` in tugcode ([F04]) and synthesises the `(msg_id, block_index)` keys, `tool_use_id` pairing and usage fields the reducer expects. Names are neutralised only after a second producer shows which ones hurt. This keeps the reducer and transport untouched.
+
+**[B06] Codex's shell and patch items are emitted in the `Bash` and `Edit`/`Write` shapes.** They then get the real blocks, and `feeds/attribution.rs` and the 23 files of [F03] read them unchanged because they match by name. Everything else lands in `DefaultToolBlock`.
+
+**[B07] The adapter journals the outbound frames it emits, and replay reads the journal.** Codex's own thread is still what gives the model its context on resume. The journal gives the picker, turn counts, semantic ingest and `tugtool session show` a Tug-owned source, and avoids tracking a second on-disk transcript format across versions ([F12]).
+
+**[B24] Approvals, questions and interrupt use the surfaces Tug has.** An approval request ([F24]) opens the existing permission dialog; "always allow" answers `acceptForSession`. A question ([F26]) opens the existing question dialog and its answer goes in by `turn/steer`. Stop sends `turn/interrupt`. `/compact` sends `thread/compact/start` ([F25]).
+
+**[B19] Tug starts Codex with a `CODEX_HOME` of its own.** The home lives under Tug's data directory and holds the hook, its trust ([F31]) and Tug's settings. The cost is that a user's own Codex configuration, such as their MCP servers, does not apply to a Tug session until Tug offers a way to bring it in.
+
+**[B10] Tug never reads or writes the user's `~/.codex`, and never writes into a project to inject hooks or instructions.** [B19] is how that holds: everything Codex is given comes from Tug's home or the launch.
+
+**[B25] The same hook serves both engines.** `tugtool hook pre-tool-use` is registered in Tug's Codex home and trusted there ([F30], [F31]). Its input is already Claude's shape, so the Bash call id, the test-runner wrap and the unreadable-edit gate apply to a Codex shell call as they do to Claude's. What it does for a patch waits on reading what the hook is sent for one.
+
+**[B15] The capture is the drift guard.** `just capture-codex-capabilities` records Codex's surface per version beside Claude's, the adapter is written against the capture, and its recorded traffic is the fixture corpus for the adapter's tests.
+
+### What the user sees
+
+**[B20] The engine is chosen with its own control, named AI Engine.** The user's design of 2026-12-21, replacing the earlier idea that picking an OpenAI model would move a session. The Z4B chip that shows "Claude Code" and its version ([F36]) becomes the engine control: a choice group whose items are Claude Code and OpenAI Codex, built on `TugSegmentedControl`, the component the user called a choice group. Changing it asks for confirmation in a `TugConfirmPopover` and then re-seats the session on the other engine, as a session reload does. The engine's version and the report the chip opens today stay reachable from it. OpenAI Codex is offered only when `codex` is installed at or above the floor and the user is signed in; otherwise the item says what is missing.
+
+**[B26] AI Model Settings shows the models of the session's engine, and each engine remembers its own.** The Codex list is [F19]'s listed models with their reasoning levels as effort. The stored model, effort and mode ([F37]) become per engine, for a card and for the app-wide default, so moving a session back finds the model it had. Settings gains a default engine for new sessions beside the per-engine defaults.
+
+**[B27] The mode setting reads the same on both engines.** The user's call on 2026-12-21: Tug's existing mode names for now. Each maps to Codex's three settings ([F39]):
+
+| Tug's mode | Approval policy | Sandbox | Reviewer |
+|---|---|---|---|
+| Default | `untrusted` | `workspace-write` | `user` |
+| Accept Edits | `on-request` | `workspace-write` | `user` |
+| Plan | `on-request` | `read-only` | `user` |
+| Auto | `on-request` | `workspace-write` | `auto_review` |
+| Bypass | `never` | `danger-full-access` | `user` |
+
+The pairs are this brief's reading of the schema, and each is confirmed by a capture probe before it ships. Plan on Codex is a read-only session, without Claude's plan-approval step, and that is a recorded divergence. If `auto_review` is not available under Tug's token, Auto falls back to Accept Edits' row and says so.
+
+**[B18] A switch carries the conversation.** Confirmed by the user on 2026-12-21. The session keeps one thread per engine, created the first time that engine is used. A switch hands the incoming engine the turns it has not seen: user and assistant prose and one line per tool call, as `tugtool session show` renders them, given to Codex by `thread/inject_items` ([F27]). Switching back resumes the old thread and hands it only the turns made while it was away. A switch is refused mid-turn. What it costs is accepted: the incoming model reads earlier turns rather than having produced them, reasoning never transfers, tool output arrives summarised, the first turn after a switch pays for the handed-over history uncached, and a history larger than the incoming model's window is handed over as a summary.
+
+**[B08] The chrome gates on what the engine claims.** The engine sends its capabilities ([F05]), and rewind, `/btw`, the Claude-only sheets and Claude's slash commands appear only on an engine that claims them.
+
+**[B28] No Claude-only feature is ported in the first phase, and the differences are kept as a list.** The user's call on 2026-12-21: "we should maintain a list of such *Feature Divergences* so we can track them, and perhaps make some ports later." The list is `tuglaws/engine-divergences.md`, one row per feature saying which engine has it, what the other shows instead, and whether a port is wanted. Any step that hides or changes a feature on one engine adds its row in the same change. It starts with:
+
+- rewind of files and conversation;
+- `/btw` side questions;
+- the skills, agents, hooks, memory and permissions sheets, which read `~/.claude/`;
+- Claude's local slash commands, other than those [B24] maps;
+- Plan mode's approval step ([B27]);
+- arcs, and tugplug's skills ([B02]);
+- plan usage and rate limits, which Codex cannot report ([F32]);
+- the user's own Codex configuration ([B19]);
+- bespoke tool blocks for Codex's other tools ([B06]);
+- sessions made in Codex outside Tug, which the picker does not list.
+
+---
 
 ## Open Questions {#open-questions}
 
-All four were facts about Codex that reading Tug's code could not settle. The second spike answered them on 2026-12-20: compaction is `thread/compact/start` ([F25]); a question is an agent message answered by `turn/steer` ([F26]); the model is chosen per turn ([F25]); and a hook and instructions are per launch when Tug owns the `CODEX_HOME` Codex is started with ([F30], [F31]).
-
-- **Does the app-server expose compaction as a request?** The wheel compacts between stages; `/compact` is confirmed only as a terminal command.
-- **Is there a counterpart to `AskUserQuestion`?** Any arc skill that asks the user a question needs a route on Codex.
-- **Can the model be chosen per thread or per turn?** The wheel sets a model per stage.
-- **Can a hook and instructions be registered per launch?** [B10] depends on it, and so does porting `tugtool hook pre-tool-use` ([F10], [F15]).
+- **Which of Tug's prompt files a Codex session is given.** Fifteen files ride Claude's system prompt ([F11]), and `thread/start` takes `developerInstructions` ([F25]). Some describe what the card renders (prose rules, charts, diagrams, run and prompt offers, references, landings) and suit any engine; others name Claude's tools or arcs. The arc's default, unless the user says otherwise: give Codex the files about what the card renders, hold back the ones that name Claude's tools or arcs, and record the held ones as divergences.
+- **What the hook is sent for a patch.** [B25] and attribution by receipt depend on it; one capture probe settles it.
+- **Whether `auto_review` runs under Tug's token.** [B27]'s Auto row depends on it; one capture probe settles it.
 
 ---
 
 ## Non-goals {#non-goals}
 
-- **A raw model API engine.** Rejected for now: Tug would own the tool loop, permissions and transcript itself.
+- **A Claude orchestrator or negotiator.** Rejected by [B13].
+- **A raw model API engine with Tug's own tool loop.** Rejected: Tug would own the tool loop, permissions and transcript itself. The direct client of [B16] is for sign-in and the model list alone.
 - **A generic agent-protocol adapter.** Rejected as the first target; Codex's own protocol is richer than a common denominator.
-- **Running Tug without Claude Code installed.** Ruled out by [B03].
-- **Moving background model work off Claude.** Ruled out by [B03].
+- **Switching engines by picking a model.** Replaced by [B20]: an engine change is explicit, confirmed and visible.
+- **Bundling `codex`.** Ruled out by [B14].
+- **Running Tug without Claude Code, or moving background work off it.** Ruled out by [B03].
+- **Arcs on Codex, and an API-key path, in this arc.** Both are the second phase ([B02], [B17]).
+- **Porting Claude-only features.** Ruled out for the first phase by [B28]; the list is where a later port starts.
 - **Renaming the protocol.** `CODE_*`, `claude_session_id` in wire types and the outbound tags keep their names until [B05]'s condition is met.
-- **Bespoke tool blocks for Codex-only tools.** They render through `DefaultToolBlock` at first.
-- **Importing Codex sessions made outside Tug.** The picker lists Codex sessions Tug created, from the journal.
+- **Using ChatGPT's own backend endpoints, or Codex's login.** OpenAI's documentation forbids the first, and [B11] makes the second unnecessary.
 
 ---
 
 ## Exit {#exit}
 
-**Two spikes, then the work.** Both are gates: nothing after them is decided in detail until both have reported.
+**One arc: the first phase.** Its steps, in the order the pieces depend on each other:
 
-The first spike: a `tugtool openai login | models | request | logout` verb set running the documented sign-in against a real ChatGPT account. It settles whether the preview admits an open-source client by dynamic registration.
+1. The floor and divergence files ([B21], [B28]), and capture probes for the three open questions and the mode pairs of [B27].
+2. The credential in tugcast: sign-in, refresh, revoke and the model list on `tugopenai-core`, sharing the Keychain store and lock with `tugtool openai` ([B11], [B12], [B16]).
+3. Engine carried from the ledger entry to the spawner and into tugcode, with one thread id per engine ([B04]), proven end to end with the stub engine before Codex is involved.
+4. The Codex engine in tugcode: launch in Tug's `CODEX_HOME`, text and reasoning, shell and patch items in Claude's shapes, token usage, capabilities ([B05], [B06], [B19]).
+5. Approvals, questions, interrupt and compaction through the existing dialogs ([B24]); the mode mapping ([B27]).
+6. The frame journal, with replay, resume, the picker and `tugtool session show` reading it ([B07]).
+7. Token life: renewal before launch, restart and resume between turns, and recovery from a 401 ([B22]).
+8. The hook registered and trusted in Tug's Codex home ([B25]).
+9. The AI Engine control, AI Model Settings per engine, and the Settings defaults ([B20], [B26]); chrome gating ([B08]).
+10. The switch: confirm, re-seat and handover in both directions ([B18]).
+11. Sign-in and install rows in Configure Tug and Settings, with OpenAI's required labels and the plan-limit pause ([B14], [B23]).
 
-The second spike: install Codex and build the capture of [B15]. Lay the captured schema against `tugproto`'s outbound tags and inbound verbs in one table, and run one hook against the binary to confirm [F15]. The table is the true size of the adapter. It answers the open questions above, and three more: whether a thread can be started with earlier turns supplied, what happens to a turn that outlives the access token's one hour, and what Codex's license and install route are.
-
-The work that follows, in the order the pieces depend on each other (item 6, the wheel, is the second phase per [B02]):
-
-1. Engine kind carried from ledger row to spawner, proven end to end with a trivial echo engine.
-2. The Codex engine in tugcode: text, thinking, shell and patch items, mapped per [B06].
-3. Approvals into the existing permission dialog; interrupt.
-4. The frame journal, and replay, resume and turn counts read from it.
-5. `tugtool hook pre-tool-use` taught Codex's tool names and call-id field, registered per launch.
-6. The wheel: per-engine stage invocation, compaction and model choice; `arc_runner.rs` tracking a thread id; Codex variants of the prompt files and skill paths.
-7. The capabilities frame and chrome gating; the wizard's Codex row.
-8. The Codex schema dump and a recorded fixture corpus as the drift guard.
+The second phase is promised and not briefed here: arcs on Codex ([B02]), and the API-key and interest-form path ([B17]). Each gets a brief of its own once this arc has landed and been used.
