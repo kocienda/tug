@@ -9,6 +9,10 @@
  * its own: only the pill does. The pill is square where it meets the edge,
  * 28px tall, with 12px medium text that ellipsizes rather than clips.
  *
+ * Several notices share the edge through `TugEdgePillRow`: one anchor,
+ * centred the same way, holding the pills side by side in source order. A
+ * pill inside a row gives up its own anchor's placement to the row's.
+ *
  * Four tones:
  *  - `neutral` (default) — a quiet raised surface; the glyph carries any
  *    colour, so the pill reads as a status rather than an alarm;
@@ -78,13 +82,6 @@ export interface TugEdgePillProps
   dismissTestId?: string;
   /** The anchor's `data-slot`. @default "tug-edge-pill-anchor" */
   anchorSlot?: string;
-  /**
-   * Where on the top edge the pill stands: `"center"` for the window's one
-   * notice, `"end"` for a standing state that sits beside it.
-   * @selector .tug-edge-pill-anchor[data-align="center"] | .tug-edge-pill-anchor[data-align="end"]
-   * @default "center"
-   */
-  align?: "center" | "end";
   /** Classes for the anchor. */
   anchorClassName?: string;
   /**
@@ -111,7 +108,6 @@ export const TugEdgePill = React.forwardRef<HTMLDivElement, TugEdgePillProps>(
       dismissLabel = "Dismiss",
       dismissTestId,
       anchorSlot = "tug-edge-pill-anchor",
-      align = "center",
       anchorClassName,
       fading = false,
       className,
@@ -128,7 +124,7 @@ export const TugEdgePill = React.forwardRef<HTMLDivElement, TugEdgePillProps>(
     const text = <span className="tug-edge-pill-label">{label}</span>;
     const line = tooltip === undefined ? text : <TugTooltip content={tooltip}>{text}</TugTooltip>;
     return (
-      <div className={cn("tug-edge-pill-anchor", anchorClassName)} data-slot={anchorSlot} data-align={align}>
+      <div className={cn("tug-edge-pill-anchor", anchorClassName)} data-slot={anchorSlot}>
         <div
           ref={ref}
           data-slot="tug-edge-pill"
@@ -179,3 +175,22 @@ export const TugEdgePill = React.forwardRef<HTMLDivElement, TugEdgePillProps>(
     );
   },
 );
+
+export interface TugEdgePillRowProps
+  extends Omit<React.ComponentPropsWithoutRef<"div">, "children"> {
+  /** The pills, left to right. A child that renders nothing takes no room. */
+  children?: React.ReactNode;
+}
+
+/**
+ * The top edge's one anchor for several notices: centred on the edge, the
+ * pills beside each other in source order with a gap between them. It takes
+ * no pointer of its own; each pill does.
+ */
+export function TugEdgePillRow({ children, className, ...rest }: TugEdgePillRowProps): React.ReactElement {
+  return (
+    <div data-slot="tug-edge-pill-row" className={cn("tug-edge-pill-row", className)} {...rest}>
+      {children}
+    </div>
+  );
+}

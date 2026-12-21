@@ -592,8 +592,11 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         processManager.onKeepAwake = { [weak self] on, floor in
             DispatchQueue.main.async { self?.keepAwake.update(on: on, batteryFloor: floor) }
         }
-        processManager.onDiagnostics = { on in
-            DispatchQueue.main.async { Diagnostics.update(enabled: on) }
+        processManager.onDiagnostics = { [weak self] on in
+            DispatchQueue.main.async { [weak self] in
+                Diagnostics.update(enabled: on)
+                self?.applyDiagnosticsMenuItem()
+            }
         }
         // The Mac woke: tugcast's auto-resume timer stood still through the
         // sleep, so tell it to read its armed resumes now.
@@ -1318,6 +1321,15 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         NSApp.windowsMenu = menus.windowMenu
         NSApp.helpMenu = menus.helpMenu
         NSApp.mainMenu = menus.mainMenu
+        applyDiagnosticsMenuItem()
+    }
+
+    /// Show Tug ▸ Diagnostics On… exactly while the Diagnostics master is on.
+    private func applyDiagnosticsMenuItem() {
+        let item = menus.mainMenu.items.first?.submenu?.items.first {
+            $0.identifier?.rawValue == "app.diagnostics"
+        }
+        item?.isHidden = !Diagnostics.enabled
     }
 
     // MARK: - Actions
@@ -1329,6 +1341,12 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     /// the card. The menu now sends the same command the chord does.
     @objc func showSettings(_ sender: Any?) {
         sendControl("show-settings")
+    }
+
+    /// Tug ▸ Diagnostics On…: Settings, opened on its Diagnostics section —
+    /// the same command the Diagnostics notice sends.
+    @objc func showDiagnosticsSettings(_ sender: Any?) {
+        sendControl("reveal-settings", params: ["section": "diagnostics"])
     }
 
     /// The keymap configurator's card. Sends the command rather than
@@ -2483,8 +2501,9 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         switch id {
         // App tier. About, Settings, and Keyboard Shortcuts each open a card,
         // so all three need a deck to open it into — dark until the frontend
-        // has signalled ready.
-        case "app.about", "app.settings", "app.keyboardShortcuts":
+        // has signalled ready. Diagnostics On… opens Settings, so it is
+        // Settings' rule.
+        case "app.about", "app.settings", "app.diagnostics", "app.keyboardShortcuts":
             // …and dark under an app modal, which all three would open a card
             // behind [B03]. The rule is "anything that changes the card
             // count", with no exceptions — a list with exceptions is a list

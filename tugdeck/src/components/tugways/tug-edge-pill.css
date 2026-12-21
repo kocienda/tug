@@ -35,12 +35,30 @@
   pointer-events: none;
 }
 
-/* At the edge's right end, inset from the window's corner, so a standing
-   state sits beside the centred notice rather than taking its place. */
-.tug-edge-pill-anchor[data-align="end"] {
-  left: auto;
-  right: var(--tug-space-2xl);
+/* ---- The row ----
+ *
+ * Several notices on one edge: the row is the anchor, centred the same way,
+ * and lays the pills out side by side. A pill's own anchor inside it gives
+ * up its placement and is only a box in the row. */
+.tug-edge-pill-row {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  margin-inline: auto;
+  width: fit-content;
+  max-width: calc(var(--tug-viewport-width, 100vw) - 2 * var(--tug-space-lg));
+  display: flex;
+  align-items: flex-start;
+  gap: var(--tug-space-sm);
+  pointer-events: none;
+}
+
+.tug-edge-pill-row > .tug-edge-pill-anchor {
+  position: static;
   margin-inline: 0;
+  min-width: 0;
+  max-width: none;
 }
 
 .tug-edge-pill {

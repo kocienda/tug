@@ -100,6 +100,8 @@ import { note } from "./_harness";
 import {
   CLOSE,
   PILL,
+  DIAGNOSTICS_ANCHOR,
+  EDGE_ROW,
   PILL_ANCHOR,
   PILL_HIDE,
   SHOULD_RUN,
@@ -214,14 +216,25 @@ describe.skipIf(!SHOULD_RUN)("AT0612: the update pill, and what raises and lower
         // a rule that computes to anything else — a stray `right:`, a
         // transform, a `flex-end` — shows up here as a centre that is not the
         // window's.
+        //
+        // The anchor is the top edge's row, which the pill shares with the
+        // Diagnostics pill (on in every harness launch): the row is what is
+        // centred, and the update pill stands first in it, to the left.
         await goIdle(app);
         await push(app, snapshot("available"));
         await waitForPill(app, "available");
         const pillBox = await anchoredBox(app, PILL_ANCHOR);
-        note("at0612 anchor", JSON.stringify(pillBox));
+        const rowBox = await anchoredBox(app, EDGE_ROW);
+        note("at0612 anchor", JSON.stringify({ pill: pillBox, row: rowBox }));
         expect(
-          Math.abs(centreX(pillBox) - pillBox.windowWidth / 2),
+          Math.abs(centreX(rowBox) - rowBox.windowWidth / 2),
         ).toBeLessThanOrEqual(1);
+        expect(pillBox.left).toBe(rowBox.left);
+        if (await elementCount(app, DIAGNOSTICS_ANCHOR) > 0) {
+          const diagnosticsBox = await anchoredBox(app, DIAGNOSTICS_ANCHOR);
+          expect(diagnosticsBox.left).toBeGreaterThan(pillBox.left + pillBox.width);
+          expect(diagnosticsBox.top).toBe(0);
+        }
         // Pinned to the top edge, not dropped below it. Pinned down to the
         // pixel on purpose: the offset this replaced was `--tug-chrome-height`
         // plus a gap, which is a *card's* title-bar height applied to an

@@ -11,8 +11,9 @@
  * it asks, in an alert sheet on the Settings card saying what other programs
  * can then do, and only a confirmation writes the key. Turning it off writes
  * at once. While it is on, the "Diagnostics on" pill stands at the window's
- * edge in every page (`components/chrome/diagnostics-pill.tsx`), so the state
- * is never out of sight.
+ * top edge in every page (`components/chrome/diagnostics-pill.tsx`) until the
+ * user hides it, and Tug ▸ Diagnostics On… stands in the app menu, so the
+ * state is never out of reach.
  *
  * **Every tool is a row drawn from the manifest** in `tugproto`
  * (`DIAGNOSTIC_TOOLS`), so a new tool is a new entry there and never a

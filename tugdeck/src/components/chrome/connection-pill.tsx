@@ -28,7 +28,6 @@
 
 import { Check, CircleAlert } from "lucide-react";
 import type { ReactElement } from "react";
-import { createPortal } from "react-dom";
 
 import { TugProgressIndicator } from "@/components/tugways/tug-progress-indicator";
 import { TugEdgePill, type TugEdgePillTone } from "@/components/tugways/tug-edge-pill";
@@ -37,7 +36,6 @@ import {
   useConnectionPill,
   type ConnectionPillSnapshot,
 } from "@/lib/connection-pill-store";
-import { useCanvasOverlay } from "@/lib/use-canvas-overlay";
 
 /** The pill's one sentence. */
 export function connectionPillSentence(snapshot: ConnectionPillSnapshot): string {
@@ -87,11 +85,10 @@ function Glyph({ phase }: { phase: ConnectionPillSnapshot["phase"] }): ReactElem
 
 export function ConnectionPill(): ReactElement | null {
   const snapshot = useConnectionPill();
-  const overlayRoot = useCanvasOverlay();
   if (snapshot.phase === "hidden") return null;
 
   const offersTry = snapshot.phase === "stuck" || (snapshot.phase === "reconnecting" && snapshot.countdown > 0);
-  return createPortal(
+  return (
     // The overlay takes the pointer inside the pill and nowhere beside it (`overlay/overlay-claim.ts`).
     <TugEdgePill
       anchorSlot="connection-pill"
@@ -110,7 +107,6 @@ export function ConnectionPill(): ReactElement | null {
       data-overlay-claim=""
       role="status"
       aria-live="polite"
-    />,
-    overlayRoot,
+    />
   );
 }

@@ -83,6 +83,7 @@ import AppKit
     func saveAsActiveEditor(_ sender: Any)
     func showAbout(_ sender: Any?)
     func showConfigureTug(_ sender: Any?)
+    func showDiagnosticsSettings(_ sender: Any?)
     func showDevTools(_ sender: Any?)
     func showHelpDocument(_ sender: NSMenuItem)
     func showKeyboardShortcuts(_ sender: Any?)
@@ -198,6 +199,15 @@ struct MenuBarBuilder {
         let settingsItem = NSMenuItem(title: "Settings...", action: #selector(MenuBarActions.showSettings(_:)), keyEquivalent: ",")
         settingsItem.identifier = NSUserInterfaceItemIdentifier("app.settings")
         appMenu.addItem(settingsItem)
+        // Diagnostics On… — stands under Settings for as long as the
+        // Diagnostics master is on, so the on state has a door in the menu
+        // as well as the notice at the window's top edge. Built hidden: the
+        // app shows it from `Diagnostics.enabled` once the bar is installed
+        // and on every change tugcast reports.
+        let diagnosticsItem = NSMenuItem(title: "Diagnostics On...", action: #selector(MenuBarActions.showDiagnosticsSettings(_:)), keyEquivalent: "")
+        diagnosticsItem.identifier = NSUserInterfaceItemIdentifier("app.diagnostics")
+        diagnosticsItem.isHidden = true
+        appMenu.addItem(diagnosticsItem)
         // Keyboard Shortcuts… — the keymap configurator, a card of its own
         // rather than a pane of Settings. No key equivalent: ⌘, belongs to
         // Settings, and this card is also reachable from a control inside

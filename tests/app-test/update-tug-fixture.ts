@@ -43,6 +43,10 @@ export const nextReveal = (): number => (reveal += 1);
 
 /** The modeless notice: the whole row, badge and `x` together. */
 export const PILL_ANCHOR = `[data-slot="update-pill"]`;
+/** The top edge's one anchor, which the pill shares with its neighbours. */
+export const EDGE_ROW = `[data-slot="tug-edge-pill-row"]`;
+/** The Diagnostics pill's anchor, the pill's neighbour on the right. */
+export const DIAGNOSTICS_ANCHOR = `[data-slot="diagnostics-pill"]`;
 /** The pressable part of the pill — clicking it opens the wizard. */
 export const PILL = `[data-testid="update-pill"]`;
 /** The pill's `x`: takes the pill off the screen, and nothing else. */

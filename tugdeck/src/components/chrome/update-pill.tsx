@@ -92,12 +92,10 @@ import {
   useRef,
   useState,
 } from "react";
-import { createPortal } from "react-dom";
 
 import { TugEdgePill } from "@/components/tugways/tug-edge-pill";
 
 import { useConnectionPillShown } from "@/lib/connection-pill-store";
-import { useCanvasOverlay } from "@/lib/use-canvas-overlay";
 import { useUpdateState, type UpdateStage } from "@/lib/update-store";
 import {
   requestUpdateTug,
@@ -145,7 +143,6 @@ function pillLabel(version: string): string {
 
 export function UpdatePill(): ReactElement | null {
   const state = useUpdateState();
-  const overlayRoot = useCanvasOverlay();
   const wizardOpen = useUpdateTugOpen();
   const [hidden, setHidden] = useState(false);
 
@@ -202,7 +199,7 @@ export function UpdatePill(): ReactElement | null {
 
   if (!showing) return null;
 
-  return createPortal(
+  return (
     // The overlay takes the pointer inside the pill and nowhere beside it (`overlay/overlay-claim.ts`).
     <TugEdgePill
       ref={attachPill}
@@ -219,7 +216,6 @@ export function UpdatePill(): ReactElement | null {
       dismissTestId="update-pill-hide"
       data-stage={state.stage}
       data-overlay-claim=""
-    />,
-    overlayRoot,
+    />
   );
 }

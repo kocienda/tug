@@ -108,6 +108,7 @@ final class MenuBarBuilderTests: XCTestCase {
         "App | Configure Tug... | - | showConfigureTug: | app.configureTug",
         "App | Log Out... | - | logOut: | app.logout",
         "App | Settings... | ⌘, | showSettings: | app.settings",
+        "App | Diagnostics On... | - | showDiagnosticsSettings: | app.diagnostics",
         "App | Keyboard Shortcuts... | - | showKeyboardShortcuts: | app.keyboardShortcuts",
         "App | ---",
         "App | Services ▸ | - | - | app.services",

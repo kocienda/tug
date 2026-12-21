@@ -29,10 +29,15 @@
  *   Workspace ask for before they make anything, the question the shell
  *   asked (`workspace-name-request.ts`), answered through the gate deck.
  *
+ * The three pills share the top edge as one centred row (`EdgeNotices`), so
+ * two that show at once stand side by side — the connection or update pill
+ * on the left, Diagnostics on the right — rather than on one anchor.
+ *
  * @module components/chrome/app-gates
  */
 
 import React from "react";
+import { createPortal } from "react-dom";
 
 import { ConnectionPill } from "@/components/chrome/connection-pill";
 import { DiagnosticsPill } from "@/components/chrome/diagnostics-pill";
@@ -41,7 +46,26 @@ import { ConfigureTug } from "./configure-tug";
 import { RestoreGate } from "@/components/chrome/restore-gate";
 import { VersionGate } from "@/components/chrome/version-gate";
 import { WorkspaceNameDialog } from "@/components/chrome/workspace-name-dialog";
+import { TugEdgePillRow } from "@/components/tugways/tug-edge-pill";
+import { useCanvasOverlay } from "@/lib/use-canvas-overlay";
 import { UpdateTug } from "./update-tug";
+
+/**
+ * The top edge's notices, in one row, left to right. The connection pill
+ * and the update pill never show together (the update pill steps aside), so
+ * whichever stands takes the left, and Diagnostics stands to its right.
+ */
+function EdgeNotices(): React.ReactElement {
+  const overlayRoot = useCanvasOverlay();
+  return createPortal(
+    <TugEdgePillRow>
+      <ConnectionPill />
+      <UpdatePill />
+      <DiagnosticsPill />
+    </TugEdgePillRow>,
+    overlayRoot,
+  );
+}
 
 export function AppGates(): React.ReactElement {
   return (
@@ -50,9 +74,7 @@ export function AppGates(): React.ReactElement {
       <RestoreGate />
       <ConfigureTug />
       <UpdateTug />
-      <UpdatePill />
-      <ConnectionPill />
-      <DiagnosticsPill />
+      <EdgeNotices />
       <WorkspaceNameDialog />
     </>
   );
