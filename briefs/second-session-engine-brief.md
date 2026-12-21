@@ -54,7 +54,7 @@ How these were established: [F01]–[F12] come from three read-only exploration 
 
 **[B01] The target is another agent CLI, and Codex CLI is first.** A borrowed harness keeps someone else's tool loop, sandbox, session storage and login, so the work is one adapter plus deciding what degrades. A raw model API would have Tug build all of that; a generic agent protocol would cap features at what the protocol exposes. Revisit if the spike in Exit shows the app-server cannot carry approvals or interrupts.
 
-**[B02] Arcs run on Codex from the start.** The second engine is not plain sessions only. This pulls skill invocation, compaction, per-stage model choice and turn-boundary enforcement into the first cut, and it is why the open questions below matter.
+**[B02] Plain sessions come first; arcs on Codex are the second phase.** Reversed on 2026-12-20. The first cut is a session the user can run on an OpenAI model; arcs follow as a fast second phase, because they pull in skill invocation, compaction, per-stage model choice and turn-boundary enforcement all at once.
 
 **[B03] Claude Code stays a required install and keeps all background model work.** Commit drafts, the classifier, the Observer and Operator, the merge resolver and auto-titles stay on `claude -p`. Codex is a second engine beside Claude, so the setup wizard gains a row and none of the background jobs needs a Codex path.
 
@@ -73,6 +73,22 @@ How these were established: [F01]–[F12] come from three read-only exploration 
 **[B10] Tug never writes into the user's Codex configuration or project to inject hooks or instructions.** Whatever Codex is given is supplied per launch. If no per-launch route exists, that is a finding to bring back, not a licence to write `AGENTS.md` or `~/.codex/hooks.json`.
 
 ---
+
+Decisions [B11]–[B17] were settled on 2026-12-20, after reading OpenAI's Sign in with ChatGPT documentation (`https://developers.openai.com/siwc/llms.txt`). The facts above have not yet been re-read against today's code, and [F13]–[F16] are still unverified against a Codex binary; the two spikes in Exit do both, and this brief is rewritten when they report.
+
+**[B11] Tug owns the OpenAI sign-in, and hands Codex the token.** tugcast runs the documented OAuth flow (dynamic client registration, PKCE, a loopback callback), refreshes and revokes, and reads the model list from `GET /v1/models`. `codex app-server` is launched with the access token in its environment and runs no login of its own, which OpenAI's documentation describes. Sign-in and the model list are therefore Tug surfaces: a row in Configure Tug and Settings, and models in the AI chip and shade beside Claude's.
+
+**[B12] The credential lives in the Keychain, machine-wide, behind one lock.** The refresh token is replaced on every refresh and a reused one ends the sign-in, so two instances must never refresh at once.
+
+**[B13] No Claude model sits between the user and an OpenAI model.** No orchestrator and no negotiator: the Codex engine is plain machinery.
+
+**[B14] `codex` is installed by the user and never bundled.** Configure Tug gains an optional row for it, as it has one for `claude`. A user who wants only Claude's models installs nothing more.
+
+**[B15] A capture of Codex's surface exists from the start.** The app-server schema, its `initialize` and `model/list` answers and a recorded turn are captured per Codex version beside the Claude captures, by the same recipe family as `just capture-capabilities`. The adapter is written against the capture, and the capture is the drift guard.
+
+**[B16] A direct Responses API client exists in tugcast, and stays small.** It is what sign-in, refresh and the model list need, and one streamed request through it is the first end-to-end proof. It runs no tool loop.
+
+**[B17] An API key or interest-form path is a second phase.** The first cut is the subscription sign-in alone.
 
 ## Open Questions {#open-questions}
 
@@ -99,11 +115,13 @@ All four are facts about Codex that reading Tug's code cannot settle. The spike 
 
 ## Exit {#exit}
 
-**A spike, then an arc.**
+**Two spikes, then the work.** Both are gates: nothing after them is decided in detail until both have reported.
 
-The spike: install Codex, dump the app-server schema, and lay it against `tugproto`'s outbound tags and inbound verbs in one table. Run one hook against the binary to confirm [F15]. The table is the true size of the adapter, and it answers the four open questions.
+The first spike: a `tugtool openai login | models | request | logout` verb set running the documented sign-in against a real ChatGPT account. It settles whether the preview admits an open-source client by dynamic registration.
 
-The arc that follows, in the order the pieces depend on each other:
+The second spike: install Codex and build the capture of [B15]. Lay the captured schema against `tugproto`'s outbound tags and inbound verbs in one table, and run one hook against the binary to confirm [F15]. The table is the true size of the adapter. It answers the open questions above, and three more: whether a thread can be started with earlier turns supplied, what happens to a turn that outlives the access token's one hour, and what Codex's license and install route are.
+
+The work that follows, in the order the pieces depend on each other (item 6, the wheel, is the second phase per [B02]):
 
 1. Engine kind carried from ledger row to spawner, proven end to end with a trivial echo engine.
 2. The Codex engine in tugcode: text, thinking, shell and patch items, mapped per [B06].
