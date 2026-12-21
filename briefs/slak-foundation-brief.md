@@ -131,3 +131,7 @@ The pieces promised beyond it, each briefed after the gate and each shown in the
 - The data road: how a host-side view gets the deck's state without a page.
 - The components the Workspaces card needs beyond the six.
 - The Workspaces card, drawn by slak in the shipping app.
+
+Promised much later, after the Workspaces card has shipped, and only on the user's decision to reverse the spike's non-goal that keeps CodeMirror surfaces on the web (`briefs/slim-spike-brief.md` [B07]):
+
+- A CodeMirror surface moved to slak, the composer first, since it sits on a card's edge.
