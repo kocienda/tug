@@ -197,10 +197,15 @@ mod tests {
         let mut unique = ports.clone();
         unique.sort_unstable();
         unique.dedup();
-        assert_eq!(unique.len(), ports.len(), "two gates share a port: {ports:?}");
+        assert_eq!(
+            unique.len(),
+            ports.len(),
+            "two gates share a port: {ports:?}"
+        );
         for p in ports {
             assert!(
-                !(TUGCAST_PORT_BASE..APPTEST_VITE_PORT_BASE + APPTEST_VITE_PORT_WINDOW).contains(&p)
+                !(TUGCAST_PORT_BASE..APPTEST_VITE_PORT_BASE + APPTEST_VITE_PORT_WINDOW)
+                    .contains(&p)
                     && !(VITE_PORT_BASE..VITE_PORT_BASE + VITE_PORT_WINDOW).contains(&p),
                 "gate port {p} falls inside a hashed window"
             );

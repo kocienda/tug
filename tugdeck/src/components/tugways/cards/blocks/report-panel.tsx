@@ -71,7 +71,7 @@
 
 import "./report-panel.css";
 
-import React, { useCallback, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import React, { useCallback, useId, useLayoutEffect, useRef, useState } from "react";
 import { TugLabel } from "../../tug-label";
 
 import {
@@ -99,6 +99,7 @@ import {
 } from "@/components/tugways/tug-progress-indicator";
 import { TugStepFraction } from "@/components/tugways/tug-step-fraction";
 import { TugStepRow, type TugStepRowState } from "@/components/tugways/tug-step-row";
+import { useSyncExternalStore } from "@/lib/gesture-scope";
 import { useMotionHold } from "@/lib/motion-guard";
 import { childrenOpenFor, rememberLanes, setChildrenOpen, settledLanes, subscribeChildrenOpen } from "@/lib/report-lanes";
 import { TugFoldHeader } from "@/components/tugways/tug-fold-header";
