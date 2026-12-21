@@ -1068,8 +1068,6 @@ function useTileCopy(): TileCopy {
       if (was === null) return;
       ref.current = null;
       was.tile.removeAttribute("data-covered");
-      was.tile.style.removeProperty("--tugx-cycle-map-hit-w");
-      was.tile.style.removeProperty("--tugx-cycle-map-hit-x");
       was.copy.removeAttribute("data-shown");
       document.removeEventListener("scroll", hideRef.current, true);
       if (page.isBody) cardFloat.set(null);
@@ -1106,11 +1104,9 @@ function useTileCopy(): TileCopy {
       } else {
         copy.setAttribute("data-shown", "");
       }
-      // The tile's hit area runs the copy's width, so across the whole copy
-      // the pointer is over the tile.
+      // The tile stands its callsign down under the copy. Its hit area stays
+      // its own bounds, never the copy's.
       tile.setAttribute("data-covered", "");
-      tile.style.setProperty("--tugx-cycle-map-hit-w", `${copy.offsetWidth}px`);
-      tile.style.setProperty("--tugx-cycle-map-hit-x", `${shift}px`);
       // One dot: the copy's pulse runs on the tile's clock.
       const under = tile.getAnimations({ subtree: true });
       copy.getAnimations({ subtree: true }).forEach((a, i) => {

@@ -347,24 +347,10 @@
 
 /* ---- The hover's copy ------------------------------------------------------ */
 
-/* The tile under a shown copy: raised over its neighbours, which the copy
-   covers too, with an unseen hit area as wide as the copy, so across the
-   whole copy the pointer is over the tile and its hover, its press, its
-   wires and its tooltip stay its own. Its callsign stands down under the
-   copy, which draws it again, so its badge does not show past the copy's
-   edge. */
-.cycle-map-tile[data-covered] {
-  z-index: 2;
-}
-
-.cycle-map-tile[data-covered]::before {
-  content: "";
-  position: absolute;
-  inset-block: 0;
-  inset-inline-start: var(--tugx-cycle-map-hit-x, 0);
-  inline-size: var(--tugx-cycle-map-hit-w, 100%);
-}
-
+/* The tile under a shown copy. Its hit area stays its own bounds: the copy
+   takes no pointer, so leaving the tile ends the hover even where the copy
+   still runs on. Its callsign stands down under the copy, which draws it
+   again, so its badge does not show past the copy's edge. */
 .cycle-map-tile[data-covered] .cycle-map-tile-callsign {
   visibility: hidden;
 }
