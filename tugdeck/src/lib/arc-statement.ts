@@ -311,6 +311,22 @@ export function briefCommandText(entry: { cycle: string; n: number }): string {
 }
 
 /**
+ * What follows the command's name when the Brief button leaves it in a new
+ * session's prompt: a sentence a person reads, naming the work, the entry and
+ * its cycle, with the address the skill takes up in parentheses at its end,
+ * as `Write the brief for “Lists that change”, entry 18 of the Native drawing
+ * layer cycle (d26e2d9d/18).` The bare address is what a person types; this is
+ * what a person reads before pressing Return.
+ */
+export function briefPromptArgs(entry: { cycle: string; n: number; text?: string; cycleName?: string }): string {
+  const text = entry.text?.trim() ?? "";
+  const name = entry.cycleName?.trim() ?? "";
+  const work = text !== "" ? `“${text}”, entry ${entry.n}` : `entry ${entry.n}`;
+  const cycle = name !== "" ? `the ${name} cycle` : "its cycle";
+  return `Write the brief for ${work} of ${cycle} (${briefCommandArgs(entry)}).`;
+}
+
+/**
  * The name `/arc` gives an arc handed a brief and no name: the brief's file
  * stem, with a trailing `-brief` removed. `briefs/one-door-brief.md` is
  * `one-door`.

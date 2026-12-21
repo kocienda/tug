@@ -10,8 +10,10 @@
  *
  * Start carries no menu: the press is the one way to take the command.
  *
- * Brief opens a new Session card on the cycle's project with
- * `/brief <cycle>/<n>` in its composer, unsent, by the shell's
+ * Brief opens a new Session card on the cycle's project with `/brief` and a
+ * sentence naming the work, the entry and its cycle, ending on the entry's
+ * address (`Write the brief for “…”, entry 18 of the … cycle (<cycle>/18).`),
+ * in its composer, unsent, by the shell's
  * `open-in-new-session`, as every command a surface offers now opens a card
  * of its own; it needs no followed card, so it is always there. It wears the
  * open-in-new icon a prompt offer's Open in New Session wears. The press sends
@@ -76,7 +78,7 @@ export function CycleBriefButtons({ entry, read }: CycleBriefButtonsProps): Reac
           onClick={() =>
             dispatchCommand(TUG_ACTIONS.OPEN_IN_NEW_SESSION, {
               name: command.name,
-              args: command.args,
+              args: command.prompt,
               ...(read.projectDir !== "" ? { projectDir: read.projectDir } : {}),
               ...(followed !== null ? { originCardId: followed } : {}),
             })

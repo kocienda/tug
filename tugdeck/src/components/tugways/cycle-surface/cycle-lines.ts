@@ -26,7 +26,7 @@ import type {
 import { cycleDotOf } from "@/components/tugways/cycle-surface/cycle-surface-view";
 import { cycleWaitsRuns, cycleWaitsRunText } from "@/components/tugways/cycle-surface/cycle-waits-runs";
 import type { ArcRecord } from "@/lib/arc-read-store";
-import { BRIEF_COMMAND, briefCommandArgs, briefCommandText } from "@/lib/arc-statement";
+import { BRIEF_COMMAND, briefCommandArgs, briefCommandText, briefPromptArgs } from "@/lib/arc-statement";
 import type { ArcTrackModel } from "@/lib/arc-track-model";
 
 // ---------------------------------------------------------------------------
@@ -563,14 +563,21 @@ export function cycleArcPromiseRows(
 }
 
 /**
- * The command that briefs an unbriefed entry: its name and what follows it,
- * as Brief leaves it in a new session's prompt, and the text the opened row
- * prints. Both are composed by one function, so they cannot differ.
+ * The command that briefs an unbriefed entry: its name, its bare address
+ * (`args`), the text the opened row prints (`text`, the form a person types),
+ * and the sentence Brief leaves in a new session's prompt after the name
+ * (`prompt`, which ends on the same address). All are composed here, so the
+ * address cannot differ between them.
  */
 export function cycleBriefCommand(
-  read: Pick<CycleRead, "id">,
-  entry: Pick<CycleReadEntry, "n">,
-): { name: string; args: string; text: string } {
+  read: Pick<CycleRead, "id"> & Partial<Pick<CycleRead, "name">>,
+  entry: Pick<CycleReadEntry, "n"> & Partial<Pick<CycleReadEntry, "promise">>,
+): { name: string; args: string; text: string; prompt: string } {
   const at = { cycle: read.id, n: entry.n };
-  return { name: BRIEF_COMMAND, args: briefCommandArgs(at), text: briefCommandText(at) };
+  const prompt = briefPromptArgs({
+    ...at,
+    ...(entry.promise !== undefined ? { text: entry.promise.text } : {}),
+    ...(read.name !== undefined ? { cycleName: read.name } : {}),
+  });
+  return { name: BRIEF_COMMAND, args: briefCommandArgs(at), text: briefCommandText(at), prompt };
 }

@@ -380,8 +380,24 @@ describe("what an unbriefed entry opens to", () => {
 
   test("the button and the printed command are one composition", () => {
     const command = cycleBriefCommand({ id: "7a1b2c3d" }, entry(4, "unbriefed"));
-    expect(command).toEqual({ name: "brief", args: "7a1b2c3d/4", text: "/brief 7a1b2c3d/4" });
+    expect(command).toEqual({
+      name: "brief",
+      args: "7a1b2c3d/4",
+      text: "/brief 7a1b2c3d/4",
+      prompt: "Write the brief for entry 4 of its cycle (7a1b2c3d/4).",
+    });
     expect(command.text).toBe(`/${command.name} ${command.args}`);
+  });
+
+  test("Brief's prompt is a sentence naming the work and the cycle, ending on the same address", () => {
+    const command = cycleBriefCommand(
+      { id: "d26e2d9d", name: "Native drawing layer" },
+      entry(18, "unbriefed", { promise: { text: "Lists that change", brief: "briefs/slak-parity-search-brief.md" } }),
+    );
+    expect(command.prompt).toBe(
+      "Write the brief for “Lists that change”, entry 18 of the Native drawing layer cycle (d26e2d9d/18).",
+    );
+    expect(command.prompt.endsWith(`(${command.args}).`)).toBe(true);
   });
 });
 
