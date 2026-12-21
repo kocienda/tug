@@ -78,8 +78,10 @@ jobs:
           bun install --frozen-lockfile --cwd tugcode
           bun install --frozen-lockfile --cwd tests/app-test
 
+      # `no-lab`: the slim lanes run only in the VM lab, whose disk a hosted
+      # runner never has, so here they could only be red.
       - name: Full lane
-        run: just ci-full
+        run: just ci-full no-lab
 
       - name: Save cargo cache
         if: always()

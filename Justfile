@@ -125,11 +125,21 @@ ci: lint test-fast
 # the end: a chain of dependencies stops at the first failing recipe, so one
 # flaky test would hide every suite after it from the night's verdict.
 # The full lane: `ci` plus the integration suites (nightly, and before a release).
+#
+# The lab lanes (`test-slim`) need the VM-lab disk, which a hosted runner never
+# has, so they could only be red there. `just ci-full no-lab` leaves them out,
+# and `.github/workflows/full-lane.yml` (nightly and release) runs it that way;
+# a bare `just ci-full` on a machine with the lab runs every lane.
 [group('test')]
-ci-full:
+ci-full lab="lab":
     #!/usr/bin/env bash
     red=()
-    lanes=(lint-audit lint-ts lint-rust test-rust test-ts test-swift test-standalone test-slim test-rust-slow test-ts-slow test-gallery-engines)
+    case "{{lab}}" in
+        lab) lab_lanes=(test-slim) ;;
+        no-lab) lab_lanes=() ;;
+        *) echo "ci-full: unknown argument '{{lab}}' (expected lab or no-lab)" >&2; exit 2 ;;
+    esac
+    lanes=(lint-audit lint-ts lint-rust test-rust test-ts test-swift test-standalone "${lab_lanes[@]}" test-rust-slow test-ts-slow test-gallery-engines)
     n=0
     for recipe in "${lanes[@]}"; do
         if [ "$n" -eq 0 ]; then
