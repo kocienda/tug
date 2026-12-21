@@ -8,6 +8,7 @@
 
 import type { AuthAccount } from "@/lib/auth-store";
 import { CLAUDE_CODE_FLOOR_VERSION } from "@/lib/claude-code-versions";
+import { compareDottedVersions, type OpenaiAuthSnapshot } from "@/lib/openai-auth-store";
 import { CLAUDE_ENGINE } from "@/lib/session-metadata-store";
 
 /**
@@ -857,5 +858,155 @@ export function authOfflineCopy(reading: AuthOfflineReading): AuthOfflineCopy {
     label: "Log in to Claude",
     detail: "You’re offline.",
     cta: "Log In",
+  };
+}
+
+// ---------------------------------------------------------------------------
+// OpenAI Codex — the optional section ([B14], [B23])
+// ---------------------------------------------------------------------------
+
+/** The sign-in button, exactly as OpenAI's guidelines give it ([B23]). */
+export const CHATGPT_SIGN_IN_LABEL = "Continue with ChatGPT";
+
+/** What a Codex session is labelled with ([B23]). */
+export const CHATGPT_PLAN_LABEL = "Using ChatGPT plan";
+
+/** The link beside {@link CHATGPT_PLAN_LABEL}, and the plan-limit notice's. */
+export const MANAGE_USAGE_LABEL = "Manage usage";
+
+/** Where {@link MANAGE_USAGE_LABEL} goes ([B23]). */
+export const MANAGE_USAGE_URL = "https://chatgpt.com/settings/usage";
+
+/**
+ * The install commands from Codex's README ([F34]), offered as text to run.
+ * Tug never runs them: `codex` is the user's to install ([B14]).
+ */
+export const CODEX_INSTALL_COMMANDS: readonly string[] = [
+  "brew install --cask codex",
+  "npm install -g @openai/codex",
+];
+
+/** OpenAI's one-time notice, shown after the first sign-in on this machine ([B23]). */
+export const OPENAI_FIRST_SIGN_IN_NOTICE = {
+  title: "You’re using your ChatGPT plan in Tug",
+  paragraphs: [
+    "Codex sessions in Tug run on your ChatGPT plan and count toward its usage limits, the same as Codex anywhere else.",
+    "You can see and manage your usage at any time from Manage usage.",
+  ],
+  ok: "OK",
+} as const;
+
+/** The title of a Codex session's plan-limit notice. */
+export const CHATGPT_PLAN_LIMIT_TITLE = "ChatGPT plan limit reached";
+
+/**
+ * Formal label for a ChatGPT plan (`plus` → "ChatGPT Plus plan"). `undefined`
+ * when unknown, so the row omits it rather than saying a bare "plan".
+ */
+export function chatgptPlanLabel(planType: string | null | undefined): string | undefined {
+  const normalized = (planType ?? "").trim();
+  if (normalized === "") return undefined;
+  return `ChatGPT ${normalized.replace(/^\w/, (c) => c.toUpperCase())} plan`;
+}
+
+/** What a Codex setup row asks of its button. */
+export type CodexRowAction = "recheck" | "sign-in" | "sign-out";
+
+/** One optional Codex row's copy: the row's state, words, and buttons. */
+export interface CodexRowCopy {
+  status: "pending" | "active" | "busy" | "error" | "done";
+  label: string;
+  detail?: string;
+  /**
+   * The install commands, shown after {@link detail} as text to copy and run,
+   * joined by "or".
+   */
+  commands?: readonly string[];
+  cta?: { label: string; action: CodexRowAction };
+  secondaryCta?: { label: string; action: CodexRowAction };
+}
+
+/**
+ * The Codex install row: installed and current, installed below the floor, or
+ * missing. Missing and too old offer the README's commands to run and a
+ * Recheck; Tug installs nothing ([B14]).
+ */
+export function codexInstallRowCopy(snapshot: OpenaiAuthSnapshot): CodexRowCopy {
+  if (!snapshot.versionProbed) {
+    return { status: "busy", label: "OpenAI Codex", detail: "Looking for Codex…" };
+  }
+  if (snapshot.installed === null) {
+    return {
+      status: "active",
+      label: "Install OpenAI Codex",
+      detail: "Optional. In a terminal, run",
+      commands: CODEX_INSTALL_COMMANDS,
+      cta: { label: "Recheck", action: "recheck" },
+    };
+  }
+  if (snapshot.floor !== null && compareDottedVersions(snapshot.installed, snapshot.floor) < 0) {
+    return {
+      status: "active",
+      label: "Update OpenAI Codex",
+      detail: `Codex ${snapshot.installed} is older than ${snapshot.floor}. In a terminal, run`,
+      commands: CODEX_INSTALL_COMMANDS,
+      cta: { label: "Recheck", action: "recheck" },
+    };
+  }
+  return {
+    status: "done",
+    label: "OpenAI Codex installed",
+    detail: `Codex ${snapshot.installed}`,
+  };
+}
+
+/**
+ * The ChatGPT sign-in row. The button reads {@link CHATGPT_SIGN_IN_LABEL}
+ * wherever it offers a sign-in; signed in, the row names the account and its
+ * plan and offers Sign Out.
+ */
+export function chatgptSignInRowCopy(snapshot: OpenaiAuthSnapshot): CodexRowCopy {
+  const label = "Sign in with ChatGPT";
+  const signIn = { label: CHATGPT_SIGN_IN_LABEL, action: "sign-in" as const };
+  if (snapshot.signingIn) {
+    return { status: "busy", label, detail: "Waiting for the browser…" };
+  }
+  if (!snapshot.authProbed) {
+    return { status: "busy", label, detail: "Checking your ChatGPT sign-in…" };
+  }
+  if (snapshot.signedIn === true) {
+    const plan = chatgptPlanLabel(snapshot.planType);
+    const who = snapshot.email ?? "Signed in";
+    return {
+      status: "done",
+      label: "Signed in with ChatGPT",
+      detail: plan !== undefined ? `${who} · ${plan}` : who,
+      secondaryCta: { label: "Sign Out", action: "sign-out" },
+    };
+  }
+  if (snapshot.signedIn === null) {
+    return {
+      status: "error",
+      label: "Couldn’t check your ChatGPT sign-in",
+      detail: "Try signing in again.",
+      cta: signIn,
+    };
+  }
+  if (snapshot.signInFailed) {
+    return { status: "error", label, detail: "Sign-in didn’t finish.", cta: signIn };
+  }
+  if (snapshot.reason === "no_plan_usage") {
+    return {
+      status: "error",
+      label,
+      detail: "This ChatGPT account has no plan that includes Codex.",
+      cta: signIn,
+    };
+  }
+  return {
+    status: "active",
+    label,
+    detail: "Optional. Codex sessions run on your ChatGPT plan.",
+    cta: signIn,
   };
 }

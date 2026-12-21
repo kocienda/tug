@@ -20,7 +20,7 @@
 import { ClaudeHome } from "../claude-home.ts";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { unwrapReplayBatches } from "./capture-ipc.ts";
-import { mkdtempSync, mkdirSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { Database } from "bun:sqlite";
@@ -449,5 +449,84 @@ describe("runReplay — lineage", () => {
     expect(openers.map((f) => (f.type === "add_user_message" ? f.origin : null))).toEqual(
       ["wheel", undefined],
     );
+  });
+});
+
+// A line that changed engines holds histories two engines wrote. Each entry
+// of its lineage says which engine wrote it and the stretch of time that
+// session held the line; the replay reads each from its own engine's place
+// and keeps only the turns opened in that stretch.
+describe("runReplay — a line that crossed engines", () => {
+  const CODEX_ID = "01a29a19-d3bd-7cd0-b1ac-5bba48684d93";
+  const fixture = (dir: string, id: string) =>
+    readFileSync(join(import.meta.dir, "fixtures", dir, `${id}.jsonl`), "utf8");
+  const at = (iso: string) => Date.parse(iso);
+
+  /** The Claude history is the contract fixture; the Codex one is the journal fixture. */
+  function mixedManager(): { manager: SessionManager; paths: string[] } {
+    const paths: string[] = [];
+    const jsonlReader = async (path: string): Promise<JsonlReadResult> => {
+      paths.push(path);
+      const underClaude = path.startsWith(CLAUDE_PROJECTS_ROOT);
+      if (path.includes(CODEX_ID) && !underClaude) {
+        return { kind: "ok", jsonl: fixture("codex-journal", CODEX_ID) };
+      }
+      if (path.includes(STAGE_ID) && underClaude) {
+        return { kind: "ok", jsonl: fixture("transcript-contract", "11111111-2222-4333-8444-555555555555") };
+      }
+      return { kind: "missing", message: `no JSONL for ${path}` };
+    };
+    const manager = new SessionManager(PROJECT_DIR, STAGE_ID, "resume", undefined, {
+      claudeHome: ClaudeHome.at(CLAUDE_PROJECTS_ROOT),
+      jsonlReader,
+      replayTimeoutMs: 5_000,
+      sessionsDbPath: null,
+    });
+    return { manager, paths };
+  }
+
+  test("replays each run's own turns, in the line's order", async () => {
+    // Claude held the line, then Codex, then Claude again.
+    const lineage: ReplayLineageEntry[] = [
+      { sessionId: STAGE_ID, engine: "claude", since: at("2026-12-21T15:00:00Z"), until: at("2026-12-21T15:00:05Z") },
+      { sessionId: CODEX_ID, engine: "codex", since: at("2026-12-21T09:00:02Z"), until: at("2026-12-21T09:01:00Z") },
+      { sessionId: STAGE_ID, engine: "claude", since: at("2026-12-21T15:00:05Z") },
+    ];
+    const { manager, paths } = mixedManager();
+    const frames = await captureStdout(() => manager.runReplay(undefined, lineage));
+
+    expect(shape(frames)).toEqual([
+      // Claude's first run: its first turn only.
+      "text:Looking.",
+      "text:Two files: a.txt and b.txt.",
+      // Codex's run: its second turn only.
+      "text:I’ll run the command first, then create `note.txt`.",
+      "text:done",
+      // Claude's second run: the turn after the switch back.
+      "text:b.txt.",
+    ]);
+    // No divider is drawn between runs.
+    expect(frames.some((f) => f.type === "replay_stage")).toBe(false);
+    // The Codex history was read from the Codex root, not from Claude's home.
+    const codexPath = paths.find((p) => p.includes(CODEX_ID))!;
+    expect(codexPath.startsWith(CLAUDE_PROJECTS_ROOT)).toBe(false);
+    expect(codexPath).toContain(join("journals", ""));
+  });
+
+  test("an entry with no stretch is replayed whole, as before", async () => {
+    const lineage: ReplayLineageEntry[] = [
+      { sessionId: CODEX_ID, engine: "codex" },
+      { sessionId: STAGE_ID },
+    ];
+    const { manager } = mixedManager();
+    const frames = await captureStdout(() => manager.runReplay(undefined, lineage));
+    expect(shape(frames)).toEqual([
+      "text:capture ok",
+      "text:I’ll run the command first, then create `note.txt`.",
+      "text:done",
+      "text:Looking.",
+      "text:Two files: a.txt and b.txt.",
+      "text:b.txt.",
+    ]);
   });
 });

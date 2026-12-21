@@ -48,6 +48,10 @@ use crate::turn_engine::{Frontier, SigRecord, parse_significant, segment_turns, 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ExternalSessionMeta {
     pub session_id: String,
+    /// The engine whose directory the history was found in. Known from
+    /// where the file was listed, so it is not part of the row as stored.
+    #[serde(skip, default)]
+    pub engine: tugcore::engine::Engine,
     pub turn_count: i64,
     pub last_user_prompt: Option<String>,
     /// Auto-title from the last `ai-title` record (`aiTitle` field),
@@ -1170,6 +1174,9 @@ fn parse_session_file_inner(
         lineage_ancestors,
         meta: ExternalSessionMeta {
             session_id: expected_stem.to_owned(),
+            // The file alone does not say whose it is; the caller that
+            // listed it does, and sets it ([`parse_candidate`]).
+            engine: tugcore::engine::Engine::default(),
             turn_count,
             last_user_prompt: last_prompt,
             name,
@@ -1210,6 +1217,8 @@ pub fn stat_size_mtime(path: &Path) -> Option<(i64, i64)> {
 #[derive(Debug, Clone)]
 pub struct SessionFileCandidate {
     pub session_id: String,
+    /// The engine whose directory lists the file.
+    pub engine: tugcore::engine::Engine,
     pub path: std::path::PathBuf,
     pub file_size: i64,
     pub file_mtime: i64,
@@ -1237,7 +1246,7 @@ pub fn list_session_file_candidates(
         let listed = project_histories(engine, roots, project_dir);
         canonical.get_or_insert(listed.project_dir);
         match listed.histories {
-            Ok(listed) => histories.extend(listed),
+            Ok(listed) => histories.extend(listed.into_iter().map(|h| (engine, h))),
             Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
             Err(err) => {
                 tracing::warn!(
@@ -1250,12 +1259,13 @@ pub fn list_session_file_candidates(
     }
     let canonical = canonical.unwrap_or_else(|| project_dir.to_owned());
     let mut candidates = Vec::new();
-    for History { session_id, path } in histories {
+    for (engine, History { session_id, path }) in histories {
         let Some((file_size, file_mtime)) = stat_size_mtime(&path) else {
             continue;
         };
         candidates.push(SessionFileCandidate {
             session_id,
+            engine,
             path,
             file_size,
             file_mtime,
@@ -1300,6 +1310,10 @@ pub fn parse_candidate(
     )
     .ok()
     .flatten()
+    .map(|mut parsed| {
+        parsed.meta.engine = candidate.engine;
+        parsed
+    })
 }
 
 /// `engine(file)` for one session — the single count authority ([P08],
@@ -1349,6 +1363,7 @@ fn scanned_history(
         let (file_size, file_mtime) = stat_size_mtime(&path)?;
         let candidate = SessionFileCandidate {
             session_id: engine_session_id.to_owned(),
+            engine,
             path,
             file_size,
             file_mtime,
@@ -1547,6 +1562,8 @@ fn suppress_superseded_lineage(
 fn meta_from_cache_row(row: ScanCacheRow) -> ExternalSessionMeta {
     ExternalSessionMeta {
         session_id: row.session_id,
+        // The cache keeps no engine: the listing that matched the row does.
+        engine: tugcore::engine::Engine::default(),
         turn_count: row.turn_count,
         last_user_prompt: row.last_user_prompt,
         name: row.name,
@@ -1645,7 +1662,9 @@ pub fn scan_external_sessions_cached_with_progress(
                         row.file_mtime,
                         decode_lineage(row.lineage_ancestors.as_deref()),
                     ));
-                    outcome.metas.push(meta_from_cache_row(row));
+                    let mut meta = meta_from_cache_row(row);
+                    meta.engine = candidate.engine;
+                    outcome.metas.push(meta);
                 }
                 continue;
             }
@@ -2811,6 +2830,7 @@ mod tests {
         };
         let candidate = SessionFileCandidate {
             session_id: "49e9aec6-7c3a-4c0c-9f74-5a9a0551812e".into(),
+            engine: tugcore::engine::Engine::default(),
             path,
             file_size,
             file_mtime,
@@ -3328,6 +3348,40 @@ mod tests {
             scan_external_sessions(&HistoryRoots::from(ClaudeHome::at(root.path())), PROJECT);
         assert_eq!(metas.len(), 1);
         assert_eq!(metas[0].turn_count, 1);
+    }
+
+    /// A Codex journal, as tugcode's writer wrote it, is listed from Codex's
+    /// journals directory: one row, on Codex, for the project its records
+    /// name, with the count, the last prompt and when it began.
+    #[test]
+    fn a_codex_journal_scans_to_its_row() {
+        const JOURNAL_SESSION: &str = "01a29a19-d3bd-7cd0-b1ac-5bba48684d93";
+        const JOURNAL_PROJECT: &str = "/work/project";
+        let codex = tugcore::engine::Engine::parse("codex").unwrap();
+        let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(format!(
+            "../../../tugcode/src/__tests__/fixtures/codex-journal/{JOURNAL_SESSION}.jsonl"
+        ));
+        let root = tempfile::tempdir().unwrap();
+        let roots = HistoryRoots::from(ClaudeHome::at(root.path()));
+        let (dir, _) = history_dir(codex, &roots, JOURNAL_PROJECT);
+        fs::create_dir_all(&dir).unwrap();
+        fs::copy(&path, history_in(codex, &dir, JOURNAL_SESSION)).unwrap();
+
+        let metas = scan_external_sessions(&roots, JOURNAL_PROJECT);
+        assert_eq!(metas.len(), 1);
+        let row = &metas[0];
+        assert_eq!(row.session_id, JOURNAL_SESSION);
+        assert_eq!(row.engine, codex);
+        assert_eq!(row.turn_count, 2);
+        assert!(
+            row.last_user_prompt
+                .as_deref()
+                .is_some_and(|p| p.starts_with("Do these two things in order.")),
+            "the last prompt is the second turn's: {:?}",
+            row.last_user_prompt
+        );
+        // 2026-12-21T09:00:00Z, the first record's timestamp.
+        assert_eq!(row.created_at, 1_797_843_600_000);
     }
 
     /// The transcript contract's fixture (`tuglaws/transcript-contract.md`):

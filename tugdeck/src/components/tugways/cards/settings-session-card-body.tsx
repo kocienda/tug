@@ -62,6 +62,13 @@ import { clampEditorTabSize, EditorSettingsStore } from "@/lib/editor-settings-s
 import { TranscriptSettingsStore } from "@/lib/transcript-settings-store";
 import { DefaultsMetadataAdapter } from "@/lib/defaults-metadata-adapter";
 import {
+  DEFAULT_ENGINE_DOMAIN,
+  DEFAULT_ENGINE_KEY,
+  parsePersistedEngine,
+  writeDefaultEngine,
+} from "@/lib/engine-settings";
+import { CLAUDE_ENGINE, ENGINES } from "@/lib/session-metadata-store";
+import {
   computeAiConfigCommit,
   resolveAiConfigSources,
   type AiConfigBaseline,
@@ -74,6 +81,7 @@ import {
   MODEL_DEFAULT_DOMAIN,
 } from "@/lib/model";
 import { modelFamilyChoices } from "@/lib/model-families";
+import { CodexSetupRows } from "@/components/chrome/codex-setup-rows";
 import {
   AUTO_RESUME_BATTERY_FLOOR_KEY,
   AUTO_RESUME_DOMAIN,
@@ -142,21 +150,38 @@ function submitKeyLegend(
 // SettingsSessionCardBody
 // ---------------------------------------------------------------------------
 
+/** The persisted Default Engine, Claude Code when unset. */
+function parseDefaultEngine(entry: unknown): string {
+  return parsePersistedEngine(entry) ?? CLAUDE_ENGINE;
+}
+
 export function SettingsSessionCardBody() {
   const [editorStore] = useState(() => new EditorSettingsStore());
   const [transcriptStore] = useState(() => new TranscriptSettingsStore());
   // Defaults-shaped metadata store: lets the Z4B chips + picker sheets render
   // the deck defaults unmodified, with rich labels from the persisted catalog.
-  // It owns the three deck-default stores the pickers write to.
-  const [defaultsAdapter] = useState(() => new DefaultsMetadataAdapter());
+  // It owns the three deck-default stores the pickers write to. Each engine
+  // keeps its own defaults, so there is one adapter per engine, and the
+  // editor edits the one the Default Engine row names.
+  const [claudeDefaults] = useState(() => new DefaultsMetadataAdapter(CLAUDE_ENGINE));
+  const [codexDefaults] = useState(() => new DefaultsMetadataAdapter("codex"));
   useEffect(
     () => () => {
       editorStore.dispose();
       transcriptStore.dispose();
-      defaultsAdapter.dispose();
+      claudeDefaults.dispose();
+      codexDefaults.dispose();
     },
-    [editorStore, transcriptStore, defaultsAdapter],
+    [editorStore, transcriptStore, claudeDefaults, codexDefaults],
   );
+  const defaultEngine = useTugbankValue<string>(
+    DEFAULT_ENGINE_DOMAIN,
+    DEFAULT_ENGINE_KEY,
+    parseDefaultEngine,
+    CLAUDE_ENGINE,
+  );
+  const defaultsAdapter = defaultEngine === "codex" ? codexDefaults : claudeDefaults;
+  const defaultEngineId = useId();
 
   const editorSettings = useSyncExternalStore(
     editorStore.subscribe,
@@ -288,6 +313,7 @@ export function SettingsSessionCardBody() {
       [batteryFloorId]: (v: string) =>
         putBatteryFloor(parseBatteryFloor({ kind: "string", value: v })),
       [compactFloorId]: (v: string) => putCompactFloor(v),
+      [defaultEngineId]: (v: string) => writeDefaultEngine(v),
     },
   });
 
@@ -468,14 +494,32 @@ export function SettingsSessionCardBody() {
               business hiding three of them behind a button, and the scope
               line is the one thing it says differently from the sheet. */}
           <div className="settings-session-card-ai">
+            <TugSettingsRow label="Default Engine" data-testid="settings-default-engine">
+              <TugSegmentedControl
+                size="sm"
+                senderId={defaultEngineId}
+                value={defaultEngine}
+                aria-label="Default Engine"
+                items={ENGINES.map(({ name, displayName }) => ({ value: name, label: displayName }))}
+              />
+            </TugSettingsRow>
             <AiConfigEditor
               sources={aiSources}
               value={aiSources.value}
               onChange={onAiChange}
-              scopeNote="Defaults for new sessions. Existing sessions keep their settings."
+              scopeNote="Defaults for new sessions on the engine above. Existing sessions keep their settings."
               focusGroup={aiFocusGroup}
             />
           </div>
+        </TugSettingsGroup>
+
+        <TugSettingsGroup
+          label="OpenAI Codex"
+          data-testid="settings-codex-group"
+        >
+          {/* The optional engine's install and ChatGPT sign-in, the same rows
+              Configure Tug shows after Claude's ([B14], [B23]). */}
+          <CodexSetupRows />
         </TugSettingsGroup>
 
         <TugSettingsGroup

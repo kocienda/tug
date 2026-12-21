@@ -1,5 +1,7 @@
 import { describe, test, expect } from "bun:test";
-import { buildClaudeArgs } from "../spawn-config.ts";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { buildClaudeArgs, CODEX_PROMPT_FILES, PLUGIN_PROMPT_FILES } from "../spawn-config.ts";
 
 // Reusable default config
 const defaultConfig = {
@@ -7,6 +9,34 @@ const defaultConfig = {
   permissionMode: "acceptEdits",
   sessionId: null,
 };
+
+describe("CODEX_PROMPT_FILES", () => {
+  test("is a subset of the plugin's prompt files, in their order", () => {
+    for (const file of CODEX_PROMPT_FILES) expect(PLUGIN_PROMPT_FILES).toContain(file);
+    expect([...CODEX_PROMPT_FILES]).toEqual(PLUGIN_PROMPT_FILES.filter((f) => CODEX_PROMPT_FILES.includes(f)));
+    expect(new Set(CODEX_PROMPT_FILES).size).toBe(CODEX_PROMPT_FILES.length);
+  });
+
+  test("every file held back from Codex is a row of the divergence list", () => {
+    const held = PLUGIN_PROMPT_FILES.filter((f) => !CODEX_PROMPT_FILES.includes(f));
+    expect(held).toEqual([
+      "work-grammar.md",
+      "file-editing.md",
+      "tool-calls.md",
+      "ask-user-question.md",
+      "arc-binding.md",
+      "working-rules.md",
+      "arc-statements.md",
+    ]);
+    const divergences = readFileSync(
+      resolve(import.meta.dir, "..", "..", "..", "tuglaws", "engine-divergences.md"),
+      "utf8",
+    );
+    const rows = divergences.split("\n").filter((line) => line.startsWith("| Prompt file:"));
+    expect(rows).toHaveLength(held.length);
+    for (const row of rows) expect(row).toContain("held:");
+  });
+});
 
 describe("buildClaudeArgs", () => {
   test("default config does NOT include -p", () => {

@@ -41,7 +41,11 @@ import { logSessionLifecycle } from "./session-lifecycle-log";
 import { mintTag } from "./session-tag";
 import { sessionLineStore } from "./session-line-store";
 import { sessionTagStore } from "./session-tag-store";
+import { CLAUDE_ENGINE } from "./session-metadata-store";
+import { engineDefaultKey, engineDomain, readDefaultEngine } from "./engine-settings";
 import { getTugbankClient } from "./tugbank-singleton";
+import { getSessionLedgerStore } from "./session-ledger-store";
+import type { SessionRow } from "../protocol";
 import {
   PERMISSION_MODE_DEFAULT_DOMAIN,
   PERMISSION_MODE_DEFAULT_KEY,
@@ -72,16 +76,28 @@ import {
  * alive — the seed frame is then an idempotent confirmation rather than the
  * sole (and race-prone) carrier of the default.
  */
-function resolveSpawnPermissionMode(cardId: string): string | undefined {
+function resolveSpawnPermissionMode(cardId: string, engine: string): string | undefined {
   const client = getTugbankClient();
   if (client === null) return undefined;
   const persisted = parsePersistedPermissionMode(
-    client.get(PERMISSION_MODE_DOMAIN, cardId),
+    client.get(engineDomain(PERMISSION_MODE_DOMAIN, engine), cardId),
   );
   const globalDefault = parsePersistedPermissionMode(
-    client.get(PERMISSION_MODE_DEFAULT_DOMAIN, PERMISSION_MODE_DEFAULT_KEY),
+    client.get(
+      PERMISSION_MODE_DEFAULT_DOMAIN,
+      engine === CLAUDE_ENGINE ? PERMISSION_MODE_DEFAULT_KEY : engineDefaultKey(engine),
+    ),
   );
   return resolveSeedPermissionMode(persisted, globalDefault);
+}
+
+/**
+ * The engine a new session on `cardId` is to run on: the Settings card's
+ * Default Engine, Claude Code when it is unset. A card moves to another engine
+ * by switching its session, never by a new spawn reading something else.
+ */
+export function resolveSpawnEngine(_cardId: string): string {
+  return readDefaultEngine();
 }
 
 /**
@@ -92,12 +108,15 @@ function resolveSpawnPermissionMode(cardId: string): string | undefined {
  * isn't ready — the spawn then carries no level and the restore aligns the
  * session after it is up, as it did before effort rode the spawn.
  */
-function resolveSpawnEffort(cardId: string): string | undefined {
+function resolveSpawnEffort(cardId: string, engine: string): string | undefined {
   const client = getTugbankClient();
   if (client === null) return undefined;
-  const persisted = parsePersistedEffort(client.get(EFFORT_DOMAIN, cardId));
+  const persisted = parsePersistedEffort(client.get(engineDomain(EFFORT_DOMAIN, engine), cardId));
   const globalDefault = parsePersistedEffort(
-    client.get(EFFORT_DEFAULT_DOMAIN, EFFORT_DEFAULT_KEY),
+    client.get(
+      EFFORT_DEFAULT_DOMAIN,
+      engine === CLAUDE_ENGINE ? EFFORT_DEFAULT_KEY : engineDefaultKey(engine),
+    ),
   );
   return resolveSeedEffort(persisted, globalDefault) ?? undefined;
 }
@@ -196,9 +215,21 @@ export function sendSpawnSession(
   tag?: string,
   lineId?: string,
   relocateFrom?: string,
+  switchTo?: { engine: string; from: string },
 ): void {
-  const permissionMode = resolveSpawnPermissionMode(cardId);
-  const effort = resolveSpawnEffort(cardId);
+  // Named on a new session only: a resume runs on its segment's own engine,
+  // which the deck does not know before the segment answers, so its seeds are
+  // read from Claude's keys and the card's hooks align the rest once it is up.
+  // A switch knows the engine it is moving to, new or resumed.
+  const engine =
+    switchTo !== undefined
+      ? switchTo.engine
+      : sessionMode === "new"
+        ? resolveSpawnEngine(cardId)
+        : undefined;
+  const seedEngine = engine ?? CLAUDE_ENGINE;
+  const permissionMode = resolveSpawnPermissionMode(cardId, seedEngine);
+  const effort = resolveSpawnEffort(cardId, seedEngine);
   const frame = encodeSpawnSession(
     cardId,
     tugSessionId,
@@ -209,6 +240,8 @@ export function sendSpawnSession(
     lineId,
     relocateFrom,
     effort,
+    engine,
+    switchTo?.from,
   );
   logSessionLifecycle("spawn.frame_send", {
     card_id: cardId,
@@ -220,6 +253,8 @@ export function sendSpawnSession(
     line_id: lineId ?? "",
     relocate_from: relocateFrom ?? "",
     effort: effort ?? "",
+    engine: engine ?? "",
+    switch_from: switchTo?.from ?? "",
     reason,
   });
   notePendingReload(cardId, reason);
@@ -257,6 +292,61 @@ export function sendClearSession(
     lineId,
   );
   return newSessionId;
+}
+
+/**
+ * The newest segment of `lineId` that runs on `engine`, from the rows the
+ * deck holds for the line's project, or `null` when the line has none: the
+ * segment a switch resumes, or the sign that it opens one. Pure over `rows`.
+ */
+export function newestSegmentOnEngine(
+  rows: readonly SessionRow[],
+  lineId: string,
+  engine: string,
+): string | null {
+  let newest: SessionRow | null = null;
+  for (const row of rows) {
+    if (row.line_id !== lineId) continue;
+    if ((row.engine ?? CLAUDE_ENGINE) !== engine) continue;
+    if (newest === null || row.created_at > newest.created_at) newest = row;
+  }
+  return newest?.session_id ?? null;
+}
+
+/**
+ * Move `cardId`'s session to `engine`, carrying the conversation ([B18]).
+ *
+ * A switch is a spawn on the card's own line naming the session it leaves
+ * (`switch_from`): it resumes the line's newest segment on `engine`, or opens
+ * a fresh one the first time the line uses that engine. tugcast hands the
+ * incoming segment the turns it has not seen, and the ack re-seats the card
+ * as a reload does. Returns the tug session id the card is moving to.
+ */
+export function sendSwitchEngine(
+  connection: TugConnection,
+  cardId: string,
+  current: { tugSessionId: string; projectDir: string },
+  engine: string,
+): string {
+  const lineId = provisionSpawnLine(current.tugSessionId);
+  const rows = getSessionLedgerStore()?.getSnapshot(current.projectDir).rows ?? [];
+  const existing = newestSegmentOnEngine(rows, lineId, engine);
+  const target = existing ?? crypto.randomUUID();
+  sessionLineStore.seat(target, lineId);
+  sendSpawnSession(
+    connection,
+    cardId,
+    target,
+    current.projectDir,
+    existing !== null ? "resume" : "new",
+    // The card shows the line again afterwards, read from its runs.
+    "restore-open",
+    provisionSpawnTag(lineId),
+    lineId,
+    undefined,
+    { engine, from: current.tugSessionId },
+  );
+  return target;
 }
 
 /**

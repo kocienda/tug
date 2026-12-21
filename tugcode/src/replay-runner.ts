@@ -31,7 +31,7 @@ import {
   wheelPromptLedger,
 } from "./replay.ts";
 import type { ClaudeHome } from "./claude-home.ts";
-import type { EngineName } from "./spawn-config.ts";
+import { parseEngineArg, type EngineName } from "./spawn-config.ts";
 
 /** The turns a catch-up's card holds, as its `afterTurn` window names them. */
 type HeldTurns = Extract<ReplayWindow, { afterTurn: unknown }>["afterTurn"];
@@ -137,6 +137,50 @@ export interface ReplayRunnerOptions {
    * omit → {@link defaultSessionsDbPath}.
    */
   sessionsDbPath?: string | null;
+}
+
+/** Whether a record opens a turn: something the user submitted, not a tool's result. */
+function opensTurn(record: Record<string, unknown>): boolean {
+  if (record.type !== "user" || record.isMeta === true || record.isSidechain === true) return false;
+  const content = (record.message as { content?: unknown } | undefined)?.content;
+  if (typeof content === "string") return true;
+  return (
+    Array.isArray(content) &&
+    content.some((block) => block?.type === "text" || block?.type === "image")
+  );
+}
+
+/**
+ * The turns of a history opened in `[since, until)`, as the same JSONL with
+ * every other turn's lines left out. A turn is its opening user record and
+ * every record up to the next; it is kept or dropped whole, by the opener's
+ * `timestamp`. What precedes the first turn belongs to none and is dropped.
+ */
+export function turnsWithin(jsonl: string, since: number | undefined, until: number | undefined): string {
+  const kept: string[] = [];
+  let keeping = false;
+  for (const line of jsonl.split("\n")) {
+    if (line.length === 0) continue;
+    let record: Record<string, unknown>;
+    try {
+      record = JSON.parse(line) as Record<string, unknown>;
+    } catch {
+      continue;
+    }
+    if (opensTurn(record)) {
+      const at = typeof record.timestamp === "string" ? Date.parse(record.timestamp) : Number.NaN;
+      keeping =
+        !Number.isNaN(at) && (since === undefined || at >= since) && (until === undefined || at < until);
+    }
+    if (keeping) kept.push(line);
+  }
+  return kept.join("\n");
+}
+
+/** A history narrowed to the stretch its lineage entry names, or left whole when it names none. */
+function withinWindow(read: JsonlReadResult, entry: ReplayLineageEntry): JsonlReadResult {
+  if (read.kind !== "ok" || (entry.since === undefined && entry.until === undefined)) return read;
+  return { ...read, jsonl: turnsWithin(read.jsonl, entry.since, entry.until) };
 }
 
 export class ReplayRunner {
@@ -411,9 +455,13 @@ export class ReplayRunner {
     entry: ReplayLineageEntry,
     canonicalProjectDir: string,
   ): Promise<JsonlReadResult> {
-    return this.host.readJsonl(
-      jsonlPathFor(this.host.engine(), this.host.claudeHome(), canonicalProjectDir, entry.sessionId),
-    );
+    // An entry says which engine wrote it only when a line changed engines;
+    // every other lineage is the resumed session's own engine throughout.
+    const engine =
+      (entry.engine !== undefined ? parseEngineArg(entry.engine) : null) ?? this.host.engine();
+    return this.host
+      .readJsonl(jsonlPathFor(engine, this.host.claudeHome(), canonicalProjectDir, entry.sessionId))
+      .then((read) => withinWindow(read, entry));
   }
 
   /**
@@ -558,7 +606,10 @@ export class ReplayRunner {
 
     const startedAt = Date.now();
     let rawInput = await this.host.readJsonl(jsonlPath);
-
+    // The resumed session is the lineage's last entry, and on a line that
+    // changed engines it holds the line only from some moment on.
+    const tipEntry = lineage?.[lineage.length - 1];
+    if (tipEntry !== undefined) rawInput = withinWindow(rawInput, tipEntry);
     // A directory change ([P03], [P04]). The move is known from tugcast's
     // request (derived from the ledger's cross-directory fork edge) or, on the
     // session that did the moving, from its own argv. While the fork is

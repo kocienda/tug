@@ -39,6 +39,7 @@ import type {
   ReplayLineageEntry,
   ReplayRelocationOrigin,
   SideQuestion,
+  EngineHandover,
   SideQuestionAnswer,
   PermissionModeRefused,
   DirectoryResult,
@@ -166,6 +167,7 @@ export type { ClaudeSpawner, ClaudeSubprocess } from "./claude-process.ts";
 import { ReplayRunner } from "./replay-runner.ts";
 import type { SessionEngine, UserMessageOutcome } from "./engine.ts";
 import { Rewind } from "./rewind.ts";
+import { handoverBlockText, withHandover } from "./handover.ts";
 import { TimerSet } from "./timer-set.ts";
 
 /** The keys the manager arms its process-bound timers under. */
@@ -376,6 +378,11 @@ function pendingPermissionInput(pending: WireControlRequest): Record<string, unk
  * per D01/D02.
  */
 export class SessionManager implements SessionEngine {
+  /**
+   * The `tug:handover` block a switch handed this session, held until the
+   * next ordinary message carries it ([`handleHandover`]).
+   */
+  private pendingHandover: string | null = null;
   /**
    * The claude subprocess: the live child, its stdout drain and stderr
    * reader, and the kill ladder. The manager decides when to launch and
@@ -3973,7 +3980,15 @@ export class SessionManager implements SessionEngine {
    * is reported as a recoverable `error` frame.
    */
   submitUserMessage(msg: UserMessage): UserMessageOutcome {
-    this.handleUserMessage(msg).catch((err) => {
+    let outgoing = msg;
+    if (this.pendingHandover !== null) {
+      const carried = withHandover(msg, this.pendingHandover);
+      if (carried !== null) {
+        outgoing = carried;
+        this.pendingHandover = null;
+      }
+    }
+    this.handleUserMessage(outgoing).catch((err) => {
       console.error("handleUserMessage failed:", err);
       emitErrorFrame("user_message_failed", `Failed to handle user message: ${err}`, true);
     });
@@ -4540,6 +4555,15 @@ export class SessionManager implements SessionEngine {
       end_time: Date.now(),
       ipc_version: IPC_VERSION,
     });
+  }
+
+  /**
+   * Hold the turns of the line this session has not seen, after a switch, for
+   * the next ordinary message: Claude Code has no request that adds history,
+   * so they ride that message once as a leading `tug:handover` block.
+   */
+  handleHandover(msg: EngineHandover): void {
+    this.pendingHandover = handoverBlockText(msg);
   }
 
   /**

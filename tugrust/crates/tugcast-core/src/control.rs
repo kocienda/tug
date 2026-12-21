@@ -172,6 +172,13 @@ control_actions! {
     UpdateClaude => "update_claude",
     ClaudeSignIn => "claude_sign_in",
     ClaudeLogout => "claude_logout",
+
+    // `dispatch_action`: the ChatGPT sign-in and the Codex installation.
+    OpenaiCheck => "openai_check",
+    OpenaiSignIn => "openai_sign_in",
+    OpenaiSignOut => "openai_sign_out",
+    OpenaiModels => "openai_models",
+    CheckCodexVersion => "check_codex_version",
     SharedAgentClassify => "shared_agent_classify",
 }
 

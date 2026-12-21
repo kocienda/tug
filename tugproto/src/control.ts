@@ -138,6 +138,11 @@ export const CONTROL_ACTIONS = [
   "update_claude",
   "claude_sign_in",
   "claude_logout",
+  "openai_check",
+  "openai_sign_in",
+  "openai_sign_out",
+  "openai_models",
+  "check_codex_version",
 ] as const;
 
 /** A CONTROL request action the deck may send. */

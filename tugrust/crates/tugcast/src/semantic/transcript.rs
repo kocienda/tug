@@ -2406,6 +2406,49 @@ mod tests {
         );
     }
 
+    /// A Codex journal, as tugcode's writer wrote it, gives a passage for
+    /// each thing said and each command's output, in the turn that holds it,
+    /// and a command's output is labelled with the command.
+    #[test]
+    fn a_codex_journal_reads_to_its_passages() {
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(
+            "../../../tugcode/src/__tests__/fixtures/codex-journal/01a29a19-d3bd-7cd0-b1ac-5bba48684d93.jsonl",
+        );
+        let jsonl = std::fs::read_to_string(&path).unwrap();
+        let read = read_blocks(&jsonl);
+        assert_eq!(read.turn_count, 2);
+        let first = &read.blocks[0];
+        assert_eq!(
+            (first.role, first.turn, first.text.as_str()),
+            (
+                BlockRole::User,
+                1,
+                "Reply with exactly these two words: capture ok"
+            )
+        );
+        assert!(
+            read.blocks
+                .iter()
+                .any(|b| b.role == BlockRole::Assistant && b.turn == 1 && b.text == "capture ok")
+        );
+        let listing = read
+            .blocks
+            .iter()
+            .find(|b| b.role == BlockRole::Tool && b.text.contains("README.md"))
+            .expect("the listing the command printed is a passage");
+        assert_eq!(listing.turn, 2);
+        assert_eq!(
+            listing.label.as_deref(),
+            Some("mkdir made-by-codex && ls -la .")
+        );
+        let last = read.blocks.last().unwrap();
+        assert_eq!(
+            (last.role, last.turn, last.text.as_str()),
+            (BlockRole::Assistant, 2, "done")
+        );
+        assert!(read.open_labels.is_empty());
+    }
+
     /// The transcript contract's fixture (`tuglaws/transcript-contract.md`):
     /// a file written by hand with only the contract's fields gives a passage
     /// for each thing said and each tool's answer, in the turn that holds it.

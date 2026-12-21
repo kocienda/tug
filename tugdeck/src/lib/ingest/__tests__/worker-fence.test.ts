@@ -71,6 +71,7 @@ const ALLOW: readonly string[] = [
   "@/lib/cycle-ref-block",
   "@/lib/dev-log-port",
   "@/lib/frame-period",
+  "@/lib/handover-block",
   "@/lib/image-downsample",
   "@/lib/landings-block",
   "@/lib/record-atom-shape",

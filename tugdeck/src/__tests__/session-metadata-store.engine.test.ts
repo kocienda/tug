@@ -72,6 +72,7 @@ describe("the session's engine", () => {
 
   test("Claude is named as Claude Code; an unknown engine by its wire name", () => {
     expect(engineDisplayName(CLAUDE_ENGINE)).toBe("Claude Code");
-    expect(engineDisplayName("codex")).toBe("codex");
+    expect(engineDisplayName("codex")).toBe("OpenAI Codex");
+    expect(engineDisplayName("from-the-future")).toBe("from-the-future");
   });
 });

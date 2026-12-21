@@ -947,7 +947,7 @@ impl KeeperPipeline {
                 let env = tugcore::session_finder::FinderEnv {
                     sessions_db: None,
                     index_db: index,
-                    claude_home: ledger.claude_home().clone(),
+                    history_roots: ledger.history_roots().clone(),
                     instance: tugcore::instance::instance_id().unwrap_or_default(),
                 };
                 let words = move |session: &str, turn: u32| -> Option<String> {

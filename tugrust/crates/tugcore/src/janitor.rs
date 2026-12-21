@@ -189,6 +189,10 @@ pub const TMP_PREFIXES: &[TmpPrefix] = &[
     // `tugtool deck motion settle|rest --frame-phases`' per-run directory of
     // `xctrace` traces; the run prints the trace's path for a second reading.
     dir("tug-frame-phases-"),
+    // `codex_real_session`'s scratch root: a project, every ledger and the
+    // Codex home of one end-to-end run on real Codex. Removed when the test
+    // ends, so one left behind is a run that was killed.
+    dir("codex-real-"),
     // `tugtool report phase`'s per-session run state, one small file per
     // recipe label. Read only between one phase call and the next, so a
     // day-old directory is a finished run's leftovers.

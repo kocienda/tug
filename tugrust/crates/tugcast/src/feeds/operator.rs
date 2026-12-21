@@ -1668,7 +1668,7 @@ fn locate_transcript(
         // ask it again.
         sessions_db: None,
         index_db: ctx.session_index_path.clone(),
-        claude_home: ctx.ledger.claude_home().clone(),
+        history_roots: ctx.ledger.history_roots().clone(),
         instance: tugcore::instance::instance_id().unwrap_or_default(),
     };
     match tugcore::session_finder::find_beyond_here(session_id, &env) {

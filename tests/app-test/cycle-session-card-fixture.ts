@@ -99,10 +99,11 @@ export const FOLD = `${CARD} [data-slot="session-fold-control"] button`;
 // and the Project button. Each is a leaf stop carrying `data-key-view-kbd`
 // when active. All three are live + enabled in the headless harness
 // (`bindSession` defaults a `projectDir`, and the Code route enables them).
-// The Code route's two Z4B chips: the Claude Code identity chip, then the AI
-// settings chip that replaced three — Mode, Model, and Effort — so the toolbar
-// walk steps route → Claude Code → AI → mic → submit.
-export const CLAUDE_CHIP = `${CARD} [data-slot="session-route-indicator-badge"]`;
+// The Code route's two Z4B controls: the AI Engine control (one stop, the
+// segmented choice inside it), then the AI settings chip that replaced three —
+// Mode, Model, and Effort — so the toolbar walk steps route → AI Engine → AI →
+// mic → submit.
+export const CLAUDE_CHIP = `${CARD} [data-slot="session-engine-control"] [data-slot="tug-segmented-control"]`;
 export const AI_CHIP = `${CARD} [data-slot="ai-chip"]`;
 /** The Z5 mic, which sits between the AI chip and the submit (Spec S06). */
 export const DICTATE = `${CARD} [data-testid="tug-dictation-button"]`;

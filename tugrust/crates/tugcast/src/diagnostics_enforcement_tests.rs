@@ -201,7 +201,12 @@ const ROUTE_COUNT: usize = 43;
 /// actions and tugcast's own. A new one is a decision about whether it joins
 /// `SCRIPTING_VOCABULARY`; with no decision it is refused with the switch off,
 /// which is the safe answer, and this count is where the decision is made.
-const NAMEABLE_ACTION_COUNT: usize = 216;
+///
+/// At 225: `codex_version_result`, `openai_auth_result`,
+/// `openai_models_result` and `engine_turn_retry_offer` are answers tugcast
+/// sends the deck, as `claude_version_result` and `claude_auth_result` are,
+/// and none joins the vocabulary.
+const NAMEABLE_ACTION_COUNT: usize = 225;
 
 /// The deck's sources, which the vocabulary test walks whole. Each read out
 /// of the crate is spelled as a climb from it, so the `rust` surface's input

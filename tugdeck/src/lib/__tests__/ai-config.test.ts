@@ -255,6 +255,7 @@ describe("resolveAiConfigSources", () => {
       effort: null,
       additionalDirectories: [],
       engine: "claude",
+      features: new Set(),
       ...over,
     };
   }

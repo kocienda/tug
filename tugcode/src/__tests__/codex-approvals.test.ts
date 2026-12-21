@@ -1,0 +1,161 @@
+import { describe, expect, test } from "bun:test";
+
+import type { OutboundMessage } from "@tugproto/outbound";
+
+import type { Json } from "../codex/client.ts";
+import { openedEngine, recordedInbound } from "./codex-fixture.ts";
+
+type Forward = Extract<OutboundMessage, { type: "control_request_forward" }>;
+
+const forwards = (frames: OutboundMessage[]): Forward[] =>
+  frames.filter((f): f is Forward => f.type === "control_request_forward");
+
+const SESSION_ALLOW = { type: "addRules", behavior: "allow", destination: "session", rules: [] };
+
+/**
+ * Replay a recorded probe, answering each approval the moment it is asked,
+ * as a person at the dialog would. Returns what was asked and what Codex was
+ * told, in order.
+ */
+async function replay(
+  probe: string,
+  answer: (forward: Forward, n: number) => { decision: "allow" | "deny"; updatedPermissions?: unknown[] },
+) {
+  const { engine, transport, frames } = await openedEngine();
+  const asked: Array<{ params: Json; forward: Forward; told: Json }> = [];
+  for (const line of recordedInbound(probe)) {
+    transport.deliver(line);
+    if (line.id === undefined || !line.method.endsWith("/requestApproval")) continue;
+    const forward = forwards(frames).at(-1)!;
+    engine.handleToolApproval({ type: "tool_approval", request_id: forward.request_id, ...answer(forward, asked.length) });
+    asked.push({ params: line.params, forward, told: transport.answerTo(line.id)?.result });
+  }
+  return { asked, frames };
+}
+
+describe("a recorded turn's approvals", () => {
+  test("each opens the permission dialog as the tool it stands for", async () => {
+    const { asked } = await replay("turn-shell-and-patch", () => ({ decision: "allow" }));
+
+    expect(asked.map((a) => a.forward.tool_name)).toEqual(["Bash", "Write", "Bash"]);
+    expect(asked[0]!.forward.input).toEqual({ command: "mkdir made-by-codex && ls -la ." });
+    expect(asked[1]!.forward.input).toEqual({ file_path: "<project>/note.txt", content: "tug\n" });
+    for (const { forward, params } of asked) {
+      expect(forward.is_question).toBe(false);
+      // The dialog is tied to the block the item drew.
+      expect(forward.tool_use_id).toBe(params.itemId);
+      // Every recorded request could be allowed for the session.
+      expect(forward.permission_suggestions).toEqual([SESSION_ALLOW]);
+    }
+  });
+
+  test("a plain allow answers accept", async () => {
+    const { asked } = await replay("turn-shell-and-patch", () => ({ decision: "allow" }));
+    expect(asked.map((a) => a.told)).toEqual([
+      { decision: "accept" },
+      { decision: "accept" },
+      { decision: "accept" },
+    ]);
+  });
+
+  test("a session allow answers with what Codex offered", async () => {
+    const { asked } = await replay("turn-shell-and-patch", (forward) => ({
+      decision: "allow",
+      updatedPermissions: forward.permission_suggestions,
+    }));
+
+    // A command was never offered `acceptForSession`: it gets the amendment
+    // Codex proposed, exactly as proposed.
+    const amendment = asked[0]!.params.availableDecisions.find((d: Json) => typeof d === "object");
+    expect(amendment).toEqual({
+      acceptWithExecpolicyAmendment: { execpolicy_amendment: ["mkdir", "made-by-codex"] },
+    });
+    expect(asked[0]!.told).toEqual({ decision: amendment });
+    // A patch request lists nothing, and takes the file-change set's own word.
+    expect(asked[1]!.params.availableDecisions).toBeUndefined();
+    expect(asked[1]!.told).toEqual({ decision: "acceptForSession" });
+  });
+
+  test("a deny answers cancel for a command not offered decline, and decline for a patch", async () => {
+    const { asked } = await replay("turn-shell-and-patch", () => ({ decision: "deny" }));
+    expect(asked[0]!.params.availableDecisions).not.toContain("decline");
+    expect(asked[0]!.told).toEqual({ decision: "cancel" });
+    expect(asked[1]!.told).toEqual({ decision: "decline" });
+  });
+
+  test("every mode that asked offered a command the same three decisions", async () => {
+    for (const probe of ["mode-pairs:default", "mode-pairs:plan"]) {
+      const { asked } = await replay(probe, () => ({ decision: "allow" }));
+      const commands = asked.filter((a) => a.forward.tool_name === "Bash");
+      expect(commands.length).toBeGreaterThan(0);
+      for (const { params } of commands) {
+        expect(params.availableDecisions.map((d: Json) => (typeof d === "string" ? d : Object.keys(d)[0]))).toEqual([
+          "accept",
+          "acceptWithExecpolicyAmendment",
+          "cancel",
+        ]);
+      }
+    }
+  });
+
+  test("Codex's reason for asking is shown", async () => {
+    const { asked } = await replay("mode-pairs:plan", () => ({ decision: "allow" }));
+    expect(asked[0]!.forward.decision_reason).toBe(
+      "Allow creating the mode-plan directory in the read-only workspace?",
+    );
+  });
+});
+
+describe("decisions the recording never offered", () => {
+  const params = (availableDecisions: Json[]) => ({
+    threadId: "t",
+    turnId: "turn-1",
+    itemId: "item-1",
+    command: "/bin/zsh -lc 'ls'",
+    commandActions: [{ type: "unknown", command: "ls" }],
+    availableDecisions,
+  });
+
+  test("acceptForSession and decline are used where they are offered", async () => {
+    const offered = ["accept", "acceptForSession", "decline", "cancel"];
+    const { engine, transport, frames } = await openedEngine();
+
+    transport.ask(7, "item/commandExecution/requestApproval", params(offered));
+    engine.handleToolApproval({
+      type: "tool_approval",
+      request_id: forwards(frames).at(-1)!.request_id,
+      decision: "allow",
+      updatedPermissions: [SESSION_ALLOW],
+    });
+    expect(transport.answerTo(7)?.result).toEqual({ decision: "acceptForSession" });
+
+    transport.ask(8, "item/commandExecution/requestApproval", params(offered));
+    engine.handleToolApproval({
+      type: "tool_approval",
+      request_id: forwards(frames).at(-1)!.request_id,
+      decision: "deny",
+    });
+    expect(transport.answerTo(8)?.result).toEqual({ decision: "decline" });
+  });
+
+  test("a command with no session-wide decision offers only Allow once", async () => {
+    const { transport, frames } = await openedEngine();
+    transport.ask(9, "item/commandExecution/requestApproval", params(["accept", "cancel"]));
+    expect(forwards(frames).at(-1)!.permission_suggestions).toBeUndefined();
+  });
+
+  test("an approval is answered once", async () => {
+    const { engine, transport, frames } = await openedEngine();
+    transport.ask(10, "item/commandExecution/requestApproval", params(["accept", "cancel"]));
+    const request_id = forwards(frames).at(-1)!.request_id;
+    engine.handleToolApproval({ type: "tool_approval", request_id, decision: "allow" });
+    engine.handleToolApproval({ type: "tool_approval", request_id, decision: "deny" });
+    expect(transport.sent.filter((m) => m.method === undefined && m.id === 10)).toHaveLength(1);
+  });
+
+  test("a request Tug has no dialog for is refused, not left hanging", async () => {
+    const { transport } = await openedEngine();
+    transport.ask(11, "mcpServer/elicitation/request", {});
+    expect(transport.answerTo(11)?.error).toBeDefined();
+  });
+});

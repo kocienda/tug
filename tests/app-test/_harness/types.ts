@@ -788,6 +788,14 @@ export interface LaunchTugAppOptions {
   env?: Record<string, string>;
 
   /**
+   * A ChatGPT sign-in record to write into this launch's own credential file
+   * (`TUG_OPENAI_CREDENTIAL_FILE`, under the instance data dir) before the
+   * app starts: the JSON tugopenai's file store reads. Omitted, the file is
+   * absent and the launch is signed out. Never the developer's Keychain item.
+   */
+  openaiCredential?: Record<string, unknown>;
+
+  /**
    * Test name; used for the `logs/<test-name>.log` capture path when
    * stdout/stderr redirection is enabled. Optional. When set, the
    * harness opens `tests/app-test/logs/<testName>.log` and pipes the

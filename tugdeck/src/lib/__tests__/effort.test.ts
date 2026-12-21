@@ -61,11 +61,18 @@ describe("formatEffortLabel", () => {
 });
 
 describe("orderEffortLevels", () => {
-  test("filters + orders into canonical order, dropping unknowns", () => {
+  test("orders Claude's levels into canonical order", () => {
+    expect(orderEffortLevels(["max", "low", "high"])).toEqual(["low", "high", "max"]);
+  });
+
+  // Reversed on purpose: a level Claude does not have is another engine's
+  // scale (Codex's `minimal`), so the list is kept whole rather than losing it.
+  test("keeps a list holding an unknown level whole, in the order given", () => {
     expect(orderEffortLevels(["max", "low", "bogus", "high"])).toEqual([
-      "low",
-      "high",
       "max",
+      "low",
+      "bogus",
+      "high",
     ]);
   });
 

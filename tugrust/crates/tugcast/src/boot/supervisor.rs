@@ -426,6 +426,10 @@ pub(crate) async fn supervisor(
         })
         .unwrap_or(feeds::overview_agent::DEFAULT_MAX_WORKERS);
     let overview_agent = feeds::overview_agent::build_pool(overview_model, overview_max_workers);
+    // An engine switch whose history is too large for the incoming model asks
+    // this pool for a summary: it is sentence-class work, which is this
+    // pool's, and building the pool spawns nothing.
+    supervisor.set_handover_agent(Arc::clone(&overview_agent));
 
     // OVERVIEW — the Observer's live bridge. It taps the same CODE_OUTPUT
     // frames the digester narrates from plus the submission wire and

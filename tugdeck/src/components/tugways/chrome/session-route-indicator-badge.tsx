@@ -1,37 +1,24 @@
 /**
- * `SessionRouteIndicatorBadge` — the Z4B Claude Code indicator badge for
- * the Session card's prompt-entry toolbar.
+ * The engine version report the Session card's AI Engine control opens on
+ * right click, and the version facts it is drawn from.
  *
- * Names the destination the prompt targets — Claude Code, the only resting
- * mode ([P01]). Rendered as a two-line `TugPushButton`
- * (`layout="label-top"`): the `CLAUDE CODE` caption over the running
- * stream-json version, matching the other Z4B chrome chips.
- *
- * The value is the running stream-json version (with `· N events` appended
- * on drift, flagged with a `TriangleAlert` icon and a `data-drift` hook
- * when the dispatch detected drift, [D04] / [Q03]). A **left click** opens
- * Anthropic's Claude Code changelog in the system browser; a **right
- * click** opens the report popover listing running / validated versions
- * and any drift events. Falls back to the tugbank-persisted last-known
- * version before the live `system_metadata.version` lands, or `?` when
- * none has ever been seen.
+ * {@link useEngineVersionFacts} reads the session's running version (falling
+ * back to the tugbank-persisted last-known Claude Code version before the
+ * live `system_metadata.version` lands), walks the transcript for drift
+ * ([D04] / [Q03]), logs each drift event once, and persists each live Claude
+ * Code version. {@link SessionEngineReport} draws the report: on Claude Code
+ * the running and validated stream-json versions and any drift events; on
+ * OpenAI Codex the installed `codex` and the oldest version Tug runs against.
  *
  * Laws:
  *  - [L02] external state enters through `useSyncExternalStore` — the
  *    `CodeSessionStore` transcript and `SessionMetadataStore` version are
  *    subscribed, never mirrored into React state.
- *  - [L06] no React state for appearance — the report popover's
- *    open/closed state is owned by `TugPopover` and driven imperatively
- *    (`handle.open()` on right-click); the drift treatment is pure
- *    render from the derived summary.
- *  - [L11] the chip emits no chain action — its left click opens an
- *    external URL and its right click opens the report popover via the
- *    imperative handle; `TugPopover` owns the disclosure.
  *  - [L19] file pair (`.tsx` + `.css`); the report node carries
  *    `data-slot="session-route-indicator-badge-report"`.
  *  - [L20] owns only the `--tugx-route-indicator-*` report-geometry
- *    slots; composes `TugPushButton` (the chip) and `SessionCautionBadge`
- *    (the report rows), each of which keeps its own tokens.
+ *    slots; composes `SessionCautionBadge` (the report rows), which keeps
+ *    its own tokens.
  *
  * @module components/tugways/chrome/session-route-indicator-badge
  */
@@ -40,30 +27,19 @@ import "./session-route-indicator-badge.css";
 
 import React, { useCallback, useEffect, useMemo } from "react";
 import { useSyncExternalStore } from "@/lib/gesture-scope";
-import { TriangleAlert } from "lucide-react";
 
-import { TugPushButton } from "@/components/tugways/tug-push-button";
-import {
-  TugPopover,
-  TugPopoverAnchor,
-  TugPopoverContent,
-  type TugPopoverHandle,
-} from "@/components/tugways/tug-popover";
-import { openUrlInOS } from "@/lib/os-open";
 import {
   VALIDATED_CC_VERSION,
   logDriftEvent,
   summarizeDrift,
   type DriftEvent,
+  type DriftSummary,
 } from "@/components/tugways/cards/session-assistant-renderer-dispatch";
-import type { CodeSessionStore } from "@/lib/code-session-store";
-import {
-  CLAUDE_ENGINE,
-  engineDisplayName,
-  type SessionMetadataStore,
-} from "@/lib/session-metadata-store";
+import type { CodeSessionStore, ToolUseMessage } from "@/lib/code-session-store";
+import { CLAUDE_ENGINE, type SessionMetadataStore } from "@/lib/session-metadata-store";
 import { useTugbankValue } from "@/lib/use-tugbank-value";
 import type { TaggedValue } from "@/lib/tugbank-client";
+import type { OpenaiAuthSnapshot } from "@/lib/openai-auth-store";
 
 import { SessionCautionBadge } from "./session-caution-badge";
 import { TugKeyValueRow } from "@/components/tugways/tug-key-value-row";
@@ -71,10 +47,8 @@ import { TugKeyValueRow } from "@/components/tugways/tug-key-value-row";
 // ── External links ─────────────────────────────────────────────────────────
 
 /**
- * Anthropic's Claude Code changelog. Clicking the Code-route chip opens this
- * in the system browser ([D13] interactive Z4B chip); the AI configuration
- * mixer sheet's footer link opens the same page. The version/drift report
- * lives on the chip's right-click menu.
+ * Anthropic's Claude Code changelog. The AI configuration mixer sheet's
+ * footer link opens it.
  */
 export const CLAUDE_CODE_CHANGELOG_URL =
   "https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md";
@@ -83,9 +57,9 @@ export const CLAUDE_CODE_CHANGELOG_URL =
 
 /**
  * tugbank slot for the most recent Claude Code version seen in any
- * session. The badge falls back to it before the live session's
- * `system_metadata` lands, so a version number shows immediately; the
- * mixer sheet's footer version line reads the same slot.
+ * session. The engine control falls back to it before the live session's
+ * `system_metadata` lands; the mixer sheet's footer version line reads the
+ * same slot.
  */
 export const CC_VERSION_DOMAIN = "dev.tugapp.dev";
 export const CC_VERSION_KEY = "ccVersion";
@@ -106,32 +80,8 @@ function persistLastKnownVersion(version: string): void {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ kind: "string", value: version }),
   }).catch((err) => {
-    console.warn("[SessionRouteIndicatorBadge] persist version failed:", err);
+    console.warn("[engine report] persist version failed:", err);
   });
-}
-
-export interface SessionRouteIndicatorBadgeProps {
-  /**
-   * Session store — its committed transcript is walked for tool-call
-   * drift (unknown tool names, unknown structured-result shapes). Read
-   * only on the `Code` branch.
-   */
-  codeSessionStore: CodeSessionStore;
-  /**
-   * Session-metadata store — supplies `system_metadata.version`, both
-   * for display and for the version-drift check. Omitted in gallery /
-   * fixture mounts, where the badge has no version to show. Read only
-   * on the `Code` branch.
-   */
-  sessionMetadataStore?: SessionMetadataStore;
-  /** Forwarded class name for cascade-scoped customization. */
-  className?: string;
-  /** Author the chip into a focus group ([P02]) — forwarded to the composed
-   *  {@link TugPushButton}. The session card passes its cycle group so the chip
-   *  becomes a keyboard-focus-cycling stop; omitted elsewhere. */
-  focusGroup?: string;
-  /** Order within {@link focusGroup}. */
-  focusOrder?: number;
 }
 
 /** Stable list key for a drift event row. */
@@ -140,212 +90,138 @@ function driftEventKey(event: DriftEvent): string {
 }
 
 /** `1 event` / `N events`. */
-function eventCountLabel(count: number): string {
+export function eventCountLabel(count: number): string {
   return `${count} ${count === 1 ? "event" : "events"}`;
 }
 
+/** What the engine control and its report know of the running version. */
+export interface EngineVersionFacts {
+  /** The session's engine. */
+  engine: string;
+  /** The live version, or `null` before the session reports one. */
+  version: string | null;
+  /** The live version, else the last-known Claude Code version. */
+  displayVersion: string | null;
+  /** The drift found in the transcript. */
+  summary: DriftSummary;
+}
+
 /**
- * The route-aware indicator badge. See the module docstring for the
- * route→content table, mount-identity contract, and per-branch
- * behavior.
+ * The session's version facts, with the two effects they carry: each drift
+ * event logged once, and each live Claude Code version persisted as the
+ * last-known one.
  */
-export function SessionRouteIndicatorBadge({
-  codeSessionStore,
-  sessionMetadataStore,
-  className,
-  focusGroup,
-  focusOrder,
-}: SessionRouteIndicatorBadgeProps): React.ReactElement {
-  // Narrowed to `transcript` — the only snapshot field the drift walk
-  // reads. The committed transcript array's reference changes once per
-  // turn commit, so the badge does not re-render on every streaming
-  // delta the way a whole-snapshot subscription would.
+export function useEngineVersionFacts(
+  codeSessionStore: CodeSessionStore,
+  sessionMetadataStore: SessionMetadataStore,
+): EngineVersionFacts {
+  // Narrowed to `transcript`: its reference changes once per turn commit, so
+  // the control does not re-render on every streaming delta.
   const transcript = useSyncExternalStore(
     codeSessionStore.subscribe,
-    useCallback(
-      () => codeSessionStore.getSnapshot().transcript,
-      [codeSessionStore],
-    ),
+    useCallback(() => codeSessionStore.getSnapshot().transcript, [codeSessionStore]),
   );
   const version = useSyncExternalStore(
-    useCallback(
-      (listener) =>
-        sessionMetadataStore !== undefined
-          ? sessionMetadataStore.subscribe(listener)
-          : () => {},
-      [sessionMetadataStore],
-    ),
-    useCallback(
-      () => sessionMetadataStore?.getSnapshot().version ?? null,
-      [sessionMetadataStore],
-    ),
+    sessionMetadataStore.subscribe,
+    useCallback(() => sessionMetadataStore.getSnapshot().version, [sessionMetadataStore]),
   );
-  // The engine the session runs on names the chip. [L02].
   const engine = useSyncExternalStore(
-    useCallback(
-      (listener) =>
-        sessionMetadataStore !== undefined
-          ? sessionMetadataStore.subscribe(listener)
-          : () => {},
-      [sessionMetadataStore],
-    ),
-    useCallback(
-      () => sessionMetadataStore?.getSnapshot().engine ?? CLAUDE_ENGINE,
-      [sessionMetadataStore],
-    ),
+    sessionMetadataStore.subscribe,
+    useCallback(() => sessionMetadataStore.getSnapshot().engine, [sessionMetadataStore]),
   );
-
-  // Last version seen in any prior session — the fallback the badge
-  // shows before the live `system_metadata` version lands. [L02].
   const lastKnownVersion = useTugbankValue<string | null>(
     CC_VERSION_DOMAIN,
     CC_VERSION_KEY,
     parseLastKnownVersion,
     null,
   );
+  const isClaude = engine === CLAUDE_ENGINE;
 
   const summary = useMemo(() => {
     const toolCalls = transcript.flatMap((turn) =>
-      turn.messages.filter(
-        (m): m is import("@/lib/code-session-store").ToolUseMessage =>
-          m.kind === "tool_use",
-      ),
+      turn.messages.filter((m): m is ToolUseMessage => m.kind === "tool_use"),
     );
-    return summarizeDrift({ toolCalls, version });
-  }, [transcript, version]);
+    // The validated stream-json version is Claude Code's; another engine's
+    // version is never compared against it.
+    return summarizeDrift({ toolCalls, version: isClaude ? version : null });
+  }, [transcript, version, isClaude]);
 
-  // Triage logging. `logDriftEvent` dedupes by occurrence, so this
-  // effect re-running on unrelated renders never spams the console.
+  // `logDriftEvent` dedupes by occurrence, so re-running never spams.
   useEffect(() => {
     for (const event of summary.events) logDriftEvent(event);
   }, [summary]);
 
-  // Persist each live version as it arrives so the next session has a
-  // fallback. Skipped when it already matches what's stored.
+  // The last-known slot is Claude Code's version, so only a Claude session
+  // writes it.
   useEffect(() => {
-    if (version !== null && version !== lastKnownVersion) {
+    if (isClaude && version !== null && version !== lastKnownVersion) {
       persistLastKnownVersion(version);
     }
-  }, [version, lastKnownVersion]);
+  }, [isClaude, version, lastKnownVersion]);
 
-  // The version shown on the badge face: the live version when the
-  // session has reported one, else the last-known version.
-  const displayVersion = version ?? lastKnownVersion;
-
-  const hasDrift = summary.count > 0;
-  const cls =
-    className === undefined
-      ? "session-route-indicator-badge"
-      : `session-route-indicator-badge ${className}`;
-
-  // Content line: the running Claude Code version, with the drift event
-  // count appended when drift is present (the running / validated split and
-  // the full event list live in the click-expand report). `?` until any
-  // version has been seen.
-  let codeContent: string;
-  if (displayVersion === null) {
-    codeContent = "?";
-  } else if (!hasDrift) {
-    codeContent = displayVersion;
-  } else {
-    codeContent = `${version ?? displayVersion} · ${eventCountLabel(summary.count)}`;
-  }
-
-  const caption = engineDisplayName(engine);
-  const content = codeContent;
-
-  // Imperative handle for the report popover — opened on right-click of
-  // the chip ([D13]). Left click is reassigned to the changelog, so the
-  // disclosure is driven imperatively rather than by a `TugPopoverTrigger`'s
-  // click-toggle.
-  const popoverRef = React.useRef<TugPopoverHandle>(null);
-
-  // Left click opens Anthropic's changelog in the system browser.
-  const handleClick = (): void => openUrlInOS(CLAUDE_CODE_CHANGELOG_URL);
-
-  // Right click opens the version / drift report popover.
-  const handleContextMenu = (e: React.MouseEvent): void => {
-    e.preventDefault();
-    popoverRef.current?.open();
+  return {
+    engine,
+    version,
+    displayVersion: version ?? (isClaude ? lastKnownVersion : null),
+    summary,
   };
+}
 
-  // Tooltip carries the version plus the affordance hint; it surfaces the
-  // drift count so the signal survives even without opening the report.
-  const title = hasDrift
-    ? `${caption} ${version ?? displayVersion ?? "?"} · ${eventCountLabel(summary.count)} drift — click for changelog, right-click for report`
-    : `${caption} ${displayVersion ?? "?"} — click for changelog, right-click for report`;
+/** Props for {@link SessionEngineReport}. */
+export interface SessionEngineReportProps {
+  facts: EngineVersionFacts;
+  /** What the deck knows of `codex` here; read on a Codex session. */
+  codex: OpenaiAuthSnapshot;
+}
 
+/** The version report: Claude Code's stream-json versions and drift, or Codex's version and floor. */
+export function SessionEngineReport({ facts, codex }: SessionEngineReportProps): React.ReactElement {
+  const isClaude = facts.engine === CLAUDE_ENGINE;
+  const row = (label: string, value: string): React.ReactElement => (
+    <TugKeyValueRow
+      layout="grid"
+      className="session-route-indicator-badge-version-row"
+      labelClassName="session-route-indicator-badge-version-label"
+      valueClassName="session-route-indicator-badge-version-value"
+      label={label}
+    >
+      {value}
+    </TugKeyValueRow>
+  );
   return (
-    <TugPopover ref={popoverRef}>
-      <TugPopoverAnchor>
-        <TugPushButton
-          layout="label-top"
-          label={caption}
-          emphasis="tinted"
-          role="action"
-          size="sm"
-          icon={hasDrift ? <TriangleAlert aria-hidden="true" /> : undefined}
-          className={cls}
-          data-route="code"
-          data-drift={hasDrift ? "" : undefined}
-          data-slot="session-route-indicator-badge"
-          focusGroup={focusGroup}
-          focusOrder={focusOrder}
-          aria-label={`${caption} — open changelog`}
-          title={title}
-          onClick={handleClick}
-          onContextMenu={handleContextMenu}
-        >
-          {content}
-        </TugPushButton>
-      </TugPopoverAnchor>
-      {(
-        <TugPopoverContent side="top" align="end" sideOffset={8} showArrow spaceDismisses>
-          <div
-            className="session-route-indicator-badge-report"
-            data-slot="session-route-indicator-badge-report"
-          >
-            <div className="session-route-indicator-badge-report-title">
-              Claude Code stream-json
-            </div>
-            <div className="session-route-indicator-badge-versions">
-              <TugKeyValueRow
-                layout="grid"
-                className="session-route-indicator-badge-version-row"
-                labelClassName="session-route-indicator-badge-version-label"
-                valueClassName="session-route-indicator-badge-version-value"
-                label="running"
-              >
-                {version ?? "—"}
-              </TugKeyValueRow>
-              <TugKeyValueRow
-                layout="grid"
-                className="session-route-indicator-badge-version-row"
-                labelClassName="session-route-indicator-badge-version-label"
-                valueClassName="session-route-indicator-badge-version-value"
-                label="validated"
-              >
-                {VALIDATED_CC_VERSION}
-              </TugKeyValueRow>
-            </div>
-            {hasDrift && (
-              <ul className="session-route-indicator-badge-report-list">
-                {summary.events.map((event) => (
-                  <li
-                    key={driftEventKey(event)}
-                    className="session-route-indicator-badge-report-row"
-                  >
-                    <SessionCautionBadge caution={event.caution} />
-                    <span className="session-route-indicator-badge-report-detail">
-                      {event.caution.detail ?? "—"}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        </TugPopoverContent>
+    <div
+      className="session-route-indicator-badge-report"
+      data-slot="session-route-indicator-badge-report"
+      data-engine={facts.engine}
+    >
+      <div className="session-route-indicator-badge-report-title">
+        {isClaude ? "Claude Code stream-json" : "OpenAI Codex"}
+      </div>
+      <div className="session-route-indicator-badge-versions">
+        {isClaude ? (
+          <>
+            {row("running", facts.version ?? "—")}
+            {row("validated", VALIDATED_CC_VERSION)}
+          </>
+        ) : (
+          <>
+            {row("running", facts.version ?? codex.installed ?? "—")}
+            {row("oldest supported", codex.floor ?? "—")}
+          </>
+        )}
+      </div>
+      {facts.summary.count > 0 && (
+        <ul className="session-route-indicator-badge-report-list">
+          {facts.summary.events.map((event) => (
+            <li key={driftEventKey(event)} className="session-route-indicator-badge-report-row">
+              <SessionCautionBadge caution={event.caution} />
+              <span className="session-route-indicator-badge-report-detail">
+                {event.caution.detail ?? "—"}
+              </span>
+            </li>
+          ))}
+        </ul>
       )}
-    </TugPopover>
+    </div>
   );
 }

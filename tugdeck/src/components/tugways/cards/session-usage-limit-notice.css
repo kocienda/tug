@@ -8,3 +8,12 @@
 .session-usage-limit-notice {
   margin-block: var(--tug-space-xl, 16px) var(--tug-space-xs, 4px);
 }
+
+/* A plan limit has no reset time to state: Codex's own sentence, then the
+   Manage usage link, on one line that wraps as a unit. */
+.session-usage-limit-plan {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--tug-space-xs, 4px);
+}

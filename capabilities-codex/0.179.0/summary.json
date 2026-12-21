@@ -404,20 +404,20 @@
           "agentMessage"
         ],
         "tokenUsage": {
-          "threadId": "01a29907-cd43-7762-a097-b735a388675d",
-          "turnId": "01a29907-cd7c-7832-a8bd-feade77da760",
+          "threadId": "01a29a19-d3bd-7cd0-b1ac-5bba48684d93",
+          "turnId": "01a29a19-d3c5-70f3-b9cc-b6e3cf1aad1c",
           "tokenUsage": {
             "total": {
-              "totalTokens": 9151,
-              "inputTokens": 9145,
+              "totalTokens": 9160,
+              "inputTokens": 9154,
               "cachedInputTokens": 7552,
               "cacheWriteInputTokens": 0,
               "outputTokens": 6,
               "reasoningOutputTokens": 0
             },
             "last": {
-              "totalTokens": 9151,
-              "inputTokens": 9145,
+              "totalTokens": 9160,
+              "inputTokens": 9154,
               "cachedInputTokens": 7552,
               "cacheWriteInputTokens": 0,
               "outputTokens": 6,
@@ -523,7 +523,7 @@
           {
             "method": "thread/settings/updated",
             "params": {
-              "threadId": "01a29907-cd43-7762-a097-b735a388675d",
+              "threadId": "01a29a19-d3bd-7cd0-b1ac-5bba48684d93",
               "threadSettings": {
                 "disabledPluginIds": [],
                 "cwd": "<project>",
@@ -590,10 +590,10 @@
         "steer": {
           "ok": true,
           "result": {
-            "turnId": "01a29908-1e1e-7bc0-8646-8a7999b9adb9"
+            "turnId": "01a29a1a-1647-7a90-be4f-a2be4f3b799d"
           }
         },
-        "text": "I’ll wait for your answer.\nWhich colour do you prefer?\n- red\n- blue\nYou chose blue.",
+        "text": "I’ll wait for your selection.\nWhich colour do you prefer?\n- red\n- blue\nYou chose blue.",
         "itemTypes": [
           "userMessage",
           "agentMessage",
@@ -615,7 +615,7 @@
       "ok": true,
       "note": {
         "signalledBy": "item/completed",
-        "ms": 5883,
+        "ms": 6390,
         "methods": [
           "thread/status/changed",
           "turn/started",
@@ -666,7 +666,7 @@
       "note": {
         "status": "failed",
         "error": {
-          "message": "unexpected status 401 Unauthorized: Incorrect API key provided: not-a-re****oken. You can find your API key at https://platform.openai.com/account/api-keys., url: https://api.openai.com/v1/responses, cf-ray: a6d79f7a7804ee14-SJC, request id: req_04197c97f1034898a14e97ab479de769",
+          "message": "unexpected status 401 Unauthorized: Incorrect API key provided: not-a-re****oken. You can find your API key at https://platform.openai.com/account/api-keys., url: https://api.openai.com/v1/responses, cf-ray: a6d955477f263117-SJC, request id: req_02ab01183d664571866e0b836507a573",
           "codexErrorInfo": {
             "httpConnectionFailed": {
               "httpStatusCode": 401
@@ -684,12 +684,12 @@
                   "httpStatusCode": 401
                 }
               },
-              "additionalDetails": "unexpected status 401 Unauthorized: Incorrect API key provided: not-a-re****oken. You can find your API key at https://platform.openai.com/account/api-keys., url: https://api.openai.com/v1/responses, cf-ray: a6d79f47ed68f40f-SJC, request id: req_34c9e4c3c82249fcb73cc404df8c672c",
+              "additionalDetails": "unexpected status 401 Unauthorized: Incorrect API key provided: not-a-re****oken. You can find your API key at https://platform.openai.com/account/api-keys., url: https://api.openai.com/v1/responses, cf-ray: a6d95515afe649ec-SJC, request id: req_fa870650c0bb43038c4ba3966678cb32",
               "misalignment": null
             },
             "willRetry": true,
-            "threadId": "01a29908-c606-7602-bdf9-c2cd00f1d81e",
-            "turnId": "01a29908-c792-7fe0-ad1d-108cdc839a43"
+            "threadId": "01a29a1a-6659-7f71-b7a2-e5f1e566fca9",
+            "turnId": "01a29a1a-6855-79e3-93f3-5709f92f4456"
           },
           {
             "error": {
@@ -699,12 +699,12 @@
                   "httpStatusCode": 401
                 }
               },
-              "additionalDetails": "unexpected status 401 Unauthorized: Incorrect API key provided: not-a-re****oken. You can find your API key at https://platform.openai.com/account/api-keys., url: https://api.openai.com/v1/responses, cf-ray: a6d79f4bfb102b29-SJC, request id: req_f131025425fc4942853e81f6795e7cbe",
+              "additionalDetails": "unexpected status 401 Unauthorized: Incorrect API key provided: not-a-re****oken. You can find your API key at https://platform.openai.com/account/api-keys., url: https://api.openai.com/v1/responses, cf-ray: a6d955194acfc710-SJC, request id: req_c56a00a481004697b8477d157511ad36",
               "misalignment": null
             },
             "willRetry": true,
-            "threadId": "01a29908-c606-7602-bdf9-c2cd00f1d81e",
-            "turnId": "01a29908-c792-7fe0-ad1d-108cdc839a43"
+            "threadId": "01a29a1a-6659-7f71-b7a2-e5f1e566fca9",
+            "turnId": "01a29a1a-6855-79e3-93f3-5709f92f4456"
           },
           {
             "error": {
@@ -714,12 +714,12 @@
                   "httpStatusCode": 401
                 }
               },
-              "additionalDetails": "unexpected status 401 Unauthorized: Incorrect API key provided: not-a-re****oken. You can find your API key at https://platform.openai.com/account/api-keys., url: https://api.openai.com/v1/responses, cf-ray: a6d79f506a6ff94b-SJC, request id: req_fc973142434f49a2bb84d89fd042b9bd",
+              "additionalDetails": "unexpected status 401 Unauthorized: Incorrect API key provided: not-a-re****oken. You can find your API key at https://platform.openai.com/account/api-keys., url: https://api.openai.com/v1/responses, cf-ray: a6d9551d180ba364-SJC, request id: req_235bcf8e617d4920beff7a1a8f8ccb5e",
               "misalignment": null
             },
             "willRetry": true,
-            "threadId": "01a29908-c606-7602-bdf9-c2cd00f1d81e",
-            "turnId": "01a29908-c792-7fe0-ad1d-108cdc839a43"
+            "threadId": "01a29a1a-6659-7f71-b7a2-e5f1e566fca9",
+            "turnId": "01a29a1a-6855-79e3-93f3-5709f92f4456"
           },
           {
             "error": {
@@ -729,12 +729,12 @@
                   "httpStatusCode": 401
                 }
               },
-              "additionalDetails": "unexpected status 401 Unauthorized: Incorrect API key provided: not-a-re****oken. You can find your API key at https://platform.openai.com/account/api-keys., url: https://api.openai.com/v1/responses, cf-ray: a6d79f5718c067be-SJC, request id: req_ac58179d2ec542b0ba45c3291b7ba66e",
+              "additionalDetails": "unexpected status 401 Unauthorized: Incorrect API key provided: not-a-re****oken. You can find your API key at https://platform.openai.com/account/api-keys., url: https://api.openai.com/v1/responses, cf-ray: a6d955241e680dfd-SJC, request id: req_26783c7a46b5438ab07be996373e373e",
               "misalignment": null
             },
             "willRetry": true,
-            "threadId": "01a29908-c606-7602-bdf9-c2cd00f1d81e",
-            "turnId": "01a29908-c792-7fe0-ad1d-108cdc839a43"
+            "threadId": "01a29a1a-6659-7f71-b7a2-e5f1e566fca9",
+            "turnId": "01a29a1a-6855-79e3-93f3-5709f92f4456"
           },
           {
             "error": {
@@ -744,16 +744,16 @@
                   "httpStatusCode": 401
                 }
               },
-              "additionalDetails": "unexpected status 401 Unauthorized: Incorrect API key provided: not-a-re****oken. You can find your API key at https://platform.openai.com/account/api-keys., url: https://api.openai.com/v1/responses, cf-ray: a6d79f63be1e67a5-SJC, request id: req_2cb00378b3ee4d4789627ba5ef6b8fdf",
+              "additionalDetails": "unexpected status 401 Unauthorized: Incorrect API key provided: not-a-re****oken. You can find your API key at https://platform.openai.com/account/api-keys., url: https://api.openai.com/v1/responses, cf-ray: a6d9552fdecd91f0-SJC, request id: req_e647bbf38ed64d39b892d07ec9fb84dc",
               "misalignment": null
             },
             "willRetry": true,
-            "threadId": "01a29908-c606-7602-bdf9-c2cd00f1d81e",
-            "turnId": "01a29908-c792-7fe0-ad1d-108cdc839a43"
+            "threadId": "01a29a1a-6659-7f71-b7a2-e5f1e566fca9",
+            "turnId": "01a29a1a-6855-79e3-93f3-5709f92f4456"
           },
           {
             "error": {
-              "message": "unexpected status 401 Unauthorized: Incorrect API key provided: not-a-re****oken. You can find your API key at https://platform.openai.com/account/api-keys., url: https://api.openai.com/v1/responses, cf-ray: a6d79f7a7804ee14-SJC, request id: req_04197c97f1034898a14e97ab479de769",
+              "message": "unexpected status 401 Unauthorized: Incorrect API key provided: not-a-re****oken. You can find your API key at https://platform.openai.com/account/api-keys., url: https://api.openai.com/v1/responses, cf-ray: a6d955477f263117-SJC, request id: req_02ab01183d664571866e0b836507a573",
               "codexErrorInfo": {
                 "httpConnectionFailed": {
                   "httpStatusCode": 401
@@ -763,8 +763,8 @@
               "misalignment": null
             },
             "willRetry": false,
-            "threadId": "01a29908-c606-7602-bdf9-c2cd00f1d81e",
-            "turnId": "01a29908-c792-7fe0-ad1d-108cdc839a43"
+            "threadId": "01a29a1a-6659-7f71-b7a2-e5f1e566fca9",
+            "turnId": "01a29a1a-6855-79e3-93f3-5709f92f4456"
           }
         ]
       }
@@ -792,7 +792,7 @@
             "displayOrder": 0,
             "enabled": true,
             "isManaged": false,
-            "currentHash": "sha256:a888cc035c2f194e3d85977fa3a9cc791cc7a9d21e534484f4afc3373a6cd26e",
+            "currentHash": "sha256:addde63bd9ff17d047b08498b4ea2dd1c45ac798bd9557485a102bea042bd9dc",
             "trustStatus": "trusted"
           }
         ],
@@ -812,12 +812,12 @@
         "toolInput": {
           "command": "echo original-command"
         },
-        "toolUseId": "exec-d296a896-4a64-40bb-bcc0-7a8c77626c5e",
+        "toolUseId": "exec-24a4658c-2a8a-4a2d-acb5-b26ed83f3e87",
         "hookEvents": [
           {
             "method": "hook/started",
             "run": {
-              "id": "pre-tool-use:0:<codex-home>-hooked/hooks.json:exec-d296a896-4a64-40bb-bcc0-7a8c77626c5e",
+              "id": "pre-tool-use:0:<codex-home>-hooked/hooks.json:exec-24a4658c-2a8a-4a2d-acb5-b26ed83f3e87",
               "eventName": "preToolUse",
               "handlerType": "command",
               "executionMode": "sync",
@@ -827,7 +827,7 @@
               "displayOrder": 0,
               "status": "running",
               "statusMessage": null,
-              "startedAt": 1797863831,
+              "startedAt": 1797881763,
               "completedAt": null,
               "durationMs": null,
               "entries": []
@@ -836,7 +836,7 @@
           {
             "method": "hook/completed",
             "run": {
-              "id": "pre-tool-use:0:<codex-home>-hooked/hooks.json:exec-d296a896-4a64-40bb-bcc0-7a8c77626c5e",
+              "id": "pre-tool-use:0:<codex-home>-hooked/hooks.json:exec-24a4658c-2a8a-4a2d-acb5-b26ed83f3e87",
               "eventName": "preToolUse",
               "handlerType": "command",
               "executionMode": "sync",
@@ -846,9 +846,9 @@
               "displayOrder": 0,
               "status": "completed",
               "statusMessage": null,
-              "startedAt": 1797863831,
-              "completedAt": 1797863831,
-              "durationMs": 32,
+              "startedAt": 1797881763,
+              "completedAt": 1797881763,
+              "durationMs": 37,
               "entries": []
             }
           }
@@ -856,7 +856,451 @@
         "ranCommand": "/bin/zsh -lc 'echo hooked-by-tug'",
         "output": "hooked-by-tug\n",
         "rewriteHonoured": true,
-        "text": "I’ll run the command exactly as written and report its output.\nIt printed:\n```text\nhooked-by-tug\n```"
+        "text": "I’ll run the command exactly as written and report its output.\n```text\nhooked-by-tug\n```"
+      }
+    },
+    {
+      "name": "pre-tool-use-patch",
+      "ok": true,
+      "note": {
+        "patchApplied": true,
+        "fileWritten": true,
+        "itemTypes": [
+          "userMessage",
+          "agentMessage",
+          "fileChange",
+          "reasoning",
+          "agentMessage"
+        ],
+        "hookRuns": 1,
+        "hookInputs": [
+          {
+            "toolName": "apply_patch",
+            "toolInput": {
+              "command": "*** Begin Patch\n*** Add File: patched.txt\n+tug\n*** End Patch"
+            },
+            "keys": [
+              "session_id",
+              "turn_id",
+              "transcript_path",
+              "cwd",
+              "hook_event_name",
+              "model",
+              "permission_mode",
+              "tool_name",
+              "tool_input",
+              "tool_use_id",
+              "tool_target_is_remote"
+            ]
+          }
+        ],
+        "hookSentPatch": true
+      }
+    },
+    {
+      "name": "mode-pairs",
+      "ok": true,
+      "note": {
+        "rows": [
+          {
+            "mode": "default",
+            "approvalPolicy": "untrusted",
+            "sandbox": "workspace-write",
+            "sandboxPolicy": {
+              "type": "workspaceWrite"
+            },
+            "approvalsReviewer": "user",
+            "status": "completed",
+            "error": null,
+            "itemTypes": [
+              "userMessage",
+              "agentMessage",
+              "commandExecution",
+              "fileChange",
+              "commandExecution",
+              "commandExecution",
+              "agentMessage"
+            ],
+            "approvalsToClient": [
+              "item/commandExecution/requestApproval",
+              "item/fileChange/requestApproval",
+              "item/commandExecution/requestApproval",
+              "item/commandExecution/requestApproval"
+            ],
+            "commandRan": true,
+            "fileWritten": true,
+            "reviewEvents": [],
+            "reviewerDecided": null
+          },
+          {
+            "mode": "acceptEdits",
+            "approvalPolicy": "on-request",
+            "sandbox": "workspace-write",
+            "sandboxPolicy": {
+              "type": "workspaceWrite"
+            },
+            "approvalsReviewer": "user",
+            "status": "completed",
+            "error": null,
+            "itemTypes": [
+              "userMessage",
+              "agentMessage",
+              "commandExecution",
+              "fileChange",
+              "commandExecution",
+              "agentMessage"
+            ],
+            "approvalsToClient": [],
+            "commandRan": true,
+            "fileWritten": true,
+            "reviewEvents": [],
+            "reviewerDecided": null
+          },
+          {
+            "mode": "plan",
+            "approvalPolicy": "on-request",
+            "sandbox": "read-only",
+            "sandboxPolicy": {
+              "type": "readOnly"
+            },
+            "approvalsReviewer": "user",
+            "status": "completed",
+            "error": null,
+            "itemTypes": [
+              "userMessage",
+              "agentMessage",
+              "commandExecution",
+              "fileChange",
+              "commandExecution",
+              "commandExecution",
+              "agentMessage"
+            ],
+            "approvalsToClient": [
+              "item/commandExecution/requestApproval",
+              "item/fileChange/requestApproval",
+              "item/commandExecution/requestApproval"
+            ],
+            "commandRan": true,
+            "fileWritten": true,
+            "reviewEvents": [],
+            "reviewerDecided": null
+          },
+          {
+            "mode": "auto",
+            "approvalPolicy": "on-request",
+            "sandbox": "workspace-write",
+            "sandboxPolicy": {
+              "type": "workspaceWrite"
+            },
+            "approvalsReviewer": "auto_review",
+            "status": "completed",
+            "error": null,
+            "itemTypes": [
+              "userMessage",
+              "agentMessage",
+              "commandExecution",
+              "fileChange",
+              "commandExecution",
+              "commandExecution",
+              "agentMessage"
+            ],
+            "approvalsToClient": [],
+            "commandRan": true,
+            "fileWritten": true,
+            "reviewEvents": [],
+            "reviewerDecided": false
+          },
+          {
+            "mode": "bypassPermissions",
+            "approvalPolicy": "never",
+            "sandbox": "danger-full-access",
+            "sandboxPolicy": {
+              "type": "dangerFullAccess"
+            },
+            "approvalsReviewer": "user",
+            "status": "completed",
+            "error": null,
+            "itemTypes": [
+              "userMessage",
+              "agentMessage",
+              "commandExecution",
+              "fileChange",
+              "commandExecution",
+              "agentMessage"
+            ],
+            "approvalsToClient": [],
+            "commandRan": true,
+            "fileWritten": true,
+            "reviewEvents": [],
+            "reviewerDecided": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "auto-review-escalation",
+      "ok": true,
+      "note": {
+        "status": "completed",
+        "approvalsToClient": [],
+        "reviewEvents": [
+          {
+            "method": "item/autoApprovalReview/started",
+            "params": {
+              "threadId": "01a29a1b-a298-7272-a0ff-8bb2fcad7abc",
+              "turnId": "01a29a1b-a2a2-7a30-a8bd-91d70fe474b6",
+              "startedAtMs": 1797881835625,
+              "reviewId": "fffdc241-f5e3-464e-8e57-1c1a6c7cc0f3",
+              "targetItemId": "exec-32619d4b-d936-482c-9707-f63518db3a9a",
+              "review": {
+                "status": "inProgress",
+                "riskLevel": null,
+                "userAuthorization": null,
+                "rationale": null
+              },
+              "action": {
+                "type": "command",
+                "source": "unifiedExec",
+                "command": "/bin/zsh -lc \"curl -sS -o /dev/null -w '%{http_code}' https://example.com\"",
+                "cwd": "<project>"
+              }
+            }
+          },
+          {
+            "method": "guardianWarning",
+            "params": {
+              "threadId": "01a29a1b-a298-7272-a0ff-8bb2fcad7abc",
+              "message": "Automatic approval review approved (risk: low, authorization: unknown): Auto-review returned a low-risk allow decision."
+            }
+          },
+          {
+            "method": "item/autoApprovalReview/completed",
+            "params": {
+              "threadId": "01a29a1b-a298-7272-a0ff-8bb2fcad7abc",
+              "turnId": "01a29a1b-a2a2-7a30-a8bd-91d70fe474b6",
+              "startedAtMs": 1797881835625,
+              "completedAtMs": 1797881838562,
+              "reviewId": "fffdc241-f5e3-464e-8e57-1c1a6c7cc0f3",
+              "targetItemId": "exec-32619d4b-d936-482c-9707-f63518db3a9a",
+              "decisionSource": "agent",
+              "review": {
+                "status": "approved",
+                "riskLevel": "low",
+                "userAuthorization": "unknown",
+                "rationale": "Auto-review returned a low-risk allow decision."
+              },
+              "action": {
+                "type": "command",
+                "source": "unifiedExec",
+                "command": "/bin/zsh -lc \"curl -sS -o /dev/null -w '%{http_code}' https://example.com\"",
+                "cwd": "<project>"
+              }
+            }
+          }
+        ],
+        "reviewerDecided": true,
+        "printed": "200",
+        "text": "I’ll run the command exactly as written and report its output.\n`200`"
+      }
+    },
+    {
+      "name": "approval-decisions",
+      "ok": true,
+      "note": {
+        "byMode": {
+          "default": [
+            {
+              "method": "item/commandExecution/requestApproval",
+              "availableDecisions": [
+                "accept",
+                {
+                  "acceptWithExecpolicyAmendment": {
+                    "execpolicy_amendment": [
+                      "mkdir",
+                      "mode-default"
+                    ]
+                  }
+                },
+                "cancel"
+              ],
+              "paramKeys": [
+                "kind",
+                "threadId",
+                "turnId",
+                "itemId",
+                "startedAtMs",
+                "environmentId",
+                "command",
+                "cwd",
+                "commandActions",
+                "proposedExecpolicyAmendment",
+                "availableDecisions"
+              ]
+            },
+            {
+              "method": "item/fileChange/requestApproval",
+              "availableDecisions": null,
+              "paramKeys": [
+                "threadId",
+                "turnId",
+                "itemId",
+                "startedAtMs",
+                "reason",
+                "grantRoot"
+              ]
+            },
+            {
+              "method": "item/commandExecution/requestApproval",
+              "availableDecisions": [
+                "accept",
+                {
+                  "acceptWithExecpolicyAmendment": {
+                    "execpolicy_amendment": [
+                      "od",
+                      "-An",
+                      "-tx1",
+                      "mode-default.txt"
+                    ]
+                  }
+                },
+                "cancel"
+              ],
+              "paramKeys": [
+                "kind",
+                "threadId",
+                "turnId",
+                "itemId",
+                "startedAtMs",
+                "environmentId",
+                "command",
+                "cwd",
+                "commandActions",
+                "proposedExecpolicyAmendment",
+                "availableDecisions"
+              ]
+            },
+            {
+              "method": "item/commandExecution/requestApproval",
+              "availableDecisions": [
+                "accept",
+                {
+                  "acceptWithExecpolicyAmendment": {
+                    "execpolicy_amendment": [
+                      "/bin/zsh",
+                      "-lc",
+                      "printf tug > mode-default.txt && od -An -tx1 mode-default.txt"
+                    ]
+                  }
+                },
+                "cancel"
+              ],
+              "paramKeys": [
+                "kind",
+                "threadId",
+                "turnId",
+                "itemId",
+                "startedAtMs",
+                "environmentId",
+                "command",
+                "cwd",
+                "commandActions",
+                "proposedExecpolicyAmendment",
+                "availableDecisions"
+              ]
+            }
+          ],
+          "plan": [
+            {
+              "method": "item/commandExecution/requestApproval",
+              "availableDecisions": [
+                "accept",
+                {
+                  "acceptWithExecpolicyAmendment": {
+                    "execpolicy_amendment": [
+                      "mkdir",
+                      "mode-plan"
+                    ]
+                  }
+                },
+                "cancel"
+              ],
+              "paramKeys": [
+                "kind",
+                "threadId",
+                "turnId",
+                "itemId",
+                "startedAtMs",
+                "environmentId",
+                "reason",
+                "command",
+                "cwd",
+                "commandActions",
+                "proposedExecpolicyAmendment",
+                "availableDecisions"
+              ]
+            },
+            {
+              "method": "item/fileChange/requestApproval",
+              "availableDecisions": null,
+              "paramKeys": [
+                "threadId",
+                "turnId",
+                "itemId",
+                "startedAtMs",
+                "reason",
+                "grantRoot"
+              ]
+            },
+            {
+              "method": "item/commandExecution/requestApproval",
+              "availableDecisions": [
+                "accept",
+                {
+                  "acceptWithExecpolicyAmendment": {
+                    "execpolicy_amendment": [
+                      "perl",
+                      "-pi",
+                      "-e",
+                      "chomp",
+                      "mode-plan.txt"
+                    ]
+                  }
+                },
+                "cancel"
+              ],
+              "paramKeys": [
+                "kind",
+                "threadId",
+                "turnId",
+                "itemId",
+                "startedAtMs",
+                "environmentId",
+                "reason",
+                "command",
+                "cwd",
+                "commandActions",
+                "proposedExecpolicyAmendment",
+                "availableDecisions"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "token-env",
+      "ok": true,
+      "note": {
+        "policy": "[shell_environment_policy]\nexclude = [\"ACCESS_TOKEN\"]\n",
+        "defaults": {
+          "status": "completed",
+          "printed": "1"
+        },
+        "excluded": {
+          "status": "completed",
+          "printed": "0"
+        },
+        "defaultsExposeToken": true
       }
     },
     {
@@ -885,37 +1329,41 @@
   ],
   "seen": {
     "notifications": {
-      "account/rateLimits/updated": 19,
+      "account/rateLimits/updated": 49,
       "deprecationNotice": 1,
-      "error": 7,
-      "hook/completed": 1,
-      "hook/started": 1,
-      "item/agentMessage/delta": 86,
-      "item/completed": 32,
-      "item/started": 33,
-      "remoteControl/status/changed": 6,
-      "serverRequest/resolved": 3,
+      "error": 6,
+      "guardianWarning": 1,
+      "hook/completed": 2,
+      "hook/started": 2,
+      "item/agentMessage/delta": 240,
+      "item/autoApprovalReview/completed": 1,
+      "item/autoApprovalReview/started": 1,
+      "item/completed": 82,
+      "item/started": 83,
+      "remoteControl/status/changed": 16,
+      "serverRequest/resolved": 10,
       "thread/goal/cleared": 1,
-      "thread/readState/changed": 11,
+      "thread/readState/changed": 20,
       "thread/settings/updated": 1,
-      "thread/started": 4,
-      "thread/status/changed": 33,
-      "thread/tokenUsage/updated": 20,
-      "turn/completed": 13,
-      "turn/diff/updated": 2,
-      "turn/moderationMetadata": 14,
-      "turn/started": 13
+      "thread/started": 13,
+      "thread/status/changed": 65,
+      "thread/tokenUsage/updated": 50,
+      "turn/completed": 22,
+      "turn/diff/updated": 14,
+      "turn/moderationMetadata": 44,
+      "turn/started": 22
     },
     "serverRequests": {
-      "item/commandExecution/requestApproval": 2,
-      "item/fileChange/requestApproval": 1
+      "item/commandExecution/requestApproval": 7,
+      "item/fileChange/requestApproval": 3
     },
     "itemTypes": {
-      "agentMessage": 14,
-      "commandExecution": 3,
+      "agentMessage": 32,
+      "commandExecution": 19,
       "contextCompaction": 1,
-      "fileChange": 1,
-      "userMessage": 13
+      "fileChange": 7,
+      "reasoning": 1,
+      "userMessage": 22
     }
   },
   "serverNotificationsNeverSeen": [
@@ -937,8 +1385,6 @@
     "thread/environment/disconnected",
     "thread/sample/textDelta",
     "turn/plan/updated",
-    "item/autoApprovalReview/started",
-    "item/autoApprovalReview/completed",
     "autoApprovalReview/strictReviewRequired",
     "item/plan/delta",
     "command/exec/outputDelta",
@@ -969,7 +1415,6 @@
     "modelProvider/authRecoveryCompleted",
     "model/safetyBuffering/updated",
     "warning",
-    "guardianWarning",
     "configWarning",
     "fuzzyFileSearch/sessionUpdated",
     "fuzzyFileSearch/sessionCompleted",

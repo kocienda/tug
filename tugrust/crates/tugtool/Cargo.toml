@@ -40,6 +40,7 @@ tugedit-core.workspace = true
 tugbank-core.workspace = true
 rusqlite.workspace = true
 tugopenai-core.workspace = true
+tugopenai.workspace = true
 uuid.workspace = true
 sha2.workspace = true
 ureq = { version = "3", features = ["json"] }
@@ -53,10 +54,6 @@ tuggraphics = { path = "../../../tugdeck/crates/tuggraphics", features = ["font"
 # images are, for a window's picture. Here only, never in tuggraphics, so
 # the deck's WASM build carries none of it.
 resvg = { version = "0.51", default-features = false, features = ["raster-images"] }
-
-# The login Keychain, where `tugtool openai` keeps the ChatGPT sign-in.
-[target.'cfg(target_os = "macos")'.dependencies]
-security-framework = "3"
 
 [dev-dependencies]
 tempfile.workspace = true

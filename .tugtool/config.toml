@@ -295,6 +295,8 @@ inputs = [
   "scripts/release.py",
   # The stream-json catalog's snapshots.
   "capabilities/",
+  # Codex's floor and latest, and its recorded app-server traffic.
+  "capabilities-codex/",
   # The classifier corpus, the Operator's eval set and history, and the
   # harness constants the quiesce mirror pins.
   "tests/model-eval/",
@@ -458,5 +460,5 @@ name  = "project"
 # scripts and rehearsal tools nothing builds. The longer `tests/app-test/`
 # above still claims its own, so a directory that comes or goes here never
 # leaves a path unclaimed.
-paths = ["Justfile", "scripts/", ".github/", ".bun-version", ".gitattributes", ".gitignore", ".shellcheckrc", ".tugtool/", ".claude/", "capabilities/", "diag/", "products/", "resources/", "tests/"]
+paths = ["Justfile", "scripts/", ".github/", ".bun-version", ".gitattributes", ".gitignore", ".shellcheckrc", ".tugtool/", ".claude/", "capabilities/", "capabilities-codex/", "diag/", "products/", "resources/", "tests/"]
 check = []

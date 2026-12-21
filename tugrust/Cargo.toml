@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/tugtool", "crates/tugtool-core", "crates/tugarc-core", "crates/tugchanges-core", "crates/tugchart-core", "crates/tugedit-core", "crates/tugsem-core", "crates/tugopenai-core", "crates/tugcast", "crates/tugcast-core", "crates/tugexec", "crates/tugrelaunch", "crates/tugbank-core", "crates/tugbank", "crates/tuggram", "crates/tuglog", "crates/tugcore", "crates/tugarclab"]
+members = ["crates/tugtool", "crates/tugtool-core", "crates/tugarc-core", "crates/tugchanges-core", "crates/tugchart-core", "crates/tugedit-core", "crates/tugsem-core", "crates/tugopenai-core", "crates/tugopenai", "crates/tugcast", "crates/tugcast-core", "crates/tugexec", "crates/tugrelaunch", "crates/tugbank-core", "crates/tugbank", "crates/tuggram", "crates/tuglog", "crates/tugcore", "crates/tugarclab"]
 
 [workspace.package]
 version = "0.9.15"
@@ -81,6 +81,7 @@ tugchart-core = { path = "crates/tugchart-core" }
 tugedit-core = { path = "crates/tugedit-core" }
 tugsem-core = { path = "crates/tugsem-core" }
 tugopenai-core = { path = "crates/tugopenai-core" }
+tugopenai = { path = "crates/tugopenai" }
 
 # Async runtime
 tokio = { version = "1", features = ["full"] }

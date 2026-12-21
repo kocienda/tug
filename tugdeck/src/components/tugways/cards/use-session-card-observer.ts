@@ -37,7 +37,11 @@ import { cardSessionBindingStore } from "@/lib/card-session-binding-store";
 import { pickerNoticeStore } from "@/lib/picker-notice-store";
 import { getConnection } from "@/lib/connection-singleton";
 import { logSessionLifecycle } from "@/lib/session-lifecycle-log";
-import { classifyCardError } from "./session-card-error-routing";
+import {
+  classifyCardError,
+  engineGateDetail,
+  isCodexGateDetail,
+} from "./session-card-error-routing";
 
 export function useSessionCardObserver(
   cardId: string,
@@ -67,9 +71,13 @@ export function useSessionCardObserver(
           card_id: cardId,
           message: err.message,
         });
-        // Authoritative signal: re-probe so `authStore` flips logged-out
-        // and ConfigureTug takes the deck as the single login surface.
-        getConnection()?.sendControlFrame("check_auth");
+        // Authoritative signal: re-probe the engine that refused. For Claude
+        // that flips `authStore` logged-out, and ConfigureTug takes the deck
+        // as the single login surface.
+        const detail = engineGateDetail(err.message);
+        getConnection()?.sendControlFrame(
+          detail !== null && isCodexGateDetail(detail) ? "openai_check" : "check_auth",
+        );
         pickerNoticeStore.set(cardId, {
           category: "signed_out",
           message: err.message,

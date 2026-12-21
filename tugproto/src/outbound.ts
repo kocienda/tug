@@ -257,6 +257,14 @@ export interface TurnComplete {
    */
   usage_limit?: TurnUsageLimit;
   /**
+   * Why an engine other than Claude Code failed the turn: the engine's own
+   * error kind (Codex's `codexErrorInfo` variant, such as
+   * `"httpConnectionFailed"`) and the upstream HTTP status when it reported
+   * one. tugcast reads it to tell a refused sign-in from any other failure.
+   * Claude never sets it.
+   */
+  engine_error?: { kind: string; http_status?: number };
+  /**
    * Optional per-turn telemetry payload. Populated only on replay
    * (tugcast supervisor attaches it from the SessionLedger when
    * resuming a session). Live `turn_complete` frames from tugcode
@@ -359,7 +367,11 @@ export type ErrorFrameSite =
   /** The stub replay engine ran past the end of its transcript. */
   | "stub_replay_exhausted"
   /** `--engine` named an engine this build does not know. */
-  | "unknown_engine";
+  | "unknown_engine"
+  /** `codex app-server` could not be started, or refused the handshake. */
+  | "codex_spawn_failed"
+  /** `codex app-server` exited, or refused a request, after the handshake. */
+  | "codex_protocol_error";
 
 export interface ErrorEvent {
   type: "error";
@@ -742,6 +754,30 @@ export interface CapabilityCommand {
 }
 
 /**
+ * A feature the Session card's chrome shows only on an engine that claims
+ * it. Claude Code claims all six; Codex claims none. The deck gates on the
+ * claim, never on the engine's name, so a later port flips a claim and
+ * nothing else. Every value has its row in `tuglaws/engine-divergences.md`.
+ */
+export type EngineFeature =
+  | "rewind"
+  | "side_question"
+  | "claude_sheets"
+  | "claude_slash_commands"
+  | "plan_approval"
+  | "plan_usage";
+
+/** Every {@link EngineFeature}, in a fixed order. */
+export const ENGINE_FEATURES: readonly EngineFeature[] = [
+  "rewind",
+  "side_question",
+  "claude_sheets",
+  "claude_slash_commands",
+  "plan_approval",
+  "plan_usage",
+];
+
+/**
  * Turn-free session capabilities, parsed from claude's `initialize`
  * control-response and emitted once per spawn. Distinct from
  * `system_metadata` (which only lands after the first user turn and
@@ -777,6 +813,11 @@ export interface SessionCapabilities {
    * of showing "?" until the first turn.
    */
   version: string | null;
+  /**
+   * The features this engine claims ({@link EngineFeature}). The deck shows a
+   * gated surface only when its feature is here.
+   */
+  features: EngineFeature[];
   ipc_version: number;
 }
 

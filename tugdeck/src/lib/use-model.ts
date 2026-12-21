@@ -40,6 +40,8 @@ import type {
   CapabilityModel,
   SessionMetadataStore,
 } from "@/lib/session-metadata-store";
+import { CLAUDE_ENGINE } from "@/lib/session-metadata-store";
+import { engineDefaultKey, engineDomain } from "@/lib/engine-settings";
 import { getTugbankClient } from "@/lib/tugbank-singleton";
 import { useTugbankValue } from "@/lib/use-tugbank-value";
 import { modelIdToSelector } from "@/lib/model-picker-data";
@@ -57,18 +59,24 @@ import {
 /**
  * Persist a card's model selector: optimistic local-cache write (so
  * `useTugbankValue` readers re-render instantly) plus an HTTP PUT to the
- * defaults endpoint. PUT failure logs and otherwise vanishes — the cache holds
- * for the session and a fresh load falls back to the default.
+ * defaults endpoint, under the session's engine's own domain. PUT failure logs
+ * and otherwise vanishes — the cache holds for the session and a fresh load
+ * falls back to the default.
  */
-export function writePersistedModel(cardId: string, selector: string): void {
+export function writePersistedModel(
+  cardId: string,
+  selector: string,
+  engine: string = CLAUDE_ENGINE,
+): void {
+  const domain = engineDomain(MODEL_DOMAIN, engine);
   const client = getTugbankClient();
   if (client !== null) {
-    client.setLocalValue(MODEL_DOMAIN, cardId, {
+    client.setLocalValue(domain, cardId, {
       kind: "string",
       value: selector,
     });
   }
-  const url = `/api/defaults/${MODEL_DOMAIN}/${encodeURIComponent(cardId)}`;
+  const url = `/api/defaults/${domain}/${encodeURIComponent(cardId)}`;
   fetch(url, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
@@ -90,10 +98,11 @@ export function writePersistedModel(cardId: string, selector: string): void {
 export function currentModelSelector(snapshot: {
   models: CapabilityModel[];
   model: string | null;
+  engine?: string;
 }): string {
-  const { models, model } = snapshot;
+  const { models, model, engine = CLAUDE_ENGINE } = snapshot;
   return model !== null
-    ? modelIdToSelector(model, knownModelRows(models, readModelCatalog()))
+    ? modelIdToSelector(model, knownModelRows(models, readModelCatalog(engine)))
     : "default";
 }
 
@@ -150,14 +159,16 @@ export function evaluateMountRestore(input: {
   models: CapabilityModel[];
   /** The resolved model id, when one has landed. */
   model: string | null;
+  /** The session's engine, whose catalog the selector is read against. */
+  engine?: string;
 }): MountRestoreDecision {
-  const { alreadySent, seedModel, models, model } = input;
+  const { alreadySent, seedModel, models, model, engine } = input;
   if (alreadySent) return { kind: "wait" };
   if (seedModel === null) return { kind: "wait" };
   // Readiness: nothing known yet (no capabilities AND no resolved model) →
   // can't tell the current model, don't race the spawn.
   if (models.length === 0 && model === null) return { kind: "wait" };
-  return seedModel !== currentModelSelector({ models, model })
+  return seedModel !== currentModelSelector({ models, model, engine })
     ? { kind: "restore", selector: seedModel }
     : { kind: "arm" };
 }
@@ -186,10 +197,17 @@ export function useModel({
     sessionMetadataStore.getSnapshot,
   );
 
+  // Each engine keeps its own model, for the card and for the default, so the
+  // keys read are the session's engine's.
+  const engine = snapshot.engine;
+  const parseModel = useCallback(
+    (entry: Parameters<typeof parsePersistedModel>[0]) => parsePersistedModel(entry, engine),
+    [engine],
+  );
   const persistedModel = useTugbankValue<string | null>(
-    MODEL_DOMAIN,
+    engineDomain(MODEL_DOMAIN, engine),
     cardId,
-    parsePersistedModel,
+    parseModel,
     null,
   );
 
@@ -198,8 +216,8 @@ export function useModel({
   // this only seeds genuinely fresh cards. Mirrors `use-permission-mode.ts`.
   const defaultModel = useTugbankValue<string | null>(
     MODEL_DEFAULT_DOMAIN,
-    MODEL_DEFAULT_KEY,
-    parsePersistedModel,
+    engine === CLAUDE_ENGINE ? MODEL_DEFAULT_KEY : engineDefaultKey(engine),
+    parseModel,
     null,
   );
 
@@ -226,7 +244,7 @@ export function useModel({
       }
       sentRef.current = true;
       sessionMetadataStore.applyModel(selector);
-      writePersistedModel(cardId, selector);
+      writePersistedModel(cardId, selector, sessionMetadataStore.getSnapshot().engine);
       codeSessionStore.setModel(selector);
     },
     [cardId, codeSessionStore, sessionMetadataStore],
@@ -246,6 +264,7 @@ export function useModel({
       seedModel,
       models,
       model,
+      engine,
     });
     if (decision.kind === "wait") return;
     if (decision.kind === "arm") {
@@ -253,7 +272,7 @@ export function useModel({
       return;
     }
     setModel(decision.selector, { fromRestore: true });
-  }, [cardId, seedModel, models, model, setModel]);
+  }, [cardId, seedModel, models, model, engine, setModel]);
 
   return { setModel };
 }

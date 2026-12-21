@@ -3,7 +3,7 @@
 //! A session is a line of segments, and the engine is a property of a
 //! segment: a segment's `session_id` is the thread id on that segment's
 //! engine, so a line that moved between engines is a line with segments on
-//! each. Claude Code is the one engine today.
+//! each. There are two: Claude Code and OpenAI Codex.
 //!
 //! The name is stored as text, in `sessions.engine` and `session_index.engine`.
 //! A row written before the column existed reads as Claude, because Claude
@@ -20,16 +20,20 @@ pub enum Engine {
     /// Claude Code, run through tugcode.
     #[default]
     Claude,
+    /// OpenAI Codex, run through tugcode over `codex app-server`.
+    Codex,
 }
 
 impl Engine {
     /// Every engine this build knows.
-    pub const ALL: &'static [Engine] = &[Engine::Claude];
+    /// Claude is first: the first engine is the default one.
+    pub const ALL: &'static [Engine] = &[Engine::Claude, Engine::Codex];
 
     /// The name stored in the ledgers and passed on the wire.
     pub fn as_str(self) -> &'static str {
         match self {
             Engine::Claude => "claude",
+            Engine::Codex => "codex",
         }
     }
 
@@ -80,13 +84,13 @@ mod tests {
     #[test]
     fn an_unknown_name_is_refused_and_never_read_as_claude() {
         assert_eq!(
-            Engine::parse("codex"),
-            Err(UnknownEngine("codex".to_string()))
+            Engine::parse("gemini"),
+            Err(UnknownEngine("gemini".to_string()))
         );
         assert!(Engine::parse("Claude").is_err(), "names are exact");
         assert!(Engine::parse("").is_err());
-        let message = UnknownEngine("codex".to_string()).to_string();
-        assert!(message.contains("`codex`"), "{message}");
+        let message = UnknownEngine("gemini".to_string()).to_string();
+        assert!(message.contains("`gemini`"), "{message}");
     }
 
     /// The ledgers' column default is written as a literal in their DDL, so it

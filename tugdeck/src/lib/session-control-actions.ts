@@ -50,6 +50,7 @@ import { decodeSessionUpdated, type CardBinding } from "../protocol";
 import { cardServicesStore } from "./card-services-store";
 import { tugDevLogStore } from "./tug-dev-log-store/tug-dev-log-store";
 import { page } from "../bus/page";
+import { engineRetryOfferStore } from "./code-session-store/retry-offer";
 import {
   publishSessionUpdated,
   publishListCardBindingsOk,
@@ -74,6 +75,7 @@ export const SESSION_CONTROL_ACTIONS = [
   "list_card_bindings_err",
   "list_shell_exchanges_ok",
   "list_refs_ok",
+  "engine_turn_retry_offer",
 ] as const;
 
 export type SessionControlAction = (typeof SESSION_CONTROL_ACTIONS)[number];
@@ -158,6 +160,7 @@ export function bodyCardFilter(
       case "unbind_arc_ok":
       case "list_shell_exchanges_ok":
       case "list_refs_ok":
+      case "engine_turn_retry_offer":
         return wearsSession(str(payload.tug_session_id)) ? payload : null;
       case "session_updated": {
         const fields = payload.fields as Record<string, unknown> | undefined;
@@ -864,6 +867,18 @@ export function registerSessionControlActions(filter?: SessionControlFilter): vo
   });
 
   // list_refs_ok ([P05]): the refs-restore read for one session. The ledger
+  // engine_turn_retry_offer: a turn failed on a spent sign-in and tugcast
+  // restarted the engine on a fresh one. The card offers the turn again; it
+  // is never resent for the user.
+  registerAction("engine_turn_retry_offer", (payload) => {
+    const tugSessionId = payload.tug_session_id;
+    if (typeof tugSessionId !== "string" || tugSessionId.length === 0) {
+      console.warn("engine_turn_retry_offer: missing tug_session_id", payload);
+      return;
+    }
+    engineRetryOfferStore.offer(tugSessionId);
+  });
+
   // keeps the latest run only, so `run` is that run or `null` for a session
   // that has never searched. Re-minting it seats the `#r` block in the
   // transcript and restores the list `/ref N` resolves against.

@@ -386,6 +386,18 @@ export interface ReplayLineageEntry {
   document?: string;
   /** The name the arc is keyed by. */
   arc?: string;
+  /**
+   * The engine that wrote this session's history, when it is not the
+   * resumed session's own: a line that changed engines holds both.
+   */
+  engine?: string;
+  /**
+   * The stretch of time this session held its line, in epoch ms: only the
+   * turns opened in `[since, until)` are replayed. `until` is absent on the
+   * line's last stretch. Absent on an entry that is replayed whole.
+   */
+  since?: number;
+  until?: number;
 }
 
 /**
@@ -514,6 +526,23 @@ export interface SideQuestion {
   question: string;
 }
 
+/** One turn of a conversation handed to another engine. */
+export interface HandoverTurn {
+  role: "user" | "assistant";
+  text: string;
+}
+
+/**
+ * The turns of a session's line its incoming engine has not seen, sent by
+ * tugcast after a switch and before the first `user_message`. `summary`
+ * stands in for the turns when they were too large to hand over whole.
+ */
+export interface EngineHandover {
+  type: "engine_handover";
+  turns: HandoverTurn[];
+  summary?: string;
+}
+
 // ---------------------------------------------------------------------------
 // The union + the verb vocabulary (single source of truth)
 // ---------------------------------------------------------------------------
@@ -542,7 +571,8 @@ export type InboundMessage =
   | SessionRewind
   | SkillsInventoryQuery
   | HooksQuery
-  | SideQuestion;
+  | SideQuestion
+  | EngineHandover;
 
 /**
  * The canonical list of inbound verb names — the ONE place the verb set is
@@ -575,6 +605,7 @@ export const INBOUND_VERBS = [
   "skills_inventory_query",
   "hooks_query",
   "side_question",
+  "engine_handover",
 ] as const satisfies ReadonlyArray<InboundMessage["type"]>;
 
 /** A recognized inbound verb name. */

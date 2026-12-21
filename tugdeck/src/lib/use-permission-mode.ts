@@ -39,6 +39,8 @@ import {
   resolveSeedPermissionMode,
 } from "@/lib/permission-mode";
 import type { PermissionMode } from "@tugproto/inbound";
+import { CLAUDE_ENGINE } from "@/lib/session-metadata-store";
+import { engineDefaultKey, engineDomain } from "@/lib/engine-settings";
 
 /**
  * Persist a card's permission mode: optimistic local-cache write (so
@@ -46,15 +48,20 @@ import type { PermissionMode } from "@tugproto/inbound";
  * defaults endpoint. PUT failure logs and otherwise vanishes — the cache
  * holds for the session and a fresh load falls back to the default.
  */
-export function writePersistedPermissionMode(cardId: string, mode: string): void {
+export function writePersistedPermissionMode(
+  cardId: string,
+  mode: string,
+  engine: string = CLAUDE_ENGINE,
+): void {
+  const domain = engineDomain(PERMISSION_MODE_DOMAIN, engine);
   const client = getTugbankClient();
   if (client !== null) {
-    client.setLocalValue(PERMISSION_MODE_DOMAIN, cardId, {
+    client.setLocalValue(domain, cardId, {
       kind: "string",
       value: mode,
     });
   }
-  const url = `/api/defaults/${PERMISSION_MODE_DOMAIN}/${encodeURIComponent(cardId)}`;
+  const url = `/api/defaults/${domain}/${encodeURIComponent(cardId)}`;
   fetch(url, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
@@ -98,8 +105,13 @@ export function usePermissionMode({
     ),
   );
 
+  // Each engine keeps its own mode, for the card and for the default.
+  const engine = useSyncExternalStore(
+    sessionMetadataStore.subscribe,
+    useCallback(() => sessionMetadataStore.getSnapshot().engine, [sessionMetadataStore]),
+  );
   const persistedMode = useTugbankValue<PermissionMode | null>(
-    PERMISSION_MODE_DOMAIN,
+    engineDomain(PERMISSION_MODE_DOMAIN, engine),
     cardId,
     parsePersistedPermissionMode,
     null,
@@ -110,7 +122,7 @@ export function usePermissionMode({
   // this only seeds genuinely fresh cards.
   const globalDefaultMode = useTugbankValue<PermissionMode | null>(
     PERMISSION_MODE_DEFAULT_DOMAIN,
-    PERMISSION_MODE_DEFAULT_KEY,
+    engine === CLAUDE_ENGINE ? PERMISSION_MODE_DEFAULT_KEY : engineDefaultKey(engine),
     parsePersistedPermissionMode,
     null,
   );
@@ -140,7 +152,7 @@ export function usePermissionMode({
       // Optimistic chip update + persist first, so the indicator reflects the
       // change even if the frame send is a no-op (no live session yet).
       sessionMetadataStore.applyPermissionMode(mode);
-      writePersistedPermissionMode(cardId, mode);
+      writePersistedPermissionMode(cardId, mode, sessionMetadataStore.getSnapshot().engine);
       codeSessionStore.setPermissionMode(mode);
     },
     [cardId, codeSessionStore, sessionMetadataStore],
@@ -188,7 +200,7 @@ export function usePermissionMode({
   useEffect(() => {
     if (refused === null || !isPermissionMode(refused.currentMode)) return;
     sessionMetadataStore.applyPermissionMode(refused.currentMode);
-    writePersistedPermissionMode(cardId, refused.currentMode);
+    writePersistedPermissionMode(cardId, refused.currentMode, sessionMetadataStore.getSnapshot().engine);
   }, [refused, cardId, sessionMetadataStore]);
 
   const cycle = useCallback(() => {

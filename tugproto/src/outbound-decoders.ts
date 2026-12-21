@@ -195,6 +195,7 @@ const turnComplete = obj({
   result: lit("success", "error", "interrupted"),
   is_api_error: opt(bool),
   usage_limit: opt(obj({ resets_at: opt(num), rate_limit_type: opt(str) })),
+  engine_error: opt(obj({ kind: str, http_status: opt(num) })),
   telemetry: opt(turnTelemetry),
   timestamp: opt(num),
 });
@@ -516,6 +517,8 @@ const errorFrame = obj({
     "send_respawn_timeout",
     "stub_replay_exhausted",
     "unknown_engine",
+    "codex_spawn_failed",
+    "codex_protocol_error",
   )),
 });
 

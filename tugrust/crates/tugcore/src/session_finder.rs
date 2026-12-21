@@ -31,7 +31,9 @@ use rusqlite::{Connection, OpenFlags, params};
 
 use crate::claude_home::ClaudeHome;
 use crate::session_index::{self, IndexEntry, project_leaf_of};
-use crate::transcript_source::{SCANNED_ENGINES, history_in};
+use crate::transcript_source::{
+    HistoryRoots, SCANNED_ENGINES, histories_root, history_dir_stored, history_in,
+};
 
 /// Length of the short session id — the leading run a commit citation
 /// records. Must agree with `tugchanges_core::SHORT_SESSION_ID_LEN`, which
@@ -95,8 +97,8 @@ pub struct FinderEnv {
     /// This instance's session ledger; `None` when there is none to read.
     pub sessions_db: Option<PathBuf>,
     pub index_db: PathBuf,
-    /// Where Claude Code keeps its transcripts.
-    pub claude_home: ClaudeHome,
+    /// Where each engine's histories are kept.
+    pub history_roots: HistoryRoots,
     /// `TUG_INSTANCE_ID`, or `""` when unset.
     pub instance: String,
 }
@@ -107,7 +109,7 @@ impl FinderEnv {
         Self {
             sessions_db: crate::instance::resolve_sessions_db_path(),
             index_db: crate::instance::session_index_db_path(),
-            claude_home: ClaudeHome::from_env(),
+            history_roots: HistoryRoots::from_env(ClaudeHome::from_env()),
             instance: crate::instance::instance_id().unwrap_or_default(),
         }
     }
@@ -548,19 +550,28 @@ fn find_in_projects_tree(parsed: &Reference, env: &FinderEnv) -> Option<Found> {
     if parsed.kind != RefKind::Uuid {
         return None;
     }
-    let entries = std::fs::read_dir(env.claude_home.projects_dir()).ok()?;
+    SCANNED_ENGINES
+        .iter()
+        .find_map(|&engine| find_in_engine_tree(engine, parsed, env))
+}
+
+/// One engine's part of [`find_in_projects_tree`]: every project directory
+/// under that engine's root, asked for the session's history.
+fn find_in_engine_tree(
+    engine: crate::engine::Engine,
+    parsed: &Reference,
+    env: &FinderEnv,
+) -> Option<Found> {
+    let entries = std::fs::read_dir(histories_root(engine, &env.history_roots)).ok()?;
     for entry in entries.flatten() {
         let dir = entry.path();
         if entry.file_name() == ".tug-trash" || !dir.is_dir() {
             continue;
         }
-        let Some(candidate) = SCANNED_ENGINES
-            .iter()
-            .map(|&engine| history_in(engine, &dir, &parsed.needle))
-            .find(|path| path.is_file())
-        else {
+        let candidate = history_in(engine, &dir, &parsed.needle);
+        if !candidate.is_file() {
             continue;
-        };
+        }
         // The transcript's own `cwd` is the project dir; when no record
         // carries one, the encoded directory name is the best name there
         // is, and a finding with an odd-looking project is still a finding.
@@ -608,10 +619,12 @@ fn transcript_path(env: &FinderEnv, project_dir: &str, session_id: &str) -> Opti
     if project_dir.is_empty() {
         return None;
     }
-    let dir = env.claude_home.project_dir(project_dir);
     SCANNED_ENGINES
         .iter()
-        .map(|&engine| history_in(engine, &dir, session_id))
+        .map(|&engine| {
+            let dir = history_dir_stored(engine, &env.history_roots, project_dir);
+            history_in(engine, &dir, session_id)
+        })
         .find(|path| path.is_file())
 }
 
@@ -694,7 +707,7 @@ mod tests {
             let env = FinderEnv {
                 sessions_db: Some(sessions),
                 index_db: dir.path().join("session_index.db"),
-                claude_home: ClaudeHome::at(dir.path()),
+                history_roots: ClaudeHome::at(dir.path()).into(),
                 instance: "debug-here".into(),
             };
             Self { _dir: dir, env }
@@ -773,7 +786,7 @@ mod tests {
 
         /// Write a transcript into the fake projects root, as claude would.
         fn transcript(&self, project_dir: &str, uuid: &str, cwd: Option<&str>) -> PathBuf {
-            let dir = self.env.claude_home.project_dir(project_dir);
+            let dir = self.env.history_roots.claude().project_dir(project_dir);
             std::fs::create_dir_all(&dir).unwrap();
             let path = dir.join(format!("{uuid}.jsonl"));
             let body = match cwd {
@@ -785,7 +798,12 @@ mod tests {
         }
 
         fn trashed_transcript(&self, uuid: &str) {
-            let dir = self.env.claude_home.projects_dir().join(".tug-trash");
+            let dir = self
+                .env
+                .history_roots
+                .claude()
+                .projects_dir()
+                .join(".tug-trash");
             std::fs::create_dir_all(&dir).unwrap();
             std::fs::write(dir.join(format!("{uuid}.jsonl")), "{}\n").unwrap();
         }
@@ -803,6 +821,32 @@ mod tests {
     }
 
     // ── The grammar ──────────────────────────────────────────────────────
+
+    /// A Codex journal is found where Codex's journals are kept, not under
+    /// Claude's home: by the project its row names, and, with no row at all,
+    /// by walking the journals for the session's file.
+    #[test]
+    fn a_codex_journal_is_found_under_the_codex_root() {
+        const SESSION: &str = "01a29a19-d3bd-7cd0-b1ac-5bba48684d93";
+        let fx = Fixture::new();
+        let codex = crate::engine::Engine::parse("codex").unwrap();
+        let dir = history_dir_stored(codex, &fx.env.history_roots, "/work/project");
+        std::fs::create_dir_all(&dir).unwrap();
+        let journal = history_in(codex, &dir, SESSION);
+        std::fs::write(&journal, "{\"type\":\"user\",\"cwd\":\"/work/project\"}\n").unwrap();
+        assert!(!journal.starts_with(fx.env.history_roots.claude().projects_dir()));
+
+        // No ledger row and no index row: the walk finds it.
+        let walked = found(fx.find(SESSION));
+        assert_eq!(walked.project_dir, "/work/project");
+        assert_eq!(walked.transcript.as_deref(), Some(journal.as_path()));
+
+        // With a row naming its project, the row's lookup finds it.
+        fx.line("line-codex", "cx", None);
+        fx.session(SESSION, "line-codex", "/work/project", "live");
+        let here = found(fx.find(SESSION));
+        assert_eq!(here.transcript.as_deref(), Some(journal.as_path()));
+    }
 
     #[test]
     fn the_grammar_classifies_every_spelling() {
@@ -990,7 +1034,7 @@ mod tests {
     #[test]
     fn a_missing_ledger_is_no_answer_rather_than_an_error() {
         let mut fx = Fixture::new();
-        fx.env.sessions_db = Some(fx.env.claude_home.root().join("nowhere.db"));
+        fx.env.sessions_db = Some(fx.env.history_roots.claude().root().join("nowhere.db"));
         assert_eq!(fx.find(UUID_A), Finding::Absent);
         fx.env.sessions_db = None;
         assert_eq!(fx.find(UUID_A), Finding::Absent);

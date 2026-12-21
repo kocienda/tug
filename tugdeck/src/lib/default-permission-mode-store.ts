@@ -20,12 +20,13 @@
  */
 
 import { Subscribable } from "./subscribable";
+import { CLAUDE_ENGINE } from "./session-metadata-store";
+import { engineDefaultKey } from "./engine-settings";
 import { getTugbankClient } from "./tugbank-singleton";
 import { putDefaultPermissionMode } from "@/settings-api";
 import {
   DEFAULT_PERMISSION_MODE,
   PERMISSION_MODE_DEFAULT_DOMAIN,
-  PERMISSION_MODE_DEFAULT_KEY,
   isPermissionMode,
   parsePersistedPermissionMode,
 } from "./permission-mode";
@@ -37,8 +38,14 @@ export class DefaultPermissionModeStore extends Subscribable {
   private _mode: PermissionMode;
   private _unsubscribeTugbank: (() => void) | null = null;
 
-  constructor() {
+  private readonly _engine: string;
+  private readonly _key: string;
+
+  /** `engine` names whose app-wide default this store holds; Claude Code by default. */
+  constructor(engine: string = CLAUDE_ENGINE) {
     super();
+    this._engine = engine;
+    this._key = engineDefaultKey(engine);
     this._mode = this._readFromCache() ?? DEFAULT_PERMISSION_MODE;
 
     const client = getTugbankClient();
@@ -58,7 +65,7 @@ export class DefaultPermissionModeStore extends Subscribable {
     const client = getTugbankClient();
     if (!client) return null;
     return parsePersistedPermissionMode(
-      client.get(PERMISSION_MODE_DEFAULT_DOMAIN, PERMISSION_MODE_DEFAULT_KEY),
+      client.get(PERMISSION_MODE_DEFAULT_DOMAIN, this._key),
     );
   }
 
@@ -77,12 +84,12 @@ export class DefaultPermissionModeStore extends Subscribable {
 
     const client = getTugbankClient();
     if (client) {
-      client.setLocalValue(PERMISSION_MODE_DEFAULT_DOMAIN, PERMISSION_MODE_DEFAULT_KEY, {
+      client.setLocalValue(PERMISSION_MODE_DEFAULT_DOMAIN, this._key, {
         kind: "string",
         value: mode,
       });
     }
-    putDefaultPermissionMode(mode);
+    putDefaultPermissionMode(mode, this._key);
   }
 
   /** Dispose subscriptions. */

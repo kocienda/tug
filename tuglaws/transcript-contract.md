@@ -115,4 +115,16 @@ The fixture is read by one test per reader. Each fails if its reader stops servi
 | The anchor | `session_ledger::tests::the_contract_fixture_anchors_to_its_message_ids` |
 | Replay | `tugcode/src/__tests__/transcript-contract.test.ts` |
 
+A second fixture is a history no hand wrote: the Codex journal, which Tug's Codex engine writes to this contract (`tugcode/src/codex/journal-writer.ts`). `tugcode/src/__tests__/codex-journal.test.ts` writes it from two recorded Codex turns, checks it against the copy checked in at `tugcode/src/__tests__/fixtures/codex-journal/`, and replays it to the frames the live turns emitted. Each reader has a test that reads that copy.
+
+| Reader | Codex journal test |
+|---|---|
+| The turn engine | `turn_engine::tests::a_codex_journal_counts_its_two_user_turns` |
+| The scan | `external_sessions::tests::a_codex_journal_scans_to_its_row` |
+| The semantic reader | `semantic::transcript::tests::a_codex_journal_reads_to_its_passages` |
+| The numbered transcript | `session_transcript::tests::a_codex_journal_reads_as_two_numbered_turns` |
+| The anchor | `session_ledger::tests::a_codex_journal_anchors_to_its_turn_ids` |
+| Replay | `tugcode/src/__tests__/codex-journal.test.ts` |
+| The finder | `session_finder::tests::a_codex_journal_is_found_under_the_codex_root` |
+
 A reader that comes to take a new field adds it here, and the fixture gains it only if the reader cannot serve a history without it.

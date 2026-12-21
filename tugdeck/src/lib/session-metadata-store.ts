@@ -17,6 +17,9 @@ import type { FeedStore } from "./feed-store";
 import type { FeedIdValue } from "../protocol";
 import type { CompletionProvider, CompletionItem } from "./tug-text-types";
 import { scoreCommandMatch } from "./text-match";
+import { ENGINE_FEATURES, type EngineFeature } from "@tugproto/outbound";
+
+export { ENGINE_FEATURES, type EngineFeature };
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -109,6 +112,11 @@ export interface SessionMetadataSnapshot {
    * what every session before the field ran on.
    */
   engine: string;
+  /**
+   * The features the session's engine claims, read by every gated surface
+   * of the chrome. See {@link engineClaims}.
+   */
+  features: ReadonlySet<EngineFeature>;
 }
 
 /**
@@ -119,6 +127,7 @@ export interface SessionMetadataSnapshot {
  */
 export const ENGINES = [
   { name: "claude", displayName: "Claude Code" },
+  { name: "codex", displayName: "OpenAI Codex" },
 ] as const;
 
 /** The wire name of an engine the deck knows. */
@@ -139,6 +148,28 @@ export function engineDisplayName(engine: string): string {
   return ENGINES.find((known) => known.name === engine)?.displayName ?? engine;
 }
 
+const ALL_CLAIMS: ReadonlySet<EngineFeature> = new Set(ENGINE_FEATURES);
+const NO_CLAIMS: ReadonlySet<EngineFeature> = new Set();
+
+/**
+ * The features a session's engine claims. A `session_capabilities` frame that
+ * names its `features` is the whole answer, whatever the engine; until one
+ * has (no frame yet, or a frame from a build that sent none), Claude Code
+ * claims everything and any other engine nothing, so a Codex session never
+ * flashes a Claude-only control before its handshake lands. The chrome gates
+ * on this set and never on the engine's name, so a later port flips a claim.
+ */
+export function engineClaims(
+  capabilities: { features?: readonly string[] | null } | null,
+  engine: string,
+): ReadonlySet<EngineFeature> {
+  const claimed = capabilities?.features;
+  if (Array.isArray(claimed)) {
+    return new Set(ENGINE_FEATURES.filter((feature) => claimed.includes(feature)));
+  }
+  return engine === CLAUDE_ENGINE ? ALL_CLAIMS : NO_CLAIMS;
+}
+
 // ── Internal helpers ──────────────────────────────────────────────────────────
 
 const EMPTY_SNAPSHOT: SessionMetadataSnapshot = {
@@ -152,6 +183,7 @@ const EMPTY_SNAPSHOT: SessionMetadataSnapshot = {
   effort: null,
   additionalDirectories: [],
   engine: CLAUDE_ENGINE,
+  features: ALL_CLAIMS,
 };
 
 // ── Reconciliation: two sources, one derived snapshot ──────────────────────────
@@ -181,6 +213,8 @@ interface CapabilitiesRegion {
   effort: string | null;
   commands: SlashCommandInfo[];
   version: string | null;
+  /** `null` until a frame names the engine's claims. */
+  features: EngineFeature[] | null;
 }
 
 const EMPTY_CAPABILITIES: CapabilitiesRegion = {
@@ -188,6 +222,7 @@ const EMPTY_CAPABILITIES: CapabilitiesRegion = {
   effort: null,
   commands: [],
   version: null,
+  features: null,
 };
 
 /**
@@ -265,6 +300,7 @@ function reconcileSnapshot(
     effort: opt.effort ?? cap.effort,
     additionalDirectories: sys?.additionalDirectories ?? [],
     engine: sys?.engine ?? CLAUDE_ENGINE,
+    features: engineClaims(cap, sys?.engine ?? CLAUDE_ENGINE),
   };
 }
 
@@ -608,6 +644,11 @@ export class SessionMetadataStore extends Subscribable {
         // Claude Code badge reads a real version from the drop instead of "?"
         // until the first turn's `system_metadata` lands.
         version: typeof cap.version === "string" ? cap.version : null,
+        // What the engine claims; a frame without the field says
+        // nothing, and the engine's default stands.
+        features: Array.isArray(cap.features)
+          ? ENGINE_FEATURES.filter((feature) => (cap.features as unknown[]).includes(feature))
+          : null,
       };
       // The authoritative effort just landed → drop any optimistic override.
       delete this._optimistic.effort;

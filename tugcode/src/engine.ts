@@ -19,6 +19,7 @@
 
 import type { InboundMessage } from "@tugproto/inbound";
 import type {
+  EngineHandover,
   PermissionModeMessage,
   QuestionAnswer,
   ReplayLineageEntry,
@@ -92,6 +93,8 @@ export interface SessionEngine {
   handleSessionRewind?(msg: SessionRewind): Promise<void>;
   handleSessionCommand?(command: "fork" | "continue" | "new", stage?: SessionStageSpec): Promise<void>;
   handleSideQuestion?(msg: SideQuestion): void;
+  /** Take the turns of the line this engine has not seen, after a switch. */
+  handleHandover?(msg: EngineHandover): Promise<void> | void;
 }
 
 /** The methods every engine has. */
@@ -143,4 +146,5 @@ export const VERB_ENGINE_METHODS: Record<InboundMessage["type"], keyof SessionEn
   hooks_query: null,
   session_command: "handleSessionCommand",
   side_question: "handleSideQuestion",
+  engine_handover: "handleHandover",
 };

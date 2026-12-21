@@ -682,6 +682,22 @@ mod tests {
         assert_eq!(incr, vec![TurnOrigin::User]);
     }
 
+    /// A Codex journal, as tugcode's writer wrote it from two recorded turns
+    /// (`tugcode/src/__tests__/codex-journal.test.ts`), counts those two turns
+    /// as the user's: a tool's result is no submission, and a reply's several
+    /// records are one turn.
+    #[test]
+    fn a_codex_journal_counts_its_two_user_turns() {
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(
+            "../../../tugcode/src/__tests__/fixtures/codex-journal/01a29a19-d3bd-7cd0-b1ac-5bba48684d93.jsonl",
+        );
+        let jsonl = std::fs::read_to_string(&path).unwrap();
+        assert_eq!(
+            segment_str(&jsonl).turns,
+            vec![TurnOrigin::User, TurnOrigin::User]
+        );
+    }
+
     /// The transcript contract's fixture (`tuglaws/transcript-contract.md`):
     /// a file written by hand with only the contract's fields counts the two
     /// turns its two user submissions open, both as the user's.

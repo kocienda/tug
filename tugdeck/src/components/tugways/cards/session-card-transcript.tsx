@@ -214,7 +214,10 @@ import { useArcStatements } from "./use-arc-statements";
 import { usePromptOffers } from "./use-prompt-offers";
 import { TugQuietLine } from "@/components/tugways/tug-quiet-line";
 import { SessionCompactionEntry } from "@/components/tugways/cards/session-compaction-entry";
-import { SessionUsageLimitNotice } from "@/components/tugways/cards/session-usage-limit-notice";
+import {
+  SessionUsageLimitNotice,
+  isUsageLimitError,
+} from "@/components/tugways/cards/session-usage-limit-notice";
 import { SessionBoundary } from "@/components/tugways/cards/session-boundary";
 import {
   RELOCATION_BOUNDARY_EVENT,
@@ -1840,8 +1843,9 @@ const CodeRowBody: React.FC<CodeRowBodyProps> = ({
       }
       const path = `turn.${turnKey}.message.${message.messageKey}.text`;
       // Claude Code's own "you've hit your limit" text, standing in for a
-      // reply, draws as a notice rather than prose.
-      if (message.apiError?.error === "rate_limit") {
+      // reply, draws as a notice rather than prose — and so does a Codex
+      // turn refused at its ChatGPT plan's limit.
+      if (message.apiError !== undefined && isUsageLimitError(message.apiError.error)) {
         elements.push(
           <SessionUsageLimitNotice
             key={message.messageKey}

@@ -251,6 +251,28 @@ pub(crate) fn pre_tool_use_with(
 ) -> Option<Decision> {
     let tool = payload.get("tool_name")?.as_str()?;
     let input = payload.get("tool_input")?;
+    // A Codex patch is one call that edits many files. It is read as the
+    // `Edit`/`Write` calls Claude would have made, one per file, and the first
+    // refusal among them refuses the patch: a patch applies whole or not at
+    // all. The only rule a `Write` or `Edit` meets is the turn boundary, so
+    // that is what each is put to.
+    if tool == CODEX_PATCH_TOOL {
+        // The turn is asked about once, however many files the patch names.
+        let mut facts = Some(facts);
+        let mut asked: Option<TurnFacts> = None;
+        for each in patch_as_write_calls(payload) {
+            let answer = boundary_decision(&each, || {
+                if asked.is_none() {
+                    asked = Some(facts.take().map_or(TurnFacts::Open, |f| f()));
+                }
+                asked.clone().unwrap_or(TurnFacts::Open)
+            });
+            if let Some(Decision::Deny(reason)) = answer {
+                return Some(Decision::Deny(reason));
+            }
+        }
+        return None;
+    }
     // **The turn boundary comes first.** It is the only rule here that denies
     // what every other rule would allow — a repo write, or `arc step start`,
     // from an arc stage whose turn has already closed a step. Everything
@@ -1073,6 +1095,49 @@ pub(crate) fn tug_gesture(command: &str) -> Option<Gesture> {
     }
 }
 
+/// The name a Codex hook is sent a patch under. Its `tool_input.command` is
+/// the patch envelope itself.
+pub(crate) const CODEX_PATCH_TOOL: &str = "apply_patch";
+
+/// A Codex patch read as the calls Claude would have made for it: a `Write`
+/// for each file it adds, an `Edit` for each it updates, moves to or deletes,
+/// each carrying the payload's `cwd` so its path is placed as Claude's would
+/// be. A patch with no file section reads as no call.
+pub(crate) fn patch_as_write_calls(payload: &Value) -> Vec<Value> {
+    let Some(envelope) = payload
+        .pointer("/tool_input/command")
+        .and_then(Value::as_str)
+    else {
+        return Vec::new();
+    };
+    let cwd = payload.get("cwd").cloned().unwrap_or(Value::Null);
+    envelope
+        .lines()
+        .filter_map(|line| {
+            let line = line.trim_end();
+            let (tool, path) = if let Some(path) = line.strip_prefix("*** Add File: ") {
+                ("Write", path)
+            } else if let Some(path) = line
+                .strip_prefix("*** Update File: ")
+                .or_else(|| line.strip_prefix("*** Delete File: "))
+                .or_else(|| line.strip_prefix("*** Move to: "))
+            {
+                ("Edit", path)
+            } else {
+                return None;
+            };
+            let path = path.trim();
+            (!path.is_empty()).then(|| {
+                serde_json::json!({
+                    "tool_name": tool,
+                    "tool_input": { "file_path": path },
+                    "cwd": cwd,
+                })
+            })
+        })
+        .collect()
+}
+
 /// What this tool call would do, or `None` for a call the boundary has no
 /// opinion about — every read, every status verb, `arc doctor`, the draft
 /// verb, and anything the change grammar reads as touching no files.
@@ -1112,7 +1177,7 @@ pub(crate) fn gesture_of(payload: &Value) -> Option<Gesture> {
 }
 
 /// The server's answer about the calling turn, or the reason there is none.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum TurnFacts {
     /// An arc stage whose current turn has already closed this step.
     ClosedStep(u32),
@@ -2507,5 +2572,132 @@ mod tests {
             pre_tool_use(&bash("ls -la")),
             Some(Decision::Allow("tugplug auto-approved"))
         );
+    }
+
+    // ---- Codex ----
+
+    /// A Codex hook input with every key the recorded `pre-tool-use-hook`
+    /// probe's `hookInput` carried, around the tool call given.
+    fn codex_input(tool: &str, input: Value) -> Value {
+        json!({
+            "session_id": "019e3a2c-0000-7000-8000-000000000001",
+            "turn_id": "turn-1",
+            "transcript_path": null,
+            "cwd": "/proj",
+            "hook_event_name": "PreToolUse",
+            "model": "gpt-6.3-astra",
+            "permission_mode": "default",
+            "tool_name": tool,
+            "tool_input": input,
+            "tool_use_id": "exec-24a4658c-2a8a-4a2d-acb5-b26ed83f3e87",
+        })
+    }
+
+    /// The recorded `pre-tool-use-patch` probe's envelope.
+    const RECORDED_PATCH: &str = "*** Begin Patch\n*** Add File: patched.txt\n+tug\n*** End Patch";
+
+    #[test]
+    fn a_codex_shell_call_gets_the_answer_the_claude_call_gets() {
+        for command in [
+            "echo original-command",
+            "tugtool arc status",
+            "cargo nextest run -p tugtool hook",
+        ] {
+            let codex = codex_input("Bash", json!({ "command": command }));
+            let claude = json!({
+                "tool_name": "Bash",
+                "tool_input": { "command": command },
+                "cwd": "/proj",
+                "tool_use_id": "toolu_01A",
+            });
+            assert_eq!(
+                format!("{:?}", pre_tool_use(&codex)),
+                format!("{:?}", pre_tool_use(&claude)),
+                "{command}"
+            );
+            assert_eq!(
+                format!("{:?}", pre_tool_use_after_closing(&codex, 3)),
+                format!("{:?}", pre_tool_use_after_closing(&claude, 3)),
+                "{command}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_patch_reads_as_one_write_call_per_file() {
+        let recorded = codex_input(CODEX_PATCH_TOOL, json!({ "command": RECORDED_PATCH }));
+        assert_eq!(
+            patch_as_write_calls(&recorded),
+            vec![json!({
+                "tool_name": "Write",
+                "tool_input": { "file_path": "patched.txt" },
+                "cwd": "/proj",
+            })]
+        );
+
+        let many = codex_input(
+            CODEX_PATCH_TOOL,
+            json!({ "command": "*** Begin Patch\n*** Update File: src/a.rs\n*** Move to: src/b.rs\n@@\n-x\n+y\n*** Delete File: old.txt\n*** Add File: new.txt\n+n\n*** End Patch" }),
+        );
+        let calls: Vec<(String, String)> = patch_as_write_calls(&many)
+            .iter()
+            .map(|c| {
+                (
+                    c["tool_name"].as_str().unwrap().to_string(),
+                    c["tool_input"]["file_path"].as_str().unwrap().to_string(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            calls,
+            vec![
+                ("Edit".to_string(), "src/a.rs".to_string()),
+                ("Edit".to_string(), "src/b.rs".to_string()),
+                ("Edit".to_string(), "old.txt".to_string()),
+                ("Write".to_string(), "new.txt".to_string()),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_patch_is_refused_where_the_write_it_stands_for_would_be() {
+        let recorded = codex_input(CODEX_PATCH_TOOL, json!({ "command": RECORDED_PATCH }));
+        let write = json!({
+            "tool_name": "Write",
+            "tool_input": { "file_path": "patched.txt" },
+            "cwd": "/proj",
+        });
+        // An open turn: neither has an opinion.
+        assert_eq!(pre_tool_use(&recorded), None);
+        assert_eq!(pre_tool_use(&write), None);
+        // A turn that closed a step: both are refused, with the same reason.
+        let Some(Decision::Deny(patch_reason)) = pre_tool_use_after_closing(&recorded, 4) else {
+            panic!("the patch was not refused");
+        };
+        let Some(Decision::Deny(write_reason)) = pre_tool_use_after_closing(&write, 4) else {
+            panic!("the write was not refused");
+        };
+        assert_eq!(patch_reason, write_reason);
+        // A patch outside the tree is scratch, as a write there is.
+        let scratch = codex_input(
+            CODEX_PATCH_TOOL,
+            json!({ "command": "*** Begin Patch\n*** Add File: /elsewhere/x.txt\n+x\n*** End Patch" }),
+        );
+        assert_eq!(pre_tool_use_after_closing(&scratch, 4), None);
+    }
+
+    #[test]
+    fn a_patch_asks_about_the_turn_once_however_many_files_it_names() {
+        let many = codex_input(
+            CODEX_PATCH_TOOL,
+            json!({ "command": "*** Begin Patch\n*** Add File: a.txt\n+a\n*** Add File: b.txt\n+b\n*** End Patch" }),
+        );
+        let asked = std::cell::Cell::new(0);
+        let answer = super::pre_tool_use_with(&many, || {
+            asked.set(asked.get() + 1);
+            TurnFacts::Open
+        });
+        assert_eq!(answer, None);
+        assert_eq!(asked.get(), 1);
     }
 }

@@ -408,6 +408,7 @@ impl AgentSupervisor {
         tag: Option<String>,
         line_id: Option<String>,
         relocate_from: Option<TugSessionId>,
+        switch_from: Option<TugSessionId>,
         client_id: ClientId,
     ) -> Result<(), ControlError> {
         let project_dir = PathBuf::from(&project_dir_str);
@@ -764,12 +765,23 @@ impl AgentSupervisor {
                 // at, stamped on the same fresh/Idle path and for the same
                 // reason: a live `effort_change` frame is the later word.
                 entry.effort = effort;
-                // The engine a fresh segment is to run on. A resume keeps the
-                // engine its row records, which the guard above has read.
+                // The engine a fresh segment is to run on. A resume runs on
+                // the engine its row records, read here because an entry built
+                // for this spawn starts on the default: a closed segment
+                // resumed in the run that closed it (an engine switch back,
+                // the picker) has no rebound entry to carry it.
                 if session_mode == SessionMode::New
                     && let Some(engine) = engine
                 {
                     entry.engine = engine;
+                } else if session_mode == SessionMode::Resume
+                    && let Some(recorded) = self
+                        .session_ledger
+                        .as_ref()
+                        .and_then(|ledger| ledger.get(tug_session_id.as_str()).ok().flatten())
+                        .and_then(|row| row.known_engine())
+                {
+                    entry.engine = recorded;
                 }
                 // The directory change's origin, stamped on the same path: the
                 // bridge reads it on every spawn while the fork is unwritten.
@@ -1277,6 +1289,21 @@ impl AgentSupervisor {
             self.record_relocated_prompt_lineage(from, &tug_session_id)
                 .await;
         }
+        // A switch records the line's runs and builds the handover before the
+        // ack, because the ack is what lets the deck send the first message
+        // the handover has to ride ahead of ([P14], [P16]).
+        if let Some(from) = switch_from.as_ref().filter(|from| **from != tug_session_id) {
+            let engine = entry_arc.lock().await.engine;
+            self.prepare_switch(
+                &entry_arc,
+                from,
+                &tug_session_id,
+                row_line_id.as_deref(),
+                engine,
+                &project_dir_str,
+            )
+            .await;
+        }
         let ack = serde_json::json!({
             "action": "spawn_session_ok",
             "card_id": card_id,
@@ -1406,5 +1433,90 @@ impl AgentSupervisor {
                     .await;
             }
         }
+    }
+}
+
+impl AgentSupervisor {
+    /// The two acts of an engine switch on the supervisor's side ([P14],
+    /// [P16]): record the line's runs, then build the handover the incoming
+    /// segment is owed and leave it on the entry for the dispatcher to send
+    /// ahead of the next `user_message`.
+    ///
+    /// The turns are every turn of the runs after the incoming segment's last
+    /// earlier run, each read from its own segment's history with its own
+    /// engine and cut to its window. Nothing is stashed when there are none.
+    /// Every failure here is logged and leaves the switch standing: a switch
+    /// without its handover is a worse switch, never a refused one.
+    pub(in crate::feeds::agent_supervisor) async fn prepare_switch(
+        &self,
+        entry_arc: &Arc<Mutex<LedgerEntry>>,
+        from: &TugSessionId,
+        to: &TugSessionId,
+        line_id: Option<&str>,
+        to_engine: tugcore::engine::Engine,
+        project_dir: &str,
+    ) {
+        let Some(ledger) = self.session_ledger.clone() else {
+            return;
+        };
+        let (from_id, to_id) = (from.as_str().to_owned(), to.as_str().to_owned());
+        let line = line_id.map(str::to_owned);
+        let project_dir = project_dir.to_owned();
+        let built = tokio::task::spawn_blocking(move || {
+            let line = line.or_else(|| ledger.line_of(&from_id))?;
+            let from_engine = match ledger.get(&from_id) {
+                Ok(Some(row)) => row.engine,
+                _ => tugcore::engine::Engine::default().as_str().to_owned(),
+            };
+            if let Err(err) = ledger.record_switch(
+                &line,
+                (&from_id, &from_engine),
+                (&to_id, to_engine.as_str()),
+                crate::session_ledger::now_millis(),
+            ) {
+                warn!(error = %err, line = %line, "switch: cannot record the line's runs");
+                return None;
+            }
+            let runs = ledger.line_runs(&line).ok()?;
+            let mut turns = Vec::new();
+            for run in super::handover::handover_runs(&runs, &to_id) {
+                let Some(path) = ledger.segment_history(&run.session_id, &project_dir) else {
+                    continue;
+                };
+                let transcript = tugcore::session_transcript::read(&path);
+                turns.extend(super::handover::turns_in_window(
+                    &transcript,
+                    run.since,
+                    run.until,
+                ));
+            }
+            Some(turns)
+        })
+        .await
+        .ok()
+        .flatten()
+        .unwrap_or_default();
+        if built.is_empty() {
+            return;
+        }
+        let (turns, summary) = super::handover::sized(
+            built,
+            super::handover::DEFAULT_CONTEXT_WINDOW_TOKENS,
+            self.handover_agent.as_ref(),
+        )
+        .await;
+        tracing::info!(
+            target: "dev::session-lifecycle",
+            event = "switch.handover_built",
+            tug_session_id = %to,
+            switch_from = %from,
+            turns = turns.len(),
+            summarized = summary.is_some(),
+        );
+        entry_arc.lock().await.pending_handover = Some(super::handover::handover_payload(
+            to.as_str(),
+            &turns,
+            summary.as_deref(),
+        ));
     }
 }

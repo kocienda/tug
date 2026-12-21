@@ -41,6 +41,14 @@
  *   4. Start a session — pops the first Session card. First-run only:
  *      a set-up user whose deck goes empty mid-life is left alone with it.
  *
+ * Last stands the optional OpenAI Codex section (`codex-setup-rows.tsx`): an
+ * install row offering the README's commands as text to run, and a "Continue
+ * with ChatGPT" sign-in row ([B14], [B23]). Its buttons are outlined and never
+ * Return's home, and nothing in `required` reads it, so a user who skips it is
+ * not held back. It goes at the end rather than after Claude's sign-in so the
+ * first row waiting on the user is always a required one — the row that wears
+ * the ring — and an optional offer never reads as the step the wizard is on.
+ *
  * A logged-out revisit of an app that is already configured (the Log Out
  * gesture, or a relaunch with the login revoked) shows only steps 1 and 2:
  * steps 3 and 4 belong to the first run, which already happened, so
@@ -169,6 +177,7 @@ import {
   ClaudeDownloadBar,
   ClaudeDownloadDetail,
 } from "./claude-download-progress";
+import { codexRowTrailing, useCodexSetupRows } from "./codex-setup-rows";
 import "./configure-tug.css";
 
 // TEMP dev affordance (dev builds only): flip to a state to force the wizard
@@ -277,6 +286,7 @@ function wizardStep({
   secondaryCta,
   edge,
   returnHome,
+  trailingOverride,
 }: {
   stepKey: string;
   status: StepStatus;
@@ -299,6 +309,8 @@ function wizardStep({
   returnHome: boolean;
   /** The strip along the plinth's bottom — the download's bar. Costs no height. */
   edge?: ReactNode;
+  /** A row that draws its own trailing slot (the optional Codex rows). */
+  trailingOverride?: ReactNode;
 }): TugWizardStep {
   const secondary = secondaryCta && (
     <TugPushButton size="sm" emphasis="ghost" onClick={secondaryCta.onClick}>
@@ -311,7 +323,9 @@ function wizardStep({
   // answers to the same question. A secondary CTA is not an answer — the
   // logged-in row's Log Out… — so it rides to the left of the check.
   const trailing =
-    status === "done" && !cta ? (
+    trailingOverride !== undefined ? (
+      trailingOverride
+    ) : status === "done" && !cta ? (
       <>
         {secondary}
         {/* `at0440` reads the check by this class. */}
@@ -738,6 +752,13 @@ export function ConfigureTug(): ReactElement {
      * and a row that grows mid-install moves every step under it.
      */
     edge?: ReactNode;
+    /**
+     * The optional Codex rows draw their own trailing slot — outlined,
+     * plain-case, never Return's home — so they never compete with the step
+     * the wizard is waiting on.
+     */
+    trailing?: ReactNode;
+    optional?: boolean;
   };
 
   // The row above the Claude one, because a machine with no git has no Changes
@@ -1127,6 +1148,16 @@ export function ConfigureTug(): ReactElement {
 
   const projectDirSettled = projectDirStep.status === "done";
 
+  // The optional OpenAI Codex section, last ([B14]) — see the module doc.
+  const codexSteps: Step[] = useCodexSetupRows().map((row) => ({
+    key: row.key,
+    status: row.status,
+    label: row.label,
+    detail: row.detail,
+    trailing: codexRowTrailing(row),
+    optional: true,
+  }));
+
   const openStep: Step = !effectiveLoggedIn
     ? // Pending (logged-out) preview: with cards already open — the
       // logout-with-work case — this reads "Continue working" and re-login
@@ -1200,6 +1231,7 @@ export function ConfigureTug(): ReactElement {
             // …and the "open your first session" row is dead weight on a deck
             // that already has work in it; Done takes its place.
             ...(dismissible ? [] : [openStep]),
+            ...codexSteps,
           ];
 
   // One Return home per render: the first row that wants something from the
@@ -1209,7 +1241,8 @@ export function ConfigureTug(): ReactElement {
     steps.map((step) => ({
       key: step.key,
       status: step.status,
-      hasAction: step.cta !== undefined || step.body !== undefined,
+      // An optional row is never the one the wizard is waiting on.
+      hasAction: step.optional !== true && (step.cta !== undefined || step.body !== undefined),
     })),
   );
 
@@ -1242,6 +1275,7 @@ export function ConfigureTug(): ReactElement {
           secondaryCta: step.secondaryCta,
           edge: step.edge,
           returnHome: step.key === homeKey,
+          trailingOverride: step.trailing,
         }),
       )}
       stepsClassName="configure-tug-steps"

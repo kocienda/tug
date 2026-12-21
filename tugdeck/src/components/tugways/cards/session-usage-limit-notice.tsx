@@ -13,6 +13,11 @@
  * When the tag carries no reset time, the message line is Claude Code's own
  * text, read from the streaming store like any assistant prose.
  *
+ * A Codex session refused at its ChatGPT plan's limit is tagged
+ * `usageLimitExceeded` by tugcode and draws the same stop, titled for the
+ * plan, with Codex's text and the Manage usage link in place of a reset time
+ * the plan does not report ([B23], [F32]).
+ *
  * Beneath it stands the auto-resume offer ([B10]) when the scheduler's entry
  * for the session is this refusal's — the notice whose message the refusal
  * was. An arc's entry is drawn on its stop receipt instead, so in an arc
@@ -33,6 +38,16 @@ import { useSyncExternalStore } from "@/lib/gesture-scope";
 import { usageLimitResetLine, usageLimitTitle } from "@/lib/rate-limit";
 import type { AutoResumeEntry } from "@/lib/auto-resume-store";
 import { AutoResumeOffer } from "./auto-resume-offer";
+import { ManageUsageLink } from "@/components/chrome/chatgpt-plan";
+import { CHATGPT_PLAN_LIMIT_TITLE } from "@/components/chrome/configure-tug-copy";
+
+/** tugcode's tag for a Codex turn refused at the ChatGPT plan's limit. */
+export const CODEX_PLAN_LIMIT_ERROR = "usageLimitExceeded";
+
+/** The `api_error` tags drawn as a usage-limit stop: Claude's and Codex's. */
+export function isUsageLimitError(error: string | undefined): boolean {
+  return error === "rate_limit" || error === CODEX_PLAN_LIMIT_ERROR;
+}
 
 /**
  * Whether an auto-resume entry is this notice's: a plain session's entry,
@@ -68,6 +83,7 @@ export const SessionUsageLimitNotice: React.FC<SessionUsageLimitNoticeProps> = (
   });
   const info = apiError.rate_limit_info;
   const resetLine = usageLimitResetLine(info?.resetsAt, Date.now());
+  const planLimit = apiError.error === CODEX_PLAN_LIMIT_ERROR;
   const matches = React.useCallback(
     (entry: AutoResumeEntry) => noticeOwnsAutoResume(entry, messageKey),
     [messageKey],
@@ -76,8 +92,17 @@ export const SessionUsageLimitNotice: React.FC<SessionUsageLimitNoticeProps> = (
     <>
       <TugInlineAlert
         className="session-usage-limit-notice"
-        title={usageLimitTitle(info?.rateLimitType)}
-        message={resetLine ?? (claudeText.length > 0 ? claudeText : undefined)}
+        title={planLimit ? CHATGPT_PLAN_LIMIT_TITLE : usageLimitTitle(info?.rateLimitType)}
+        message={
+          planLimit ? (
+            <span className="session-usage-limit-plan">
+              {claudeText.length > 0 ? <span>{claudeText}</span> : null}
+              <ManageUsageLink testId="session-usage-limit-manage-usage" />
+            </span>
+          ) : (
+            resetLine ?? (claudeText.length > 0 ? claudeText : undefined)
+          )
+        }
         icon={<Hourglass />}
         tone="caution"
         accent

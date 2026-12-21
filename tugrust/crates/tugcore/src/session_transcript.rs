@@ -76,7 +76,15 @@ const SWALLOWED_MARKERS: &[&str] = &[
     "<!-- tug:sketch-refs -->",
     "<!-- tug:cycle-refs -->",
     "<!-- tug:compact-seed -->",
+    HANDOVER_MARKER,
 ];
+
+/// Opens the `tug:handover` block tugcode puts at the head of the first
+/// ordinary message a session sends to Claude after an engine switch: the
+/// turns of the line Claude has not seen, since Claude Code has no request
+/// that adds history. Machinery, not the user's words, so every reader drops
+/// it; the TypeScript copies are marked as copies, and this is the source.
+pub const HANDOVER_MARKER: &str = "<!-- tug:handover -->";
 
 /// Opens the `tug:landings` block tugcast appends to a user message when the
 /// line holds landings its model has not been told. The deck strips the
@@ -762,6 +770,45 @@ mod tests {
         assert_eq!(
             render(&kept),
             "## Turn 2 — user\nquestion 2\n\n## Turn 2 — assistant\nanswer 2\n\n"
+        );
+    }
+
+    /// A Codex journal, as tugcode's writer wrote it, reads as its two
+    /// numbered turns, each command and each file written drawn as one line.
+    #[test]
+    fn a_codex_journal_reads_as_two_numbered_turns() {
+        let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(
+            "../../../tugcode/src/__tests__/fixtures/codex-journal/01a29a19-d3bd-7cd0-b1ac-5bba48684d93.jsonl",
+        );
+        let transcript = read(&path);
+        assert_eq!(transcript.turns.len(), 2);
+        let first = &transcript.turns[0];
+        assert_eq!(first.number, 1);
+        assert_eq!(first.user, "Reply with exactly these two words: capture ok");
+        assert_eq!(first.assistant, ["capture ok".to_string()]);
+        let second = &transcript.turns[1];
+        assert_eq!(second.number, 2);
+        assert!(second.user.starts_with("Do these two things in order."));
+        assert!(
+            second
+                .assistant
+                .iter()
+                .any(|line| line.starts_with("→ Bash(mkdir made-by-codex")),
+            "the command is one line: {:?}",
+            second.assistant
+        );
+        assert!(
+            second
+                .assistant
+                .iter()
+                .any(|line| line.starts_with("→ Write(")),
+            "the file written is one line: {:?}",
+            second.assistant
+        );
+        assert_eq!(second.assistant.last().map(String::as_str), Some("done"));
+        assert_eq!(
+            transcript.last_timestamp.as_deref(),
+            Some("2026-12-21T09:00:10.000Z")
         );
     }
 

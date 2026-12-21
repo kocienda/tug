@@ -108,11 +108,17 @@ export function buildClaudeSpawnEnv(
     ANTHROPIC_API_KEY,
     ANTHROPIC_AUTH_TOKEN,
     CLAUDE_CODE_OAUTH_TOKEN,
+    TUG_OPENAI_ACCESS_TOKEN,
+    TUG_OPENAI_TOKEN_EXPIRES_AT,
     ...scrubbedEnv
   } = processEnv;
   void ANTHROPIC_API_KEY;
   void ANTHROPIC_AUTH_TOKEN;
   void CLAUDE_CODE_OAUTH_TOKEN;
+  // tugcast's channel to a Codex child. It sets neither for a Claude session,
+  // and a claude must never be handed another engine's token whoever set it.
+  void TUG_OPENAI_ACCESS_TOKEN;
+  void TUG_OPENAI_TOKEN_EXPIRES_AT;
 
   // claude forwards its environment to Bash tool calls, so this is the chain
   // that lets a skill or CLI run inside the session self-identify.
@@ -217,6 +223,24 @@ export const PLUGIN_PROMPT_FILES: readonly string[] = [
 ];
 
 /**
+ * The prompt files a Codex session is given, as `thread/start`'s developer
+ * instructions: the ones about what the Session card renders. The rest of
+ * {@link PLUGIN_PROMPT_FILES} name Claude Code's own tools or the arc
+ * machinery, which a Codex session does not have, and each file held back is
+ * a row of `tuglaws/engine-divergences.md`.
+ */
+export const CODEX_PROMPT_FILES: readonly string[] = [
+  "transcript-prose.md",
+  "session-references.md",
+  "arc-references.md",
+  "landings.md",
+  "graphics.md",
+  "diagrams.md",
+  "run-offers.md",
+  "prompt-offers.md",
+];
+
+/**
  * Read the prompt files shipped beside the plugin, in order, skipping any that
  * are not there.
  *
@@ -226,9 +250,12 @@ export const PLUGIN_PROMPT_FILES: readonly string[] = [
  * in them at all. Each file is read independently, and its absence is a state
  * rather than an error: the session spawns without that text and says so once.
  */
-export function readPluginPrompts(pluginDir: string): string[] {
+export function readPluginPrompts(
+  pluginDir: string,
+  files: readonly string[] = PLUGIN_PROMPT_FILES,
+): string[] {
   const texts: string[] = [];
-  for (const file of PLUGIN_PROMPT_FILES) {
+  for (const file of files) {
     const path = join(pluginDir, file);
     try {
       texts.push(readFileSync(path, "utf8").trim());
@@ -324,7 +351,7 @@ export function parseEffortArg(raw: string | undefined): string | undefined {
  * The engines this build of tugcode can run a session on, by the name tugcast
  * passes as `--engine`. Mirror of `tugcore::engine::Engine::ALL`.
  */
-export const ENGINE_NAMES = ["claude"] as const;
+export const ENGINE_NAMES = ["claude", "codex"] as const;
 
 export type EngineName = (typeof ENGINE_NAMES)[number];
 

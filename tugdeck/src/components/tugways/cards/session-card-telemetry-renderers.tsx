@@ -375,13 +375,14 @@ function useModelContextMax(store: SessionMetadataStore | undefined): number {
   );
   const model = snapshot?.model ?? null;
   const models = snapshot?.models;
+  const engine = snapshot?.engine;
   return useMemo(
     () =>
       resolveModelContextMax(
         model,
-        knownModelRows(models ?? [], readModelCatalog()),
+        knownModelRows(models ?? [], readModelCatalog(engine)),
       ),
-    [model, models],
+    [model, models, engine],
   );
 }
 

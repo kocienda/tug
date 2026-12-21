@@ -14,6 +14,7 @@ import { FolderX, Info, LogOut, TriangleAlert } from "lucide-react";
 import type { TugInlineAlertTone } from "../tug-inline-alert";
 import type { PickerNotice } from "@/lib/picker-notice-store";
 import { paidLoginNoticeCopy } from "@/lib/paid-login";
+import { engineGateDetail, engineGateNote } from "./session-card-error-routing";
 
 /** Title + message + icon a picker notice renders as, for {@link TugInlineAlert}. */
 export interface NoticeContent {
@@ -68,19 +69,45 @@ export function noticeContent(notice: PickerNotice): NoticeContent {
         icon: React.createElement(TriangleAlert),
       };
     case "signed_out":
-      return notice.message === "claude_missing"
-        ? {
+      switch (engineGateDetail(notice.message)) {
+        case "claude_missing":
+          return {
             title: "Claude Code isn’t available",
             message: "Finish setup, then pick a session below.",
             tone: "caution",
             icon: React.createElement(TriangleAlert),
-          }
-        : {
+          };
+        case "codex_missing":
+          return {
+            title: "OpenAI Codex isn’t installed",
+            message: "Install Codex, then pick a session below.",
+            tone: "caution",
+            icon: React.createElement(TriangleAlert),
+          };
+        case "codex_below_floor": {
+          const note = engineGateNote(notice.message);
+          return {
+            title: "OpenAI Codex needs an update",
+            message: `${note.length > 0 ? `${note} ` : ""}Update Codex, then pick a session below.`,
+            tone: "caution",
+            icon: React.createElement(TriangleAlert),
+          };
+        }
+        case "openai_auth_required":
+          return {
+            title: "You’re signed out of ChatGPT",
+            message: "Sign in with ChatGPT, then resume or start a session below.",
+            tone: "caution",
+            icon: React.createElement(LogOut),
+          };
+        default:
+          return {
             title: "You were signed out of Claude",
             message: "Log back in, then resume or start a session below.",
             tone: "caution",
             icon: React.createElement(LogOut),
           };
+      }
     case "spawn_failed":
       // `message` already carries the human reason (from `spawnErrorMessage`).
       // The picker itself is the recovery — pick a directory that exists and

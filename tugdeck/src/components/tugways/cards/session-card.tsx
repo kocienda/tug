@@ -78,6 +78,7 @@ import {
   type SessionTranscriptHandle,
 } from "./session-card-transcript";
 import { SessionLandingProgressRow } from "./session-landing-progress-row";
+import { SessionEngineRetryOffer } from "./session-engine-retry-offer";
 import { AppTestAskDialog } from "../chrome/session-app-test-ask-dialog";
 import { pendingAskStore } from "@/lib/pending-ask-store";
 import {
@@ -91,9 +92,9 @@ import { useZ2SeatHold } from "./use-z2-seat-hold";
 import { COMPACTION_CANCEL_FOCUS_KEY } from "./session-card-telemetry-renderers";
 import type { SessionTelemetryStatusRowHandle } from "./session-card-telemetry-renderers";
 import { formatPathChipText } from "../chrome/path-chip-format";
+import { SessionEngineControl } from "../chrome/session-engine-control";
 import { useSpaceLayerShownSource } from "@/components/chrome/space-layer";
 import {
-  SessionRouteIndicatorBadge,
   CC_VERSION_DOMAIN,
   CC_VERSION_KEY,
   CLAUDE_CODE_CHANGELOG_URL,
@@ -141,6 +142,7 @@ import { usePermissionRulesSheet } from "./permission-rules-editor";
 import { useSessionCardServices } from "./use-session-card-services";
 import {
   buildCommandSubmission,
+  isLocalCommandClaimed,
   type LocalCommandName,
   promptAfterCommand,
   type SlashCommandDraft,
@@ -257,7 +259,7 @@ import { REPLAY_SOFT_BUDGET_MS } from "@/lib/code-session-store";
 import { PromptHistoryStore } from "@/lib/prompt-history-store";
 import type { EditorSettingsStore } from "@/lib/editor-settings-store";
 import type { TranscriptSettingsStore } from "@/lib/transcript-settings-store";
-import type { SessionMetadataStore } from "@/lib/session-metadata-store";
+import { engineDisplayName, type SessionMetadataStore } from "@/lib/session-metadata-store";
 import { getConnection } from "@/lib/connection-singleton";
 import { ARC_NAME_CAUTION, isShellSafeArcName } from "@/lib/arc-name";
 import type { CompletionProvider } from "@/lib/tug-text-types";
@@ -265,7 +267,7 @@ import {
   cardSessionBindingStore,
 } from "@/lib/card-session-binding-store";
 import { clipboardOriginProps } from "@/lib/clipboard-origin";
-import { sendClearSession } from "@/lib/session-lifecycle";
+import { sendClearSession, sendSwitchEngine } from "@/lib/session-lifecycle";
 import { exportSession, isExportAvailable } from "@/lib/os-export";
 import {
   exportBaseName,
@@ -3402,14 +3404,23 @@ export function SessionCardBody({
       [sessionMetadataStore],
     ),
   );
+  // Each engine's list is kept under its own catalog; the engine is named
+  // before any engine's model list arrives.
+  const liveEngine = useSyncExternalStore(
+    sessionMetadataStore.subscribe,
+    useCallback(
+      () => sessionMetadataStore.getSnapshot().engine,
+      [sessionMetadataStore],
+    ),
+  );
   const persistedCatalogRef = useRef<string>("");
   useEffect(() => {
     if (liveModels.length === 0) return;
-    const serialized = JSON.stringify(liveModels);
+    const serialized = `${liveEngine}\n${JSON.stringify(liveModels)}`;
     if (serialized === persistedCatalogRef.current) return;
     persistedCatalogRef.current = serialized;
-    persistModelCatalog(liveModels);
-  }, [liveModels]);
+    persistModelCatalog(liveModels, liveEngine);
+  }, [liveModels, liveEngine]);
 
   // `/rewind` turn picker + restore confirm ([#step-7-3]), card-scoped per
   // [D15]. Reads the transcript fresh at open time; the popup already gates
@@ -4204,20 +4215,24 @@ export function SessionCardBody({
     scopeNote: "Settings apply to this session only",
     renderFooter: (close) => (
       <>
-        <TugPushButton
-          size="sm"
-          emphasis="ghost"
-          role="action"
-          data-slot="ai-config-rules-link"
-          onClick={() => {
-            // One sheet host: close this one before opening the rules editor,
-            // so the two are sequential rather than stacked.
-            close();
-            permissionRulesSheet.openRulesSheet();
-          }}
-        >
-          Edit permission rules…
-        </TugPushButton>
+        {/* The rules editor is one of Claude's sheets: absent on an engine
+            that does not claim them. */}
+        {sessionMetadataStore.getSnapshot().features.has("claude_sheets") && (
+          <TugPushButton
+            size="sm"
+            emphasis="ghost"
+            role="action"
+            data-slot="ai-config-rules-link"
+            onClick={() => {
+              // One sheet host: close this one before opening the rules editor,
+              // so the two are sequential rather than stacked.
+              close();
+              permissionRulesSheet.openRulesSheet();
+            }}
+          >
+            Edit permission rules…
+          </TugPushButton>
+        )}
         <TugPushButton
           size="sm"
           emphasis="ghost"
@@ -5454,6 +5469,16 @@ export function SessionCardBody({
           | undefined;
         if (payload === undefined) return;
         type Surface = (args: string, draft?: SlashCommandDraft) => void;
+        // A command whose feature the session's engine does not claim is not
+        // offered; typed anyway, it is refused here rather than sent as prose.
+        const metadata = sessionMetadataStore.getSnapshot();
+        if (!isLocalCommandClaimed(payload.name, metadata.features)) {
+          paneBulletinRef.current?.(
+            `/${payload.name} isn't available on ${engineDisplayName(metadata.engine)}`,
+            { tone: "caution" },
+          );
+          return;
+        }
         const open = (slashCommandSurfaces as Partial<Record<string, Surface>>)[
           payload.name
         ];
@@ -5996,11 +6021,14 @@ export function SessionCardBody({
                     // reason the dialogs below are: caching the element would
                     // freeze the component reference against Fast Refresh.
                     liveEdgeContent={
-                      <SessionLandingProgressRow
-                        joinModeController={joinModeController}
-                        pushEntryKey={changesController.entryKey}
-                        pushWorkspaceKey={changesController.workspaceKey}
-                      />
+                      <>
+                        <SessionEngineRetryOffer codeSessionStore={codeSessionStore} />
+                        <SessionLandingProgressRow
+                          joinModeController={joinModeController}
+                          pushEntryKey={changesController.entryKey}
+                          pushWorkspaceKey={changesController.workspaceKey}
+                        />
+                      </>
                     }
                   />
                   {/*
@@ -6420,7 +6448,11 @@ export function SessionCardBody({
                 pastedCommandResolver={pastedCommandResolver}
                 inlineCommandMatcher={inlineCommandMatcher}
                 onAfterSubmit={handleAfterSubmit}
-                onDoubleEscapeWhenEmpty={() => rewindSheet.openRewindSheet()}
+                onDoubleEscapeWhenEmpty={() => {
+                  // Rewind's second door; absent where the engine has no rewind.
+                  if (!sessionMetadataStore.getSnapshot().features.has("rewind")) return;
+                  rewindSheet.openRewindSheet();
+                }}
                 indicatorsContent={
                   commitModeActive ? (
                     // Commit cluster ([P03], Table T01): the Claude-session
@@ -6488,9 +6520,18 @@ export function SessionCardBody({
                     // space-challenged, and Project means something different in a
                     // commit (where it lands) than as an identity label.
                     <>
-                      <SessionRouteIndicatorBadge
+                      <SessionEngineControl
                         codeSessionStore={codeSessionStore}
                         sessionMetadataStore={sessionMetadataStore}
+                        // A confirmed switch re-seats the card's line on the
+                        // other engine, carrying the conversation. Reads the
+                        // binding live at confirm time ([L07]).
+                        onSwitch={(engine) => {
+                          const binding = cardSessionBindingStore.getBinding(cardId);
+                          const connection = getConnection();
+                          if (binding === undefined || connection === null) return;
+                          sendSwitchEngine(connection, cardId, binding, engine);
+                        }}
                         focusGroup={SESSION_CYCLE_GROUP}
                         focusOrder={SESSION_CYCLE_ORDER_CLAUDE_CODE}
                       />

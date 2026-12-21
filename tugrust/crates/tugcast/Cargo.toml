@@ -21,6 +21,8 @@ rand = { workspace = true }
 tracing = { workspace = true }
 tuglog = { workspace = true }
 tugcore = { workspace = true }
+tugopenai = { workspace = true }
+tugopenai-core = { workspace = true }
 serde = { workspace = true }
 tokio-util = { workspace = true }
 async-trait = { workspace = true }
@@ -107,5 +109,12 @@ real-claude-tests = []
 [[test]]
 name = "multi_session_real_claude"
 path = "tests/multi_session_real_claude.rs"
+required-features = ["real-claude-tests"]
+
+# A Codex session end to end on real Codex and real Claude; built under the
+# same feature and run only with `TUG_REAL_CODEX=1`.
+[[test]]
+name = "codex_real_session"
+path = "tests/codex_real_session.rs"
 required-features = ["real-claude-tests"]
 

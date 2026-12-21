@@ -31,6 +31,8 @@ import type {
   SkillsInventoryQuery,
   HooksQuery,
   SideQuestion,
+  EngineHandover,
+  HandoverTurn,
   InboundMessage,
 } from "@tugproto/inbound";
 export type {
@@ -59,6 +61,8 @@ export type {
   SkillsInventoryQuery,
   HooksQuery,
   SideQuestion,
+  EngineHandover,
+  HandoverTurn,
   InboundMessage,
 };
 export type {

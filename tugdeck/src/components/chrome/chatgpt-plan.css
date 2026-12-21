@@ -1,0 +1,52 @@
+/*
+ * chatgpt-plan — the "Using ChatGPT plan" line, its Manage usage link, and
+ * OpenAI's one-time notice. Layout only: the link is a composed ghost
+ * `TugPushButton` and the notice a `TugPopover`, each keeping its own tokens
+ * ([L20]).
+ */
+
+/* The label and its link on one line, the link hugging its own words. */
+.chatgpt-plan-line {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--tug-space-xs);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.chatgpt-plan-line-label {
+  opacity: 0.8;
+}
+
+/* The anchor is the row's own account line, so it sets nothing of its own. */
+.chatgpt-notice-anchor {
+  display: inline;
+}
+
+.chatgpt-notice {
+  max-width: 340px;
+  padding: var(--tug-space-sm) var(--tug-space-md);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.chatgpt-notice p {
+  margin: 0;
+}
+
+.chatgpt-notice p + p {
+  margin-top: var(--tug-space-sm);
+}
+
+.chatgpt-notice-title {
+  font-weight: 600;
+}
+
+.chatgpt-notice-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--tug-space-sm);
+  margin-top: var(--tug-space-md);
+}

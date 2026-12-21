@@ -82,6 +82,7 @@ import { attachChangesetVerbStore } from "../lib/changeset-verb-store";
 import { attachChangesetDraftStore } from "../lib/changeset-draft-store";
 import { attachChangesetJoinStore } from "../lib/changeset-join-store";
 import { applyHostToolsOfferResultPayload, applyHostToolsResultPayload } from "../lib/host-tools-store";
+import { applyCodexVersionPayload, applyOpenaiAuthPayload } from "../lib/openai-auth-store";
 import { reassertOnReconnect, restorePassGate, sessionRestoreRegistry } from "../lib/session-restore";
 import { COLD_RESTORE_PAINT_HORIZON_MS } from "../lib/session-card-restore-gate";
 import { interruptLiveSessions, type TerminationVerdict } from "../teardown";
@@ -1194,6 +1195,16 @@ async function bindBody(bind: BodyBind): Promise<void> {
   // Asked on every open of the wire, the first included: a frame sent before
   // the socket is open is dropped, so an ask right after `connect()` was lost.
   connectionLifecycle.observeConnectionDidOpen(() => connection.sendControlFrame("check_host_tools"));
+  // Whether OpenAI Codex can be chosen: the AI Engine control on this page's
+  // Session card reads the installed `codex` beside its floor and the ChatGPT
+  // sign-in. Asked on every open, as the host tools are. The model listing
+  // is the shell's to ask for; it reaches this page through tugbank.
+  registerAction("codex_version_result", (payload) => applyCodexVersionPayload(payload));
+  registerAction("openai_auth_result", (payload) => applyOpenaiAuthPayload(payload));
+  connectionLifecycle.observeConnectionDidOpen(() => {
+    connection.sendControlFrame("openai_check");
+    connection.sendControlFrame("check_codex_version");
+  });
   connection.connect();
   // The maker kinds load beside the snapshot and the WASM, not after them.
   const [, , makerTooling] = await Promise.all([

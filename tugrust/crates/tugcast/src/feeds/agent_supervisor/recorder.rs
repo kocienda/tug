@@ -175,6 +175,13 @@ pub trait SessionsRecorder: Send + Sync {
     /// worse restore and a restore that fails is no restore at all.
     fn lineage_chain(&self, session_id: &str) -> Vec<String>;
 
+    /// The runs of the line `session_id` is on, when that line moved between
+    /// engines ([P16]); empty for every other line. Best-effort like
+    /// [`Self::lineage_chain`].
+    fn line_runs_of(&self, _session_id: &str) -> Vec<crate::session_ledger::LineRun> {
+        Vec::new()
+    }
+
     /// The arc a session is bound to, if any — the key an arc record is read
     /// under, so the restore can name each stage in the chain.
     fn arc_name_for(&self, session_id: &str) -> Option<String>;
@@ -668,6 +675,16 @@ impl SessionsRecorder for LedgerSessionsRecorder {
         self.ledger.lineage_chain(session_id)
     }
 
+    fn line_runs_of(&self, session_id: &str) -> Vec<crate::session_ledger::LineRun> {
+        let Some(line) = self.ledger.line_of(session_id) else {
+            return Vec::new();
+        };
+        self.ledger.line_runs(&line).unwrap_or_else(|err| {
+            warn!(error = %err, session_id, "ledger line_runs failed");
+            Vec::new()
+        })
+    }
+
     fn stage_provenance(&self, session_id: &str) -> Option<(String, Option<String>)> {
         self.ledger.stage_provenance(session_id)
     }
@@ -724,6 +741,11 @@ pub(super) fn replay_lineage(
     engine_session_id: &str,
     project_dir: &Path,
 ) -> Option<Vec<serde_json::Value>> {
+    // A line that moved between engines replays by its runs ([P16]): its
+    // order is in neither the fork edges nor the segments' birth times.
+    if let Some(runs) = super::handover::runs_lineage(&recorder.line_runs_of(engine_session_id)) {
+        return Some(runs);
+    }
     let chain = recorder.lineage_chain(engine_session_id);
     // A directory change forks the conversation into another directory, and
     // the fork's own JSONL already carries what it inherited ([P04]). So the
@@ -947,6 +969,17 @@ pub fn build_session_line_rebound_frame(
         "name_user_set": line.name_user_set,
     });
     control_frame(body)
+}
+
+/// Build the `engine_turn_retry_offer` push: a turn failed because the
+/// sign-in it ran on was spent, the child has been restarted on a new one,
+/// and the card may offer to send the turn again. Never resent for the user,
+/// since a command may have run before the token gave out.
+pub fn build_engine_turn_retry_offer_frame(tug_session_id: &str) -> Frame {
+    control_frame(serde_json::json!({
+        "action": "engine_turn_retry_offer",
+        "tug_session_id": tug_session_id,
+    }))
 }
 
 /// Build the `session_line_seated` push — the card's line moved to a new

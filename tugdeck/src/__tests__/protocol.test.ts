@@ -307,6 +307,22 @@ describe("session CONTROL frame builders", () => {
     });
   });
 
+  test("encodeSpawnSession names the engine when one is given", () => {
+    const frame = encodeSpawnSession(
+      "card-1",
+      "sess-1",
+      "/work/alpha",
+      "new",
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      "codex",
+    );
+    expect(parsePayload(frame).engine).toBe("codex");
+  });
+
   test("encodeSpawnSession with session_mode=resume emits the resume variant", () => {
     // Roadmap step 4.5.
     const frame = encodeSpawnSession("card-1", "sess-1", "/work/alpha", "resume");

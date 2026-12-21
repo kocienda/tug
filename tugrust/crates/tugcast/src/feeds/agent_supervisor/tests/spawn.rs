@@ -1535,6 +1535,38 @@ async fn a_session_on_an_engine_this_build_does_not_know_is_refused_before_anyth
     );
 }
 
+#[tokio::test]
+async fn a_closed_session_resumes_on_the_engine_its_row_records() {
+    // A Codex segment the card left: no entry in the supervisor, only its row.
+    // Resuming it builds a fresh entry, which must not run on the default.
+    let (sup, _meta_rx, ledger) = make_supervisor_with_real_ledger();
+    ledger
+        .record_spawn(
+            tugcore::engine::Engine::Codex,
+            "sess-codex",
+            test_project_dir(),
+            test_project_dir(),
+            "card-1",
+            crate::session_ledger::now_millis(),
+            "sess-codex",
+            None,
+        )
+        .expect("record_spawn");
+
+    let _ = sup
+        .handle_control("spawn_session", &resume_payload("card-1", "sess-codex"), 10)
+        .await;
+
+    let entry = sup
+        .ledger
+        .lock()
+        .await
+        .get(&TugSessionId::new("sess-codex"))
+        .expect("the resume built an entry")
+        .clone();
+    assert_eq!(entry.lock().await.engine, tugcore::engine::Engine::Codex);
+}
+
 // ---- the pay-per-token gate on session open ([B08]) ----
 
 /// A Console-profile login, as the gate's seam would report one.

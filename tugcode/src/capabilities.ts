@@ -27,7 +27,7 @@ import type {
   CapabilityModel,
   SessionCapabilities,
 } from "./types.ts";
-import { IPC_VERSION } from "./types.ts";
+import { ENGINE_FEATURES, IPC_VERSION } from "./types.ts";
 import { isRecord } from "./claude-wire.ts";
 import { extractFrontmatter } from "./context-breakdown.ts";
 import { readFrontmatterField } from "./skills-inventory.ts";
@@ -140,6 +140,8 @@ export function buildSessionCapabilities(
     account: asObject(obj.account),
     effort,
     version,
+    // Claude Code claims every feature the chrome gates on.
+    features: [...ENGINE_FEATURES],
     ipc_version: IPC_VERSION,
   };
 }

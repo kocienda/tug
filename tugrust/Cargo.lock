@@ -3469,6 +3469,8 @@ dependencies = [
  "tuggram",
  "tuglog",
  "tugmark",
+ "tugopenai",
+ "tugopenai-core",
  "tugsem-core",
  "tugtool-core",
  "uuid",
@@ -3617,6 +3619,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "tugopenai"
+version = "0.9.15"
+dependencies = [
+ "core-foundation",
+ "libc",
+ "security-framework",
+ "security-framework-sys",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tugcore",
+ "tugopenai-core",
+ "ureq",
+ "uuid",
+]
+
+[[package]]
 name = "tugopenai-core"
 version = "0.9.15"
 dependencies = [
@@ -3656,7 +3675,6 @@ dependencies = [
  "resvg",
  "roxmltree",
  "rusqlite",
- "security-framework",
  "serde",
  "serde_json",
  "serial_test",
@@ -3670,6 +3688,7 @@ dependencies = [
  "tugcore",
  "tugedit-core",
  "tuggraphics",
+ "tugopenai",
  "tugopenai-core",
  "tugtool-core",
  "ureq",

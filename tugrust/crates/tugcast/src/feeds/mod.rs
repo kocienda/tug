@@ -47,6 +47,7 @@ pub mod lookout;
 pub mod lookout_modes;
 pub mod observer;
 pub mod observer_wake;
+pub mod openai_auth;
 pub mod operator;
 pub mod operator_ask;
 pub mod overview_agent;

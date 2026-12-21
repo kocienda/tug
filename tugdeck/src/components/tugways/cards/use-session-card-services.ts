@@ -29,7 +29,12 @@ import {
   type InlineCommandMatcher,
 } from "@/lib/inline-command-ghost";
 import { resolveArgumentHint } from "@/lib/slash-argument-hint";
-import { LOCAL_SLASH_COMMANDS, type LocalSlashCommandSpec } from "@/lib/slash-commands";
+import {
+  LOCAL_SLASH_COMMANDS,
+  isLocalCommandClaimed,
+  isRemoteCommandClaimed,
+  type LocalSlashCommandSpec,
+} from "@/lib/slash-commands";
 import { isHiddenSlashCommand, isUnlistedSlashCommand } from "@/lib/slash-supported";
 import { isCompactionLowEffect } from "@/lib/code-session-store/telemetry";
 import { wrapPositionZero } from "./completion-providers/position-zero";
@@ -88,8 +93,12 @@ export function useSessionCardServices(cardId: string): SessionCardServices | nu
   const commandMatchProvider = useMemo<CompletionProvider | null>(() => {
     if (services === null) return null;
     const codeSessionStore = services.codeSessionStore;
+    // What the session's engine claims, read live per query [L07]: a command
+    // whose feature the engine does not claim is absent from the popup.
+    const claims = () => services.sessionMetadataStore.getSnapshot().features;
     return mergeCommandProviders(
       localCommandCompletionProvider({
+        isOffered: (name) => isLocalCommandClaimed(name, claims()),
         // [P08] minimal-effect hint: when the conversation is much smaller than
         // the base, `/compact` frees little — tint the `compact` row's muted
         // description to say so (read live per query [L07]; never gates it).
@@ -103,7 +112,10 @@ export function useSessionCardServices(cardId: string): SessionCardServices | nu
       }),
       filterCommandProvider(
         services.sessionMetadataStore.getCommandCompletionProvider(),
-        (name) => !isHiddenSlashCommand(name) && !isUnlistedSlashCommand(name),
+        (name) =>
+          !isHiddenSlashCommand(name) &&
+          !isUnlistedSlashCommand(name) &&
+          isRemoteCommandClaimed(name, claims()),
       ),
     );
   }, [services]);

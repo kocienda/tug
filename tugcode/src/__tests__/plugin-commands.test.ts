@@ -139,6 +139,7 @@ describe("mergePluginCommands", () => {
       account: null,
       effort: null,
       version: null,
+      features: [],
       ipc_version: 2,
     };
   }

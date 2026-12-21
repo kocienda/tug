@@ -17,6 +17,12 @@
  * supports none. Right-click keeps the value chips' copy affordance
  * (`useCopyableButton`), now covering the whole composition in one string.
  *
+ * **On Codex it says whose plan it runs on.** A Codex session runs on the
+ * user's ChatGPT plan, and OpenAI's guidelines ask that it be labelled so
+ * ([B23]): the caption reads "Using ChatGPT plan" in place of "AI Model
+ * Settings", and the sheet the chip opens carries the Manage usage link — a
+ * link cannot ride inside the chip's own button.
+ *
  * **It sizes to what it says.** The chip is deliberately NOT width-stabilized:
  * stabilization exists to stop a row of chips from shuffling sideways when one
  * of them changes, and the collapse left Z4B with two. With nothing downstream
@@ -45,6 +51,7 @@ import { useCopyableButton } from "@/components/tugways/use-copyable-text";
 import type { ReadableMetadataStore } from "@/lib/session-metadata-store";
 import { useTugbankValue } from "@/lib/use-tugbank-value";
 import { readModelCatalog } from "@/lib/model-catalog";
+import { engineDomain } from "@/lib/engine-settings";
 import { knownModelRows, resolveModelLabel } from "@/lib/model-label";
 import { formatEffortLabel, resolveEffortDisplay } from "@/lib/effort";
 import {
@@ -54,6 +61,7 @@ import {
   resolvePermissionMode,
 } from "@/lib/permission-mode";
 import { formatAiConfigSummary } from "@/lib/ai-config";
+import { CHATGPT_PLAN_LABEL } from "@/components/chrome/configure-tug-copy";
 
 export interface AiChipProps {
   /**
@@ -97,7 +105,7 @@ export function AiChip({
   // round-trip ([D07]). In the defaults context the read misses and the
   // fallback is forced null, so the store's mode wins.
   const persistedMode = useTugbankValue<string | null>(
-    PERMISSION_MODE_DOMAIN,
+    engineDomain(PERMISSION_MODE_DOMAIN, snapshot.engine),
     cardId ?? "",
     parsePersistedPermissionMode,
     null,
@@ -105,13 +113,15 @@ export function AiChip({
 
   // ---- The composite value ----
 
-  const rows = knownModelRows(snapshot.models, readModelCatalog());
+  // The session's engine's models: its live list, else its own catalog.
+  const catalog = readModelCatalog(snapshot.engine);
+  const rows = knownModelRows(snapshot.models, catalog);
   const modelLabel = resolveModelLabel(snapshot.model, rows);
   const effortDisplay = resolveEffortDisplay(
     snapshot.models,
     snapshot.model,
     snapshot.effort,
-    readModelCatalog(),
+    catalog,
   );
   const mode = resolvePermissionMode(
     snapshot.permissionMode,
@@ -135,7 +145,8 @@ export function AiChip({
         ? `${modelLabel} — exact model resolves on the first turn`
         : "Model not reported by the session";
 
-  const copy = useCopyableButton(`AI Model Settings: ${value}`);
+  const caption = snapshot.engine === "codex" ? CHATGPT_PLAN_LABEL : "AI Model Settings";
+  const copy = useCopyableButton(`${caption}: ${value}`);
 
   return (
     <>
@@ -147,7 +158,7 @@ export function AiChip({
           ref={copy.ref as React.Ref<HTMLButtonElement>}
           onContextMenu={copy.onContextMenu}
           layout="label-top"
-          label="AI Model Settings"
+          label={caption}
           size="sm"
           emphasis="tinted"
           role="action"

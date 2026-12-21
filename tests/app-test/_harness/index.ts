@@ -2667,6 +2667,16 @@ export async function launchTugApp(
   // while the switch is off, and the gate has no app-test exemption.
   seedDiagnostics(launchBankPath(resolved.env, resolved.instanceDataDir));
 
+  // A fixture ChatGPT sign-in, in the file this launch reads in place of the
+  // Keychain, so a test can read the signed-in rows without a real sign-in.
+  if (opts.openaiCredential !== undefined) {
+    const credentialFile = resolved.env.TUG_OPENAI_CREDENTIAL_FILE;
+    if (credentialFile !== undefined) {
+      mkdirSync(dirname(credentialFile), { recursive: true });
+      writeFileSync(credentialFile, JSON.stringify(opts.openaiCredential), { mode: 0o600 });
+    }
+  }
+
   // Spawn Tug.app. Bun's subprocess API is awaited for `.exited`.
   const subprocess = spawnTugApp(resolved);
 
@@ -3106,6 +3116,15 @@ function resolveLaunchOptions(opts: LaunchTugAppOptions): ResolvedLaunch {
       // The machine-wide emblem rotation, redirected so a throwaway
       // instance's givings never count against the developer's rounds.
       TUG_EMBLEM_ROTATION_DB: `${instanceDataDir}/emblem_rotation.db`,
+      // The ChatGPT sign-in is one Keychain item for the whole Mac. A
+      // throwaway instance reads and writes a file of its own instead, so
+      // it never signs the developer out, renews their tokens, or runs a
+      // session on their plan.
+      TUG_OPENAI_CREDENTIAL_FILE: `${instanceDataDir}/openai-credential.json`,
+      // Tug's Codex home and the Codex journals are machine-wide too. A
+      // throwaway instance keeps its own, so its picker never lists the
+      // developer's Codex sessions and a Codex spawn never writes theirs.
+      TUG_CODEX_ROOT: `${instanceDataDir}/codex`,
     },
     logPath,
     expectedSurfaceVersion: opts.expectedSurfaceVersion ?? EXPECTED_SURFACE_VERSION,

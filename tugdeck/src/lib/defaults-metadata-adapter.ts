@@ -40,6 +40,7 @@ import { Subscribable } from "./subscribable";
 import { getTugbankClient } from "./tugbank-singleton";
 import {
   CLAUDE_ENGINE,
+  engineClaims,
   type CapabilityModel,
   type SessionMetadataSnapshot,
 } from "./session-metadata-store";
@@ -60,6 +61,7 @@ export function buildDefaultsSnapshot(
   permissionMode: string,
   effort: string,
   catalog: CapabilityModel[] | null,
+  engine: string = CLAUDE_ENGINE,
 ): SessionMetadataSnapshot {
   const last = lastBuild;
   if (
@@ -67,7 +69,8 @@ export function buildDefaultsSnapshot(
     last.modelSelector === modelSelector &&
     last.permissionMode === permissionMode &&
     last.effort === effort &&
-    last.catalog === catalog
+    last.catalog === catalog &&
+    last.snapshot.engine === engine
   ) {
     return last.snapshot;
   }
@@ -81,7 +84,8 @@ export function buildDefaultsSnapshot(
     models: catalog ?? [],
     effort,
     additionalDirectories: [],
-    engine: CLAUDE_ENGINE,
+    engine,
+    features: engineClaims(null, engine),
   };
   lastBuild = { modelSelector, permissionMode, effort, catalog, snapshot };
   return snapshot;
@@ -107,12 +111,17 @@ export class DefaultsMetadataAdapter extends Subscribable {
   private _snapshot: SessionMetadataSnapshot;
   private _unsubscribes: Array<() => void> = [];
 
-  constructor() {
+  /** The engine whose app-wide defaults the adapter reads and writes. */
+  readonly engine: string;
+
+  /** `engine` names whose defaults are edited; Claude Code by default. */
+  constructor(engine: string = CLAUDE_ENGINE) {
     super();
-    this.modelStore = new DefaultModelStore();
-    this.effortStore = new DefaultEffortStore();
-    this.permissionModeStore = new DefaultPermissionModeStore();
-    this._catalog = readModelCatalog();
+    this.engine = engine;
+    this.modelStore = new DefaultModelStore(engine);
+    this.effortStore = new DefaultEffortStore(engine);
+    this.permissionModeStore = new DefaultPermissionModeStore(engine);
+    this._catalog = readModelCatalog(engine);
     this._snapshot = this._build();
 
     this._unsubscribes.push(
@@ -126,7 +135,7 @@ export class DefaultsMetadataAdapter extends Subscribable {
       this._unsubscribes.push(
         client.onDomainChanged((domain) => {
           if (domain !== MODEL_CATALOG_DOMAIN) return;
-          const fresh = readModelCatalog();
+          const fresh = readModelCatalog(this.engine);
           // An equal-content re-read keeps the prior array reference so the
           // memoized snapshot survives a no-op catalog write.
           if (JSON.stringify(fresh) !== JSON.stringify(this._catalog)) {
@@ -144,6 +153,7 @@ export class DefaultsMetadataAdapter extends Subscribable {
       this.permissionModeStore.getSnapshot(),
       this.effortStore.getSnapshot(),
       this._catalog,
+      this.engine,
     );
   }
 

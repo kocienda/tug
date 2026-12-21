@@ -13,6 +13,7 @@ import {
   parseClaudeVersion,
   buildSessionCapabilities,
 } from "../capabilities.ts";
+import { ENGINE_FEATURES } from "../types.ts";
 
 describe("parseClaudeVersion", () => {
   test("extracts the semver from real `claude --version` output", () => {
@@ -42,5 +43,10 @@ describe("buildSessionCapabilities — version fold-in", () => {
     const caps = buildSessionCapabilities({ models: [] });
     expect(caps).not.toBeNull();
     expect(caps!.version).toBeNull();
+  });
+
+  test("claims every feature the chrome gates on", () => {
+    const caps = buildSessionCapabilities({ models: [] });
+    expect(caps!.features).toEqual([...ENGINE_FEATURES]);
   });
 });

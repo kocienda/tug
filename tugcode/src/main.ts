@@ -23,6 +23,7 @@ import { readClaudeCodeSettings } from "./claude-code-settings.ts";
 import { ContextBreakdownEmitter } from "./context-breakdown.ts";
 import { initTokenizer } from "./tokenizer.ts";
 import { claudeHomeFromEnv } from "./claude-home.ts";
+import { CodexEngine } from "./codex/engine.ts";
 import { join } from "node:path";
 import {
   realpathSync,
@@ -319,6 +320,21 @@ async function makeEngine(name: EngineName): Promise<SessionEngine> {
         grantedDirectories,
         bootStartedAt: PROCESS_STARTED_AT,
         engine: name,
+      });
+    }
+    case "codex": {
+      // The token arrives in the environment and nowhere else. It is read
+      // once and removed, so nothing tugcode starts but Codex inherits it.
+      const accessToken = process.env.TUG_OPENAI_ACCESS_TOKEN ?? "";
+      delete process.env.TUG_OPENAI_ACCESS_TOKEN;
+      return new CodexEngine({
+        projectDir,
+        sessionId,
+        sessionMode,
+        resumeThreadId: resumeSessionId,
+        initialPermissionMode: permissionMode,
+        initialEffort: effort,
+        accessToken,
       });
     }
     default: {

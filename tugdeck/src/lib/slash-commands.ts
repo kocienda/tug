@@ -37,6 +37,7 @@
 import { TUG_ATOM_CHAR } from "./tug-atom-char";
 import type { AtomSegment } from "./tug-atom-img";
 import { hasLeadingCommandAtom } from "./command-atom";
+import type { EngineFeature } from "@tugproto/outbound";
 
 /** One locally-handled slash command's static descriptor. */
 export interface LocalSlashCommandSpec {
@@ -51,6 +52,12 @@ export interface LocalSlashCommandSpec {
    * Defaults to `false`.
    */
   readonly takesArgs?: boolean;
+  /**
+   * The engine feature the command's surface belongs to. A command naming
+   * one is offered, and runs, only on a session whose engine claims it
+   * (`engineClaims`); one naming none runs on every engine.
+   */
+  readonly feature?: EngineFeature;
 }
 
 /**
@@ -73,6 +80,7 @@ export const LOCAL_SLASH_COMMANDS = [
   {
     name: "permissions",
     description: "Edit tool-permission rules (allow / ask / deny / workspace)",
+    feature: "claude_sheets",
   },
   {
     name: "ai",
@@ -95,6 +103,7 @@ export const LOCAL_SLASH_COMMANDS = [
   {
     name: "rewind",
     description: "Rewind the conversation (and optionally code) to an earlier turn",
+    feature: "rewind",
   },
   {
     name: "resume",
@@ -119,22 +128,27 @@ export const LOCAL_SLASH_COMMANDS = [
   {
     name: "skills",
     description: "List the project's plugin + user skills",
+    feature: "claude_sheets",
   },
   {
     name: "agents",
     description: "List the subagents Claude can delegate to",
+    feature: "claude_sheets",
   },
   {
     name: "memory",
     description: "Open this project's memory files in your editor",
+    feature: "claude_sheets",
   },
   {
     name: "hooks",
     description: "View the configured hooks for this session",
+    feature: "claude_sheets",
   },
   {
     name: "usage",
     description: "Show subscription usage limits and this session's cost",
+    feature: "plan_usage",
   },
   {
     name: "visualize-data",
@@ -176,6 +190,7 @@ export const LOCAL_SLASH_COMMANDS = [
     description:
       "Ask a quick side question, answered from the conversation with no tools",
     takesArgs: true,
+    feature: "side_question",
   },
   {
     name: "help",
@@ -297,6 +312,35 @@ export const LOCAL_SLASH_COMMANDS = [
 
 /** A registered local-command name. */
 export type LocalCommandName = (typeof LOCAL_SLASH_COMMANDS)[number]["name"];
+
+/**
+ * Whether a session whose engine claims `claims` offers and runs the local
+ * command `name`: true for a command that names no feature, and for one whose
+ * feature is claimed. An unregistered name is never a local command.
+ */
+export function isLocalCommandClaimed(
+  name: string,
+  claims: ReadonlySet<EngineFeature>,
+): boolean {
+  const spec: LocalSlashCommandSpec | undefined = LOCAL_SLASH_COMMANDS.find(
+    (cmd) => cmd.name === name,
+  );
+  if (spec === undefined) return false;
+  return spec.feature === undefined || claims.has(spec.feature);
+}
+
+/**
+ * Whether a session whose engine claims `claims` lists the engine-reported
+ * slash command `name` in its popup. Claude's own commands ride the
+ * `claude_slash_commands` claim; `/compact` is listed everywhere, as every
+ * engine compacts.
+ */
+export function isRemoteCommandClaimed(
+  name: string,
+  claims: ReadonlySet<EngineFeature>,
+): boolean {
+  return claims.has("claude_slash_commands") || name === "compact";
+}
 
 /** A recognized local command: its name plus any trailing args (`""` if none). */
 export interface LocalSlashCommandMatch {

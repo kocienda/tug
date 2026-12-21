@@ -110,6 +110,10 @@ pub struct LedgerEntry {
     /// before the first turn re-forks. `None` for every session that did not
     /// move.
     pub relocate_from: Option<RelocateOrigin>,
+    /// The `engine_handover` body a switch built for this segment ([P14]),
+    /// forwarded ahead of the next `user_message` and then cleared. `None`
+    /// on every segment no switch has just seated.
+    pub pending_handover: Option<serde_json::Value>,
     /// The folders the session holds beyond its own directory, in grant
     /// order. `None` until the bridge first spawns, when it is read off the
     /// ledger row the session resumes; then moved by every grant tugcode
@@ -173,6 +177,23 @@ pub struct LedgerEntry {
     /// TCC storm) — so `!inserted` alone must NOT be read as "a refcount is
     /// held." That mis-read tore down a resumed project's workspace on restore.
     pub holds_workspace_refcount: bool,
+    /// When the token the running child was started with expires, in unix
+    /// seconds. Set at each spawn of an engine that is handed one, `None`
+    /// otherwise. A child's token cannot be replaced, so this is how tugcast
+    /// knows a child is about to stop being able to answer.
+    pub token_expires_at: Option<i64>,
+    /// True from the moment the relay decides to restart the child for a new
+    /// token until the child that replaces it sends `session_init`. While it
+    /// stands the child was stopped on purpose, the next relay forwards no
+    /// input, and nothing about the gap is a crash.
+    pub planned_restart: bool,
+    /// The `user_message` the relay held back when it chose the restart. The
+    /// next relay writes it first, after `session_init`, ahead of anything
+    /// that arrived while the child was being replaced.
+    pub held_for_restart: Option<Frame>,
+    /// The clock token expiry is read against. The system's, except in a test
+    /// that drives expiry.
+    pub clock: Arc<dyn crate::feeds::agent_bridge::Clock>,
     /// Per-session crash budget (3 crashes / 60s by convention).
     pub crash_budget: CrashBudget,
     /// CODE_INPUT buffer used during the `Spawning` window.
@@ -566,6 +587,7 @@ impl LedgerEntry {
             permission_mode: None,
             effort: None,
             relocate_from: None,
+            pending_handover: None,
             granted_dirs: None,
             tag: None,
             line_id: None,
@@ -579,6 +601,10 @@ impl LedgerEntry {
             ever_live_here: false,
             holds_workspace_refcount: false,
             crash_budget,
+            token_expires_at: None,
+            planned_restart: false,
+            held_for_restart: None,
+            clock: Arc::new(crate::feeds::agent_bridge::SystemClock),
             queue: BoundedQueue::new(),
             latest_metadata: None,
             latest_capabilities: None,
@@ -613,6 +639,21 @@ impl LedgerEntry {
 }
 
 impl LedgerEntry {
+    /// Whether the running child's token is inside the renewal margin, or
+    /// past it. False for a child that was handed no token.
+    pub fn token_needs_renewal(&self) -> bool {
+        self.token_expires_at.is_some_and(|expires_at| {
+            expires_at.saturating_sub(self.clock.now_unix())
+                < tugopenai_core::token::REFRESH_MARGIN_SECS
+        })
+    }
+
+    /// Whether the running child's token has expired.
+    pub fn token_expired(&self) -> bool {
+        self.token_expires_at
+            .is_some_and(|expires_at| self.clock.now_unix() >= expires_at)
+    }
+
     /// Whether a turn is in flight. See the field for who may write it.
     pub fn turn_active(&self) -> bool {
         self.turn_active

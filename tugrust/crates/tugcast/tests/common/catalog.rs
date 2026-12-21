@@ -49,6 +49,8 @@ pub const AUTH_ENV_VARS: &[&str] = &[
     "ANTHROPIC_API_KEY",
     "ANTHROPIC_AUTH_TOKEN",
     "CLAUDE_CODE_OAUTH_TOKEN",
+    "TUG_OPENAI_ACCESS_TOKEN",
+    "TUG_OPENAI_TOKEN_EXPIRES_AT",
 ];
 
 /// Pre-flight refusal: panic with a loud, specific message if any of

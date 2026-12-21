@@ -19,6 +19,7 @@ import type { CardStateBag, RegionScrollSnapshot } from "./layout-tree";
 import type { TugbankClient, TaggedValue } from "./lib/tugbank-client";
 import { tugDevLogStore } from "./lib/tug-dev-log-store/tug-dev-log-store";
 import { PERMISSION_MODE_DOMAIN } from "./lib/permission-mode";
+import { engineDomain } from "./lib/engine-settings";
 import {
   COMPACT_FLOOR_KEY,
   DEFAULT_COMPACT_FLOOR,
@@ -1121,6 +1122,12 @@ export const CARD_KEYED_DOMAINS: readonly string[] = [
   GUARD_ASKS_DOMAIN,
   PERMISSION_MODE_DOMAIN,
   MODEL_DOMAIN,
+  // Codex's per-card model, effort and mode, beside Claude's. Effort's domain
+  // is spelled here because `lib/effort` reaches this module back through the
+  // model catalog; it is `EFFORT_DOMAIN`.
+  engineDomain(PERMISSION_MODE_DOMAIN, "codex"),
+  engineDomain(MODEL_DOMAIN, "codex"),
+  engineDomain("dev.effort", "codex"),
   PLAN_REVIEW_LAST_DOMAIN,
   // The per-card view settings, one domain per card kind. They accumulate
   // exactly like the others — a card that was tuned once and closed leaves
@@ -1378,8 +1385,8 @@ export function putTranscriptSettings(settings: TranscriptSettings): void {
  * `dev.tugapp.permission-mode/default`. New cards adopt it on mount; see
  * `resolveSeedPermissionMode` and `use-permission-mode.ts`.
  */
-export function putDefaultPermissionMode(mode: string): void {
-  fetch("/api/defaults/dev.tugapp.permission-mode/default", {
+export function putDefaultPermissionMode(mode: string, key = "default"): void {
+  fetch(`/api/defaults/dev.tugapp.permission-mode/${key}`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ kind: "string", value: mode }),
@@ -1395,8 +1402,8 @@ export function putDefaultPermissionMode(mode: string): void {
  * is a bare level string (e.g. `"high"`) under `dev.tugapp.effort/default`.
  * New cards adopt it on mount; see `resolveSeedEffort` and `use-effort.ts`.
  */
-export function putDefaultEffort(level: string): void {
-  fetch("/api/defaults/dev.tugapp.effort/default", {
+export function putDefaultEffort(level: string, key = "default"): void {
+  fetch(`/api/defaults/dev.tugapp.effort/${key}`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ kind: "string", value: level }),
@@ -1415,8 +1422,8 @@ export function putDefaultEffort(level: string): void {
  * read so a resumed / session-less / just-launched card never shows a stale
  * hand-maintained list. See `model-catalog.ts`.
  */
-export function putModelCatalog(models: unknown): void {
-  fetch("/api/defaults/dev.tugapp.models/catalog", {
+export function putModelCatalog(models: unknown, key = "catalog"): void {
+  fetch(`/api/defaults/dev.tugapp.models/${key}`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ kind: "json", value: models }),
@@ -1434,8 +1441,8 @@ export function putModelCatalog(models: unknown): void {
  * `resolveSeedModel` and `use-model.ts`. `"default"` means the account default
  * (no forced model).
  */
-export function putDefaultModel(selector: string): void {
-  fetch("/api/defaults/dev.tugapp.model/default", {
+export function putDefaultModel(selector: string, key = "default"): void {
+  fetch(`/api/defaults/dev.tugapp.model/${key}`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ kind: "string", value: selector }),

@@ -83,21 +83,27 @@ export function formatEffortLabel(level: string | null): string {
 }
 
 /**
- * Filter + order an arbitrary `supportedEffortLevels` list into the canonical
- * {@link EFFORT_LEVELS} order, dropping any unrecognized level. Used to render
- * the picker rows for the active model in a stable order regardless of how the
- * capability response ordered them.
+ * Order a model's `supportedEffortLevels` for the picker. A list of Claude's
+ * levels is put in the canonical {@link EFFORT_LEVELS} order, whatever order
+ * the capability response gave. A list holding a level Claude does not have
+ * (another engine's reasoning levels, such as Codex's `minimal`) is that
+ * engine's own scale, so it is kept whole, in the order given, rather than
+ * losing the levels this table does not know.
  */
-export function orderEffortLevels(levels: readonly string[]): EffortLevel[] {
-  return EFFORT_LEVELS.filter((level) => levels.includes(level));
+export function orderEffortLevels(levels: readonly string[]): string[] {
+  const known = (EFFORT_LEVELS as readonly string[]);
+  if (levels.every((level) => known.includes(level))) {
+    return EFFORT_LEVELS.filter((level) => levels.includes(level));
+  }
+  return levels.filter((level, index) => levels.indexOf(level) === index);
 }
 
 /** The active model's reasoning-effort capability. */
 export interface EffortSupport {
   /** Whether the active model supports reasoning effort at all. */
   supported: boolean;
-  /** The levels it supports, in canonical {@link EFFORT_LEVELS} order. */
-  levels: EffortLevel[];
+  /** The levels it supports, ordered by {@link orderEffortLevels}. */
+  levels: string[];
 }
 
 /**
@@ -152,7 +158,7 @@ export interface EffortDisplay {
   supported: boolean;
   /** The level to show, or `null` to show the `-` placeholder. */
   level: string | null;
-  levels: EffortLevel[];
+  levels: string[];
 }
 
 /**

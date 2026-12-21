@@ -36,6 +36,8 @@ import { useSyncExternalStore } from "@/lib/gesture-scope";
 
 import type { CodeSessionStore } from "@/lib/code-session-store";
 import type { SessionMetadataStore } from "@/lib/session-metadata-store";
+import { CLAUDE_ENGINE } from "@/lib/session-metadata-store";
+import { engineDefaultKey, engineDomain } from "@/lib/engine-settings";
 import { getTugbankClient } from "@/lib/tugbank-singleton";
 import { useTugbankValue } from "@/lib/use-tugbank-value";
 import { readModelCatalog } from "@/lib/model-catalog";
@@ -54,12 +56,17 @@ import {
  * defaults endpoint. PUT failure logs and otherwise vanishes — the cache holds
  * for the session and a fresh load falls back to no override.
  */
-export function writePersistedEffort(cardId: string, effort: string): void {
+export function writePersistedEffort(
+  cardId: string,
+  effort: string,
+  engine: string = CLAUDE_ENGINE,
+): void {
+  const domain = engineDomain(EFFORT_DOMAIN, engine);
   const client = getTugbankClient();
   if (client !== null) {
-    client.setLocalValue(EFFORT_DOMAIN, cardId, { kind: "string", value: effort });
+    client.setLocalValue(domain, cardId, { kind: "string", value: effort });
   }
-  const url = `/api/defaults/${EFFORT_DOMAIN}/${encodeURIComponent(cardId)}`;
+  const url = `/api/defaults/${domain}/${encodeURIComponent(cardId)}`;
   fetch(url, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
@@ -93,8 +100,10 @@ export function useEffort({
     sessionMetadataStore.getSnapshot,
   );
 
+  // Each engine keeps its own effort, for the card and for the default.
+  const engine = snapshot.engine;
   const persistedEffort = useTugbankValue<string | null>(
-    EFFORT_DOMAIN,
+    engineDomain(EFFORT_DOMAIN, engine),
     cardId,
     parsePersistedEffort,
     null,
@@ -105,7 +114,7 @@ export function useEffort({
   // this only seeds genuinely fresh cards. Mirrors `use-permission-mode.ts`.
   const defaultEffort = useTugbankValue<string | null>(
     EFFORT_DEFAULT_DOMAIN,
-    EFFORT_DEFAULT_KEY,
+    engine === CLAUDE_ENGINE ? EFFORT_DEFAULT_KEY : engineDefaultKey(engine),
     parsePersistedEffort,
     null,
   );
@@ -131,7 +140,7 @@ export function useEffort({
       }
       sentRef.current = true;
       sessionMetadataStore.applyEffort(effort);
-      writePersistedEffort(cardId, effort);
+      writePersistedEffort(cardId, effort, sessionMetadataStore.getSnapshot().engine);
       codeSessionStore.setEffort(effort);
     },
     [cardId, codeSessionStore, sessionMetadataStore],
@@ -161,7 +170,7 @@ export function useEffort({
       model,
       liveEffort,
       canSubmit,
-      catalogFallback: readModelCatalog(),
+      catalogFallback: readModelCatalog(engine),
     });
     if (action.kind === "wait") return;
     if (action.kind === "send") {
@@ -169,7 +178,7 @@ export function useEffort({
     } else {
       sentRef.current = true;
     }
-  }, [seedEffort, models, model, liveEffort, canSubmit, setEffort]);
+  }, [seedEffort, models, model, liveEffort, canSubmit, engine, setEffort]);
 
   return { setEffort };
 }

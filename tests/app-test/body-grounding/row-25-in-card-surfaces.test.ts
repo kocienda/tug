@@ -24,6 +24,7 @@
  *
  * @covers tugdeck/src/components/tugways/tug-editor-context-menu.tsx
  * @covers tugdeck/src/components/tugways/chrome/session-route-indicator-badge.tsx
+ * @covers tugdeck/src/components/tugways/chrome/session-engine-control.tsx
  */
 
 import { describe, expect, test } from "bun:test";
@@ -43,7 +44,7 @@ const TEST_TIMEOUT_MS = 180_000;
 const A = "r25-a";
 const COMPLETION = '[data-slot="tug-completion-menu"]';
 const CONTEXT_MENU = '[data-slot="tug-editor-context-menu"]';
-const ROUTE_BADGE = '[data-slot="session-route-indicator-badge"]';
+const ROUTE_BADGE = '[data-slot="session-engine-control"]';
 const ROUTE_REPORT = '[data-slot="session-route-indicator-badge-report"]';
 
 interface Box {

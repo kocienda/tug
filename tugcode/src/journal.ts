@@ -7,7 +7,8 @@ import { join } from "node:path";
 import { readdir } from "node:fs/promises";
 import { homedir, platform } from "node:os";
 import type { Attachment, ContentBlock } from "./types.ts";
-import type { ClaudeHome } from "./claude-home.ts";
+import { type ClaudeHome, encodeProjectDir } from "./claude-home.ts";
+import { codexRoot } from "./codex/home.ts";
 import type { EngineName } from "./spawn-config.ts";
 import {
   type JsonlEntry,
@@ -30,6 +31,10 @@ const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024; // ~5MB decoded
  * `tugcore::transcript_source::history_path`.
  *
  * Claude's arm: `<projects>/<encodeProjectDir(projectDir)>/<id>.jsonl`.
+ *
+ * Codex's arm: `<codex root>/journals/<encodeProjectDir(projectDir)>/<id>.jsonl`.
+ * Tug writes that journal itself, names a project's directory the way Claude
+ * names its own, and names the file for the thread id.
  */
 export function jsonlPathFor(
   engine: EngineName,
@@ -40,6 +45,8 @@ export function jsonlPathFor(
   switch (engine) {
     case "claude":
       return join(claudeHome.projectDir(projectDir), `${claudeSessionId}.jsonl`);
+    case "codex":
+      return join(codexRoot(), "journals", encodeProjectDir(projectDir), `${claudeSessionId}.jsonl`);
   }
 }
 

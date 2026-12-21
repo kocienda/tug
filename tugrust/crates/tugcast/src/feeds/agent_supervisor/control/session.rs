@@ -157,6 +157,7 @@ impl AgentSupervisor {
                     parsed.tag,
                     parsed.line_id,
                     parsed.relocate_from.map(TugSessionId::new),
+                    parsed.switch_from.map(TugSessionId::new),
                     client_id,
                 )
                 .await
@@ -1046,14 +1047,18 @@ impl AgentSupervisor {
         {
             let mut entry = entry_arc.lock().await;
             entry.replayed_lineage = lineage.as_ref().map(|entries| {
-                entries
+                // A line that switched engines lists a segment once per run
+                // it held the line, and its file is still summed once.
+                let mut ids: Vec<String> = Vec::new();
+                for id in entries
                     .iter()
-                    .filter_map(|e| {
-                        e.get("sessionId")
-                            .and_then(|v| v.as_str())
-                            .map(str::to_owned)
-                    })
-                    .collect()
+                    .filter_map(|e| e.get("sessionId").and_then(|v| v.as_str()))
+                {
+                    if !ids.iter().any(|seen| seen == id) {
+                        ids.push(id.to_owned());
+                    }
+                }
+                ids
             });
         }
 

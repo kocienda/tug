@@ -43,35 +43,69 @@ use crate::pathform::resolve_to_claude_form;
 /// Where every engine keeps its histories: the one value the door's
 /// location questions take.
 ///
-/// Today it holds Claude's home and nothing else. A test isolates the door
-/// by building one from `ClaudeHome::at(tmp)`, so the door never resolves a
-/// home from the environment itself.
+/// It holds Claude's home, and the directory Tug writes Codex's journals
+/// under (`<codex root>/journals`). Production builds one with
+/// [`HistoryRoots::from_env`]; a test isolates the door by building one from
+/// `ClaudeHome::at(tmp)`, which puts Codex's journals inside that same
+/// directory, so the door never reads the user's own histories by accident.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HistoryRoots {
     claude: ClaudeHome,
+    codex_journals: PathBuf,
+}
+
+/// The environment variable that moves everything Tug keeps for Codex, the
+/// journals among it. tugcode reads the same name.
+pub const ENV_CODEX_ROOT: &str = "TUG_CODEX_ROOT";
+
+/// Where Tug keeps Codex's files: [`ENV_CODEX_ROOT`] when set, else `codex/`
+/// under Tug's data root. Machine-wide, like Claude's home.
+pub fn codex_root() -> PathBuf {
+    match std::env::var_os(ENV_CODEX_ROOT).filter(|v| !v.is_empty()) {
+        Some(root) => PathBuf::from(root),
+        None => crate::instance::base_data_dir().join("codex"),
+    }
 }
 
 impl HistoryRoots {
-    pub fn new(claude: ClaudeHome) -> Self {
-        Self { claude }
+    pub fn new(claude: ClaudeHome, codex_journals: PathBuf) -> Self {
+        Self {
+            claude,
+            codex_journals,
+        }
+    }
+
+    /// The roots a running Tug reads: the given Claude home, and Codex's
+    /// journals under [`codex_root`].
+    pub fn from_env(claude: ClaudeHome) -> Self {
+        Self::new(claude, codex_root().join("journals"))
     }
 
     /// Claude's home, where Claude's arm of the door reads.
     pub fn claude(&self) -> &ClaudeHome {
         &self.claude
     }
+
+    /// The directory Codex's journals are written under, one directory per
+    /// project.
+    pub fn codex_journals(&self) -> &Path {
+        &self.codex_journals
+    }
 }
 
+/// Roots that keep to one directory: Codex's journals go in `codex-journals/`
+/// inside the given Claude home. What a test builds.
 impl From<ClaudeHome> for HistoryRoots {
     fn from(claude: ClaudeHome) -> Self {
-        Self::new(claude)
+        let codex_journals = claude.root().join("codex-journals");
+        Self::new(claude, codex_journals)
     }
 }
 
 /// The engines whose histories a scan reads: every reader with no segment in
-/// hand iterates this rather than naming an engine. Only Claude's histories
-/// are scanned today; an engine added here is read by every scan at once.
-pub const SCANNED_ENGINES: &[Engine] = &[Engine::Claude];
+/// hand iterates this rather than naming an engine. An engine added here is
+/// read by every scan at once.
+pub const SCANNED_ENGINES: &[Engine] = &[Engine::Claude, Engine::Codex];
 
 /// The directory an engine keeps a project's histories in, and the spelling
 /// of the project directory that directory is named after.
@@ -90,6 +124,39 @@ pub fn history_dir(engine: Engine, roots: &HistoryRoots, project_dir: &str) -> (
                 .unwrap_or_else(|| project_dir.to_owned());
             (roots.claude().project_dir(&canonical), canonical)
         }
+        // Tug writes Codex's journals itself and names a project's directory
+        // the way Claude names its own, over the same canonical spelling.
+        Engine::Codex => {
+            let canonical = resolve_to_claude_form(Path::new(project_dir))
+                .to_str()
+                .map(|s| s.to_owned())
+                .unwrap_or_else(|| project_dir.to_owned());
+            let dir = roots
+                .codex_journals()
+                .join(crate::claude_home::encode_project_dir(&canonical));
+            (dir, canonical)
+        }
+    }
+}
+
+/// The directory an engine keeps a project's histories in, for a project
+/// directory that is already in the form a ledger stored it in: encoded as
+/// given, and not resolved again against this machine's links.
+pub fn history_dir_stored(engine: Engine, roots: &HistoryRoots, project_dir: &str) -> PathBuf {
+    match engine {
+        Engine::Claude => roots.claude().project_dir(project_dir),
+        Engine::Codex => roots
+            .codex_journals()
+            .join(crate::claude_home::encode_project_dir(project_dir)),
+    }
+}
+
+/// The directory that holds one directory per project for an engine. What a
+/// walker that searches every project for one session lists.
+pub fn histories_root(engine: Engine, roots: &HistoryRoots) -> PathBuf {
+    match engine {
+        Engine::Claude => roots.claude().projects_dir(),
+        Engine::Codex => roots.codex_journals().to_path_buf(),
     }
 }
 
@@ -97,7 +164,7 @@ pub fn history_dir(engine: Engine, roots: &HistoryRoots, project_dir: &str) -> (
 /// project's directory for one session looks for.
 pub fn history_file_name(engine: Engine, session_id: &str) -> String {
     match engine {
-        Engine::Claude => format!("{session_id}.jsonl"),
+        Engine::Claude | Engine::Codex => format!("{session_id}.jsonl"),
     }
 }
 
@@ -127,7 +194,8 @@ pub fn history_path(
 /// other files (`memory/`, the trash, notes a user left there).
 pub fn history_session_id(engine: Engine, path: &Path) -> Option<&str> {
     match engine {
-        Engine::Claude => {
+        // A Codex journal is named for its thread id, a lowercase uuid too.
+        Engine::Claude | Engine::Codex => {
             if path.extension().and_then(|e| e.to_str()) != Some("jsonl") {
                 return None;
             }
@@ -432,5 +500,70 @@ mod tests {
         assert!(!names_a_literal_engine("for &engine in SCANNED_ENGINES {"));
         assert!(!names_a_literal_engine("let engine = Engine::default();"));
         assert!(!names_a_literal_engine("Engine::ClaudeLike"));
+    }
+
+    #[test]
+    fn a_codex_history_is_a_journal_under_its_own_root() {
+        let tmp = tempfile::tempdir().unwrap();
+        let journals = tmp.path().join("codex").join("journals");
+        let roots = HistoryRoots::new(ClaudeHome::at(tmp.path().join("claude")), journals.clone());
+        let project = tmp.path().join("work");
+        std::fs::create_dir_all(&project).unwrap();
+        let project = project.to_str().unwrap();
+
+        let (dir, canonical) = history_dir(Engine::Codex, &roots, project);
+        assert_eq!(
+            dir,
+            journals.join(crate::claude_home::encode_project_dir(&canonical)),
+            "a project's journals are named the way Claude names its directory"
+        );
+        assert_eq!(
+            history_path(Engine::Codex, &roots, project, FRESH),
+            dir.join(format!("{FRESH}.jsonl"))
+        );
+        assert_ne!(
+            history_path(Engine::Codex, &roots, project, FRESH),
+            history_path(Engine::Claude, &roots, project, FRESH),
+            "the two engines never share a file"
+        );
+        assert_eq!(
+            history_file_name(Engine::Codex, FORK),
+            format!("{FORK}.jsonl")
+        );
+    }
+
+    #[test]
+    fn a_projects_codex_journals_are_listed_and_strangers_skipped() {
+        let tmp = tempfile::tempdir().unwrap();
+        let roots = HistoryRoots::from(ClaudeHome::at(tmp.path().join("claude")));
+        assert_eq!(
+            roots.codex_journals(),
+            tmp.path().join("claude").join("codex-journals"),
+            "roots built from a home keep Codex's journals inside it"
+        );
+        let project = tmp.path().join("work");
+        std::fs::create_dir_all(&project).unwrap();
+        let project = project.to_str().unwrap();
+
+        let (dir, _) = history_dir(Engine::Codex, &roots, project);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join(format!("{FRESH}.jsonl")), "{}\n").unwrap();
+        std::fs::write(dir.join("notes.jsonl"), "{}\n").unwrap();
+        std::fs::write(dir.join(format!("{FORK}.txt")), "").unwrap();
+
+        let listed = project_histories(Engine::Codex, &roots, project);
+        let histories = listed.histories.expect("the directory reads");
+        assert_eq!(histories.len(), 1, "{histories:?}");
+        assert_eq!(histories[0].session_id, FRESH);
+        assert_eq!(histories[0].path, dir.join(format!("{FRESH}.jsonl")));
+
+        // Claude's listing of the same project sees none of it.
+        let claude = project_histories(Engine::Claude, &roots, project);
+        assert!(claude.histories.is_err() || claude.histories.unwrap().is_empty());
+    }
+
+    #[test]
+    fn every_engine_is_scanned() {
+        assert_eq!(SCANNED_ENGINES, Engine::ALL);
     }
 }

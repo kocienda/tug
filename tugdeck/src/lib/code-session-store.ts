@@ -77,6 +77,7 @@ import {
 } from "./code-session-store/session-engine";
 import { logSessionLifecycle } from "./session-lifecycle-log";
 import { getDigestStore } from "./digest-store";
+import { engineRetryOfferStore } from "./code-session-store/retry-offer";
 import {
   networkPathStore,
   type NetworkPathStatus,
@@ -1051,6 +1052,9 @@ export class CodeSessionStore extends Subscribable {
    */
   send(text: string, atoms: AtomSegment[], opts?: { suppress?: boolean }): string | null {
     if (this._disposed) return null;
+    // Whatever is sent now, the failed turn is no longer the last thing
+    // said, so an offer to send it again no longer stands.
+    engineRetryOfferStore.clear(this.tugSessionId);
     // A fresh submission makes prior digest lines stale for this
     // card — clear its strip; the new turn's lines repopulate it.
     // Suppressed (programmatic) sends are not user submissions.

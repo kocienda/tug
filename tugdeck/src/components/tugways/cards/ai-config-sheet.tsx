@@ -64,6 +64,9 @@ import { useSeedKeyView } from "@/components/tugways/use-focusable";
 import type { ShowSheetOptions } from "@/components/tugways/tug-sheet";
 import type { ReadableMetadataStore } from "@/lib/session-metadata-store";
 import { readModelCatalog } from "@/lib/model-catalog";
+import { engineDomain } from "@/lib/engine-settings";
+import { ChatgptPlanLine } from "@/components/chrome/chatgpt-plan";
+import { useSyncExternalStore } from "@/lib/gesture-scope";
 import {
   AI_CONFIG_ROW_COUNT,
   AI_CONFIG_ROW_OFFSET,
@@ -194,8 +197,12 @@ export function useAiConfigSheet({
 }: UseAiConfigSheetArgs): AiConfigSheetController {
   // The pre-population fallback before the first `system_metadata` round-trip
   // on a fresh card mount ([D07]), matching what the chip displays.
+  const engine = useSyncExternalStore(
+    sessionMetadataStore.subscribe,
+    useCallback(() => sessionMetadataStore.getSnapshot().engine, [sessionMetadataStore]),
+  );
   const persistedMode = useTugbankValue<string | null>(
-    PERMISSION_MODE_DOMAIN,
+    engineDomain(PERMISSION_MODE_DOMAIN, engine),
     cardId ?? "",
     parsePersistedPermissionMode,
     null,
@@ -234,9 +241,12 @@ export function useAiConfigSheet({
       // every render.
       const sources = resolveAiConfigSources(
         sessionMetadataStore.getSnapshot(),
-        readModelCatalog(),
+        readModelCatalog(sessionMetadataStore.getSnapshot().engine),
         cardId === undefined ? null : persistedMode,
       );
+      // A Codex session runs on the ChatGPT plan, which the sheet says with
+      // its Manage usage link ([B23]).
+      const onChatgptPlan = sessionMetadataStore.getSnapshot().engine === "codex";
 
       shownRef.current = true;
       void showSheet({
@@ -258,6 +268,7 @@ export function useAiConfigSheet({
             scopeNote={scopeNote}
             renderFooter={renderFooter}
             registerClose={closeRef}
+            onChatgptPlan={onChatgptPlan}
             close={() => close()}
           />
         ),
@@ -302,6 +313,8 @@ interface AiConfigSheetBodyProps {
   renderFooter?: (close: () => void) => React.ReactNode;
   /** The opener's handle on this body's dismissal — see {@link useAiConfigSheet}. */
   registerClose: React.MutableRefObject<(() => void) | null>;
+  /** The session runs on a ChatGPT plan: show the plan line and its link. */
+  onChatgptPlan?: boolean;
   close: () => void;
 }
 
@@ -312,6 +325,7 @@ function AiConfigSheetBody({
   scopeNote,
   renderFooter,
   registerClose,
+  onChatgptPlan = false,
   close,
 }: AiConfigSheetBodyProps): React.ReactElement {
   const baseline = sources.value;
@@ -383,6 +397,8 @@ function AiConfigSheetBody({
         scopeNote={scopeNote}
         focusGroup={focusGroup}
       />
+
+      {onChatgptPlan && <ChatgptPlanLine />}
 
       {renderFooter !== undefined && (
         <div className="ai-config-footer">{renderFooter(close)}</div>

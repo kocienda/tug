@@ -22,6 +22,8 @@ import { getTugbankClient } from "@/lib/tugbank-singleton";
 import type { TaggedValue } from "@/lib/tugbank-client";
 import type { CapabilityModel } from "@/lib/session-metadata-store";
 import { putModelCatalog } from "@/settings-api";
+import { engineCatalogKey } from "@/lib/engine-settings";
+import { CLAUDE_ENGINE } from "@/lib/session-metadata-store";
 
 /** tugbank domain/key for the persisted live model catalog. */
 export const MODEL_CATALOG_DOMAIN = "dev.tugapp.models";
@@ -67,16 +69,19 @@ export function parsePersistedCatalog(
  * the list is empty (a resumed session carries none — don't clobber the cached
  * catalog with nothing).
  */
-export function persistModelCatalog(models: CapabilityModel[]): void {
+export function persistModelCatalog(
+  models: CapabilityModel[],
+  engine: string = CLAUDE_ENGINE,
+): void {
   if (models.length === 0) return;
   const client = getTugbankClient();
   if (client !== null) {
-    client.setLocalValue(MODEL_CATALOG_DOMAIN, MODEL_CATALOG_KEY, {
+    client.setLocalValue(MODEL_CATALOG_DOMAIN, engineCatalogKey(engine), {
       kind: "json",
       value: models,
     });
   }
-  putModelCatalog(models);
+  putModelCatalog(models, engineCatalogKey(engine));
 }
 
 /**
@@ -86,10 +91,10 @@ export function persistModelCatalog(models: CapabilityModel[]): void {
  * "genuinely unknown" — callers show the honest single-Default placeholder,
  * never a hardcoded list.
  */
-export function readModelCatalog(): CapabilityModel[] | null {
+export function readModelCatalog(engine: string = CLAUDE_ENGINE): CapabilityModel[] | null {
   const client = getTugbankClient();
   if (client === null) return null;
   return parsePersistedCatalog(
-    client.get(MODEL_CATALOG_DOMAIN, MODEL_CATALOG_KEY),
+    client.get(MODEL_CATALOG_DOMAIN, engineCatalogKey(engine)),
   );
 }

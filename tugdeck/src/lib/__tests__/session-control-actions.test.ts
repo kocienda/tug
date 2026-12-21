@@ -35,6 +35,7 @@ describe("the shell's registration", () => {
       [
         "bind_arc_err",
         "bind_arc_ok",
+        "engine_turn_retry_offer",
         "list_card_bindings_err",
         "list_card_bindings_ok",
         "list_refs_ok",

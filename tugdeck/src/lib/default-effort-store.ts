@@ -20,12 +20,13 @@
  */
 
 import { Subscribable } from "./subscribable";
+import { CLAUDE_ENGINE } from "./session-metadata-store";
+import { engineDefaultKey } from "./engine-settings";
 import { getTugbankClient } from "./tugbank-singleton";
 import { putDefaultEffort } from "@/settings-api";
 import {
   DEFAULT_EFFORT_LEVEL,
   EFFORT_DEFAULT_DOMAIN,
-  EFFORT_DEFAULT_KEY,
   EFFORT_LEVELS,
   parsePersistedEffort,
 } from "./effort";
@@ -39,8 +40,14 @@ export class DefaultEffortStore extends Subscribable {
   private _level: string;
   private _unsubscribeTugbank: (() => void) | null = null;
 
-  constructor() {
+  private readonly _engine: string;
+  private readonly _key: string;
+
+  /** `engine` names whose app-wide default this store holds; Claude Code by default. */
+  constructor(engine: string = CLAUDE_ENGINE) {
     super();
+    this._engine = engine;
+    this._key = engineDefaultKey(engine);
     this._level = this._readFromCache() ?? DEFAULT_EFFORT_LEVEL;
 
     const client = getTugbankClient();
@@ -60,7 +67,7 @@ export class DefaultEffortStore extends Subscribable {
     const client = getTugbankClient();
     if (!client) return null;
     return parsePersistedEffort(
-      client.get(EFFORT_DEFAULT_DOMAIN, EFFORT_DEFAULT_KEY),
+      client.get(EFFORT_DEFAULT_DOMAIN, this._key),
     );
   }
 
@@ -73,18 +80,20 @@ export class DefaultEffortStore extends Subscribable {
    * level is ignored rather than written.
    */
   set(level: string): void {
-    if (!isEffortLevel(level) || level === this._level) return;
+    // Another engine's levels are its own scale, so only Claude's are checked.
+    const known = this._engine !== CLAUDE_ENGINE ? level.length > 0 : isEffortLevel(level);
+    if (!known || level === this._level) return;
     this._level = level;
     this.notify();
 
     const client = getTugbankClient();
     if (client) {
-      client.setLocalValue(EFFORT_DEFAULT_DOMAIN, EFFORT_DEFAULT_KEY, {
+      client.setLocalValue(EFFORT_DEFAULT_DOMAIN, this._key, {
         kind: "string",
         value: level,
       });
     }
-    putDefaultEffort(level);
+    putDefaultEffort(level, this._key);
   }
 
   /** Dispose subscriptions. */

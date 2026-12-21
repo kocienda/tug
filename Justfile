@@ -62,6 +62,11 @@ build:
     bash tugrust/scripts/report-phase.sh build 0 "Rust debug binaries" --of "Rust debug binaries" "tugcode" "tugembed" --needle "just app-debug" --needle "just launch"
     cd tugrust && cargo build -p tugcast -p tugexec -p tugtool -p tugrelaunch -p tugbank
     cd ..
+    # tugtool and tugcast read the ChatGPT sign-in from the Keychain, whose
+    # item trusts each by its code identity; signed like the app's copies,
+    # a rebuild is still the program the item trusts.
+    bash tugrust/scripts/sign-dev-tool.sh tugrust/target/debug/tugtool
+    bash tugrust/scripts/sign-dev-tool.sh tugrust/target/debug/tugcast
     bash tugrust/scripts/report-phase.sh build 1 "tugcode"
     bash tugrust/scripts/compile-tugcode.sh tugrust/target/debug/tugcode
     bash tugrust/scripts/report-phase.sh build 2 "tugembed"
@@ -545,6 +550,9 @@ capture-codex-capabilities:
     # hands the ChatGPT sign-in to the capture by environment.
     (cd tugrust && cargo build -p tugtool)
     TUGTOOL="{{justfile_directory()}}/tugrust/target/debug/tugtool"
+    # Signed like the app's copy, so the Keychain's one "Always Allow" for
+    # the ChatGPT sign-in holds across rebuilds and worktrees.
+    bash tugrust/scripts/sign-dev-tool.sh "$TUGTOOL"
     "$TUGTOOL" test run --suite codex-capture --kind lines --unit probe \
         --item '^\[capture\] \[[0-9]+/[0-9]+\] (?P<name>\S+) — (?P<status>ok|fail)\b' \
         --total '^\[capture\] starting — (?P<total>[0-9]+) probes' \

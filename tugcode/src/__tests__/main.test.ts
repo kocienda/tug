@@ -336,6 +336,45 @@ describe("main.ts --engine argv", () => {
     expect(line).toContain("engine: claude");
   });
 
+  test("--engine codex runs the session on the Codex engine, which starts nothing without a sign-in", async () => {
+    const mainPath = join(import.meta.dir, "..", "main.ts");
+    const env: Record<string, string> = {};
+    for (const [key, value] of Object.entries(process.env)) {
+      if (value !== undefined && !key.startsWith("TUG_OPENAI_")) env[key] = value;
+    }
+    const proc = spawn(
+      [
+        "bun",
+        "run",
+        mainPath,
+        "--dir",
+        "/tmp/engine-argv",
+        "--session-id",
+        "tug-uuid-engine-codex",
+        "--engine",
+        "codex",
+        "--session-mode",
+        "new",
+      ],
+      { stdin: "pipe", stdout: "pipe", stderr: "pipe", env },
+    );
+    proc.stdin.write('{"type":"protocol_init","version":1}\n');
+    proc.stdin.flush();
+    const output = await new Response(proc.stdout).text();
+    const exitCode = await proc.exited;
+
+    const frames = output
+      .trim()
+      .split("\n")
+      .filter((l) => l.length > 0)
+      .map((l) => JSON.parse(l));
+    expect(frames.map((f) => f.type)).toEqual(["protocol_ack", "error"]);
+    // The site only the Codex engine writes: the handshake reached it.
+    expect(frames[1].site).toBe("codex_spawn_failed");
+    expect(frames[1].message).toContain("ChatGPT sign-in");
+    expect(exitCode).toBe(1);
+  });
+
   test("an engine this build does not know is refused with an error frame, before the handshake", async () => {
     const mainPath = join(import.meta.dir, "..", "main.ts");
     const proc = spawn(

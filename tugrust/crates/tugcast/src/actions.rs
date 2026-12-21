@@ -98,6 +98,27 @@ async fn broadcast_version_result(cat: Option<broadcast::Sender<Frame>>) {
     send_control(&cat, body);
 }
 
+/// Read the ChatGPT sign-in from the store and broadcast it as an
+/// `openai_auth_result`.
+async fn broadcast_openai_status(
+    cat: &Option<broadcast::Sender<Frame>>,
+    first_sign_in: bool,
+    error: Option<&str>,
+) {
+    use crate::feeds::openai_auth;
+    let status = tokio::task::spawn_blocking(openai_auth::status)
+        .await
+        .unwrap_or(openai_auth::AuthStatus {
+            signed_in: None,
+            reason: Some("probe_failed"),
+            ..openai_auth::AuthStatus::default()
+        });
+    send_if_listening(
+        cat,
+        openai_auth::auth_result_body(&status, first_sign_in, error),
+    );
+}
+
 /// Send one CONTROL frame, or drop it if nothing is listening.
 fn send_if_listening(cat: &Option<broadcast::Sender<Frame>>, body: serde_json::Value) {
     if let Some(cat) = cat {
@@ -521,6 +542,110 @@ pub async fn dispatch_action(action: &str, raw_payload: &[u8], ctx: &ActionConte
                 let state = crate::feeds::claude_auth::login().await;
                 let shell = crate::feeds::claude_auth::shell_auth_vars().await;
                 broadcast_auth_result(cat, state, &shell, tug_session_id);
+            });
+        }
+        Ok(A::OpenaiCheck) => {
+            // The ChatGPT sign-in, read from the store: no network, nothing
+            // renewed, so it is safe to fire at launch.
+            info!("dispatch_action: openai auth check requested");
+            let cat = stream_outputs
+                .get(&FeedId::CONTROL)
+                .map(|(tx, _)| tx.clone());
+            tokio::spawn(async move {
+                broadcast_openai_status(&cat, false, None).await;
+            });
+        }
+        Ok(A::OpenaiSignIn) => {
+            // Open the browser and wait on the loopback, for as long as the
+            // user is there. A request made while one is waiting starts
+            // nothing: the first one's result answers both.
+            info!("dispatch_action: openai sign-in requested");
+            let cat = stream_outputs
+                .get(&FeedId::CONTROL)
+                .map(|(tx, _)| tx.clone());
+            tokio::spawn(async move {
+                use crate::feeds::openai_auth;
+                match tokio::task::spawn_blocking(openai_auth::sign_in).await {
+                    Ok(Some(outcome)) => send_if_listening(
+                        &cat,
+                        openai_auth::auth_result_body(
+                            &outcome.status,
+                            outcome.first_sign_in,
+                            outcome.error.as_deref(),
+                        ),
+                    ),
+                    Ok(None) => info!("openai sign-in already waiting; not starting another"),
+                    Err(e) => warn!(error = %e, "openai sign-in task failed"),
+                }
+            });
+        }
+        Ok(A::OpenaiSignOut) => {
+            // The command's own outcome first, then the state it left, as
+            // Claude's logout reports.
+            info!("dispatch_action: openai sign-out requested");
+            let cat = stream_outputs
+                .get(&FeedId::CONTROL)
+                .map(|(tx, _)| tx.clone());
+            tokio::spawn(async move {
+                use crate::feeds::openai_auth;
+                let outcome = tokio::task::spawn_blocking(openai_auth::sign_out).await;
+                let mut body = serde_json::json!({"action": "openai_sign_out_result"});
+                match outcome {
+                    Ok(Ok(revoked)) => body["revoked"] = serde_json::json!(revoked),
+                    Ok(Err(error)) => {
+                        warn!(%error, "openai sign-out failed");
+                        body["revoked"] = serde_json::json!(false);
+                        body["error"] = serde_json::json!(error);
+                    }
+                    Err(e) => {
+                        warn!(error = %e, "openai sign-out task failed");
+                        body["revoked"] = serde_json::json!(false);
+                    }
+                }
+                send_if_listening(&cat, body);
+                broadcast_openai_status(&cat, false, None).await;
+            });
+        }
+        Ok(A::OpenaiModels) => {
+            // The account's listed models, for AI Model Settings. A failure
+            // answers an empty list with the reason, so the settings can say
+            // why they are empty.
+            info!("dispatch_action: openai models requested");
+            let cat = stream_outputs
+                .get(&FeedId::CONTROL)
+                .map(|(tx, _)| tx.clone());
+            tokio::spawn(async move {
+                let listed = tokio::task::spawn_blocking(crate::feeds::openai_auth::models).await;
+                let mut body = serde_json::json!({"action": "openai_models_result"});
+                match listed {
+                    Ok(Ok(models)) => body["models"] = serde_json::json!(models),
+                    Ok(Err(error)) => {
+                        body["models"] = serde_json::json!([]);
+                        body["error"] = serde_json::json!(error);
+                    }
+                    Err(e) => {
+                        warn!(error = %e, "openai models task failed");
+                        body["models"] = serde_json::json!([]);
+                    }
+                }
+                send_if_listening(&cat, body);
+            });
+        }
+        Ok(A::CheckCodexVersion) => {
+            // What `codex` is installed here, beside the oldest Tug runs
+            // against and the newest it has captured.
+            info!("dispatch_action: codex version check requested");
+            let cat = stream_outputs
+                .get(&FeedId::CONTROL)
+                .map(|(tx, _)| tx.clone());
+            tokio::spawn(async move {
+                use crate::feeds::openai_auth;
+                let version = openai_auth::codex_installed_version().await;
+                let path = openai_auth::codex_path();
+                send_if_listening(
+                    &cat,
+                    openai_auth::version_result_body(&version, path.as_deref()),
+                );
             });
         }
         Ok(A::ClaudeLogout) => {

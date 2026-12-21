@@ -24,6 +24,7 @@ import type { TaggedValue } from "@/lib/tugbank-client";
 import { readModelCatalog } from "@/lib/model-catalog";
 import { resolveCatalogSelector } from "@/lib/model-selector";
 import { DEFAULT_MODEL_SELECTOR } from "@/lib/model-domains";
+import { CLAUDE_ENGINE } from "@/lib/session-metadata-store";
 
 /**
  * The *current* spelling of a saved selector: the value of the catalog row it
@@ -37,8 +38,11 @@ import { DEFAULT_MODEL_SELECTOR } from "@/lib/model-domains";
  * model knowledge — only the `default` selector (which forces no particular
  * model) resolves.
  */
-export function resolveModelSelector(value: string): string | null {
-  const catalog = readModelCatalog();
+export function resolveModelSelector(
+  value: string,
+  engine: string = CLAUDE_ENGINE,
+): string | null {
+  const catalog = readModelCatalog(engine);
   if (catalog === null) {
     return value === DEFAULT_MODEL_SELECTOR ? DEFAULT_MODEL_SELECTOR : null;
   }
@@ -53,8 +57,8 @@ export function resolveModelSelector(value: string): string | null {
  * untrusted persisted strings that name nothing rather than push a bogus model
  * to claude.
  */
-export function isModelSelector(value: string): boolean {
-  return resolveModelSelector(value) !== null;
+export function isModelSelector(value: string, engine: string = CLAUDE_ENGINE): boolean {
+  return resolveModelSelector(value, engine) !== null;
 }
 
 /**
@@ -65,9 +69,12 @@ export function isModelSelector(value: string): boolean {
  * naming no available model yields `null` (no seed) rather than being sent to
  * claude. Mirrors `parsePersistedPermissionMode`.
  */
-export function parsePersistedModel(entry: TaggedValue | undefined): string | null {
+export function parsePersistedModel(
+  entry: TaggedValue | undefined,
+  engine: string = CLAUDE_ENGINE,
+): string | null {
   if (entry?.kind === "string" && typeof entry.value === "string") {
-    return resolveModelSelector(entry.value);
+    return resolveModelSelector(entry.value, engine);
   }
   return null;
 }

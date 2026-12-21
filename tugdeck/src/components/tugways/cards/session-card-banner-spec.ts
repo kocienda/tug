@@ -27,6 +27,7 @@
  */
 
 import type { CodeSessionSnapshot } from "@/lib/code-session-store";
+import { engineGateDetail } from "./session-card-error-routing";
 
 /**
  * Subset of `LastErrorCause` that the card banner-routes. The full
@@ -111,8 +112,7 @@ export function deriveSessionCardBannerSpec(
     // return `none` so no red error lock flashes before the unbind lands.
     if (
       snap.lastError.cause === "session_state_errored" &&
-      (snap.lastError.message === "auth_required" ||
-        snap.lastError.message === "claude_missing")
+      engineGateDetail(snap.lastError.message) !== null
     ) {
       return { kind: "none" };
     }

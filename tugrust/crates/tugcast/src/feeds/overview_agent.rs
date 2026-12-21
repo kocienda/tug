@@ -201,6 +201,12 @@ const OPERATOR_ANSWER_SLOW: Duration = Duration::from_secs(45);
 const EXPAND_QUERY_TIMEOUT: Duration = Duration::from_secs(6);
 const EXPAND_QUERY_SLOW: Duration = Duration::from_secs(3);
 
+/// An engine switch waits on this before the incoming engine's first message
+/// is sent, and only when the history passes half the incoming model's
+/// window, so it is long but bounded: past it the switch trims instead.
+const HANDOVER_SUMMARY_TIMEOUT: Duration = Duration::from_secs(90);
+const HANDOVER_SUMMARY_SLOW: Duration = Duration::from_secs(45);
+
 pub static OVERVIEW_AGENT_JOBS: &[JobSpec] = &[
     JobSpec {
         name: "observer-post",
@@ -225,6 +231,12 @@ pub static OVERVIEW_AGENT_JOBS: &[JobSpec] = &[
         timeout: EXPAND_QUERY_TIMEOUT,
         slow: Some(EXPAND_QUERY_SLOW),
         instructions: EXPAND_QUERY_INSTRUCTIONS,
+    },
+    JobSpec {
+        name: "handover_summary",
+        timeout: HANDOVER_SUMMARY_TIMEOUT,
+        slow: Some(HANDOVER_SUMMARY_SLOW),
+        instructions: HANDOVER_SUMMARY_INSTRUCTIONS,
     },
 ];
 
@@ -549,6 +561,19 @@ To ask for one more round of lookups:
 
 Answer only from the material below.";
 
+/// The handover summary's wording: a conversation moving to another engine,
+/// summarised for the model that will continue it.
+const HANDOVER_SUMMARY_INSTRUCTIONS: &str = "\
+You are given a coding conversation between a developer and an AI assistant, as alternating '## user' and '## assistant' sections. Lines beginning with an arrow are tool calls the assistant made. The conversation is moving to a different AI model, which has not seen any of it and will continue from where it stops.
+
+Write a summary that model can work from. Keep: what the developer asked for and decided, the files and commands involved by their exact names, what was done and what was found, what is still open, and the last thing the developer asked. Drop pleasantries, repetition and tool output detail. Write plain prose and short lists, at most about 1500 words.
+
+Answer with JSON and nothing else — no prose before it, no code fence around it:
+
+{\"summary\": \"<the summary>\"}
+
+Answer only from the material below.";
+
 /// Search terms for a question whose own words are nowhere in the record.
 ///
 /// The Overview's index is lexical: it finds a record by the words that record
@@ -611,7 +636,7 @@ mod tests {
     /// other code path depends on the model having read.
     #[test]
     fn the_job_table_carries_every_contract_the_gates_depend_on() {
-        assert_eq!(OVERVIEW_AGENT_JOBS.len(), 4);
+        assert_eq!(OVERVIEW_AGENT_JOBS.len(), 5);
 
         // Expansion's output contract, which `expand_via_model` parses and
         // whose empty case it treats as a real answer. Both halves are pinned:

@@ -1,0 +1,19 @@
+/* @tug-pairings:
+   none — the control owns no surface. It composes `TugSegmentedControl`
+   (the choice), `TugPopover` (the version report) and the confirm popover,
+   each of which keeps its own surface and tokens.
+*/
+
+/**
+ * session-engine-control.css — layout for the Session card's AI Engine
+ * control. Only the wrapper's box is set here.
+ *
+ * Tuglaw cross-check:
+ *  - [L19] file pair; the root carries `data-slot="session-engine-control"`.
+ *  - [L20] component-token sovereignty — declares no tokens.
+ */
+
+.session-engine-control {
+  display: inline-flex;
+  align-items: center;
+}

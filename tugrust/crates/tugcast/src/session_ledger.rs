@@ -1228,7 +1228,7 @@ impl SessionLedger {
         let mut ledger = Self::open_full(
             path,
             Some(tugcore::instance::changes_db_path()),
-            ClaudeHome::from_env(),
+            HistoryRoots::from_env(ClaudeHome::from_env()),
             http_port,
         )?;
         // The one production attach. The on-disk test constructor
@@ -1301,9 +1301,10 @@ impl SessionLedger {
     fn open_full(
         path: impl AsRef<Path>,
         changes_db: Option<PathBuf>,
-        claude_home: ClaudeHome,
+        history_roots: impl Into<HistoryRoots>,
         http_port: u16,
     ) -> Result<Self, LedgerError> {
+        let history_roots = history_roots.into();
         // Claim the machine-wide writer role before anything touches the
         // shared file. Only the owner may quarantine, bootstrap, salvage,
         // or write it; a non-owner attaches read-only and forwards.
@@ -1405,7 +1406,7 @@ impl SessionLedger {
         }
         let ledger = Self {
             db: crate::worker_gauge::GaugedMutex::new(conn),
-            history_roots: HistoryRoots::new(claude_home),
+            history_roots,
             sessions_changed: OnceLock::new(),
             stream_changed: OnceLock::new(),
             cycle_emblems: Arc::new(Mutex::new(Default::default())),
@@ -1469,7 +1470,7 @@ impl SessionLedger {
         let changes_write_ok = Self::configure(&conn, true)?;
         Ok(Self {
             db: crate::worker_gauge::GaugedMutex::new(conn),
-            history_roots: HistoryRoots::new(ClaudeHome::at("/tmp/tugcast-tests-no-trash")),
+            history_roots: ClaudeHome::at("/tmp/tugcast-tests-no-trash").into(),
             sessions_changed: OnceLock::new(),
             stream_changed: OnceLock::new(),
             cycle_emblems: Arc::new(Mutex::new(Default::default())),
@@ -1493,7 +1494,7 @@ impl SessionLedger {
     #[cfg(test)]
     pub fn open_in_memory_with_home(home: ClaudeHome) -> Result<Self, LedgerError> {
         let mut ledger = Self::open_in_memory()?;
-        ledger.history_roots = HistoryRoots::new(home);
+        ledger.history_roots = home.into();
         Ok(ledger)
     }
 
@@ -2231,6 +2232,20 @@ impl SessionLedger {
             BEGIN
                 DELETE FROM settled_runs WHERE session_id = OLD.session_id;
             END;
+
+            -- The stretches of time each segment held a line that moved
+            -- between engines: one row per run, a run ending where the next
+            -- begins. Written only when a switch is acknowledged, so a line
+            -- that never switched has none and replays by its fork edges.
+            -- A replay and a switch's handover both read it to know which
+            -- turns of which segment belong where.
+            CREATE TABLE IF NOT EXISTS line_runs (
+                line_id     TEXT NOT NULL,
+                session_id  TEXT NOT NULL,
+                engine      TEXT NOT NULL,
+                started_at  INTEGER NOT NULL,
+                PRIMARY KEY (line_id, started_at, session_id)
+            );
 
             -- Per-session LIVE-ONLY metadata — the full `system_metadata`
             -- payload Claude Code emits on `session_init` (model with
@@ -4684,6 +4699,75 @@ impl SessionLedger {
             })?
             .collect::<Result<Vec<_>, _>>()?;
         Ok(segments)
+    }
+
+    /// The runs of a line that moved between engines, oldest first: which
+    /// segment held the line, on which engine, from when. Empty for a line
+    /// that never switched.
+    pub fn line_runs(&self, line_id: &str) -> Result<Vec<LineRun>, LedgerError> {
+        let conn = self.db.lock();
+        let mut stmt = conn.prepare(
+            "SELECT session_id, engine, started_at FROM line_runs
+             WHERE line_id = ?1
+             ORDER BY started_at ASC, rowid ASC",
+        )?;
+        let runs = stmt
+            .query_map(params![line_id], |row| {
+                Ok(LineRun {
+                    session_id: row.get(0)?,
+                    engine: row.get(1)?,
+                    started_at: row.get(2)?,
+                })
+            })?
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(runs)
+    }
+
+    /// Record a switch: the line passes from `from` to `to` at `now`.
+    ///
+    /// A line's first switch also records the run it is leaving, started at
+    /// that segment's `created_at` (or `now` when the row is gone), so the
+    /// runs cover the line from its first segment. A run that would repeat
+    /// the segment already holding the line is not written: a respawn of the
+    /// same segment is not a switch.
+    pub fn record_switch(
+        &self,
+        line_id: &str,
+        from: (&str, &str),
+        to: (&str, &str),
+        now: i64,
+    ) -> Result<(), LedgerError> {
+        let existing = self.line_runs(line_id)?;
+        let conn = self.db.lock();
+        if existing.is_empty() {
+            let started: i64 = conn
+                .query_row(
+                    "SELECT created_at FROM sessions WHERE session_id = ?1",
+                    params![from.0],
+                    |row| row.get(0),
+                )
+                .optional()?
+                .unwrap_or(now)
+                .min(now);
+            conn.execute(
+                "INSERT OR IGNORE INTO line_runs (line_id, session_id, engine, started_at)
+                 VALUES (?1, ?2, ?3, ?4)",
+                params![line_id, from.0, from.1, started],
+            )?;
+        }
+        let holder = existing
+            .last()
+            .map(|run| run.session_id.as_str())
+            .unwrap_or(from.0);
+        if holder == to.0 {
+            return Ok(());
+        }
+        conn.execute(
+            "INSERT OR IGNORE INTO line_runs (line_id, session_id, engine, started_at)
+             VALUES (?1, ?2, ?3, ?4)",
+            params![line_id, to.0, to.1, now],
+        )?;
+        Ok(())
     }
 
     /// One line by id.
@@ -10712,6 +10796,18 @@ pub struct LineSegment {
     /// moved onto it.
     pub created_at: i64,
     pub project_dir: String,
+}
+
+/// One stretch of time a segment held its line, as
+/// [`SessionLedger::line_runs`] lists them. The run ends where the next run
+/// of the same line begins; the last run is still open.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LineRun {
+    pub session_id: String,
+    /// The engine's wire name.
+    pub engine: String,
+    /// When the segment took the line, in ms.
+    pub started_at: i64,
 }
 
 /// The newest assistant `message.id` in `path` whose entry is stamped at or
@@ -18501,7 +18597,7 @@ mod tests {
         let changes_write_ok = SessionLedger::configure(&conn, true).expect("configure");
         SessionLedger {
             db: crate::worker_gauge::GaugedMutex::new(conn),
-            history_roots: HistoryRoots::new(ClaudeHome::at(root)),
+            history_roots: ClaudeHome::at(root).into(),
             sessions_changed: OnceLock::new(),
             stream_changed: OnceLock::new(),
             cycle_emblems: Arc::new(Mutex::new(Default::default())),
@@ -22184,7 +22280,7 @@ mod tests {
             // Empty on both counts: this test is about the `here` arm, and
             // an answer from either of the others would prove nothing.
             index_db: dir.path().join("no-such-index.db"),
-            claude_home: ClaudeHome::at(dir.path()),
+            history_roots: ClaudeHome::at(dir.path()).into(),
             instance: "cargo-test".into(),
         };
 
@@ -22290,6 +22386,26 @@ mod tests {
             .collect();
         assert_eq!(got, ["toolu_a", "toolu_c"]);
         assert!(ledger.settled_runs_for(&[]).unwrap().is_empty());
+    }
+
+    /// A Codex journal, as tugcode's writer wrote it, anchors to the id of
+    /// its last turn, which is the Codex turn's own id, and to the turn
+    /// current at a given moment.
+    #[test]
+    fn a_codex_journal_anchors_to_its_turn_ids() {
+        let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(
+            "../../../tugcode/src/__tests__/fixtures/codex-journal/01a29a19-d3bd-7cd0-b1ac-5bba48684d93.jsonl",
+        );
+        assert_eq!(
+            latest_assistant_msg_id_in(&path).as_deref(),
+            Some("01a29a19-daef-7b31-83fa-ef110d4f50eb")
+        );
+        // 2026-12-21T09:00:01Z, when the first turn's reply landed.
+        assert_eq!(
+            assistant_msg_id_at_in(&path, 1_797_843_601_000).as_deref(),
+            Some("01a29a19-d3c5-70f3-b9cc-b6e3cf1aad1c")
+        );
+        assert_eq!(assistant_msg_id_at_in(&path, 1_797_843_599_000), None);
     }
 
     /// The transcript contract's fixture (`tuglaws/transcript-contract.md`):

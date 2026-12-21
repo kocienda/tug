@@ -19,6 +19,9 @@ slow-timeout = { period = "60s", terminate-after = 3, grace-period = "10s" }
 #   live claude (~2 min). Same feature gate.
 # - `question_cost_reading_at_full_size` writes an index of a gigabyte and more,
 #   a reading run by hand and ignored otherwise.
+# - `codex_session_end_to_end` drives three turns across real Codex and real
+#   Claude with a tugcast restart between them (a few minutes). Feature-gated
+#   and run only with `TUG_REAL_CODEX=1`.
 
 [[profile.default.overrides]]
 filter = 'test(capture_all_probes)'
@@ -31,6 +34,10 @@ slow-timeout = "5m"
 [[profile.default.overrides]]
 filter = 'test(question_cost_reading_at_full_size)'
 slow-timeout = "15m"
+
+[[profile.default.overrides]]
+filter = 'test(codex_session_end_to_end)'
+slow-timeout = { period = "5m", terminate-after = 2, grace-period = "10s" }
 
 # Every run writes a junit document, read by `tugtool test run` (the
 # `test-rust` recipe) into the test results ledger, so `tugtool test last

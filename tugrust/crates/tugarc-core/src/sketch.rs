@@ -1588,7 +1588,7 @@ mod tests {
         let env = tugcore::session_finder::FinderEnv {
             sessions_db: None,
             index_db: temp.path().join("no-index.db"),
-            claude_home: tugcore::claude_home::ClaudeHome::at(&claude),
+            history_roots: tugcore::claude_home::ClaudeHome::at(&claude).into(),
             instance: String::new(),
         };
         assert_eq!(

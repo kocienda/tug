@@ -20,12 +20,13 @@
  */
 
 import { Subscribable } from "./subscribable";
+import { CLAUDE_ENGINE } from "./session-metadata-store";
+import { engineDefaultKey } from "./engine-settings";
 import { getTugbankClient } from "./tugbank-singleton";
 import { putDefaultModel } from "@/settings-api";
 import {
   DEFAULT_MODEL_SELECTOR,
   MODEL_DEFAULT_DOMAIN,
-  MODEL_DEFAULT_KEY,
   isModelSelector,
   parsePersistedModel,
 } from "./model";
@@ -37,23 +38,32 @@ import {
  * unavailable-model bulletin can repair a stale deck default at its source
  * without holding a store instance.
  */
-export function writePersistedDefaultModel(selector: string): void {
+export function writePersistedDefaultModel(
+  selector: string,
+  engine: string = CLAUDE_ENGINE,
+): void {
   const client = getTugbankClient();
   if (client) {
-    client.setLocalValue(MODEL_DEFAULT_DOMAIN, MODEL_DEFAULT_KEY, {
+    client.setLocalValue(MODEL_DEFAULT_DOMAIN, engineDefaultKey(engine), {
       kind: "string",
       value: selector,
     });
   }
-  putDefaultModel(selector);
+  putDefaultModel(selector, engineDefaultKey(engine));
 }
 
 export class DefaultModelStore extends Subscribable {
   private _selector: string;
   private _unsubscribeTugbank: (() => void) | null = null;
 
-  constructor() {
+  private readonly _engine: string;
+  private readonly _key: string;
+
+  /** `engine` names whose app-wide default this store holds; Claude Code by default. */
+  constructor(engine: string = CLAUDE_ENGINE) {
     super();
+    this._engine = engine;
+    this._key = engineDefaultKey(engine);
     this._selector = this._readFromCache() ?? DEFAULT_MODEL_SELECTOR;
 
     const client = getTugbankClient();
@@ -72,7 +82,7 @@ export class DefaultModelStore extends Subscribable {
   private _readFromCache(): string | null {
     const client = getTugbankClient();
     if (!client) return null;
-    return parsePersistedModel(client.get(MODEL_DEFAULT_DOMAIN, MODEL_DEFAULT_KEY));
+    return parsePersistedModel(client.get(MODEL_DEFAULT_DOMAIN, this._key), this._engine);
   }
 
   /** Current default selector. (L02 — useSyncExternalStore) */
@@ -84,10 +94,10 @@ export class DefaultModelStore extends Subscribable {
    * selector is ignored rather than written.
    */
   set(selector: string): void {
-    if (!isModelSelector(selector) || selector === this._selector) return;
+    if (!isModelSelector(selector, this._engine) || selector === this._selector) return;
     this._selector = selector;
     this.notify();
-    writePersistedDefaultModel(selector);
+    writePersistedDefaultModel(selector, this._engine);
   }
 
   /** Dispose subscriptions. */

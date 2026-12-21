@@ -38,7 +38,16 @@ import {
   shellAuthVarsCopy,
   PAID_LOGIN_DETAIL,
   planName,
+  CHATGPT_SIGN_IN_LABEL,
+  CHATGPT_PLAN_LABEL,
+  MANAGE_USAGE_LABEL,
+  MANAGE_USAGE_URL,
+  CODEX_INSTALL_COMMANDS,
+  chatgptPlanLabel,
+  chatgptSignInRowCopy,
+  codexInstallRowCopy,
 } from "../configure-tug-copy";
+import type { OpenaiAuthSnapshot } from "@/lib/openai-auth-store";
 
 describe("the shell's auth variables", () => {
   test("no variable, no note", () => {
@@ -856,5 +865,96 @@ describe("authOfflineCopy", () => {
   test("both readings say why — never a bare failure", () => {
     expect(authOfflineCopy("probe_failed").detail).toContain("didn’t answer");
     expect(authOfflineCopy("logged_out_offline").detail).toContain("offline");
+  });
+});
+
+describe("OpenAI's required surfaces ([B23])", () => {
+  test("the labels and the usage URL are exactly OpenAI's", () => {
+    expect(CHATGPT_SIGN_IN_LABEL).toBe("Continue with ChatGPT");
+    expect(CHATGPT_PLAN_LABEL).toBe("Using ChatGPT plan");
+    expect(MANAGE_USAGE_LABEL).toBe("Manage usage");
+    expect(MANAGE_USAGE_URL).toBe("https://chatgpt.com/settings/usage");
+  });
+
+  test("a plan is named formally, and an unknown one not at all", () => {
+    expect(chatgptPlanLabel("plus")).toBe("ChatGPT Plus plan");
+    expect(chatgptPlanLabel("pro")).toBe("ChatGPT Pro plan");
+    expect(chatgptPlanLabel(null)).toBeUndefined();
+    expect(chatgptPlanLabel("  ")).toBeUndefined();
+  });
+});
+
+describe("the optional Codex rows ([B14])", () => {
+  const known: OpenaiAuthSnapshot = {
+    installed: "0.179.0",
+    floor: "0.166.0",
+    versionProbed: true,
+    signedIn: false,
+    email: null,
+    planType: null,
+    reason: "signed_out",
+    authProbed: true,
+    signingIn: false,
+    signInFailed: false,
+    firstSignInNotice: false,
+  };
+
+  test("no codex: the README's commands to run, and a Recheck — never an Install", () => {
+    const row = codexInstallRowCopy({ ...known, installed: null });
+    expect(row.label).toBe("Install OpenAI Codex");
+    expect(row.commands).toEqual(["brew install --cask codex", "npm install -g @openai/codex"]);
+    expect(CODEX_INSTALL_COMMANDS).toEqual(row.commands!);
+    expect(row.cta).toEqual({ label: "Recheck", action: "recheck" });
+  });
+
+  test("below the floor: an update to run", () => {
+    const row = codexInstallRowCopy({ ...known, installed: "0.150.0" });
+    expect(row.label).toBe("Update OpenAI Codex");
+    expect(row.detail).toContain("0.150.0 is older than 0.166.0");
+    expect(row.commands).toBeDefined();
+  });
+
+  test("installed and current: settled, no button", () => {
+    const row = codexInstallRowCopy(known);
+    expect(row.status).toBe("done");
+    expect(row.detail).toBe("Codex 0.179.0");
+    expect(row.cta).toBeUndefined();
+  });
+
+  test("not yet probed: looking", () => {
+    expect(codexInstallRowCopy({ ...known, versionProbed: false }).status).toBe("busy");
+  });
+
+  test("signed out: the button reads Continue with ChatGPT", () => {
+    const row = chatgptSignInRowCopy(known);
+    expect(row.status).toBe("active");
+    expect(row.cta).toEqual({ label: "Continue with ChatGPT", action: "sign-in" });
+  });
+
+  test("signed in: the account and its plan, and Sign Out", () => {
+    const row = chatgptSignInRowCopy({
+      ...known,
+      signedIn: true,
+      email: "a@example.com",
+      planType: "plus",
+      reason: null,
+    });
+    expect(row.status).toBe("done");
+    expect(row.detail).toBe("a@example.com · ChatGPT Plus plan");
+    expect(row.secondaryCta).toEqual({ label: "Sign Out", action: "sign-out" });
+    expect(row.cta).toBeUndefined();
+  });
+
+  test("waiting, failed, no plan and a failed check each say so and keep the button", () => {
+    expect(chatgptSignInRowCopy({ ...known, signingIn: true }).status).toBe("busy");
+    const failed = chatgptSignInRowCopy({ ...known, signInFailed: true });
+    expect(failed.status).toBe("error");
+    expect(failed.cta?.label).toBe("Continue with ChatGPT");
+    const noPlan = chatgptSignInRowCopy({ ...known, reason: "no_plan_usage" });
+    expect(noPlan.detail).toContain("no plan");
+    expect(noPlan.cta?.label).toBe("Continue with ChatGPT");
+    const unknown = chatgptSignInRowCopy({ ...known, signedIn: null, reason: "probe_failed" });
+    expect(unknown.status).toBe("error");
+    expect(unknown.cta?.label).toBe("Continue with ChatGPT");
   });
 });

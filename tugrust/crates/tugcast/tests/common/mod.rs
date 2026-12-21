@@ -265,6 +265,16 @@ impl TestTugcast {
             .arg("--bank-path")
             .arg(&bank_path)
             .env("TUGBANK_PATH", &bank_path)
+            // The ChatGPT sign-in is one Keychain item for the whole Mac; a
+            // test's tugcast keeps a file of its own beside its bank, so it
+            // never reads, renews or ends the developer's sign-in.
+            .env(
+                "TUG_OPENAI_CREDENTIAL_FILE",
+                bank_path.with_extension("openai-credential.json"),
+            )
+            // Tug's Codex home and journals are machine-wide as well: a
+            // test's tugcast scans and writes its own, never the developer's.
+            .env("TUG_CODEX_ROOT", bank_path.with_extension("codex"))
             // Point tugcode at the repo's `tugplug/` so the spawned claude
             // loads the project's skills/agents/commands. tugcode's
             // `resolvePluginDir` resolves `--plugin-dir` from
@@ -1057,6 +1067,52 @@ impl TestWs {
             .await?;
         let frame = self.buffer.remove(idx);
         Ok(frame.payload)
+    }
+
+    /// Take the next `CODE_OUTPUT` event for `tug_session_id`, whatever its
+    /// type, pulling from the socket when none is buffered. A test that must
+    /// answer requests as they arrive (an approval mid-turn) walks a turn
+    /// with this rather than collecting it whole.
+    pub async fn next_code_output(
+        &mut self,
+        tug_session_id: &str,
+        timeout: Duration,
+    ) -> Result<serde_json::Value, String> {
+        let deadline = Instant::now() + timeout;
+        let idx = self
+            .pump_until(deadline, |f| {
+                f.feed_id == FeedId::CODE_OUTPUT && f.payload["tug_session_id"] == tug_session_id
+            })
+            .await?;
+        Ok(self.buffer.remove(idx).payload)
+    }
+
+    /// Take the next `CONTROL` frame whose `action` is `action` and whose
+    /// `card_id` is `card_id` — a `spawn_session_ok`, say, which names the
+    /// session the card was seated on.
+    pub async fn await_control_action(
+        &mut self,
+        action: &str,
+        card_id: &str,
+        timeout: Duration,
+    ) -> Result<serde_json::Value, String> {
+        let deadline = Instant::now() + timeout;
+        let idx = self
+            .pump_until(deadline, |f| {
+                f.feed_id == FeedId::CONTROL
+                    && f.payload["action"] == action
+                    && f.payload["card_id"] == card_id
+            })
+            .await?;
+        Ok(self.buffer.remove(idx).payload)
+    }
+
+    /// Every frame received so far and not yet taken, after pulling from the
+    /// socket for `window`. For a failure message: what did arrive, when the
+    /// frame a test waited for did not.
+    pub async fn buffered_after(&mut self, window: Duration) -> Vec<DecodedFrame> {
+        let _ = self.pump_until(Instant::now() + window, |_| false).await;
+        self.buffer.clone()
     }
 
     /// Whether a `CODE_OUTPUT` event of `event_type` for `tug_session_id`

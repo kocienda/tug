@@ -69,6 +69,7 @@ mod arc_block;
 mod auto_resume;
 mod bounded_queue;
 mod compact_then;
+mod handover;
 pub(crate) use compact_then::{HeldPrompts, HeldReturn};
 mod control;
 #[cfg(test)]
@@ -521,6 +522,10 @@ pub struct AgentSupervisor {
     /// tests that don't exercise it, and when it would not open. Set via
     /// [`AgentSupervisor::set_semantic_index`].
     pub semantic_index: Option<Arc<crate::semantic::SemanticIndex>>,
+    /// The pool a switch asks for a summary when its handover is too large
+    /// for the incoming model ([P14]). `None` until wired; a switch without
+    /// one trims instead.
+    pub handover_agent: Option<Arc<crate::shared_agent::SharedAgentPool>>,
     /// The one digester, read by the `list_digest_lines` CONTROL op — the
     /// deck's mount-time tail. Shared with the digest bridge, which is its
     /// only writer. `None` in tests that don't exercise the read (and before
@@ -852,12 +857,10 @@ fn build_listed_union(
                     background: false,
                     last_turn_end_at: 0,
                     last_attended_at: 0,
-                    // The scan lists the scanned engines' directories, and a
-                    // scanned meta does not yet say which one it came from:
-                    // with one engine scanned, it is that engine.
-                    engine: tugcore::transcript_source::SCANNED_ENGINES[0]
-                        .as_str()
-                        .to_string(),
+                    // The engine whose directory the scan found the history
+                    // in: a session with no ledger row has nothing else to
+                    // say which engine wrote it.
+                    engine: meta.engine.as_str().to_string(),
                 },
                 origin: "external",
                 terminal_live,
@@ -1007,6 +1010,11 @@ struct OwnedControlPayload {
     /// Sent with a `mode=new` spawn; tugcast resolves it to the parent's
     /// claude id and directory. `None` on every other payload.
     relocate_from: Option<String>,
+    /// The tug session a switch moves the card's line away from ([P14]): the
+    /// spawn is the line's segment on another engine, and the turns the
+    /// incoming segment did not see are handed to it. `None` on every other
+    /// payload.
+    switch_from: Option<String>,
     /// The engine a `mode=new` spawn is to run on, by name. Absent means
     /// Claude; the deck does not send it yet. A resume runs on the engine its
     /// ledger row records, whatever this says.
@@ -1060,6 +1068,11 @@ fn parse_control_payload_owned(payload: &[u8]) -> Result<OwnedControlPayload, Co
         .and_then(|v| v.as_str())
         .filter(|s| !s.is_empty())
         .map(|s| s.to_string());
+    let switch_from = value
+        .get("switch_from")
+        .and_then(|v| v.as_str())
+        .filter(|s| !s.is_empty())
+        .map(|s| s.to_string());
     let engine = value
         .get("engine")
         .and_then(|v| v.as_str())
@@ -1075,6 +1088,7 @@ fn parse_control_payload_owned(payload: &[u8]) -> Result<OwnedControlPayload, Co
         tag,
         line_id,
         relocate_from,
+        switch_from,
         engine,
     })
 }
@@ -2492,6 +2506,7 @@ impl AgentSupervisor {
             prompt_ledger: None,
             report_gaps: None,
             semantic_index: None,
+            handover_agent: None,
             digester: None,
             scribe: None,
             paid_login_gate: None,
@@ -2783,6 +2798,11 @@ impl AgentSupervisor {
             | A::UpdateClaude
             | A::ClaudeSignIn
             | A::ClaudeLogout
+            | A::OpenaiCheck
+            | A::OpenaiSignIn
+            | A::OpenaiSignOut
+            | A::OpenaiModels
+            | A::CheckCodexVersion
             | A::SharedAgentClassify => ControlOutcome::PassThrough,
         }
     }
@@ -3881,6 +3901,12 @@ impl AgentSupervisor {
         self.semantic_index = Some(index);
     }
 
+    /// Wire the pool a switch's handover summary runs on, called once from
+    /// `main.rs`.
+    pub fn set_handover_agent(&mut self, pool: Arc<crate::shared_agent::SharedAgentPool>) {
+        self.handover_agent = Some(pool);
+    }
+
     /// Record a moved session's prompt lineage: the chain the session it moved
     /// away from reads through, followed by the new id.
     ///
@@ -4297,6 +4323,20 @@ impl AgentSupervisor {
         // while spawning" and "dropped in a terminal state", so the decision
         // alone cannot say.
         let mut accepted = false;
+        // A switch's handover rides ahead of the first message the incoming
+        // engine is sent ([P14]), once: taken off the entry here, so a
+        // second message finds nothing.
+        let mut handover: Option<Frame> =
+            if let Some("user_message") = inspected.as_ref().and_then(|i| i.msg_type()) {
+                entry_arc
+                    .lock()
+                    .await
+                    .pending_handover
+                    .take()
+                    .map(|body| Frame::new(FeedId::CODE_INPUT, body.to_string().into_bytes()))
+            } else {
+                None
+            };
         let decision: Decision = {
             let mut entry = entry_arc.lock().await;
             match entry.spawn_state {
@@ -4305,6 +4345,9 @@ impl AgentSupervisor {
                     // [R02]. Transition, queue the frame for the worker,
                     // and tell the caller to spawn.
                     entry.spawn_state.try_transition(SpawnState::Spawning).ok();
+                    if let Some(handover) = handover.take() {
+                        let _ = entry.queue.push(handover);
+                    }
                     // Idle-entry invariant: the queue is freshly minted
                     // empty, so push always succeeds. If this ever fails
                     // we've bungled the invariant and the frame would be
@@ -4322,6 +4365,9 @@ impl AgentSupervisor {
                 }
                 SpawnState::Spawning => {
                     // Buffer the frame until the worker drains.
+                    if let Some(handover) = handover.take() {
+                        let _ = entry.queue.push(handover);
+                    }
                     match entry.queue.push(frame) {
                         QueuePush::Ok => {
                             accepted = true;
@@ -4366,6 +4412,9 @@ impl AgentSupervisor {
             Decision::Drop => {}
             Decision::Spawn => self.spawn_session_worker(&tug_session_id).await,
             Decision::Forward(tx, frame) => {
+                if let Some(handover) = handover.take() {
+                    let _ = tx.send(handover).await;
+                }
                 accepted = tx.send(frame).await.is_ok();
             }
             Decision::Backpressure => {
@@ -7542,6 +7591,7 @@ mod tests {
     ) -> crate::external_sessions::ExternalSessionMeta {
         crate::external_sessions::ExternalSessionMeta {
             session_id: session_id.to_string(),
+            engine: tugcore::engine::Engine::default(),
             turn_count: 3,
             last_user_prompt: Some("hi".to_string()),
             name: ai_title.map(str::to_string),
@@ -15618,6 +15668,95 @@ mod tests {
         ledger
     }
 
+    /// A line run Claude A, then Codex B, then A resumed records three runs,
+    /// replays by them in order, and a line that never switched replays as it
+    /// always did ([P16]).
+    #[test]
+    fn switch_records_the_line_runs_and_replays_by_them() {
+        use tugcore::engine::Engine;
+        let dir = tempfile::tempdir().expect("tempdir");
+        let ledger =
+            Arc::new(crate::session_ledger::SessionLedger::open_in_memory().expect("ledger"));
+        ledger
+            .record_spawn(
+                Engine::Claude,
+                "A",
+                "ws",
+                "/p",
+                "card-1",
+                100,
+                "line-1",
+                None,
+            )
+            .expect("spawn A");
+        ledger
+            .record_spawn(
+                Engine::Codex,
+                "B",
+                "ws",
+                "/p",
+                "card-1",
+                150,
+                "line-1",
+                None,
+            )
+            .expect("spawn B");
+        ledger
+            .record_switch("line-1", ("A", "claude"), ("B", "codex"), 200)
+            .expect("A to B");
+        ledger
+            .record_switch("line-1", ("B", "codex"), ("A", "claude"), 300)
+            .expect("B to A");
+        // A respawn of the segment already holding the line is not a run.
+        ledger
+            .record_switch("line-1", ("B", "codex"), ("A", "claude"), 310)
+            .expect("A again");
+        let runs = ledger.line_runs("line-1").expect("runs");
+        let held: Vec<(&str, &str, i64)> = runs
+            .iter()
+            .map(|r| (r.session_id.as_str(), r.engine.as_str(), r.started_at))
+            .collect();
+        assert_eq!(
+            held,
+            vec![
+                ("A", "claude", 100),
+                ("B", "codex", 200),
+                ("A", "claude", 300)
+            ]
+        );
+
+        let recorder = LedgerSessionsRecorder::new(Arc::clone(&ledger));
+        let lineage = replay_lineage(&recorder, "A", dir.path()).expect("a lineage");
+        assert_eq!(
+            lineage,
+            vec![
+                serde_json::json!({"sessionId": "A", "engine": "claude", "since": 100, "until": 200}),
+                serde_json::json!({"sessionId": "B", "engine": "codex", "since": 200, "until": 300}),
+                serde_json::json!({"sessionId": "A", "engine": "claude", "since": 300}),
+            ]
+        );
+
+        // Switching A to Codex again hands B only A's last run.
+        ledger
+            .record_switch("line-1", ("A", "claude"), ("B", "codex"), 400)
+            .expect("A to B again");
+        let handed = handover::handover_runs(&ledger.line_runs("line-1").expect("runs"), "B");
+        assert_eq!(handed.len(), 1);
+        assert_eq!(
+            (
+                handed[0].session_id.as_str(),
+                handed[0].since,
+                handed[0].until
+            ),
+            ("A", 300, Some(400))
+        );
+
+        // A line that never switched has no runs and gets the lineage it got.
+        let solo = seed_dir_chain(&["solo"], &["/p"]);
+        assert!(solo.line_runs("solo").expect("runs").is_empty());
+        assert!(replay_lineage(&LedgerSessionsRecorder::new(solo), "solo", dir.path()).is_none());
+    }
+
     #[test]
     fn relocation_edge_names_the_first_cross_directory_fork_from_the_tip() {
         let (a, b) = ("/nonexistent/relocation-A", "/nonexistent/relocation-B");
@@ -16053,7 +16192,6 @@ mod ledger_gauge_tests {
 #[cfg(test)]
 mod bridge_panic_tests {
     use super::super::agent_bridge::{AuthProbe, CrashBudget, SessionChild, SpawnFuture};
-    use super::super::claude_auth::{AccountInfo, AuthState};
     use super::*;
     use std::collections::VecDeque;
     use std::pin::Pin;
@@ -16177,7 +16315,7 @@ mod bridge_panic_tests {
             // The host fact this test is not about, stated instead of
             // inherited: the respawn auth gate shells out to the real `claude`,
             // so a machine without one ends the bridge before the retry spawns.
-            AuthProbe::Fixed(AuthState::LoggedIn(AccountInfo::default())),
+            AuthProbe::Fixed(crate::feeds::agent_bridge::Readiness::Ready),
             None,
         )
         .await;
@@ -16289,7 +16427,6 @@ mod replay_bracket_close_tests {
     use super::super::agent_bridge::{
         AuthProbe, CrashBudget, RelayOutcome, SessionChild, SpawnFuture, relay_session_io,
     };
-    use super::super::claude_auth::{AccountInfo, AuthState};
     use super::*;
     use std::collections::VecDeque;
     use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
@@ -16428,7 +16565,7 @@ mod replay_bracket_close_tests {
             crate::feeds::changeset::ChangesetBumper::disconnected(),
             CancellationToken::new(),
             Duration::from_millis(1),
-            AuthProbe::Fixed(AuthState::LoggedIn(AccountInfo::default())),
+            AuthProbe::Fixed(crate::feeds::agent_bridge::Readiness::Ready),
             None,
         )
         .await;
@@ -16546,7 +16683,7 @@ mod replay_bracket_close_tests {
             // The gate this test used to fall through by luck. Its budget is 2,
             // so the second pass is a real respawn and the probe really runs —
             // which is why this is the one crash test CI could fail.
-            AuthProbe::Fixed(AuthState::LoggedIn(AccountInfo::default())),
+            AuthProbe::Fixed(crate::feeds::agent_bridge::Readiness::Ready),
             None,
         )
         .await;

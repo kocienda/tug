@@ -539,7 +539,19 @@ const ACCEPTED_SUBTREES: Record<string, number> = {
     // verb through, which `SessionManager` and the stub replay engine both
     // implement. It declares what the bridge already did; the tests naming
     // this subtree drive the same turns through it, so it is still one unit.
-    "tugcode/": 45,
+    //
+    // 45 → 51 for `codex/` (`client.ts`, `engine.ts`, `home.ts`,
+    // `journal-writer.ts`, `mapping.ts`, `modes.ts`), the second engine behind
+    // that same interface. `main.ts` imports it at load and picks the engine per
+    // spawn, so a broken module there fails every session the bridge starts,
+    // Claude's included: the binary is still the unit. Raised in place; the
+    // argument is written here.
+    //
+    // 51 → 52 for `handover.ts`, the Claude engine's half of an engine
+    // switch: the turns a session carries in from Codex, riding the next
+    // message. It is the bridge's own turn path in one more file, so the
+    // binary is still the unit.
+    "tugcode/": 52,
 
     // Cards and editors, where the directory genuinely IS the unit — the card is what the
     // test drives, and naming one module inside it would be the narrower fiction.
@@ -693,7 +705,11 @@ const ACCEPTED_SUBTREES: Record<string, number> = {
     // catch-up's close, latch reading and reconnect. Both run on frames a test
     // declaring this subtree already drives. Deleted and re-added across two
     // commits, as the ratchet asks.
-    "tugdeck/src/lib/code-session-store/": 35,
+    //
+    // Raised from 35 for `retry-offer.ts`, the offer to send a turn again after
+    // a renewed sign-in: `send()` clears it on every turn a test declaring this
+    // subtree drives, so it is the same reach. Raised in place.
+    "tugdeck/src/lib/code-session-store/": 36,
 
     // Raised from 19 for `streaming-flush.ts`, which is not new reach: it is
     // the streaming block's frame coalescer, lifted out of

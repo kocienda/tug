@@ -193,6 +193,8 @@ describe("error frame sites", () => {
       "send_respawn_timeout",
       "stub_replay_exhausted",
       "unknown_engine",
+      "codex_spawn_failed",
+      "codex_protocol_error",
     ];
     expect([...sites].sort() as string[]).toEqual(declaredSites().sort());
   });

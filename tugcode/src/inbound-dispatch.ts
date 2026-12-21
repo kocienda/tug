@@ -278,6 +278,11 @@ export const INBOUND_HANDLERS: InboundHandlers = {
   // `side_question_answer` frame. Turn-state-independent (idle or mid-turn).
   side_question: (msg, { engine }) =>
     engineMethod(engine, "side_question", "handleSideQuestion")?.(msg),
+
+  // After an engine switch, the turns of the line this engine has not seen:
+  // tugcast sends them before the first `user_message` it forwards.
+  engine_handover: (msg, { engine }) =>
+    void engineMethod(engine, "engine_handover", "handleHandover")?.(msg),
 };
 
 /**

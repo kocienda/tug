@@ -746,6 +746,8 @@ export function encodeSpawnSession(
   lineId?: string,
   relocateFrom?: string,
   effort?: string,
+  engine?: string,
+  switchFrom?: string,
 ): Frame {
   const payload: Record<string, string> = {
     card_id: cardId,
@@ -767,6 +769,17 @@ export function encodeSpawnSession(
   }
   if (effort !== undefined) {
     payload.effort = effort;
+  }
+  // The engine a new session is to run on. tugcast reads it on a
+  // `mode=new` spawn alone; a resume runs on the engine its segment has.
+  if (engine !== undefined) {
+    payload.engine = engine;
+  }
+  // The session an engine switch moves the card's line away from: tugcast
+  // records the line's runs and hands the incoming segment the turns it has
+  // not seen.
+  if (switchFrom !== undefined) {
+    payload.switch_from = switchFrom;
   }
   return controlFrame("spawn_session", payload);
 }

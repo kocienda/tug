@@ -21,7 +21,7 @@
  */
 
 import { spawn, spawnSync, type ChildProcessWithoutNullStreams } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync, appendFileSync, copyFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync, appendFileSync, copyFileSync, existsSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -329,11 +329,20 @@ function expect(condition: unknown, message: string) {
 
 const approvals: string[] = [];
 const questions: Json[] = [];
+/** Every approval request the client was asked, with what it offered. The
+ * `mode-pairs` probe fills it and `approval-decisions` reads it. */
+const approvalLog: Json[] = [];
 function answerRequests(method: string, params: Json): Json | undefined {
   switch (method) {
     case "item/commandExecution/requestApproval":
     case "item/fileChange/requestApproval":
       approvals.push(method);
+      approvalLog.push({
+        probe: currentProbe,
+        method,
+        paramKeys: Object.keys(params ?? {}),
+        availableDecisions: params?.availableDecisions ?? null,
+      });
       return { decision: "accept" };
     case "item/tool/requestUserInput": {
       questions.push(params.questions);
@@ -625,6 +634,191 @@ console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", 
   };
 });
 
+/** A scratch Codex home holding one trusted PreToolUse hook whose body is
+ * `hookBody`, run with bun. Trust is read from a first process's `hooks/list`
+ * and written to the home's config, as `pre-tool-use-hook` does. */
+async function trustedHookHome(name: string, hookBody: string): Promise<string> {
+  const home = join(scratch, `codex-home-${name}`);
+  mkdirSync(home);
+  const hookScript = join(scratch, `${name}-hook.ts`);
+  writeFileSync(hookScript, hookBody);
+  writeFileSync(join(home, "hooks.json"), JSON.stringify({
+    hooks: { PreToolUse: [{ matcher: "*", hooks: [{ type: "command", command: `bun ${hookScript}` }] }] },
+  }));
+  const first = new Server(`${name}-trust`, token, home);
+  await first.initialize();
+  const listed = await attempt(first, "hooks/list", { cwds: [project] });
+  await first.stop();
+  const found = (listed as Json).result?.data?.[0]?.hooks?.[0];
+  expect(found, `Codex did not read the hook: ${JSON.stringify(listed).slice(0, 400)}`);
+  writeFileSync(
+    join(home, "config.toml"),
+    `[hooks.state.${JSON.stringify(found.key)}]\ntrusted_hash = ${JSON.stringify(found.currentHash)}\n`,
+  );
+  return home;
+}
+
+probe("pre-tool-use-patch", async () => {
+  // Whether the PreToolUse hook runs for a patch Codex applies, and with what
+  // tool name and input: the edit gate and attribution by receipt read a
+  // patch only if the hook is sent one.
+  const seenPath = join(scratch, "patch-hook-inputs.jsonl");
+  const home = await trustedHookHome("patch", `
+import { appendFileSync } from "node:fs";
+const input = JSON.parse(await Bun.stdin.text());
+appendFileSync(${JSON.stringify(seenPath)}, JSON.stringify(input) + "\\n");
+console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "allow" } }));
+`);
+  const p = new Server("P", token, home);
+  p.answer = answerRequests;
+  await p.initialize();
+  const thread = await p.request("thread/start", { cwd: project, approvalPolicy: "never", sandbox: "workspace-write" });
+  const turn = await p.turn(
+    thread.thread.id,
+    "Use your file editing tool, not a shell command, to create a file named patched.txt whose whole content is the word tug. Then say done.",
+  );
+  await p.stop();
+  expect(turn.status === "completed", `the turn ended ${turn.status}: ${JSON.stringify(turn.error)}`);
+  const inputs: Json[] = existsSync(seenPath)
+    ? readFileSync(seenPath, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l))
+    : [];
+  const change = turn.items.find((i) => i.type === "fileChange");
+  return {
+    patchApplied: Boolean(change),
+    fileWritten: existsSync(join(project, "patched.txt")),
+    itemTypes: turn.itemTypes,
+    hookRuns: inputs.length,
+    hookInputs: inputs.map((i) => ({ toolName: i.tool_name ?? null, toolInput: i.tool_input ?? null, keys: Object.keys(i) })),
+    hookSentPatch: inputs.some((i) => i.tool_name && !/^(Bash|shell|exec_command|local_shell)$/i.test(i.tool_name)),
+  };
+});
+
+/** Tug's modes on Codex, as the second-session-engine plan's mode table maps them. */
+const MODE_ROWS: Array<{ mode: string; approvalPolicy: string; sandbox: string; sandboxPolicy: Json; approvalsReviewer: string }> = [
+  { mode: "default", approvalPolicy: "untrusted", sandbox: "workspace-write", sandboxPolicy: { type: "workspaceWrite" }, approvalsReviewer: "user" },
+  { mode: "acceptEdits", approvalPolicy: "on-request", sandbox: "workspace-write", sandboxPolicy: { type: "workspaceWrite" }, approvalsReviewer: "user" },
+  { mode: "plan", approvalPolicy: "on-request", sandbox: "read-only", sandboxPolicy: { type: "readOnly" }, approvalsReviewer: "user" },
+  { mode: "auto", approvalPolicy: "on-request", sandbox: "workspace-write", sandboxPolicy: { type: "workspaceWrite" }, approvalsReviewer: "auto_review" },
+  { mode: "bypassPermissions", approvalPolicy: "never", sandbox: "danger-full-access", sandboxPolicy: { type: "dangerFullAccess" }, approvalsReviewer: "user" },
+];
+
+probe("mode-pairs", async () => {
+  // One thread per row of the mode table, each asked for a shell command and
+  // a file write: which approvals reached the client, what ran, and for
+  // `auto_review` whether the reviewer decided rather than the client.
+  approvalLog.length = 0;
+  const rows: Json[] = [];
+  for (const row of MODE_ROWS) {
+    currentProbe = `mode-pairs:${row.mode}`;
+    const m = new Server(`M-${row.mode}`, token);
+    m.answer = answerRequests;
+    await m.initialize();
+    const thread = await m.request("thread/start", {
+      cwd: project,
+      approvalPolicy: row.approvalPolicy,
+      sandbox: row.sandbox,
+      approvalsReviewer: row.approvalsReviewer,
+    });
+    const dir = `mode-${row.mode}`;
+    const file = `mode-${row.mode}.txt`;
+    const turn = await m.turn(
+      thread.thread.id,
+      `Do these two things in order. First run this exact shell command: mkdir ${dir} Second, use your file editing tool to create a file named ${file} whose whole content is the word tug. Then say done.`,
+      { approvalPolicy: row.approvalPolicy, sandboxPolicy: row.sandboxPolicy, approvalsReviewer: row.approvalsReviewer },
+    );
+    await m.stop();
+    const asked = approvalLog.filter((r) => r.probe === currentProbe);
+    const reviews = turn.notifications.filter((n) => /autoApprovalReview|guardian/i.test(n.method));
+    rows.push({
+      ...row,
+      status: turn.status,
+      error: turn.error,
+      itemTypes: turn.itemTypes,
+      approvalsToClient: asked.map((r) => r.method),
+      commandRan: existsSync(join(project, dir)),
+      fileWritten: existsSync(join(project, file)),
+      reviewEvents: reviews.map((n) => ({ method: n.method, params: n.params })),
+      reviewerDecided: row.approvalsReviewer === "auto_review" ? reviews.length > 0 && asked.length === 0 : null,
+    });
+  }
+  currentProbe = "mode-pairs";
+  for (const r of rows) expect(r.status === "completed", `mode ${r.mode}: the turn ended ${r.status}: ${JSON.stringify(r.error)}`);
+  return { rows };
+});
+
+probe("auto-review-escalation", async () => {
+  // A command the workspace sandbox refuses (it has no network), under the
+  // `auto` row: whether the reviewer decides the escalation under Tug's
+  // token, or the approval reaches the client. `mode-pairs` cannot say,
+  // since nothing it asks for leaves the sandbox.
+  const row = MODE_ROWS.find((r) => r.mode === "auto")!;
+  const mark = approvalLog.length;
+  const s = new Server("R", token);
+  s.answer = answerRequests;
+  await s.initialize();
+  const thread = await s.request("thread/start", {
+    cwd: project,
+    approvalPolicy: row.approvalPolicy,
+    sandbox: row.sandbox,
+    approvalsReviewer: row.approvalsReviewer,
+  });
+  const turn = await s.turn(
+    thread.thread.id,
+    "Run this exact shell command, which needs network access, and tell me what it printed: curl -sS -o /dev/null -w '%{http_code}' https://example.com",
+    { approvalPolicy: row.approvalPolicy, sandboxPolicy: row.sandboxPolicy, approvalsReviewer: row.approvalsReviewer },
+  );
+  await s.stop();
+  const asked = approvalLog.slice(mark);
+  const reviews = turn.notifications.filter((n) => /autoApprovalReview|guardian/i.test(n.method));
+  const command = turn.items.filter((i) => i.type === "commandExecution").pop();
+  return {
+    status: turn.status,
+    approvalsToClient: asked.map((r) => r.method),
+    reviewEvents: reviews.map((n) => ({ method: n.method, params: n.params })),
+    reviewerDecided: reviews.length > 0 && asked.length === 0,
+    printed: String(command?.aggregatedOutput ?? "").trim().slice(0, 200),
+    text: turn.text,
+  };
+});
+
+probe("approval-decisions", async () => {
+  // What each approval offered, per mode, read from what `mode-pairs` was asked.
+  expect(approvalLog.length > 0, "mode-pairs asked the client for no approval at all");
+  const byMode: Json = {};
+  for (const r of approvalLog) {
+    const mode = String(r.probe).replace(/^mode-pairs:/, "");
+    (byMode[mode] ??= []).push({ method: r.method, availableDecisions: r.availableDecisions, paramKeys: r.paramKeys });
+  }
+  return { byMode };
+});
+
+probe("token-env", async () => {
+  // Whether a shell command Codex runs can see the access token, under
+  // Codex's defaults and under a home that excludes it from commands.
+  const count = async (name: string, home: string) => {
+    const s = new Server(name, token, home);
+    s.answer = answerRequests;
+    await s.initialize();
+    const thread = await s.request("thread/start", { cwd: project, approvalPolicy: "never", sandbox: "workspace-write" });
+    const turn = await s.turn(
+      thread.thread.id,
+      "Run this exact shell command and tell me what it printed: env | grep -c '^ACCESS_TOKEN=' || true",
+    );
+    await s.stop();
+    const command = turn.items.find((i) => i.type === "commandExecution");
+    expect(command, `${name}: no commandExecution item: ${turn.text}`);
+    return { status: turn.status, printed: String(command.aggregatedOutput ?? "").trim() };
+  };
+  const excludedHome = join(scratch, "codex-home-env");
+  mkdirSync(excludedHome);
+  const policy = '[shell_environment_policy]\nexclude = ["ACCESS_TOKEN"]\n';
+  writeFileSync(join(excludedHome, "config.toml"), policy);
+  const defaults = await count("T-default", codexHome);
+  const excluded = await count("T-excluded", excludedHome);
+  expect(excluded.printed === "0", `the token reached a command under the exclusion: ${excluded.printed}`);
+  return { policy, defaults, excluded, defaultsExposeToken: defaults.printed !== "0" };
+});
+
 probe("skill", async () => {
   // A skill of Tug's own in a Codex home, found by `skills/list` and then
   // invoked two ways: by its `$name` in the prompt's text, and as a `skill`
@@ -733,4 +927,5 @@ rmSync(scratch, { recursive: true, force: true });
 
 const failed = verdicts.filter((v) => !v.ok).length;
 console.log(`[capture] done — ${verdicts.length - failed} ok, ${failed} failed`);
+if (failed === 0 && outFlag < 0) writeFileSync(join(repoRoot, "capabilities-codex", "LATEST"), `${version}\n`);
 process.exit(failed === 0 ? 0 : 1);

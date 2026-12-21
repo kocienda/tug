@@ -43,6 +43,7 @@ import { formatAiConfigSummary } from "@/lib/ai-config";
 import { knownModelRows, resolveModelLabel } from "@/lib/model-label";
 import { formatEffortLabel, resolveEffortDisplay } from "@/lib/effort";
 import { readModelCatalog } from "@/lib/model-catalog";
+import { engineDomain } from "@/lib/engine-settings";
 
 /** The transcript facts the menu cares about, derived per reference. */
 function deriveTranscriptFacts(transcript: ReadonlyArray<TurnEntry>): {
@@ -77,13 +78,13 @@ export function useMenuStatePublication(
       }
       // Same fallback chain as the permission-mode chip, so the menu
       // checkmark can never disagree with the chip.
+      const metadata = sessionMetadataStore.getSnapshot();
       const persisted = parsePersistedPermissionMode(
-        getTugbankClient()?.get(PERMISSION_MODE_DOMAIN, cardId),
+        getTugbankClient()?.get(engineDomain(PERMISSION_MODE_DOMAIN, metadata.engine), cardId),
       );
       const shadeView = shadeViewController.getSnapshot();
-      const metadata = sessionMetadataStore.getSnapshot();
       const mode = resolvePermissionMode(metadata.permissionMode, persisted);
-      const catalog = readModelCatalog();
+      const catalog = readModelCatalog(metadata.engine);
       const effortDisplay = resolveEffortDisplay(
         metadata.models,
         metadata.model,

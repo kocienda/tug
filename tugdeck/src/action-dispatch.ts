@@ -122,6 +122,12 @@ import {
   applyUpdateResultPayload,
 } from "./lib/claude-version-store";
 import {
+  applyCodexVersionPayload,
+  applyOpenaiAuthPayload,
+  applyOpenaiModelsPayload,
+} from "./lib/openai-auth-store";
+import { getConnection } from "./lib/connection-singleton";
+import {
   applyHostToolsResultPayload,
   applyHostToolsOfferResultPayload,
 } from "./lib/host-tools-store";
@@ -1964,6 +1970,20 @@ export function registerSetupActions(): void {
   // install or update, so the row settles on what actually landed.
   registerAction("claude_version_result", (payload) => {
     applyVersionResultPayload(payload);
+  });
+
+  // The OpenAI Codex pair: the installed `codex` beside its floor, and the
+  // ChatGPT sign-in. A signed-in answer asks for the account's listed models,
+  // which are kept as Codex's catalog for AI Model Settings.
+  registerAction("codex_version_result", (payload) => {
+    applyCodexVersionPayload(payload);
+  });
+  registerAction("openai_auth_result", (payload) => {
+    applyOpenaiAuthPayload(payload);
+    if (payload.signedIn === true) getConnection()?.sendControlFrame("openai_models");
+  });
+  registerAction("openai_models_result", (payload) => {
+    applyOpenaiModelsPayload(payload);
   });
 
   // claude_update_result: outcome of a Tug-managed `update_claude` (the

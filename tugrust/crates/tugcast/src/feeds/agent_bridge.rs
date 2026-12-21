@@ -295,6 +295,10 @@ pub struct SpawnRequest {
     /// before its first message has no conversation file, and `--resume` of
     /// it is "No conversation found".
     pub crash_respawn: bool,
+    /// The token a Codex child spends, handed to tugcode in its environment
+    /// and nowhere else. `None` for every other engine. Its `Debug` shows no
+    /// token, so neither does this request's.
+    pub openai_token: Option<crate::feeds::openai_auth::OpenaiToken>,
 }
 
 #[cfg(test)]
@@ -318,6 +322,7 @@ impl SpawnRequest {
             granted_dirs: Vec::new(),
             effort: None,
             crash_respawn: false,
+            openai_token: None,
         }
     }
 }
@@ -441,6 +446,14 @@ pub(crate) fn build_tugcode_command(
     (program, args)
 }
 
+/// The variable a Codex child's token reaches tugcode in. tugcode reads it
+/// once, removes it from its own environment, and gives it to `codex` under
+/// the name Codex reads.
+pub const OPENAI_ACCESS_TOKEN_ENV: &str = "TUG_OPENAI_ACCESS_TOKEN";
+
+/// When that token expires, in unix seconds.
+pub const OPENAI_TOKEN_EXPIRES_AT_ENV: &str = "TUG_OPENAI_TOKEN_EXPIRES_AT";
+
 impl ChildSpawner for TugcodeSpawner {
     fn spawn_child(&self, request: SpawnRequest) -> SpawnFuture {
         let tugcode_path = self.tugcode_path.clone();
@@ -451,6 +464,7 @@ impl ChildSpawner for TugcodeSpawner {
                 session_id,
                 session_mode,
                 resume_engine_session_id,
+                openai_token,
                 ..
             } = request;
             tracing::info!(
@@ -473,6 +487,11 @@ impl ChildSpawner for TugcodeSpawner {
             // Keep this list in sync with `AUTH_ENV_VARS` in
             // `tugrust/crates/tugcast/tests/common/catalog.rs` and the
             // destructure in `tugcode/src/session.ts::spawnClaude`.
+            //
+            // The two OpenAI variables are tugcast's own channel to a Codex
+            // child: removed so a value in tugcast's environment never rides
+            // into a session, then set, below, only for the spawn that was
+            // handed a token.
             let mut command = Command::new(&cmd);
             // tugcode and the claude under it live as long as the session.
             // Sealed, they inherit nothing but their own three pipes: a
@@ -484,11 +503,19 @@ impl ChildSpawner for TugcodeSpawner {
                     Ok(())
                 });
             }
-            let mut child = command
+            command
                 .args(&args)
                 .env_remove("ANTHROPIC_API_KEY")
                 .env_remove("ANTHROPIC_AUTH_TOKEN")
                 .env_remove("CLAUDE_CODE_OAUTH_TOKEN")
+                .env_remove(OPENAI_ACCESS_TOKEN_ENV)
+                .env_remove(OPENAI_TOKEN_EXPIRES_AT_ENV);
+            if let Some(token) = &openai_token {
+                command
+                    .env(OPENAI_ACCESS_TOKEN_ENV, &token.access_token)
+                    .env(OPENAI_TOKEN_EXPIRES_AT_ENV, token.expires_at.to_string());
+            }
+            let mut child = command
                 // Self-identification for the session subprocess chain:
                 // tugcode's `scrubbedEnv` passes this through unmodified
                 // (it strips only the three auth keys above), and claude
@@ -608,6 +635,32 @@ pub enum RelayOutcome {
         stale_session_id: String,
         reason: String,
     },
+    /// The relay stopped forwarding on purpose, because the child's sign-in
+    /// is spent or about to be and a running child's token cannot be
+    /// replaced. The bridge quiesces the child and starts another on a fresh
+    /// token, resuming the same conversation; no crash is recorded. `held`
+    /// is the `user_message` that was not forwarded, which the next child is
+    /// given first.
+    PlannedRestart { held: Option<Frame> },
+}
+
+/// The clock a token's expiry is read against, injected so a test drives
+/// expiry instead of waiting an hour for it.
+pub trait Clock: Send + Sync {
+    /// Now, in unix seconds.
+    fn now_unix(&self) -> i64;
+}
+
+/// The system clock. What every entry holds outside a test.
+pub struct SystemClock;
+
+impl Clock for SystemClock {
+    fn now_unix(&self) -> i64 {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs() as i64)
+            .unwrap_or(0)
+    }
 }
 
 /// Default retry backoff between crash-loop iterations.
@@ -641,22 +694,133 @@ pub enum AuthProbe {
     /// for a fixed verdict, and the arm existing only where it is constructed is
     /// what keeps the dead-code lint meaning something on this enum.
     #[cfg(test)]
-    Fixed(crate::feeds::claude_auth::AuthState),
+    Fixed(Readiness),
+    /// Hand each spawn the next token expiry in the queue, or refuse it. What
+    /// a test about a token's life passes; an empty queue hands out a token
+    /// that never expires.
+    #[cfg(test)]
+    Tokens(Arc<parking_lot::Mutex<VecDeque<Result<i64, Readiness>>>>),
+}
+
+/// Whether an engine's session can start on this machine, in one vocabulary
+/// for every engine. Each engine maps its own answer onto it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Readiness {
+    Ready,
+    /// The engine's program is not installed.
+    Missing,
+    /// It is installed, and older than Tug runs against.
+    BelowFloor {
+        installed: String,
+        floor: String,
+    },
+    /// Installed, and nobody is signed in with a login that can be spent.
+    SignedOut,
+    /// A probe did not answer, so the state is not known either way.
+    Unknown,
 }
 
 impl AuthProbe {
-    /// The readiness of `engine`, in the shape the gate reads. Each engine's
-    /// arm maps its own answer onto it, so the details the deck reads
-    /// (`claude_missing`, `auth_required`) stay one vocabulary.
-    async fn resolve(&self, engine: Engine) -> crate::feeds::claude_auth::AuthState {
-        match self {
+    /// Whether a spawn of `engine` may go ahead, and what it is handed: the
+    /// token a Codex child is started with, nothing for Claude. `Err` is the
+    /// reason it may not, in the one vocabulary every engine maps onto.
+    ///
+    /// Claude is asked on a respawn only. That is where an instant exit has
+    /// to be told apart from a crash, and `claude auth status` costs about
+    /// 200 ms of CLI startup that a first open should not pay; a logged-out
+    /// first open fails once and the second iteration says why. Codex is
+    /// asked before every spawn, the first too, because it cannot start
+    /// without the token this returns.
+    async fn admit(
+        &self,
+        engine: Engine,
+        respawn: bool,
+    ) -> Result<Option<crate::feeds::openai_auth::OpenaiToken>, Readiness> {
+        use crate::feeds::claude_auth::AuthState;
+        let readiness = match self {
             Self::ByEngine => match engine {
-                Engine::Claude => crate::feeds::claude_auth::probe().await,
+                Engine::Claude => {
+                    if !respawn {
+                        return Ok(None);
+                    }
+                    match crate::feeds::claude_auth::probe().await {
+                        AuthState::LoggedIn(_) => Readiness::Ready,
+                        AuthState::ClaudeMissing => Readiness::Missing,
+                        AuthState::LoggedOut => Readiness::SignedOut,
+                        AuthState::Unknown => Readiness::Unknown,
+                    }
+                }
+                Engine::Codex => {
+                    return crate::feeds::openai_auth::fresh_token().await.map(Some);
+                }
             },
             #[cfg(test)]
+            Self::Tokens(expiries) => {
+                return match expiries.lock().pop_front() {
+                    Some(Err(refusal)) => Err(refusal),
+                    expiry => Ok(Some(crate::feeds::openai_auth::OpenaiToken {
+                        access_token: "probe-token".to_string(),
+                        expires_at: expiry.and_then(Result::ok).unwrap_or(i64::MAX),
+                    })),
+                };
+            }
+            #[cfg(test)]
+            Self::Fixed(_) if !respawn && engine_asks_on_respawn_only(engine) => Readiness::Ready,
+            #[cfg(test)]
             Self::Fixed(state) => state.clone(),
+        };
+        match (readiness, engine_needs_token(engine)) {
+            // A fixed verdict of ready stands in for a signed-in machine.
+            (Readiness::Ready, true) => Ok(Some(crate::feeds::openai_auth::OpenaiToken {
+                access_token: "fixed-probe-token".to_string(),
+                expires_at: i64::MAX,
+            })),
+            (Readiness::Ready, false) => Ok(None),
+            // A probe that did not answer is not an answer, so it does not
+            // close a session that needs nothing from it: the spawn goes
+            // ahead, and if the engine really is signed out it exits at once
+            // and the next respawn's probe says so.
+            (Readiness::Unknown, false) => Ok(None),
+            (other, _) => Err(other),
         }
     }
+}
+
+/// Whether `engine` is asked for its readiness on a respawn only.
+#[cfg(test)]
+fn engine_asks_on_respawn_only(engine: Engine) -> bool {
+    !engine_needs_token(engine)
+}
+
+/// Whether a spawn of `engine` cannot start without a token from tugcast.
+fn engine_needs_token(engine: Engine) -> bool {
+    match engine {
+        Engine::Claude => false,
+        Engine::Codex => true,
+    }
+}
+
+/// The errored detail a refused spawn is published with, or `None` for a
+/// refusal that is not a known state of the machine. The first line is the
+/// word the deck reads; anything after it is for the person.
+fn readiness_detail(engine: Engine, readiness: &Readiness) -> Option<String> {
+    let detail = match engine {
+        Engine::Claude => match readiness {
+            Readiness::Missing => "claude_missing".to_string(),
+            Readiness::SignedOut => "auth_required".to_string(),
+            // Tug holds Claude to no floor at spawn; its installer does.
+            Readiness::BelowFloor { .. } | Readiness::Ready | Readiness::Unknown => return None,
+        },
+        Engine::Codex => match readiness {
+            Readiness::Missing => "codex_missing".to_string(),
+            Readiness::SignedOut => "openai_auth_required".to_string(),
+            Readiness::BelowFloor { installed, floor } => format!(
+                "codex_below_floor\nCodex {installed} is installed; Tug needs {floor} or newer."
+            ),
+            Readiness::Ready | Readiness::Unknown => return None,
+        },
+    };
+    Some(detail)
 }
 
 /// Ask a cancelled session's tugcode to quiesce, and wait for it to exit.
@@ -767,6 +931,11 @@ pub async fn run_session_bridge(
     // by that much on every session open. A logged-out first open just fails
     // fast once and the second iteration's probe surfaces the auth state.
     let mut is_respawn = false;
+    // True for the one iteration that follows a planned restart: the child
+    // was stopped on purpose, so the spawn is neither a crash respawn nor a
+    // reason to spend the crash budget, and it resumes the conversation.
+    let mut planned_restart = false;
+    let mut session_mode = session_mode;
     loop {
         // Auth gate. A logged-out (or entirely missing) `claude` exits the
         // instant it's spawned, which the relay can't distinguish from a crash
@@ -778,26 +947,45 @@ pub async fn run_session_bridge(
         // Not when the budget is already spent, though: that iteration spawns
         // nothing, so there is no instant exit left to explain, and the
         // verdict below is the same whoever is logged in.
-        let probe_auth = is_respawn && !ledger_entry.lock().await.crash_budget.is_exhausted();
-        let crash_respawn = is_respawn;
+        let planned = std::mem::take(&mut planned_restart);
+        let crash_respawn = is_respawn && !planned;
         is_respawn = true;
-        let auth_detail = if probe_auth {
-            let engine = ledger_entry.lock().await.engine;
-            match auth_probe.resolve(engine).await {
-                crate::feeds::claude_auth::AuthState::LoggedIn(_) => None,
-                crate::feeds::claude_auth::AuthState::ClaudeMissing => Some("claude_missing"),
-                crate::feeds::claude_auth::AuthState::LoggedOut => Some("auth_required"),
-                // A probe that did not answer is not an answer, so it does not
-                // close a session. The gate exists to stop a *known* logged-out
-                // `claude` from crash-looping; erroring a session on silence
-                // would instead take away a session that might have been fine.
-                // The spawn goes ahead, and if `claude` really is logged out it
-                // exits instantly and the next respawn's probe says so.
-                crate::feeds::claude_auth::AuthState::Unknown => None,
-            }
-        } else {
-            None
+        let (gate_engine, budget_spent) = {
+            let entry = ledger_entry.lock().await;
+            (entry.engine, entry.crash_budget.is_exhausted())
         };
+        // The token a Codex child is started with; `None` for Claude. Taken
+        // fresh at every spawn, so a respawn never reuses a spent one.
+        let mut openai_token = None;
+        let mut auth_detail = None;
+        if !budget_spent {
+            match auth_probe.admit(gate_engine, crash_respawn).await {
+                Ok(token) => openai_token = token,
+                Err(refusal) => match readiness_detail(gate_engine, &refusal) {
+                    Some(detail) => auth_detail = Some(detail),
+                    // A restart taken to renew the sign-in that cannot renew
+                    // it has nothing to start a child with, and retrying
+                    // inside the crash budget would only spend it: the
+                    // session ends asking for the sign-in.
+                    None if planned => auth_detail = Some("openai_auth_required".to_string()),
+                    // No token and no known reason: a credential that could
+                    // not be read or renewed just now. That is a failed
+                    // spawn like any other, retried inside the crash budget.
+                    None => {
+                        warn!(session = %tug_session_id, "no engine credential for the spawn");
+                        last_failure_reason =
+                            Some("the sign-in for this engine could not be read".to_string());
+                        ledger_entry.lock().await.crash_budget.record_crash();
+                        tokio::select! {
+                            _ = sleep(retry_delay) => continue,
+                            _ = cancel.cancelled() => return,
+                        }
+                    }
+                },
+            }
+        }
+        ledger_entry.lock().await.token_expires_at =
+            openai_token.as_ref().map(|token| token.expires_at);
         if let Some(detail) = auth_detail {
             let mut entry = ledger_entry.lock().await;
             let already_closed = entry.spawn_state == SpawnState::Closed;
@@ -805,13 +993,15 @@ pub async fn run_session_bridge(
                 entry.spawn_state = SpawnState::Errored;
             }
             entry.input_tx = None;
+            entry.planned_restart = false;
+            entry.held_for_restart = None;
             drop(entry);
             if !already_closed {
-                info!(session = %tug_session_id, detail, "claude auth gate: not logged in");
+                info!(session = %tug_session_id, detail = %detail, "engine readiness gate: spawn refused");
                 let _ = state_tx.send(build_session_state_frame(
                     &tug_session_id,
                     "errored",
-                    Some(detail),
+                    Some(detail.as_str()),
                 ));
             }
             return;
@@ -956,6 +1146,7 @@ pub async fn run_session_bridge(
                 granted_dirs: granted_dirs.clone(),
                 effort: effort.clone(),
                 crash_respawn,
+                openai_token: openai_token.clone(),
             }) => result,
             _ = cancel.cancelled() => return,
         };
@@ -1014,7 +1205,10 @@ pub async fn run_session_bridge(
         // `kill_on_drop(true)` cleans up when it drops. Only a crashed or
         // ended relay drops it here. A cancelled one keeps it for the arm
         // below, which asks tugcode to quiesce first.
-        let cancelled_child = if matches!(outcome, RelayOutcome::Cancelled) {
+        let cancelled_child = if matches!(
+            outcome,
+            RelayOutcome::Cancelled | RelayOutcome::PlannedRestart { .. }
+        ) {
             Some(child._keepalive)
         } else {
             drop(child._keepalive);
@@ -1108,6 +1302,36 @@ pub async fn run_session_bridge(
                     _ = sleep(retry_delay) => continue,
                     _ = cancel.cancelled() => return,
                 }
+            }
+            RelayOutcome::PlannedRestart { held } => {
+                tracing::info!(
+                    target: "dev::session-lifecycle",
+                    event = "bridge.relay_outcome",
+                    tug_session_id = %tug_session_id,
+                    outcome = "planned_restart",
+                    held = held.is_some(),
+                );
+                // The same ask a cancelled child gets, so whatever it was
+                // running is stopped before its replacement starts.
+                if let Some(mut keepalive) = cancelled_child {
+                    quiesce_cancelled_child(
+                        &tug_session_id,
+                        &mut keepalive,
+                        Duration::from_millis(tugcore::quiesce::DRAIN_DEADLINE_MS),
+                    )
+                    .await;
+                }
+                if held.is_some() {
+                    ledger_entry.lock().await.held_for_restart = held;
+                }
+                // The conversation exists, so the next child resumes it
+                // whatever mode the session was opened in.
+                session_mode = SessionMode::Resume;
+                planned_restart = true;
+                if cancel.is_cancelled() {
+                    return;
+                }
+                continue;
             }
             RelayOutcome::ResumeFailed {
                 stale_session_id,
@@ -2010,6 +2234,12 @@ async fn relay_session_io_tracked(
     let replay_deadline = sleep(REPLAY_BRACKET_DEADLINE);
     tokio::pin!(replay_deadline);
 
+    // After a planned restart the relay forwards no input until the new
+    // child's `session_init`, and then the frame the last relay held goes
+    // first, ahead of anything that arrived while the child was replaced.
+    let mut awaiting_init = ledger_entry.lock().await.planned_restart;
+    let mut backlog: VecDeque<Frame> = VecDeque::new();
+
     // Relay loop.
     loop {
         tokio::select! {
@@ -2050,6 +2280,9 @@ async fn relay_session_io_tracked(
             line_result = lines.next_line() => {
                 match line_result {
                     Ok(Some(line)) => {
+                        // Set by a live `turn_complete` that failed on a
+                        // spent sign-in; read after the frame is forwarded.
+                        let mut restart_after_forward = false;
                         // Every change of the live claude session id is
                         // announced here, immediately BEFORE the `session_init`
                         // that records it ([P05]). The announcement stages
@@ -2166,6 +2399,12 @@ async fn relay_session_io_tracked(
                         // us to `Closed`, or a previous iteration that
                         // already promoted, both short-circuit cleanly.
                         if line.contains("\"type\":\"session_init\"") {
+                            if awaiting_init {
+                                awaiting_init = false;
+                                let mut entry = ledger_entry.lock().await;
+                                entry.planned_restart = false;
+                                backlog.extend(entry.held_for_restart.take());
+                            }
                             let claude_id = parse_engine_session_id(line.as_bytes());
                             tracing::info!(
                                 target: "dev::session-lifecycle",
@@ -2900,6 +3139,8 @@ async fn relay_session_io_tracked(
                             } else {
                                 let claude_id = {
                                     let entry = ledger_entry.lock().await;
+                                    restart_after_forward = engine_needs_token(entry.engine)
+                                        && spent_sign_in_failure(&line, entry.token_expired());
                                     entry.engine_session_id.clone()
                                 };
                                 if let Some(id) = claude_id {
@@ -3783,6 +4024,23 @@ async fn relay_session_io_tracked(
                             warn!(session = %tug_session_id, "merger receiver closed; ending relay");
                             return RelayOutcome::Cancelled;
                         }
+                        // The turn failed on a spent sign-in. The card has
+                        // the failure; the child is replaced on a fresh
+                        // token and the card may offer the turn again. It is
+                        // offered, never resent: a command may have run
+                        // before the token gave out.
+                        if restart_after_forward {
+                            ledger_entry.lock().await.planned_restart = true;
+                            info!(session = %tug_session_id, "turn failed on a spent sign-in; restarting the child");
+                            if let Some(tx) = control_tx {
+                                let _ = tx.send(
+                                    crate::feeds::agent_supervisor::build_engine_turn_retry_offer_frame(
+                                        tug_session_id.as_str(),
+                                    ),
+                                );
+                            }
+                            return RelayOutcome::PlannedRestart { held: None };
+                        }
                         // A replayed `tool_result` closes its call in the
                         // deck; the runs recorded when the call ended follow
                         // the line, so the block draws the finished panel it
@@ -3853,7 +4111,12 @@ async fn relay_session_io_tracked(
                     }
                 }
             }
-            maybe_frame = input_rx.recv() => {
+            maybe_frame = async {
+                match backlog.pop_front() {
+                    Some(frame) => Some(frame),
+                    None => input_rx.recv().await,
+                }
+            }, if !awaiting_init => {
                 let Some(frame) = maybe_frame else {
                     // Dispatcher sender dropped — we're being torn down.
                     return RelayOutcome::Cancelled;
@@ -3868,6 +4131,22 @@ async fn relay_session_io_tracked(
                     // call — the picker shows the latest prompt so the
                     // user recognizes the most-recent thread.
                     let is_user_message = parse_user_message_text(json.as_bytes());
+                    // A token inside its renewal margin will not last the
+                    // turn, and a running child's token cannot be replaced.
+                    // Between turns is the one moment a restart loses
+                    // nothing, so the message is held for the next child.
+                    if is_user_message.is_some() {
+                        let mut entry = ledger_entry.lock().await;
+                        if engine_needs_token(entry.engine)
+                            && !entry.turn_active()
+                            && entry.token_needs_renewal()
+                        {
+                            entry.planned_restart = true;
+                            drop(entry);
+                            info!(session = %tug_session_id, "sign-in near expiry; restarting the child before the turn");
+                            return RelayOutcome::PlannedRestart { held: Some(frame) };
+                        }
+                    }
                     if let Some(text) = &is_user_message {
                         let claude_id = {
                             let entry = ledger_entry.lock().await;
@@ -4244,6 +4523,23 @@ fn turn_complete_succeeded(line: &str) -> bool {
         .is_none_or(|r| r == "success");
     let api_error = frame.get("is_api_error").and_then(|v| v.as_bool()) == Some(true);
     result_ok && !api_error
+}
+
+/// Whether a live `turn_complete` line is a turn that failed because the
+/// sign-in it ran on was refused: an engine failure the upstream answered
+/// 401, or any engine failure once the token's own clock has run out. A
+/// failure before expiry with another status is the engine's to report.
+fn spent_sign_in_failure(line: &str, token_expired: bool) -> bool {
+    let Ok(frame) = serde_json::from_str::<serde_json::Value>(line) else {
+        return false;
+    };
+    if frame.get("is_api_error").and_then(|v| v.as_bool()) != Some(true) {
+        return false;
+    }
+    let Some(engine_error) = frame.get("engine_error").filter(|v| v.is_object()) else {
+        return false;
+    };
+    engine_error.get("http_status").and_then(|v| v.as_u64()) == Some(401) || token_expired
 }
 
 /// Overlay one `turn_complete` frame's persisted timing keys in place.
@@ -7680,9 +7976,7 @@ mod tests {
             crate::feeds::changeset::ChangesetBumper::disconnected(),
             cancel.clone(),
             Duration::from_millis(1),
-            AuthProbe::Fixed(crate::feeds::claude_auth::AuthState::LoggedIn(
-                crate::feeds::claude_auth::AccountInfo::default(),
-            )),
+            AuthProbe::Fixed(Readiness::Ready),
             None,
         ));
 
@@ -7694,6 +7988,182 @@ mod tests {
             quiesced.exists(),
             "a cancelled bridge must SIGTERM tugcode and wait for it before dropping it"
         );
+    }
+
+    /// A spawner that keeps each request it was handed and starts nothing.
+    struct RecordingSpawner {
+        requests: Arc<parking_lot::Mutex<Vec<SpawnRequest>>>,
+        /// The entry the bridge runs, read at each spawn for the token expiry
+        /// it holds while a child is being started.
+        entry: Arc<Mutex<LedgerEntry>>,
+        expiry_at_spawn: Arc<parking_lot::Mutex<Option<i64>>>,
+    }
+
+    impl ChildSpawner for RecordingSpawner {
+        fn spawn_child(&self, request: SpawnRequest) -> SpawnFuture {
+            self.requests.lock().push(request);
+            if let Ok(entry) = self.entry.try_lock() {
+                *self.expiry_at_spawn.lock() = entry.token_expires_at;
+            }
+            Box::pin(async {
+                Err(std::io::Error::other(
+                    "the recording spawner starts nothing",
+                ))
+            })
+        }
+    }
+
+    /// Run the bridge for a new session on `engine` under a fixed readiness,
+    /// and return what it asked the spawner for, the `SESSION_STATE` frames it
+    /// published, and the token expiry the entry held when the spawn was asked for.
+    async fn spawn_under(
+        engine: Engine,
+        readiness: Readiness,
+    ) -> (Vec<SpawnRequest>, Vec<String>, Option<i64>) {
+        let requests = Arc::new(parking_lot::Mutex::new(Vec::new()));
+        let tug_id = TugSessionId::new("sess-readiness");
+        let mut entry = LedgerEntry::new(
+            tug_id.clone(),
+            crate::feeds::workspace_registry::WorkspaceKey::from_test_str(env!(
+                "CARGO_MANIFEST_DIR"
+            )),
+            PathBuf::from(env!("CARGO_MANIFEST_DIR")),
+            SessionMode::New,
+            CrashBudget::new(1, Duration::from_secs(60)),
+        );
+        entry.engine = engine;
+        let entry = Arc::new(Mutex::new(entry));
+        let expiry_at_spawn = Arc::new(parking_lot::Mutex::new(None));
+        let (_input_tx, input_rx) = mpsc::channel::<Frame>(4);
+        let (merger_tx, _merger_rx) = mpsc::channel::<Frame>(16);
+        let (state_tx, mut state_rx) = broadcast::channel::<Frame>(16);
+        run_session_bridge(
+            tug_id,
+            entry.clone(),
+            input_rx,
+            merger_tx,
+            state_tx,
+            None,
+            Arc::new(RecordingSpawner {
+                requests: requests.clone(),
+                entry: entry.clone(),
+                expiry_at_spawn: expiry_at_spawn.clone(),
+            }),
+            PathBuf::from(env!("CARGO_MANIFEST_DIR")),
+            SessionMode::New,
+            Arc::new(crate::feeds::agent_supervisor::NoopSessionsRecorder),
+            None,
+            crate::feeds::changeset::ChangesetBumper::disconnected(),
+            CancellationToken::new(),
+            Duration::from_millis(1),
+            AuthProbe::Fixed(readiness),
+            None,
+        )
+        .await;
+        let mut states = Vec::new();
+        while let Ok(frame) = state_rx.try_recv() {
+            states.push(String::from_utf8_lossy(&frame.payload).into_owned());
+        }
+        assert_eq!(
+            entry.lock().await.token_expires_at,
+            None,
+            "with no child running the entry holds no expiry"
+        );
+        let expires = *expiry_at_spawn.lock();
+        let requests = requests.lock().clone();
+        (requests, states, expires)
+    }
+
+    #[tokio::test]
+    async fn a_codex_spawn_is_refused_before_it_starts_with_the_detail_for_its_reason() {
+        let below = || Readiness::BelowFloor {
+            installed: "0.100.0".to_string(),
+            floor: "0.166.0".to_string(),
+        };
+        for (readiness, detail) in [
+            (Readiness::Missing, "codex_missing"),
+            (Readiness::SignedOut, "openai_auth_required"),
+            (below(), "codex_below_floor"),
+        ] {
+            let (requests, states, expires) = spawn_under(Engine::Codex, readiness).await;
+            assert!(requests.is_empty(), "{detail}: nothing is spawned");
+            assert_eq!(states.len(), 1, "{detail}: one state frame: {states:?}");
+            assert!(states[0].contains("errored"), "{}", states[0]);
+            assert!(states[0].contains(detail), "{}", states[0]);
+            assert_eq!(expires, None);
+        }
+        let (_, states, _) = spawn_under(Engine::Codex, below()).await;
+        assert!(states[0].contains("0.100.0") && states[0].contains("0.166.0"));
+    }
+
+    #[tokio::test]
+    async fn a_ready_codex_spawn_carries_a_token_and_a_claude_spawn_carries_none() {
+        let (requests, _, expires) = spawn_under(Engine::Codex, Readiness::Ready).await;
+        assert_eq!(requests.len(), 1);
+        let token = requests[0]
+            .openai_token
+            .as_ref()
+            .expect("a Codex spawn is handed a token");
+        assert_eq!(expires, Some(token.expires_at));
+        assert_eq!(requests[0].engine, Engine::Codex);
+
+        // Claude's first spawn asks nothing, whatever the probe would say.
+        let (requests, states, expires) = spawn_under(Engine::Claude, Readiness::SignedOut).await;
+        assert_eq!(requests.len(), 1);
+        assert_eq!(requests[0].openai_token, None);
+        assert_eq!(expires, None);
+        assert!(
+            states.iter().all(|s| !s.contains("auth_required")),
+            "{states:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_codex_spawn_with_no_credential_to_read_is_retried_inside_the_budget() {
+        let (requests, states, _) = spawn_under(Engine::Codex, Readiness::Unknown).await;
+        assert!(requests.is_empty(), "no token, so nothing is spawned");
+        assert!(
+            states.iter().any(|s| s.contains("crash_budget_exhausted")),
+            "{states:?}"
+        );
+    }
+
+    #[test]
+    fn each_engine_names_its_own_refusals() {
+        assert_eq!(
+            readiness_detail(Engine::Claude, &Readiness::Missing).as_deref(),
+            Some("claude_missing")
+        );
+        assert_eq!(
+            readiness_detail(Engine::Claude, &Readiness::SignedOut).as_deref(),
+            Some("auth_required")
+        );
+        for engine in Engine::ALL {
+            assert_eq!(readiness_detail(*engine, &Readiness::Ready), None);
+            assert_eq!(readiness_detail(*engine, &Readiness::Unknown), None);
+        }
+    }
+
+    #[test]
+    fn a_codex_request_names_its_engine_and_shows_no_token() {
+        let request = SpawnRequest {
+            engine: Engine::Codex,
+            openai_token: Some(crate::feeds::openai_auth::OpenaiToken {
+                access_token: "secret-access-token".to_string(),
+                expires_at: 1_800_000_000,
+            }),
+            ..SpawnRequest::new(Path::new("/work/n"), "sess-n", SessionMode::New)
+        };
+        let (_, args) = build_tugcode_command(Path::new("/opt/tugtool/tugcode"), &request);
+        let i = args.iter().position(|a| a == "--engine").expect("--engine");
+        assert_eq!(args[i + 1], "codex");
+        assert!(
+            !args.iter().any(|a| a.contains("secret-access-token")),
+            "the token is never an argument: {args:?}"
+        );
+        let shown = format!("{request:?}");
+        assert!(!shown.contains("secret-access-token"), "{shown}");
+        assert!(shown.contains("1800000000"), "{shown}");
     }
 
     #[tokio::test]
@@ -8493,5 +8963,351 @@ mod tests {
         );
         let parsed: serde_json::Value = serde_json::from_slice(&out).unwrap();
         assert_eq!(parsed["model"], "claude-opus-4-7[1m]");
+    }
+
+    // ---- token life ----
+
+    /// A clock that reads one instant, so a test places a token's expiry
+    /// against it instead of against the machine's.
+    struct FixedClock(i64);
+
+    impl Clock for FixedClock {
+        fn now_unix(&self) -> i64 {
+            self.0
+        }
+    }
+
+    const NOW: i64 = 1_800_000_000;
+
+    /// The test's end of one spawned child: it plays tugcode.
+    struct FakeChild {
+        stdin: Lines<BufReader<tokio::io::DuplexStream>>,
+        stdout: tokio::io::DuplexStream,
+    }
+
+    impl FakeChild {
+        /// Answer the handshake and announce the conversation.
+        async fn come_up(&mut self, thread: &str) {
+            let init = self.next_input().await.expect("protocol_init");
+            assert!(init.contains("protocol_init"), "{init}");
+            self.say(r#"{"type":"protocol_ack","version":1}"#).await;
+            self.say(&init_line(thread)).await;
+        }
+
+        async fn say(&mut self, line: &str) {
+            self.stdout.write_all(line.as_bytes()).await.unwrap();
+            self.stdout.write_all(b"\n").await.unwrap();
+        }
+
+        /// The next line the bridge wrote, or `None` once it closed stdin.
+        async fn next_input(&mut self) -> Option<String> {
+            self.stdin.next_line().await.unwrap()
+        }
+    }
+
+    /// Hands each spawn's far end to the test and keeps what was asked for.
+    struct DuplexSpawner {
+        requests: Arc<parking_lot::Mutex<Vec<SpawnRequest>>>,
+        children: mpsc::UnboundedSender<FakeChild>,
+    }
+
+    impl ChildSpawner for DuplexSpawner {
+        fn spawn_child(&self, request: SpawnRequest) -> SpawnFuture {
+            self.requests.lock().push(request);
+            let (in_w, in_r) = tokio::io::duplex(1 << 16);
+            let (out_w, out_r) = tokio::io::duplex(1 << 16);
+            let _ = self.children.send(FakeChild {
+                stdin: BufReader::new(in_r).lines(),
+                stdout: out_w,
+            });
+            Box::pin(async move {
+                Ok(SessionChild {
+                    stdin: Box::new(in_w),
+                    stdout: Box::new(out_r),
+                    pid: None,
+                    _keepalive: Box::new(()),
+                    stderr_tail: Arc::new(parking_lot::Mutex::new(VecDeque::new())),
+                })
+            })
+        }
+    }
+
+    struct TokenLife {
+        entry: Arc<Mutex<LedgerEntry>>,
+        requests: Arc<parking_lot::Mutex<Vec<SpawnRequest>>>,
+        children: mpsc::UnboundedReceiver<FakeChild>,
+        input: mpsc::Sender<Frame>,
+        merger: mpsc::Receiver<Frame>,
+        states: broadcast::Receiver<Frame>,
+        control: broadcast::Receiver<Frame>,
+        cancel: CancellationToken,
+        bridge: tokio::task::JoinHandle<()>,
+    }
+
+    impl TokenLife {
+        /// A Codex session's bridge whose spawns are handed tokens expiring
+        /// at `expiries`, in order, read against a clock standing at `NOW`.
+        fn start(expiries: Vec<Result<i64, Readiness>>) -> Self {
+            let tug_id = TugSessionId::new("sess-token-life");
+            let mut entry = LedgerEntry::new(
+                tug_id.clone(),
+                crate::feeds::workspace_registry::WorkspaceKey::from_test_str(env!(
+                    "CARGO_MANIFEST_DIR"
+                )),
+                PathBuf::from(env!("CARGO_MANIFEST_DIR")),
+                SessionMode::New,
+                CrashBudget::new(1, Duration::from_secs(60)),
+            );
+            entry.engine = Engine::parse("codex").unwrap();
+            entry.spawn_state = SpawnState::Spawning;
+            entry.clock = Arc::new(FixedClock(NOW));
+            let entry = Arc::new(Mutex::new(entry));
+            let requests = Arc::new(parking_lot::Mutex::new(Vec::new()));
+            let (children_tx, children) = mpsc::unbounded_channel();
+            let (input, input_rx) = mpsc::channel::<Frame>(8);
+            let (merger_tx, merger) = mpsc::channel::<Frame>(256);
+            let (state_tx, states) = broadcast::channel::<Frame>(64);
+            let (control_tx, control) = broadcast::channel::<Frame>(64);
+            let cancel = CancellationToken::new();
+            let bridge = tokio::spawn(run_session_bridge(
+                tug_id,
+                entry.clone(),
+                input_rx,
+                merger_tx,
+                state_tx,
+                Some(control_tx),
+                Arc::new(DuplexSpawner {
+                    requests: requests.clone(),
+                    children: children_tx,
+                }),
+                PathBuf::from(env!("CARGO_MANIFEST_DIR")),
+                SessionMode::New,
+                Arc::new(crate::feeds::agent_supervisor::NoopSessionsRecorder),
+                None,
+                crate::feeds::changeset::ChangesetBumper::disconnected(),
+                cancel.clone(),
+                Duration::from_millis(1),
+                AuthProbe::Tokens(Arc::new(parking_lot::Mutex::new(expiries.into()))),
+                None,
+            ));
+            Self {
+                entry,
+                requests,
+                children,
+                input,
+                merger,
+                states,
+                control,
+                cancel,
+                bridge,
+            }
+        }
+
+        /// The first child, up and announced, with the entry live on it.
+        async fn first_child(&mut self) -> FakeChild {
+            let mut child = self.children.recv().await.expect("a first spawn");
+            child.come_up("thread-1").await;
+            loop {
+                let frame = self.states.recv().await.expect("a state frame");
+                if String::from_utf8_lossy(&frame.payload).contains("\"live\"") {
+                    return child;
+                }
+            }
+        }
+
+        async fn send_prompt(&self, text: &str) {
+            let line = format!(r#"{{"type":"user_message","text":"{text}"}}"#);
+            self.input
+                .send(Frame::new(FeedId::CODE_INPUT, line.into_bytes()))
+                .await
+                .unwrap();
+        }
+
+        /// Read what the bridge forwarded until a `turn_complete` passes.
+        async fn forwarded_turn_complete(&mut self) -> String {
+            loop {
+                let frame = self.merger.recv().await.expect("a forwarded frame");
+                let text = String::from_utf8_lossy(&frame.payload).into_owned();
+                if text.contains("\"type\":\"turn_complete\"") {
+                    return text;
+                }
+            }
+        }
+
+        async fn finish(self) {
+            self.cancel.cancel();
+            self.bridge.await.expect("the bridge ends");
+        }
+    }
+
+    fn failed_turn(http_status: u16) -> String {
+        format!(
+            r#"{{"type":"turn_complete","msg_id":"m1","result":"error","is_api_error":true,"engine_error":{{"kind":"other","http_status":{http_status}}}}}"#
+        )
+    }
+
+    #[tokio::test]
+    async fn a_token_ten_minutes_from_expiry_forwards_the_prompt() {
+        let mut life = TokenLife::start(vec![Ok(NOW + 600)]);
+        let mut child = life.first_child().await;
+        life.send_prompt("hello").await;
+        let got = child.next_input().await.expect("the prompt is forwarded");
+        assert!(got.contains("hello"), "{got}");
+        assert_eq!(life.requests.lock().len(), 1);
+        assert!(!life.entry.lock().await.planned_restart);
+        life.finish().await;
+    }
+
+    #[tokio::test]
+    async fn a_token_four_minutes_from_expiry_restarts_once_and_delivers_the_prompt() {
+        let mut life = TokenLife::start(vec![Ok(NOW + 240), Ok(NOW + 3600)]);
+        let mut first = life.first_child().await;
+        life.send_prompt("hello").await;
+        // The first child is never given the prompt: its stdin just closes.
+        assert_eq!(first.next_input().await, None);
+
+        let mut second = life.children.recv().await.expect("a second spawn");
+        second.come_up("thread-1").await;
+        let got = second.next_input().await.expect("the held prompt");
+        assert!(got.contains("hello"), "{got}");
+
+        {
+            let requests = life.requests.lock();
+            assert_eq!(requests.len(), 2);
+            assert_eq!(requests[1].session_mode, SessionMode::Resume);
+            assert_eq!(
+                requests[1].resume_engine_session_id.as_deref(),
+                Some("thread-1")
+            );
+            assert!(!requests[1].crash_respawn);
+            assert_eq!(
+                requests[1].openai_token.as_ref().map(|t| t.expires_at),
+                Some(NOW + 3600)
+            );
+        }
+        let entry = life.entry.lock().await;
+        assert!(!entry.crash_budget.is_exhausted(), "no crash was recorded");
+        assert!(!entry.planned_restart);
+        assert_eq!(entry.token_expires_at, Some(NOW + 3600));
+        drop(entry);
+        life.finish().await;
+    }
+
+    #[tokio::test]
+    async fn input_that_arrives_during_a_restart_follows_the_held_prompt() {
+        let mut life = TokenLife::start(vec![Ok(NOW + 240), Ok(NOW + 3600)]);
+        let mut first = life.first_child().await;
+        life.send_prompt("first").await;
+        assert_eq!(first.next_input().await, None);
+        life.send_prompt("second").await;
+
+        let mut second = life.children.recv().await.expect("a second spawn");
+        second.come_up("thread-1").await;
+        let one = second.next_input().await.expect("the held prompt");
+        let two = second.next_input().await.expect("the later prompt");
+        assert!(one.contains("first"), "{one}");
+        assert!(two.contains("second"), "{two}");
+        life.finish().await;
+    }
+
+    #[tokio::test]
+    async fn a_turn_that_failed_with_401_restarts_and_offers_the_turn_again() {
+        let mut life = TokenLife::start(vec![Ok(NOW + 3600), Ok(NOW + 7200)]);
+        let mut first = life.first_child().await;
+        first.say(&failed_turn(401)).await;
+
+        let forwarded = life.forwarded_turn_complete().await;
+        assert!(forwarded.contains("\"http_status\":401"), "{forwarded}");
+        let offer = life.control.recv().await.expect("the offer");
+        let offer: serde_json::Value = serde_json::from_slice(&offer.payload).unwrap();
+        assert_eq!(offer["action"], "engine_turn_retry_offer");
+        assert_eq!(offer["tug_session_id"], "sess-token-life");
+        assert_eq!(first.next_input().await, None);
+
+        let mut second = life.children.recv().await.expect("a second spawn");
+        second.come_up("thread-1").await;
+        life.send_prompt("again").await;
+        let got = second.next_input().await.expect("the next prompt");
+        assert!(got.contains("again"), "{got}");
+        {
+            let requests = life.requests.lock();
+            assert_eq!(requests.len(), 2);
+            assert_eq!(requests[1].session_mode, SessionMode::Resume);
+            assert!(!requests[1].crash_respawn);
+        }
+        assert!(!life.entry.lock().await.crash_budget.is_exhausted());
+        life.finish().await;
+    }
+
+    #[tokio::test]
+    async fn a_turn_that_failed_with_400_before_expiry_does_not_restart() {
+        let mut life = TokenLife::start(vec![Ok(NOW + 3600)]);
+        let mut child = life.first_child().await;
+        child.say(&failed_turn(400)).await;
+        life.forwarded_turn_complete().await;
+        life.send_prompt("next").await;
+        let got = child
+            .next_input()
+            .await
+            .expect("the same child is still fed");
+        assert!(got.contains("next"), "{got}");
+        assert_eq!(life.requests.lock().len(), 1);
+        assert!(life.control.try_recv().is_err(), "no offer was made");
+        life.finish().await;
+    }
+
+    #[tokio::test]
+    async fn a_turn_that_failed_with_400_after_expiry_restarts() {
+        let mut life = TokenLife::start(vec![Ok(NOW - 1), Ok(NOW + 3600)]);
+        let mut first = life.first_child().await;
+        first.say(&failed_turn(400)).await;
+        life.forwarded_turn_complete().await;
+        assert_eq!(first.next_input().await, None);
+        let mut second = life.children.recv().await.expect("a second spawn");
+        second.come_up("thread-1").await;
+        let offer = life.control.recv().await.expect("the offer");
+        assert!(String::from_utf8_lossy(&offer.payload).contains("engine_turn_retry_offer"));
+        assert_eq!(life.requests.lock().len(), 2);
+        life.finish().await;
+    }
+
+    #[tokio::test]
+    async fn a_restart_that_cannot_renew_the_sign_in_ends_asking_for_it() {
+        let mut life = TokenLife::start(vec![Ok(NOW + 240), Err(Readiness::Unknown)]);
+        let mut first = life.first_child().await;
+        life.send_prompt("hello").await;
+        assert_eq!(first.next_input().await, None);
+        life.bridge.await.expect("the bridge ends");
+
+        let mut states = Vec::new();
+        while let Ok(frame) = life.states.try_recv() {
+            states.push(String::from_utf8_lossy(&frame.payload).into_owned());
+        }
+        assert!(
+            states
+                .iter()
+                .any(|s| s.contains("errored") && s.contains("openai_auth_required")),
+            "{states:?}"
+        );
+        assert_eq!(life.requests.lock().len(), 1, "nothing was respawned");
+        let entry = life.entry.lock().await;
+        assert!(!entry.crash_budget.is_exhausted(), "no crash was recorded");
+        assert_eq!(entry.spawn_state, SpawnState::Errored);
+    }
+
+    #[test]
+    fn only_an_engine_failure_reads_as_a_spent_sign_in() {
+        assert!(spent_sign_in_failure(&failed_turn(401), false));
+        assert!(!spent_sign_in_failure(&failed_turn(400), false));
+        assert!(spent_sign_in_failure(&failed_turn(400), true));
+        // A failure the engine did not describe is not one, whatever the clock says.
+        assert!(!spent_sign_in_failure(
+            r#"{"type":"turn_complete","msg_id":"m","result":"error","is_api_error":true}"#,
+            true
+        ));
+        assert!(!spent_sign_in_failure(
+            r#"{"type":"turn_complete","msg_id":"m","result":"success"}"#,
+            true
+        ));
     }
 }

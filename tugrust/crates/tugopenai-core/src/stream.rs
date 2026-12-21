@@ -12,6 +12,10 @@ pub struct Model {
     /// `list` for a model meant to be offered; anything else is kept and
     /// left to the caller.
     pub visibility: Option<String>,
+    pub description: Option<String>,
+    /// The reasoning levels the model takes, in the order the API gives
+    /// them. Empty when it names none.
+    pub reasoning_levels: Vec<String>,
 }
 
 impl Model {
@@ -35,6 +39,17 @@ pub fn read_models(body: &Value) -> Vec<Model> {
                     slug: text(m, "slug")?,
                     display_name: text(m, "display_name"),
                     visibility: text(m, "visibility"),
+                    description: text(m, "description"),
+                    reasoning_levels: m
+                        .get("supported_reasoning_levels")
+                        .and_then(Value::as_array)
+                        .map(|levels| {
+                            levels
+                                .iter()
+                                .filter_map(|level| text(level, "effort"))
+                                .collect()
+                        })
+                        .unwrap_or_default(),
                 })
             })
             .collect();
@@ -48,6 +63,8 @@ pub fn read_models(body: &Value) -> Vec<Model> {
                         slug: text(m, "id")?,
                         display_name: None,
                         visibility: None,
+                        description: None,
+                        reasoning_levels: Vec::new(),
                     })
                 })
                 .collect()
