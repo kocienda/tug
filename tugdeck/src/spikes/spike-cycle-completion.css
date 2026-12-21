@@ -78,6 +78,23 @@
   background: var(--tug7-surface-card-primary-normal-well-rest);
 }
 
+/* The column-gap section: the sliders, then the map at the width they set. */
+.sp-done-gap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sp-done-gap-sliders {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 220px));
+  gap: 16px;
+}
+
+.sp-done-gap-well {
+  inline-size: var(--sp-done-gap-w);
+}
+
 /* A's band under the map: the words, then the button. */
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
 .sp-done-band {

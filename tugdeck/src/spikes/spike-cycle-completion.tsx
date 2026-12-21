@@ -28,12 +28,15 @@ import "./spike-cycle-completion.css";
 import React, { useState } from "react";
 import { ArchiveRestore, CheckCircle2, ChevronDown, ChevronRight, FolderCheck } from "lucide-react";
 
-import { CycleMap, type CycleMapSketch, type CycleMapTile } from "@/components/tugways/cycle-surface/cycle-map";
-import { NO_PICKS } from "@/components/tugways/cycle-surface/cycle-map-layout";
+import { CycleMap, type CycleMapShelf, type CycleMapSketch, type CycleMapTile } from "@/components/tugways/cycle-surface/cycle-map";
+import { CYCLE_DISC, CYCLE_MAP_MEASURES, NO_PICKS, cycleMapCols, type CycleMapMeasures } from "@/components/tugways/cycle-surface/cycle-map-layout";
 import { CycleRailEmblem, CycleRailOptions } from "@/components/tugways/cycle-surface/cycle-rail";
 import "@/components/tugways/cycle-surface/cycle-rail.css";
 import "@/components/tugways/cycle-surface/cycle-surface.css";
 import { TugPushButton } from "@/components/tugways/tug-push-button";
+import { TugSlider } from "@/components/tugways/tug-slider";
+import { useResponderForm } from "@/components/tugways/use-responder-form";
+import { createNumberFormatter } from "@/lib/tug-format";
 
 import { FitStack, fitRead, type FitCycle } from "./spike-cycle-header-fit";
 import type { SpikeDef } from "./spike-registry";
@@ -313,12 +316,99 @@ function NotYet(): React.ReactElement {
 }
 
 // ---------------------------------------------------------------------------
+// Column gap: room between the map's columns, tuned live
+// ---------------------------------------------------------------------------
+
+/** The busy cycle from the sidebar: seven sketches, nine entries in the graph, ten on the shelf. */
+const GAP_SKETCHES: readonly CycleMapSketch[] = [
+  { letter: "A", want: "Native drawing layer", hue: 1 },
+  { letter: "B", want: "Text on the native layer", hue: 2, follows: "A" },
+  { letter: "C", want: "Slak foundation", hue: 3, follows: "A" },
+  { letter: "D", want: "Slak controls", hue: 4, follows: "C" },
+  { letter: "G", want: "Readings in the lab", hue: 5, follows: "A" },
+  { letter: "E", want: "AppKit beside slak", hue: 6, follows: "G" },
+  { letter: "F", want: "The gallery read", hue: 7, follows: "E" },
+];
+
+const GAP_SHELF_MEMBERS = [5, 6, 7, 8, 9, 10, 11, 14, 15, 18];
+
+const GAP_TILES: readonly CycleMapTile[] = [
+  tile(1, "joined", [], "Display list"),
+  tile(2, "joined", [], "Metal pipelines"),
+  tile(3, "joined", [], "Event trace"),
+  tile(4, "joined", [1, 2], "Text runs"),
+  tile(12, "joined", [], "Glyph cache", "B"),
+  tile(13, "joined", [], "Buttons", "D"),
+  tile(16, "joined", [], "Reference window", "E"),
+  tile(19, "running", [1], "Slim and slak in the lab", "G"),
+  tile(17, "ready", [13, 19], "Oracle report", "F"),
+  ...GAP_SHELF_MEMBERS.map((n) => tile(n, "unbriefed", [], `Piece ${n}`, "C")),
+];
+
+const GAP_SHELVES: readonly CycleMapShelf[] = [
+  { key: "gate", heading: "After the slak foundation gate · 10 to brief · any order", members: GAP_SHELF_MEMBERS },
+];
+
+const SLIDER_PX = createNumberFormatter({ decimals: 0, grouping: false, suffix: "px" });
+
+/** The compact size's gap between columns today: its column less the tile. */
+const COMPACT_GAP = CYCLE_MAP_MEASURES.compact.colW - CYCLE_DISC;
+
+function GapSection(): React.ReactElement {
+  const [gap, setGap] = useState(COMPACT_GAP);
+  const [width, setWidth] = useState(360);
+  const gapId = React.useId();
+  const widthId = React.useId();
+  const { ResponderScope, responderRef } = useResponderForm({
+    setValueNumber: { [gapId]: setGap, [widthId]: setWidth },
+  });
+  const measures: CycleMapMeasures = { ...CYCLE_MAP_MEASURES.compact, colW: CYCLE_DISC + gap };
+  const held = cycleMapCols(width, measures);
+  const heldNow = cycleMapCols(width, "compact");
+  return (
+    <section className="sp-section">
+      <h2 className="sp-section-title">Room between the map&rsquo;s columns</h2>
+      <span className="sp-emblem-label">
+        The compact map draws a {COMPACT_GAP}px gap between columns. Widen it and the map holds fewer columns at the
+        same width, folding sooner. The well below is the card&rsquo;s map at the width you set.
+      </span>
+      <ResponderScope>
+        <div className="sp-done-gap" ref={responderRef as (el: HTMLDivElement | null) => void}>
+          <div className="sp-done-gap-sliders">
+            <TugSlider value={gap} senderId={gapId} min={14} max={56} step={1} label="Gap between columns" layout="stacked" size="sm" formatter={SLIDER_PX} />
+            <TugSlider value={width} senderId={widthId} min={280} max={560} step={10} label="Map width" layout="stacked" size="sm" formatter={SLIDER_PX} />
+          </div>
+          <span className="sp-emblem-label">
+            Gap {gap}px, column {CYCLE_DISC + gap}px: {held} columns at {width}px ({heldNow} at today&rsquo;s {COMPACT_GAP}px)
+          </span>
+          <div className="sp-done-well sp-done-gap-well" style={{ "--sp-done-gap-w": `${width}px` } as React.CSSProperties}>
+            <CycleMap
+              tiles={GAP_TILES}
+              sketches={GAP_SKETCHES}
+              shelves={GAP_SHELVES}
+              emblem="flag"
+              size="compact"
+              measures={measures}
+              wrap
+              chosen={NO_PICKS}
+              onPress={noop}
+              onClear={noop}
+            />
+          </div>
+        </div>
+      </ResponderScope>
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // The spike
 // ---------------------------------------------------------------------------
 
 function SpikeCycleCompletion(): React.ReactElement {
   return (
     <div className="sp-content">
+      <GapSection />
       <section className="sp-section">
         <h2 className="sp-section-title">A finished cycle stays put until it is moved</h2>
         <span className="sp-emblem-label">

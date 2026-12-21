@@ -522,13 +522,13 @@ describe("cycle-map-layout — geometry", () => {
   const layout = layoutCycleMap(sealCycleMap(EIGHT).entries);
 
   // Five columns of the 28 px circle, in a 66 px column at the full size
-  // and a 49 px one at the compact size, whose narrower gap widens by half a
-  // pitch for the lanes it carries past its two.
-  it("draws the eight-entry cycle at 312 × 180 full and 239.5 × 154 compact", () => {
+  // and a 56 px one at the compact size, whose gap holds the lanes it
+  // carries without widening.
+  it("draws the eight-entry cycle at 312 × 180 full and 264 × 154 compact", () => {
     const full = cycleMapGeometry(layout, "full");
     const compact = cycleMapGeometry(layout, "compact");
     expect([full.width, full.height]).toEqual([312, 180]);
-    expect([compact.width, compact.height]).toEqual([239.5, 154]);
+    expect([compact.width, compact.height]).toEqual([264, 154]);
   });
 
   // Every round mark is one circle: a tile, one digit or two, and a seal are
@@ -540,7 +540,7 @@ describe("cycle-map-layout — geometry", () => {
       const d = CYCLE_MAP_MEASURES[size];
       expect([d.tileW, d.tileH, d.seal]).toEqual([CYCLE_DISC, CYCLE_DISC, CYCLE_DISC]);
     }
-    expect(CYCLE_MAP_MEASURES.compact.colW).toBe(CYCLE_DISC + 21);
+    expect(CYCLE_MAP_MEASURES.compact.colW).toBe(CYCLE_DISC + 28);
     expect(CYCLE_MAP_MEASURES.full.colW).toBe(CYCLE_DISC + 38);
     const dir = dirname(fileURLToPath(import.meta.url));
     const rail = readFileSync(join(dir, "..", "cycle-rail.css"), "utf8");
@@ -620,11 +620,11 @@ describe("cycle-map-layout — geometry of blocks", () => {
   /** The frame's middle height, where a wire meets it. */
   const midOf = (frame: { top: number; height: number }): number => frame.top + frame.height / 2;
 
-  it("draws sixteen heads at four columns 187 × 230 compact, on one frame", () => {
+  it("draws sixteen heads at four columns 208 × 230 compact, on one frame", () => {
     const geometry = cycleMapGeometry(layoutCycleMap(sixteen, { cols: 4 }), "compact");
-    expect([geometry.width, geometry.height]).toEqual([187, 230]);
-    expect(geometry.blocks).toEqual([{ members: span(1, 16), left: 52, top: 3, width: 132, height: 224 }]);
-    expect(boxOf(geometry, 2).left).toBe(6 + 49 + 49);
+    expect([geometry.width, geometry.height]).toEqual([208, 230]);
+    expect(geometry.blocks).toEqual([{ members: span(1, 16), left: 59, top: 3, width: 146, height: 224 }]);
+    expect(boxOf(geometry, 2).left).toBe(6 + 56 + 56);
     expect(boxOf(geometry, 4).top).toBe(6 + 38);
   });
 
@@ -681,7 +681,7 @@ describe("cycle-map-layout — geometry of blocks", () => {
 
   it("seats a tile after a widened column past the column's whole span", () => {
     const geometry = cycleMapGeometry(layoutCycleMap(sixAndSeven, { cols: 8 }), "compact");
-    expect(boxOf(geometry, 7).left).toBe(6 + (1 + 6) * 49);
+    expect(boxOf(geometry, 7).left).toBe(6 + (1 + 6) * 56);
   });
 
   it("draws the eight-entry cycle's strokes the same with the host's columns", () => {
@@ -1217,10 +1217,10 @@ describe("cycle-map-layout — right-angled wires", () => {
     }
   });
 
-  // The compact callsign's 21 px gap is narrower than the boxed tile's 24, so
-  // it holds two lanes before it widens; the full gap still holds three.
-  it("a compact gap holds two lanes and a full gap three or more before it widens", () => {
-    expect(cycleMapGapLanes("compact")).toBe(2);
+  // The compact callsign's 28 px gap holds four lanes before it widens; the
+  // full gap, with its larger heads and lead, holds three or more.
+  it("a compact gap holds four lanes and a full gap three or more before it widens", () => {
+    expect(cycleMapGapLanes("compact")).toBe(4);
     expect(cycleMapGapLanes("full")).toBeGreaterThanOrEqual(3);
   });
 });
