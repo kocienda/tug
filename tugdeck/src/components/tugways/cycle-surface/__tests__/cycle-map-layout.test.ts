@@ -35,6 +35,7 @@ import {
   cycleMapGapLanes,
   cycleMapPortEntry,
   cycleMapShelfGeometry,
+  cycleMapShelfPitch,
   cycleMapShelves,
   cycleMapTints,
   cycleMapWidthOf,
@@ -1329,29 +1330,39 @@ describe("the shelves of entries with no brief", () => {
   });
 
   // One left edge: the heading and the marks stand where the map's first marks start, the frame hung into the pad.
-  it("lays a shelf's marks at the map's pitch on the map's left edge, in a frame hung into the pad, under its heading", () => {
+  it("lays a shelf's marks at its own pitch on the map's left edge, in a frame hung into the pad, under its heading", () => {
     const d = CYCLE_MAP_MEASURES.compact;
+    const p = cycleMapShelfPitch("compact");
     const g = cycleMapShelfGeometry([4, 5, 6, 7, 8], 3, "compact");
     const top = d.pad + d.shelfHead + d.blockPad;
     const inside = d.pad;
     expect(g.boxes.map((b) => [b.n, b.left, b.top])).toEqual([
       [4, inside, top],
-      [5, inside + d.colW, top],
-      [6, inside + 2 * d.colW, top],
-      [7, inside, top + d.rowH],
-      [8, inside + d.colW, top + d.rowH],
+      [5, inside + p.colW, top],
+      [6, inside + 2 * p.colW, top],
+      [7, inside, top + p.rowH],
+      [8, inside + p.colW, top + p.rowH],
     ]);
     expect(g.boxes.every((b) => b.width === d.tileW && b.height === d.tileH && !b.seal)).toBe(true);
-    expect(g.width).toBe(cycleMapWidthOf(3, [], "compact"));
+    expect(g.width).toBe(d.pad * 2 + 2 * p.colW + d.tileW);
     expect(g.frame).toEqual({
       left: d.pad - d.blockPad,
       top: top - d.blockPad,
-      width: 2 * d.colW + d.tileW + 2 * d.blockPad,
-      height: d.rowH + d.tileH + 2 * d.blockPad,
+      width: 2 * p.colW + d.tileW + 2 * d.blockPad,
+      height: p.rowH + d.tileH + 2 * d.blockPad,
     });
     expect(g.head.top).toBe(d.pad);
     expect(g.head.left).toBe(d.pad);
-    expect(g.height).toBe(top + d.rowH + d.tileH + d.pad);
+    expect(g.height).toBe(top + p.rowH + d.tileH + d.pad);
+  });
+
+  it("packs a shelf at half the map's gaps, keeping room under a row for the want bars", () => {
+    for (const size of ["full", "compact"] as const) {
+      const d = CYCLE_MAP_MEASURES[size];
+      const p = cycleMapShelfPitch(size);
+      expect(p.colW - d.tileW).toBe((d.colW - d.tileW) / 2);
+      expect(p.rowH - d.tileH).toBe(Math.max(8, (d.rowH - d.tileH) / 2));
+    }
   });
 
   it("stands every mark on one line on a map that does not wrap", () => {

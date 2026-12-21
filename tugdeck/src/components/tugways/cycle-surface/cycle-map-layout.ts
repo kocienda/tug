@@ -1223,9 +1223,11 @@ export interface CycleMapShelfGeometry {
 
 /**
  * A shelf in pixels at one size: its heading on the first line, then its
- * marks on a grid as many across as the host's `cols` holds (all of them on
- * a map that does not wrap), each a tile's size at the map's column and row
- * pitch, on a frame the size of a block's around them.
+ * marks on a grid as many across as the room the host's `cols` gives the
+ * map's marks holds (all of them on a map that does not wrap), each a tile's
+ * size, on a frame the size of a block's around them. No wire runs between a
+ * shelf's marks, so they stand at half the map's column and row gaps
+ * ({@link cycleMapShelfPitch}).
  */
 export function cycleMapShelfGeometry(
   members: readonly number[],
@@ -1233,34 +1235,56 @@ export function cycleMapShelfGeometry(
   size: CycleMapScale,
 ): CycleMapShelfGeometry {
   const d = measuresOf(size);
-  const across = Math.max(1, Math.min(members.length, cols ?? members.length));
+  const pitch = cycleMapShelfPitch(size);
+  // The room the map's marks take at `cols` columns, filled at the shelf's
+  // tighter pitch.
+  const room = cols === null ? null : cols * d.colW - (d.colW - d.tileW);
+  const fits = room === null ? members.length : Math.floor((room + pitch.colW - d.tileW) / pitch.colW);
+  const across = Math.max(1, Math.min(members.length, fits));
   const down = Math.max(1, Math.ceil(members.length / across));
   const top = d.pad + d.shelfHead + d.blockPad;
-  const tall = (down - 1) * d.rowH + d.tileH;
+  const tall = (down - 1) * pitch.rowH + d.tileH;
+  const wide = (across - 1) * pitch.colW + d.tileW;
   // One left edge: the heading and the shelf's marks stand where the map's
   // first marks start, and the frame hangs out around the marks, into the
   // pad.
   const edge = d.pad;
   return {
-    width: cycleMapWidthOf(across, [], size),
+    width: d.pad * 2 + wide,
     height: top + tall + d.pad,
     head: { left: edge, top: d.pad, height: d.shelfHead },
     frame: {
       left: edge - d.blockPad,
       top: top - d.blockPad,
-      width: (across - 1) * d.colW + d.tileW + d.blockPad * 2,
+      width: wide + d.blockPad * 2,
       height: tall + d.blockPad * 2,
     },
     boxes: members.map((n, k) => ({
       n,
       seal: false,
-      left: edge + (k % across) * d.colW,
-      top: top + Math.floor(k / across) * d.rowH,
+      left: edge + (k % across) * pitch.colW,
+      top: top + Math.floor(k / across) * pitch.rowH,
       width: d.tileW,
       height: d.tileH,
     })),
   };
 }
+
+/**
+ * The pitch of a shelf's marks at one size: half the map's column and row
+ * gaps, since a shelf carries no wires to make room for. The row gap keeps
+ * at least {@link CYCLE_MAP_SHELF_MIN_ROW_GAP}, room for the want bars that
+ * hang under each circle.
+ */
+export function cycleMapShelfPitch(size: CycleMapScale): { colW: number; rowH: number } {
+  const d = measuresOf(size);
+  const colGap = (d.colW - d.tileW) / 2;
+  const rowGap = Math.max(CYCLE_MAP_SHELF_MIN_ROW_GAP, (d.rowH - d.tileH) / 2);
+  return { colW: d.tileW + colGap, rowH: d.tileH + rowGap };
+}
+
+/** The least row gap on a shelf: the want bars hang 5 px under a circle. */
+export const CYCLE_MAP_SHELF_MIN_ROW_GAP = 8;
 
 // ---------------------------------------------------------------------------
 // Selection
