@@ -552,7 +552,7 @@ capture-codex-capabilities:
 
 # Capture Claude Code fixtures + capabilities snapshot (~2-3 min; real-claude)
 [group('generate')]
-capture-capabilities:
+capture-claude-capabilities:
     #!/usr/bin/env bash
     set -eo pipefail
     if ! command -v claude &>/dev/null; then
@@ -583,7 +583,7 @@ capture-capabilities:
     # capture 3× front-loaded detection that drift already does with
     # one extra run — empirically (v2.1.104..v2.1.112, 3 captures × 35
     # probes), the 3× caught only 2 flakes total, both Benign-class.
-    # Override with `TUG_STABILITY=N just capture-capabilities` if you
+    # Override with `TUG_STABILITY=N just capture-claude-capabilities` if you
     # specifically want to probe flapping at baseline time.
     STABILITY="${TUG_STABILITY:-1}"
     # Both legs run every probe against real claude, ~20 min between them, so
@@ -599,7 +599,7 @@ capture-capabilities:
         "$TUGTOOL_BIN" test run --suite "$suite" --kind lines --unit probe \
             --item '^\[capture\] \[[0-9]+/[0-9]+\] (?P<name>\S+) — (?P<status>ok|fail|skip)\b' \
             --total '^\[capture\] starting — (?P<total>[0-9]+) probes' \
-            --label "$suite" --needle "just capture-capabilities" -- "$@"
+            --label "$suite" --needle "just capture-claude-capabilities" -- "$@"
     }
     echo "---- running capture (TUG_STABILITY=$STABILITY, ~$((STABILITY * 2))-$((STABILITY * 3)) min) ----"
     (cd tugrust && probe_leg capture env -u ANTHROPIC_API_KEY TUG_STABILITY="$STABILITY" TUG_REAL_CLAUDE=1 \

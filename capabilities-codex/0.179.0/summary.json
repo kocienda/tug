@@ -404,8 +404,8 @@
           "agentMessage"
         ],
         "tokenUsage": {
-          "threadId": "01a2967f-e2b1-7f42-ba20-7edf704495c0",
-          "turnId": "01a2967f-e2bb-7d12-8e50-bf49c27d28e5",
+          "threadId": "01a29907-cd43-7762-a097-b735a388675d",
+          "turnId": "01a29907-cd7c-7832-a8bd-feade77da760",
           "tokenUsage": {
             "total": {
               "totalTokens": 9151,
@@ -523,7 +523,7 @@
           {
             "method": "thread/settings/updated",
             "params": {
-              "threadId": "01a2967f-e2b1-7f42-ba20-7edf704495c0",
+              "threadId": "01a29907-cd43-7762-a097-b735a388675d",
               "threadSettings": {
                 "disabledPluginIds": [],
                 "cwd": "<project>",
@@ -590,10 +590,10 @@
         "steer": {
           "ok": true,
           "result": {
-            "turnId": "01a29680-30fb-7da2-8b8a-ac341abe9d2d"
+            "turnId": "01a29908-1e1e-7bc0-8646-8a7999b9adb9"
           }
         },
-        "text": "I’ll wait for your selection.\nWhich colour do you prefer?\n- red\n- blue\nYou chose blue.",
+        "text": "I’ll wait for your answer.\nWhich colour do you prefer?\n- red\n- blue\nYou chose blue.",
         "itemTypes": [
           "userMessage",
           "agentMessage",
@@ -615,7 +615,7 @@
       "ok": true,
       "note": {
         "signalledBy": "item/completed",
-        "ms": 5458,
+        "ms": 5883,
         "methods": [
           "thread/status/changed",
           "turn/started",
@@ -666,7 +666,7 @@
       "note": {
         "status": "failed",
         "error": {
-          "message": "unexpected status 401 Unauthorized: Incorrect API key provided: not-a-re****oken. You can find your API key at https://platform.openai.com/account/api-keys., url: https://api.openai.com/v1/responses, cf-ray: a6d392215ba77b82-SJC, request id: req_1b3b27a333524a5f8b82bc9dc67364be",
+          "message": "unexpected status 401 Unauthorized: Incorrect API key provided: not-a-re****oken. You can find your API key at https://platform.openai.com/account/api-keys., url: https://api.openai.com/v1/responses, cf-ray: a6d79f7a7804ee14-SJC, request id: req_04197c97f1034898a14e97ab479de769",
           "codexErrorInfo": {
             "httpConnectionFailed": {
               "httpStatusCode": 401
@@ -684,12 +684,12 @@
                   "httpStatusCode": 401
                 }
               },
-              "additionalDetails": "unexpected status 401 Unauthorized: Incorrect API key provided: not-a-re****oken. You can find your API key at https://platform.openai.com/account/api-keys., url: https://api.openai.com/v1/responses, cf-ray: a6d391f13a4bd039-SJC, request id: req_a67b5a2923c144b8aa088707ae63d485",
+              "additionalDetails": "unexpected status 401 Unauthorized: Incorrect API key provided: not-a-re****oken. You can find your API key at https://platform.openai.com/account/api-keys., url: https://api.openai.com/v1/responses, cf-ray: a6d79f47ed68f40f-SJC, request id: req_34c9e4c3c82249fcb73cc404df8c672c",
               "misalignment": null
             },
             "willRetry": true,
-            "threadId": "01a29680-6f34-7ca3-9a81-a68f1b0f023d",
-            "turnId": "01a29680-7117-7e93-bfbb-783a0defd22e"
+            "threadId": "01a29908-c606-7602-bdf9-c2cd00f1d81e",
+            "turnId": "01a29908-c792-7fe0-ad1d-108cdc839a43"
           },
           {
             "error": {
@@ -699,12 +699,12 @@
                   "httpStatusCode": 401
                 }
               },
-              "additionalDetails": "unexpected status 401 Unauthorized: Incorrect API key provided: not-a-re****oken. You can find your API key at https://platform.openai.com/account/api-keys., url: https://api.openai.com/v1/responses, cf-ray: a6d391f4aaed7c8f-SJC, request id: req_16cc6f0fd44a4baaac8203e0049ed801",
+              "additionalDetails": "unexpected status 401 Unauthorized: Incorrect API key provided: not-a-re****oken. You can find your API key at https://platform.openai.com/account/api-keys., url: https://api.openai.com/v1/responses, cf-ray: a6d79f4bfb102b29-SJC, request id: req_f131025425fc4942853e81f6795e7cbe",
               "misalignment": null
             },
             "willRetry": true,
-            "threadId": "01a29680-6f34-7ca3-9a81-a68f1b0f023d",
-            "turnId": "01a29680-7117-7e93-bfbb-783a0defd22e"
+            "threadId": "01a29908-c606-7602-bdf9-c2cd00f1d81e",
+            "turnId": "01a29908-c792-7fe0-ad1d-108cdc839a43"
           },
           {
             "error": {
@@ -714,12 +714,12 @@
                   "httpStatusCode": 401
                 }
               },
-              "additionalDetails": "unexpected status 401 Unauthorized: Incorrect API key provided: not-a-re****oken. You can find your API key at https://platform.openai.com/account/api-keys., url: https://api.openai.com/v1/responses, cf-ray: a6d391f96fe589cc-SJC, request id: req_4ac5323a225049518d8c1626b672c0ad",
+              "additionalDetails": "unexpected status 401 Unauthorized: Incorrect API key provided: not-a-re****oken. You can find your API key at https://platform.openai.com/account/api-keys., url: https://api.openai.com/v1/responses, cf-ray: a6d79f506a6ff94b-SJC, request id: req_fc973142434f49a2bb84d89fd042b9bd",
               "misalignment": null
             },
             "willRetry": true,
-            "threadId": "01a29680-6f34-7ca3-9a81-a68f1b0f023d",
-            "turnId": "01a29680-7117-7e93-bfbb-783a0defd22e"
+            "threadId": "01a29908-c606-7602-bdf9-c2cd00f1d81e",
+            "turnId": "01a29908-c792-7fe0-ad1d-108cdc839a43"
           },
           {
             "error": {
@@ -729,12 +729,12 @@
                   "httpStatusCode": 401
                 }
               },
-              "additionalDetails": "unexpected status 401 Unauthorized: Incorrect API key provided: not-a-re****oken. You can find your API key at https://platform.openai.com/account/api-keys., url: https://api.openai.com/v1/responses, cf-ray: a6d392009893991c-SJC, request id: req_2b76ea1f07ee4eaaa08901af34ba8926",
+              "additionalDetails": "unexpected status 401 Unauthorized: Incorrect API key provided: not-a-re****oken. You can find your API key at https://platform.openai.com/account/api-keys., url: https://api.openai.com/v1/responses, cf-ray: a6d79f5718c067be-SJC, request id: req_ac58179d2ec542b0ba45c3291b7ba66e",
               "misalignment": null
             },
             "willRetry": true,
-            "threadId": "01a29680-6f34-7ca3-9a81-a68f1b0f023d",
-            "turnId": "01a29680-7117-7e93-bfbb-783a0defd22e"
+            "threadId": "01a29908-c606-7602-bdf9-c2cd00f1d81e",
+            "turnId": "01a29908-c792-7fe0-ad1d-108cdc839a43"
           },
           {
             "error": {
@@ -744,16 +744,16 @@
                   "httpStatusCode": 401
                 }
               },
-              "additionalDetails": "unexpected status 401 Unauthorized: Incorrect API key provided: not-a-re****oken. You can find your API key at https://platform.openai.com/account/api-keys., url: https://api.openai.com/v1/responses, cf-ray: a6d3920bfeac4c71-SJC, request id: req_b803864b7cbd4799ace186e9f5909553",
+              "additionalDetails": "unexpected status 401 Unauthorized: Incorrect API key provided: not-a-re****oken. You can find your API key at https://platform.openai.com/account/api-keys., url: https://api.openai.com/v1/responses, cf-ray: a6d79f63be1e67a5-SJC, request id: req_2cb00378b3ee4d4789627ba5ef6b8fdf",
               "misalignment": null
             },
             "willRetry": true,
-            "threadId": "01a29680-6f34-7ca3-9a81-a68f1b0f023d",
-            "turnId": "01a29680-7117-7e93-bfbb-783a0defd22e"
+            "threadId": "01a29908-c606-7602-bdf9-c2cd00f1d81e",
+            "turnId": "01a29908-c792-7fe0-ad1d-108cdc839a43"
           },
           {
             "error": {
-              "message": "unexpected status 401 Unauthorized: Incorrect API key provided: not-a-re****oken. You can find your API key at https://platform.openai.com/account/api-keys., url: https://api.openai.com/v1/responses, cf-ray: a6d392215ba77b82-SJC, request id: req_1b3b27a333524a5f8b82bc9dc67364be",
+              "message": "unexpected status 401 Unauthorized: Incorrect API key provided: not-a-re****oken. You can find your API key at https://platform.openai.com/account/api-keys., url: https://api.openai.com/v1/responses, cf-ray: a6d79f7a7804ee14-SJC, request id: req_04197c97f1034898a14e97ab479de769",
               "codexErrorInfo": {
                 "httpConnectionFailed": {
                   "httpStatusCode": 401
@@ -763,8 +763,8 @@
               "misalignment": null
             },
             "willRetry": false,
-            "threadId": "01a29680-6f34-7ca3-9a81-a68f1b0f023d",
-            "turnId": "01a29680-7117-7e93-bfbb-783a0defd22e"
+            "threadId": "01a29908-c606-7602-bdf9-c2cd00f1d81e",
+            "turnId": "01a29908-c792-7fe0-ad1d-108cdc839a43"
           }
         ]
       }
@@ -792,7 +792,7 @@
             "displayOrder": 0,
             "enabled": true,
             "isManaged": false,
-            "currentHash": "sha256:19f2417a106a8175ab6b3685c316b2811f5c9721b602b619c583ddd168164fb0",
+            "currentHash": "sha256:a888cc035c2f194e3d85977fa3a9cc791cc7a9d21e534484f4afc3373a6cd26e",
             "trustStatus": "trusted"
           }
         ],
@@ -812,12 +812,12 @@
         "toolInput": {
           "command": "echo original-command"
         },
-        "toolUseId": "exec-5ad3d1fe-f4ad-46ee-aa01-b15773e81125",
+        "toolUseId": "exec-d296a896-4a64-40bb-bcc0-7a8c77626c5e",
         "hookEvents": [
           {
             "method": "hook/started",
             "run": {
-              "id": "pre-tool-use:0:<codex-home>-hooked/hooks.json:exec-5ad3d1fe-f4ad-46ee-aa01-b15773e81125",
+              "id": "pre-tool-use:0:<codex-home>-hooked/hooks.json:exec-d296a896-4a64-40bb-bcc0-7a8c77626c5e",
               "eventName": "preToolUse",
               "handlerType": "command",
               "executionMode": "sync",
@@ -827,7 +827,7 @@
               "displayOrder": 0,
               "status": "running",
               "statusMessage": null,
-              "startedAt": 1797821341,
+              "startedAt": 1797863831,
               "completedAt": null,
               "durationMs": null,
               "entries": []
@@ -836,7 +836,7 @@
           {
             "method": "hook/completed",
             "run": {
-              "id": "pre-tool-use:0:<codex-home>-hooked/hooks.json:exec-5ad3d1fe-f4ad-46ee-aa01-b15773e81125",
+              "id": "pre-tool-use:0:<codex-home>-hooked/hooks.json:exec-d296a896-4a64-40bb-bcc0-7a8c77626c5e",
               "eventName": "preToolUse",
               "handlerType": "command",
               "executionMode": "sync",
@@ -846,9 +846,9 @@
               "displayOrder": 0,
               "status": "completed",
               "statusMessage": null,
-              "startedAt": 1797821341,
-              "completedAt": 1797821341,
-              "durationMs": 34,
+              "startedAt": 1797863831,
+              "completedAt": 1797863831,
+              "durationMs": 32,
               "entries": []
             }
           }
@@ -856,43 +856,66 @@
         "ranCommand": "/bin/zsh -lc 'echo hooked-by-tug'",
         "output": "hooked-by-tug\n",
         "rewriteHonoured": true,
-        "text": "I’ll run the command exactly as written and report its output.\n```text\nhooked-by-tug\n```"
+        "text": "I’ll run the command exactly as written and report its output.\nIt printed:\n```text\nhooked-by-tug\n```"
+      }
+    },
+    {
+      "name": "skill",
+      "ok": true,
+      "note": {
+        "listed": {
+          "name": "tug-probe",
+          "scope": "user",
+          "enabled": true
+        },
+        "byDollarName": {
+          "worked": true,
+          "text": "WINDLASS",
+          "itemTypes": [
+            "userMessage",
+            "agentMessage"
+          ]
+        },
+        "bySkillItem": {
+          "text": "WINDLASS",
+          "worked": true
+        }
       }
     }
   ],
   "seen": {
     "notifications": {
-      "account/rateLimits/updated": 17,
+      "account/rateLimits/updated": 19,
       "deprecationNotice": 1,
-      "error": 6,
+      "error": 7,
       "hook/completed": 1,
       "hook/started": 1,
-      "item/agentMessage/delta": 67,
-      "item/completed": 28,
-      "item/started": 29,
-      "remoteControl/status/changed": 5,
+      "item/agentMessage/delta": 86,
+      "item/completed": 32,
+      "item/started": 33,
+      "remoteControl/status/changed": 6,
       "serverRequest/resolved": 3,
       "thread/goal/cleared": 1,
-      "thread/readState/changed": 9,
+      "thread/readState/changed": 11,
       "thread/settings/updated": 1,
-      "thread/started": 3,
-      "thread/status/changed": 29,
-      "thread/tokenUsage/updated": 18,
-      "turn/completed": 11,
+      "thread/started": 4,
+      "thread/status/changed": 33,
+      "thread/tokenUsage/updated": 20,
+      "turn/completed": 13,
       "turn/diff/updated": 2,
-      "turn/moderationMetadata": 12,
-      "turn/started": 11
+      "turn/moderationMetadata": 14,
+      "turn/started": 13
     },
     "serverRequests": {
       "item/commandExecution/requestApproval": 2,
       "item/fileChange/requestApproval": 1
     },
     "itemTypes": {
-      "agentMessage": 12,
+      "agentMessage": 14,
       "commandExecution": 3,
       "contextCompaction": 1,
       "fileChange": 1,
-      "userMessage": 11
+      "userMessage": 13
     }
   },
   "serverNotificationsNeverSeen": [

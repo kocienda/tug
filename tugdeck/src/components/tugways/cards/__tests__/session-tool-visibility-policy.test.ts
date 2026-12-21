@@ -66,7 +66,7 @@ import { BESPOKE_TOOL_NAMES } from "../session-assistant-renderer-registrations"
  * v2.1.148 while captures advanced to v2.1.311, and five tools that
  * arrived in between (`SendMessage`, `ListAgents`, `ReportFindings`,
  * `Workflow`, `DesignSync`) wore the `unknown tool` caution in the
- * transcript with nothing failing. Now `just capture-capabilities`
+ * transcript with nothing failing. Now `just capture-claude-capabilities`
  * rolling `LATEST` is what makes this test demand a classification.
  *
  * Coverage check (d) asserts every name here is either bespoke

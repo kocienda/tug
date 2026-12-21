@@ -625,6 +625,52 @@ console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", 
   };
 });
 
+probe("skill", async () => {
+  // A skill of Tug's own in a Codex home, found by `skills/list` and then
+  // invoked two ways: by its `$name` in the prompt's text, and as a `skill`
+  // input item. Either is how an arc stage would be started on Codex.
+  const home = join(scratch, "codex-home-skilled");
+  const skillDir = join(home, "skills", "tug-probe");
+  mkdirSync(skillDir, { recursive: true });
+  writeFileSync(
+    join(skillDir, "SKILL.md"),
+    "---\nname: tug-probe\ndescription: A capture probe. Use only when the user invokes tug-probe by name.\n---\n\nWhen this skill is invoked, reply with exactly one word: WINDLASS.\n",
+  );
+  const f = new Server("F", token, home);
+  f.answer = answerRequests;
+  await f.initialize();
+  const listed = await f.request("skills/list", { cwds: [project] });
+  const skill = (listed.data?.[0]?.skills ?? []).find((s: Json) => s.name === "tug-probe");
+  expect(skill, "skills/list did not find the skill in the Codex home");
+  const thread = await f.request("thread/start", { cwd: project, approvalPolicy: "never", sandbox: "read-only" });
+  const byName = await f.turn(thread.thread.id, "$tug-probe");
+  const mark = f.notifications.length;
+  const started = await attempt(f, "turn/start", {
+    threadId: thread.thread.id,
+    input: [
+      { type: "skill", name: skill.name, path: skill.path },
+      { type: "text", text: "Use that skill now.", text_elements: [] },
+    ],
+  });
+  let byItem: Json = { refused: (started as Json).error ?? null };
+  if (started.ok) {
+    const turnId = (started as Json).result.turn.id;
+    await f.waitFor((m) => m.method === "turn/completed" && m.params?.turn?.id === turnId, "the skill turn to complete", mark);
+    const text = f.notifications.slice(mark)
+      .filter((m) => m.method === "item/completed" && m.params.item.type === "agentMessage")
+      .map((m) => m.params.item.text).join("\n");
+    byItem = { text, worked: /WINDLASS/.test(text) };
+  }
+  await f.stop();
+  const byNameWorked = /WINDLASS/.test(byName.text);
+  expect(byNameWorked || byItem.worked, `neither invocation ran the skill: ${byName.text} / ${JSON.stringify(byItem)}`);
+  return {
+    listed: { name: skill.name, scope: skill.scope, enabled: skill.enabled },
+    byDollarName: { worked: byNameWorked, text: byName.text, itemTypes: byName.itemTypes },
+    bySkillItem: byItem,
+  };
+});
+
 // ---------------------------------------------------------------------------
 // Run
 // ---------------------------------------------------------------------------

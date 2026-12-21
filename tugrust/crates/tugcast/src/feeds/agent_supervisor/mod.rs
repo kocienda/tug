@@ -11262,7 +11262,7 @@ mod tests {
         let entry = insert_ledger_entry(&sup, &id).await;
         sup.record_run_open(
             &id,
-            &bash_use("toolu_M", "just capture-capabilities", false),
+            &bash_use("toolu_M", "just capture-claude-capabilities", false),
         )
         .await;
         // The call has been running well past the gap threshold.
@@ -11303,7 +11303,7 @@ mod tests {
         }
         let rows = session_gaps(&dir, "sess-moved");
         assert_eq!(rows.len(), 1, "{rows:?}");
-        assert_eq!(rows[0].head, "just capture-capabilities");
+        assert_eq!(rows[0].head, "just capture-claude-capabilities");
         assert!(
             rows[0].wall_ms >= 25_000,
             "the gap spans the whole run, not the time to the move: {rows:?}"

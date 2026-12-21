@@ -1424,7 +1424,7 @@ pub async fn capture_with_stability(
             None => first,
         };
         // The line a `tugtool test run --kind lines` wrapper reads as the
-        // probe's item (`capture-capabilities` runs both legs under one), so
+        // probe's item (`capture-claude-capabilities` runs both legs under one), so
         // it carries the verdict in one of the words that reader knows. A
         // shape that differs across stability runs is a red.
         let verdict = match &capture.status {

@@ -384,7 +384,7 @@ export function registeredTools(): ReadonlyArray<string> {
 
 /**
  * The Claude Code stream-json version the Dev renderers were last
- * validated against — the most recent `just capture-capabilities`
+ * validated against — the most recent `just capture-claude-capabilities`
  * baseline. `SessionRouteIndicatorBadge` displays it as the "validated against"
  * reference, and `versionDriftCaution` compares its `major.minor`
  * line against the running session's.

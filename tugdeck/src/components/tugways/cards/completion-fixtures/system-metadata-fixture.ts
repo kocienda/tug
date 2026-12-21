@@ -8,7 +8,7 @@
  * and `/` would open an empty popup. This fixture feeds the *same*
  * `SessionMetadataStore` (shipped parser, shipped dedup) from the captured
  * `capabilities/<LATEST>/system-metadata.jsonl` artifact produced by D6's
- * `just capture-capabilities` runbook.
+ * `just capture-claude-capabilities` runbook.
  *
  * The Vite side (`capabilitiesVirtualModulePlugin` in `vite.config.ts`)
  * exposes the raw JSONL string at `virtual:capabilities/system-metadata`.

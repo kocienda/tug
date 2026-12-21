@@ -63,7 +63,7 @@ the command. The evidence for the one entry is in
 
 **TUI-only names are reported, not gated.** A command claude leaves out of the
 print-mode catalog never reaches the capture, so the parity test cannot see it.
-`just capture-capabilities` runs `scripts/slash-tui-advisory.ts`, which reads the
+`just capture-claude-capabilities` runs `scripts/slash-tui-advisory.ts`, which reads the
 command table out of the installed `claude` binary and prints every name and
 alias that is neither local, hidden, acknowledged, unlisted, nor in the headless
 catalog. It is an advisory and never fails the recipe: the read is over minified
@@ -345,7 +345,7 @@ CLI version in `capabilities/LATEST`.**
 - Probes live under `tugcode/probes/<topic>/` as runnable `.mjs` scripts plus
   timestamped captures and a `FINDINGS.md`; `tugcode/probes/wake-investigation/`
   is the reference shape.
-- The capability baseline is produced by `just capture-capabilities` (real
+- The capability baseline is produced by `just capture-claude-capabilities` (real
   claude; refuses on a dirty `tugplug/` tree because the capture bakes plugin
   state into the golden). Fixture consumers — e.g.
   `tugdeck/src/__tests__/system-metadata-fixture.test.ts` and the tool-visibility

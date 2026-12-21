@@ -58,7 +58,7 @@ the stream-json catalog's version-bump runbook (see
 Run it via:
 
 ```sh
-just capture-capabilities
+just capture-claude-capabilities
 ```
 
 The payload is the `system_metadata` event from probe-28

@@ -84,7 +84,11 @@ How these were established: [F01]–[F12] come from three read-only exploration 
 
 **[F32] Codex reports tokens per turn and nothing about the plan under Tug's token.** `thread/tokenUsage/updated` carries input, cached, output and reasoning tokens and the model's context window. `account/rateLimits/updated` arrives with every field null, and `account/rateLimits/read` and `account/usage/read` are refused without Codex's own login. A turn of two words cost about 9,100 input tokens, most of them Codex's instructions, cached. **(verified by run)**
 
-**[F33] Not settled.** Codex's license was not found in the installed package, [F16]'s skill invocation was not exercised, and the install is 452 MB.
+**[F33] [F16] holds for a skill in the Codex home.** A `SKILL.md` under `CODEX_HOME/skills/<name>/` was found by `skills/list` and ran when invoked as `$name` in the prompt's text, and again when sent as a `skill` input item. **(verified by run, 2026-12-21)**
+
+**[F34] Codex CLI is Apache-2.0, and is installed four ways.** The repository's LICENSE is the Apache License 2.0. Its README lists a standalone installer (`curl -fsSL https://chatgpt.com/codex/install.sh | sh`), `npm install -g @openai/codex`, `brew install --cask codex`, and archives on GitHub Releases. The Homebrew install is 452 MB. **(verified by reading the repository, 2026-12-21)**
+
+**[F35] Renewing the sign-in does not end the previous access token.** A token kept answering `GET /v1/models` after a refresh had replaced it. A running Codex is therefore not cut off when another process renews. **(verified by run, 2026-12-21)**
 
 ---
 
@@ -122,15 +126,17 @@ Decisions [B11]–[B17] were settled on 2026-12-20, after reading OpenAI's Sign 
 
 **[B14] `codex` is installed by the user and never bundled.** Configure Tug gains an optional row for it, as it has one for `claude`. A user who wants only Claude's models installs nothing more.
 
-**[B15] A capture of Codex's surface exists from the start.** The app-server schema, its `initialize` and `model/list` answers and a recorded turn are captured per Codex version beside the Claude captures, by the same recipe family as `just capture-capabilities`. The adapter is written against the capture, and the capture is the drift guard.
+**[B15] A capture of Codex's surface exists from the start.** The app-server schema, its `initialize` and `model/list` answers and a recorded turn are captured per Codex version beside the Claude captures, by the same recipe family as `just capture-claude-capabilities`, and is run as `just capture-codex-capabilities`. The adapter is written against the capture, and the capture is the drift guard.
 
 **[B16] A direct Responses API client exists in tugcast, and stays small.** It is what sign-in, refresh and the model list need, and one streamed request through it is the first end-to-end proof. It runs no tool loop.
 
 **[B17] An API key or interest-form path is a second phase.** The first cut is the subscription sign-in alone.
 
-**[B18] A session switches provider between messages, as it switches model today.** Picking an OpenAI model in the chip of a Claude session sends the next message to Codex, and the reverse. The session keeps one thread per engine, created the first time that engine is used. A switch hands the incoming engine the turns it has not seen: user and assistant prose and one line per tool call, as `tugtool session show` renders them. Switching back resumes the old thread and hands it only the turns made while it was away. A switch is refused mid-turn. What it costs is accepted: the incoming model reads earlier turns rather than having produced them, reasoning never transfers, tool output arrives summarised, the first turn after a switch pays for the handed-over history uncached, and a history larger than the incoming model's window is handed over as a summary. This is first-phase work, after the chip and Settings.
+**[B18] A session can be moved from one engine to the other and keeps its conversation.** Amended on 2026-12-21: the move is made with the engine control of [B20], never by picking a model. The session keeps one thread per engine, created the first time that engine is used. A switch hands the incoming engine the turns it has not seen: user and assistant prose and one line per tool call, as `tugtool session show` renders them. Switching back resumes the old thread and hands it only the turns made while it was away. A switch is refused mid-turn. What it costs is accepted: the incoming model reads earlier turns rather than having produced them, reasoning never transfers, tool output arrives summarised, the first turn after a switch pays for the handed-over history uncached, and a history larger than the incoming model's window is handed over as a summary. This is first-phase work, after the chip and Settings.
 
-**[B19] Tug starts Codex with a `CODEX_HOME` of its own.** Proposed on 2026-12-20 from [F23], [F30] and [F31], and not yet agreed by the user. The home lives under Tug's data directory and holds the hook, its trust and Tug's settings, so Tug never reads or writes `~/.codex` and [B10] holds without a per-launch flag for each thing. The cost is that a user's own Codex configuration, such as their MCP servers, does not apply to a Tug session until Tug offers a way to bring it in.
+**[B19] Tug starts Codex with a `CODEX_HOME` of its own.** Agreed on 2026-12-21, from [F23], [F30] and [F31]. The home lives under Tug's data directory and holds the hook, its trust and Tug's settings, so Tug never reads or writes `~/.codex` and [B10] holds without a per-launch flag for each thing. The cost is that a user's own Codex configuration, such as their MCP servers, does not apply to a Tug session until Tug offers a way to bring it in.
+
+**[B20] The engine is chosen with its own control, and the model control follows it.** Decided by the user on 2026-12-21, reversing the earlier idea that picking an OpenAI model would move a session to Codex. The chip in the Session card's Z4B that shows "Claude Code" and its version today becomes the engine control: a `TugChoiceGroup` whose items are Claude Code and OpenAI Codex. Changing it asks for confirmation in a popover and then re-seats the session on the other engine, as a session reload does, with the handover of [B18]. AI Model Settings shows only the models of the session's engine, and each engine keeps its own last model and effort. The control is named AI Engine, the user's pick on 2026-12-21.
 
 ## Open Questions {#open-questions}
 

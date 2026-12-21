@@ -3,7 +3,7 @@
  * each read from its one source in the checkout.
  *
  *  - **Validated**: `capabilities/LATEST`, the version of the newest
- *    `just capture-capabilities` baseline. It is whatever the last capture
+ *    `just capture-claude-capabilities` baseline. It is whatever the last capture
  *    was, so nobody keeps it by hand.
  *  - **Floor**: `capabilities/FLOOR`, the oldest Claude Code Tug will run
  *    against. That one is a person's decision — only a person knows what Tug
