@@ -18,32 +18,36 @@ name: Stable Release
 # + patch) is monotonic across semver bumps and derivable from the tag alone —
 # a CI run number would make update ordering depend on CI history.
 #
-# Three jobs. `full-lane` and `build` start together, because neither needs
-# the other: the tests take about as long as compiling, signing and
-# notarizing, and run end to end they made a release wait for the sum.
-# `publish` needs both, so a red full lane still keeps the release
-# unpublished — the build is thrown away, never shipped.
+# Two jobs, and no tests of its own. The tests ran before this was dispatched:
+# `just release` runs `just ci-full` on this Mac, the VM-lab lanes included, on
+# the exact commit it then tags and pushes, and dispatches straight after the
+# push. ci.yml runs on that push beside `build` here, as the clean-machine
+# check, and `publish` waits for it and refuses over red, so a release never
+# ships over a CI that failed (0.8.16 did, dispatched before CI had answered)
+# and never waits for CI before it starts building. A hosted full lane here
+# repeated the fast lane, could not run the lab lanes at all, and made a
+# release wait forty minutes to learn what the walk now learns before
+# anything is pushed. The nightly still runs the hosted full lane, as the
+# clean-machine check on the slow suites.
 #
 # `publish` also runs in the `release` environment, which has a required
 # reviewer, so a green run stops before shipping and waits for a person to
 # approve it. That pause is where the release is checked: `build` has already
 # uploaded `release-products`, so `just lab-update-rehearsal <os> --run <id>`
-# installs the exact Tug.dmg that would ship, in a lab guest, with no race
-# against the full lane. Approve the deployment and it ships; reject it and the
-# build is thrown away, as with a red full lane. The environment is a repo
-# setting (Settings > Environments > release), not something this file creates.
+# installs the exact Tug.dmg that would ship, in a lab guest. Approve the
+# deployment and it ships; reject it and the build is thrown away. The
+# environment is a repo setting (Settings > Environments > release), not
+# something this file creates.
 
 on:
   workflow_dispatch:
 
 permissions:
   contents: write
+  # `publish` reads ci.yml's run on the built commit.
+  actions: read
 
 jobs:
-  # Runs beside `build`; a red keeps `publish` from running.
-  full-lane:
-    uses: ./.github/workflows/full-lane.yml
-
   build:
     # macos-26 and a pinned Xcode, for the same reason as nightly.yml: the
     # macOS 26 Speech APIs are not in the 15.5 SDK.
@@ -230,15 +234,40 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # Ships what `build` made, and only once the full lane is green too and a
-  # reviewer has approved the `release` environment's deployment.
+  # Ships what `build` made, once a reviewer has approved the `release`
+  # environment's deployment.
   publish:
-    needs: [full-lane, build]
+    needs: [build]
     environment: release
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # Long enough to wait out a ci.yml run that started with the push.
+    timeout-minutes: 45
 
     steps:
+      # ci.yml runs on the push the walk made, beside `build`, and is usually
+      # done by now. Nothing ships over a red or missing run.
+      - name: Wait for CI on the built commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+        run: |
+          run=""
+          for _ in $(seq 1 30); do
+            run=$(gh run list -R "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$SHA" \
+              --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+            [ -n "$run" ] && break
+            sleep 10
+          done
+          if [ -z "$run" ]; then
+            echo "::error::No ci.yml run for $SHA, so whether it passes is unknown; nothing is published."
+            exit 1
+          fi
+          if ! gh run watch "$run" -R "$GITHUB_REPOSITORY" --exit-status --interval 30 >/dev/null; then
+            echo "::error::ci.yml is not green on $SHA (run $run); nothing is published."
+            exit 1
+          fi
+          echo "ci.yml is green on $SHA (run $run)."
+
       - name: Download the release products
         uses: actions/download-artifact@v4
         with:

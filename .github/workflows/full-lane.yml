@@ -1,9 +1,10 @@
 name: Full Lane
 
 # `just ci-full`: the fast lane and the slow suites — the Rust set that
-# spawns git or the real tugcast, and `tugdeck/full-lane/`. One
-# reusable job, so the nightly and the release both wait on the same copy of
-# it, and `workflow_dispatch` runs it by hand.
+# spawns git or the real tugcast, and `tugdeck/full-lane/`. The nightly calls
+# it, and `workflow_dispatch` runs it by hand. A release does not: `just
+# release` runs `just ci-full` on the Mac that cuts it, lab lanes included,
+# before it pushes anything.
 
 on:
   workflow_call: {}

@@ -1660,7 +1660,7 @@ bless:
 # go in — scripts/release.py — and asks before every command that changes
 # state. The script probes where the release already stands, runs `just lint`
 # as a gate, works out which step is next, and walks bump → draft the notes →
-# show them → commit → tag → push → wait for CI → bless → dispatch → watch, printing
+# show them → commit → verify → tag → push → bless → dispatch → watch, printing
 # the exact command and asking Y/n (default Y) each time — running this is the
 # decision to release, so Enter goes on and n is the deliberate answer.
 # Read-only probes and gates run without asking.
@@ -1672,11 +1672,13 @@ bless:
 # the tag: a pushed tag with no release beside it is a release in flight, and
 # a tag on an unpublished version is moved to HEAD when a fix follows it.
 #
-# CI on the pushed commit gates the dispatch. release.yml builds the app and
-# ci.yml runs the tests and lints, so a release run can be green over a commit
-# CI fails; 0.8.16 shipped that way, dispatched before CI had answered. bless only
-# reports CI, because an arbitrary HEAD may have no run; the release walk has
-# just pushed, so its HEAD always does, and it waits for that run to finish.
+# The tests run on this Mac, before anything is pushed: `verify` runs `just
+# ci-full`, the VM-lab lanes included, on the release commit, and a red stops
+# the walk with nothing tagged. release.yml runs no tests of its own, and the
+# walk dispatches straight after the push. CI on the pushed commit still gates
+# shipping, without holding the dispatch: ci.yml runs beside the build, and
+# release.yml's `publish` job waits for it and refuses over red, so a release
+# cannot ship over a CI that failed the way 0.8.16 did. bless only reports CI.
 #
 # A version number names a build that worked. When the probe finds the current
 # version already published from a commit CI failed, the next step is to
@@ -1712,7 +1714,7 @@ bless:
 # implementation of signing, notarizing, appcast generation and asset upload
 # would be a second thing to keep correct.
 #
-# The blessing and the CI gate block rather than warning, because a gate that
+# The blessing and the full lane block rather than warning, because a gate that
 # warns is a gate that is read past. `--force` dispatches over either, and it
 # exists because a checklist this young will be wrong about something — the
 # right answer to a wrong check is to ship and then fix the check, not to
@@ -1723,7 +1725,7 @@ bless:
 # version (see above). Anything else on the line is emphasis for the notes
 # draft: `just release patch emphasise the update pill`.
 #
-# Walk a release: bump, notes, commit, tag, push, CI, bless, dispatch, watch (Y/n each).
+# Walk a release: bump, notes, commit, verify, tag, push, bless, dispatch, watch (Y/n each).
 [group('release')]
 release *ARGS:
     #!/usr/bin/env bash

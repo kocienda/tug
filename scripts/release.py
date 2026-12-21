@@ -5,7 +5,7 @@ The release used to be a chain of seven commands typed in an order one person
 remembered. This is that chain, with the order written down: the script probes
 where the release already stands, runs the checks CI would run, works out which
 step is next, and then walks bump -> draft the notes -> show them -> commit ->
-tag -> push -> wait for CI -> bless -> dispatch -> watch. Before every command that
+verify -> tag -> push -> bless -> dispatch -> watch. Before every command that
 changes state it prints the exact command and asks Y/n, defaulting to Y: the
 point of running this is to release, so Enter goes on and n is the deliberate
 answer. Read-only probes and gates run without asking.
@@ -18,6 +18,14 @@ The release commit is tagged v<version> here, by an annotated tag, and the tag
 is pushed with main. The release run is dispatched on that tag, so the tag is
 the commit the run builds rather than whatever main is when it publishes, and
 this checkout keeps every release's tag instead of having none of them.
+
+The tests run here, not in the release run. `verify` runs `just ci-full` on the
+release commit, the VM-lab lanes included, before anything is tagged or pushed,
+and remembers the commit it passed so a resume does not run it twice. A red
+stops the walk with nothing pushed. release.yml only builds and publishes, and
+the walk does not wait for ci.yml before dispatching: ci.yml runs on the push
+beside the build, and release.yml's `publish` job waits for it and refuses to
+ship over red. So a release is the local full lane, then one build.
 
 Every step is idempotent and the run is resumable: declining a row, a step that
 fails, or a red CI run on the commit about to ship, ends the run, and running
@@ -96,6 +104,11 @@ RUN_APPEAR_INTERVAL = 2
 # queues the push event within seconds, so two minutes is generous.
 CI_APPEAR_TRIES = 60
 CI_APPEAR_INTERVAL = 2
+
+# The full test lane, run on the release commit before it is tagged. Every lane
+# the nightly runs plus the lab's, on this Mac, where a red costs minutes and
+# nothing pushed rather than a dispatched run.
+VERIFY_ARGV = ["just", "ci-full"]
 
 # How long one read may take before the script stops waiting on it. Every
 # probe read answers in well under a second; a `gh api` that stalls on the
@@ -433,14 +446,19 @@ def report(st):
 
 # ------------------------------------------------------------------ plan ----
 #
-# The walking order is bump -> draft -> show -> commit -> tag -> push -> ci ->
-# bless -> dispatch. Every one of them is idempotent, so a rerun skips the ones
-# already done, and the probe is what says which is next.
+# The walking order is bump -> draft -> show -> commit -> verify -> tag -> push ->
+# bless -> dispatch. Every one of them is idempotent, so a rerun skips the
+# ones already done, and the probe is what says which is next. verify sits
+# before tag so that a red full lane stops the walk with nothing tagged or
+# pushed, and a resume past it still passes through it: it is skipped only for
+# the commit it already passed.
 #
-# ci and bless sit between push and dispatch, and a pushed tree resumes at ci:
-# both are read-only, both gate dispatch, and a resume that came in at dispatch
-# still has to pass through them.
-ORDER = ["bump", "draft", "show", "commit", "tag", "push", "ci", "bless", "dispatch"]
+# bless sits between push and dispatch, and a pushed tree resumes at bless: it
+# is read-only and gates dispatch, and a resume that came in at dispatch still
+# has to pass through it. There is no wait for ci.yml here: release.yml's
+# `publish` waits for it, beside the build, so it gates shipping without
+# holding the dispatch.
+ORDER = ["bump", "draft", "show", "commit", "verify", "tag", "push", "bless", "dispatch"]
 
 
 def decide_next(st, component, redo=False):
@@ -464,13 +482,15 @@ def decide_next(st, component, redo=False):
         return "draft"
     if not st.tree_clean:
         return "commit"
+    if not st.head_sha or verified_sha() != st.head_sha:
+        return "verify"
     if not st.head_sha or st.local_tag_sha != st.head_sha:
         return "tag"
     if st.remote_sha is None or st.remote_tag_sha is None:
         stop("Cannot reach origin to tell whether HEAD and its tag are already pushed.")
     if not st.head_pushed or st.remote_tag_sha != st.head_sha:
         return "push"
-    return "ci"
+    return "bless"
 
 
 # --------------------------------------------------------------- walking ----
@@ -881,6 +901,10 @@ def ci_run_for(sha):
 def step_ci(st, force):
     """Wait for ci.yml on the pushed commit, and refuse to dispatch over red.
 
+    Only a retraction calls this now: the fix that replaces a published build
+    must be green before anything public is deleted. An ordinary release does
+    not wait here; release.yml's `publish` job waits for ci.yml instead.
+
     release.yml builds the app and CI runs the tests and lints, so a release run
     can be green over a commit CI fails -- 0.8.16 shipped exactly that way,
     dispatched seconds after the push and long before CI had an answer. CI runs
@@ -930,6 +954,68 @@ def step_ci(st, force):
              f"run again — the bump stays, and the notes are redrafted only if still seeded.")
     say()
     say(f"==> --force: going on over CI {conclusion or 'unknown'} on {sha[:9]}.")
+
+
+def verified_path():
+    """Where the walk remembers the commit `verify` last passed, inside .git."""
+    rel_path = read(["git", "rev-parse", "--git-path", "tug-release-verified"])
+    return (REPO_ROOT / rel_path) if rel_path else None
+
+
+def verified_sha():
+    """The commit `verify` last passed, or None."""
+    path = verified_path()
+    if path is None or not path.is_file():
+        return None
+    return path.read_text().strip() or None
+
+
+def step_verify(force):
+    """Run the full test lane on the release commit, and let it refuse.
+
+    `just ci-full` is every suite the nightly runs plus the VM-lab lanes, which
+    no hosted runner can run. It runs here, before the tag, so a red stops the
+    walk with nothing pushed and nothing dispatched -- where release.yml's own
+    full lane once took forty minutes to say the same thing after the push.
+
+    Unasked, because it changes no ref and no tracked file. It needs a clean
+    tree, so that what passed is the commit and not the commit plus whatever
+    else was lying around, and it remembers the commit it passed so a resume
+    does not pay for it twice. --force is the only way past a red.
+    """
+    head = read(["git", "rev-parse", "HEAD"])
+    if head and verified_sha() == head:
+        say()
+        say(f"  The full lane already passed on {head[:9]}.")
+        return
+    say()
+    say(f"Running the full lane on {(head or '?')[:9]}, lab lanes included. Read-only,")
+    say("so this one is not asked:")
+    say(f"    {quote(VERIFY_ARGV)}")
+    if DRY_RUN:
+        say("  [dry run] not run")
+        return
+    if porcelain_paths():
+        stop("The tree is not clean, so a full lane here would not be testing the\n"
+             "release commit. Commit or set aside what is left, and run again.")
+    say()
+    green = subprocess.run(VERIFY_ARGV, cwd=REPO_ROOT, check=False).returncode == 0
+    if green and porcelain_paths():
+        stop("The full lane passed but left the tree dirty, so what passed is not\n"
+             "the commit. Find what wrote into the tree, and run again.")
+    if green:
+        path = verified_path()
+        if path is not None and head:
+            path.write_text(head + "\n")
+        say()
+        say(f"  The full lane is green on {(head or '?')[:9]}.")
+        return
+    if not force:
+        stop("The full lane is red, and nothing has been tagged or pushed.\n"
+             "`tugtool test last --failures` names the reds. Fix them, commit, and\n"
+             "run again.")
+    say()
+    say("==> --force: going on over a red full lane.")
 
 
 def step_checks(force):
@@ -1116,12 +1202,13 @@ def main(argv):
     say(f"Next: {nxt}")
 
     # A retraction stands outside the order: it is what makes the version
-    # unpublished again, after which the walk resumes at the tag, which still
-    # names the commit the retracted build came from and moves to HEAD, then
-    # pushes it and goes on through CI and the blessing to the dispatch.
+    # unpublished again, after which the walk resumes at verify, so the fixed
+    # commit passes the full lane, then at the tag, which still names the
+    # commit the retracted build came from and moves to HEAD, then pushes it
+    # and goes on through CI and the blessing to the dispatch.
     if nxt == "retract":
         step_retract(st, force)
-        nxt = "tag"
+        nxt = "verify"
 
     # The walk starts wherever the probe said and runs to the end. Each step is
     # idempotent, so resuming into the middle of the order is the ordinary case
@@ -1135,13 +1222,12 @@ def main(argv):
             step_show(st)
         elif name == "commit":
             step_commit(st)
+        elif name == "verify":
+            step_verify(force)
         elif name == "tag":
             step_tag(st)
         elif name == "push":
             step_push(st)
-        elif name == "ci":
-            st = probe()
-            step_ci(st, force)
         elif name == "bless":
             step_bless(force)
         elif name == "dispatch":
