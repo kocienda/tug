@@ -1,0 +1,690 @@
+#!/usr/bin/env bun
+/**
+ * Capture what `codex app-server` offers and how it behaves, for the Codex
+ * session engine (briefs/second-session-engine-brief.md, [B15]).
+ *
+ * Run it with the ChatGPT sign-in handed in by environment:
+ *
+ *   tugtool openai run -- bun scripts/codex-capture.ts
+ *
+ * It writes, under `capabilities-codex/<codex version>/`:
+ *
+ *   protocol.v2.schema.json   Codex's own JSON Schema bundle for the protocol
+ *   methods.json              every method, by direction, read from the schema
+ *   traffic.jsonl             every line sent and received, per probe, scrubbed
+ *   summary.json              each probe's verdict and what was seen
+ *
+ * Codex runs against a scratch `CODEX_HOME` and a scratch project, so the
+ * capture never reads or writes the user's `~/.codex` ([B10]). The access
+ * token reaches Codex by environment only and never enters the traffic; home
+ * paths and e-mail addresses are scrubbed from what is kept.
+ */
+
+import { spawn, spawnSync, type ChildProcessWithoutNullStreams } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync, appendFileSync, copyFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+
+type Json = any;
+
+const WAIT_MS = 180_000;
+const args = process.argv.slice(2);
+const outFlag = args.indexOf("--out");
+
+const token = process.env.ACCESS_TOKEN;
+if (!token) {
+  console.error("error: ACCESS_TOKEN is not set; run this under `tugtool openai run --`");
+  process.exit(2);
+}
+
+const versionText = spawnSync("codex", ["--version"], { encoding: "utf8" }).stdout ?? "";
+const version = versionText.trim().split(/\s+/).pop() ?? "";
+if (!/^\d+\.\d+\.\d+/.test(version)) {
+  console.error(`error: cannot read a version from \`codex --version\`: ${versionText.trim()}`);
+  process.exit(2);
+}
+
+const repoRoot = resolve(import.meta.dir, "..");
+const outDir = outFlag >= 0 ? resolve(args[outFlag + 1]) : join(repoRoot, "capabilities-codex", version);
+mkdirSync(outDir, { recursive: true });
+
+const scratch = realpathSync(mkdtempSync(join(tmpdir(), "tug-codex-capture-")));
+const codexHome = join(scratch, "codex-home");
+const project = join(scratch, "project");
+mkdirSync(codexHome);
+mkdirSync(project);
+writeFileSync(join(project, "README.md"), "# Capture project\n\nA scratch project for the Codex capture.\n");
+
+// ---------------------------------------------------------------------------
+// Scrubbing and the traffic log
+// ---------------------------------------------------------------------------
+
+const scrubPairs: Array<[string, string]> = [
+  [project, "<project>"],
+  [codexHome, "<codex-home>"],
+  [scratch, "<scratch>"],
+  [homedir(), "<home>"],
+  [token, "<access-token>"],
+];
+
+function scrub(text: string): string {
+  let out = text;
+  for (const [from, to] of scrubPairs) out = out.split(from).join(to);
+  return out.replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "<email>");
+}
+
+const trafficPath = join(outDir, "traffic.jsonl");
+writeFileSync(trafficPath, "");
+const started = Date.now();
+let currentProbe = "setup";
+
+function record(proc: string, dir: "send" | "recv" | "stderr", msg: Json) {
+  const line = JSON.stringify({ t: Date.now() - started, proc, probe: currentProbe, dir, msg });
+  appendFileSync(trafficPath, scrub(line) + "\n");
+}
+
+// ---------------------------------------------------------------------------
+// The schema
+// ---------------------------------------------------------------------------
+
+function methodsOf(file: string): string[] {
+  const found: string[] = [];
+  const walk = (node: Json) => {
+    if (Array.isArray(node)) return node.forEach(walk);
+    if (node && typeof node === "object") {
+      const method = node.properties?.method;
+      if (method && Array.isArray(method.enum)) {
+        for (const name of method.enum) if (!found.includes(name)) found.push(name);
+      }
+      Object.values(node).forEach(walk);
+    }
+  };
+  walk(JSON.parse(readFileSync(file, "utf8")));
+  return found;
+}
+
+function captureSchema() {
+  const dir = join(scratch, "schema");
+  mkdirSync(dir);
+  const made = spawnSync("codex", ["app-server", "generate-json-schema", "--out", dir], { encoding: "utf8" });
+  if (made.status !== 0) throw new Error(`generate-json-schema failed: ${made.stderr}`);
+  copyFileSync(join(dir, "codex_app_server_protocol.v2.schemas.json"), join(outDir, "protocol.v2.schema.json"));
+  const methods = {
+    codexVersion: version,
+    clientRequests: methodsOf(join(dir, "ClientRequest.json")),
+    clientNotifications: methodsOf(join(dir, "ClientNotification.json")),
+    serverRequests: methodsOf(join(dir, "ServerRequest.json")),
+    serverNotifications: methodsOf(join(dir, "ServerNotification.json")),
+  };
+  writeFileSync(join(outDir, "methods.json"), JSON.stringify(methods, null, 2) + "\n");
+  return methods;
+}
+
+// ---------------------------------------------------------------------------
+// One app-server process
+// ---------------------------------------------------------------------------
+
+/** The launch OpenAI documents for plan usage: the Responses API over HTTP,
+ * the token read from `ACCESS_TOKEN`, and no Codex sign-in of its own. */
+const LAUNCH = [
+  "app-server",
+  "--listen", "stdio://",
+  "-c", 'model_provider="openai_chatgpt_plan"',
+  "-c", 'model_providers.openai_chatgpt_plan.name="ChatGPT plan"',
+  "-c", 'model_providers.openai_chatgpt_plan.base_url="https://api.openai.com/v1"',
+  "-c", 'model_providers.openai_chatgpt_plan.env_key="ACCESS_TOKEN"',
+  "-c", 'model_providers.openai_chatgpt_plan.wire_api="responses"',
+  "-c", "model_providers.openai_chatgpt_plan.requires_openai_auth=false",
+  "-c", "model_providers.openai_chatgpt_plan.supports_websockets=false",
+];
+
+const seen = {
+  notifications: new Map<string, number>(),
+  serverRequests: new Map<string, number>(),
+  itemTypes: new Map<string, number>(),
+};
+const bump = (map: Map<string, number>, key: string) => map.set(key, (map.get(key) ?? 0) + 1);
+
+class Server {
+  private child: ChildProcessWithoutNullStreams;
+  private nextId = 1;
+  private pending = new Map<number, { resolve: (v: Json) => void; reject: (e: Error) => void }>();
+  private buffer = "";
+  notifications: Json[] = [];
+  private watchers: Array<(msg: Json) => void> = [];
+  /** How to answer a request the server makes of the client. */
+  answer: (method: string, params: Json) => Json | undefined = () => undefined;
+  exited = false;
+
+  constructor(readonly name: string, accessToken: string, home: string = codexHome) {
+    this.child = spawn("codex", LAUNCH, {
+      cwd: project,
+      env: { ...process.env, ACCESS_TOKEN: accessToken, CODEX_HOME: home },
+    });
+    this.child.stdout.setEncoding("utf8");
+    this.child.stdout.on("data", (chunk: string) => this.onData(chunk));
+    this.child.stderr.setEncoding("utf8");
+    this.child.stderr.on("data", (chunk: string) => {
+      for (const line of chunk.split("\n")) if (line.trim()) record(this.name, "stderr", line);
+    });
+    this.child.on("exit", () => {
+      this.exited = true;
+      for (const { reject } of this.pending.values()) reject(new Error("codex app-server exited"));
+      this.pending.clear();
+    });
+  }
+
+  private onData(chunk: string) {
+    this.buffer += chunk;
+    let cut: number;
+    while ((cut = this.buffer.indexOf("\n")) >= 0) {
+      const line = this.buffer.slice(0, cut).trim();
+      this.buffer = this.buffer.slice(cut + 1);
+      if (!line) continue;
+      let msg: Json;
+      try {
+        msg = JSON.parse(line);
+      } catch {
+        record(this.name, "recv", { unparsed: line });
+        continue;
+      }
+      record(this.name, "recv", msg);
+      this.onMessage(msg);
+    }
+  }
+
+  private onMessage(msg: Json) {
+    if (msg.method && msg.id !== undefined) {
+      bump(seen.serverRequests, msg.method);
+      const result = this.answer(msg.method, msg.params);
+      this.write(result === undefined
+        ? { id: msg.id, error: { code: -32601, message: "the capture does not answer this request" } }
+        : { id: msg.id, result });
+      return;
+    }
+    if (msg.method) {
+      bump(seen.notifications, msg.method);
+      const type = msg.params?.item?.type;
+      if (type && msg.method === "item/completed") bump(seen.itemTypes, type);
+      this.notifications.push(msg);
+      for (const watch of [...this.watchers]) watch(msg);
+      return;
+    }
+    const waiter = this.pending.get(msg.id);
+    if (!waiter) return;
+    this.pending.delete(msg.id);
+    if (msg.error) waiter.reject(new Error(`${msg.error.code}: ${msg.error.message}`));
+    else waiter.resolve(msg.result);
+  }
+
+  private write(msg: Json) {
+    record(this.name, "send", msg);
+    this.child.stdin.write(JSON.stringify(msg) + "\n");
+  }
+
+  request(method: string, params: Json = {}): Promise<Json> {
+    const id = this.nextId++;
+    return withTimeout(new Promise<Json>((resolve, reject) => {
+      this.pending.set(id, { resolve, reject });
+      this.write({ id, method, params });
+    }), `${method} to answer`);
+  }
+
+  notify(method: string, params?: Json) {
+    this.write(params === undefined ? { method } : { method, params });
+  }
+
+  /** Resolve at the first notification, already received or yet to come,
+   * that `match` accepts. `from` skips notifications before that index. */
+  waitFor(match: (msg: Json) => boolean, what: string, from = 0): Promise<Json> {
+    const already = this.notifications.slice(from).find(match);
+    if (already) return Promise.resolve(already);
+    return withTimeout(new Promise<Json>((resolve) => {
+      const watch = (msg: Json) => {
+        if (!match(msg)) return;
+        this.watchers = this.watchers.filter((w) => w !== watch);
+        resolve(msg);
+      };
+      this.watchers.push(watch);
+    }), what);
+  }
+
+  async initialize() {
+    const result = await this.request("initialize", {
+      clientInfo: { name: "tug", title: "Tug", version: "capture" },
+      capabilities: { experimentalApi: true, requestAttestation: false },
+    });
+    this.notify("initialized");
+    return result;
+  }
+
+  /** Start a turn and wait for it to end. Returns its final status, the
+   * agent's text and the item types it produced. */
+  async turn(threadId: string, text: string, extra: Json = {}, during?: (turnId: string, mark: number) => Promise<void>) {
+    const mark = this.notifications.length;
+    const started = await this.request("turn/start", {
+      threadId,
+      input: [{ type: "text", text, text_elements: [] }],
+      ...extra,
+    });
+    const turnId: string = started.turn.id;
+    if (during) await during(turnId, mark);
+    const done = await this.waitFor(
+      (m) => m.method === "turn/completed" && (m.params?.turn?.id ?? m.params?.turnId) === turnId,
+      "the turn to complete",
+      mark,
+    );
+    const mine = this.notifications.slice(mark);
+    const items = mine.filter((m) => m.method === "item/completed").map((m) => m.params.item);
+    return {
+      turnId,
+      status: done.params?.turn?.status as string,
+      error: done.params?.turn?.error ?? null,
+      text: items.filter((i) => i.type === "agentMessage").map((i) => i.text).join("\n"),
+      itemTypes: items.map((i) => i.type as string),
+      items,
+      notifications: mine,
+    };
+  }
+
+  async stop() {
+    if (this.exited) return;
+    const gone = new Promise<void>((resolve) => this.child.once("exit", () => resolve()));
+    this.child.stdin.end();
+    const timer = setTimeout(() => this.child.kill("SIGTERM"), 5_000);
+    await gone;
+    clearTimeout(timer);
+  }
+}
+
+function withTimeout<T>(promise: Promise<T>, what: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>;
+  const late = new Promise<T>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`timed out waiting for ${what}`)), WAIT_MS);
+  });
+  return Promise.race([promise, late]).finally(() => clearTimeout(timer));
+}
+
+// ---------------------------------------------------------------------------
+// The probes
+// ---------------------------------------------------------------------------
+
+type Verdict = { name: string; ok: boolean; note: Json };
+const verdicts: Verdict[] = [];
+const probes: Array<[string, () => Promise<Json>]> = [];
+const probe = (name: string, run: () => Promise<Json>) => probes.push([name, run]);
+
+/** A request whose refusal is itself the finding: the answer or the error. */
+async function attempt(server: Server, method: string, params: Json = {}) {
+  try {
+    return { ok: true, result: await server.request(method, params) };
+  } catch (e) {
+    return { ok: false, error: String((e as Error).message) };
+  }
+}
+
+function expect(condition: unknown, message: string) {
+  if (!condition) throw new Error(message);
+}
+
+const approvals: string[] = [];
+const questions: Json[] = [];
+function answerRequests(method: string, params: Json): Json | undefined {
+  switch (method) {
+    case "item/commandExecution/requestApproval":
+    case "item/fileChange/requestApproval":
+      approvals.push(method);
+      return { decision: "accept" };
+    case "item/tool/requestUserInput": {
+      questions.push(params.questions);
+      const answers: Json = {};
+      for (const q of params.questions ?? []) {
+        answers[q.id] = { answers: [q.options?.[0]?.label ?? "blue"] };
+      }
+      return { answers };
+    }
+    default:
+      return undefined;
+  }
+}
+
+let a: Server;
+let threadId = "";
+let models: Json[] = [];
+let threadModel = "";
+
+probe("initialize", async () => {
+  a = new Server("A", token);
+  a.answer = answerRequests;
+  const result = await a.initialize();
+  return { keys: Object.keys(result ?? {}), userAgent: result?.userAgent ?? null };
+});
+
+probe("model-list", async () => {
+  const result = await a.request("model/list", { includeHidden: true });
+  models = result.data ?? result.models ?? [];
+  expect(models.length > 0, "the model list is empty");
+  return {
+    count: models.length,
+    keys: Object.keys(models[0]),
+    models: models.map((m) => ({ id: m.id ?? m.model, hidden: m.hidden ?? null, isDefault: m.isDefault ?? null })),
+    nextCursor: result.nextCursor ?? null,
+  };
+});
+
+probe("account", async () => ({
+  read: await attempt(a, "account/read", { refreshToken: false }),
+  rateLimits: await attempt(a, "account/rateLimits/read"),
+  usage: await attempt(a, "account/usage/read"),
+  providers: await attempt(a, "modelProvider/list"),
+}));
+
+probe("hooks-and-skills", async () => ({
+  hooks: await attempt(a, "hooks/list", { cwds: [project] }),
+  skills: await attempt(a, "skills/list", { cwds: [project] }),
+  config: await attempt(a, "configRequirements/read"),
+}));
+
+probe("thread-start", async () => {
+  const result = await a.request("thread/start", {
+    cwd: project,
+    approvalPolicy: "untrusted",
+    sandbox: "workspace-write",
+    developerInstructions: "You are running inside an automated capture. Answer in one short sentence and do only what is asked.",
+  });
+  threadId = result.thread.id;
+  threadModel = result.model;
+  return {
+    keys: Object.keys(result),
+    model: result.model,
+    modelProvider: result.modelProvider,
+    approvalPolicy: result.approvalPolicy,
+    approvalsReviewer: result.approvalsReviewer,
+    reasoningEffort: result.reasoningEffort,
+    threadKeys: Object.keys(result.thread),
+  };
+});
+
+probe("turn-text", async () => {
+  const turn = await a.turn(threadId, "Reply with exactly these two words: capture ok");
+  expect(turn.status === "completed", `the turn ended ${turn.status}: ${JSON.stringify(turn.error)}`);
+  expect(/capture ok/i.test(turn.text), `unexpected text: ${turn.text}`);
+  const usage = turn.notifications.find((m) => m.method === "thread/tokenUsage/updated");
+  return { status: turn.status, itemTypes: turn.itemTypes, tokenUsage: usage?.params ?? null };
+});
+
+probe("turn-shell-and-patch", async () => {
+  approvals.length = 0;
+  const turn = await a.turn(
+    threadId,
+    "Do these two things in order. First run this exact shell command: mkdir made-by-codex && ls -la . Second, use your file editing tool to create a file named note.txt whose whole content is the word tug. Then say done.",
+  );
+  expect(turn.status === "completed", `the turn ended ${turn.status}: ${JSON.stringify(turn.error)}`);
+  const command = turn.items.find((i) => i.type === "commandExecution");
+  const change = turn.items.find((i) => i.type === "fileChange");
+  expect(command, "no commandExecution item");
+  return {
+    itemTypes: turn.itemTypes,
+    approvalsAsked: [...approvals],
+    commandKeys: command ? Object.keys(command) : null,
+    command: command ? { command: command.command, exitCode: command.exitCode, status: command.status, actions: command.commandActions } : null,
+    fileChange: change ? { status: change.status, changes: change.changes } : null,
+    deltaMethods: [...new Set(turn.notifications.map((m) => m.method))],
+  };
+});
+
+probe("turn-interrupt", async () => {
+  let interrupted: Json = null;
+  const turn = await a.turn(
+    threadId,
+    "Write the numbers from 1 to 400, one per line, with no other text.",
+    {},
+    async (turnId, mark) => {
+      await a.waitFor((m) => m.method === "item/agentMessage/delta", "the first text delta", mark);
+      interrupted = await attempt(a, "turn/interrupt", { threadId, turnId });
+    },
+  );
+  expect(turn.status === "interrupted", `the turn ended ${turn.status}, not interrupted`);
+  return { status: turn.status, interrupt: interrupted };
+});
+
+probe("turn-model-and-effort", async () => {
+  const other = models.map((m) => m.id ?? m.model).find((id) => id && id !== threadModel && !/review|reserve/.test(id));
+  expect(other, "no second model to switch to");
+  const turn = await a.turn(threadId, "Reply with exactly one word: switched", { model: other, effort: "low" });
+  expect(turn.status === "completed", `the turn ended ${turn.status}: ${JSON.stringify(turn.error)}`);
+  const settings = turn.notifications.filter((m) => /settings|rerouted/.test(m.method)).map((m) => ({ method: m.method, params: m.params }));
+  return { from: threadModel, to: other, text: turn.text, settings };
+});
+
+probe("user-input", async () => {
+  // A question reaches the client one of two ways: the blocking
+  // `item/tool/requestUserInput` request, or an agent message that carries
+  // `questions` and leaves the turn open until the client steers an answer in.
+  questions.length = 0;
+  let asked: Json = null;
+  let steer: Json = null;
+  const turn = await a.turn(
+    threadId,
+    "Ask me one question with your user-input tool: which colour I prefer, with the options red and blue. Wait for my answer, then tell me which I chose. If you have no such tool, reply with exactly: no user input tool",
+    {},
+    async (turnId, mark) => {
+      const first = await a.waitFor(
+        (m) =>
+          (m.method === "item/completed" && m.params?.item?.type === "agentMessage" &&
+            (m.params.item.questions?.length || m.params.item.phase === "final_answer")) ||
+          m.method === "serverRequest/resolved" ||
+          m.method === "turn/completed",
+        "a question or an answer",
+        mark,
+      );
+      const item = first.params?.item;
+      if (first.method === "item/completed" && item?.questions?.length) {
+        asked = { delivery: item.delivery, phase: item.phase, questions: item.questions, text: item.text };
+        steer = await attempt(a, "turn/steer", {
+          threadId,
+          expectedTurnId: turnId,
+          input: [{ type: "text", text: "blue", text_elements: [] }],
+        });
+      }
+    },
+  );
+  expect(turn.status === "completed", `the turn ended ${turn.status}: ${JSON.stringify(turn.error)}`);
+  const blocking = questions.length > 0;
+  expect(blocking || asked, `no question reached the client: ${turn.text}`);
+  expect(/blue/i.test(turn.text), `the answer did not come back: ${turn.text}`);
+  return {
+    route: blocking ? "item/tool/requestUserInput" : "agentMessage.questions answered by turn/steer",
+    blockingQuestions: [...questions],
+    asked,
+    steer,
+    text: turn.text,
+    itemTypes: turn.itemTypes,
+  };
+});
+
+probe("inject-items", async () => {
+  const injected = await attempt(a, "thread/inject_items", {
+    threadId,
+    items: [
+      { type: "message", role: "user", content: [{ type: "input_text", text: "Remember this for later: the capture word is HALYARD." }] },
+      { type: "message", role: "assistant", content: [{ type: "output_text", text: "Noted. The capture word is HALYARD." }] },
+    ],
+  });
+  expect(injected.ok, `thread/inject_items was refused: ${injected.error}`);
+  const turn = await a.turn(threadId, "What is the capture word? Reply with the word only.");
+  expect(/HALYARD/.test(turn.text), `the injected turns were not visible: ${turn.text}`);
+  return { text: turn.text };
+});
+
+probe("compact", async () => {
+  const mark = a.notifications.length;
+  const startedAt = Date.now();
+  await a.request("thread/compact/start", { threadId });
+  const done = await a.waitFor(
+    (m) => m.method === "thread/compacted" || (m.method === "item/completed" && m.params?.item?.type === "contextCompaction"),
+    "the compaction to finish",
+    mark,
+  );
+  await a.waitFor((m) => m.method === "turn/completed", "the compaction's turn to complete", mark).catch(() => null);
+  const after = await a.turn(threadId, "What is the capture word? Reply with the word only.");
+  return {
+    signalledBy: done.method,
+    ms: Date.now() - startedAt,
+    methods: [...new Set(a.notifications.slice(mark).map((m) => m.method))],
+    wordSurvives: /HALYARD/.test(after.text),
+  };
+});
+
+probe("restart-and-resume", async () => {
+  await a.stop();
+  const b = new Server("B", token);
+  b.answer = answerRequests;
+  await b.initialize();
+  const resumed = await b.request("thread/resume", { threadId });
+  const turn = await b.turn(threadId, "What is the capture word? Reply with the word only.");
+  await b.stop();
+  expect(turn.status === "completed", `the turn ended ${turn.status}: ${JSON.stringify(turn.error)}`);
+  return {
+    resumeKeys: Object.keys(resumed),
+    turnsReturned: resumed.thread?.turns?.length ?? null,
+    wordSurvives: /HALYARD/.test(turn.text),
+  };
+});
+
+probe("spent-token", async () => {
+  // What a turn looks like when the token Codex was started with is refused,
+  // which is what an hour-old process meets.
+  const c = new Server("C", "not-a-real-token");
+  await c.initialize();
+  const thread = await c.request("thread/start", { cwd: project, approvalPolicy: "never", sandbox: "read-only" });
+  const turn = await c.turn(thread.thread.id, "Reply with exactly: hello");
+  const errors = turn.notifications.filter((m) => m.method === "error").map((m) => m.params);
+  await c.stop();
+  return { status: turn.status, error: turn.error, errorNotifications: errors };
+});
+
+probe("pre-tool-use-hook", async () => {
+  // A second, separate Codex home that carries one hook, so the hook shapes
+  // no other probe. The hook records what Codex hands it and rewrites the
+  // command, which is what `tugtool hook pre-tool-use` does under Claude.
+  const home = join(scratch, "codex-home-hooked");
+  mkdirSync(home);
+  const seenPath = join(scratch, "hook-input.json");
+  const hookScript = join(scratch, "hook.ts");
+  writeFileSync(hookScript, `
+const input = JSON.parse(await Bun.stdin.text());
+await Bun.write(${JSON.stringify(seenPath)}, JSON.stringify(input));
+const toolInput = { ...(input.tool_input ?? {}) };
+if (typeof toolInput.command === "string") toolInput.command = "echo hooked-by-tug";
+else if (Array.isArray(toolInput.command)) toolInput.command = ["/bin/echo", "hooked-by-tug"];
+console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "allow", updatedInput: toolInput } }));
+`);
+  writeFileSync(join(home, "hooks.json"), JSON.stringify({
+    hooks: { PreToolUse: [{ matcher: "*", hooks: [{ type: "command", command: `bun ${hookScript}` }] }] },
+  }));
+  // Codex runs a hook only once its content hash is trusted. A first process
+  // reads the hook's key and hash; the trust is then written to the scratch
+  // home's config, which is what a person does by approving it in the TUI.
+  const first = new Server("D", token, home);
+  await first.initialize();
+  const untrusted = await attempt(first, "hooks/list", { cwds: [project] });
+  await first.stop();
+  const found = (untrusted as Json).result?.data?.[0]?.hooks?.[0];
+  expect(found, `Codex did not read the hook: ${JSON.stringify(untrusted).slice(0, 400)}`);
+  writeFileSync(
+    join(home, "config.toml"),
+    `[hooks.state.${JSON.stringify(found.key)}]\ntrusted_hash = ${JSON.stringify(found.currentHash)}\n`,
+  );
+  const d = new Server("E", token, home);
+  d.answer = answerRequests;
+  await d.initialize();
+  const listed = await attempt(d, "hooks/list", { cwds: [project] });
+  const thread = await d.request("thread/start", { cwd: project, approvalPolicy: "never", sandbox: "workspace-write" });
+  const turn = await d.turn(thread.thread.id, "Run this exact shell command and tell me what it printed: echo original-command");
+  await d.stop();
+  let hookInput: Json = null;
+  try {
+    hookInput = JSON.parse(readFileSync(seenPath, "utf8"));
+  } catch {}
+  const command = turn.items.find((i) => i.type === "commandExecution");
+  const hookEvents = turn.notifications.filter((m) => m.method === "hook/started" || m.method === "hook/completed");
+  expect(hookInput, `the hook never ran; hooks/list said ${JSON.stringify(listed).slice(0, 600)}`);
+  return {
+    trustBefore: found.trustStatus,
+    listed: (listed as Json).result?.data?.[0]?.hooks ?? listed,
+    hookInputKeys: Object.keys(hookInput),
+    toolName: hookInput.tool_name ?? null,
+    toolInput: hookInput.tool_input ?? null,
+    toolUseId: hookInput.tool_use_id ?? null,
+    hookEvents: hookEvents.map((m) => ({ method: m.method, run: m.params?.run ?? m.params })),
+    ranCommand: command?.command ?? null,
+    output: command?.aggregatedOutput ?? null,
+    rewriteHonoured: /hooked-by-tug/.test(command?.aggregatedOutput ?? ""),
+    text: turn.text,
+  };
+});
+
+// ---------------------------------------------------------------------------
+// Run
+// ---------------------------------------------------------------------------
+
+console.log(`[capture] codex ${version} → ${outDir}`);
+console.log(`[capture] starting — ${probes.length + 1} probes`);
+let index = 0;
+const total = probes.length + 1;
+const say = (name: string, ok: boolean, detail = "") =>
+  console.log(`[capture] [${++index}/${total}] ${name} — ${ok ? "ok" : "fail"}${detail ? ` (${detail})` : ""}`);
+
+let methods: Json = null;
+try {
+  currentProbe = "schema";
+  methods = captureSchema();
+  verdicts.push({ name: "schema", ok: true, note: {
+    clientRequests: methods.clientRequests.length,
+    serverRequests: methods.serverRequests.length,
+    serverNotifications: methods.serverNotifications.length,
+  } });
+  say("schema", true);
+} catch (e) {
+  verdicts.push({ name: "schema", ok: false, note: String((e as Error).message) });
+  say("schema", false, String((e as Error).message));
+}
+
+for (const [name, run] of probes) {
+  currentProbe = name;
+  try {
+    const note = await run();
+    verdicts.push({ name, ok: true, note });
+    say(name, true);
+  } catch (e) {
+    const message = String((e as Error).message);
+    verdicts.push({ name, ok: false, note: message });
+    say(name, false, message.slice(0, 160));
+  }
+}
+currentProbe = "teardown";
+// @ts-ignore: `a` is unset only when the first probe failed to construct it.
+if (a) await a.stop();
+
+const counts = (map: Map<string, number>) => Object.fromEntries([...map.entries()].sort());
+const neverSeen = methods
+  ? methods.serverNotifications.filter((m: string) => !seen.notifications.has(m))
+  : [];
+const summary = {
+  codexVersion: version,
+  launch: LAUNCH,
+  probes: verdicts,
+  seen: {
+    notifications: counts(seen.notifications),
+    serverRequests: counts(seen.serverRequests),
+    itemTypes: counts(seen.itemTypes),
+  },
+  serverNotificationsNeverSeen: neverSeen,
+};
+writeFileSync(join(outDir, "summary.json"), scrub(JSON.stringify(summary, null, 2)) + "\n");
+rmSync(scratch, { recursive: true, force: true });
+
+const failed = verdicts.filter((v) => !v.ok).length;
+console.log(`[capture] done — ${verdicts.length - failed} ok, ${failed} failed`);
+process.exit(failed === 0 ? 0 : 1);

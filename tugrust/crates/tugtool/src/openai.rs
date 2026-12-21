@@ -84,6 +84,7 @@ pub fn dispatch(cmd: OpenaiCommands, json: bool) -> ExitCode {
                 dump.as_deref(),
             ),
         ),
+        OpenaiCommands::Run { command } => ("openai run", run_child(&paths, &command)),
         OpenaiCommands::Refresh => ("openai refresh", run_refresh(&paths, json)),
         OpenaiCommands::Logout => ("openai logout", run_logout(&paths, json)),
     };
@@ -859,6 +860,26 @@ fn run_logout(paths: &Paths, json: bool) -> Result<(), AppError> {
         );
     }
     Ok(())
+}
+
+/// Run `command` with the access token in its environment. The store's lock
+/// is released before the child starts, so a long-lived child never holds up
+/// another process's refresh.
+fn run_child(paths: &Paths, command: &[String]) -> Result<(), AppError> {
+    let credential = fresh_credential(paths, &agent())?;
+    let (program, args) = command
+        .split_first()
+        .ok_or_else(|| fail("usage", "name a command after `--`"))?;
+    let status = std::process::Command::new(program)
+        .args(args)
+        .env("ACCESS_TOKEN", &credential.access_token)
+        .status()
+        .map_err(|e| fail("spawn", format!("cannot run {program}: {e}")))?;
+    match status.code() {
+        Some(0) => Ok(()),
+        Some(code) => Err(AppError::ExitStatus(code.clamp(1, 255) as u8)),
+        None => Err(AppError::ExitStatus(1)),
+    }
 }
 
 // ---------------------------------------------------------------------------

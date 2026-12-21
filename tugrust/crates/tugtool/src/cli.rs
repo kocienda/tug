@@ -746,6 +746,17 @@ pub enum OpenaiCommands {
         #[arg(long)]
         dump: Option<PathBuf>,
     },
+    /// Run a command with the access token in its environment as
+    /// `ACCESS_TOKEN`, renewed first if it is nearly spent.
+    ///
+    /// This is how a child such as `codex app-server` is handed the sign-in:
+    /// by environment, never on a command line. The command's exit status is
+    /// this verb's.
+    Run {
+        /// The command and its arguments, after `--`.
+        #[arg(last = true, required = true)]
+        command: Vec<String>,
+    },
     /// Renew the access token now, and say whether the refresh token was
     /// replaced.
     Refresh,

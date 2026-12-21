@@ -60,6 +60,32 @@ How these were established: [F01]–[F12] come from three read-only exploration 
 
 **[F21] The stream carries more events than the documentation names.** Beside `response.output_text.delta` and `response.completed`: `response.created`, `response.in_progress`, `response.output_item.added` and `.done`, `response.content_part.added` and `.done`, `response.output_text.done`, and a `response.metadata` event holding moderation results. **(verified by run)**
 
+[F22]–[F33] come from the second spike, run on 2026-12-20 against `codex-cli 0.179.0` (installed by Homebrew) with `just capture-codex-capabilities`. The capture is `capabilities-codex/0.179.0/`: Codex's own schema bundle, its method list, every line of traffic from sixteen probes, and a summary. They settle [F13]–[F16] and the open questions below.
+
+**[F22] [F13] holds, and the protocol is far larger than reported.** `codex app-server generate-json-schema` and `generate-ts` write the whole protocol. Version 0.179.0 has 110 client requests, 10 requests the server makes of the client, and 88 notifications. Messages are newline-delimited JSON with `id` and `method` and no `jsonrpc` field. **(verified by run)**
+
+**[F23] OpenAI's documented launch works with Tug's token and no Codex login.** With the `openai_chatgpt_plan` provider given by `-c` flags, the token in `ACCESS_TOKEN` and a scratch `CODEX_HOME`, turns ran on the plan. Codex calls `-c` deprecated in its help; it still works. **(verified by run)**
+
+**[F24] [F14] holds.** A shell command and a patch each arrive as a request that pauses the turn, `item/commandExecution/requestApproval` and `item/fileChange/requestApproval`, answered `accept`, `acceptForSession`, `decline` or `cancel`. The finished items are `commandExecution` (command, exit code, output, duration) and `fileChange` (path, kind, diff). **(verified by run)**
+
+**[F25] Interrupt, compaction, and model and effort per turn are all requests.** `turn/interrupt` ended a streaming turn as `interrupted`. `thread/compact/start` compacted in six seconds and the thread kept its content. `turn/start` takes `model` and `effort`, and a turn moved from `gpt-6.3-astra` to `gpt-6.2-astra` inside one thread. `thread/start` takes `developerInstructions`. **(verified by run)**
+
+**[F26] A question to the user arrives as an agent message, not a request.** The model's question came as an `agentMessage` item with `delivery: "async"` and a `questions` list of titles and options; the turn stayed open and `turn/steer` carried the answer in. The blocking `item/tool/requestUserInput` request exists in the schema and was not used by this model. **(verified by run)**
+
+**[F27] Earlier turns can be given to a thread as real history.** `thread/inject_items` appends raw Responses items to what the model sees, and the model answered from an injected exchange. This is the handover [B18] needs. **(verified by run)**
+
+**[F28] A restarted process resumes a thread.** After the process was stopped, a new one answered `thread/resume` with the thread's seven turns and the model still held the earlier content. **(verified by run)**
+
+**[F29] A refused token fails the turn with a status Tug can read.** Codex retried five times, reporting `Reconnecting... n/5`, and ended the turn `failed` with `codexErrorInfo.httpConnectionFailed.httpStatusCode: 401`. What a token expiring in the middle of a long turn does was not run. **(verified by run, for a token refused from the start)**
+
+**[F30] [F15] holds, and the hook's input is Claude's shape.** A `hooks.json` in `CODEX_HOME` with a `PreToolUse` command hook was read. Its input carried `tool_name: "Bash"`, `tool_input.command`, `tool_use_id`, `session_id`, `cwd` and `transcript_path`, and its `updatedInput` rewrote the command that ran. **(verified by run)**
+
+**[F31] Codex runs a hook only once its hash is trusted.** A new hook lists as `untrusted` and is skipped. Writing `[hooks.state."<key>"] trusted_hash = "<hash>"` into that home's `config.toml` made it `trusted`, with both values read from `hooks/list`. **(verified by run)**
+
+**[F32] Codex reports tokens per turn and nothing about the plan under Tug's token.** `thread/tokenUsage/updated` carries input, cached, output and reasoning tokens and the model's context window. `account/rateLimits/updated` arrives with every field null, and `account/rateLimits/read` and `account/usage/read` are refused without Codex's own login. A turn of two words cost about 9,100 input tokens, most of them Codex's instructions, cached. **(verified by run)**
+
+**[F33] Not settled.** Codex's license was not found in the installed package, [F16]'s skill invocation was not exercised, and the install is 452 MB.
+
 ---
 
 ## Decisions {#decisions}
@@ -70,7 +96,7 @@ How these were established: [F01]–[F12] come from three read-only exploration 
 
 **[B03] Claude Code stays a required install and keeps all background model work.** Commit drafts, the classifier, the Observer and Operator, the merge resolver and auto-titles stay on `claude -p`. Codex is a second engine beside Claude, so the setup wizard gains a row and none of the background jobs needs a Codex path.
 
-**[B04] Engine is a property of the session.** It is carried from the ledger row to the spawner, and `claude_session_id` generalises to an engine session id. A deck can hold Claude and Codex sessions side by side.
+**[B04] Engine is a property of each stretch of a session, not of the whole session.** Amended on 2026-12-20; see [B18]. The engine is carried from the ledger row to the spawner, and `claude_session_id` generalises to one engine thread id per engine the session has used. A deck can hold Claude and Codex sessions side by side, and one session can move between them.
 
 **[B05] The existing `tugproto` IPC stays the contract, and the Codex engine imitates it.** The engine sits beside `SessionManager` in tugcode and synthesises the `(msg_id, block_index)` keys, `tool_use_id` pairing and usage fields the reducer expects. Names are neutralised only after a second producer shows which ones hurt. This keeps the reducer and transport untouched in the first cut.
 
@@ -102,9 +128,13 @@ Decisions [B11]–[B17] were settled on 2026-12-20, after reading OpenAI's Sign 
 
 **[B17] An API key or interest-form path is a second phase.** The first cut is the subscription sign-in alone.
 
+**[B18] A session switches provider between messages, as it switches model today.** Picking an OpenAI model in the chip of a Claude session sends the next message to Codex, and the reverse. The session keeps one thread per engine, created the first time that engine is used. A switch hands the incoming engine the turns it has not seen: user and assistant prose and one line per tool call, as `tugtool session show` renders them. Switching back resumes the old thread and hands it only the turns made while it was away. A switch is refused mid-turn. What it costs is accepted: the incoming model reads earlier turns rather than having produced them, reasoning never transfers, tool output arrives summarised, the first turn after a switch pays for the handed-over history uncached, and a history larger than the incoming model's window is handed over as a summary. This is first-phase work, after the chip and Settings.
+
+**[B19] Tug starts Codex with a `CODEX_HOME` of its own.** Proposed on 2026-12-20 from [F23], [F30] and [F31], and not yet agreed by the user. The home lives under Tug's data directory and holds the hook, its trust and Tug's settings, so Tug never reads or writes `~/.codex` and [B10] holds without a per-launch flag for each thing. The cost is that a user's own Codex configuration, such as their MCP servers, does not apply to a Tug session until Tug offers a way to bring it in.
+
 ## Open Questions {#open-questions}
 
-All four are facts about Codex that reading Tug's code cannot settle. The spike in Exit settles them.
+All four were facts about Codex that reading Tug's code could not settle. The second spike answered them on 2026-12-20: compaction is `thread/compact/start` ([F25]); a question is an agent message answered by `turn/steer` ([F26]); the model is chosen per turn ([F25]); and a hook and instructions are per launch when Tug owns the `CODEX_HOME` Codex is started with ([F30], [F31]).
 
 - **Does the app-server expose compaction as a request?** The wheel compacts between stages; `/compact` is confirmed only as a terminal command.
 - **Is there a counterpart to `AskUserQuestion`?** Any arc skill that asks the user a question needs a route on Codex.

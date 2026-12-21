@@ -530,6 +530,26 @@ tugmark-fuzz seed="":
     (cd tugrust && TUGMARK_FUZZ_SEED="$seed" TUGMARK_FUZZ_CASES=200000 cargo nextest run -p tugcast --test tugmark_invariant fuzz)
     bash "$report" tugmark-fuzz 1
 
+# Capture Codex's app-server protocol and behaviour into capabilities-codex/<version>/ (~3 min; real codex on the signed-in ChatGPT plan)
+[group('generate')]
+capture-codex-capabilities:
+    #!/usr/bin/env bash
+    set -eo pipefail
+    if ! command -v codex &>/dev/null; then
+        echo "error: codex not found on PATH" >&2
+        exit 1
+    fi
+    echo "---- codex version ----"
+    codex --version
+    # The checkout's own tugtool: it is the one that knows `openai run`, which
+    # hands the ChatGPT sign-in to the capture by environment.
+    (cd tugrust && cargo build -p tugtool)
+    TUGTOOL="{{justfile_directory()}}/tugrust/target/debug/tugtool"
+    "$TUGTOOL" test run --suite codex-capture --kind lines --unit probe \
+        --item '^\[capture\] \[[0-9]+/[0-9]+\] (?P<name>\S+) — (?P<status>ok|fail)\b' \
+        --total '^\[capture\] starting — (?P<total>[0-9]+) probes' \
+        -- "$TUGTOOL" openai run -- bun scripts/codex-capture.ts
+
 # Capture Claude Code fixtures + capabilities snapshot (~2-3 min; real-claude)
 [group('generate')]
 capture-capabilities:

@@ -1,0 +1,968 @@
+{
+  "codexVersion": "0.179.0",
+  "launch": [
+    "app-server",
+    "--listen",
+    "stdio://",
+    "-c",
+    "model_provider=\"openai_chatgpt_plan\"",
+    "-c",
+    "model_providers.openai_chatgpt_plan.name=\"ChatGPT plan\"",
+    "-c",
+    "model_providers.openai_chatgpt_plan.base_url=\"https://api.openai.com/v1\"",
+    "-c",
+    "model_providers.openai_chatgpt_plan.env_key=\"ACCESS_TOKEN\"",
+    "-c",
+    "model_providers.openai_chatgpt_plan.wire_api=\"responses\"",
+    "-c",
+    "model_providers.openai_chatgpt_plan.requires_openai_auth=false",
+    "-c",
+    "model_providers.openai_chatgpt_plan.supports_websockets=false"
+  ],
+  "probes": [
+    {
+      "name": "schema",
+      "ok": true,
+      "note": {
+        "clientRequests": 110,
+        "serverRequests": 10,
+        "serverNotifications": 88
+      }
+    },
+    {
+      "name": "initialize",
+      "ok": true,
+      "note": {
+        "keys": [
+          "userAgent",
+          "codexHome",
+          "platformFamily",
+          "platformOs"
+        ],
+        "userAgent": "tug/0.179.0 (Mac OS 27.0.1; arm64) iTerm.app/3.7.10 (tug; capture)"
+      }
+    },
+    {
+      "name": "model-list",
+      "ok": true,
+      "note": {
+        "count": 13,
+        "keys": [
+          "id",
+          "model",
+          "upgrade",
+          "upgradeInfo",
+          "availabilityNux",
+          "displayName",
+          "description",
+          "modelSpecialty",
+          "hidden",
+          "supportedReasoningEfforts",
+          "defaultReasoningEffort",
+          "inputModalities",
+          "supportsPersonality",
+          "multiAgentVersion",
+          "additionalSpeedTiers",
+          "serviceTiers",
+          "defaultServiceTier",
+          "availableAccessPrograms",
+          "isDefault"
+        ],
+        "models": [
+          {
+            "id": "gpt-6.3-astra",
+            "hidden": false,
+            "isDefault": true
+          },
+          {
+            "id": "gpt-6.2-astra",
+            "hidden": false,
+            "isDefault": false
+          },
+          {
+            "id": "gpt-6.2-sol",
+            "hidden": false,
+            "isDefault": false
+          },
+          {
+            "id": "gpt-reserve",
+            "hidden": true,
+            "isDefault": false
+          },
+          {
+            "id": "gpt-6.1-terra",
+            "hidden": false,
+            "isDefault": false
+          },
+          {
+            "id": "gpt-6.1-sol",
+            "hidden": false,
+            "isDefault": false
+          },
+          {
+            "id": "gpt-6-astra",
+            "hidden": false,
+            "isDefault": false
+          },
+          {
+            "id": "gpt-6-sol",
+            "hidden": false,
+            "isDefault": false
+          },
+          {
+            "id": "gpt-6-luna",
+            "hidden": false,
+            "isDefault": false
+          },
+          {
+            "id": "gpt-5.6-sol",
+            "hidden": true,
+            "isDefault": false
+          },
+          {
+            "id": "gpt-5.6-terra",
+            "hidden": true,
+            "isDefault": false
+          },
+          {
+            "id": "gpt-5.6-luna",
+            "hidden": false,
+            "isDefault": false
+          },
+          {
+            "id": "codex-auto-review",
+            "hidden": true,
+            "isDefault": false
+          }
+        ],
+        "nextCursor": null
+      }
+    },
+    {
+      "name": "account",
+      "ok": true,
+      "note": {
+        "read": {
+          "ok": true,
+          "result": {
+            "account": null,
+            "userId": null,
+            "requiresOpenaiAuth": false,
+            "workspaceRouting": null
+          }
+        },
+        "rateLimits": {
+          "ok": false,
+          "error": "-32600: codex account authentication required to read rate limits"
+        },
+        "usage": {
+          "ok": false,
+          "error": "-32600: codex account authentication required to read token usage"
+        },
+        "providers": {
+          "ok": true,
+          "result": {
+            "data": [
+              {
+                "id": "openai",
+                "name": "OpenAI",
+                "canEdit": false,
+                "baseUrl": null,
+                "settings": {
+                  "type": "openai"
+                }
+              },
+              {
+                "id": "openai_chatgpt_plan",
+                "name": "ChatGPT plan",
+                "canEdit": false,
+                "baseUrl": "https://api.openai.com/v1",
+                "settings": {
+                  "type": "customGateway",
+                  "auth": {
+                    "mode": "environmentVariable",
+                    "envKey": "ACCESS_TOKEN"
+                  }
+                }
+              }
+            ],
+            "defaultProviderId": "openai_chatgpt_plan",
+            "canChangeDefault": false
+          }
+        }
+      }
+    },
+    {
+      "name": "hooks-and-skills",
+      "ok": true,
+      "note": {
+        "hooks": {
+          "ok": true,
+          "result": {
+            "data": [
+              {
+                "cwd": "<project>",
+                "hooks": [],
+                "warnings": [],
+                "errors": []
+              }
+            ]
+          }
+        },
+        "skills": {
+          "ok": true,
+          "result": {
+            "data": [
+              {
+                "cwd": "<project>",
+                "skills": [
+                  {
+                    "name": "create-statusline",
+                    "description": "Build and enable a custom MCP statusline for the Codex CLI. Use when someone wants a provider that displays information in the terminal footer.",
+                    "path": "<codex-home>/skills/.system/create-statusline/SKILL.md",
+                    "scope": "system",
+                    "enabled": true,
+                    "pluginId": null
+                  },
+                  {
+                    "name": "imagegen",
+                    "description": "Generate or edit raster images when the task benefits from AI-created bitmap visuals such as photos, illustrations, textures, sprites, mockups, or transparent-background cutouts. Use when Codex should create a brand-new image, transform an existing image, or derive visual variants from references, and the output should be a bitmap asset rather than repo-native code or vector. Do not use when the task is better handled by editing existing SVG/vector/code-native assets, extending an established icon or logo system, or building the visual directly in HTML/CSS/canvas.",
+                    "interface": {
+                      "displayName": "Image Gen",
+                      "shortDescription": "Generate or edit images for websites, games, and more",
+                      "iconSmall": "<codex-home>/skills/.system/imagegen/assets/imagegen-small.svg",
+                      "iconLarge": "<codex-home>/skills/.system/imagegen/assets/imagegen.png",
+                      "iconSmallUrl": null,
+                      "iconLargeUrl": null,
+                      "brandColor": null,
+                      "defaultPrompt": "Use $imagegen to make or edit an image for this project."
+                    },
+                    "path": "<codex-home>/skills/.system/imagegen/SKILL.md",
+                    "scope": "system",
+                    "enabled": true,
+                    "pluginId": null
+                  },
+                  {
+                    "name": "openai-docs",
+                    "description": "API first-timers, Codex/Work Q&A. If the user already has an OpenAI API integration, skip this skill for API questions and use the developer docs. Read this skill before answering how Codex or ChatGPT Work behaves, where to find a feature, or how to configure or troubleshoot this app or coding agent. This includes conversation history, model and cache behavior, instruction precedence, permissions, and tool availability. Use for API onboarding only when the user is connecting to the OpenAI API for the first time. Skip action requests, such as scheduling an automation, and tasks fully answered by supplied text or data.",
+                    "interface": {
+                      "displayName": "OpenAI Docs",
+                      "shortDescription": "Codex and ChatGPT Work Q&A, plus first-time API setup",
+                      "iconSmall": "<codex-home>/skills/.system/openai-docs/assets/openai-small.svg",
+                      "iconLarge": "<codex-home>/skills/.system/openai-docs/assets/openai.png",
+                      "iconSmallUrl": null,
+                      "iconLargeUrl": null,
+                      "brandColor": null,
+                      "defaultPrompt": "Use $openai-docs to explain a Codex or ChatGPT Work feature, help with my first OpenAI API integration, or migrate a request to my chosen model."
+                    },
+                    "path": "<codex-home>/skills/.system/openai-docs/SKILL.md",
+                    "scope": "system",
+                    "enabled": true,
+                    "pluginId": null
+                  },
+                  {
+                    "name": "review-agent",
+                    "description": "Perform a read-only, defect-first review of a specified code change and return every actionable finding. Use when another agent delegates review of uncommitted changes, a base-branch diff, a commit, or custom review instructions.",
+                    "interface": {
+                      "displayName": "Review Agent",
+                      "shortDescription": "Find actionable bugs in code changes",
+                      "iconSmall": null,
+                      "iconLarge": null,
+                      "iconSmallUrl": null,
+                      "iconLargeUrl": null,
+                      "brandColor": null,
+                      "defaultPrompt": "Use $review-agent to review the requested code changes and return actionable findings."
+                    },
+                    "path": "<codex-home>/skills/.system/review-agent/SKILL.md",
+                    "scope": "system",
+                    "enabled": true,
+                    "pluginId": null
+                  },
+                  {
+                    "name": "skill-creator",
+                    "description": "Create or update a Codex skill with appropriately scoped instructions and any needed supporting resources.",
+                    "shortDescription": "Create or update a skill",
+                    "interface": {
+                      "displayName": "Skill Creator",
+                      "shortDescription": "Create or update a skill",
+                      "iconSmall": "<codex-home>/skills/.system/skill-creator/assets/skill-creator-small.svg",
+                      "iconLarge": "<codex-home>/skills/.system/skill-creator/assets/skill-creator.png",
+                      "iconSmallUrl": null,
+                      "iconLargeUrl": null,
+                      "brandColor": null,
+                      "defaultPrompt": null
+                    },
+                    "path": "<codex-home>/skills/.system/skill-creator/SKILL.md",
+                    "scope": "system",
+                    "enabled": true,
+                    "pluginId": null
+                  },
+                  {
+                    "name": "skill-installer",
+                    "description": "Install Codex skills into $CODEX_HOME/skills from a curated list or a GitHub repo path. Use when a user asks to list installable skills, install a curated skill, or install a skill from another repo (including private repos).",
+                    "shortDescription": "Install curated skills from openai/skills or other repos",
+                    "interface": {
+                      "displayName": "Skill Installer",
+                      "shortDescription": "Install curated skills from openai/skills or other repos",
+                      "iconSmall": "<codex-home>/skills/.system/skill-installer/assets/skill-installer-small.svg",
+                      "iconLarge": "<codex-home>/skills/.system/skill-installer/assets/skill-installer.png",
+                      "iconSmallUrl": null,
+                      "iconLargeUrl": null,
+                      "brandColor": null,
+                      "defaultPrompt": null
+                    },
+                    "path": "<codex-home>/skills/.system/skill-installer/SKILL.md",
+                    "scope": "system",
+                    "enabled": true,
+                    "pluginId": null
+                  }
+                ],
+                "errors": []
+              }
+            ]
+          }
+        },
+        "config": {
+          "ok": true,
+          "result": {
+            "supportsIndependentSpeedModes": true,
+            "requirements": null
+          }
+        }
+      }
+    },
+    {
+      "name": "thread-start",
+      "ok": true,
+      "note": {
+        "keys": [
+          "thread",
+          "model",
+          "modelProvider",
+          "serviceTier",
+          "disabledPluginIds",
+          "cwd",
+          "runtimeWorkspaceRoots",
+          "instructionSources",
+          "approvalPolicy",
+          "approvalsReviewer",
+          "sandbox",
+          "activePermissionProfile",
+          "reasoningEffort",
+          "multiAgentMode"
+        ],
+        "model": "gpt-6.3-astra",
+        "modelProvider": "openai_chatgpt_plan",
+        "approvalPolicy": "untrusted",
+        "approvalsReviewer": "user",
+        "reasoningEffort": null,
+        "threadKeys": [
+          "id",
+          "environments",
+          "extra",
+          "sessionId",
+          "forkedFromId",
+          "attachedToThreadId",
+          "parentThreadId",
+          "preview",
+          "ephemeral",
+          "section",
+          "sectionEnteredAt",
+          "projectId",
+          "historyMode",
+          "modelProvider",
+          "model",
+          "reasoningEffort",
+          "createdAt",
+          "updatedAt",
+          "recencyAt",
+          "status",
+          "path",
+          "cwd",
+          "cliVersion",
+          "originator",
+          "source",
+          "canAcceptDirectInput",
+          "threadSource",
+          "agentNickname",
+          "agentRole",
+          "gitInfo",
+          "name",
+          "daybreakEnabled",
+          "daybreakProgramPropagationEnrolled",
+          "turns"
+        ]
+      }
+    },
+    {
+      "name": "turn-text",
+      "ok": true,
+      "note": {
+        "status": "completed",
+        "itemTypes": [
+          "userMessage",
+          "agentMessage"
+        ],
+        "tokenUsage": {
+          "threadId": "01a2967f-e2b1-7f42-ba20-7edf704495c0",
+          "turnId": "01a2967f-e2bb-7d12-8e50-bf49c27d28e5",
+          "tokenUsage": {
+            "total": {
+              "totalTokens": 9151,
+              "inputTokens": 9145,
+              "cachedInputTokens": 7552,
+              "cacheWriteInputTokens": 0,
+              "outputTokens": 6,
+              "reasoningOutputTokens": 0
+            },
+            "last": {
+              "totalTokens": 9151,
+              "inputTokens": 9145,
+              "cachedInputTokens": 7552,
+              "cacheWriteInputTokens": 0,
+              "outputTokens": 6,
+              "reasoningOutputTokens": 0
+            },
+            "modelContextWindow": 258400
+          }
+        }
+      }
+    },
+    {
+      "name": "turn-shell-and-patch",
+      "ok": true,
+      "note": {
+        "itemTypes": [
+          "userMessage",
+          "agentMessage",
+          "commandExecution",
+          "fileChange",
+          "commandExecution",
+          "agentMessage"
+        ],
+        "approvalsAsked": [
+          "item/commandExecution/requestApproval",
+          "item/fileChange/requestApproval",
+          "item/commandExecution/requestApproval"
+        ],
+        "commandKeys": [
+          "type",
+          "id",
+          "pluginId",
+          "scriptPath",
+          "command",
+          "cwd",
+          "processId",
+          "source",
+          "status",
+          "commandActions",
+          "aggregatedOutput",
+          "exitCode",
+          "durationMs",
+          "startedAtMs",
+          "completedAtMs"
+        ],
+        "command": {
+          "command": "/bin/zsh -lc 'mkdir made-by-codex && ls -la .'",
+          "exitCode": 0,
+          "status": "completed",
+          "actions": [
+            {
+              "type": "unknown",
+              "command": "mkdir made-by-codex && ls -la ."
+            }
+          ]
+        },
+        "fileChange": {
+          "status": "completed",
+          "changes": [
+            {
+              "path": "<project>/note.txt",
+              "kind": {
+                "type": "add"
+              },
+              "diff": "tug\n"
+            }
+          ]
+        },
+        "deltaMethods": [
+          "thread/status/changed",
+          "turn/started",
+          "item/started",
+          "item/completed",
+          "item/agentMessage/delta",
+          "turn/moderationMetadata",
+          "serverRequest/resolved",
+          "thread/tokenUsage/updated",
+          "account/rateLimits/updated",
+          "turn/diff/updated",
+          "thread/readState/changed",
+          "turn/completed"
+        ]
+      }
+    },
+    {
+      "name": "turn-interrupt",
+      "ok": true,
+      "note": {
+        "status": "interrupted",
+        "interrupt": {
+          "ok": true,
+          "result": {}
+        }
+      }
+    },
+    {
+      "name": "turn-model-and-effort",
+      "ok": true,
+      "note": {
+        "from": "gpt-6.3-astra",
+        "to": "gpt-6.2-astra",
+        "text": "switched",
+        "settings": [
+          {
+            "method": "thread/settings/updated",
+            "params": {
+              "threadId": "01a2967f-e2b1-7f42-ba20-7edf704495c0",
+              "threadSettings": {
+                "disabledPluginIds": [],
+                "cwd": "<project>",
+                "environments": [
+                  {
+                    "environmentId": "local",
+                    "cwd": "<project>",
+                    "runtimeWorkspaceRoots": [
+                      "<project>"
+                    ]
+                  }
+                ],
+                "approvalPolicy": "untrusted",
+                "approvalsReviewer": "user",
+                "sandboxPolicy": {
+                  "type": "workspaceWrite",
+                  "writableRoots": [],
+                  "networkAccess": false,
+                  "excludeTmpdirEnvVar": false,
+                  "excludeSlashTmp": false
+                },
+                "activePermissionProfile": null,
+                "model": "gpt-6.2-astra",
+                "modelProvider": "openai_chatgpt_plan",
+                "serviceTier": null,
+                "effort": "low",
+                "summary": null,
+                "collaborationMode": {
+                  "mode": "default",
+                  "settings": {
+                    "model": "gpt-6.2-astra",
+                    "reasoning_effort": "low",
+                    "developer_instructions": null
+                  }
+                },
+                "multiAgentMode": "explicitRequestOnly",
+                "personality": null
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "user-input",
+      "ok": true,
+      "note": {
+        "route": "agentMessage.questions answered by turn/steer",
+        "blockingQuestions": [],
+        "asked": {
+          "delivery": "async",
+          "phase": "final_answer",
+          "questions": [
+            {
+              "title": "Which colour do you prefer?",
+              "options": [
+                "red",
+                "blue"
+              ]
+            }
+          ],
+          "text": "Which colour do you prefer?\n- red\n- blue"
+        },
+        "steer": {
+          "ok": true,
+          "result": {
+            "turnId": "01a29680-30fb-7da2-8b8a-ac341abe9d2d"
+          }
+        },
+        "text": "I’ll wait for your selection.\nWhich colour do you prefer?\n- red\n- blue\nYou chose blue.",
+        "itemTypes": [
+          "userMessage",
+          "agentMessage",
+          "agentMessage",
+          "userMessage",
+          "agentMessage"
+        ]
+      }
+    },
+    {
+      "name": "inject-items",
+      "ok": true,
+      "note": {
+        "text": "HALYARD"
+      }
+    },
+    {
+      "name": "compact",
+      "ok": true,
+      "note": {
+        "signalledBy": "item/completed",
+        "ms": 5458,
+        "methods": [
+          "thread/status/changed",
+          "turn/started",
+          "item/started",
+          "thread/tokenUsage/updated",
+          "account/rateLimits/updated",
+          "item/completed",
+          "turn/completed",
+          "item/agentMessage/delta",
+          "turn/moderationMetadata",
+          "thread/readState/changed"
+        ],
+        "wordSurvives": true
+      }
+    },
+    {
+      "name": "restart-and-resume",
+      "ok": true,
+      "note": {
+        "resumeKeys": [
+          "thread",
+          "model",
+          "modelProvider",
+          "serviceTier",
+          "disabledPluginIds",
+          "cwd",
+          "runtimeWorkspaceRoots",
+          "instructionSources",
+          "approvalPolicy",
+          "approvalsReviewer",
+          "sandbox",
+          "activePermissionProfile",
+          "reasoningEffort",
+          "collaborationMode",
+          "multiAgentMode",
+          "initialTurnsPage",
+          "turnsBackwardsCursor",
+          "itemsBackwardsCursor",
+          "itemsRevision"
+        ],
+        "turnsReturned": 8,
+        "wordSurvives": true
+      }
+    },
+    {
+      "name": "spent-token",
+      "ok": true,
+      "note": {
+        "status": "failed",
+        "error": {
+          "message": "unexpected status 401 Unauthorized: Incorrect API key provided: not-a-re****oken. You can find your API key at https://platform.openai.com/account/api-keys., url: https://api.openai.com/v1/responses, cf-ray: a6d392215ba77b82-SJC, request id: req_1b3b27a333524a5f8b82bc9dc67364be",
+          "codexErrorInfo": {
+            "httpConnectionFailed": {
+              "httpStatusCode": 401
+            }
+          },
+          "additionalDetails": null,
+          "misalignment": null
+        },
+        "errorNotifications": [
+          {
+            "error": {
+              "message": "Reconnecting... 1/5",
+              "codexErrorInfo": {
+                "responseStreamDisconnected": {
+                  "httpStatusCode": 401
+                }
+              },
+              "additionalDetails": "unexpected status 401 Unauthorized: Incorrect API key provided: not-a-re****oken. You can find your API key at https://platform.openai.com/account/api-keys., url: https://api.openai.com/v1/responses, cf-ray: a6d391f13a4bd039-SJC, request id: req_a67b5a2923c144b8aa088707ae63d485",
+              "misalignment": null
+            },
+            "willRetry": true,
+            "threadId": "01a29680-6f34-7ca3-9a81-a68f1b0f023d",
+            "turnId": "01a29680-7117-7e93-bfbb-783a0defd22e"
+          },
+          {
+            "error": {
+              "message": "Reconnecting... 2/5",
+              "codexErrorInfo": {
+                "responseStreamDisconnected": {
+                  "httpStatusCode": 401
+                }
+              },
+              "additionalDetails": "unexpected status 401 Unauthorized: Incorrect API key provided: not-a-re****oken. You can find your API key at https://platform.openai.com/account/api-keys., url: https://api.openai.com/v1/responses, cf-ray: a6d391f4aaed7c8f-SJC, request id: req_16cc6f0fd44a4baaac8203e0049ed801",
+              "misalignment": null
+            },
+            "willRetry": true,
+            "threadId": "01a29680-6f34-7ca3-9a81-a68f1b0f023d",
+            "turnId": "01a29680-7117-7e93-bfbb-783a0defd22e"
+          },
+          {
+            "error": {
+              "message": "Reconnecting... 3/5",
+              "codexErrorInfo": {
+                "responseStreamDisconnected": {
+                  "httpStatusCode": 401
+                }
+              },
+              "additionalDetails": "unexpected status 401 Unauthorized: Incorrect API key provided: not-a-re****oken. You can find your API key at https://platform.openai.com/account/api-keys., url: https://api.openai.com/v1/responses, cf-ray: a6d391f96fe589cc-SJC, request id: req_4ac5323a225049518d8c1626b672c0ad",
+              "misalignment": null
+            },
+            "willRetry": true,
+            "threadId": "01a29680-6f34-7ca3-9a81-a68f1b0f023d",
+            "turnId": "01a29680-7117-7e93-bfbb-783a0defd22e"
+          },
+          {
+            "error": {
+              "message": "Reconnecting... 4/5",
+              "codexErrorInfo": {
+                "responseStreamDisconnected": {
+                  "httpStatusCode": 401
+                }
+              },
+              "additionalDetails": "unexpected status 401 Unauthorized: Incorrect API key provided: not-a-re****oken. You can find your API key at https://platform.openai.com/account/api-keys., url: https://api.openai.com/v1/responses, cf-ray: a6d392009893991c-SJC, request id: req_2b76ea1f07ee4eaaa08901af34ba8926",
+              "misalignment": null
+            },
+            "willRetry": true,
+            "threadId": "01a29680-6f34-7ca3-9a81-a68f1b0f023d",
+            "turnId": "01a29680-7117-7e93-bfbb-783a0defd22e"
+          },
+          {
+            "error": {
+              "message": "Reconnecting... 5/5",
+              "codexErrorInfo": {
+                "responseStreamDisconnected": {
+                  "httpStatusCode": 401
+                }
+              },
+              "additionalDetails": "unexpected status 401 Unauthorized: Incorrect API key provided: not-a-re****oken. You can find your API key at https://platform.openai.com/account/api-keys., url: https://api.openai.com/v1/responses, cf-ray: a6d3920bfeac4c71-SJC, request id: req_b803864b7cbd4799ace186e9f5909553",
+              "misalignment": null
+            },
+            "willRetry": true,
+            "threadId": "01a29680-6f34-7ca3-9a81-a68f1b0f023d",
+            "turnId": "01a29680-7117-7e93-bfbb-783a0defd22e"
+          },
+          {
+            "error": {
+              "message": "unexpected status 401 Unauthorized: Incorrect API key provided: not-a-re****oken. You can find your API key at https://platform.openai.com/account/api-keys., url: https://api.openai.com/v1/responses, cf-ray: a6d392215ba77b82-SJC, request id: req_1b3b27a333524a5f8b82bc9dc67364be",
+              "codexErrorInfo": {
+                "httpConnectionFailed": {
+                  "httpStatusCode": 401
+                }
+              },
+              "additionalDetails": null,
+              "misalignment": null
+            },
+            "willRetry": false,
+            "threadId": "01a29680-6f34-7ca3-9a81-a68f1b0f023d",
+            "turnId": "01a29680-7117-7e93-bfbb-783a0defd22e"
+          }
+        ]
+      }
+    },
+    {
+      "name": "pre-tool-use-hook",
+      "ok": true,
+      "note": {
+        "trustBefore": "untrusted",
+        "listed": [
+          {
+            "key": "<codex-home>-hooked/hooks.json:pre_tool_use:0:0",
+            "eventName": "preToolUse",
+            "handlerType": "command",
+            "command": "bun <scratch>/hook.ts",
+            "async": false,
+            "matcher": "*",
+            "timeoutSec": 600,
+            "statusMessage": null,
+            "additionalContextLimit": null,
+            "sourcePath": "<codex-home>-hooked/hooks.json",
+            "source": "user",
+            "pluginId": null,
+            "environmentId": null,
+            "displayOrder": 0,
+            "enabled": true,
+            "isManaged": false,
+            "currentHash": "sha256:19f2417a106a8175ab6b3685c316b2811f5c9721b602b619c583ddd168164fb0",
+            "trustStatus": "trusted"
+          }
+        ],
+        "hookInputKeys": [
+          "session_id",
+          "turn_id",
+          "transcript_path",
+          "cwd",
+          "hook_event_name",
+          "model",
+          "permission_mode",
+          "tool_name",
+          "tool_input",
+          "tool_use_id"
+        ],
+        "toolName": "Bash",
+        "toolInput": {
+          "command": "echo original-command"
+        },
+        "toolUseId": "exec-5ad3d1fe-f4ad-46ee-aa01-b15773e81125",
+        "hookEvents": [
+          {
+            "method": "hook/started",
+            "run": {
+              "id": "pre-tool-use:0:<codex-home>-hooked/hooks.json:exec-5ad3d1fe-f4ad-46ee-aa01-b15773e81125",
+              "eventName": "preToolUse",
+              "handlerType": "command",
+              "executionMode": "sync",
+              "scope": "turn",
+              "sourcePath": "<codex-home>-hooked/hooks.json",
+              "source": "user",
+              "displayOrder": 0,
+              "status": "running",
+              "statusMessage": null,
+              "startedAt": 1797821341,
+              "completedAt": null,
+              "durationMs": null,
+              "entries": []
+            }
+          },
+          {
+            "method": "hook/completed",
+            "run": {
+              "id": "pre-tool-use:0:<codex-home>-hooked/hooks.json:exec-5ad3d1fe-f4ad-46ee-aa01-b15773e81125",
+              "eventName": "preToolUse",
+              "handlerType": "command",
+              "executionMode": "sync",
+              "scope": "turn",
+              "sourcePath": "<codex-home>-hooked/hooks.json",
+              "source": "user",
+              "displayOrder": 0,
+              "status": "completed",
+              "statusMessage": null,
+              "startedAt": 1797821341,
+              "completedAt": 1797821341,
+              "durationMs": 34,
+              "entries": []
+            }
+          }
+        ],
+        "ranCommand": "/bin/zsh -lc 'echo hooked-by-tug'",
+        "output": "hooked-by-tug\n",
+        "rewriteHonoured": true,
+        "text": "I’ll run the command exactly as written and report its output.\n```text\nhooked-by-tug\n```"
+      }
+    }
+  ],
+  "seen": {
+    "notifications": {
+      "account/rateLimits/updated": 17,
+      "deprecationNotice": 1,
+      "error": 6,
+      "hook/completed": 1,
+      "hook/started": 1,
+      "item/agentMessage/delta": 67,
+      "item/completed": 28,
+      "item/started": 29,
+      "remoteControl/status/changed": 5,
+      "serverRequest/resolved": 3,
+      "thread/goal/cleared": 1,
+      "thread/readState/changed": 9,
+      "thread/settings/updated": 1,
+      "thread/started": 3,
+      "thread/status/changed": 29,
+      "thread/tokenUsage/updated": 18,
+      "turn/completed": 11,
+      "turn/diff/updated": 2,
+      "turn/moderationMetadata": 12,
+      "turn/started": 11
+    },
+    "serverRequests": {
+      "item/commandExecution/requestApproval": 2,
+      "item/fileChange/requestApproval": 1
+    },
+    "itemTypes": {
+      "agentMessage": 12,
+      "commandExecution": 3,
+      "contextCompaction": 1,
+      "fileChange": 1,
+      "userMessage": 11
+    }
+  },
+  "serverNotificationsNeverSeen": [
+    "thread/archived",
+    "thread/deleted",
+    "thread/unarchived",
+    "thread/closed",
+    "thread/reverted",
+    "skills/changed",
+    "thread/name/updated",
+    "thread/section/changed",
+    "thread/attachment/updated",
+    "thread/goal/updated",
+    "thread/prediction/updated",
+    "thread/queue/changed",
+    "project/changed",
+    "thread/project/updated",
+    "thread/environment/connected",
+    "thread/environment/disconnected",
+    "thread/sample/textDelta",
+    "turn/plan/updated",
+    "item/autoApprovalReview/started",
+    "item/autoApprovalReview/completed",
+    "autoApprovalReview/strictReviewRequired",
+    "item/plan/delta",
+    "command/exec/outputDelta",
+    "process/outputDelta",
+    "thread/search/partial",
+    "process/exited",
+    "item/commandExecution/outputDelta",
+    "item/commandExecution/terminalInteraction",
+    "item/fileChange/outputDelta",
+    "item/fileChange/patchUpdated",
+    "item/mcpToolCall/progress",
+    "mcpServer/oauthLogin/completed",
+    "mcpServer/startupStatus/updated",
+    "mcpServer/event/stream/notification",
+    "account/updated",
+    "account/gatewayOAuth/changed",
+    "app/list/updated",
+    "externalAgentConfig/import/progress",
+    "externalAgentConfig/import/completed",
+    "fs/changed",
+    "item/reasoning/summaryTextDelta",
+    "item/reasoning/summaryPartAdded",
+    "item/reasoning/textDelta",
+    "thread/compacted",
+    "model/rerouted",
+    "model/verification",
+    "modelProvider/authRecoveryStarted",
+    "modelProvider/authRecoveryCompleted",
+    "model/safetyBuffering/updated",
+    "warning",
+    "guardianWarning",
+    "configWarning",
+    "fuzzyFileSearch/sessionUpdated",
+    "fuzzyFileSearch/sessionCompleted",
+    "thread/realtime/started",
+    "thread/realtime/itemAdded",
+    "thread/realtime/item/started",
+    "thread/realtime/item/transcript/delta",
+    "thread/realtime/item/completed",
+    "thread/realtime/transcript/delta",
+    "thread/realtime/transcript/done",
+    "thread/realtime/outputAudio/delta",
+    "thread/realtime/sdp",
+    "thread/realtime/error",
+    "thread/realtime/closed",
+    "windows/worldWritableWarning",
+    "windowsSandbox/setupCompleted",
+    "account/login/completed"
+  ]
+}
