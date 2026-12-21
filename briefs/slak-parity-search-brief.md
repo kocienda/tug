@@ -27,9 +27,9 @@ The rule from the first pass stands: slak does not differ from AppKit without a 
 
 **[F03] The first pass's search stopped with ground unsearched.** Listed in `briefs/slak-events-brief.md` [F39]: an empty list and a list of one row beyond the rules' unit tests; the app deactivated during a key repeat; focus moved during a scroll; a press during a glide; Keyboard navigation switched with focus inside the view; the page keys and Left and Right under modifiers; a segmented control's and a switch's keys under modifiers; the order of redraws against the delegate calls. From [F37] of the same brief: what a refused `shouldTypeSelectForEvent:` does to a held search, whether a click or a scroll key ends a search, and whether diacritics are set aside as case is. **(verified, the briefs)**
 
-**[F04] macOS 26 already differs from 27 in one read place.** `cb38d22fd` gates the reference test's selector checks on macOS 27, because on 26 `NSWindow`'s `keyDown:` performs Left, Right and the page keys through no public method (`tugslim/tests/test_slak_reference.m`, `window_names_commands`). Slak sends a Space up to the window and relies on the window calling `performClick:` on the view (`SlakView.m`, `keyDown:` and `performClick:`). Whether 15 and 26 call it has not been read. **(code verified; 15 and 26 not read)**
+**[F04] macOS 26 and earlier differ from 27 in how keys reach a view.** `cb38d22fd` gates the reference test's selector checks on macOS 27, because on 26 `NSWindow`'s `keyDown:` performs Left, Right and the page keys through no public method (`tugslim/tests/test_slak_reference.m`, `window_names_commands`). Slak sends a Space up to the window and relies on the window calling `performClick:` on the view (`SlakView.m`, `keyDown:` and `performClick:`). `ad48f958b` found that on 26 and earlier the window calls `performClick:` on its own first responder rather than sending it to nil, and gave the test window a subclass that passes it on (`tugslim/tests/slak_test_window.m`). No reading records Space's road on 15 or 26, with the real view as first responder. **(code verified; 15 and 26 not read)**
 
-**[F05] The lab already holds the three systems and can post input in a guest.** `just lab-ls` shows `base-sequoia` (15.7.7), `base-tahoe` (26.6.2) and `base-golden-gate` (27.0), as `scripts/lab/matrix.json` records. `scripts/lab/lab-app-test` clones a base, boots it headless, shares one staged folder read-only and runs a guest script over `tart exec`, with `--fetch` to bring a file back. `scripts/lab/guest-app-test` grants `kTCCServiceAccessibility` and `kTCCServicePostEvent` in the guest, which is what `tugslim-drive` checks for (`CGPreflightPostEventAccess`, `tugslim/drive/main.m`). `tugslim/scripts/build.sh` builds for the app's `LSMinimumSystemVersion`, so the host's binaries are meant to run on 15. Nothing runs a slim reading or the slim suite in a guest today. **(verified, the scripts and `just lab-ls`)**
+**[F05] The lab takes readings and runs the suite on the three systems.** `47d2f7b0e` (`slim-lab`) landed it after this brief was first written. `just slim-reading <Rn…>` (with `--os` to narrow), `just test-slim` and `just slim-oracle` each run `scripts/lab/lab-slim-matrix`, which builds once on the host and runs a Tart guest per system, 15.7.7, 26.6.2 and 27.0, two at a time. Each guest grants the driver PostEvent and Accessibility, and its logs come back under `tugslim/build/lab/<system>/`. The suite passed 124 of 124 on each system, and R8, which needs a key window, ran driven in every headless guest. R8 is the only reading taken on 15 and 26 so far. Nothing of slim runs on the host. **(verified, the commit and the recipes)**
 
 **[F06] Two of slak's five pointer-taking components draw a pressed look.** In `tugslim/core/components/`: `slim_push_button.c` and `slim_list_row.c` branch on `SLIM_POINTER_ACTIVE`. `slim_switch.c` reads the pointer only as hover or not (`sw->pointer != SLIM_POINTER_REST`), so a pressed switch draws as a hovered one. `slim_segmented_control.c` draws hover on an unselected segment and nothing for a press. The surface already hands every part `SLIM_POINTER_ACTIVE` while a press is over it (`lookOf:` in `SlakSurface.m`), so the gap is in the drawing alone. **(verified, the code)**
 
@@ -43,7 +43,7 @@ The rule from the first pass stands: slak does not differ from AppKit without a 
 
 **[F11] Typed text on a part that is not a list moves the keyboard's stop first.** `slakView:typed:key:` in `SlakSurface.m` moves `_stop` to the first stop when there is none, and only then finds the stop is not a list and returns NO. **(verified, the code)**
 
-**[F12] `just test-slim` never runs the real loop.** `tugslim/tests/slak_test_press.m` replaces `nextPressEventMatchingMask:untilDate:inMode:` and `discardPressEventsMatchingMask:beforeEvent:` on `SlakView` for the whole process. How the loop meets the real event queue is shown only by driven readings, which take the pointer and keyboard and are run by hand. **(verified)**
+**[F12] `just test-slim` never runs the real loop.** `tugslim/tests/slak_test_press.m` replaces `nextPressEventMatchingMask:untilDate:inMode:` and `discardPressEventsMatchingMask:beforeEvent:` on `SlakView` for the whole process. How the loop meets the real event queue is shown only by driven readings, and no test calls `postEvent:atStart:`. **(verified)**
 
 **[F13] A list is fixed at its making and keeps a layer for every row.** Parts are append-only and `addList:` takes the row count once (`SlakSurface.m`). `SlakView` makes a `SlakItemState`, with its `CALayer`, for every item, and only the bitmaps come and go with residency. `refresh` computes every element's look at each pointer event. Cycle `d26e2d9d` has no entry for changing a list's rows: its unbriefed entries are 5 to 11, 14 and 15, and the nearest, 7, is drag to reorder. **(verified, the code and `tugtool cycle show d26e2d9d`)**
 
@@ -53,7 +53,7 @@ The rule from the first pass stands: slak does not differ from AppKit without a 
 
 **[B01] The three systems are macOS 15, 26 and 27, and a reading is not taken until it is taken on all three.** A difference between systems is a finding, written with the system it was read on. Where the native control itself differs between systems, slak follows the system it is running on.
 
-**[B02] The lab takes the readings, by one recipe.** `just lab-slim-reading <os> <Rn…>` on the shape of `lab-app-test` [F05]: stage the built `tugslim/build` programs and `tugslim/drive/readings.drive`, clone the base, grant the driver its permission as `guest-app-test` does, run the readings in the guest, and fetch the logs to `tugslim/build/readings/<os>/`. A second recipe runs `tugslim-tests` in each guest. The guest is a scratch machine nobody is using, so a run there takes no screen from the user; the host's own `just slim-reading` stays for work on 27.
+**[B02] The lab takes the readings, by the recipes that landed.** Every reading in this arc is taken with `just slim-reading <Rn…>` and the suite is run with `just test-slim`, each on all three systems [F05]. Neither takes the screen from the user, and nothing is taken on the host.
 
 **[B03] The search is finished by the first pass's rule.** Read native first, write a failing test that pins what native does, change slak, take the reading again ([B02] of the parity brief). It covers [F01], [F02], everything in [F03], and Space's road through the window [F04], and it runs until a pass over the list finds nothing new. Each difference found is closed, or named with a reason the user would accept.
 
@@ -63,19 +63,19 @@ The rule from the first pass stands: slak does not differ from AppKit without a 
 
 **[B06] The loop is hardened in three places.** `mouseDown:` holds the view for the length of its loop [F09]. A press cancelled from inside a callback runs on to its release and drops it, as one cancelled while waiting does [F10]. Typed text finds out whether its stop is a list before it moves anything [F11]. Each gets a test; the first is a teardown test of a view let go during a press.
 
-**[B07] The real loop gets a test that runs in `just test-slim`.** One test posts real `NSEvent`s to the application's queue (`postEvent:atStart:`) for a window off screen and lets the real `nextEventMatchingMask:` door pull them, with no method replaced, so the loop's meeting with the queue is checked without taking the pointer. If the queue will not serve posted events to the loop in a test process, the answer is the lab's suite run in [B02], and the test says so.
+**[B07] The real loop gets a test that runs in `just test-slim`.** One test posts real `NSEvent`s to the application's queue (`postEvent:atStart:`) for a window off screen and lets the real `nextEventMatchingMask:` door pull them, with no method replaced, so the loop's meeting with the queue is checked on all three systems. If the queue will not serve posted events to the loop in a test process, the driven readings are the answer, and the test says so.
 
 **[B08] Changing a list's rows, and a list that holds only the rows near what is seen, is a piece of its own, promised here.** It is recorded as an unbriefed entry on cycle `d26e2d9d`: "Lists that change: rows inserted, removed and reloaded, and only the rows near what is seen kept". It shares no gesture with this search and wants its own reading of how a table tells its delegate of a change.
 
 **[B09] The pressed colours for a switch and a segment are tokens.** Slim has none for either [F07], so the deck's theme files gain them, in every theme, and slim's token table carries them as it carries the push button's and the list row's. A colour derived in the component from its hover token was rejected: it would be a second source of truth. The census in [B05] says which tokens are needed, and they are named on the pattern of the ones beside them. `ironclad` is authored first as the exemplar, and `bun run audit:theme-contrast` passes for every theme.
 
-**[B10] The first lab run of R8 settles whether a headless guest serves the readings.** R8 needs a key window and the frontmost app. If the headless guest gives it both, every reading runs headless; if it does not, the recipe boots the guest with its display and the brief's step 1 says so in `tugslim/READING.md`.
+**[B10] The readings run headless.** R8 needs a key window and the frontmost app, and it ran driven in every headless guest [F05]. No guest boots with its display.
 
 ---
 
 ## Open Questions {#open-questions}
 
-None. The two this brief first carried are settled by [B09] and [B10].
+None.
 
 ---
 
@@ -93,12 +93,11 @@ None. The two this brief first carried are settled by [B09] and [B10].
 
 **An arc**, `slak-parity-search`. Steps, in the order they must land:
 
-1. The lab recipes: `lab-slim-reading` and the suite run in a guest, proved by taking R8 and R11 on all three systems, R8 first to settle headless or not [B02], [B10].
-2. Every existing reading (R0 to R23, R26 to R30) taken on 15 and 26, each difference from 27 written into `tugslim/READING.md` and closed or named [B01].
-3. The row drag: read, tested, built, with the list loop's deadline [B04].
-4. The three hardenings and their tests [B06].
-5. The real-loop test [B07].
-6. The `look` line in the reference and the census of states on three systems [B05].
-7. The pressed tokens in every theme file and in slim's token table, and the components' pressed looks drawn with them [B09].
-8. The rest of the search, pass by pass, until one finds nothing new [B03].
-9. `tugslim/READING.md` gains its fourth set, with the suite's count and each system's agreement; the events brief records what closed.
+1. Every existing reading (R0 to R23, R26 to R30) taken on 15 and 26, with Space's road through the window [F04], each difference from 27 written into `tugslim/READING.md` and closed or named [B01], [B02].
+2. The row drag: read, tested, built, with the list loop's deadline [B04].
+3. The three hardenings and their tests [B06].
+4. The real-loop test [B07].
+5. The `look` line in the reference and the census of states on three systems [B05].
+6. The pressed tokens in every theme file and in slim's token table, and the components' pressed looks drawn with them [B09].
+7. The rest of the search, pass by pass, until one finds nothing new [B03].
+8. `tugslim/READING.md` gains its fourth set, with the suite's count and each system's agreement; the events brief records what closed.
