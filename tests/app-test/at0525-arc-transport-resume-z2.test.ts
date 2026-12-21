@@ -222,6 +222,8 @@ describe.skipIf(!SHOULD_RUN)("AT0525: Resume in the ARC placard's footer", () =>
                refused: button.getAttribute("data-refused"),
                text: (button.textContent || "").trim(),
                exitText: (exit.textContent || "").trim(),
+               exitLabel: exit.getAttribute("aria-label"),
+               exitTipped: exit.hasAttribute("data-tug-tip"),
                last: verbs[verbs.length - 1] === button,
              });
            })()`,
@@ -233,11 +235,19 @@ describe.skipIf(!SHOULD_RUN)("AT0525: Resume in the ARC placard's footer", () =>
           refused: string | null;
           text: string;
           exitText: string;
+          exitLabel: string | null;
+          exitTipped: boolean;
           last: boolean;
         };
         expect(face.verb).toBe("resume");
         expect(face.text).toBe("Resume");
-        expect(face.exitText).toBe("Changes");
+        // The exit is the Changes verb, drawn as its icon on the shade: its
+        // word stands in the bubble it wears, never in the button, so nothing
+        // in the row moves under the pointer ([D241]), and the reader with no
+        // eyes hears the whole sentence.
+        expect(face.exitText).toBe("");
+        expect(face.exitTipped).toBe(true);
+        expect(face.exitLabel ?? "").toContain("in Changes");
         expect(face.last, "the next step stands last on the shade").toBe(true);
         // The order every arc surface keeps ([B02]) for the verbs before the
         // next step: the view, then the housekeeping verbs — and this card

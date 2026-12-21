@@ -1606,30 +1606,26 @@ body {
 
 /* `showLabel` — part visibility for an icon-text button's label. Hidden, the
    button is its icon alone: no gap, and an inline padding that makes it
-   square at its size. `engaged` hides it only at rest, so hover or keyboard
-   focus opens the button into its word; the reveal only ever grows the
-   button under the pointer, so it cannot hover itself away. */
-.tug-button[data-show-label="false"] .tug-button-hideable-label,
-.tug-button[data-show-label="engaged"]:not(:hover):not(:focus-visible) .tug-button-hideable-label {
+   square at its size. */
+.tug-button[data-show-label="false"] .tug-button-hideable-label {
   display: none;
 }
-.tug-button[data-show-label="false"] .tug-button-icon-text,
-.tug-button[data-show-label="engaged"]:not(:hover):not(:focus-visible) .tug-button-icon-text {
+.tug-button[data-show-label="false"] .tug-button-icon-text {
   gap: 0;
 }
-.tug-button-size-2xs:is([data-show-label="false"], [data-show-label="engaged"]:not(:hover):not(:focus-visible)) {
+.tug-button-size-2xs[data-show-label="false"] {
   padding-inline: calc((var(--tug-button-2xs-height) - var(--tug-button-2xs-icon-size)) / 2);
 }
-.tug-button-size-xs:is([data-show-label="false"], [data-show-label="engaged"]:not(:hover):not(:focus-visible)) {
+.tug-button-size-xs[data-show-label="false"] {
   padding-inline: calc((var(--tug-button-xs-height) - var(--tug-button-xs-icon-size)) / 2);
 }
-.tug-button-size-sm:is([data-show-label="false"], [data-show-label="engaged"]:not(:hover):not(:focus-visible)) {
+.tug-button-size-sm[data-show-label="false"] {
   padding-inline: calc((var(--tug-button-sm-height) - var(--tug-button-sm-icon-size)) / 2);
 }
-.tug-button-size-md:is([data-show-label="false"], [data-show-label="engaged"]:not(:hover):not(:focus-visible)) {
+.tug-button-size-md[data-show-label="false"] {
   padding-inline: calc((var(--tug-button-md-height) - var(--tug-button-md-icon-size)) / 2);
 }
-.tug-button-size-lg:is([data-show-label="false"], [data-show-label="engaged"]:not(:hover):not(:focus-visible)) {
+.tug-button-size-lg[data-show-label="false"] {
   padding-inline: calc((var(--tug-button-lg-height) - var(--tug-button-lg-icon-size)) / 2);
 }
 
@@ -1684,6 +1680,42 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+}
+
+/*
+ * The **reported** activity ([data-tug-activity-report]). A button given an
+ * `activityLabel` says what is under way in its pinned bubble, not in itself,
+ * so it keeps its glyph, its word and its size; here it only reads as
+ * unavailable. `aria-disabled` alone dims some emphases and not others, so the
+ * dimming is stated once for all of them.
+ */
+.tug-button[data-tug-activity-report="true"] {
+  opacity: var(--tugx-control-disabled-opacity);
+  cursor: default;
+}
+
+/* A reserved word (`widthStabilize.alternateLabels`): it holds the width of a
+   word the button may wear, in the button's own face and case, without being
+   text — generated content is no text node, so Find and copy never meet it. */
+.tug-button-reserved-word::before {
+  content: attr(data-word);
+}
+
+/* The report inside the pinned bubble: the activity glyph, then the word. */
+.tug-button-activity-report {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+/*
+ * A button with a bubble keeps its pointer while it is unavailable. The
+ * disabled emphases above take `pointer-events: none`, which leaves a refused
+ * button's hover no way to say why it is refused, and a reporting button's
+ * bubble no trigger under the pointer.
+ */
+.tug-button[data-tug-tip][aria-disabled="true"] {
+  pointer-events: auto;
 }
 
 /* ============================================================================

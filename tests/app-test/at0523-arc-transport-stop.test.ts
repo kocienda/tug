@@ -215,29 +215,42 @@ describe.skipIf(!SHOULD_RUN)("AT0523: Stop on the Arcs card's row", () => {
         // And the reader with no eyes still learns which arc it is.
         expect(stopFace.label).toBe(`Stop arc ${ARC_NAME}`);
 
-        // ── The press is heard at once: the busy pose, never the refused ──
+        // ── The press is heard at once, over the button, never in it ──────
         //
         // The press is raised in the click's own frame and lives only until
         // the answer lands, which can be shorter than any poll. So a recorder
         // is armed before the click and keeps the first snapshot of the
-        // button while it is pending.
+        // button while it is pending, and the pinned bubble's report once it
+        // stands ([D241]). The button's width at rest is read first: the
+        // point of the report is that the press never changes it.
         await kindBody(app, "dashes").evalJS<boolean>(
           `(() => {
              const sel = ${JSON.stringify(TRANSPORT)};
              window.__at0523Busy = null;
+             window.__at0523RestWidth = document.querySelector(sel)?.getBoundingClientRect().width ?? null;
              const read = () => {
-               if (window.__at0523Busy !== null) return;
                const button = document.querySelector(sel);
+               const bubble = document.querySelector('[data-slot="tug-tooltip"][data-pinned="true"]');
+               if (window.__at0523Busy !== null) {
+                 // Keep the first snapshot; fill in the report when it stands.
+                 if (bubble !== null && window.__at0523Busy.report === "") {
+                   window.__at0523Busy.report = (bubble.textContent || "").trim();
+                 }
+                 return;
+               }
                if (button === null || button.getAttribute("data-pending") !== "true") return;
-               window.__at0523Busy = JSON.stringify({
+               window.__at0523Busy = {
                  activity: button.getAttribute("data-tug-activity"),
+                 reported: button.getAttribute("data-tug-activity-report"),
                  busy: button.getAttribute("aria-busy"),
                  disabled: button.getAttribute("aria-disabled"),
                  domDisabled: button.hasAttribute("disabled"),
                  refused: button.getAttribute("data-refused"),
                  word: (button.querySelector(".arc-verb-word")?.textContent || "").trim(),
                  label: button.getAttribute("aria-label"),
-               });
+                 width: button.getBoundingClientRect().width,
+                 report: bubble === null ? "" : (bubble.textContent || "").trim(),
+               };
              };
              new MutationObserver(read).observe(document.body, {
                subtree: true, childList: true, attributes: true, characterData: true,
@@ -252,26 +265,37 @@ describe.skipIf(!SHOULD_RUN)("AT0523: Stop on the Arcs card's row", () => {
           `window.__at0523Busy !== null`,
           { timeoutMs: 30_000 },
         );
-        const busyRaw = await kindBody(app, "dashes").evalJS<string>(`window.__at0523Busy`);
+        const busyRaw = await kindBody(app, "dashes").evalJS<string>(
+          `JSON.stringify({ ...window.__at0523Busy, restWidth: window.__at0523RestWidth })`,
+        );
         note("at0523 the row's control while the press is out", busyRaw);
         const busyFace = JSON.parse(busyRaw) as {
           activity: string | null;
+          reported: string | null;
           busy: string | null;
           disabled: string | null;
           domDisabled: boolean;
           refused: string | null;
           word: string;
           label: string;
+          width: number;
+          restWidth: number | null;
+          report: string;
         };
-        // The deck's busy pose: pressable, busy to assistive technology, and
-        // naming the act under way rather than reading as refused.
+        // The act under way is reported in the button's pinned bubble, never
+        // in the button: it keeps its word and its width, reads unavailable
+        // (not DOM-disabled, so focus stays), is busy to assistive technology,
+        // and never reads as refused ([D241], reversing the in-place pose).
         expect(busyFace.activity).toBe("busy");
+        expect(busyFace.reported).toBe("true");
         expect(busyFace.busy).toBe("true");
-        expect(busyFace.disabled).toBeNull();
+        expect(busyFace.disabled).toBe("true");
         expect(busyFace.domDisabled).toBe(false);
         expect(busyFace.refused).toBeNull();
-        expect(busyFace.word).toBe("Stopping");
+        expect(busyFace.word).toBe("Stop");
         expect(busyFace.label).toBe(`Stopping arc ${ARC_NAME}`);
+        expect(busyFace.restWidth, "the button was read at rest").not.toBeNull();
+        expect(busyFace.width).toBe(busyFace.restWidth ?? -1);
 
         // ── The record says it, in the closed vocabulary ──────────────────
         const stopped = await pollUntil(

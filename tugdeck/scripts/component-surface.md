@@ -45,7 +45,7 @@ size?: TugButtonSize // 216 callers
 labelSize?: TugButtonSize // 2 callers
 iconSize?: TugButtonSize // 1 caller
 fillFollowsFocus?: boolean // 1 caller
-showLabel?: boolean | "engaged" // 1 caller
+showLabel?: boolean // 0 callers
 layout?: TugButtonLayout // 4 callers
 label?: React.ReactNode // 4 callers
 onClick?: (e?: React.MouseEvent<HTMLButtonElement>) => void // 241 callers
@@ -59,14 +59,16 @@ children?: React.ReactNode // 0 callers
 icon?: React.ReactNode // 60 callers
 activity?: TugButtonActivity // 5 callers
 activityIcon?: React.ReactNode // 5 callers
+activityLabel?: React.ReactNode // 2 callers
+tip?: string | null // 1 caller
 trailing?: React.ReactNode // 2 callers
 "aria-label"?: string // 82 callers
 confirmation?: TugButtonConfirmation // 4 callers
 isConfirming?: boolean // 4 callers
-widthStabilize?: {alternateLabel: React.ReactNode; align?: TugStableOverlayAlign} // 6 callers
+widthStabilize?: TugButtonWidthStabilize // 7 callers
 rounded?: TugButtonRounded // 3 callers
 minWidth?: TugButtonMinWidth // 11 callers
-className?: string // 82 callers
+className?: string // 83 callers
 asChild?: boolean // 0 callers
 focusGroup?: string // 93 callers
 focusOrder?: number // 86 callers
@@ -232,8 +234,8 @@ align?: TugStableOverlayAlign // 2 callers
 ### TugAccordionItemProps
 
 ```ts
-value: string // 19 callers
-trigger: React.ReactNode // 19 callers
+value: string // 18 callers
+trigger: React.ReactNode // 18 callers
 children: React.ReactNode // 0 callers
 disabled?: boolean // 0 callers
 className?: string // 9 callers
@@ -853,7 +855,7 @@ size?: TugDisclosureSize // 6 callers
 ### TugEdgePillProps extends `Omit<React.ComponentPropsWithoutRef<"div">, "children">`
 
 ```ts
-tone?: TugEdgePillTone // 2 callers
+tone?: TugEdgePillTone // 3 callers
 icon?: React.ReactNode // 3 callers
 label: React.ReactNode // 3 callers
 tooltip?: string // 2 callers
@@ -1033,13 +1035,13 @@ replacementTestId?: string // 4 callers
 ### TugFoldHeaderProps extends `Omit<TugPressableProps, "variant" | "action">`
 
 ```ts
-open?: boolean // 6 callers
+open?: boolean // 7 callers
 defaultOpen?: boolean // 2 callers
-controls?: string // 3 callers
-chevron?: TugFoldHeaderChevron // 8 callers
-chevronSize?: TugDisclosureSize // 4 callers
+controls?: string // 4 callers
+chevron?: TugFoldHeaderChevron // 9 callers
+chevronSize?: TugDisclosureSize // 5 callers
 chevronClassName?: string // 2 callers
-onOpenChange?: (open: boolean, event: React.MouseEvent<HTMLButtonElement>) => void // 4 callers
+onOpenChange?: (open: boolean, event: React.MouseEvent<HTMLButtonElement>) => void // 5 callers
 ```
 
 ## tug-icon-button
@@ -2726,10 +2728,11 @@ side?: "top" | "bottom" | "left" | "right" // 12 callers
 align?: "start" | "center" | "end" // 18 callers
 sideOffset?: number // 0 callers
 showArrow?: boolean // 1 caller
-delayDuration?: number // 1 caller
+delayDuration?: number // 2 callers
 truncated?: boolean // 5 callers
-suppressOpen?: (trigger: Element) => boolean // 3 callers
+suppressOpen?: (trigger: Element) => boolean // 4 callers
 open?: boolean // 0 callers
+pinned?: boolean // 1 caller
 defaultOpen?: boolean // 0 callers
 onOpenChange?: (open: boolean) => void // 0 callers
 children: React.ReactElement // 0 callers

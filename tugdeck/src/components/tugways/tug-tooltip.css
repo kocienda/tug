@@ -93,6 +93,13 @@ body {
   animation: tug-tooltip-exit calc(80ms * var(--tug-timing, 1)) ease;
 }
 
+/* A pinned bubble is a status report standing over its control while an act
+   is in flight. It takes no pointer: it reports, and is never a target, so a
+   press meant for the row beneath it reaches the row. */
+.tug-tooltip-content[data-pinned="true"] {
+  pointer-events: none;
+}
+
 /* ---- Arrow ---- */
 
 .tug-tooltip-arrow {

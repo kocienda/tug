@@ -270,6 +270,23 @@ export interface TugTooltipProps
   /** Controlled open state. */
   open?: boolean;
   /**
+   * Stand the bubble open as a status report rather than a hover answer.
+   *
+   * A control whose act is in flight says so in its own bubble ("Stopping…"),
+   * outside itself, so it keeps its size under every interaction
+   * (`briefs/stable-verb-buttons-brief.md` [B04]). While pinned, the bubble is
+   * open whatever the hover says, and nothing that ends a hover ends it: not a
+   * click, a scroll, a menu, a chain action, Escape, or another bubble opening.
+   * It takes no part in the one-bubble rule (it is a report beside the hover
+   * tips, not one of them), and it opens even when tooltips are turned off,
+   * because a report is not a tip. It takes no pointer. A hover over the
+   * trigger while pinned is ignored, so unpinning closes the bubble. The
+   * caller passes the report as `content` for as long as it pins.
+   * @selector [data-pinned="true"]
+   * @default false
+   */
+  pinned?: boolean;
+  /**
    * Seed the initial open state for uncontrolled mode. Useful for tests
    * that want to render a pre-opened tooltip without driving pointer
    * events through Radix. Ignored in controlled mode (the consumer owns
@@ -336,6 +353,7 @@ export function TugTooltip({
   truncated = false,
   suppressOpen,
   open: controlledOpen,
+  pinned = false,
   defaultOpen,
   onOpenChange: controlledOnOpenChange,
   children,
@@ -396,13 +414,19 @@ export function TugTooltip({
   // consumer owns it; otherwise we use our local mirror. Truncation
   // suppression is applied inside handleOpenChange at the open
   // transition, not here.
-  const effectiveOpen = isControlled ? controlledOpen : openMirror;
+  // A pinned bubble stands whatever the hover says.
+  const hoverOpen = isControlled ? controlledOpen : openMirror;
+  const effectiveOpen = pinned || hoverOpen;
 
   // How many closes `handleOpenChange` has heard — read by `dismissBubble`
   // to learn, synchronously, whether Radix's own close path ran.
   const closesHeardRef = React.useRef(0);
 
   function handleOpenChange(nextOpen: boolean) {
+    // A pinned bubble answers to `pinned` alone: Radix's own closes (a press
+    // on the trigger, a scroll, Escape, another bubble opening) and its hover
+    // opens are both ignored, so unpinning is what ends it.
+    if (pinned) return;
     // Never block close — only suppress open when a gate says so. [L06]
     if (nextOpen === true) {
       // Tooltips are off: Settings ▸ General ▸ Tooltip Delay says Never.
@@ -462,7 +486,8 @@ export function TugTooltip({
   // never self-dispatch, so no blink guard is needed — any action dismisses.
   // Outside a ResponderChainProvider the chain is not heard and Radix's own
   // hover/focus dismissal keeps working unchanged. [L11]
-  useTransientDismissal({ open: effectiveOpen, close: dismissBubble });
+  // A pinned bubble is a report, and nothing that ends a hover ends it.
+  useTransientDismissal({ open: hoverOpen && !pinned, close: dismissBubble });
 
   // Input-gesture dismissal. [L06]
   //
@@ -483,7 +508,7 @@ export function TugTooltip({
   // sits INSIDE can invoke it — which the document itself always does, so a
   // page scroll still dismisses everything.
   React.useLayoutEffect(() => {
-    if (!effectiveOpen) return;
+    if (!effectiveOpen || pinned) return;
     return observeTooltipDismiss((ev) => {
       if (ev !== null && ev.type === "scroll") {
         const trigger = triggerElRef.current;
@@ -495,7 +520,7 @@ export function TugTooltip({
     // Same narrowing as above: handleOpenChange is a fresh closure per
     // render but stable in behavior, and re-subscribing every render would churn.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the same narrowing as above
-  }, [effectiveOpen]);
+  }, [effectiveOpen, pinned]);
 
   // A menu appearing takes the bubble down with it.
   //
@@ -506,12 +531,12 @@ export function TugTooltip({
   // has no pointer press to hear. Subscribing closes that gap, so "never both
   // at once" holds however the menu came to be.
   React.useLayoutEffect(() => {
-    if (!effectiveOpen) return;
+    if (!effectiveOpen || pinned) return;
     return observeOpenMenus(() => {
       if (anyMenuOpen()) dismissBubble();
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the same narrowing as above
-  }, [effectiveOpen]);
+  }, [effectiveOpen, pinned]);
 
   // Callback ref that captures the trigger DOM element for measurement.
   // Merged onto the Radix Trigger child via React.cloneElement on the asChild path.
@@ -561,6 +586,7 @@ export function TugTooltip({
         <Tooltip.Content
           data-slot="tug-tooltip"
           data-variant={variant}
+          data-pinned={pinned ? "true" : undefined}
           className={cn("tug-tooltip-content")}
           side={side}
           align={align}

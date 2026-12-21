@@ -84,6 +84,8 @@ The fold cue stays where each surface already seats it, at the block's trailing 
   | Replay | `RotateCcw` |
   | Discard | `Trash2` |
 
+> **Narrowed 2026-12-21** by `briefs/stable-verb-buttons-brief.md` [B06] and [D241]: under `labels="on-hover"` and `labels="lead-only"`, a verb drawn as its icon carries its word in a bubble over it, shown at once on hover or focus, rather than opening into it in place.
+
 **[B04] The first slot holds whatever the arc's state names next.**
 - That is Start for a briefed arc, Stop while it runs, Resume once stopped, and Join when it is ready to join. A finished or joined arc leaves the slot empty.
 - `transportFace` (`tugdeck/src/lib/arc-transport.ts`) already answers this for Start/Stop/Resume. Join extends it for the ready case.

@@ -37,6 +37,8 @@ The delay is real and partly unavoidable (a stop waits for the session to go qui
 
 **[B04] The busy press stays pressable and does nothing.** The store's guard already makes a second press a no-op ([F04]); the button keeps its pointer and focus so hover and keyboard still reach it, and the tooltip names what is under way.
 
+> **Reversed 2026-12-21** by `briefs/stable-verb-buttons-brief.md` [B04] and [D241]: [B02] and [B04] no longer hold. The word in progress moves out of the button into its pinned bubble, so the button keeps its width, and the pending button reads as unavailable and takes no press. [B01] and [B03] stand: a pending press still never reads as refused, and every surface that draws a transport press takes the same pose.
+
 ---
 
 ## Open Questions {#open-questions}

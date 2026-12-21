@@ -439,11 +439,13 @@ export function receiptOwnsAutoResume(entry: AutoResumeEntry, parsed: ParsedArcR
  * state for a row that scrolls away on its own, and the only exits from the
  * offer are pressing it and leaving it alone.
  *
- * **A press in flight wears the busy pose, never a disabled one.** From the
- * click's frame until the answer lands, the button reads "Resuming" with the
- * deck's wave glyph in place of its `Play` — the same pose the verb row's
- * Resume wears for the same press — and stays pressable; a second press is
- * refused by the press store, never by a greyed button.
+ * **A press in flight is reported over the button, never in it.** From the
+ * click's frame until the answer lands, the button keeps its `Play` and its
+ * word, reads as unavailable, and its bubble stands pinned over it with the
+ * deck's wave glyph and "Resuming…" — the same report the verb row's Resume
+ * makes for the same press (`briefs/stable-verb-buttons-brief.md` [B04],
+ * [B09]) — so the button never changes width. A second press is refused by
+ * the button and by the press store.
  *
  * Its own component because of the hooks: the block returns early on a row
  * that does not parse, and hooks may not be reached conditionally.
@@ -492,9 +494,10 @@ function ArcResumeOffer({ arc }: { arc: string }): React.ReactElement {
               size={12}
             />
           }
+          activityLabel={`${transportPendingWord("resume", "Resume")}…`}
           onClick={resume}
         >
-          {pending ? transportPendingWord("resume", "Resume") : "Resume"}
+          Resume
         </TugPushButton>
       }
     />

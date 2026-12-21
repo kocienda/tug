@@ -2,7 +2,7 @@
   "tugpage": 1,
   "id": "tug-push-button",
   "component": "TugPushButton",
-  "inputs": "sha256:08c1ebcc17428425c244d44dbc0281cbc6d41b031033f3097779b49ae6376606",
+  "inputs": "sha256:0a5e1b2b962aba7b64280136bd0ac918911a6b30d3ab89cd0c147e9ce28115e9",
   "source": "tugdeck/library-docs/pages/tug-push-button",
   "description": "TugPushButton is the button that does something: Save, Cancel, Join, Delete. Its label is set in capitals and spaced a little apart, so it reads as a call to act rather than as a piece of text.\n\nHow loudly it asks is its `emphasis`, and what kind of act it is, its `role`. An ordinary act is outlined; the one act a surface recommends is `primary`, and Return presses it; an act that destroys something takes the `danger` role. The two are chosen apart, so a quiet button can still be a dangerous one.\n\nA press either calls `onClick` or sends an `action` up the responder chain. A chain button asks the chain whether anything can take its action, and when nothing can it draws itself unavailable rather than disappearing.\n\nA button never steals focus when it is clicked: the caret and the selection stay where they were. While its work is in flight it says so with `activity` instead of being disabled, and when it is given `pressed` it becomes a toggle that stays lit while it is on.",
   "plate": {
@@ -144,8 +144,8 @@
               {
                 "name": "showLabel",
                 "optional": true,
-                "type": "boolean | \"engaged\"",
-                "declaration": "showLabel?: boolean | \"engaged\"",
+                "type": "boolean",
+                "declaration": "showLabel?: boolean",
                 "sentence": "On an `icon-text` button, `false` hides the label so the button is its glyph alone, and `engaged` shows the label only while the button is hovered or focused."
               },
               {
@@ -240,6 +240,20 @@
                 "sentence": "The glyph shown in place of `icon` while an `activity` is on."
               },
               {
+                "name": "activityLabel",
+                "optional": true,
+                "type": "React.ReactNode",
+                "declaration": "activityLabel?: React.ReactNode",
+                "sentence": null
+              },
+              {
+                "name": "tip",
+                "optional": true,
+                "type": "string | null",
+                "declaration": "tip?: string | null",
+                "sentence": null
+              },
+              {
                 "name": "trailing",
                 "optional": true,
                 "type": "React.ReactNode",
@@ -270,8 +284,8 @@
               {
                 "name": "widthStabilize",
                 "optional": true,
-                "type": "{alternateLabel: React.ReactNode; align?: TugStableOverlayAlign}",
-                "declaration": "widthStabilize?: {alternateLabel: React.ReactNode; align?: TugStableOverlayAlign}",
+                "type": "TugButtonWidthStabilize",
+                "declaration": "widthStabilize?: TugButtonWidthStabilize",
                 "sentence": "Gives the button the width of its longer label as well, so a label that changes does not shift the buttons beside it."
               },
               {

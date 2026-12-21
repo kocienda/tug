@@ -19,7 +19,7 @@
  */
 
 import React, { useId, useState } from "react";
-import { Star, ChevronDown, Check, Copy, Columns2, Gauge, TriangleAlert } from "lucide-react";
+import { Star, ChevronDown, Check, Copy, Columns2, Gauge, TriangleAlert, Link2Off, Play, RotateCcw, Square, Trash2 } from "lucide-react";
 import type { TugButtonEmphasis, TugButtonRole, TugButtonSize, TugButtonSubtype } from "@/components/tugways/internal/tug-button";
 import { FOCUS_CYCLING_ATTRIBUTE, TugPushButton } from "@/components/tugways/tug-push-button";
 import { TugPopupButton } from "@/components/tugways/tug-popup-button";
@@ -29,6 +29,7 @@ import { TUG_ACTIONS } from "../action-vocabulary";
 import { TugLabel } from "@/components/tugways/tug-label";
 import { TugSeparator } from "@/components/tugways/tug-separator";
 import { TugBox } from "@/components/tugways/tug-box";
+import { TugProgressIndicator } from "@/components/tugways/tug-progress-indicator";
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -123,6 +124,17 @@ export function GalleryPushButton() {
   // Cycling the *label* is data, not appearance — the reserved width is
   // owned by CSS ([L06], [R01]).
   const [viewToggle, setViewToggle] = useState(false);
+  // The stable-under-interaction demo: a transport that is running or
+  // stopped, and a press that is out for a moment before its answer lands.
+  const [demoRunning, setDemoRunning] = useState(true);
+  const [demoBusy, setDemoBusy] = useState(false);
+  const pressDemoTransport = (): void => {
+    setDemoBusy(true);
+    window.setTimeout(() => {
+      setDemoBusy(false);
+      setDemoRunning((running) => !running);
+    }, 1500);
+  };
   // The fill-follows-focus demo's stand-in for a host's cycle mode: the host
   // owns whether focus is cycling and publishes it as the library attribute.
   const [fillCycling, setFillCycling] = useState(false);
@@ -411,13 +423,12 @@ export function GalleryPushButton() {
           <TugPushButton subtype="icon" emphasis="filled" role="action" size="sm" iconSize="md" icon={<Star />} aria-label="md glyph" {...press("md glyph")} />
         </div>
         <TugLabel size="2xs" volume="calm">
-          `showLabel` on an icon-text button: shown, hidden (the icon alone,
-          square), or `engaged` (hover or keyboard focus opens it into its word).
+          `showLabel` on an icon-text button: shown, or hidden (the icon alone,
+          square).
         </TugLabel>
         <div className="cg-variant-row">
           <TugPushButton subtype="icon-text" emphasis="ghost" role="action" size="xs" icon={<Copy />} {...press("label shown")}>Copy</TugPushButton>
           <TugPushButton subtype="icon-text" emphasis="ghost" role="action" size="xs" icon={<Copy />} showLabel={false} aria-label="Copy" {...press("label hidden")}>Copy</TugPushButton>
-          <TugPushButton subtype="icon-text" emphasis="ghost" role="action" size="xs" icon={<Copy />} showLabel="engaged" aria-label="Copy" {...press("label engaged")}>Copy</TugPushButton>
         </div>
       </div>
 
@@ -463,6 +474,41 @@ export function GalleryPushButton() {
           </TugPushButton>
           <TugPushButton emphasis="ghost" role="action" size="xs" {...press("neighbour")}>
             neighbour stays put
+          </TugPushButton>
+        </div>
+      </div>
+
+      <TugSeparator />
+
+      {/* ---- Stable under interaction ---- */}
+      <div className="cg-section" data-testid="button-stable-under-interaction">
+        <TugLabel size="2xs" volume="eyebrow" className="cg-section-title">Stable Under Interaction</TugLabel>
+        <TugLabel size="2xs" volume="calm">
+          Nothing here changes size under the pointer or while a press is out.
+          The icon buttons name themselves in a bubble at once (`tip`), and a
+          refused one says why. The transport reserves the width of every word
+          it can wear (`widthStabilize.alternateLabels`), and a press in flight
+          is reported in its bubble, pinned open, while the button reads as
+          unavailable (`activityLabel`).
+        </TugLabel>
+        <div className="cg-variant-row">
+          <TugPushButton subtype="icon" emphasis="ghost" role="action" size="xs" icon={<Link2Off />} aria-label="Unbind arc demo" tip="Unbind" {...press("unbind")} />
+          <TugPushButton subtype="icon" emphasis="ghost" role="action" size="xs" icon={<RotateCcw />} aria-label="Replay arc demo onto main" tip="Replay" {...press("replay")} />
+          <TugPushButton subtype="icon" emphasis="ghost" role="danger" size="xs" icon={<Trash2 />} aria-label="Discard arc demo — a turn is running" tip="Discard: a turn is running" refused />
+          <TugPushButton
+            subtype="icon-text"
+            emphasis="outlined"
+            role="action"
+            size="xs"
+            icon={demoRunning ? <Square /> : <Play />}
+            widthStabilize={{ alternateLabels: ["Stop", "Resume"] }}
+            activity={demoBusy ? "busy" : undefined}
+            activityIcon={<TugProgressIndicator variant="wave" state="running" tone="inherit" size={12} />}
+            activityLabel={demoRunning ? "Stopping…" : "Resuming…"}
+            tip={null}
+            onClick={pressDemoTransport}
+          >
+            {demoRunning ? "Stop" : "Resume"}
           </TugPushButton>
         </div>
       </div>

@@ -226,6 +226,32 @@ const TRANSPORT_PENDING_WORD: Record<ArcTransportVerb, string> = {
   stop: "Stopping",
 };
 
+/**
+ * Every word the next-step slot can wear. The slot's button reserves the width
+ * of the widest, so an answer that moves the arc from Stop to Resume, or on to
+ * Re-audit or Join…, never moves the row (`briefs/stable-verb-buttons-brief.md`
+ * [B03]).
+ */
+export const NEXT_STEP_WORDS: readonly string[] = [
+  TRANSPORT_WORD.start,
+  TRANSPORT_WORD.stop,
+  TRANSPORT_WORD.resume,
+  "Re-audit",
+  "Join…",
+];
+
+/**
+ * What a verb's hover bubble says: its bare word, or, while it is refused, its
+ * word and why ("Unbind: a turn is running"). The sentence the screen reader
+ * hears is the verb's `label`; the bubble is the short form
+ * (`briefs/stable-verb-buttons-brief.md` [B06], [B07]).
+ */
+export function verbTip(verb: Pick<ArcVerb, "word" | "refusal">): string {
+  if (verb.refusal === null) return verb.word;
+  // "Join…" names a door; before a reason its ellipsis reads as a stutter.
+  return `${verb.word.replace(/…$/, "")}: ${verb.refusal}`;
+}
+
 /** The sentence a verb labels itself with, its refusal appended when it has one. */
 function withRefusal(sentence: string, refusal: string | null): string {
   return refusal === null ? sentence : `${sentence} — ${refusal}`;

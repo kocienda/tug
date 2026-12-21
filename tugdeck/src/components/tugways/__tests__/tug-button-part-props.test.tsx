@@ -60,27 +60,46 @@ describe("button part props", () => {
     }
   });
 
+  test("a button reserves the width of every word it can wear, as no text", () => {
+    const reserved = renderToStaticMarkup(
+      <TugButton subtype="icon-text" icon={<svg />} widthStabilize={{ alternateLabels: ["Stop", "Resume", "Re-audit"] }}>
+        Stop
+      </TugButton>,
+    );
+    expect(reserved.match(/data-tug-stable="alternate"/g)?.length).toBe(3);
+    expect(reserved).toContain('data-word="Re-audit"');
+    // The words it might wear are attributes, never text: the only text in
+    // the button is the word it shows.
+    expect(reserved.replace(/<[^>]*>/g, "")).toBe("Stop");
+  });
+
+  test("without an activityLabel, busy keeps its in-place pose", () => {
+    const inPlace = renderToStaticMarkup(
+      <TugButton subtype="icon-text" icon={<svg />} activity="busy" activityIcon={<i>wave</i>}>
+        Stop
+      </TugButton>,
+    );
+    expect(inPlace).toContain("tug-button-activity-icon");
+    expect(inPlace).not.toContain("data-tug-activity-report");
+    expect(inPlace).not.toContain("data-tug-tip");
+  });
+
   test("the cycling ancestor attribute is the one the stylesheet reads", () => {
     expect(FOCUS_CYCLING_ATTRIBUTE).toBe("data-focus-cycling");
   });
 
-  test("showLabel wraps the label only when it can be hidden, and says how", () => {
+  test("showLabel wraps the label only when it is hidden, and says so", () => {
     const shown = renderToStaticMarkup(
       <TugButton subtype="icon-text" icon={<svg />}>Copy</TugButton>,
     );
     expect(shown).not.toContain("data-show-label");
     expect(shown).not.toContain("tug-button-hideable-label");
 
-    const engaged = renderToStaticMarkup(
-      <TugButton subtype="icon-text" icon={<svg />} showLabel="engaged">Copy</TugButton>,
-    );
-    expect(engaged).toContain('data-show-label="engaged"');
-    expect(engaged).toContain('<span class="tug-button-hideable-label">Copy</span>');
-
     const hidden = renderToStaticMarkup(
       <TugButton subtype="icon-text" icon={<svg />} showLabel={false}>Copy</TugButton>,
     );
     expect(hidden).toContain('data-show-label="false"');
+    expect(hidden).toContain('<span class="tug-button-hideable-label">Copy</span>');
   });
 
   test("labelCase writes plain and leaves caps, the default, unwritten", () => {

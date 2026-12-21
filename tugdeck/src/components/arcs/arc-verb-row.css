@@ -9,9 +9,13 @@
 
    Refused is `data-*` and `aria-disabled` alone ([L06]) — a refused verb must
    stay pressable, because its hover is what says why. A pending transport
-   press draws nothing here: it wears the button's own busy pose
-   (`data-tug-activity="busy"`, the wave glyph and the verb in progress), so
-   it never reads as refused. */
+   press draws nothing here: the button reports it in its pinned bubble
+   (`data-tug-activity-report`), keeping its own word and width, so it never
+   reads as refused.
+
+   Nothing here moves under interaction (`briefs/stable-verb-buttons-brief.md`
+   [B01]): no verb grows a word under the pointer, and the next step holds the
+   width of every word it can wear. */
 
 .arc-verb-row {
   display: flex;
@@ -35,21 +39,17 @@
   flex: 0 0 auto;
 }
 
-/* Words on hover (`on-hover`), for the housekeeping verbs only: the next step
-   and the view keep their words, because a whole row of bare glyphs did not
-   read. Under `lead-only` only the next step keeps its word. A verb at rest is
-   its icon alone, square, and opens into its word under the pointer or
-   keyboard focus: the button's own `showLabel="engaged"`, which the row
-   passes. Under `lead-only` at most two verbs are worded at once, the lead
-   and the one under the pointer, so the row holds one line and never wraps. */
+/* Under `lead-only` only the next step keeps its word: every other verb is a
+   square glyph whose word stands in its bubble, so the row holds one line and
+   never wraps. Under `on-hover` only the housekeeping verbs are glyphs, and
+   the row wraps as `shown` does. */
 .arc-verb-row[data-labels="lead-only"],
 .arc-verb-row[data-labels="lead-only"] .arc-verb-row-housekeeping {
   flex-wrap: nowrap;
 }
 
 /* The lead holds the leading edge alone and every other verb rides the
-   trailing edge, the view with the housekeeping: a verb opening into its word
-   grows into the space between, so the lead never moves under the pointer. */
+   trailing edge, the view with the housekeeping. */
 .arc-verb-row[data-labels="lead-only"] > .arc-verb:not([data-lead="true"]) {
   margin-inline-start: auto;
 }
@@ -62,8 +62,7 @@
 
 /* The next step last: it holds the trailing edge, and the view and the
    housekeeping stand immediately before it, so the row is one cluster at
-   the trailing edge. A verb opening into its word grows toward the leading
-   edge, so the next step never moves under the pointer. */
+   the trailing edge. */
 .arc-verb-row[data-lead-at="end"] {
   justify-content: flex-end;
 }

@@ -28,6 +28,7 @@ import type { FocusPolicy } from "../focus-manager";
 import { CardIdContext } from "@/lib/card-id-context";
 import { TugStableOverlay, type TugStableOverlayAlign } from "./tug-stable-overlay";
 import { TugPopupMenuTriggerContext } from "../tug-popup-menu";
+import { TugTooltip } from "../tug-tooltip";
 
 // ---- No-op constants for useSyncExternalStore when chain is inactive ----
 // Module-level stable references prevent React from seeing new function
@@ -190,6 +191,11 @@ export type TugButtonRounded = "none" | "sm" | "md" | "lg" | "full";
  *   {@link TugButtonProps.activityIcon} — a progress glyph replacing the rest
  *   glyph, the wave everywhere today — so the motion belongs to that glyph
  *   and every in-flight button in the deck wears the same one.
+ *   With an {@link TugButtonProps.activityLabel} the claim is reported
+ *   instead of worn: the button keeps its rest glyph and word, reads as
+ *   unavailable and takes no press, and its tooltip is pinned open over it
+ *   with the glyph and the label, so the button keeps its size while the act
+ *   is out (`briefs/stable-verb-buttons-brief.md` [B04]).
  * - `loading` — out of service. The content blanks under a spinner overlay
  *   and the button takes no press and is no Return target until it returns.
  *
@@ -233,6 +239,40 @@ export interface TugButtonConfirmation {
   duration?: number;
   /** Optional aria-label override for the confirmed state (icon-only buttons). */
   ariaLabel?: string;
+}
+
+/**
+ * What a button holds its width against — see
+ * {@link TugButtonProps.widthStabilize}. `alternateLabel` is the one other
+ * word a two-state button wears; `alternateLabels` is every other word a slot
+ * can wear. Either, or both: the button takes the widest of all of them.
+ *
+ * `alternateLabels` are words, and each is drawn as a sizer with no text in
+ * it: the word is CSS generated content (`::before { content: attr(data-word) }`),
+ * which lays out in the button's own face and case but is no text node. So
+ * the button's text is only the word it shows, and Find, a copy, or any
+ * reader of `textContent` never meets the words it might wear.
+ */
+export interface TugButtonWidthStabilize {
+  alternateLabel?: React.ReactNode;
+  alternateLabels?: readonly string[];
+  /** Where the shorter label sits in the stable cell. @default "center" */
+  align?: TugStableOverlayAlign;
+}
+
+/** Every hidden sizer a width-stabilized button lays its label over. */
+function stableAlternatesOf(stabilize: TugButtonWidthStabilize): React.ReactNode[] {
+  const alternates: React.ReactNode[] = [];
+  if (stabilize.alternateLabel !== undefined) alternates.push(stabilize.alternateLabel);
+  for (const word of stabilize.alternateLabels ?? []) {
+    alternates.push(<span className="tug-button-reserved-word" data-word={word} />);
+  }
+  return alternates;
+}
+
+/** The open gate of a bubble with nothing to say on hover. */
+function suppressEveryOpen(): boolean {
+  return true;
 }
 
 /** A button's width floor — see {@link TugButtonProps.minWidth}. */
@@ -317,13 +357,14 @@ export interface TugButtonProps extends Omit<React.ButtonHTMLAttributes<HTMLButt
   /**
    * Part visibility for an `icon-text` button's label. `true` shows it.
    * `false` hides it: the button is its icon alone, square at its size.
-   * `"engaged"` hides it at rest and shows it while the button is hovered
-   * or holds keyboard focus, so a row of glyphs opens one word at a time
-   * under the pointer. Meaningful on `subtype="icon-text"` only.
-   * @selector .tug-button[data-show-label="false"] | .tug-button[data-show-label="engaged"]
+   * Meaningful on `subtype="icon-text"` only. A button that would show its
+   * word only under the pointer is an icon button with a {@link tip}
+   * instead: a word opening in place moves the button's neighbours
+   * (`briefs/stable-verb-buttons-brief.md` [B08]).
+   * @selector .tug-button[data-show-label="false"]
    * @default true
    */
-  showLabel?: boolean | "engaged";
+  showLabel?: boolean;
 
   /**
    * Layout arrangement. `single` is the one-row button (default, non-breaking
@@ -422,8 +463,46 @@ export interface TugButtonProps extends Omit<React.ButtonHTMLAttributes<HTMLButt
    * swap is a cascade decision — a surface that drives the attribute by
    * hand gets the swap without re-rendering. Omit for an activity that
    * animates the rest glyph in place rather than replacing it.
+   *
+   * With an {@link activityLabel} the glyph is not swapped in: it leads the
+   * report in the button's pinned bubble instead.
    */
   activityIcon?: React.ReactNode;
+
+  /**
+   * Report a `busy` activity outside the button rather than in it.
+   *
+   * While `activity="busy"`, the button keeps its own glyph and word, reads
+   * as disabled (`aria-disabled`, the disabled look, and a press that does
+   * nothing), and pins its tooltip open over it with {@link activityIcon} and
+   * this label ("Stopping…"). The word in progress never enters the button,
+   * so the button keeps its size while the act is out
+   * (`briefs/stable-verb-buttons-brief.md` [B04]). It is not DOM-disabled,
+   * so focus and the ring stay where they are.
+   *
+   * Pass it for as long as the button can report, not only while it does:
+   * its presence is what gives the button a bubble to pin, and a bubble that
+   * came and went with the activity would remount the button under the
+   * reader's focus. Without it, `busy` keeps its in-place pose.
+   * @selector [data-tug-activity-report="true"]
+   */
+  activityLabel?: React.ReactNode;
+
+  /**
+   * An immediate name tip: a bubble over the button, shown the moment the
+   * pointer arrives or the keyboard focuses it, with this text. It is the
+   * door for an icon-only button to name itself without growing a word in
+   * place, so the button keeps its size under the pointer
+   * (`briefs/stable-verb-buttons-brief.md` [B05]). It ignores the Tooltip
+   * Delay setting and honours tooltips being turned off. `null` gives the
+   * button its bubble with nothing to say on hover — for a button whose tip
+   * comes and goes, which must not remount the button as it does.
+   *
+   * A refused button keeps its pointer while it has a tip, so the hover can
+   * say why it is refused.
+   * @selector [data-tug-tip]
+   */
+  tip?: string | null;
 
   /**
    * Trailing node rendered after the label text in "text" and "icon-text" subtypes.
@@ -493,13 +572,15 @@ export interface TugButtonProps extends Omit<React.ButtonHTMLAttributes<HTMLButt
    * label. Per [L06] the visibility swap is appearance — driven by
    * CSS, never React state.
    *
+   * A slot that wears more than two words — an arc's next step reads Start,
+   * Stop, Resume or Join as its state moves — passes every word it can wear
+   * as `alternateLabels`, and the button takes the width of the widest, so
+   * an answer that changes the word never changes the width
+   * (`briefs/stable-verb-buttons-brief.md` [B03]).
+   *
    * @selector [data-slot="tug-button-stable-label"]
    */
-  widthStabilize?: {
-    alternateLabel: React.ReactNode;
-    /** Where the shorter label sits in the stable cell. @default "center" */
-    align?: TugStableOverlayAlign;
-  };
+  widthStabilize?: TugButtonWidthStabilize;
 
   /** Border radius token. Default is size-proportional (sm→"sm", md→"md", lg→"lg"). */
   rounded?: TugButtonRounded;
@@ -695,6 +776,8 @@ export const TugButton = React.forwardRef<HTMLButtonElement, TugButtonProps>(fun
   icon,
   activity,
   activityIcon,
+  activityLabel,
+  tip,
   trailing,
   confirmation,
   isConfirming,
@@ -722,6 +805,12 @@ export const TugButton = React.forwardRef<HTMLButtonElement, TugButtonProps>(fun
   useMotionHold(activity !== undefined);
   // `loading` is the out-of-service activity: spinner overlay, no press.
   const loading = activity === "loading";
+  // A `busy` activity reported in the pinned bubble, outside the button: the
+  // button keeps its face, reads disabled, and takes no press.
+  const reportsActivity = activity === "busy" && activityLabel !== undefined;
+  // Whether the button wears a bubble at all — fixed by which props the caller
+  // passes, never by state, so the button is never remounted under focus.
+  const hasBubble = tip !== undefined || activityLabel !== undefined;
   // `role` is overloaded. For 99% of call sites it's a semantic theming
   // value from [D02]'s emphasis × role matrix (`action`, `data`, etc.)
   // and maps into a classname like `tug-button-ghost-action`. But when
@@ -1164,7 +1253,7 @@ export const TugButton = React.forwardRef<HTMLButtonElement, TugButtonProps>(fun
   // ---- Click handler ----
 
   const handleClick = (e?: React.MouseEvent<HTMLButtonElement>) => {
-    if (effectiveDisabled || loading) return;
+    if (effectiveDisabled || loading || reportsActivity) return;
 
     // Ignore secondary (context-menu) activations. On macOS a Control-click is
     // a secondary gesture, but WebKit still dispatches a `click` for it (with
@@ -1223,7 +1312,7 @@ export const TugButton = React.forwardRef<HTMLButtonElement, TugButtonProps>(fun
   // aria-disabled for chain-action disabled state, and for a caller's
   // refused-but-pressable state. Use aria-disabled (not HTML disabled) so the
   // button stays in the tab order.
-  const ariaDisabled = isChainDisabled || refused ? "true" : undefined;
+  const ariaDisabled = isChainDisabled || refused || reportsActivity ? "true" : undefined;
 
   // CSS class composition — compound emphasis-role class [D02]
   const emphasisRoleClass = tugButtonEmphasisClass(emphasis, role);
@@ -1292,7 +1381,7 @@ export const TugButton = React.forwardRef<HTMLButtonElement, TugButtonProps>(fun
   // render. Hidden is `display: none`, which is also what keeps a progress
   // glyph's keyframe loop from running for the whole time it is not showing.
   const iconSlot =
-    activityIcon === undefined ? (
+    activityIcon === undefined || activityLabel !== undefined ? (
       icon
     ) : (
       <>
@@ -1327,7 +1416,7 @@ export const TugButton = React.forwardRef<HTMLButtonElement, TugButtonProps>(fun
       <TugStableOverlay
         data-slot="tug-button-stable-label"
         active={labelNode}
-        alternates={[widthStabilize.alternateLabel]}
+        alternates={stableAlternatesOf(widthStabilize)}
         align={widthStabilize.align}
       />
     );
@@ -1378,11 +1467,11 @@ export const TugButton = React.forwardRef<HTMLButtonElement, TugButtonProps>(fun
                   {renderIconTextCluster(iconNode, labelNode)}
                 </span>
               }
-              alternates={[
-                <span key="alternate" className="tug-button-icon-text">
-                  {renderIconTextCluster(iconNode, widthStabilize.alternateLabel)}
-                </span>,
-              ]}
+              alternates={stableAlternatesOf(widthStabilize).map((alternate, i) => (
+                <span key={i} className="tug-button-icon-text">
+                  {renderIconTextCluster(iconNode, alternate)}
+                </span>
+              ))}
             />
           );
         }
@@ -1440,7 +1529,7 @@ export const TugButton = React.forwardRef<HTMLButtonElement, TugButtonProps>(fun
         "data-show-label": showLabel === true ? undefined : String(showLabel),
       };
 
-  return (
+  const button = (
     <Comp
       ref={setRefs}
       data-slot="tug-button"
@@ -1452,6 +1541,8 @@ export const TugButton = React.forwardRef<HTMLButtonElement, TugButtonProps>(fun
       {...styledAttributes}
       aria-label={ariaLabel}
       data-tug-activity={activity}
+      data-tug-activity-report={reportsActivity ? "true" : undefined}
+      data-tug-tip={hasBubble ? "" : undefined}
       data-popover-open={popoverOpen ? "true" : undefined}
       aria-busy={activity !== undefined ? "true" : undefined}
       data-tug-focus={stealsFocusOnClick ? undefined : "refuse"}
@@ -1471,5 +1562,27 @@ export const TugButton = React.forwardRef<HTMLButtonElement, TugButtonProps>(fun
         </span>
       )}
     </Comp>
+  );
+  if (!hasBubble) return button;
+  // One bubble per button, doing both jobs: the immediate name tip on hover,
+  // and the report of an act in flight, pinned open over it ([B04], [B05]).
+  return (
+    <TugTooltip
+      content={
+        reportsActivity ? (
+          <span className="tug-button-activity-report">
+            {activityIcon}
+            {activityLabel}
+          </span>
+        ) : (
+          tip
+        )
+      }
+      pinned={reportsActivity}
+      delayDuration={0}
+      suppressOpen={tip == null ? suppressEveryOpen : undefined}
+    >
+      {button}
+    </TugTooltip>
   );
 });
