@@ -110,6 +110,15 @@ function serve(): { url: string; stop: () => void } {
  * way while WebKit and Firefox did not. A tooltip is the pointer's, not the
  * card's, so its state is read as shut. The bubble itself is portalled to the
  * overlay root, outside the card.
+ *
+ * It also reads the markup with no `data-tug-offscreen` mark. That mark is
+ * written on an animated element when it leaves the viewport, and the press
+ * scrolls its button into view first, so on a page taller than the viewport
+ * (the callsign page, whose first button is far below its pulsing dots) the
+ * scroll alone marks them. Whether the observer has reported by the first
+ * snapshot differs by engine, so the press read as a change in one engine
+ * and not in the others. Where the page is scrolled is the viewport's fact,
+ * not the card's.
  */
 function installCardMarkup(page: Page): Promise<void> {
   return page.addInitScript(() => {
@@ -120,6 +129,9 @@ function installCardMarkup(page: Page): Promise<void> {
       for (const el of copy.querySelectorAll('[data-state="delayed-open"], [data-state="instant-open"]')) {
         el.setAttribute("data-state", "closed");
         el.removeAttribute("aria-describedby");
+      }
+      for (const el of copy.querySelectorAll("[data-tug-offscreen]")) {
+        el.removeAttribute("data-tug-offscreen");
       }
       return copy.innerHTML;
     };

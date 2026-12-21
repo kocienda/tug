@@ -235,6 +235,13 @@ describe.skipIf(!SHOULD_RUN)("AT0917: the Share Turns shade is one step", () => 
         expect(below.bottom, "the count stands inside the transcript's view").toBeLessThanOrEqual(scroller.bottom);
         await card.nativeClickAtElement(EDGE_BELOW);
         await card.waitForCondition<boolean>(`(${countJs(EDGE_BELOW)}) === "0"`, { timeoutMs: 4_000 });
+        // The count reaches 0 as soon as the answer's row crosses the view's
+        // bottom edge, while the scroll that brings it in is still running.
+        // Its check is read once that scroll has carried it into view.
+        await card.waitForCondition<boolean>(
+          `(function(){ var a = ${rectJs(markFor(selectedKey))}; var v = ${rectJs(SCROLLER)}; return a !== null && v !== null && a.top >= v.top && a.bottom <= v.bottom; })()`,
+          { timeoutMs: 4_000 },
+        ).catch(() => undefined);
         const answer = await card.evalJS<Rect>(rectJs(markFor(selectedKey)));
         const view = await card.evalJS<Rect>(rectJs(SCROLLER));
         expect(answer.top >= view.top && answer.bottom <= view.bottom, "the press brought the answer into view").toBe(true);
