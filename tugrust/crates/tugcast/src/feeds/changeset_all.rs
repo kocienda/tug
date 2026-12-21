@@ -1494,6 +1494,7 @@ mod tests {
         let ledger = Arc::new(SessionLedger::open_in_memory().unwrap());
         ledger
             .record_spawn(
+                tugcore::engine::Engine::default(),
                 "sess-a",
                 _repo_entry.workspace_key.as_ref(),
                 &repo.to_string_lossy(),
@@ -1505,6 +1506,7 @@ mod tests {
             .unwrap();
         ledger
             .record_spawn(
+                tugcore::engine::Engine::default(),
                 "sess-b",
                 _plain_entry.workspace_key.as_ref(),
                 &plain.to_string_lossy(),
@@ -1705,6 +1707,7 @@ mod tests {
         let ledger = Arc::new(SessionLedger::open_in_memory().unwrap());
         ledger
             .record_spawn(
+                tugcore::engine::Engine::default(),
                 "sess",
                 entry.workspace_key.as_ref(),
                 &link.to_string_lossy(),

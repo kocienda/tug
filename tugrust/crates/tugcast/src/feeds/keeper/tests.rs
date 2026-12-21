@@ -1,3 +1,7 @@
+//! The keeper's tests, split out of `keeper.rs`.
+
+#![cfg(test)]
+
 use super::*;
 use crate::shared_agent::test_support::FakeSpawner;
 use crate::shared_agent::{AgentSpec, AgentWorkerSpawner};
@@ -93,10 +97,24 @@ fn fixture() -> Fixture {
     );
     let project = repo.to_string_lossy().to_string();
     ledger
-        .record_spawn(S1, "ws", &project, "card-1", 1_000, S1, None)
+        .record_spawn(
+            tugcore::engine::Engine::default(),
+            S1,
+            "ws",
+            &project,
+            "card-1",
+            1_000,
+            S1,
+            None,
+        )
         .unwrap();
     let row = ledger.get(S1).unwrap().unwrap();
-    let path = crate::session_ledger::transcript_path(&home, &row.project_dir, S1);
+    let path = tugcore::transcript_source::history_path(
+        tugcore::engine::Engine::Claude,
+        ledger.history_roots(),
+        &row.project_dir,
+        S1,
+    );
     fs::create_dir_all(path.parent().unwrap()).unwrap();
     let jsonl = [
         transcript_record("user", "Let a drawing take on a chosen look"),
@@ -513,7 +531,16 @@ async fn a_private_session_is_never_shown_and_its_evidence_is_dropped() {
     let f = fixture();
     let project = f.repo.to_string_lossy().to_string();
     f.ledger
-        .record_spawn(S2, "ws", &project, "card-2", 2_000, S2, None)
+        .record_spawn(
+            tugcore::engine::Engine::default(),
+            S2,
+            "ws",
+            &project,
+            "card-2",
+            2_000,
+            S2,
+            None,
+        )
         .unwrap();
     f.ledger.set_session_private(S2, true).unwrap();
     rewrite(&f, &f.cycle, |r| {
@@ -769,9 +796,13 @@ async fn two_pipelines_tend_one_subject_one_after_the_other() {
 async fn a_source_with_no_ledger_row_keeps_no_words() {
     let f = fixture();
     // S3 has a transcript on disk but no row in this instance's ledger.
-    let home = f.ledger.claude_home().clone();
     let row = f.ledger.get(S1).unwrap().unwrap();
-    let path = crate::session_ledger::transcript_path(&home, &row.project_dir, S3);
+    let path = tugcore::transcript_source::history_path(
+        tugcore::engine::Engine::Claude,
+        f.ledger.history_roots(),
+        &row.project_dir,
+        S3,
+    );
     fs::write(&path, transcript_record("user", "Words from elsewhere")).unwrap();
     let fake = FakeSpawner::new(vec![read_turn(S3, 1), ground(S3, 1)]);
     let p = pipeline(&f, &fake, true);

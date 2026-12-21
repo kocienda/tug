@@ -311,7 +311,16 @@ mod tests {
         let sessions = SessionLedger::open_in_memory().unwrap();
         for id in ["root", "stage"] {
             sessions
-                .record_spawn(id, "ws", "/proj", "card-1", 1, "line-1", None)
+                .record_spawn(
+                    tugcore::engine::Engine::default(),
+                    id,
+                    "ws",
+                    "/proj",
+                    "card-1",
+                    1,
+                    "line-1",
+                    None,
+                )
                 .unwrap();
         }
         let shell = ShellLedger::open_in_memory().unwrap();
@@ -387,8 +396,11 @@ mod tests {
             tugcore::claude_home::ClaudeHome::at(dir.path()),
         )
         .expect("sessions ledger");
-        let (project, _) =
-            crate::session_ledger::claude_project_dir(sessions.claude_home(), "/proj");
+        let (project, _) = tugcore::transcript_source::history_dir(
+            tugcore::engine::Engine::Claude,
+            sessions.history_roots(),
+            "/proj",
+        );
         std::fs::create_dir_all(&project).expect("project dir");
         let assistant = |id: &str, stamp: &str| {
             format!(
@@ -396,7 +408,16 @@ mod tests {
             )
         };
         sessions
-            .record_spawn("door", "ws", "/proj", "card-1", 1_000, "line-1", None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                "door",
+                "ws",
+                "/proj",
+                "card-1",
+                1_000,
+                "line-1",
+                None,
+            )
             .expect("spawn the door");
         std::fs::write(
             project.join("door.jsonl"),
@@ -407,7 +428,16 @@ mod tests {
             .demote_live_to_closed(crate::session_ledger::DemoteScope::EveryLiveRow)
             .expect("rotate");
         sessions
-            .record_spawn("head", "ws", "/proj", "card-1", 5_000, "line-1", None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                "head",
+                "ws",
+                "/proj",
+                "card-1",
+                5_000,
+                "line-1",
+                None,
+            )
             .expect("spawn the head");
         std::fs::write(
             project.join("head.jsonl"),
@@ -499,8 +529,11 @@ mod tests {
     #[test]
     fn the_repair_leaves_a_row_alone_when_the_seated_transcript_cannot_answer() {
         let (sessions, dir) = rotated_line_with_transcripts();
-        let (project, _) =
-            crate::session_ledger::claude_project_dir(sessions.claude_home(), "/proj");
+        let (project, _) = tugcore::transcript_source::history_dir(
+            tugcore::engine::Engine::Claude,
+            sessions.history_roots(),
+            "/proj",
+        );
         std::fs::remove_file(project.join("head.jsonl")).expect("lose the head's file");
         let shell = ShellLedger::open_in_memory().unwrap();
         shell

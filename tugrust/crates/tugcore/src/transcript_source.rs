@@ -7,8 +7,14 @@
 //! (`projects/<encoded cwd>/`), and until there was a door that sentence was
 //! spelled out wherever a reader needed the file. Every such spelling is now a
 //! call here, and `no_history_paths_outside_the_door` below fails the build on
-//! one written anywhere else, so a second engine changes this module and
-//! nothing that reads through it.
+//! one written anywhere else.
+//!
+//! Every location question takes a [`HistoryRoots`], which names where each
+//! engine keeps its histories, rather than Claude's home: an engine whose
+//! histories live somewhere a `ClaudeHome` cannot name adds a field there and
+//! an arm here, and a caller that asks through the door does not change. What
+//! the door cannot see is a caller that asks with the wrong engine; that is
+//! the caller's to pass, from the segment it holds.
 //!
 //! Two questions, both answered per engine:
 //!
@@ -21,12 +27,51 @@
 //! caller that holds the directory already (a listing, the trash, a walker
 //! over Claude's whole tree), and [`history_file_name`] is the file's name for
 //! a walker that has no directory yet.
+//!
+//! A caller holding a segment passes the segment's engine. A caller with no
+//! segment in hand — a scan of a project's directory, a walker looking for one
+//! id, the trash of a file nobody adopted — reads every engine in
+//! [`SCANNED_ENGINES`] rather than naming one, and the guard below refuses a
+//! literal engine anywhere else.
 
 use std::path::{Path, PathBuf};
 
 use crate::claude_home::ClaudeHome;
 use crate::engine::Engine;
 use crate::pathform::resolve_to_claude_form;
+
+/// Where every engine keeps its histories: the one value the door's
+/// location questions take.
+///
+/// Today it holds Claude's home and nothing else. A test isolates the door
+/// by building one from `ClaudeHome::at(tmp)`, so the door never resolves a
+/// home from the environment itself.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HistoryRoots {
+    claude: ClaudeHome,
+}
+
+impl HistoryRoots {
+    pub fn new(claude: ClaudeHome) -> Self {
+        Self { claude }
+    }
+
+    /// Claude's home, where Claude's arm of the door reads.
+    pub fn claude(&self) -> &ClaudeHome {
+        &self.claude
+    }
+}
+
+impl From<ClaudeHome> for HistoryRoots {
+    fn from(claude: ClaudeHome) -> Self {
+        Self::new(claude)
+    }
+}
+
+/// The engines whose histories a scan reads: every reader with no segment in
+/// hand iterates this rather than naming an engine. Only Claude's histories
+/// are scanned today; an engine added here is read by every scan at once.
+pub const SCANNED_ENGINES: &[Engine] = &[Engine::Claude];
 
 /// The directory an engine keeps a project's histories in, and the spelling
 /// of the project directory that directory is named after.
@@ -36,14 +81,14 @@ use crate::pathform::resolve_to_claude_form;
 /// canonical cwd `getcwd` reports, so a path typed through a symlink alias
 /// encodes to a directory that does not exist. The canonical string is
 /// returned beside the directory so a caller never re-derives it.
-pub fn history_dir(engine: Engine, home: &ClaudeHome, project_dir: &str) -> (PathBuf, String) {
+pub fn history_dir(engine: Engine, roots: &HistoryRoots, project_dir: &str) -> (PathBuf, String) {
     match engine {
         Engine::Claude => {
             let canonical = resolve_to_claude_form(Path::new(project_dir))
                 .to_str()
                 .map(|s| s.to_owned())
                 .unwrap_or_else(|| project_dir.to_owned());
-            (home.project_dir(&canonical), canonical)
+            (roots.claude().project_dir(&canonical), canonical)
         }
     }
 }
@@ -66,11 +111,11 @@ pub fn history_in(engine: Engine, dir: &Path, session_id: &str) -> PathBuf {
 /// recorded under `project_dir`. The file may not exist; the caller asks.
 pub fn history_path(
     engine: Engine,
-    home: &ClaudeHome,
+    roots: &HistoryRoots,
     project_dir: &str,
     session_id: &str,
 ) -> PathBuf {
-    let (dir, _) = history_dir(engine, home, project_dir);
+    let (dir, _) = history_dir(engine, roots, project_dir);
     history_in(engine, &dir, session_id)
 }
 
@@ -115,8 +160,12 @@ pub struct ProjectHistories {
 
 /// Which histories a project holds: every regular file in its history
 /// directory that [`history_session_id`] takes.
-pub fn project_histories(engine: Engine, home: &ClaudeHome, project_dir: &str) -> ProjectHistories {
-    let (dir, canonical) = history_dir(engine, home, project_dir);
+pub fn project_histories(
+    engine: Engine,
+    roots: &HistoryRoots,
+    project_dir: &str,
+) -> ProjectHistories {
+    let (dir, canonical) = history_dir(engine, roots, project_dir);
     let histories = std::fs::read_dir(&dir).map(|entries| {
         entries
             .flatten()
@@ -155,6 +204,26 @@ fn builds_history_path(code: &str) -> bool {
     code.contains("}.jsonl\"") || code.contains("with_extension(\"jsonl\")")
 }
 
+/// Whether a line of source names an engine by its literal: `Engine::<Variant>`
+/// for any engine this build knows, other than as a match arm. A caller holding
+/// a segment passes its engine and a scan iterates [`SCANNED_ENGINES`], so a
+/// literal is a history read as the wrong engine waiting to happen. What
+/// [`no_literal_engines_outside_the_door`] looks for.
+#[cfg(test)]
+fn names_a_literal_engine(code: &str) -> bool {
+    Engine::ALL.iter().any(|engine| {
+        let literal = format!("Engine::{engine:?}");
+        code.match_indices(&literal).any(|(at, _)| {
+            let rest = &code[at + literal.len()..];
+            let continues_ident = rest
+                .chars()
+                .next()
+                .is_some_and(|c| c.is_alphanumeric() || c == '_');
+            !continues_ident && !rest.trim_start().starts_with("=>")
+        })
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -165,9 +234,10 @@ mod tests {
     /// The answer the three path functions gave before the door, written out:
     /// the resolved project's encoded directory under `projects/`, and the id
     /// with `.jsonl` after it.
-    fn old_answer(home: &ClaudeHome, project_dir: &str, session_id: &str) -> PathBuf {
+    fn old_answer(home: &HistoryRoots, project_dir: &str, session_id: &str) -> PathBuf {
         let canonical = resolve_to_claude_form(Path::new(project_dir));
-        home.projects_dir()
+        home.claude()
+            .projects_dir()
             .join(crate::claude_home::encode_project_dir(
                 &canonical.to_string_lossy(),
             ))
@@ -177,7 +247,7 @@ mod tests {
     #[test]
     fn a_fresh_session_is_where_it_was() {
         let tmp = tempfile::tempdir().unwrap();
-        let home = ClaudeHome::at(tmp.path().join("claude"));
+        let home = HistoryRoots::from(ClaudeHome::at(tmp.path().join("claude")));
         let project = tmp.path().join("work/app");
         std::fs::create_dir_all(&project).unwrap();
         let project = project.to_str().unwrap();
@@ -190,7 +260,7 @@ mod tests {
     #[test]
     fn a_forked_session_is_its_own_file_beside_its_parent() {
         let tmp = tempfile::tempdir().unwrap();
-        let home = ClaudeHome::at(tmp.path().join("claude"));
+        let home = HistoryRoots::from(ClaudeHome::at(tmp.path().join("claude")));
         let project = tmp.path().join("work/app");
         std::fs::create_dir_all(&project).unwrap();
         let project = project.to_str().unwrap();
@@ -206,7 +276,7 @@ mod tests {
     #[test]
     fn a_relocated_session_is_under_its_new_project() {
         let tmp = tempfile::tempdir().unwrap();
-        let home = ClaudeHome::at(tmp.path().join("claude"));
+        let home = HistoryRoots::from(ClaudeHome::at(tmp.path().join("claude")));
         let from = tmp.path().join("work/app");
         let to = tmp.path().join("work/other");
         std::fs::create_dir_all(&from).unwrap();
@@ -228,7 +298,7 @@ mod tests {
     #[test]
     fn the_listing_keeps_what_it_kept() {
         let tmp = tempfile::tempdir().unwrap();
-        let home = ClaudeHome::at(tmp.path().join("claude"));
+        let home = HistoryRoots::from(ClaudeHome::at(tmp.path().join("claude")));
         let project = tmp.path().join("work/app");
         std::fs::create_dir_all(&project).unwrap();
         let project = project.to_str().unwrap();
@@ -259,7 +329,7 @@ mod tests {
     #[test]
     fn a_project_with_no_directory_lists_not_found() {
         let tmp = tempfile::tempdir().unwrap();
-        let home = ClaudeHome::at(tmp.path().join("claude"));
+        let home = HistoryRoots::from(ClaudeHome::at(tmp.path().join("claude")));
         let listed = project_histories(Engine::Claude, &home, "/nowhere/at/all");
         assert_eq!(
             listed.histories.unwrap_err().kind(),
@@ -311,5 +381,56 @@ mod tests {
             "a session history path built outside tugcore::transcript_source — \
              ask the door (history_path, history_in, history_file_name): {offenders:#?}"
         );
+    }
+
+    /// The second half: no production source outside the engine's own
+    /// definition and this module names an engine by its literal, so a
+    /// reader passes the segment's engine or iterates [`SCANNED_ENGINES`]
+    /// and never quietly reads every history as Claude's. A match arm is
+    /// how a per-engine answer is written, and is not a literal passed on.
+    #[test]
+    fn no_literal_engines_outside_the_door() {
+        let crates_root = crate::source_scan::crates_root();
+        let exempt = [
+            crates_root.join("tugcore/src/transcript_source.rs"),
+            crates_root.join("tugcore/src/engine.rs"),
+        ];
+        let mut offenders = Vec::new();
+        for (path, production) in crate::source_scan::production_sources() {
+            if exempt.contains(&path) {
+                continue;
+            }
+            for (n, line) in production.lines().enumerate() {
+                let code = line.trim_start();
+                if code.starts_with("//") {
+                    continue;
+                }
+                if names_a_literal_engine(code) {
+                    offenders.push(format!("{}:{}: {}", path.display(), n + 1, line.trim()));
+                }
+            }
+        }
+        assert!(
+            offenders.is_empty(),
+            "a literal engine outside tugcore::transcript_source — pass the \
+             segment's engine, or iterate SCANNED_ENGINES: {offenders:#?}"
+        );
+    }
+
+    #[test]
+    fn the_guard_sees_a_planted_literal_engine() {
+        assert!(names_a_literal_engine(
+            "let p = history_path(Engine::Claude, roots, dir, id);"
+        ));
+        assert!(names_a_literal_engine("        Engine::Claude,"));
+        assert!(names_a_literal_engine(
+            "engine: tugcore::engine::Engine::Claude.as_str().to_string(),"
+        ));
+        assert!(!names_a_literal_engine(
+            "Engine::Claude => crate::feeds::claude_auth::probe().await,"
+        ));
+        assert!(!names_a_literal_engine("for &engine in SCANNED_ENGINES {"));
+        assert!(!names_a_literal_engine("let engine = Engine::default();"));
+        assert!(!names_a_literal_engine("Engine::ClaudeLike"));
     }
 }

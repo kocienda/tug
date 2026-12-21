@@ -643,6 +643,7 @@ mod tests {
         let (ledger, _) = open_session_ledger(None, || Some(path), 0, |_| {}).expect("open");
         ledger
             .record_spawn(
+                tugcore::engine::Engine::default(),
                 "sess-crashed",
                 "/ws",
                 "/ws",

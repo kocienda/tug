@@ -24,7 +24,7 @@ use std::sync::OnceLock;
 /// `realpathSync`, and Claude Code's `~/.claude/projects/<encoded-cwd>`
 /// directory naming all agree on. Every consumer that must line up with
 /// Claude's on-disk layout — the external-session scanner, the trash mover,
-/// the JSONL `cwd` record filter, `claude_project_dir`, the arc draft
+/// the JSONL `cwd` record filter, the history door's `history_dir`, the arc draft
 /// lookup — MUST route through here. It is the standalone twin of
 /// `tugcast::path_resolver::PathResolver`'s `primary` selection (they share
 /// [`resolve_synthetic`] / [`resolve_apfs_firmlink`]), exposed for callers

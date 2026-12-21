@@ -58,6 +58,7 @@ function fakeHost(opts: {
     resumeSessionId: () => null,
     projectDir: () => "/tmp/replay-runner-project-does-not-exist",
     claudeHome: () => ClaudeHome.at("/tmp/replay-runner-fixtures"),
+    engine: () => "claude",
     readJsonl: opts.readJsonl,
     relocation: () => null,
     claudeProcess: () => null,

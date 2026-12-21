@@ -2194,6 +2194,7 @@ async fn relay_session_io_tracked(
                                 entry_line_id,
                                 rebound,
                                 previous_claude_id,
+                                engine,
                             ) = {
                                 let mut entry = ledger_entry.lock().await;
                                 let previous_claude_id = entry.engine_session_id.clone();
@@ -2361,6 +2362,9 @@ async fn relay_session_io_tracked(
                                     entry.line_id.clone(),
                                     rebound,
                                     previous_claude_id,
+                                    // The engine the segment runs on, which a
+                                    // pending segment takes from the entry too.
+                                    entry.engine,
                                 )
                             };
                             // The card's line moved, so the binding must follow
@@ -2426,6 +2430,7 @@ async fn relay_session_io_tracked(
                                         card_id: &card_id,
                                         tag: tag.as_deref(),
                                         line_id: line_id.as_deref(),
+                                        engine,
                                     })
                                 })
                                 .await;
@@ -2515,28 +2520,6 @@ async fn relay_session_io_tracked(
                                     }
                                 }
                             }
-                            // The engine a segment that is no fork runs on.
-                            // `record_spawn` wrote the column's default, which
-                            // is Claude; a spawn the deck named another engine
-                            // for writes its own here, so the row a resume
-                            // reads names the engine the segment ran on. A
-                            // fork's engine is written with its provenance
-                            // below.
-                            if let (Some(ledger), None) = (session_ledger, &segment) {
-                                let engine = ledger_entry.lock().await.engine;
-                                if engine != Engine::default() {
-                                    let row = record_id.to_string();
-                                    if let Err(err) =
-                                        ledger.run(move |l| l.set_engine(&row, engine)).await
-                                    {
-                                        warn!(
-                                            session = %tug_session_id,
-                                            error = %err,
-                                            "set_engine failed; the segment reads as the default engine"
-                                        );
-                                    }
-                                }
-                            }
                             // The segment now exists on its line; write its
                             // provenance beside it.
                             if let (Some(ledger), Some(fork)) = (session_ledger, &segment) {
@@ -2557,8 +2540,7 @@ async fn relay_session_io_tracked(
                                             );
                                         }
                                         // The engine the new id is a thread on,
-                                        // which the row written at the spawn
-                                        // took from the column's default.
+                                        // written with the fork's provenance.
                                         if let Err(err) =
                                             ledger.set_engine(&record_id, fork.engine)
                                         {
@@ -5016,7 +4998,16 @@ mod tests {
     async fn a_rotation_segment_joins_the_entrys_line() {
         let sessions = Arc::new(crate::session_ledger::SessionLedger::open_in_memory().unwrap());
         sessions
-            .record_spawn("root", "ws-test", "/proj", "card-1", 1, "line-1", None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                "root",
+                "ws-test",
+                "/proj",
+                "card-1",
+                1,
+                "line-1",
+                None,
+            )
             .expect("seed the root");
 
         let stage = segment_line("rotation", "root", "stage-1", r#","stage":"devise""#);
@@ -5048,7 +5039,16 @@ mod tests {
     async fn a_session_init_naming_a_fresh_claude_clears_the_window() {
         let sessions = Arc::new(crate::session_ledger::SessionLedger::open_in_memory().unwrap());
         sessions
-            .record_spawn("root", "ws-test", "/proj", "card-1", 1, "line-1", None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                "root",
+                "ws-test",
+                "/proj",
+                "card-1",
+                1,
+                "line-1",
+                None,
+            )
             .expect("seed the root");
 
         let stage = segment_line("rotation", "root", "stage-1", r#","stage":"implement""#);
@@ -5076,7 +5076,16 @@ mod tests {
     async fn a_session_init_naming_a_fresh_claude_starts_the_turn_counts_over() {
         let sessions = Arc::new(crate::session_ledger::SessionLedger::open_in_memory().unwrap());
         sessions
-            .record_spawn("root", "ws-test", "/proj", "card-1", 1, "line-1", None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                "root",
+                "ws-test",
+                "/proj",
+                "card-1",
+                1,
+                "line-1",
+                None,
+            )
             .expect("seed the root");
 
         let stage = segment_line("rotation", "root", "stage-1", r#","stage":"audit""#);
@@ -5114,7 +5123,16 @@ mod tests {
     async fn a_session_init_naming_a_fresh_claude_moves_the_turn_latch_onto_it() {
         let sessions = Arc::new(crate::session_ledger::SessionLedger::open_in_memory().unwrap());
         sessions
-            .record_spawn("root", "ws-test", "/proj", "card-1", 1, "line-1", None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                "root",
+                "ws-test",
+                "/proj",
+                "card-1",
+                1,
+                "line-1",
+                None,
+            )
             .expect("seed the root");
         sessions.set_turn_latch(
             "root",
@@ -5151,7 +5169,16 @@ mod tests {
     async fn a_rewind_segment_joins_the_line_and_records_its_fork_point() {
         let sessions = Arc::new(crate::session_ledger::SessionLedger::open_in_memory().unwrap());
         sessions
-            .record_spawn("root", "ws-test", "/proj", "card-1", 1, "line-1", None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                "root",
+                "ws-test",
+                "/proj",
+                "card-1",
+                1,
+                "line-1",
+                None,
+            )
             .expect("seed the root");
 
         let rewind = segment_line("rewind", "root", "fork-1", r#","forkPoint":"prompt-uuid""#);
@@ -5170,7 +5197,16 @@ mod tests {
     async fn a_new_segment_births_a_line_and_rebinds_the_entry() {
         let sessions = Arc::new(crate::session_ledger::SessionLedger::open_in_memory().unwrap());
         sessions
-            .record_spawn("root", "ws-test", "/proj", "card-1", 1, "line-1", None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                "root",
+                "ws-test",
+                "/proj",
+                "card-1",
+                1,
+                "line-1",
+                None,
+            )
             .expect("seed the root");
 
         let fresh = segment_line("new", "root", "fresh-1", "");
@@ -5208,7 +5244,16 @@ mod tests {
         // nothing — leaving a segment attached to whatever the fallback found.
         let sessions = Arc::new(crate::session_ledger::SessionLedger::open_in_memory().unwrap());
         sessions
-            .record_spawn("root", "ws-test", "/proj", "card-1", 1, "line-1", None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                "root",
+                "ws-test",
+                "/proj",
+                "card-1",
+                1,
+                "line-1",
+                None,
+            )
             .expect("seed the root");
 
         let first = segment_line("rewind", "root", "seg-a", r#","forkPoint":"point-a""#);
@@ -5243,7 +5288,16 @@ mod tests {
         // what used to leave a segment orphaned.
         let sessions = Arc::new(crate::session_ledger::SessionLedger::open_in_memory().unwrap());
         sessions
-            .record_spawn("root", "ws-test", "/proj", "card-1", 1, "line-1", None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                "root",
+                "ws-test",
+                "/proj",
+                "card-1",
+                1,
+                "line-1",
+                None,
+            )
             .expect("seed the root");
 
         drive_segments(

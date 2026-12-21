@@ -291,6 +291,7 @@ mod tests {
         let l = SessionLedger::open_in_memory().expect("ledger");
         for (i, s) in sessions.iter().enumerate() {
             l.record_spawn(
+                tugcore::engine::Engine::default(),
                 s,
                 "ws",
                 "/proj",
@@ -626,7 +627,16 @@ mod tests {
             "an arc line tied to no session leaves no fact"
         );
         ledger
-            .record_spawn("sess-p", "ws", "/proj", "card-p", 1_000, "line-p", None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                "sess-p",
+                "ws",
+                "/proj",
+                "card-p",
+                1_000,
+                "line-p",
+                None,
+            )
             .unwrap();
         ledger.set_session_private("sess-p", true).unwrap();
         arc_line("beta", Some("sess-p"));

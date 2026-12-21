@@ -149,12 +149,14 @@ impl AgentSupervisor {
         if !is_empty_session(&row) {
             return false;
         }
-        // A row naming an engine this build does not know reads as Claude's
-        // here, the default every row before the column carried.
-        let engine = tugcore::engine::Engine::parse(&row.engine).unwrap_or_default();
+        // A row naming an engine this build does not know has no history this
+        // build can find, which reads as no transcript on disk.
+        let Some(engine) = row.known_engine() else {
+            return true;
+        };
         let jsonl = tugcore::transcript_source::history_path(
             engine,
-            ledger.claude_home(),
+            ledger.history_roots(),
             project_dir,
             &tug_session_id.0,
         );
@@ -189,7 +191,7 @@ impl AgentSupervisor {
                 entry.engine,
             )
         };
-        let root = self.session_ledger.as_ref()?.claude_home();
+        let root = self.session_ledger.as_ref()?.history_roots();
         if crate::external_sessions::stat_size_mtime(&tugcore::transcript_source::history_path(
             engine,
             root,
@@ -224,19 +226,16 @@ impl AgentSupervisor {
         let chain = ledger.lineage_chain(&tug_session_id.0);
         let parent = chain.len().checked_sub(2).map(|i| chain[i].clone())?;
         let parent_row = ledger.get(&parent).ok().flatten()?;
-        let root = ledger.claude_home();
-        let (own_dir, own_canonical) = crate::session_ledger::claude_project_dir(root, project_dir);
-        let (_, parent_canonical) =
-            crate::session_ledger::claude_project_dir(root, &parent_row.project_dir);
-        if own_canonical == parent_canonical {
+        if crate::session_ledger::stored_project_dir(project_dir)
+            == crate::session_ledger::stored_project_dir(&parent_row.project_dir)
+        {
             return None;
         }
-        let own_jsonl = tugcore::transcript_source::history_in(
-            tugcore::engine::Engine::Claude,
-            &own_dir,
-            &tug_session_id.0,
-        );
-        if crate::external_sessions::stat_size_mtime(&own_jsonl).is_some() {
+        // The segment's own history, read with the engine its row names; a
+        // row on an engine this build does not know has none here.
+        if let Some(own_jsonl) = ledger.segment_history(&tug_session_id.0, project_dir)
+            && crate::external_sessions::stat_size_mtime(&own_jsonl).is_some()
+        {
             return None;
         }
         Some(RelocateOrigin {

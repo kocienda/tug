@@ -928,6 +928,7 @@ mod tests {
         let ledger = SessionLedger::open_in_memory().unwrap();
         ledger
             .record_spawn(
+                tugcore::engine::Engine::default(),
                 "claude-1",
                 "ws-test",
                 &root.to_string_lossy(),
@@ -1105,6 +1106,7 @@ mod tests {
             .unwrap();
         ledger
             .record_spawn(
+                tugcore::engine::Engine::default(),
                 "claude-2",
                 "ws-test",
                 &root.to_string_lossy(),
@@ -1264,6 +1266,7 @@ mod tests {
         let ledger = SessionLedger::open_in_memory().unwrap();
         ledger
             .record_spawn(
+                tugcore::engine::Engine::default(),
                 "claude-1",
                 "ws-test",
                 &root.to_string_lossy(),
@@ -1340,6 +1343,7 @@ mod tests {
         // is not the same as carrying a stage.
         ledger
             .record_spawn(
+                tugcore::engine::Engine::default(),
                 "claude-2",
                 "ws-test",
                 &root.to_string_lossy(),
@@ -1382,6 +1386,7 @@ mod tests {
         let ledger = SessionLedger::open_in_memory().unwrap();
         ledger
             .record_spawn(
+                tugcore::engine::Engine::default(),
                 "claude-1",
                 "ws-test",
                 &root.to_string_lossy(),
@@ -1696,6 +1701,7 @@ mod tests {
             if close == "absent" {
                 ledger
                     .record_spawn(
+                        tugcore::engine::Engine::default(),
                         "claude-1",
                         "ws-test",
                         &root.to_string_lossy(),
@@ -1753,6 +1759,7 @@ mod tests {
     fn second_card(ledger: &SessionLedger, root: &std::path::Path) {
         ledger
             .record_spawn(
+                tugcore::engine::Engine::default(),
                 "claude-2",
                 "ws-test",
                 &root.to_string_lossy(),

@@ -2893,12 +2893,30 @@ mod tests {
     /// the first.
     fn rotated_ledger() -> crate::session_ledger::SessionLedger {
         let l = crate::session_ledger::SessionLedger::open_in_memory().expect("ledger");
-        l.record_spawn("seg-old", "ws", "/proj", "card-1", 1_000, "line-1", None)
-            .unwrap();
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "seg-old",
+            "ws",
+            "/proj",
+            "card-1",
+            1_000,
+            "line-1",
+            None,
+        )
+        .unwrap();
         l.demote_live_to_closed(crate::session_ledger::DemoteScope::EveryLiveRow)
             .unwrap();
-        l.record_spawn("seg-new", "ws", "/proj", "card-1", 2_000, "line-1", None)
-            .unwrap();
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "seg-new",
+            "ws",
+            "/proj",
+            "card-1",
+            2_000,
+            "line-1",
+            None,
+        )
+        .unwrap();
         l
     }
 
@@ -3011,6 +3029,7 @@ mod tests {
         let ledger = crate::session_ledger::SessionLedger::open_in_memory().unwrap();
         ledger
             .record_spawn(
+                tugcore::engine::Engine::default(),
                 "seg-quiet",
                 "ws-test",
                 "/proj",
@@ -3981,6 +4000,7 @@ mod tests {
         let mut fx = serve_lab_fixture().await;
         fx.ledger
             .record_spawn(
+                tugcore::engine::Engine::default(),
                 "sess-1",
                 "ws",
                 "/proj",
@@ -4052,6 +4072,7 @@ mod tests {
         // The row the merger would write once the bridge reported in.
         fx.ledger
             .record_spawn(
+                tugcore::engine::Engine::default(),
                 &id,
                 "ws",
                 env!("CARGO_MANIFEST_DIR"),

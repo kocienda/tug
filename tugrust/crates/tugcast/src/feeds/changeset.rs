@@ -4181,6 +4181,7 @@ mod tests {
         {
             ledger
                 .record_spawn(
+                    tugcore::engine::Engine::default(),
                     session,
                     "ws",
                     &root.to_string_lossy(),
@@ -4237,6 +4238,7 @@ mod tests {
         for session in ["sess-lander", "sess-keeper"] {
             ledger
                 .record_spawn(
+                    tugcore::engine::Engine::default(),
                     session,
                     "ws",
                     &root.to_string_lossy(),
@@ -4366,6 +4368,7 @@ mod tests {
             if rows[..i].iter().all(|(seen, _)| seen != session) {
                 ledger
                     .record_spawn(
+                        tugcore::engine::Engine::default(),
                         session,
                         "ws",
                         &root.to_string_lossy(),
@@ -4579,6 +4582,7 @@ mod tests {
         for (i, session) in ["sess-alpha", "sess-beta"].into_iter().enumerate() {
             ledger
                 .record_spawn(
+                    tugcore::engine::Engine::default(),
                     session,
                     "ws",
                     &root.to_string_lossy(),
@@ -4642,6 +4646,7 @@ mod tests {
         {
             ledger
                 .record_spawn(
+                    tugcore::engine::Engine::default(),
                     session,
                     "ws",
                     &root.to_string_lossy(),
@@ -4708,6 +4713,7 @@ mod tests {
         for (i, (session, old, new)) in placements.into_iter().enumerate() {
             ledger
                 .record_spawn(
+                    tugcore::engine::Engine::default(),
                     session,
                     "ws",
                     &root.to_string_lossy(),
@@ -4886,6 +4892,7 @@ mod tests {
         let ledger = SessionLedger::open_in_memory().unwrap();
         ledger
             .record_spawn(
+                tugcore::engine::Engine::default(),
                 "sess-alpha",
                 "ws",
                 &root.to_string_lossy(),
@@ -4936,6 +4943,7 @@ mod tests {
         let ledger = SessionLedger::open_in_memory().unwrap();
         ledger
             .record_spawn(
+                tugcore::engine::Engine::default(),
                 "sess-alpha",
                 "ws",
                 &root.to_string_lossy(),
@@ -5063,6 +5071,7 @@ mod tests {
         for s in ["sess-dead", "sess-live"] {
             ledger
                 .record_spawn(
+                    tugcore::engine::Engine::default(),
                     s,
                     "ws",
                     &root.to_string_lossy(),
@@ -5144,6 +5153,7 @@ mod tests {
         let ledger = SessionLedger::open_in_memory().unwrap();
         ledger
             .record_spawn(
+                tugcore::engine::Engine::default(),
                 "seg-old",
                 "ws",
                 &other_project,
@@ -5158,7 +5168,16 @@ mod tests {
             .unwrap();
         ledger.mark_closed("seg-old").unwrap();
         ledger
-            .record_spawn("seg-new", "ws", &other_project, "card", 1, "line-v", None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                "seg-new",
+                "ws",
+                &other_project,
+                "card",
+                1,
+                "line-v",
+                None,
+            )
             .unwrap();
 
         let snapshot = compose_snapshot(&root, Some(&ledger)).await.expect("repo");
@@ -5204,6 +5223,7 @@ mod tests {
         let ledger = SessionLedger::open_in_memory().unwrap();
         ledger
             .record_spawn(
+                tugcore::engine::Engine::default(),
                 "sess-sub",
                 "ws",
                 &sub.to_string_lossy(),
@@ -5251,6 +5271,7 @@ mod tests {
         let ledger = SessionLedger::open_in_memory().unwrap();
         ledger
             .record_spawn(
+                tugcore::engine::Engine::default(),
                 "sess-seated",
                 "ws",
                 &root.to_string_lossy(),
@@ -5306,6 +5327,7 @@ mod tests {
         let ledger = SessionLedger::open_in_memory().unwrap();
         ledger
             .record_spawn(
+                tugcore::engine::Engine::default(),
                 "seg-old",
                 "ws",
                 &root.to_string_lossy(),
@@ -5323,6 +5345,7 @@ mod tests {
         ledger.mark_closed("seg-old").unwrap();
         ledger
             .record_spawn(
+                tugcore::engine::Engine::default(),
                 "seg-new",
                 "ws",
                 &root.to_string_lossy(),
@@ -5382,7 +5405,16 @@ mod tests {
         let ledger = SessionLedger::open_in_memory().unwrap();
         for s in ["sess-alpha", "sess-beta"] {
             ledger
-                .record_spawn(s, "ws", &root.to_string_lossy(), "card", 0, s, None)
+                .record_spawn(
+                    tugcore::engine::Engine::default(),
+                    s,
+                    "ws",
+                    &root.to_string_lossy(),
+                    "card",
+                    0,
+                    s,
+                    None,
+                )
                 .unwrap();
         }
         ledger.rename("sess-alpha", Some("alpha work")).unwrap();
@@ -5446,7 +5478,16 @@ mod tests {
         let ledger = SessionLedger::open_in_memory().unwrap();
         for s in ["sess-a", "sess-b"] {
             ledger
-                .record_spawn(s, "ws", &root.to_string_lossy(), "card", 0, s, None)
+                .record_spawn(
+                    tugcore::engine::Engine::default(),
+                    s,
+                    "ws",
+                    &root.to_string_lossy(),
+                    "card",
+                    0,
+                    s,
+                    None,
+                )
                 .unwrap();
         }
         // sess-a: the real exact edit. sess-b: a bracket grab of the same file.
@@ -5507,6 +5548,7 @@ mod tests {
         let ledger = SessionLedger::open_in_memory().unwrap();
         ledger
             .record_spawn(
+                tugcore::engine::Engine::default(),
                 "sess",
                 "ws",
                 &root.to_string_lossy(),
@@ -5548,6 +5590,7 @@ mod tests {
         let ledger = SessionLedger::open_in_memory().unwrap();
         ledger
             .record_spawn(
+                tugcore::engine::Engine::default(),
                 "sess",
                 "ws",
                 &root.to_string_lossy(),
@@ -6622,6 +6665,7 @@ Some context.
         let ledger = SessionLedger::open_in_memory().unwrap();
         ledger
             .record_spawn(
+                tugcore::engine::Engine::default(),
                 "sess-b",
                 "ws",
                 &root.to_string_lossy(),
@@ -7352,6 +7396,7 @@ Some context.
         let ledger = SessionLedger::open_in_memory().unwrap();
         ledger
             .record_spawn(
+                tugcore::engine::Engine::default(),
                 "sess-1",
                 &root.to_string_lossy(),
                 &root.to_string_lossy(),
@@ -9204,6 +9249,7 @@ Some context.
         let ledger = SessionLedger::open_in_memory().unwrap();
         ledger
             .record_spawn(
+                tugcore::engine::Engine::default(),
                 "sess-a",
                 "ws",
                 &root.to_string_lossy(),
@@ -9215,6 +9261,7 @@ Some context.
             .unwrap();
         ledger
             .record_spawn(
+                tugcore::engine::Engine::default(),
                 "sess-b",
                 "ws",
                 &link.to_string_lossy(),
@@ -9294,7 +9341,16 @@ Some context.
 
         let ledger = SessionLedger::open_in_memory().unwrap();
         ledger
-            .record_spawn("sess-a", "ws", &raw, "card-1", 0, "sess-a", None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                "sess-a",
+                "ws",
+                &raw,
+                "card-1",
+                0,
+                "sess-a",
+                None,
+            )
             .unwrap();
 
         let rows = ledger.list_for_project_dir(&raw).unwrap();
@@ -9334,6 +9390,7 @@ Some context.
         let ledger = SessionLedger::open_in_memory().unwrap();
         ledger
             .record_spawn(
+                tugcore::engine::Engine::default(),
                 "sess",
                 "ws",
                 &link.to_string_lossy(),
@@ -9385,7 +9442,16 @@ Some context.
         let ledger = SessionLedger::open_in_memory().unwrap();
         let pd = CanonicalPath::from_raw(&root);
         ledger
-            .record_spawn("sess", "ws", pd.as_str(), "card-1", 0, "sess", None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                "sess",
+                "ws",
+                pd.as_str(),
+                "card-1",
+                0,
+                "sess",
+                None,
+            )
             .unwrap();
         // New capture-time form: repo-relative file_path, op deleted. The
         // deletion postdates the repo's init commit, so the row is live.
@@ -9462,6 +9528,7 @@ Some context.
         let ledger = SessionLedger::open_in_memory().unwrap();
         ledger
             .record_spawn(
+                tugcore::engine::Engine::default(),
                 "sess",
                 "ws",
                 &root.to_string_lossy(),
@@ -9508,6 +9575,7 @@ Some context.
         let ledger = SessionLedger::open_in_memory().unwrap();
         ledger
             .record_spawn(
+                tugcore::engine::Engine::default(),
                 "sess",
                 "ws",
                 &root.to_string_lossy(),
@@ -9542,6 +9610,7 @@ Some context.
         let ledger = SessionLedger::open_in_memory().unwrap();
         ledger
             .record_spawn(
+                tugcore::engine::Engine::default(),
                 "sess",
                 "ws",
                 &root.to_string_lossy(),
@@ -9574,6 +9643,7 @@ Some context.
         // X has a legacy absolute row but is never composed.
         ledger
             .record_spawn(
+                tugcore::engine::Engine::default(),
                 "sess-x",
                 "ws",
                 &root_x.to_string_lossy(),
@@ -9699,6 +9769,7 @@ mod m02a_verification {
         let ledger = SessionLedger::open_in_memory().unwrap();
         ledger
             .record_spawn(
+                tugcore::engine::Engine::default(),
                 SESSION,
                 "ws",
                 &root.to_string_lossy(),

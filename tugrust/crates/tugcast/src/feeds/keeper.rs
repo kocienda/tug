@@ -1261,5 +1261,5 @@ pub async fn run_keeper(ctx: KeeperContext, queue: Arc<KeeperQueue>) {
     }
 }
 
-#[cfg(test)]
+// Test-only by its own `#![cfg(test)]`, which the workspace's source scans read.
 mod tests;

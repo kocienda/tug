@@ -13,7 +13,7 @@ import { dispatchInbound } from "./inbound-dispatch.ts";
 import type { SessionEngine } from "./engine.ts";
 import { SessionManager, resolvePluginDir } from "./session.ts";
 import { isPermissionMode, type PermissionMode } from "./permissions.ts";
-import { DEFAULT_ENGINE, parseEffortArg, parseEngineArg } from "./spawn-config.ts";
+import { type EngineName, parseEffortArg, parseEngineArg } from "./spawn-config.ts";
 import {
   loadTranscript,
   StubReplayEngine,
@@ -281,10 +281,52 @@ console.log(
 );
 
 // The engine running this session. The stub-replay engine is made at
-// startup from its transcript; Claude's `SessionManager` at the handshake,
-// once the user's settings are read. Null until one exists, and a verb that
-// arrives then is dropped.
+// startup from its transcript; every other engine at the handshake, by
+// `makeEngine`. Null until one exists, and a verb that arrives then is dropped.
 let engine: SessionEngine | null = null;
+
+/**
+ * The engine a session on `name` runs on, made at the handshake. One arm per
+ * engine: the switch is exhaustive over `EngineName`, so a name added to
+ * `ENGINE_NAMES` without an arm here fails `tsc` rather than running on
+ * another engine's code.
+ */
+async function makeEngine(name: EngineName): Promise<SessionEngine> {
+  switch (name) {
+    case "claude": {
+      // Claude's engine is built from the user's Claude Code settings, read
+      // once at session start. They come from `~/.claude/settings.json` and
+      // degrade to documented defaults on a missing / malformed file — the
+      // emitter is production-resilient. See claude-code-settings.ts for the
+      // exact fallback policy.
+      const claudeCodeSettings = await readClaudeCodeSettings();
+      const contextBreakdownEmitter = new ContextBreakdownEmitter({
+        sessionId,
+        claudeHome: claudeHomeFromEnv(),
+        cwd: projectDir,
+        // The effective plugin dir — mirrors `SessionManager.getPluginDir()`:
+        // the universal, app-level bundled tugplug (never the project source).
+        // Its `agents/` and `skills/` fold into the breakdown.
+        pluginDir: resolvePluginDir(),
+        settings: claudeCodeSettings,
+      });
+      return new SessionManager(projectDir, sessionId, sessionMode, resumeSessionId, {
+        contextBreakdownEmitter,
+        initialPermissionMode: permissionMode,
+        initialEffort: effort,
+        relocation,
+        crashRespawn,
+        grantedDirectories,
+        bootStartedAt: PROCESS_STARTED_AT,
+        engine: name,
+      });
+    }
+    default: {
+      const unhandled: never = name;
+      throw new Error(`no engine factory for ${String(unhandled)}`);
+    }
+  }
+}
 
 /**
  * The `tug-quiesce` flush budget: how long tugcode gives itself to end
@@ -459,35 +501,10 @@ async function main() {
         return; // unreachable in production; guard for tests that stub process.exit
       }
 
-      // Claude's engine is made here, at the handshake: it is built from the
-      // user's Claude Code settings, read once at session start. A stub
-      // engine was made at startup and is already here.
+      // The session's engine is made here, at the handshake. A stub engine
+      // was made at startup and is already here.
       if (engine === null) {
-        // Settings come from `~/.claude/settings.json` and degrade to
-        // documented defaults on a missing / malformed file — the emitter is
-        // production-resilient. See claude-code-settings.ts for the exact
-        // fallback policy.
-        const claudeCodeSettings = await readClaudeCodeSettings();
-        const contextBreakdownEmitter = new ContextBreakdownEmitter({
-          sessionId,
-          claudeHome: claudeHomeFromEnv(),
-          cwd: projectDir,
-          // The effective plugin dir — mirrors `SessionManager.getPluginDir()`:
-          // the universal, app-level bundled tugplug (never the project source).
-          // Its `agents/` and `skills/` fold into the breakdown.
-          pluginDir: resolvePluginDir(),
-          settings: claudeCodeSettings,
-        });
-        engine = new SessionManager(projectDir, sessionId, sessionMode, resumeSessionId, {
-          contextBreakdownEmitter,
-          initialPermissionMode: permissionMode,
-          initialEffort: effort,
-          relocation,
-          crashRespawn,
-          grantedDirectories,
-          bootStartedAt: PROCESS_STARTED_AT,
-          engine: engineName ?? DEFAULT_ENGINE,
-        });
+        engine = await makeEngine(engineName);
       }
       await engine.handshake(msg.version);
     } else if (isUserMessage(msg)) {

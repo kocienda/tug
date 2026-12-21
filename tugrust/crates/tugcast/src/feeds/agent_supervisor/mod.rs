@@ -852,9 +852,12 @@ fn build_listed_union(
                     background: false,
                     last_turn_end_at: 0,
                     last_attended_at: 0,
-                    // The scan lists Claude's own directory, so a scanned
-                    // session is a Claude session.
-                    engine: tugcore::engine::Engine::Claude.as_str().to_string(),
+                    // The scan lists the scanned engines' directories, and a
+                    // scanned meta does not yet say which one it came from:
+                    // with one engine scanned, it is that engine.
+                    engine: tugcore::transcript_source::SCANNED_ENGINES[0]
+                        .as_str()
+                        .to_string(),
                 },
                 origin: "external",
                 terminal_live,
@@ -7158,6 +7161,7 @@ mod tests {
         let ledger = Arc::new(crate::session_ledger::SessionLedger::open_in_memory().unwrap());
         ledger
             .record_spawn(
+                tugcore::engine::Engine::default(),
                 "claude-1",
                 "ws-test",
                 &root.to_string_lossy(),
@@ -7265,6 +7269,7 @@ mod tests {
         let ledger = Arc::new(crate::session_ledger::SessionLedger::open_in_memory().unwrap());
         ledger
             .record_spawn(
+                tugcore::engine::Engine::default(),
                 "claude-1",
                 "ws-test",
                 &root.to_string_lossy(),
@@ -7327,6 +7332,7 @@ mod tests {
         let ledger = Arc::new(crate::session_ledger::SessionLedger::open_in_memory().unwrap());
         ledger
             .record_spawn(
+                tugcore::engine::Engine::default(),
                 "claude-1",
                 "ws-test",
                 &root.to_string_lossy(),
@@ -7890,10 +7896,20 @@ mod tests {
             crate::session_ledger::SessionLedger::open_in_memory().expect("sessions ledger"),
         );
         sessions
-            .record_spawn("parent", "ws", "/proj", "card-1", 1_000, "line-1", None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                "parent",
+                "ws",
+                "/proj",
+                "card-1",
+                1_000,
+                "line-1",
+                None,
+            )
             .expect("parent spawn");
         sessions
             .record_spawn(
+                tugcore::engine::Engine::default(),
                 "fork",
                 "ws",
                 "/proj",
@@ -9789,6 +9805,7 @@ mod tests {
             card_id: "card-1",
             tag: None,
             line_id: None,
+            engine: tugcore::engine::Engine::default(),
         });
         {
             let mut entry = entry_arc.lock().await;
@@ -9923,6 +9940,7 @@ mod tests {
             card_id: "card-1",
             tag: None,
             line_id: None,
+            engine: tugcore::engine::Engine::default(),
         });
         {
             let mut entry = entry_arc.lock().await;
@@ -10100,6 +10118,7 @@ mod tests {
             card_id: "card-1",
             tag: None,
             line_id: None,
+            engine: tugcore::engine::Engine::default(),
         });
         entry_arc.lock().await.engine_session_id = Some(claude_id.to_owned());
         write_turn_latch(&recorder, &entry_arc, |entry| {
@@ -12214,7 +12233,16 @@ mod tests {
         // cannot mask a misdirected write.
         for id in ["sess-title-parent", fork_claude_id] {
             ledger
-                .record_spawn(id, "ws", "/tmp/test-title-fork", "card-1", 1, id, None)
+                .record_spawn(
+                    tugcore::engine::Engine::default(),
+                    id,
+                    "ws",
+                    "/tmp/test-title-fork",
+                    "card-1",
+                    1,
+                    id,
+                    None,
+                )
                 .unwrap();
         }
 
@@ -12854,7 +12882,16 @@ mod tests {
         // The shape a rotation leaves: the line's old segment holds the
         // binding, and the Wheel has just minted a fresh one on the same card.
         ledger
-            .record_spawn("seg-old", "ws-1", "/proj/x", "card-1", 1, "line-1", None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                "seg-old",
+                "ws-1",
+                "/proj/x",
+                "card-1",
+                1,
+                "line-1",
+                None,
+            )
             .unwrap();
         ledger
             .set_arc_binding("seg-old", Some(("tugarc/demo#1", "demo")))
@@ -12868,6 +12905,7 @@ mod tests {
             card_id: "card-1",
             tag: None,
             line_id: Some("line-1"),
+            engine: tugcore::engine::Engine::default(),
         });
 
         let actions: Vec<serde_json::Value> = std::iter::from_fn(|| rx.try_recv().ok())
@@ -12928,6 +12966,7 @@ mod tests {
             card_id: "card-1",
             tag: None,
             line_id: Some("line-1"),
+            engine: tugcore::engine::Engine::default(),
         });
 
         let actions: Vec<String> = std::iter::from_fn(|| rx.try_recv().ok())
@@ -12972,7 +13011,16 @@ mod tests {
         // bridge. Nothing in the supervisor's own ledger moves — that is the
         // whole shape, and it is what the reload then asks about.
         ledger
-            .record_spawn("tip", "ws", "/proj", "card-1", 2_000, "line-1", None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                "tip",
+                "ws",
+                "/proj",
+                "card-1",
+                2_000,
+                "line-1",
+                None,
+            )
             .expect("record the rotation's segment");
 
         sup.handle_control("spawn_session", &resume_payload("card-1", "tip"), 10)
@@ -13020,11 +13068,29 @@ mod tests {
         // pair is the ledger's own — the arc-gone nulling is not what is
         // under test here.
         ledger
-            .record_spawn("seat", "ws", "/proj", "card-1", 1_000, "line-1", None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                "seat",
+                "ws",
+                "/proj",
+                "card-1",
+                1_000,
+                "line-1",
+                None,
+            )
             .expect("the retired segment");
         ledger.mark_closed("seat").expect("retire it");
         ledger
-            .record_spawn("tip", "ws", "/proj", "card-1", 2_000, "line-1", None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                "tip",
+                "ws",
+                "/proj",
+                "card-1",
+                2_000,
+                "line-1",
+                None,
+            )
             .expect("the rotation's segment");
         ledger
             .set_arc_binding("tip", Some(("arc-1", "wizard-downloads")))
@@ -13079,7 +13145,16 @@ mod tests {
         .await
         .expect_handled();
         ledger
-            .record_spawn("seat", "ws", "/proj", "card-1", 1_000, "line-1", None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                "seat",
+                "ws",
+                "/proj",
+                "card-1",
+                1_000,
+                "line-1",
+                None,
+            )
             .expect("the one segment this line has");
         ledger
             .set_arc_binding("seat", Some(("arc-1", "wizard-downloads")))
@@ -13121,7 +13196,16 @@ mod tests {
         // The line as a rotation leaves it: the root, closed; the tip, live,
         // and the bridge the card restored at bind running it.
         ledger
-            .record_spawn("root", "ws", "/proj", "card-1", 1_000, "line-1", None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                "root",
+                "ws",
+                "/proj",
+                "card-1",
+                1_000,
+                "line-1",
+                None,
+            )
             .expect("the root segment");
         ledger.mark_closed("root").expect("closed");
         sup.handle_control(
@@ -13132,7 +13216,16 @@ mod tests {
         .await
         .expect_handled();
         ledger
-            .record_spawn("tip", "ws", "/proj", "card-1", 2_000, "line-1", None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                "tip",
+                "ws",
+                "/proj",
+                "card-1",
+                2_000,
+                "line-1",
+                None,
+            )
             .expect("the tip segment");
         while control_rx.try_recv().is_ok() {}
 
@@ -13182,7 +13275,16 @@ mod tests {
         sup.session_ledger = Some(Arc::clone(&ledger));
 
         ledger
-            .record_spawn("root", "ws", "/proj", "card-1", 1_000, "line-1", None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                "root",
+                "ws",
+                "/proj",
+                "card-1",
+                1_000,
+                "line-1",
+                None,
+            )
             .expect("the root segment");
         ledger.mark_closed("root").expect("closed");
         // The relaunch's rebind: an idle entry for the root, held by the card.
@@ -13201,7 +13303,16 @@ mod tests {
         .await
         .expect_handled();
         ledger
-            .record_spawn("tip", "ws", "/proj", "card-1", 2_000, "line-1", None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                "tip",
+                "ws",
+                "/proj",
+                "card-1",
+                2_000,
+                "line-1",
+                None,
+            )
             .expect("the tip segment");
         {
             let held = sup.ledger.lock().await;
@@ -13290,7 +13401,16 @@ mod tests {
         .await
         .expect_handled();
         ledger
-            .record_spawn("tip", "ws", "/proj", "card-1", 2_000, "line-1", None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                "tip",
+                "ws",
+                "/proj",
+                "card-1",
+                2_000,
+                "line-1",
+                None,
+            )
             .expect("segment");
 
         // Card 2 asks for a segment of card 1's line. It is not card 2's
@@ -13324,7 +13444,16 @@ mod tests {
         // entry names it, so nothing but the line sweep can close its row.
         for (id, at) in [("seat", 1_000), ("rival", 2_000), ("orphan", 3_000)] {
             ledger
-                .record_spawn(id, "ws", "/proj", "card-1", at, "line-1", None)
+                .record_spawn(
+                    tugcore::engine::Engine::default(),
+                    id,
+                    "ws",
+                    "/proj",
+                    "card-1",
+                    at,
+                    "line-1",
+                    None,
+                )
                 .expect("row");
         }
         // Step 2's enforcement leaves one live row; revive the others so this
@@ -13369,7 +13498,16 @@ mod tests {
         }
         for (id, at) in [("address", 1_000), ("seat", 2_000)] {
             ledger
-                .record_spawn(id, "ws", "/proj", "card-1", at, "line-1", None)
+                .record_spawn(
+                    tugcore::engine::Engine::default(),
+                    id,
+                    "ws",
+                    "/proj",
+                    "card-1",
+                    at,
+                    "line-1",
+                    None,
+                )
                 .expect("row");
         }
         ledger
@@ -13894,6 +14032,7 @@ mod tests {
             card_id: "c1",
             tag: None,
             line_id: None,
+            engine: tugcore::engine::Engine::default(),
         });
         let first = drain_until_action(&mut rx, "session_updated");
         assert_eq!(first["fields"]["turn_count"].as_i64(), Some(0));
@@ -13951,6 +14090,7 @@ mod tests {
         // "cascade-delete when forgotten" test only.
         ledger
             .record_spawn(
+                tugcore::engine::Engine::default(),
                 id,
                 "ws-journal",
                 "/proj/journal",
@@ -14890,7 +15030,16 @@ mod tests {
             .unwrap(),
         );
         ledger
-            .record_spawn(CLAUDE_ID, "ws", PROJECT, "card-1", 1, CLAUDE_ID, None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                CLAUDE_ID,
+                "ws",
+                PROJECT,
+                "card-1",
+                1,
+                CLAUDE_ID,
+                None,
+            )
             .unwrap();
         ledger
             .record_user_prompt(CLAUDE_ID, "third prompt")
@@ -15262,7 +15411,16 @@ mod tests {
         let ids = ["s-conv", "s-devise", "s-review", "s-implement"];
         for id in ids {
             ledger
-                .record_spawn(id, "ws", &root.to_string_lossy(), "card-1", 0, id, None)
+                .record_spawn(
+                    tugcore::engine::Engine::default(),
+                    id,
+                    "ws",
+                    &root.to_string_lossy(),
+                    "card-1",
+                    0,
+                    id,
+                    None,
+                )
                 .expect("record_spawn");
         }
         // Only the conversation's row carries the binding: it is the tug
@@ -15340,7 +15498,16 @@ mod tests {
             Arc::new(crate::session_ledger::SessionLedger::open_in_memory().expect("ledger"));
         for id in ["s-first", "s-rotated"] {
             ledger
-                .record_spawn(id, "ws", &root.to_string_lossy(), "card-1", 0, id, None)
+                .record_spawn(
+                    tugcore::engine::Engine::default(),
+                    id,
+                    "ws",
+                    &root.to_string_lossy(),
+                    "card-1",
+                    0,
+                    id,
+                    None,
+                )
                 .expect("record_spawn");
         }
         ledger
@@ -15408,6 +15575,7 @@ mod tests {
             Arc::new(crate::session_ledger::SessionLedger::open_in_memory().expect("ledger"));
         ledger
             .record_spawn(
+                tugcore::engine::Engine::default(),
                 "solo",
                 "ws",
                 &root.to_string_lossy(),
@@ -15430,7 +15598,16 @@ mod tests {
             Arc::new(crate::session_ledger::SessionLedger::open_in_memory().expect("ledger"));
         for (id, dir) in ids.iter().zip(dirs) {
             ledger
-                .record_spawn(id, "ws", dir, "card-1", 0, id, None)
+                .record_spawn(
+                    tugcore::engine::Engine::default(),
+                    id,
+                    "ws",
+                    dir,
+                    "card-1",
+                    0,
+                    id,
+                    None,
+                )
                 .expect("record_spawn");
         }
         for pair in ids.windows(2) {
@@ -15545,7 +15722,16 @@ mod tests {
         let ids = ["s-door", "s-implement", "s-audit"];
         for id in ids {
             ledger
-                .record_spawn(id, "ws", &root.to_string_lossy(), "card-1", 0, id, None)
+                .record_spawn(
+                    tugcore::engine::Engine::default(),
+                    id,
+                    "ws",
+                    &root.to_string_lossy(),
+                    "card-1",
+                    0,
+                    id,
+                    None,
+                )
                 .expect("record_spawn");
         }
         ledger
@@ -15650,7 +15836,16 @@ mod tests {
         let ledger =
             Arc::new(crate::session_ledger::SessionLedger::open_in_memory().expect("ledger"));
         ledger
-            .record_spawn("solo", "ws", &root_str, "card-1", 0, "solo", None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                "solo",
+                "ws",
+                &root_str,
+                "card-1",
+                0,
+                "solo",
+                None,
+            )
             .expect("record_spawn");
         let (sup, _ledger, _rx) = make_supervisor_for_ledger(ledger, None);
 
@@ -15738,7 +15933,16 @@ mod tests {
         let ledger =
             Arc::new(crate::session_ledger::SessionLedger::open_in_memory().expect("ledger"));
         ledger
-            .record_spawn("solo", "ws", &root_str, "card-1", 0, "solo", None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                "solo",
+                "ws",
+                &root_str,
+                "card-1",
+                0,
+                "solo",
+                None,
+            )
             .expect("record_spawn");
         let (sup, _ledger, _rx) = make_supervisor_for_ledger(ledger, None);
 
@@ -15778,7 +15982,16 @@ mod tests {
             Arc::new(crate::session_ledger::SessionLedger::open_in_memory().expect("ledger"));
         for id in ["root", "fork"] {
             ledger
-                .record_spawn(id, "ws", &root.to_string_lossy(), "card-1", 0, id, None)
+                .record_spawn(
+                    tugcore::engine::Engine::default(),
+                    id,
+                    "ws",
+                    &root.to_string_lossy(),
+                    "card-1",
+                    0,
+                    id,
+                    None,
+                )
                 .expect("record_spawn");
         }
         ledger
@@ -15807,7 +16020,16 @@ mod ledger_gauge_tests {
         let (sup, ledger, _rx) = test_minimal_supervisor_reading_its_ledger();
         // Seeded on the test thread, which is not a worker.
         ledger
-            .record_spawn("s1", "ws", "/proj", "card-1", 1_000, "line-1", None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                "s1",
+                "ws",
+                "/proj",
+                "card-1",
+                1_000,
+                "line-1",
+                None,
+            )
             .expect("seed a session row");
 
         let joined = rt.block_on(rt.spawn(async move {

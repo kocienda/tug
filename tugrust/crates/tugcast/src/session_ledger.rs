@@ -151,7 +151,9 @@ use tugcore::changes_schema::CHANGES_SCHEMA_VERSION;
 use tugcore::claude_home::{ClaudeHome, encode_project_dir};
 use tugcore::emblems::EmblemHolder;
 use tugcore::engine::Engine;
-use tugcore::transcript_source::{history_dir, history_in, history_path};
+use tugcore::transcript_source::{
+    HistoryRoots, SCANNED_ENGINES, history_dir, history_in, history_path,
+};
 
 use crate::auto_resume::{AutoResumeKind, AutoResumeRow, AutoResumeState};
 use crate::background_session::is_background_card_id;
@@ -538,6 +540,16 @@ pub struct SessionRow {
 /// The engine a row written before `sessions.engine` runs on.
 fn default_engine_name() -> String {
     tugcore::engine::Engine::default().as_str().to_string()
+}
+
+impl SessionRow {
+    /// The engine this segment runs on, when this build knows it. `None` on a
+    /// row a newer build wrote naming an engine this one lacks: such a segment
+    /// has no history this build can find, and a reader takes the answer it
+    /// gives for a missing history, never Claude's path.
+    pub fn known_engine(&self) -> Option<Engine> {
+        Engine::parse(&self.engine).ok()
+    }
 }
 
 /// One row of the `turns` submission journal. Authored by tugcast at
@@ -1101,11 +1113,11 @@ pub struct SessionLedger {
     /// on a tokio worker outside `LedgerHandle::run` is caught
     /// ([`crate::worker_gauge`]).
     db: crate::worker_gauge::GaugedMutex<Connection>,
-    /// Where Claude Code keeps its per-project session JSONLs:
-    /// `<projects>/<encoded-project-dir>/<sessionId>.jsonl`. Production
-    /// resolves it from the environment; tests inject a tempdir so trash
-    /// mechanics don't touch the real filesystem.
-    claude_home: ClaudeHome,
+    /// Where every engine keeps its histories — for Claude Code,
+    /// `<projects>/<encoded-project-dir>/<sessionId>.jsonl` under its home.
+    /// Production resolves the home from the environment; tests inject a
+    /// tempdir so trash mechanics don't touch the real filesystem.
+    history_roots: HistoryRoots,
     /// "Sessions changed" signal — the ledger is the source of truth for
     /// sessions, so it publishes a change from its own lifecycle writes and any
     /// delegate (the account-global changeset aggregate) subscribes. Set once at
@@ -1393,7 +1405,7 @@ impl SessionLedger {
         }
         let ledger = Self {
             db: crate::worker_gauge::GaugedMutex::new(conn),
-            claude_home,
+            history_roots: HistoryRoots::new(claude_home),
             sessions_changed: OnceLock::new(),
             stream_changed: OnceLock::new(),
             cycle_emblems: Arc::new(Mutex::new(Default::default())),
@@ -1457,7 +1469,7 @@ impl SessionLedger {
         let changes_write_ok = Self::configure(&conn, true)?;
         Ok(Self {
             db: crate::worker_gauge::GaugedMutex::new(conn),
-            claude_home: ClaudeHome::at("/tmp/tugcast-tests-no-trash"),
+            history_roots: HistoryRoots::new(ClaudeHome::at("/tmp/tugcast-tests-no-trash")),
             sessions_changed: OnceLock::new(),
             stream_changed: OnceLock::new(),
             cycle_emblems: Arc::new(Mutex::new(Default::default())),
@@ -1481,7 +1493,7 @@ impl SessionLedger {
     #[cfg(test)]
     pub fn open_in_memory_with_home(home: ClaudeHome) -> Result<Self, LedgerError> {
         let mut ledger = Self::open_in_memory()?;
-        ledger.claude_home = home;
+        ledger.history_roots = HistoryRoots::new(home);
         Ok(ledger)
     }
 
@@ -1674,7 +1686,13 @@ impl SessionLedger {
     /// The configured Claude home. Exposed so the supervisor's batch trash
     /// sweep can iterate `<projects>/*/.tug-trash/` without re-resolving.
     pub fn claude_home(&self) -> &ClaudeHome {
-        &self.claude_home
+        self.history_roots.claude()
+    }
+
+    /// Where every engine keeps its histories: what the history door's
+    /// location questions take ([`tugcore::transcript_source`]).
+    pub fn history_roots(&self) -> &HistoryRoots {
+        &self.history_roots
     }
 
     /// The newest assistant `message.id` in the transcript the deck will replay
@@ -1747,8 +1765,14 @@ impl SessionLedger {
                 }
             },
         };
-        let (dir, _canonical) = claude_project_dir(&self.claude_home, &project_dir);
-        let anchor = latest_assistant_msg_id_in(&history_in(Engine::Claude, &dir, session_id));
+        let Some(history) = self.segment_history(session_id, &project_dir) else {
+            tracing::debug!(
+                session_id,
+                "ink anchor: the segment's engine is unknown here"
+            );
+            return None;
+        };
+        let anchor = latest_assistant_msg_id_in(&history);
         if anchor.is_none() {
             tracing::debug!(
                 session_id,
@@ -1772,8 +1796,28 @@ impl SessionLedger {
         project_dir: &str,
         at_ms: i64,
     ) -> Option<String> {
-        let (dir, _canonical) = claude_project_dir(&self.claude_home, project_dir);
-        assistant_msg_id_at_in(&history_in(Engine::Claude, &dir, session_id), at_ms)
+        assistant_msg_id_at_in(&self.segment_history(session_id, project_dir)?, at_ms)
+    }
+
+    /// Where segment `session_id`'s history is when it runs under
+    /// `project_dir`, asked of the history door with the engine its row names.
+    ///
+    /// `None` when the row names an engine this build does not know
+    /// ([`SessionRow::known_engine`]). A segment with no row yet, which is the
+    /// seconds between a card accepting a command and its session being
+    /// announced, is read with the default engine: until the row is written
+    /// nothing records which engine the segment runs on.
+    pub fn segment_history(&self, session_id: &str, project_dir: &str) -> Option<PathBuf> {
+        let engine = match self.get(session_id) {
+            Ok(Some(row)) => row.known_engine()?,
+            Ok(None) | Err(_) => Engine::default(),
+        };
+        Some(history_path(
+            engine,
+            &self.history_roots,
+            project_dir,
+            session_id,
+        ))
     }
 
     /// Wire the "sessions changed" signal the ledger publishes on. Called once
@@ -5237,6 +5281,7 @@ impl SessionLedger {
     #[allow(clippy::too_many_arguments)]
     pub fn record_spawn(
         &self,
+        engine: Engine,
         session_id: &str,
         workspace_key: &str,
         project_dir: &str,
@@ -5314,11 +5359,14 @@ impl SessionLedger {
             // `line_id` is left out of the conflict arm: a respawn re-enters
             // the line it is already a segment of, and an arm that could
             // rewrite it is the move this model exists to remove.
+            // `engine` is too: a respawn is the same thread on the same
+            // engine, and a fork that moves engines writes its own with
+            // `set_engine`.
             "INSERT INTO sessions (
                 session_id, workspace_key, project_dir,
                 created_at, last_used_at, turn_count,
-                last_user_prompt, state, card_id, line_id
-             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 'live', ?8, ?9)
+                last_user_prompt, state, card_id, line_id, engine
+             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 'live', ?8, ?9, ?10)
              ON CONFLICT(session_id) DO UPDATE SET
                 workspace_key = excluded.workspace_key,
                 project_dir   = excluded.project_dir,
@@ -5338,6 +5386,7 @@ impl SessionLedger {
                 seed_prompt,
                 card_id,
                 line.line_id,
+                engine.as_str(),
             ],
         )?;
         // **At most one live segment per line ([B05]).** A rotation records
@@ -6705,7 +6754,7 @@ impl SessionLedger {
         let trash_path = Engine::parse(&engine).ok().and_then(|engine| {
             move_jsonl_to_trash(
                 engine,
-                &self.claude_home,
+                &self.history_roots,
                 &project_dir,
                 session_id,
                 now_millis(),
@@ -6734,7 +6783,7 @@ impl SessionLedger {
     /// trash dirs forever.
     pub fn sweep_trash(&self, max_age_ms: i64, now: i64) -> usize {
         let cutoff = now.saturating_sub(max_age_ms);
-        let projects = self.claude_home.projects_dir();
+        let projects = self.claude_home().projects_dir();
         let entries = match std::fs::read_dir(&projects) {
             Ok(it) => it,
             Err(err) if err.kind() == std::io::ErrorKind::NotFound => return 0,
@@ -6867,14 +6916,12 @@ impl SessionLedger {
     /// destination, or `None` when the file is missing or the move
     /// failed (logged at warn level by the move helper).
     pub fn trash_external_jsonl(&self, project_dir: &str, session_id: &str) -> Option<PathBuf> {
-        // An external session is one found in Claude's own directory.
-        move_jsonl_to_trash(
-            Engine::Claude,
-            &self.claude_home,
-            project_dir,
-            session_id,
-            now_millis(),
-        )
+        // An external session is one a scan found, so it is in the
+        // directory of one of the scanned engines.
+        let now = now_millis();
+        SCANNED_ENGINES.iter().find_map(|&engine| {
+            move_jsonl_to_trash(engine, &self.history_roots, project_dir, session_id, now)
+        })
     }
 
     // ── external scan cache ──────────────────────────────────────────────────
@@ -10576,41 +10623,6 @@ fn open_emblem_rotation(path: &Path) -> Option<tugcore::emblem_rotation::EmblemR
     }
 }
 
-/// THE mapping from a user-supplied project path to claude's on-disk
-/// per-project directory — the single chokepoint every production
-/// consumer (scan, trash, row synthesis) must route through.
-///
-/// Resolves the path to the **Claude form** via
-/// [`resolve_to_claude_form`] (symlinks + synthetic.conf firmlinks
-/// resolved, APFS data-volume firmlink collapsed back to `/Users/…`).
-/// Claude names its `~/.claude/projects/<encoded-cwd>` directory after
-/// the form `getcwd` reports — which is firmlink-*collapsed*, NOT the
-/// firmlink-expanded `/System/Volumes/Data/…` that `std::fs::canonicalize`
-/// would yield. Using `canonicalize` here was the bug that hid every
-/// terminal-created session from the picker (the scan opened a
-/// `-System-Volumes-Data-…` directory that does not exist) and silently
-/// no-op'd trash; the resolver is firmlink-aware so all three forms
-/// (on-disk dir name, ledger `workspace_key`, this canonical string)
-/// agree. Returns both the resolved directory under the home's `projects/`
-/// and the canonical project-dir string, so callers never re-derive either.
-///
-/// The rule itself is Claude's arm of the history door,
-/// [`tugcore::transcript_source::history_dir`]; **do not encode a
-/// user-supplied path directly** — claude derives the directory name from
-/// the *canonical* cwd, so a path typed through a symlink alias
-/// (`/u/src/tugtool`) encodes to a directory that doesn't exist.
-pub fn claude_project_dir(claude_home: &ClaudeHome, project_dir: &str) -> (PathBuf, String) {
-    history_dir(Engine::Claude, claude_home, project_dir)
-}
-
-/// Where claude writes session `session_id`'s transcript for a session
-/// recorded under `project_dir`, as the history door answers
-/// ([`tugcore::transcript_source::history_path`]). The file may not exist;
-/// the caller asks.
-pub fn transcript_path(claude_home: &ClaudeHome, project_dir: &str, session_id: &str) -> PathBuf {
-    history_path(Engine::Claude, claude_home, project_dir, session_id)
-}
-
 /// The spelling a `project_dir` column stores: the Claude form from the
 /// canonicalization gateway ([L29], [`resolve_to_claude_form`]), so two
 /// spellings of one directory are one key. Every ledger write of the column
@@ -10758,7 +10770,7 @@ fn assistant_msg_id_at_in(path: &Path, at_ms: i64) -> Option<String> {
 /// hiccup.
 fn move_jsonl_to_trash(
     engine: Engine,
-    claude_home: &ClaudeHome,
+    roots: &HistoryRoots,
     project_dir: &str,
     session_id: &str,
     deleted_at_ms: i64,
@@ -10766,7 +10778,7 @@ fn move_jsonl_to_trash(
     // The door resolves the path: ledger rows record the user-typed path,
     // which may be a symlink alias of the canonical dir the engine's
     // directory name encodes.
-    let (project_root, _canonical) = history_dir(engine, claude_home, project_dir);
+    let (project_root, _canonical) = history_dir(engine, roots, project_dir);
     let source = history_in(engine, &project_root, session_id);
     if !source.exists() {
         // Nothing to move — the JSONL was never created or already
@@ -10881,7 +10893,16 @@ mod tests {
 
     fn seed_live(ledger: &SessionLedger, id: &str, ws: &str, card: &str, now: i64) {
         ledger
-            .record_spawn(id, ws, "/proj", card, now, id, None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                id,
+                ws,
+                "/proj",
+                card,
+                now,
+                id,
+                None,
+            )
             .expect("record_spawn");
     }
 
@@ -10944,6 +10965,7 @@ mod tests {
     fn background_is_projected_from_the_card_id() {
         let l = fresh();
         l.record_spawn(
+            tugcore::engine::Engine::default(),
             "s_bg",
             WS_A,
             "/proj",
@@ -10953,8 +10975,17 @@ mod tests {
             None,
         )
         .expect("record_spawn");
-        l.record_spawn("s_card", WS_A, "/proj", "card-1", millis(0), "s_card", None)
-            .expect("record_spawn");
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "s_card",
+            WS_A,
+            "/proj",
+            "card-1",
+            millis(0),
+            "s_card",
+            None,
+        )
+        .expect("record_spawn");
         // `record_spawn` requires a card id, so the unbound row goes in by
         // raw SQL the way the null-binding tests below do.
         {
@@ -10981,10 +11012,26 @@ mod tests {
         assert!(!l.get("s_none").unwrap().unwrap().background);
     }
 
+    /// The engine a segment runs on is written in the spawn's one insert, so
+    /// the row never names another engine between two writes.
+    #[test]
+    fn record_spawn_stores_the_given_engine() {
+        let l = fresh();
+        for (n, &engine) in tugcore::engine::Engine::ALL.iter().enumerate() {
+            let id = format!("s{n}");
+            l.record_spawn(engine, &id, WS_A, "/proj", "card-1", millis(0), &id, None)
+                .expect("record_spawn");
+            let row = l.get(&id).unwrap().unwrap();
+            assert_eq!(row.engine, engine.as_str());
+            assert_eq!(row.known_engine(), Some(engine));
+        }
+    }
+
     #[test]
     fn record_spawn_stores_the_given_tag() {
         let l = fresh();
         l.record_spawn(
+            tugcore::engine::Engine::default(),
             "s1",
             WS_A,
             "/proj",
@@ -11004,6 +11051,7 @@ mod tests {
     fn record_spawn_rerolls_a_taken_tag() {
         let l = fresh();
         l.record_spawn(
+            tugcore::engine::Engine::default(),
             "s1",
             WS_A,
             "/proj",
@@ -11016,6 +11064,7 @@ mod tests {
         // A different session claiming the same tag gets a complete fresh
         // word pair — not `azure-heron-2` ([P12], Spec S08).
         l.record_spawn(
+            tugcore::engine::Engine::default(),
             "s2",
             WS_A,
             "/proj",
@@ -11045,6 +11094,7 @@ mod tests {
         // not resolve to a different session two years from now.
         let l = fresh();
         l.record_spawn(
+            tugcore::engine::Engine::default(),
             "s1",
             WS_A,
             "/proj",
@@ -11059,6 +11109,7 @@ mod tests {
         assert!(l.get("s1").unwrap().is_none(), "the row is gone");
 
         l.record_spawn(
+            tugcore::engine::Engine::default(),
             "s2",
             WS_A,
             "/proj",
@@ -11077,6 +11128,7 @@ mod tests {
     fn a_cascade_deleted_sessions_tag_is_never_re_minted() {
         let l = fresh();
         l.record_spawn(
+            tugcore::engine::Engine::default(),
             "s1",
             WS_A,
             "/proj",
@@ -11094,6 +11146,7 @@ mod tests {
         assert!(l.get("s1").unwrap().is_none());
 
         l.record_spawn(
+            tugcore::engine::Engine::default(),
             "s2",
             WS_A,
             "/proj",
@@ -11115,6 +11168,7 @@ mod tests {
         let l = fresh();
         for _ in 0..3 {
             l.record_spawn(
+                tugcore::engine::Engine::default(),
                 "s1",
                 WS_A,
                 "/proj",
@@ -11138,6 +11192,7 @@ mod tests {
         // the retired lineage grammar earns no special refusal.
         let l = fresh();
         l.record_spawn(
+            tugcore::engine::Engine::default(),
             "s1",
             WS_A,
             "/proj",
@@ -11148,6 +11203,7 @@ mod tests {
         )
         .unwrap();
         l.record_spawn(
+            tugcore::engine::Engine::default(),
             "s2",
             WS_A,
             "/proj",
@@ -11691,8 +11747,17 @@ mod tests {
         let l = fresh();
         let line = "line-1";
         let seg = |id: &str, days_ago: i64| {
-            l.record_spawn(id, WS_A, "/proj", "card-1", millis(days_ago), line, None)
-                .expect("record_spawn");
+            l.record_spawn(
+                tugcore::engine::Engine::default(),
+                id,
+                WS_A,
+                "/proj",
+                "card-1",
+                millis(days_ago),
+                line,
+                None,
+            )
+            .expect("record_spawn");
         };
 
         // Newest alone: three closed segments, no edges.
@@ -11743,8 +11808,17 @@ mod tests {
     #[test]
     fn ensure_scan_line_joins_an_ancestors_line() {
         let l = fresh();
-        l.record_spawn("root", WS_A, "/proj", "card-1", millis(0), "root", None)
-            .unwrap();
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "root",
+            WS_A,
+            "/proj",
+            "card-1",
+            millis(0),
+            "root",
+            None,
+        )
+        .unwrap();
         let root_line = l.line_of("root").expect("the root has a line");
 
         l.upsert_scan_cache(&scan_cache_row("resumed", Some("root")))
@@ -11799,8 +11873,17 @@ mod tests {
     #[test]
     fn a_citation_resolves_a_retired_spelling_to_its_line() {
         let l = fresh();
-        l.record_spawn("root", WS_A, "/proj", "card-1", millis(5), "line-1", None)
-            .unwrap();
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "root",
+            WS_A,
+            "/proj",
+            "card-1",
+            millis(5),
+            "line-1",
+            None,
+        )
+        .unwrap();
         let worn = l.get("root").unwrap().unwrap().tag.expect("a callsign");
         // A spelling the line spent under an older grammar: recorded against a
         // segment, owned by the line, worn by nothing.
@@ -11814,8 +11897,17 @@ mod tests {
             .unwrap();
         }
         // The line moved on to a newer segment.
-        l.record_spawn("stage", WS_A, "/proj", "card-1", millis(1), "line-1", None)
-            .unwrap();
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "stage",
+            WS_A,
+            "/proj",
+            "card-1",
+            millis(1),
+            "line-1",
+            None,
+        )
+        .unwrap();
         l.mark_closed("root").unwrap();
 
         for spelling in [worn.as_str(), "stocky-pixie"] {
@@ -11837,6 +11929,7 @@ mod tests {
         let l = fresh();
         let line = "7f3d2c18-4b5a-4c6d-8e9f-0a1b2c3d4e5f";
         l.record_spawn(
+            tugcore::engine::Engine::default(),
             "aa11bb22-cc33-4d44-8e55-ff6677889900",
             WS_A,
             "/proj",
@@ -11900,6 +11993,7 @@ mod tests {
         // different provisional tag is offering one to a line that already has
         // one, and is ignored.
         l.record_spawn(
+            tugcore::engine::Engine::default(),
             "s1",
             WS_A,
             "/proj",
@@ -11910,6 +12004,7 @@ mod tests {
         )
         .unwrap();
         l.record_spawn(
+            tugcore::engine::Engine::default(),
             "s1",
             WS_A,
             "/proj",
@@ -11926,8 +12021,17 @@ mod tests {
 
         // A spawn that offers none rolls one rather than landing a nameless
         // line: `lines.tag` is NOT NULL, so there is no tagless state to be in.
-        l.record_spawn("s2", WS_A, "/proj", "card-2", millis(0), "s2", None)
-            .unwrap();
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "s2",
+            WS_A,
+            "/proj",
+            "card-2",
+            millis(0),
+            "s2",
+            None,
+        )
+        .unwrap();
         let rolled = l
             .get("s2")
             .unwrap()
@@ -11942,6 +12046,7 @@ mod tests {
         let l = fresh();
         // One row already owns the tag.
         l.record_spawn(
+            tugcore::engine::Engine::default(),
             "s1",
             WS_A,
             "/proj",
@@ -11954,9 +12059,19 @@ mod tests {
         // A second, initially tagless row is resumed with the SAME provisional
         // tag: the claim sees another session already minted it and rerolls
         // before the backfill `DO UPDATE` ever runs (Spec S08).
-        l.record_spawn("s2", WS_A, "/proj", "card-2", millis(0), "s2", None)
-            .unwrap();
         l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "s2",
+            WS_A,
+            "/proj",
+            "card-2",
+            millis(0),
+            "s2",
+            None,
+        )
+        .unwrap();
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
             "s2",
             WS_A,
             "/proj",
@@ -11980,6 +12095,7 @@ mod tests {
             let id = format!("s{i}");
             let card = format!("card-{i}");
             l.record_spawn(
+                tugcore::engine::Engine::default(),
                 &id,
                 WS_A,
                 "/proj",
@@ -12007,6 +12123,7 @@ mod tests {
         // on a tag no session will ever display.
         let l = fresh();
         l.record_spawn(
+            tugcore::engine::Engine::default(),
             "s1",
             WS_A,
             "/proj",
@@ -12017,6 +12134,7 @@ mod tests {
         )
         .unwrap();
         l.record_spawn(
+            tugcore::engine::Engine::default(),
             "s1",
             WS_A,
             "/proj",
@@ -12056,10 +12174,28 @@ mod tests {
         let l = fresh();
         // There is no tagless line, so two of them get two distinct spellings
         // rather than sharing a NULL the unique index would let past.
-        l.record_spawn("s1", WS_A, "/proj", "card-1", millis(0), "s1", None)
-            .unwrap();
-        l.record_spawn("s2", WS_A, "/proj", "card-2", millis(0), "s2", None)
-            .unwrap();
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "s1",
+            WS_A,
+            "/proj",
+            "card-1",
+            millis(0),
+            "s1",
+            None,
+        )
+        .unwrap();
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "s2",
+            WS_A,
+            "/proj",
+            "card-2",
+            millis(0),
+            "s2",
+            None,
+        )
+        .unwrap();
         let a = l.get("s1").unwrap().unwrap().tag.expect("a callsign");
         let b = l.get("s2").unwrap().unwrap().tag.expect("a callsign");
         assert_is_lexicon_pair(&a);
@@ -12074,8 +12210,17 @@ mod tests {
     /// transfer — the fork records where it came from and joins the line.
     fn spawn_fork(l: &SessionLedger, parent: &str, fork_point: &str, fork_id: &str) {
         let line_id = l.line_of(parent).expect("the parent belongs to a line");
-        l.record_spawn(fork_id, WS_A, "/proj", "card-1", millis(0), &line_id, None)
-            .expect("record_spawn");
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            fork_id,
+            WS_A,
+            "/proj",
+            "card-1",
+            millis(0),
+            &line_id,
+            None,
+        )
+        .expect("record_spawn");
         l.set_fork_provenance(fork_id, parent, Some(fork_point))
             .expect("set_fork_provenance");
     }
@@ -12084,6 +12229,7 @@ mod tests {
     fn every_segment_of_a_line_wears_the_lines_callsign() {
         let l = fresh();
         l.record_spawn(
+            tugcore::engine::Engine::default(),
             "root",
             WS_A,
             "/proj",
@@ -12134,8 +12280,17 @@ mod tests {
         // so the two facts the divider needs live on the row.
         let l = fresh();
         for id in ["root", "seated", "untouched"] {
-            l.record_spawn(id, WS_A, "/proj", "card-1", millis(0), id, None)
-                .expect("record_spawn");
+            l.record_spawn(
+                tugcore::engine::Engine::default(),
+                id,
+                WS_A,
+                "/proj",
+                "card-1",
+                millis(0),
+                id,
+                None,
+            )
+            .expect("record_spawn");
         }
         l.set_stage_provenance("seated", "review", Some("opus"))
             .expect("stage provenance");
@@ -12179,8 +12334,17 @@ mod tests {
         let path = dir.path().join("sessions.db");
         {
             let l = SessionLedger::open(&path, 0).expect("open");
-            l.record_spawn("older", WS_A, "/proj", "card-1", millis(0), "older", None)
-                .expect("record_spawn");
+            l.record_spawn(
+                tugcore::engine::Engine::default(),
+                "older",
+                WS_A,
+                "/proj",
+                "card-1",
+                millis(0),
+                "older",
+                None,
+            )
+            .expect("record_spawn");
             let conn = l.db.lock();
             for name in ["stage_label", "stage_model"] {
                 conn.execute(&format!("ALTER TABLE sessions DROP COLUMN {name}"), [])
@@ -12208,8 +12372,17 @@ mod tests {
         let path = dir.path().join("sessions.db");
         {
             let l = SessionLedger::open(&path, 0).expect("open");
-            l.record_spawn("older", WS_A, "/proj", "card-1", millis(0), "older", None)
-                .expect("record_spawn");
+            l.record_spawn(
+                tugcore::engine::Engine::default(),
+                "older",
+                WS_A,
+                "/proj",
+                "card-1",
+                millis(0),
+                "older",
+                None,
+            )
+            .expect("record_spawn");
             let conn = l.db.lock();
             conn.execute("ALTER TABLE lines DROP COLUMN emblem", [])
                 .expect("drop the column so the reopen has to add it");
@@ -12242,8 +12415,17 @@ mod tests {
         let path = dir.path().join("sessions.db");
         {
             let l = SessionLedger::open(&path, 0).expect("open");
-            l.record_spawn("older", WS_A, "/proj", "card-1", millis(0), "older", None)
-                .expect("record_spawn");
+            l.record_spawn(
+                tugcore::engine::Engine::default(),
+                "older",
+                WS_A,
+                "/proj",
+                "card-1",
+                millis(0),
+                "older",
+                None,
+            )
+            .expect("record_spawn");
             let conn = l.db.lock();
             conn.execute("ALTER TABLE lines DROP COLUMN tint", [])
                 .expect("drop the column so the reopen has to add it");
@@ -12277,31 +12459,76 @@ mod tests {
         // own; and a line born before emblems is given one on its next spawn.
         let l = fresh();
         let emblem = |id: &str| l.get(id).unwrap().unwrap().emblem;
-        l.record_spawn("one", WS_A, "/proj", "card-1", millis(0), "one", None)
-            .unwrap();
-        l.record_spawn("two", WS_A, "/proj", "card-2", millis(1), "two", None)
-            .unwrap();
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "one",
+            WS_A,
+            "/proj",
+            "card-1",
+            millis(0),
+            "one",
+            None,
+        )
+        .unwrap();
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "two",
+            WS_A,
+            "/proj",
+            "card-2",
+            millis(1),
+            "two",
+            None,
+        )
+        .unwrap();
         assert_eq!(emblem("one").as_deref(), Some("anchor"));
         assert_eq!(emblem("two").as_deref(), Some("sun"));
 
         l.cycle_emblems()
             .lock()
             .set(Path::new("/repo"), vec![EmblemHolder::new("snow", "/repo")]);
-        l.record_spawn("three", WS_A, "/proj", "card-3", millis(2), "three", None)
-            .unwrap();
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "three",
+            WS_A,
+            "/proj",
+            "card-3",
+            millis(2),
+            "three",
+            None,
+        )
+        .unwrap();
         assert_eq!(emblem("three").as_deref(), Some("leaf"));
 
         assert!(l.mark_closed("two").unwrap());
-        l.record_spawn("four", WS_A, "/proj", "card-4", millis(3), "four", None)
-            .unwrap();
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "four",
+            WS_A,
+            "/proj",
+            "card-4",
+            millis(3),
+            "four",
+            None,
+        )
+        .unwrap();
         assert_eq!(
             emblem("four").as_deref(),
             Some("sun"),
             "a closed line's emblem is free"
         );
 
-        l.record_spawn("one", WS_A, "/proj", "card-1", millis(4), "one", None)
-            .unwrap();
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "one",
+            WS_A,
+            "/proj",
+            "card-1",
+            millis(4),
+            "one",
+            None,
+        )
+        .unwrap();
         assert_eq!(
             emblem("one").as_deref(),
             Some("anchor"),
@@ -12311,8 +12538,17 @@ mod tests {
         l.db.lock()
             .execute("UPDATE lines SET emblem = NULL WHERE line_id = 'three'", [])
             .unwrap();
-        l.record_spawn("three", WS_A, "/proj", "card-3", millis(5), "three", None)
-            .unwrap();
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "three",
+            WS_A,
+            "/proj",
+            "card-3",
+            millis(5),
+            "three",
+            None,
+        )
+        .unwrap();
         assert_eq!(emblem("three").as_deref(), Some("leaf"));
     }
 
@@ -12326,12 +12562,30 @@ mod tests {
         let mut l = fresh();
         l.set_emblem_rotation_path(&path);
         let emblem = |l: &SessionLedger, id: &str| l.get(id).unwrap().unwrap().emblem;
-        l.record_spawn("one", WS_A, "/proj", "card-1", millis(0), "one", None)
-            .unwrap();
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "one",
+            WS_A,
+            "/proj",
+            "card-1",
+            millis(0),
+            "one",
+            None,
+        )
+        .unwrap();
         assert_eq!(emblem(&l, "one").as_deref(), Some("anchor"));
         assert!(l.mark_closed("one").unwrap());
-        l.record_spawn("two", WS_A, "/proj", "card-2", millis(1), "two", None)
-            .unwrap();
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "two",
+            WS_A,
+            "/proj",
+            "card-2",
+            millis(1),
+            "two",
+            None,
+        )
+        .unwrap();
         assert_ne!(
             emblem(&l, "two").as_deref(),
             Some("anchor"),
@@ -12351,8 +12605,17 @@ mod tests {
         let path = dir.path().join("emblem_rotation.db");
         let mut l = fresh();
         l.set_emblem_rotation_path(&path);
-        l.record_spawn("one", WS_A, "/proj", "card-1", millis(0), "one", None)
-            .unwrap();
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "one",
+            WS_A,
+            "/proj",
+            "card-1",
+            millis(0),
+            "one",
+            None,
+        )
+        .unwrap();
         l.set_line_look("one", "crane", Some(5)).unwrap();
         l.mark_emblem("crane");
         let row = l.get("one").unwrap().unwrap();
@@ -12388,8 +12651,17 @@ mod tests {
         // spawn gives it one, as for a line with none.
         let l = fresh();
         let emblem = |id: &str| l.get(id).unwrap().unwrap().emblem;
-        l.record_spawn("old", WS_A, "/proj", "card-1", millis(0), "old", None)
-            .unwrap();
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "old",
+            WS_A,
+            "/proj",
+            "card-1",
+            millis(0),
+            "old",
+            None,
+        )
+        .unwrap();
         l.db.lock()
             .execute(
                 "UPDATE lines SET emblem = 'hammer' WHERE line_id = 'old'",
@@ -12398,8 +12670,17 @@ mod tests {
             .unwrap();
         assert_eq!(emblem("old").as_deref(), Some("hammer"));
 
-        l.record_spawn("old", WS_A, "/proj", "card-1", millis(1), "old", None)
-            .unwrap();
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "old",
+            WS_A,
+            "/proj",
+            "card-1",
+            millis(1),
+            "old",
+            None,
+        )
+        .unwrap();
         let given = emblem("old").expect("an emblem");
         assert!(
             tugcore::emblems::is_emblem(&given),
@@ -12414,8 +12695,17 @@ mod tests {
         // none for a row that never held any or a session that is not there.
         let l = fresh();
         for id in ["granted", "plain"] {
-            l.record_spawn(id, WS_A, "/proj", "card-1", millis(0), id, None)
-                .expect("record_spawn");
+            l.record_spawn(
+                tugcore::engine::Engine::default(),
+                id,
+                WS_A,
+                "/proj",
+                "card-1",
+                millis(0),
+                id,
+                None,
+            )
+            .expect("record_spawn");
         }
         let dirs = vec!["/Users/me/notes".to_string(), "/Users/me/specs".to_string()];
         l.set_granted_dirs("granted", &dirs)
@@ -12459,8 +12749,17 @@ mod tests {
         let path = dir.path().join("sessions.db");
         {
             let l = SessionLedger::open(&path, 0).expect("open");
-            l.record_spawn("older", WS_A, "/proj", "card-1", millis(0), "older", None)
-                .expect("record_spawn");
+            l.record_spawn(
+                tugcore::engine::Engine::default(),
+                "older",
+                WS_A,
+                "/proj",
+                "card-1",
+                millis(0),
+                "older",
+                None,
+            )
+            .expect("record_spawn");
             let conn = l.db.lock();
             conn.execute("ALTER TABLE sessions DROP COLUMN granted_dirs", [])
                 .expect("drop the column so the reopen has to add it");
@@ -12483,8 +12782,17 @@ mod tests {
         let path = dir.path().join("sessions.db");
         {
             let l = SessionLedger::open(&path, 0).expect("open");
-            l.record_spawn("older", WS_A, "/proj", "card-1", millis(0), "older", None)
-                .expect("record_spawn");
+            l.record_spawn(
+                tugcore::engine::Engine::default(),
+                "older",
+                WS_A,
+                "/proj",
+                "card-1",
+                millis(0),
+                "older",
+                None,
+            )
+            .expect("record_spawn");
             let conn = l.db.lock();
             conn.execute("ALTER TABLE sessions DROP COLUMN engine", [])
                 .expect("drop the column so the reopen has to add it");
@@ -12506,8 +12814,17 @@ mod tests {
         // A newer build's session is a row like any other to every list: the
         // stored name is kept as written, and only a spawn refuses it.
         let l = fresh();
-        l.record_spawn("newer", WS_A, "/proj", "card-1", millis(0), "newer", None)
-            .expect("record_spawn");
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "newer",
+            WS_A,
+            "/proj",
+            "card-1",
+            millis(0),
+            "newer",
+            None,
+        )
+        .expect("record_spawn");
         l.give_session_an_unknown_engine_for_test("newer", "from-the-future");
         let row = l.get("newer").expect("get").expect("the row reads");
         assert_eq!(row.engine, "from-the-future");
@@ -12527,8 +12844,17 @@ mod tests {
         // branch point and the column must be NULL rather than a stand-in.
         let l = fresh();
         for id in ["root", "stage", "rewind"] {
-            l.record_spawn(id, WS_A, "/proj", "card-1", millis(0), id, None)
-                .expect("record_spawn");
+            l.record_spawn(
+                tugcore::engine::Engine::default(),
+                id,
+                WS_A,
+                "/proj",
+                "card-1",
+                millis(0),
+                id,
+                None,
+            )
+            .expect("record_spawn");
         }
         l.set_fork_provenance("stage", "root", None)
             .expect("stage provenance");
@@ -12556,6 +12882,7 @@ mod tests {
     fn an_inherited_callsign_resolves_to_the_line_head() {
         let l = fresh();
         l.record_spawn(
+            tugcore::engine::Engine::default(),
             "root",
             WS_A,
             "/proj",
@@ -12575,6 +12902,7 @@ mod tests {
     fn an_inherited_tag_stays_spent_across_trash() {
         let l = fresh();
         l.record_spawn(
+            tugcore::engine::Engine::default(),
             "root",
             WS_A,
             "/proj",
@@ -12590,6 +12918,7 @@ mod tests {
         l.mark_closed("f-1").unwrap();
         l.trash("f-1").unwrap();
         l.record_spawn(
+            tugcore::engine::Engine::default(),
             "s-new",
             WS_A,
             "/proj",
@@ -12608,8 +12937,17 @@ mod tests {
     fn a_cycle_in_the_edges_answers_rather_than_hanging() {
         let l = fresh();
         for id in ["a", "b"] {
-            l.record_spawn(id, WS_A, "/proj", "card-1", millis(0), id, None)
-                .unwrap();
+            l.record_spawn(
+                tugcore::engine::Engine::default(),
+                id,
+                WS_A,
+                "/proj",
+                "card-1",
+                millis(0),
+                id,
+                None,
+            )
+            .unwrap();
         }
         l.set_fork_provenance("a", "b", Some("point-1")).unwrap();
         l.set_fork_provenance("b", "a", Some("point-2")).unwrap();
@@ -12624,8 +12962,17 @@ mod tests {
     #[test]
     fn an_auto_title_never_overwrites_a_rename() {
         let l = fresh();
-        l.record_spawn("s1", WS_A, "/proj", "card-1", millis(0), "s1", None)
-            .unwrap();
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "s1",
+            WS_A,
+            "/proj",
+            "card-1",
+            millis(0),
+            "s1",
+            None,
+        )
+        .unwrap();
 
         // An untitled row takes the auto title, and stays auto.
         assert!(
@@ -12658,8 +13005,17 @@ mod tests {
     #[test]
     fn an_auto_title_for_an_unknown_or_blank_case_is_a_no_op() {
         let l = fresh();
-        l.record_spawn("s1", WS_A, "/proj", "card-1", millis(0), "s1", None)
-            .unwrap();
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "s1",
+            WS_A,
+            "/proj",
+            "card-1",
+            millis(0),
+            "s1",
+            None,
+        )
+        .unwrap();
         // The title rides a best-effort path; neither case may fail a turn.
         assert!(!l.record_auto_title("no-such-session", "A title").unwrap());
         assert!(!l.record_auto_title("s1", "   ").unwrap());
@@ -12671,8 +13027,17 @@ mod tests {
     #[test]
     fn a_synopsis_persists_and_survives_a_rename() {
         let l = fresh();
-        l.record_spawn("s1", WS_A, "/proj", "card-1", millis(0), "s1", None)
-            .unwrap();
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "s1",
+            WS_A,
+            "/proj",
+            "card-1",
+            millis(0),
+            "s1",
+            None,
+        )
+        .unwrap();
 
         // An unnamed row takes the description and reads it back.
         assert!(l.record_synopsis("s1", "Repair tag minting").unwrap());
@@ -12709,8 +13074,17 @@ mod tests {
     #[test]
     fn a_synopsis_for_an_unknown_or_blank_case_is_a_no_op() {
         let l = fresh();
-        l.record_spawn("s1", WS_A, "/proj", "card-1", millis(0), "s1", None)
-            .unwrap();
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "s1",
+            WS_A,
+            "/proj",
+            "card-1",
+            millis(0),
+            "s1",
+            None,
+        )
+        .unwrap();
         // The description rides a best-effort lane; neither case may fail.
         assert!(!l.record_synopsis("no-such-session", "A line").unwrap());
         assert!(!l.record_synopsis("s1", "   ").unwrap());
@@ -12727,8 +13101,17 @@ mod tests {
         // came from a scan. A push built from the row alone would report both a
         // null size and 0 turns; the client replaces its cached row wholesale,
         // so that push is a downgrade rather than a partial update.
-        l.record_spawn("s1", WS_A, "/proj", "card-1", millis(0), "s1", None)
-            .unwrap();
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "s1",
+            WS_A,
+            "/proj",
+            "card-1",
+            millis(0),
+            "s1",
+            None,
+        )
+        .unwrap();
         assert_eq!(l.get("s1").unwrap().unwrap().turn_count, 0);
         assert!(l.scan_metrics_for("s1").unwrap().is_none());
 
@@ -12803,6 +13186,7 @@ mod tests {
         let l = fresh();
         let full = "f6e43925-1a2b-4c3d-8e9f-0a1b2c3d4e5f";
         l.record_spawn(
+            tugcore::engine::Engine::default(),
             full,
             WS_A,
             "/proj",
@@ -12839,6 +13223,7 @@ mod tests {
         let l = fresh();
         let full = "f6e43925-1a2b-4c3d-8e9f-0a1b2c3d4e5f";
         l.record_spawn(
+            tugcore::engine::Engine::default(),
             full,
             WS_A,
             "/proj",
@@ -12850,6 +13235,7 @@ mod tests {
         .unwrap();
         let forked = "aabbccdd-1111-2222-3333-444455556666";
         l.record_spawn(
+            tugcore::engine::Engine::default(),
             forked,
             WS_A,
             "/proj",
@@ -12940,6 +13326,7 @@ mod tests {
     fn an_id_this_ledger_does_not_hold_resolves_to_nothing() {
         let l = fresh();
         l.record_spawn(
+            tugcore::engine::Engine::default(),
             "f6e43925-1a2b-4c3d-8e9f-0a1b2c3d4e5f",
             WS_A,
             "/proj",
@@ -12985,10 +13372,28 @@ mod tests {
         // therefore exactly the case nobody would notice going wrong.
         let a = "f6e43925-1a2b-4c3d-8e9f-0a1b2c3d4e5f";
         let b = "f6e43925-9999-4c3d-8e9f-0a1b2c3d4e5f";
-        l.record_spawn(a, WS_A, "/proj", "card-1", millis(0), a, None)
-            .unwrap();
-        l.record_spawn(b, WS_A, "/proj", "card-2", millis(1), b, None)
-            .unwrap();
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            a,
+            WS_A,
+            "/proj",
+            "card-1",
+            millis(0),
+            a,
+            None,
+        )
+        .unwrap();
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            b,
+            WS_A,
+            "/proj",
+            "card-2",
+            millis(1),
+            b,
+            None,
+        )
+        .unwrap();
         // A wrong-but-resolvable citation is strictly worse than an
         // unresolvable one ([D132]), so an ambiguous prefix answers nothing.
         assert!(
@@ -13007,10 +13412,28 @@ mod tests {
         let l = fresh();
         let a = "f6e43925-1a2b-4c3d-8e9f-0a1b2c3d4e5f";
         let b = "aabbccdd-1111-2222-3333-444455556666";
-        l.record_spawn(a, WS_A, "/proj", "card-1", millis(0), a, None)
-            .unwrap();
-        l.record_spawn(b, WS_A, "/proj", "card-2", millis(1), b, None)
-            .unwrap();
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            a,
+            WS_A,
+            "/proj",
+            "card-1",
+            millis(0),
+            a,
+            None,
+        )
+        .unwrap();
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            b,
+            WS_A,
+            "/proj",
+            "card-2",
+            millis(1),
+            b,
+            None,
+        )
+        .unwrap();
         // A History card asks for every commit on screen at once, and the same
         // session cites many commits — the duplicate is answered once.
         let answered = l
@@ -13717,7 +14140,16 @@ mod tests {
         ] {
             if let Some(id) = session {
                 ledger
-                    .record_spawn(id, "ws", "/p", "card", 1, id, None)
+                    .record_spawn(
+                        tugcore::engine::Engine::default(),
+                        id,
+                        "ws",
+                        "/p",
+                        "card",
+                        1,
+                        id,
+                        None,
+                    )
                     .expect("spawn");
             }
             let mut row = fact(at_ms, kind, "subject", "text");
@@ -14442,8 +14874,17 @@ mod tests {
     fn record_spawn_inserts_live_row() {
         let l = fresh();
         let now = millis(0);
-        l.record_spawn("s1", WS_A, "/proj/alpha", "card-1", now, "s1", None)
-            .unwrap();
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "s1",
+            WS_A,
+            "/proj/alpha",
+            "card-1",
+            now,
+            "s1",
+            None,
+        )
+        .unwrap();
 
         let row = l.get("s1").unwrap().expect("row exists");
         assert_eq!(row.session_id, "s1");
@@ -14490,8 +14931,17 @@ mod tests {
         .unwrap();
 
         let now = millis(10);
-        l.record_spawn("ext-1", WS_A, "/proj/alpha", "card-1", now, "ext-1", None)
-            .unwrap();
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "ext-1",
+            WS_A,
+            "/proj/alpha",
+            "card-1",
+            now,
+            "ext-1",
+            None,
+        )
+        .unwrap();
         let row = l.get("ext-1").unwrap().expect("row exists");
         assert_eq!(row.turn_count, 42);
         assert_eq!(row.last_user_prompt.as_deref(), Some("the last prompt"));
@@ -14561,6 +15011,7 @@ mod tests {
         // Seed gate: record_spawn must not pull the inflated 99 through its
         // MAX merge — the fresh ledger row stays at 0 until reconcile.
         l.record_spawn(
+            tugcore::engine::Engine::default(),
             "ext-stale",
             WS_A,
             "/proj/alpha",
@@ -14588,8 +15039,17 @@ mod tests {
         // without ever clobbering richer ledger values.
         let l = fresh();
         let t0 = millis(0);
-        l.record_spawn("ext-1", WS_A, "/proj/alpha", "card-1", t0, "ext-1", None)
-            .unwrap();
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "ext-1",
+            WS_A,
+            "/proj/alpha",
+            "card-1",
+            t0,
+            "ext-1",
+            None,
+        )
+        .unwrap();
         l.mark_closed("ext-1").unwrap();
         assert_eq!(l.get("ext-1").unwrap().unwrap().turn_count, 0);
 
@@ -14619,6 +15079,7 @@ mod tests {
         .unwrap();
 
         l.record_spawn(
+            tugcore::engine::Engine::default(),
             "ext-1",
             WS_A,
             "/proj/alpha",
@@ -14639,6 +15100,7 @@ mod tests {
         l.record_user_prompt("ext-1", "typed in tug").unwrap();
         l.reconcile_turn_count_from_engine("ext-1", 17).unwrap();
         l.record_spawn(
+            tugcore::engine::Engine::default(),
             "ext-1",
             WS_A,
             "/proj/alpha",
@@ -14681,8 +15143,17 @@ mod tests {
         })
         .unwrap();
         let now = millis(10);
-        l.record_spawn("ext-1", WS_A, "/proj/alpha", "card-1", now, "ext-1", None)
-            .unwrap();
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "ext-1",
+            WS_A,
+            "/proj/alpha",
+            "card-1",
+            now,
+            "ext-1",
+            None,
+        )
+        .unwrap();
         let row = l.get("ext-1").unwrap().unwrap();
         assert_eq!(row.turn_count, 0);
         assert_eq!(row.created_at, now, "no seed: created_at falls to now");
@@ -14728,8 +15199,17 @@ mod tests {
         assert!(r.name_user_set);
 
         // A re-spawn (resume) must NOT clear the name OR its user-set bit.
-        l.record_spawn("s1", WS_A, "/proj", "card-1", now + 1_000, "s1", None)
-            .unwrap();
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "s1",
+            WS_A,
+            "/proj",
+            "card-1",
+            now + 1_000,
+            "s1",
+            None,
+        )
+        .unwrap();
         let r = l.get("s1").unwrap().unwrap();
         assert_eq!(r.name.as_deref(), Some("My session"));
         assert!(r.name_user_set);
@@ -15051,10 +15531,28 @@ mod tests {
     fn recording_a_segment_closes_the_one_it_rotated_away_from() {
         let l = fresh();
         let t0 = millis(0);
-        l.record_spawn("door", WS_A, "/proj", "card-1", t0, "line-1", None)
-            .expect("seat the card");
-        l.record_spawn("audit", WS_A, "/proj", "card-1", t0 + 1_000, "line-1", None)
-            .expect("rotate the stage");
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "door",
+            WS_A,
+            "/proj",
+            "card-1",
+            t0,
+            "line-1",
+            None,
+        )
+        .expect("seat the card");
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "audit",
+            WS_A,
+            "/proj",
+            "card-1",
+            t0 + 1_000,
+            "line-1",
+            None,
+        )
+        .expect("rotate the stage");
 
         assert_eq!(
             l.get("door").unwrap().unwrap().state,
@@ -15087,10 +15585,28 @@ mod tests {
     fn respawning_the_same_segment_closes_nothing() {
         let l = fresh();
         let t0 = millis(0);
-        l.record_spawn("one", WS_A, "/proj", "card-1", t0, "line-1", None)
-            .expect("seat");
-        l.record_spawn("one", WS_A, "/proj", "card-1", t0 + 500, "line-1", None)
-            .expect("respawn");
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "one",
+            WS_A,
+            "/proj",
+            "card-1",
+            t0,
+            "line-1",
+            None,
+        )
+        .expect("seat");
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "one",
+            WS_A,
+            "/proj",
+            "card-1",
+            t0 + 500,
+            "line-1",
+            None,
+        )
+        .expect("respawn");
         assert_eq!(l.get("one").unwrap().unwrap().state, SessionState::Live);
     }
 
@@ -15100,12 +15616,39 @@ mod tests {
     fn a_segment_on_another_line_is_left_live() {
         let l = fresh();
         let t0 = millis(0);
-        l.record_spawn("a1", WS_A, "/proj", "card-1", t0, "line-a", None)
-            .expect("seat a");
-        l.record_spawn("b1", WS_A, "/proj", "card-2", t0 + 1, "line-b", None)
-            .expect("seat b");
-        l.record_spawn("a2", WS_A, "/proj", "card-1", t0 + 2, "line-a", None)
-            .expect("rotate a");
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "a1",
+            WS_A,
+            "/proj",
+            "card-1",
+            t0,
+            "line-a",
+            None,
+        )
+        .expect("seat a");
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "b1",
+            WS_A,
+            "/proj",
+            "card-2",
+            t0 + 1,
+            "line-b",
+            None,
+        )
+        .expect("seat b");
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "a2",
+            WS_A,
+            "/proj",
+            "card-1",
+            t0 + 2,
+            "line-a",
+            None,
+        )
+        .expect("rotate a");
 
         assert_eq!(l.get("a1").unwrap().unwrap().state, SessionState::Closed);
         assert_eq!(l.get("a2").unwrap().unwrap().state, SessionState::Live);
@@ -15123,10 +15666,28 @@ mod tests {
     fn line_segments_of_answers_with_the_whole_line() {
         let l = fresh();
         let t0 = millis(0);
-        l.record_spawn("door", WS_A, "/proj", "card-1", t0, "line-1", None)
-            .expect("seat");
-        l.record_spawn("audit", WS_A, "/proj", "card-1", t0 + 1, "line-1", None)
-            .expect("rotate");
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "door",
+            WS_A,
+            "/proj",
+            "card-1",
+            t0,
+            "line-1",
+            None,
+        )
+        .expect("seat");
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "audit",
+            WS_A,
+            "/proj",
+            "card-1",
+            t0 + 1,
+            "line-1",
+            None,
+        )
+        .expect("rotate");
 
         for asked in ["door", "audit"] {
             let mut segments = l.line_segments_of(asked);
@@ -15152,15 +15713,33 @@ mod tests {
     fn one_arc_binding_survives_a_rotation_as_one_entry() {
         let l = fresh();
         let t0 = millis(0);
-        l.record_spawn("door", WS_A, "/proj", "card-1", t0, "line-1", None)
-            .expect("seat");
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "door",
+            WS_A,
+            "/proj",
+            "card-1",
+            t0,
+            "line-1",
+            None,
+        )
+        .expect("seat");
         assert!(
             l.set_arc_binding("door", Some(("tugarc/a", "a")))
                 .expect("bind the door")
         );
 
-        l.record_spawn("audit", WS_A, "/proj", "card-1", t0 + 1, "line-1", None)
-            .expect("rotate");
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "audit",
+            WS_A,
+            "/proj",
+            "card-1",
+            t0 + 1,
+            "line-1",
+            None,
+        )
+        .expect("rotate");
         assert!(
             l.set_arc_binding("audit", Some(("tugarc/a", "a")))
                 .expect("bind the seat")
@@ -15283,6 +15862,7 @@ mod tests {
         })
         .unwrap();
         l.record_spawn(
+            tugcore::engine::Engine::default(),
             "ext",
             WS_A,
             "/proj/alpha",
@@ -15314,8 +15894,17 @@ mod tests {
     fn a_line_counts_a_rewound_turn_once_and_a_rotated_one_whole() {
         let l = fresh();
         let seat = |id: &str, at: i64, turns: i64| {
-            l.record_spawn(id, WS_A, "/proj", "card-1", millis(at), "line-1", None)
-                .unwrap();
+            l.record_spawn(
+                tugcore::engine::Engine::default(),
+                id,
+                WS_A,
+                "/proj",
+                "card-1",
+                millis(at),
+                "line-1",
+                None,
+            )
+            .unwrap();
             l.set_turn_count(id, turns, millis(at)).unwrap();
             l.demote_live_to_closed(DemoteScope::EveryLiveRow).unwrap();
         };
@@ -15391,8 +15980,17 @@ mod tests {
         l.mark_closed("s1").unwrap();
 
         let t1 = millis(0);
-        l.record_spawn("s1", WS_A, "/proj/alpha", "card-2", t1, "s1", None)
-            .unwrap();
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "s1",
+            WS_A,
+            "/proj/alpha",
+            "card-2",
+            t1,
+            "s1",
+            None,
+        )
+        .unwrap();
         let r = l.get("s1").unwrap().unwrap();
         assert_eq!(r.created_at, t0, "created_at must survive resume");
         assert_eq!(r.last_used_at, t1);
@@ -15565,7 +16163,7 @@ mod tests {
         // A row recorded with a symlink-aliased project_dir (the
         // user-typed path) must still find — and move — the JSONL that
         // lives under the CANONICAL dir's encoding. This is the
-        // `claude_project_dir` chokepoint working inside
+        // `history_dir` door working inside
         // `move_jsonl_to_trash`.
         let tmp = tempfile::tempdir().unwrap();
         let tmp_real = std::fs::canonicalize(tmp.path()).unwrap();
@@ -15587,6 +16185,7 @@ mod tests {
         )
         .unwrap();
         l.record_spawn(
+            tugcore::engine::Engine::default(),
             "s1",
             WS_A,
             alias.to_str().unwrap(),
@@ -15683,8 +16282,17 @@ mod tests {
     #[test]
     fn a_named_line_lists_when_every_segment_is_gone() {
         let l = fresh();
-        l.record_spawn("seg-1", WS_A, "/proj", "c", millis(3), "line-lens", None)
-            .unwrap();
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "seg-1",
+            WS_A,
+            "/proj",
+            "c",
+            millis(3),
+            "line-lens",
+            None,
+        )
+        .unwrap();
         l.mark_closed("seg-1").unwrap();
         name_the_line(&l, "line-lens", "lens-xp");
         strand(&l, "seg-1");
@@ -15716,11 +16324,30 @@ mod tests {
         let link = link.to_str().unwrap().to_owned();
 
         let l = fresh();
-        l.record_spawn("via-real", WS_A, &real, "c1", millis(1), "via-real", None)
-            .unwrap();
-        l.record_spawn("via-link", WS_A, &link, "c2", millis(2), "via-link", None)
-            .unwrap();
         l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "via-real",
+            WS_A,
+            &real,
+            "c1",
+            millis(1),
+            "via-real",
+            None,
+        )
+        .unwrap();
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "via-link",
+            WS_A,
+            &link,
+            "c2",
+            millis(2),
+            "via-link",
+            None,
+        )
+        .unwrap();
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
             "elsewhere",
             WS_A,
             "/proj",
@@ -15760,8 +16387,17 @@ mod tests {
 
         // A spawn typed under the link stores the target ([L29]).
         let l = fresh();
-        l.record_spawn("s1", WS_A, &link, "c1", millis(1), "line-1", None)
-            .unwrap();
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "s1",
+            WS_A,
+            &link,
+            "c1",
+            millis(1),
+            "line-1",
+            None,
+        )
+        .unwrap();
         let stored = |table: &str| -> String {
             l.db.lock()
                 .query_row(&format!("SELECT project_dir FROM {table}"), [], |r| {
@@ -15790,8 +16426,17 @@ mod tests {
     #[test]
     fn an_unnamed_stranded_line_does_not_list() {
         let l = fresh();
-        l.record_spawn("anon-seg", WS_A, "/proj", "c", millis(3), "line-anon", None)
-            .unwrap();
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "anon-seg",
+            WS_A,
+            "/proj",
+            "c",
+            millis(3),
+            "line-anon",
+            None,
+        )
+        .unwrap();
         l.mark_closed("anon-seg").unwrap();
         strand(&l, "anon-seg");
 
@@ -15804,8 +16449,17 @@ mod tests {
     #[test]
     fn a_named_line_with_a_surviving_segment_lists_once() {
         let l = fresh();
-        l.record_spawn("kept", WS_A, "/proj", "c", millis(3), "line-kept", None)
-            .unwrap();
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "kept",
+            WS_A,
+            "/proj",
+            "c",
+            millis(3),
+            "line-kept",
+            None,
+        )
+        .unwrap();
         l.mark_closed("kept").unwrap();
         name_the_line(&l, "line-kept", "layout-xp");
 
@@ -15821,8 +16475,17 @@ mod tests {
     #[test]
     fn trashing_the_last_segment_of_a_named_line_unlists_it() {
         let l = fresh();
-        l.record_spawn("gone", WS_A, "/proj", "c", millis(3), "line-gone", None)
-            .unwrap();
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "gone",
+            WS_A,
+            "/proj",
+            "c",
+            millis(3),
+            "line-gone",
+            None,
+        )
+        .unwrap();
         l.mark_closed("gone").unwrap();
         name_the_line(&l, "line-gone", "tugrev-bringup");
 
@@ -15850,14 +16513,32 @@ mod tests {
     fn a_relaunch_seats_the_line_binding_on_the_resumed_segment() {
         let l = fresh();
         let line = "line-1";
-        l.record_spawn("root", WS_A, "/proj", "card-1", millis(2), line, None)
-            .unwrap();
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "root",
+            WS_A,
+            "/proj",
+            "card-1",
+            millis(2),
+            line,
+            None,
+        )
+        .unwrap();
         l.set_arc_binding("root", Some(("tugarc/demo#1", "demo")))
             .unwrap();
         // The rotation's segment: minted on the same line, forked from the
         // root, bound to nothing of its own.
-        l.record_spawn("stage", WS_A, "/proj", "card-1", millis(1), line, None)
-            .unwrap();
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "stage",
+            WS_A,
+            "/proj",
+            "card-1",
+            millis(1),
+            line,
+            None,
+        )
+        .unwrap();
         l.set_fork_provenance("stage", "root", None).unwrap();
         l.demote_live_to_closed(DemoteScope::EveryLiveRow).unwrap();
         assert_eq!(
@@ -15885,15 +16566,42 @@ mod tests {
     fn seat_line_bindings_leaves_a_seated_or_unbound_line_alone() {
         let l = fresh();
         // Bound on the seat already.
-        l.record_spawn("solo", WS_A, "/proj", "card-1", millis(1), "line-1", None)
-            .unwrap();
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "solo",
+            WS_A,
+            "/proj",
+            "card-1",
+            millis(1),
+            "line-1",
+            None,
+        )
+        .unwrap();
         l.set_arc_binding("solo", Some(("tugarc/demo#1", "demo")))
             .unwrap();
         // Two segments, neither bound.
-        l.record_spawn("a", WS_A, "/proj", "card-2", millis(2), "line-2", None)
-            .unwrap();
-        l.record_spawn("b", WS_A, "/proj", "card-2", millis(1), "line-2", None)
-            .unwrap();
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "a",
+            WS_A,
+            "/proj",
+            "card-2",
+            millis(2),
+            "line-2",
+            None,
+        )
+        .unwrap();
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "b",
+            WS_A,
+            "/proj",
+            "card-2",
+            millis(1),
+            "line-2",
+            None,
+        )
+        .unwrap();
         l.set_fork_provenance("b", "a", None).unwrap();
         l.demote_live_to_closed(DemoteScope::EveryLiveRow).unwrap();
 
@@ -15912,6 +16620,7 @@ mod tests {
     /// inside that card still names the first one.
     fn rotated_line(l: &SessionLedger) {
         l.record_spawn(
+            tugcore::engine::Engine::default(),
             "seg-old",
             WS_A,
             "/proj",
@@ -15923,6 +16632,7 @@ mod tests {
         .unwrap();
         l.demote_live_to_closed(DemoteScope::EveryLiveRow).unwrap();
         l.record_spawn(
+            tugcore::engine::Engine::default(),
             "seg-mid",
             WS_A,
             "/proj",
@@ -15934,6 +16644,7 @@ mod tests {
         .unwrap();
         l.demote_live_to_closed(DemoteScope::EveryLiveRow).unwrap();
         l.record_spawn(
+            tugcore::engine::Engine::default(),
             "seg-new",
             WS_A,
             "/proj",
@@ -16003,6 +16714,7 @@ mod tests {
     fn live_segment_of_answers_with_the_segment_the_work_moved_to() {
         let l = fresh();
         l.record_spawn(
+            tugcore::engine::Engine::default(),
             "retiring",
             WS_A,
             "/proj",
@@ -16015,8 +16727,17 @@ mod tests {
         // The rotation. `fresh` is recorded with the *older* stamp on
         // purpose: the answer below is the line's live segment, never the
         // most recently stamped one.
-        l.record_spawn("fresh", WS_A, "/proj", "card-1", millis(1), "line-1", None)
-            .unwrap();
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "fresh",
+            WS_A,
+            "/proj",
+            "card-1",
+            millis(1),
+            "line-1",
+            None,
+        )
+        .unwrap();
         assert_eq!(
             l.get("retiring").unwrap().unwrap().state,
             SessionState::Closed,
@@ -16040,6 +16761,7 @@ mod tests {
     fn a_rotation_carries_the_arc_onto_the_segment_it_seats() {
         let l = fresh();
         l.record_spawn(
+            tugcore::engine::Engine::default(),
             "stage-1",
             WS_A,
             "/proj",
@@ -16059,6 +16781,7 @@ mod tests {
         // The Wheel seats the next stage: a fresh segment on the same line.
         l.demote_live_to_closed(DemoteScope::EveryLiveRow).unwrap();
         l.record_spawn(
+            tugcore::engine::Engine::default(),
             "stage-2",
             WS_A,
             "/proj",
@@ -16100,10 +16823,28 @@ mod tests {
     #[test]
     fn bound_session_by_arc_keeps_one_session_per_arc() {
         let l = fresh();
-        l.record_spawn("older", WS_A, "/proj", "card-1", millis(2), "line-1", None)
-            .unwrap();
-        l.record_spawn("newer", WS_A, "/proj", "card-2", millis(1), "line-2", None)
-            .unwrap();
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "older",
+            WS_A,
+            "/proj",
+            "card-1",
+            millis(2),
+            "line-1",
+            None,
+        )
+        .unwrap();
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "newer",
+            WS_A,
+            "/proj",
+            "card-2",
+            millis(1),
+            "line-2",
+            None,
+        )
+        .unwrap();
         l.set_arc_binding("older", Some(("tugarc/demo#1", "demo")))
             .unwrap();
         l.set_arc_binding("newer", Some(("tugarc/demo#1", "demo")))
@@ -16123,8 +16864,17 @@ mod tests {
     fn a_reaped_session_comes_back_bound_and_a_closed_one_does_not() {
         let l = fresh();
         let arc = ("tugarc/demo#1", "demo");
-        l.record_spawn("reaped", WS_A, "/proj", "card-1", millis(1), "line-1", None)
-            .unwrap();
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "reaped",
+            WS_A,
+            "/proj",
+            "card-1",
+            millis(1),
+            "line-1",
+            None,
+        )
+        .unwrap();
         l.set_arc_binding("reaped", Some(arc)).unwrap();
 
         assert!(l.mark_reaped("reaped").unwrap());
@@ -16132,8 +16882,17 @@ mod tests {
             l.bound_session_by_arc().unwrap().is_empty(),
             "no live session holds the arc while the row is closed",
         );
-        l.record_spawn("reaped", WS_A, "/proj", "card-1", millis(2), "line-1", None)
-            .unwrap();
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "reaped",
+            WS_A,
+            "/proj",
+            "card-1",
+            millis(2),
+            "line-1",
+            None,
+        )
+        .unwrap();
         assert_eq!(
             l.bound_session_by_arc().unwrap().get(arc.0),
             Some(&"reaped".to_string()),
@@ -16141,8 +16900,17 @@ mod tests {
         );
 
         assert!(l.mark_closed("reaped").unwrap());
-        l.record_spawn("reaped", WS_A, "/proj", "card-1", millis(3), "line-1", None)
-            .unwrap();
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "reaped",
+            WS_A,
+            "/proj",
+            "card-1",
+            millis(3),
+            "line-1",
+            None,
+        )
+        .unwrap();
         assert!(
             l.bound_session_by_arc().unwrap().is_empty(),
             "a closed card released the binding",
@@ -16155,16 +16923,43 @@ mod tests {
     fn a_bind_elsewhere_takes_the_arc_off_a_reaped_row() {
         let l = fresh();
         let arc = ("tugarc/demo#1", "demo");
-        l.record_spawn("reaped", WS_A, "/proj", "card-1", millis(1), "line-1", None)
-            .unwrap();
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "reaped",
+            WS_A,
+            "/proj",
+            "card-1",
+            millis(1),
+            "line-1",
+            None,
+        )
+        .unwrap();
         l.set_arc_binding("reaped", Some(arc)).unwrap();
         l.mark_reaped("reaped").unwrap();
 
-        l.record_spawn("other", WS_A, "/proj", "card-2", millis(2), "line-2", None)
-            .unwrap();
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "other",
+            WS_A,
+            "/proj",
+            "card-2",
+            millis(2),
+            "line-2",
+            None,
+        )
+        .unwrap();
         l.set_arc_binding("other", Some(arc)).unwrap();
-        l.record_spawn("reaped", WS_A, "/proj", "card-1", millis(3), "line-1", None)
-            .unwrap();
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "reaped",
+            WS_A,
+            "/proj",
+            "card-1",
+            millis(3),
+            "line-1",
+            None,
+        )
+        .unwrap();
 
         // Bound again and found unbound: the resumed row is live, and the
         // only live row the arc names is the one that bound it since.
@@ -16187,6 +16982,7 @@ mod tests {
         let l = fresh();
         // A line with no arc anywhere on it — the ordinary spawn.
         l.record_spawn(
+            tugcore::engine::Engine::default(),
             "plain-1",
             WS_A,
             "/proj",
@@ -16197,6 +16993,7 @@ mod tests {
         )
         .unwrap();
         l.record_spawn(
+            tugcore::engine::Engine::default(),
             "plain-2",
             WS_A,
             "/proj",
@@ -16210,12 +17007,30 @@ mod tests {
 
         // A segment that already carries its own binding keeps it, rather than
         // taking a sibling's.
-        l.record_spawn("own-1", WS_A, "/proj", "card-2", millis(2), "line-2", None)
-            .unwrap();
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "own-1",
+            WS_A,
+            "/proj",
+            "card-2",
+            millis(2),
+            "line-2",
+            None,
+        )
+        .unwrap();
         l.set_arc_binding("own-1", Some(("tugarc/one#1", "one")))
             .unwrap();
-        l.record_spawn("own-2", WS_A, "/proj", "card-2", millis(1), "line-2", None)
-            .unwrap();
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "own-2",
+            WS_A,
+            "/proj",
+            "card-2",
+            millis(1),
+            "line-2",
+            None,
+        )
+        .unwrap();
         l.set_arc_binding("own-2", Some(("tugarc/two#1", "two")))
             .unwrap();
         assert_eq!(l.seat_line_binding("own-2").unwrap(), None);
@@ -16240,12 +17055,30 @@ mod tests {
     #[test]
     fn seat_line_binding_refuses_a_segment_that_is_not_live() {
         let l = fresh();
-        l.record_spawn("holder", WS_A, "/proj", "card-1", millis(2), "line-1", None)
-            .unwrap();
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "holder",
+            WS_A,
+            "/proj",
+            "card-1",
+            millis(2),
+            "line-1",
+            None,
+        )
+        .unwrap();
         l.set_arc_binding("holder", Some(("tugarc/demo#1", "demo")))
             .unwrap();
-        l.record_spawn("corpse", WS_A, "/proj", "card-1", millis(1), "line-1", None)
-            .unwrap();
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "corpse",
+            WS_A,
+            "/proj",
+            "card-1",
+            millis(1),
+            "line-1",
+            None,
+        )
+        .unwrap();
         l.mark_closed("corpse").unwrap();
 
         assert_eq!(
@@ -16539,8 +17372,17 @@ mod tests {
             ClaudeHome::at("/tmp/tugcast-tests-no-trash"),
         )
         .unwrap();
-        l1.record_spawn("s1", WS_A, "/proj", "c1", millis(0), "s1", None)
-            .unwrap();
+        l1.record_spawn(
+            tugcore::engine::Engine::default(),
+            "s1",
+            WS_A,
+            "/proj",
+            "c1",
+            millis(0),
+            "s1",
+            None,
+        )
+        .unwrap();
         drop(l1);
         // Second open re-runs the idempotent DDL and finds the row intact.
         let l2 = SessionLedger::open_with_claude_home(
@@ -17563,8 +18405,17 @@ mod tests {
             ClaudeHome::at("/tmp/tugcast-tests-no-trash"),
         )
         .unwrap();
-        l1.record_spawn("s1", WS_A, "/proj", "c1", millis(0), "s1", None)
-            .unwrap();
+        l1.record_spawn(
+            tugcore::engine::Engine::default(),
+            "s1",
+            WS_A,
+            "/proj",
+            "c1",
+            millis(0),
+            "s1",
+            None,
+        )
+        .unwrap();
         drop(l1);
         // Trash both the main db and the attached changes sibling.
         std::fs::write(&path, b"garbage, not a database").unwrap();
@@ -17577,8 +18428,17 @@ mod tests {
             ClaudeHome::at("/tmp/tugcast-tests-no-trash"),
         )
         .unwrap();
-        l2.record_spawn("s2", WS_A, "/proj", "c2", millis(1), "s2", None)
-            .unwrap();
+        l2.record_spawn(
+            tugcore::engine::Engine::default(),
+            "s2",
+            WS_A,
+            "/proj",
+            "c2",
+            millis(1),
+            "s2",
+            None,
+        )
+        .unwrap();
         assert!(l2.get("s2").unwrap().is_some());
         let quarantined: Vec<_> = std::fs::read_dir(dir.path())
             .unwrap()
@@ -17641,7 +18501,7 @@ mod tests {
         let changes_write_ok = SessionLedger::configure(&conn, true).expect("configure");
         SessionLedger {
             db: crate::worker_gauge::GaugedMutex::new(conn),
-            claude_home: ClaudeHome::at(root),
+            history_roots: HistoryRoots::new(ClaudeHome::at(root)),
             sessions_changed: OnceLock::new(),
             stream_changed: OnceLock::new(),
             cycle_emblems: Arc::new(Mutex::new(Default::default())),
@@ -17674,6 +18534,7 @@ mod tests {
         write_jsonl(tmp.path(), "/proj/x", "sess-doomed");
 
         l.record_spawn(
+            tugcore::engine::Engine::default(),
             "sess-doomed",
             "ws-1",
             "/proj/x",
@@ -17704,8 +18565,17 @@ mod tests {
         let tmp = tempfile::tempdir().expect("tempdir");
         let l = fresh_ledger_with_root(tmp.path());
         // No JSONL on disk — only the ledger row.
-        l.record_spawn("ghost", "ws-1", "/proj/x", "c1", millis(0), "ghost", None)
-            .unwrap();
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "ghost",
+            "ws-1",
+            "/proj/x",
+            "c1",
+            millis(0),
+            "ghost",
+            None,
+        )
+        .unwrap();
         l.mark_closed("ghost").unwrap();
 
         let outcome = l.trash("ghost").unwrap();
@@ -17906,8 +18776,17 @@ mod tests {
     #[test]
     fn an_auto_resume_round_trips_against_the_line() {
         let l = fresh();
-        l.record_spawn("s1", "ws", "/proj", "card-1", millis(0), "line-1", None)
-            .unwrap();
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "s1",
+            "ws",
+            "/proj",
+            "card-1",
+            millis(0),
+            "line-1",
+            None,
+        )
+        .unwrap();
         let row = AutoResumeRow {
             line_id: String::new(),
             session_id: "s1".into(),
@@ -17946,10 +18825,28 @@ mod tests {
     #[test]
     fn a_fresh_refusal_on_a_rotated_line_replaces_its_auto_resume() {
         let l = fresh();
-        l.record_spawn("s1", "ws", "/proj", "card-1", millis(0), "line-1", None)
-            .unwrap();
-        l.record_spawn("s2", "ws", "/proj", "card-1", millis(0), "line-1", None)
-            .unwrap();
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "s1",
+            "ws",
+            "/proj",
+            "card-1",
+            millis(0),
+            "line-1",
+            None,
+        )
+        .unwrap();
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "s2",
+            "ws",
+            "/proj",
+            "card-1",
+            millis(0),
+            "line-1",
+            None,
+        )
+        .unwrap();
         let first = AutoResumeRow {
             line_id: String::new(),
             session_id: "s1".into(),
@@ -18027,10 +18924,28 @@ mod tests {
         // answers with both, oldest first — which is what lets a replay of the
         // whole lineage attribute every one of them.
         let l = fresh();
-        l.record_spawn("s1", "ws", "/proj", "card-1", millis(0), "line-1", None)
-            .unwrap();
-        l.record_spawn("s2", "ws", "/proj", "card-1", millis(0), "line-1", None)
-            .unwrap();
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "s1",
+            "ws",
+            "/proj",
+            "card-1",
+            millis(0),
+            "line-1",
+            None,
+        )
+        .unwrap();
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "s2",
+            "ws",
+            "/proj",
+            "card-1",
+            millis(0),
+            "line-1",
+            None,
+        )
+        .unwrap();
         // `millis` counts days ago, so the opener's stamp is the larger one.
         l.record_wheel_prompt("s1", "w1", "the opener", millis(3))
             .unwrap();
@@ -18048,10 +18963,28 @@ mod tests {
     #[test]
     fn another_lines_wheel_prompts_are_not_this_lines() {
         let l = fresh();
-        l.record_spawn("s1", "ws", "/proj", "card-1", millis(0), "line-1", None)
-            .unwrap();
-        l.record_spawn("s2", "ws", "/proj", "card-2", millis(0), "line-2", None)
-            .unwrap();
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "s1",
+            "ws",
+            "/proj",
+            "card-1",
+            millis(0),
+            "line-1",
+            None,
+        )
+        .unwrap();
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "s2",
+            "ws",
+            "/proj",
+            "card-2",
+            millis(0),
+            "line-2",
+            None,
+        )
+        .unwrap();
         l.record_wheel_prompt("s1", "w1", "mine", millis(1))
             .unwrap();
         l.record_wheel_prompt("s2", "w2", "theirs", millis(1))
@@ -19186,11 +20119,29 @@ mod tests {
     #[test]
     fn line_ownership_reports_seat_segments_and_liveness() {
         let l = fresh();
-        l.record_spawn("seg-old", "ws", "/proj", "card", 0, "line-1", Some("badge"))
-            .unwrap();
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "seg-old",
+            "ws",
+            "/proj",
+            "card",
+            0,
+            "line-1",
+            Some("badge"),
+        )
+        .unwrap();
         l.mark_closed("seg-old").unwrap();
-        l.record_spawn("seg-new", "ws", "/proj", "card", 1, "line-1", None)
-            .unwrap();
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "seg-new",
+            "ws",
+            "/proj",
+            "card",
+            1,
+            "line-1",
+            None,
+        )
+        .unwrap();
 
         let own = l.line_ownership("line-1").unwrap().expect("line exists");
         assert_eq!(own.seat_id, "seg-new", "the live segment seats the line");
@@ -19217,8 +20168,17 @@ mod tests {
         // lined carries its line, so it stays attributed to the line even
         // where the sessions join can no longer answer.
         let l = fresh();
-        l.record_spawn("seg-1", "ws", "/proj", "card", 0, "line-9", Some("badge"))
-            .unwrap();
+        l.record_spawn(
+            tugcore::engine::Engine::default(),
+            "seg-1",
+            "ws",
+            "/proj",
+            "card",
+            0,
+            "line-9",
+            Some("badge"),
+        )
+        .unwrap();
         l.record_file_event(&sample_file_event("seg-1", "tu-1", "a.rs"))
             .unwrap();
         l.record_file_event(&sample_file_event("nobody", "tu-2", "b.rs"))
@@ -20353,9 +21313,18 @@ mod tests {
         /// Seed a session row and write `body` as its transcript.
         fn seed(&self, session: &str, body: &str) {
             self.sessions
-                .record_spawn(session, "ws", "/proj", "card-1", 1, session, None)
+                .record_spawn(
+                    tugcore::engine::Engine::default(),
+                    session,
+                    "ws",
+                    "/proj",
+                    "card-1",
+                    1,
+                    session,
+                    None,
+                )
                 .expect("record_spawn");
-            let (dir, _) = claude_project_dir(self.sessions.claude_home(), "/proj");
+            let (dir, _) = history_dir(Engine::Claude, self.sessions.history_roots(), "/proj");
             std::fs::create_dir_all(&dir).expect("create project dir");
             std::fs::write(dir.join(format!("{session}.jsonl")), body).expect("write jsonl");
         }
@@ -20386,6 +21355,39 @@ mod tests {
     }
 
     #[test]
+    fn a_segment_on_an_unknown_engine_has_no_anchor() {
+        // A row a newer build wrote names an engine this build lacks. Its
+        // history is not Claude's file, so neither anchor read opens the
+        // Claude transcript that happens to sit where Claude would write one.
+        let fx = AnchorFixture::new();
+        let body = "{\"type\":\"assistant\",\"timestamp\":\"2026-01-01T00:00:00Z\",\"message\":{\"id\":\"msg_01CLAUDE\",\"role\":\"assistant\"}}\n";
+        fx.seed("s1", body);
+        let late = 4_102_444_800_000; // 2100-01-01
+        assert_eq!(
+            fx.sessions
+                .latest_assistant_msg_id("s1", Some("/proj"))
+                .as_deref(),
+            Some("msg_01CLAUDE"),
+            "on its own engine the segment's transcript answers"
+        );
+        assert_eq!(
+            fx.sessions
+                .assistant_msg_id_at("s1", "/proj", late)
+                .as_deref(),
+            Some("msg_01CLAUDE"),
+        );
+
+        fx.sessions
+            .give_session_an_unknown_engine_for_test("s1", "from-the-future");
+        assert_eq!(
+            fx.sessions.latest_assistant_msg_id("s1", Some("/proj")),
+            None
+        );
+        assert_eq!(fx.sessions.assistant_msg_id_at("s1", "/proj", late), None);
+        assert_eq!(fx.sessions.segment_history("s1", "/proj"), None);
+    }
+
+    #[test]
     fn the_anchor_reads_the_lines_live_head_when_asked_about_a_rotated_segment() {
         // A card's id is frozen at spawn and the Wheel rotates the session
         // beneath it, so the id every ink gateway is handed names the first
@@ -20394,17 +21396,35 @@ mod tests {
         // row written after the first rotation seats under the door's last
         // word.
         let fx = AnchorFixture::new();
-        let (dir, _) = claude_project_dir(fx.sessions.claude_home(), "/proj");
+        let (dir, _) = history_dir(Engine::Claude, fx.sessions.history_roots(), "/proj");
         std::fs::create_dir_all(&dir).expect("create project dir");
         fx.sessions
-            .record_spawn("door", "ws", "/proj", "card-1", 1_000, "line-1", None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                "door",
+                "ws",
+                "/proj",
+                "card-1",
+                1_000,
+                "line-1",
+                None,
+            )
             .expect("spawn the door");
         std::fs::write(dir.join("door.jsonl"), assistant_line("msg_01DOOR")).expect("door jsonl");
         fx.sessions
             .demote_live_to_closed(DemoteScope::EveryLiveRow)
             .expect("rotate");
         fx.sessions
-            .record_spawn("head", "ws", "/proj", "card-1", 2_000, "line-1", None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                "head",
+                "ws",
+                "/proj",
+                "card-1",
+                2_000,
+                "line-1",
+                None,
+            )
             .expect("spawn the head");
         std::fs::write(dir.join("head.jsonl"), assistant_line("msg_01HEAD")).expect("head jsonl");
 
@@ -20575,7 +21595,16 @@ mod tests {
         let fx = AnchorFixture::new();
         // A session row with no file on disk — a zero-turn session.
         fx.sessions
-            .record_spawn("s1", "ws", "/proj", "card-1", 1, "s1", None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                "s1",
+                "ws",
+                "/proj",
+                "card-1",
+                1,
+                "s1",
+                None,
+            )
             .expect("record_spawn");
         assert_eq!(fx.sessions.latest_assistant_msg_id("s1", None), None);
         // And a session the ledger has never heard of, from either source.
@@ -20594,7 +21623,7 @@ mod tests {
         // NULL anchor on a session whose transcript is on disk the whole time,
         // so every gateway passes the project dir it already holds.
         let fx = AnchorFixture::new();
-        let (dir, _) = claude_project_dir(fx.sessions.claude_home(), "/proj");
+        let (dir, _) = history_dir(Engine::Claude, fx.sessions.history_roots(), "/proj");
         std::fs::create_dir_all(&dir).expect("create project dir");
         std::fs::write(dir.join("unannounced.jsonl"), assistant_line("msg_01EARLY"))
             .expect("write jsonl");
@@ -20618,7 +21647,7 @@ mod tests {
         // is the one that located the shell it is writing ink for.
         let fx = AnchorFixture::new();
         fx.seed("s1", &assistant_line("msg_01ROW"));
-        let (other, _) = claude_project_dir(fx.sessions.claude_home(), "/elsewhere");
+        let (other, _) = history_dir(Engine::Claude, fx.sessions.history_roots(), "/elsewhere");
         std::fs::create_dir_all(&other).expect("create project dir");
         std::fs::write(other.join("s1.jsonl"), assistant_line("msg_01CALLER"))
             .expect("write jsonl");
@@ -20865,6 +21894,7 @@ mod tests {
             mint(&conn, "curly-apple", "someone-else", 10);
         }
         l.record_spawn(
+            tugcore::engine::Engine::default(),
             "s_index",
             WS_A,
             "/u/src/tug",
@@ -20903,6 +21933,7 @@ mod tests {
     fn rename_retitles_the_index_and_takes_a_displaced_name_with_it() {
         let (_dir, l, path) = indexed();
         l.record_spawn(
+            tugcore::engine::Engine::default(),
             "s_one",
             WS_A,
             "/u/src/tug",
@@ -20913,6 +21944,7 @@ mod tests {
         )
         .expect("record_spawn");
         l.record_spawn(
+            tugcore::engine::Engine::default(),
             "s_two",
             WS_A,
             "/u/src/tug",
@@ -20948,6 +21980,7 @@ mod tests {
     fn an_auto_title_reaches_the_index_but_never_over_a_user_name() {
         let (_dir, l, path) = indexed();
         l.record_spawn(
+            tugcore::engine::Engine::default(),
             "s_auto",
             WS_A,
             "/u/src/tug",
@@ -20985,6 +22018,7 @@ mod tests {
     fn trash_forgets_the_index_row() {
         let (_dir, l, path) = indexed();
         l.record_spawn(
+            tugcore::engine::Engine::default(),
             "s_gone",
             WS_A,
             "/u/src/tug",
@@ -21015,6 +22049,7 @@ mod tests {
         l.set_session_index_path(&path);
 
         l.record_spawn(
+            tugcore::engine::Engine::default(),
             "s_ok",
             WS_A,
             "/u/src/tug",
@@ -21067,6 +22102,7 @@ mod tests {
 
         // A plain uuid row, and a second whose leading eight are unique.
         l.record_spawn(
+            tugcore::engine::Engine::default(),
             UUID_PLAIN,
             WS_A,
             "/u/src/tug",
@@ -21077,6 +22113,7 @@ mod tests {
         )
         .expect("record_spawn");
         l.record_spawn(
+            tugcore::engine::Engine::default(),
             UUID_SHORT,
             WS_A,
             "/u/src/tug",
@@ -21089,6 +22126,7 @@ mod tests {
         // A two-segment line: the tip is live, the parent is closed and was
         // forked from.
         l.record_spawn(
+            tugcore::engine::Engine::default(),
             UUID_PARENT,
             WS_A,
             "/u/src/tug",
@@ -21100,6 +22138,7 @@ mod tests {
         .expect("record_spawn");
         l.mark_closed(UUID_PARENT).expect("close the parent");
         l.record_spawn(
+            tugcore::engine::Engine::default(),
             UUID_TIP,
             WS_A,
             "/u/src/tug",

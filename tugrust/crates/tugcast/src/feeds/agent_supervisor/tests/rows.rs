@@ -10,7 +10,16 @@ use super::*;
 async fn set_session_private_removes_the_sessions_chunks_from_the_semantic_index() {
     let (mut sup, ledger, _rx) = make_supervisor_with_ledger();
     ledger
-        .record_spawn("sess", "ws-1", "/proj", "card-A", 1_000, "sess", None)
+        .record_spawn(
+            tugcore::engine::Engine::default(),
+            "sess",
+            "ws-1",
+            "/proj",
+            "card-A",
+            1_000,
+            "sess",
+            None,
+        )
         .unwrap();
     let dir = tempfile::tempdir().unwrap();
     let index =
@@ -45,7 +54,16 @@ async fn set_session_private_removes_the_sessions_chunks_from_the_semantic_index
 async fn set_session_private_acks_and_pushes_the_flag() {
     let (sup, ledger, mut rx) = make_supervisor_with_ledger();
     ledger
-        .record_spawn("sess", "ws-1", "/proj", "card-A", 1_000, "sess", None)
+        .record_spawn(
+            tugcore::engine::Engine::default(),
+            "sess",
+            "ws-1",
+            "/proj",
+            "card-A",
+            1_000,
+            "sess",
+            None,
+        )
         .unwrap();
     let facts_before = ledger.facts_for_test().len();
 
@@ -90,7 +108,16 @@ async fn set_session_private_acks_and_pushes_the_flag() {
 async fn attend_session_spends_a_standing_mark_and_pushes_the_row() {
     let (sup, ledger, mut rx) = make_supervisor_with_ledger();
     ledger
-        .record_spawn("sess", "ws-1", "/proj", "card-A", 1_000, "sess", None)
+        .record_spawn(
+            tugcore::engine::Engine::default(),
+            "sess",
+            "ws-1",
+            "/proj",
+            "card-A",
+            1_000,
+            "sess",
+            None,
+        )
         .unwrap();
     let ended = crate::session_ledger::now_millis();
     ledger.record_turn_end("sess", ended).unwrap();
@@ -138,7 +165,16 @@ async fn attend_session_on_an_unknown_session_is_quietly_handled() {
 async fn attend_session_names_the_attended_session_for_the_turn_end() {
     let (sup, ledger, _rx) = make_supervisor_with_ledger();
     ledger
-        .record_spawn("sess", "ws-1", "/proj", "card-A", 1_000, "sess", None)
+        .record_spawn(
+            tugcore::engine::Engine::default(),
+            "sess",
+            "ws-1",
+            "/proj",
+            "card-A",
+            1_000,
+            "sess",
+            None,
+        )
         .unwrap();
     let attend = |id: serde_json::Value| {
         serde_json::to_vec(&serde_json::json!({ "action": "attend_session", "session_id": id }))
@@ -217,7 +253,16 @@ async fn a_refused_toggle_names_the_value_it_refused() {
 async fn rename_acks_carry_the_name_they_answer() {
     let (sup, ledger, mut rx) = make_supervisor_with_ledger();
     ledger
-        .record_spawn("sess", "ws-1", "/proj", "card-A", 1_000, "line-A", None)
+        .record_spawn(
+            tugcore::engine::Engine::default(),
+            "sess",
+            "ws-1",
+            "/proj",
+            "card-A",
+            1_000,
+            "line-A",
+            None,
+        )
         .unwrap();
 
     let payload = serde_json::to_vec(&serde_json::json!({
@@ -268,10 +313,28 @@ async fn rename_acks_carry_the_name_they_answer() {
 async fn rename_by_line_takes_a_taken_name() {
     let (sup, ledger, mut rx) = make_supervisor_with_ledger();
     ledger
-        .record_spawn("first", "ws-1", "/proj", "card-A", 1_000, "line-A", None)
+        .record_spawn(
+            tugcore::engine::Engine::default(),
+            "first",
+            "ws-1",
+            "/proj",
+            "card-A",
+            1_000,
+            "line-A",
+            None,
+        )
         .unwrap();
     ledger
-        .record_spawn("second", "ws-1", "/proj", "card-B", 1_000, "line-B", None)
+        .record_spawn(
+            tugcore::engine::Engine::default(),
+            "second",
+            "ws-1",
+            "/proj",
+            "card-B",
+            1_000,
+            "line-B",
+            None,
+        )
         .unwrap();
     ledger.rename("line-A", Some("harbor light")).unwrap();
 
@@ -318,7 +381,16 @@ async fn rename_by_line_takes_a_taken_name() {
 async fn a_rename_lands_on_the_line_and_every_segment_reads_it() {
     let (sup, ledger, mut rx) = make_supervisor_with_ledger();
     ledger
-        .record_spawn("root", "ws-1", "/proj", "card-A", 1_000, "line-A", None)
+        .record_spawn(
+            tugcore::engine::Engine::default(),
+            "root",
+            "ws-1",
+            "/proj",
+            "card-A",
+            1_000,
+            "line-A",
+            None,
+        )
         .unwrap();
 
     let payload = serde_json::to_vec(&serde_json::json!({
@@ -334,7 +406,16 @@ async fn a_rename_lands_on_the_line_and_every_segment_reads_it() {
 
     // A rotation joins the line after the rename has already landed.
     ledger
-        .record_spawn("stage", "ws-1", "/proj", "card-A", 2_000, "line-A", None)
+        .record_spawn(
+            tugcore::engine::Engine::default(),
+            "stage",
+            "ws-1",
+            "/proj",
+            "card-A",
+            2_000,
+            "line-A",
+            None,
+        )
         .unwrap();
     assert_eq!(
         ledger.get("stage").unwrap().unwrap().name.as_deref(),
@@ -355,6 +436,7 @@ async fn trash_of_terminal_live_session_is_refused() {
     let ledger = Arc::new(SessionLedger::open_in_memory().expect("ledger open"));
     ledger
         .record_spawn(
+            tugcore::engine::Engine::default(),
             "held-row",
             "ws-1",
             "/proj/alpha",
@@ -455,7 +537,16 @@ async fn trash_session_drops_row_and_broadcasts_removed() {
     let (sup, ledger, mut rx) = make_supervisor_with_ledger();
 
     ledger
-        .record_spawn("s1", "ws-1", "/p", "c1", 1_000, "s1", None)
+        .record_spawn(
+            tugcore::engine::Engine::default(),
+            "s1",
+            "ws-1",
+            "/p",
+            "c1",
+            1_000,
+            "s1",
+            None,
+        )
         .unwrap();
     ledger.mark_closed("s1").unwrap();
     // Drain whatever the seed wrote.
@@ -516,7 +607,16 @@ fn assert_only_someone_else_is_left(index: &crate::semantic::SemanticIndex) {
 async fn trashing_a_row_removes_its_sources_from_the_semantic_index() {
     let (mut sup, ledger, mut rx) = make_supervisor_with_ledger();
     ledger
-        .record_spawn("s1", "ws-1", "/p", "c1", 1_000, "s1", None)
+        .record_spawn(
+            tugcore::engine::Engine::default(),
+            "s1",
+            "ws-1",
+            "/p",
+            "c1",
+            1_000,
+            "s1",
+            None,
+        )
         .unwrap();
     ledger.mark_closed("s1").unwrap();
     let dir = tempfile::tempdir().unwrap();
@@ -576,7 +676,16 @@ async fn trashing_an_external_session_removes_its_sources_from_the_semantic_inde
 async fn trash_session_on_live_row_returns_error() {
     let (sup, ledger, mut rx) = make_supervisor_with_ledger();
     ledger
-        .record_spawn("live1", "ws-1", "/p", "c1", 1_000, "live1", None)
+        .record_spawn(
+            tugcore::engine::Engine::default(),
+            "live1",
+            "ws-1",
+            "/p",
+            "c1",
+            1_000,
+            "live1",
+            None,
+        )
         .unwrap();
     while rx.try_recv().is_ok() {}
 
@@ -602,7 +711,16 @@ async fn trash_session_on_live_row_returns_error() {
 async fn set_emblem_on_a_line_writes_its_look_and_pushes_its_row() {
     let (sup, ledger, mut rx) = make_supervisor_with_ledger();
     ledger
-        .record_spawn("sess", "ws-1", "/proj", "card-A", 1_000, "line-A", None)
+        .record_spawn(
+            tugcore::engine::Engine::default(),
+            "sess",
+            "ws-1",
+            "/proj",
+            "card-A",
+            1_000,
+            "line-A",
+            None,
+        )
         .unwrap();
     let send = |body: serde_json::Value| serde_json::to_vec(&body).unwrap();
 

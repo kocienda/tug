@@ -30,8 +30,8 @@ use std::path::{Path, PathBuf};
 use rusqlite::{Connection, OpenFlags, params};
 
 use crate::claude_home::ClaudeHome;
-use crate::engine::Engine;
 use crate::session_index::{self, IndexEntry, project_leaf_of};
+use crate::transcript_source::{SCANNED_ENGINES, history_in};
 
 /// Length of the short session id — the leading run a commit citation
 /// records. Must agree with `tugchanges_core::SHORT_SESSION_ID_LEN`, which
@@ -548,17 +548,19 @@ fn find_in_projects_tree(parsed: &Reference, env: &FinderEnv) -> Option<Found> {
     if parsed.kind != RefKind::Uuid {
         return None;
     }
-    let file_name = crate::transcript_source::history_file_name(Engine::Claude, &parsed.needle);
     let entries = std::fs::read_dir(env.claude_home.projects_dir()).ok()?;
     for entry in entries.flatten() {
         let dir = entry.path();
         if entry.file_name() == ".tug-trash" || !dir.is_dir() {
             continue;
         }
-        let candidate = dir.join(&file_name);
-        if !candidate.is_file() {
+        let Some(candidate) = SCANNED_ENGINES
+            .iter()
+            .map(|&engine| history_in(engine, &dir, &parsed.needle))
+            .find(|path| path.is_file())
+        else {
             continue;
-        }
+        };
         // The transcript's own `cwd` is the project dir; when no record
         // carries one, the encoded directory name is the best name there
         // is, and a finding with an odd-looking project is still a finding.
@@ -598,20 +600,19 @@ fn cwd_from_transcript(path: &Path) -> Option<String> {
 }
 
 /// The segment's history, from the door ([`crate::transcript_source`]), when
-/// it is on disk. The finder reads sessions Claude recorded, so it asks for
-/// Claude's history. The project directory is a stored one, already in the
-/// form the ledger keeps, so it is encoded as given rather than resolved
-/// again against this machine's links.
+/// it is on disk. The finder holds a session id and no segment, so it asks
+/// each of the scanned engines. The project directory is a stored one,
+/// already in the form the ledger keeps, so it is encoded as given rather
+/// than resolved again against this machine's links.
 fn transcript_path(env: &FinderEnv, project_dir: &str, session_id: &str) -> Option<PathBuf> {
     if project_dir.is_empty() {
         return None;
     }
-    let path = crate::transcript_source::history_in(
-        Engine::Claude,
-        &env.claude_home.project_dir(project_dir),
-        session_id,
-    );
-    path.is_file().then_some(path)
+    let dir = env.claude_home.project_dir(project_dir);
+    SCANNED_ENGINES
+        .iter()
+        .map(|&engine| history_in(engine, &dir, session_id))
+        .find(|path| path.is_file())
 }
 
 // ── The grammar, copied from tugcast ─────────────────────────────────────────

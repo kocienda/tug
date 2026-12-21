@@ -1283,7 +1283,16 @@ mod tests {
     fn scheduler(host: FakeHost) -> AutoResumeScheduler<FakeHost> {
         let ledger = Arc::new(SessionLedger::open_in_memory().unwrap());
         ledger
-            .record_spawn("s1", "ws", "/proj", "card-1", 0, "line-1", None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                "s1",
+                "ws",
+                "/proj",
+                "card-1",
+                0,
+                "line-1",
+                None,
+            )
             .unwrap();
         host.live.lock().unwrap().push("s1".into());
         AutoResumeScheduler {
@@ -1686,7 +1695,16 @@ mod tests {
                 .unwrap(),
         );
         ledger
-            .record_spawn("s1", "ws", "/proj", "card-1", 0, "line-1", None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                "s1",
+                "ws",
+                "/proj",
+                "card-1",
+                0,
+                "line-1",
+                None,
+            )
             .unwrap();
         let before = AutoResumeScheduler {
             host: FakeHost::default(),

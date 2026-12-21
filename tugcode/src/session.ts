@@ -1026,6 +1026,7 @@ export class SessionManager implements SessionEngine {
         resumeSessionId: () => this.resumeSessionId,
         projectDir: () => this.projectDir,
         claudeHome: () => this.claudeHome,
+        engine: () => this.engine,
         readJsonl: (path) => this.jsonlReader(path),
         relocation: () => this.relocation,
         claudeProcess: () => this.claudeProcess,
@@ -1052,6 +1053,7 @@ export class SessionManager implements SessionEngine {
       resumeSessionId: () => this.resumeSessionId,
       projectDir: () => this.projectDir,
       claudeHome: () => this.claudeHome,
+      engine: () => this.engine,
       readJsonl: (path) => this.jsonlReader(path),
       writeJsonl: (path, content) => this.jsonlWriter(path, content),
       claudeProcess: () => this.claudeProcess,
@@ -1135,7 +1137,7 @@ export class SessionManager implements SessionEngine {
     } catch {
       // Unresolvable (test fixture, deleted dir) — keep the raw path.
     }
-    return existsSync(jsonlPathFor("claude", this.claudeHome, canonicalProjectDir, claudeId));
+    return existsSync(jsonlPathFor(this.engine, this.claudeHome, canonicalProjectDir, claudeId));
   }
 
   /**

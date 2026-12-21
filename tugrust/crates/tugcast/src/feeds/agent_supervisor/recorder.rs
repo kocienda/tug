@@ -25,6 +25,8 @@ pub struct SessionRecord<'a> {
     /// line to name — a path that has not been taught about lines yet — and
     /// the segment then takes a line of its own.
     pub line_id: Option<&'a str>,
+    /// The engine the segment runs on, written in the row's one insert.
+    pub engine: tugcore::engine::Engine,
 }
 
 /// Writer for the per-session ledger.
@@ -405,6 +407,7 @@ impl SessionsRecorder for LedgerSessionsRecorder {
     fn record(&self, record: SessionRecord<'_>) {
         let now = crate::session_ledger::now_millis();
         if let Err(err) = self.ledger.record_spawn(
+            record.engine,
             record.session_id,
             record.workspace_key,
             record.project_dir,
@@ -1030,6 +1033,7 @@ mod tests {
             card_id: "card-1",
             tag: None,
             line_id: None,
+            engine: tugcore::engine::Engine::default(),
         });
         while rx.try_recv().is_ok() {}
         let pushed = |rx: &mut broadcast::Receiver<Frame>| {
@@ -1102,6 +1106,7 @@ mod tests {
             card_id: "card-1",
             tag: None,
             line_id: None,
+            engine: tugcore::engine::Engine::default(),
         });
         recorder.record_turn_latch(
             "claude-abc",
@@ -1144,6 +1149,7 @@ mod tests {
             card_id: "card-1",
             tag: None,
             line_id: None,
+            engine: tugcore::engine::Engine::default(),
         });
         let row = ledger.get("claude-abc").unwrap().expect("row");
         assert_eq!(row.workspace_key, "ws-1");
@@ -1178,6 +1184,7 @@ mod tests {
             card_id: "card-1",
             tag: None,
             line_id: None,
+            engine: tugcore::engine::Engine::default(),
         });
         expect_ping(Arc::clone(&signal), "record (spawn)").await;
 
@@ -1198,6 +1205,7 @@ mod tests {
             card_id: "card-1",
             tag: None,
             line_id: None,
+            engine: tugcore::engine::Engine::default(),
         });
         recorder.record_user_prompt("claude-abc", "hello world");
         let row = ledger.get("claude-abc").unwrap().unwrap();
@@ -1219,6 +1227,7 @@ mod tests {
             card_id: "card-1",
             tag: None,
             line_id: None,
+            engine: tugcore::engine::Engine::default(),
         });
         // Live turns touch recency only; the count is the engine reconcile
         // ([P08]). Reconcile to 3, then live turns leave the count untouched.
@@ -1246,6 +1255,7 @@ mod tests {
             card_id: "card-1",
             tag: None,
             line_id: None,
+            engine: tugcore::engine::Engine::default(),
         });
 
         // An errored end keeps its own reading and raises no mark ([B03]).
@@ -1269,6 +1279,7 @@ mod tests {
             card_id: "card-1",
             tag: None,
             line_id: None,
+            engine: tugcore::engine::Engine::default(),
         });
         recorder.record_turn("claude-abc", true);
         let row = ledger.get("claude-abc").unwrap().expect("row");
@@ -1293,6 +1304,7 @@ mod tests {
             card_id: "card-1",
             tag: None,
             line_id: None,
+            engine: tugcore::engine::Engine::default(),
         });
 
         recorder.mark_closed("claude-abc");
@@ -1321,6 +1333,7 @@ mod tests {
             card_id: "card-1",
             tag: None,
             line_id: None,
+            engine: tugcore::engine::Engine::default(),
         });
         recorder.mark_failed("claude-abc");
 
@@ -1341,6 +1354,7 @@ mod tests {
             card_id: "card-1",
             tag: None,
             line_id: None,
+            engine: tugcore::engine::Engine::default(),
         });
         recorder.mark_closed("claude-abc");
         recorder.record_turn("claude-abc", true);

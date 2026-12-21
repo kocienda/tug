@@ -1128,6 +1128,7 @@ mod tests {
         let tug_id = TugSessionId::new("sess-stage-live");
         sessions
             .record_spawn(
+                tugcore::engine::Engine::default(),
                 tug_id.as_str(),
                 "ws",
                 "/proj",
@@ -1163,6 +1164,7 @@ mod tests {
         let tug_id = TugSessionId::new("sess-stage-live");
         sessions
             .record_spawn(
+                tugcore::engine::Engine::default(),
                 tug_id.as_str(),
                 "ws",
                 "/proj",
@@ -1365,6 +1367,7 @@ mod tests {
         let ledger = Arc::new(crate::session_ledger::SessionLedger::open_in_memory().unwrap());
         ledger
             .record_spawn(
+                tugcore::engine::Engine::default(),
                 "sess-restart",
                 "ws",
                 "/tmp/p",
@@ -1427,7 +1430,16 @@ mod tests {
     fn a_closed_sessions_hand_back_is_not_restored() {
         let ledger = Arc::new(crate::session_ledger::SessionLedger::open_in_memory().unwrap());
         ledger
-            .record_spawn("sess-gone", "ws", "/tmp/p", "card-1", 1_000, "line-1", None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                "sess-gone",
+                "ws",
+                "/tmp/p",
+                "card-1",
+                1_000,
+                "line-1",
+                None,
+            )
             .unwrap();
         let state = WheelState::default();
         state.attach_ledger(Arc::clone(&ledger));
@@ -1499,6 +1511,7 @@ mod tests {
         let ledger = crate::session_ledger::SessionLedger::open_in_memory().unwrap();
         ledger
             .record_spawn(
+                tugcore::engine::Engine::default(),
                 "claude-on-arc",
                 "ws-test",
                 &root.to_string_lossy(),

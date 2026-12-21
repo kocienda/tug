@@ -30,15 +30,15 @@ use std::io::{BufRead, BufReader, Read, Seek, SeekFrom};
 use std::path::Path;
 use std::time::UNIX_EPOCH;
 
-use tugcore::claude_home::ClaudeHome;
-use tugcore::engine::Engine;
-use tugcore::transcript_source::{History, history_in, project_histories};
+use tugcore::transcript_source::{
+    History, HistoryRoots, SCANNED_ENGINES, history_dir, history_in, project_histories,
+};
 
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::session_ledger::{
-    ScanCacheRow, SessionLedger, SessionScanMetrics, USER_PROMPT_MAX_CHARS, claude_project_dir,
+    ScanCacheRow, SessionLedger, SessionScanMetrics, USER_PROMPT_MAX_CHARS,
 };
 use crate::turn_engine::{Frontier, SigRecord, parse_significant, segment_turns, step_record};
 
@@ -1216,37 +1216,39 @@ pub struct SessionFileCandidate {
 }
 
 /// Enumerate candidate session JSONLs for `project_dir` under
-/// `claude_home`'s projects — the histories the door lists for Claude
-/// ([`tugcore::transcript_source::project_histories`]): regular `*.jsonl`
-/// files whose stem is a session UUID. Subdirectories (`.tug-trash`,
-/// `<id>/subagents/`), dotfiles, and non-UUID names are skipped. Missing
-/// project dir → empty vec.
+/// each scanned engine's root — the histories the door lists for each of
+/// [`SCANNED_ENGINES`] ([`tugcore::transcript_source::project_histories`]):
+/// for Claude, regular `*.jsonl` files whose stem is a session UUID.
+/// Subdirectories (`.tug-trash`, `<id>/subagents/`), dotfiles, and non-UUID
+/// names are skipped. Missing project dir → empty vec.
 ///
 /// `project_dir` may be any alias of the project (user-typed, possibly
 /// through symlinks); resolution to claude's directory goes through the
-/// [`claude_project_dir`] chokepoint. Returns the canonical project-dir
+/// [`history_dir`] door. Returns the canonical project-dir
 /// string alongside the candidates — record `cwd` comparisons must use
 /// it, never the raw input.
 pub fn list_session_file_candidates(
-    claude_home: &ClaudeHome,
+    roots: &HistoryRoots,
     project_dir: &str,
 ) -> (Vec<SessionFileCandidate>, String) {
-    let listed = project_histories(Engine::Claude, claude_home, project_dir);
-    let canonical = listed.project_dir;
-    let histories = match listed.histories {
-        Ok(histories) => histories,
-        Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
-            return (Vec::new(), canonical);
+    let mut canonical = None;
+    let mut histories = Vec::new();
+    for &engine in SCANNED_ENGINES {
+        let listed = project_histories(engine, roots, project_dir);
+        canonical.get_or_insert(listed.project_dir);
+        match listed.histories {
+            Ok(listed) => histories.extend(listed),
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
+            Err(err) => {
+                tracing::warn!(
+                    error = %err,
+                    dir = %listed.dir.display(),
+                    "external scan: read_dir failed",
+                );
+            }
         }
-        Err(err) => {
-            tracing::warn!(
-                error = %err,
-                dir = %listed.dir.display(),
-                "external scan: read_dir failed",
-            );
-            return (Vec::new(), canonical);
-        }
-    };
+    }
+    let canonical = canonical.unwrap_or_else(|| project_dir.to_owned());
     let mut candidates = Vec::new();
     for History { session_id, path } in histories {
         let Some((file_size, file_mtime)) = stat_size_mtime(&path) else {
@@ -1265,11 +1267,8 @@ pub fn list_session_file_candidates(
 /// Uncached scan: enumerate candidates and parse every one. The
 /// supervisor uses the cached variant on `SessionLedger`; this entry
 /// point exists for tests and for callers without a ledger handle.
-pub fn scan_external_sessions(
-    claude_home: &ClaudeHome,
-    project_dir: &str,
-) -> Vec<ExternalSessionMeta> {
-    let (candidates, canonical) = list_session_file_candidates(claude_home, project_dir);
+pub fn scan_external_sessions(roots: &HistoryRoots, project_dir: &str) -> Vec<ExternalSessionMeta> {
+    let (candidates, canonical) = list_session_file_candidates(roots, project_dir);
     let parsed: Vec<ParsedSession> = candidates
         .into_iter()
         .filter_map(|c| parse_candidate(&c, &canonical, None))
@@ -1319,26 +1318,43 @@ pub fn engine_turn_count(
     project_dir: &str,
     engine_session_id: &str,
 ) -> Option<i64> {
-    let (dir, canonical) = claude_project_dir(ledger.claude_home(), project_dir);
-    let path = history_in(Engine::Claude, &dir, engine_session_id);
-    let (file_size, file_mtime) = stat_size_mtime(&path)?;
+    let (candidate, canonical) = scanned_history(ledger, project_dir, engine_session_id)?;
     // Cached engine(file), validated by (file_size, file_mtime); the cache
     // read is already epoch-gated.
     if let Ok(Some(row)) = ledger.get_scan_cache(engine_session_id) {
-        if !row.excluded && row.file_size == file_size && row.file_mtime == file_mtime {
+        if !row.excluded
+            && row.file_size == candidate.file_size
+            && row.file_mtime == candidate.file_mtime
+        {
             return Some(row.turn_count);
         }
     }
     // No usable cache entry: run the engine on the file directly. The
     // canonical project dir is what the cwd-exclusion compares against, so a
     // genuinely foreign file (encoding collision) returns `None` here too.
-    let candidate = SessionFileCandidate {
-        session_id: engine_session_id.to_owned(),
-        path,
-        file_size,
-        file_mtime,
-    };
     parse_candidate(&candidate, &canonical, None).map(|p| p.meta.turn_count)
+}
+
+/// One session's history as the scan reads it: the first of
+/// [`SCANNED_ENGINES`] that holds a file for it, stat'd, with the canonical
+/// project dir that engine resolved. `None` when no scanned engine has one.
+fn scanned_history(
+    ledger: &SessionLedger,
+    project_dir: &str,
+    engine_session_id: &str,
+) -> Option<(SessionFileCandidate, String)> {
+    SCANNED_ENGINES.iter().find_map(|&engine| {
+        let (dir, canonical) = history_dir(engine, ledger.history_roots(), project_dir);
+        let path = history_in(engine, &dir, engine_session_id);
+        let (file_size, file_mtime) = stat_size_mtime(&path)?;
+        let candidate = SessionFileCandidate {
+            session_id: engine_session_id.to_owned(),
+            path,
+            file_size,
+            file_mtime,
+        };
+        Some((candidate, canonical))
+    })
 }
 
 /// Outcome of a cached scan: the metas, plus counters that make cache
@@ -1355,7 +1371,7 @@ pub struct ScanOutcome {
     /// Candidate files served from the cache.
     pub cache_hits: usize,
     /// The canonical project dir the scan resolved (via the
-    /// [`claude_project_dir`] chokepoint). Consumers synthesizing rows
+    /// [`history_dir`] door). Consumers synthesizing rows
     /// or deriving JSONL paths must use this, never the raw input.
     pub canonical_project_dir: String,
 }
@@ -1412,9 +1428,8 @@ pub fn refresh_session_metrics(
     project_dir: &str,
     engine_session_id: &str,
 ) -> Option<SessionScanMetrics> {
-    let (dir, canonical) = claude_project_dir(ledger.claude_home(), project_dir);
-    let path = history_in(Engine::Claude, &dir, engine_session_id);
-    let (file_size, file_mtime) = stat_size_mtime(&path)?;
+    let (candidate, canonical) = scanned_history(ledger, project_dir, engine_session_id)?;
+    let (file_size, file_mtime) = (candidate.file_size, candidate.file_mtime);
     let cached = ledger
         .get_scan_cache(engine_session_id)
         .unwrap_or_else(|err| {
@@ -1432,12 +1447,6 @@ pub fn refresh_session_metrics(
             seed = resume_seed_from_cache(row);
         }
     }
-    let candidate = SessionFileCandidate {
-        session_id: engine_session_id.to_owned(),
-        path,
-        file_size,
-        file_mtime,
-    };
     let parsed = parse_candidate(&candidate, &canonical, seed.as_ref())?;
     let row = cache_row_from_parsed(&parsed, &canonical);
     if let Err(err) = ledger.upsert_scan_cache(&row) {
@@ -1495,9 +1504,8 @@ fn current_cached_metrics(
     project_dir: &str,
     engine_session_id: &str,
 ) -> Option<SessionScanMetrics> {
-    let (dir, _) = claude_project_dir(ledger.claude_home(), project_dir);
-    let (file_size, file_mtime) =
-        stat_size_mtime(&history_in(Engine::Claude, &dir, engine_session_id))?;
+    let (candidate, _) = scanned_history(ledger, project_dir, engine_session_id)?;
+    let (file_size, file_mtime) = (candidate.file_size, candidate.file_mtime);
     let row = ledger.get_scan_cache(engine_session_id).ok().flatten()?;
     if row.file_size != file_size || row.file_mtime != file_mtime {
         return None;
@@ -1601,7 +1609,7 @@ pub fn scan_external_sessions_cached_with_progress(
     project_dir: &str,
     progress: impl Fn(usize, usize) + Sync,
 ) -> ScanOutcome {
-    let (candidates, canonical) = list_session_file_candidates(ledger.claude_home(), project_dir);
+    let (candidates, canonical) = list_session_file_candidates(ledger.history_roots(), project_dir);
     // Everything below operates on the canonical form — the cache keys,
     // the cwd comparisons, and the prune scope all agree regardless of
     // which alias the caller typed.
@@ -1781,7 +1789,7 @@ mod tests {
     use super::*;
     // Tests seed fixtures under already-canonical paths, so the raw
     // encoder is the right tool here (production code routes through
-    // the `claude_project_dir` chokepoint instead).
+    // the `history_dir` door instead).
     use tugcore::claude_home::{ClaudeHome, encode_project_dir};
 
     const SESSION_A: &str = "11111111-2222-3333-4444-555555555555";
@@ -1943,7 +1951,8 @@ mod tests {
         };
         set_mtime(OLD, 1_000);
         set_mtime(SESSION_A, 2_000);
-        let metas = scan_external_sessions(&ClaudeHome::at(root.path()), PROJECT);
+        let metas =
+            scan_external_sessions(&HistoryRoots::from(ClaudeHome::at(root.path())), PROJECT);
         let ids: Vec<&str> = metas.iter().map(|m| m.session_id.as_str()).collect();
         assert_eq!(
             ids,
@@ -1954,7 +1963,8 @@ mod tests {
 
         // The ancestor grew past the descendant (a fork): both visible.
         set_mtime(OLD, 3_000);
-        let metas = scan_external_sessions(&ClaudeHome::at(root.path()), PROJECT);
+        let metas =
+            scan_external_sessions(&HistoryRoots::from(ClaudeHome::at(root.path())), PROJECT);
         let mut ids: Vec<&str> = metas.iter().map(|m| m.session_id.as_str()).collect();
         ids.sort_unstable();
         let mut expected = vec![OLD, SESSION_A];
@@ -1973,7 +1983,8 @@ mod tests {
 "#
         );
         seed(root.path(), PROJECT, SESSION_A, &content);
-        let metas = scan_external_sessions(&ClaudeHome::at(root.path()), PROJECT);
+        let metas =
+            scan_external_sessions(&HistoryRoots::from(ClaudeHome::at(root.path())), PROJECT);
         assert!(metas.is_empty(), "foreign-only file must be excluded");
     }
 
@@ -2009,7 +2020,8 @@ mod tests {
             SESSION_A,
             &tui_shaped_jsonl(SESSION_A, PROJECT),
         );
-        let metas = scan_external_sessions(&ClaudeHome::at(root.path()), PROJECT);
+        let metas =
+            scan_external_sessions(&HistoryRoots::from(ClaudeHome::at(root.path())), PROJECT);
         assert_eq!(metas.len(), 1);
         let m = &metas[0];
         assert_eq!(m.session_id, SESSION_A);
@@ -2037,7 +2049,8 @@ mod tests {
 "#
         );
         seed(root.path(), PROJECT, SESSION_A, &content);
-        let metas = scan_external_sessions(&ClaudeHome::at(root.path()), PROJECT);
+        let metas =
+            scan_external_sessions(&HistoryRoots::from(ClaudeHome::at(root.path())), PROJECT);
         assert_eq!(metas.len(), 1);
         assert_eq!(
             metas[0].last_user_prompt.as_deref(),
@@ -2052,7 +2065,8 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let content = format!(r#"{{"type":"mode","mode":"normal","sessionId":"{SESSION_A}"}}"#);
         seed(root.path(), PROJECT, SESSION_A, &content);
-        let metas = scan_external_sessions(&ClaudeHome::at(root.path()), PROJECT);
+        let metas =
+            scan_external_sessions(&HistoryRoots::from(ClaudeHome::at(root.path())), PROJECT);
         assert_eq!(metas.len(), 1);
         assert_eq!(metas[0].turn_count, 0);
         assert_eq!(metas[0].last_user_prompt, None);
@@ -2069,7 +2083,10 @@ mod tests {
             SESSION_A,
             &tui_shaped_jsonl(SESSION_A, "/tmp/other-project"),
         );
-        assert!(scan_external_sessions(&ClaudeHome::at(root.path()), PROJECT).is_empty());
+        assert!(
+            scan_external_sessions(&HistoryRoots::from(ClaudeHome::at(root.path())), PROJECT)
+                .is_empty()
+        );
     }
 
     #[test]
@@ -2081,7 +2098,10 @@ mod tests {
             SESSION_A,
             &tui_shaped_jsonl("99999999-8888-7777-6666-555555555555", PROJECT),
         );
-        assert!(scan_external_sessions(&ClaudeHome::at(root.path()), PROJECT).is_empty());
+        assert!(
+            scan_external_sessions(&HistoryRoots::from(ClaudeHome::at(root.path())), PROJECT)
+                .is_empty()
+        );
     }
 
     #[test]
@@ -2097,13 +2117,22 @@ mod tests {
             "{}",
         )
         .unwrap();
-        assert!(scan_external_sessions(&ClaudeHome::at(root.path()), PROJECT).is_empty());
+        assert!(
+            scan_external_sessions(&HistoryRoots::from(ClaudeHome::at(root.path())), PROJECT)
+                .is_empty()
+        );
     }
 
     #[test]
     fn missing_project_dir_yields_empty() {
         let root = tempfile::tempdir().unwrap();
-        assert!(scan_external_sessions(&ClaudeHome::at(root.path()), "/never/created").is_empty());
+        assert!(
+            scan_external_sessions(
+                &HistoryRoots::from(ClaudeHome::at(root.path())),
+                "/never/created"
+            )
+            .is_empty()
+        );
     }
 
     #[test]
@@ -2117,7 +2146,8 @@ mod tests {
             )
         );
         seed(root.path(), PROJECT, SESSION_A, &content);
-        let metas = scan_external_sessions(&ClaudeHome::at(root.path()), PROJECT);
+        let metas =
+            scan_external_sessions(&HistoryRoots::from(ClaudeHome::at(root.path())), PROJECT);
         let prompt = metas[0].last_user_prompt.as_ref().unwrap();
         assert_eq!(prompt.chars().count(), USER_PROMPT_MAX_CHARS);
     }
@@ -2220,7 +2250,16 @@ mod tests {
         // A ledger row for the session, so the count reconcile has something to
         // write. Its own `turn_count` starts sparse.
         ledger
-            .record_spawn(SESSION_A, "ws", PROJECT, "card-1", 1, SESSION_A, None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                SESSION_A,
+                "ws",
+                PROJECT,
+                "card-1",
+                1,
+                SESSION_A,
+                None,
+            )
             .unwrap();
         scan_external_sessions_cached(&ledger, PROJECT);
         assert_eq!(ledger.get(SESSION_A).unwrap().unwrap().turn_count, 2);
@@ -2269,7 +2308,16 @@ mod tests {
             ),
         );
         ledger
-            .record_spawn(SESSION_A, "ws", PROJECT, "card-1", 1, SESSION_A, None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                SESSION_A,
+                "ws",
+                PROJECT,
+                "card-1",
+                1,
+                SESSION_A,
+                None,
+            )
             .unwrap();
         ledger
             .record_user_prompt(SESSION_A, "third prompt")
@@ -2321,7 +2369,16 @@ mod tests {
             ),
         );
         ledger
-            .record_spawn(SESSION_A, "ws", PROJECT, "card-1", 1, SESSION_A, None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                SESSION_A,
+                "ws",
+                PROJECT,
+                "card-1",
+                1,
+                SESSION_A,
+                None,
+            )
             .unwrap();
         ledger
             .record_user_prompt(SESSION_A, "third prompt")
@@ -2497,6 +2554,7 @@ mod tests {
         // ([P07]) is the one the picker has been showing it under.
         ledger
             .record_spawn(
+                tugcore::engine::Engine::default(),
                 SESSION_A,
                 "ws",
                 PROJECT,
@@ -2879,7 +2937,16 @@ mod tests {
 
         // A ledger row with an inflated stale count, left live.
         ledger
-            .record_spawn(SESSION_A, "ws", PROJECT, "card-1", 1_000, SESSION_A, None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                SESSION_A,
+                "ws",
+                PROJECT,
+                "card-1",
+                1_000,
+                SESSION_A,
+                None,
+            )
             .unwrap();
         ledger.set_turn_count(SESSION_A, 59, 1_000).unwrap();
         assert_eq!(ledger.get(SESSION_A).unwrap().unwrap().turn_count, 59);
@@ -3257,7 +3324,8 @@ mod tests {
             "not json\n{{\"type\":\"user\",\"sessionId\":\"{SESSION_A}\",\"cwd\":\"{PROJECT}\",\"message\":{{\"role\":\"user\",\"content\":\"ok\"}}}}\n[1,2,3]"
         );
         seed(root.path(), PROJECT, SESSION_A, &content);
-        let metas = scan_external_sessions(&ClaudeHome::at(root.path()), PROJECT);
+        let metas =
+            scan_external_sessions(&HistoryRoots::from(ClaudeHome::at(root.path())), PROJECT);
         assert_eq!(metas.len(), 1);
         assert_eq!(metas[0].turn_count, 1);
     }
@@ -3275,7 +3343,10 @@ mod tests {
         let content = fs::read_to_string(&path).unwrap();
         let root = tempfile::tempdir().unwrap();
         seed(root.path(), CONTRACT_PROJECT, CONTRACT_SESSION, &content);
-        let metas = scan_external_sessions(&ClaudeHome::at(root.path()), CONTRACT_PROJECT);
+        let metas = scan_external_sessions(
+            &HistoryRoots::from(ClaudeHome::at(root.path())),
+            CONTRACT_PROJECT,
+        );
         assert_eq!(metas.len(), 1);
         let row = &metas[0];
         assert_eq!(row.session_id, CONTRACT_SESSION);

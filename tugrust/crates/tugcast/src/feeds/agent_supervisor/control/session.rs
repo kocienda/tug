@@ -520,7 +520,7 @@ impl AgentSupervisor {
         //    authoritative union (scanning: false); the client replaces its
         //    snapshot, so external/terminal rows stream in and the scanning
         //    indicator clears. The scan resolves the typed path to claude's
-        //    canonical directory internally (the `claude_project_dir`
+        //    canonical directory internally (the `history_dir`
         //    chokepoint).
         let project_dir_owned = project_dir.to_owned();
         // Phase-1 preview, retained only as the settle-with-rows fallback if
@@ -865,7 +865,7 @@ impl AgentSupervisor {
         // would target, so the client can gate on the real thing. Targeted
         // per-card stats (not a boot walk) under a directory the app already
         // reads — no new TCC surface.
-        let claude_home = ledger.claude_home().clone();
+        let history_roots = ledger.history_roots().clone();
         // One pair of git reads per distinct repo among the bound rows, so a
         // binding whose arc has since been joined or discarded reads as
         // unbound ([P05]) without a git call per row.
@@ -896,6 +896,7 @@ impl AgentSupervisor {
             .into_iter()
             .filter_map(|(line, segment, turn_count)| {
                 let card_id = line.card_id.clone()?;
+                let engine = segment.known_engine();
                 let (arc_id, arc_name) = Self::reported_binding(
                     arc_records_by_project
                         .get(&segment.project_dir)
@@ -907,16 +908,18 @@ impl AgentSupervisor {
                 // they are facts about the file a resume would open, not about
                 // the line.
                 let is_alive = live_session_ids.contains(&segment.session_id);
-                let has_jsonl = {
+                // A segment on an engine this build does not know has no
+                // transcript it could resume.
+                let has_jsonl = engine.is_some_and(|engine| {
                     let path = tugcore::transcript_source::history_path(
-                        tugcore::engine::Engine::Claude,
-                        &claude_home,
+                        engine,
+                        &history_roots,
                         &segment.project_dir,
                         &segment.session_id,
                     );
                     crate::external_sessions::stat_size_mtime(&path)
                         .is_some_and(|(size, _mtime)| size > 0)
-                };
+                });
                 Some(serde_json::json!({
                     "card_id": card_id,
                     "line_id": line.line_id,

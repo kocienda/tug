@@ -12,7 +12,7 @@ import {
 } from "../engine.ts";
 import { SessionManager } from "../session.ts";
 import { StubReplayEngine, type TugcodeTranscript } from "../stub-replay.ts";
-import { INBOUND_HANDLERS } from "../inbound-dispatch.ts";
+import { INBOUND_HANDLERS, resetDroppedVerbsForTest } from "../inbound-dispatch.ts";
 import type { OutboundMessage } from "../types.ts";
 
 // The compile-time half: each class is assignable to the interface.
@@ -60,6 +60,32 @@ describe("the engine interface", () => {
       { engine, sessionId: "sess-engine", projectDir: "/tmp", writeLine: () => {} },
     );
     expect(emitted).toEqual([]);
+  });
+
+  test("a dropped verb is logged once per verb, with no frame, and not before an engine exists", () => {
+    resetDroppedVerbsForTest();
+    const emitted: OutboundMessage[] = [];
+    const written: OutboundMessage[] = [];
+    const logged: string[] = [];
+    const original = console.error;
+    console.error = (...args: unknown[]) => {
+      logged.push(args.map(String).join(" "));
+    };
+    try {
+      const approval = { type: "tool_approval", request_id: "r1", decision: "allow" } as never;
+      const ctx = { sessionId: "sess-engine", projectDir: "/tmp", writeLine: (m: OutboundMessage) => written.push(m) };
+      INBOUND_HANDLERS.tool_approval(approval, { ...ctx, engine: null });
+      expect(logged).toEqual([]);
+      const engine: SessionEngine = stub(emitted);
+      INBOUND_HANDLERS.tool_approval(approval, { ...ctx, engine });
+      INBOUND_HANDLERS.tool_approval(approval, { ...ctx, engine });
+      expect(logged).toEqual(["inbound verb tool_approval dropped: this engine has no handleToolApproval"]);
+      expect(emitted).toEqual([]);
+      expect(written).toEqual([]);
+    } finally {
+      console.error = original;
+      resetDroppedVerbsForTest();
+    }
   });
 
   test("an interrupt reaches the stub engine through the registry", () => {

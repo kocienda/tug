@@ -99,4 +99,51 @@ mod tests {
                 .contains("engine            TEXT NOT NULL DEFAULT 'claude'")
         );
     }
+
+    /// The engine list is written three times — here, in tugcode's
+    /// `ENGINE_NAMES`, and in the deck's `ENGINES` — and this holds the two
+    /// mirrors to `Engine::ALL`, names and order both. The deck's first engine
+    /// is its default, so the default is first here too.
+    #[test]
+    fn engine_lists_are_mirrored() {
+        let repo = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .ancestors()
+            .nth(3)
+            .expect("repo root")
+            .to_path_buf();
+        let read = |file: &str| {
+            let path = repo.join(file);
+            std::fs::read_to_string(&path)
+                .unwrap_or_else(|e| panic!("cannot read mirror {}: {e}", path.display()))
+        };
+        let names: Vec<&str> = Engine::ALL.iter().map(|engine| engine.as_str()).collect();
+        assert_eq!(Engine::ALL.first(), Some(&Engine::default()));
+
+        let quoted: Vec<String> = names.iter().map(|name| format!("\"{name}\"")).collect();
+        let tugcode = format!(
+            "export const ENGINE_NAMES = [{}] as const;",
+            quoted.join(", ")
+        );
+        assert!(
+            read("tugcode/src/spawn-config.ts").contains(&tugcode),
+            "tugcode/src/spawn-config.ts has drifted from Engine::ALL — expected:\n  {tugcode}"
+        );
+
+        let deck = read("tugdeck/src/lib/session-metadata-store.ts");
+        let list = deck
+            .split_once("export const ENGINES = [")
+            .and_then(|(_, rest)| rest.split_once("] as const;"))
+            .map(|(list, _)| list)
+            .expect("tugdeck/src/lib/session-metadata-store.ts declares ENGINES");
+        let deck_names: Vec<&str> = list
+            .lines()
+            .filter_map(|line| line.split_once("name: \""))
+            .filter_map(|(_, rest)| rest.split_once('"'))
+            .map(|(name, _)| name)
+            .collect();
+        assert_eq!(
+            deck_names, names,
+            "tugdeck's ENGINES has drifted from Engine::ALL"
+        );
+    }
 }

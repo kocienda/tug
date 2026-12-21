@@ -5420,6 +5420,7 @@ Some context.
         entry.lock().await.engine_session_id = Some("segment-2".to_string());
         ctx.session_ledger
             .record_spawn(
+                tugcore::engine::Engine::default(),
                 "segment-2",
                 "ws-test",
                 &root.to_string_lossy(),
@@ -5555,6 +5556,7 @@ Some context.
         let ledger = Arc::new(SessionLedger::open_in_memory().unwrap());
         ledger
             .record_spawn(
+                tugcore::engine::Engine::default(),
                 "claude-1",
                 "ws-test",
                 &root.to_string_lossy(),
@@ -5804,6 +5806,7 @@ Some context.
         // still addressed as `claude-1`, because a card's address never moves.
         ctx.session_ledger
             .record_spawn(
+                tugcore::engine::Engine::default(),
                 "stage-2",
                 "ws-test",
                 &root.to_string_lossy(),

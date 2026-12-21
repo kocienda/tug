@@ -699,7 +699,11 @@ fn relocate_payload(
 /// Write `<id>.jsonl` where claude would: under the claude-form folder of
 /// `project_dir` in the ledger's claude root.
 fn seed_transcript(ledger: &SessionLedger, project_dir: &str, id: &str) {
-    let (dir, _) = crate::session_ledger::claude_project_dir(ledger.claude_home(), project_dir);
+    let (dir, _) = tugcore::transcript_source::history_dir(
+        tugcore::engine::Engine::Claude,
+        ledger.history_roots(),
+        project_dir,
+    );
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join(format!("{id}.jsonl")), "{}\n").unwrap();
 }
@@ -934,14 +938,41 @@ async fn pending_relocation_from_ledger_needs_a_cross_directory_edge_and_no_fork
     let (a, b) = two_project_dirs(&tmp);
 
     ledger
-        .record_spawn("parent", "ws-a", &a, "card-1", 1_000, "line-a", None)
+        .record_spawn(
+            tugcore::engine::Engine::default(),
+            "parent",
+            "ws-a",
+            &a,
+            "card-1",
+            1_000,
+            "line-a",
+            None,
+        )
         .unwrap();
     ledger
-        .record_spawn("moved", "ws-b", &b, "card-1", 2_000, "line-b", None)
+        .record_spawn(
+            tugcore::engine::Engine::default(),
+            "moved",
+            "ws-b",
+            &b,
+            "card-1",
+            2_000,
+            "line-b",
+            None,
+        )
         .unwrap();
     ledger.set_fork_provenance("moved", "parent", None).unwrap();
     ledger
-        .record_spawn("sibling", "ws-a", &a, "card-2", 3_000, "line-c", None)
+        .record_spawn(
+            tugcore::engine::Engine::default(),
+            "sibling",
+            "ws-a",
+            &a,
+            "card-2",
+            3_000,
+            "line-c",
+            None,
+        )
         .unwrap();
     ledger
         .set_fork_provenance("sibling", "parent", None)
@@ -972,6 +1003,19 @@ async fn pending_relocation_from_ledger_needs_a_cross_directory_edge_and_no_fork
         None,
         "once claude writes the fork the session is an ordinary one"
     );
+
+    // The fork's own history is read with the engine its row names: on an
+    // engine this build does not know, the Claude file beside it is not its
+    // history, so the move still reads as unwritten.
+    ledger.give_session_an_unknown_engine_for_test("moved", "from-the-future");
+    assert_eq!(
+        sup.pending_relocation_from_ledger(&TugSessionId::new("moved"), &b),
+        Some(RelocateOrigin {
+            parent_session_id: "parent".to_string(),
+            parent_project_dir: a.clone(),
+        }),
+        "a segment on an unknown engine has no history here"
+    );
 }
 
 /// A relaunch before the moved session's first turn: the entry comes back
@@ -986,11 +1030,29 @@ async fn relaunch_of_a_pending_relocation_spawns_new_with_its_origin() {
     let (a, b) = two_project_dirs(&tmp);
 
     ledger
-        .record_spawn("parent", "ws-a", &a, "card-p", 1_000, "line-a", None)
+        .record_spawn(
+            tugcore::engine::Engine::default(),
+            "parent",
+            "ws-a",
+            &a,
+            "card-p",
+            1_000,
+            "line-a",
+            None,
+        )
         .unwrap();
     seed_transcript(&ledger, &a, "parent");
     ledger
-        .record_spawn("moved", "ws-b", &b, "card-m", 2_000, "line-b", None)
+        .record_spawn(
+            tugcore::engine::Engine::default(),
+            "moved",
+            "ws-b",
+            &b,
+            "card-m",
+            2_000,
+            "line-b",
+            None,
+        )
         .unwrap();
     ledger.set_fork_provenance("moved", "parent", None).unwrap();
     ledger.set_turn_count("moved", 2, 3_000).unwrap();
@@ -1109,6 +1171,7 @@ async fn spawn_session_resume_of_an_empty_session_spawns_fresh() {
 
     ledger
         .record_spawn(
+            tugcore::engine::Engine::default(),
             "empty",
             "ws-1",
             test_project_dir(),
@@ -1120,6 +1183,7 @@ async fn spawn_session_resume_of_an_empty_session_spawns_fresh() {
         .unwrap();
     ledger
         .record_spawn(
+            tugcore::engine::Engine::default(),
             "full",
             "ws-1",
             test_project_dir(),
@@ -1276,6 +1340,7 @@ async fn session_is_content_empty_needs_both_a_blank_row_and_no_transcript() {
     // Never prompted, no transcript — the abandoned session.
     ledger
         .record_spawn(
+            tugcore::engine::Engine::default(),
             "blank",
             "ws-1",
             "/proj/blank",
@@ -1288,6 +1353,7 @@ async fn session_is_content_empty_needs_both_a_blank_row_and_no_transcript() {
     // Never prompted per the ledger, but claude wrote a transcript.
     ledger
         .record_spawn(
+            tugcore::engine::Engine::default(),
             "ondisk",
             "ws-1",
             "/proj/ondisk",
@@ -1301,6 +1367,7 @@ async fn session_is_content_empty_needs_both_a_blank_row_and_no_transcript() {
     // No transcript yet, but the ledger recorded the user's prompt.
     ledger
         .record_spawn(
+            tugcore::engine::Engine::default(),
             "prompted",
             "ws-1",
             "/proj/prompted",
@@ -1327,6 +1394,14 @@ async fn session_is_content_empty_needs_both_a_blank_row_and_no_transcript() {
     assert!(
         !sup.session_is_content_empty(&TugSessionId("unknown".into()), "/proj/unknown"),
         "a session the ledger has never seen is left to the request's mode"
+    );
+
+    // The transcript is read with the engine the row names, so a Claude file
+    // is no history for a row on an engine this build does not know.
+    ledger.give_session_an_unknown_engine_for_test("ondisk", "from-the-future");
+    assert!(
+        sup.session_is_content_empty(&TugSessionId("ondisk".into()), "/proj/ondisk"),
+        "a segment on an unknown engine has no transcript here"
     );
 }
 
@@ -1382,6 +1457,7 @@ async fn a_resumed_session_is_spawned_with_the_folders_its_row_holds() {
     // The row the earlier launch left: a session granted two folders.
     ledger
         .record_spawn(
+            tugcore::engine::Engine::default(),
             "sess-granted",
             test_project_dir(),
             test_project_dir(),
@@ -1423,6 +1499,7 @@ async fn a_session_on_an_engine_this_build_does_not_know_is_refused_before_anyth
     let (sup, _meta_rx, ledger) = make_supervisor_with_real_ledger();
     ledger
         .record_spawn(
+            tugcore::engine::Engine::default(),
             "sess-newer",
             test_project_dir(),
             test_project_dir(),
@@ -1861,7 +1938,16 @@ async fn a_resume_of_the_same_line_leaves_the_card_one_session() {
     let ledger = Arc::new(crate::session_ledger::SessionLedger::open_in_memory().unwrap());
     sup.session_ledger = Some(Arc::clone(&ledger));
     ledger
-        .record_spawn("root", "ws", "/proj", "card-1", 1_000, "line-1", None)
+        .record_spawn(
+            tugcore::engine::Engine::default(),
+            "root",
+            "ws",
+            "/proj",
+            "card-1",
+            1_000,
+            "line-1",
+            None,
+        )
         .expect("the root segment");
     ledger.mark_closed("root").expect("closed");
     sup.handle_control(
@@ -1872,7 +1958,16 @@ async fn a_resume_of_the_same_line_leaves_the_card_one_session() {
     .await
     .expect_handled();
     ledger
-        .record_spawn("tip", "ws", "/proj", "card-1", 2_000, "line-1", None)
+        .record_spawn(
+            tugcore::engine::Engine::default(),
+            "tip",
+            "ws",
+            "/proj",
+            "card-1",
+            2_000,
+            "line-1",
+            None,
+        )
         .expect("the tip segment");
 
     sup.handle_control("spawn_session", &resume_payload("card-1", "root"), 10)
@@ -1925,14 +2020,41 @@ async fn a_restore_leaves_a_line_the_card_once_had_to_the_card_that_has_it_now()
     sup.session_ledger = Some(Arc::clone(&ledger));
     let dir = test_project_dir();
     ledger
-        .record_spawn("once-mine", "ws", dir, "card-1", 1_000, "line-shared", None)
+        .record_spawn(
+            tugcore::engine::Engine::default(),
+            "once-mine",
+            "ws",
+            dir,
+            "card-1",
+            1_000,
+            "line-shared",
+            None,
+        )
         .expect("the segment card-1 had");
     ledger.mark_closed("once-mine").expect("closed");
     ledger
-        .record_spawn("theirs", "ws", dir, "card-2", 2_000, "line-shared", None)
+        .record_spawn(
+            tugcore::engine::Engine::default(),
+            "theirs",
+            "ws",
+            dir,
+            "card-2",
+            2_000,
+            "line-shared",
+            None,
+        )
         .expect("the segment card-2 has");
     ledger
-        .record_spawn("mine", "ws", dir, "card-1", 3_000, "line-mine", None)
+        .record_spawn(
+            tugcore::engine::Engine::default(),
+            "mine",
+            "ws",
+            dir,
+            "card-1",
+            3_000,
+            "line-mine",
+            None,
+        )
         .expect("the session card-1 is on");
     sup.rebind_from_ledger().await.expect("rebound");
 

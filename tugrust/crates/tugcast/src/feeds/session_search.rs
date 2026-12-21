@@ -150,6 +150,7 @@ mod tests {
         let f = fixture();
         f.ledger
             .record_spawn(
+                tugcore::engine::Engine::default(),
                 "own-1",
                 "ws",
                 "/proj/alpha",
@@ -161,6 +162,7 @@ mod tests {
             .expect("spawn");
         f.ledger
             .record_spawn(
+                tugcore::engine::Engine::default(),
                 "secret",
                 "ws",
                 "/proj/alpha",
@@ -269,6 +271,7 @@ mod tests {
         let f = fixture();
         f.ledger
             .record_spawn(
+                tugcore::engine::Engine::default(),
                 "only",
                 "ws",
                 "/proj/alpha",

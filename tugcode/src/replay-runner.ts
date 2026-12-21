@@ -31,6 +31,7 @@ import {
   wheelPromptLedger,
 } from "./replay.ts";
 import type { ClaudeHome } from "./claude-home.ts";
+import type { EngineName } from "./spawn-config.ts";
 
 /** The turns a catch-up's card holds, as its `afterTurn` window names them. */
 type HeldTurns = Extract<ReplayWindow, { afterTurn: unknown }>["afterTurn"];
@@ -107,6 +108,8 @@ export interface ReplayHost {
   resumeSessionId(): string | null;
   projectDir(): string;
   claudeHome(): ClaudeHome;
+  /** The engine the session runs on: every history a replay reads is its. */
+  engine(): EngineName;
   readJsonl(path: string): Promise<JsonlReadResult>;
   /** The conversation a directory change forks from, or `null`. */
   relocation(): { parentClaudeId: string; parentProjectDir: string } | null;
@@ -409,7 +412,7 @@ export class ReplayRunner {
     canonicalProjectDir: string,
   ): Promise<JsonlReadResult> {
     return this.host.readJsonl(
-      jsonlPathFor("claude", this.host.claudeHome(), canonicalProjectDir, entry.sessionId),
+      jsonlPathFor(this.host.engine(), this.host.claudeHome(), canonicalProjectDir, entry.sessionId),
     );
   }
 
@@ -538,7 +541,7 @@ export class ReplayRunner {
       });
     }
     const jsonlPath = jsonlPathFor(
-      "claude",
+      this.host.engine(),
       this.host.claudeHome(),
       canonicalProjectDir,
       claudeSessionId,
@@ -588,7 +591,7 @@ export class ReplayRunner {
         // Unresolvable — keep the raw path; the reader reports missing.
       }
       const parentRead = await this.host.readJsonl(
-        jsonlPathFor("claude", this.host.claudeHome(), parentDir, reloc.parentSessionId),
+        jsonlPathFor(this.host.engine(), this.host.claudeHome(), parentDir, reloc.parentSessionId),
       );
       if (parentRead.kind === "ok") {
         relocationDivider = {

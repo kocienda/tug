@@ -1643,16 +1643,21 @@ fn locate_transcript(
         if is_tug_noise_project(&row.project_dir) {
             return Ok(None);
         }
-        let path = crate::session_ledger::transcript_path(
-            ctx.ledger.claude_home(),
-            &row.project_dir,
-            session_id,
-        );
+        // A segment on an engine this build does not know has no transcript
+        // here, which is the answer a missing file gives.
+        let path = row.known_engine().map(|engine| {
+            tugcore::transcript_source::history_path(
+                engine,
+                ctx.ledger.history_roots(),
+                &row.project_dir,
+                session_id,
+            )
+        });
         return Ok(Some(LocatedTranscript {
             project_dir: row.project_dir,
             callsign: row.tag,
             title: row.name,
-            path: path.is_file().then_some(path),
+            path: path.filter(|path| path.is_file()),
             source: "ledger",
             instance: None,
             ledger_turns: Some(row.turn_count),
@@ -4413,7 +4418,16 @@ mod tests {
         let f = fixture();
         f.ctx
             .ledger
-            .record_spawn("sess-a", "ws", "/proj", "card-1", 1_000, "sess-a", None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                "sess-a",
+                "ws",
+                "/proj",
+                "card-1",
+                1_000,
+                "sess-a",
+                None,
+            )
             .expect("spawn");
         f.ctx
             .ledger
@@ -4421,7 +4435,16 @@ mod tests {
             .expect("prompt");
         f.ctx
             .ledger
-            .record_spawn("sess-b", "ws", "/proj", "card-2", 2_000, "sess-b", None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                "sess-b",
+                "ws",
+                "/proj",
+                "card-2",
+                2_000,
+                "sess-b",
+                None,
+            )
             .expect("spawn");
         f.ctx.ledger.mark_closed("sess-b").expect("closed");
 
@@ -4451,7 +4474,16 @@ mod tests {
             let id = format!("sess-{i:02}");
             f.ctx
                 .ledger
-                .record_spawn(&id, "ws", "/proj", &id, 1_000 + i, &id, None)
+                .record_spawn(
+                    tugcore::engine::Engine::default(),
+                    &id,
+                    "ws",
+                    "/proj",
+                    &id,
+                    1_000 + i,
+                    &id,
+                    None,
+                )
                 .expect("spawn");
             f.ctx.ledger.record_turn(&id, 100_000 - i).expect("touched");
         }
@@ -4587,10 +4619,20 @@ mod tests {
 
         // A ledger row, and a ledger row the scan cache also knows.
         ledger
-            .record_spawn("held", "ws", "/proj/alpha", "card-1", 5_000, "held", None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                "held",
+                "ws",
+                "/proj/alpha",
+                "card-1",
+                5_000,
+                "held",
+                None,
+            )
             .expect("spawn");
         ledger
             .record_spawn(
+                tugcore::engine::Engine::default(),
                 "held-too",
                 "ws",
                 "/proj/alpha",
@@ -4615,6 +4657,7 @@ mod tests {
         // line's.
         ledger
             .record_spawn(
+                tugcore::engine::Engine::default(),
                 "seg-1",
                 "ws",
                 "/proj/alpha",
@@ -4627,6 +4670,7 @@ mod tests {
         ledger.mark_closed("seg-1").expect("closed");
         ledger
             .record_spawn(
+                tugcore::engine::Engine::default(),
                 "seg-2",
                 "ws",
                 "/proj/alpha",
@@ -4642,7 +4686,16 @@ mod tests {
         // A private session: the ledger arm leaves it out, and the index —
         // which carries no privacy flag — must not bring it back.
         ledger
-            .record_spawn("secret", "ws", "/proj/alpha", "card-4", 20, "secret", None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                "secret",
+                "ws",
+                "/proj/alpha",
+                "card-4",
+                20,
+                "secret",
+                None,
+            )
             .expect("spawn");
         ledger
             .set_session_private("secret", true)
@@ -4782,6 +4835,7 @@ mod tests {
         f.ctx
             .ledger
             .record_spawn(
+                tugcore::engine::Engine::default(),
                 "sess-a",
                 "ws",
                 "/proj",
@@ -4799,7 +4853,16 @@ mod tests {
         // the shape is the same whatever the ledger happens to hold.
         f.ctx
             .ledger
-            .record_spawn("sess-b", "ws", "/proj", "card-2", 2_000, "sess-b", None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                "sess-b",
+                "ws",
+                "/proj",
+                "card-2",
+                2_000,
+                "sess-b",
+                None,
+            )
             .expect("spawn");
 
         let out = run_verb(&f.ctx, "sessions.list", &json!({}))
@@ -4833,6 +4896,7 @@ mod tests {
         f.ctx
             .ledger
             .record_spawn(
+                tugcore::engine::Engine::default(),
                 "sess-a",
                 "ws",
                 "/u/src/tug",
@@ -4845,6 +4909,7 @@ mod tests {
         f.ctx
             .ledger
             .record_spawn(
+                tugcore::engine::Engine::default(),
                 "secret",
                 "ws",
                 "/u/src/tug",
@@ -4905,6 +4970,7 @@ mod tests {
         for i in 0..SESSIONS_ROSTER_LIMIT {
             ctx.ledger
                 .record_spawn(
+                    tugcore::engine::Engine::default(),
                     &format!("crowd-{i:02}"),
                     "ws",
                     "/u/src/tug",
@@ -4931,6 +4997,7 @@ mod tests {
         f.ctx
             .ledger
             .record_spawn(
+                tugcore::engine::Engine::default(),
                 "old",
                 "ws",
                 "/u/src/tug",
@@ -4943,6 +5010,7 @@ mod tests {
         f.ctx
             .ledger
             .record_spawn(
+                tugcore::engine::Engine::default(),
                 "worker",
                 "ws",
                 &noise,
@@ -5067,7 +5135,16 @@ mod tests {
         let f = fixture();
         f.ctx
             .ledger
-            .record_spawn("sess-a", "ws", "/proj", "card-1", 1_000, "sess-a", None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                "sess-a",
+                "ws",
+                "/proj",
+                "card-1",
+                1_000,
+                "sess-a",
+                None,
+            )
             .expect("spawn");
         f.ctx
             .ledger
@@ -5089,7 +5166,16 @@ mod tests {
         let f = fixture();
         f.ctx
             .ledger
-            .record_spawn("sess-a", "ws", "/proj", "card-1", 1_000, "sess-a", None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                "sess-a",
+                "ws",
+                "/proj",
+                "card-1",
+                1_000,
+                "sess-a",
+                None,
+            )
             .expect("spawn");
         let long = "x".repeat(facts_library::PROMPT_TEXT_CAP * 2);
         f.ctx
@@ -5847,7 +5933,16 @@ mod tests {
         let f = fixture();
         f.ctx
             .ledger
-            .record_spawn("sess-a", "ws", "/proj", "card-1", 1_000, "sess-a", None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                "sess-a",
+                "ws",
+                "/proj",
+                "card-1",
+                1_000,
+                "sess-a",
+                None,
+            )
             .expect("spawn");
         // Three prompts recorded as facts; the session row remembers only the
         // last of them, which is exactly the gap the library closes.
@@ -5892,7 +5987,16 @@ mod tests {
         let f = fixture();
         f.ctx
             .ledger
-            .record_spawn("sess-a", "ws", "/proj", "card-1", 1_000, "sess-a", None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                "sess-a",
+                "ws",
+                "/proj",
+                "card-1",
+                1_000,
+                "sess-a",
+                None,
+            )
             .expect("spawn");
         f.ctx
             .ledger
@@ -5947,13 +6051,26 @@ mod tests {
 
     #[tokio::test]
     async fn session_transcript_reads_turns_by_last_turn_and_grep_and_always_counts_them() {
-        let (f, home) = fixture_with_claude_home();
+        let (f, _home) = fixture_with_claude_home();
         let project = f.repo.path().to_string_lossy().to_string();
         f.ctx
             .ledger
-            .record_spawn("sess-t", "ws", &project, "card-1", 1_000, "sess-t", None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                "sess-t",
+                "ws",
+                &project,
+                "card-1",
+                1_000,
+                "sess-t",
+                None,
+            )
             .expect("spawn");
-        let (dir, _) = crate::session_ledger::claude_project_dir(&home, &project);
+        let (dir, _) = tugcore::transcript_source::history_dir(
+            tugcore::engine::Engine::Claude,
+            f.ctx.ledger.history_roots(),
+            &project,
+        );
         std::fs::create_dir_all(&dir).expect("project dir");
         let jsonl = [
             transcript_record("user", "first question"),
@@ -6017,7 +6134,16 @@ mod tests {
         let (f, _home) = fixture_with_claude_home();
         f.ctx
             .ledger
-            .record_spawn("sess-s", "ws", "/proj", "card-1", 1_000, "sess-s", None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                "sess-s",
+                "ws",
+                "/proj",
+                "card-1",
+                1_000,
+                "sess-s",
+                None,
+            )
             .expect("spawn");
         f.ctx
             .ledger
@@ -6054,7 +6180,16 @@ mod tests {
         let mut f = fixture();
         f.ctx
             .ledger
-            .record_spawn("sess-c", "ws", "/proj", "card-1", 1_000, "sess-c", None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                "sess-c",
+                "ws",
+                "/proj",
+                "card-1",
+                1_000,
+                "sess-c",
+                None,
+            )
             .expect("spawn");
         // Two prompts live in the history: one under an ancestor id the
         // session has since rotated away from, one under the live id. The
@@ -6125,7 +6260,16 @@ mod tests {
         // history-only answer says so.
         f.ctx
             .ledger
-            .record_spawn("sess-a", "ws", "/proj", "card-2", 1_000, "sess-a", None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                "sess-a",
+                "ws",
+                "/proj",
+                "card-2",
+                1_000,
+                "sess-a",
+                None,
+            )
             .expect("spawn");
         let out = run_verb(&f.ctx, "session.prompts", &json!({"session_id": "sess-a"}))
             .await
@@ -6846,6 +6990,7 @@ mod tests {
         f.ctx
             .ledger
             .record_spawn(
+                tugcore::engine::Engine::default(),
                 "sess-a",
                 "ws",
                 elsewhere.path().to_str().unwrap(),
@@ -6904,6 +7049,7 @@ mod tests {
         f.ctx
             .ledger
             .record_spawn(
+                tugcore::engine::Engine::default(),
                 "sess-priv",
                 "ws",
                 "/proj",
@@ -7863,7 +8009,16 @@ mod tests {
         let project = f.repo.path().to_string_lossy().to_string();
         f.ctx
             .ledger
-            .record_spawn("sess-a", "ws", &project, "card-1", 1, "sess-a", None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                "sess-a",
+                "ws",
+                &project,
+                "card-1",
+                1,
+                "sess-a",
+                None,
+            )
             .unwrap();
         let indexer = Indexer::new(
             Arc::clone(&index),
@@ -8112,7 +8267,16 @@ mod tests {
         let project = f.repo.path().to_string_lossy().to_string();
         f.ctx
             .ledger
-            .record_spawn("sess-p", "ws", &project, "card-2", 2, "sess-p", None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                "sess-p",
+                "ws",
+                &project,
+                "card-2",
+                2,
+                "sess-p",
+                None,
+            )
             .unwrap();
         for n in 0..30 {
             indexer
@@ -8285,7 +8449,16 @@ mod tests {
         let indexer = with_semantic_index(&mut f, false).await;
         f.ctx
             .ledger
-            .record_spawn("sess-b", "ws", "/p", "card-2", 1, "sess-b", None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                "sess-b",
+                "ws",
+                "/p",
+                "card-2",
+                1,
+                "sess-b",
+                None,
+            )
             .unwrap();
         let text = "how long should the rollout wait";
         let id = seed_fact(&f.ctx, &facts_library::prompt_fact(5_000, "sess-a", text));
@@ -8370,7 +8543,16 @@ mod tests {
         let indexer = with_semantic_index(&mut f, false).await;
         f.ctx
             .ledger
-            .record_spawn("sess-priv", "ws", "/p", "card-2", 1, "sess-priv", None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                "sess-priv",
+                "ws",
+                "/p",
+                "card-2",
+                1,
+                "sess-priv",
+                None,
+            )
             .unwrap();
         let text = "the secret rollout plan";
         let id = seed_fact(
@@ -8398,7 +8580,11 @@ mod tests {
         users: &[String],
     ) {
         let project = f.repo.path().to_string_lossy().to_string();
-        let (dir, _) = crate::session_ledger::claude_project_dir(home, &project);
+        let (dir, _) = tugcore::transcript_source::history_dir(
+            tugcore::engine::Engine::Claude,
+            &home.clone().into(),
+            &project,
+        );
         std::fs::create_dir_all(&dir).expect("project dir");
         let jsonl = users
             .iter()
@@ -8523,6 +8709,7 @@ mod tests {
         f.ctx
             .ledger
             .record_spawn(
+                tugcore::engine::Engine::default(),
                 "sess-other",
                 "ws",
                 &project,
@@ -8749,13 +8936,17 @@ mod tests {
     async fn indexing_history_now_reads_every_stream_to_its_end() {
         use crate::semantic::fake::{FakeState, client};
         use crate::semantic::{Indexer, SemanticIndex, index_history_now};
-        let (f, home) = fixture_with_claude_home();
+        let (f, _home) = fixture_with_claude_home();
         let project = f.repo.path().canonicalize().unwrap();
         std::fs::create_dir_all(project.join("briefs")).unwrap();
         std::fs::write(project.join("briefs/x.md"), "# Retries\n\nFive attempts.\n").unwrap();
         let project = project.to_string_lossy().into_owned();
         let session = "a1b2c3d4-0000-4000-8000-00000000000a";
-        let (dir, _) = crate::session_ledger::claude_project_dir(&home, &project);
+        let (dir, _) = tugcore::transcript_source::history_dir(
+            tugcore::engine::Engine::Claude,
+            f.ctx.ledger.history_roots(),
+            &project,
+        );
         std::fs::create_dir_all(&dir).unwrap();
         let record = json!({
             "type": "user",
@@ -9301,6 +9492,7 @@ mod tests {
         f.ctx
             .ledger
             .record_spawn(
+                tugcore::engine::Engine::default(),
                 HELD,
                 "ws",
                 "/proj/tugtool",
@@ -9321,7 +9513,16 @@ mod tests {
         // A second session with neither callsign nor synopsis — the fallbacks.
         f.ctx
             .ledger
-            .record_spawn(UNHELD, "ws", "/proj/other", "card-2", 2_000, UNHELD, None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                UNHELD,
+                "ws",
+                "/proj/other",
+                "card-2",
+                2_000,
+                UNHELD,
+                None,
+            )
             .expect("spawn");
 
         let rendered = roster_of(&f.ctx);
@@ -9357,7 +9558,16 @@ mod tests {
         let f = fixture();
         f.ctx
             .ledger
-            .record_spawn(HELD, "ws", "/proj", "card-1", 1_000, HELD, None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                HELD,
+                "ws",
+                "/proj",
+                "card-1",
+                1_000,
+                HELD,
+                None,
+            )
             .expect("spawn");
         f.ctx
             .ledger
@@ -9378,11 +9588,29 @@ mod tests {
         let f = fixture();
         f.ctx
             .ledger
-            .record_spawn(HELD, "ws", "/proj/public", "card-1", 1_000, HELD, None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                HELD,
+                "ws",
+                "/proj/public",
+                "card-1",
+                1_000,
+                HELD,
+                None,
+            )
             .expect("spawn");
         f.ctx
             .ledger
-            .record_spawn(UNHELD, "ws", "/proj/secret", "card-2", 2_000, UNHELD, None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                UNHELD,
+                "ws",
+                "/proj/secret",
+                "card-2",
+                2_000,
+                UNHELD,
+                None,
+            )
             .expect("spawn");
         f.ctx
             .ledger
@@ -9527,15 +9755,34 @@ mod tests {
         // private one started earlier and must not move the edge.
         f.ctx
             .ledger
-            .record_spawn("sess-old", "ws", "/proj", "card-1", 5_000, "sess-old", None)
-            .expect("spawn");
-        f.ctx
-            .ledger
-            .record_spawn("sess-new", "ws", "/proj", "card-2", 9_000, "sess-new", None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                "sess-old",
+                "ws",
+                "/proj",
+                "card-1",
+                5_000,
+                "sess-old",
+                None,
+            )
             .expect("spawn");
         f.ctx
             .ledger
             .record_spawn(
+                tugcore::engine::Engine::default(),
+                "sess-new",
+                "ws",
+                "/proj",
+                "card-2",
+                9_000,
+                "sess-new",
+                None,
+            )
+            .expect("spawn");
+        f.ctx
+            .ledger
+            .record_spawn(
+                tugcore::engine::Engine::default(),
                 "sess-secret",
                 "ws",
                 "/proj",
@@ -9708,6 +9955,7 @@ mod tests {
             f.ctx
                 .ledger
                 .record_spawn(
+                    tugcore::engine::Engine::default(),
                     &format!("sess-{i:02}"),
                     "ws",
                     "/proj/tugtool",
@@ -9939,7 +10187,16 @@ mod tests {
         let f = fixture();
         f.ctx
             .ledger
-            .record_spawn(HELD, "ws", "/proj", "card-1", 1_000, HELD, None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                HELD,
+                "ws",
+                "/proj",
+                "card-1",
+                1_000,
+                HELD,
+                None,
+            )
             .expect("spawn");
         f
     }
@@ -9978,7 +10235,16 @@ mod tests {
         let f = fixture_with_session();
         f.ctx
             .ledger
-            .record_spawn(UNHELD, "ws", "/proj", "card-2", 2_000, UNHELD, None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                UNHELD,
+                "ws",
+                "/proj",
+                "card-2",
+                2_000,
+                UNHELD,
+                None,
+            )
             .expect("spawn");
         // Two the ledger holds is still ambiguous — the row has one identity.
         assert_eq!(

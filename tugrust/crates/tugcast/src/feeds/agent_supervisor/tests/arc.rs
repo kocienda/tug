@@ -30,6 +30,7 @@ fn seed_live_session(
 ) {
     ledger
         .record_spawn(
+            tugcore::engine::Engine::default(),
             session_id,
             project_dir,
             project_dir,
@@ -1211,6 +1212,7 @@ async fn stop_harness(
         });
     ledger
         .record_spawn(
+            tugcore::engine::Engine::default(),
             "claude-1",
             "ws-test",
             &root.to_string_lossy(),
@@ -1507,6 +1509,7 @@ async fn rotated_stop_harness(
     for (id, now) in [("card-A", 1_000), ("segment-B", 2_000)] {
         ledger
             .record_spawn(
+                tugcore::engine::Engine::default(),
                 id,
                 "ws-test",
                 &root.to_string_lossy(),

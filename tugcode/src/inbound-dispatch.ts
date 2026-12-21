@@ -35,8 +35,8 @@ import { buildHooksInventory } from "./hooks-inventory.ts";
 export interface InboundDispatchCtx {
   /**
    * The engine running the session; null until one exists. A handler no-ops
-   * via `?.` both when there is none and when the engine lacks the optional
-   * method its verb needs.
+   * when there is none, and when the engine lacks the optional method its verb
+   * needs it logs the drop once ({@link engineMethod}) and no-ops.
    */
   engine: SessionEngine | null;
   /** This tugcode process's session id (logging / inventory correlation). */
@@ -59,6 +59,44 @@ type InboundHandlers = {
     ctx: InboundDispatchCtx,
   ) => void;
 };
+
+/** The engine's optional methods: the ones an engine may not carry. */
+type OptionalEngineMethod = {
+  [K in keyof SessionEngine]-?: undefined extends SessionEngine[K] ? K : never;
+}[keyof SessionEngine];
+
+/** The verbs already logged as dropped by this process's engine. */
+const droppedVerbs = new Set<string>();
+
+/**
+ * The engine's `method`, bound, or undefined when the verb cannot be answered.
+ * No engine yet is a quiet no-op: the verb arrived before the handshake made
+ * one. An engine without the method is a different fact, that this engine has
+ * no answer to the verb, and it is said on stderr by the verb's name, once per
+ * verb per process. No error frame goes out: what a user sees for a control
+ * their engine lacks belongs to the surface that offers it.
+ */
+function engineMethod<K extends OptionalEngineMethod>(
+  engine: SessionEngine | null,
+  verb: RegistryVerb,
+  method: K,
+): NonNullable<SessionEngine[K]> | undefined {
+  if (engine === null) return undefined;
+  const fn = engine[method];
+  if (typeof fn !== "function") {
+    if (!droppedVerbs.has(verb)) {
+      droppedVerbs.add(verb);
+      console.error(`inbound verb ${verb} dropped: this engine has no ${method}`);
+    }
+    return undefined;
+  }
+  return (fn as (...args: never[]) => unknown).bind(engine) as NonNullable<SessionEngine[K]>;
+}
+
+/** Forget which verbs were logged as dropped, so a test starts from a fresh process's state. */
+export function resetDroppedVerbsForTest(): void {
+  droppedVerbs.clear();
+}
 
 /** Wrap a rejected fire-and-forget handler in a recoverable `error` frame. */
 function reportAsync(
@@ -83,24 +121,24 @@ function reportAsync(
  */
 export const INBOUND_HANDLERS: InboundHandlers = {
   tool_approval: (msg, { engine }) =>
-    engine?.handleToolApproval?.(msg),
+    engineMethod(engine, "tool_approval", "handleToolApproval")?.(msg),
   question_answer: (msg, { engine }) =>
-    engine?.handleQuestionAnswer?.(msg),
+    engineMethod(engine, "question_answer", "handleQuestionAnswer")?.(msg),
   interrupt: (msg, { engine }) =>
     engine?.handleInterrupt(msg.retract === true),
   permission_mode: (msg, { engine }) =>
-    engine?.handlePermissionMode?.(msg),
+    engineMethod(engine, "permission_mode", "handlePermissionMode")?.(msg),
   model_change: (msg, { engine }) =>
-    engine?.handleModelChange?.(msg.model),
+    engineMethod(engine, "model_change", "handleModelChange")?.(msg.model),
   model_override: (msg, { engine }) =>
-    engine?.handleModelOverride?.(msg.model),
+    engineMethod(engine, "model_override", "handleModelOverride")?.(msg.model),
 
   // Reasoning-effort change ([#step-4]) — respawn-with-resume (no live control
   // verb in 2.1.158, [R07]). Fire-and-forget: awaiting would block the IPC loop
   // while killAndCleanup drains the old process.
   effort_change: (msg, { engine, writeLine }) =>
     reportAsync(
-      engine?.handleEffortChange?.(msg.effort),
+      engineMethod(engine, "effort_change", "handleEffortChange")?.(msg.effort),
       "Effort change failed",
       writeLine,
     ),
@@ -111,7 +149,7 @@ export const INBOUND_HANDLERS: InboundHandlers = {
   // unexpected throw reaches `reportAsync`.
   add_directory: (msg, { engine, writeLine }) =>
     reportAsync(
-      engine?.handleAddDirectory?.(msg.directory),
+      engineMethod(engine, "add_directory", "handleAddDirectory")?.(msg.directory),
       "Add directory failed",
       writeLine,
     ),
@@ -120,25 +158,25 @@ export const INBOUND_HANDLERS: InboundHandlers = {
   // the same way, on a `directory_result` with `op: "remove"`.
   remove_directory: (msg, { engine, writeLine }) =>
     reportAsync(
-      engine?.handleRemoveDirectory?.(msg.directory),
+      engineMethod(engine, "remove_directory", "handleRemoveDirectory")?.(msg.directory),
       "Remove directory failed",
       writeLine,
     ),
 
   stop_task: (msg, { engine }) =>
-    engine?.handleStopTask?.(msg.task_id),
+    engineMethod(engine, "stop_task", "handleStopTask")?.(msg.task_id),
 
   // Withdraw a message sent mid-turn that claude has not taken in ([B06]).
   // claude's own `command_lifecycle` is the answer the deck reads.
   cancel_async_message: (msg, { engine }) =>
-    engine?.handleCancelAsyncMessage?.(msg.submission_id),
+    engineMethod(engine, "cancel_async_message", "handleCancelAsyncMessage")?.(msg.submission_id),
 
   // End the session's every piece of work and respawn `--resume` ([P04]).
   // Fire-and-forget for the same reason the other respawns are: awaiting
   // would block the IPC loop behind the teardown's grace.
   stop_all_work: (msg, { engine, writeLine }) =>
     reportAsync(
-      engine?.handleStopAllWork?.(msg.task_ids ?? []),
+      engineMethod(engine, "stop_all_work", "handleStopAllWork")?.(msg.task_ids ?? []),
       "Stop all work failed",
       writeLine,
     ),
@@ -174,7 +212,7 @@ export const INBOUND_HANDLERS: InboundHandlers = {
   // `/rewind` diff-stat preview ([#step-7-1]). On throw, surface a failed
   // preview ack rather than an unhandled rejection.
   rewind_preview: (msg, { engine, writeLine }) => {
-    engine?.handleRewindPreview?.(msg).catch((err) => {
+    engineMethod(engine, "rewind_preview", "handleRewindPreview")?.(msg).catch((err) => {
       console.error("Rewind preview failed:", err);
       writeLine({
         type: "rewind_preview_result",
@@ -189,7 +227,7 @@ export const INBOUND_HANDLERS: InboundHandlers = {
   // `/rewind` apply ([#step-7-1]/[#step-7-2]). The handler emits its own
   // `rewind_result`; surface an unexpected throw as a failed ack.
   session_rewind: (msg, { engine, writeLine }) => {
-    engine?.handleSessionRewind?.(msg).catch((err) => {
+    engineMethod(engine, "session_rewind", "handleSessionRewind")?.(msg).catch((err) => {
       console.error("Session rewind failed:", err);
       writeLine({
         type: "rewind_result",
@@ -228,9 +266,8 @@ export const INBOUND_HANDLERS: InboundHandlers = {
   },
 
   session_command: (msg, { engine, writeLine }) => {
-    if (!engine) return;
     reportAsync(
-      engine.handleSessionCommand?.(msg.command, msg.stage),
+      engineMethod(engine, "session_command", "handleSessionCommand")?.(msg.command, msg.stage),
       "Session command failed",
       writeLine,
     );
@@ -240,7 +277,7 @@ export const INBOUND_HANDLERS: InboundHandlers = {
   // Claude's stdin; the correlated `control_response` becomes a
   // `side_question_answer` frame. Turn-state-independent (idle or mid-turn).
   side_question: (msg, { engine }) =>
-    engine?.handleSideQuestion?.(msg),
+    engineMethod(engine, "side_question", "handleSideQuestion")?.(msg),
 };
 
 /**

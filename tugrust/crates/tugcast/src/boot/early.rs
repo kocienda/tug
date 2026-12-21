@@ -283,6 +283,8 @@ fn seed_ledger(spec_path: &std::path::Path) -> ! {
     let now = session_ledger::now_millis();
     for session in &spec.sessions {
         if let Err(e) = ledger.record_spawn(
+            // A seeded session names no engine, so it runs on the default.
+            tugcore::engine::Engine::default(),
             &session.session_id,
             &session.workspace_key,
             &session.project_dir,

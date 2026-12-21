@@ -81,6 +81,7 @@ function fakeHost(opts: {
     resumeSessionId: () => null,
     projectDir: () => "/tmp/rewind-test-project-does-not-exist",
     claudeHome: () => ClaudeHome.at("/tmp/rewind-test-fixtures"),
+    engine: () => "claude",
     readJsonl: async (): Promise<JsonlReadResult> =>
       opts.jsonl === undefined
         ? { kind: "missing", message: "no such file" }

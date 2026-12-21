@@ -1401,7 +1401,16 @@ mod tests {
         .to_string()));
         let mut h = start(spawner, 90).await;
         h.ledger
-            .record_spawn("s1", "ws", "/proj", "card-1", 1_000, "s1", None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                "s1",
+                "ws",
+                "/proj",
+                "card-1",
+                1_000,
+                "s1",
+                None,
+            )
             .expect("spawn");
 
         h.code_tx
@@ -1438,7 +1447,16 @@ mod tests {
         .to_string()));
         let mut h = start_arming(spawner, 600, 1).await;
         h.ledger
-            .record_spawn("s1", "ws", "/proj", "card-1", 1_000, "s1", None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                "s1",
+                "ws",
+                "/proj",
+                "card-1",
+                1_000,
+                "s1",
+                None,
+            )
             .expect("spawn");
 
         h.submission_tx
@@ -1460,7 +1478,16 @@ mod tests {
             let spawner = FakeSpawner::always(Ok(envelope("Should never be posted.")));
             let mut h = start_arming(spawner, 600, 1).await;
             h.ledger
-                .record_spawn("s1", "ws", "/proj", "card-1", 1_000, "s1", None)
+                .record_spawn(
+                    tugcore::engine::Engine::default(),
+                    "s1",
+                    "ws",
+                    "/proj",
+                    "card-1",
+                    1_000,
+                    "s1",
+                    None,
+                )
                 .expect("spawn");
 
             h.submission_tx.send(submission("s1", text)).unwrap();
@@ -1478,7 +1505,16 @@ mod tests {
         let spawner = FakeSpawner::always(Ok(envelope("Working on it.")));
         let mut h = start_arming(spawner, 2, 1).await;
         h.ledger
-            .record_spawn("s1", "ws", "/proj", "card-1", 1_000, "s1", None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                "s1",
+                "ws",
+                "/proj",
+                "card-1",
+                1_000,
+                "s1",
+                None,
+            )
             .expect("spawn");
 
         h.submission_tx
@@ -1511,7 +1547,16 @@ mod tests {
         .to_string()));
         let mut h = start(spawner, 90).await;
         h.ledger
-            .record_spawn("s1", "ws", "/proj", "card-1", 1_000, "s1", None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                "s1",
+                "ws",
+                "/proj",
+                "card-1",
+                1_000,
+                "s1",
+                None,
+            )
             .expect("spawn");
 
         h.code_tx
@@ -1543,7 +1588,16 @@ mod tests {
             let spawner = FakeSpawner::always(Ok(answer.to_string()));
             let mut h = start(spawner, 90).await;
             h.ledger
-                .record_spawn("s1", "ws", "/proj", "card-1", 1_000, "s1", None)
+                .record_spawn(
+                    tugcore::engine::Engine::default(),
+                    "s1",
+                    "ws",
+                    "/proj",
+                    "card-1",
+                    1_000,
+                    "s1",
+                    None,
+                )
                 .expect("spawn");
 
             h.code_tx
@@ -1572,7 +1626,16 @@ mod tests {
         .to_string()));
         let mut h = start(spawner, 90).await;
         h.ledger
-            .record_spawn("s1", "ws", "/proj", "card-1", 1_000, "s1", None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                "s1",
+                "ws",
+                "/proj",
+                "card-1",
+                1_000,
+                "s1",
+                None,
+            )
             .expect("spawn");
 
         h.code_tx
@@ -1599,7 +1662,16 @@ mod tests {
         .to_string()));
         let mut h = start(spawner, 90).await;
         h.ledger
-            .record_spawn("s1", "ws", "/proj", "card-1", 1_000, "s1", None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                "s1",
+                "ws",
+                "/proj",
+                "card-1",
+                1_000,
+                "s1",
+                None,
+            )
             .expect("spawn");
 
         h.code_tx
@@ -1630,7 +1702,16 @@ mod tests {
             let spawner = FakeSpawner::always(Ok(answer.to_string()));
             let mut h = start(spawner, 90).await;
             h.ledger
-                .record_spawn("s1", "ws", "/proj", "card-1", 1_000, "s1", None)
+                .record_spawn(
+                    tugcore::engine::Engine::default(),
+                    "s1",
+                    "ws",
+                    "/proj",
+                    "card-1",
+                    1_000,
+                    "s1",
+                    None,
+                )
                 .expect("spawn");
             h.ledger
                 .record_synopsis("s1", "Rework how a session names itself")
@@ -1662,7 +1743,16 @@ mod tests {
         ));
         let mut h = start(spawner.clone(), 90).await;
         h.ledger
-            .record_spawn("s1", "ws", "/proj", "card-1", 1_000, "s1", None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                "s1",
+                "ws",
+                "/proj",
+                "card-1",
+                1_000,
+                "s1",
+                None,
+            )
             .expect("spawn");
         h.ledger
             .record_synopsis("s1", "Rework how a session names itself")
@@ -1703,7 +1793,16 @@ mod tests {
         .to_string()));
         let mut h = start_unresolvable(spawner).await;
         h.ledger
-            .record_spawn("s1", "ws", "/proj", "card-1", 1_000, "s1", None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                "s1",
+                "ws",
+                "/proj",
+                "card-1",
+                1_000,
+                "s1",
+                None,
+            )
             .expect("spawn");
 
         h.code_tx
@@ -1886,7 +1985,16 @@ mod tests {
         let fake = Arc::clone(&spawner);
         let mut h = start(spawner, 0).await;
         h.ledger
-            .record_spawn("s1", "ws", "/proj", "card-1", 1_000, "s1", None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                "s1",
+                "ws",
+                "/proj",
+                "card-1",
+                1_000,
+                "s1",
+                None,
+            )
             .expect("spawn");
         h.ledger
             .record_fact(&crate::feeds::facts_library::commit_fact(
@@ -1934,7 +2042,16 @@ mod tests {
         let fake = Arc::clone(&spawner);
         let mut h = start(spawner, 0).await;
         h.ledger
-            .record_spawn("s1", "ws", "/proj", "card-1", 1_000, "s1", None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                "s1",
+                "ws",
+                "/proj",
+                "card-1",
+                1_000,
+                "s1",
+                None,
+            )
             .expect("spawn");
 
         let t0 = now_ms();
@@ -2048,7 +2165,16 @@ mod tests {
         let spawner = FakeSpawner::always(Ok(envelope("should never be asked for")));
         let mut h = start(spawner, 0).await;
         h.ledger
-            .record_spawn("s1", "ws", "/proj", "card-1", 1_000, "s1", None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                "s1",
+                "ws",
+                "/proj",
+                "card-1",
+                1_000,
+                "s1",
+                None,
+            )
             .expect("spawn");
         h.ledger
             .set_session_private("s1", true)

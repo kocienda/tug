@@ -201,12 +201,18 @@ fn state_session(
         return Read::Unknown;
     };
     let project_dir = PathBuf::from(&row.project_dir);
-    let path =
-        crate::session_ledger::transcript_path(ledger.claude_home(), &row.project_dir, session);
+    // A segment on an engine this build does not know has no transcript here.
+    let path = row.known_engine().map(|engine| {
+        tugcore::transcript_source::history_path(
+            engine,
+            ledger.history_roots(),
+            &row.project_dir,
+            session,
+        )
+    });
     let ended = path
-        .is_file()
-        .then(|| ended_turn_text(&session_transcript::read(&path), ended_at_ms))
-        .flatten();
+        .filter(|path| path.is_file())
+        .and_then(|path| ended_turn_text(&session_transcript::read(&path), ended_at_ms));
     if !super::work_log::is_open(paths, roots, &project_dir) {
         return Read::NotOpen {
             fenced: ended.is_some_and(|(_, text)| holds_fence(&text)),
@@ -327,6 +333,7 @@ mod tests {
             SessionLedger::open_in_memory_with_home(ClaudeHome::at(root.join("claude"))).unwrap();
         ledger
             .record_spawn(
+                tugcore::engine::Engine::default(),
                 SESSION,
                 "ws",
                 repo.to_str().unwrap(),
@@ -353,8 +360,9 @@ mod tests {
 
         /// Write `session`'s transcript, one JSON record per line.
         fn transcript_of(&self, session: &str, records: &[serde_json::Value]) {
-            let path = crate::session_ledger::transcript_path(
-                self.ledger.claude_home(),
+            let path = tugcore::transcript_source::history_path(
+                tugcore::engine::Engine::Claude,
+                self.ledger.history_roots(),
                 self.repo.to_str().unwrap(),
                 session,
             );
@@ -533,6 +541,7 @@ mod tests {
     fn rotate_to_stage(s: &Scratch, created_at: i64) {
         s.ledger
             .record_spawn(
+                tugcore::engine::Engine::default(),
                 STAGE,
                 "ws",
                 s.repo.to_str().unwrap(),

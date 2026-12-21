@@ -564,7 +564,14 @@ async fn record_turn_telemetry_writes_row_to_ledger() {
     }
     ledger
         .record_spawn(
-            "claude-A", "ws-1", "/proj/x", "card-1", 1_000, "claude-A", None,
+            tugcore::engine::Engine::default(),
+            "claude-A",
+            "ws-1",
+            "/proj/x",
+            "card-1",
+            1_000,
+            "claude-A",
+            None,
         )
         .unwrap();
 
@@ -602,7 +609,14 @@ async fn record_turn_telemetry_pushes_the_row_with_the_usage_it_just_wrote() {
     }
     ledger
         .record_spawn(
-            "claude-P", "ws-1", "/proj/x", "card-1", 1_000, "claude-P", None,
+            tugcore::engine::Engine::default(),
+            "claude-P",
+            "ws-1",
+            "/proj/x",
+            "card-1",
+            1_000,
+            "claude-P",
+            None,
         )
         .unwrap();
     while control_rx.try_recv().is_ok() {}
@@ -634,11 +648,27 @@ async fn resolve_sessions_ok_carries_each_segments_usage() {
     let without = "0431f0dd-cb36-4a2b-8c1d-9e0f1a2b3c4d";
     ledger
         .record_spawn(
-            with_turns, "ws-1", "/proj/x", "card-1", 1_000, with_turns, None,
+            tugcore::engine::Engine::default(),
+            with_turns,
+            "ws-1",
+            "/proj/x",
+            "card-1",
+            1_000,
+            with_turns,
+            None,
         )
         .unwrap();
     ledger
-        .record_spawn(without, "ws-1", "/proj/x", "card-2", 1_000, without, None)
+        .record_spawn(
+            tugcore::engine::Engine::default(),
+            without,
+            "ws-1",
+            "/proj/x",
+            "card-2",
+            1_000,
+            without,
+            None,
+        )
         .unwrap();
     ledger
         .record_turn_telemetry(&crate::session_ledger::TurnTelemetryRow {
@@ -699,7 +729,14 @@ async fn record_turn_telemetry_overwrites_existing_row_for_same_pk() {
     }
     ledger
         .record_spawn(
-            "claude-B", "ws-1", "/proj/x", "card-2", 1_000, "claude-B", None,
+            tugcore::engine::Engine::default(),
+            "claude-B",
+            "ws-1",
+            "/proj/x",
+            "card-2",
+            1_000,
+            "claude-B",
+            None,
         )
         .unwrap();
 
@@ -813,6 +850,7 @@ async fn record_context_breakdown_writes_row_to_ledger() {
     }
     ledger
         .record_spawn(
+            tugcore::engine::Engine::default(),
             "claude-ctx-A",
             "ws-1",
             "/proj/x",
@@ -861,6 +899,7 @@ async fn record_context_breakdown_upserts_on_repeat() {
     }
     ledger
         .record_spawn(
+            tugcore::engine::Engine::default(),
             "claude-ctx-B",
             "ws-1",
             "/proj/x",
@@ -1011,6 +1050,7 @@ async fn record_session_state_change_writes_rows_to_ledger() {
     }
     ledger
         .record_spawn(
+            tugcore::engine::Engine::default(),
             "claude-ssc-A",
             "ws-1",
             "/proj/x",
@@ -1065,6 +1105,7 @@ async fn record_session_state_change_dedupes_at_ledger_layer() {
     }
     ledger
         .record_spawn(
+            tugcore::engine::Engine::default(),
             "claude-ssc-B",
             "ws-1",
             "/proj/x",
@@ -1156,6 +1197,7 @@ async fn list_session_state_changes_returns_rows_oldest_first() {
     }
     ledger
         .record_spawn(
+            tugcore::engine::Engine::default(),
             "claude-ssc-L",
             "ws-1",
             "/proj/x",
@@ -1230,6 +1272,7 @@ async fn list_session_state_changes_falls_back_to_tug_session_id() {
     let (sup, ledger, mut rx) = make_supervisor_with_ledger();
     ledger
         .record_spawn(
+            tugcore::engine::Engine::default(),
             "sess-reload-race",
             "ws-1",
             "/proj/x",

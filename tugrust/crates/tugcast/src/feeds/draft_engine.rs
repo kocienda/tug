@@ -535,13 +535,11 @@ async fn session_user_prompts(
     };
     // The entry key carries the project path as it was recorded, which may be
     // any spelling of the directory; claude names its project folder after one
-    // of them. The chokepoint is what makes them agree ([L29]).
-    let jsonl = tugcore::transcript_source::history_path(
-        tugcore::engine::Engine::Claude,
-        deps.ledger.claude_home(),
-        &key.project_dir,
-        &claude_id,
-    );
+    // of them. The history door is what makes them agree ([L29]), asked with
+    // the engine the segment's row names.
+    let Some(jsonl) = deps.ledger.segment_history(&claude_id, &key.project_dir) else {
+        return Vec::new();
+    };
 
     // "Since the changeset began" = the earliest file-event time across the
     // entry's currently-dirty paths.

@@ -4156,6 +4156,7 @@ mod tests {
         let ledger = SessionLedger::open_in_memory().expect("an in-memory ledger");
         ledger
             .record_spawn(
+                tugcore::engine::Engine::default(),
                 segment,
                 "ws",
                 &repo.path().to_string_lossy(),

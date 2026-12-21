@@ -418,8 +418,9 @@ fn act(
         }
         Moment::State { session, turn } => {
             let source_dir = source.to_string_lossy();
-            let path =
-                crate::session_ledger::transcript_path(ledger.claude_home(), &source_dir, session);
+            let path = ledger
+                .segment_history(session, &source_dir)
+                .ok_or_else(|| format!("session {session} runs on an engine this build lacks"))?;
             let transcript = tugcore::session_transcript::read(&path);
             let text = transcript
                 .turns

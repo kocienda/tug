@@ -24,6 +24,7 @@ import { sendControlRequest, generateRequestId } from "./control.ts";
 import { logSessionLifecycle } from "./session-lifecycle-log.ts";
 import type { TeardownReason } from "./teardown.ts";
 import type { ClaudeHome } from "./claude-home.ts";
+import type { EngineName } from "./spawn-config.ts";
 import { isSessionHeldByOtherProcess } from "./terminal-liveness.ts";
 import {
   type JsonlReadResult,
@@ -45,6 +46,8 @@ export interface RewindHost {
   resumeSessionId(): string | null;
   projectDir(): string;
   claudeHome(): ClaudeHome;
+  /** The engine the session runs on: the one whose history a rewind reads and writes. */
+  engine(): EngineName;
   readJsonl(path: string): Promise<JsonlReadResult>;
   writeJsonl(path: string, content: string): Promise<void>;
   /** The live claude child, or `null` when none is running. */
@@ -171,7 +174,7 @@ export class Rewind {
       // Unresolvable (test fixture / deleted dir) — fall back to raw.
     }
     return this.host.readJsonl(
-      jsonlPathFor("claude", this.host.claudeHome(), canonicalProjectDir, liveId),
+      jsonlPathFor(this.host.engine(), this.host.claudeHome(), canonicalProjectDir, liveId),
     );
   }
 
@@ -395,7 +398,7 @@ export class Rewind {
       // reader reports `missing` if the path doesn't exist.
     }
     const livePath = jsonlPathFor(
-      "claude",
+      this.host.engine(),
       this.host.claudeHome(),
       canonicalProjectDir,
       liveId,
@@ -472,7 +475,7 @@ export class Rewind {
       // the ack + the rebind don't depend on claude's first-input init.
       const newId = crypto.randomUUID();
       const forkPath = jsonlPathFor(
-        "claude",
+        this.host.engine(),
         this.host.claudeHome(),
         canonicalProjectDir,
         newId,

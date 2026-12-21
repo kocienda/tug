@@ -846,7 +846,16 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let ledger = SessionLedger::open(dir.path().join("sessions.db"), 0).unwrap();
         ledger
-            .record_spawn(id, "ws", "/proj", "card-1", 1, id, None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                id,
+                "ws",
+                "/proj",
+                "card-1",
+                1,
+                id,
+                None,
+            )
             .unwrap();
         ledger.set_session_private(id, private).unwrap();
         (dir, Arc::new(ledger))
@@ -1190,7 +1199,16 @@ mod tests {
     async fn marking_a_session_private_removes_its_chunks_and_only_its() {
         let (_dir, sessions) = sessions_with("s1", false);
         sessions
-            .record_spawn("s10", "ws", "/proj", "card-2", 2, "s10", None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                "s10",
+                "ws",
+                "/proj",
+                "card-2",
+                2,
+                "s10",
+                None,
+            )
             .unwrap();
         let f = fixture_with(FakeState::new(Some("nl-a")), Some(Arc::clone(&sessions)));
         f.indexer.embedder.start().await;
@@ -1430,7 +1448,16 @@ mod tests {
     async fn a_round_moves_every_kind_but_help_to_the_new_model_and_brings_nothing_back() {
         let (_dir, sessions) = sessions_with("s1", false);
         sessions
-            .record_spawn("gone", "ws", "/proj", "card-2", 2, "gone", None)
+            .record_spawn(
+                tugcore::engine::Engine::default(),
+                "gone",
+                "ws",
+                "/proj",
+                "card-2",
+                2,
+                "gone",
+                None,
+            )
             .unwrap();
         let state = FakeState::new(Some("nl-a"));
         let f = fixture_with(Arc::clone(&state), Some(sessions));

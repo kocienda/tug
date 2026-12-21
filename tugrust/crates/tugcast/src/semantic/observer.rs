@@ -227,7 +227,16 @@ mod tests {
 
         fn spawn(&self, id: &str) {
             self.sessions
-                .record_spawn(id, "ws", "/proj", id, 1, id, None)
+                .record_spawn(
+                    tugcore::engine::Engine::default(),
+                    id,
+                    "ws",
+                    "/proj",
+                    id,
+                    1,
+                    id,
+                    None,
+                )
                 .unwrap();
         }
 

@@ -111,15 +111,32 @@ export interface SessionMetadataSnapshot {
   engine: string;
 }
 
-/** The engine a session runs on when its frames name none. */
-export const CLAUDE_ENGINE = "claude";
+/**
+ * Every engine the deck can name: its wire name, and what the deck calls it.
+ * Mirror of `tugcore::engine::Engine::ALL`, in the same order, held to it by
+ * `engine_lists_are_mirrored` in `tugcore/src/engine.rs`, which reads the
+ * `name:` of each line below.
+ */
+export const ENGINES = [
+  { name: "claude", displayName: "Claude Code" },
+] as const;
+
+/** The wire name of an engine the deck knows. */
+export type KnownEngineName = (typeof ENGINES)[number]["name"];
+
+/**
+ * Claude Code's wire name, which is also the engine a session runs on when
+ * its frames name none: the first of {@link ENGINES}, as Claude is the
+ * default of `Engine`.
+ */
+export const CLAUDE_ENGINE: KnownEngineName = ENGINES[0].name;
 
 /**
  * What the deck calls an engine where it names one, as the route badge does.
  * An engine this build has no name for is shown by its wire name.
  */
 export function engineDisplayName(engine: string): string {
-  return engine === CLAUDE_ENGINE ? "Claude Code" : engine;
+  return ENGINES.find((known) => known.name === engine)?.displayName ?? engine;
 }
 
 // ── Internal helpers ──────────────────────────────────────────────────────────

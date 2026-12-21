@@ -666,6 +666,7 @@ async fn close_session_marks_ledger_row_closed_when_claude_id_present() {
     // Pre-seed the ledger so `mark_closed` has a row to transition.
     ledger
         .record_spawn(
+            tugcore::engine::Engine::default(),
             "claude-1",
             "/some/workspace",
             "/some/workspace",
@@ -710,6 +711,7 @@ async fn list_card_bindings_returns_all_card_rows_with_turn_count() {
     // never had a turn.
     ledger
         .record_spawn(
+            tugcore::engine::Engine::default(),
             "empty",
             "ws-1",
             "/proj/alpha",
@@ -723,7 +725,16 @@ async fn list_card_bindings_returns_all_card_rows_with_turn_count() {
 
     // A card with a real conversation (count from the engine reconcile).
     ledger
-        .record_spawn("real", "ws-1", "/proj/beta", "card-B", 2_000, "real", None)
+        .record_spawn(
+            tugcore::engine::Engine::default(),
+            "real",
+            "ws-1",
+            "/proj/beta",
+            "card-B",
+            2_000,
+            "real",
+            None,
+        )
         .unwrap();
     ledger.set_turn_count("real", 1, 3_000).unwrap();
     ledger.mark_closed("real").unwrap();
@@ -774,13 +785,31 @@ async fn list_card_bindings_returns_one_row_per_line_seated_on_the_resume_segmen
 
     // The line's root: closed, with turns of its own.
     ledger
-        .record_spawn("root", "ws-1", "/proj", "card-A", 1_000, "line-A", None)
+        .record_spawn(
+            tugcore::engine::Engine::default(),
+            "root",
+            "ws-1",
+            "/proj",
+            "card-A",
+            1_000,
+            "line-A",
+            None,
+        )
         .unwrap();
     ledger.set_turn_count("root", 4, 1_500).unwrap();
     ledger.mark_closed("root").unwrap();
     // A stage the card rotated into, still live and used later.
     ledger
-        .record_spawn("stage", "ws-1", "/proj", "card-A", 2_000, "line-A", None)
+        .record_spawn(
+            tugcore::engine::Engine::default(),
+            "stage",
+            "ws-1",
+            "/proj",
+            "card-A",
+            2_000,
+            "line-A",
+            None,
+        )
         .unwrap();
     ledger.set_turn_count("stage", 3, 2_500).unwrap();
     ledger.rename("line-A", Some("harbor light")).unwrap();
@@ -830,6 +859,7 @@ async fn resolve_sessions_answers_hits_and_misses_in_one_frame() {
     let full = "f6e43925-1a2b-4c3d-8e9f-0a1b2c3d4e5f";
     ledger
         .record_spawn(
+            tugcore::engine::Engine::default(),
             full,
             "ws-1",
             "/proj/alpha",
@@ -844,6 +874,7 @@ async fn resolve_sessions_answers_hits_and_misses_in_one_frame() {
     let held = "0c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f";
     ledger
         .record_spawn(
+            tugcore::engine::Engine::default(),
             held,
             "ws-1",
             "/proj/alpha",
@@ -1120,6 +1151,7 @@ async fn list_card_bindings_reports_is_alive_for_live_sessions() {
     // entry exists in a Live state.
     ledger
         .record_spawn(
+            tugcore::engine::Engine::default(),
             "live",
             "ws-1",
             "/proj/alive",
@@ -1131,6 +1163,7 @@ async fn list_card_bindings_reports_is_alive_for_live_sessions() {
         .unwrap();
     ledger
         .record_spawn(
+            tugcore::engine::Engine::default(),
             "dead",
             "ws-1",
             "/proj/dead",
@@ -1206,6 +1239,7 @@ async fn list_card_bindings_reports_has_jsonl_from_disk() {
     // on disk.
     ledger
         .record_spawn(
+            tugcore::engine::Engine::default(),
             "withfile",
             "ws-1",
             "/proj/withfile",
@@ -1217,6 +1251,7 @@ async fn list_card_bindings_reports_has_jsonl_from_disk() {
         .unwrap();
     ledger
         .record_spawn(
+            tugcore::engine::Engine::default(),
             "nofile",
             "ws-1",
             "/proj/nofile",
@@ -1253,22 +1288,96 @@ async fn list_card_bindings_reports_has_jsonl_from_disk() {
     );
 }
 
+/// `has_jsonl` reads the seated segment's history with the engine its row
+/// names, so a row on an engine this build does not know reports no
+/// transcript even when a Claude file sits where Claude would write one.
+#[tokio::test]
+async fn list_card_bindings_reports_no_jsonl_for_an_unknown_engine() {
+    let tmp = tempfile::tempdir().unwrap();
+    let claude_root = tmp.path().join("projects");
+    let ledger = Arc::new(
+        SessionLedger::open_with_claude_home(
+            tmp.path().join("sessions.db"),
+            tugcore::claude_home::ClaudeHome::at(tmp.path()),
+        )
+        .unwrap(),
+    );
+    let (sup, ledger, mut rx) = make_supervisor_for_ledger(ledger, None);
+    ledger
+        .record_spawn(
+            tugcore::engine::Engine::default(),
+            "newer",
+            "ws-1",
+            "/proj/newer",
+            "card-Newer",
+            1_000,
+            "newer",
+            None,
+        )
+        .unwrap();
+    seed_external_jsonl(&claude_root, "/proj/newer", "newer", "resume me");
+    ledger.give_session_an_unknown_engine_for_test("newer", "from-the-future");
+
+    let payload = serde_json::to_vec(&serde_json::json!({
+        "action": "list_card_bindings",
+    }))
+    .unwrap();
+    sup.handle_control("list_card_bindings", &payload, 10)
+        .await
+        .expect_handled();
+
+    let response = drain_until_action(&mut rx, "list_card_bindings_ok");
+    let bindings = response["bindings"].as_array().expect("bindings array");
+    let newer = bindings
+        .iter()
+        .find(|b| b["card_id"] == "card-Newer")
+        .expect("the binding is listed");
+    assert_eq!(newer["has_jsonl"], false);
+}
+
 #[tokio::test]
 async fn list_sessions_returns_project_dir_rows_newest_first() {
     let (sup, ledger, mut rx) = make_supervisor_with_ledger();
 
     ledger
-        .record_spawn("s-old", "ws-1", "/proj/alpha", "c1", 1_000, "s-old", None)
+        .record_spawn(
+            tugcore::engine::Engine::default(),
+            "s-old",
+            "ws-1",
+            "/proj/alpha",
+            "c1",
+            1_000,
+            "s-old",
+            None,
+        )
         .unwrap();
     ledger.record_user_prompt("s-old", "old prompt").unwrap();
     ledger.mark_closed("s-old").unwrap();
     ledger
-        .record_spawn("s-new", "ws-1", "/proj/alpha", "c2", 5_000, "s-new", None)
+        .record_spawn(
+            tugcore::engine::Engine::default(),
+            "s-new",
+            "ws-1",
+            "/proj/alpha",
+            "c2",
+            5_000,
+            "s-new",
+            None,
+        )
         .unwrap();
     ledger.record_user_prompt("s-new", "new prompt").unwrap();
     ledger.mark_closed("s-new").unwrap();
     ledger
-        .record_spawn("other", "ws-2", "/proj/beta", "c3", 3_000, "other", None)
+        .record_spawn(
+            tugcore::engine::Engine::default(),
+            "other",
+            "ws-2",
+            "/proj/beta",
+            "c3",
+            3_000,
+            "other",
+            None,
+        )
         .unwrap();
     ledger.record_user_prompt("other", "other prompt").unwrap();
     ledger.mark_closed("other").unwrap();
@@ -1306,6 +1415,7 @@ async fn list_sessions_unions_external_sessions_with_ledger_rows() {
 
     ledger
         .record_spawn(
+            tugcore::engine::Engine::default(),
             "tug-row",
             "ws-1",
             "/proj/alpha",
@@ -1370,6 +1480,7 @@ async fn list_sessions_omits_prompt_free_sessions() {
 
     ledger
         .record_spawn(
+            tugcore::engine::Engine::default(),
             "empty-row",
             "ws-1",
             "/proj/alpha",
@@ -1382,6 +1493,7 @@ async fn list_sessions_omits_prompt_free_sessions() {
     ledger.mark_closed("empty-row").unwrap();
     ledger
         .record_spawn(
+            tugcore::engine::Engine::default(),
             "used-row",
             "ws-1",
             "/proj/alpha",
@@ -1486,6 +1598,7 @@ async fn list_sessions_dedupes_by_session_id_ledger_wins() {
     // Same id on disk AND in the ledger — an adopted session.
     ledger
         .record_spawn(
+            tugcore::engine::Engine::default(),
             EXTERNAL_ID,
             "ws-1",
             "/proj/alpha",
@@ -1535,6 +1648,7 @@ async fn list_sessions_merges_disk_content_into_sparse_ledger_row() {
     // Spawn with NO scan-cache row (cold ledger): the row is sparse.
     ledger
         .record_spawn(
+            tugcore::engine::Engine::default(),
             EXTERNAL_ID,
             "ws-1",
             "/proj/alpha",

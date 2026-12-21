@@ -1607,7 +1607,16 @@ fn a_landing_receipt_on_a_line_of_one_keys_under_that_line() {
     let sessions =
         Arc::new(crate::session_ledger::SessionLedger::open_in_memory().expect("sessions ledger"));
     sessions
-        .record_spawn("solo", "ws", "/proj", "card-1", 1_000, "line-solo", None)
+        .record_spawn(
+            tugcore::engine::Engine::default(),
+            "solo",
+            "ws",
+            "/proj",
+            "card-1",
+            1_000,
+            "line-solo",
+            None,
+        )
         .expect("spawn");
 
     AgentSupervisor::record_landing_receipt(
@@ -1642,11 +1651,16 @@ fn sessions_with_transcripts(
         )
         .expect("sessions ledger"),
     );
-    let (project, _) = crate::session_ledger::claude_project_dir(sessions.claude_home(), "/proj");
+    let (project, _) = tugcore::transcript_source::history_dir(
+        tugcore::engine::Engine::Claude,
+        sessions.history_roots(),
+        "/proj",
+    );
     std::fs::create_dir_all(&project).expect("project dir");
     for (i, (session, msg_id)) in rows.iter().enumerate() {
         sessions
             .record_spawn(
+                tugcore::engine::Engine::default(),
                 session,
                 "ws",
                 "/proj",
@@ -1730,7 +1744,11 @@ fn the_receipt_anchor_is_the_lines_live_head_not_the_id_the_card_was_spawned_as(
     // where a relaunch then "lost" the join beneath two whole stages.
     let shell = Arc::new(crate::shell_ledger::ShellLedger::open_in_memory().expect("shell ledger"));
     let (sessions, dir) = sessions_with_transcripts(&[]);
-    let (project, _) = crate::session_ledger::claude_project_dir(sessions.claude_home(), "/proj");
+    let (project, _) = tugcore::transcript_source::history_dir(
+        tugcore::engine::Engine::Claude,
+        sessions.history_roots(),
+        "/proj",
+    );
     let transcript = |session: &str, msg_id: &str| {
         std::fs::write(
             project.join(format!("{session}.jsonl")),
@@ -1742,14 +1760,32 @@ fn the_receipt_anchor_is_the_lines_live_head_not_the_id_the_card_was_spawned_as(
         .expect("write jsonl");
     };
     sessions
-        .record_spawn("door", "ws", "/proj", "card-1", 1_000, "line-1", None)
+        .record_spawn(
+            tugcore::engine::Engine::default(),
+            "door",
+            "ws",
+            "/proj",
+            "card-1",
+            1_000,
+            "line-1",
+            None,
+        )
         .expect("spawn the door");
     transcript("door", "msg_01DOOR");
     sessions
         .demote_live_to_closed(crate::session_ledger::DemoteScope::EveryLiveRow)
         .expect("the door rotates away");
     sessions
-        .record_spawn("audit", "ws", "/proj", "card-1", 2_000, "line-1", None)
+        .record_spawn(
+            tugcore::engine::Engine::default(),
+            "audit",
+            "ws",
+            "/proj",
+            "card-1",
+            2_000,
+            "line-1",
+            None,
+        )
         .expect("spawn the head");
     sessions
         .set_fork_provenance("audit", "door", None)
@@ -1788,6 +1824,7 @@ fn a_receipt_from_a_transcript_less_session_still_lands_unanchored() {
     let (sessions, _dir) = sessions_with_transcripts(&[]);
     sessions
         .record_spawn(
+            tugcore::engine::Engine::default(),
             "zero-turns",
             "ws",
             "/proj",
@@ -2395,6 +2432,7 @@ fn partial_landing_stage(
     for session in ["s-claim", "s-first", "s-second"] {
         ledger
             .record_spawn(
+                tugcore::engine::Engine::default(),
                 session,
                 "ws",
                 &repo.to_string_lossy(),

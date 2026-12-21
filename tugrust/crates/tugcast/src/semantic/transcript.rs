@@ -36,8 +36,9 @@ use crate::external_sessions::{
     scan_external_sessions_cached, try_resume, user_submission_opens_turn, uuid_key,
 };
 use crate::feeds::operator::is_tug_noise_project;
-use crate::session_ledger::{SessionLedger, claude_project_dir};
+use crate::session_ledger::SessionLedger;
 use crate::turn_engine::{Frontier, parse_significant, step_record};
+use tugcore::transcript_source::{SCANNED_ENGINES, history_dir, history_path};
 
 /// How much of a command labels its result.
 const COMMAND_LABEL_BYTES: usize = 200;
@@ -590,13 +591,14 @@ pub(super) struct Listing {
     walked: HashSet<PathBuf>,
 }
 
-fn session_file(sessions: &SessionLedger, project: &str, session: &str) -> PathBuf {
-    tugcore::transcript_source::history_path(
-        tugcore::engine::Engine::Claude,
-        sessions.claude_home(),
-        project,
-        session,
-    )
+/// The history the scan found for `session`: the first of [`SCANNED_ENGINES`]
+/// that holds its file. `None` when none does, which a session the scan just
+/// listed meets only when its file went between the two reads.
+fn session_file(sessions: &SessionLedger, project: &str, session: &str) -> Option<PathBuf> {
+    SCANNED_ENGINES
+        .iter()
+        .map(|&engine| history_path(engine, sessions.history_roots(), project, session))
+        .find(|path| path.is_file())
 }
 
 fn short_callsign(session: &str) -> String {
@@ -623,16 +625,22 @@ fn list_sessions(sessions: &SessionLedger, also: &[String]) -> Listing {
     for project in &projects {
         let outcome = scan_external_sessions_cached(sessions, project);
         let canonical = outcome.canonical_project_dir;
-        let dir = claude_project_dir(sessions.claude_home(), &canonical).0;
-        if dir.is_dir() {
-            listing.walked.insert(dir);
+        for &engine in SCANNED_ENGINES {
+            let dir = history_dir(engine, sessions.history_roots(), &canonical).0;
+            if dir.is_dir() {
+                listing.walked.insert(dir);
+            }
         }
         for meta in outcome.metas {
-            if seen.insert(meta.session_id.clone()) {
+            if !seen.contains(&meta.session_id) {
+                let Some(path) = session_file(sessions, &canonical, &meta.session_id) else {
+                    continue;
+                };
+                seen.insert(meta.session_id.clone());
                 let callsign = meta.tag.unwrap_or_else(|| short_callsign(&meta.session_id));
                 listing.sessions.push((
                     ListedSession {
-                        path: session_file(sessions, &canonical, &meta.session_id),
+                        path,
                         session: meta.session_id,
                         callsign,
                         done: false,
@@ -1000,7 +1008,11 @@ impl CatchUp {
             if is_tug_noise_project(&project) || !indexer.may_index(&session) {
                 continue;
             }
-            let path = session_file(&sessions, &project, &session);
+            // A live session has a row, so its history is read with the
+            // segment's own engine; an engine this build does not know has none.
+            let Some(path) = sessions.segment_history(&session, &project) else {
+                continue;
+            };
             let Ok(size) = std::fs::metadata(&path).map(|file| file.len() as i64) else {
                 continue;
             };
@@ -1071,6 +1083,7 @@ mod tests {
     use std::time::Duration;
     use tokio_util::sync::CancellationToken;
     use tugcore::claude_home::ClaudeHome;
+    use tugcore::engine::Engine;
     use tugcore::session_transcript::{LANDINGS_HEADING, LANDINGS_MARKER, read_str};
 
     fn user(uuid: &str, parent: Option<&str>, text: &str) -> String {
@@ -1565,12 +1578,21 @@ mod tests {
             std::fs::create_dir_all(&project).unwrap();
             let project = project.canonicalize().unwrap().display().to_string();
             let home = ClaudeHome::at(root.path().join("claude"));
-            let (dir, project) = claude_project_dir(&home, &project);
+            let (dir, project) = history_dir(Engine::Claude, &home.clone().into(), &project);
             std::fs::create_dir_all(&dir).unwrap();
             let sessions = Arc::new(SessionLedger::open_in_memory_with_home(home).unwrap());
             // What makes the project one the ledger knows, with no file of its own.
             sessions
-                .record_spawn("anchor", "ws", &project, "card", 1, "anchor", None)
+                .record_spawn(
+                    tugcore::engine::Engine::default(),
+                    "anchor",
+                    "ws",
+                    &project,
+                    "card",
+                    1,
+                    "anchor",
+                    None,
+                )
                 .unwrap();
             let index = Arc::new(SemanticIndex::open(root.path().join("semantic.db")).unwrap());
             let state = FakeState::new(Some("nl-a"));
@@ -1596,7 +1618,16 @@ mod tests {
 
         fn spawn_live(&self, session: &str) {
             self.sessions
-                .record_spawn(session, "ws", &self.project, session, 1, session, None)
+                .record_spawn(
+                    tugcore::engine::Engine::default(),
+                    session,
+                    "ws",
+                    &self.project,
+                    session,
+                    1,
+                    session,
+                    None,
+                )
                 .unwrap();
         }
 
