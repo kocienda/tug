@@ -300,6 +300,8 @@ describe("the deck learns the session's folders", () => {
     expect(kinds.indexOf("system_metadata")).toBeLessThan(kinds.indexOf("directory_result"));
     const [meta] = await metadata();
     expect(meta.additional_directories).toEqual([dirA]);
+    // The frame names the engine, so the deck is told it as data.
+    expect(meta.engine).toBe("claude");
     expect(meta.model).toBeUndefined();
   });
 

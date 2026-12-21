@@ -60,6 +60,7 @@ function freshFixture(): {
   const sessionsDbPath = join(TMP_ROOT, `sessions-${sessionId}.db`);
   const claudeProjectsRoot = join(TMP_ROOT, `claude-projects-${sessionId}`);
   const jsonlPath = jsonlPathFor(
+    "claude",
     ClaudeHome.at(claudeProjectsRoot),
     projectDir,
     sessionId,

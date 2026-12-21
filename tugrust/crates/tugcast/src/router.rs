@@ -1865,6 +1865,10 @@ async fn intercept_session_control(
                 login: serde_json::to_value(&*login).ok().map(Box::new),
             }
         }
+        ControlOutcome::Error(ControlError::UnknownEngine(_)) => ControlIntercept::HandledError {
+            detail: "unknown_engine",
+            login: None,
+        },
     }
 }
 

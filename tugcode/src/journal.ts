@@ -8,6 +8,7 @@ import { readdir } from "node:fs/promises";
 import { homedir, platform } from "node:os";
 import type { Attachment, ContentBlock } from "./types.ts";
 import type { ClaudeHome } from "./claude-home.ts";
+import type { EngineName } from "./spawn-config.ts";
 import {
   type JsonlEntry,
   type SubagentTranscript,
@@ -24,16 +25,22 @@ const ALLOWED_IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/gif", "im
 const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024; // ~5MB decoded
 
 /**
- * Resolve the on-disk JSONL path for a given resume target.
+ * Where a session segment's history is, told the engine that wrote it — the
+ * one door every tugcode reader resolves the file through, the twin of
+ * `tugcore::transcript_source::history_path`.
  *
- *   `<projects>/<encodeProjectDir(projectDir)>/<id>.jsonl`
+ * Claude's arm: `<projects>/<encodeProjectDir(projectDir)>/<id>.jsonl`.
  */
 export function jsonlPathFor(
+  engine: EngineName,
   claudeHome: ClaudeHome,
   projectDir: string,
   claudeSessionId: string,
 ): string {
-  return join(claudeHome.projectDir(projectDir), `${claudeSessionId}.jsonl`);
+  switch (engine) {
+    case "claude":
+      return join(claudeHome.projectDir(projectDir), `${claudeSessionId}.jsonl`);
+  }
 }
 
 /**

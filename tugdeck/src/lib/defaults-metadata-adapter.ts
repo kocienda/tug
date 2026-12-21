@@ -38,9 +38,10 @@
 
 import { Subscribable } from "./subscribable";
 import { getTugbankClient } from "./tugbank-singleton";
-import type {
-  CapabilityModel,
-  SessionMetadataSnapshot,
+import {
+  CLAUDE_ENGINE,
+  type CapabilityModel,
+  type SessionMetadataSnapshot,
 } from "./session-metadata-store";
 import { DefaultModelStore } from "./default-model-store";
 import { DefaultEffortStore } from "./default-effort-store";
@@ -80,6 +81,7 @@ export function buildDefaultsSnapshot(
     models: catalog ?? [],
     effort,
     additionalDirectories: [],
+    engine: CLAUDE_ENGINE,
   };
   lastBuild = { modelSelector, permissionMode, effort, catalog, snapshot };
   return snapshot;

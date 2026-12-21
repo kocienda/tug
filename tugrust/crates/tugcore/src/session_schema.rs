@@ -129,7 +129,13 @@ pub const CREATE_SESSIONS_SQL: &str = "
         -- attended the session. The session reads `done` while the
         -- first is newer than the second. Both `0` until written.
         last_turn_end_at  INTEGER NOT NULL DEFAULT 0,
-        last_attended_at  INTEGER NOT NULL DEFAULT 0
+        last_attended_at  INTEGER NOT NULL DEFAULT 0,
+        engine            TEXT NOT NULL DEFAULT 'claude'
+        -- The engine this segment runs on (`tugcore::engine::Engine`):
+        -- `session_id` is the thread id of the segment on that engine. A
+        -- row written before the column reads `claude`, the only engine
+        -- there was. A name this build does not know is a session a
+        -- newer build recorded: listed, and never spawned.
     );
 
     CREATE INDEX IF NOT EXISTS sessions_workspace_recent

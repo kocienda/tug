@@ -18,6 +18,7 @@ use std::process::Stdio;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
+use tugcore::engine::Engine;
 use tugcore::instance::Paths;
 
 use futures::FutureExt;
@@ -233,74 +234,92 @@ pub struct SessionChild {
 /// mock in unit tests without a real binary on disk. Production uses
 /// [`TugcodeSpawner`].
 ///
-/// W2: `spawn_child` takes the target `project_dir` per call rather than
-/// capturing it at spawner construction. This lets a single spawner
-/// instance service multiple sessions, each with its own workspace, and
-/// removes the need for the supervisor to rebuild a spawner every time a
-/// new session starts. Implementations must clone the path into owned
-/// storage before `await`-ing, since the returned `SpawnFuture` outlives
-/// the call frame.
+/// `spawn_child` takes everything about one spawn in one [`SpawnRequest`],
+/// including the target `project_dir`, rather than capturing any of it at
+/// spawner construction. A single spawner instance services every session,
+/// each with its own workspace. The request is owned, so an implementation
+/// moves it into the returned `SpawnFuture`, which outlives the call frame.
 pub trait ChildSpawner: Send + Sync + 'static {
-    /// `project_dir` is the user-typed path tugdeck sent in the
-    /// `spawn_session` CONTROL payload; tugcode uses it as the
-    /// subprocess cwd.
-    ///
-    /// `session_id` is the single identifier for this session: the same
-    /// UUID that tugdeck pre-generated for fresh spawns (or picked from
-    /// the sessions record for resume), that tugcast uses as the feed
-    /// routing key, and that claude adopts as its own session id (via
-    /// `--session-id` for new, `--resume` for resume).
-    ///
-    /// `session_mode` is the user's new-vs-resume choice from the Dev
-    /// picker. Forwarded to tugcode as `--session-mode new|resume`.
-    ///
-    /// `resume_claude_session_id` is the persisted claude session id for
-    /// resume spawns whose claude id has diverged from `session_id` (e.g.,
-    /// after a fork). When `Some`, tugcode forwards it to claude as
-    /// `--resume <id>` instead of falling back to `session_id`. `None`
-    /// for fresh spawns and for resume spawns whose claude id was never
-    /// captured (in which case tugcode still uses `session_id` for
-    /// `--resume` — the legacy fallback that works for un-forked
-    /// sessions because their tug and claude ids match).
-    ///
-    /// `permission_mode` is the deck-wide / per-card default permission mode
-    /// tugdeck resolved at spawn time. Forwarded to tugcode as
-    /// `--permission-mode <mode>` so the spawned claude process starts in the
-    /// right mode. `None` when tugdeck sent no mode (older client, or a card
-    /// with no configured default).
-    ///
-    /// `relocate_from` names the conversation a directory change forks from,
-    /// forwarded as `--relocate-from` / `--relocate-from-dir`. `None` for
-    /// every session that did not move.
-    ///
-    /// `granted_dirs` are the folders the session was granted beyond its own
-    /// directory, in grant order, forwarded as one `--granted-dir` each so
-    /// tugcode spawns claude with them. Empty for a session granted none.
-    ///
-    /// `effort` is the reasoning-effort level tugdeck resolved for the card at
-    /// spawn time, kept on the ledger entry and moved by a live `effort_change`
+    fn spawn_child(&self, request: SpawnRequest) -> SpawnFuture;
+}
+
+/// Everything one spawn of a session's child is told: which engine runs it,
+/// where, under which id, and the state it is born holding.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SpawnRequest {
+    /// The user-typed path tugdeck sent in the `spawn_session` CONTROL
+    /// payload; tugcode uses it as the subprocess cwd.
+    pub project_dir: PathBuf,
+    /// The single identifier for this session: the same UUID that tugdeck
+    /// pre-generated for fresh spawns (or picked from the sessions record
+    /// for resume), that tugcast uses as the feed routing key, and that
+    /// claude adopts as its own session id (via `--session-id` for new,
+    /// `--resume` for resume).
+    pub session_id: String,
+    /// The user's new-vs-resume choice from the Dev picker. Forwarded to
+    /// tugcode as `--session-mode new|resume`.
+    pub session_mode: SessionMode,
+    /// The engine that runs this segment, read off its ledger entry.
+    /// Forwarded to tugcode as `--engine <name>`.
+    pub engine: Engine,
+    /// The persisted engine thread id for resume spawns whose id has
+    /// diverged from `session_id` (e.g., after a fork). When `Some`, tugcode
+    /// forwards it to claude as `--resume <id>` instead of falling back to
+    /// `session_id`. `None` for fresh spawns and for resume spawns whose id
+    /// was never captured (in which case tugcode still uses `session_id` for
+    /// `--resume`, which works for un-forked sessions because their two ids
+    /// match).
+    pub resume_engine_session_id: Option<String>,
+    /// The deck-wide / per-card default permission mode tugdeck resolved at
+    /// spawn time. Forwarded to tugcode as `--permission-mode <mode>` so the
+    /// spawned claude process starts in the right mode. `None` when tugdeck
+    /// sent no mode (older client, or a card with no configured default).
+    pub permission_mode: Option<String>,
+    /// The conversation a directory change forks from, forwarded as
+    /// `--relocate-from` / `--relocate-from-dir`. `None` for every session
+    /// that did not move.
+    pub relocate_from: Option<RelocateOrigin>,
+    /// The folders the session was granted beyond its own directory, in
+    /// grant order, forwarded as one `--granted-dir` each so tugcode spawns
+    /// claude with them. Empty for a session granted none.
+    pub granted_dirs: Vec<String>,
+    /// The reasoning-effort level tugdeck resolved for the card at spawn
+    /// time, kept on the ledger entry and moved by a live `effort_change`
     /// frame. Forwarded to tugcode as `--effort <level>` so the first claude
     /// starts at it rather than at the default and being respawned to apply
     /// it. `None` when the card has no level (no per-card level, no default).
-    ///
-    /// `crash_respawn` is true on every spawn after the loop's first: the
-    /// child before this one died. Forwarded as `--crash-respawn`, so tugcode
-    /// re-creates a session claude never wrote to disk instead of resuming
-    /// it. A segment killed before its first message has no conversation
-    /// file, and `--resume` of it is "No conversation found".
-    #[allow(clippy::too_many_arguments)]
-    fn spawn_child(
-        &self,
-        project_dir: &Path,
-        session_id: &str,
+    pub effort: Option<String>,
+    /// True on every spawn after the loop's first: the child before this one
+    /// died. Forwarded as `--crash-respawn`, so tugcode re-creates a session
+    /// claude never wrote to disk instead of resuming it. A segment killed
+    /// before its first message has no conversation file, and `--resume` of
+    /// it is "No conversation found".
+    pub crash_respawn: bool,
+}
+
+#[cfg(test)]
+impl SpawnRequest {
+    /// A request for a session on the default engine holding nothing beyond
+    /// its directory, id and mode; a test sets the rest by name. Production
+    /// names every field, so a field added later cannot be left defaulted.
+    pub fn new(
+        project_dir: impl Into<PathBuf>,
+        session_id: impl Into<String>,
         session_mode: SessionMode,
-        resume_claude_session_id: Option<&str>,
-        permission_mode: Option<&str>,
-        relocate_from: Option<&RelocateOrigin>,
-        granted_dirs: &[String],
-        effort: Option<&str>,
-        crash_respawn: bool,
-    ) -> SpawnFuture;
+    ) -> Self {
+        Self {
+            project_dir: project_dir.into(),
+            session_id: session_id.into(),
+            session_mode,
+            engine: Engine::default(),
+            resume_engine_session_id: None,
+            permission_mode: None,
+            relocate_from: None,
+            granted_dirs: Vec::new(),
+            effort: None,
+            crash_respawn: false,
+        }
+    }
 }
 
 /// The conversation a directory change forks from: the parent's claude id and
@@ -332,30 +351,23 @@ impl TugcodeSpawner {
 }
 
 /// Resolve the `(program, args)` pair for invoking tugcode at `tugcode_path`
-/// against `project_dir`. Pure helper extracted so unit tests can assert the
-/// exact argv without spawning a real subprocess.
+/// for one spawn. Pure helper extracted so unit tests can assert the exact
+/// argv without spawning a real subprocess.
 ///
 /// - Paths ending in `.ts` are run via `bun run <path>` (dev fallback).
 /// - Anything else is invoked directly.
 ///
 /// The returned args vector always carries
-/// `["--dir", <project_dir>, "--session-id", <uuid>, "--session-mode", <new|resume>]`,
-/// and additionally `["--resume-session", <claude_session_id>]` when
-/// `resume_claude_session_id` is `Some` (only emitted for resume spawns
-/// whose claude session id has diverged from `session_id`), and one
-/// `["--granted-dir", <path>]` per folder in `granted_dirs`, and
-/// `["--effort", <level>]` when `effort` is `Some`.
-#[allow(clippy::too_many_arguments)]
+/// `["--dir", <project_dir>, "--session-id", <uuid>, "--engine", <name>, "--session-mode", <new|resume>]`,
+/// and additionally `["--resume-session", <engine_session_id>]` when
+/// `resume_engine_session_id` is `Some` (only emitted for resume spawns
+/// whose thread id has diverged from `session_id`), one
+/// `["--granted-dir", <path>]` per folder in `granted_dirs`,
+/// `["--effort", <level>]` when `effort` is `Some`, and `--crash-respawn`
+/// last on a respawn.
 pub(crate) fn build_tugcode_command(
     tugcode_path: &Path,
-    project_dir: &Path,
-    session_id: &str,
-    session_mode: SessionMode,
-    resume_claude_session_id: Option<&str>,
-    permission_mode: Option<&str>,
-    relocate_from: Option<&RelocateOrigin>,
-    granted_dirs: &[String],
-    effort: Option<&str>,
+    request: &SpawnRequest,
 ) -> (String, Vec<String>) {
     let (program, mut args): (String, Vec<String>) =
         if tugcode_path.extension().and_then(|s| s.to_str()) == Some("ts") {
@@ -373,23 +385,28 @@ pub(crate) fn build_tugcode_command(
             )
         };
     args.push("--dir".to_string());
-    args.push(project_dir.display().to_string());
+    args.push(request.project_dir.display().to_string());
     args.push("--session-id".to_string());
-    args.push(session_id.to_string());
+    args.push(request.session_id.clone());
+    // The engine is always named, so tugcode never has to guess which one a
+    // session runs on; tugcode itself defaults to Claude only for a harness
+    // that predates the flag.
+    args.push("--engine".to_string());
+    args.push(request.engine.as_str().to_string());
     args.push("--session-mode".to_string());
-    args.push(session_mode.as_flag_value().to_string());
+    args.push(request.session_mode.as_flag_value().to_string());
     // A directory change's origin rides beside `--session-mode new`: tugcode
     // forks from it until the fork's JSONL exists. Absent, the argv is exactly
     // what it was before directory changes existed.
-    if let Some(origin) = relocate_from {
+    if let Some(origin) = &request.relocate_from {
         args.push("--relocate-from".to_string());
         args.push(origin.parent_session_id.clone());
         args.push("--relocate-from-dir".to_string());
         args.push(origin.parent_project_dir.clone());
     }
-    if let Some(id) = resume_claude_session_id {
+    if let Some(id) = &request.resume_engine_session_id {
         args.push("--resume-session".to_string());
-        args.push(id.to_string());
+        args.push(id.clone());
     }
     // The deck-wide / per-card default permission mode tugdeck resolved at
     // spawn time, forwarded so the spawned claude process starts in the
@@ -398,15 +415,15 @@ pub(crate) fn build_tugcode_command(
     // it at runtime, racing the first turn). `None` when tugdeck sent no
     // mode (older client, or a card with neither a per-card mode nor a
     // configured default) — tugcode then keeps its own default.
-    if let Some(mode) = permission_mode {
+    if let Some(mode) = &request.permission_mode {
         args.push("--permission-mode".to_string());
-        args.push(mode.to_string());
+        args.push(mode.clone());
     }
     // The folders the session was granted, read off its ledger row, so a
     // resume across launches or a crash respawn spawns claude able to reach
     // them. Absent for a session granted none, which is the argv it had
     // before grants existed.
-    for dir in granted_dirs {
+    for dir in &request.granted_dirs {
         args.push("--granted-dir".to_string());
         args.push(dir.clone());
     }
@@ -414,55 +431,34 @@ pub(crate) fn build_tugcode_command(
     // level applied after spawn costs a respawn, and on a new card that
     // respawn landed over its first prompt. Absent, the argv is the one it was
     // before effort rode the spawn.
-    if let Some(level) = effort {
+    if let Some(level) = &request.effort {
         args.push("--effort".to_string());
-        args.push(level.to_string());
+        args.push(level.clone());
+    }
+    if request.crash_respawn {
+        args.push("--crash-respawn".to_string());
     }
     (program, args)
 }
 
 impl ChildSpawner for TugcodeSpawner {
-    fn spawn_child(
-        &self,
-        project_dir: &Path,
-        session_id: &str,
-        session_mode: SessionMode,
-        resume_claude_session_id: Option<&str>,
-        permission_mode: Option<&str>,
-        relocate_from: Option<&RelocateOrigin>,
-        granted_dirs: &[String],
-        effort: Option<&str>,
-        crash_respawn: bool,
-    ) -> SpawnFuture {
+    fn spawn_child(&self, request: SpawnRequest) -> SpawnFuture {
         let tugcode_path = self.tugcode_path.clone();
-        let granted_dirs = granted_dirs.to_vec();
-        let effort = effort.map(|s| s.to_string());
-        let project_dir = project_dir.to_path_buf();
-        let session_id = session_id.to_string();
-        let resume_claude_session_id = resume_claude_session_id.map(|s| s.to_string());
-        let permission_mode = permission_mode.map(|s| s.to_string());
-        let relocate_from = relocate_from.cloned();
         Box::pin(async move {
-            let (cmd, mut args) = build_tugcode_command(
-                &tugcode_path,
-                &project_dir,
-                &session_id,
+            let (cmd, args) = build_tugcode_command(&tugcode_path, &request);
+            let SpawnRequest {
+                project_dir,
+                session_id,
                 session_mode,
-                resume_claude_session_id.as_deref(),
-                permission_mode.as_deref(),
-                relocate_from.as_ref(),
-                &granted_dirs,
-                effort.as_deref(),
-            );
-            if crash_respawn {
-                args.push("--crash-respawn".to_string());
-            }
+                resume_engine_session_id,
+                ..
+            } = request;
             tracing::info!(
                 target: "dev::session-lifecycle",
                 event = "bridge.tugcode_spawn",
                 tug_session_id = %session_id,
                 session_mode = session_mode.as_wire_str(),
-                resume_claude_session_id = resume_claude_session_id.as_deref().unwrap_or(""),
+                resume_engine_session_id = resume_engine_session_id.as_deref().unwrap_or(""),
                 cmd = %cmd,
                 args = ?args,
                 cwd = %project_dir.display(),
@@ -617,7 +613,8 @@ pub enum RelayOutcome {
 /// Default retry backoff between crash-loop iterations.
 pub const DEFAULT_RETRY_DELAY: Duration = Duration::from_secs(1);
 
-/// How the bridge learns whether `claude` is logged in.
+/// How the bridge learns whether the session's engine is ready to run: its
+/// binary is there and signed in.
 ///
 /// The respawn auth gate below shells out to the real `claude` binary, which
 /// makes its verdict a fact about the HOST rather than about the session: a
@@ -634,8 +631,9 @@ pub const DEFAULT_RETRY_DELAY: Duration = Duration::from_secs(1);
 /// budget on the first crash, which is luck rather than a decision.
 #[derive(Debug, Clone)]
 pub enum AuthProbe {
-    /// Run `claude auth status --json`. What production passes.
-    Claude,
+    /// Ask the segment's own engine, read off the ledger entry at the respawn.
+    /// What production passes. Claude's arm runs `claude auth status --json`.
+    ByEngine,
     /// Answer without a subprocess. What a test passes to say which host it
     /// means — including a logged-out one, which no test could reach before.
     ///
@@ -647,9 +645,14 @@ pub enum AuthProbe {
 }
 
 impl AuthProbe {
-    async fn resolve(&self) -> crate::feeds::claude_auth::AuthState {
+    /// The readiness of `engine`, in the shape the gate reads. Each engine's
+    /// arm maps its own answer onto it, so the details the deck reads
+    /// (`claude_missing`, `auth_required`) stay one vocabulary.
+    async fn resolve(&self, engine: Engine) -> crate::feeds::claude_auth::AuthState {
         match self {
-            Self::Claude => crate::feeds::claude_auth::probe().await,
+            Self::ByEngine => match engine {
+                Engine::Claude => crate::feeds::claude_auth::probe().await,
+            },
             #[cfg(test)]
             Self::Fixed(state) => state.clone(),
         }
@@ -731,8 +734,8 @@ pub async fn run_session_bridge(
     changeset_bumper: crate::feeds::changeset::ChangesetBumper,
     cancel: CancellationToken,
     retry_delay: Duration,
-    // How the respawn auth gate decides whether `claude` is logged in.
-    // Production passes `AuthProbe::Claude`; a test passes the verdict it means
+    // How the respawn auth gate decides whether the session's engine is ready.
+    // Production passes `AuthProbe::ByEngine`; a test passes the verdict it means
     // rather than inheriting the build machine's.
     auth_probe: AuthProbe,
     // Hands a `/compact-then` prompt back when the child goes away: a crash
@@ -779,7 +782,8 @@ pub async fn run_session_bridge(
         let crash_respawn = is_respawn;
         is_respawn = true;
         let auth_detail = if probe_auth {
-            match auth_probe.resolve().await {
+            let engine = ledger_entry.lock().await.engine;
+            match auth_probe.resolve(engine).await {
                 crate::feeds::claude_auth::AuthState::LoggedIn(_) => None,
                 crate::feeds::claude_auth::AuthState::ClaudeMissing => Some("claude_missing"),
                 crate::feeds::claude_auth::AuthState::LoggedOut => Some("auth_required"),
@@ -829,7 +833,7 @@ pub async fn run_session_bridge(
                 entry.input_tx = None;
                 // `card_id` is preserved across the errored transition;
                 // liveness is encoded in `spawn_state`.
-                let claude_id = entry.claude_session_id.clone();
+                let claude_id = entry.engine_session_id.clone();
                 drop(entry);
                 // Crash exhaustion is a `failed` lifecycle ending: the
                 // session row stays in the ledger as a diagnostic crumb so
@@ -862,7 +866,7 @@ pub async fn run_session_bridge(
             }
         }
 
-        // Read the persisted claude_session_id off the ledger entry
+        // Read the persisted engine_session_id off the ledger entry
         // before each spawn iteration. On the first iteration after
         // rebind, this carries the value that `rebind_from_tugbank` read
         // from tugbank. On a crash-loop retry mid-life, it carries the
@@ -871,13 +875,13 @@ pub async fn run_session_bridge(
         // `None`, so the spawner falls back to the legacy `--resume
         // <session_id>` path that works because tug and claude ids are
         // equal for un-forked sessions.
-        let resume_claude_session_id = {
+        let resume_engine_session_id = {
             let entry = ledger_entry.lock().await;
-            entry.claude_session_id.clone()
+            entry.engine_session_id.clone()
         };
 
         // The mode the session is *in*, read fresh on every iteration for the
-        // same reason `resume_claude_session_id` is: a live `permission_mode`
+        // same reason `resume_engine_session_id` is: a live `permission_mode`
         // frame moves `entry.permission_mode` while the child is up, and a
         // crash-loop respawn is the one respawn that never leaves this
         // function. Read once above the loop it would hand every retry the
@@ -905,6 +909,9 @@ pub async fn run_session_bridge(
             entry.effort.clone()
         };
 
+        // The engine this segment runs on, fixed for the segment's life.
+        let engine = ledger_entry.lock().await.engine;
+
         // The folders the session was granted, read once from the ledger row
         // it resumes and kept on the entry after that, where a grant made
         // while it runs moves them; a crash respawn then carries what the
@@ -914,7 +921,7 @@ pub async fn run_session_bridge(
             match cached {
                 Some(dirs) => dirs,
                 None => {
-                    let row = resume_claude_session_id
+                    let row = resume_engine_session_id
                         .clone()
                         .unwrap_or_else(|| tug_session_id.as_str().to_owned());
                     let dirs = match session_ledger.as_ref() {
@@ -934,21 +941,22 @@ pub async fn run_session_bridge(
             event = "spawn.child_invoke",
             tug_session_id = %tug_session_id,
             session_mode = session_mode.as_wire_str(),
-            resume_claude_session_id = resume_claude_session_id.as_deref().unwrap_or(""),
+            resume_engine_session_id = resume_engine_session_id.as_deref().unwrap_or(""),
             project_dir = %project_dir_str,
         );
         let spawn_result = tokio::select! {
-            result = spawner.spawn_child(
-                project_dir.as_path(),
-                session_id_str.as_str(),
+            result = spawner.spawn_child(SpawnRequest {
+                project_dir: project_dir.clone(),
+                session_id: session_id_str.clone(),
                 session_mode,
-                resume_claude_session_id.as_deref(),
-                permission_mode.as_deref(),
-                relocate_from.as_ref(),
-                &granted_dirs,
-                effort.as_deref(),
+                engine,
+                resume_engine_session_id: resume_engine_session_id.clone(),
+                permission_mode: permission_mode.clone(),
+                relocate_from: relocate_from.clone(),
+                granted_dirs: granted_dirs.clone(),
+                effort: effort.clone(),
                 crash_respawn,
-            ) => result,
+            }) => result,
             _ = cancel.cancelled() => return,
         };
         let child = match spawn_result {
@@ -1787,7 +1795,7 @@ async fn mint_receipt_rows(
 
 /// Single relay iteration: handshake with the child, pump CODE_INPUT into
 /// stdin, splice-stamp stdout lines into the merger channel, populate
-/// `claude_session_id` on `session_init`, and publish `SESSION_STATE = live`
+/// `engine_session_id` on `session_init`, and publish `SESSION_STATE = live`
 /// once a `session_init` arrives.
 ///
 /// Generic over the stdin/stdout concrete types so tests can drive this
@@ -2111,6 +2119,7 @@ async fn relay_session_io_tracked(
                                     "a segment was announced"
                                 );
                                 let mut entry = ledger_entry.lock().await;
+                                let engine = entry.engine;
                                 // A queue, not a slot: two announcements can be
                                 // in flight before either init arrives, and a
                                 // slot let the second overwrite the first —
@@ -2130,6 +2139,7 @@ async fn relay_session_io_tracked(
                                         // ([P10]).
                                         stage_label: segment.stage.clone(),
                                         stage_model: segment.model.clone(),
+                                        engine,
                                     },
                                 );
                             }
@@ -2137,7 +2147,7 @@ async fn relay_session_io_tracked(
 
                         // `session_init` path: atomic promote. Lock the
                         // ledger entry once and perform all four side
-                        // effects — populate `claude_session_id`, flip
+                        // effects — populate `engine_session_id`, flip
                         // `spawn_state` to `Live`, drain the per-session
                         // queue into `input_tx`, and publish the wire
                         // `SESSION_STATE = live` frame — so there is no
@@ -2156,12 +2166,12 @@ async fn relay_session_io_tracked(
                         // us to `Closed`, or a previous iteration that
                         // already promoted, both short-circuit cleanly.
                         if line.contains("\"type\":\"session_init\"") {
-                            let claude_id = parse_claude_session_id(line.as_bytes());
+                            let claude_id = parse_engine_session_id(line.as_bytes());
                             tracing::info!(
                                 target: "dev::session-lifecycle",
                                 event = "session_init.parse",
                                 tug_session_id = %tug_session_id,
-                                claude_session_id = claude_id.as_deref().unwrap_or(""),
+                                engine_session_id = claude_id.as_deref().unwrap_or(""),
                             );
                             // Snapshot the per-session bookkeeping fields the
                             // ledger needs (workspace key + bound card id) under
@@ -2186,9 +2196,9 @@ async fn relay_session_io_tracked(
                                 previous_claude_id,
                             ) = {
                                 let mut entry = ledger_entry.lock().await;
-                                let previous_claude_id = entry.claude_session_id.clone();
+                                let previous_claude_id = entry.engine_session_id.clone();
                                 if let Some(id) = &claude_id {
-                                    if entry.claude_session_id.as_deref() != Some(id.as_str()) {
+                                    if entry.engine_session_id.as_deref() != Some(id.as_str()) {
                                         entry.turns_ended = 0;
                                         // The split counts go with the total
                                         // ([P02]). `stage_turn_ended` reads
@@ -2217,7 +2227,7 @@ async fn relay_session_io_tracked(
                                         // or rotated again on its first step.
                                         entry.context_window_tokens = None;
                                     }
-                                    entry.claude_session_id = Some(id.clone());
+                                    entry.engine_session_id = Some(id.clone());
                                 }
                                 // The announcement this init names ([P04]),
                                 // taken from wherever it sits in the queue —
@@ -2505,6 +2515,28 @@ async fn relay_session_io_tracked(
                                     }
                                 }
                             }
+                            // The engine a segment that is no fork runs on.
+                            // `record_spawn` wrote the column's default, which
+                            // is Claude; a spawn the deck named another engine
+                            // for writes its own here, so the row a resume
+                            // reads names the engine the segment ran on. A
+                            // fork's engine is written with its provenance
+                            // below.
+                            if let (Some(ledger), None) = (session_ledger, &segment) {
+                                let engine = ledger_entry.lock().await.engine;
+                                if engine != Engine::default() {
+                                    let row = record_id.to_string();
+                                    if let Err(err) =
+                                        ledger.run(move |l| l.set_engine(&row, engine)).await
+                                    {
+                                        warn!(
+                                            session = %tug_session_id,
+                                            error = %err,
+                                            "set_engine failed; the segment reads as the default engine"
+                                        );
+                                    }
+                                }
+                            }
                             // The segment now exists on its line; write its
                             // provenance beside it.
                             if let (Some(ledger), Some(fork)) = (session_ledger, &segment) {
@@ -2522,6 +2554,18 @@ async fn relay_session_io_tracked(
                                                 session = %sid,
                                                 error = %err,
                                                 "set_fork_provenance failed; the fork keeps its callsign but loses its parentage record"
+                                            );
+                                        }
+                                        // The engine the new id is a thread on,
+                                        // which the row written at the spawn
+                                        // took from the column's default.
+                                        if let Err(err) =
+                                            ledger.set_engine(&record_id, fork.engine)
+                                        {
+                                            warn!(
+                                                session = %sid,
+                                                error = %err,
+                                                "set_engine failed; the segment reads as the default engine"
                                             );
                                         }
                                         // What the rotation seated it as, beside where
@@ -2572,7 +2616,7 @@ async fn relay_session_io_tracked(
                             if let Some(ledger) = session_ledger {
                                 let claude_id = {
                                     let entry = ledger_entry.lock().await;
-                                    entry.claude_session_id.clone()
+                                    entry.engine_session_id.clone()
                                 };
                                 if let Some(id) = claude_id {
                                     let (telemetry, breakdown) = ledger
@@ -2743,7 +2787,7 @@ async fn relay_session_io_tracked(
                             let (claude_id, lineage) = {
                                 let entry = ledger_entry.lock().await;
                                 (
-                                    entry.claude_session_id.clone(),
+                                    entry.engine_session_id.clone(),
                                     entry.replayed_lineage.clone(),
                                 )
                             };
@@ -2874,7 +2918,7 @@ async fn relay_session_io_tracked(
                             } else {
                                 let claude_id = {
                                     let entry = ledger_entry.lock().await;
-                                    entry.claude_session_id.clone()
+                                    entry.engine_session_id.clone()
                                 };
                                 if let Some(id) = claude_id {
                                     // Only a turn that ended with a result
@@ -2962,7 +3006,7 @@ async fn relay_session_io_tracked(
                             // merge the replay would clobber the live
                             // values on every resume.
                             //
-                            // Key the ledger by `claude_session_id`
+                            // Key the ledger by `engine_session_id`
                             // (captured by the session_init interceptor
                             // above), NOT by the line's own
                             // `session_id` field — the live path's
@@ -2971,14 +3015,14 @@ async fn relay_session_io_tracked(
                             // `#step-20-3-6` "Intercept-key sourcing".
                             //
                             // If the merge cannot proceed (ledger
-                            // absent, claude_session_id absent, parse
+                            // absent, engine_session_id absent, parse
                             // error, ledger write error), the line
                             // passes through unchanged. The wire
                             // delivery must not depend on persistence
                             // success.
                             let claude_id = {
                                 let entry = ledger_entry.lock().await;
-                                entry.claude_session_id.clone()
+                                entry.engine_session_id.clone()
                             };
                             match (session_ledger, claude_id) {
                                 (Some(ledger), Some(id)) => {
@@ -3008,7 +3052,7 @@ async fn relay_session_io_tracked(
                                 let row_id = {
                                     let mut entry = ledger_entry.lock().await;
                                     entry.granted_dirs = Some(dirs.clone());
-                                    entry.claude_session_id.clone()
+                                    entry.engine_session_id.clone()
                                 }
                                 .unwrap_or_else(|| tug_session_id.as_str().to_owned());
                                 if let Some(ledger) = session_ledger {
@@ -3051,7 +3095,7 @@ async fn relay_session_io_tracked(
                             {
                                 let row_id = {
                                     let entry = ledger_entry.lock().await;
-                                    entry.claude_session_id.clone()
+                                    entry.engine_session_id.clone()
                                 }
                                 .unwrap_or_else(|| tug_session_id.as_str().to_owned());
                                 let title_row = row_id.clone();
@@ -3845,7 +3889,7 @@ async fn relay_session_io_tracked(
                     if let Some(text) = &is_user_message {
                         let claude_id = {
                             let entry = ledger_entry.lock().await;
-                            entry.claude_session_id.clone()
+                            entry.engine_session_id.clone()
                         };
                         if let Some(id) = claude_id {
                             let truncated = crate::session_ledger::truncate_user_prompt(text);
@@ -3929,8 +3973,8 @@ async fn relay_session_io_tracked(
 // ---------------------------------------------------------------------------
 
 /// Extract Claude Code's internal `session_id` field from a `session_init`
-/// stream-json line. Used to populate `LedgerEntry::claude_session_id`.
-fn parse_claude_session_id(line: &[u8]) -> Option<String> {
+/// stream-json line. Used to populate `LedgerEntry::engine_session_id`.
+fn parse_engine_session_id(line: &[u8]) -> Option<String> {
     let value: serde_json::Value = serde_json::from_slice(line).ok()?;
     value
         .get("session_id")
@@ -4296,14 +4340,14 @@ fn inject_turn_timing(
 fn merge_and_persist_system_metadata(
     line: &[u8],
     ledger: &crate::session_ledger::SessionLedger,
-    claude_session_id: &str,
+    engine_session_id: &str,
     tug_session_id: &TugSessionId,
 ) -> Vec<u8> {
     let Ok(incoming) = serde_json::from_slice::<serde_json::Value>(line) else {
         return line.to_vec();
     };
 
-    let current_payload_bytes = match ledger.get_session_metadata(claude_session_id) {
+    let current_payload_bytes = match ledger.get_session_metadata(engine_session_id) {
         Ok(Some(row)) => Some(row.payload),
         Ok(None) => None,
         Err(e) => {
@@ -4336,7 +4380,7 @@ fn merge_and_persist_system_metadata(
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_millis() as i64)
         .unwrap_or(0);
-    if let Err(e) = ledger.record_session_metadata(claude_session_id, &merged_bytes, captured_at) {
+    if let Err(e) = ledger.record_session_metadata(engine_session_id, &merged_bytes, captured_at) {
         crate::ledger_integrity::health::note_error("sessions", &e);
         warn!(
             session = %tug_session_id,
@@ -4722,7 +4766,7 @@ mod tests {
         ));
         {
             let mut entry = ledger_entry.lock().await;
-            entry.claude_session_id = Some(claude_id.to_string());
+            entry.engine_session_id = Some(claude_id.to_string());
             entry.replayed_lineage =
                 lineage.map(|ids| ids.iter().map(|id| (*id).to_string()).collect::<Vec<_>>());
         }
@@ -5042,7 +5086,7 @@ mod tests {
             Some("line-1"),
             &[&stage, &init_line("stage-1")],
             |entry| {
-                entry.claude_session_id = Some("root".to_string());
+                entry.engine_session_id = Some("root".to_string());
                 entry.turns_ended = 10;
                 entry.prompt_turns_ended = 10;
                 entry.wake_turns_ended = 2;
@@ -5087,7 +5131,7 @@ mod tests {
             Some("line-1"),
             &[&stage, &init_line("stage-1")],
             |entry| {
-                entry.claude_session_id = Some("root".to_string());
+                entry.engine_session_id = Some("root".to_string());
                 entry.stage_turn_active(true);
             },
         )
@@ -6964,14 +7008,11 @@ mod tests {
     fn test_build_tugcode_command_binary_passes_all_args() {
         let (program, args) = build_tugcode_command(
             Path::new("/opt/tugtool/tugcode"),
-            Path::new("/work/alpha"),
-            "sess-alpha-uuid",
-            SessionMode::New,
-            None,
-            None,
-            None,
-            &[],
-            None,
+            &SpawnRequest::new(
+                Path::new("/work/alpha"),
+                "sess-alpha-uuid",
+                SessionMode::New,
+            ),
         );
         assert_eq!(program, "/opt/tugtool/tugcode");
         assert_eq!(
@@ -6981,6 +7022,8 @@ mod tests {
                 "/work/alpha".to_string(),
                 "--session-id".to_string(),
                 "sess-alpha-uuid".to_string(),
+                "--engine".to_string(),
+                "claude".to_string(),
                 "--session-mode".to_string(),
                 "new".to_string(),
             ]
@@ -6991,14 +7034,7 @@ mod tests {
     fn test_build_tugcode_command_ts_uses_bun_run_and_passes_all_args() {
         let (program, args) = build_tugcode_command(
             Path::new("/u/src/tugtool/tugcode/src/main.ts"),
-            Path::new("/work/beta"),
-            "sess-beta-uuid",
-            SessionMode::New,
-            None,
-            None,
-            None,
-            &[],
-            None,
+            &SpawnRequest::new(Path::new("/work/beta"), "sess-beta-uuid", SessionMode::New),
         );
         assert_eq!(program, "bun");
         assert_eq!(
@@ -7010,6 +7046,8 @@ mod tests {
                 "/work/beta".to_string(),
                 "--session-id".to_string(),
                 "sess-beta-uuid".to_string(),
+                "--engine".to_string(),
+                "claude".to_string(),
                 "--session-mode".to_string(),
                 "new".to_string(),
             ]
@@ -7024,25 +7062,11 @@ mod tests {
         let spawner = TugcodeSpawner::new(PathBuf::from("/opt/tugtool/tugcode"));
         let (_p1, args1) = build_tugcode_command(
             &spawner.tugcode_path,
-            Path::new("/work/a"),
-            "sess-a",
-            SessionMode::New,
-            None,
-            None,
-            None,
-            &[],
-            None,
+            &SpawnRequest::new(Path::new("/work/a"), "sess-a", SessionMode::New),
         );
         let (_p2, args2) = build_tugcode_command(
             &spawner.tugcode_path,
-            Path::new("/work/b"),
-            "sess-b",
-            SessionMode::New,
-            None,
-            None,
-            None,
-            &[],
-            None,
+            &SpawnRequest::new(Path::new("/work/b"), "sess-b", SessionMode::New),
         );
         assert!(args1.iter().any(|a| a == "/work/a"));
         assert!(args1.iter().any(|a| a == "sess-a"));
@@ -7053,17 +7077,31 @@ mod tests {
     }
 
     #[test]
+    fn the_argv_names_the_engine_the_request_carries() {
+        let (_, args) = build_tugcode_command(
+            Path::new("/opt/tugtool/tugcode"),
+            &SpawnRequest {
+                engine: Engine::Claude,
+                ..SpawnRequest::new(Path::new("/work/n"), "sess-n", SessionMode::Resume)
+            },
+        );
+        let i = args
+            .iter()
+            .position(|a| a == "--engine")
+            .expect("--engine is always on the argv");
+        assert_eq!(args[i + 1], Engine::Claude.as_str());
+        assert_eq!(
+            args.iter().filter(|a| *a == "--engine").count(),
+            1,
+            "the engine is named once: {args:?}"
+        );
+    }
+
+    #[test]
     fn test_build_tugcode_command_emits_session_mode_resume() {
         let (_, args) = build_tugcode_command(
             Path::new("/opt/tugtool/tugcode"),
-            Path::new("/work/x"),
-            "sess-x",
-            SessionMode::Resume,
-            None,
-            None,
-            None,
-            &[],
-            None,
+            &SpawnRequest::new(Path::new("/work/x"), "sess-x", SessionMode::Resume),
         );
         let i = args
             .iter()
@@ -7072,7 +7110,7 @@ mod tests {
         assert_eq!(args.get(i + 1).map(String::as_str), Some("resume"));
     }
 
-    /// When `resume_claude_session_id` is `Some`, the helper
+    /// When `resume_engine_session_id` is `Some`, the helper
     /// appends `--resume-session <id>` after `--session-mode`. When
     /// `None`, the flag is omitted entirely (legacy fallback path —
     /// tugcode then uses `--session-id` for its `--resume <id>` claude
@@ -7082,14 +7120,10 @@ mod tests {
     fn test_build_tugcode_command_emits_resume_session_when_id_is_some() {
         let (_, args) = build_tugcode_command(
             Path::new("/opt/tugtool/tugcode"),
-            Path::new("/work/y"),
-            "sess-y-tug-uuid",
-            SessionMode::Resume,
-            Some("claude-internal-id-7"),
-            None,
-            None,
-            &[],
-            None,
+            &SpawnRequest {
+                resume_engine_session_id: Some("claude-internal-id-7".into()),
+                ..SpawnRequest::new(Path::new("/work/y"), "sess-y-tug-uuid", SessionMode::Resume)
+            },
         );
         let i = args
             .iter()
@@ -7112,14 +7146,7 @@ mod tests {
     fn test_build_tugcode_command_omits_resume_session_when_id_is_none() {
         let (_, args) = build_tugcode_command(
             Path::new("/opt/tugtool/tugcode"),
-            Path::new("/work/z"),
-            "sess-z",
-            SessionMode::Resume,
-            None,
-            None,
-            None,
-            &[],
-            None,
+            &SpawnRequest::new(Path::new("/work/z"), "sess-z", SessionMode::Resume),
         );
         assert!(
             !args.iter().any(|a| a == "--resume-session"),
@@ -7135,14 +7162,10 @@ mod tests {
     fn test_build_tugcode_command_emits_permission_mode_when_some() {
         let (_, args) = build_tugcode_command(
             Path::new("/opt/tugtool/tugcode"),
-            Path::new("/work/p"),
-            "sess-p",
-            SessionMode::New,
-            None,
-            Some("plan"),
-            None,
-            &[],
-            None,
+            &SpawnRequest {
+                permission_mode: Some("plan".into()),
+                ..SpawnRequest::new(Path::new("/work/p"), "sess-p", SessionMode::New)
+            },
         );
         let i = args
             .iter()
@@ -7161,14 +7184,10 @@ mod tests {
         };
         let (_, args) = build_tugcode_command(
             Path::new("/opt/tugtool/tugcode"),
-            Path::new("/work/b"),
-            "sess-moved",
-            SessionMode::New,
-            None,
-            None,
-            Some(&origin),
-            &[],
-            None,
+            &SpawnRequest {
+                relocate_from: Some(origin.clone()),
+                ..SpawnRequest::new(Path::new("/work/b"), "sess-moved", SessionMode::New)
+            },
         );
         let mode = args
             .iter()
@@ -7188,14 +7207,7 @@ mod tests {
 
         let (_, plain) = build_tugcode_command(
             Path::new("/opt/tugtool/tugcode"),
-            Path::new("/work/b"),
-            "sess-moved",
-            SessionMode::New,
-            None,
-            None,
-            None,
-            &[],
-            None,
+            &SpawnRequest::new(Path::new("/work/b"), "sess-moved", SessionMode::New),
         );
         assert_eq!(
             plain,
@@ -7204,6 +7216,8 @@ mod tests {
                 "/work/b",
                 "--session-id",
                 "sess-moved",
+                "--engine",
+                "claude",
                 "--session-mode",
                 "new"
             ]
@@ -7215,14 +7229,10 @@ mod tests {
         let dirs = vec!["/Users/me/notes".to_string(), "/Users/me/specs".to_string()];
         let (_, args) = build_tugcode_command(
             Path::new("/opt/tugtool/tugcode"),
-            Path::new("/work/g"),
-            "sess-g",
-            SessionMode::Resume,
-            None,
-            None,
-            None,
-            &dirs,
-            None,
+            &SpawnRequest {
+                granted_dirs: dirs.clone(),
+                ..SpawnRequest::new(Path::new("/work/g"), "sess-g", SessionMode::Resume)
+            },
         );
         let granted: Vec<&str> = args
             .iter()
@@ -7311,14 +7321,7 @@ mod tests {
     fn test_build_tugcode_command_omits_permission_mode_when_none() {
         let (_, args) = build_tugcode_command(
             Path::new("/opt/tugtool/tugcode"),
-            Path::new("/work/q"),
-            "sess-q",
-            SessionMode::New,
-            None,
-            None,
-            None,
-            &[],
-            None,
+            &SpawnRequest::new(Path::new("/work/q"), "sess-q", SessionMode::New),
         );
         assert!(
             !args.iter().any(|a| a == "--permission-mode"),
@@ -7332,14 +7335,10 @@ mod tests {
     fn test_build_tugcode_command_emits_effort_when_some() {
         let (_, args) = build_tugcode_command(
             Path::new("/opt/tugtool/tugcode"),
-            Path::new("/work/e"),
-            "sess-e",
-            SessionMode::New,
-            None,
-            None,
-            None,
-            &[],
-            Some("medium"),
+            &SpawnRequest {
+                effort: Some("medium".into()),
+                ..SpawnRequest::new(Path::new("/work/e"), "sess-e", SessionMode::New)
+            },
         );
         let i = args
             .iter()
@@ -7352,14 +7351,7 @@ mod tests {
     fn test_build_tugcode_command_omits_effort_when_none() {
         let (_, args) = build_tugcode_command(
             Path::new("/opt/tugtool/tugcode"),
-            Path::new("/work/e"),
-            "sess-e",
-            SessionMode::New,
-            None,
-            None,
-            None,
-            &[],
-            None,
+            &SpawnRequest::new(Path::new("/work/e"), "sess-e", SessionMode::New),
         );
         assert!(
             !args.iter().any(|a| a == "--effort"),
@@ -7382,16 +7374,16 @@ mod tests {
     }
 
     #[test]
-    fn test_parse_claude_session_id_present() {
+    fn test_parse_engine_session_id_present() {
         let line = br#"{"type":"session_init","session_id":"claude-abc"}"#;
-        assert_eq!(parse_claude_session_id(line), Some("claude-abc".into()));
+        assert_eq!(parse_engine_session_id(line), Some("claude-abc".into()));
     }
 
     #[test]
-    fn test_parse_claude_session_id_absent() {
+    fn test_parse_engine_session_id_absent() {
         let line = br#"{"type":"session_init"}"#;
-        assert_eq!(parse_claude_session_id(line), None);
-        assert_eq!(parse_claude_session_id(b"not json"), None);
+        assert_eq!(parse_engine_session_id(line), None);
+        assert_eq!(parse_engine_session_id(b"not json"), None);
     }
 
     // ── reconcile decision (parse_replay_complete_total_turns) ───────────────
@@ -7546,18 +7538,7 @@ mod tests {
     }
 
     impl ChildSpawner for ShellSpawner {
-        fn spawn_child(
-            &self,
-            _project_dir: &std::path::Path,
-            _session_id: &str,
-            _session_mode: SessionMode,
-            _resume_claude_session_id: Option<&str>,
-            _permission_mode: Option<&str>,
-            _relocate_from: Option<&RelocateOrigin>,
-            _granted_dirs: &[String],
-            _effort: Option<&str>,
-            _crash_respawn: bool,
-        ) -> SpawnFuture {
+        fn spawn_child(&self, _request: crate::feeds::agent_bridge::SpawnRequest) -> SpawnFuture {
             let mut command = tokio::process::Command::new("/bin/sh");
             command
                 .env_clear()
@@ -7670,17 +7651,11 @@ mod tests {
             args: vec![ready.clone()],
         };
         let child = spawner
-            .spawn_child(
-                std::path::Path::new("."),
+            .spawn_child(SpawnRequest::new(
+                ".",
                 "sess-ignores-term",
                 SessionMode::New,
-                None,
-                None,
-                None,
-                &[],
-                None,
-                false,
-            )
+            ))
             .await
             .expect("spawn");
         wait_for_file(&ready).await;
@@ -7735,17 +7710,11 @@ mod tests {
 
         let spawner = TugcodeSpawner::new(script);
         let mut child = spawner
-            .spawn_child(
+            .spawn_child(SpawnRequest::new(
                 dir.path(),
                 "tug-sess-xyz",
                 SessionMode::New,
-                None,
-                None,
-                None,
-                &[],
-                None,
-                false,
-            )
+            ))
             .await
             .expect("spawn stand-in tugcode");
 
@@ -7784,17 +7753,11 @@ mod tests {
         let mut argv = Vec::new();
         for crash_respawn in [false, true] {
             let mut child = spawner
-                .spawn_child(
-                    dir.path(),
-                    "tug-sess-xyz",
-                    SessionMode::Resume,
-                    Some("claude-seg-2"),
-                    None,
-                    None,
-                    &[],
-                    None,
+                .spawn_child(SpawnRequest {
+                    resume_engine_session_id: Some("claude-seg-2".into()),
                     crash_respawn,
-                )
+                    ..SpawnRequest::new(dir.path(), "tug-sess-xyz", SessionMode::Resume)
+                })
                 .await
                 .expect("spawn stand-in tugcode");
             let mut out = String::new();
@@ -8192,7 +8155,7 @@ mod tests {
                 CrashBudget::new(3, Duration::from_secs(60)),
             ),
         ));
-        ledger_entry.lock().await.claude_session_id = Some("claude-1".to_string());
+        ledger_entry.lock().await.engine_session_id = Some("claude-1".to_string());
         let recorder: Arc<dyn SessionsRecorder> = Arc::new(CountingSessionsRecorder::new(&[]));
         let (_input_tx, mut input_rx) = mpsc::channel::<Frame>(16);
         let (merger_tx, mut merger_rx) = mpsc::channel::<Frame>(256);

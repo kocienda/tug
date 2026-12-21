@@ -7613,6 +7613,7 @@ Some context.
             background: false,
             last_turn_end_at: 0,
             last_attended_at: 0,
+            engine: "claude".into(),
         }
     }
 

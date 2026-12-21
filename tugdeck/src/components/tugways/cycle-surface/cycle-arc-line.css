@@ -75,9 +75,10 @@
    leading bar. Its header starts on the gutter, where the arc's tile starts,
    so the bar drawn at the header's edge would stand against the tile: it
    stands out in the gutter instead, thinner, with air before the tile. */
-.cycle-arc > .tug-accordion-header .tug-accordion-trigger[data-key-cursor]::before {
-  inset-inline-start: calc(-1 * (var(--tugx-cycle-arc-cursor-bar-width, 3px) + var(--tugx-cycle-arc-cursor-bar-gap, 4px)));
-  width: var(--tugx-cycle-arc-cursor-bar-width, 3px);
+.cycle-arc {
+  /* A 3px bar with 4px of air before the tile. */
+  --tugx-accordion-item-cursor-bar-inset: -7px;
+  --tugx-accordion-item-cursor-bar-width: 3px;
 }
 
 /* On the card the line is the header of the arc's section: the face lays

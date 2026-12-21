@@ -3,17 +3,17 @@
 
 import {
   drainPendingWrites,
-  emitErrorFrame,
   errorFrame,
   readLine,
   writeLine,
   writeLineAndExit,
 } from "./ipc.ts";
-import { IPC_VERSION, isProtocolInit, isUserMessage } from "./types.ts";
+import { isProtocolInit, isUserMessage } from "./types.ts";
 import { dispatchInbound } from "./inbound-dispatch.ts";
+import type { SessionEngine } from "./engine.ts";
 import { SessionManager, resolvePluginDir } from "./session.ts";
 import { isPermissionMode, type PermissionMode } from "./permissions.ts";
-import { parseEffortArg } from "./spawn-config.ts";
+import { DEFAULT_ENGINE, parseEffortArg, parseEngineArg } from "./spawn-config.ts";
 import {
   loadTranscript,
   StubReplayEngine,
@@ -22,7 +22,6 @@ import {
 import { readClaudeCodeSettings } from "./claude-code-settings.ts";
 import { ContextBreakdownEmitter } from "./context-breakdown.ts";
 import { initTokenizer } from "./tokenizer.ts";
-import { logSessionLifecycle } from "./session-lifecycle-log.ts";
 import { claudeHomeFromEnv } from "./claude-home.ts";
 import { join } from "node:path";
 import {
@@ -98,6 +97,11 @@ let permissionMode: PermissionMode | undefined;
 // level costs a respawn, and on a new card that respawn landed over its first
 // prompt.
 let effort: string | undefined;
+// `--engine <name>` is the engine this session runs on, named by tugcast
+// from the segment's ledger entry. Absent means Claude, so an older harness
+// still runs; a name this build does not know is refused in `main()` with an
+// error frame before anything else happens.
+let engineArg: string | undefined;
 // `--relocate-from <claude id>` and `--relocate-from-dir <dir>` name the
 // conversation a directory change forks from: tugcast passes both when a card
 // moved into this session's directory, and SessionManager forks
@@ -206,6 +210,9 @@ for (let i = 0; i < args.length; i++) {
     const raw = args[i + 1];
     sessionMode = raw === "resume" ? "resume" : "new";
     i++;
+  } else if (args[i] === "--engine" && i + 1 < args.length) {
+    engineArg = args[i + 1];
+    i++;
   } else if (args[i] === "--resume-session" && i + 1 < args.length) {
     resumeSessionId = args[i + 1];
     i++;
@@ -267,15 +274,17 @@ if (relocateFrom !== undefined || relocateFromDir !== undefined) {
   }
 }
 
+const engineName = parseEngineArg(engineArg);
+
 console.log(
-  `Starting tugcode (projectDir: ${projectDir}, sessionId: ${sessionId}, sessionMode: ${sessionMode}${resumeSessionId ? `, resumeSessionId: ${resumeSessionId}` : ""}${relocation ? `, relocateFrom: ${relocation.parentClaudeId} in ${relocation.parentProjectDir}` : ""}${permissionMode ? `, permissionMode: ${permissionMode}` : ""}${stubTranscriptPath ? `, stubTranscript: ${stubTranscriptPath}` : ""})`,
+  `Starting tugcode (projectDir: ${projectDir}, sessionId: ${sessionId}, engine: ${engineName ?? engineArg}, sessionMode: ${sessionMode}${resumeSessionId ? `, resumeSessionId: ${resumeSessionId}` : ""}${relocation ? `, relocateFrom: ${relocation.parentClaudeId} in ${relocation.parentProjectDir}` : ""}${permissionMode ? `, permissionMode: ${permissionMode}` : ""}${stubTranscriptPath ? `, stubTranscript: ${stubTranscriptPath}` : ""})`,
 );
 
-// Session manager (initialized after protocol handshake). Only
-// populated in the live (claude-spawning) path; stub-replay mode
-// leaves this null and routes all messages through `stubReplay`.
-let sessionManager: SessionManager | null = null;
-let stubReplay: StubReplayEngine | null = null;
+// The engine running this session. The stub-replay engine is made at
+// startup from its transcript; Claude's `SessionManager` at the handshake,
+// once the user's settings are read. Null until one exists, and a verb that
+// arrives then is dropped.
+let engine: SessionEngine | null = null;
 
 /**
  * The `tug-quiesce` flush budget: how long tugcode gives itself to end
@@ -347,7 +356,7 @@ async function quiesce(reason: string, code = 0): Promise<void> {
     // guarantees an exit, and the stdout drain below needs the rest.
     // Passing the full budget down would starve the drain — the very
     // frames this path exists to protect — whenever claude is slow.
-    await sessionManager?.shutdown({ graceMs: QUIESCE_FLUSH_BUDGET_MS / 2 });
+    await engine?.shutdown({ graceMs: QUIESCE_FLUSH_BUDGET_MS / 2 });
     await drainPendingWrites();
   }, QUIESCE_FLUSH_BUDGET_MS);
   if (!flushed) {
@@ -382,6 +391,20 @@ process.on("unhandledRejection", (err) => {
 // the live claude subprocess doesn't keep Bun's event loop alive and
 // leave tugcode running as an orphan.
 async function main() {
+  // A session on an engine this build does not know is never run, and never
+  // run on Claude in its place: say so and stop before the handshake.
+  if (engineName === null) {
+    await writeLineAndExit(
+      errorFrame(
+        "unknown_engine",
+        `this session runs on the engine \`${engineArg}\`, which this build of tugcode does not know`,
+        false,
+      ),
+      1,
+    );
+    return; // unreachable in production; guard for tests that stub process.exit
+  }
+
   // Build the Claude tokenizer (embedded tiktoken wasm) before any session
   // handling so the synchronous `countTokens` in the context breakdown /
   // skills inventory has its encoder ready. See `tokenizer.ts` for why this
@@ -394,7 +417,7 @@ async function main() {
   if (stubTranscriptPath !== undefined) {
     try {
       const transcript = loadTranscript(stubTranscriptPath);
-      stubReplay = new StubReplayEngine({
+      engine = new StubReplayEngine({
         transcript,
         sessionId,
         emit: (msg) => writeLine(msg),
@@ -436,189 +459,54 @@ async function main() {
         return; // unreachable in production; guard for tests that stub process.exit
       }
 
-      // Stub mode: synthesize the handshake from the replay engine
-      // and skip claude-spawn entirely.
-      if (stubReplay !== null) {
-        stubReplay.synthesizeHandshake(msg.version);
-        continue;
-      }
-
-      // Read the user's Claude Code settings once at session start
-      // and build the context_breakdown emitter from them. Settings
-      // come from `~/.claude/settings.json` and degrade to documented
-      // defaults on missing / malformed file — the emitter is
-      // production-resilient. See claude-code-settings.ts for the
-      // exact fallback policy.
-      const claudeCodeSettings = await readClaudeCodeSettings();
-      const contextBreakdownEmitter = new ContextBreakdownEmitter({
-        sessionId,
-        claudeHome: claudeHomeFromEnv(),
-        cwd: projectDir,
-        // The effective plugin dir — mirrors `SessionManager.getPluginDir()`:
-        // the universal, app-level bundled tugplug (never the project source).
-        // Its `agents/` and `skills/` fold into the breakdown.
-        pluginDir: resolvePluginDir(),
-        settings: claudeCodeSettings,
-      });
-
-      // Create session manager and initialize claude process
-      sessionManager = new SessionManager(
-        projectDir,
-        sessionId,
-        sessionMode,
-        resumeSessionId,
-        {
+      // Claude's engine is made here, at the handshake: it is built from the
+      // user's Claude Code settings, read once at session start. A stub
+      // engine was made at startup and is already here.
+      if (engine === null) {
+        // Settings come from `~/.claude/settings.json` and degrade to
+        // documented defaults on a missing / malformed file — the emitter is
+        // production-resilient. See claude-code-settings.ts for the exact
+        // fallback policy.
+        const claudeCodeSettings = await readClaudeCodeSettings();
+        const contextBreakdownEmitter = new ContextBreakdownEmitter({
+          sessionId,
+          claudeHome: claudeHomeFromEnv(),
+          cwd: projectDir,
+          // The effective plugin dir — mirrors `SessionManager.getPluginDir()`:
+          // the universal, app-level bundled tugplug (never the project source).
+          // Its `agents/` and `skills/` fold into the breakdown.
+          pluginDir: resolvePluginDir(),
+          settings: claudeCodeSettings,
+        });
+        engine = new SessionManager(projectDir, sessionId, sessionMode, resumeSessionId, {
           contextBreakdownEmitter,
           initialPermissionMode: permissionMode,
           initialEffort: effort,
           relocation,
           crashRespawn,
           grantedDirectories,
-        },
-      );
-
-      // Send protocol_ack first (with placeholder session_id)
-      writeLine({
-        type: "protocol_ack",
-        version: 1,
-        session_id: "pending", // Will be replaced by session_init
-        ipc_version: IPC_VERSION,
-      });
-
-      // Step R0d cold-boot order. Resume mode emits the synthetic
-      // `session_init` via `prepareSession()` so tugcast can promote
-      // the supervisor's entry from Spawning to Live and broadcast
-      // `spawn_session_ok` immediately; tugdeck constructs services
-      // and dispatches `request_replay` (Phase A-R1 / Step R1c). The
-      // claude spawn happens in the background — `handleUserMessage`
-      // awaits the readiness gate established in `prepareSession()`
-      // so any user submit that lands before claude is ready blocks
-      // until it is.
-      //
-      // Step R4 (Phase A-R4): the cold-boot path no longer invokes
-      // `runReplay()` directly. Replay is request-driven only — the
-      // `request_replay` verb is the single trigger. The supervisor
-      // queues the verb during the Spawning window and drains it
-      // into tugcode's stdin during the same critical section that
-      // promotes Spawning→Live, so replay still arrives at the same
-      // wire timing as the pre-collapse startup-replay path.
-      //
-      // New mode keeps the historical eager path: `initialize()`
-      // spawns claude and emits the synthetic init synchronously.
-      // There's no JSONL to replay and no user-perceived dead window
-      // to fix.
-      if (sessionMode === "resume") {
-        try {
-          sessionManager.prepareSession();
-        } catch (err) {
-          console.error("Session prepare failed:", err);
-          await writeLineAndExit(
-            errorFrame("session_prepare_failed", `Session prepare failed: ${err}`, false),
-            1,
-          );
-        }
-
-        // Ready to serve verbs: the synthetic session_init is on the
-        // wire and the supervisor can promote Spawning→Live. The
-        // background claude spawn below is NOT part of this split —
-        // the user-visible replay path doesn't wait on it.
-        logSessionLifecycle("perf.boot", {
-          ms: Date.now() - PROCESS_STARTED_AT,
-          session_id: sessionId,
-          session_mode: sessionMode,
-        });
-
-        // Background claude spawn. The IPC loop continues; the
-        // returned Promise is the readiness gate that
-        // `handleUserMessage` awaits.
-        const claudeReady = sessionManager.spawnClaudeAndWatch();
-        // Surface unhandled rejection from the spawn promise to
-        // stderr so a synchronous exception inside `spawnClaude`
-        // (e.g. a missing claude binary) doesn't go silent. The
-        // typical failure surfaces through the early-exit watcher,
-        // which writes its own IPC lines and calls process.exit;
-        // this catch is for the unexpected synchronous-throw case.
-        claudeReady.catch(async (err) => {
-          console.error("Background claude spawn failed:", err);
-          await writeLineAndExit(
-            errorFrame(
-              "background_spawn_failed",
-              `Background claude spawn failed: ${err}`,
-              false,
-            ),
-            1,
-          );
-        });
-      } else {
-        // New mode: eager spawn + emit init via the historical
-        // single-call entry point. Behavior unchanged from pre-R0d.
-        try {
-          await sessionManager.initialize();
-        } catch (err) {
-          console.error("Session initialization failed:", err);
-          await writeLineAndExit(
-            errorFrame(
-              "session_init_failed",
-              `Session initialization failed: ${err}`,
-              false,
-            ),
-            1,
-          );
-        }
-        logSessionLifecycle("perf.boot", {
-          ms: Date.now() - PROCESS_STARTED_AT,
-          session_id: sessionId,
-          session_mode: sessionMode,
+          bootStartedAt: PROCESS_STARTED_AT,
+          engine: engineName ?? DEFAULT_ENGINE,
         });
       }
+      await engine.handshake(msg.version);
     } else if (isUserMessage(msg)) {
-      // Stub mode: dispatch the next recorded turn. Out-of-bounds
-      // produces an error event from the engine and asks us to
-      // shut down.
-      if (stubReplay !== null) {
-        const ok = stubReplay.dispatchTurn({
-          content: msg.content,
-          ...(typeof msg.submission_id === "string" ? { submissionId: msg.submission_id } : {}),
-        });
-        if (!ok) {
-          // The engine emitted its own error event — after any paced turn
-          // still streaming — and quiesce drains it onto the pipe instead
-          // of racing a bare exit against it.
-          await stubReplay.paced;
-          await quiesce("stub replay exhausted", 1);
-        }
+      if (engine === null) {
+        console.error("User message received before session initialized");
         continue;
       }
-      if (sessionManager) {
-        sessionManager.handleUserMessage(msg).catch((err) => {
-          console.error("handleUserMessage failed:", err);
-          emitErrorFrame(
-            "user_message_failed",
-            `Failed to handle user message: ${err}`,
-            true,
-          );
-        });
-      } else {
-        console.error("User message received before session initialized");
+      // An engine that can take no more has emitted its own error, after any
+      // turn still streaming; quiesce drains it onto the pipe instead of
+      // racing a bare exit against it.
+      if ((await engine.submitUserMessage(msg)) === "exhausted") {
+        await quiesce("the engine has no more turns", 1);
       }
-    } else if (msg.type === "interrupt" && stubReplay !== null) {
-      // Stub mode has no SessionManager for the registry to reach: the
-      // engine stops its streaming turn, or receipts an interrupt with none.
-      stubReplay.interrupt();
-    } else if (msg.type === "request_inflight" && stubReplay !== null) {
-      // Stub mode answers from what its engine has emitted, as production
-      // answers from the turn in hand.
-      stubReplay.requestInflight();
-    } else if (msg.type === "request_replay" && stubReplay !== null) {
-      // Stub mode has no JSONL: a read of the session is an empty bracket,
-      // and a read of a turn range is answered from the turns it has streamed.
-      stubReplay.answerReplay(msg.window, msg.ask_id);
     } else {
       // Every other inbound verb dispatches through the registry
       // ([#step-13c1]). Unknown verbs can't reach here — `isInboundMessage`
       // gated `readLine`, and protocol_init / user_message are handled above.
       dispatchInbound(msg, {
-        sessionManager,
+        engine,
         sessionId,
         projectDir,
         writeLine,

@@ -867,19 +867,8 @@ struct RecordingSpawner {
 }
 
 impl ChildSpawner for RecordingSpawner {
-    fn spawn_child(
-        &self,
-        _project_dir: &std::path::Path,
-        _session_id: &str,
-        _session_mode: SessionMode,
-        _resume_claude_session_id: Option<&str>,
-        permission_mode: Option<&str>,
-        _relocate_from: Option<&crate::feeds::agent_bridge::RelocateOrigin>,
-        _granted_dirs: &[String],
-        _effort: Option<&str>,
-        _crash_respawn: bool,
-    ) -> SpawnFuture {
-        let _ = self.modes.send(permission_mode.map(str::to_string));
+    fn spawn_child(&self, request: crate::feeds::agent_bridge::SpawnRequest) -> SpawnFuture {
+        let _ = self.modes.send(request.permission_mode.clone());
         Box::pin(async { pending::<std::io::Result<SessionChild>>().await })
     }
 }
@@ -1541,7 +1530,7 @@ async fn rotated_stop_harness(
     )
     .await;
     let entry = sup.ledger.lock().await.get(&card).cloned().expect("entry");
-    entry.lock().await.claude_session_id = Some("segment-B".to_string());
+    entry.lock().await.engine_session_id = Some("segment-B".to_string());
     (sup, entry, input_rx, register_rx)
 }
 

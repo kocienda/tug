@@ -26,6 +26,8 @@
  * @knob --tugx-accordion-end-chevron-gap — the space before an `end` chevron, between it and the header's trailing controls
  * @knob --tugx-accordion-item-end-chevron-gap — the same space set on one item, for its own header alone: an accordion nested in the item's content keeps the gap it would have had
  * @knob --tugx-accordion-end-chevron-size — an `end` chevron's size, for a host whose rows want the fold to stand out
+ * @knob --tugx-accordion-item-cursor-bar-width — the keyboard cursor bar's width on one item's header, for a host whose rows want a thinner mark than the deck's
+ * @knob --tugx-accordion-item-cursor-bar-inset — where that bar stands from the trigger's leading edge (negative stands it out in a gutter), for one item's header
  */
 
 /* ---- Component-tier aliases — resolve to base tier in one hop [L17] ---- */
@@ -383,10 +385,11 @@ body {
   content: "";
   position: absolute;
   inset-block: 0;
-  inset-inline-start: 0;
+  inset-inline-start: var(--tugx-accordion-item-cursor-bar-inset, 0);
   /* A plain full-height stripe at the leading edge — the same rectangle the
-     list's cursor row draws, from the same knob. */
-  width: var(--tugx-focus-cursor-bar-width);
+     list's cursor row draws, from the same knob. An item may set its own
+     width and inset; both stop at its content, below. */
+  width: var(--tugx-accordion-item-cursor-bar-width, var(--tugx-focus-cursor-bar-width));
   background: var(--tugx-focus-cursor-bar-color);
   /* Over any fill the trigger paints, including its hover background. */
   z-index: 1;
@@ -487,6 +490,8 @@ body {
      there reads the gap its host set for every row. `initial` leaves the
      knob unset, which falls back to that gap. */
   --tugx-accordion-item-end-chevron-gap: initial;
+  --tugx-accordion-item-cursor-bar-width: initial;
+  --tugx-accordion-item-cursor-bar-inset: initial;
 }
 
 /* Expand animation [L14] */

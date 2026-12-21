@@ -1201,6 +1201,7 @@ pub(crate) fn merged_history_rows(
                     background: false,
                     last_turn_end_at: 0,
                     last_attended_at: 0,
+                    engine: entry.engine,
                 },
                 source: HistorySource::Index,
                 instance,
@@ -4571,6 +4572,7 @@ mod tests {
             title: None,
             created_at_ms,
             updated_at_ms: created_at_ms + 10,
+            engine: "claude".into(),
         }
     }
 
@@ -9588,6 +9590,7 @@ mod tests {
                     title: None,
                     created_at_ms,
                     updated_at_ms: created_at_ms,
+                    engine: "claude".into(),
                 })
                 .expect("indexed");
         }

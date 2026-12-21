@@ -98,7 +98,8 @@ import type {
 import { IPC_VERSION } from "./types.ts";
 import { errorFrame } from "./ipc.ts";
 import { turnAfterHeld } from "./replay.ts";
-import type { ContentBlock, ReplayAfterTurn, ReplayWindow } from "@tugproto/inbound";
+import type { ContentBlock, ReplayAfterTurn, ReplayWindow, UserMessage } from "@tugproto/inbound";
+import type { SessionEngine, UserMessageOutcome } from "./engine.ts";
 
 /**
  * The `user_message` that opened a turn: its content and its submission id,
@@ -316,7 +317,7 @@ function openerFields(opener: StubTurnOpener | undefined): { content: ContentBlo
  * call. `synthesizeHandshake` runs once at startup to emit the
  * non-turn ProtocolAck + SessionInit.
  */
-export class StubReplayEngine {
+export class StubReplayEngine implements SessionEngine {
   private readonly transcript: TugcodeTranscript;
   private readonly emit: (msg: OutboundMessage) => void;
   private readonly sessionId: string;
@@ -587,6 +588,52 @@ export class StubReplayEngine {
     });
     return turnAfterHeld(held, this.turnsDone.length, turnOf);
   }
+
+  // ---- The engine interface ---------------------------------------------
+  //
+  // The required part of `SessionEngine`, mapped onto the methods above. The
+  // optional verbs are absent: a stub session has no permissions, model,
+  // folders, tasks or rewind, and drops them as it always has.
+
+  /** The handshake: the synthesized `protocol_ack` and `session_init`. */
+  async handshake(version: number): Promise<void> {
+    this.synthesizeHandshake(version);
+  }
+
+  /**
+   * The next recorded turn. Past the last one the engine emits its error and
+   * is exhausted, once any paced turn still streaming has put out its end.
+   */
+  async submitUserMessage(msg: UserMessage): Promise<UserMessageOutcome> {
+    const ok = this.dispatchTurn({
+      content: msg.content,
+      ...(typeof msg.submission_id === "string" ? { submissionId: msg.submission_id } : {}),
+    });
+    if (ok) return "taken";
+    await this.paced;
+    return "exhausted";
+  }
+
+  /** A stub turn has no queued message to take back, so `retract` changes nothing. */
+  handleInterrupt(_retract: boolean): void {
+    this.interrupt();
+  }
+
+  /** A read of the session; a stub has no lineage or relocation to follow. */
+  async runReplay(
+    window?: ReplayWindow,
+    _lineage?: unknown,
+    _relocation?: unknown,
+    askId?: string,
+  ): Promise<void> {
+    this.answerReplay(window, askId);
+  }
+
+  /** A stub read is answered at once, so there is never one to cancel. */
+  cancelReplay(): void {}
+
+  /** A stub runs nothing that needs stopping. */
+  async shutdown(_opts?: { graceMs?: number }): Promise<void> {}
 
   /** Resolves when every paced turn dispatched so far has emitted its last output. */
   get paced(): Promise<void> {

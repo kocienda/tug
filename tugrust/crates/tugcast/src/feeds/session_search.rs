@@ -132,6 +132,7 @@ mod tests {
             title: title.map(str::to_owned),
             created_at_ms: updated_at_ms - 10,
             updated_at_ms,
+            engine: "claude".into(),
         }
     }
 

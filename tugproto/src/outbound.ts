@@ -357,7 +357,9 @@ export type ErrorFrameSite =
   /** A submit waited out its horizon behind a respawn that never cleared. */
   | "send_respawn_timeout"
   /** The stub replay engine ran past the end of its transcript. */
-  | "stub_replay_exhausted";
+  | "stub_replay_exhausted"
+  /** `--engine` named an engine this build does not know. */
+  | "unknown_engine";
 
 export interface ErrorEvent {
   type: "error";
@@ -695,6 +697,13 @@ export interface SystemMetadata {
    * "none"; absent says nothing and tugcast's merge keeps the list it holds.
    */
   additional_directories?: string[];
+  /**
+   * The engine the session runs on (`"claude"` today), from tugcode's
+   * `--engine`. tugcode names it on the spawn-time frame, the first of every
+   * spawn, and tugcast's merge keeps it while later frames omit it; a session
+   * with none (one recorded before the field) reads as Claude.
+   */
+  engine?: string;
 }
 
 /**

@@ -1333,6 +1333,7 @@ mod tests {
             title: title.map(str::to_string),
             created_at_ms: 1_000,
             updated_at_ms: 2_000,
+            engine: "claude".into(),
         }
     }
 

@@ -136,6 +136,16 @@ impl AgentSupervisor {
                         Ok(s) => s,
                         Err(e) => return ControlOutcome::Error(e),
                     };
+                // An engine named on the frame must be one this build knows;
+                // absent, the spawn runs on the default.
+                let engine = match parsed.engine.as_deref().map(tugcore::engine::Engine::parse) {
+                    None => None,
+                    Some(Ok(engine)) => Some(engine),
+                    Some(Err(unknown)) => {
+                        warn!(action = action.as_str(), error = %unknown, "handle_control: rejected spawn_session");
+                        return ControlOutcome::Error(ControlError::UnknownEngine(unknown));
+                    }
+                };
                 self.do_spawn_session(
                     &parsed.card_id,
                     parsed.tug_session_id,
@@ -143,6 +153,7 @@ impl AgentSupervisor {
                     parsed.session_mode,
                     parsed.permission_mode,
                     parsed.effort,
+                    engine,
                     parsed.tag,
                     parsed.line_id,
                     parsed.relocate_from.map(TugSessionId::new),
@@ -305,10 +316,10 @@ impl AgentSupervisor {
         // Spawning { return }`) catch the close and skip its publish,
         // preserving frame order on the wire.
         //
-        // Also snapshot the `workspace_key` and `claude_session_id` under
+        // Also snapshot the `workspace_key` and `engine_session_id` under
         // this same lock so Phase 3 can call `registry.release` and Phase 5
         // can mark the ledger row closed without re-acquiring it.
-        let (workspace_key, claude_session_id, held_refcount) = {
+        let (workspace_key, engine_session_id, held_refcount) = {
             let mut entry = entry_arc.lock().await;
             entry.cancel.cancel();
             // Bare assignment (not `try_transition`) because the entry is
@@ -330,7 +341,7 @@ impl AgentSupervisor {
             // liveness is encoded in `spawn_state`.
             (
                 entry.workspace_key.clone(),
-                entry.claude_session_id.clone(),
+                entry.engine_session_id.clone(),
                 held,
             )
         };
@@ -368,8 +379,8 @@ impl AgentSupervisor {
 
         // Phase 6: transition the ledger row to `closed`. Pre-handshake
         // sessions never reached `session_init` and have no row, so the
-        // `claude_session_id` snapshot is `None` — nothing to mark closed.
-        if let Some(claude_id) = claude_session_id {
+        // `engine_session_id` snapshot is `None` — nothing to mark closed.
+        if let Some(claude_id) = engine_session_id {
             // Before the row goes closed, while the binding still names the
             // arc: a card seated by a stage takes its arc out of the sweep
             // when it closes, and an arc that left with no record would say
@@ -897,11 +908,12 @@ impl AgentSupervisor {
                 // the line.
                 let is_alive = live_session_ids.contains(&segment.session_id);
                 let has_jsonl = {
-                    let (dir, _canonical) = crate::session_ledger::claude_project_dir(
+                    let path = tugcore::transcript_source::history_path(
+                        tugcore::engine::Engine::Claude,
                         &claude_home,
                         &segment.project_dir,
+                        &segment.session_id,
                     );
-                    let path = dir.join(format!("{}.jsonl", segment.session_id));
                     crate::external_sessions::stat_size_mtime(&path)
                         .is_some_and(|(size, _mtime)| size > 0)
                 };
@@ -997,20 +1009,20 @@ impl AgentSupervisor {
         // ([P10]). `None` for every card that is not an arc — which is nearly
         // all of them, and their request stays byte-identical.
         let (lineage, relocation) = {
-            let (claude_session_id, project_dir) = {
+            let (engine_session_id, project_dir) = {
                 let entry = entry_arc.lock().await;
-                (entry.claude_session_id.clone(), entry.project_dir.clone())
+                (entry.engine_session_id.clone(), entry.project_dir.clone())
             };
             // Seed the lookup with the id the spawn actually resumes. A resume
             // onto a card the ledger has never seen inserts a fresh entry whose
-            // `claude_session_id` is still `None` — tugcode's `session_init`
+            // `engine_session_id` is still `None` — tugcode's `session_init`
             // fills it, and the replay is queued during the spawning window,
             // before that. The tug id is the right seed there for the same
             // reason the spawner and the `line_id` derivation already take it:
             // for an un-forked session the two ids are equal, and a resume names
             // the segment it wants by its tug id. Ownership does not move — this
             // is a read, and `session_init` stays the one writer.
-            let seed = claude_session_id.unwrap_or_else(|| tug_session_id.to_string());
+            let seed = engine_session_id.unwrap_or_else(|| tug_session_id.to_string());
             let recorder = self.sessions_recorder.as_ref();
             // A card that changed directory names the move, from the same
             // seed, so every replay draws the divider — not only the first,
@@ -1278,7 +1290,7 @@ impl AgentSupervisor {
         // workspace_key, project_dir, crash_budget, and latest_metadata
         // fields are intentionally preserved.
         //
-        // Reset invalidates `claude_session_id` (in-memory clear +
+        // Reset invalidates `engine_session_id` (in-memory clear +
         // tugbank delete) and flips `session_mode` back to `New` so the
         // next spawn is fresh. Without the mode flip, a card whose
         // session_mode was `Resume` would still spawn `--session-mode
@@ -1288,7 +1300,7 @@ impl AgentSupervisor {
         // invalidate-then-cancel ordering closes the persistence gap
         // before the bridge can be re-spawned: even if the cancel races
         // an overlapping CODE_INPUT, the next spawn sees `New` mode and
-        // no claude_session_id, so it spawns truly fresh.
+        // no engine_session_id, so it spawns truly fresh.
         //
         // Terminal-state guard: if a concurrent `close_session` won the
         // race and flipped the entry to `Closed`, reset must not
@@ -1304,8 +1316,8 @@ impl AgentSupervisor {
             if entry.spawn_state == SpawnState::Closed {
                 false
             } else {
-                cleared_claude_id = entry.claude_session_id.clone();
-                entry.claude_session_id = None;
+                cleared_claude_id = entry.engine_session_id.clone();
+                entry.engine_session_id = None;
                 entry.session_mode = crate::feeds::agent_bridge::SessionMode::New;
                 entry.cancel.cancel();
                 entry.cancel = CancellationToken::new();

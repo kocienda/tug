@@ -4119,7 +4119,7 @@ mod tests {
             super::super::agent_bridge::SessionMode::New,
             super::super::agent_bridge::CrashBudget::new(3, Duration::from_secs(60)),
         );
-        entry.claude_session_id = segment.map(str::to_owned);
+        entry.engine_session_id = segment.map(str::to_owned);
         entry.stage_turn(turn, active);
         Arc::new(AsyncMutex::new(entry))
     }

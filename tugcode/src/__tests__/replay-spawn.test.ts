@@ -274,6 +274,7 @@ describe("encodeProjectDir", () => {
 describe("jsonlPathFor", () => {
   test("composes <root>/<encoded-dir>/<id>.jsonl", () => {
     const path = jsonlPathFor(
+      "claude",
       ClaudeHome.at("/tmp"),
       "/Users/foo/work",
       "abc-123",

@@ -30,7 +30,7 @@
 //!   `session_not_owned` (Step 7 P5 authz) or the supervisor's
 //!   `session_unknown` (Step 5 dispatcher).
 //! - `reset_session` publishes `closed` then `pending` on SESSION_STATE
-//!   and re-spawns a fresh `claude_session_id`.
+//!   and re-spawns a fresh `engine_session_id`.
 //! - Startup tugbank rebind: persisted intent records become
 //!   `pending` ledger entries that a subsequent client-driven
 //!   `spawn_session` rehydrates ([F15]).

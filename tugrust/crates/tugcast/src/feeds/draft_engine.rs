@@ -34,7 +34,7 @@ use super::workspace_registry::WorkspaceRegistry;
 use crate::scribe;
 use crate::session_ledger::{ChangesetDraftRow, SessionLedger};
 
-/// Resolves a `tug_session_id` to its `claude_session_id` (for the session
+/// Resolves a `tug_session_id` to its `engine_session_id` (for the session
 /// JSONL path) — backed by the supervisor's in-memory ledger entries.
 pub type SessionResolver = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
 
@@ -536,9 +536,12 @@ async fn session_user_prompts(
     // The entry key carries the project path as it was recorded, which may be
     // any spelling of the directory; claude names its project folder after one
     // of them. The chokepoint is what makes them agree ([L29]).
-    let (project_root, _canonical) =
-        crate::session_ledger::claude_project_dir(deps.ledger.claude_home(), &key.project_dir);
-    let jsonl = project_root.join(format!("{claude_id}.jsonl"));
+    let jsonl = tugcore::transcript_source::history_path(
+        tugcore::engine::Engine::Claude,
+        deps.ledger.claude_home(),
+        &key.project_dir,
+        &claude_id,
+    );
 
     // "Since the changeset began" = the earliest file-event time across the
     // entry's currently-dirty paths.

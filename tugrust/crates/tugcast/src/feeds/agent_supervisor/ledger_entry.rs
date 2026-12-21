@@ -29,6 +29,9 @@ pub struct PendingSegment {
     pub stage_label: Option<String>,
     /// The model the rotation seated it on, or `None` for the account default.
     pub stage_model: Option<String>,
+    /// The engine the new segment runs on: the entry's, since an announcement
+    /// names a new id on the engine the card is already running.
+    pub engine: tugcore::engine::Engine,
 }
 
 /// What opened a turn — the distinction [P02] rests on.
@@ -70,7 +73,10 @@ pub struct LedgerEntry {
     /// Client-authoritative UUID for this session.
     pub tug_session_id: TugSessionId,
     /// Populated once `session_init` arrives from the subprocess.
-    pub claude_session_id: Option<String>,
+    pub engine_session_id: Option<String>,
+    /// The engine this session's segments run on ([`tugcore::engine`]).
+    /// Claude on a fresh entry; a rebound one reads it off its ledger row.
+    pub engine: tugcore::engine::Engine,
     /// Canonical `WorkspaceKey` returned by `WorkspaceRegistry::get_or_create`.
     /// Used by `do_close_session` to call `registry.release`.
     pub workspace_key: WorkspaceKey,
@@ -267,7 +273,7 @@ pub struct LedgerEntry {
     /// clock for a turn that has nothing under it and is therefore not
     /// speaking to anybody.
     pub turn_last_frame_at: Option<std::time::Instant>,
-    /// How many turns the claude session named by `claude_session_id` has
+    /// How many turns the claude session named by `engine_session_id` has
     /// ended — counted at the same edge that clears `turn_active`, reset
     /// when a `session_init` names a different claude session, and seeded
     /// from the ledger row on rebind. Zero is the state between a spawn and
@@ -552,7 +558,8 @@ impl LedgerEntry {
     ) -> Self {
         Self {
             tug_session_id,
-            claude_session_id: None,
+            engine_session_id: None,
+            engine: tugcore::engine::Engine::default(),
             workspace_key,
             project_dir,
             session_mode,

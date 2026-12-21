@@ -382,6 +382,7 @@ const systemMetadata = obj({
   fast_mode_state: opt(str),
   apiKeySource: opt(str),
   additional_directories: opt(arr(str)),
+  engine: opt(str),
 });
 
 const directoryResult = obj({
@@ -514,6 +515,7 @@ const errorFrame = obj({
     "send_ready_timeout",
     "send_respawn_timeout",
     "stub_replay_exhausted",
+    "unknown_engine",
   )),
 });
 

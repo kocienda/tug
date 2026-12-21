@@ -181,7 +181,7 @@ fn parse_record_session_state_change_payload(
 /// Parsed payload of the `list_session_state_changes` CONTROL action.
 /// Tugdeck → tugcast read: the popover-side reader asks the supervisor
 /// for the persisted history of triples for a given session. The
-/// supervisor resolves `tug_session_id → claude_session_id`, reads
+/// supervisor resolves `tug_session_id → engine_session_id`, reads
 /// every row from `session_state_changes`, and broadcasts
 /// `list_session_state_changes_ok` back on CONTROL.
 struct ListSessionStateChangesPayload {
@@ -375,7 +375,7 @@ impl AgentSupervisor {
     ///   2. Ledger entry not found for `tug_session_id` (the session
     ///      was already evicted or never spawned through this
     ///      supervisor). Nothing to write to.
-    ///   3. Ledger entry exists but `claude_session_id` is `None`
+    ///   3. Ledger entry exists but `engine_session_id` is `None`
     ///      (handshake not yet complete). The reducer should never
     ///      reach `handleTurnComplete` before `session_init` lands,
     ///      so this branch is defensive — if it ever fires, log and
@@ -398,7 +398,7 @@ impl AgentSupervisor {
                 return;
             };
             let entry = entry_arc.lock().await;
-            entry.claude_session_id.clone()
+            entry.engine_session_id.clone()
         };
         let Some(claude_id) = claude_id else {
             tracing::warn!(
@@ -406,7 +406,7 @@ impl AgentSupervisor {
                 event = "record_turn_telemetry.skipped",
                 tug_session_id = %parsed.tug_session_id,
                 msg_id = %parsed.msg_id,
-                reason = "no_claude_session_id",
+                reason = "no_engine_session_id",
             );
             return;
         };
@@ -461,9 +461,9 @@ impl AgentSupervisor {
     /// Persist the latest `/context`-style breakdown payload for a
     /// session via the SessionLedger. Mirrors
     /// {@link do_record_turn_telemetry} structurally: resolve
-    /// `tug_session_id → claude_session_id`, UPSERT one row keyed by
+    /// `tug_session_id → engine_session_id`, UPSERT one row keyed by
     /// claude session id. The three quietly-dropped cases — no
-    /// ledger configured, no session entry, no claude_session_id —
+    /// ledger configured, no session entry, no engine_session_id —
     /// log at telemetry level and return without raising.
     async fn do_record_context_breakdown(&self, parsed: RecordContextBreakdownPayload) {
         let Some(ledger) = self.session_ledger.as_ref() else {
@@ -481,14 +481,14 @@ impl AgentSupervisor {
                 return;
             };
             let entry = entry_arc.lock().await;
-            entry.claude_session_id.clone()
+            entry.engine_session_id.clone()
         };
         let Some(claude_id) = claude_id else {
             tracing::warn!(
                 target: "dev::telemetry",
                 event = "record_context_breakdown.skipped",
                 tug_session_id = %parsed.tug_session_id,
-                reason = "no_claude_session_id",
+                reason = "no_engine_session_id",
             );
             return;
         };
@@ -507,7 +507,7 @@ impl AgentSupervisor {
     /// Persist one indicator-tone triple transition via the
     /// SessionLedger. Structurally mirrors
     /// {@link do_record_context_breakdown}: resolve
-    /// `tug_session_id → claude_session_id`, hand the row to the
+    /// `tug_session_id → engine_session_id`, hand the row to the
     /// ledger. The ledger's per-session dedupe is the SQL-layer
     /// safety net for races where the client-side prev/new compare
     /// in `dispatch()` doesn't get the chance to skip a redundant
@@ -515,7 +515,7 @@ impl AgentSupervisor {
     /// the same previous state).
     ///
     /// The three quietly-dropped cases — no ledger configured, no
-    /// session entry, no claude_session_id — log at telemetry level
+    /// session entry, no engine_session_id — log at telemetry level
     /// and return without raising; mirrors the context-breakdown
     /// handler.
     async fn do_record_session_state_change(&self, parsed: RecordSessionStateChangePayload) {
@@ -534,14 +534,14 @@ impl AgentSupervisor {
                 return;
             };
             let entry = entry_arc.lock().await;
-            entry.claude_session_id.clone()
+            entry.engine_session_id.clone()
         };
         let Some(claude_id) = claude_id else {
             tracing::warn!(
                 target: "dev::telemetry",
                 event = "record_session_state_change.skipped",
                 tug_session_id = %parsed.tug_session_id,
-                reason = "no_claude_session_id",
+                reason = "no_engine_session_id",
             );
             return;
         };
@@ -575,7 +575,7 @@ impl AgentSupervisor {
     /// Errors broadcast `list_session_state_changes_err
     /// { tug_session_id, reason }`. When no `session_ledger` is wired
     /// the response is an empty array. When the in-memory map cannot
-    /// resolve a `claude_session_id` (no session entry, or a resumed
+    /// resolve a `engine_session_id` (no session entry, or a resumed
     /// entry whose id has not landed yet) the read falls back to
     /// `tug_session_id` as the ledger key — identical to the claude
     /// id by the post-Phase-B invariant — so the persisted history
@@ -598,7 +598,7 @@ impl AgentSupervisor {
             match outer.get(&parsed.tug_session_id) {
                 Some(entry_arc) => {
                     let entry = entry_arc.lock().await;
-                    entry.claude_session_id.clone()
+                    entry.engine_session_id.clone()
                 }
                 None => None,
             }
@@ -606,7 +606,7 @@ impl AgentSupervisor {
         // Resolve the ledger key. The in-memory entry may not yet carry
         // the resumed session's claude id — after a tugdeck reload the
         // popover's `list_session_state_changes` request can race ahead
-        // of the resume handshake that sets `claude_session_id`. Post-
+        // of the resume handshake that sets `engine_session_id`. Post-
         // Phase-B the tug and claude session ids are identical by
         // invariant, and `session_state_changes` rows are keyed by the
         // claude id, so falling back to `tug_session_id` recovers the

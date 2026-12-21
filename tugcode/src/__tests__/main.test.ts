@@ -308,3 +308,67 @@ describe("main.ts --resume-session argv", () => {
     expect(line).not.toContain("resumeSessionId:");
   });
 });
+
+describe("main.ts --engine argv", () => {
+  test("an absent --engine runs the session on Claude", async () => {
+    const line = await readStartupLine([
+      "--dir",
+      "/tmp/engine-argv",
+      "--session-id",
+      "tug-uuid-engine-1",
+      "--session-mode",
+      "new",
+    ]);
+    expect(line).toContain("engine: claude");
+  });
+
+  test("--engine claude is read", async () => {
+    const line = await readStartupLine([
+      "--dir",
+      "/tmp/engine-argv",
+      "--session-id",
+      "tug-uuid-engine-2",
+      "--engine",
+      "claude",
+      "--session-mode",
+      "new",
+    ]);
+    expect(line).toContain("engine: claude");
+  });
+
+  test("an engine this build does not know is refused with an error frame, before the handshake", async () => {
+    const mainPath = join(import.meta.dir, "..", "main.ts");
+    const proc = spawn(
+      [
+        "bun",
+        "run",
+        mainPath,
+        "--dir",
+        "/tmp/engine-argv",
+        "--session-id",
+        "tug-uuid-engine-3",
+        "--engine",
+        "no-such-engine",
+        "--session-mode",
+        "new",
+      ],
+      { stdin: "pipe", stdout: "pipe", stderr: "pipe" },
+    );
+    // Nothing is sent: the refusal must not wait on a protocol_init.
+    const output = await new Response(proc.stdout).text();
+    const exitCode = await proc.exited;
+    proc.stdin.end();
+
+    const frames = output
+      .trim()
+      .split("\n")
+      .filter((l) => l.length > 0)
+      .map((l) => JSON.parse(l));
+    expect(frames).toHaveLength(1);
+    expect(frames[0].type).toBe("error");
+    expect(frames[0].site).toBe("unknown_engine");
+    expect(frames[0].recoverable).toBe(false);
+    expect(frames[0].message).toContain("no-such-engine");
+    expect(exitCode).toBe(1);
+  });
+});

@@ -103,6 +103,23 @@ export interface SessionMetadataSnapshot {
    * shows here without waiting for a turn.
    */
   additionalDirectories: string[];
+  /**
+   * The engine the session runs on (`system_metadata.engine`). A session
+   * whose frames never named one reads as {@link CLAUDE_ENGINE}, which is
+   * what every session before the field ran on.
+   */
+  engine: string;
+}
+
+/** The engine a session runs on when its frames name none. */
+export const CLAUDE_ENGINE = "claude";
+
+/**
+ * What the deck calls an engine where it names one, as the route badge does.
+ * An engine this build has no name for is shown by its wire name.
+ */
+export function engineDisplayName(engine: string): string {
+  return engine === CLAUDE_ENGINE ? "Claude Code" : engine;
 }
 
 // ── Internal helpers ──────────────────────────────────────────────────────────
@@ -117,6 +134,7 @@ const EMPTY_SNAPSHOT: SessionMetadataSnapshot = {
   models: [],
   effort: null,
   additionalDirectories: [],
+  engine: CLAUDE_ENGINE,
 };
 
 // ── Reconciliation: two sources, one derived snapshot ──────────────────────────
@@ -170,6 +188,8 @@ interface SystemRegion {
   slashCommands: SlashCommandInfo[];
   /** `null` when the frame did not carry the field, which says nothing. */
   additionalDirectories: string[] | null;
+  /** `null` when the frame did not name one, which says nothing. */
+  engine: string | null;
 }
 
 /**
@@ -227,6 +247,7 @@ function reconcileSnapshot(
     models: cap.models,
     effort: opt.effort ?? cap.effort,
     additionalDirectories: sys?.additionalDirectories ?? [],
+    engine: sys?.engine ?? CLAUDE_ENGINE,
   };
 }
 
@@ -453,6 +474,7 @@ function parseSystemRegion(payload: unknown): SystemRegion | null {
     additionalDirectories: Array.isArray(p.additional_directories)
       ? p.additional_directories.filter((d): d is string => typeof d === "string")
       : null,
+    engine: typeof p.engine === "string" && p.engine.length > 0 ? p.engine : null,
   };
 }
 
@@ -595,6 +617,11 @@ export class SessionMetadataStore extends Subscribable {
     // list, even empty, is the whole answer.
     if (sys.additionalDirectories === null && this._system?.additionalDirectories != null) {
       sys.additionalDirectories = this._system.additionalDirectories;
+    }
+    // Only the spawn-time and folder frames name the engine; the rest say
+    // nothing about it, so the one held stands.
+    if (sys.engine === null && this._system?.engine != null) {
+      sys.engine = this._system.engine;
     }
     // A sparse frame — tugcode's spawn-time and folder-list frames, which
     // tugcast forwards unmerged when it holds no row for the session yet (a

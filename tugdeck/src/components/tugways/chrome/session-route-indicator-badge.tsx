@@ -57,7 +57,11 @@ import {
   type DriftEvent,
 } from "@/components/tugways/cards/session-assistant-renderer-dispatch";
 import type { CodeSessionStore } from "@/lib/code-session-store";
-import type { SessionMetadataStore } from "@/lib/session-metadata-store";
+import {
+  CLAUDE_ENGINE,
+  engineDisplayName,
+  type SessionMetadataStore,
+} from "@/lib/session-metadata-store";
 import { useTugbankValue } from "@/lib/use-tugbank-value";
 import type { TaggedValue } from "@/lib/tugbank-client";
 
@@ -176,6 +180,20 @@ export function SessionRouteIndicatorBadge({
       [sessionMetadataStore],
     ),
   );
+  // The engine the session runs on names the chip. [L02].
+  const engine = useSyncExternalStore(
+    useCallback(
+      (listener) =>
+        sessionMetadataStore !== undefined
+          ? sessionMetadataStore.subscribe(listener)
+          : () => {},
+      [sessionMetadataStore],
+    ),
+    useCallback(
+      () => sessionMetadataStore?.getSnapshot().engine ?? CLAUDE_ENGINE,
+      [sessionMetadataStore],
+    ),
+  );
 
   // Last version seen in any prior session — the fallback the badge
   // shows before the live `system_metadata` version lands. [L02].
@@ -233,7 +251,7 @@ export function SessionRouteIndicatorBadge({
     codeContent = `${version ?? displayVersion} · ${eventCountLabel(summary.count)}`;
   }
 
-  const caption = "Claude Code";
+  const caption = engineDisplayName(engine);
   const content = codeContent;
 
   // Imperative handle for the report popover — opened on right-click of
@@ -254,8 +272,8 @@ export function SessionRouteIndicatorBadge({
   // Tooltip carries the version plus the affordance hint; it surfaces the
   // drift count so the signal survives even without opening the report.
   const title = hasDrift
-    ? `Claude Code ${version ?? displayVersion ?? "?"} · ${eventCountLabel(summary.count)} drift — click for changelog, right-click for report`
-    : `Claude Code ${displayVersion ?? "?"} — click for changelog, right-click for report`;
+    ? `${caption} ${version ?? displayVersion ?? "?"} · ${eventCountLabel(summary.count)} drift — click for changelog, right-click for report`
+    : `${caption} ${displayVersion ?? "?"} — click for changelog, right-click for report`;
 
   return (
     <TugPopover ref={popoverRef}>
@@ -273,7 +291,7 @@ export function SessionRouteIndicatorBadge({
           data-slot="session-route-indicator-badge"
           focusGroup={focusGroup}
           focusOrder={focusOrder}
-          aria-label="Claude Code — open changelog"
+          aria-label={`${caption} — open changelog`}
           title={title}
           onClick={handleClick}
           onContextMenu={handleContextMenu}

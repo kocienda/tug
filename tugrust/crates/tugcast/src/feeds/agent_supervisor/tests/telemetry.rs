@@ -560,7 +560,7 @@ async fn record_turn_telemetry_writes_row_to_ledger() {
     // row so the cascade trigger has something to anchor.
     {
         let mut entry = entry_arc.lock().await;
-        entry.claude_session_id = Some("claude-A".to_string());
+        entry.engine_session_id = Some("claude-A".to_string());
     }
     ledger
         .record_spawn(
@@ -598,7 +598,7 @@ async fn record_turn_telemetry_pushes_the_row_with_the_usage_it_just_wrote() {
     let entry_arc = insert_ledger_entry(&sup, &tug_id).await;
     {
         let mut entry = entry_arc.lock().await;
-        entry.claude_session_id = Some("claude-P".to_string());
+        entry.engine_session_id = Some("claude-P".to_string());
     }
     ledger
         .record_spawn(
@@ -695,7 +695,7 @@ async fn record_turn_telemetry_overwrites_existing_row_for_same_pk() {
     let entry_arc = insert_ledger_entry(&sup, &tug_id).await;
     {
         let mut entry = entry_arc.lock().await;
-        entry.claude_session_id = Some("claude-B".to_string());
+        entry.engine_session_id = Some("claude-B".to_string());
     }
     ledger
         .record_spawn(
@@ -809,7 +809,7 @@ async fn record_context_breakdown_writes_row_to_ledger() {
     let entry_arc = insert_ledger_entry(&sup, &tug_id).await;
     {
         let mut entry = entry_arc.lock().await;
-        entry.claude_session_id = Some("claude-ctx-A".to_string());
+        entry.engine_session_id = Some("claude-ctx-A".to_string());
     }
     ledger
         .record_spawn(
@@ -857,7 +857,7 @@ async fn record_context_breakdown_upserts_on_repeat() {
     let entry_arc = insert_ledger_entry(&sup, &tug_id).await;
     {
         let mut entry = entry_arc.lock().await;
-        entry.claude_session_id = Some("claude-ctx-B".to_string());
+        entry.engine_session_id = Some("claude-ctx-B".to_string());
     }
     ledger
         .record_spawn(
@@ -1007,7 +1007,7 @@ async fn record_session_state_change_writes_rows_to_ledger() {
     let entry_arc = insert_ledger_entry(&sup, &tug_id).await;
     {
         let mut entry = entry_arc.lock().await;
-        entry.claude_session_id = Some("claude-ssc-A".to_string());
+        entry.engine_session_id = Some("claude-ssc-A".to_string());
     }
     ledger
         .record_spawn(
@@ -1061,7 +1061,7 @@ async fn record_session_state_change_dedupes_at_ledger_layer() {
     let entry_arc = insert_ledger_entry(&sup, &tug_id).await;
     {
         let mut entry = entry_arc.lock().await;
-        entry.claude_session_id = Some("claude-ssc-B".to_string());
+        entry.engine_session_id = Some("claude-ssc-B".to_string());
     }
     ledger
         .record_spawn(
@@ -1152,7 +1152,7 @@ async fn list_session_state_changes_returns_rows_oldest_first() {
     let entry_arc = insert_ledger_entry(&sup, &tug_id).await;
     {
         let mut entry = entry_arc.lock().await;
-        entry.claude_session_id = Some("claude-ssc-L".to_string());
+        entry.engine_session_id = Some("claude-ssc-L".to_string());
     }
     ledger
         .record_spawn(
@@ -1221,7 +1221,7 @@ async fn list_session_state_changes_returns_empty_array_for_unknown_session() {
 #[tokio::test]
 async fn list_session_state_changes_falls_back_to_tug_session_id() {
     // Reload race: the popover sends `list_session_state_changes`
-    // before the resumed session's `claude_session_id` has landed
+    // before the resumed session's `engine_session_id` has landed
     // in the in-memory map. With NO in-memory entry to resolve, the
     // read falls back to `tug_session_id` as the ledger key (equal
     // to the claude id by the post-Phase-B invariant) and recovers

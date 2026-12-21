@@ -23,6 +23,7 @@ import {
   claudeTooOldCopy,
   claudeTooOldOfflineCopy,
   claudeTooOldTurnRefusal,
+  sessionTurnRefusal,
   isClaudeBelowMinimum,
   MIN_CLAUDE_CODE_VERSION,
   compareVersions,
@@ -395,6 +396,13 @@ describe("minimum Claude Code version", () => {
     expect(claudeTooOldTurnRefusal("2.1.285")).toBeNull();
     expect(claudeTooOldTurnRefusal("2.1.325")).toBeNull();
     expect(claudeTooOldTurnRefusal(null)).toBeNull();
+  });
+
+  test("the floor is Claude's: a Claude session below it is refused, another engine's is not", () => {
+    expect(sessionTurnRefusal("claude", "2.1.200")).toBe(claudeTooOldTurnRefusal("2.1.200"));
+    expect(sessionTurnRefusal("claude", "2.1.200")).not.toBeNull();
+    expect(sessionTurnRefusal("codex", "2.1.200")).toBeNull();
+    expect(sessionTurnRefusal("claude", "2.1.325")).toBeNull();
   });
 });
 

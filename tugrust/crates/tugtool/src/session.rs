@@ -537,6 +537,7 @@ fn run_index_put(
             title,
             created_at_ms: now,
             updated_at_ms: now,
+            engine: tugcore::engine::Engine::default().as_str().to_string(),
         })
         .map_err(|e| format!("cannot write the index row: {e}"))
 }

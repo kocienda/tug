@@ -31,6 +31,8 @@ use std::path::Path;
 use std::time::UNIX_EPOCH;
 
 use tugcore::claude_home::ClaudeHome;
+use tugcore::engine::Engine;
+use tugcore::transcript_source::{History, history_in, project_histories};
 
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -277,31 +279,6 @@ pub struct ParsedSession {
     /// lineage embedded in a resumed session's file. The scan uses these
     /// to suppress superseded ancestor files from the listing.
     pub lineage_ancestors: Vec<String>,
-}
-
-/// True when `stem` looks like a claude session UUID
-/// (8-4-4-4-12 lowercase hex). Anything else under the project dir is
-/// not a session transcript.
-fn is_uuid_stem(stem: &str) -> bool {
-    let bytes = stem.as_bytes();
-    if bytes.len() != 36 {
-        return false;
-    }
-    for (i, b) in bytes.iter().enumerate() {
-        match i {
-            8 | 13 | 18 | 23 => {
-                if *b != b'-' {
-                    return false;
-                }
-            }
-            _ => {
-                if !b.is_ascii_hexdigit() || b.is_ascii_uppercase() {
-                    return false;
-                }
-            }
-        }
-    }
-    true
 }
 
 /// Mirror of tugcode's `isUserSubmissionContent`: a genuine user
@@ -1239,10 +1216,11 @@ pub struct SessionFileCandidate {
 }
 
 /// Enumerate candidate session JSONLs for `project_dir` under
-/// `claude_home`'s projects: regular `*.jsonl` files whose stem is a
-/// session UUID. Subdirectories (`.tug-trash`, `<id>/subagents/`),
-/// dotfiles, and non-UUID names are skipped. Missing project dir →
-/// empty vec.
+/// `claude_home`'s projects — the histories the door lists for Claude
+/// ([`tugcore::transcript_source::project_histories`]): regular `*.jsonl`
+/// files whose stem is a session UUID. Subdirectories (`.tug-trash`,
+/// `<id>/subagents/`), dotfiles, and non-UUID names are skipped. Missing
+/// project dir → empty vec.
 ///
 /// `project_dir` may be any alias of the project (user-typed, possibly
 /// through symlinks); resolution to claude's directory goes through the
@@ -1253,45 +1231,29 @@ pub fn list_session_file_candidates(
     claude_home: &ClaudeHome,
     project_dir: &str,
 ) -> (Vec<SessionFileCandidate>, String) {
-    let (dir, canonical) = claude_project_dir(claude_home, project_dir);
-    let entries = match fs::read_dir(&dir) {
-        Ok(it) => it,
+    let listed = project_histories(Engine::Claude, claude_home, project_dir);
+    let canonical = listed.project_dir;
+    let histories = match listed.histories {
+        Ok(histories) => histories,
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
             return (Vec::new(), canonical);
         }
         Err(err) => {
             tracing::warn!(
                 error = %err,
-                dir = %dir.display(),
+                dir = %listed.dir.display(),
                 "external scan: read_dir failed",
             );
             return (Vec::new(), canonical);
         }
     };
     let mut candidates = Vec::new();
-    for entry_result in entries {
-        let Ok(entry) = entry_result else {
-            continue;
-        };
-        let path = entry.path();
-        let is_file = entry.file_type().map(|ft| ft.is_file()).unwrap_or(false);
-        if !is_file {
-            continue;
-        }
-        if path.extension().and_then(|e| e.to_str()) != Some("jsonl") {
-            continue;
-        }
-        let Some(stem) = path.file_stem().and_then(|s| s.to_str()) else {
-            continue;
-        };
-        if !is_uuid_stem(stem) {
-            continue;
-        }
+    for History { session_id, path } in histories {
         let Some((file_size, file_mtime)) = stat_size_mtime(&path) else {
             continue;
         };
         candidates.push(SessionFileCandidate {
-            session_id: stem.to_owned(),
+            session_id,
             path,
             file_size,
             file_mtime,
@@ -1355,14 +1317,14 @@ pub fn parse_candidate(
 pub fn engine_turn_count(
     ledger: &SessionLedger,
     project_dir: &str,
-    claude_session_id: &str,
+    engine_session_id: &str,
 ) -> Option<i64> {
     let (dir, canonical) = claude_project_dir(ledger.claude_home(), project_dir);
-    let path = dir.join(format!("{claude_session_id}.jsonl"));
+    let path = history_in(Engine::Claude, &dir, engine_session_id);
     let (file_size, file_mtime) = stat_size_mtime(&path)?;
     // Cached engine(file), validated by (file_size, file_mtime); the cache
     // read is already epoch-gated.
-    if let Ok(Some(row)) = ledger.get_scan_cache(claude_session_id) {
+    if let Ok(Some(row)) = ledger.get_scan_cache(engine_session_id) {
         if !row.excluded && row.file_size == file_size && row.file_mtime == file_mtime {
             return Some(row.turn_count);
         }
@@ -1371,7 +1333,7 @@ pub fn engine_turn_count(
     // canonical project dir is what the cwd-exclusion compares against, so a
     // genuinely foreign file (encoding collision) returns `None` here too.
     let candidate = SessionFileCandidate {
-        session_id: claude_session_id.to_owned(),
+        session_id: engine_session_id.to_owned(),
         path,
         file_size,
         file_mtime,
@@ -1448,13 +1410,13 @@ fn cache_row_from_parsed(parsed: &ParsedSession, project_dir: &str) -> ScanCache
 pub fn refresh_session_metrics(
     ledger: &SessionLedger,
     project_dir: &str,
-    claude_session_id: &str,
+    engine_session_id: &str,
 ) -> Option<SessionScanMetrics> {
     let (dir, canonical) = claude_project_dir(ledger.claude_home(), project_dir);
-    let path = dir.join(format!("{claude_session_id}.jsonl"));
+    let path = history_in(Engine::Claude, &dir, engine_session_id);
     let (file_size, file_mtime) = stat_size_mtime(&path)?;
     let cached = ledger
-        .get_scan_cache(claude_session_id)
+        .get_scan_cache(engine_session_id)
         .unwrap_or_else(|err| {
             tracing::warn!(error = %err, "turn-end refresh: cache read failed");
             None
@@ -1471,7 +1433,7 @@ pub fn refresh_session_metrics(
         }
     }
     let candidate = SessionFileCandidate {
-        session_id: claude_session_id.to_owned(),
+        session_id: engine_session_id.to_owned(),
         path,
         file_size,
         file_mtime,
@@ -1508,19 +1470,19 @@ pub fn refresh_session_metrics(
 pub fn refresh_after_in_place_rewind(
     ledger: &SessionLedger,
     project_dir: &str,
-    claude_session_id: &str,
+    engine_session_id: &str,
     now: i64,
 ) -> Option<SessionScanMetrics> {
-    let metrics = refresh_session_metrics(ledger, project_dir, claude_session_id)
-        .or_else(|| current_cached_metrics(ledger, project_dir, claude_session_id))?;
+    let metrics = refresh_session_metrics(ledger, project_dir, engine_session_id)
+        .or_else(|| current_cached_metrics(ledger, project_dir, engine_session_id))?;
     // The cache row now describes the truncated file, so its prompt is the
     // one the conversation now ends on.
     let prompt = ledger
-        .get_scan_cache(claude_session_id)
+        .get_scan_cache(engine_session_id)
         .ok()
         .flatten()
         .and_then(|row| row.last_user_prompt);
-    if let Err(err) = ledger.record_rewound_facts(claude_session_id, prompt.as_deref(), now) {
+    if let Err(err) = ledger.record_rewound_facts(engine_session_id, prompt.as_deref(), now) {
         tracing::warn!(error = %err, "in-place rewind refresh: ledger write failed");
     }
     Some(metrics)
@@ -1531,15 +1493,16 @@ pub fn refresh_after_in_place_rewind(
 fn current_cached_metrics(
     ledger: &SessionLedger,
     project_dir: &str,
-    claude_session_id: &str,
+    engine_session_id: &str,
 ) -> Option<SessionScanMetrics> {
     let (dir, _) = claude_project_dir(ledger.claude_home(), project_dir);
-    let (file_size, file_mtime) = stat_size_mtime(&dir.join(format!("{claude_session_id}.jsonl")))?;
-    let row = ledger.get_scan_cache(claude_session_id).ok().flatten()?;
+    let (file_size, file_mtime) =
+        stat_size_mtime(&history_in(Engine::Claude, &dir, engine_session_id))?;
+    let row = ledger.get_scan_cache(engine_session_id).ok().flatten()?;
     if row.file_size != file_size || row.file_mtime != file_mtime {
         return None;
     }
-    ledger.scan_metrics_for(claude_session_id).ok().flatten()
+    ledger.scan_metrics_for(engine_session_id).ok().flatten()
 }
 
 /// Drop superseded lineage ancestors from a listing. A resumed session's
@@ -3297,5 +3260,35 @@ mod tests {
         let metas = scan_external_sessions(&ClaudeHome::at(root.path()), PROJECT);
         assert_eq!(metas.len(), 1);
         assert_eq!(metas[0].turn_count, 1);
+    }
+
+    /// The transcript contract's fixture (`tuglaws/transcript-contract.md`):
+    /// a file written by hand with only the contract's fields is listed, and
+    /// its row carries the engine's count, the last prompt and when it began.
+    #[test]
+    fn the_contract_fixture_scans_to_its_row() {
+        const CONTRACT_SESSION: &str = "11111111-2222-4333-8444-555555555555";
+        const CONTRACT_PROJECT: &str = "/tmp/transcript-contract-project";
+        let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(format!(
+            "../../../tugcode/src/__tests__/fixtures/transcript-contract/{CONTRACT_SESSION}.jsonl"
+        ));
+        let content = fs::read_to_string(&path).unwrap();
+        let root = tempfile::tempdir().unwrap();
+        seed(root.path(), CONTRACT_PROJECT, CONTRACT_SESSION, &content);
+        let metas = scan_external_sessions(&ClaudeHome::at(root.path()), CONTRACT_PROJECT);
+        assert_eq!(metas.len(), 1);
+        let row = &metas[0];
+        assert_eq!(row.session_id, CONTRACT_SESSION);
+        assert_eq!(row.turn_count, 2);
+        assert_eq!(
+            row.last_user_prompt.as_deref(),
+            Some("Thanks. Which is larger?")
+        );
+        assert_eq!(row.name, None);
+        assert_eq!(row.created_at, 1_797_865_201_000);
+        assert_eq!(
+            row.last_used_at, row.file_mtime,
+            "last used is the file's mtime"
+        );
     }
 }

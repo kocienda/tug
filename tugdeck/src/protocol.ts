@@ -248,6 +248,14 @@ export interface SessionRow {
    * Keep in lockstep with the Rust `SessionRow.last_attended_at`.
    */
   last_attended_at?: number;
+  /**
+   * The engine this segment runs on, as the ledger stores it: `"claude"`, or
+   * a name a newer build of Tug wrote that this one does not know, whose
+   * session is listed and never spawned. Absent on a row from a tugcast
+   * before the field, which is a Claude session. Keep in lockstep with the
+   * Rust `SessionRow.engine`.
+   */
+  engine?: string;
 }
 
 /**

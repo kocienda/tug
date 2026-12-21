@@ -18,6 +18,7 @@ pub mod claude_home;
 mod cli_test_env_scan;
 pub mod emblem_rotation;
 pub mod emblems;
+pub mod engine;
 pub mod facts;
 pub mod git_cmd;
 pub mod host_tools;
@@ -47,6 +48,7 @@ pub mod session_usage;
 mod source_scan;
 #[cfg(any(test, feature = "test-fixtures"))]
 pub mod test_fixtures;
+pub mod transcript_source;
 pub mod version;
 
 pub use git_cmd::{git_command, git_command_for_check_ignore};

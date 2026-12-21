@@ -159,7 +159,7 @@ import { getCardDeck } from "@/lib/deck-store-registry";
 import { logSessionLifecycle } from "@/lib/session-lifecycle-log";
 import { tugDevLogStore } from "@/lib/tug-dev-log-store/tug-dev-log-store";
 import { claudeVersionStore } from "@/lib/claude-version-store";
-import { claudeTooOldTurnRefusal } from "@/components/chrome/configure-tug-copy";
+import { sessionTurnRefusal } from "@/components/chrome/configure-tug-copy";
 import type { HistoryEntry } from "@/lib/prompt-history-store";
 import { subscribeAppendFailures } from "@/lib/prompt-history-api";
 import { DEFAULT_ROUTE } from "@/lib/route-constants";
@@ -3569,15 +3569,19 @@ export const PromptEntry = React.forwardRef<
       }
     }
 
-    // Everything past here is a turn for Claude. A Claude Code below Tug's
-    // floor is not handed one: the wizard normally holds the app before a
-    // composer is reachable, and the one way to be here below the floor is
-    // offline, where it lets go so what is on disk can be read. The refusal
+    // Everything past here is a turn for the session's engine. On a Claude
+    // session, a Claude Code below Tug's floor is not handed one: the wizard
+    // normally holds the app before a composer is reachable, and the one way
+    // to be here below the floor is offline, where it lets go so what is on
+    // disk can be read. The refusal
     // says why and where the fix is, through the same calm card-scoped notice
     // a pending attachment uses, and the draft stays exactly as typed. Sits
     // after the local commands and the shell route, which need no Claude.
     // Read live ([L07]).
-    const turnRefusal = claudeTooOldTurnRefusal(claudeVersionStore.getSnapshot().installed);
+    const turnRefusal = sessionTurnRefusal(
+      sessionMetadataStore.getSnapshot().engine,
+      claudeVersionStore.getSnapshot().installed,
+    );
     if (turnRefusal !== null) {
       publishAttachmentError(turnRefusal);
       return;

@@ -107,7 +107,7 @@ pub type Ledger = Arc<Mutex<HashMap<TugSessionId, Arc<Mutex<LedgerEntry>>>>>;
 /// The map is keyed by the **tug session id**, the card's address, which a
 /// rotation never changes. A rotation mints a *segment* under claude's own id
 /// and moves the arc binding onto it, so a reader holding the binding's id
-/// holds a name no entry is keyed by. The walk goes by `claude_session_id`,
+/// holds a name no entry is keyed by. The walk goes by `engine_session_id`,
 /// the entry's own record of the segment it is running, after the direct key,
 /// since before any rotation the two are one string.
 ///
@@ -129,7 +129,7 @@ pub(crate) async fn entry_for_segment(
         let Ok(held) = entry.try_lock() else {
             continue;
         };
-        if held.claude_session_id.as_deref() == Some(segment) {
+        if held.engine_session_id.as_deref() == Some(segment) {
             return Some((key.clone(), Arc::clone(entry)));
         }
     }
@@ -439,6 +439,12 @@ pub enum ControlError {
     PaidLoginUnconfirmed {
         login: Box<crate::feeds::claude_auth::PaidLogin>,
     },
+    /// The session being resumed runs on an engine this build does not know:
+    /// a session a newer build of Tug recorded ([`tugcore::engine`]). It is
+    /// listed like any other, and refused here rather than run on Claude,
+    /// which would open a stranger's thread id as a Claude conversation.
+    #[error("{0}")]
+    UnknownEngine(tugcore::engine::UnknownEngine),
 }
 
 /// Central owner of all Claude Code sessions for a single tugcast process.
@@ -846,6 +852,9 @@ fn build_listed_union(
                     background: false,
                     last_turn_end_at: 0,
                     last_attended_at: 0,
+                    // The scan lists Claude's own directory, so a scanned
+                    // session is a Claude session.
+                    engine: tugcore::engine::Engine::Claude.as_str().to_string(),
                 },
                 origin: "external",
                 terminal_live,
@@ -940,13 +949,13 @@ fn is_empty_session(row: &crate::session_ledger::SessionRow) -> bool {
 /// Normally the request wins — a rebound-but-not-yet-spawned entry adopts the
 /// request's intent (a card can legitimately open fresh in place). The one
 /// exception: never downgrade to `New` while the entry still has a transcript
-/// worth protecting — a persisted `claude_session_id` whose session is not
+/// worth protecting — a persisted `engine_session_id` whose session is not
 /// content-empty. A `new`-mode spawn reuses the id via `--session-id`, which
 /// collides with the existing on-disk transcript ("Session ID … is already in
 /// use") and crash-loops the card to `errored`. The client only requests `New`
 /// for such an entry by mis-classifying a session that has a JSONL as
 /// turn-count-zero on restore; hold the ledger-derived mode instead. A genuine
-/// discard clears `claude_session_id` first (`do_reset`), so this guard never
+/// discard clears `engine_session_id` first (`do_reset`), so this guard never
 /// blocks a real fresh-in-place spawn.
 fn reconcile_idle_session_mode(
     current: SessionMode,
@@ -995,6 +1004,10 @@ struct OwnedControlPayload {
     /// Sent with a `mode=new` spawn; tugcast resolves it to the parent's
     /// claude id and directory. `None` on every other payload.
     relocate_from: Option<String>,
+    /// The engine a `mode=new` spawn is to run on, by name. Absent means
+    /// Claude; the deck does not send it yet. A resume runs on the engine its
+    /// ledger row records, whatever this says.
+    engine: Option<String>,
 }
 
 fn parse_control_payload_owned(payload: &[u8]) -> Result<OwnedControlPayload, ControlError> {
@@ -1044,6 +1057,11 @@ fn parse_control_payload_owned(payload: &[u8]) -> Result<OwnedControlPayload, Co
         .and_then(|v| v.as_str())
         .filter(|s| !s.is_empty())
         .map(|s| s.to_string());
+    let engine = value
+        .get("engine")
+        .and_then(|v| v.as_str())
+        .filter(|s| !s.is_empty())
+        .map(|s| s.to_string());
     Ok(OwnedControlPayload {
         card_id,
         tug_session_id: TugSessionId::new(tug_session_id),
@@ -1054,6 +1072,7 @@ fn parse_control_payload_owned(payload: &[u8]) -> Result<OwnedControlPayload, Co
         tag,
         line_id,
         relocate_from,
+        engine,
     })
 }
 
@@ -3164,7 +3183,7 @@ impl AgentSupervisor {
         });
 
         // And the rows. A bridge that was torn down closed the one row its
-        // own `claude_session_id` named; a segment the line wore under a
+        // own `engine_session_id` named; a segment the line wore under a
         // bridge that is already gone has nobody left to close it. Each goes
         // through the ordinary close, so each still takes the arc off its
         // card before the binding is cleared.
@@ -3512,7 +3531,7 @@ impl AgentSupervisor {
     /// The map is keyed by the card's own tug session id, which never moves; a
     /// rotation mints a segment and the ledger's answers are in *that*
     /// vocabulary. The direct key first — before any rotation the two are one
-    /// string — then `claude_session_id`, which is the entry's own record of
+    /// string — then `engine_session_id`, which is the entry's own record of
     /// which segment it is currently running. The same walk
     /// `arc_runner::card_session_for_segment` makes, for the same reason.
     ///
@@ -3531,7 +3550,7 @@ impl AgentSupervisor {
             let Ok(guard) = entry.try_lock() else {
                 continue;
             };
-            if guard.claude_session_id.as_deref() == Some(segment) {
+            if guard.engine_session_id.as_deref() == Some(segment) {
                 drop(guard);
                 return Some((key.clone(), Arc::clone(entry)));
             }
@@ -3898,7 +3917,7 @@ impl AgentSupervisor {
     ///
     /// A ledger row is a record of a subprocess, and the supervisor is the one
     /// thing that knows whether that subprocess is running: its entry is
-    /// `Live`. So a `Live` entry whose `claude_session_id` names a segment
+    /// `Live`. So a `Live` entry whose `engine_session_id` names a segment
     /// reading `closed, demoted = 1` is a row disagreeing with the process it
     /// describes, and the disagreement belongs to the demote rather than to
     /// the session.
@@ -3930,7 +3949,7 @@ impl AgentSupervisor {
                     if entry.spawn_state != SpawnState::Live {
                         return None;
                     }
-                    entry.claude_session_id.clone()
+                    entry.engine_session_id.clone()
                 })
                 .collect()
         };
@@ -4497,11 +4516,11 @@ impl AgentSupervisor {
             return;
         };
         let project_dir = entry.project_dir.to_string_lossy().into_owned();
-        let claude_session_id = entry.claude_session_id.clone();
+        let engine_session_id = entry.engine_session_id.clone();
         drop(entry);
         self.record_call_end(&run, &project_dir, session_id.as_str());
         self.note_session_command(&run.command, payload, session_id.as_str(), &project_dir);
-        self.record_settled(&tool_use_id, &run, claude_session_id);
+        self.record_settled(&tool_use_id, &run, engine_session_id);
     }
 
     /// Answer the Bash call that ended for the Lookout card
@@ -4608,18 +4627,18 @@ impl AgentSupervisor {
     /// ledger, no claude session id to key the row on, or no run that named
     /// a unit. Telemetry, as the turn telemetry write is: a failure is noted
     /// against the ledger's health and a `warn!`, and nothing else.
-    fn record_settled(&self, tool_use_id: &str, run: &OpenRun, claude_session_id: Option<String>) {
+    fn record_settled(&self, tool_use_id: &str, run: &OpenRun, engine_session_id: Option<String>) {
         let Some(ledger) = self.session_ledger.as_ref() else {
             return;
         };
-        let Some(claude_session_id) = claude_session_id else {
+        let Some(engine_session_id) = engine_session_id else {
             return;
         };
         let Some(runs) = run.runs.settled_json() else {
             return;
         };
         let now_ms = crate::session_ledger::now_millis();
-        if let Err(err) = ledger.record_settled_runs(tool_use_id, &claude_session_id, &runs, now_ms)
+        if let Err(err) = ledger.record_settled_runs(tool_use_id, &engine_session_id, &runs, now_ms)
         {
             crate::ledger_integrity::health::note_error("sessions", &err);
             warn!(error = %err, tool_use_id = %tool_use_id, "settled runs not recorded");
@@ -5012,14 +5031,14 @@ impl AgentSupervisor {
         }
         if let Some((id, run)) = ended_run {
             let project_dir = entry.project_dir.to_string_lossy().into_owned();
-            let claude_session_id = entry.claude_session_id.clone();
+            let engine_session_id = entry.engine_session_id.clone();
             drop(entry);
             self.record_call_end(&run, &project_dir, session_id.as_str());
-            self.record_settled(&id, &run, claude_session_id);
+            self.record_settled(&id, &run, engine_session_id);
         } else if let Some((id, run)) = ended_background {
-            let claude_session_id = entry.claude_session_id.clone();
+            let engine_session_id = entry.engine_session_id.clone();
             drop(entry);
-            self.record_settled(&id, &run, claude_session_id);
+            self.record_settled(&id, &run, engine_session_id);
         }
         quiet
     }
@@ -5918,7 +5937,7 @@ impl AgentSupervisor {
                         .await;
                     let claude_id = {
                         let entry = entry_arc.lock().await;
-                        entry.claude_session_id.clone()
+                        entry.engine_session_id.clone()
                     };
                     if let Some(claude_id) = claude_id {
                         self.spawn_session_metrics_refresh(claude_id);
@@ -5932,7 +5951,7 @@ impl AgentSupervisor {
             Some("session_rewound") => {
                 let claude_id = {
                     let entry = entry_arc.lock().await;
-                    entry.claude_session_id.clone()
+                    entry.engine_session_id.clone()
                 };
                 if let Some(claude_id) = claude_id {
                     self.spawn_rewound_row_refresh(claude_id);
@@ -5957,31 +5976,31 @@ impl AgentSupervisor {
     ///
     /// Keyed by the **claude** session id, because that is what both the ledger
     /// row and the JSONL filename are keyed by.
-    fn spawn_session_metrics_refresh(&self, claude_session_id: String) {
+    fn spawn_session_metrics_refresh(&self, engine_session_id: String) {
         // LEDGER-SYNC: already on the blocking pool below, mixed with transcript file I/O.
         let Some(ledger) = self.session_ledger.clone() else {
             return;
         };
         let control_tx = self.control_tx.clone();
         tokio::task::spawn_blocking(move || {
-            let Ok(Some(row)) = ledger.get(&claude_session_id) else {
+            let Ok(Some(row)) = ledger.get(&engine_session_id) else {
                 return;
             };
             let Some(metrics) = crate::external_sessions::refresh_session_metrics(
                 &ledger,
                 &row.project_dir,
-                &claude_session_id,
+                &engine_session_id,
             ) else {
                 // Nothing changed on disk, or the file is unreadable. Either
                 // way there is no new number to announce.
                 return;
             };
             // Re-read: the refresh just moved `turn_count` on this row.
-            let Ok(Some(row)) = ledger.get(&claude_session_id) else {
+            let Ok(Some(row)) = ledger.get(&engine_session_id) else {
                 return;
             };
-            let usage = ledger.usage_for(&claude_session_id).unwrap_or(None);
-            let latch = ledger.turn_latch(&claude_session_id);
+            let usage = ledger.usage_for(&engine_session_id).unwrap_or(None);
+            let latch = ledger.turn_latch(&engine_session_id);
             let _ = control_tx.send(build_session_updated_frame(
                 &row,
                 Some(metrics),
@@ -5994,29 +6013,29 @@ impl AgentSupervisor {
     /// [`Self::spawn_session_metrics_refresh`] for an in-place rewind: the same
     /// detached re-read and push, which also takes the row's last prompt back
     /// to the last one the truncated file still holds.
-    fn spawn_rewound_row_refresh(&self, claude_session_id: String) {
+    fn spawn_rewound_row_refresh(&self, engine_session_id: String) {
         // LEDGER-SYNC: already on the blocking pool below, mixed with transcript file I/O.
         let Some(ledger) = self.session_ledger.clone() else {
             return;
         };
         let control_tx = self.control_tx.clone();
         tokio::task::spawn_blocking(move || {
-            let Ok(Some(row)) = ledger.get(&claude_session_id) else {
+            let Ok(Some(row)) = ledger.get(&engine_session_id) else {
                 return;
             };
             let Some(metrics) = crate::external_sessions::refresh_after_in_place_rewind(
                 &ledger,
                 &row.project_dir,
-                &claude_session_id,
+                &engine_session_id,
                 crate::session_ledger::now_millis(),
             ) else {
                 return;
             };
-            let Ok(Some(row)) = ledger.get(&claude_session_id) else {
+            let Ok(Some(row)) = ledger.get(&engine_session_id) else {
                 return;
             };
-            let usage = ledger.usage_for(&claude_session_id).unwrap_or(None);
-            let latch = ledger.turn_latch(&claude_session_id);
+            let usage = ledger.usage_for(&engine_session_id).unwrap_or(None);
+            let latch = ledger.turn_latch(&engine_session_id);
             let _ = control_tx.send(build_session_updated_frame(
                 &row,
                 Some(metrics),
@@ -6209,7 +6228,7 @@ impl AgentSupervisor {
                 changeset_bumper_for_bridge,
                 cancel_for_bridge,
                 DEFAULT_RETRY_DELAY,
-                AuthProbe::Claude,
+                AuthProbe::ByEngine,
                 Some(held_return.clone()),
             );
             // The handle to this task is dropped, so an unwind out of the
@@ -6451,11 +6470,11 @@ impl AgentSupervisor {
                 rebound_mode,
                 CrashBudget::new(3, Duration::from_secs(60)),
             );
-            // Carry the persisted `claude_session_id` so the first
+            // Carry the persisted `engine_session_id` so the first
             // spawn after rebind threads `--resume-session <id>` through
             // the spawner. The ledger's session_id IS claude's id post
             // session_init.
-            entry.claude_session_id = Some(row.session_id.clone());
+            entry.engine_session_id = Some(row.session_id.clone());
             entry.turns_ended = u32::try_from(row.turn_count).unwrap_or(0);
             // The row records turns, not their openers, so the seed reads them
             // all as asked ([P02], Risk R05) — the same conservative direction
@@ -6470,6 +6489,19 @@ impl AgentSupervisor {
             // a session restored from the ledger at boot attaches its next
             // segment to the line it already belongs to.
             entry.line_id = Some(row.line_id.clone());
+            // The engine the rebound segment runs on, read off the row. A name
+            // this build does not know leaves the entry on the default and is
+            // said here; `do_spawn_session` refuses the spawn itself, off the
+            // row, so the default is never what such a session is run on.
+            match tugcore::engine::Engine::parse(&row.engine) {
+                Ok(engine) => entry.engine = engine,
+                Err(unknown) => tracing::warn!(
+                    target: "dev::session-lifecycle",
+                    tug_session_id = %tug_session_id,
+                    error = %unknown,
+                    "rebind: the row names an engine this build does not know",
+                ),
+            }
             tracing::info!(
                 target: "dev::session-lifecycle",
                 event = "rebind.entry",
@@ -6477,7 +6509,7 @@ impl AgentSupervisor {
                 tug_session_id = %tug_session_id,
                 rebound_mode = rebound_mode.as_wire_str(),
                 mode_source = "ledger",
-                claude_session_id = row.session_id.as_str(),
+                engine_session_id = row.session_id.as_str(),
             );
             ledger.insert(tug_session_id, Arc::new(Mutex::new(entry)));
             inserted += 1;
@@ -6706,15 +6738,7 @@ pub(crate) fn test_minimal_supervisor_with_recorder_reading(
     impl ChildSpawner for MinimalStallSpawner {
         fn spawn_child(
             &self,
-            _project_dir: &std::path::Path,
-            _session_id: &str,
-            _session_mode: SessionMode,
-            _resume_claude_session_id: Option<&str>,
-            _permission_mode: Option<&str>,
-            _relocate_from: Option<&crate::feeds::agent_bridge::RelocateOrigin>,
-            _granted_dirs: &[String],
-            _effort: Option<&str>,
-            _crash_respawn: bool,
+            _request: crate::feeds::agent_bridge::SpawnRequest,
         ) -> super::agent_bridge::SpawnFuture {
             Box::pin(async {
                 std::future::pending::<std::io::Result<super::agent_bridge::SessionChild>>().await
@@ -6754,7 +6778,7 @@ pub(crate) async fn publish_turn_latch(
     let (claude_id, latch) = {
         let entry = ledger_entry.lock().await;
         (
-            entry.claude_session_id.clone(),
+            entry.engine_session_id.clone(),
             crate::session_ledger::TurnLatch {
                 active: entry.turn_active(),
                 turn_id: entry.turn_id().map(str::to_owned),
@@ -6795,7 +6819,7 @@ pub(crate) async fn end_session_after_bridge_panic(
         // task, and nothing will respawn it.
         entry.replay_brackets_open = 0;
         entry.replay_latch_found = None;
-        claude_id = entry.claude_session_id.clone();
+        claude_id = entry.engine_session_id.clone();
     })
     .await;
     error!(session = %tug_session_id, "session bridge {panic}; session ended");
@@ -7400,6 +7424,7 @@ mod tests {
                 background: false,
                 last_turn_end_at: 0,
                 last_attended_at: 0,
+                engine: "claude".into(),
             },
             origin: "tug",
             terminal_live: None,
@@ -7591,6 +7616,31 @@ mod tests {
     }
 
     #[test]
+    /// The engine is optional on the spawn frame: absent or blank is no
+    /// engine named, which the spawn reads as Claude.
+    fn parse_spawn_payload_reads_the_engine_by_name() {
+        let named = br#"{"card_id":"c1","tug_session_id":"s1","project_dir":"/p","session_mode":"new","engine":"claude"}"#;
+        assert_eq!(
+            parse_control_payload_owned(named)
+                .expect("parse")
+                .engine
+                .as_deref(),
+            Some("claude")
+        );
+        let blank = br#"{"card_id":"c1","tug_session_id":"s1","project_dir":"/p","session_mode":"new","engine":""}"#;
+        assert_eq!(
+            parse_control_payload_owned(blank).expect("parse").engine,
+            None
+        );
+        let absent =
+            br#"{"card_id":"c1","tug_session_id":"s1","project_dir":"/p","session_mode":"new"}"#;
+        assert_eq!(
+            parse_control_payload_owned(absent).expect("parse").engine,
+            None
+        );
+    }
+
+    #[test]
     /// The card's seed effort rides the spawn frame; a blank or absent one is
     /// no level at all.
     fn parse_spawn_payload_extracts_effort() {
@@ -7651,6 +7701,7 @@ mod tests {
             background: false,
             last_turn_end_at: 0,
             last_attended_at: 0,
+            engine: "claude".into(),
         };
         let listed = build_listed_union(
             vec![row("busy"), row("quiet")],
@@ -7696,6 +7747,7 @@ mod tests {
             background: false,
             last_turn_end_at: 0,
             last_attended_at: 0,
+            engine: "claude".into(),
         };
         let frame = build_session_updated_frame(&row, None, None, Default::default());
         let body: serde_json::Value = serde_json::from_slice(&frame.payload).expect("json");
@@ -7735,6 +7787,7 @@ mod tests {
             background: false,
             last_turn_end_at: 0,
             last_attended_at: 0,
+            engine: "claude".into(),
         };
 
         // No scan-cache row: a null size, and the ledger's own count stands.
@@ -7784,6 +7837,7 @@ mod tests {
             background: false,
             last_turn_end_at: 0,
             last_attended_at: 0,
+            engine: "claude".into(),
         };
 
         // A segment with no telemetry says nothing rather than zero — the
@@ -7817,18 +7871,7 @@ mod tests {
     /// its own spawner via [`make_supervisor_with_spawner`].
     struct StallSpawner;
     impl ChildSpawner for StallSpawner {
-        fn spawn_child(
-            &self,
-            _project_dir: &std::path::Path,
-            _session_id: &str,
-            _session_mode: SessionMode,
-            _resume_claude_session_id: Option<&str>,
-            _permission_mode: Option<&str>,
-            _relocate_from: Option<&crate::feeds::agent_bridge::RelocateOrigin>,
-            _granted_dirs: &[String],
-            _effort: Option<&str>,
-            _crash_respawn: bool,
-        ) -> SpawnFuture {
+        fn spawn_child(&self, _request: crate::feeds::agent_bridge::SpawnRequest) -> SpawnFuture {
             Box::pin(async { pending::<std::io::Result<SessionChild>>().await })
         }
     }
@@ -8428,7 +8471,7 @@ mod tests {
         // entirely ([D12]). This test now relies on
         // the structural absence — if someone re-introduced a global
         // workspace path on the config, this test would need updating.
-        use super::super::agent_bridge::build_tugcode_command;
+        use super::super::agent_bridge::{SpawnRequest, build_tugcode_command};
         let config = AgentSupervisorConfig {
             tugcode_path: PathBuf::from("/opt/tugtool/tugcode"),
             ..Default::default()
@@ -8440,14 +8483,11 @@ mod tests {
         // path does not appear in the resolved argv.
         let (_program, args) = build_tugcode_command(
             &config.tugcode_path,
-            std::path::Path::new("/workspace-B-from-per-call"),
-            "sess-per-call",
-            SessionMode::New,
-            None,
-            None,
-            None,
-            &[],
-            None,
+            &SpawnRequest::new(
+                std::path::Path::new("/workspace-B-from-per-call"),
+                "sess-per-call",
+                SessionMode::New,
+            ),
         );
         assert!(
             args.iter().any(|a| a == "/workspace-B-from-per-call"),
@@ -8827,7 +8867,7 @@ mod tests {
             let ledger = sup.ledger.lock().await;
             let entry = ledger.get(&TugSessionId::new("sess-rot")).unwrap().clone();
             drop(ledger);
-            entry.lock().await.claude_session_id = Some("segment-2".to_string());
+            entry.lock().await.engine_session_id = Some("segment-2".to_string());
         }
 
         assert!(sup.mark_step_closed_this_turn("segment-2", 3).await);
@@ -9752,7 +9792,7 @@ mod tests {
         });
         {
             let mut entry = entry_arc.lock().await;
-            entry.claude_session_id = Some("claude-latch".to_owned());
+            entry.engine_session_id = Some("claude-latch".to_owned());
             entry.stage_turn_active(true);
         }
         publish_turn_latch(&recorder, &entry_arc).await;
@@ -9886,7 +9926,7 @@ mod tests {
         });
         {
             let mut entry = entry_arc.lock().await;
-            entry.claude_session_id = Some("claude-order".to_owned());
+            entry.engine_session_id = Some("claude-order".to_owned());
             // A spawn already in flight: the dispatcher queues the prompt
             // rather than spawning a bridge, whose stream would replace this
             // test's in the merger.
@@ -10061,7 +10101,7 @@ mod tests {
             tag: None,
             line_id: None,
         });
-        entry_arc.lock().await.claude_session_id = Some(claude_id.to_owned());
+        entry_arc.lock().await.engine_session_id = Some(claude_id.to_owned());
         write_turn_latch(&recorder, &entry_arc, |entry| {
             entry.open_turn(Some("t1".to_owned()))
         })
@@ -10980,7 +11020,7 @@ mod tests {
         insert_ledger_entry(&sup, &id).await;
         {
             let outer = sup.ledger.lock().await;
-            outer.get(&id).unwrap().lock().await.claude_session_id = Some("claude-s".into());
+            outer.get(&id).unwrap().lock().await.engine_session_id = Some("claude-s".into());
         }
 
         sup.record_run_open(&id, &bash_use("toolu_U", "just app-test", false))
@@ -11030,7 +11070,7 @@ mod tests {
         let (sup, _state_rx, _meta_rx, _control_rx) = make_supervisor_with_store();
         let id = TugSessionId::new("sess-card");
         let entry = insert_ledger_entry(&sup, &id).await;
-        entry.lock().await.claude_session_id = Some("segment-5".to_string());
+        entry.lock().await.engine_session_id = Some("segment-5".to_string());
         let mut code_rx = sup.code_output.subscribe();
 
         sup.record_run_open(&id, &bash_use("toolu_R", "just app-test", false))
@@ -11704,13 +11744,13 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn test_session_init_populates_claude_session_id() {
+    async fn test_session_init_populates_engine_session_id() {
         // Drives `relay_session_io` directly with duplex streams so we can
         // simulate a child emitting `protocol_ack` + `session_init` without
         // spawning a real subprocess. This pins the aligned state model
         // (B3 fix): on session_init the bridge must **atomically**
         //
-        //   (a) populate `claude_session_id`,
+        //   (a) populate `engine_session_id`,
         //   (b) transition the ledger from `Spawning` → `Live`,
         //   (c) drain the per-session queue into `input_tx`,
         //   (d) publish the wire `SESSION_STATE = live` frame,
@@ -11798,11 +11838,11 @@ mod tests {
         // EOF after session_init → relay returns Crashed.
         assert_eq!(outcome, RelayOutcome::Crashed);
 
-        // (a) claude_session_id populated, (b) ledger state promoted to
+        // (a) engine_session_id populated, (b) ledger state promoted to
         // Live, (c) queue drained.
         {
             let entry = entry_arc.lock().await;
-            assert_eq!(entry.claude_session_id.as_deref(), Some("claude-xyz"));
+            assert_eq!(entry.engine_session_id.as_deref(), Some("claude-xyz"));
             assert_eq!(entry.spawn_state, SpawnState::Live);
             assert!(
                 entry.queue.is_empty(),
@@ -11963,12 +12003,12 @@ mod tests {
         let (bridge_stdin, mut child_stdin_read) = tokio::io::duplex(8192);
         let (mut child_stdout_write, bridge_stdout) = tokio::io::duplex(8192);
 
-        let claude_session_id = "claude-meta-e2e";
+        let engine_session_id = "claude-meta-e2e";
 
         // Fake child writes: ack, session_init, live system_metadata,
         // replay_started, bare-model replay system_metadata,
         // replay_complete, EOF.
-        let claude_id_for_child = claude_session_id.to_string();
+        let claude_id_for_child = engine_session_id.to_string();
         let child_task = tokio::spawn(async move {
             let mut reader = BufReader::new(&mut child_stdin_read);
             let mut line = String::new();
@@ -12136,7 +12176,7 @@ mod tests {
 
         // The ledger row holds the suffixed model at end-of-stream.
         let row = ledger
-            .get_session_metadata(claude_session_id)
+            .get_session_metadata(engine_session_id)
             .unwrap()
             .expect("ledger has the merged session_metadata row");
         let persisted: serde_json::Value = serde_json::from_slice(&row.payload).unwrap();
@@ -12622,7 +12662,7 @@ mod tests {
             CrashBudget::new(3, Duration::from_secs(60)),
         );
         entry.card_id = Some("card-r".to_string());
-        entry.claude_session_id = Some("reb-sess".to_string());
+        entry.engine_session_id = Some("reb-sess".to_string());
         assert!(
             !entry.holds_workspace_refcount,
             "a rebound entry starts holding no workspace refcount"
@@ -13224,7 +13264,7 @@ mod tests {
                 .get(&TugSessionId::new("seat"))
                 .cloned()
                 .expect("entry");
-            entry_arc.lock().await.claude_session_id = Some("claude-xyz".to_owned());
+            entry_arc.lock().await.engine_session_id = Some("claude-xyz".to_owned());
         }
 
         sup.handle_control("spawn_session", &resume_payload("card-1", "claude-xyz"), 10)
@@ -13325,7 +13365,7 @@ mod tests {
             guard.line_id = Some("line-1".to_owned());
             guard.spawn_state = SpawnState::Live;
             // The bridge's own record of which segment it is running now.
-            guard.claude_session_id = Some("seat".to_owned());
+            guard.engine_session_id = Some("seat".to_owned());
         }
         for (id, at) in [("address", 1_000), ("seat", 2_000)] {
             ledger
@@ -14861,7 +14901,7 @@ mod tests {
         let (sup, _ledger, mut control_rx) = make_supervisor_for_ledger(Arc::clone(&ledger), None);
         let tug_session_id = TugSessionId::new("sess-in-place-rewind");
         let entry = insert_ledger_entry(&sup, &tug_session_id).await;
-        entry.lock().await.claude_session_id = Some(CLAUDE_ID.to_owned());
+        entry.lock().await.engine_session_id = Some(CLAUDE_ID.to_owned());
 
         // tugcode truncated the file to its first two turns, respawned, and
         // announced it.
@@ -15536,7 +15576,7 @@ mod tests {
     }
 
     /// The resume sheet restores a rotated line onto a card the ledger has
-    /// never seen, so the entry it inserts carries no `claude_session_id` — and
+    /// never seen, so the entry it inserts carries no `engine_session_id` — and
     /// the replay is queued during the spawning window, before tugcode's
     /// `session_init` fills it. A lookup reading that field alone finds no
     /// lineage there and the card replays the tip segment by itself, which is
@@ -15567,7 +15607,7 @@ mod tests {
                 .expect("the resume inserted an entry")
         };
         assert!(
-            entry_arc.lock().await.claude_session_id.is_none(),
+            entry_arc.lock().await.engine_session_id.is_none(),
             "precondition: the fresh entry has no claude id when the replay is queued",
         );
 
@@ -15828,18 +15868,7 @@ mod bridge_panic_tests {
     struct PanicMidBracketSpawner;
 
     impl ChildSpawner for PanicMidBracketSpawner {
-        fn spawn_child(
-            &self,
-            _project_dir: &std::path::Path,
-            _session_id: &str,
-            _session_mode: SessionMode,
-            _resume_claude_session_id: Option<&str>,
-            _permission_mode: Option<&str>,
-            _relocate_from: Option<&crate::feeds::agent_bridge::RelocateOrigin>,
-            _granted_dirs: &[String],
-            _effort: Option<&str>,
-            _crash_respawn: bool,
-        ) -> SpawnFuture {
+        fn spawn_child(&self, _request: crate::feeds::agent_bridge::SpawnRequest) -> SpawnFuture {
             Box::pin(async {
                 let (bridge_stdin, child_stdin_read) = tokio::io::duplex(8192);
                 let script = concat!(
@@ -16131,18 +16160,7 @@ mod replay_bracket_close_tests {
     struct DiesMidBracketSpawner;
 
     impl ChildSpawner for DiesMidBracketSpawner {
-        fn spawn_child(
-            &self,
-            _project_dir: &std::path::Path,
-            _session_id: &str,
-            _session_mode: SessionMode,
-            _resume_claude_session_id: Option<&str>,
-            _permission_mode: Option<&str>,
-            _relocate_from: Option<&crate::feeds::agent_bridge::RelocateOrigin>,
-            _granted_dirs: &[String],
-            _effort: Option<&str>,
-            _crash_respawn: bool,
-        ) -> SpawnFuture {
+        fn spawn_child(&self, _request: crate::feeds::agent_bridge::SpawnRequest) -> SpawnFuture {
             Box::pin(async {
                 let (bridge_stdin, child_stdin_read) = tokio::io::duplex(8192);
                 Ok(SessionChild {
@@ -16228,19 +16246,8 @@ mod replay_bracket_close_tests {
     }
 
     impl ChildSpawner for DiesAfterStampingSpawner {
-        fn spawn_child(
-            &self,
-            _project_dir: &std::path::Path,
-            _session_id: &str,
-            _session_mode: SessionMode,
-            _resume_claude_session_id: Option<&str>,
-            permission_mode: Option<&str>,
-            _relocate_from: Option<&crate::feeds::agent_bridge::RelocateOrigin>,
-            _granted_dirs: &[String],
-            _effort: Option<&str>,
-            _crash_respawn: bool,
-        ) -> SpawnFuture {
-            let _ = self.modes.send(permission_mode.map(str::to_string));
+        fn spawn_child(&self, request: crate::feeds::agent_bridge::SpawnRequest) -> SpawnFuture {
+            let _ = self.modes.send(request.permission_mode.clone());
             let first = self
                 .spawns
                 .fetch_add(1, std::sync::atomic::Ordering::SeqCst)

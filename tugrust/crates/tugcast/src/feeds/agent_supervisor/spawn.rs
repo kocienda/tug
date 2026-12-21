@@ -31,7 +31,7 @@ impl AgentSupervisor {
     /// session id), so we surface it the moment the card binds; the next
     /// live `system/init` replaces it wholesale on the first turn.
     ///
-    /// Tries `claude_session_id` first (the metadata PK), then the tug
+    /// Tries `engine_session_id` first (the metadata PK), then the tug
     /// session id (equal for un-forked sessions, where the binding's
     /// claude id may not yet be populated in memory). Returns `None` when
     /// there is no sqlite ledger handle or no persisted row (a genuinely
@@ -52,14 +52,14 @@ impl AgentSupervisor {
     /// session is re-bound under a different tug id.
     fn persisted_metadata_replay_frame(
         &self,
-        claude_session_id: Option<&str>,
+        engine_session_id: Option<&str>,
         tug_session_id: &str,
     ) -> Option<Frame> {
         let ledger = self.session_ledger.as_ref()?;
         // Try claude id first (the metadata PK), then the tug id — but only
         // the tug id when it differs (un-forked sessions share one id).
         let mut candidates: Vec<&str> = Vec::with_capacity(2);
-        if let Some(id) = claude_session_id {
+        if let Some(id) = engine_session_id {
             candidates.push(id);
         }
         if !candidates.contains(&tug_session_id) {
@@ -149,9 +149,15 @@ impl AgentSupervisor {
         if !is_empty_session(&row) {
             return false;
         }
-        let (dir, _canonical) =
-            crate::session_ledger::claude_project_dir(ledger.claude_home(), project_dir);
-        let jsonl = dir.join(format!("{}.jsonl", tug_session_id.0));
+        // A row naming an engine this build does not know reads as Claude's
+        // here, the default every row before the column carried.
+        let engine = tugcore::engine::Engine::parse(&row.engine).unwrap_or_default();
+        let jsonl = tugcore::transcript_source::history_path(
+            engine,
+            ledger.claude_home(),
+            project_dir,
+            &tug_session_id.0,
+        );
         crate::external_sessions::stat_size_mtime(&jsonl).is_none()
     }
 
@@ -171,23 +177,25 @@ impl AgentSupervisor {
     /// move before that first turn forks from that origin instead.
     async fn resolve_relocation(&self, relocate_from: &TugSessionId) -> Option<RelocateOrigin> {
         let entry_arc = self.ledger.lock().await.get(relocate_from)?.clone();
-        let (parent_session_id, parent_project_dir, unwritten_origin) = {
+        let (parent_session_id, parent_project_dir, unwritten_origin, engine) = {
             let entry = entry_arc.lock().await;
             (
                 entry
-                    .claude_session_id
+                    .engine_session_id
                     .clone()
                     .unwrap_or_else(|| relocate_from.0.clone()),
                 entry.project_dir.to_str()?.to_owned(),
                 entry.relocate_from.clone(),
+                entry.engine,
             )
         };
         let root = self.session_ledger.as_ref()?.claude_home();
-        let (dir, _canonical) =
-            crate::session_ledger::claude_project_dir(root, &parent_project_dir);
-        if crate::external_sessions::stat_size_mtime(
-            &dir.join(format!("{parent_session_id}.jsonl")),
-        )
+        if crate::external_sessions::stat_size_mtime(&tugcore::transcript_source::history_path(
+            engine,
+            root,
+            &parent_project_dir,
+            &parent_session_id,
+        ))
         .is_none()
         {
             return unwritten_origin;
@@ -223,7 +231,11 @@ impl AgentSupervisor {
         if own_canonical == parent_canonical {
             return None;
         }
-        let own_jsonl = own_dir.join(format!("{}.jsonl", tug_session_id.0));
+        let own_jsonl = tugcore::transcript_source::history_in(
+            tugcore::engine::Engine::Claude,
+            &own_dir,
+            &tug_session_id.0,
+        );
         if crate::external_sessions::stat_size_mtime(&own_jsonl).is_some() {
             return None;
         }
@@ -248,7 +260,7 @@ impl AgentSupervisor {
     ///
     /// 1. the requested id keys an entry — the ordinary path, and `None`
     ///    here because there is nothing to re-point;
-    /// 2. an entry whose `claude_session_id` is the requested id — the card
+    /// 2. an entry whose `engine_session_id` is the requested id — the card
     ///    asked under the name claude knows the conversation by;
     /// 3. an entry on the requested id's **line** held by the requesting
     ///    card — the reload above, which asks for the segment the bridge is
@@ -324,7 +336,7 @@ impl AgentSupervisor {
                 }
                 continue;
             }
-            if entry.claude_session_id.as_deref() == Some(requested.as_str()) {
+            if entry.engine_session_id.as_deref() == Some(requested.as_str()) {
                 // The strongest match there is — the same conversation, named
                 // the way claude names it. Taken at once.
                 return Some(HeldBridge::Attach(key));
@@ -393,6 +405,7 @@ impl AgentSupervisor {
         session_mode: SessionMode,
         permission_mode: Option<String>,
         effort: Option<String>,
+        engine: Option<tugcore::engine::Engine>,
         tag: Option<String>,
         line_id: Option<String>,
         relocate_from: Option<TugSessionId>,
@@ -409,6 +422,22 @@ impl AgentSupervisor {
                 "spawn_session: a mode=new spawn carried no line_id"
             );
             return Err(ControlError::MissingLineId);
+        }
+        // A resumed segment whose engine this build does not know is a session
+        // a newer build recorded. It stays listed; it is never run, and never
+        // run on Claude by default. Refused here, before anything is acquired.
+        if session_mode == SessionMode::Resume
+            && let Some(ledger) = self.session_ledger.as_ref()
+            && let Ok(Some(row)) = ledger.get(tug_session_id.as_str())
+            && let Err(unknown) = tugcore::engine::Engine::parse(&row.engine)
+        {
+            warn!(
+                card_id,
+                session = %tug_session_id,
+                error = %unknown,
+                "spawn_session: refused a session on an unknown engine"
+            );
+            return Err(ControlError::UnknownEngine(unknown));
         }
         // **One card, one bridge ([B03]).** Before anything is acquired or
         // inserted, ask whether this card is already hosting the session it
@@ -683,7 +712,7 @@ impl AgentSupervisor {
             // in a terminal state (the 2026-07-22 commit-xp regression: Retry
             // re-spawned but the entry stayed `Errored`, so the card came back
             // empty even though the JSONL was intact). Crucially this preserves
-            // `claude_session_id` + `session_mode` — unlike `reset_session`,
+            // `engine_session_id` + `session_mode` — unlike `reset_session`,
             // which wipes them to start fresh — so the respawn resumes the
             // intact transcript. `Closed` is genuinely terminal and left alone.
             if !inserted && entry.spawn_state == SpawnState::Errored {
@@ -692,7 +721,7 @@ impl AgentSupervisor {
                     event = "spawn.clear_errored_for_retry",
                     card_id = card_id,
                     tug_session_id = %tug_session_id,
-                    had_claude_id = entry.claude_session_id.is_some(),
+                    had_claude_id = entry.engine_session_id.is_some(),
                 );
                 entry.spawn_state = SpawnState::Idle;
                 // A replay queued for the spawn that died is not this one's.
@@ -717,7 +746,7 @@ impl AgentSupervisor {
                     // own JSONL is absent, so there is no transcript for a
                     // `New` spawn to collide with — and holding `Resume` would
                     // run `--resume <id>` into "No conversation found".
-                    entry.claude_session_id.is_some() && !content_empty && relocation.is_none(),
+                    entry.engine_session_id.is_some() && !content_empty && relocation.is_none(),
                 );
             }
             // Stamp the resolved permission mode onto the entry the same way:
@@ -736,6 +765,13 @@ impl AgentSupervisor {
                 // at, stamped on the same fresh/Idle path and for the same
                 // reason: a live `effort_change` frame is the later word.
                 entry.effort = effort;
+                // The engine a fresh segment is to run on. A resume keeps the
+                // engine its row records, which the guard above has read.
+                if session_mode == SessionMode::New
+                    && let Some(engine) = engine
+                {
+                    entry.engine = engine;
+                }
                 // The directory change's origin, stamped on the same path: the
                 // bridge reads it on every spawn while the fork is unwritten.
                 entry.relocate_from = relocation;
@@ -754,7 +790,7 @@ impl AgentSupervisor {
                 entry.line_id = Some(line_id);
             } else if entry.line_id.is_none() {
                 entry.line_id = entry
-                    .claude_session_id
+                    .engine_session_id
                     .as_deref()
                     .or(Some(tug_session_id.as_str()))
                     .and_then(|id| self.session_ledger.as_ref()?.line_of(id));
@@ -994,7 +1030,7 @@ impl AgentSupervisor {
             let metadata = match entry.latest_metadata.clone() {
                 Some(frame) => Some(frame),
                 None => self.persisted_metadata_replay_frame(
-                    entry.claude_session_id.as_deref(),
+                    entry.engine_session_id.as_deref(),
                     tug_session_id.as_str(),
                 ),
             };

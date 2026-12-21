@@ -764,4 +764,39 @@ mod tests {
             "## Turn 2 — user\nquestion 2\n\n## Turn 2 — assistant\nanswer 2\n\n"
         );
     }
+
+    /// The transcript contract's fixture (`tuglaws/transcript-contract.md`):
+    /// a file written by hand with only the contract's fields reads as its two
+    /// numbered turns, the tool call drawn as one line.
+    #[test]
+    fn the_contract_fixture_reads_as_two_numbered_turns() {
+        let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(
+            "../../../tugcode/src/__tests__/fixtures/transcript-contract/11111111-2222-4333-8444-555555555555.jsonl",
+        );
+        let transcript = read(&path);
+        let turns: Vec<_> = transcript
+            .turns
+            .iter()
+            .map(|t| (t.number, t.user.as_str(), t.assistant.clone()))
+            .collect();
+        assert_eq!(
+            turns,
+            [
+                (
+                    1,
+                    "List the files here.",
+                    vec![
+                        "Looking.".to_string(),
+                        "→ Bash(ls)".to_string(),
+                        "Two files: a.txt and b.txt.".to_string(),
+                    ]
+                ),
+                (2, "Thanks. Which is larger?", vec!["b.txt.".to_string()]),
+            ]
+        );
+        assert_eq!(
+            transcript.last_timestamp.as_deref(),
+            Some("2026-12-21T15:00:06.000Z")
+        );
+    }
 }

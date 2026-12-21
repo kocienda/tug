@@ -681,4 +681,19 @@ mod tests {
         assert_eq!(incr, full.turns);
         assert_eq!(incr, vec![TurnOrigin::User]);
     }
+
+    /// The transcript contract's fixture (`tuglaws/transcript-contract.md`):
+    /// a file written by hand with only the contract's fields counts the two
+    /// turns its two user submissions open, both as the user's.
+    #[test]
+    fn the_contract_fixture_counts_its_two_user_turns() {
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(
+            "../../../tugcode/src/__tests__/fixtures/transcript-contract/11111111-2222-4333-8444-555555555555.jsonl",
+        );
+        let jsonl = std::fs::read_to_string(&path).unwrap();
+        assert_eq!(
+            segment_str(&jsonl).turns,
+            vec![TurnOrigin::User, TurnOrigin::User]
+        );
+    }
 }

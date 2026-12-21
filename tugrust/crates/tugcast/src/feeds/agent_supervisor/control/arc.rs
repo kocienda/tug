@@ -781,7 +781,7 @@ impl AgentSupervisor {
     /// the vocabulary `bound_session_by_arc` is keyed by. The supervisor
     /// ledger is keyed by the **card's** own tug session id, which never
     /// moves; a rotation mints a segment and records it as the entry's
-    /// `claude_session_id`, so after any stage dispatch the live segment is an
+    /// `engine_session_id`, so after any stage dispatch the live segment is an
     /// id no supervisor entry wears. Every effect below — reading
     /// `turn_active`, the `interrupt` frame, the hand-back and the receipt
     /// `stop_arc_for_session` sends — therefore converts back through

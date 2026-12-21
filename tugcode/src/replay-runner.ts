@@ -409,7 +409,7 @@ export class ReplayRunner {
     canonicalProjectDir: string,
   ): Promise<JsonlReadResult> {
     return this.host.readJsonl(
-      jsonlPathFor(this.host.claudeHome(), canonicalProjectDir, entry.sessionId),
+      jsonlPathFor("claude", this.host.claudeHome(), canonicalProjectDir, entry.sessionId),
     );
   }
 
@@ -538,6 +538,7 @@ export class ReplayRunner {
       });
     }
     const jsonlPath = jsonlPathFor(
+      "claude",
       this.host.claudeHome(),
       canonicalProjectDir,
       claudeSessionId,
@@ -587,7 +588,7 @@ export class ReplayRunner {
         // Unresolvable — keep the raw path; the reader reports missing.
       }
       const parentRead = await this.host.readJsonl(
-        jsonlPathFor(this.host.claudeHome(), parentDir, reloc.parentSessionId),
+        jsonlPathFor("claude", this.host.claudeHome(), parentDir, reloc.parentSessionId),
       );
       if (parentRead.kind === "ok") {
         relocationDivider = {

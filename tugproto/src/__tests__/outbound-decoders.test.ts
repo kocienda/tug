@@ -215,6 +215,13 @@ describe("decoders the catalog has not captured", () => {
     );
   });
 
+  test("system_metadata: the engine is a name, and a frame may omit it", () => {
+    const frame = { type: "system_metadata", cwd: "/u/p", engine: "claude", ipc_version: 2 };
+    expect(failPath("system_metadata", frame)).toBeNull();
+    expect(failPath("system_metadata", { ...frame, engine: undefined })).toBeNull();
+    expect(failPath("system_metadata", { ...frame, engine: 1 })).toBe("$.engine");
+  });
+
   test("turn_cancelled", () => {
     const frame = { type: "turn_cancelled", msg_id: "m", seq: 4, partial_result: "so far", ipc_version: 2 };
     expect(failPath("turn_cancelled", frame)).toBeNull();

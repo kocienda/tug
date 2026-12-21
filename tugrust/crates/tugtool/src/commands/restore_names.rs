@@ -77,7 +77,11 @@ fn find_transcript(projects_root: &Path, session_id: &str) -> Option<PathBuf> {
         if !entry.file_type().map(|t| t.is_dir()).unwrap_or(false) {
             continue;
         }
-        let candidate = entry.path().join(format!("{session_id}.jsonl"));
+        let candidate = tugcore::transcript_source::history_in(
+            tugcore::engine::Engine::Claude,
+            &entry.path(),
+            session_id,
+        );
         if candidate.is_file() {
             return Some(candidate);
         }

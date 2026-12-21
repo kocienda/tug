@@ -4,16 +4,16 @@
  * Replaces the hand-written `if/else` chain that mirrored the inbound verb
  * union by hand. Each verb maps to one handler entry; {@link dispatchInbound}
  * looks the handler up by `msg.type`. Adding a verb is one registry entry (+
- * its shared payload type in `@tugproto/inbound` + the SessionManager handler),
+ * its shared payload type in `@tugproto/inbound` + the engine method it calls, in `engine.ts`),
  * never a new dispatch branch — and the shared `isInboundMessage` (derived from
  * the same verb list) gates unknown verbs before they reach here.
  *
  * `protocol_init` and `user_message` are NOT in the registry: they carry the
- * connection handshake and the hot turn path (stub-replay branch, init
- * ordering) and stay special-cased in `main.ts`. The registry owns the
+ * connection handshake and the hot turn path (the engine is made at the
+ * handshake, and a turn can exhaust it) and stay special-cased in `main.ts`. The registry owns the
  * config / command / query verbs — the ones whose dispatch was pure boilerplate.
  *
- * Handlers receive a {@link InboundDispatchCtx} (the live `SessionManager` plus
+ * Handlers receive a {@link InboundDispatchCtx} (the session's engine plus
  * the loop's `sessionId` / `projectDir` / `writeLine`) so this module needs no
  * module-global state.
  *
@@ -26,15 +26,19 @@ import { join } from "node:path";
 import type { InboundMessage } from "@tugproto/inbound";
 import type { OutboundMessage } from "./types.ts";
 import { IPC_VERSION } from "./types.ts";
-import type { SessionManager } from "./session.ts";
+import type { SessionEngine } from "./engine.ts";
 import { errorFrame } from "./ipc.ts";
 import { buildSkillsInventory } from "./skills-inventory.ts";
 import { buildHooksInventory } from "./hooks-inventory.ts";
 
 /** Ambient state a verb handler may need beyond the message itself. */
 export interface InboundDispatchCtx {
-  /** Null until the session is initialized; handlers no-op via `?.`. */
-  sessionManager: SessionManager | null;
+  /**
+   * The engine running the session; null until one exists. A handler no-ops
+   * via `?.` both when there is none and when the engine lacks the optional
+   * method its verb needs.
+   */
+  engine: SessionEngine | null;
   /** This tugcode process's session id (logging / inventory correlation). */
   sessionId: string;
   /** The session's project cwd (inventory roots). */
@@ -78,25 +82,25 @@ function reportAsync(
  * contract but not here would otherwise dispatch to `undefined` at runtime.
  */
 export const INBOUND_HANDLERS: InboundHandlers = {
-  tool_approval: (msg, { sessionManager }) =>
-    sessionManager?.handleToolApproval(msg),
-  question_answer: (msg, { sessionManager }) =>
-    sessionManager?.handleQuestionAnswer(msg),
-  interrupt: (msg, { sessionManager }) =>
-    sessionManager?.handleInterrupt(msg.retract === true),
-  permission_mode: (msg, { sessionManager }) =>
-    sessionManager?.handlePermissionMode(msg),
-  model_change: (msg, { sessionManager }) =>
-    sessionManager?.handleModelChange(msg.model),
-  model_override: (msg, { sessionManager }) =>
-    sessionManager?.handleModelOverride(msg.model),
+  tool_approval: (msg, { engine }) =>
+    engine?.handleToolApproval?.(msg),
+  question_answer: (msg, { engine }) =>
+    engine?.handleQuestionAnswer?.(msg),
+  interrupt: (msg, { engine }) =>
+    engine?.handleInterrupt(msg.retract === true),
+  permission_mode: (msg, { engine }) =>
+    engine?.handlePermissionMode?.(msg),
+  model_change: (msg, { engine }) =>
+    engine?.handleModelChange?.(msg.model),
+  model_override: (msg, { engine }) =>
+    engine?.handleModelOverride?.(msg.model),
 
   // Reasoning-effort change ([#step-4]) — respawn-with-resume (no live control
   // verb in 2.1.158, [R07]). Fire-and-forget: awaiting would block the IPC loop
   // while killAndCleanup drains the old process.
-  effort_change: (msg, { sessionManager, writeLine }) =>
+  effort_change: (msg, { engine, writeLine }) =>
     reportAsync(
-      sessionManager?.handleEffortChange(msg.effort),
+      engine?.handleEffortChange?.(msg.effort),
       "Effort change failed",
       writeLine,
     ),
@@ -105,36 +109,36 @@ export const INBOUND_HANDLERS: InboundHandlers = {
   // Fire-and-forget like the others: the handler awaits claude's answer and
   // reports it, granted or refused, as a `directory_result` frame; only an
   // unexpected throw reaches `reportAsync`.
-  add_directory: (msg, { sessionManager, writeLine }) =>
+  add_directory: (msg, { engine, writeLine }) =>
     reportAsync(
-      sessionManager?.handleAddDirectory(msg.directory),
+      engine?.handleAddDirectory?.(msg.directory),
       "Add directory failed",
       writeLine,
     ),
 
   // Take a granted folder back out, live or by a respawn in place; answered
   // the same way, on a `directory_result` with `op: "remove"`.
-  remove_directory: (msg, { sessionManager, writeLine }) =>
+  remove_directory: (msg, { engine, writeLine }) =>
     reportAsync(
-      sessionManager?.handleRemoveDirectory(msg.directory),
+      engine?.handleRemoveDirectory?.(msg.directory),
       "Remove directory failed",
       writeLine,
     ),
 
-  stop_task: (msg, { sessionManager }) =>
-    sessionManager?.handleStopTask(msg.task_id),
+  stop_task: (msg, { engine }) =>
+    engine?.handleStopTask?.(msg.task_id),
 
   // Withdraw a message sent mid-turn that claude has not taken in ([B06]).
   // claude's own `command_lifecycle` is the answer the deck reads.
-  cancel_async_message: (msg, { sessionManager }) =>
-    sessionManager?.handleCancelAsyncMessage(msg.submission_id),
+  cancel_async_message: (msg, { engine }) =>
+    engine?.handleCancelAsyncMessage?.(msg.submission_id),
 
   // End the session's every piece of work and respawn `--resume` ([P04]).
   // Fire-and-forget for the same reason the other respawns are: awaiting
   // would block the IPC loop behind the teardown's grace.
-  stop_all_work: (msg, { sessionManager, writeLine }) =>
+  stop_all_work: (msg, { engine, writeLine }) =>
     reportAsync(
-      sessionManager?.handleStopAllWork(msg.task_ids ?? []),
+      engine?.handleStopAllWork?.(msg.task_ids ?? []),
       "Stop all work failed",
       writeLine,
     ),
@@ -142,13 +146,13 @@ export const INBOUND_HANDLERS: InboundHandlers = {
   // Replay the session JSONL ([D12]). Fire-and-forget: runReplay's re-entrancy
   // guard drops a request that races an in-flight replay, and awaiting would
   // block the loop behind the replay tail.
-  request_replay: (msg, { sessionManager, sessionId }) => {
-    if (!sessionManager) {
+  request_replay: (msg, { engine, sessionId }) => {
+    if (!engine) {
       console.error("request_replay received before session initialized");
       return;
     }
     console.log(`[dev::replay::request] session_id=${sessionId}`);
-    sessionManager.runReplay(msg.window, msg.lineage, msg.relocation, msg.ask_id).catch((err) => {
+    engine.runReplay(msg.window, msg.lineage, msg.relocation, msg.ask_id).catch((err) => {
       console.error("request_replay failed:", err);
     });
   },
@@ -156,21 +160,21 @@ export const INBOUND_HANDLERS: InboundHandlers = {
   // Abort an in-flight replay (user cancelled a load-previous / load-all).
   // Synchronous + idempotent: `cancelReplay` is a no-op when nothing is
   // running, so a late cancel after the bracket already closed is harmless.
-  cancel_replay: (_msg, { sessionManager }) => {
-    sessionManager?.cancelReplay();
+  cancel_replay: (_msg, { engine }) => {
+    engine?.cancelReplay();
   },
 
   // Describe the turn as it now stands, and nothing older — a card whose
   // stores stood through a reconnect to the same tugcast ([B05]). Synchronous:
   // the snapshot is composed from turn state in one pass.
-  request_inflight: (_msg, { sessionManager }) => {
-    sessionManager?.requestInflight();
+  request_inflight: (_msg, { engine }) => {
+    engine?.requestInflight();
   },
 
   // `/rewind` diff-stat preview ([#step-7-1]). On throw, surface a failed
   // preview ack rather than an unhandled rejection.
-  rewind_preview: (msg, { sessionManager, writeLine }) => {
-    sessionManager?.handleRewindPreview(msg).catch((err) => {
+  rewind_preview: (msg, { engine, writeLine }) => {
+    engine?.handleRewindPreview?.(msg).catch((err) => {
       console.error("Rewind preview failed:", err);
       writeLine({
         type: "rewind_preview_result",
@@ -184,8 +188,8 @@ export const INBOUND_HANDLERS: InboundHandlers = {
 
   // `/rewind` apply ([#step-7-1]/[#step-7-2]). The handler emits its own
   // `rewind_result`; surface an unexpected throw as a failed ack.
-  session_rewind: (msg, { sessionManager, writeLine }) => {
-    sessionManager?.handleSessionRewind(msg).catch((err) => {
+  session_rewind: (msg, { engine, writeLine }) => {
+    engine?.handleSessionRewind?.(msg).catch((err) => {
       console.error("Session rewind failed:", err);
       writeLine({
         type: "rewind_result",
@@ -223,10 +227,10 @@ export const INBOUND_HANDLERS: InboundHandlers = {
     );
   },
 
-  session_command: (msg, { sessionManager, writeLine }) => {
-    if (!sessionManager) return;
+  session_command: (msg, { engine, writeLine }) => {
+    if (!engine) return;
     reportAsync(
-      sessionManager.handleSessionCommand(msg.command, msg.stage),
+      engine.handleSessionCommand?.(msg.command, msg.stage),
       "Session command failed",
       writeLine,
     );
@@ -235,8 +239,8 @@ export const INBOUND_HANDLERS: InboundHandlers = {
   // `/btw` side question — forward as a `side_question` control-request on
   // Claude's stdin; the correlated `control_response` becomes a
   // `side_question_answer` frame. Turn-state-independent (idle or mid-turn).
-  side_question: (msg, { sessionManager }) =>
-    sessionManager?.handleSideQuestion(msg),
+  side_question: (msg, { engine }) =>
+    engine?.handleSideQuestion?.(msg),
 };
 
 /**

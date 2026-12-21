@@ -321,6 +321,28 @@ export function parseEffortArg(raw: string | undefined): string | undefined {
 }
 
 /**
+ * The engines this build of tugcode can run a session on, by the name tugcast
+ * passes as `--engine`. Mirror of `tugcore::engine::Engine::ALL`.
+ */
+export const ENGINE_NAMES = ["claude"] as const;
+
+export type EngineName = (typeof ENGINE_NAMES)[number];
+
+/** The engine a session runs on when `--engine` is absent. */
+export const DEFAULT_ENGINE: EngineName = "claude";
+
+/**
+ * Read `--engine <name>`. Absent is the default engine, so a harness from
+ * before the flag still runs; a name this build does not know is `null`,
+ * which the caller refuses with an error frame rather than running the
+ * session on some other engine.
+ */
+export function parseEngineArg(raw: string | undefined): EngineName | null {
+  if (raw === undefined) return DEFAULT_ENGINE;
+  return (ENGINE_NAMES as readonly string[]).includes(raw) ? (raw as EngineName) : null;
+}
+
+/**
  * Build the CLI argument array for spawning the claude process.
  * Exported for unit tests.
  */

@@ -625,7 +625,7 @@ async fn test_request_replay_live_immediate_forward_unchanged_post_r4() {
 
 // ── do_close_session ↔ ledger integration ────────────────────────────────
 
-/// `do_close_session` reads `entry.claude_session_id` and dispatches
+/// `do_close_session` reads `entry.engine_session_id` and dispatches
 /// `mark_closed` to the recorder. With a real ledger plugged in, the
 /// row's state must transition.
 #[tokio::test]
@@ -657,7 +657,7 @@ async fn close_session_marks_ledger_row_closed_when_claude_id_present() {
     tokio::spawn(async move { while register_rx.recv().await.is_some() {} });
 
     // Spawn the session through the normal CONTROL path so the entry is
-    // populated correctly. Then manually set `claude_session_id` to
+    // populated correctly. Then manually set `engine_session_id` to
     // simulate that `session_init` was observed (which the bridge would
     // have done in production).
     sup.handle_control("spawn_session", &spawn_payload("card-1", "sess-1"), 10)
@@ -683,7 +683,7 @@ async fn close_session_marks_ledger_row_closed_when_claude_id_present() {
             .clone();
         drop(outer);
         let mut entry = entry_arc.lock().await;
-        entry.claude_session_id = Some("claude-1".to_owned());
+        entry.engine_session_id = Some("claude-1".to_owned());
     }
 
     sup.handle_control("close_session", &close_payload("card-1", "sess-1"), 10)
@@ -926,6 +926,7 @@ async fn resolve_sessions_answers_a_foreign_session_as_elsewhere() {
             title: Some("Somebody else's work".to_owned()),
             created_at_ms: 1,
             updated_at_ms: 2,
+            engine: "claude".into(),
         })
         .expect("seed a foreign index row");
 

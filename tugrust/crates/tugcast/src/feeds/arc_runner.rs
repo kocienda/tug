@@ -761,7 +761,7 @@ async fn bound_arcs(ctx: &ArcContext) -> Vec<BoundArc> {
 /// binding onto it; from then on the ledger's answer to "which session is on
 /// this arc" is an id no supervisor entry wears.
 ///
-/// So the walk is by `claude_session_id`, which is the entry's own record of
+/// So the walk is by `engine_session_id`, which is the entry's own record of
 /// which segment it is currently running — the direct key first, since before
 /// any rotation the two are one string and every existing test lives there.
 /// Falling back to the segment itself is what keeps a card tugcast has no entry
@@ -1875,7 +1875,7 @@ struct SessionSnapshot {
     /// The claude session running on the card carries a `stage_label` — a
     /// rotation seated it.
     stage_seated: bool,
-    claude_session_id: Option<String>,
+    engine_session_id: Option<String>,
     context_window: Option<i64>,
     /// The model's window cap in tokens — `context_max` from the session's
     /// persisted `context_breakdown_latest` row. `None` when no breakdown has
@@ -1913,7 +1913,7 @@ async fn session_snapshot(ctx: &ArcContext, id: &TugSessionId) -> Option<Session
         api_error,
         usage_limit,
         turn_cancelled,
-        claude_session_id,
+        engine_session_id,
         context_window,
         open_job_facts,
     ) = {
@@ -1986,7 +1986,7 @@ async fn session_snapshot(ctx: &ArcContext, id: &TugSessionId) -> Option<Session
                 rate_limit_type: limit.rate_limit_type.clone(),
             }),
             entry.turn_cancelled,
-            entry.claude_session_id.clone(),
+            entry.engine_session_id.clone(),
             entry.context_window_tokens,
             entry
                 .open_jobs
@@ -2007,14 +2007,14 @@ async fn session_snapshot(ctx: &ArcContext, id: &TugSessionId) -> Option<Session
     // Only a rotation writes a `stage_label`, at the `session_init` that
     // follows its announcement, so the label is the durable fact that this
     // session was seated by the wheel rather than reached by the deck.
-    let stage_seated = claude_session_id
+    let stage_seated = engine_session_id
         .as_deref()
         .is_some_and(|id| ctx.session_ledger.stage_provenance(id).is_some());
     let compact_boundaries = entry_arc.lock().await.compact_boundaries;
     // The window cap is the persisted half of the share ([F04]): tugcode's
     // `context_breakdown` frame carries it, and the supervisor keeps the
     // latest per session.
-    let context_max = claude_session_id.as_deref().and_then(|id| {
+    let context_max = engine_session_id.as_deref().and_then(|id| {
         let row = ctx.session_ledger.get_context_breakdown(id).ok()??;
         context_max_of(&row.payload)
     });
@@ -2033,7 +2033,7 @@ async fn session_snapshot(ctx: &ArcContext, id: &TugSessionId) -> Option<Session
         turn_cancelled,
         stage_seated,
         open_job_facts,
-        claude_session_id,
+        engine_session_id,
         context_window,
         context_max,
         compact_boundaries,
@@ -2202,7 +2202,7 @@ fn read(
     let declarations = tugarc_core::log::read_declarations(paths, project, name);
 
     let stage_session_current = match record.stages.last() {
-        Some(line) => session.claude_session_id.as_deref() == Some(line.session_id.as_str()),
+        Some(line) => session.engine_session_id.as_deref() == Some(line.session_id.as_str()),
         None => true,
     };
     // Tokens, not a share of the model's window: what makes a stage work badly
@@ -4537,7 +4537,7 @@ Some context.
             // A seated stage is the ordinary case; the taken-card tests build
             // their own.
             stage_seated: true,
-            claude_session_id: claude.map(str::to_string),
+            engine_session_id: claude.map(str::to_string),
             context_window: None,
             context_max: None,
             compact_boundaries: 0,
@@ -5417,7 +5417,7 @@ Some context.
         // moved onto it, exactly as `seat_line_binding` leaves things. The
         // bridge keeps its key and updates its own record of which segment it
         // is running.
-        entry.lock().await.claude_session_id = Some("segment-2".to_string());
+        entry.lock().await.engine_session_id = Some("segment-2".to_string());
         ctx.session_ledger
             .record_spawn(
                 "segment-2",
@@ -5592,7 +5592,7 @@ Some context.
             SessionMode::New,
             CrashBudget::new(3, Duration::from_secs(60)),
         );
-        entry.claude_session_id = Some("claude-1".to_string());
+        entry.engine_session_id = Some("claude-1".to_string());
         entry.spawn_state = SpawnState::Spawning;
         // The seated session has run: a stage that has ended no turn is
         // left alone, and that case has its own test.
@@ -5819,7 +5819,7 @@ Some context.
         ctx.session_ledger
             .set_arc_binding("stage-2", Some(("tugarc/demo#1", "demo")))
             .unwrap();
-        entry.lock().await.claude_session_id = Some("stage-2".to_string());
+        entry.lock().await.engine_session_id = Some("stage-2".to_string());
 
         let arcs = bound_arcs(&ctx).await;
         assert_eq!(arcs.len(), 1, "the arc is bound to exactly one card");
@@ -6823,7 +6823,7 @@ Some context.
 
         let (ctx, entry, _register_rx) = harness(root).await;
         // Another claude on the card: the record's session is not this one.
-        entry.lock().await.claude_session_id = Some("claude-2".to_string());
+        entry.lock().await.engine_session_id = Some("claude-2".to_string());
         let mut control_rx = ctx.supervisor.control_tx.subscribe();
         let state = Arc::new(Mutex::new(HashMap::new()));
         sweep(&ctx, &state).await;
@@ -10560,7 +10560,7 @@ Some context.
         let (ctx, entry, _register_rx) = harness(root).await;
         // Another claude on the card: the record's session is not this one, so
         // the resume is a rotation rather than a continue.
-        entry.lock().await.claude_session_id = Some("claude-2".to_string());
+        entry.lock().await.engine_session_id = Some("claude-2".to_string());
         set_context(&entry, 100_000).await;
         let state = Arc::new(Mutex::new(HashMap::new()));
         sweep(&ctx, &state).await;
@@ -10737,7 +10737,7 @@ Some context.
 
         let (ctx, entry, _register_rx) = harness(root).await;
         // Another claude on the card: the record's session is not this one.
-        entry.lock().await.claude_session_id = Some("claude-2".to_string());
+        entry.lock().await.engine_session_id = Some("claude-2".to_string());
         let state = Arc::new(Mutex::new(HashMap::new()));
         sweep(&ctx, &state).await;
 
@@ -12490,7 +12490,7 @@ Some context.
                 .unwrap();
 
             let (ctx, entry, _register_rx) = harness(root).await;
-            entry.lock().await.claude_session_id = Some("claude-2".to_string());
+            entry.lock().await.engine_session_id = Some("claude-2".to_string());
             let state = Arc::new(Mutex::new(HashMap::new()));
 
             let lines = capturing_lines(async {

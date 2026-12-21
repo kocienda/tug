@@ -885,7 +885,7 @@ impl AgentSupervisor {
         }
     }
 
-    /// A `tug_session_id` → `claude_session_id` lookup over the in-memory
+    /// A `tug_session_id` → `engine_session_id` lookup over the in-memory
     /// ledger, for anything that needs to find a session's JSONL.
     ///
     /// Sync over the tokio async mutex: `try_lock` never blocks — under rare
@@ -897,7 +897,7 @@ impl AgentSupervisor {
             let map = inmem.try_lock().ok()?;
             let entry = map.get(&TugSessionId(tug_id.to_string()))?;
             let entry = entry.try_lock().ok()?;
-            entry.claude_session_id.clone()
+            entry.engine_session_id.clone()
         })
     }
 

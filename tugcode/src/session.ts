@@ -65,6 +65,8 @@ import {
   readPluginPrompts,
   resolveClaudePath,
   resolvePluginDir,
+  DEFAULT_ENGINE,
+  type EngineName,
 } from "./spawn-config.ts";
 
 // Spawn configuration lives in its own module; re-exported so importers of
@@ -162,6 +164,7 @@ import {
 // `session.ts` are unchanged.
 export type { ClaudeSpawner, ClaudeSubprocess } from "./claude-process.ts";
 import { ReplayRunner } from "./replay-runner.ts";
+import type { SessionEngine, UserMessageOutcome } from "./engine.ts";
 import { Rewind } from "./rewind.ts";
 import { TimerSet } from "./timer-set.ts";
 
@@ -372,7 +375,7 @@ function pendingPermissionInput(pending: WireControlRequest): Record<string, unk
  * Spawns claude with --output-format stream-json --input-format stream-json
  * per D01/D02.
  */
-export class SessionManager {
+export class SessionManager implements SessionEngine {
   /**
    * The claude subprocess: the live child, its stdout drain and stderr
    * reader, and the kill ladder. The manager decides when to launch and
@@ -632,6 +635,16 @@ export class SessionManager {
    * watcher that surfaces resume failures via `resume_failed` IPC.
    */
   private sessionMode: "new" | "resume";
+  /**
+   * When the tugcode process started, for the `perf.boot` split the
+   * handshake logs once the session can serve verbs.
+   */
+  private readonly bootStartedAt: number;
+  /**
+   * The engine this session runs on, from `--engine`. Named on the
+   * spawn-time `system_metadata` frame so the deck is told it as data.
+   */
+  private readonly engine: EngineName;
   /**
    * The persisted claude session id, threaded in from tugcast via
    * `--resume-session <id>`. Set when tugcast's tugbank record carries
@@ -959,6 +972,13 @@ export class SessionManager {
        * binary and calls `Bun.spawn`. Tests pass a fake child here.
        */
       spawner?: ClaudeSpawner;
+      /**
+       * When the tugcode process started ([main.ts]), so the handshake's
+       * `perf.boot` line measures from exec. Omit → construction time.
+       */
+      bootStartedAt?: number;
+      /** The engine named by `--engine`. Omit → {@link DEFAULT_ENGINE}. */
+      engine?: EngineName;
     },
   ) {
     if (!sessionId) {
@@ -967,6 +987,8 @@ export class SessionManager {
     this.projectDir = projectDir;
     this.sessionId = sessionId;
     this.sessionMode = sessionMode;
+    this.bootStartedAt = options?.bootStartedAt ?? Date.now();
+    this.engine = options?.engine ?? DEFAULT_ENGINE;
     // Seed the permission manager with tugdeck's resolved default (forwarded
     // as `--permission-mode`) so the first spawn carries it; absent → the
     // manager's own `"default"` baseline.
@@ -1113,7 +1135,7 @@ export class SessionManager {
     } catch {
       // Unresolvable (test fixture, deleted dir) — keep the raw path.
     }
-    return existsSync(jsonlPathFor(this.claudeHome, canonicalProjectDir, claudeId));
+    return existsSync(jsonlPathFor("claude", this.claudeHome, canonicalProjectDir, claudeId));
   }
 
   /**
@@ -2725,6 +2747,7 @@ export class SessionManager {
       type: "system_metadata",
       cwd: this.projectDir,
       additional_directories: this.sessionDirectories(),
+      engine: this.engine,
       ipc_version: IPC_VERSION,
     });
   }
@@ -3942,6 +3965,20 @@ export class SessionManager {
   }
 
   /**
+   * The `user_message` verb as the IPC loop sends it: started and not
+   * awaited, because {@link handleUserMessage} runs until the turn ends and
+   * the loop must keep reading (an interrupt has to reach the turn). A failure
+   * is reported as a recoverable `error` frame.
+   */
+  submitUserMessage(msg: UserMessage): UserMessageOutcome {
+    this.handleUserMessage(msg).catch((err) => {
+      console.error("handleUserMessage failed:", err);
+      emitErrorFrame("user_message_failed", `Failed to handle user message: ${err}`, true);
+    });
+    return "taken";
+  }
+
+  /**
    * Handle user_message: forward the inbound content blocks to
    * claude's stdin verbatim (the wire shape IS the API shape post-
    * Step-5c — no construction). If no turn is running, open the
@@ -4681,6 +4718,7 @@ export class SessionManager {
       type: "system_metadata",
       cwd: this.projectDir,
       additional_directories: this.sessionDirectories(),
+      engine: this.engine,
       ipc_version: IPC_VERSION,
     });
   }
@@ -5316,6 +5354,85 @@ export class SessionManager {
         return this.handleSessionContinue();
       case "new":
         return this.handleNewSession(stage);
+    }
+  }
+
+  /**
+   * Answer `protocol_init`: the `protocol_ack`, then the session's start.
+   *
+   * Resume mode emits the synthetic `session_init` via `prepareSession()` so
+   * tugcast can promote the supervisor's entry from Spawning to Live and
+   * broadcast `spawn_session_ok` at once; tugdeck constructs services and
+   * dispatches `request_replay`. The claude spawn happens in the background —
+   * `handleUserMessage` awaits the readiness gate `prepareSession()` sets up,
+   * so a submit that lands before claude is ready waits until it is. The
+   * cold-boot path runs no replay of its own: `request_replay` is the single
+   * trigger, and the supervisor queues it through the Spawning window and
+   * drains it into stdin as it promotes Spawning to Live, so replay arrives
+   * at the same wire timing a startup replay did.
+   *
+   * New mode keeps the eager path: `initialize()` spawns claude and emits the
+   * synthetic init itself. There is no JSONL to replay and no dead window to
+   * hide.
+   */
+  async handshake(version: number): Promise<void> {
+    // Send protocol_ack first (with placeholder session_id)
+    writeLine({
+      type: "protocol_ack",
+      version,
+      session_id: "pending", // Will be replaced by session_init
+      ipc_version: IPC_VERSION,
+    });
+
+    if (this.sessionMode === "resume") {
+      try {
+        this.prepareSession();
+      } catch (err) {
+        console.error("Session prepare failed:", err);
+        await writeLineAndExit(
+          errorFrame("session_prepare_failed", `Session prepare failed: ${err}`, false),
+          1,
+        );
+      }
+
+      // Ready to serve verbs: the synthetic session_init is on the wire and
+      // the supervisor can promote Spawning→Live. The background claude spawn
+      // below is not part of this split — the user-visible replay path does
+      // not wait on it.
+      logSessionLifecycle("perf.boot", {
+        ms: Date.now() - this.bootStartedAt,
+        session_id: this.sessionId,
+        session_mode: "resume",
+      });
+
+      // Background claude spawn. The IPC loop continues; the returned Promise
+      // is the readiness gate that `handleUserMessage` awaits. A synchronous
+      // throw inside `spawnClaude` (a missing claude binary) surfaces here;
+      // the typical failure surfaces through the early-exit watcher, which
+      // writes its own IPC lines and exits.
+      const claudeReady = this.spawnClaudeAndWatch();
+      claudeReady.catch(async (err) => {
+        console.error("Background claude spawn failed:", err);
+        await writeLineAndExit(
+          errorFrame("background_spawn_failed", `Background claude spawn failed: ${err}`, false),
+          1,
+        );
+      });
+    } else {
+      try {
+        await this.initialize();
+      } catch (err) {
+        console.error("Session initialization failed:", err);
+        await writeLineAndExit(
+          errorFrame("session_init_failed", `Session initialization failed: ${err}`, false),
+          1,
+        );
+      }
+      logSessionLifecycle("perf.boot", {
+        ms: Date.now() - this.bootStartedAt,
+        session_id: this.sessionId,
+        session_mode: "new",
+      });
     }
   }
 

@@ -254,6 +254,7 @@ describe("resolveAiConfigSources", () => {
       models: CATALOG,
       effort: null,
       additionalDirectories: [],
+      engine: "claude",
       ...over,
     };
   }

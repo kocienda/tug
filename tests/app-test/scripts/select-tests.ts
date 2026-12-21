@@ -534,7 +534,12 @@ const ACCEPTED_SUBTREES: Record<string, number> = {
     // 43 → 44 for `teardown.ts` (`ad3afbf25`), the one teardown every kill of
     // the claude child goes through, gathered out of `session.ts` and
     // `main.ts`. The bridge's own lifecycle in one more file; still one unit.
-    "tugcode/": 44,
+    //
+    // 44 → 45 for `engine.ts`, the interface `main.ts` routes every inbound
+    // verb through, which `SessionManager` and the stub replay engine both
+    // implement. It declares what the bridge already did; the tests naming
+    // this subtree drive the same turns through it, so it is still one unit.
+    "tugcode/": 45,
 
     // Cards and editors, where the directory genuinely IS the unit — the card is what the
     // test drives, and naming one module inside it would be the narrower fiction.

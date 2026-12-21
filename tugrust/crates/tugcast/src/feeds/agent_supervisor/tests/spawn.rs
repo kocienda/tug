@@ -170,7 +170,7 @@ async fn test_spawn_session_clears_errored_state_on_retry() {
     {
         let mut e = entry.lock().await;
         e.spawn_state = SpawnState::Errored;
-        e.claude_session_id = Some("sess-1".to_string());
+        e.engine_session_id = Some("sess-1".to_string());
         e.session_mode = SessionMode::Resume;
     }
 
@@ -185,7 +185,7 @@ async fn test_spawn_session_clears_errored_state_on_retry() {
         "Retry must clear the errored state so the respawn can proceed",
     );
     assert_eq!(
-        e.claude_session_id.as_deref(),
+        e.engine_session_id.as_deref(),
         Some("sess-1"),
         "the resume identity is preserved — recovery resumes the intact JSONL",
     );
@@ -773,7 +773,7 @@ async fn spawn_session_relocate_from_resolves_the_live_parent() {
             .expect("parent entry")
             .lock()
             .await
-            .claude_session_id = Some(format!("{parent}-claude"));
+            .engine_session_id = Some(format!("{parent}-claude"));
     }
     seed_transcript(&ledger, &a, "p-full-claude");
 
@@ -1005,7 +1005,7 @@ async fn relaunch_of_a_pending_relocation_spawns_new_with_its_origin() {
         CrashBudget::new(3, Duration::from_secs(60)),
     );
     entry.card_id = Some("card-m".to_string());
-    entry.claude_session_id = Some("moved".to_string());
+    entry.engine_session_id = Some("moved".to_string());
     sup.ledger
         .lock()
         .await
@@ -1165,7 +1165,7 @@ async fn spawn_session_resume_of_an_empty_session_spawns_fresh() {
 
 /// The `Idle`-entry spawn-mode reconciliation ([`reconcile_idle_session_mode`]):
 /// the client request normally wins, but a `New` request never downgrades an
-/// entry that still holds a persisted `claude_session_id` (that spawn would
+/// entry that still holds a persisted `engine_session_id` (that spawn would
 /// `--session-id`-collide with the existing transcript).
 #[test]
 fn reconcile_idle_session_mode_holds_resume_against_a_new_collision() {
@@ -1339,19 +1339,8 @@ struct GrantRecordingSpawner {
 }
 
 impl ChildSpawner for GrantRecordingSpawner {
-    fn spawn_child(
-        &self,
-        _project_dir: &std::path::Path,
-        _session_id: &str,
-        _session_mode: SessionMode,
-        _resume_claude_session_id: Option<&str>,
-        _permission_mode: Option<&str>,
-        _relocate_from: Option<&crate::feeds::agent_bridge::RelocateOrigin>,
-        granted_dirs: &[String],
-        _effort: Option<&str>,
-        _crash_respawn: bool,
-    ) -> SpawnFuture {
-        let _ = self.granted.send(granted_dirs.to_vec());
+    fn spawn_child(&self, request: crate::feeds::agent_bridge::SpawnRequest) -> SpawnFuture {
+        let _ = self.granted.send(request.granted_dirs.clone());
         Box::pin(async { std::future::pending::<std::io::Result<SessionChild>>().await })
     }
 }
@@ -1422,6 +1411,50 @@ async fn a_resumed_session_is_spawned_with_the_folders_its_row_holds() {
     assert_eq!(
         spawned, dirs,
         "the resume spawn carries the folders the row holds, in order"
+    );
+}
+
+// ---- the engine a resumed session runs on ----
+
+#[tokio::test]
+async fn a_session_on_an_engine_this_build_does_not_know_is_refused_before_anything_starts() {
+    // A newer build's session: listed in the ledger like any other, and never
+    // run — above all, never run on Claude by default.
+    let (sup, _meta_rx, ledger) = make_supervisor_with_real_ledger();
+    ledger
+        .record_spawn(
+            "sess-newer",
+            test_project_dir(),
+            test_project_dir(),
+            "card-1",
+            crate::session_ledger::now_millis(),
+            "sess-newer",
+            None,
+        )
+        .expect("record_spawn");
+    ledger.give_session_an_unknown_engine_for_test("sess-newer", "from-the-future");
+
+    let err = sup
+        .handle_control("spawn_session", &resume_payload("card-1", "sess-newer"), 10)
+        .await
+        .expect_error();
+    assert_eq!(
+        err,
+        ControlError::UnknownEngine(tugcore::engine::UnknownEngine(
+            "from-the-future".to_string()
+        ))
+    );
+    assert!(
+        sup.ledger.lock().await.is_empty(),
+        "a refused session leaves nothing in the supervisor"
+    );
+    assert_eq!(
+        ledger
+            .get("sess-newer")
+            .expect("get")
+            .expect("the row is kept")
+            .engine,
+        "from-the-future"
     );
 }
 

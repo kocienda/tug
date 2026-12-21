@@ -166,7 +166,7 @@ describe("the model_override verb", () => {
 
     INBOUND_HANDLERS.model_override(
       { type: "model_override", model: "sonnet" },
-      { sessionManager: m, sessionId: SID, projectDir: "/tmp", writeLine: () => {} },
+      { engine: m, sessionId: SID, projectDir: "/tmp", writeLine: () => {} },
     );
 
     expect(setModels(lines)).toEqual(["sonnet"]);

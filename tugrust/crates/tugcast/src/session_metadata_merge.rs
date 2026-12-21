@@ -22,7 +22,7 @@
 //! - **snake_case keys:** `session_id`, `cwd`, `tools`, `model`,
 //!   `slash_commands`, `plugins`, `agents`, `skills`, `mcp_servers`,
 //!   `version`, `output_style`, `fast_mode_state`, `ipc_version`,
-//!   `additional_directories`.
+//!   `additional_directories`, `engine`.
 //!
 //! All key constants below use the on-wire names verbatim — using the
 //! wrong case silently no-ops the merge on that field.
@@ -50,6 +50,7 @@ mod keys {
     pub const FAST_MODE_STATE: &str = "fast_mode_state";
     pub const API_KEY_SOURCE: &str = "apiKeySource";
     pub const VERSION: &str = "version";
+    pub const ENGINE: &str = "engine";
 
     // Array fields: take incoming if non-empty, else keep current.
     pub const TOOLS: &str = "tools";
@@ -71,6 +72,7 @@ const SCALAR_FIELDS: &[&str] = &[
     keys::FAST_MODE_STATE,
     keys::API_KEY_SOURCE,
     keys::VERSION,
+    keys::ENGINE,
 ];
 
 const ARRAY_FIELDS: &[&str] = &[
@@ -396,6 +398,19 @@ mod tests {
         let incoming = live_payload();
         let merged = merge_session_metadata(None, &incoming);
         assert_eq!(Value::Object(merged), incoming);
+    }
+
+    #[test]
+    fn the_engine_named_at_spawn_survives_frames_that_omit_it() {
+        // The spawn-time frame names the engine; claude's `system/init` and
+        // the replay's synthesized frame do not.
+        let spawn = json!({
+            "type": "system_metadata", "cwd": "/p", "engine": "claude", "ipc_version": 2,
+        });
+        let merged = Value::Object(merge_session_metadata(Some(&spawn), &live_payload()));
+        assert_eq!(merged["engine"], "claude");
+        let merged = merge_session_metadata(Some(&merged), &replay_payload());
+        assert_eq!(merged["engine"], "claude");
     }
 
     #[test]

@@ -150,6 +150,8 @@ use tugcast_core::{OverviewAuthor, OverviewPost};
 use tugcore::changes_schema::CHANGES_SCHEMA_VERSION;
 use tugcore::claude_home::{ClaudeHome, encode_project_dir};
 use tugcore::emblems::EmblemHolder;
+use tugcore::engine::Engine;
+use tugcore::transcript_source::{history_dir, history_in, history_path};
 
 use crate::auto_resume::{AutoResumeKind, AutoResumeRow, AutoResumeState};
 use crate::background_session::is_background_card_id;
@@ -524,6 +526,18 @@ pub struct SessionRow {
     /// `SessionRow.last_attended_at`.
     #[serde(default)]
     pub last_attended_at: i64,
+    /// The engine this segment runs on, as stored ([`tugcore::engine::Engine`]):
+    /// its `session_id` is the thread id on that engine. Kept as the stored
+    /// text rather than parsed, because a name a newer build wrote is still a
+    /// row to list; it is the spawn that refuses it. `claude` on a row written
+    /// before the column. Keep in lockstep with the TS `SessionRow.engine`.
+    #[serde(default = "default_engine_name")]
+    pub engine: String,
+}
+
+/// The engine a row written before `sessions.engine` runs on.
+fn default_engine_name() -> String {
+    tugcore::engine::Engine::default().as_str().to_string()
 }
 
 /// One row of the `turns` submission journal. Authored by tugcast at
@@ -1734,7 +1748,7 @@ impl SessionLedger {
             },
         };
         let (dir, _canonical) = claude_project_dir(&self.claude_home, &project_dir);
-        let anchor = latest_assistant_msg_id_in(&dir.join(format!("{session_id}.jsonl")));
+        let anchor = latest_assistant_msg_id_in(&history_in(Engine::Claude, &dir, session_id));
         if anchor.is_none() {
             tracing::debug!(
                 session_id,
@@ -1759,7 +1773,7 @@ impl SessionLedger {
         at_ms: i64,
     ) -> Option<String> {
         let (dir, _canonical) = claude_project_dir(&self.claude_home, project_dir);
-        assistant_msg_id_at_in(&dir.join(format!("{session_id}.jsonl")), at_ms)
+        assistant_msg_id_at_in(&history_in(Engine::Claude, &dir, session_id), at_ms)
     }
 
     /// Wire the "sessions changed" signal the ledger publishes on. Called once
@@ -1983,6 +1997,7 @@ impl SessionLedger {
         Self::migrate_sessions_add_hand_back_owed(conn)?;
         Self::migrate_sessions_add_attention_stamps(conn)?;
         Self::migrate_sessions_add_granted_dirs(conn)?;
+        Self::migrate_sessions_add_engine(conn)?;
         Self::migrate_scan_cache_add_resume_columns(conn)?;
         Self::migrate_overview_posts_add_elapsed_ms(conn)?;
         Self::migrate_overview_posts_add_project_dir(conn)?;
@@ -2940,6 +2955,25 @@ impl SessionLedger {
             }
         }
         Ok(())
+    }
+
+    /// Self-healing add of `sessions.engine` — the engine a segment runs on.
+    /// Every row written before it is a Claude session, which is what the
+    /// column's default says. A no-op on a fresh DB (the CREATE TABLE defines
+    /// it) or when already migrated.
+    fn migrate_sessions_add_engine(conn: &Connection) -> Result<(), LedgerError> {
+        let cols = Self::table_columns(conn, "sessions")?;
+        if cols.is_empty() || cols.iter().any(|(n, _)| n == "engine") {
+            return Ok(());
+        }
+        match conn.execute(
+            "ALTER TABLE sessions ADD COLUMN engine TEXT NOT NULL DEFAULT 'claude'",
+            [],
+        ) {
+            Ok(_) => Ok(()),
+            Err(err) if is_duplicate_column(&err) => Ok(()),
+            Err(err) => Err(err.into()),
+        }
     }
 
     /// Self-healing add of `minted_tags.line_id` — the line that owns a
@@ -3999,7 +4033,7 @@ impl SessionLedger {
              SELECT m.session_id, l.project_dir, l.project_dir, l.created_at,
                     l.last_used_at, 0, NULL, 'closed', NULL,
                     l.name, l.name_user_set, l.tag, NULL, 0, NULL, NULL, l.line_id, 0, 0,
-                    l.emblem, l.tint
+                    l.emblem, l.tint, 'claude'
              FROM lines l
              JOIN minted_tags m ON m.line_id = l.line_id
              WHERE l.project_dir IN ({marks})
@@ -5124,6 +5158,7 @@ impl SessionLedger {
         callsign: Option<&str>,
         project_dir: &str,
         title: Option<&str>,
+        engine: &str,
     ) {
         let Some(index) = self.session_index.as_ref() else {
             return;
@@ -5140,6 +5175,7 @@ impl SessionLedger {
             title: title.map(str::to_owned),
             created_at_ms: now,
             updated_at_ms: now,
+            engine: engine.to_owned(),
         };
         if let Err(err) = index.upsert(&entry) {
             tracing::warn!(session = %session_id, error = %err, "session index upsert failed");
@@ -5404,6 +5440,16 @@ impl SessionLedger {
                 .filter(|title| !title.is_empty())
                 .map(str::to_owned)
         });
+        // The engine the row now records, for the index to mirror: the
+        // column's default on a fresh row, and whatever a segment write gave
+        // an existing one.
+        let index_engine: String = tx
+            .query_row(
+                "SELECT engine FROM sessions WHERE session_id = ?1",
+                params![session_id],
+                |row| row.get(0),
+            )
+            .unwrap_or_else(|_| default_engine_name());
         // The lifecycle fact, written inside this same transaction so the fact
         // and the session row land together — and, decisively, **through the
         // `_tx` form**: the ledger mutex is held for this whole body and is not
@@ -5446,6 +5492,7 @@ impl SessionLedger {
             Some(&line.tag),
             project_dir,
             index_title.as_deref(),
+            &index_engine,
         );
         self.notify_sessions_changed();
         self.notify_stream_changed();
@@ -5680,6 +5727,36 @@ impl SessionLedger {
             return Err(LedgerError::NotFound(session_id.to_owned()));
         }
         drop(conn);
+        self.notify_sessions_changed();
+        Ok(())
+    }
+
+    /// Write the engine a segment runs on, onto its row and its index entry.
+    ///
+    /// Written beside the provenance a segment announcement carries, because
+    /// it is the same kind of fact: what the new id is. The row was written by
+    /// `record_spawn` with the column's default, which is the right answer for
+    /// every segment on Claude; this is what makes the stored name follow the
+    /// segment when it is not.
+    pub fn set_engine(
+        &self,
+        session_id: &str,
+        engine: tugcore::engine::Engine,
+    ) -> Result<(), LedgerError> {
+        let conn = self.db.lock();
+        let affected = conn.execute(
+            "UPDATE sessions SET engine = ?2 WHERE session_id = ?1",
+            params![session_id, engine.as_str()],
+        )?;
+        if affected == 0 {
+            return Err(LedgerError::NotFound(session_id.to_owned()));
+        }
+        drop(conn);
+        if let Some(index) = self.session_index.as_ref()
+            && let Err(err) = index.set_engine(session_id, engine.as_str())
+        {
+            tracing::warn!(session = %session_id, error = %err, "session index engine write failed");
+        }
         self.notify_sessions_changed();
         Ok(())
     }
@@ -6579,27 +6656,28 @@ impl SessionLedger {
         let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         // Read state + project_dir under the same lock so the JSONL move
         // afterwards has the canonical project_dir we recorded at spawn.
-        let row: Option<(String, String, String)> = tx
+        let row: Option<(String, String, String, String)> = tx
             .query_row(
-                "SELECT state, project_dir, line_id FROM sessions WHERE session_id = ?1",
+                "SELECT state, project_dir, line_id, engine FROM sessions WHERE session_id = ?1",
                 params![session_id],
                 |row| {
                     Ok((
                         row.get::<_, String>(0)?,
                         row.get::<_, String>(1)?,
                         row.get::<_, String>(2)?,
+                        row.get::<_, String>(3)?,
                     ))
                 },
             )
             .optional()?;
-        let (project_dir, line_id) = match row {
+        let (project_dir, line_id, engine) = match row {
             None => return Err(LedgerError::NotFound(session_id.to_owned())),
-            Some((state, _, _)) if state == "live" => {
+            Some((state, _, _, _)) if state == "live" => {
                 return Err(LedgerError::InvalidState(
                     "cannot trash a live session".to_owned(),
                 ));
             }
-            Some((_, pd, line)) => (pd, line),
+            Some((_, pd, line, engine)) => (pd, line, engine),
         };
         tx.execute(
             "DELETE FROM sessions WHERE session_id = ?1",
@@ -6622,8 +6700,17 @@ impl SessionLedger {
         self.settle_session_deletes([session_id]);
         self.index_remove(session_id);
 
-        let trash_path =
-            move_jsonl_to_trash(&self.claude_home, &project_dir, session_id, now_millis());
+        // A row naming an engine this build does not know has no history this
+        // build can find, so there is nothing to move.
+        let trash_path = Engine::parse(&engine).ok().and_then(|engine| {
+            move_jsonl_to_trash(
+                engine,
+                &self.claude_home,
+                &project_dir,
+                session_id,
+                now_millis(),
+            )
+        });
         self.notify_sessions_changed();
         Ok(TrashOutcome {
             session_id: session_id.to_owned(),
@@ -6780,7 +6867,14 @@ impl SessionLedger {
     /// destination, or `None` when the file is missing or the move
     /// failed (logged at warn level by the move helper).
     pub fn trash_external_jsonl(&self, project_dir: &str, session_id: &str) -> Option<PathBuf> {
-        move_jsonl_to_trash(&self.claude_home, project_dir, session_id, now_millis())
+        // An external session is one found in Claude's own directory.
+        move_jsonl_to_trash(
+            Engine::Claude,
+            &self.claude_home,
+            project_dir,
+            session_id,
+            now_millis(),
+        )
     }
 
     // ── external scan cache ──────────────────────────────────────────────────
@@ -9499,6 +9593,19 @@ impl SessionLedger {
             .expect("rewrite author");
     }
 
+    /// Put a session on an engine this build does not know, as a row a newer
+    /// build wrote reads here, for tests in other modules.
+    #[cfg(test)]
+    pub fn give_session_an_unknown_engine_for_test(&self, session_id: &str, engine: &str) {
+        self.db
+            .lock()
+            .execute(
+                "UPDATE sessions SET engine = ?2 WHERE session_id = ?1",
+                params![session_id, engine],
+            )
+            .expect("rewrite engine");
+    }
+
     /// A segment's rewind point, for tests in other modules that drive the
     /// relay and need to see which edge kind it recorded. `None` on a rotation
     /// edge, which is exactly the distinction they are checking.
@@ -9799,7 +9906,7 @@ fn resume_ancestors(conn: &Connection, session_id: &str) -> Vec<String> {
 const SESSION_COLUMNS: &str = "s.session_id, s.workspace_key, s.project_dir, s.created_at,
      s.last_used_at, s.turn_count, s.last_user_prompt, s.state, s.card_id,
      l.name, l.name_user_set, l.tag, s.synopsis, s.private, s.arc_id, s.arc_name, s.line_id,
-     s.last_turn_end_at, s.last_attended_at, l.emblem, l.tint";
+     s.last_turn_end_at, s.last_attended_at, l.emblem, l.tint, s.engine";
 
 /// The `FROM` clause [`SESSION_COLUMNS`] is written against. `LEFT`, not
 /// inner: a row whose line is somehow missing reads back as a row with no
@@ -9857,6 +9964,9 @@ fn scan_row_from_query(row: &rusqlite::Row<'_>) -> rusqlite::Result<SessionRow> 
         // user's attention, so the unread mark reads as spent.
         last_turn_end_at: 0,
         last_attended_at: 0,
+        // The scan lists Claude's own directory, so every row it finds is a
+        // Claude session.
+        engine: default_engine_name(),
     })
 }
 
@@ -10119,6 +10229,7 @@ fn row_from_query(row: &rusqlite::Row<'_>) -> rusqlite::Result<Result<SessionRow
     let last_attended_at: i64 = row.get(18)?;
     let emblem: Option<String> = row.get(19)?;
     let tint = tugcore::emblems::emblem_tint(row.get(20)?);
+    let engine: String = row.get(21)?;
     let state = match state_str.parse::<SessionState>() {
         Ok(s) => s,
         Err(e) => return Ok(Err(e)),
@@ -10146,6 +10257,7 @@ fn row_from_query(row: &rusqlite::Row<'_>) -> rusqlite::Result<Result<SessionRow
         background,
         last_turn_end_at,
         last_attended_at,
+        engine,
     }))
 }
 
@@ -10482,25 +10594,21 @@ fn open_emblem_rotation(path: &Path) -> Option<tugcore::emblem_rotation::EmblemR
 /// agree. Returns both the resolved directory under the home's `projects/`
 /// and the canonical project-dir string, so callers never re-derive either.
 ///
-/// The encoding itself is [`ClaudeHome::project_dir`]'s; **do not encode a
+/// The rule itself is Claude's arm of the history door,
+/// [`tugcore::transcript_source::history_dir`]; **do not encode a
 /// user-supplied path directly** — claude derives the directory name from
 /// the *canonical* cwd, so a path typed through a symlink alias
 /// (`/u/src/tugtool`) encodes to a directory that doesn't exist.
 pub fn claude_project_dir(claude_home: &ClaudeHome, project_dir: &str) -> (PathBuf, String) {
-    let canonical = resolve_to_claude_form(Path::new(project_dir))
-        .to_str()
-        .map(|s| s.to_owned())
-        .unwrap_or_else(|| project_dir.to_owned());
-    let dir = claude_home.project_dir(&canonical);
-    (dir, canonical)
+    history_dir(Engine::Claude, claude_home, project_dir)
 }
 
 /// Where claude writes session `session_id`'s transcript for a session
-/// recorded under `project_dir`: `<id>.jsonl` in the project's directory
-/// under the home. The file may not exist; the caller asks.
+/// recorded under `project_dir`, as the history door answers
+/// ([`tugcore::transcript_source::history_path`]). The file may not exist;
+/// the caller asks.
 pub fn transcript_path(claude_home: &ClaudeHome, project_dir: &str, session_id: &str) -> PathBuf {
-    let (dir, _) = claude_project_dir(claude_home, project_dir);
-    dir.join(format!("{session_id}.jsonl"))
+    history_path(Engine::Claude, claude_home, project_dir, session_id)
 }
 
 /// The spelling a `project_dir` column stores: the Claude form from the
@@ -10649,16 +10757,17 @@ fn assistant_msg_id_at_in(path: &Path, at_ms: i64) -> Option<String> {
 /// move has already committed and shouldn't roll back over a filesystem
 /// hiccup.
 fn move_jsonl_to_trash(
+    engine: Engine,
     claude_home: &ClaudeHome,
     project_dir: &str,
     session_id: &str,
     deleted_at_ms: i64,
 ) -> Option<PathBuf> {
-    // Chokepoint resolution: ledger rows record the user-typed path,
-    // which may be a symlink alias of the canonical dir claude's
+    // The door resolves the path: ledger rows record the user-typed path,
+    // which may be a symlink alias of the canonical dir the engine's
     // directory name encodes.
-    let (project_root, _canonical) = claude_project_dir(claude_home, project_dir);
-    let source = project_root.join(format!("{session_id}.jsonl"));
+    let (project_root, _canonical) = history_dir(engine, claude_home, project_dir);
+    let source = history_in(engine, &project_root, session_id);
     if !source.exists() {
         // Nothing to move — the JSONL was never created or already
         // disappeared. Not an error; the row was the last reference.
@@ -10677,7 +10786,7 @@ fn move_jsonl_to_trash(
         );
         return None;
     }
-    let dest = trash_dir.join(format!("{session_id}.jsonl"));
+    let dest = history_in(engine, &trash_dir, session_id);
     if let Err(err) = std::fs::rename(&source, &dest) {
         tracing::warn!(
             error = %err,
@@ -12363,6 +12472,52 @@ mod tests {
         l.set_granted_dirs("older", &dirs)
             .expect("the reopened ledger accepts the write");
         assert_eq!(l.granted_dirs("older"), dirs);
+    }
+
+    #[test]
+    fn a_ledger_from_before_engines_opens_and_reads_claude() {
+        // Additive and self-healing: a database written before the column
+        // grows it on the next open, and every row it held was a Claude
+        // session, which is what it reads as.
+        let dir = tempfile::tempdir().expect("tempdir");
+        let path = dir.path().join("sessions.db");
+        {
+            let l = SessionLedger::open(&path, 0).expect("open");
+            l.record_spawn("older", WS_A, "/proj", "card-1", millis(0), "older", None)
+                .expect("record_spawn");
+            let conn = l.db.lock();
+            conn.execute("ALTER TABLE sessions DROP COLUMN engine", [])
+                .expect("drop the column so the reopen has to add it");
+        }
+
+        let l = SessionLedger::open(&path, 0).expect("reopen");
+        let row = l.get("older").expect("get").expect("the row survives");
+        assert_eq!(row.engine, "claude");
+        l.set_engine("older", tugcore::engine::Engine::Claude)
+            .expect("the reopened ledger takes an engine write");
+        assert!(matches!(
+            l.set_engine("no-such-session", tugcore::engine::Engine::Claude),
+            Err(LedgerError::NotFound(_))
+        ));
+    }
+
+    #[test]
+    fn a_session_on_an_unknown_engine_is_still_listed() {
+        // A newer build's session is a row like any other to every list: the
+        // stored name is kept as written, and only a spawn refuses it.
+        let l = fresh();
+        l.record_spawn("newer", WS_A, "/proj", "card-1", millis(0), "newer", None)
+            .expect("record_spawn");
+        l.give_session_an_unknown_engine_for_test("newer", "from-the-future");
+        let row = l.get("newer").expect("get").expect("the row reads");
+        assert_eq!(row.engine, "from-the-future");
+        let listed = l.list_for_project_dir("/proj").expect("list");
+        assert!(
+            listed
+                .iter()
+                .any(|r| r.session_id == "newer" && r.engine == "from-the-future"),
+            "{listed:?}"
+        );
     }
 
     #[test]
@@ -16295,6 +16450,7 @@ mod tests {
                     title: None,
                     created_at_ms: 1_000,
                     updated_at_ms: 1_000,
+                    engine: "claude".into(),
                 })
                 .expect("upsert");
         };
@@ -20516,6 +20672,7 @@ mod tests {
                 title: title.map(str::to_owned),
                 created_at_ms: 1,
                 updated_at_ms: 2,
+                engine: "claude".into(),
             })
             .expect("index upsert");
     }
@@ -20540,6 +20697,7 @@ mod tests {
                 title: None,
                 created_at_ms: 1,
                 updated_at_ms: 2,
+                engine: "claude".into(),
             })
             .expect("index upsert");
         assert!(!scoped_demote_allows(&path, "seg-1", "release-main"));
@@ -21093,5 +21251,25 @@ mod tests {
             .collect();
         assert_eq!(got, ["toolu_a", "toolu_c"]);
         assert!(ledger.settled_runs_for(&[]).unwrap().is_empty());
+    }
+
+    /// The transcript contract's fixture (`tuglaws/transcript-contract.md`):
+    /// a file written by hand with only the contract's fields anchors to its
+    /// last assistant `message.id`, and to the one current at a given moment.
+    #[test]
+    fn the_contract_fixture_anchors_to_its_message_ids() {
+        let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(
+            "../../../tugcode/src/__tests__/fixtures/transcript-contract/11111111-2222-4333-8444-555555555555.jsonl",
+        );
+        assert_eq!(
+            latest_assistant_msg_id_in(&path).as_deref(),
+            Some("resp_a3")
+        );
+        // 2026-12-21T15:00:04Z, the moment the first turn's last reply landed.
+        assert_eq!(
+            assistant_msg_id_at_in(&path, 1_797_865_204_000).as_deref(),
+            Some("resp_a2")
+        );
+        assert_eq!(assistant_msg_id_at_in(&path, 1_797_865_200_000), None);
     }
 }

@@ -686,7 +686,7 @@ pub fn arc_action(record: &ArcRecord, facts: &ArcFacts) -> Option<ArcAction> {
     // going unnoticed; the arc stops and says so.
     //
     // A relaunch never reaches the stop: the startup rebind seeds
-    // `claude_session_id` from the ledger row, so `stage_session_current` is
+    // `engine_session_id` from the ledger row, so `stage_session_current` is
     // true and this arm is not consulted at all.
     if let Some(stage) = stage {
         if !facts.stage_session_current && !facts.stage_seated {

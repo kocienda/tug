@@ -8,6 +8,7 @@
 
 import type { AuthAccount } from "@/lib/auth-store";
 import { CLAUDE_CODE_FLOOR_VERSION } from "@/lib/claude-code-versions";
+import { CLAUDE_ENGINE } from "@/lib/session-metadata-store";
 
 /**
  * Formal label for a Claude subscription tier (from `claude auth status`'s
@@ -457,6 +458,17 @@ export function claudeTooOldTurnRefusal(
 ): string | null {
   if (installed === null || !isClaudeBelowMinimum(installed, minimum)) return null;
   return `Can't start a turn: Tug needs Claude Code ${minimum} or later and this Mac has ${installed}. Update it from Tug › Configure Tug… when you're back online.`;
+}
+
+/**
+ * Why a turn cannot start in a session running on `engine`, or `null` when
+ * it can. The one question every place that sends a turn asks: the composer's
+ * send, `/compact`, the command after it, and a plan review. Claude Code's
+ * floor ({@link claudeTooOldTurnRefusal}) is Claude's alone, so it is applied
+ * only to a Claude session; an engine with no floor refuses nothing.
+ */
+export function sessionTurnRefusal(engine: string, installedClaude: string | null): string | null {
+  return engine === CLAUDE_ENGINE ? claudeTooOldTurnRefusal(installedClaude) : null;
 }
 
 /**

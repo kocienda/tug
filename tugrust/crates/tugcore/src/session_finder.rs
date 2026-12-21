@@ -30,6 +30,7 @@ use std::path::{Path, PathBuf};
 use rusqlite::{Connection, OpenFlags, params};
 
 use crate::claude_home::ClaudeHome;
+use crate::engine::Engine;
 use crate::session_index::{self, IndexEntry, project_leaf_of};
 
 /// Length of the short session id — the leading run a commit citation
@@ -547,7 +548,7 @@ fn find_in_projects_tree(parsed: &Reference, env: &FinderEnv) -> Option<Found> {
     if parsed.kind != RefKind::Uuid {
         return None;
     }
-    let file_name = format!("{}.jsonl", parsed.needle);
+    let file_name = crate::transcript_source::history_file_name(Engine::Claude, &parsed.needle);
     let entries = std::fs::read_dir(env.claude_home.projects_dir()).ok()?;
     for entry in entries.flatten() {
         let dir = entry.path();
@@ -596,15 +597,20 @@ fn cwd_from_transcript(path: &Path) -> Option<String> {
     None
 }
 
-/// `<root>/<encode(project_dir)>/<uuid>.jsonl`, when it is on disk.
+/// The segment's history, from the door ([`crate::transcript_source`]), when
+/// it is on disk. The finder reads sessions Claude recorded, so it asks for
+/// Claude's history. The project directory is a stored one, already in the
+/// form the ledger keeps, so it is encoded as given rather than resolved
+/// again against this machine's links.
 fn transcript_path(env: &FinderEnv, project_dir: &str, session_id: &str) -> Option<PathBuf> {
     if project_dir.is_empty() {
         return None;
     }
-    let path = env
-        .claude_home
-        .project_dir(project_dir)
-        .join(format!("{session_id}.jsonl"));
+    let path = crate::transcript_source::history_in(
+        Engine::Claude,
+        &env.claude_home.project_dir(project_dir),
+        session_id,
+    );
     path.is_file().then_some(path)
 }
 
@@ -759,6 +765,7 @@ mod tests {
                     title: None,
                     created_at_ms: 1,
                     updated_at_ms,
+                    engine: "claude".into(),
                 })
                 .unwrap();
         }

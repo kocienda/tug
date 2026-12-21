@@ -1,0 +1,118 @@
+# The Transcript Contract — What a Session's History Must Hold
+
+*A session's history is a JSONL file, one record per line. Claude Code writes it today, and Tug reads it in six places: to count turns, to list a session in the picker, to index it for search, to print it as numbered turns, to anchor a note to a reply, and to replay it into the Session card. This document is the record shape those readers take, field by field, and the rules about how the file is written that they depend on. A history written to it is served by the readers that exist, whoever wrote it.*
+
+*The proof is a fixture written by hand rather than by Claude Code, holding only the fields below, with message ids and a model name no Claude transcript carries: `tugcode/src/__tests__/fixtures/transcript-contract/`. Each reader has a test that reads it, named in [The guard](#the-guard).*
+
+---
+
+## The readers
+
+There are six, and four of them share one kernel.
+
+| Reader | Where | What it makes |
+|---|---|---|
+| The live-branch walk | `tugcast/src/dead_branch.rs` | which records are on the live branch, and which re-appended copies are dropped |
+| The turn engine | `tugcast/src/turn_engine.rs` | the turn count, the one authority for it ([turn-metric.md](turn-metric.md)) |
+| The scan | `tugcast/src/external_sessions.rs` | the picker's row: the session, its count, its last prompt, its title and its times |
+| The semantic reader | `tugcast/src/semantic/transcript.rs` | passages for the index, each in the turn that holds it |
+| The numbered transcript | `tugcore/src/session_transcript.rs` | numbered turns of prose for `tugtool session show`, the Operator, the keeper and the sketch |
+| The anchor | `tugcast/src/session_ledger.rs` | the assistant `message.id` a note is seated against |
+| Replay | `tugcode/src/replay.ts` | the frames the Session card paints |
+
+The walk, the engine, the scan and the semantic reader are one kernel: the engine and the scan count over the walk's effective sequence, the scan and the semantic reader decide what opens a turn with the scan's classifier, `user_submission_opens_turn`, and the kernel mirrors replay decision for decision. The numbered transcript stands apart with a simpler turn rule of its own (a user record holding a `text` block opens a turn), so on a session with wakes or slash commands its numbers can differ from the kernel's count. The anchor reads assistant records and nothing else. Replay is the translator the kernel mirrors.
+
+---
+
+## The record
+
+Every field below is one some reader takes. A field no reader takes is ignored, and a record type no reader knows is skipped.
+
+### The envelope, on every record
+
+| Field | Read by | For |
+|---|---|---|
+| `type` | all | `user`, `assistant`, `system` and `attachment` are read; `ai-title` gives the scan its title; six bookkeeping types are skipped by replay |
+| `uuid` | walk, semantic, replay | the record's identity on the chain; a user record's `uuid` is the turn's submission id |
+| `parentUuid` | walk, replay | the chain, so a rewound or abandoned branch is dropped |
+| `timestamp` | scan, semantic, numbered, anchor, replay | when it was said; the scan's first timestamp is the session's start, and the anchor seats a past moment by it |
+| `sessionId` | scan | which session the record belongs to |
+| `cwd` | scan, `session_finder` | which project the session ran in |
+| `isSidechain` | walk, semantic, numbered, anchor, replay | a subagent's record, which no reader counts or shows |
+| `isMeta` | engine, scan, numbered, anchor, replay | a record Claude wrote for itself, never a turn |
+| `isCompactSummary` | walk, engine, scan, numbered | a compaction's summary, never a turn |
+| `permissionMode` | engine, scan | present on a submission the user typed; its presence alone tells a typed `[Request interrupted by user]` from Claude's marker |
+| `promptId`, `agentId` | replay | which prompt and which background agent a record belongs to |
+| `aiTitle` | scan | the session's title, on an `ai-title` record |
+
+### The message
+
+| Field | Read by | For |
+|---|---|---|
+| `message.role` | replay | the speaker |
+| `message.content` | all but the anchor | a string, or a list of blocks (below) |
+| `message.id` | engine, anchor, replay | the reply's id: the turn's `msg_id` in replay, the anchor a note is seated against |
+| `message.model` | replay | the model, carried to the card as `system_metadata` |
+| `message.stop_reason` | engine, replay | whether the reply ended its turn |
+| `message.usage` | replay | `input_tokens`, `output_tokens`, `cache_creation_input_tokens` and `cache_read_input_tokens`: the turn's cost |
+
+### The content blocks
+
+| Block | Fields | Read by |
+|---|---|---|
+| `text` | `text` | all |
+| `thinking` | `thinking` | replay |
+| `tool_use` | `id`, `name`, `input` | semantic (its label), numbered (as `→ Name(arg)`), replay |
+| `tool_result` | `tool_use_id`, `content` (a string or `text` parts), `is_error` | semantic, replay |
+| `image` | its source | scan (a submission with an image is never an interrupt marker), replay |
+
+A user record's `toolUseResult`, beside its `tool_result` block, becomes replay's `tool_use_structured` frame.
+
+---
+
+## What each use needs
+
+| To… | The file must hold |
+|---|---|
+| **be listed** in the picker, and so be resumed | the rules of [How the file is written](#how-the-file-is-written); `type`, `timestamp`, `cwd` and `sessionId` on its records |
+| **count** a turn | a `user` record with `type`, `uuid`, `parentUuid` and `message.content` that is a text block or a string; `permissionMode` on what the user typed |
+| **render** a turn | the above, and an `assistant` record with `message.id`, `message.content` and, on the record that ends the turn, a terminal `message.stop_reason`; `message.model` and `message.usage` for the metadata and the cost |
+| **index** a turn | the above, with `timestamp`; a `tool_result` takes its label from the `tool_use` it answers |
+| **resume** at a reply | `message.id` on the assistant records, with `timestamp` for a moment in the past |
+
+---
+
+## How the file is written
+
+Five rules the readers depend on, beyond the fields:
+
+1. **Each line is compact JSON.** Replay's `jsonlHoldsMsgId` matches `"id":"<msg id>"` as raw text, exactly as compact JSON writes it.
+2. **Every record carries `cwd` and `sessionId`.** The scan compares `cwd` with the project and excludes a file whose records claim another session, and the finder reads the project from `cwd`. `sessionId` equals the file's stem.
+3. **The file's stem is a lowercase uuid.** The scan's listing skips any other name.
+4. **A user record's `uuid` is the submission id the deck minted.** Replay hands it back as the turn's `submissionId`, which is how the card ties a replayed turn to the one it sent.
+5. **The reply that ends a turn carries a `message.id` and a terminal `stop_reason`**: `end_turn`, `stop_sequence`, `max_tokens` or `refusal`. Without one the turn never closes.
+
+---
+
+## What the contract does not cover
+
+The kernel's recognisers are for text Claude Code itself writes into a user record: the `<command-name>` envelope of a slash command, a `<task-notification>` wake, and `[Request interrupted by user`. A history that never writes them never trips them.
+
+Rewind, retraction and the splicing of background-agent transcripts read fields only Claude Code writes: a rewind truncates the file at a user record's `uuid` and asks Claude to restore files, and splicing reads `toolUseResult.isAsync`, `.status` and `.resumedAgentId` and an `origin.kind` of `coordinator`. A history that wants them needs more than this contract.
+
+---
+
+## The guard
+
+The fixture is read by one test per reader. Each fails if its reader stops serving a history written to this contract.
+
+| Reader | Test |
+|---|---|
+| The turn engine | `turn_engine::tests::the_contract_fixture_counts_its_two_user_turns` |
+| The scan | `external_sessions::tests::the_contract_fixture_scans_to_its_row` |
+| The semantic reader | `semantic::transcript::tests::the_contract_fixture_reads_to_its_passages` |
+| The numbered transcript | `session_transcript::tests::the_contract_fixture_reads_as_two_numbered_turns` |
+| The anchor | `session_ledger::tests::the_contract_fixture_anchors_to_its_message_ids` |
+| Replay | `tugcode/src/__tests__/transcript-contract.test.ts` |
+
+A reader that comes to take a new field adds it here, and the fixture gains it only if the reader cannot serve a history without it.

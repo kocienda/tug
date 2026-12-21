@@ -40,12 +40,25 @@ use std::path::{Path, PathBuf};
 use rusqlite::{Connection, OpenFlags, params};
 
 /// Current on-disk schema version, stamped into `PRAGMA user_version`.
-pub const SESSION_INDEX_SCHEMA_VERSION: i64 = 1;
+pub const SESSION_INDEX_SCHEMA_VERSION: i64 = 2;
 
 /// Registered migrations, each keyed by the on-disk version it upgrades
 /// *from*. Every migration whose `from` is at or above the version found
 /// on disk is applied in order.
-const SESSION_INDEX_MIGRATIONS: &[(i64, &str)] = &[];
+///
+/// - **1 → 2**: `engine`, the engine the segment runs on
+///   ([`crate::engine::Engine`]). Every row written before it is a Claude
+///   session, which is what the default says.
+const SESSION_INDEX_MIGRATIONS: &[(i64, &str)] = &[(
+    1,
+    "ALTER TABLE session_index ADD COLUMN engine TEXT NOT NULL DEFAULT 'claude';",
+)];
+
+/// A crash between the migration and the version stamp re-runs the column
+/// add, which then finds the column already there.
+fn migration_already_applied(err: &rusqlite::Error) -> bool {
+    err.to_string().contains("duplicate column name")
+}
 
 const CREATE_SESSION_INDEX_SQL: &str = "
     CREATE TABLE IF NOT EXISTS session_index (
@@ -57,7 +70,8 @@ const CREATE_SESSION_INDEX_SQL: &str = "
         instance      TEXT NOT NULL,
         title         TEXT,
         created_at_ms INTEGER NOT NULL,
-        updated_at_ms INTEGER NOT NULL
+        updated_at_ms INTEGER NOT NULL,
+        engine        TEXT NOT NULL DEFAULT 'claude'
     );
     CREATE INDEX IF NOT EXISTS session_index_callsign ON session_index(callsign);
 ";
@@ -65,7 +79,14 @@ const CREATE_SESSION_INDEX_SQL: &str = "
 /// The column list, spelled once so the reads and the row decoder cannot
 /// drift apart in order.
 const INDEX_COLUMNS: &str = "session_id, line_id, callsign, project_dir, project_leaf, \
-     instance, title, created_at_ms, updated_at_ms";
+     instance, title, created_at_ms, updated_at_ms, engine";
+
+/// The same list against an index still at version 1, which has no `engine`.
+/// tugcast migrates the file when it opens it, but a reader opens read-only
+/// and migrates nothing, so a file no tugcast of this build has opened yet is
+/// read with this: every one of its rows is a Claude session.
+const INDEX_COLUMNS_V1: &str = "session_id, line_id, callsign, project_dir, project_leaf, \
+     instance, title, created_at_ms, updated_at_ms, 'claude' AS engine";
 
 #[derive(Debug, thiserror::Error)]
 pub enum SessionIndexError {
@@ -100,6 +121,9 @@ pub struct IndexEntry {
     pub title: Option<String>,
     pub created_at_ms: i64,
     pub updated_at_ms: i64,
+    /// The engine the segment runs on, as stored: a [`crate::engine::Engine`]
+    /// name, or one a newer build wrote that this build does not know.
+    pub engine: String,
 }
 
 /// Basename of a project directory, ignoring any trailing separators.
@@ -156,7 +180,7 @@ impl SessionIndex {
             db: rusqlite::DatabaseName::Main,
             version: SESSION_INDEX_SCHEMA_VERSION,
             migrations: SESSION_INDEX_MIGRATIONS,
-            already_applied: crate::ledger_db::no_migration_error_absorbed,
+            already_applied: migration_already_applied,
         };
         let migrated = crate::ledger_db::migrate(&conn, &schema, |conn| {
             conn.execute_batch(CREATE_SESSION_INDEX_SQL)
@@ -196,8 +220,8 @@ impl SessionIndex {
         conn.execute(
             "INSERT INTO session_index
                 (session_id, line_id, callsign, project_dir, project_leaf,
-                 instance, title, created_at_ms, updated_at_ms)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
+                 instance, title, created_at_ms, updated_at_ms, engine)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
              ON CONFLICT(session_id) DO UPDATE SET
                 line_id       = excluded.line_id,
                 callsign      = excluded.callsign,
@@ -205,7 +229,8 @@ impl SessionIndex {
                 project_leaf  = excluded.project_leaf,
                 instance      = excluded.instance,
                 title         = excluded.title,
-                updated_at_ms = excluded.updated_at_ms",
+                updated_at_ms = excluded.updated_at_ms,
+                engine        = excluded.engine",
             params![
                 entry.session_id,
                 entry.line_id,
@@ -216,6 +241,7 @@ impl SessionIndex {
                 entry.title,
                 entry.created_at_ms,
                 entry.updated_at_ms,
+                entry.engine,
             ],
         )?;
         Ok(())
@@ -256,6 +282,17 @@ impl SessionIndex {
         Ok(moved)
     }
 
+    /// Set the engine one segment runs on. A segment the index has no row for
+    /// is left alone: the next upsert writes the engine with everything else.
+    pub fn set_engine(&self, session_id: &str, engine: &str) -> Result<usize, SessionIndexError> {
+        let conn = self.db.lock();
+        let touched = conn.execute(
+            "UPDATE session_index SET engine = ?2, updated_at_ms = ?3 WHERE session_id = ?1",
+            params![session_id, engine, now_ms()],
+        )?;
+        Ok(touched)
+    }
+
     /// Forget one segment. The only delete there is — trash is what calls
     /// it, and the index carries no retention policy.
     pub fn remove(&self, session_id: &str) -> Result<usize, SessionIndexError> {
@@ -290,6 +327,9 @@ fn decode(row: &rusqlite::Row<'_>) -> IndexEntry {
         title: row.get(6).ok().flatten(),
         created_at_ms: row.get(7).unwrap_or_default(),
         updated_at_ms: row.get(8).unwrap_or_default(),
+        engine: row
+            .get(9)
+            .unwrap_or_else(|_| crate::engine::Engine::default().as_str().to_string()),
     }
 }
 
@@ -312,7 +352,10 @@ fn query(path: &Path, sql: &str, args: &[&dyn rusqlite::ToSql]) -> Vec<IndexEntr
     let Some(conn) = open_reader(path) else {
         return Vec::new();
     };
-    let Ok(mut stmt) = conn.prepare(sql) else {
+    // An index still at version 1 has no `engine` column, and this read-only
+    // open cannot add one: read it with the version-1 list.
+    let v1 = sql.replacen(INDEX_COLUMNS, INDEX_COLUMNS_V1, 1);
+    let Some(mut stmt) = conn.prepare(sql).or_else(|_| conn.prepare(&v1)).ok() else {
         // A missing table is an index written by a build that had none —
         // the same empty answer as a missing file.
         return Vec::new();
@@ -419,6 +462,7 @@ mod tests {
             title: None,
             created_at_ms: 1_000,
             updated_at_ms: 1_000,
+            engine: "claude".into(),
         }
     }
 
@@ -636,6 +680,62 @@ mod tests {
         assert_eq!(index.remove("aaaa1111").unwrap(), 1);
         assert!(lookup_uuid(&path, "aaaa1111").is_empty());
         assert_eq!(index.remove("aaaa1111").unwrap(), 0);
+    }
+
+    /// An index a build before engines wrote: version 1, no `engine` column.
+    fn a_version_one_index(path: &Path) {
+        let conn = Connection::open(path).unwrap();
+        conn.execute_batch(
+            "CREATE TABLE session_index (
+                session_id    TEXT PRIMARY KEY,
+                line_id       TEXT NOT NULL DEFAULT '',
+                callsign      TEXT,
+                project_dir   TEXT NOT NULL,
+                project_leaf  TEXT NOT NULL,
+                instance      TEXT NOT NULL,
+                title         TEXT,
+                created_at_ms INTEGER NOT NULL,
+                updated_at_ms INTEGER NOT NULL
+            );
+            CREATE INDEX session_index_callsign ON session_index(callsign);
+            INSERT INTO session_index VALUES
+                ('uuid-old', 'line-1', 'quiet-fox', '/w/tug', 'tug', 'debug-a', NULL, 1, 2);
+            PRAGMA user_version = 1;",
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn a_version_one_index_reads_as_claude_and_migrates_to_two() {
+        let (_dir, path) = on_disk();
+        a_version_one_index(&path);
+
+        // A reader opens read-only and migrates nothing; it still answers.
+        let before = lookup_uuid(&path, "uuid-old");
+        assert_eq!(before.len(), 1);
+        assert_eq!(before[0].engine, "claude");
+        assert_eq!(before[0].callsign.as_deref(), Some("quiet-fox"));
+
+        // The writer's open migrates it, and the row keeps everything it had.
+        let index = SessionIndex::open(&path).expect("open migrates");
+        let version: i64 = index
+            .db
+            .lock()
+            .pragma_query_value(None, "user_version", |r| r.get(0))
+            .unwrap();
+        assert_eq!(version, SESSION_INDEX_SCHEMA_VERSION);
+        assert_eq!(version, 2);
+        let after = index.lookup_uuid("uuid-old").expect("the row survives");
+        assert_eq!(after.engine, "claude");
+        assert_eq!(after.created_at_ms, 1);
+
+        assert_eq!(index.set_engine("uuid-old", "from-the-future").unwrap(), 1);
+        assert_eq!(
+            lookup_uuid(&path, "uuid-old")[0].engine,
+            "from-the-future",
+            "a name this build does not know is kept as written"
+        );
+        assert_eq!(index.set_engine("uuid-none", "claude").unwrap(), 0);
     }
 
     #[test]

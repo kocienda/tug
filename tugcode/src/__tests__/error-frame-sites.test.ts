@@ -192,6 +192,7 @@ describe("error frame sites", () => {
       "send_ready_timeout",
       "send_respawn_timeout",
       "stub_replay_exhausted",
+      "unknown_engine",
     ];
     expect([...sites].sort() as string[]).toEqual(declaredSites().sort());
   });

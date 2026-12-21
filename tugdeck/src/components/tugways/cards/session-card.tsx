@@ -243,7 +243,7 @@ import {
 import { TransientNoticeController } from "./transient-notice-controller";
 import { tugDevLogStore } from "@/lib/tug-dev-log-store/tug-dev-log-store";
 import { claudeVersionStore } from "@/lib/claude-version-store";
-import { claudeTooOldTurnRefusal } from "@/components/chrome/configure-tug-copy";
+import { sessionTurnRefusal } from "@/components/chrome/configure-tug-copy";
 
 import { createStagedLanding, type StagedLanding } from "./staged-landing";
 import { ArcBindErrorNoticeController } from "./arc-bind-error-notice-controller";
@@ -4709,7 +4709,10 @@ export function SessionCardBody({
       const focus = args.trim();
       // `/compact` is a turn, and it is sent from here rather than through
       // the composer's send, so the too-old refusal is read here too.
-      const compactRefusal = claudeTooOldTurnRefusal(claudeVersionStore.getSnapshot().installed);
+      const compactRefusal = sessionTurnRefusal(
+        sessionMetadataStore.getSnapshot().engine,
+        claudeVersionStore.getSnapshot().installed,
+      );
       if (compactRefusal !== null) {
         notify?.(compactRefusal, { tone: "caution" });
         return;
@@ -4763,7 +4766,10 @@ export function SessionCardBody({
         refuse("Can't compact while a turn is in flight");
         return;
       }
-      const tooOld = claudeTooOldTurnRefusal(claudeVersionStore.getSnapshot().installed);
+      const tooOld = sessionTurnRefusal(
+        sessionMetadataStore.getSnapshot().engine,
+        claudeVersionStore.getSnapshot().installed,
+      );
       if (tooOld !== null) {
         refuse(tooOld);
         return;
@@ -5061,7 +5067,10 @@ export function SessionCardBody({
       writeLastReviewedPlan(cardId, target.path);
       // A review is a turn sent from here, so it reads the too-old refusal
       // the composer's send reads.
-      const reviewRefusal = claudeTooOldTurnRefusal(claudeVersionStore.getSnapshot().installed);
+      const reviewRefusal = sessionTurnRefusal(
+        sessionMetadataStore.getSnapshot().engine,
+        claudeVersionStore.getSnapshot().installed,
+      );
       if (reviewRefusal !== null) {
         notify?.(reviewRefusal, { tone: "caution" });
         return;

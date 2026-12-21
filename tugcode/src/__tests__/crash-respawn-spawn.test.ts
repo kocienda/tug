@@ -67,7 +67,7 @@ function fixture(opts: { crashRespawn: boolean; written: boolean }): {
   });
   if (opts.written) {
     // Claude names its folder after the resolved cwd (`/tmp` → `/private/tmp`).
-    const path = jsonlPathFor(ClaudeHome.at(root), realpathSync(projectDir), SEGMENT);
+    const path = jsonlPathFor("claude", ClaudeHome.at(root), realpathSync(projectDir), SEGMENT);
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, "{}\n");
   }

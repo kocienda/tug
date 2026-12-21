@@ -591,9 +591,12 @@ pub(super) struct Listing {
 }
 
 fn session_file(sessions: &SessionLedger, project: &str, session: &str) -> PathBuf {
-    claude_project_dir(sessions.claude_home(), project)
-        .0
-        .join(format!("{session}.jsonl"))
+    tugcore::transcript_source::history_path(
+        tugcore::engine::Engine::Claude,
+        sessions.claude_home(),
+        project,
+        session,
+    )
 }
 
 fn short_callsign(session: &str) -> String {
@@ -2370,5 +2373,36 @@ mod tests {
             in_six(&raw),
             in_six(&rendered)
         );
+    }
+
+    /// The transcript contract's fixture (`tuglaws/transcript-contract.md`):
+    /// a file written by hand with only the contract's fields gives a passage
+    /// for each thing said and each tool's answer, in the turn that holds it.
+    #[test]
+    fn the_contract_fixture_reads_to_its_passages() {
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(
+            "../../../tugcode/src/__tests__/fixtures/transcript-contract/11111111-2222-4333-8444-555555555555.jsonl",
+        );
+        let jsonl = std::fs::read_to_string(&path).unwrap();
+        let read = read_blocks(&jsonl);
+        assert_eq!(read.turn_count, 2);
+        assert_eq!(read.shown_turn, 2);
+        let passages: Vec<_> = read
+            .blocks
+            .iter()
+            .map(|b| (b.role, b.turn, b.text.as_str(), b.label.as_deref()))
+            .collect();
+        assert_eq!(
+            passages,
+            [
+                (BlockRole::User, 1, "List the files here.", None),
+                (BlockRole::Assistant, 1, "Looking.", None),
+                (BlockRole::Tool, 1, "a.txt\nb.txt", Some("ls")),
+                (BlockRole::Assistant, 1, "Two files: a.txt and b.txt.", None),
+                (BlockRole::User, 2, "Thanks. Which is larger?", None),
+                (BlockRole::Assistant, 2, "b.txt.", None),
+            ]
+        );
+        assert!(read.open_labels.is_empty());
     }
 }

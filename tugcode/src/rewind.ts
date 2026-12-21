@@ -171,7 +171,7 @@ export class Rewind {
       // Unresolvable (test fixture / deleted dir) — fall back to raw.
     }
     return this.host.readJsonl(
-      jsonlPathFor(this.host.claudeHome(), canonicalProjectDir, liveId),
+      jsonlPathFor("claude", this.host.claudeHome(), canonicalProjectDir, liveId),
     );
   }
 
@@ -395,6 +395,7 @@ export class Rewind {
       // reader reports `missing` if the path doesn't exist.
     }
     const livePath = jsonlPathFor(
+      "claude",
       this.host.claudeHome(),
       canonicalProjectDir,
       liveId,
@@ -471,6 +472,7 @@ export class Rewind {
       // the ack + the rebind don't depend on claude's first-input init.
       const newId = crypto.randomUUID();
       const forkPath = jsonlPathFor(
+        "claude",
         this.host.claudeHome(),
         canonicalProjectDir,
         newId,

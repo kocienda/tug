@@ -526,7 +526,7 @@ impl SessionsRecorder for LedgerSessionsRecorder {
         // backfill — so it is proof of activity the same way a turn is.
         self.revive_on_activity(session_id, crate::session_ledger::now_millis());
         if let Err(err) = self.ledger.record_user_prompt(session_id, prompt) {
-            // `NotFound` means the row was never created (claude_session_id
+            // `NotFound` means the row was never created (engine_session_id
             // was missing from `session_init`). Other errors are real
             // sqlite failures worth logging at warn level.
             match err {
@@ -718,10 +718,10 @@ impl SessionsRecorder for LedgerSessionsRecorder {
 /// the tip). Both leave the request byte-identical to today's.
 pub(super) fn replay_lineage(
     recorder: &dyn SessionsRecorder,
-    claude_session_id: &str,
+    engine_session_id: &str,
     project_dir: &Path,
 ) -> Option<Vec<serde_json::Value>> {
-    let chain = recorder.lineage_chain(claude_session_id);
+    let chain = recorder.lineage_chain(engine_session_id);
     // A directory change forks the conversation into another directory, and
     // the fork's own JSONL already carries what it inherited ([P04]). So the
     // lineage stops at the first cross-directory edge: only the same-directory
