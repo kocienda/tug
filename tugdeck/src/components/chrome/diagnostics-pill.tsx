@@ -54,6 +54,7 @@ export function DiagnosticsPill(): ReactElement | null {
     <TugEdgePill
       anchorSlot="diagnostics-pill"
       className="tugx-diagnostics-pill"
+      tone="accent"
       icon={<Stethoscope size={12} aria-hidden />}
       label="Diagnostics on"
       tooltip="Other programs on this Mac can inspect and control Tug. Turn Diagnostics off in Settings when you are done."
