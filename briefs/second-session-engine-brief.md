@@ -13,6 +13,8 @@ The central finding has not changed since November. Tug depends on Claude Code a
 
 This brief was rewritten whole on 2026-12-21. Labels from the earlier versions keep their numbers, so a commit or a note that cites `[B18]` still finds it. [F13]–[F16] were unverified reports about Codex; the capture replaced them and they are retired.
 
+This arc is the second of two. `briefs/engine-seams-brief.md` lands first: it gives a session's segment an engine, tugcode an engine interface, the history one door, and the transcript readers a written record shape, with Claude Code still the only engine. The decisions below build on those seams.
+
 ---
 
 ## Evidence {#evidence}
@@ -25,7 +27,7 @@ This brief was rewritten whole on 2026-12-21. Labels from the earlier versions k
 
 **[F02] The wire and feed framework are engine-neutral.** `FeedId::CODE_OUTPUT` is `0x40` and `CODE_INPUT` is `0x41` (`tugrust/crates/tugcast-core/src/protocol.rs`); each conversation frame is stamped with `tug_session_id`. The deck's ingest and per-session routing carry nothing agent-specific. **(constants verified 2026-12-21; the rest by the November sweep)**
 
-**[F03] tugcast's supervisor has a process seam, and the code above it reads Claude facts.** `default_spawner_factory` (`tugcast/src/feeds/agent_supervisor/mod.rs`) builds the spawner. `agent_bridge.rs` gates respawn on `claude auth status --json`. `claude_session_id` is read or written in 14 non-test files under `tugcast/src`, the supervisor's `control/`, `spawn.rs` and `recorder.rs`, `arc_runner.rs`, `draft_engine.rs` and `external_sessions.rs` among them, and in `tugcore/src/claude_home.rs`. `feeds/attribution.rs` matches `Write`, `Edit`, `MultiEdit` and `NotebookEdit` by name, and Claude tool names appear as literals in 23 non-test files under `tugcast/src`: more than twice the November count of "about ten". **(verified 2026-12-21)**
+**[F03] tugcast's supervisor has a process seam, and the code above it reads Claude facts.** `default_spawner_factory` (`tugcast/src/feeds/agent_supervisor/mod.rs`) builds the spawner. `agent_bridge.rs` gates respawn on `claude auth status --json`. `claude_session_id` is read or written in 14 non-test files under `tugcast/src`, the supervisor's `control/`, `spawn.rs` and `recorder.rs`, `arc_runner.rs`, `draft_engine.rs` and `external_sessions.rs` among them, and in `tugcore/src/claude_home.rs`. `feeds/attribution.rs` matches `Write`, `Edit`, `MultiEdit` and `NotebookEdit` by name, and Claude tool names appear as literals on 37 lines of production code in 7 files, `feeds/session_digest.rs` and `feeds/attribution.rs` holding 24 of them. A first count of 23 files was wrong: it counted the test modules inside source files. **(verified 2026-12-21)**
 
 **[F04] tugcode is Claude-shaped, and already hosts a second producer.** `spawn-config.ts` builds the `claude` argv. `session.ts` (`SessionManager`) sends Claude's control requests: `initialize`, `interrupt`, `set_permission_mode`, `set_model`, `side_question`, `stop_task`, `cancel_async_message` and `apply_flag_settings`. `event-mapping.ts` turns stream-json into Tug's outbound messages. `main.ts` builds either a `SessionManager` or, under `--stub-transcript`, a `StubReplayEngine` (`stub-replay.ts`), so the IPC loop already runs with a producer that is not Claude. The two are separate variables in `main.ts`, not implementations of one interface. **(verified 2026-12-21)**
 
@@ -135,13 +137,13 @@ This brief was rewritten whole on 2026-12-21. Labels from the earlier versions k
 
 ### The engine
 
-**[B04] Engine is a property of each stretch of a session, not of the whole session.** The engine is carried from the ledger entry to the spawner ([F01], [F03]), and `claude_session_id` generalises to one engine thread id per engine the session has used. A deck can hold Claude and Codex sessions side by side, and one session can move between them ([B18]).
+**[B04] Engine is a property of each stretch of a session, not of the whole session.** A stretch is a segment of the session's line, and the engine seams arc puts the engine on the segment and carries it to the spawner, so each segment's id is its thread on its own engine. A deck can hold Claude and Codex sessions side by side, and one session can move between them ([B18]).
 
 **[B05] The existing `tugproto` IPC stays the contract, and the Codex engine imitates it.** The engine sits beside `SessionManager` and `StubReplayEngine` in tugcode ([F04]) and synthesises the `(msg_id, block_index)` keys, `tool_use_id` pairing and usage fields the reducer expects. Names are neutralised only after a second producer shows which ones hurt. This keeps the reducer and transport untouched.
 
-**[B06] Codex's shell and patch items are emitted in the `Bash` and `Edit`/`Write` shapes.** They then get the real blocks, and `feeds/attribution.rs` and the 23 files of [F03] read them unchanged because they match by name. Everything else lands in `DefaultToolBlock`.
+**[B06] Codex's shell and patch items are emitted in the `Bash` and `Edit`/`Write` shapes.** They then get the real blocks, and `feeds/attribution.rs` and the 37 lines of [F03] read them unchanged because they match by name. Everything else lands in `DefaultToolBlock`.
 
-**[B07] The adapter journals the outbound frames it emits, and replay reads the journal.** Codex's own thread is still what gives the model its context on resume. The journal gives the picker, turn counts, semantic ingest and `tugtool session show` a Tug-owned source, and avoids tracking a second on-disk transcript format across versions ([F12]).
+**[B07] The adapter journals each turn in the record shape Tug's transcript readers already parse, and replay reads the journal.** Amended on 2026-12-21: the shape is `tuglaws/transcript-contract.md`, written and tested by the engine seams arc, and the journal lives at the path that arc's history door names for a Codex segment. Codex's own thread is still what gives the model its context on resume. The journal gives the picker, turn counts, semantic ingest and `tugtool session show` a Tug-owned source, and avoids tracking a second on-disk transcript format across versions ([F12]).
 
 **[B24] Approvals, questions and interrupt use the surfaces Tug has.** An approval request ([F24]) opens the existing permission dialog; "always allow" answers `acceptForSession`. A question ([F26]) opens the existing question dialog and its answer goes in by `turn/steer`. Stop sends `turn/interrupt`. `/compact` sends `thread/compact/start` ([F25]).
 
@@ -219,10 +221,10 @@ The pairs are this brief's reading of the schema, and each is confirmed by a cap
 
 1. The floor and divergence files ([B21], [B28]), and capture probes for the three open questions and the mode pairs of [B27].
 2. The credential in tugcast: sign-in, refresh, revoke and the model list on `tugopenai-core`, sharing the Keychain store and lock with `tugtool openai` ([B11], [B12], [B16]).
-3. Engine carried from the ledger entry to the spawner and into tugcode, with one thread id per engine ([B04]), proven end to end with the stub engine before Codex is involved.
+3. `Codex` added to the engine type the seams arc made, with its spawn, its readiness check and its place behind the history door ([B04]).
 4. The Codex engine in tugcode: launch in Tug's `CODEX_HOME`, text and reasoning, shell and patch items in Claude's shapes, token usage, capabilities ([B05], [B06], [B19]).
 5. Approvals, questions, interrupt and compaction through the existing dialogs ([B24]); the mode mapping ([B27]).
-6. The frame journal, with replay, resume, the picker and `tugtool session show` reading it ([B07]).
+6. The journal, written to the transcript contract, with replay, resume, the picker and `tugtool session show` checked against a Codex session ([B07]).
 7. Token life: renewal before launch, restart and resume between turns, and recovery from a 401 ([B22]).
 8. The hook registered and trusted in Tug's Codex home ([B25]).
 9. The AI Engine control, AI Model Settings per engine, and the Settings defaults ([B20], [B26]); chrome gating ([B08]).
