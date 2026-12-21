@@ -71,7 +71,7 @@
 
 import "./report-panel.css";
 
-import React, { useId, useLayoutEffect, useRef, useState } from "react";
+import React, { useCallback, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { TugLabel } from "../../tug-label";
 
 import {
@@ -100,7 +100,7 @@ import {
 import { TugStepFraction } from "@/components/tugways/tug-step-fraction";
 import { TugStepRow, type TugStepRowState } from "@/components/tugways/tug-step-row";
 import { useMotionHold } from "@/lib/motion-guard";
-import { rememberLanes, settledLanes } from "@/lib/report-lanes";
+import { childrenOpenFor, rememberLanes, setChildrenOpen, settledLanes, subscribeChildrenOpen } from "@/lib/report-lanes";
 import { TugFoldHeader } from "@/components/tugways/tug-fold-header";
 import {
   useComponentStatePreservation,
@@ -673,8 +673,12 @@ function ChildLine({
  * landed one keeps its height. Once any child has landed a "Finished runs"
  * header stands over them, which folds every landed child to its one line
  * and opens them again; a running child is always open. Open is the
- * default, kept in the card's bag under `foldKey`, and the change crosses
- * by height rather than cutting.
+ * default. The user's choice is kept by the call and the run under
+ * `laneKey` ({@link setChildrenOpen}), so the running panel, the settled
+ * strip and the expanded panel all show the one choice and a fold made
+ * while the call ran holds when it returns; it is kept in the card's bag
+ * under `foldKey` too, for a reload. The change crosses by height rather
+ * than cutting.
  */
 function Children({
   items,
@@ -689,7 +693,18 @@ function Children({
 }): React.ReactElement | null {
   const stateKey = foldKey !== undefined ? `${foldKey}-children` : undefined;
   const saved = useSavedComponentState<{ open?: boolean }>(stateKey);
-  const [open, setOpen] = useState(() => saved?.open !== false);
+  const [local, setLocal] = useState(() => saved?.open !== false);
+  const chosen = useSyncExternalStore(subscribeChildrenOpen, () =>
+    laneKey !== undefined ? childrenOpenFor(laneKey) : undefined,
+  );
+  const open = chosen ?? local;
+  const setOpen = useCallback(
+    (next: boolean) => {
+      setLocal(next);
+      if (laneKey !== undefined) setChildrenOpen(laneKey, next);
+    },
+    [laneKey],
+  );
   useComponentStatePreservation({ componentStatePreservationKey: stateKey, captureState: () => ({ open }) });
   const listId = useId();
   if (items.length === 0) return null;

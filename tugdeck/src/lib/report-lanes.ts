@@ -54,4 +54,45 @@ export function settledLanes(m: ReportPanelModel, key: string | undefined): stri
 /** Forget every remembered run. For tests. */
 export function _resetLanes(): void {
   lanes.clear();
+  childrenOpen.clear();
+}
+
+// ---------------------------------------------------------------------------
+// Whether a run's finished children are open
+// ---------------------------------------------------------------------------
+
+/*
+ * The "Finished runs" header is the user's choice for one run of one call,
+ * and that run is drawn by three mounts in turn or at once: the running
+ * panel, the settled strip and the expanded panel. So the choice is kept
+ * here, by the call and the run, and every mount reads it, so a fold made
+ * while the call ran is still folded when it returns.
+ */
+const childrenOpen = new Map<string, boolean>();
+const openListeners = new Set<() => void>();
+
+/** The user's choice for `key` (the call and the run), or `undefined` when they made none. */
+export function childrenOpenFor(key: string): boolean | undefined {
+  return childrenOpen.get(key);
+}
+
+/** Record the user's choice for `key`, and tell every mount that reads it. */
+export function setChildrenOpen(key: string, open: boolean): void {
+  if (childrenOpen.get(key) === open) return;
+  childrenOpen.delete(key);
+  childrenOpen.set(key, open);
+  while (childrenOpen.size > KEPT) {
+    const oldest = childrenOpen.keys().next().value;
+    if (oldest === undefined) break;
+    childrenOpen.delete(oldest);
+  }
+  for (const fn of openListeners) fn();
+}
+
+/** Subscribe to changes in any run's choice, for `useSyncExternalStore`. */
+export function subscribeChildrenOpen(fn: () => void): () => void {
+  openListeners.add(fn);
+  return () => {
+    openListeners.delete(fn);
+  };
 }

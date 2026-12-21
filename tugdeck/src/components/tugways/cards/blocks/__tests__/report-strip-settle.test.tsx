@@ -176,4 +176,43 @@ describe("a settled strip with child runs", () => {
     ]);
     await view.unmount();
   });
+
+  test("a fold made while the call runs holds when it returns", async () => {
+    const { ReportPanels, ReportStrips } = await import("../report-panel");
+    const view = await mount();
+    const live = {
+      toolUseId: "call",
+      runs: [verify(["pass", "running"], false), child("c1", "clippy", 0, "pass", true), child("c2", "bun", 1, "running", false)],
+    };
+    await view.render(<ReportPanels entry={live} state="running" nowMs={0} laneKey="call" />);
+    await view.act(async () =>
+      view.host.querySelector<HTMLButtonElement>('[data-slot="report-panel-children-header"]')!.click(),
+    );
+    // The landed child folds; the running one stays open.
+    expect(childSlots(view.host)).toEqual([
+      ["rust", "true", false],
+      ["deck", "false", true],
+    ]);
+
+    const done = {
+      toolUseId: "call",
+      runs: [verify(["pass", "pass"], true), child("c1", "clippy", 0, "pass", true), child("c2", "bun", 1, "pass", true)],
+    };
+    await view.render(<ReportStrips entry={done} foldKey="call-strip" laneKey="call" />);
+    expect(childSlots(view.host)).toEqual([
+      ["rust", "true", false],
+      ["deck", "true", false],
+    ]);
+    expect(
+      view.host.querySelector('[data-slot="report-panel-children-header"]')?.getAttribute("aria-expanded"),
+    ).toBe("false");
+
+    // The expanded panel reads the same choice.
+    await view.render(<ReportPanels entry={done} state="finished" nowMs={0} foldKey="call-run" laneKey="call" />);
+    expect(childSlots(view.host)).toEqual([
+      ["rust", "true", false],
+      ["deck", "true", false],
+    ]);
+    await view.unmount();
+  });
 });
