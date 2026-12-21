@@ -25,11 +25,14 @@
  *      runs themselves — draws each run that ran under one of its units
  *      beneath these rows, indented under the parent band. While its unit
  *      runs a child is open: its own masthead, track, in-flight rows and
- *      reds. Once its unit lands it folds to one line — the unit's name, the
- *      child's verdict word, label, fraction, tally and wall time — and
- *      opens on a tap to its finished track, sentence and reds. A finished
- *      panel keeps its children, folded, after the verdict band: a track a
- *      child completed is part of the record and never disappears.
+ *      reds. Once its unit lands it stays drawn where it stood, its masthead
+ *      now the line of a finished run — the unit's name, the child's verdict
+ *      word, label, fraction, tally and wall time — over its finished track,
+ *      rows and reds. A "Finished runs" header over the children folds every
+ *      landed child to that one line, and opens them again; nothing folds by
+ *      itself. A finished panel and its strip keep the children the same
+ *      way: a track a child completed is part of the record and never
+ *      disappears, and the call's return moves none of them.
  *   4. **Reds** — the most recent failed or stalled unit open as a card, its
  *      first failure and what the record said of it before this run, and
  *      every earlier red folded under it, newest first, one tap away. While
@@ -51,8 +54,8 @@
  * height does go is crossed rather than cut ({@link BlockHeightCrossing}).
  * Running panel, strip and expanded result all open on the same masthead
  * and track.
- * The strip draws no children: the parent's rows carry each child's
- * verdict, and the expanded panel holds the children themselves.
+ * The strip draws the children as the running panel left them, between
+ * its rows and the "All results" header.
  *
  * Colour is never the only reading: every cell has a title, every row's dot
  * is labelled and stands beside a word, and the tally is words.
@@ -549,14 +552,18 @@ function InFlight({
  * A child whose unit is running, beneath the parent band: a report panel's
  * own running rows — masthead, track, in-flight, reds — for the child,
  * indented under the row it runs for. The band above it is the parent's
- * masthead and track, which this never redraws.
+ * masthead and track, which this never redraws. Its in-flight rows are
+ * remembered under `laneKey`, so the child draws them where they stood once
+ * its unit lands.
  */
 function NestedRun({
   child,
   nowMs,
+  laneKey,
 }: {
   child: ChildPanel;
   nowMs: number;
+  laneKey: string | undefined;
 }): React.ReactElement {
   const { model: m, text, underName: under } = child;
   const counted = m.unit === "test";
@@ -570,45 +577,61 @@ function NestedRun({
     >
       <Masthead m={m} state="running" wallSecs={undefined} text={counted && m.total === undefined ? text : undefined} />
       <ReportTrack m={m} />
-      {!counted && <InFlight m={m} text={text} nowMs={nowMs} />}
+      {!counted && (
+        <InFlight m={m} text={text} nowMs={nowMs} {...(laneKey !== undefined ? { laneKey } : {})} />
+      )}
       <Reds reds={m.reds} foldKey={undefined} />
     </div>
   );
 }
 
 /**
- * A child whose unit has landed, folded to one line under the parent band:
- * the unit it ran under, its verdict word, its label, fraction and tally,
- * and its wall time. The fold opens to the child's finished track, its
- * verdict sentence and its reds. Open or closed is the accordion's own
- * state, kept in the card's bag by run [L06].
+ * A child whose unit has landed, still drawn where it ran: its line — the
+ * unit it ran under, its verdict word, its label, fraction and tally, and
+ * its wall time — where its masthead stood, then its finished track, the
+ * rows it ended on, a sentence when it is not green, and its reds. Folded
+ * by the children's header, it is the line alone.
  */
-function FoldedChild({ child, foldKey }: { child: ChildPanel; foldKey: string | undefined }): React.ReactElement {
+function LandedChild({
+  child,
+  open,
+  foldKey,
+  laneKey,
+}: {
+  child: ChildPanel;
+  open: boolean;
+  foldKey: string | undefined;
+  laneKey: string | undefined;
+}): React.ReactElement {
   const { model: m, underName: under, wallSecs } = child;
   const key = foldKey !== undefined ? `${foldKey}-child-${m.runId}` : undefined;
+  const rowed = m.unit !== "phase" && m.unit !== "test" && m.units.length > 0;
+  const lanes = rowed ? settledLanes(m, laneKey) : [];
   return (
     <div
       className="report-panel-child"
       data-slot="report-panel-child"
-      data-folded="true"
+      data-folded={open ? "false" : "true"}
+      data-landed=""
       data-verdict={m.verdict}
       {...(under !== null ? { "data-under": under } : {})}
     >
-      <TugAccordion
-        type="multiple"
-        variant="plain"
-        density="compact"
-        className="report-panel-child-fold"
-        {...(key !== undefined ? { componentStatePreservationKey: key } : {})}
-      >
-        <TugAccordionItem value="child" trigger={<ChildLine m={m} under={under} wallSecs={wallSecs} />}>
-          <div className="report-panel-child-body">
-            <ReportTrack m={m} />
-            <Verdict m={m} slot="report-panel-child-verdict" />
-            <Reds reds={m.reds} foldKey={key} />
-          </div>
-        </TugAccordionItem>
-      </TugAccordion>
+      <ChildLine m={m} under={under} wallSecs={wallSecs} />
+      {open && (
+        <>
+          <ReportTrack m={m} />
+          {m.unit === "phase" && <PhaseSteps units={m.units} nowMs={0} />}
+          {lanes.length > 0 && (
+            <div className="report-panel-lanes" data-slot="report-panel-lanes">
+              {lanes.map((name, i) => (
+                <SlotRow key={i} name={name} unit={m.units.find((u) => u.name === name)} />
+              ))}
+            </div>
+          )}
+          {m.verdict !== "green" && <Verdict m={m} slot="report-panel-child-verdict" />}
+          <Reds reds={m.reds} foldKey={key} />
+        </>
+      )}
     </div>
   );
 }
@@ -645,29 +668,59 @@ function ChildLine({
 }
 
 /**
- * Every child of a panel, in parent slot order: open while its unit runs,
- * folded once it lands. Drawn while the parent runs and after it finishes,
- * so a child never disappears with its unit.
+ * Every child of a panel, in parent slot order, drawn while the parent runs
+ * and after it finishes, so a child never disappears with its unit and a
+ * landed one keeps its height. Once any child has landed a "Finished runs"
+ * header stands over them, which folds every landed child to its one line
+ * and opens them again; a running child is always open. Open is the
+ * default, kept in the card's bag under `foldKey`, and the change crosses
+ * by height rather than cutting.
  */
 function Children({
   items,
   nowMs,
   foldKey,
+  laneKey,
 }: {
   items: readonly ChildPanel[];
   nowMs: number;
   foldKey: string | undefined;
+  laneKey: string | undefined;
 }): React.ReactElement | null {
+  const stateKey = foldKey !== undefined ? `${foldKey}-children` : undefined;
+  const saved = useSavedComponentState<{ open?: boolean }>(stateKey);
+  const [open, setOpen] = useState(() => saved?.open !== false);
+  useComponentStatePreservation({ componentStatePreservationKey: stateKey, captureState: () => ({ open }) });
+  const listId = useId();
   if (items.length === 0) return null;
+  const landedCount = items.filter((c) => c.folded).length;
+  const childLanes = (c: ChildPanel) => (laneKey !== undefined ? `${laneKey}-child-${c.model.runId}` : undefined);
   return (
     <div className="report-panel-children" data-slot="report-panel-children">
-      {items.map((c) =>
-        c.folded ? (
-          <FoldedChild key={c.model.runId} child={c} foldKey={foldKey} />
-        ) : (
-          <NestedRun key={c.model.runId} child={c} nowMs={nowMs} />
-        ),
+      {landedCount > 0 && (
+        <TugFoldHeader
+          open={open}
+          onOpenChange={setOpen}
+          controls={listId}
+          chevron="trailing"
+          chevronSize="sm"
+          className="report-panel-results-header report-panel-children-header"
+          data-slot="report-panel-children-header"
+        >
+          <FoldTitle label="Finished runs" count={`${landedCount} of ${items.length}`} />
+        </TugFoldHeader>
       )}
+      <BlockHeightCrossing crossKey={open} grow data-slot="report-panel-children-crossing">
+        <div id={listId} className="report-panel-children-list">
+          {items.map((c) =>
+            c.folded ? (
+              <LandedChild key={c.model.runId} child={c} open={open} foldKey={foldKey} laneKey={childLanes(c)} />
+            ) : (
+              <NestedRun key={c.model.runId} child={c} nowMs={nowMs} laneKey={childLanes(c)} />
+            ),
+          )}
+        </div>
+      </BlockHeightCrossing>
     </div>
   );
 }
@@ -689,8 +742,9 @@ export interface ReportPanelProps {
   /** Keys the folds' open state in the card's saved bag. */
   foldKey?: string;
   /**
-   * Running: the key the in-flight rows are remembered under, so the run's
-   * settled strip draws them where they stood.
+   * The key the in-flight rows are remembered under, so the run's settled
+   * strip draws them where they stood. A finished panel reads its
+   * children's rows from it.
    */
   laneKey?: string;
 }
@@ -783,10 +837,10 @@ export function ReportPanel({
       <ReportTrack m={m} />
 
       {!running && <Verdict m={m} />}
-      {!running && <Children items={m.children} nowMs={nowMs} foldKey={foldKey} />}
+      {!running && <Children items={m.children} nowMs={nowMs} foldKey={foldKey} laneKey={laneKey} />}
 
       {running && !counted && <InFlight m={m} text={m.text} nowMs={nowMs} laneKey={laneKey} />}
-      {running && <Children items={m.children} nowMs={nowMs} foldKey={foldKey} />}
+      {running && <Children items={m.children} nowMs={nowMs} foldKey={foldKey} laneKey={laneKey} />}
       {!running && m.unit === "phase" && <InFlight m={m} text={undefined} nowMs={nowMs} />}
 
       {!running && reds}
@@ -887,12 +941,15 @@ export function ReportResults({
   m,
   lanes,
   foldKey,
+  between,
 }: {
   m: ReportPanelModel;
   /** The rows the running panel ended on, by unit name. */
   lanes: readonly string[];
   /** Keys the section's open state in the card's saved bag. */
   foldKey?: string;
+  /** Drawn between the rows and the header: the run's children, where the running panel drew them. */
+  between?: React.ReactNode;
 }): React.ReactElement {
   const saved = useSavedComponentState<{ open?: boolean }>(foldKey);
   const [open, setOpen] = useState(() => saved?.open === true);
@@ -914,6 +971,7 @@ export function ReportResults({
           ))}
         </div>
       </BlockHeightCrossing>
+      {between}
       <TugFoldHeader
         open={open}
         onOpenChange={setOpen}
@@ -953,6 +1011,7 @@ export function ReportStrip({
   laneKey?: string;
 }): React.ReactElement {
   const rowed = m.unit !== "phase" && m.unit !== "test" && m.units.length > 0;
+  const children = <Children items={m.children} nowMs={0} foldKey={foldKey} laneKey={laneKey} />;
   return (
     <div
       className="report-panel report-strip"
@@ -964,12 +1023,15 @@ export function ReportStrip({
       {m.phases.length > 0 && m.unit !== "phase" && <PhaseSteps units={m.phases} nowMs={0} />}
       <ReportTrack m={m} />
       {m.unit === "phase" && <PhaseSteps units={m.units} nowMs={0} />}
-      {rowed && (
+      {rowed ? (
         <ReportResults
           m={m}
           lanes={settledLanes(m, laneKey)}
+          between={children}
           {...(foldKey !== undefined ? { foldKey: `${foldKey}-results` } : {})}
         />
+      ) : (
+        children
       )}
       <Reds reds={m.reds} foldKey={foldKey} />
     </div>

@@ -618,6 +618,7 @@ export const BashToolBlock: React.FC<ToolBlockProps> = ({
           {...(wallSecs !== undefined ? { wallSecs } : {})}
           output={body}
           foldKey={`${toolUseId}-run-folds`}
+          laneKey={toolUseId}
         />
       </div>
     );

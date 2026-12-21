@@ -337,16 +337,16 @@ body {
   color: var(--tugx-report-text-color);
 }
 
-/* A panel's children stack under its band, each in its row's order. */
-.report-panel-children {
+/* A panel's children stack under its band, each in its row's order, under
+   the "Finished runs" header once any has landed. */
+.report-panel-children,
+.report-panel-children-list {
   display: flex;
   flex-direction: column;
   gap: var(--tug-space-2xs);
 }
 
-/* A folded child is one line: its trigger is the masthead at the child's
-   indent, and the fold opens to the child's finished track, sentence and
-   reds. */
+/* A landed child folded by the header is its one line alone. */
 .report-panel-child[data-folded="true"] {
   padding-top: 0;
   padding-bottom: 0;
@@ -370,13 +370,6 @@ body {
 .report-panel-child-wall {
   color: var(--tugx-report-muted-color);
   white-space: nowrap;
-}
-
-.report-panel-child-body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--tug-space-2xs);
-  padding-bottom: var(--tug-space-2xs);
 }
 
 /* A child's verdict word is its own run's, never its parent panel's: the

@@ -100,3 +100,80 @@ describe("a settled strip", () => {
     await view.unmount();
   });
 });
+
+describe("a settled strip with child runs", () => {
+  const unit = (name: string, index: number, status: RunUnit["status"]): RunUnit => ({
+    name,
+    index,
+    status,
+    ...(status === "pass" ? { secs: 2 } : {}),
+  });
+  const verify = (statuses: [RunUnit["status"], RunUnit["status"]], finished: boolean): Run => ({
+    runId: "v",
+    label: "arc verify",
+    unit: "surface",
+    total: 2,
+    done: statuses.filter((s) => s === "pass").length,
+    units: [unit("rust", 0, statuses[0]), unit("deck", 1, statuses[1])],
+    finished,
+  });
+  const child = (runId: string, label: string, slot: number, status: RunUnit["status"], finished: boolean): Run => ({
+    runId,
+    label,
+    unit: "check",
+    total: 2,
+    done: status === "pass" ? 2 : 1,
+    units: [unit(`${label}-a`, 0, "pass"), unit(`${label}-b`, 1, status)],
+    under: { runId: "v", slot },
+    finished,
+  });
+  const childSlots = (host: HTMLElement) =>
+    [...host.querySelectorAll('[data-slot="report-panel-child"]')].map((c) => [
+      c.getAttribute("data-under"),
+      c.getAttribute("data-folded"),
+      c.querySelector('[data-slot="report-panel-track"]') !== null,
+    ]);
+
+  test("keeps every child drawn when the call returns, and the header folds them", async () => {
+    const { ReportPanels, ReportStrips } = await import("../report-panel");
+    const view = await mount();
+    // Running: rust has landed, deck is still running its checks.
+    const live = {
+      toolUseId: "call",
+      runs: [verify(["pass", "running"], false), child("c1", "clippy", 0, "pass", true), child("c2", "bun", 1, "running", false)],
+    };
+    await view.render(<ReportPanels entry={live} state="running" nowMs={0} laneKey="call" />);
+    expect(childSlots(view.host)).toEqual([
+      ["rust", "false", true],
+      ["deck", "false", true],
+    ]);
+    expect(view.host.querySelector('[data-slot="report-panel-children-header"]')?.textContent).toContain("1 of 2");
+
+    // Settled: both children still drawn open, each with its track.
+    const done = {
+      toolUseId: "call",
+      runs: [verify(["pass", "pass"], true), child("c1", "clippy", 0, "pass", true), child("c2", "bun", 1, "pass", true)],
+    };
+    await view.render(<ReportStrips entry={done} foldKey="call-strip" laneKey="call" />);
+    expect(childSlots(view.host)).toEqual([
+      ["rust", "false", true],
+      ["deck", "false", true],
+    ]);
+    const header = view.host.querySelector<HTMLButtonElement>('[data-slot="report-panel-children-header"]');
+    expect(header?.textContent).toContain("Finished runs");
+    expect(header?.getAttribute("aria-expanded")).toBe("true");
+
+    // The header folds every child to its one line, and opens them again.
+    await view.act(async () => header!.click());
+    expect(childSlots(view.host)).toEqual([
+      ["rust", "true", false],
+      ["deck", "true", false],
+    ]);
+    await view.act(async () => header!.click());
+    expect(childSlots(view.host)).toEqual([
+      ["rust", "false", true],
+      ["deck", "false", true],
+    ]);
+    await view.unmount();
+  });
+});
