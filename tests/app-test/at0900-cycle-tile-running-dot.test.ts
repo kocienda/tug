@@ -24,11 +24,11 @@
  * drawn over the tile: the copy's number stands where the tile's does, on
  * the same line; the copy grows left of the stadium to hold the cycle's
  * emblem and right of it to hold the arc, and names the arc; the tile under it hides
- * its own callsign and widens its hit area to the copy's width; and leaving
+ * its own callsign and keeps its hit area to its own bounds (`6d4cc13c2`); and leaving
  * the tile hides the copy again. The copy is drawn by the overlay page,
  * above every card (`overlay/overlay-float-drawer.ts`), so a card's edge
- * never cuts it: the body keeps its own copy hidden, for the width the hit
- * area takes, and the overlay's stands at the body's place in the window.
+ * never cuts it: the body keeps its own copy hidden, and the overlay's stands
+ * at the body's place in the window.
  *
  * The fixture is a real cycle of two entries, each carried by a real arc with
  * a stamped plan whose first step is open: entry 1's arc has thirteen steps,
@@ -179,7 +179,7 @@ interface CopyReading {
   covered: boolean;
   tileHidden: boolean;
   hitW: number;
-  /** The body's own copy, kept hidden: the width the hit area takes. */
+  /** The body's own copy, kept hidden. */
   bodyCopyW: number;
   stadium: { left: number; right: number; top: number; bottom: number };
   number: { left: number; top: number } | null;
@@ -332,9 +332,9 @@ describe.skipIf(!SHOULD_RUN)("AT0900: a running tile wears the pulsing dot as it
         ).toBeGreaterThan(hovered!.stadium.right - hovered!.stadium.left);
         expect(hovered!.covered && hovered!.tileHidden, "the tile under it stands its callsign down").toBe(true);
         expect(
-          Math.abs(hovered!.hitW - hovered!.bodyCopyW),
-          "the tile's hit area runs the copy's width",
-        ).toBeLessThanOrEqual(1);
+          hovered!.hitW,
+          "the tile's hit area stays its own bounds: no area as wide as the copy",
+        ).toBe(0);
 
         const left = await card.evalJS<{ covered: number }>(leaveTile(1));
         note(`left: ${JSON.stringify(left)}`);

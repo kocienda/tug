@@ -85,6 +85,7 @@ import {
   CycleMapTileBadge,
   CycleMapTileFace,
   type CycleMapTileState,
+  wantBarsTell,
 } from "@/components/tugways/cycle-surface/cycle-map";
 import { TugSessionPhaseDot } from "@/components/tugways/tug-session-phase-dot";
 import { useSessionIdentity } from "@/lib/session-identity";
@@ -372,7 +373,7 @@ export function CycleArcLineFace({
         ) : tile !== undefined ? (
           <CycleMapTileFace
             tile={tile}
-            hues={tile.from.map((letter) => read.hues.get(letter))}
+            hues={wantBarsTell(read.hues.values()) ? tile.from.map((letter) => read.hues.get(letter)) : []}
             chosen={chosen}
             copyLook={{ emblem: read.emblem ?? null, tint: read.tint ?? null }}
           />

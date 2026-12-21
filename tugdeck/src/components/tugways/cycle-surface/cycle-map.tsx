@@ -314,6 +314,22 @@ function seriesOf(hue: number | undefined): number | undefined {
   return hue !== undefined && Number.isInteger(hue) && hue >= 1 && hue <= 8 ? hue : undefined;
 }
 
+/**
+ * Whether a cycle's want bars tell anything: they do only when its sketches
+ * wear two or more want colours. A cycle with one want would draw the same
+ * bar under every entry, which says nothing and competes with the seals and
+ * wires in that colour, so it draws none.
+ */
+export function wantBarsTell(hues: Iterable<number | undefined>): boolean {
+  const seen = new Set<number>();
+  for (const hue of hues) {
+    const series = seriesOf(hue);
+    if (series !== undefined) seen.add(series);
+    if (seen.size > 1) return true;
+  }
+  return false;
+}
+
 export const CycleMap = React.forwardRef<HTMLDivElement, CycleMapProps>(function CycleMap(
   {
     tiles,
@@ -407,16 +423,19 @@ export const CycleMap = React.forwardRef<HTMLDivElement, CycleMapProps>(function
 
   // The bar along a tile's foot: each want the entry came from, once. It is
   // read off the whole cycle's record of the entry, since a band seals only
-  // the sketches an entry heads there, and never drops its colour.
+  // the sketches an entry heads there, and never drops its colour. A cycle
+  // with one want draws no bars at all (`wantBarsTell`).
   const hueOf = useMemo(() => new Map(sketches.map((s) => [s.letter, seriesOf(s.hue)])), [sketches]);
   const barsOf = useMemo(
-    () =>
-      new Map(
+    () => {
+      if (!wantBarsTell(hueOf.values())) return new Map<number, readonly number[]>();
+      return new Map(
         tiles.map((t) => [
           t.n,
           [...new Set(t.from.map((letter) => hueOf.get(letter)))].filter((h): h is number => h !== undefined),
         ]),
-      ),
+      );
+    },
     [tiles, hueOf],
   );
 
@@ -1215,7 +1234,11 @@ export function CycleMapTileFace({
   copyLook,
 }: {
   tile: CycleMapTile;
-  /** The want colours of the sketches the entry came from; any that is no series is left out. */
+  /**
+   * The want colours of the sketches the entry came from; any that is no
+   * series is left out. A host whose cycle has one want passes none
+   * (`wantBarsTell`).
+   */
   hues: readonly (number | undefined)[];
   /** Wear the chosen ring. */
   chosen?: boolean;

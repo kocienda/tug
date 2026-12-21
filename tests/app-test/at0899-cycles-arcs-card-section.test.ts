@@ -45,7 +45,7 @@
  *     one closes them all;
  *   - the open line's own tile has the map's hover copy: pointed at, it is
  *     covered by its callsign with the cycle's emblem and the entry's name,
- *     its hit area as wide as the copy, and leaving uncovers it;
+ *     its hit area kept to its own bounds (`6d4cc13c2`), and leaving uncovers it;
  *   - the name line leads with the cycle's emblem alone in a disc, and its
  *     eyebrow carries the count beside the project (the CYCLE badge it led
  *     with was removed 2026-12-19, and the tally that replaced it gave way
@@ -282,7 +282,8 @@ describe.skipIf(!SHOULD_RUN)("AT0899: a cycle is its name line, its map and its 
         // ── The line's tile has the map's hover copy ────────────────────────
         // Pointed at, the line's own tile is covered by its copy, which carries
         // the cycle's emblem before the number and the entry's name after it,
-        // and the tile's hit area runs the copy's width. Leaving uncovers it.
+        // and the tile's hit area stays its own bounds, so leaving the tile ends
+        // the hover even where the copy runs on (`6d4cc13c2`). Leaving uncovers it.
         // (The card is a body page: the overlay draws the copy over every card,
         // which at0900 asserts for a tile on the map through the same code.)
         const FACE = `${lineOf(1)} [data-slot="cycle-map-tile-face"]`;
@@ -307,7 +308,7 @@ describe.skipIf(!SHOULD_RUN)("AT0899: a cycle is its name line, its map and its 
         expect(lineHover.emblem, "the copy carries the cycle's emblem").toBe(true);
         expect(lineHover.label, "and names the entry after its number").toContain("at0899 brief one");
         expect(lineHover.copyW, "the copy runs past the tile").toBeGreaterThan(lineHover.tileW);
-        expect(Math.abs(lineHover.hitW - lineHover.copyW), "the tile's hit area runs the copy's width").toBeLessThanOrEqual(1);
+        expect(lineHover.hitW, "the tile's hit area stays its own bounds: no area as wide as the copy").toBe(0);
         const lineLeft = await card.evalJS<boolean>(`(() => {
           const el = document.querySelector(${JSON.stringify(FACE)});
           el?.dispatchEvent(new PointerEvent("pointerout", { bubbles: true, relatedTarget: document.body }));
