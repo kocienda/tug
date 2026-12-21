@@ -400,11 +400,16 @@
   display: inline-flex;
   align-items: baseline;
   white-space: nowrap;
+  /* The callsign sets its line at 1, which is no taller than the text; the
+     arc's name cuts its overflow to elide, so at 1 it would cut its own
+     descenders. A normal line holds them, inside the stadium's height. */
+  line-height: normal;
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
 .cycle-map-copy-title {
   white-space: nowrap;
+  line-height: normal;
   color: var(--tug7-element-global-text-normal-muted-rest);
 }
 

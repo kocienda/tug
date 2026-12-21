@@ -7,8 +7,10 @@
  * with its marks built from the read by `cycleMapMarks`: every arc a tile and
  * every sketch a seal, each with its want's colour and its corner dot. The
  * map pads itself, so the well takes that up and the map's one left edge,
- * where its first marks and frames start, stands on the gutter the host's
- * name and lines start on (`cycleMapLead`).
+ * where its first marks start, stands on the gutter the host's name and
+ * lines start on (`cycleMapLead`). A block's frame is no mark: it hangs out
+ * around its tiles, into the gutter, so a tile in a frame lines up with
+ * every other first mark.
  *
  * What differs between hosts stays with the host: which marks are chosen,
  * what a press does, how many lines stand under the map, and whether the map
@@ -161,7 +163,7 @@ export function CycleMapWell({
     const well = ref.current;
     if (well === null) return;
     const place = (): void => {
-      const lefts = [...well.querySelectorAll<HTMLElement>(".cycle-map-tile, .cycle-map-seal, .cycle-map-block")]
+      const lefts = [...well.querySelectorAll<HTMLElement>(".cycle-map-tile, .cycle-map-seal, .cycle-map-port")]
         .map((el) => Number.parseFloat(el.style.left))
         .filter((left) => Number.isFinite(left));
       const lead = `${cycleMapLead(lefts)}px`;

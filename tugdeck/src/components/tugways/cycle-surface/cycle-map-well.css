@@ -19,8 +19,9 @@
    grip that sets its height by hand.
 
    The map pads itself; the well takes that up, so the map's one left edge,
-   where its first marks and frames start, stands on the gutter, under the
-   cycle's name and over the number of the line beneath it.
+   where its first marks start, stands on the gutter, under the cycle's name
+   and over the number of the line beneath it. A block's frame hangs out
+   around its tiles, into the gutter.
 
    Laws: [L06] the lead and the height are custom properties the component
    writes, and a drag is `data-resizing`; [L16] pairings declared; [L19]

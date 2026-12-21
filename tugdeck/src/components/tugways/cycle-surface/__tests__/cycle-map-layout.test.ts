@@ -628,16 +628,17 @@ describe("cycle-map-layout — geometry of blocks", () => {
     expect(boxOf(geometry, 4).top).toBe(6 + 38);
   });
 
-  // One left edge: a block in the first column moves that column in, so its frame stands where a seal would.
-  it("stands a first-column block's frame on the map's left edge, at both sizes", () => {
+  // One left edge: a first-column block's tiles start where a seal would, and its frame hangs into the pad.
+  it("stands a first-column block's tiles on the map's left edge, its frame hung into the pad, at both sizes", () => {
     for (const size of ["full", "compact"] as const) {
       const d = CYCLE_MAP_MEASURES[size];
       const layout = layoutCycleMap(heads(1, 16, "A"), { cols: 4 });
       expect(layout.blocks[0]!.col).toBe(0);
       const geometry = cycleMapGeometry(layout, size);
-      expect(geometry.blocks[0]!.left).toBe(d.pad);
-      expect(boxOf(geometry, 1).left).toBe(d.pad + d.blockPad);
-      expect(geometry.width).toBe(cycleMapWidthOf(layout.cols, layout.gaps, size) + d.blockPad);
+      expect(boxOf(geometry, 1).left).toBe(d.pad);
+      expect(geometry.blocks[0]!.left).toBe(d.pad - d.blockPad);
+      expect(geometry.blocks[0]!.left).toBeGreaterThanOrEqual(0);
+      expect(geometry.width).toBe(cycleMapWidthOf(layout.cols, layout.gaps, size));
     }
   });
 
@@ -1327,12 +1328,12 @@ describe("the shelves of entries with no brief", () => {
     expect(cycleMapShelves([])).toEqual([]);
   });
 
-  // One left edge: the heading and the frame stand where the map's first marks start, the marks inside the frame.
-  it("lays a shelf's marks at the map's pitch inside a frame on the map's left edge, under its heading", () => {
+  // One left edge: the heading and the marks stand where the map's first marks start, the frame hung into the pad.
+  it("lays a shelf's marks at the map's pitch on the map's left edge, in a frame hung into the pad, under its heading", () => {
     const d = CYCLE_MAP_MEASURES.compact;
     const g = cycleMapShelfGeometry([4, 5, 6, 7, 8], 3, "compact");
     const top = d.pad + d.shelfHead + d.blockPad;
-    const inside = d.pad + d.blockPad;
+    const inside = d.pad;
     expect(g.boxes.map((b) => [b.n, b.left, b.top])).toEqual([
       [4, inside, top],
       [5, inside + d.colW, top],
@@ -1341,9 +1342,9 @@ describe("the shelves of entries with no brief", () => {
       [8, inside + d.colW, top + d.rowH],
     ]);
     expect(g.boxes.every((b) => b.width === d.tileW && b.height === d.tileH && !b.seal)).toBe(true);
-    expect(g.width).toBe(cycleMapWidthOf(3, [], "compact") + d.blockPad);
+    expect(g.width).toBe(cycleMapWidthOf(3, [], "compact"));
     expect(g.frame).toEqual({
-      left: d.pad,
+      left: d.pad - d.blockPad,
       top: top - d.blockPad,
       width: 2 * d.colW + d.tileW + 2 * d.blockPad,
       height: d.rowH + d.tileH + 2 * d.blockPad,

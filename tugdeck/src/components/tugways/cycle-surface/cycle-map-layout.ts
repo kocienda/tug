@@ -966,11 +966,10 @@ function columnsOf(
   spans: readonly number[],
   gaps: readonly number[],
   size: CycleMapScale,
-  indent = 0,
 ): Columns {
   const spanOf = (col: number): number => spans[col] ?? 1;
   const left = (col: number): number => {
-    let start = d.pad + indent;
+    let start = d.pad;
     for (let c = 0; c < col; c += 1) start += spanOf(c) * d.colW + widening(d, gaps[c] ?? 0, size);
     return start;
   };
@@ -1054,11 +1053,11 @@ function wirePoints(
 export function cycleMapGeometry(layout: CycleMapLayout, size: CycleMapScale): CycleMapGeometry {
   const d = measuresOf(size);
   const empty = layout.cols === 0 || layout.rows === 0;
-  // One left edge: a block's frame stands out from its tiles, so a block in
-  // the first column moves that column in by the frame's outset, and the
-  // frame, not its tiles, stands where every other first mark starts.
-  const indent = layout.blocks.some((block) => block.col === 0) ? d.blockPad : 0;
-  const columns = columnsOf(d, layout.spans, layout.gaps, size, indent);
+  // One left edge: every first mark, a tile in a block's frame among them,
+  // starts on the map's pad. A block's frame stands out from its tiles, so a
+  // frame in the first column hangs into the pad, which is wider than the
+  // frame's outset at both sizes.
+  const columns = columnsOf(d, layout.spans, layout.gaps, size);
   const ends: BlockEnd[] = layout.blocks.map((block) => {
     const top = d.pad + block.row * d.rowH;
     const tall = (block.down - 1) * d.rowH + d.tileH;
@@ -1075,7 +1074,7 @@ export function cycleMapGeometry(layout: CycleMapLayout, size: CycleMapScale): C
   });
   const endOf = (block: number | undefined): BlockEnd | undefined => (block === undefined ? undefined : ends[block]);
   return {
-    width: empty ? 0 : cycleMapWidthOf(layout.cols, layout.gaps, size) + indent,
+    width: empty ? 0 : cycleMapWidthOf(layout.cols, layout.gaps, size),
     height: empty ? 0 : d.pad * 2 + layout.rows * d.rowH - (d.rowH - d.tileH),
     boxes: layout.nodes.map((node) => {
       const seal = node.n < 0;
@@ -1238,15 +1237,16 @@ export function cycleMapShelfGeometry(
   const down = Math.max(1, Math.ceil(members.length / across));
   const top = d.pad + d.shelfHead + d.blockPad;
   const tall = (down - 1) * d.rowH + d.tileH;
-  // One left edge: the heading and the frame stand where the map's first
-  // marks start, and the shelf's marks inside the frame.
+  // One left edge: the heading and the shelf's marks stand where the map's
+  // first marks start, and the frame hangs out around the marks, into the
+  // pad.
   const edge = d.pad;
   return {
-    width: cycleMapWidthOf(across, [], size) + d.blockPad,
+    width: cycleMapWidthOf(across, [], size),
     height: top + tall + d.pad,
     head: { left: edge, top: d.pad, height: d.shelfHead },
     frame: {
-      left: edge,
+      left: edge - d.blockPad,
       top: top - d.blockPad,
       width: (across - 1) * d.colW + d.tileW + d.blockPad * 2,
       height: tall + d.blockPad * 2,
@@ -1254,7 +1254,7 @@ export function cycleMapShelfGeometry(
     boxes: members.map((n, k) => ({
       n,
       seal: false,
-      left: edge + d.blockPad + (k % across) * d.colW,
+      left: edge + (k % across) * d.colW,
       top: top + Math.floor(k / across) * d.rowH,
       width: d.tileW,
       height: d.tileH,
