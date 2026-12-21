@@ -1,6 +1,15 @@
 /**
- * at0917-share-turns-steps.test.ts — the Share Turns shade's two steps, and
- * the SHARE button on a turn that starts at the second.
+ * at0917-share-turns-one-step.test.ts — the Share Turns shade is one step,
+ * the turns are chosen in the transcript, and a checked entry scrolled out of
+ * view is still counted.
+ *
+ * The shade was two steps: picking the turns, then formatting and sending
+ * them, with Next and Change Turns between. A first-time user looked for the
+ * turns in the first step's empty middle and never found the checks in the
+ * transcript margin, so the steps became one shade (2026-12-20): the call to
+ * action says where the turns are chosen, the checks stand for the whole
+ * visit, a checked entry wears a rail, and edge counts say how many checked
+ * entries lie out of view.
  *
  * ## What this gates
  *
@@ -11,15 +20,16 @@
  *      both opened a wide gap before the `•`. Ink is read from visible text
  *      only: the hidden "Copied" sizer ends past "Copy", and measuring it
  *      once passed this gate over the very gap it exists to catch.
- *   A. SHARE in an answer's footer, beside COPY, opens the shade at step 2
- *      with that one entry selected: the description names it by the address
- *      the card shows, the checks are hidden, and Include, Format and the
- *      action button are in view, the action button the default.
- *   B. Change Turns goes back to step 1 with that entry checked; the count
- *      says so, Next is the default and open, and the shade is as tall as it
- *      was at step 2, so stepping never moves the transcript.
- *   C. Next goes forward again, the selection kept.
- *   D. On a shade too narrow for its bottom row in one line, Action, its
+ *   A. SHARE in an answer's footer opens the one shade with that entry
+ *      checked: the call to action names it by kind and turn, the checks
+ *      stand in the transcript with that one checked, its entry wears the
+ *      rail, and Include, Format and the action button are in view, the
+ *      action button open and the default.
+ *   B. Scrolled to the transcript's top, the checked answer is below the
+ *      view, and the bottom edge count says "1 selected below"; nothing is
+ *      counted above. A press on the count brings the answer back into view,
+ *      and the count goes.
+ *   C. On a shade too narrow for its bottom row in one line, Action, its
  *      menu and the action button drop under Done together, on one line of
  *      their own, and nothing overlaps.
  *
@@ -27,6 +37,9 @@
  * @covers tugdeck/src/components/tugways/cards/session-share-view.css
  * @covers tugdeck/src/components/tugways/cards/share-parts.tsx
  * @covers tugdeck/src/components/tugways/cards/share-parts.css
+ * @covers tugdeck/src/components/tugways/cards/share-edge-counts.tsx
+ * @covers tugdeck/src/components/tugways/cards/share-edge-counts.css
+ * @covers tugdeck/src/components/tugways/tug-transcript-entry.css
  */
 
 import { describe, expect, test } from "bun:test";
@@ -36,20 +49,20 @@ import { launchTugApp, note } from "./_harness";
 import {
   ACTION_TRIGGER,
   CARD,
-  CHANGE_TURNS,
-  COUNT,
   DONE,
+  EDGE_ABOVE,
+  EDGE_BELOW,
   GO,
+  INSTRUCTION,
   MARK,
-  NEXT,
-  PICK_STEP,
   SELECTION,
-  SEND_STEP,
   SHADE,
   TURN_SHARE,
+  awaitShade,
   enabledJs,
   markFor,
   openSeededCard,
+  type SeedTurn,
 } from "./share-probes";
 
 const SHOULD_RUN = process.env.TUGAPP_APP_TEST === "1";
@@ -57,7 +70,13 @@ const TEST_TIMEOUT_MS = 120_000;
 
 const SID = "at0917-session";
 const ANSWER_SHARE = `${CARD} [data-participant="assistant"] [data-slot="session-z1b-share"]`;
-const PANEL = `${CARD} .session-view-pane[data-view="share"] .tug-sheet-shade`;
+const SCROLLER = `${CARD} [data-slot="session-card-transcript"] [data-slot="tug-list-view"]`;
+
+/** Ten turns: more than the transcript shows beside the shade, so it scrolls. */
+const TURNS: SeedTurn[] = Array.from({ length: 10 }, (_, i) => ({
+  prompt: `question ${i + 1}, asked at some length so the row takes a line or two`,
+  reply: `Answer ${i + 1}. ${"A sentence that fills the row. ".repeat(4)}`,
+}));
 
 /** The rect of `selector`, rounded, or null. */
 const rectJs = (selector: string): string =>
@@ -71,22 +90,25 @@ interface Rect {
   mid: number;
 }
 
-describe.skipIf(!SHOULD_RUN)("AT0917: the Share Turns shade's two steps", () => {
+/** An edge count's `data-count`, or null when the count is not there. */
+const countJs = (selector: string): string =>
+  `(document.querySelector(${JSON.stringify(selector)})?.getAttribute("data-count") ?? null)`;
+
+describe.skipIf(!SHOULD_RUN)("AT0917: the Share Turns shade is one step", () => {
   test(
-    "SHARE on a turn opens step 2 for it; Change Turns and Next step between; the bottom row wraps as a group",
+    "SHARE on a turn opens the one shade with it checked; edge counts find it out of view; the bottom row wraps as a group",
     async () => {
-      const app = await launchTugApp({ testName: "at0917-share-turns-steps" });
+      const app = await launchTugApp({ testName: "at0917-share-turns-one-step" });
       let projectDir = "";
       try {
-        projectDir = await openSeededCard(app, SID);
+        projectDir = await openSeededCard(app, SID, TURNS, false);
         const card = app.body("A");
 
-        // ── A. SHARE on the last answer ────────────────────────────────────
+        // ── The last answer's SHARE ────────────────────────────────────────
         await card.waitForCondition<boolean>(
           `document.querySelectorAll(${JSON.stringify(TURN_SHARE)}).length > 0`,
           { timeoutMs: 6_000 },
         );
-        // The last answer's SHARE, by the entry key it carries.
         const selectedKey = await card.evalJS<string>(`(function(){
           var buttons = document.querySelectorAll(${JSON.stringify(ANSWER_SHARE)});
           var last = buttons[buttons.length - 1];
@@ -161,76 +183,82 @@ describe.skipIf(!SHOULD_RUN)("AT0917: the Share Turns shade's two steps", () => 
           "SHARE's icon stands as close to its `•` as COPY's does",
         ).toBeLessThanOrEqual(2);
 
+        // ── A. SHARE opens the one shade, the answer checked ───────────────
         await card.nativeClickAtElement(`${ANSWER_SHARE}[data-entry-key="${selectedKey}"]`);
-        await card.waitForCondition<boolean>(`!!document.querySelector(${JSON.stringify(SEND_STEP)})`, {
+        await card.waitForCondition<boolean>(`!!document.querySelector(${JSON.stringify(SHADE)})`, {
           timeoutMs: 6_000,
         });
-        const line = await card.evalJS<string>(`document.querySelector(${JSON.stringify(SELECTION)}).textContent || ""`);
+        await awaitShade(app);
+        const line = await card.evalJS<string>(`document.querySelector(${JSON.stringify(SELECTION)})?.textContent || ""`);
         note("at0917 selection line", line);
-        expect(line, "the description names one selected entry, an answer").toMatch(/^1 turn · #a\d+$/);
-        expect(await card.evalJS<number>(`document.querySelectorAll(${JSON.stringify(MARK)}).length`), "step 2 hides the checks").toBe(0);
+        expect(line, "the call to action names one answer and its turn").toMatch(/^1 answer from turn \d+$/);
+        expect(
+          await card.evalJS<string>(`document.querySelector(${JSON.stringify(INSTRUCTION)})?.textContent || ""`),
+          "the call to action offers to clear the choice",
+        ).toContain("clear all turns");
+        expect(
+          await card.evalJS<number>(`document.querySelectorAll(${JSON.stringify(MARK)}).length`),
+          "the checks stand in the transcript",
+        ).toBeGreaterThan(1);
+        await card.waitForCondition<boolean>(
+          `document.querySelector(${JSON.stringify(markFor(selectedKey))})?.getAttribute("aria-checked") === "true"`,
+          { timeoutMs: 4_000 },
+        );
+        expect(
+          await card.evalJS<number>(`document.querySelectorAll(${JSON.stringify(`${MARK}[aria-checked="true"]`)}).length`),
+          "only that answer is checked",
+        ).toBe(1);
+        expect(
+          await card.evalJS<boolean>(`(function(){
+            var entry = document.querySelector(${JSON.stringify(markFor(selectedKey))}).closest(".tug-transcript-entry");
+            return entry !== null && getComputedStyle(entry, "::before").content !== "none";
+          })()`),
+          "the checked answer wears its rail",
+        ).toBe(true);
         expect(await card.evalJS<boolean>(enabledJs(GO)), "the action button is open").toBe(true);
         await card.waitForCondition<boolean>(
           `document.querySelector(${JSON.stringify(GO)}).hasAttribute("data-default-ring")`,
           { timeoutMs: 4_000 },
         );
+
+        // ── B. Out of view, the answer is counted at the edge ──────────────
+        await card.evalJS<null>(`(document.querySelector(${JSON.stringify(SCROLLER)}).scrollTop = 0, null)`);
+        await card.waitForCondition<boolean>(`(${countJs(EDGE_BELOW)}) === "1"`, { timeoutMs: 4_000 });
         expect(
-          await card.evalJS<boolean>(`document.querySelector(${JSON.stringify(NEXT)}).hasAttribute("data-default-ring")`),
-          "the hidden step's Next does not wear the default ring",
-        ).toBe(false);
-        const sendHeight = await card.evalJS<number>(`Math.round(document.querySelector(${JSON.stringify(PANEL)}).getBoundingClientRect().height)`);
+          await card.evalJS<string>(`document.querySelector(${JSON.stringify(EDGE_BELOW)})?.textContent || ""`),
+          "the bottom count says how many are below",
+        ).toContain("1 selected below");
+        expect(await card.evalJS<string | null>(countJs(EDGE_ABOVE)), "nothing is counted above").toBe("0");
+        const below = await card.evalJS<Rect>(rectJs(EDGE_BELOW));
+        const scroller = await card.evalJS<Rect>(rectJs(SCROLLER));
+        note("at0917 edge count", JSON.stringify({ below, scroller }));
+        expect(below.bottom, "the count stands inside the transcript's view").toBeLessThanOrEqual(scroller.bottom);
+        await card.nativeClickAtElement(EDGE_BELOW);
+        await card.waitForCondition<boolean>(`(${countJs(EDGE_BELOW)}) === "0"`, { timeoutMs: 4_000 });
+        const answer = await card.evalJS<Rect>(rectJs(markFor(selectedKey)));
+        const view = await card.evalJS<Rect>(rectJs(SCROLLER));
+        expect(answer.top >= view.top && answer.bottom <= view.bottom, "the press brought the answer into view").toBe(true);
 
-        // ── B. Change Turns: step 1, the entry checked ─────────────────────
-        await card.nativeClickAtElement(CHANGE_TURNS);
-        await card.waitForCondition<boolean>(`!!document.querySelector(${JSON.stringify(PICK_STEP)})`, {
-          timeoutMs: 4_000,
-        });
-        expect(await card.evalJS<string>(`document.querySelector(${JSON.stringify(COUNT)}).textContent || ""`)).toBe(
-          "1 turn selected",
-        );
-        await card.waitForCondition<boolean>(
-          `document.querySelector(${JSON.stringify(markFor(selectedKey))})?.getAttribute("aria-checked") === "true"`,
-          { timeoutMs: 4_000 },
-        );
-        expect(await card.evalJS<boolean>(enabledJs(NEXT)), "Next is open").toBe(true);
-        // Step 1 holds only buttons, so Return's home is the key view: it
-        // rests on Next, with the entry already selected.
-        await card.waitForCondition<boolean>(
-          `(function(){ var kv = document.querySelector('${CARD} [data-key-view], ${CARD} [data-key-view-kbd]'); var next = document.querySelector(${JSON.stringify(NEXT)}); return kv !== null && next !== null && (kv === next || next.contains(kv) || kv.contains(next)); })()`,
-          { timeoutMs: 4_000 },
-        );
-        const pickHeight = await card.evalJS<number>(`Math.round(document.querySelector(${JSON.stringify(PANEL)}).getBoundingClientRect().height)`);
-        expect(pickHeight, "both steps stand at one height").toBe(sendHeight);
-
-        // ── C. Next: step 2 again, the selection kept ──────────────────────
-        await card.nativeClickAtElement(NEXT);
-        await card.waitForCondition<boolean>(`!!document.querySelector(${JSON.stringify(SEND_STEP)})`, {
-          timeoutMs: 4_000,
-        });
-        expect(await card.evalJS<string>(`document.querySelector(${JSON.stringify(SELECTION)}).textContent || ""`)).toBe(line);
-
-        // ── D. Narrow: the bottom row wraps by group ───────────────────────
+        // ── C. Narrow: the bottom row wraps by group ───────────────────────
         await card.evalJS<null>(`(document.querySelector(${JSON.stringify(SHADE)}).style.width = "320px", null)`);
-        const label = `${SEND_STEP} .share-parts__go .share-parts__label`;
-        // The form stacks once the narrower width has been laid out.
+        const label = `${SHADE} .share-parts__go .share-parts__label`;
+        // The narrower width lays out before the next frame is read.
         await card.waitForCondition<boolean>(
-          `document.querySelector('${CARD} [data-testid="session-share-form"]').getAttribute("data-layout") === "stack"`,
+          `(function(){ var g = document.querySelector(${JSON.stringify(GO)}).getBoundingClientRect(); var d = document.querySelector(${JSON.stringify(DONE)}).getBoundingClientRect(); return g.top > d.bottom; })()`,
           { timeoutMs: 4_000 },
         );
         const done = await card.evalJS<Rect>(rectJs(DONE));
         const go = await card.evalJS<Rect>(rectJs(GO));
         const menu = await card.evalJS<Rect>(rectJs(ACTION_TRIGGER));
         const actionLabel = await card.evalJS<Rect>(rectJs(label));
-        const view = await card.evalJS<Rect>(rectJs(SHADE));
-        const row = await card.evalJS<Rect>(rectJs(`${SEND_STEP} .share-parts__actions`));
-        const step = await card.evalJS<Rect>(rectJs(SEND_STEP));
-        note("at0917 narrow row", JSON.stringify({ done, go, menu, actionLabel, view, row, step }));
+        const shade = await card.evalJS<Rect>(rectJs(SHADE));
+        note("at0917 narrow row", JSON.stringify({ done, go, menu, actionLabel, shade }));
         expect(go.mid, "the group drops under Done").toBeGreaterThan(done.bottom);
         expect(Math.abs(go.mid - menu.mid), "the menu and the button share a line").toBeLessThanOrEqual(2);
         expect(Math.abs(go.mid - actionLabel.mid), "the Action label shares their line").toBeLessThanOrEqual(2);
         expect(actionLabel.right, "the label ends before its menu").toBeLessThanOrEqual(menu.left);
         expect(menu.right, "the menu ends before the button").toBeLessThanOrEqual(go.left);
-        expect(go.right, "the group stays inside the shade").toBeLessThanOrEqual(view.right);
+        expect(go.right, "the group stays inside the shade").toBeLessThanOrEqual(shade.right);
       } finally {
         await app.close();
         if (projectDir !== "") rmSync(projectDir, { recursive: true, force: true });

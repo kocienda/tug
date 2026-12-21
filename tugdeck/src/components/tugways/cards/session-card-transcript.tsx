@@ -198,6 +198,7 @@ import { useAnnotationClicks } from "@/components/tugways/use-annotation-clicks"
 import { useSessionPromptInsertTarget } from "@/components/tugways/cards/use-prompt-insert-target";
 import { attachSelectionExtension } from "@/components/tugways/selection-extension";
 import { TugJumpToBottomButton } from "@/components/tugways/tug-jump-to-bottom-button";
+import { ShareEdgeCounts } from "@/components/tugways/cards/share-edge-counts";
 import {
   SessionTranscriptTopRow,
   SessionLoadOverlay,
@@ -3314,6 +3315,8 @@ export const SessionTranscriptHost = forwardRef<
   // rather than asking the list again, which would answer from a layout
   // nobody has committed yet.
   const findRenderedRangeRef = useRef<TugListRenderedRange | null>(null);
+  // The same range, read live by the share mode's edge counts.
+  const readRenderedRange = useCallback(() => findRenderedRangeRef.current, []);
   // What the last traced gesture knew, so the next one can say what moved.
   const findGestureSnapRef = useRef<FindGestureSnapshot | null>(null);
   // The `navSeq` the trace has already recorded a gesture for. Every
@@ -3812,6 +3815,14 @@ export const SessionTranscriptHost = forwardRef<
           {/* Its press dispatches `last-turn`, which the session card answers
               with this transcript's `scrollToBottom` — the same jump End makes. */}
           <TugJumpToBottomButton ref={jumpButtonRef} suppressed={modalCell !== null} />
+          {/* In share mode, how many checked entries lie above and below the
+              view, each a press that brings the nearest one into it. */}
+          <ShareEdgeCounts
+            store={shareTurns?.store ?? null}
+            dataSource={dataSource}
+            listViewRef={listViewRef}
+            renderedRange={readRenderedRange}
+          />
         </div>
       ) : null}
       {/* Z0 load overlay ([D97]/[P09]): the determinate restore /

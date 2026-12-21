@@ -1003,25 +1003,16 @@ describe("ShareTurnsStore held artifact", () => {
   });
 });
 
-describe("the shade's two steps", () => {
-  test("a share opens on step 1 unless asked for step 2, and leaving goes back to step 1", () => {
+describe("entering the mode", () => {
+  test("a share opens on what its door selects, and leaving drops it", () => {
     const store = new ShareTurnsStore(memoryShareSettings());
     store.enter();
-    expect(store.getSnapshot().step).toBe("pick");
-    store.setStep("send");
-    expect(store.getSnapshot().step).toBe("send");
+    expect(store.getSnapshot().selected.size).toBe(0);
+    store.enter(["t2#1"], "t2#1");
+    expect([...store.getSnapshot().selected]).toEqual(["t2#1"]);
+    expect(store.getSnapshot().anchor).toBe("t2#1");
     store.leave();
-    expect(store.getSnapshot().step).toBe("pick");
-    store.enter(["t2#1"], "t2#1", "send");
-    expect(store.getSnapshot().step).toBe("send");
-    expect([...store.getSnapshot().selected]).toEqual(["t2#1"]);
-  });
-
-  test("Change Turns keeps the selection", () => {
-    const store = new ShareTurnsStore(memoryShareSettings());
-    store.enter(["t2#1"], "t2#1", "send");
-    store.setStep("pick");
-    expect([...store.getSnapshot().selected]).toEqual(["t2#1"]);
+    expect(store.getSnapshot().selected.size).toBe(0);
   });
 });
 
@@ -1047,7 +1038,7 @@ describe("the settings Share Turns used last", () => {
     const there = new ShareTurnsStore(port);
     there.setFormat("png");
     there.setToolMode("summaries");
-    here.enter(["a#0"], "a#0", "send");
+    here.enter(["a#0"], "a#0");
     expect([here.getSnapshot().format, here.getSnapshot().toolMode]).toEqual(["png", "summaries"]);
   });
 
@@ -1077,12 +1068,15 @@ describe("the selection line", () => {
     expect(shareEntryAddresses(t, snap, new Set(["t17#1"]))).toEqual(["#a17"]);
   });
 
-  test("counts the entries and names the first few", () => {
-    expect(shareSelectionLine(["#a17"])).toBe("1 turn · #a17");
-    expect(shareSelectionLine(["#u17", "#a17", "#u18", "#a18"])).toBe("4 turns · #u17, #a17, #u18, #a18");
-    expect(shareSelectionLine(["#u1", "#a1", "#u2", "#a2", "#u3", "#a3", "#u4", "#a4"])).toBe(
-      "8 turns · #u1, #a1, #u2, #a2, #u3, #a3 and 2 more",
+  test("counts the entries by kind and names the turns they come from", () => {
+    expect(shareSelectionLine(["#a17"])).toBe("1 answer from turn 17");
+    expect(shareSelectionLine(["#u17", "#a17", "#u18", "#a18"])).toBe("2 prompts and 2 answers from turns 17–18");
+    expect(shareSelectionLine(["#u4", "#a4", "#u9"])).toBe("2 prompts and 1 answer from turns 4, 9");
+    expect(shareSelectionLine(["#u19", "#u19.2"])).toBe("2 prompts from turn 19");
+    expect(shareSelectionLine(["#u17", "#s1", "#r2"])).toBe(
+      "1 prompt, 1 shell command and 1 reference list from turn 17",
     );
-    expect(shareSelectionLine([])).toBe("No turns selected");
+    expect(shareSelectionLine(["#s1", "#s2"])).toBe("2 shell commands");
+    expect(shareSelectionLine([])).toBe("");
   });
 });

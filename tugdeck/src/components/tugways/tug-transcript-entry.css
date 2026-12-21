@@ -41,6 +41,9 @@
  * | --tug7-element-tone-icon-normal-active-rest    | --tug7-surface-global-primary-normal-content-rest | decorative    | .tug-transcript-entry__icon (color): assistant, operator  |
  * | --tug7-element-tone-icon-normal-data-rest      | --tug7-surface-global-primary-normal-content-rest | decorative    | .tug-transcript-entry__icon (color): shell, observer      |
  * | --tug7-element-tone-icon-normal-success-rest   | --tug7-surface-global-primary-normal-content-rest | decorative    | .tug-transcript-entry__icon (color): git                  |
+ * | --tug7-element-global-text-normal-default-rest | --tug7-surface-control-primary-normal-selected-rest | content     | a checked entry's body and identifier (color)             |
+ * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-control-primary-normal-selected-rest | content     | a checked entry's timestamp and address (color)           |
+ * | --tug7-element-global-border-normal-accent-rest | --tug7-surface-control-primary-normal-selected-rest | decorative | a checked entry's rail (`::before`)                       |
  *
  * The header surface is --tugx-transcript-header-bg, which falls back to the
  * content surface when no ambient surface is published.
@@ -122,6 +125,12 @@ body {
    * beneath the entry. Only a transcript mounted outside every
    * publisher lands here. */
   --tugx-transcript-header-bg:    var(--tug7-surface-global-primary-normal-content-rest);
+  /* A checked entry — one whose mark slot holds a checked control, the share
+   * mode's check — wears a wash over its ground and a rail at its leading
+   * edge, so what is chosen reads in the transcript itself. */
+  --tugx-transcript-checked-wash: var(--tug7-surface-control-primary-normal-selected-rest);
+  --tugx-transcript-checked-rail: var(--tug7-element-global-border-normal-accent-rest);
+  --tugx-transcript-checked-rail-width: 3px;
   --tugx-transcript-header-padding-block: var(--tug-space-sm);
 
   /* Pin-stack tier gap — the chrome / actions / find rows pin a few
@@ -406,6 +415,38 @@ body {
   display: inline-flex;
   align-items: center;
   align-self: center;
+}
+
+/* A checked entry: its mark slot holds a checked control (`aria-checked`,
+ * the share mode's check). The wash is a layer over the entry's own ground,
+ * and the header surface takes the same layer, so the opaque pin, its icon
+ * cell, its header and the stuck strip all wear it with the body; the
+ * ground beneath stays whatever the entry already sat on. The rail runs the
+ * entry's full height at its leading edge, over the sticky pin (the entry's
+ * `contain: layout` makes it the rail's containing block and a stacking
+ * context, so `z-index: 3` clears the pin's 2). The child combinators keep a
+ * nested entry's mark its own. Painted by CSS from the attribute ([L06]). */
+/* @tug-renders-on: --tug7-surface-control-primary-normal-selected-rest */
+.tug-transcript-entry:has(
+    > .tug-transcript-entry__pin > .tug-transcript-entry__header > .tug-transcript-entry__mark [aria-checked="true"]
+  ) {
+  --tugx-transcript-header-bg:
+    linear-gradient(var(--tugx-transcript-checked-wash), var(--tugx-transcript-checked-wash)),
+    var(--tugx-ambient-surface, var(--tug7-surface-global-primary-normal-content-rest));
+  background: linear-gradient(var(--tugx-transcript-checked-wash), var(--tugx-transcript-checked-wash));
+}
+
+.tug-transcript-entry:has(
+    > .tug-transcript-entry__pin > .tug-transcript-entry__header > .tug-transcript-entry__mark [aria-checked="true"]
+  )::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  z-index: 3;
+  width: var(--tugx-transcript-checked-rail-width);
+  background: var(--tugx-transcript-checked-rail);
+  pointer-events: none;
 }
 
 .tug-transcript-entry__body {

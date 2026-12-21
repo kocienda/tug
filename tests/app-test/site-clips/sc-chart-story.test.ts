@@ -25,7 +25,7 @@ import { join, resolve } from "node:path";
 
 import { waitForBodyReady } from "../_harness/card-reach";
 import { pollFor } from "../body-grounding/_frames";
-import { CLEAR, COUNT, MARK_ALL, SHADE, USER_ROWS, chooseFormat, previewAndDismiss } from "../share-probes";
+import { CLEAR, MARK_ALL, SHADE, USER_ROWS, chooseFormat, previewAndDismiss } from "../share-probes";
 import { sessionDeck } from "./_components";
 import { RUNS, launchForMode, outDirFor } from "./_site-clips";
 
@@ -57,7 +57,8 @@ const FIGURES: readonly { name: string; turn: number }[] =
       });
 const TURNS = Math.max(...FIGURES.map((f) => f.turn));
 
-const countJs = `(function(){ var el = document.querySelector(${JSON.stringify(COUNT)}); var m = el === null ? null : /\\d+/.exec(el.textContent || ""); return m === null ? -1 : Number(m[0]); })()`;
+// How many entries the share mode holds, read from its store.
+const countJs = `(window.__tug.shareState(${JSON.stringify(CARD)})?.selected ?? -1)`;
 
 describe.skipIf(!RUNS || SESSION === undefined)("site still: the chart story", () => {
   test(
@@ -93,7 +94,7 @@ describe.skipIf(!RUNS || SESSION === undefined)("site still: the chart story", (
         const outDir = outDirFor(STORY);
         for (const figure of FIGURES) {
           await body.nativeClickAtElement(CLEAR);
-          // A cleared shade's count carries no number.
+          // A cleared shade selects nothing.
           await body.waitForCondition<boolean>(`${countJs} <= 0`, { timeoutMs: 5_000 });
           const prompt = (figure.turn - 1) * 2;
           expect(await body.evalJS<number>(`window.__tug.shareMark(${JSON.stringify(CARD)}, [${prompt}, ${prompt + 1}])`), `${figure.name}: two entries marked`).toBe(2);

@@ -25,23 +25,20 @@ export const PROMPT_INPUT = `${CARD} [data-slot="tug-text-editor"] .cm-content`;
 export const USER_ROWS = `${CARD} [data-testid="session-card-transcript-user-body"]`;
 export const MARK = `${CARD} [data-slot="share-turn-mark"]`;
 export const SHADE = `${CARD} [data-slot="session-share-view"]`;
-export const COUNT = `${CARD} [data-testid="session-share-count"]`;
+/** The call to action, which says where the turns are chosen or what is chosen. */
+export const INSTRUCTION = `${CARD} [data-testid="session-share-instruction"]`;
+/** The call to action's select all turns and clear all turns, link presses in its sentence. */
 export const MARK_ALL = `${CARD} [data-testid="session-share-mark-all"]`;
 export const CLEAR = `${CARD} [data-testid="session-share-clear"]`;
 /** The shade's one action button, which performs what its Action menu names. */
 export const GO = `${CARD} [data-testid="session-share-go"]`;
-/** The shade's step in view: step 1 picks the turns, step 2 formats and sends. */
-export const SHOWING_STEP = `${CARD} [data-share-step][data-showing="true"]`;
-export const PICK_STEP = `${CARD} [data-share-step="pick"][data-showing="true"]`;
-export const SEND_STEP = `${CARD} [data-share-step="send"][data-showing="true"]`;
-/** The showing step's Done button, at the bottom row's left. Each step has one. */
-export const DONE = `${SHOWING_STEP} [data-testid="session-share-done"]`;
-/** Step 1's Next, in the action button's seat. */
-export const NEXT = `${CARD} [data-testid="session-share-next"]`;
-/** Step 2's Change Turns, which goes back to step 1. */
-export const CHANGE_TURNS = `${CARD} [data-testid="session-share-change-turns"]`;
-/** Step 2's description, which names the selection. */
+/** The shade's Done button, at the bottom row's left. */
+export const DONE = `${SHADE} [data-testid="session-share-done"]`;
+/** The call to action's words for what is checked, present once something is. */
 export const SELECTION = `${CARD} [data-testid="session-share-selection"]`;
+/** The edge counts over the transcript: checked entries above and below the view. */
+export const EDGE_ABOVE = `${CARD} [data-testid="share-edge-count-above"]`;
+export const EDGE_BELOW = `${CARD} [data-testid="share-edge-count-below"]`;
 /** The SHARE button in a turn's footer, beside COPY. */
 export const TURN_SHARE = `${CARD} [data-slot="session-z1b-share"]`;
 /** The Action menu's trigger, and its open menu (portaled, so not under the card). */
@@ -201,18 +198,14 @@ export async function chooseAction(app: App, action: ShareActionName): Promise<v
   await card.waitForCondition<boolean>(wears, { timeoutMs: 4_000 });
 }
 
-/** Press Next and wait for the shade's second step, format and send. */
-export async function toSendStep(app: App): Promise<void> {
+/** Wait for the shade to stand risen, so a press on its controls lands. */
+export async function awaitShade(app: App): Promise<void> {
   const card = app.body("A");
-  // The shade rolls in as it rises: a click before it lands misses Next.
+  // The shade rolls in as it rises: a click before it lands misses.
   await card.waitForCondition<boolean>(
     `!!document.querySelector('${CARD} .session-view-pane[data-view="share"] .tug-sheet-shade[data-tug-sheet-presented]')`,
     { timeoutMs: 4_000 },
   );
-  await card.nativeClickAtElement(NEXT);
-  await card.waitForCondition<boolean>(`!!document.querySelector(${JSON.stringify(SEND_STEP)})`, {
-    timeoutMs: 4_000,
-  });
 }
 
 /** Choose `action` and press the action button. */

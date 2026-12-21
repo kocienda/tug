@@ -777,6 +777,8 @@ export interface ClipboardFacts {
 /** A card's share mode as {@link TugTestSurface.shareState} reports it. */
 export interface ShareStateFacts {
   active: boolean;
+  /** How many entries are selected. */
+  selected: number;
   format: "markdown" | "rtf" | "pdf" | "png";
   rendering: boolean;
   /** Whether the held artifact is of exactly the current selection, tool mode and format. */
@@ -4792,6 +4794,7 @@ function pageStoreSurfaceMethods() {
       const a = s.lastArtifact;
       return {
         active: s.active,
+        selected: s.selected.size,
         format: s.format,
         rendering: s.rendering,
         held: store.holdsCurrent(),

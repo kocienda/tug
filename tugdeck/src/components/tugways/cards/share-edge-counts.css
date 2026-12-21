@@ -1,0 +1,50 @@
+/**
+ * @tug-pairings
+ * | Element                                         | Surface                                            | Role    | Context                     |
+ * |-------------------------------------------------|----------------------------------------------------|---------|-----------------------------|
+ * | --tug7-element-control-text-filled-accent-rest  | --tug7-surface-control-primary-filled-accent-rest  | control | .share-edge-counts__count   |
+ */
+
+/* The share mode's edge counts, floating over the transcript's leading edge
+   at its top and bottom. The host's `.control-bar-region` is the positioned
+   ancestor. Each stands over the transcript's text, so it is opaque — a
+   filled accent pill — with a ring in the transcript's own ground around it,
+   so the text it covers never runs into its edge. A count of zero is not
+   drawn. */
+/* @tug-renders-on: --tug7-surface-control-primary-filled-accent-rest */
+.share-edge-counts__count {
+  position: absolute;
+  inset-inline-start: var(--tug-space-xl);
+  z-index: 2;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: var(--tug-font-size-xs);
+  font-weight: 600;
+  color: var(--tug7-element-control-text-filled-accent-rest);
+  background: var(--tug7-surface-control-primary-filled-accent-rest);
+  box-shadow: 0 0 0 3px var(--tugx-ambient-surface, var(--tug7-surface-global-primary-normal-content-rest));
+}
+
+.share-edge-counts__count[data-side="above"] {
+  inset-block-start: var(--tug-space-md);
+}
+
+.share-edge-counts__count[data-side="below"] {
+  inset-block-end: var(--tug-space-md);
+}
+
+.share-edge-counts__count[data-count="0"] {
+  display: none;
+}
+
+.share-edge-counts__face {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.share-edge-counts__arrow {
+  width: 12px;
+  height: 12px;
+}

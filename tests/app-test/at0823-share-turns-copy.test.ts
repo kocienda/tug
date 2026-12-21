@@ -23,7 +23,7 @@
  *      words.
  *
  * A Copy that completes lowers the shade, so each section enters share mode
- * again, selects the two entries and takes the shade to its second step.
+ * again and selects the two entries.
  *
  * Each Copy is pressed with a native click on the shade's button; the share
  * picker is asked for through `__tug.sharePick`, which posts exactly what the
@@ -49,7 +49,7 @@ import {
   previewAndDismiss,
   readPasteboard,
   setPasteboard,
-  toSendStep,
+  awaitShade,
   type SeedTurn,
 } from "./share-probes";
 
@@ -114,14 +114,14 @@ describe.skipIf(!SHOULD_RUN)("AT0823: Copy and Share… for rendered shares", ()
           return JSON.parse(await app.evalJS<string>(`window.__at0823facts`)) as ClipboardFacts;
         };
 
-        // Share mode, the two entries selected, at the second step.
+        // Share mode, the two entries selected, the shade risen.
         const enterAtSend = async (): Promise<void> => {
           await app.performMenuItem("file.shareTurns");
           await card.waitForCondition<boolean>(`!!document.querySelector(${JSON.stringify(SHADE)})`, {
             timeoutMs: 6_000,
           });
           expect(await card.evalJS<number>(`window.__tug.shareMark("A", [0, 1])`)).toBe(2);
-          await toSendStep(app);
+          await awaitShade(app);
         };
         // A completed Copy lowers the shade.
         const shadeLowered = (): Promise<boolean> =>
@@ -166,7 +166,7 @@ describe.skipIf(!SHOULD_RUN)("AT0823: Copy and Share… for rendered shares", ()
 
         // ── C. Share… shows the picker ──────────────────────────────────────
         // Over an image held for the selection: Image is the format Share
-        // Turns used last, so the second step opens on it.
+        // Turns used last, so the shade opens on it.
         await enterAtSend();
         await previewAndDismiss(app, 15_000);
         await card.waitForCondition<boolean>(

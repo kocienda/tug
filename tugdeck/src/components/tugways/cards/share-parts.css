@@ -17,9 +17,8 @@
 }
 
 /* The control keeps its own width, at its column's start, and never shrinks
-   below it: a line that does not fit then overflows, which is what tells the
-   shade's fit to stack it, rather than narrowing the grid's columns until a
-   label lands under a choice group. */
+   below it, rather than narrowing the grid's columns until a label lands
+   under a choice group. */
 .share-parts__control {
   display: flex;
   justify-self: start;

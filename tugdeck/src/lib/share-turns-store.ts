@@ -3,10 +3,10 @@
  *
  * One store per card, built beside the card's other services and living as
  * long as its `codeSessionStore`. It holds whether the card is in share mode
- * and which of the shade's two steps shows — picking turns, or formatting
- * and sending them — which entries are selected (by `shareEntryKey`) and the
- * anchor a shift-click extends from, the Include choice, format and action,
- * and the last artifact made with the signature it was made for.
+ * — one shade, where the turns are checked in the transcript and formatted
+ * and sent below it — which entries are selected (by `shareEntryKey`) and
+ * the anchor a shift-click extends from, the Include choice, format and
+ * action, and the last artifact made with the signature it was made for.
  *
  * The Include choice, format and action are what Share Turns used last,
  * kept app-wide ({@link ShareSettingsPort}): each choice is written as it is
@@ -54,14 +54,9 @@ export interface ShareArtifact {
 /** What the shade's one action button does: the choice of its Action menu. */
 export type ShareAction = "preview" | "copy" | "save" | "share";
 
-/** The shade's two steps: pick the turns, then format and send them. */
-export type ShareStep = "pick" | "send";
-
 /** The share mode as React reads it. */
 export interface ShareTurnsSnapshot {
   active: boolean;
-  /** Which step the shade shows. `pick` whenever the mode is off. */
-  step: ShareStep;
   selected: ReadonlySet<string>;
   anchor: string | null;
   toolMode: ShareToolMode;
@@ -87,7 +82,6 @@ export class ShareTurnsStore extends Subscribable {
     super();
     this.snapshot = {
       active: false,
-      step: "pick",
       selected: EMPTY_SELECTION,
       anchor: null,
       ...settings.read(),
@@ -107,24 +101,17 @@ export class ShareTurnsStore extends Subscribable {
 
   /**
    * Enter share mode with `selected` entries selected (nothing, by default) and
-   * `anchor` as the place a shift-click extends from, showing `step` (step 1,
-   * by default). The Include choice, format and action are read again from
-   * what Share Turns used last, app-wide. Entering while already in the mode
-   * replaces the selection and the step.
+   * `anchor` as the place a shift-click extends from. The Include choice,
+   * format and action are read again from what Share Turns used last,
+   * app-wide. Entering while already in the mode replaces the selection.
    */
-  enter(selected?: Iterable<string>, anchor: string | null = null, step: ShareStep = "pick"): void {
+  enter(selected?: Iterable<string>, anchor: string | null = null): void {
     this.set({
       active: true,
-      step,
       selected: new Set(selected ?? []),
       anchor,
       ...this.settings.read(),
     });
-  }
-
-  /** Show `step`. The selection is kept either way. */
-  setStep(step: ShareStep): void {
-    if (this.snapshot.step !== step) this.set({ step });
   }
 
   /** Leave share mode, dropping the selection, the artifact and the private answer. */
@@ -133,7 +120,6 @@ export class ShareTurnsStore extends Subscribable {
     if (!s.active && s.lastArtifact === null && !s.privateConfirmed) return;
     this.set({
       active: false,
-      step: "pick",
       selected: EMPTY_SELECTION,
       anchor: null,
       heldFor: null,

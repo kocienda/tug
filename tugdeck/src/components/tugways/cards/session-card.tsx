@@ -224,7 +224,7 @@ import type { PathCommandsStore } from "@/lib/path-commands-store";
 import type { ShellGrammarStore } from "@/lib/shell-grammar-store";
 import type { ShellClassifyStore } from "@/lib/shell-classify-store";
 import type { PendingContextStore } from "@/lib/pending-context-store";
-import type { ShareStep, ShareTurnsStore } from "@/lib/share-turns-store";
+import type { ShareTurnsStore } from "@/lib/share-turns-store";
 import { selectableEntryKeys } from "@/lib/share-turns";
 import {
   copyShare,
@@ -3788,12 +3788,12 @@ export function SessionCardBody({
     () => shareTurnsStore.getSnapshot().active,
   );
   const enterShare = useCallback(
-    (selected?: Iterable<string>, anchor: string | null = null, step: ShareStep = "pick") => {
+    (selected?: Iterable<string>, anchor: string | null = null) => {
       if (findBarOpenRef.current) closeFindBar();
       commitModeController.leave();
       joinModeController.leave();
       shadeViewController.hide();
-      shareTurnsStore.enter(selected, anchor, step);
+      shareTurnsStore.enter(selected, anchor);
     },
     [closeFindBar, commitModeController, joinModeController, shadeViewController, shareTurnsStore],
   );
@@ -3911,16 +3911,16 @@ export function SessionCardBody({
     },
     [codeSessionStore, enterShare],
   );
-  // A turn footer's SHARE: that one entry, straight to the second step, format
-  // and send, on the settings Share Turns used last. Change Turns from there
-  // reaches the first step with the entry checked, so the share can grow.
+  // A turn footer's SHARE: the shade with that one entry checked, on the
+  // settings Share Turns used last, ready to send; the checks in the
+  // transcript stand, so the share can grow before it goes.
   const shareTurn = useCallback(
     (entryKey: string) => {
       if (!selectableEntryKeys(codeSessionStore.getSnapshot().transcript).includes(entryKey)) {
         paneBulletinRef.current?.("That turn can't be shared", { tone: "caution" });
         return;
       }
-      enterShare([entryKey], entryKey, "send");
+      enterShare([entryKey], entryKey);
     },
     [codeSessionStore, enterShare],
   );

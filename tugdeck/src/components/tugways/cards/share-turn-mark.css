@@ -2,19 +2,28 @@
  * @tug-pairings
  * | Element                                            | Surface                                               | Role          | Context                                      |
  * |----------------------------------------------------|-------------------------------------------------------|---------------|----------------------------------------------|
- * | --tug7-surface-toggle-primary-normal-off-rest      | --tug7-surface-global-primary-normal-content-rest     | informational | .share-turn-mark (border)                    |
- * | --tug7-surface-toggle-primary-normal-off-hover     | --tug7-surface-global-primary-normal-content-rest     | informational | .share-turn-mark:hover (border)              |
- * | --tug7-surface-toggle-primary-normal-on-rest       | --tug7-surface-global-primary-normal-content-rest     | informational | .share-turn-mark[data-checked="true"]        |
+ * | --tug7-surface-toggle-primary-normal-off-rest      | --tug7-surface-global-primary-normal-content-rest     | informational | .share-turn-mark__box (border)               |
+ * | --tug7-surface-toggle-primary-normal-off-hover     | --tug7-surface-global-primary-normal-content-rest     | informational | .share-turn-mark:hover .share-turn-mark__box (border) |
+ * | --tug7-surface-toggle-primary-normal-on-rest       | --tug7-surface-global-primary-normal-content-rest     | informational | .share-turn-mark[data-checked="true"] .share-turn-mark__box |
  * | --tug7-element-checkmark-icon-normal-plain-rest    | --tug7-surface-toggle-primary-normal-on-rest          | control       | .share-turn-mark__check (color)              |
+ * | --tug7-element-global-text-normal-link-rest        | --tug7-surface-global-primary-normal-content-rest     | control       | .share-turn-mark__label (color)              |
  */
 
-/* The share mode's per-turn check, at the right of the turn's header row,
- * just after its address. Unchecked it is an empty square; checked it fills
- * and shows the tick. Sized a step above the address so it reads as the
- * thing to click. */
+/* The share mode's per-entry check, at the right of the entry's header row,
+ * just after its address: a square and the word Share, so a user who has
+ * never met the mode knows what the square is for. Unchecked the square is
+ * empty; checked it fills and shows the tick. Sized a step above the
+ * address so it reads as the thing to click. The press is the whole face,
+ * square and word together. */
+
+.share-turn-mark__face {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.share-turn-mark {
+.share-turn-mark__box {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -27,11 +36,11 @@
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
-.share-turn-mark:hover {
+.share-turn-mark:hover .share-turn-mark__box {
   border-color: var(--tug7-surface-toggle-primary-normal-off-hover);
 }
 
-.share-turn-mark[data-checked="true"] {
+.share-turn-mark[data-checked="true"] .share-turn-mark__box {
   background-color: var(--tug7-surface-toggle-primary-normal-on-rest);
   border-color: var(--tug7-surface-toggle-primary-normal-on-rest);
 }
@@ -46,4 +55,12 @@
 
 .share-turn-mark[data-checked="true"] .share-turn-mark__check {
   visibility: visible;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.share-turn-mark__label {
+  font-size: var(--tug-font-size-xs);
+  font-weight: 600;
+  color: var(--tug7-element-global-text-normal-link-rest);
+  user-select: none;
 }

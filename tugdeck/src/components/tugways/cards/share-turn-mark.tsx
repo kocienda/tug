@@ -3,8 +3,10 @@
  *
  * In share mode every entry of a committed turn — the user's prompt, the
  * wheel's, Claude's answer, a shell exchange, a refs run — carries a check at
- * the right of its header, just after its address; the participant glyph
- * keeps its seat. The entry is the unit: a check selects its own entry and
+ * the right of its header, just after its address, labelled Share so a user
+ * who has never seen it knows what it is for; the participant glyph keeps its
+ * seat. The check stands for as long as the mode is on, since the turns are
+ * only ever chosen here. The entry is the unit: a check selects its own entry and
  * nothing else, so a prompt and its answer are checked apart. A plain click
  * toggles the entry and makes it the anchor; a shift-click selects every
  * entry from the anchor to this one; a ⌘-click toggles, as a plain click
@@ -20,7 +22,8 @@
  * identity when share mode comes and goes ([L26]). Whether share mode is on
  * and whether this entry is selected are read per cell with
  * `useSyncExternalStore` ([L02]); the checked look is `aria-checked` and
- * `data-checked`, painted by CSS ([L06]).
+ * `data-checked`, painted by CSS ([L06]) — on the check, and on the entry
+ * that carries it (`tug-transcript-entry.css`, a checked mark).
  *
  * @module components/tugways/cards/share-turn-mark
  */
@@ -84,22 +87,17 @@ export function shareEntryKeyForRow(row: SessionRowDescriptor): string | null {
 
 /**
  * The mark for a cell's row: a {@link ShareTurnMark} while share mode is on
- * at its first step, picking turns, and the row has an entry key
- * ({@link shareEntryKeyForRow}), otherwise `undefined` (the row draws no
- * check). The second step, format and send, hides the checks: Change Turns
- * is the way back to the selection.
+ * and the row has an entry key ({@link shareEntryKeyForRow}), otherwise
+ * `undefined` (the row draws no check).
  */
 export function useShareTurnMark(row: SessionRowDescriptor): React.ReactNode {
   const context = React.useContext(ShareTurnsContext);
-  const picking = useSyncExternalStore(
+  const active = useSyncExternalStore(
     context?.store.subscribe ?? noopSubscribe,
-    () => {
-      const snapshot = context?.store.getSnapshot();
-      return snapshot !== undefined && snapshot.active && snapshot.step === "pick";
-    },
+    () => context?.store.getSnapshot().active === true,
   );
   const entryKey = shareEntryKeyForRow(row);
-  if (context === null || !picking || entryKey === null || row.turn === undefined) return undefined;
+  if (context === null || !active || entryKey === null || row.turn === undefined) return undefined;
   return <ShareTurnMark entryKey={entryKey} turnKey={row.turn.turnKey} context={context} />;
 }
 
@@ -168,7 +166,12 @@ function ShareTurnMark({ entryKey, turnKey, context }: ShareTurnMarkProps): Reac
       onPointerDown={onPointerDown}
       onClick={onClick}
     >
-      <Check className="share-turn-mark__check" aria-hidden="true" />
+      <span className="share-turn-mark__face">
+        <span className="share-turn-mark__box">
+          <Check className="share-turn-mark__check" aria-hidden="true" />
+        </span>
+        <span className="share-turn-mark__label">Share</span>
+      </span>
     </TugPressable>
   );
 }

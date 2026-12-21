@@ -134,9 +134,6 @@ export function extendTo(
   return { selected, anchor: state.anchor };
 }
 
-/** How many addresses {@link shareSelectionLine} names before it counts the rest. */
-const SELECTION_LINE_ADDRESSES = 6;
-
 /**
  * The address each selected entry wears in the card, in transcript order: a
  * prompt `#u{turn}` (`#u{turn}.{n}` for a later prompt merged into the turn),
@@ -173,17 +170,38 @@ export function shareEntryAddresses(
 }
 
 /**
- * The shade's description of a selection, in its second step: how many
- * entries, and their addresses — "1 turn · #a17", "4 turns · #u17, #a17,
- * #u18, #a18" — the first few named and the rest counted, so a long
- * selection stays one line.
+ * The shade's words for a selection, from its entries' addresses
+ * ({@link shareEntryAddresses}): what kinds of entry it holds and which turns
+ * they come from — "1 answer from turn 17", "3 prompts and 3 answers from
+ * turns 6–8", "2 prompts, 1 answer and 1 shell command from turns 4, 9".
+ * An entry is counted by its kind, never called a turn, because a turn is a
+ * prompt and its answer and the two are checked apart. A shell exchange or a
+ * reference list is counted but names no turn: its address is its own
+ * sequence. An empty selection is `""`.
  */
 export function shareSelectionLine(addresses: ReadonlyArray<string>): string {
-  if (addresses.length === 0) return "No turns selected";
-  const noun = addresses.length === 1 ? "1 turn" : `${addresses.length} turns`;
-  const named = addresses.slice(0, SELECTION_LINE_ADDRESSES).join(", ");
-  const rest = addresses.length - SELECTION_LINE_ADDRESSES;
-  return rest > 0 ? `${noun} · ${named} and ${rest} more` : `${noun} · ${named}`;
+  const counts = { u: 0, a: 0, s: 0, r: 0 };
+  const turns: number[] = [];
+  for (const address of addresses) {
+    const match = /^#([uasr])(\d+)/.exec(address);
+    if (match === null) continue;
+    const kind = match[1] as keyof typeof counts;
+    counts[kind] += 1;
+    if (kind === "u" || kind === "a") turns.push(Number(match[2]));
+  }
+  const counted = (n: number, noun: string): string | null =>
+    n === 0 ? null : n === 1 ? `1 ${noun}` : `${n} ${noun}s`;
+  const parts = [
+    counted(counts.u, "prompt"),
+    counted(counts.a, "answer"),
+    counted(counts.s, "shell command"),
+    counted(counts.r, "reference list"),
+  ].filter((part): part is string => part !== null);
+  if (parts.length === 0) return "";
+  const list = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
+  if (turns.length === 0) return list;
+  const distinct = new Set(turns).size;
+  return `${list} from ${distinct === 1 ? "turn" : "turns"} ${compressTurnNumbers(turns).replace(/#/g, "")}`;
 }
 
 // ---------------------------------------------------------------------------

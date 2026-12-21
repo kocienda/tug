@@ -37,7 +37,8 @@ import { launchTugApp, note } from "./_harness";
 import {
   CELL_MENU,
   COMMIT_BUTTON,
-  COUNT,
+  INSTRUCTION,
+  SELECTION,
   PROMPT_INPUT,
   SHADE,
   USER_ROWS,
@@ -121,9 +122,13 @@ describe.skipIf(!SHOULD_RUN)("AT0820: the doors into share mode", () => {
           timeoutMs: 6_000,
         });
         expect(
-          await card.evalJS<string>(`(document.querySelector(${JSON.stringify(COUNT)})?.textContent || "")`),
-          "the menu door marks nothing",
-        ).toBe("No turns selected");
+          await card.evalJS<string>(`(document.querySelector(${JSON.stringify(INSTRUCTION)})?.textContent || "")`),
+          "the menu door marks nothing, so the shade says where the turns are chosen",
+        ).toContain("Check the turns you want to share in the transcript above");
+        expect(
+          await card.evalJS<boolean>(`!!document.querySelector(${JSON.stringify(SELECTION)})`),
+          "with nothing marked, nothing is named as shared",
+        ).toBe(false);
 
         // ── D. /share typed in the composer ────────────────────────────────
         // Done leaves the mode (Escape is at0819's), and the composer is back.
