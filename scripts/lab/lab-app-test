@@ -159,7 +159,7 @@ scripts/lab/lab-new "$BASE" "$RUN" >/dev/null
 
 bash "$REPORT" lab-app-test 3 "boot"
 echo "==> booting $VM headless"
-tart run "$VM" --no-graphics --dir=stage:"$STAGE":ro > "$STAGE.boot.log" 2>&1 &
+tart run "$VM" --no-graphics --no-audio --dir=stage:"$STAGE":ro > "$STAGE.boot.log" 2>&1 &
 TART_PID=$!
 
 waited=0

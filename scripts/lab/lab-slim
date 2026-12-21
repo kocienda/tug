@@ -336,7 +336,7 @@ scripts/lab/lab-new "$BASE" "$RUN" >/dev/null
 echo "==> booting $VM headless"
 DIRS=(--dir=stage:"$STAGE":ro --dir=out:"$OUT")
 [ "$ORACLE" -eq 0 ] || DIRS+=(--dir=pw:"$LAB_ROOT/cache/playwright-tar/$(lab_webkit_platform "$BASE")":ro)
-tart run "$VM" --no-graphics "${DIRS[@]}" > "$BOOT_LOG" 2>&1 &
+tart run "$VM" --no-graphics --no-audio "${DIRS[@]}" > "$BOOT_LOG" 2>&1 &
 TART_PID=$!
 waited=0
 until tart exec "$VM" true >/dev/null 2>&1; do
