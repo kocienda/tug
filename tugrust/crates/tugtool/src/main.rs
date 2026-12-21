@@ -13,6 +13,7 @@ mod deck;
 mod draft;
 mod folio;
 mod host;
+mod openai;
 mod output;
 mod plan;
 mod report;
@@ -189,6 +190,9 @@ fn main() -> ExitCode {
 
         // A cycle's record: related arcs, briefs and sketches, written and read.
         Some(Commands::Cycle(cmd)) => cycle::dispatch(cmd, json),
+
+        // Sign in with ChatGPT, and the account's models, from the terminal.
+        Some(Commands::Openai(cmd)) => openai::dispatch(cmd, json),
 
         // Every open item of the checkout, in wait order, with its doubts.
         Some(Commands::Work(cmd)) => work::dispatch(cmd, json),

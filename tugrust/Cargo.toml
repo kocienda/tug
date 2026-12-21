@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/tugtool", "crates/tugtool-core", "crates/tugarc-core", "crates/tugchanges-core", "crates/tugchart-core", "crates/tugedit-core", "crates/tugsem-core", "crates/tugcast", "crates/tugcast-core", "crates/tugexec", "crates/tugrelaunch", "crates/tugbank-core", "crates/tugbank", "crates/tuggram", "crates/tuglog", "crates/tugcore", "crates/tugarclab"]
+members = ["crates/tugtool", "crates/tugtool-core", "crates/tugarc-core", "crates/tugchanges-core", "crates/tugchart-core", "crates/tugedit-core", "crates/tugsem-core", "crates/tugopenai-core", "crates/tugcast", "crates/tugcast-core", "crates/tugexec", "crates/tugrelaunch", "crates/tugbank-core", "crates/tugbank", "crates/tuggram", "crates/tuglog", "crates/tugcore", "crates/tugarclab"]
 
 [workspace.package]
 version = "0.9.15"
@@ -80,6 +80,7 @@ tugchanges-core = { path = "crates/tugchanges-core" }
 tugchart-core = { path = "crates/tugchart-core" }
 tugedit-core = { path = "crates/tugedit-core" }
 tugsem-core = { path = "crates/tugsem-core" }
+tugopenai-core = { path = "crates/tugopenai-core" }
 
 # Async runtime
 tokio = { version = "1", features = ["full"] }
@@ -114,6 +115,10 @@ percent-encoding = "2.3"
 
 # Random generation
 rand = "0.10"
+
+# Signature checks (an ID token against its issuer's published keys) and the
+# system random source. Already in the tree under rustls.
+ring = "0.17"
 
 # System interfaces
 libc = "0.2"

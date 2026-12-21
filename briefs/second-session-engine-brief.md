@@ -48,6 +48,18 @@ How these were established: [F01]–[F12] come from three read-only exploration 
 
 **[F16] Codex reads `SKILL.md` but invokes skills differently.** Invocation is reportedly `$skill-name`; skills live under `.agents/skills/`; `AGENTS.override.md` overrides instructions. **(not verified)**
 
+[F17]–[F21] come from the first spike, run on 2026-12-20 with `tugtool openai` against a ChatGPT Plus account. The raw model list and one request's event stream were kept as capture material.
+
+**[F17] Dynamic registration admits an open-source client today.** A first sign-in with `client_id=dynamic_agent_client` returned an issued `oaiapp_…` client id and a grant carrying all six scopes, `chatgpt.tokens.use.direct` among them. No interest form or review was needed. **(verified by run)**
+
+**[F18] A refresh replaces the refresh token, and may be made early.** `earliest_refresh_at` is unix seconds, 55 minutes after issue, which is five minutes before the access token expires. A refresh made one minute after sign-in succeeded all the same, so the field is advice and not a gate. **(verified by run)**
+
+**[F19] The model list is rich enough to drive the chip without Codex.** `GET /v1/models` answered 13 models, 9 of them listed, Astra, Sol, Terra and Luna among them. Each entry carries `display_name`, `description`, `visibility`, `priority`, `context_window`, `max_context_window`, `supported_reasoning_levels` with a default, `service_tiers`, `input_modalities`, and Codex's own settings for the model: `base_instructions`, `shell_type`, `apply_patch_tool_type`, `minimal_client_version`. **(verified by run)**
+
+**[F20] A request reports its tokens and nothing about the plan.** `response.completed` carries `usage` with `input_tokens`, `output_tokens`, `total_tokens`, cached and cache-write counts, and `reasoning_tokens`. The response headers carried a request id and no limit, quota or reset value. **(verified by run)**
+
+**[F21] The stream carries more events than the documentation names.** Beside `response.output_text.delta` and `response.completed`: `response.created`, `response.in_progress`, `response.output_item.added` and `.done`, `response.content_part.added` and `.done`, `response.output_text.done`, and a `response.metadata` event holding moderation results. **(verified by run)**
+
 ---
 
 ## Decisions {#decisions}

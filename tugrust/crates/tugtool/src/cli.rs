@@ -349,6 +349,10 @@ pub enum Commands {
     #[command(subcommand)]
     Work(WorkCommands),
 
+    /// Sign in with ChatGPT and call OpenAI's models on the user's plan.
+    #[command(subcommand)]
+    Openai(OpenaiCommands),
+
     /// The plugin's Claude Code hooks — payload in on stdin, decision out.
     #[command(subcommand)]
     Hook(crate::commands::HookCommands),
@@ -692,6 +696,62 @@ impl UnitCommands {
             UnitCommands::Finish { label, text } => UnitCall::Finish { label, text },
         }
     }
+}
+
+#[derive(Subcommand)]
+pub enum OpenaiCommands {
+    /// Sign in with ChatGPT in the system browser, and keep the tokens in
+    /// the login Keychain.
+    ///
+    /// A first sign-in registers Tug as a client of the account; a later one
+    /// reuses that registration. Waits up to five minutes for the browser.
+    Login {
+        /// The loopback port to listen on (default: 1455, else any free one).
+        #[arg(long)]
+        port: Option<u16>,
+        /// Print the sign-in URL instead of opening the browser.
+        #[arg(long)]
+        no_browser: bool,
+        /// Register a new client rather than reuse the saved one.
+        #[arg(long)]
+        fresh: bool,
+    },
+    /// Say whether this Mac is signed in, as whom, and what was granted.
+    /// Never prints a token.
+    Status,
+    /// List the models the signed-in account may use.
+    Models {
+        /// Include models the account does not list for choosing.
+        #[arg(long)]
+        all: bool,
+        /// Also write the response body, verbatim, to this file.
+        #[arg(long)]
+        dump: Option<PathBuf>,
+    },
+    /// Send one prompt and stream the answer to stdout.
+    Request {
+        /// The model's slug, as `models` prints it.
+        #[arg(long)]
+        model: String,
+        /// The prompt.
+        prompt: String,
+        /// Instructions for the model, sent as the request's `instructions`.
+        #[arg(long)]
+        instructions: Option<String>,
+        /// Print the response's limit and usage headers, the reported token
+        /// usage and the stream's event types to stderr.
+        #[arg(long)]
+        headers: bool,
+        /// Also write the event stream, verbatim, to this file.
+        #[arg(long)]
+        dump: Option<PathBuf>,
+    },
+    /// Renew the access token now, and say whether the refresh token was
+    /// replaced.
+    Refresh,
+    /// Revoke the session at OpenAI and remove the tokens from this Mac. The
+    /// registered client is kept for the next sign-in.
+    Logout,
 }
 
 #[derive(Subcommand)]
