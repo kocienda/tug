@@ -172,15 +172,15 @@ describe.skipIf(!SHOULD_RUN)("AT0819: share turns as Markdown", () => {
         await card.waitForCondition<boolean>(`(${restJs}) !== null && (${restJs}) <= 2`, { timeoutMs: 4_000 });
         // One step: the call to action shares the title's left edge; Format
         // sits under Include, the two choice groups on one left edge, each
-        // label just before its group; Done sits at the bottom row's left, at
-        // the form's left edge; Action sits right beside the action button,
+        // label just before its group, the form on the title's left edge; Done
+        // sits at the bottom row's left, on that edge too; Action sits right
+        // beside the action button,
         // at the bottom row's right. With nothing selected the action button
         // has nothing to act on.
         const layoutJs = `(function(){
           function r(s) { return document.querySelector(s).getBoundingClientRect(); }
           var labels = Array.from(document.querySelectorAll('[data-card-id="A"] [data-testid="session-share-form"] .share-parts__label'))
             .map(function (l) { return l.getBoundingClientRect(); });
-          var form = r('[data-card-id="A"] [data-testid="session-share-form"]');
           var tools = r('[data-card-id="A"] [data-testid="session-share-tool-mode"]');
           var format = r('[data-card-id="A"] [data-testid="session-share-format"]');
           var action = r(${JSON.stringify(ACTION_TRIGGER)});
@@ -195,7 +195,7 @@ describe.skipIf(!SHOULD_RUN)("AT0819: share turns as Markdown", () => {
             formatLeft: Math.round(format.left),
             labelGaps: labels.map(function (l, i) { return Math.round((i === 0 ? tools : format).left - l.right); }),
             labelMids: labels.map(function (l) { return Math.round(l.top + l.height / 2); }),
-            formLeft: Math.round(form.left),
+            labelsLeft: Math.round(Math.min.apply(null, labels.map(function (l) { return l.left; }))),
             actionMid: Math.round(action.top + action.height / 2),
             actionLeft: Math.round(action.left),
             actionRight: Math.round(action.right),
@@ -211,7 +211,7 @@ describe.skipIf(!SHOULD_RUN)("AT0819: share turns as Markdown", () => {
         })()`;
         type Layout = {
           titleLeft: number; ctaLeft: number; toolsMid: number; formatMid: number; toolsLeft: number; formatLeft: number;
-          labelGaps: number[]; labelMids: number[]; formLeft: number;
+          labelGaps: number[]; labelMids: number[]; labelsLeft: number;
           actionMid: number; actionLeft: number; actionRight: number; actionWidth: number;
           actionLabelRight: number; doneLeft: number; doneMid: number; cancels: number;
           goMid: number; goLeft: number; goWidth: number;
@@ -239,7 +239,8 @@ describe.skipIf(!SHOULD_RUN)("AT0819: share turns as Markdown", () => {
         expect(layout.actionLeft - layout.actionLabelRight, "the Action label is right before its menu").toBeLessThanOrEqual(16);
         expect(layout.cancels, "there is no Cancel button").toBe(0);
         expect(Math.abs(layout.doneMid - layout.goMid), "Done sits on the action button's row").toBeLessThanOrEqual(2);
-        expect(Math.abs(layout.doneLeft - layout.formLeft), "Done sits at the row's left, at the form's left edge").toBeLessThanOrEqual(1);
+        expect(Math.abs(layout.labelsLeft - layout.titleLeft), "the form stands on the title's left edge").toBeLessThanOrEqual(1);
+        expect(Math.abs(layout.doneLeft - layout.titleLeft), "Done sits at the row's left, on the title's left edge").toBeLessThanOrEqual(1);
         // The shade holds the keyboard: the key view starts on Include, and
         // Tab walks it to Format and then to Done, and back.
         const keyViewJs = `(function(){

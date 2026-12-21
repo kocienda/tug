@@ -84,22 +84,27 @@
 
 /* The form: Include over Format. Each label is right-aligned against its own
    choice group in one label column, so the two groups start on one left
-   edge. The column is at least the header icon's, so the groups start on
-   the title's edge whenever the labels fit inside it. */
+   edge. The form stands on the title's left edge, inside the margin the
+   header's icon sets, like the call to action above it. */
 .session-share-view__form {
   display: grid;
-  grid-template-columns:
-    minmax(calc(var(--tugx-header-icon-one) + var(--tugx-header-gap-one) - var(--tug-space-md)), max-content)
-    max-content;
+  grid-template-columns: max-content max-content;
   justify-content: start;
   align-items: center;
   column-gap: var(--tug-space-md);
   row-gap: var(--tug-space-md);
   min-width: 0;
+  padding-inline-start: calc(var(--tugx-header-icon-one) + var(--tugx-header-gap-one));
 }
 
 .session-share-view__label {
   justify-self: end;
+}
+
+/* The bottom row starts on the same edge, so Done stands under the form's
+   labels; Action and its button keep the row's right edge. */
+.session-share-view__actions {
+  padding-inline-start: calc(var(--tugx-header-icon-one) + var(--tugx-header-gap-one));
 }
 
 /* The form labels, their controls and the bottom row are the share family's

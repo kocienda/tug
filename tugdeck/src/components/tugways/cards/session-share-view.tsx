@@ -337,6 +337,7 @@ export function SessionShareView({
           focusOrder={ORDER}
           testId="session-share"
           isDefault
+          className="session-share-view__actions"
         />
       </div>
     </ResponderScope>

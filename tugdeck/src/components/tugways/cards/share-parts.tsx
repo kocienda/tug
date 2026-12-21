@@ -85,6 +85,8 @@ export interface ShareActionRowProps {
    * take the default look from the button in view.
    */
   isDefault?: boolean;
+  /** A class the surface places the row by, joined to the row's own. */
+  className?: string;
 }
 
 /**
@@ -106,6 +108,7 @@ export function ShareActionRow({
   focusOrder,
   testId,
   isDefault = true,
+  className,
 }: ShareActionRowProps): React.ReactElement {
   const labels = actions.map((entry) => SHARE_ACTION_LABELS[entry]);
   const items: TugPopupButtonItem<string>[] = actions.map((entry) => ({
@@ -116,7 +119,7 @@ export function ShareActionRow({
   const label = <StableLabel label={SHARE_ACTION_LABELS[action]} labels={labels} />;
   return (
     <TugSheetActions
-      className="share-parts__actions"
+      className={className ? `share-parts__actions ${className}` : "share-parts__actions"}
       leading={
         <TugPushButton
           size="sm"
