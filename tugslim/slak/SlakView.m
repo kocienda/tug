@@ -533,6 +533,12 @@ static const NSTimeInterval SLAK_DOCUMENT_END_SECONDS = 0.2;
  * app, and a row's lets them act after the release. A press on nothing runs
  * no loop, and a key during it acts at once. */
 - (void)mouseDown:(NSEvent *)event {
+    /* The loop runs inside this call, where blocks on the main queue and
+     * common-mode timers still run; one that lets the view's last owner go
+     * must not free it under the loop, so the view holds itself until the
+     * press is over. */
+    __attribute__((objc_precise_lifetime)) SlakView *hold = self;
+    (void)hold;
     if (!_focused && self.window) {
         [self.window makeFirstResponder:self];
     }
@@ -595,41 +601,99 @@ static NSEventMask press_mask(slak_tracking tracking) {
     return 0;
 }
 
+/* Autoscrolls with `event` when it lies outside the part of the view on
+ * screen; a table asks nothing of a pointer it can see. */
+- (BOOL)autoscrollPast:(NSEvent *)event {
+    NSPoint point = [self convertPoint:event.locationInWindow fromView:nil];
+    if (NSPointInRect(point, [self seenRect])) {
+        return NO;
+    }
+    return [self autoscroll:event];
+}
+
+/* A cancelled press: a native control's loop runs on to the release and
+ * sends nothing, so this one takes the press's events, from `event` on, to
+ * its release and drops them. */
+- (void)runOutPress:(slak_tracking)tracking from:(nullable NSEvent *)event {
+    while (!event || event.type != NSEventTypeLeftMouseUp) {
+        event = [self nextPressEventMatchingMask:press_mask(tracking)
+                                       untilDate:NSDate.distantFuture
+                                          inMode:NSEventTrackingRunLoopMode];
+    }
+}
+
 /* The loop. Each event is pulled with the mask the press asks for now; an
  * event the press does not use (a flags change, a right button, a second
  * left down) is taken and dropped, as the native loop takes it. A press
- * cancelled while the loop waits runs on to the release, throwing nothing
- * away and sending nothing. A drag over the part is sent before the queued drags are drained,
- * since a native control drains only a drag that leaves the pointer over
- * its part (R11): one that takes it off throws the queue away instead. */
+ * cancelled while the loop waits, or by what one of its own events set off
+ * (a drag that takes the view from its window), runs on to the release,
+ * throwing nothing away and sending nothing. A drag over the part is sent
+ * before the queued drags are drained, since a native control drains only a
+ * drag that leaves the pointer over its part (R11): one that takes it off
+ * throws the queue away instead.
+ * A row's press waits only until the next tick of the table's short
+ * deadline, renewed each turn, and each turn (a drag, or the deadline
+ * passing with the pointer still) asks the view to autoscroll with the last
+ * drag when the pointer is outside what is seen, and only then, as a table
+ * asks, sending that drag again when the list moved, so a press held past
+ * the list's edge scrolls it and selects the row brought under the
+ * pointer, as a table's does (R31). */
 - (void)trackPress {
     NSEvent *pending = nil;
+    NSEvent *lastDrag = NSApp.currentEvent;
+    double deadline = NSDate.timeIntervalSinceReferenceDate + SLAK_LIST_TICK;
+    slak_tracking held = SLAK_TRACK_NONE;
     for (;;) {
+        if (!_pressing) {
+            /* Cancelled by what the last event set off. */
+            if (held != SLAK_TRACK_NONE) {
+                [self runOutPress:held from:pending];
+            }
+            return;
+        }
         slak_tracking tracking = [self pressTracking];
         if (tracking == SLAK_TRACK_NONE) {
             return;
         }
+        held = tracking;
         NSEvent *event = pending;
         pending = nil;
         if (!event) {
+            NSDate *until = NSDate.distantFuture;
+            if (tracking == SLAK_TRACK_LIST) {
+                double now = NSDate.timeIntervalSinceReferenceDate;
+                if (now >= deadline) {
+                    deadline = slak_list_next_tick(deadline, now);
+                }
+                until = [NSDate dateWithTimeIntervalSinceReferenceDate:deadline];
+            }
             event = [self nextPressEventMatchingMask:press_mask(tracking)
-                                           untilDate:NSDate.distantFuture
+                                           untilDate:until
                                               inMode:NSEventTrackingRunLoopMode];
         }
         if (!_pressing) {
             /* Cancelled while the loop waited, as by the view leaving its
-             * window: a native control's loop runs on to the release and
-             * sends nothing, so this one takes the press's events to its
-             * release and drops them. */
-            while (event && event.type != NSEventTypeLeftMouseUp) {
-                event = [self nextPressEventMatchingMask:press_mask(tracking)
-                                               untilDate:NSDate.distantFuture
-                                                  inMode:NSEventTrackingRunLoopMode];
-            }
+             * window. */
+            [self runOutPress:tracking from:event];
             return;
         }
+        if (!event) {
+            /* The deadline passed with the pointer still. */
+            if (lastDrag && [self autoscrollPast:lastDrag]) {
+                [self send:SlakMouseDragged event:lastDrag];
+            }
+            continue;
+        }
         if (event.type == NSEventTypeLeftMouseDragged) {
+            if (tracking == SLAK_TRACK_LIST) {
+                lastDrag = event;
+                [self autoscrollPast:event];
+            }
             [self send:SlakMouseDragged event:event];
+            if (!_pressing) {
+                /* The drag cancelled the press: nothing is thrown away. */
+                continue;
+            }
             slak_tracking now = [self pressTracking];
             [self discardFrom:tracking to:now before:event];
             if (tracking == SLAK_TRACK_OVER && now == SLAK_TRACK_OVER) {
@@ -668,6 +732,9 @@ static NSEventMask press_mask(slak_tracking tracking) {
 
 - (void)mouseUp:(NSEvent *)event {
     if (!_pressing) {
+        if (_traceName) {
+            slak_trace(SLAK_TRACE_CALL, _traceName, @"mouseUp: no press held, dropped");
+        }
         return;
     }
     _pressing = NO;
@@ -962,6 +1029,13 @@ static NSEventMask press_mask(slak_tracking tracking) {
             focusEnteredBackward:direction == NSSelectingPrevious
                       byKeyboard:byKeyboard];
     }
+    NSEventType type = NSApp.currentEvent.type;
+    BOOL clicked = type == NSEventTypeLeftMouseDown || type == NSEventTypeRightMouseDown ||
+                   type == NSEventTypeOtherMouseDown;
+    if (!byKeyboard && !clicked && self.window.initialFirstResponder == self &&
+        [input respondsToSelector:@selector(slakViewOpenedOnIt:)]) {
+        [input slakViewOpenedOnIt:self];
+    }
     return YES;
 }
 
@@ -994,11 +1068,38 @@ static NSEventMask press_mask(slak_tracking tracking) {
     NSString *chars = event.charactersIgnoringModifiers;
     if (chars.length == 1 && [input respondsToSelector:@selector(slakViewKeyboardIsOnList:)] &&
         [input slakViewKeyboardIsOnList:self]) {
+        /* Escape ends a held search, taken as the table takes it (R33). */
+        if ([chars characterAtIndex:0] == 0x1B && [input respondsToSelector:@selector(slakViewEndsSearch:)] &&
+            [input slakViewEndsSearch:self]) {
+            if (_traceName) {
+                slak_trace(SLAK_TRACE_CALL, _traceName, @"list key escape -> taken, the search ended");
+            }
+            return;
+        }
+        /* Left and Right go up as the key, to the window, as a table's do. */
+        if (slak_list_passes_key([chars characterAtIndex:0])) {
+            if (_traceName) {
+                slak_trace(SLAK_TRACE_CALL, _traceName, @"list key %@ -> passed", chars);
+            }
+            [super keyDown:event];
+            return;
+        }
         slak_command command =
             slak_list_key([chars characterAtIndex:0], (event.modifierFlags & NSEventModifierFlagOption) != 0);
         if (command != SLAK_COMMAND_NONE && [self perform:command]) {
             if (_traceName) {
                 slak_trace(SLAK_TRACE_CALL, _traceName, @"list key %@ -> taken", chars);
+            }
+            return;
+        }
+    } else if (chars.length == 1) {
+        /* Left and Right move a segmented control's mark whatever is held, as
+         * the window sends the control `moveLeft:` and `moveRight:` for them
+         * (R33); a control that takes neither lets the key go on. */
+        slak_command command = slak_control_key([chars characterAtIndex:0]);
+        if (command != SLAK_COMMAND_NONE && [self perform:command]) {
+            if (_traceName) {
+                slak_trace(SLAK_TRACE_CALL, _traceName, @"control key %@ -> taken", chars);
             }
             return;
         }

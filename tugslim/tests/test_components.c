@@ -164,6 +164,44 @@ static void switch_track_and_thumb(void) {
     slim_dl_free(&dl);
 }
 
+/* A press over the switch draws its pressed look, on and off, from the
+ * pressed tokens: the census found NSSwitch draws one (READING.md). */
+static void switch_draws_its_press(void) {
+    slim_display_list dl;
+    slim_dl_init(&dl);
+    slim_ui ui;
+    slim_ui_init(&ui, ironclad(), &kFixed);
+    slim_switch on = {.size = SLIM_SIZE_MD, .on = true, .pointer = SLIM_POINTER_ACTIVE};
+    slim_switch_draw(&dl, &ui, 9, (slim_point){0, 0}, &on);
+    SLIM_CHECK(ui.missing == 0);
+    SLIM_CHECK(same_color(slim_dl_find(&dl, 9)->quad.fill,
+                          token(ironclad(), "tug7-surface-toggle-track-normal-on-active")));
+    slim_dl_reset(&dl);
+    slim_switch danger = {.size = SLIM_SIZE_MD, .on = true, .tone = "danger", .pointer = SLIM_POINTER_ACTIVE};
+    slim_switch_draw(&dl, &ui, 9, (slim_point){0, 0}, &danger);
+    SLIM_CHECK_MSG(same_color(slim_dl_find(&dl, 9)->quad.fill,
+                              token(ironclad(), "tug7-surface-toggle-track-normal-danger-active")),
+                   "a role's track has its own pressed colour");
+    slim_dl_reset(&dl);
+    slim_switch off = {.size = SLIM_SIZE_MD, .pointer = SLIM_POINTER_ACTIVE};
+    slim_switch_draw(&dl, &ui, 9, (slim_point){0, 0}, &off);
+    SLIM_CHECK(same_color(slim_dl_find(&dl, 9)->quad.border,
+                          token(ironclad(), "tug7-surface-toggle-track-normal-off-active")));
+    slim_dl_reset(&dl);
+    slim_switch hover = {.size = SLIM_SIZE_MD, .pointer = SLIM_POINTER_HOVER};
+    slim_switch_draw(&dl, &ui, 9, (slim_point){0, 0}, &hover);
+    SLIM_CHECK_MSG(same_color(slim_dl_find(&dl, 9)->quad.border,
+                              token(ironclad(), "tug7-surface-toggle-track-normal-off-hover")),
+                   "a pointer over the switch, not pressing, draws hover");
+    slim_dl_reset(&dl);
+    slim_switch disabled = {.size = SLIM_SIZE_MD, .on = true, .disabled = true, .pointer = SLIM_POINTER_ACTIVE};
+    slim_switch_draw(&dl, &ui, 9, (slim_point){0, 0}, &disabled);
+    SLIM_CHECK_MSG(same_color(slim_dl_find(&dl, 9)->quad.fill,
+                              token(ironclad(), "tug7-surface-toggle-track-normal-on-disabled")),
+                   "a disabled switch draws disabled, pressed or not");
+    slim_dl_free(&dl);
+}
+
 static void switch_label_sits_beside(void) {
     slim_display_list dl;
     slim_dl_init(&dl);
@@ -280,6 +318,7 @@ static void segmented_control_equal_columns(void) {
         .count = 3,
         .selected = 1,
         .hovered = -1,
+        .pressed = -1,
         .size = SLIM_SIZE_MD,
     };
     slim_id id = 77;
@@ -314,6 +353,42 @@ static void segmented_control_equal_columns(void) {
     SLIM_CHECK(close_to(pipe->quad.rect.x, 3 + 2 * (col + 4)) && close_to(pipe->quad.rect.w, 1));
     SLIM_CHECK(close_to(pipe->quad.rect.y, 3 + 3.75f) && close_to(pipe->quad.rect.h, 30 - 7.5f));
     SLIM_CHECK(same_color(pipe->quad.fill, token(ironclad(), "tug7-element-segment-border-normal-plain-rest")));
+    slim_dl_free(&dl);
+}
+
+/* A press over an unselected segment draws the pressed ink on the pressed
+ * wash; the selected segment draws its pressed pill, and a disabled
+ * group draws nothing pressed. */
+static void segmented_control_draws_its_press(void) {
+    slim_display_list dl;
+    slim_dl_init(&dl);
+    slim_ui ui;
+    slim_ui_init(&ui, ironclad(), &kFixed);
+    static const char *const items[] = {"Day", "Week", "Month"};
+    slim_segmented_control c = {
+        .items = items, .count = 3, .selected = 1, .hovered = 2, .pressed = 2, .size = SLIM_SIZE_MD};
+    slim_id id = 5;
+    slim_segmented_control_draw(&dl, &ui, id, (slim_point){0, 0}, &c);
+    SLIM_CHECK(ui.missing == 0);
+    const slim_element *pill = slim_dl_find(&dl, slim_id_child(slim_id_index(id, 2), "pill"));
+    SLIM_CHECK_MSG(pill != NULL, "a pressed segment paints its wash");
+    SLIM_CHECK(same_color(pill->quad.fill, token(ironclad(), "tug7-surface-segment-primary-normal-plain-active")));
+    const slim_element *label = slim_dl_find(&dl, slim_id_child(slim_id_index(id, 2), "label"));
+    SLIM_CHECK(same_color(label->text.color, token(ironclad(), "tug7-element-segment-text-normal-plain-active")));
+
+    slim_dl_reset(&dl);
+    c.pressed = 1;
+    slim_segmented_control_draw(&dl, &ui, id, (slim_point){0, 0}, &c);
+    pill = slim_dl_find(&dl, slim_id_child(slim_id_index(id, 1), "pill"));
+    SLIM_CHECK_MSG(same_color(pill->quad.fill, token(ironclad(), "tug7-surface-toggle-primary-normal-on-active")),
+                   "the selected segment under a press draws its pressed pill");
+
+    slim_dl_reset(&dl);
+    c.pressed = 2;
+    c.disabled = true;
+    slim_segmented_control_draw(&dl, &ui, id, (slim_point){0, 0}, &c);
+    SLIM_CHECK_MSG(slim_dl_find(&dl, slim_id_child(slim_id_index(id, 2), "pill")) == NULL,
+                   "a disabled group draws no press");
     slim_dl_free(&dl);
 }
 
@@ -444,11 +519,13 @@ const slim_test_case slim_component_tests[] = {
     {"push button: a lit toggle is tinted accent", push_button_toggle_on_is_tinted_accent},
     {"switch: track and thumb, off and on", switch_track_and_thumb},
     {"switch: the label sits after an 8px gap", switch_label_sits_beside},
+    {"switch: a press draws the pressed track", switch_draws_its_press},
     {"chip: atom surface with a 9% wash and a 32% hairline", chip_wash_and_hairline},
     {"badge: content-box height; filled reads the control slot", badge_slots_and_box},
     {"badge: a ghost badge has no padding and no border", badge_ghost_is_flush},
     {"list row: flush at rest, then pill selected with ground and wash", list_row_layers},
     {"segmented control: equal columns, the selected pill, the pipes", segmented_control_equal_columns},
+    {"segmented control: a press draws the pressed segment", segmented_control_draws_its_press},
     {"every page in every theme: no missing token, no shared id", every_page_every_theme},
     {"every primitive page records its states for the oracle", every_page_records_its_states},
     {"drawing the same state twice gives the same list", drawing_is_deterministic},

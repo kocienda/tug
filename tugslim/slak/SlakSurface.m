@@ -82,7 +82,8 @@ typedef struct {
 
 static bool looks_equal(SlakLook a, SlakLook b) {
     return a.pointer == b.pointer && a.enabled == b.enabled && a.on == b.on && a.selected == b.selected &&
-           a.hovered == b.hovered && a.row == b.row && a.emphasized == b.emphasized;
+           a.hovered == b.hovered && a.pressed == b.pressed && a.row == b.row &&
+           a.emphasized == b.emphasized;
 }
 
 @implementation SlakSurface {
@@ -99,9 +100,15 @@ static bool looks_equal(SlakLook a, SlakLook b) {
     /* Elements: the one under the pointer, -1 for none, and the segment
      * under it; and the press, whose target is an element. */
     int _hovered, _segmentHovered;
+    /* The segment a press on a segmented control began on, and whether the
+     * running system's press follows the pointer off it (R12). */
+    int _pressSegment;
+    BOOL _segmentPressFollows;
     /* A list whose selection a press moved, told is-changing at the press
      * and owed did-change at the release, as the table tells it (R27). */
     SlakPart *_changedByPress;
+    /* A list whose space below its rows a press landed in (R34). */
+    SlakPart *_pressBelow;
     slak_press _press;
     /* Parts: the stop holding the keyboard, and the one a key pressed,
      * showing its pressed look until that press's timer runs out. */
@@ -126,6 +133,9 @@ static bool looks_equal(SlakLook a, SlakLook b) {
         _ringId = slim_id_child(root, "focus-ring");
         _caretId = slim_id_child(root, "focus-caret");
         _hovered = _segmentHovered = -1;
+        _pressSegment = -1;
+        _segmentPressFollows =
+            slak_segment_press_follows_pointer((int)NSProcessInfo.processInfo.operatingSystemVersion.majorVersion);
         _stop = _keyPressed = -1;
         _itemsStale = YES;
         _press = slak_press_none();
@@ -153,6 +163,7 @@ static bool looks_equal(SlakLook a, SlakLook b) {
                       .on = part.on,
                       .selected = row < 0 ? part.selected : (row == part.selected ? row : -1),
                       .hovered = -1,
+                      .pressed = -1,
                       .row = row,
                       .emphasized = _lit.emphasized};
 }
@@ -163,7 +174,7 @@ static bool looks_equal(SlakLook a, SlakLook b) {
     part.partId = partId;
     part.origin = origin;
     part.draw = draw;
-    part.showsKeyPress = kind == SlakPartMomentary || kind == SlakPartToggle;
+    part.showsKeyPress = kind == SlakPartMomentary || kind == SlakPartToggle || kind == SlakPartSelectOne;
     part.surface = self;
     return part;
 }
@@ -220,8 +231,14 @@ static int element_count(SlakPart *part) {
                  draw:(SlakPartDraw)draw {
     SlakPart *part = [self newPart:SlakPartList id:partId at:origin draw:draw];
     part.count = count;
-    slim_rect row = [self measure:part row:0 at:origin];
-    part.box = (slim_rect){origin.x, row.y, width, row.h * (float)count};
+    if (count > 0) {
+        slim_rect row = [self measure:part row:0 at:origin];
+        part.box = (slim_rect){origin.x, row.y, width, row.h * (float)count};
+    } else {
+        /* An empty list has no row to measure: its box is its width at its
+         * origin, and nothing tall (R34). */
+        part.box = (slim_rect){origin.x, origin.y, width, 0};
+    }
     [self append:part];
     return part;
 }
@@ -298,7 +315,9 @@ static int element_count(SlakPart *part) {
 }
 
 - (slim_rect)boxOf:(SlakPart *)part row:(int)row {
-    if (part.kind != SlakPartList || row < 0) {
+    /* An empty list has no rows: any row's box is its own, never a share
+     * of nothing, which would put NaN in a layer's frame (R34). */
+    if (part.kind != SlakPartList || row < 0 || part.count == 0) {
         return part.box;
     }
     float h = part.box.h / (float)part.count;
@@ -341,6 +360,18 @@ static int element_count(SlakPart *part) {
     }
     if (part.kind == SlakPartSelectOne && !_press.down && _hovered == e) {
         look.hovered = _segmentHovered;
+    }
+    /* A press over the control is over the segment under the pointer, which
+     * the pointer's handling has already cleared where the press does not
+     * follow it. */
+    if (part.kind == SlakPartSelectOne && look.pointer == SLIM_POINTER_ACTIVE && _press.down) {
+        look.pressed = _segmentHovered;
+    }
+    /* Space on a segmented control presses the marked segment, which it has
+     * just selected: native draws that segment pressed for as long as its
+     * `performClick:` lasts, then selected (R32). */
+    if (part.kind == SlakPartSelectOne && _elements[e].part == _keyPressed) {
+        look.pressed = part.keyMark;
     }
     return look;
 }
@@ -545,10 +576,49 @@ static int element_count(SlakPart *part) {
         hit = -1;
         segment = -1;
     }
+    /* On a system whose segmented press stays with its segment, the pointer
+     * over another segment is off the press, as off the control. */
+    int pressed = slak_press_target(&_press);
+    if ((phase == SlakMouseDragged || phase == SlakMouseUp) && pressed >= 0 && hit == pressed &&
+        [self partOfElement:pressed].kind == SlakPartSelectOne &&
+        slak_segment_press_over(_pressSegment, segment, _segmentPressFollows) < 0) {
+        hit = -1;
+        segment = -1;
+    }
+    /* A row's press moves with the pointer, as the table's does (R31): at
+     * each drag the row at the pointer's height, clamped to the rows and read
+     * whether or not the pointer is over the list, is asked for and, granted,
+     * selected (the release asks nothing, so a row refused at the press is
+     * not asked of twice),
+     * telling is-changing as the press does and owing did-change at the
+     * release; the press then acts on the row under the pointer, clamped,
+     * which is the table's clicked row wherever the pointer is let go. */
+    SlakPart *pressedList = pressed >= 0 && (phase == SlakMouseDragged || phase == SlakMouseUp)
+                                ? [self partOfElement:pressed]
+                                : nil;
+    if (pressedList && pressedList.kind == SlakPartList && pressedList.count > 0) {
+        int row = slak_list_row_at((float)point.y - pressedList.box.y,
+                                   pressedList.box.h / (float)pressedList.count, pressedList.count);
+        if (phase == SlakMouseDragged && [self ask:row inList:pressedList]) {
+            pressedList.selected = row;
+            [self refresh];
+            [self tellChanging:pressedList];
+            _changedByPress = pressedList;
+        }
+        slak_press_retarget(&_press, pressedList.element + row);
+        hit = pressedList.element + row;
+        segment = -1;
+    }
     _hovered = hit;
     _segmentHovered = segment;
     if (phase == SlakMouseDown) {
         _press = slak_press_begin(hit, (int)view.clickCount);
+        _pressSegment = segment;
+        _pressBelow = hit < 0 ? [self listBelow:point] : nil;
+        if (_pressBelow) {
+            [self moveToStop:(int)[_parts indexOfObject:_pressBelow]];
+            _byKeyboard = NO;
+        }
         if (hit >= 0) {
             SlakPart *part = [self partOfElement:hit];
             /* A click takes the keyboard to a list, as a table becomes first
@@ -574,14 +644,30 @@ static int element_count(SlakPart *part) {
         slak_press_move(&_press, hit);
     } else if (phase == SlakMouseCancelled) {
         slak_press_cancel(&_press);
+        _pressBelow = nil;
         [self tellChangedByPress];
     } else if (phase == SlakMouseUp) {
+        int pressedOn = slak_press_target(&_press);
         int target = slak_press_release(&_press, hit);
+        SlakPart *slid = target < 0 && pressedOn >= 0 ? [self partOfElement:pressedOn] : nil;
+        if (slid.slideWidth > 0 && slid.kind == SlakPartToggle) {
+            /* A switch released off it: the knob stays where the pointer
+             * left it, and only a change is sent (R33). */
+            slim_rect box = [self boxOf:slid row:-1];
+            if (slak_switch_released_off((float)point.x, box.x + slid.slideWidth / 2) != (bool)slid.on) {
+                [self activate:slid row:-1 segment:-1 clicks:1];
+            }
+        }
         [self tellChangedByPress];
         if (target >= 0) {
             SlakPart *part = [self partOfElement:target];
             [self activate:part row:_elements[target].row segment:_segmentHovered clicks:_press.click_count];
+        } else if (_pressBelow && hit < 0 && [self listBelow:point] == _pressBelow) {
+            /* A click below a list's rows: the table sends its action with
+             * clickedRow -1, and an empty table does the same (R34). */
+            [self activate:_pressBelow row:-1 segment:-1 clicks:_press.click_count];
         }
+        _pressBelow = nil;
     }
     /* Hover shows only while the surface is lit for the pointer. A press
      * keeps its own look while it is down, whatever the app does. */
@@ -593,6 +679,11 @@ static int element_count(SlakPart *part) {
 
 - (slak_tracking)slakViewPressTracking:(SlakView *)view {
     (void)view;
+    /* A press below a list's rows is followed as the table follows it, in
+     * its own `mouseDown:` (R34). */
+    if (_pressBelow) {
+        return SLAK_TRACK_LIST;
+    }
     int target = slak_press_target(&_press);
     bool onList = target >= 0 && [self partOfElement:target].kind == SlakPartList;
     return slak_press_tracking(&_press, onList);
@@ -819,7 +910,23 @@ static bool search_takes_row(int row, void *ctx) {
     NSString *string = [delegate respondsToSelector:@selector(slakList:typeSelectStringForRow:)]
                            ? [delegate slakList:list typeSelectStringForRow:row]
                            : nil;
-    return string && [string rangeOfString:walk->search options:NSAnchoredSearch | NSCaseInsensitiveSearch].location == 0;
+    /* Case and diacritics set aside, as the table's: a plain e finds "é"
+     * (R34). */
+    return string && [string rangeOfString:walk->search
+                                   options:NSAnchoredSearch | NSCaseInsensitiveSearch | NSDiacriticInsensitiveSearch]
+                             .location == 0;
+}
+
+/* The list owning the space below its rows that `point` is in, enabled; nil
+ * when there is none. */
+- (nullable SlakPart *)listBelow:(NSPoint)point {
+    for (SlakPart *part in _parts) {
+        if (part.kind == SlakPartList && part.ownsSpaceBelow && part.enabled &&
+            point.x >= part.box.x && point.x < part.box.x + part.box.w && point.y >= part.box.y + part.box.h) {
+            return part;
+        }
+    }
+    return nil;
 }
 
 /* Text typed on the stop that holds the keyboard: a list's type-select, as
@@ -833,12 +940,23 @@ static bool search_takes_row(int row, void *ctx) {
  * as `performClick:`). */
 - (BOOL)slakView:(SlakView *)view typed:(NSString *)text key:(NSEvent *)key {
     (void)view;
-    if (_stop < 0) {
-        [self moveToStop:[self stepFrom:-1 backward:NO]];
+    /* With no stop yet the text goes to the first, but the keyboard is
+     * moved there only when that stop is a list that can take it: text a
+     * list does not take leaves the keyboard where it was. */
+    int stop = _stop >= 0 ? _stop : [self stepFrom:-1 backward:NO];
+    SlakPart *list = stop >= 0 ? _parts[(NSUInteger)stop] : nil;
+    /* A dead key (Option-E) types nothing, and the table searches by its
+     * letter all the same (R34). */
+    NSEvent *event = key ?: NSApp.currentEvent;
+    if (text.length == 0 && event.type == NSEventTypeKeyDown && event.characters.length == 0) {
+        text = event.charactersIgnoringModifiers;
     }
-    SlakPart *list = self.keyPart;
-    if (!list || !list.enabled || list.kind != SlakPartList || text.length == 0) {
+    /* An empty table asks nothing and passes the key up (R34). */
+    if (!list || !list.enabled || list.kind != SlakPartList || text.length == 0 || list.count == 0) {
         return NO;
+    }
+    if (_stop < 0) {
+        [self moveToStop:stop];
     }
     double now = [self uptime];
     BOOL extending = slak_type_select_extends(list.searchString != nil, list.searchLast, now);
@@ -922,7 +1040,20 @@ static bool search_takes_row(int row, void *ctx) {
 - (BOOL)slakViewKeyboardIsOnList:(SlakView *)view {
     (void)view;
     SlakPart *part = self.keyPart;
-    return part.kind == SlakPartList && part.enabled;
+    /* An empty table passes every key up, its arrows included (R34). */
+    return part.kind == SlakPartList && part.enabled && part.count > 0;
+}
+
+- (BOOL)slakViewEndsSearch:(SlakView *)view {
+    (void)view;
+    SlakPart *list = self.keyPart;
+    if (list.kind != SlakPartList || !list.enabled ||
+        !slak_type_select_extends(list.searchString != nil, list.searchLast, [self uptime])) {
+        return NO;
+    }
+    list.searchString = nil;
+    list.searchFailed = NO;
+    return YES;
 }
 
 - (BOOL)slakViewHasKeyStop:(SlakView *)view {
@@ -937,6 +1068,15 @@ static bool search_takes_row(int row, void *ctx) {
         [self moveToStop:[self stepFrom:-1 backward:backward]];
     }
     [self refresh];
+}
+
+- (void)slakViewOpenedOnIt:(SlakView *)view {
+    (void)view;
+    if (_stop < 0) {
+        [self moveToStop:[self stepFrom:-1 backward:NO]];
+        _byKeyboard = NO;
+        [self refresh];
+    }
 }
 
 - (void)slakViewFocusLeft:(SlakView *)view {
@@ -1005,6 +1145,10 @@ static bool search_takes_row(int row, void *ctx) {
     }
     switch (part.kind) {
     case SlakPartList:
+        if (part.count == 0 && command != SLAK_COMMAND_ACTIVATE) {
+            /* An empty table passes every key up (R34). */
+            return NO;
+        }
         if (command == SLAK_COMMAND_UP || command == SLAK_COMMAND_DOWN || command == SLAK_COMMAND_FIRST_ROW ||
             command == SLAK_COMMAND_LAST_ROW) {
             int row = slak_list_command(part.selected, part.count, command);
@@ -1028,6 +1172,9 @@ static bool search_takes_row(int row, void *ctx) {
             part.keyMark = slak_segment_mark(part.keyMark, part.count, command);
         } else if (command == SLAK_COMMAND_ACTIVATE) {
             [self activate:part row:-1 segment:part.keyMark clicks:1];
+            if (part.showsKeyPress) {
+                [self showKeyPress:_stop];
+            }
         } else {
             return NO;
         }

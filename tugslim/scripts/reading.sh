@@ -52,7 +52,7 @@ R8|default|scroll|In the list: Up, Down, Page Down, End, Home, Option-Down, a le
 R9|default|live|Tab, Shift-Tab, Control-Tab and Command-A; then again with Keyboard navigation on in System Settings
 R10|default|live|Click a row; click it again; double-click it
 R11|default|live|Press the button, drag off, release; press, drag off, drag back, release
-R12|default|live|Press the first segment, drag to the third, release
+R12|default|live|Press the first segment, drag to the third, release; again, dragging back to the first
 R13|default|live|Right-click a row; Control-click a row; right-click the button
 R14|default|live|With another app in front, click the button once; then the same on a row
 R15|default|live|Touch nothing, then close; then again with Keyboard navigation on
@@ -71,6 +71,10 @@ R27|default|live|Hold a press while pressing Down and Escape: on the button, a r
 R28|default|live|With nothing selected and Keyboard navigation on: Tab or Shift-Tab to the segmented control, then Right, Left or nothing, then Space
 R29|default|scroll|In the list, type-select: d, Space, x, y, then Space after 1.5 s; Shift-B after 1.5 s, Down, d; d and Space 1 s apart, then 1.5 s apart
 R30|default|live|Click the button, a segment, the switch and the background, each followed by Down; then a row and Down; then again with Keyboard navigation on
+R31|default|scroll|Press a row, drag to another row and release; press a row, drag past the list's bottom edge and hold there, then release
+R32|default|live|The census of looks: hover, press, drag off and release off each control and a row; Space held on each with Keyboard navigation on; the same pointer gesture on the disabled controls
+R33|default|live|The search's first pass: the switch released off it to each side; the list's and the controls' keys under modifiers; what ends a type-select search; a press and Tab during a glide; a key held across a switch of apps
+R34|default|scroll|The search's second pass: an empty list and a list of one row under keys and a click; a type-select letter the delegate refuses inside a held search; an accented title found by its plain letter and by its own; Keyboard navigation switched with the keyboard on a control
 TABLE
 }
 
@@ -159,7 +163,10 @@ if [ "$#" -eq 1 ]; then
     trap restore_kbd EXIT
 
     status=0
-    while IFS=$'\t' read -r section side page other kbd none text; do
+    while IFS=$'\t' read -r section side page other kbd none looks disabled envs text; do
+        # The section's `env` directive, for both windows.
+        envs_set=()
+        [ "$envs" != - ] && read -r -a envs_set <<<"$envs"
         case "$side" in
             legacy) stem="$OUT/$section-native-legacy" ;;
             *) stem="$OUT/$section-$side" ;;
@@ -176,7 +183,10 @@ if [ "$#" -eq 1 ]; then
             native)
                 start=()
                 [ "$none" = 1 ] && start=(--segments-none)
-                "$BUILD/tugslim-reference" --log "$stem.log" --title "$section: $text" --parts "$stem.parts" \
+                [ "$looks" = 1 ] && start+=(--looks)
+                [ "$disabled" = 1 ] && start+=(--disabled)
+                env ${envs_set[@]+"${envs_set[@]}"} "$BUILD/tugslim-reference" --log "$stem.log" \
+                    --title "$section: $text" --parts "$stem.parts" \
                     ${start[@]+"${start[@]}"} </dev/null &
                 ;;
             legacy)
@@ -187,7 +197,8 @@ if [ "$#" -eq 1 ]; then
                 extra=()
                 [ "$other" = 1 ] && extra=(--other-window)
                 [ "$none" = 1 ] && extra+=(--segments-none)
-                SLAK_EVENT_TRACE="$stem.log" "$BUILD/tugslim-gallery" --backend slak --page "$page" \
+                env ${envs_set[@]+"${envs_set[@]}"} SLAK_EVENT_TRACE="$stem.log" "$BUILD/tugslim-gallery" \
+                    --backend slak --page "$page" \
                     --title "$section: $text" --parts "$stem.parts" ${extra[@]+"${extra[@]}"} </dev/null &
                 ;;
         esac

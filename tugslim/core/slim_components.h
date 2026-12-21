@@ -182,6 +182,11 @@ typedef struct {
     int count;
     int selected; /* -1: none */
     int hovered;  /* -1: none */
+    /* The segment a press is over, -1 for none. An unselected one draws the
+     * pressed ink on the pressed wash; the selected one draws its pill in the
+     * selection's pressed colour, as a native segment does under a press and
+     * through a `performClick:`. */
+    int pressed;
     slim_size size; /* 2xs..lg; the component defaults to md */
     bool disabled;
 } slim_segmented_control;

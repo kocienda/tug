@@ -211,6 +211,25 @@ slak_command slak_list_key(unsigned int character, bool option) {
         return SLAK_COMMAND_SCROLL_TOP;
     case 0xF72B: /* NSEndFunctionKey */
         return SLAK_COMMAND_SCROLL_BOTTOM;
+    case 0xF72C: /* NSPageUpFunctionKey */
+        return SLAK_COMMAND_PAGE_UP;
+    case 0xF72D: /* NSPageDownFunctionKey */
+        return SLAK_COMMAND_PAGE_DOWN;
+    default:
+        return SLAK_COMMAND_NONE;
+    }
+}
+
+bool slak_list_passes_key(unsigned int character) {
+    return character == 0xF702 || character == 0xF703; /* NSLeft/RightArrowFunctionKey */
+}
+
+slak_command slak_control_key(unsigned int character) {
+    switch (character) {
+    case 0xF702: /* NSLeftArrowFunctionKey */
+        return SLAK_COMMAND_LEFT;
+    case 0xF703: /* NSRightArrowFunctionKey */
+        return SLAK_COMMAND_RIGHT;
     default:
         return SLAK_COMMAND_NONE;
     }
@@ -252,6 +271,44 @@ int slak_segment_mark_selected(int mark, int selected, int count) {
         return selected;
     }
     return mark >= 0 && mark < count ? mark : 0;
+}
+
+int slak_list_row_at(float y, float row_height, int count) {
+    if (count <= 0) {
+        return -1;
+    }
+    if (row_height <= 0) {
+        return 0;
+    }
+    int row = (int)floorf(y / row_height);
+    return row < 0 ? 0 : row >= count ? count - 1 : row;
+}
+
+void slak_press_retarget(slak_press *press, int target) {
+    if (press->down) {
+        press->target = target;
+        press->over = target >= 0;
+    }
+}
+
+double slak_list_next_tick(double last, double now) {
+    double next = last + SLAK_LIST_TICK;
+    return next < now - SLAK_LIST_TICK ? now + SLAK_LIST_TICK : next;
+}
+
+bool slak_segment_press_follows_pointer(int os_major) {
+    return os_major >= 26;
+}
+
+int slak_segment_press_over(int pressed, int under, bool follows) {
+    if (follows || under == pressed) {
+        return under;
+    }
+    return -1;
+}
+
+bool slak_switch_released_off(float x, float mid) {
+    return x >= mid;
 }
 
 bool slak_type_select_extends(bool searching, double last, double now) {

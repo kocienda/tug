@@ -95,6 +95,10 @@ typedef struct {
     int selected;
     /* A segmented control's segment under the pointer, -1 for none. */
     int hovered;
+    /* A segmented control's segment a press is over, -1 for none: the native
+     * segment draws a pressed look there, and draws rest once the press is
+     * dragged off it (R32). */
+    int pressed;
     /* The row of a list being drawn, -1 for any other part. */
     int row;
     /* Whether the surface is emphasized, as a native row view is told:
@@ -122,6 +126,10 @@ typedef slim_rect (^SlakPartDraw)(slim_display_list *list, slim_id itemId, slim_
 /* A list's action for the second press of a double click, in place of
  * `action`, as a table's. */
 @property(nonatomic, nullable) SEL doubleAction;
+/* A list whose view's space below its rows is its own, as a table's area
+ * fills its clip view below its last row: a click there takes the keyboard
+ * to the list and sends its action with no clicked row (R34). */
+@property(nonatomic) BOOL ownsSpaceBelow;
 /* The row a click on a list landed on, while its action is being sent; -1
  * at any other time. */
 @property(nonatomic, readonly) int clickedRow;
@@ -142,9 +150,15 @@ typedef slim_rect (^SlakPartDraw)(slim_display_list *list, slim_id itemId, slim_
 /* A segmented control's or a list's selection, -1 for none. */
 @property(nonatomic) int selected;
 /* Whether a key's activation shows the pressed look, as a push button's
- * `performClick:` does and a switch's does not. YES for momentary and
- * toggle parts as added. */
+ * and a segmented control's `performClick:` do and a switch's does not
+ * (R19, R32). YES for momentary, toggle and segmented parts as added. */
 @property(nonatomic) BOOL showsKeyPress;
+/* A switch's track width, measured from the part's left edge, and 0 for any
+ * other part. A switch's knob follows a press across its track, so a press
+ * released off it leaves the value on the side of the track's middle the
+ * pointer is (R33); a toggle push button released off it changes nothing.
+ * 0 as added. */
+@property(nonatomic) float slideWidth;
 @end
 
 @interface SlakSurface : NSObject <SlakViewInput>

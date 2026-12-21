@@ -14,6 +14,7 @@ const char *const SLAK_TRACE_DELEGATE = "delegate";
 const char *const SLAK_TRACE_NOTE = "note";
 const char *const SLAK_TRACE_ACTION = "action";
 const char *const SLAK_TRACE_STATE = "state";
+const char *const SLAK_TRACE_LOOK = "look";
 
 static FILE *trace_file;
 static CFTimeInterval trace_start;
@@ -89,7 +90,10 @@ NSString *slak_trace_phase(NSEventPhase phase) {
 }
 
 NSString *slak_trace_modifiers(NSEventModifierFlags flags) {
-    NSString *held = [NSString stringWithFormat:@"%s%s%s%s", flags & NSEventModifierFlagControl ? "^" : "",
+    /* `#` is the Function (Globe) flag, which every arrow and function key
+     * carries and which, on a letter, makes it a Globe shortcut. */
+    NSString *held = [NSString stringWithFormat:@"%s%s%s%s%s", flags & NSEventModifierFlagFunction ? "#" : "",
+                                                flags & NSEventModifierFlagControl ? "^" : "",
                                                 flags & NSEventModifierFlagOption ? "~" : "",
                                                 flags & NSEventModifierFlagShift ? "$" : "",
                                                 flags & NSEventModifierFlagCommand ? "@" : ""];
@@ -282,6 +286,25 @@ static NSValue *key_at(const void *where) {
 
 #pragma mark Windows
 
+// The windows on screen above `window` as `owner/layer`, nearest first, so a
+// reading that loses key to another process says which. A name the window
+// server withholds for want of the screen-recording grant is left out.
+static NSString *windows_above(NSWindow *window) {
+    CFArrayRef list = CGWindowListCopyWindowInfo(kCGWindowListOptionOnScreenAboveWindow | kCGWindowListExcludeDesktopElements,
+                                                 (CGWindowID)window.windowNumber);
+    if (!list) {
+        return @"unknown";
+    }
+    NSMutableArray<NSString *> *names = [NSMutableArray array];
+    for (NSDictionary *info in (__bridge NSArray *)list) {
+        NSString *owner = info[(__bridge NSString *)kCGWindowOwnerName] ?: @"?";
+        NSNumber *layer = info[(__bridge NSString *)kCGWindowLayer] ?: @0;
+        [names addObject:[NSString stringWithFormat:@"%@/%@", [owner stringByReplacingOccurrencesOfString:@" " withString:@"_"], layer]];
+    }
+    CFRelease(list);
+    return names.count ? [names componentsJoinedByString:@","] : @"none";
+}
+
 static NSArray<NSNotificationName> *window_notifications(void) {
     return @[
         NSWindowDidBecomeKeyNotification, NSWindowDidResignKeyNotification, NSWindowDidBecomeMainNotification,
@@ -343,6 +366,11 @@ static NSArray<NSNotificationName> *window_notifications(void) {
     slak_trace(SLAK_TRACE_NOTE, who, @"%@", name);
     if ([name isEqualToString:NSWindowDidBecomeKeyNotification] || [name isEqualToString:NSWindowDidResignKeyNotification]) {
         slak_trace(SLAK_TRACE_STATE, who, @"key=%s", yes_no(window.isKeyWindow));
+        if (!window.isKeyWindow) {
+            NSWindow *key = NSApp.keyWindow;
+            slak_trace(SLAK_TRACE_STATE, who, @"above=%@ appKey=%@", windows_above(window),
+                       key ? NSStringFromClass(key.class) : @"none");
+        }
     } else if ([name isEqualToString:NSWindowDidBecomeMainNotification] ||
                [name isEqualToString:NSWindowDidResignMainNotification]) {
         slak_trace(SLAK_TRACE_STATE, who, @"main=%s", yes_no(window.isMainWindow));

@@ -88,6 +88,7 @@ export function buildRoleStyle(
   const style: Record<string, string> = {
     [`--tugx-${prefix}-on-color`]: `var(--tug7-surface-toggle-primary-normal-${suffix}-rest)`,
     [`--tugx-${prefix}-on-hover-color`]: `var(--tug7-surface-toggle-primary-normal-${suffix}-hover)`,
+    [`--tugx-${prefix}-on-active-color`]: `var(--tug7-surface-toggle-primary-normal-${suffix}-active)`,
     [`--tugx-${prefix}-disabled-color`]: `var(--tug7-surface-toggle-primary-normal-${suffix}-disabled)`,
   };
   if (role) {

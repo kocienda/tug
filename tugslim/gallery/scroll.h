@@ -6,6 +6,7 @@
 #import <AppKit/AppKit.h>
 
 #import "SlakView.h"
+@class SlakPart;
 
 #include "slim_tokens.h"
 
@@ -20,6 +21,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic, readonly) NSScrollView *scrollView;
 /* The list, the scroll view's document. */
 @property(nonatomic, readonly) SlakView *listView;
+/* The list part the list view's surface holds. */
+@property(nonatomic, readonly) SlakPart *list;
 /* The scroller, an overlay above the scroll view's right edge. */
 @property(nonatomic, readonly) SlakView *scrollerView;
 @property(nonatomic, readonly) int rows;

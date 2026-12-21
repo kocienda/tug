@@ -289,6 +289,7 @@ export const TugSwitch = React.forwardRef<HTMLButtonElement, TugSwitchProps>(
     const roleStyle = {
       "--tugx-toggle-on-color": `var(--tug7-surface-toggle-track-normal-${tokenSuffix}-rest)`,
       "--tugx-toggle-on-hover-color": `var(--tug7-surface-toggle-track-normal-${tokenSuffix}-hover)`,
+      "--tugx-toggle-on-active-color": `var(--tug7-surface-toggle-track-normal-${tokenSuffix}-active)`,
       "--tugx-toggle-disabled-color": `var(--tug7-surface-toggle-track-normal-${tokenSuffix}-disabled)`,
     } as React.CSSProperties;
 

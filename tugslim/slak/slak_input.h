@@ -104,6 +104,33 @@ typedef enum {
 slak_tracking slak_press_tracking(const slak_press *press, bool on_list);
 
 /*
+ * A row's press moves with the pointer, as `NSTableView`'s does on macOS 15,
+ * 26 and 27 (R31): each row the pointer reaches is asked for and, granted,
+ * selected, and the press then acts on that row at its release, wherever the
+ * pointer is. This is the row at `y`, measured down from the list's top, its
+ * rows `row_height` tall: by height alone, the pointer's left and right not
+ * read, and clamped to the first and last rows. -1 for a list of no rows.
+ */
+int slak_list_row_at(float y, float row_height, int count);
+
+/* The press now acts on `target`, the pointer over it: a row's press moved
+ * to the row it selected. Nothing when no press is down. */
+void slak_press_retarget(slak_press *press, int target);
+
+/*
+ * A row's press wakes on a deadline of its own, as the table's loop does
+ * (R14, R31): it asks for its next event until a tick, and at each tick that
+ * passes with no event it autoscrolls from the last drag, so a list scrolls
+ * under a still pointer held past its edge. The ticks are this far apart,
+ * each the last one's plus the period, the next from `now` when the loop has
+ * fallen a whole period behind.
+ */
+#define SLAK_LIST_TICK 0.05
+
+/* The deadline after a tick at `last`, at `now`. */
+double slak_list_next_tick(double last, double now);
+
+/*
  * What a press's loop throws away from the queue as it moves on, read from
  * AppKit's own controls (R11, R12, R27). A control's loop, leaving its part
  * by the drag that takes the pointer off or by the release over it, throws
@@ -262,11 +289,31 @@ slak_command slak_command_typed(const char *text);
  * it: a table answers its arrows, Home and End inside its own `keyDown:`,
  * never through the binding table, and whatever modifiers are held. Up and
  * Down move a row, or with Option held jump to the first or last row; Home
- * and End scroll to the top or the bottom. Any other key is NONE, and goes
- * on to the binding table. `character` is the key's first character with
+ * and End scroll to the top or the bottom; Page Up and Page Down page, with
+ * Shift, Option or Control held as without (R33), where the binding table
+ * would have made them `pageDownAndModifySelection:` or `noop:`. Any other
+ * key is NONE, and goes on to the binding table. `character` is the key's first character with
  * modifiers ignored (R8, and the sweep the events brief names).
  */
 slak_command slak_list_key(unsigned int character, bool option);
+
+/*
+ * Whether a list hands a key up as the key itself, as a table's `keyDown:`
+ * passes it to `super` and on to the window, which sends `moveLeft:` or
+ * `moveRight:` whatever modifier is held (R33): Left and Right. The binding
+ * table would have made them `moveWordRight:`, `moveToLeftEndOfLine:` and the
+ * like.
+ */
+bool slak_list_passes_key(unsigned int character);
+
+/*
+ * The command a key is to a control, read from the key whatever is held: a
+ * native control's `keyDown:` passes Left and Right to the window, which
+ * sends `moveLeft:` and `moveRight:` with Shift, Option or Command held as
+ * without, and a segmented control moves its mark by them (R33). Any other
+ * key is NONE.
+ */
+slak_command slak_control_key(unsigned int character);
 
 /* How long a control a key activated shows its pressed look, from the last
  * press: a native button's `performClick:` holds its highlight this long
@@ -311,6 +358,34 @@ int slak_segment_mark(int mark, int count, slak_command command);
  * it. -1 when there are no segments.
  */
 int slak_segment_mark_selected(int mark, int selected, int count);
+
+/*
+ * Whether a segmented control's press follows the pointer from segment to
+ * segment, as `NSSegmentedControl`'s does on macOS 26 and later, selecting
+ * the segment under the pointer at the release (R12). On macOS 15 the press
+ * belongs to the segment it began on: it is over the control only while the
+ * pointer is over that segment, and a release over any other selects
+ * nothing and sends nothing. `os_major` is the running system's major
+ * version.
+ */
+bool slak_segment_press_follows_pointer(int os_major);
+
+/*
+ * The segment a pointer over `under` counts as for a segmented press that
+ * began on `pressed`: `under` itself where the press follows the pointer,
+ * and otherwise `under` only when it is `pressed`, -1 (off the control)
+ * when it is any other.
+ */
+int slak_segment_press_over(int pressed, int under, bool follows);
+
+/*
+ * A switch's value after a press released off it (R33). The knob follows the
+ * pointer across the track, so the release leaves it on whichever side of the
+ * track's middle the pointer is: on at the middle or to its right, off to its
+ * left, wherever the pointer is above or below. `x` and `mid` are in one
+ * coordinate space. A release that leaves the value as it was sends nothing.
+ */
+bool slak_switch_released_off(float x, float mid);
 
 /* Type-select, as NSTableView's (read by probe on macOS 27). Typing on a
  * list builds a search string and selects the first row whose string

@@ -120,6 +120,16 @@ typedef NS_ENUM(NSInteger, SlakScrollPhase) {
  * from the key itself, as a table does, before the binding table is asked
  * (`slak_list_key`). */
 - (BOOL)slakViewKeyboardIsOnList:(SlakView *)view;
+/* Escape on a list holding a type-select search: the table takes the key and
+ * ends the search, so the next letter starts one from the selected row, and
+ * nothing goes up the chain (R33). NO when no search is held, and the key
+ * goes up as `cancelOperation:`. */
+- (BOOL)slakViewEndsSearch:(SlakView *)view;
+/* The window opened on the view: it is the window's initial first
+ * responder and took the keyboard with no key and no click. The first stop
+ * holds the keyboard then, as a table the window opens on is its key view,
+ * so the first Tab goes on from it; nothing is marked (R33). */
+- (void)slakViewOpenedOnIt:(SlakView *)view;
 /* How lit the view is changed: the whole record, read afresh, handed over
  * only when it differs from the last (`slak_lit_from` says what it means). */
 - (void)slakView:(SlakView *)view litFactsChanged:(slak_lit_facts)facts;

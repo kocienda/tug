@@ -28,7 +28,9 @@
 /* @tug-pairings {
   --tug7-element-segment-text-normal-plain-rest         | --tug7-surface-segment-primary-normal-plain-rest            | control
   --tug7-element-segment-text-normal-plain-hover        | --tug7-surface-segment-primary-normal-plain-rest            | control
+  --tug7-element-segment-text-normal-plain-active       | --tug7-surface-segment-primary-normal-plain-rest            | control
   --tug7-element-segment-text-normal-active-rest        | --tugx-segment-on-color (injected, role-dependent)          | control
+  --tug7-element-segment-text-normal-active-rest        | --tugx-segment-on-active-color (injected, role-dependent)   | control
   --tug7-element-segment-text-normal-plain-disabled     | --tug7-surface-segment-primary-normal-plain-rest            | informational
   --tug7-element-segment-border-normal-plain-rest       | --tug7-surface-segment-primary-normal-plain-rest            | informational
 } */
@@ -38,7 +40,9 @@
  * |-----------------------------------------------------|-------------------------------------------------------------|---------------|------------------------------------------------------------------------|
  * | --tug7-element-segment-text-normal-plain-rest       | --tug7-surface-segment-primary-normal-plain-rest            | control       | .tug-segmented-control-item (color) — unselected / off                      |
  * | --tug7-element-segment-text-normal-plain-hover      | --tug7-surface-segment-primary-normal-plain-rest            | control       | .tug-segmented-control-item:hover (color) — unselected hover, off item hover           |
+ * | --tug7-element-segment-text-normal-plain-active     | --tug7-surface-segment-primary-normal-plain-rest            | control       | .tug-segmented-control-item:active (color) — unselected, pressed (single selection)    |
  * | --tug7-element-segment-text-normal-active-rest      | --tugx-segment-on-color (injected, role-dependent)          | control       | .tug-segmented-control-item[data-state="on"] (color) — selected / on   |
+ * | --tug7-element-segment-text-normal-active-rest      | --tugx-segment-on-active-color (injected, role-dependent)   | control       | .tug-segmented-control-item[data-state="on"]:active (color) — selected, pressed (single selection) |
  * | --tug7-element-segment-text-normal-plain-disabled   | --tug7-surface-segment-primary-normal-plain-rest            | informational | .tug-segmented-control-item:disabled (color)                             |
  * | --tug7-element-segment-border-normal-plain-rest     | --tug7-surface-segment-primary-normal-plain-rest            | informational | .tug-segmented-control (border-color)                                       |
  */
@@ -475,6 +479,17 @@
   color: var(--tug7-element-segment-text-normal-plain-hover);
 }
 
+/* ---- Pressed unselected segment ---- */
+/* A press over an unselected segment draws a look of its own, as a native
+ * segmented control's does, and a press dragged off it draws rest again
+ * (READING.md, the census of looks). Its wash is the hover's, deepened, so it
+ * moves the same way on a dark theme and a light one. */
+/* @tug-renders-on: --tug7-surface-segment-primary-normal-plain-rest */
+:where(.tug-segmented-control[data-selection="single"]) .tug-segmented-control-item:active:not(:disabled):not([aria-disabled="true"]):not([data-state="on"]) {
+  background-color: var(--tug7-surface-segment-primary-normal-plain-active);
+  color: var(--tug7-element-segment-text-normal-plain-active);
+}
+
 /* ============================================================================
    Focus language — item-group treatment
    ----------------------------------------------------------------------------
@@ -531,6 +546,14 @@
  * is not rendered, so the two mechanisms never overlap. */
 .tug-segmented-control:not(.tug-segmented-control-animated):where([data-selection="single"]) .tug-segmented-control-item[data-state="on"] {
   background-color: var(--tugx-segment-on-color);
+}
+
+/* The selected segment pressed, by the pointer or by Space, draws a look of
+ * its own while the press lasts, as a native segment does after a
+ * `performClick:` sends its action (R32). */
+/* @tug-renders-on: --tugx-segment-on-active-color (injected, role-dependent) */
+.tug-segmented-control:not(.tug-segmented-control-animated):where([data-selection="single"]) .tug-segmented-control-item[data-state="on"]:active:not(:disabled):not([aria-disabled="true"]) {
+  background-color: var(--tugx-segment-on-active-color);
 }
 
 /* Per-size pill radius — mirror the indicator radii. */

@@ -19,6 +19,7 @@
 #import "SlakView.h"
 #import "SlakViewTrace.h"
 #import "slak_trace.h"
+#import "slak_test_press.h"
 
 #include <stdlib.h>
 
@@ -227,10 +228,132 @@ static void teardown_scroll_view_left_in_its_window(void) {
     check_let_go(&pair, &gone);
 }
 
+/* A view's input for a press tracked over its part: it records each phase
+ * and runs `onDrag` at a drag. */
+@interface PressInput : NSObject <SlakViewInput>
+@property(nonatomic) NSMutableArray<NSNumber *> *phases;
+@property(nonatomic, copy) void (^onDrag)(void);
+@end
+
+@implementation PressInput
+- (instancetype)init {
+    if ((self = [super init])) {
+        _phases = [NSMutableArray array];
+    }
+    return self;
+}
+- (slak_tracking)slakViewPressTracking:(SlakView *)view {
+    (void)view;
+    return SLAK_TRACK_OVER;
+}
+- (void)slakView:(SlakView *)view mouse:(SlakMousePhase)phase at:(NSPoint)point {
+    (void)view;
+    (void)point;
+    [_phases addObject:@(phase)];
+    if (phase == SlakMouseDragged && _onDrag) {
+        _onDrag();
+    }
+}
+@end
+
+/* Whether a view's `mouseDown:` is running. */
+static BOOL g_in_mouse_down;
+
+@interface InsideView : SlakView
+@end
+
+@implementation InsideView
+- (void)mouseDown:(NSEvent *)event {
+    g_in_mouse_down = YES;
+    [super mouseDown:event];
+    g_in_mouse_down = NO;
+}
+@end
+
+static NSEvent *press_event(NSEventType type, NSPoint at) {
+    return [NSEvent mouseEventWithType:type
+                              location:at
+                         modifierFlags:0
+                             timestamp:0
+                          windowNumber:0
+                               context:nil
+                           eventNumber:0
+                            clickCount:1
+                              pressure:type == NSEventTypeLeftMouseUp ? 0 : 1];
+}
+
+/* A view whose last owner lets it go from inside its own press, as a block
+ * run in the tracking mode can, lives until the press is over and then
+ * goes. */
+static void teardown_view_let_go_during_a_press(void) {
+    [NSApplication sharedApplication];
+    PressInput *input = [PressInput new];
+    __block SlakView *owner = nil;
+    __weak SlakView *weak = nil;
+    @autoreleasepool {
+        owner = [[SlakView alloc] initWithFrame:NSMakeRect(0, 0, 200, 100)];
+        owner.input = input;
+        weak = owner;
+    }
+    __unsafe_unretained SlakView *view = owner;
+    __block BOOL livesInLoop = NO;
+    BOOL ended;
+    @autoreleasepool {
+        ended = slak_test_press(view, press_event(NSEventTypeLeftMouseDown, NSMakePoint(10, 10)), @[
+            ^{
+              owner = nil;
+            },
+            ^{
+              livesInLoop = weak != nil;
+            },
+            press_event(NSEventTypeLeftMouseDragged, NSMakePoint(20, 10)),
+            press_event(NSEventTypeLeftMouseUp, NSMakePoint(20, 10))
+        ]);
+    }
+    SLIM_CHECK_MSG(ended, "the press ran to its release");
+    SLIM_CHECK_MSG(livesInLoop, "let go of during its press, the view lives while the loop runs");
+    NSArray *whole = @[ @(SlakMouseDown), @(SlakMouseDragged), @(SlakMouseUp) ];
+    SLIM_CHECK_MSG([input.phases isEqualToArray:whole], "and the press runs as any other");
+    SLIM_CHECK_MSG(weak == nil, "once the press is over, the view goes");
+}
+
+/* A press cancelled by what its own drag set off, here the view taken from
+ * its window, runs on to its release inside the loop, throwing nothing away
+ * and sending nothing more, as one cancelled while the loop waits does. */
+static void teardown_press_cancelled_from_its_drag(void) {
+    NSWindow *window = make_window();
+    PressInput *input = [PressInput new];
+    InsideView *view = [[InsideView alloc] initWithFrame:NSMakeRect(0, 0, 200, 100)];
+    view.input = input;
+    [window.contentView addSubview:view];
+    __weak InsideView *weakView = view;
+    input.onDrag = ^{
+      [weakView removeFromSuperview];
+    };
+    NSPoint at = [view convertPoint:NSMakePoint(10, 10) toView:nil];
+    __block BOOL releaseTakenByLoop = NO;
+    BOOL ended = slak_test_press(view, press_event(NSEventTypeLeftMouseDown, at), @[
+        press_event(NSEventTypeLeftMouseDragged, at),
+        press_event(NSEventTypeLeftMouseDragged, at),
+        ^{
+          releaseTakenByLoop = g_in_mouse_down;
+        },
+        press_event(NSEventTypeLeftMouseUp, at)
+    ]);
+    SLIM_CHECK_MSG(ended, "the press ran to its release");
+    SLIM_CHECK_MSG(releaseTakenByLoop, "the loop, not the view's mouseUp:, takes the events to the release");
+    NSArray *cancelled = @[ @(SlakMouseDown), @(SlakMouseDragged), @(SlakMouseCancelled) ];
+    SLIM_CHECK_MSG([input.phases isEqualToArray:cancelled], "after the cancel nothing more is sent");
+    SLIM_CHECK_MSG(slak_test_press_discards().count == 0, "and nothing is thrown away");
+    [window close];
+}
+
 const slim_test_case slak_teardown_tests[] = {
     {"slak teardown: a window closed and released on close lets its views go", teardown_close_released_when_closed},
     {"slak teardown: a sheet ended lets its views go", teardown_sheet_ended},
     {"slak teardown: a window closed from inside a block lets its views go", teardown_inside_a_block},
     {"slak teardown: a scroll view a traced view leaves is let go while it lives", teardown_scroll_view_left_in_its_window},
+    {"slak teardown: a view let go during its press lives until the press is over", teardown_view_let_go_during_a_press},
+    {"slak teardown: a press cancelled by its own drag runs on to its release", teardown_press_cancelled_from_its_drag},
     {NULL, NULL},
 };

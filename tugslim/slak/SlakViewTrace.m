@@ -236,7 +236,18 @@ static const char *yes_no(BOOL value) {
 - (void)mouseDown:(NSEvent *)event {
     CALL(@"mouseDown: enter id=%llu", [self idUnder:event]);
     slak_trace_press_begin(self.traceName, self);
-    [super mouseDown:event];
+    /* A press that throws is said, with where: AppKit's dispatch would
+     * swallow it, and the reading would show only a press that did nothing
+     * (R34). */
+    @try {
+        [super mouseDown:event];
+    } @catch (NSException *exception) {
+        NSArray<NSString *> *stack = exception.callStackSymbols;
+        CALL(@"mouseDown: threw %@: %@ at %@", exception.name, exception.reason,
+             [[stack subarrayWithRange:NSMakeRange(0, MIN(stack.count, (NSUInteger)8))] componentsJoinedByString:@" | "]);
+        slak_trace_press_end();
+        @throw;
+    }
     slak_trace_press_end();
     CALL(@"mouseDown: return");
 }
@@ -260,6 +271,12 @@ static const char *yes_no(BOOL value) {
 - (void)mouseUp:(NSEvent *)event {
     CALL(@"mouseUp: id=%llu", [self idUnder:event]);
     [super mouseUp:event];
+}
+
+- (BOOL)autoscroll:(NSEvent *)event {
+    BOOL scrolled = [super autoscroll:event];
+    CALL(@"autoscroll: -> %s", yes_no(scrolled));
+    return scrolled;
 }
 
 - (void)mouseCancelled:(NSEvent *)event {

@@ -269,7 +269,9 @@ static int draw_offscreen(const slim_page *page, const slim_theme *theme, float 
     /* Read before the page draws its first item. */
     uint64_t footprintBefore = SlimPhysFootprint();
     if (self.scrollPage) {
-        self.scroll = [[SlakScrollPage alloc] initWithTheme:theme rows:600];
+        /* SLIM_READING_ROWS sets the rows, as it does the reference's table. */
+        const char *rows = getenv("SLIM_READING_ROWS");
+        self.scroll = [[SlakScrollPage alloc] initWithTheme:theme rows:rows ? atoi(rows) : 600];
         self.window = [self windowWithContentSize:self.scroll.contentSize
                                             title:[NSString stringWithFormat:@"slak — scroll — %s",
                                                                              theme->name]];

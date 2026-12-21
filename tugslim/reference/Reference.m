@@ -10,7 +10,17 @@
 #define ACTION(who, ...) slak_trace(SLAK_TRACE_ACTION, who, __VA_ARGS__)
 #define DELEGATE(who, ...) slak_trace(SLAK_TRACE_DELEGATE, who, __VA_ARGS__)
 
-static const NSInteger kRowCount = 600;
+/* A reading may change the table through the environment, the same names
+ * the slak scroll page reads, so both windows hold the same rows:
+ * SLIM_READING_ROWS, the row count (600 unless set); SLIM_READING_ACCENTED,
+ * when set, titles row 4 "é row 4" for type-select's diacritics; and
+ * SLIM_READING_REFUSE, a letter `tableView:shouldTypeSelectForEvent:` refuses. */
+static NSInteger RowCount(void) {
+    const char *rows = getenv("SLIM_READING_ROWS");
+    return rows ? (NSInteger)strtol(rows, NULL, 10) : 600;
+}
+
+#define kRowCount RowCount()
 
 static __weak RefOwner *gOwner;
 
@@ -495,6 +505,7 @@ REF_LIFECYCLE("hover")
     [super sendEvent:event];
     _eventDepth--;
     [gOwner noteSegmentMark];
+    [gOwner sampleLooks];
 }
 
 /* While a press is watched, each event a tracking loop asks for is a line:
@@ -505,6 +516,7 @@ REF_LIFECYCLE("hover")
                            dequeue:(BOOL)dequeue {
     NSEvent *event = [super nextEventMatchingMask:mask untilDate:expiration inMode:mode dequeue:dequeue];
     slak_trace_next_event(mask, expiration, mode, dequeue, event);
+    [gOwner sampleLooks];
     return event;
 }
 
@@ -517,6 +529,9 @@ REF_LIFECYCLE("hover")
 - (BOOL)sendAction:(SEL)action to:(id)target from:(id)sender {
     ACTION("app", @"sendAction:to:from: selector=%@ target=%s sender=%s", NSStringFromSelector(action), RefName(target),
            RefName(sender));
+    /* A control pressed by its key, as by `performClick:`, shows its
+     * pressed look while it sends. */
+    [gOwner sampleLooks];
     _actionDepth++;
     BOOL sent = [super sendAction:action to:target from:sender];
     _actionDepth--;
@@ -529,6 +544,10 @@ REF_LIFECYCLE("hover")
     SlakTraceObserver *_observer;
     NSInteger _lastMark;
     BOOL _markWritten;
+    NSDictionary<NSString *, NSNumber *> *_restLooks;
+    NSMutableDictionary<NSString *, NSNumber *> *_lastLooks;
+    NSTimer *_lookTimer;
+    BOOL _sampling;
 }
 
 - (instancetype)init {
@@ -538,9 +557,96 @@ REF_LIFECYCLE("hover")
     return self;
 }
 
+#pragma mark The looks
+
+/* A signature of what `view` draws in `rect`, drawn into a bitmap at the
+ * window's scale: FNV-1a over its bytes. */
+static uint32_t RefLookSignature(NSView *view, NSRect rect) {
+    NSBitmapImageRep *rep = [view bitmapImageRepForCachingDisplayInRect:rect];
+    if (!rep) {
+        return 0;
+    }
+    [view cacheDisplayInRect:rect toBitmapImageRep:rep];
+    const unsigned char *bytes = rep.bitmapData;
+    size_t count = (size_t)rep.bytesPerRow * (size_t)rep.pixelsHigh;
+    uint32_t hash = 2166136261u;
+    for (size_t i = 0; i < count; i++) {
+        hash ^= bytes[i];
+        hash *= 16777619u;
+    }
+    return hash;
+}
+
+/* Each control's signature now, by name. The rows are the first six. */
+- (NSDictionary<NSString *, NSNumber *> *)readLooks {
+    NSRect rows = NSUnionRect([_table rectOfRow:0], [_table rectOfRow:5]);
+    return @{
+        @"button" : @(RefLookSignature(_button, _button.bounds)),
+        @"segments" : @(RefLookSignature(_segments, _segments.bounds)),
+        @"switch" : @(RefLookSignature(_toggle, _toggle.bounds)),
+        @"rows" : @(RefLookSignature(_table, rows)),
+    };
+}
+
+/* Once the window is key in the active app, and has drawn so, rest is
+ * taken. Called as the window becomes key and as the app becomes active,
+ * whichever comes second finding both true. */
+- (void)windowBecameKey:(nullable NSNotification *)notification {
+    (void)notification;
+    if (_restLooks) {
+        return;
+    }
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.3 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+      if (!self->_restLooks && self->_window.isKeyWindow && NSApp.isActive) {
+          [self takeRestLooks];
+      }
+    });
+}
+
+/* What each control draws with the window key in the active app,
+ * untouched. */
+- (void)takeRestLooks {
+    _restLooks = [self readLooks];
+    _lastLooks = [_restLooks mutableCopy];
+    for (NSString *name in @[ @"button", @"segments", @"switch", @"rows" ]) {
+        slak_trace(SLAK_TRACE_LOOK, name.UTF8String, @"rest sig=%08x", _restLooks[name].unsignedIntValue);
+    }
+    /* Read on a short period in every mode, so a look a control holds
+     * inside its own loop, or animates into, is read as well as the one an
+     * event leaves. */
+    _lookTimer = [NSTimer timerWithTimeInterval:0.02
+                                        repeats:YES
+                                          block:^(NSTimer *timer) {
+                                            (void)timer;
+                                            [self sampleLooks];
+                                          }];
+    [NSRunLoop.currentRunLoop addTimer:_lookTimer forMode:NSRunLoopCommonModes];
+}
+
+- (void)sampleLooks {
+    if (!_looks || !_restLooks || _sampling || !_window) {
+        return;
+    }
+    _sampling = YES;
+    NSDictionary<NSString *, NSNumber *> *now = [self readLooks];
+    for (NSString *name in @[ @"button", @"segments", @"switch", @"rows" ]) {
+        uint32_t sig = now[name].unsignedIntValue;
+        if (_lastLooks[name].unsignedIntValue == sig) {
+            continue;
+        }
+        _lastLooks[name] = now[name];
+        BOOL rest = _restLooks[name].unsignedIntValue == sig;
+        slak_trace(SLAK_TRACE_LOOK, name.UTF8String, @"%s sig=%08x", rest ? "rest" : "changed", sig);
+    }
+    _sampling = NO;
+}
+
 #pragma mark The table's rows
 
 static NSString *RowTitle(NSInteger row) {
+    if (row == 4 && getenv("SLIM_READING_ACCENTED")) {
+        return @"é row 4";
+    }
     return [NSString stringWithFormat:@"%c row %ld", (char)('a' + row % 26), (long)row];
 }
 
@@ -582,9 +688,11 @@ static NSString *RowTitle(NSInteger row) {
 - (BOOL)tableView:(NSTableView *)tableView
     shouldTypeSelectForEvent:(NSEvent *)event
      withCurrentSearchString:(NSString *)searchString {
-    DELEGATE("table", @"tableView:shouldTypeSelectForEvent:withCurrentSearchString: search='%@' -> YES",
-             searchString ?: @"");
-    return YES;
+    const char *refused = getenv("SLIM_READING_REFUSE");
+    BOOL refuse = refused && [event.charactersIgnoringModifiers isEqualToString:@(refused)];
+    DELEGATE("table", @"tableView:shouldTypeSelectForEvent:withCurrentSearchString: search='%@' key='%@' -> %s",
+             searchString ?: @"", event.characters ?: @"", refuse ? "NO" : "YES");
+    return !refuse;
 }
 
 - (NSString *)tableView:(NSTableView *)tableView typeSelectStringForTableColumn:(NSTableColumn *)column row:(NSInteger)row {
@@ -805,6 +913,13 @@ static NSString *RowTitle(NSInteger row) {
     _segments.nextKeyView = _toggle;
     _toggle.nextKeyView = _table;
     _window.initialFirstResponder = _table;
+
+    if (_disabled) {
+        _button.enabled = NO;
+        _segments.enabled = NO;
+        _toggle.enabled = NO;
+        _table.enabled = NO;
+    }
 }
 
 /* What the window is before anything happens to it: the answers that decide
@@ -848,6 +963,20 @@ static NSString *RowTitle(NSInteger row) {
     }
     [_window makeKeyAndOrderFront:nil];
     [NSApp activate];
+    if (_looks) {
+        /* Rest is what the controls draw with the window key in the
+         * active app, which comes when the driver brings it forward, not
+         * at launch: a selected segment takes the accent colour then. */
+        [NSNotificationCenter.defaultCenter addObserver:self
+                                               selector:@selector(windowBecameKey:)
+                                                   name:NSWindowDidBecomeKeyNotification
+                                                 object:_window];
+        [NSNotificationCenter.defaultCenter addObserver:self
+                                               selector:@selector(windowBecameKey:)
+                                                   name:NSApplicationDidBecomeActiveNotification
+                                                 object:NSApp];
+        [self windowBecameKey:nil];
+    }
     if (_partsPath) {
         /* After the window has been shown and laid out. */
         dispatch_async(dispatch_get_main_queue(), ^{
@@ -902,6 +1031,7 @@ static NSString *RowTitle(NSInteger row) {
 }
 
 - (void)applicationWillTerminate:(NSNotification *)notification {
+    [_lookTimer invalidate];
     [self stopObserving];
     slak_trace_close();
 }

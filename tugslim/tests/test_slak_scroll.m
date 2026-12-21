@@ -13,6 +13,7 @@
 #import "SlakSurface.h"
 #import "SlakView.h"
 #import "scroll.h"
+#import "slak_test_press.h"
 
 #include "slim_test.h"
 
@@ -258,8 +259,43 @@ static void reduce_motion_makes_end_jump(void) {
     [window.contentView removeFromSuperview];
 }
 
+@interface ScrollActionRecorder : NSObject
+@property(nonatomic) int clickedRow;
+@property(nonatomic) int actions;
+@end
+
+@implementation ScrollActionRecorder
+- (void)tableAction:(SlakPart *)sender {
+    _clickedRow = sender.clickedRow;
+    _actions++;
+}
+@end
+
+/* An empty page's list view fills the clip, as an empty table does, and a
+ * click anywhere in it sends the list's action with clicked row -1 (R34). */
+static void empty_page_click_sends_the_action(void) {
+    [NSApplication sharedApplication];
+    SlakScrollPage *page = [[SlakScrollPage alloc] initWithTheme:slim_theme_named("ironclad") rows:0];
+    page.listView.scale = 2;
+    SLIM_CHECK_MSG(page.listView.frame.size.height == page.scrollView.frame.size.height,
+                   "the empty list's view is as tall as the clip");
+    ScrollActionRecorder *rec = [ScrollActionRecorder new];
+    rec.clickedRow = 99;
+    page.list.target = rec;
+    NSPoint at = NSMakePoint(200, page.listView.frame.size.height / 2);
+    NSPoint inWindow = [page.listView convertPoint:at toView:nil];
+    NSEvent *down = [NSEvent mouseEventWithType:NSEventTypeLeftMouseDown location:inWindow modifierFlags:0
+                                      timestamp:0 windowNumber:0 context:nil eventNumber:0 clickCount:1 pressure:1];
+    NSEvent *up = [NSEvent mouseEventWithType:NSEventTypeLeftMouseUp location:inWindow modifierFlags:0
+                                    timestamp:0 windowNumber:0 context:nil eventNumber:0 clickCount:1 pressure:0];
+    slak_test_press(page.listView, down, @[ up ]);
+    SLIM_CHECK_MSG(rec.actions == 1 && rec.clickedRow == -1,
+                   "a click in the empty list sends one action, with clicked row -1");
+}
+
 const slim_test_case slak_scroll_tests[] = {
     {"slak scroll: AppKit scrolls with its scrollers hidden", scroll_view_hides_its_scrollers},
+    {"slak scroll: a click in an empty page's list sends its action", empty_page_click_sends_the_action},
     {"slak scroll: only rows near the seen are drawn", scroll_draws_only_rows_near_the_seen},
     {"slak scroll: the thumb follows the clip view as a layer", thumb_follows_the_clip_view},
     {"slak scroll: the cursor scrolls itself into view", cursor_scrolls_into_view},

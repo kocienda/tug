@@ -265,6 +265,25 @@ key tab
 key shift+tab
 key space
 
+# A row's press dragged across rows, and past the list's bottom edge and held
+# there with the pointer still: whether the selection follows the pointer,
+# whether the list scrolls under a still pointer, and when the action goes.
+[R31]
+title Press a row, drag to another row and release; press a row, drag past the list's bottom edge and hold there, then release
+page scroll
+down row2
+drag row3
+drag row4
+drag row5
+wait 0.3
+up
+wait 0.7
+down row2
+drag row5
+drag list 0 290
+wait 1.5
+up
+
 # Type-select. Each key comes half a second after the last, and a wait adds
 # to that, so `wait 0.5` puts two keys a second apart and `wait 1` a second
 # and a half: either side of the table's 1.25 s. Down ends a search.
@@ -312,10 +331,16 @@ drag button
 up
 
 [R12]
-title Press the first segment, drag to the third, release
+title Press the first segment, drag to the third, release; press the first, drag to the third and back, release
 down segment1
 drag segment2
 drag segment3
+up
+wait 0.5
+down segment1
+drag segment2
+drag segment3
+drag segment1
 up
 
 [R13]
@@ -516,4 +541,329 @@ wait 2.5
 other uncover
 wait 0.5
 click window
+wait 0.5
+
+# The census of looks: which states each native control draws differently
+# from rest. The reference alone, writing a `look` line each time a
+# control's bitmap changes. Each state is held long enough to be read.
+[R32]
+title Hover, press, drag off and release off the button, an unselected segment and the switch; hover a row, press it and release
+sides native
+looks
+wait 1.0
+move button
+wait 0.5
+down button
+wait 0.5
+drag background
+wait 0.5
+drag button
+wait 0.5
+drag background
+up
+wait 0.5
+move segment1
+wait 0.5
+down segment1
+wait 0.5
+drag background
+wait 0.5
+up
+wait 0.5
+move switch
+wait 0.5
+down switch
+wait 0.5
+drag background
+wait 0.5
+up
+wait 0.5
+move row2
+wait 0.5
+down row2
+wait 0.5
+up
+wait 0.5
+move background
+wait 0.5
+
+[R32-kbd]
+title With Keyboard navigation on: Space held on the button, the segmented control and the switch
+sides native
+looks
+keyboard-navigation
+wait 1.0
+key tab
+wait 0.5
+keydown space
+wait 0.5
+keyup space
+wait 0.5
+key tab
+wait 0.5
+key right
+wait 0.3
+keydown space
+wait 0.5
+keyup space
+wait 0.5
+key tab
+wait 0.5
+keydown space
+wait 0.5
+keyup space
+wait 0.5
+
+[R32-disabled]
+title Disabled: hover and press the button, a segment, the switch and a row
+sides native
+looks
+disabled
+wait 1.0
+move button
+wait 0.5
+down button
+wait 0.5
+drag background
+wait 0.5
+up
+wait 0.5
+move segment1
+wait 0.5
+down segment1
+wait 0.5
+up
+wait 0.5
+move switch
+wait 0.5
+down switch
+wait 0.5
+up
+wait 0.5
+move row2
+wait 0.5
+down row2
+wait 0.5
+up
+wait 0.5
+
+# The search, its first pass's readings --------------------------------------
+
+# A switch released off it, to each side, from off and from on. Natively a
+# press dragged off to the right and released there turned the switch on
+# (R32).
+[R33-switch]
+title The switch pressed and released off it: to the left, below, to the right; then the same from on
+down switch
+drag switch -60 0
+up
+wait 0.6
+down switch
+drag switch 0 60
+up
+wait 0.6
+down switch
+drag switch 60 0
+up
+wait 0.6
+down switch
+drag switch 60 0
+up
+wait 0.6
+down switch
+drag switch 0 60
+up
+wait 0.6
+down switch
+drag switch -60 0
+up
+wait 0.6
+
+# The list's page and arrow keys under modifiers. Control with an arrow is
+# left out: macOS takes it for Mission Control before an app sees it.
+[R33-listkeys]
+title In the list, under modifiers: Shift, Option and Control with Page Down; Command-Down, Command-Up; Shift-End, Shift-Home; Left, Right, Shift-Left, Option-Right, Command-Left
+page scroll
+key down
+key shift+pagedown
+key opt+pagedown
+key ctrl+pagedown
+key cmd+down
+key cmd+up
+key shift+end
+key shift+home
+key left
+key right
+key shift+left
+key opt+right
+key cmd+left
+
+# The segmented control's and the switch's keys under modifiers.
+[R33-controlkeys]
+title With Keyboard navigation on, on the segmented control: Shift-Right, Option-Right, Command-Right, Shift-Space, Option-Space; on the switch: Shift-Space, Option-Space
+keyboard-navigation
+# The two windows order their stops apart: the reference's table, button,
+# segmented control, switch; slak's button, pin, switch, segmented control,
+# list. Each side is walked to the same control.
+key tab
+key tab
+slak: key tab
+key shift+right
+key opt+right
+key cmd+right
+key shift+left
+key shift+space
+wait 0.5
+key opt+space
+wait 0.5
+native: key tab
+slak: key shift+tab
+key shift+space
+wait 0.5
+key opt+space
+wait 0.5
+
+# What ends a type-select search: a click on a row, a page key, Escape, a
+# scroll. Each search starts with d, and the letter after says whether the
+# search went on (de) or started over (e).
+[R33-search]
+title Type-select ended or not: d, click a row, e; d, Page Down, e; d, Escape, e; d, a two-finger scroll, e
+page scroll
+move list
+key d
+click row4
+key e
+wait 1.5
+key d
+key pagedown
+key e
+wait 1.5
+key d
+key escape
+key e
+wait 1.5
+key d
+scroll 30 0.3
+key e
+wait 1.5
+
+# A press on a row in the middle of a glide, and Tab in the middle of one.
+[R33-glide]
+title Flick, and press and release on a row while it glides; flick, and press Tab while it glides
+page scroll
+move list
+key down
+at 250 down
+at 320 up
+flick -40
+wait 1
+at 250 key tab
+flick 40
+wait 1
+
+# A key held down while the app is put behind another. The driver makes a
+# held key's repeats itself, so what is read is a key down held across the
+# deactivation and its key up let go after it.
+[R33-deactivate]
+title Hold Down in the list, switch apps with Command-Tab while it is held, let go
+page scroll
+other show
+click other
+click window
+key down
+keydown down
+wait 0.3
+cmdtab
+wait 0.5
+keyup down
+wait 0.3
+click window
+
+# The search's second pass (R34): what R33 could not read, each with the
+# window option it needed.
+[R34-empty]
+title An empty list: Down, Up, End, Home, Page Down, a letter, Space, Return; a click in it, then Down
+page scroll
+env SLIM_READING_ROWS=0
+move list
+key down
+key up
+key end
+key home
+key pagedown
+key a
+key space
+key return
+click list
+key down
+wait 0.5
+
+[R34-one]
+title A list of one row: Down, Down, Up, End, Page Down, its letter, a letter of no row; a click on the row, then Up and Down
+page scroll
+env SLIM_READING_ROWS=1
+move list
+key down
+key down
+key up
+key end
+key pagedown
+key a
+wait 1.5
+key q
+wait 1.5
+click row0
+key up
+key down
+wait 0.5
+
+[R34-refuse]
+title The delegate refuses x: b, x, c held together; then x alone; then x, a
+page scroll
+env SLIM_READING_REFUSE=x
+move list
+key b
+key x
+key c
+wait 1.5
+key x
+wait 1.5
+key x
+key a
+wait 1.5
+
+[R34-diacritics]
+title Row 4 titled é: e; then é typed as Option-E, E; then a plain e again
+page scroll
+env SLIM_READING_ACCENTED=1
+move list
+key e
+wait 1.5
+key opt+e
+key e
+wait 1.5
+key e
+wait 1.5
+
+# Keyboard navigation switched while the keyboard is on a control: off
+# leaves the list the only stop, on brings the controls back. Space after
+# each Tab says where the keyboard is: a button sends its action, a segment
+# is selected, the switch flips, the list does nothing.
+[R34-navigation]
+title With Keyboard navigation on, Tab to the button and Space; switch it off, Tab and Space, Tab and Space; switch it on, Tab and Space
+page live
+keyboard-navigation
+native: key tab
+key space
+wait 0.5
+navigation off
+key tab
+key space
+wait 0.5
+key tab
+key space
+wait 0.5
+navigation on
+key tab
+key space
 wait 0.5

@@ -150,8 +150,9 @@ static void surface_lays_out_its_parts(void) {
     SLIM_CHECK([view layerForItem:f.surface.caretId].hidden);
     SLIM_CHECK_MSG(f.button.enabled && f.button.tag == 0 && f.list.selected == -1,
                    "a part starts enabled, tagged 0, with nothing selected");
-    SLIM_CHECK_MSG(f.button.showsKeyPress && f.toggle.showsKeyPress && !f.segments.showsKeyPress,
-                   "push and toggle parts show a key's press");
+    SLIM_CHECK_MSG(f.button.showsKeyPress && f.toggle.showsKeyPress && f.segments.showsKeyPress &&
+                       !f.list.showsKeyPress,
+                   "push, toggle and segmented parts show a key's press, as native's performClick: does (R32)");
 }
 
 /* Hovering a row draws that row; moving on draws the row left and the row
@@ -204,9 +205,11 @@ static void surface_activates_by_kind(void) {
                    "the selection redraws the row it left and the row it reached, and no other");
 }
 
-/* A press dragged off its part and released elsewhere does nothing; one
+/* A press dragged off its part and released elsewhere does nothing. One
  * released over a different segment of the same control selects that
- * segment. */
+ * segment where the running system's segmented control follows the pointer
+ * (26 and later), and does nothing where its press stays with the segment it
+ * began on (15), selecting that one when dragged back to it (R12). */
 static void surface_release_decides(void) {
     fixture f = make_fixture(4);
     SlakSurface *s = f.surface;
@@ -219,10 +222,71 @@ static void surface_release_decides(void) {
     [s slakView:view mouse:SlakMouseUp at:NSMakePoint(390, 590)];
     SLIM_CHECK_MSG(!f.toggle.on && s.pressedPart == nil, "a release off its part does nothing");
 
+    bool follows =
+        slak_segment_press_follows_pointer((int)NSProcessInfo.processInfo.operatingSystemVersion.majorVersion);
+    int before = f.segments.selected;
+    SLIM_CHECK_MSG(before != 1 && before != 2, "the control starts on neither segment the presses reach");
     [s slakView:view mouse:SlakMouseDown at:middle([s boxOf:f.segments segment:0])];
+    SLIM_CHECK_MSG(last_look(f.segments.partId).pressed == 0, "the press draws its segment pressed (R32)");
+    [s slakView:view mouse:SlakMouseDragged at:middle([s boxOf:f.segments segment:1])];
+    if (!follows) {
+        SLIM_CHECK_MSG(last_look(f.segments.partId).pointer == SLIM_POINTER_REST &&
+                           last_look(f.segments.partId).pressed == -1,
+                       "on 15, over another segment the press lets go of its look");
+    } else {
+        SLIM_CHECK_MSG(last_look(f.segments.partId).pressed == 1,
+                       "on 26 and later, the pressed look follows the pointer to another segment");
+    }
+    [s slakView:view mouse:SlakMouseDragged at:NSMakePoint(390, 590)];
+    SLIM_CHECK_MSG(last_look(f.segments.partId).pressed == -1, "dragged off the control, no segment is pressed");
     [s slakView:view mouse:SlakMouseDragged at:middle([s boxOf:f.segments segment:1])];
     [s slakView:view mouse:SlakMouseUp at:middle([s boxOf:f.segments segment:1])];
-    SLIM_CHECK_MSG(f.segments.selected == 1, "a press released over another segment selects it");
+    if (follows) {
+        SLIM_CHECK_MSG(f.segments.selected == 1, "a press released over another segment selects it");
+    } else {
+        SLIM_CHECK_MSG(f.segments.selected == before, "on 15, a press released over another segment does nothing");
+        SLIM_CHECK_MSG(last_look(f.segments.partId).pressed == -1, "released, no segment is pressed");
+        [s slakView:view mouse:SlakMouseDown at:middle([s boxOf:f.segments segment:2])];
+        [s slakView:view mouse:SlakMouseDragged at:middle([s boxOf:f.segments segment:1])];
+        [s slakView:view mouse:SlakMouseDragged at:middle([s boxOf:f.segments segment:2])];
+        [s slakView:view mouse:SlakMouseUp at:middle([s boxOf:f.segments segment:2])];
+        SLIM_CHECK_MSG(f.segments.selected == 2, "on 15, dragged back to its own segment, the press selects it");
+    }
+}
+
+/* A switch pressed and released off it is left on the side of its track's
+ * middle the pointer is, sending its action only when that changes it; a
+ * toggle button released off it changes nothing (R33). */
+static void surface_switch_released_off_it(void) {
+    fixture f = make_fixture(4);
+    SlakSurface *s = f.surface;
+    SlakView *view = s.view;
+    NSPoint press = middle(f.toggle.box);
+    float mid = f.toggle.box.x + 20;
+    NSPoint left = NSMakePoint(mid - 15, f.toggle.box.y - 10), right = NSMakePoint(mid + 30, f.toggle.box.y - 10);
+
+    [s slakView:view mouse:SlakMouseDown at:press];
+    [s slakView:view mouse:SlakMouseDragged at:right];
+    [s slakView:view mouse:SlakMouseUp at:right];
+    SLIM_CHECK_MSG(!f.toggle.on, "a toggle button released off it changes nothing");
+
+    f.toggle.slideWidth = 40;
+    [s slakView:view mouse:SlakMouseDown at:press];
+    [s slakView:view mouse:SlakMouseDragged at:left];
+    [s slakView:view mouse:SlakMouseUp at:left];
+    SLIM_CHECK_MSG(!f.toggle.on, "off, released left of the middle, it stays off");
+    [s slakView:view mouse:SlakMouseDown at:press];
+    [s slakView:view mouse:SlakMouseDragged at:right];
+    [s slakView:view mouse:SlakMouseUp at:right];
+    SLIM_CHECK_MSG(f.toggle.on, "released right of the middle, it turns on");
+    [s slakView:view mouse:SlakMouseDown at:press];
+    [s slakView:view mouse:SlakMouseDragged at:right];
+    [s slakView:view mouse:SlakMouseUp at:right];
+    SLIM_CHECK_MSG(f.toggle.on, "on, released right of the middle, it stays on");
+    [s slakView:view mouse:SlakMouseDown at:press];
+    [s slakView:view mouse:SlakMouseDragged at:left];
+    [s slakView:view mouse:SlakMouseUp at:left];
+    SLIM_CHECK_MSG(!f.toggle.on, "released left of the middle, it turns off");
 }
 
 /* A disabled part takes no hover, no press and no stop, and is drawn with
@@ -271,6 +335,45 @@ static void surface_stops_follow_the_setting(void) {
     SLIM_CHECK_MSG(![s slakViewHasKeyStop:view], "controls alone, with the setting off, are no stop");
     view.fullKeyboardAccessOverride = @YES;
     SLIM_CHECK_MSG([s slakViewHasKeyStop:view], "with it on, they are");
+}
+
+/* A window that opens on the view gives the keyboard to its first stop, as
+ * a window opening on a table makes the table its key view, so the first
+ * Tab goes on from there; nothing is marked. A click on the view, or a view
+ * that is not the window's initial first responder, takes no stop. */
+static void surface_window_opens_on_the_first_stop(void) {
+    fixture f = make_fixture(4);
+    SlakSurface *s = f.surface;
+    SlakView *view = s.view;
+    view.fullKeyboardAccessOverride = @YES;
+    NSWindow *window = slak_test_key_window(view);
+    CALayer *ring = [view layerForItem:s.ringId];
+    [view becomeFirstResponder];
+    SLIM_CHECK_MSG(s.keyPart == nil, "a view the window was not opened on takes no stop");
+    [view resignFirstResponder];
+    window.initialFirstResponder = view;
+    [view becomeFirstResponder];
+    SLIM_CHECK_MSG(s.keyPart == f.button && ring.hidden && !s.byKeyboard,
+                   "the window opened on the view: the first stop holds the keyboard, unmarked");
+    press_key(view, '\t');
+    SLIM_CHECK_MSG(s.keyPart == f.toggle, "and the first Tab goes on from it");
+}
+
+/* Typed text with no stop yet goes to the first stop, and moves the
+ * keyboard there only when that stop is a list that takes it: on a surface
+ * whose first stop is the button, a letter leaves the keyboard where it was
+ * (on no part), and with the list as the first stop it moves there. */
+static void surface_typed_text_moves_no_stop_it_cannot_use(void) {
+    fixture f = make_fixture(4);
+    SlakSurface *s = f.surface;
+    SlakView *view = s.view;
+    view.fullKeyboardAccessOverride = @YES;
+    SLIM_CHECK(s.keyPart == nil);
+    SLIM_CHECK_MSG(![s slakView:view typed:@"r" key:nil], "the button takes no text");
+    SLIM_CHECK_MSG(s.keyPart == nil, "and the keyboard is not moved to it");
+    view.fullKeyboardAccessOverride = @NO;
+    [s slakView:view typed:@"r" key:nil];
+    SLIM_CHECK_MSG(s.keyPart == f.list, "with the list as the first stop, text moves the keyboard there");
 }
 
 /* The keys, stop by stop: Tab rings the button and Space presses it for a
@@ -778,6 +881,37 @@ static void surface_tells_a_lists_owner_in_the_tables_order(void) {
     expect_log(owner, @[ @"did-change selected=4", @"posted did-change", @"action clicked=4 selected=4" ],
                "the release tells did-change and then sends the action");
 
+    /* A row's press follows the pointer: each row a drag reaches is asked
+     * and told is-changing, and the release acts on the row last selected,
+     * as a table's does; past the list's end the last row is the one under
+     * the pointer (R31). */
+    NSPoint row2 = middle([s boxOf:f.list row:2]);
+    NSPoint below = NSMakePoint(row1.x, f.list.box.y + f.list.box.h + 40);
+    slak_test_press(view, mouse_event(view, NSEventTypeLeftMouseDown, row1, 1, 0), @[
+        mouse_event(view, NSEventTypeLeftMouseDragged, row2, 1, 0),
+        mouse_event(view, NSEventTypeLeftMouseDragged, row3, 1, 0),
+        mouse_event(view, NSEventTypeLeftMouseUp, row3, 1, 0)
+    ]);
+    expect_log(owner,
+               @[
+                   @"should-change selected=4", @"should-select 1", @"is-changing selected=1", @"posted is-changing",
+                   @"should-change selected=1", @"should-select 2", @"is-changing selected=2", @"posted is-changing",
+                   @"should-change selected=2", @"should-select 3", @"is-changing selected=3", @"posted is-changing",
+                   @"did-change selected=3", @"posted did-change", @"action clicked=3 selected=3"
+               ],
+               "a drag selects each row it reaches, and the release acts on the last");
+    slak_test_press(view, mouse_event(view, NSEventTypeLeftMouseDown, row1, 1, 0), @[
+        mouse_event(view, NSEventTypeLeftMouseDragged, below, 1, 0),
+        mouse_event(view, NSEventTypeLeftMouseUp, below, 1, 0)
+    ]);
+    expect_log(owner,
+               @[
+                   @"should-change selected=3", @"should-select 1", @"is-changing selected=1", @"posted is-changing",
+                   @"should-change selected=1", @"should-select 5", @"is-changing selected=5", @"posted is-changing",
+                   @"did-change selected=5", @"posted did-change", @"action clicked=5 selected=5"
+               ],
+               "past the list's end the drag selects the last row, and the release acts on it");
+
     /* A press on nothing runs no loop, and a key pressed while it is down
      * acts at once, as a native window's background lets it (R27). */
     __block BOOL keyActedDuringPress = NO;
@@ -1012,6 +1146,10 @@ static void surface_holds_hover_off_while_scrolling(void) {
 @interface TypeSelectRecorder : NSObject <SlakListDelegate>
 @property(nonatomic) NSMutableArray<NSNumber *> *tried;
 @property(nonatomic) NSMutableArray<NSString *> *log;
+/* Row 4 titled "é row 4", as SLIM_READING_ACCENTED titles it (R34). */
+@property(nonatomic) BOOL accented;
+/* The clicked row the last action was sent with. */
+@property(nonatomic) int actionRow;
 @end
 
 @implementation TypeSelectRecorder
@@ -1040,6 +1178,9 @@ static void surface_holds_hover_off_while_scrolling(void) {
 }
 - (NSString *)slakList:(SlakPart *)list typeSelectStringForRow:(int)row {
     (void)list;
+    if (_accented && row == 4) {
+        return @"é row 4";
+    }
     return [NSString stringWithFormat:@"%c row %d", 'a' + row % 26, row];
 }
 - (void)slakListSelectionIsChanging:(NSNotification *)notification {
@@ -1051,7 +1192,7 @@ static void surface_holds_hover_off_while_scrolling(void) {
     [_log addObject:[NSString stringWithFormat:@"did-change %d", list.selected]];
 }
 - (void)tableAction:(SlakPart *)sender {
-    (void)sender;
+    _actionRow = sender.clickedRow;
     [_log addObject:@"action"];
 }
 @end
@@ -1131,6 +1272,88 @@ static void surface_type_selects_as_the_table(void) {
     [rec.tried removeAllObjects];
     type_at(s, 'd', 105.2);
     expect_type(rec, @[ @"type d search=nil", @"did-change 29" ], 1, 29, 29, "an arrow ends the search");
+
+    /* Escape ends a held search, taken as the table takes it: the next
+     * letter begins a search of its own from the selected row (R33). */
+    s.uptimeOverride = @(105.3);
+    SLIM_CHECK_MSG([s slakViewEndsSearch:view], "Escape is taken while a search is held");
+    SLIM_CHECK_MSG(![s slakViewEndsSearch:view], "and with none held it goes on up, as cancelOperation:");
+    [rec.log removeAllObjects];
+    [rec.tried removeAllObjects];
+    type_at(s, 'e', 105.4);
+    expect_type(rec, @[ @"type e search=nil", @"did-change 30" ], 1, 30, 30, "after Escape a letter starts afresh");
+}
+
+/* A list at its edges, as R34 read the table: an empty one takes no key and
+ * asks nothing, and a click in it sends the action with no clicked row; the
+ * space below a short list's rows is the list's too; type-select sets
+ * diacritics aside, and a dead key searches by its letter. */
+static void surface_list_reads_as_the_table_at_its_edges(void) {
+    [NSApplication sharedApplication];
+    fixture f = make_fixture(0);
+    SlakSurface *s = f.surface;
+    SlakView *view = s.view;
+    TypeSelectRecorder *rec = [TypeSelectRecorder new];
+    rec.actionRow = 99;
+    f.list.delegate = rec;
+    f.list.target = rec;
+    f.list.action = @selector(tableAction:);
+    f.list.ownsSpaceBelow = YES;
+    slak_test_key_window(view);
+    [view becomeFirstResponder];
+    click(s, NSMakePoint(f.list.box.x + 50, f.list.box.y + 40));
+    SLIM_CHECK_MSG(s.keyPart == f.list && rec.actionRow == -1 && [rec.log isEqualToArray:@[ @"action" ]],
+                   "a click in an empty list takes the keyboard there and sends the action with clicked row -1");
+    [rec.log removeAllObjects];
+    slim_rect none = [s boxOf:f.list row:0];
+    SLIM_CHECK_MSG(!isnan(none.y) && !isnan(none.h),
+                   "an empty list's row box is its own box, with no NaN to put in a layer's frame");
+    SLIM_CHECK_MSG(![s slakViewKeyboardIsOnList:view] && ![s slakView:view command:SLAK_COMMAND_DOWN] &&
+                       ![s slakView:view command:SLAK_COMMAND_LAST_ROW],
+                   "an empty list takes no arrow and no End: they go up");
+    SLIM_CHECK_MSG(![s slakView:view typed:@"a" key:nil] && rec.log.count == 0,
+                   "and a letter goes up without the delegate being asked");
+
+    fixture g = make_fixture(60);
+    s = g.surface;
+    view = s.view;
+    rec = [TypeSelectRecorder new];
+    rec.accented = YES;
+    g.list.delegate = rec;
+    slak_test_key_window(view);
+    [view becomeFirstResponder];
+    for (int i = 0; i < 6 && s.keyPart != g.list; i++) {
+        press_key(view, '\t');
+    }
+    type_at(s, 'e', 100);
+    SLIM_CHECK_MSG(g.list.selected == 4, "a plain e finds \"é row 4\": diacritics are set aside");
+    s.uptimeOverride = @(102);
+    NSEvent *dead = [NSEvent keyEventWithType:NSEventTypeKeyDown
+                                     location:NSZeroPoint
+                                modifierFlags:NSEventModifierFlagOption
+                                    timestamp:0
+                                 windowNumber:0
+                                      context:nil
+                                   characters:@""
+                  charactersIgnoringModifiers:@"e"
+                                    isARepeat:NO
+                                      keyCode:14];
+    SLIM_CHECK_MSG([s slakView:view typed:@"" key:dead] && g.list.selected == 30,
+                   "Option-E, a dead key typing nothing, searches by its letter: e from row 4 finds row 30");
+
+    fixture h = make_fixture(1);
+    s = h.surface;
+    rec = [TypeSelectRecorder new];
+    rec.actionRow = 99;
+    h.list.target = rec;
+    h.list.action = @selector(tableAction:);
+    h.list.ownsSpaceBelow = YES;
+    click(s, NSMakePoint(h.list.box.x + 50, h.list.box.y + h.list.box.h + 30));
+    SLIM_CHECK_MSG(rec.actionRow == -1, "a click below a short list's rows sends its action with clicked row -1");
+    h.list.ownsSpaceBelow = NO;
+    rec.actionRow = 99;
+    click(s, NSMakePoint(h.list.box.x + 50, h.list.box.y + h.list.box.h + 30));
+    SLIM_CHECK_MSG(rec.actionRow == 99, "and below a list that does not own that space, nothing is sent");
 }
 
 const slim_test_case slak_surface_tests[] = {
@@ -1138,8 +1361,11 @@ const slim_test_case slak_surface_tests[] = {
     {"slak surface: redraws only what changed", surface_redraws_only_what_changed},
     {"slak surface: a click activates by the part's kind", surface_activates_by_kind},
     {"slak surface: the release decides", surface_release_decides},
+    {"slak surface: a switch released off it takes the pointer's side", surface_switch_released_off_it},
     {"slak surface: a disabled part takes nothing", surface_leaves_a_disabled_part_alone},
     {"slak surface: the stops follow the setting", surface_stops_follow_the_setting},
+    {"slak surface: a window opens on the first stop", surface_window_opens_on_the_first_stop},
+    {"slak surface: typed text moves no stop it cannot use", surface_typed_text_moves_no_stop_it_cannot_use},
     {"slak surface: takes the keys", surface_takes_the_keys},
     {"slak surface: reveals the selection", surface_reveals_the_selection},
     {"slak surface: a press through the view", surface_press_through_the_view},
@@ -1148,6 +1374,7 @@ const slim_test_case slak_surface_tests[] = {
     {"slak surface: parts send their actions through the application", surface_sends_actions_from_its_parts},
     {"slak surface: a list tells its owner in the table's order", surface_tells_a_lists_owner_in_the_tables_order},
     {"slak surface: a list type-selects as the table does", surface_type_selects_as_the_table},
+    {"slak surface: a list reads as the table at its edges", surface_list_reads_as_the_table_at_its_edges},
     {"slak view: keeps the lit record", view_keeps_the_lit_record},
     {"slak surface: follows the lit state", surface_follows_the_lit_state},
     {"slak surface: lays its parts out in the view's layout", surface_lays_out_in_layout},

@@ -67,6 +67,9 @@ static const char *const kSubtitles[] = {"unread", "pinned", "from the archive",
              * rows on both sides of a reading. */
             snprintf(_titles[i], sizeof _titles[i], "%c row %d", 'a' + i % 26, i);
         }
+        if (rows > 4 && getenv("SLIM_READING_ACCENTED")) {
+            snprintf(_titles[4], sizeof _titles[4], "é row 4");
+        }
         _grab = -1;
         slim_id root = slim_id_child(slim_id_root(), "scroll");
         _thumbId = slim_id_child(root, "thumb");
@@ -114,8 +117,11 @@ static const char *const kSubtitles[] = {"unread", "pinned", "from the archive",
                                                     .pointer = look.pointer};
                                return slim_list_row_draw(list, &ui, itemId, origin, s->_width, &row);
                              }];
-        _rowHeight = _list.box.h / rows;
-        [_listView setFrameSize:NSMakeSize(width, _list.box.h)];
+        _rowHeight = rows > 0 ? _list.box.h / rows : 0;
+        /* The view fills the clip below a short list's rows, as a table's
+         * area does, and that space is the list's (R34). */
+        [_listView setFrameSize:NSMakeSize(width, MAX(_list.box.h, height))];
+        _list.ownsSpaceBelow = YES;
         _list.delegate = self;
         _list.target = self;
         _list.action = @selector(tableAction:);
@@ -213,10 +219,14 @@ static const char *const kSubtitles[] = {"unread", "pinned", "from the archive",
     shouldTypeSelectForEvent:(NSEvent *)event
      withCurrentSearchString:(NSString *)search {
     (void)list;
-    (void)event;
-    slak_trace(SLAK_TRACE_DELEGATE, "list", @"slakList:shouldTypeSelectForEvent:withCurrentSearchString: search='%@' -> YES",
-               search ?: @"");
-    return YES;
+    /* SLIM_READING_REFUSE names a letter refused, as the reference's
+     * delegate refuses it. */
+    const char *refused = getenv("SLIM_READING_REFUSE");
+    BOOL refuse = refused && [event.charactersIgnoringModifiers isEqualToString:@(refused)];
+    slak_trace(SLAK_TRACE_DELEGATE, "list",
+               @"slakList:shouldTypeSelectForEvent:withCurrentSearchString: search='%@' key='%@' -> %s",
+               search ?: @"", event.characters ?: @"", refuse ? "NO" : "YES");
+    return !refuse;
 }
 
 - (NSString *)slakList:(SlakPart *)list typeSelectStringForRow:(int)row {

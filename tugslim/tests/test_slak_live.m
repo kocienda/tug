@@ -183,7 +183,9 @@ static void live_page_segment_mark_moves_before_space(void) {
     press_key(view, NSRightArrowFunctionKey);
     SLIM_CHECK_MSG(ring.frame.origin.x < was, "from the last segment Right wraps to the first, as a native one's (R28)");
     press_key(view, ' ');
-    SLIM_CHECK_MSG([view drawCountForItem:live_id("range")] == rangeDraws + 1,
+    /* Drawn again, and perhaps twice: the key's press shows its pressed
+     * look on the segment it selects, as a native one's does (R33). */
+    SLIM_CHECK_MSG([view drawCountForItem:live_id("range")] > rangeDraws,
                    "Space selects the marked segment");
 }
 

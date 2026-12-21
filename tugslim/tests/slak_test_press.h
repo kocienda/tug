@@ -30,8 +30,10 @@ NS_ASSUME_NONNULL_BEGIN
 typedef void (^SlakPressStep)(void);
 
 /* Presses `view` with `down`, then gives its loop `steps`: `NSEvent`s and
- * `SlakPressStep` blocks, in order. YES when the script ended the press. */
-BOOL slak_test_press(SlakView *view, NSEvent *down, NSArray *steps);
+ * `SlakPressStep` blocks, in order. YES when the script ended the press.
+ * `view` is not held here, so a step that lets its last owner go leaves
+ * nothing but the view's own press keeping it. */
+BOOL slak_test_press(__unsafe_unretained SlakView *view, NSEvent *down, NSArray *steps);
 
 /* What the loop asked for, the last time it asked: its mask and mode. */
 NSEventMask slak_test_press_last_mask(void);

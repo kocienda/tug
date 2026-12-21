@@ -1,6 +1,8 @@
 /* @tug-pairings {
   --tug7-surface-toggle-track-normal-off-rest  | --tug7-surface-global-primary-normal-default-rest  | informational
   --tug7-surface-toggle-track-normal-off-hover | --tug7-surface-global-primary-normal-default-rest  | informational
+  --tug7-surface-toggle-track-normal-off-active | --tug7-surface-global-primary-normal-default-rest | informational
+  --tug7-element-toggle-thumb-normal-on-rest        | --tugx-toggle-on-active-color (injected, role-dependent) | control
   --tug7-element-toggle-thumb-normal-plain-rest     | --tug7-surface-global-primary-normal-default-rest | control
   --tug7-element-toggle-thumb-normal-plain-rest     | --tugx-toggle-on-color (injected, role-dependent) | control
   --tug7-element-toggle-thumb-normal-on-rest        | --tugx-toggle-on-color (injected, role-dependent) | control
@@ -17,6 +19,8 @@
  * | --tug7-surface-toggle-track-normal-off-hover          | --tug7-surface-global-primary-normal-default-rest   | informational | .tug-switch:hover (border-color)                           |
  * | --tugx-toggle-on-color (injected per role)            | --tug7-surface-global-primary-normal-default-rest   | informational | .tug-switch[data-state="checked"] (background-color, border-color) |
  * | --tugx-toggle-on-hover-color (injected per role)      | --tug7-surface-global-primary-normal-default-rest   | informational | .tug-switch[data-state="checked"]:hover (background-color, border-color) |
+ * | --tug7-surface-toggle-track-normal-off-active         | --tug7-surface-global-primary-normal-default-rest   | informational | .tug-switch:active (border-color)                          |
+ * | --tugx-toggle-on-active-color (injected per role)     | --tug7-surface-global-primary-normal-default-rest   | informational | .tug-switch[data-state="checked"]:active (background-color, border-color) |
  * | --tugx-toggle-disabled-color (injected per role)      | --tug7-surface-global-primary-normal-default-rest   | informational | .tug-switch:disabled (background-color, border-color)      |
  * | --tug7-element-toggle-thumb-normal-plain-rest         | --tug7-surface-global-primary-normal-default-rest   | control       | .tug-switch-thumb (background-color, off-state)            |
  * | --tug7-element-toggle-thumb-normal-on-rest             | --tugx-toggle-on-color (injected, role-dependent)   | control       | .tug-switch[data-state="checked"] .tug-switch-thumb        |
@@ -69,6 +73,13 @@
   border-color: var(--tug7-surface-toggle-track-normal-off-hover);
 }
 
+/* Pressed: the switch draws a look of its own while the press is over it, as
+ * a native NSSwitch does (READING.md, the census of looks). */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.tug-switch:active:not(:disabled):not([data-disabled]) {
+  border-color: var(--tug7-surface-toggle-track-normal-off-active);
+}
+
 /* ---- Checked (on) ---- */
 
 .tug-switch[data-state="checked"] {
@@ -79,6 +90,11 @@
 .tug-switch[data-state="checked"]:hover:not(:disabled):not([data-disabled]) {
   background-color: var(--tugx-toggle-on-hover-color);
   border-color: var(--tugx-toggle-on-hover-color);
+}
+
+.tug-switch[data-state="checked"]:active:not(:disabled):not([data-disabled]) {
+  background-color: var(--tugx-toggle-on-active-color);
+  border-color: var(--tugx-toggle-on-active-color);
 }
 
 /* ---- Focus language — leaf treatment ----

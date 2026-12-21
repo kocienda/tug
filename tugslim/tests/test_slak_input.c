@@ -169,7 +169,15 @@ static void list_reads_its_keys_as_the_table(void) {
     SLIM_CHECK(slak_list_key(0xF729, false) == SLAK_COMMAND_SCROLL_TOP);
     SLIM_CHECK_MSG(slak_list_key(0xF72B, true) == SLAK_COMMAND_SCROLL_BOTTOM, "End scrolls, whatever is held");
     SLIM_CHECK_MSG(slak_list_key(0xF702, false) == SLAK_COMMAND_NONE, "Left goes on to the binding table");
-    SLIM_CHECK_MSG(slak_list_key(0xF72C, false) == SLAK_COMMAND_NONE, "and so does Page Up");
+    SLIM_CHECK_MSG(slak_list_key(0xF72C, false) == SLAK_COMMAND_PAGE_UP &&
+                       slak_list_key(0xF72D, true) == SLAK_COMMAND_PAGE_DOWN,
+                   "the page keys page whatever is held, as the table hands them to the window (R33)");
+    SLIM_CHECK_MSG(slak_list_passes_key(0xF702) && slak_list_passes_key(0xF703) && !slak_list_passes_key(0xF701) &&
+                       !slak_list_passes_key('a'),
+                   "Left and Right go up as the key");
+    SLIM_CHECK_MSG(slak_control_key(0xF702) == SLAK_COMMAND_LEFT && slak_control_key(0xF703) == SLAK_COMMAND_RIGHT,
+                   "a control reads Left and Right from the key, whatever is held (R33)");
+    SLIM_CHECK(slak_control_key(0xF700) == SLAK_COMMAND_NONE && slak_control_key(' ') == SLAK_COMMAND_NONE);
     SLIM_CHECK(slak_list_key('a', false) == SLAK_COMMAND_NONE);
 }
 
@@ -206,6 +214,28 @@ static void commands_move_the_cursor_and_the_mark(void) {
     SLIM_CHECK_MSG(slak_segment_mark_selected(1, -1, 3) == 1, "with nothing selected, where it was");
     SLIM_CHECK_MSG(slak_segment_mark_selected(5, -1, 3) == 0, "on the first segment when it was past the end");
     SLIM_CHECK(slak_segment_mark_selected(0, -1, 0) == -1);
+}
+
+/* A segmented press follows the pointer on macOS 26 and later and belongs
+ * to the segment it began on on macOS 15 (R12). */
+static void segment_press_follows_the_system(void) {
+    SLIM_CHECK_MSG(!slak_segment_press_follows_pointer(15), "macOS 15 keeps a press with its segment");
+    SLIM_CHECK(slak_segment_press_follows_pointer(26));
+    SLIM_CHECK(slak_segment_press_follows_pointer(27));
+
+    SLIM_CHECK_MSG(slak_segment_press_over(0, 2, true) == 2, "on 26 and 27 the third segment is selected");
+    SLIM_CHECK_MSG(slak_segment_press_over(0, 2, false) == -1, "on 15 the third segment is off the press");
+    SLIM_CHECK_MSG(slak_segment_press_over(0, 0, false) == 0, "on 15 dragged back to the first, the press is over it");
+    SLIM_CHECK(slak_segment_press_over(1, -1, false) == -1);
+    SLIM_CHECK(slak_segment_press_over(1, -1, true) == -1);
+}
+
+/* A switch released off it takes the side of its track's middle the pointer
+ * is on, as NSSwitch's knob does (R33): the middle itself is on. */
+static void switch_release_off_takes_the_side(void) {
+    SLIM_CHECK_MSG(!slak_switch_released_off(10, 18), "left of the middle is off");
+    SLIM_CHECK_MSG(slak_switch_released_off(18, 18), "the middle is on, as native's release straight below it");
+    SLIM_CHECK_MSG(slak_switch_released_off(80, 18), "right of the middle is on");
 }
 
 /* Tab reaches a list always and a control only with Keyboard navigation on;
@@ -277,6 +307,31 @@ static void press_record_tracks_one_press(void) {
     p = slak_press_begin(-1, 1);
     SLIM_CHECK_MSG(p.down && !p.over && slak_press_release(&p, -1) == -1,
                    "a press on nothing activates nothing");
+}
+
+/* A row's press follows the pointer by its height alone, clamped to the
+ * rows, and acts on the row it reached; its loop wakes on the table's ticks
+ * (R31). */
+static void row_press_follows_the_pointer(void) {
+    SLIM_CHECK(slak_list_row_at(0, 24, 600) == 0);
+    SLIM_CHECK(slak_list_row_at(23.9f, 24, 600) == 0);
+    SLIM_CHECK(slak_list_row_at(24, 24, 600) == 1);
+    SLIM_CHECK_MSG(slak_list_row_at(-40, 24, 600) == 0, "above the list, the first row");
+    SLIM_CHECK_MSG(slak_list_row_at(99999, 24, 600) == 599, "below the list, the last row");
+    SLIM_CHECK(slak_list_row_at(10, 24, 0) == -1);
+
+    slak_press p = slak_press_begin(2, 1);
+    slak_press_retarget(&p, 5);
+    SLIM_CHECK_MSG(slak_press_target(&p) == 5 && p.over, "the press moves to the row it selected");
+    SLIM_CHECK_MSG(slak_press_release(&p, 5) == 5, "and acts on it at the release");
+    slak_press_retarget(&p, 7);
+    SLIM_CHECK_MSG(slak_press_target(&p) == -1, "with no press down, nothing moves");
+
+    SLIM_CHECK(slak_list_next_tick(10.0, 10.01) == 10.0 + SLAK_LIST_TICK);
+    SLIM_CHECK_MSG(slak_list_next_tick(10.0, 10.07) == 10.0 + SLAK_LIST_TICK,
+                   "a tick a little late keeps the period's beat");
+    SLIM_CHECK_MSG(slak_list_next_tick(10.0, 11.0) == 11.0 + SLAK_LIST_TICK,
+                   "a loop a whole period behind starts again from now");
 }
 
 /* How a press is followed is AppKit's own controls' (R11, R12, R14): a
@@ -411,10 +466,13 @@ const slim_test_case slak_input_tests[] = {
     {"slak input: commands are read from their names", commands_are_read_from_their_names},
     {"slak input: commands move a list's cursor and a segmented mark",
      commands_move_the_cursor_and_the_mark},
+    {"slak input: a segmented press follows the pointer as its system's does", segment_press_follows_the_system},
+    {"slak input: a switch released off it takes the side its pointer is on", switch_release_off_takes_the_side},
     {"slak input: a list reads its keys as the table does", list_reads_its_keys_as_the_table},
     {"slak input: Tab reaches what the Keyboard navigation setting says",
      tab_reaches_what_the_setting_says},
     {"slak input: the press record tracks one press", press_record_tracks_one_press},
+    {"slak input: a row's press follows the pointer as the table's does", row_press_follows_the_pointer},
     {"slak input: a press is followed by the loop its native control runs", press_tracking_follows_the_native_loops},
     {"slak input: a press's loop throws away what its native control's does", press_discard_follows_the_native_loops},
     {"slak input: the lit state follows its rule", lit_follows_the_rule},

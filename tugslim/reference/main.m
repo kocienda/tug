@@ -10,6 +10,7 @@
 static void usage(FILE *out) {
     fputs("usage: tugslim-reference [--log <path>] [--title <text>] [--multi] [--legacy-scroll]\n"
           "                         [--script] [--parts <path>] [--segments-none]\n"
+          "                         [--looks] [--disabled]\n"
           "\n"
           "A window of AppKit's own table, push button, segmented control and switch,\n"
           "and a plain view that reports hover. Every event, call, delegate method,\n"
@@ -30,6 +31,10 @@ static void usage(FILE *out) {
           "  --parts <path>   write where the window's parts are, once it is shown, for\n"
           "                   tugslim-drive to aim at\n"
           "  --segments-none  start the segmented control with no segment selected\n"
+          "  --looks          write a look line each time a control's rendered bitmap\n"
+          "                   changes: whether it is the one it drew at rest, and a\n"
+          "                   signature of it, so two looks can be told apart\n"
+          "  --disabled       the button, segmented control, switch and table disabled\n"
           "  --help           print this and exit\n",
           out);
 }
@@ -55,6 +60,10 @@ int main(int argc, const char **argv) {
                 owner.script = YES;
             } else if (strcmp(argument, "--segments-none") == 0) {
                 owner.segmentsNone = YES;
+            } else if (strcmp(argument, "--looks") == 0) {
+                owner.looks = YES;
+            } else if (strcmp(argument, "--disabled") == 0) {
+                owner.disabled = YES;
             } else if (strcmp(argument, "--parts") == 0 && i + 1 < argc) {
                 owner.partsPath = @(argv[++i]);
             } else {

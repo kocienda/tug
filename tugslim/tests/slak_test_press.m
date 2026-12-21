@@ -10,6 +10,7 @@
 typedef NSEvent *_Nullable (*NextIMP)(id, SEL, NSEventMask, NSDate *_Nullable, NSRunLoopMode);
 
 static NextIMP g_original;
+static IMP g_original_discard;
 static NSMutableArray *g_steps;
 static BOOL g_ran_out;
 static NSEventMask g_last_mask;
@@ -66,18 +67,20 @@ static NSEvent *scripted_next(id self, SEL _cmd, NSEventMask mask, NSDate *until
     return far_release();
 }
 
-BOOL slak_test_press(SlakView *view, NSEvent *down, NSArray *steps) {
-    if (!g_original) {
-        Method method = class_getInstanceMethod(SlakView.class, @selector(nextPressEventMatchingMask:untilDate:inMode:));
-        g_original = (NextIMP)method_setImplementation(method, (IMP)scripted_next);
-        Method discard =
-            class_getInstanceMethod(SlakView.class, @selector(discardPressEventsMatchingMask:beforeEvent:));
-        method_setImplementation(discard, (IMP)scripted_discard);
-    }
+BOOL slak_test_press(__unsafe_unretained SlakView *view, NSEvent *down, NSArray *steps) {
+    /* The stand-ins are in place for this press alone, and the view's own
+     * doors are put back when it is over, so a test of the real loop finds
+     * no method replaced. */
+    Method method = class_getInstanceMethod(SlakView.class, @selector(nextPressEventMatchingMask:untilDate:inMode:));
+    g_original = (NextIMP)method_setImplementation(method, (IMP)scripted_next);
+    Method discard = class_getInstanceMethod(SlakView.class, @selector(discardPressEventsMatchingMask:beforeEvent:));
+    g_original_discard = method_setImplementation(discard, (IMP)scripted_discard);
     g_discards = [NSMutableArray array];
     g_steps = [steps mutableCopy];
     g_ran_out = NO;
     [view mouseDown:down];
+    method_setImplementation(method, (IMP)g_original);
+    method_setImplementation(discard, g_original_discard);
     /* What is left after `mouseDown:` returned, as a press on nothing runs
      * no loop and a cancelled one leaves its loop early, AppKit dispatches
      * as it does any event: a drag, a release and a key to the view's

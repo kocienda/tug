@@ -2566,6 +2566,9 @@ export const ELEMENT_SURFACE_PAIRING_MAP: ElementSurfacePairing[] = [
   // ---- tug-switch.css ----
   { element: "--tugx-toggle-on-color", surface: "--tug7-surface-global-primary-normal-default-rest", role: "informational" },
   { element: "--tugx-toggle-on-hover-color", surface: "--tug7-surface-global-primary-normal-default-rest", role: "informational" },
+  { element: "--tugx-toggle-on-active-color", surface: "--tug7-surface-global-primary-normal-default-rest", role: "informational" },
+  { element: "--tug7-surface-toggle-track-normal-off-active", surface: "--tug7-surface-global-primary-normal-default-rest", role: "informational" },
+  { element: "--tug7-element-toggle-thumb-normal-on-rest", surface: "--tugx-toggle-on-active-color", role: "control" },
   { element: "--tugx-toggle-disabled-color", surface: "--tug7-surface-global-primary-normal-default-rest", role: "informational" },
   { element: "--tug7-element-toggle-thumb-normal-plain-rest", surface: "--tug7-surface-global-primary-normal-default-rest", role: "control" },
   { element: "--tug7-element-toggle-thumb-normal-on-rest", surface: "--tugx-toggle-on-color", role: "control" },
@@ -2714,7 +2717,9 @@ export const ELEMENT_SURFACE_PAIRING_MAP: ElementSurfacePairing[] = [
   // ---- tug-segmented-control.css ----
   { element: "--tug7-element-segment-text-normal-plain-rest", surface: "--tug7-surface-segment-primary-normal-plain-rest", role: "control" },
   { element: "--tug7-element-segment-text-normal-plain-hover", surface: "--tug7-surface-segment-primary-normal-plain-rest", role: "control" },
+  { element: "--tug7-element-segment-text-normal-plain-active", surface: "--tug7-surface-segment-primary-normal-plain-rest", role: "control" },
   { element: "--tug7-element-segment-text-normal-active-rest", surface: "--tugx-segment-on-color", role: "control" },
+  { element: "--tug7-element-segment-text-normal-active-rest", surface: "--tugx-segment-on-active-color", role: "control" },
   { element: "--tug7-element-segment-text-normal-plain-disabled", surface: "--tug7-surface-segment-primary-normal-plain-rest", role: "informational" },
   { element: "--tug7-element-segment-border-normal-plain-rest", surface: "--tug7-surface-segment-primary-normal-plain-rest", role: "informational" },
 

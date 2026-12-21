@@ -9,7 +9,8 @@
  * label plus the size's side padding, and stretches to the row's height. The
  * selected segment paints its own pill in the selection blue (the
  * non-animated arm); an unselected segment under the pointer takes the hover
- * ink and a 7% wash of it. Between two unselected neighbours a 1px pipe in
+ * ink and a 7% wash of it, and one a press is over takes the pressed ink and
+ * the pressed wash, the selected one its pressed pill (the `:active` rules). Between two unselected neighbours a 1px pipe in
  * the border colour stands at the later segment's left edge, inset 12.5% top
  * and bottom (the `::before` rule); a selected neighbour hides it, since the
  * selection fill owns that seam. A disabled group fades as a whole.
@@ -86,20 +87,27 @@ slim_rect slim_segmented_control_draw(slim_display_list *dl, slim_ui *ui, slim_i
     slim_dl_quad(dl, id, &q);
 
     slim_color on = slim_ui_color(ui, "tug7-surface-toggle-primary-normal-on-rest");
+    slim_color on_pressed = slim_ui_color(ui, "tug7-surface-toggle-primary-normal-on-active");
     slim_color ink_on = slim_ui_color(ui, "tug7-element-segment-text-normal-active-rest");
     slim_color ink = slim_ui_color(ui, "tug7-element-segment-text-normal-plain-rest");
     slim_color ink_hover = slim_ui_color(ui, "tug7-element-segment-text-normal-plain-hover");
+    slim_color ink_pressed = slim_ui_color(ui, "tug7-element-segment-text-normal-plain-active");
+    slim_color wash_pressed = slim_ui_color(ui, "tug7-surface-segment-primary-normal-plain-active");
     for (int i = 0; i < n; i++) {
         slim_id seg = slim_id_index(id, (uint32_t)i);
         slim_rect cell = {box.x + border + padding + i * (widest + gap), box.y + border + padding,
                           widest, row_h};
         bool selected = i == c->selected;
-        bool hovered = !c->disabled && !selected && i == c->hovered;
+        bool pressed = !c->disabled && i == c->pressed;
+        bool hovered = !c->disabled && !selected && !pressed && i == c->hovered;
         slim_color fill = {0, 0, 0, 0};
         slim_color text = ink;
         if (selected) {
-            fill = on;
+            fill = pressed ? on_pressed : on;
             text = ink_on;
+        } else if (pressed) {
+            text = ink_pressed;
+            fill = wash_pressed;
         } else if (hovered) {
             text = ink_hover;
             fill = slim_mix(ink_hover, 0.07f, (slim_color){0, 0, 0, 0});

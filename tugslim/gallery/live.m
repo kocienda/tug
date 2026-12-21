@@ -163,6 +163,8 @@ static float after(SlakPart *part) {
                       }];
     /* A switch's `performClick:` shows no pressed look (R19). */
     _wrap.showsKeyPress = NO;
+    /* Its knob follows a press across the md track (R33). */
+    _wrap.slideWidth = 36;
     y = 76;
     _range = [_page addSegments:3
                              id:slim_id_child(root, "range")
@@ -174,6 +176,7 @@ static float after(SlakPart *part) {
                                                          .count = 3,
                                                          .selected = look.selected,
                                                          .hovered = look.hovered,
+                                                         .pressed = look.pressed,
                                                          .size = SLIM_SIZE_MD};
                              return slim_segmented_control_draw(list, &ui, itemId, origin, &c);
                            }];

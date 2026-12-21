@@ -51,8 +51,17 @@
  *   other-window              the slak window opens with a second beside it
  *   keyboard-navigation       macOS's Keyboard navigation is on while the
  *                             window is open, and put back after
+ *   looks                     the reference writes a `look` line each time a
+ *                             control's rendered bitmap changes, against
+ *                             the one it drew at rest
+ *   disabled                  the reference's controls and table are disabled
  *   segments-none             both windows' segmented control starts with
  *                             no segment selected
+ *   env NAME=VALUE ...        each window starts with these in its
+ *                             environment: SLIM_READING_ROWS,
+ *                             SLIM_READING_ACCENTED and SLIM_READING_REFUSE
+ *                             change the scroll page's rows and its
+ *                             type-select delegate on both sides
  *
  *   wait <secs>
  *   move <part> [dx dy]       the pointer to a part's centre, moved off by dx dy
@@ -63,7 +72,8 @@
  *   hold <combo> <secs>       a key held: repeats at the user's delay and rate
  *   scroll <dy> <secs>        two fingers moved and lifted with no flick
  *   flick <v>                 a flick and its glide, v points a tick at release
- *   at <ms> <step>            a step taken that long into the next flick's glide
+ *   at <ms> <step>            a step taken that long into the next flick's glide,
+ *                             by the clock
  *   touch                     fingers rested and lifted: may-begin, cancelled
  *   wheel <notches>           a mouse wheel, one legacy event a notch
  *   other show|cover|uncover|gone   a window of another app
@@ -71,6 +81,11 @@
  *   resize <dx> <dy> <secs>   the window's corner dragged
  *   cmdtab                    Command-Tab, to the app used before
  *   menu <title>              an item of the app's menu bar chosen, by its title
+ *   navigation on|off         macOS's Keyboard navigation switched with the
+ *                             window up, written as System Settings writes it
+ *                             and announced as it announces it; a section
+ *                             using it says `keyboard-navigation`, so the
+ *                             setting is put back after
  *
  * A step prefixed `native:` or `slak:` is taken on that side only. A part is
  * a name from the window's parts file (`slak_parts.h`), or `window` (its
@@ -386,6 +401,12 @@ static CGPoint part_point(NSString *name) {
 /* The pointer carried to `to` over a few events, as a hand carries it. */
 static void glide_pointer(CGPoint to) {
     CGPoint from = pointer();
+    /* A pointer already in place posts no moves: ten of them take most of a
+     * second in a guest, which put a press meant for mid-glide after the
+     * glide had ended (R33). */
+    if (fabs(to.x - from.x) < 0.5 && fabs(to.y - from.y) < 0.5) {
+        return;
+    }
     int steps = 10;
     for (int i = 1; i <= steps; i++) {
         CGPoint at = CGPointMake(from.x + (to.x - from.x) * i / steps, from.y + (to.y - from.y) * i / steps);
@@ -458,7 +479,16 @@ static combo parse_combo(NSString *text) {
 
 static void post_key(CGKeyCode code, BOOL down, CGEventFlags flags, BOOL repeat) {
     CGEventRef event = CGEventCreateKeyboardEvent(gSource, code, down);
-    CGEventSetFlags(event, CGEventGetFlags(event) | flags);
+    /* A new event takes the source's held flags, and those can carry the
+     * Function (Globe) flag, which a keyboard sets only on the arrows, the
+     * page and function keys (codes 96 and up). On a letter it makes a Globe
+     * shortcut: on macOS 26 a `d` so posted started dictation and never
+     * reached the list (R29). */
+    CGEventFlags inherited = CGEventGetFlags(event);
+    if (code < 96) {
+        inherited &= ~(CGEventFlags)kCGEventFlagMaskSecondaryFn;
+    }
+    CGEventSetFlags(event, inherited | flags);
     if (repeat) {
         CGEventSetIntegerValueField(event, kCGKeyboardEventAutorepeat, 1);
     }
@@ -524,11 +554,16 @@ static void flick(int velocity) {
     NSArray<NSArray<NSString *> *> *during = [gDuring copy];
     [gDuring removeAllObjects];
     NSUInteger next = 0;
-    double speed = velocity, elapsed = 0;
+    double speed = velocity;
+    /* A step's time into the glide is read from the clock, not counted in
+     * ticks: posting an event in a guest can take several ticks' time, and a
+     * count of ticks then put a step 250 ms in well after the glide had
+     * ended (R33). */
+    CFAbsoluteTime began = CFAbsoluteTimeGetCurrent();
     BOOL touched = NO;
     while (fabs(speed) >= 1) {
         nap(kTick);
-        elapsed += kTick;
+        double elapsed = CFAbsoluteTimeGetCurrent() - began;
         while (next < during.count && during[next][0].doubleValue <= elapsed * 1000) {
             NSArray<NSString *> *words = [during[next] subarrayWithRange:NSMakeRange(1, during[next].count - 1)];
             next++;
@@ -812,6 +847,19 @@ static void step(NSArray<NSString *> *words) {
         mouse(kCGEventLeftMouseUp, pointer(), kCGMouseButtonLeft, 1, 0);
         gMouseDown = NO;
         nap(0.4);
+    } else if ([verb isEqualToString:@"navigation"] && count == 2) {
+        BOOL on = [words[1] isEqualToString:@"on"];
+        NSTask *task = [NSTask launchedTaskWithExecutableURL:[NSURL fileURLWithPath:@"/usr/bin/defaults"]
+                                                   arguments:@[ @"write", @"-g", @"AppleKeyboardUIMode", @"-int",
+                                                                on ? @"2" : @"0" ]
+                                                       error:NULL
+                                          terminationHandler:nil];
+        [task waitUntilExit];
+        [[NSDistributedNotificationCenter defaultCenter] postNotificationName:@"com.apple.KeyboardUIModeDidChange"
+                                                                       object:nil
+                                                                     userInfo:nil
+                                                           deliverImmediately:YES];
+        nap(0.5);
     } else if ([verb isEqualToString:@"cmdtab"]) {
         post_key(55, YES, kCGEventFlagMaskCommand, NO);
         nap(0.05);
@@ -849,6 +897,9 @@ static void step(NSArray<NSString *> *words) {
 @property(nonatomic) BOOL otherWindow;
 @property(nonatomic) BOOL keyboardNavigation;
 @property(nonatomic) BOOL segmentsNone;
+@property(nonatomic) BOOL looks;
+@property(nonatomic) BOOL disabled;
+@property(nonatomic, copy) NSString *env;
 @property(nonatomic, strong) NSMutableArray<NSString *> *steps;
 @end
 
@@ -900,6 +951,12 @@ static NSArray<Section *> *read_script(NSString *path) {
             section.keyboardNavigation = YES;
         } else if ([line isEqualToString:@"segments-none"]) {
             section.segmentsNone = YES;
+        } else if ([line isEqualToString:@"looks"]) {
+            section.looks = YES;
+        } else if ([line isEqualToString:@"disabled"]) {
+            section.disabled = YES;
+        } else if ([line hasPrefix:@"env "]) {
+            section.env = [line substringFromIndex:4];
         } else {
             [section.steps addObject:line];
         }
@@ -1056,9 +1113,10 @@ int main(int argc, const char **argv) {
                 }
                 any = YES;
                 for (NSString *side in section.sides) {
-                    printf("%s\t%s\t%s\t%d\t%d\t%d\t%s\n", section.name.UTF8String, side.UTF8String,
+                    printf("%s\t%s\t%s\t%d\t%d\t%d\t%d\t%d\t%s\t%s\n", section.name.UTF8String, side.UTF8String,
                            section.page.UTF8String, section.otherWindow, section.keyboardNavigation,
-                           section.segmentsNone, section.title.UTF8String);
+                           section.segmentsNone, section.looks, section.disabled,
+                           section.env.length ? section.env.UTF8String : "-", section.title.UTF8String);
                 }
             }
             if (!any) {

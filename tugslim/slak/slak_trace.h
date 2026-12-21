@@ -12,7 +12,7 @@
  *
  *     <ms since the trace opened> <kind> <who> <what> <fields>
  *
- * where `kind` is one of the six below, `who` is a short fixed name for the
+ * where `kind` is one of the seven below, `who` is a short fixed name for the
  * view or object the fact is about (never a pointer), `what` is the event
  * type, method, notification or property, and the fields are `name=value`
  * pairs.
@@ -27,6 +27,9 @@
  *             through `sendAction:to:from:`
  *   state     a change of first responder, key or main window, app active,
  *             occlusion, backing scale, selection or control value
+ *   look      a control's rendered bitmap changed: whether it is the one it
+ *             drew at rest, and a signature of it (the reference alone,
+ *             under --looks)
  *
  * Nothing is written until a trace is opened, and a closed trace costs one
  * test of a pointer for each line not written.
@@ -45,6 +48,7 @@ extern const char *const SLAK_TRACE_DELEGATE;
 extern const char *const SLAK_TRACE_NOTE;
 extern const char *const SLAK_TRACE_ACTION;
 extern const char *const SLAK_TRACE_STATE;
+extern const char *const SLAK_TRACE_LOOK;
 
 /* Opens the trace at `path`, replacing any file there; `-` is standard
  * output. Times count from this call. NO when the file cannot be written,

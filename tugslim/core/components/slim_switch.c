@@ -39,7 +39,11 @@ slim_rect slim_switch_draw(slim_display_list *dl, slim_ui *ui, slim_id id, slim_
     switch_metrics k = metrics_for(sw->size);
     const float border = 1, padding = 2;
     const char *tone = sw->tone ? sw->tone : "on";
-    bool hover = !sw->disabled && sw->pointer != SLIM_POINTER_REST;
+    /* A press over the switch draws its pressed look, as NSSwitch does;
+     * otherwise the pointer over it draws hover. */
+    const char *state = sw->pointer == SLIM_POINTER_ACTIVE  ? "active"
+                        : sw->pointer != SLIM_POINTER_REST ? "hover"
+                                                            : "rest";
     float opacity = sw->disabled ? slim_ui_number(ui, "tugx-control-disabled-opacity") : 1;
 
     slim_color fill = {0, 0, 0, 0};
@@ -49,12 +53,10 @@ slim_rect slim_switch_draw(slim_display_list *dl, slim_ui *ui, slim_id id, slim_
         fill = edge = slim_ui_color(ui, "tug7-surface-toggle-track-normal-%s-disabled", tone);
         thumb = slim_ui_color(ui, "tug7-element-toggle-thumb-normal-plain-disabled");
     } else if (sw->on) {
-        fill = edge = slim_ui_color(ui, "tug7-surface-toggle-track-normal-%s-%s", tone,
-                                    hover ? "hover" : "rest");
+        fill = edge = slim_ui_color(ui, "tug7-surface-toggle-track-normal-%s-%s", tone, state);
         thumb = slim_ui_color(ui, "tug7-element-toggle-thumb-normal-on-rest");
     } else {
-        edge = slim_ui_color(ui, "tug7-surface-toggle-track-normal-off-%s",
-                             hover ? "hover" : "rest");
+        edge = slim_ui_color(ui, "tug7-surface-toggle-track-normal-off-%s", state);
         thumb = slim_ui_color(ui, "tug7-element-toggle-thumb-normal-plain-rest");
     }
 

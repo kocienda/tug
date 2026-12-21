@@ -520,6 +520,7 @@ static void build_segmented_control(slim_display_list *list, slim_ui *ui, float 
                 .count = 3,
                 .selected = 1,
                 .hovered = states[i].hovered,
+                .pressed = -1,
                 .size = SLIM_SIZE_MD,
                 .disabled = states[i].disabled,
             };
@@ -540,6 +541,7 @@ static void build_segmented_control(slim_display_list *list, slim_ui *ui, float 
             .count = 3,
             .selected = 0,
             .hovered = -1,
+            .pressed = -1,
             .size = (slim_size)s,
         };
         slim_rect r = slim_segmented_control_draw(

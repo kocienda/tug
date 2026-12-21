@@ -147,7 +147,7 @@ static void script_writes_every_kind(void) {
     if (!lines) {
         return;
     }
-    NSSet<NSString *> *known = [NSSet setWithObjects:@"event", @"call", @"delegate", @"note", @"action", @"state", nil];
+    NSSet<NSString *> *known = [NSSet setWithObjects:@"event", @"call", @"delegate", @"note", @"action", @"state", @"look", nil];
     NSMutableSet<NSString *> *seen = [NSMutableSet set];
     BOOL every_line_known = YES;
     for (NSString *line in lines) {
@@ -160,7 +160,7 @@ static void script_writes_every_kind(void) {
         }
         [seen addObject:kind];
     }
-    SLIM_CHECK_MSG(every_line_known, "every line is one of the six kinds");
+    SLIM_CHECK_MSG(every_line_known, "every line is one of the seven kinds");
     SLIM_CHECK_MSG([seen containsObject:@"event"], "an event line appears");
     SLIM_CHECK_MSG([seen containsObject:@"call"], "a call line appears");
     SLIM_CHECK_MSG([seen containsObject:@"delegate"], "a delegate line appears");
