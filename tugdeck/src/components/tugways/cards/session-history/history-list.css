@@ -129,6 +129,25 @@
    column its own subject lines start at — which is the misalignment a reader
    sees as the chip floating right of the text it belongs to. */
 .history-list-session-chip,
-.history-list-join-badge {
+.history-list-join-badge,
+.history-list-tag-badge {
   vertical-align: baseline;
+}
+
+/* A tag pill: the shared chip skin (`session-identity.css`) around a tag
+   glyph and the tag's name. The glyph is the tag's sigil, drawn muted the way
+   the arc atom's `^` is, so the name carries the ink. */
+.history-list-tag-chip {
+  display: inline-flex;
+  align-items: center;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.history-list-tag-icon {
+  flex: none;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.history-list-tag-name {
+  white-space: nowrap;
 }

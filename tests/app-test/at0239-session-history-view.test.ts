@@ -13,6 +13,8 @@
  *   2. Each commit row leads with the commit atom — the read-only skin,
  *      labelled `commit:<8-char sha>` (the lifecycle dot is gone) — and NO row
  *      carries the old full-40-char hash.
+ *   2b. Each row carries a tag pill for exactly the tags git says point at
+ *      its commit.
  *   3. Expand the top commit → the committer's identity (name + email), the
  *      message body, and the commit's changed files (a `ChangesList`, served
  *      by the new GIT_COMMIT_FILES path) render, each row leading with the
@@ -247,6 +249,28 @@ describe.skipIf(!SHOULD_RUN)(
               })()`,
             );
             expect(hasFullHashPre).toBe(false);
+
+            // Every rendered row carries exactly the tags git says point at
+            // its commit — a release reads as a tag pill beside its subject,
+            // and an untagged commit carries none.
+            const renderedTags = await app.body("D").evalJS<Record<string, string[]>>(
+              `(function(){
+                var out = {};
+                document.querySelectorAll(${JSON.stringify(ROW)}).forEach(function(row){
+                  out[row.getAttribute('data-sha')] = Array.prototype.map.call(
+                    row.querySelectorAll('[data-testid="session-history-tag-badge"]'),
+                    function(b){ return b.getAttribute('data-tag'); }
+                  ).sort();
+                });
+                return out;
+              })()`,
+            );
+            const expectedTags: Record<string, string[]> = {};
+            for (const sha of Object.keys(renderedTags)) {
+              const listed = gitOut(["tag", "--points-at", sha]);
+              expectedTags[sha] = listed === "" ? [] : listed.split("\n").sort();
+            }
+            expect(renderedTags).toEqual(expectedTags);
 
             // Expand the top commit via the real fold cue.
             await app.body("D").evalJS<void>(

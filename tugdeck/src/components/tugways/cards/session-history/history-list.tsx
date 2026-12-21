@@ -50,8 +50,9 @@
 
 import "./history-list.css";
 
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import type React from "react";
+import { Tag as TagIcon } from "lucide-react";
 
 import { TugListRow } from "@/components/tugways/tug-list-row";
 import { TugBlockFoldCue } from "@/components/tugways/tug-block-fold-cue";
@@ -98,16 +99,19 @@ function joinBadgeText(arcName: string): string {
 }
 
 /**
- * Everything a History filter matches a commit on, aimed by `scope`: its hash,
- * its message (subject + body), its details (who and when), and the paths it
- * touched. Not the diffs — a filter that read hunks would be searching the
- * repo, and this is a control for trimming a list of commits down to the ones
- * worth reading.
+ * Everything a History filter matches a commit on, aimed by `scope`: its hash
+ * and tags, its message (subject + body), its details (who and when), and the
+ * paths it touched. Not the diffs — a filter that read hunks would be searching
+ * the repo, and this is a control for trimming a list of commits down to the
+ * ones worth reading.
  *
  * The hash is matched at its full 40 characters even though rows display
  * eight, so a sha pasted from anywhere finds its commit, and it is matched
  * literally: a sha is typed character for character, so a term passes only
  * where it is a run of the sha, never a subsequence of another commit's.
+ * A tag rides with the hash — both are names for the commit rather than
+ * things it says — and is matched literally for the same reason: `v0.9`
+ * should find `v0.9.15`, never a scatter of those characters elsewhere.
  */
 export function commitFilterFields(
   commit: GitLogCommit,
@@ -116,6 +120,7 @@ export function commitFilterFields(
   const fields: FilterField[] = [];
   if (scope.includes("hash")) {
     fields.push(literalFilterField(commit.sha));
+    for (const tag of commit.tags ?? []) fields.push(literalFilterField(tag));
   }
   if (scope.includes("message")) {
     fields.push(commit.subject, commit.body);
@@ -204,6 +209,9 @@ function matchedContext(
   const arcName = arcNameFromTrailer(commit.tug_arc);
   const visible: FilterField[] = [
     scope.includes("hash") ? literalFilterField(shortSha) : null,
+    ...(scope.includes("hash")
+      ? (commit.tags ?? []).map((tag) => literalFilterField(tag))
+      : []),
     scope.includes("message") ? commit.subject : null,
     scope.includes("message") && arcName !== null ? joinBadgeText(arcName) : null,
   ];
@@ -251,6 +259,9 @@ export function HistoryCommitRow({
   // A commit that landed as an arc join carries the `Tug-Arc:` trailer;
   // History badges it so joins read differently from hand commits ([P09]).
   const arcName = arcNameFromTrailer(commit.tug_arc);
+  // The tags pointing at this commit — a release reads at a glance in a long
+  // run of rows, which is the whole reason to show them.
+  const tags = commit.tags ?? [];
   // Which session made this commit, from its `Tug-Session*` trailers (Spec
   // S03). `null` for a commit made outside Tug, or one predating the trailers
   // — the row then simply carries no chip, which is the honest rendering of a
@@ -392,6 +403,37 @@ export function HistoryCommitRow({
                     is dropped at a line break, so the mark begins the line
                     flush with the text above it and keeps its gap when it sits
                     beside the subject. */}
+                {/* Tags first: a tag names the commit itself, so it reads
+                    nearest the subject, before the marks that say where the
+                    commit came from. Each pill wears the shared chip skin. */}
+                {tags.map((tag) => (
+                  <Fragment key={`tag:${tag}`}>
+                    {" "}
+                    <span
+                      className="history-list-tag-badge"
+                      data-testid="session-history-tag-badge"
+                      data-tag={tag}
+                    >
+                      <span
+                        className="tug-session-identity history-list-tag-chip"
+                        data-tier="chip"
+                        title={`Tagged ${tag}`}
+                      >
+                        <TagIcon
+                          className="history-list-tag-icon"
+                          size={12}
+                          aria-hidden="true"
+                        />
+                        <span className="history-list-tag-name">
+                          {renderFilterHighlight(
+                            tag,
+                            scopedQuery(filterQuery, filterScope, "hash"),
+                          )}
+                        </span>
+                      </span>
+                    </span>
+                  </Fragment>
+                ))}
                 {arcName !== null ? " " : null}
                 {arcName !== null ? (
                   <span

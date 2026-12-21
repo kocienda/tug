@@ -702,14 +702,21 @@ pub(crate) async fn read_git_log(
         // wears. A landed commit is never rewritten, so the retired key is
         // a read for life rather than a transition.
         //
-        // Adding a trailer field here REQUIRES widening `parse_git_log`'s
-        // `splitn` cap in the same edit, or the new values glue themselves
-        // to the front of every body.
+        // After the trailers, `%D` names the commit's tags: the refs filter
+        // below keeps HEAD and every branch out of it, so it reads
+        // `tag: v1, tag: v2` or nothing. `%D` rather than `%(decorate:…)`,
+        // which needs a newer git than Apple's Command Line Tools ship.
+        //
+        // Adding a field here REQUIRES widening `parse_git_log`'s `splitn`
+        // cap in the same edit, or the new values glue themselves to the
+        // front of every body.
         "--format=%H%x1f%an%x1f%ad%x1f%cn%x1f%ce%x1f%cI%x1f%s\
              %x1f%(trailers:key=Tug-Arc,key=Tug-Dash,valueonly,separator=%x1e)\
              %x1f%(trailers:key=Tug-Session,valueonly,separator=%x1e)\
              %x1f%(trailers:key=Tug-Session-Id,valueonly,separator=%x1e)\
+             %x1f%D\
              %x1f%b",
+        "--decorate-refs=refs/tags/",
         // Each commit's changed paths follow its record, so the History
         // filter can match on the files a commit touched. Paths only —
         // statuses and line counts stay on the `GIT_COMMIT_FILES` route.
@@ -754,6 +761,25 @@ fn strip_tug_trailers(body: &str) -> String {
     kept.join("\n").trim_end().to_string()
 }
 
+/// The tag names in one commit's `%D` decoration under
+/// `--decorate-refs=refs/tags/`: `tag: v1, tag: v2` → `["v1", "v2"]`.
+///
+/// Split on the `, tag: ` that joins two entries rather than on a bare comma,
+/// since a tag name may itself contain one.
+fn parse_tag_decoration(raw: &str) -> Vec<String> {
+    let raw = raw.trim();
+    if raw.is_empty() {
+        return Vec::new();
+    }
+    format!(", {raw}")
+        .split(", tag: ")
+        .skip(1)
+        .map(str::trim)
+        .filter(|name| !name.is_empty())
+        .map(str::to_owned)
+        .collect()
+}
+
 /// Parse `git log -z --name-only` output into [`GitLogCommit`]s.
 ///
 /// `-z` NUL-terminates every chunk, and `--name-only` makes two kinds of chunk
@@ -768,8 +794,9 @@ fn strip_tug_trailers(body: &str) -> String {
 ///
 /// Record fields, 0-indexed: 0 sha, 1 author, 2 author date, 3 committer,
 /// 4 committer email, 5 committer date, 6 subject, **7 the arc trailer,
-/// 8 `Tug-Session`, 9 `Tug-Session-Id`**, 10 the multi-line body with trailing
-/// whitespace trimmed. A trailer field is empty when absent; a repeated
+/// 8 `Tug-Session`, 9 `Tug-Session-Id`**, 10 the tag decoration (`%D`), 11 the
+/// multi-line body with trailing whitespace trimmed. A trailer field is empty
+/// when absent; a repeated
 /// trailer's values are `%x1e`-joined and only the first is kept.
 ///
 /// Records with fewer than seven fields (no subject) are skipped with a
@@ -798,10 +825,10 @@ fn parse_git_log(records: &[String]) -> Vec<GitLogCommit> {
             }
             continue;
         }
-        // 11 = 10 leading fields + the body, which must stay whole. Left one
+        // 12 = 11 leading fields + the body, which must stay whole. Left one
         // short, every trailer value after the cap glues itself to the front
         // of the body — a silent corruption under a green suite.
-        let fields: Vec<&str> = chunk.splitn(11, LOG_FIELD_SEP).collect();
+        let fields: Vec<&str> = chunk.splitn(12, LOG_FIELD_SEP).collect();
         if fields.len() < 7 {
             warn!(record = chunk, "skipping malformed git log record");
             collecting = false;
@@ -818,11 +845,15 @@ fn parse_git_log(records: &[String]) -> Vec<GitLogCommit> {
         let tug_arc = trailer(7);
         let tug_session = trailer(8);
         let tug_session_id = trailer(9);
+        let tags = fields
+            .get(10)
+            .map(|raw| parse_tag_decoration(raw))
+            .unwrap_or_default();
         // `%b` retains trailer lines — git does not remove them — which is why
         // the History card showed raw trailer ink. Strip every Tug trailer so
         // the body is the message the author wrote.
         let body = fields
-            .get(10)
+            .get(11)
             .map(|raw| strip_tug_trailers(raw))
             .unwrap_or_default();
         commits.push(GitLogCommit {
@@ -837,6 +868,7 @@ fn parse_git_log(records: &[String]) -> Vec<GitLogCommit> {
             tug_arc,
             tug_session,
             tug_session_id,
+            tags,
             files: Vec::new(),
         });
         collecting = true;
@@ -1232,7 +1264,7 @@ mod tests {
 
     /// One `git log -z` record. Field order mirrors the `--format` string:
     /// sha, author, date, committer, email, committer date, subject, then the
-    /// three Tug trailers, then the body.
+    /// three Tug trailers, then the tag decoration (empty here), then the body.
     fn log_record(subject: &str, arc: &str, session: &str, session_id: &str, body: &str) -> String {
         [
             "0123456789abcdef0123456789abcdef01234567",
@@ -1245,9 +1277,34 @@ mod tests {
             arc,
             session,
             session_id,
+            "",
             body,
         ]
         .join(&SEP.to_string())
+    }
+
+    #[test]
+    fn the_tag_decoration_lands_in_tags_and_leaves_the_body() {
+        let record = [
+            "0123456789abcdef0123456789abcdef01234567",
+            "Ada",
+            "2026-08-08",
+            "Ada",
+            "ada@example.com",
+            "2026-08-08T09:30:00-07:00",
+            "release",
+            "",
+            "",
+            "",
+            "tag: v1.0, tag: odd, name",
+            "Body.",
+        ]
+        .join(&SEP.to_string());
+        let commits = parse_git_log(&z(&format!("{record}\0")));
+        assert_eq!(commits[0].tags, vec!["v1.0", "odd, name"]);
+        assert_eq!(commits[0].body, "Body.");
+        assert_eq!(parse_tag_decoration(""), Vec::<String>::new());
+        assert_eq!(parse_tag_decoration("tag: v0.9.15"), vec!["v0.9.15"]);
     }
 
     #[test]
@@ -2262,6 +2319,38 @@ index 1111111..2222222 100644
                 commit.body
             );
         }
+    }
+
+    /// Tags reach their commit, lightweight and annotated alike, and a branch
+    /// or HEAD never rides in as one.
+    #[tokio::test]
+    async fn test_git_log_reads_tags() {
+        let temp = init_log_fixture_repo().await;
+        let repo = temp.path().to_path_buf();
+        git(&repo, &["tag", "v1", "HEAD~2"]);
+        git(&repo, &["tag", "-a", "v2", "-m", "annotated", "HEAD"]);
+        git(&repo, &["tag", "also-v2", "HEAD"]);
+        git(&repo, &["branch", "side", "HEAD~1"]);
+
+        let snapshot = build_git_log_snapshot(&repo, "gl-t".to_string(), "ws", 0, 20, "").await;
+        let tags: Vec<(&str, Vec<&str>)> = snapshot
+            .commits
+            .iter()
+            .map(|c| {
+                let mut t: Vec<&str> = c.tags.iter().map(String::as_str).collect();
+                t.sort_unstable();
+                (c.subject.as_str(), t)
+            })
+            .collect();
+        assert_eq!(
+            tags,
+            vec![
+                ("third", vec!["also-v2", "v2"]),
+                ("second", vec![]),
+                ("first", vec!["v1"]),
+            ],
+            "lightweight and annotated tags reach their commit; a branch never does"
+        );
     }
 
     #[tokio::test]

@@ -403,6 +403,7 @@ function narrowCommit(value: unknown): GitLogCommit | null {
   if (typeof sha !== "string" || sha === "" || typeof subject !== "string") return null;
   if (typeof author !== "string" || typeof date !== "string") return null;
   const files = Array.isArray(value.files) ? value.files.filter((f): f is string => typeof f === "string") : [];
+  const tags = Array.isArray(value.tags) ? value.tags.filter((t): t is string => typeof t === "string") : [];
   return {
     sha,
     subject,
@@ -415,6 +416,7 @@ function narrowCommit(value: unknown): GitLogCommit | null {
     tug_arc: optionalString(value.tug_arc),
     tug_session: optionalString(value.tug_session),
     tug_session_id: optionalString(value.tug_session_id),
+    tags,
     files,
   };
 }

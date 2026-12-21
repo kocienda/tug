@@ -402,7 +402,7 @@ export function SessionHistoryView({
                   aria-label="Filter targets"
                   data-testid="session-history-filter-scope"
                   items={[
-                    { value: "hash", label: "Hash", tooltip: "Match the commit hash" },
+                    { value: "hash", label: "Hash", tooltip: "Match the commit hash and its tags" },
                     { value: "message", label: "Message", tooltip: "Match the commit subject and message body" },
                     { value: "detail", label: "Detail", tooltip: "Match the author, committer, and date" },
                     { value: "files", label: "Files", tooltip: "Match the paths the commit changed" },

@@ -185,6 +185,19 @@ describe("commitFilterFields scope", () => {
     expect(matchesIn(["message", "detail", "files"], COMMIT.sha)).toBe(false);
   });
 
+  test("a tag rides with the hash, matched literally", () => {
+    const tagged: GitLogCommit = { ...COMMIT, tags: ["v0.9.15", "release"] };
+    const hit = (scope: CommitFilterScope[], query: string): boolean =>
+      filterQueryMatch(query, commitFilterFields(tagged, scope));
+    expect(hit(["hash"], "v0.9.15")).toBe(true);
+    expect(hit(["hash"], "v0.9")).toBe(true);
+    expect(hit(["hash"], "release")).toBe(true);
+    // A scatter of the tag's characters is not the tag.
+    expect(hit(["hash"], "v95")).toBe(false);
+    // With Hash off, the tag stops finding its commit.
+    expect(hit(["message", "detail", "files"], "v0.9.15")).toBe(false);
+  });
+
   test("every target off matches nothing at all", () => {
     expect(matchesIn([], COMMIT.sha)).toBe(false);
     expect(matchesIn([], "metadata toggle")).toBe(false);

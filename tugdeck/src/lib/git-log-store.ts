@@ -86,6 +86,10 @@ export interface GitLogCommit {
    *  exact ledger join. Machine-only; never displayed. Absent on every legacy
    *  commit, which resolve through `tug_session`'s parenthesized token. */
   tug_session_id?: string;
+  /** The tags pointing at this commit, bare names (`v0.9.15`), in git's
+   *  decoration order. Absent for an untagged commit. The History row shows
+   *  each as a tag pill beside the subject. */
+  tags?: string[];
   /** The commit's changed paths (`--name-only`), repo-relative — paths only.
    *  They ride the log so the History filter can match a commit by the files
    *  it touched; the statuses and line counts an expanded row shows still come

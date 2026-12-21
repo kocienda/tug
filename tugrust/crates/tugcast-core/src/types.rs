@@ -209,6 +209,12 @@ pub struct GitLogCommit {
     /// `tug_session` instead.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tug_session_id: Option<String>,
+    /// The tags pointing at this commit (`%D` under `--decorate-refs=refs/tags/`),
+    /// bare names without the `refs/tags/` prefix, in git's decoration order.
+    /// An annotated tag is named at the commit it peels to. Empty for an
+    /// untagged commit, and absent from the wire then.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tags: Vec<String>,
     /// The commit's changed paths (`--name-only`), repo-relative. Paths ONLY —
     /// the per-file statuses and line counts stay on the `GIT_COMMIT_FILES`
     /// route the expanded row asks for. They ride the log so the History
@@ -2392,6 +2398,7 @@ mod tests {
                     tug_arc: Some("tugarc/feature onto main".to_string()),
                     tug_session: Some("stocky-pixie (f6e43925)".to_string()),
                     tug_session_id: Some("f6e43925-1a2b-4c3d-8e9f-0a1b2c3d4e5f".to_string()),
+                    tags: vec!["v1.0".to_string(), "release".to_string()],
                     files: vec!["src/lib.rs".to_string(), "src/main.rs".to_string()],
                 },
                 GitLogCommit {
@@ -2406,6 +2413,7 @@ mod tests {
                     tug_arc: None,
                     tug_session: None,
                     tug_session_id: None,
+                    tags: Vec::new(),
                     files: Vec::new(),
                 },
             ],
