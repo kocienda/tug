@@ -1,4 +1,5 @@
 import AVFoundation
+import AudioToolbox
 import Foundation
 
 /// A recogniser, as the engine needs one.
@@ -98,6 +99,11 @@ final class DictationEngine {
     /// of the recogniser and the clock gets there first.
     private var finishDeadline: DispatchWorkItem?
 
+    /// The session whose begin cue has played and whose end cue has not.
+    /// Set in `listen`, so a session refused before the microphone went live
+    /// makes no sound at either end.
+    private var cuedId: String?
+
     init(audioDisabled: Bool, emit: @escaping (DictationEvent) -> Void) {
         self.audioDisabled = audioDisabled
         self.emit = emit
@@ -124,6 +130,7 @@ final class DictationEngine {
         recognizer?.cancel()
         teardown()
         liveId = nil
+        cuedId = nil
     }
 
     // MARK: - Starting
@@ -136,6 +143,9 @@ final class DictationEngine {
             recognizer?.cancel()
             teardown()
             liveId = nil
+            // No end cue: the new session's begin cue follows at once, and
+            // two tones back to back would say nothing the second does not.
+            cuedId = nil
             send(.ended(id: previous, reason: .superseded))
         }
 
@@ -239,6 +249,7 @@ final class DictationEngine {
             self.recognizer?.cancel()
             self.teardown()
             self.liveId = nil
+            self.endCue(id)
             self.send(.ended(id: id, reason: .deviceLost))
         }
 
@@ -249,6 +260,15 @@ final class DictationEngine {
             refuse(id, .error, message: error.localizedDescription)
             return
         }
+
+        // The cue that the user may start talking. It plays here, after the
+        // engine is running and the tap is feeding the recogniser, and
+        // nowhere earlier: a permission sheet or an asset download can sit
+        // between the press and this line, and a sound at the press would
+        // promise a microphone that was not yet listening. Never in the
+        // no-audio harness, which returns before reaching `listen`.
+        DictationCue.begin.play()
+        cuedId = id
 
         send(.ready(id: id))
     }
@@ -272,6 +292,7 @@ final class DictationEngine {
         _ = reducer.finish()
         teardown()
         liveId = nil
+        endCue(id)
         send(.ended(id: id, reason: .stopped))
 
         // Anything the recogniser reports after this arrives with `liveId`
@@ -302,6 +323,7 @@ final class DictationEngine {
         // stopped talking when they asked to finish, and buffers recorded
         // after that are not part of what they said.
         releaseAudio()
+        endCue(id)
 
         guard let recognizer else {
             // Nothing to finalize — the no-audio harness ([P01]), or a
@@ -335,6 +357,7 @@ final class DictationEngine {
         _ = reducer.finish()
         teardown()
         liveId = nil
+        endCue(id)
         send(.ended(id: id, reason: .stopped))
     }
 
@@ -343,6 +366,15 @@ final class DictationEngine {
         teardown()
         liveId = nil
         send(.refused(id: id, reason: refusal, message: message))
+    }
+
+    /// The end cue, once per session that had its begin cue: the microphone
+    /// has stopped listening. A finish plays it at the request, when the
+    /// microphone goes back, and its completion then finds nothing to play.
+    private func endCue(_ id: String) {
+        guard cuedId == id else { return }
+        cuedId = nil
+        DictationCue.end.play()
     }
 
     /// Give the microphone back. Safe to call with nothing running.
@@ -392,5 +424,54 @@ final class DictationEngine {
             TugLog.debug("dictation", "\(event.id) \(event.kind.rawValue)")
             emit(event)
         }
+    }
+}
+
+/// The tones macOS's own dictation plays as the microphone opens and closes,
+/// `begin_record.caf` and `end_record.caf` from CoreAudio's system sounds.
+///
+/// They play through System Sound Services rather than `NSSound`, which is
+/// what the OS's dictation does and what keeps them out of the app's own
+/// audio graph: an `NSSound` played beside a running `AVAudioEngine` input
+/// was heard on the first session and silent on every one after it. A
+/// system without the file — a future macOS that moves it — creates no
+/// sound and plays nothing, which costs dictation nothing.
+enum DictationCue {
+    case begin
+    case end
+
+    private static let directory =
+        "/System/Library/Components/CoreAudio.component/Contents/SharedSupport/SystemSounds/system/"
+
+    private static let beginSound = load("begin_record.caf")
+    private static let endSound = load("end_record.caf")
+
+    func play() {
+        let sound = self == .begin ? Self.beginSound : Self.endSound
+        guard let sound else { return }
+        AudioServicesPlaySystemSoundWithCompletion(sound, nil)
+    }
+
+    private static func load(_ name: String) -> SystemSoundID? {
+        let url = URL(fileURLWithPath: directory + name)
+        var id: SystemSoundID = 0
+        let status = AudioServicesCreateSystemSoundID(url as CFURL, &id)
+        guard status == noErr else {
+            TugLog.info("dictation", "cue \(name) unavailable (\(status))")
+            return nil
+        }
+        // A created system sound is a UI sound unless told otherwise, and
+        // macOS mutes UI sounds when "Play user interface sound effects" is
+        // off — which silenced both cues on a Mac with that setting off.
+        // The dictation tones are not interface chrome; they say whether the
+        // microphone is listening, and macOS's own dictation plays them
+        // whatever that setting says.
+        var isUISound: UInt32 = 0
+        AudioServicesSetProperty(
+            kAudioServicesPropertyIsUISound,
+            UInt32(MemoryLayout<SystemSoundID>.size), &id,
+            UInt32(MemoryLayout<UInt32>.size), &isUISound
+        )
+        return id
     }
 }
