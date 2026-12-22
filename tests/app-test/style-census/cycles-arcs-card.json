@@ -416,7 +416,7 @@
     "row-gap": "normal",
     "text-transform": "uppercase"
   },
-  ".arcs-section [data-slot=\"cycle-surface\"] [data-slot=\"cycle-map\"] .cycle-map-seal:not([data-carried]) .tug-seal": {
+  ".arcs-section [data-slot=\"cycle-surface\"] [data-slot=\"cycle-map\"] .cycle-map-seal .tug-seal": {
     "align-items": "center",
     "background-color": "oklch(0.28 0.01 263.333344)",
     "border-bottom-color": "oklch(0.78 0.1267 250)",

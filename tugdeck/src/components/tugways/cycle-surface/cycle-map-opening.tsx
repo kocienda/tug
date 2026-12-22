@@ -2,17 +2,23 @@
  * cycle-map-opening — a map's mark opening where it stands: the frame it
  * grows into, the motion, and the writes that move the map around it.
  *
- * Where everything goes is `cycle-map-layout`'s to say (`openCycleMap`,
- * `openCycleMapShelf`); this module says when, and puts it on the page.
+ * Where everything goes is `cycle-map-layout`'s to say: it lays a plane out
+ * closed and open (`spreadCycleMap`, `spreadCycleMapShelf`) and gives any point
+ * between the two. This module says when, and puts it on the page.
  *
  * React draws the closed map, and mounts the opened mark's frame at the closed
  * mark's box. From there nothing goes through React: the frame's content is
- * laid out whole at its open width when it mounts, so its height is read once,
- * before the first frame, and then each frame of the motion works out the
- * plane's geometry and writes it on the marks, the block frames, the wires and
- * the plane. A render in the middle of it, or while a mark stands open, draws
- * the closed map again, and the plane writes the open one back over it before
+ * laid out whole at its open width when it mounts, so its height is read before
+ * the first frame, and then each frame of the motion works out the plane's
+ * geometry and writes it on the marks, the block frames, the wires and the
+ * plane. A render in the middle of it, or while a mark stands open, draws the
+ * closed map again, and the plane writes the open one back over it before
  * paint.
+ *
+ * The marks beside the open one give it their width. A titled one's words stay
+ * laid out at their closed width and are cut, with a soft edge, so they never
+ * wrap again as it narrows; where it ends too narrow to read they fade out
+ * (`cycleMapNarrowed`).
  *
  * The wires are why each frame is written: a wire is one path from the diagram
  * pen, whose turns and head no transform can stretch. The clock is
@@ -21,7 +27,7 @@
  *
  * Laws: [L06] a mark's growth is appearance, held in a ref and written to the
  *       DOM; [L13] the animator owns the clock and the landing; [L19]
- *       component authoring guide; [L20] owns `--tugx-cycle-map-grown`;
+ *       component authoring guide; [L20] owns `--tugx-cycle-map-grown`, `-cut`, `-shown` and `-tuck`;
  *       [L27] the loop, the clock and the observer end with their owner.
  *
  * @module components/tugways/cycle-surface/cycle-map-opening
@@ -36,9 +42,9 @@ import { useReadOnlyTextSurface } from "@/components/tugways/use-read-only-text-
 import type { MapWirePath } from "@/lib/lazy/load-tuggraphics";
 import { getTugTiming, isTugMotionEnabled } from "@/lib/scale-timing";
 
-import { CYCLE_DISC, type CycleMapBlockBox, type CycleMapBox, type CycleMapOpening } from "./cycle-map-layout";
+import { CYCLE_DISC, type CycleMapBlockBox, type CycleMapBox } from "./cycle-map-layout";
 
-/** How wide an opened mark is, in px, at every size. */
+/** How wide an opened mark is at most, in px, at every size. Its band may have less to give it. */
 export const CYCLE_MAP_OPEN_WIDTH = 340;
 
 /** How long a mark takes to open, or to close, in ms. */
@@ -47,8 +53,17 @@ export const CYCLE_MAP_OPEN_MS = 220;
 /** The opened frame's own edge, each side, in px. */
 const EDGE = 1;
 
+/** Where a titled mark's disc stands past its leading edge, in px: its edge and its padding. */
+export const CYCLE_MAP_DISC_INSET = 7;
+
 /** Where a mark's words start past its disc's left edge, in px: the disc and the gap after it. */
 const DISC_ROOM = CYCLE_DISC + 8;
+
+/** What a titled mark takes across beside its words, in px: up to where they start, then its padding and edge. */
+export const CYCLE_MAP_WORDS_INSET = CYCLE_MAP_DISC_INSET + DISC_ROOM + 9;
+
+/** The narrowest titled mark, in px, that still shows words. */
+export const CYCLE_MAP_WORDS_LEAST = 120;
 
 /** What a detail may hold that answers a right-click with a menu of its own: some atoms, and an arc's verbs. */
 const PARTS_WITH_MENUS =
@@ -78,7 +93,16 @@ export interface CycleMapOpen {
 }
 
 /** The opened mark by its key, since each plane numbers its own marks. */
-export type MarkOpening = Omit<CycleMapOpening, "n"> & { key: string };
+export interface MarkOpening {
+  key: string;
+  /** The frame's height once open, its edge included. */
+  height: number;
+  /** How far it has grown, from 0 (closed) to 1 (open). */
+  grown: number;
+}
+
+/** The opened mark as its own plane knows it, by its number there. */
+export type PlaneOpening = Omit<MarkOpening, "key"> & { n: number };
 
 /** What an opening is told, and what tells the map's planes. */
 export interface CycleMapMotion {
@@ -95,14 +119,74 @@ export function cycleMapOpenEase(t: number): number {
   return t < 0.5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2;
 }
 
+/** What a titled mark shows of itself while it stands narrower than it is closed. */
+export interface CycleMapNarrowed {
+  /** How much of its width is gone, in px, which is what its words are cut by. */
+  cut: number;
+  /** How much of its words shows, from 0 to 1. */
+  shown: number;
+  /** How far its disc moves toward its leading edge, in px, to stand centred once the mark is not much wider. */
+  tuck: number;
+}
+
+/**
+ * A titled mark on its way from its closed width to the one it has beside an
+ * open mark. Its words go with the motion when it ends narrower than
+ * {@link CYCLE_MAP_WORDS_LEAST}, so at rest a mark shows its words or none, and
+ * never half of them.
+ */
+export function cycleMapNarrowed(closed: number, open: number, grown: number): CycleMapNarrowed {
+  if (open >= closed) return { cut: 0, shown: 1, tuck: 0 };
+  const cut = (closed - open) * grown;
+  return {
+    cut,
+    shown: open < CYCLE_MAP_WORDS_LEAST ? 1 - grown : 1,
+    tuck: Math.max(0, CYCLE_MAP_DISC_INSET - Math.max(0, (closed - cut - CYCLE_DISC) / 2)),
+  };
+}
+
+/**
+ * A mark's open size: `widthAt` is how wide its band lets it be at a height,
+ * since its wires' turns can take from it, and `heightAt` how tall what it
+ * holds stands at a width. A width that does not come back is given up, never
+ * taken again, so the two settle.
+ */
+export function settleOpenSize(
+  widthAt: (height: number) => number,
+  heightAt: (width: number) => number,
+  from: number,
+): { width: number; height: number } {
+  let width = widthAt(from);
+  for (;;) {
+    const height = heightAt(width);
+    const next = widthAt(height);
+    if (next >= width) return { width, height };
+    width = next;
+  }
+}
+
+/** `make`, holding its last answer: a motion asks for one mark at one height on every frame. */
+export function lastSpread<S>(make: (n: number, height: number) => S): (n: number, height: number) => S {
+  let last: { n: number; height: number; spread: S } | null = null;
+  return (n, height) => {
+    if (last === null || last.n !== n || last.height !== height) last = { n, height, spread: make(n, height) };
+    return last.spread;
+  };
+}
+
 /**
  * Runs a map's opening: from `open`, which mark is open and which way it is
  * going, to the planes that joined. A mark turned back part way goes back from
  * where it is, in that share of the time.
+ *
+ * Nothing runs until the map is `settled`, its bands cut for its host: a mark
+ * the map mounts open would otherwise be said open, and scrolled to, where it
+ * stood before the fold moved it.
  */
 export function useCycleMapMotion(
   rootRef: React.RefObject<HTMLElement | null>,
   open: CycleMapOpen | null,
+  settled: boolean,
 ): CycleMapMotion {
   const state = useRef({ key: null as string | null, grown: 0, height: 0, mounted: false }).current;
   const openRef = useRef(open);
@@ -112,9 +196,7 @@ export function useCycleMapMotion(
   if (motionRef.current === null) {
     const writers = new Set<(opening: MarkOpening | null) => void>();
     const now = (): MarkOpening | null =>
-      state.key === null
-        ? null
-        : { key: state.key, width: CYCLE_MAP_OPEN_WIDTH, height: state.height, grown: state.grown };
+      state.key === null ? null : { key: state.key, height: state.height, grown: state.grown };
     const writeAll = (): void => {
       const opening = now();
       for (const write of writers) write(opening);
@@ -138,6 +220,7 @@ export function useCycleMapMotion(
   const key = open?.key ?? null;
   const closing = open?.closing ?? false;
   useLayoutEffect(() => {
+    if (!settled) return;
     const mounting = !state.mounted;
     state.mounted = true;
     if (state.key !== key) {
@@ -167,6 +250,8 @@ export function useCycleMapMotion(
       return;
     }
     const clock = timelineMark(root, CYCLE_MAP_OPEN_MS * Math.abs(to - from));
+    // The planes wrote before this knew of the mark: it stands where it starts from.
+    motion.writeAll();
     let live = true;
     let frame = 0;
     const step = (): void => {
@@ -196,7 +281,7 @@ export function useCycleMapMotion(
       stop();
       clock.cancel();
     };
-  }, [key, closing, motion, rootRef, state]);
+  }, [key, closing, settled, motion, rootRef, state]);
 
   return motion;
 }
@@ -210,6 +295,8 @@ export interface PlanePlaces {
   frames: readonly Omit<CycleMapBlockBox, "members">[];
   /** The wires, in their strokes' order; null where none is drawn. */
   wires: readonly (MapWirePath | null)[] | null;
+  /** What each titled mark shows of itself, in the boxes' order; null when none is narrower than it is closed. */
+  narrowed: readonly CycleMapNarrowed[] | null;
 }
 
 /**
@@ -224,7 +311,7 @@ export function usePlaneOpening(
   planeRef: React.RefObject<HTMLElement | null>,
   motion: CycleMapMotion,
   numberOf: (key: string) => number | undefined,
-  placesOf: (opening: CycleMapOpening | null) => PlanePlaces,
+  placesOf: (opening: PlaneOpening | null) => PlanePlaces,
 ): void {
   const moved = useRef(false);
   useLayoutEffect(() => {
@@ -269,25 +356,40 @@ function planeWriter(plane: HTMLElement): PlaneWriter {
     el.style.width = `${box.width}px`;
     el.style.height = `${box.height}px`;
   };
+  const setNarrowed = (el: HTMLElement, narrowed: CycleMapNarrowed | undefined): void => {
+    if (narrowed === undefined || narrowed.cut === 0) {
+      if (el.dataset.narrowed === undefined) return;
+      delete el.dataset.narrowed;
+      for (const name of ["cut", "shown", "tuck"]) el.style.removeProperty(`--tugx-cycle-map-${name}`);
+      return;
+    }
+    el.dataset.narrowed = "";
+    el.style.setProperty("--tugx-cycle-map-cut", `${narrowed.cut}px`);
+    el.style.setProperty("--tugx-cycle-map-shown", String(narrowed.shown));
+    el.style.setProperty("--tugx-cycle-map-tuck", `${narrowed.tuck}px`);
+  };
   return (places, open, grown) => {
     plane.style[width] = `${places.width}px`;
     plane.style.height = `${places.height}px`;
     svg?.setAttribute("width", String(places.width));
     svg?.setAttribute("height", String(places.height));
-    for (const box of places.boxes) {
-      if (box.n === open) {
-        // The mark stands still; its frame grows from under it.
-        if (opened !== null) {
-          setBox(opened, box);
-          opened.style.setProperty("--tugx-cycle-map-grown", String(grown));
-        }
-        continue;
+    places.boxes.forEach((box, i) => {
+      if (box.n === open && opened !== null) {
+        setBox(opened, box);
+        opened.style.setProperty("--tugx-cycle-map-grown", String(grown));
       }
       const el = marks.get(box.n);
-      if (el === undefined) continue;
-      el.style.left = `${box.left}px`;
-      el.style.top = `${box.top}px`;
-    }
+      if (el === undefined) return;
+      // An open mark's button is its disc alone, which rides at the frame's
+      // top-left corner and keeps its size.
+      if (el.dataset.open !== undefined) {
+        el.style.left = `${box.left}px`;
+        el.style.top = `${box.top}px`;
+        return;
+      }
+      setBox(el, box);
+      setNarrowed(el, places.narrowed?.[i]);
+    });
     places.frames.forEach((box, i) => {
       const el = frames[i];
       if (el !== undefined) setBox(el, box);
@@ -305,7 +407,8 @@ function planeWriter(plane: HTMLElement): PlaneWriter {
 
 /**
  * The opened mark's frame. It mounts at the closed mark's box, under the mark's
- * own button, which goes on drawing the disc and is what closes it. What the
+ * own button, which goes on drawing the disc at the frame's top-left corner,
+ * wherever that goes, and is what closes it. What the
  * closed mark said (`words`) fades as the head and the body come in, so the
  * first frame and the last look as the closed mark does.
  *
@@ -316,6 +419,7 @@ export function CycleMapOpened({
   open,
   box,
   disc,
+  widthAt,
   words,
   exit,
   motion,
@@ -325,6 +429,8 @@ export function CycleMapOpened({
   box: CycleMapBox;
   /** Where the mark's disc stands in that box. */
   disc: { left: number; top: number };
+  /** How wide the mark opens when what it holds stands this tall. A new one is read again. */
+  widthAt: (height: number) => number;
   /** The closed mark's words, on a map whose marks say them, else null. */
   words: React.ReactNode;
   /** The mark's exit mark, which hangs from the frame's corner while it is open. */
@@ -347,15 +453,28 @@ export function CycleMapOpened({
   );
   // Laid out at its open width from the start, so this first reading is the
   // height the mark grows to; anything that settles later is read as it does.
+  // The width is written here alone: a render has no say in it.
   useLayoutEffect(() => {
     const detail = detailRef.current;
     if (detail === null) return;
-    const read = (): void => motion.measured(detail.offsetHeight + EDGE * 2);
+    let height = 0;
+    const read = (): void => {
+      const settled = settleOpenSize(
+        widthAt,
+        (width) => {
+          detail.style.width = `${width - EDGE * 2}px`;
+          return detail.offsetHeight + EDGE * 2;
+        },
+        height,
+      );
+      height = settled.height;
+      motion.measured(height);
+    };
     read();
     const watch = new ResizeObserver(read);
     watch.observe(detail);
     return () => watch.disconnect();
-  }, [motion]);
+  }, [motion, widthAt]);
   const start = disc.left - EDGE + DISC_ROOM;
   return (
     <div
@@ -380,7 +499,6 @@ export function CycleMapOpened({
             ref={setDetail}
             className="cycle-map-opened-detail"
             data-slot="cycle-map-opened-detail"
-            style={{ width: CYCLE_MAP_OPEN_WIDTH - EDGE * 2 }}
           >
             <div
               className="cycle-map-opened-head"

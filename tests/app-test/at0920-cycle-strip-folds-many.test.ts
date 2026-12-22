@@ -80,7 +80,7 @@ const SURFACE = `${CARD} [data-slot="cycle-surface"]`;
 const LINES = `${SURFACE} [data-slot="cycle-surface-asset"][data-kind="entry"]`;
 /** The card's map, and the sketch's seal on it. */
 const CARD_MAP = `${SURFACE} [data-slot="cycle-map"]`;
-const SEAL = `${CARD_MAP} .cycle-map-seal[aria-label="Sketch A"]:not([data-carried])`;
+const SEAL = `${CARD_MAP} .cycle-map-seal[aria-label="Sketch A"]`;
 /** The reading as the overlay draws it, beside the sidebar. */
 const PANEL = `[data-slot="overlay-side-panel"]`;
 /** The Session card's shade, and the map it draws. */

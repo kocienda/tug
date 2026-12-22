@@ -25,6 +25,8 @@ export interface CardKind {
   readonly componentId: string;
   /** Whether the kind pins to a deck edge (a rail) rather than a slot. */
   readonly rail: boolean;
+  /** Whether closing the card always asks first: every rail, and a kind that sets `confirmClose` and never waives it. */
+  readonly closeAsks: boolean;
   /** A selector in the card's body whose presence proves the card is up. */
   readonly root: string;
   /**
@@ -53,6 +55,9 @@ const SESSION_ONLY: Readonly<Record<number, string>> = {
   24: "Session-only by construction",
   26: "raises no deck-scope surface",
 };
+
+/** The kinds in a slot whose close always asks. The Session card is not one: an empty one closes at once. */
+const CLOSE_ASKS: readonly string[] = ["cycles"];
 
 const NO_SHEET = "no sheet";
 const NO_FIELD = "no field";
@@ -107,6 +112,7 @@ function kind(
   return {
     componentId,
     rail,
+    closeAsks: rail || CLOSE_ASKS.includes(componentId),
     root,
     marks: [root, ...(MARKS[componentId] ?? [])],
     ...(field !== undefined ? { field } : {}),
@@ -122,6 +128,7 @@ export const CARD_KINDS: readonly CardKind[] = [
   {
     componentId: "session",
     rail: false,
+    closeAsks: false,
     root: '[data-slot="prompt-entry"]',
     marks: ['[data-slot="prompt-entry"]'],
     field: FIELDS.session,

@@ -33,6 +33,7 @@ import { resolve } from "node:path";
 
 import { launchTugApp, note, type App, type BodyApp } from "./_harness";
 import { kindBody, waitForBodyReady } from "./_harness/card-reach";
+import { closePopoverUp, pressCloseOfPopover, settleFor } from "./body-grounding/_bodies";
 import { sessionCardShape } from "./_harness/shapes";
 import { mkTempTugbank, rmTempTugbank, seedTugbankForLaunch } from "./_harness/tugbank-helpers";
 import {
@@ -141,7 +142,7 @@ const FULL = `(() => {
     cycles: Array.from(card?.querySelectorAll('[data-slot="cycles-card-cycle"]') ?? []).map((el) => el.dataset.cycle),
     choice: (card?.querySelector('[data-testid="cycles-card-choice"]')?.textContent ?? "").trim(),
     open: frame === null ? null : frame.closest('[data-slot="cycles-card-cycle"]').dataset.cycle + "/" + frame.dataset.key,
-    whole: frame !== null && Math.abs(frame.getBoundingClientRect().width - 340) < 1 && within(frame.closest('[data-slot="cycle-map"]')) && within(scroll),
+    whole: frame !== null && frame.style.getPropertyValue("--tugx-cycle-map-grown") === "1" && within(frame.closest('[data-slot="cycle-map"]')) && within(scroll),
     scrolled: Math.round(scroll?.scrollTop ?? 0),
   };
 })()`;
@@ -158,7 +159,7 @@ async function full(card: BodyApp, why: string, condition: string): Promise<Full
 const surface = (id: string): string => `.arcs-section [data-slot="cycle-surface"][data-cycle="${id}"]`;
 const line = (id: string, key: string): string => `${surface(id)} [data-slot="cycle-surface-asset"][data-asset="${key}"]`;
 const railMark = (id: string, key: string): string =>
-  `${surface(id)} [data-slot="cycle-map"] [data-key="${key}"]:not([data-carried])`;
+  `${surface(id)} [data-slot="cycle-map"] [data-key="${key}"]`;
 const show = (id: string, key: string): string => `${line(id, key)} [data-slot="cycle-arc-show"] button`;
 
 /** The arcs open in the sidebar, as `cycle/key`. */
@@ -282,6 +283,8 @@ describe.skipIf(!SHOULD_RUN)("AT1008: the ways into a full-size Cycles & Arcs ca
           await app.dispatchControlAction("focus-pane", { paneId });
           await app.waitForCondition<boolean>(responder(id), { timeoutMs: 5000 });
           await app.performMenuItem("file.closeCard");
+          expect(await settleFor(() => closePopoverUp(app, id), (up) => up, 5000), "closing it asks").toBe(true);
+          expect(await pressCloseOfPopover(app, id), "and the answer is Close").toBe(true);
           await app.waitForCondition<boolean>(
             `!window.tugdeck.diag.getDeckState().cards.some((c) => c.id === ${JSON.stringify(id)})`,
             { timeoutMs: 5000 },

@@ -7,8 +7,8 @@
  *
  * - **close** — File › Close on a body card holding a draft, so the shell's
  *   popover asks and Close is clicked; the shell's destruction notice sends
- *   `bodyDestroy` and the host removes the view. A rail asks too, and any
- *   other kind closes at once.
+ *   `bodyDestroy` and the host removes the view. A rail and the full-size
+ *   Cycles & Arcs card ask too, and any other kind closes at once.
  * - **close all** — File › Close All Card Tabs on a pane holding a body
  *   card with a draft beside a text card; the shell asks, and both cards
  *   go, the body with them.

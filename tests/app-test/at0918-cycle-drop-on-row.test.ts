@@ -75,9 +75,9 @@ const SURFACE = `${CARD} [data-slot="cycle-surface"]`;
 const ASSETS = `${SURFACE} [data-slot="cycle-surface-asset"]`;
 const row = (key: string): string => `${ASSETS}[data-asset="${key}"]`;
 const drop = (key: string): string => `${row(key)} [data-slot="cycle-surface-drop"] button`;
-/** The cycle's map: a seal per sketch (once each, not where it is drawn again), and a tile per entry. */
+/** The cycle's map: a seal per sketch and a tile per entry. */
 const MAP = `${SURFACE} [data-slot="cycle-map"]`;
-const SEALS = `${MAP} .cycle-map-seal:not([data-carried])`;
+const SEALS = `${MAP} .cycle-map-seal`;
 const seal = (letter: string): string => `${SEALS}[data-key="s${letter}"]`;
 const tile = (key: string): string => `${MAP} .cycle-map-tile[data-key="${key}"]`;
 /** The reading as the card's own page renders it, hidden: what the overlay draws from. */

@@ -527,7 +527,6 @@ function CycleFigure({
           read={read}
           size={tile === "titled" ? "titled" : "full"}
           height="whole"
-          scrollKey={`cycles-card-map:${read.id}`}
           chosen={chosen}
           onPress={opening.press}
           onClear={noPress}

@@ -13,11 +13,13 @@ import { describe, expect, test } from "bun:test";
 import {
   cycleMapBands,
   cycleMapFollows,
+  cycleMapWidthOf,
   layoutCycleMap,
   sealCycleMap,
   sketchKey,
   isCycleMapPort,
   type CycleMapBand,
+  type CycleMapRoom,
 } from "@/components/tugways/cycle-surface/cycle-map-layout";
 import { NO_CYCLE_ARCS, readCycle } from "@/components/tugways/cycle-surface/cycle-read";
 import { cycleDotOf, cycleMapMarks } from "@/components/tugways/cycle-surface/cycle-surface-view";
@@ -27,9 +29,12 @@ import { FOLLOWS_CYCLE } from "./follows-fixture";
 const read = readCycle(FOLLOWS_CYCLE, { session: null, lookup: NO_CYCLE_ARCS, whenOf: (iso) => iso });
 const NONE: ReadonlySet<string> = new Set();
 
+/** The room `cols` columns of compact marks take. */
+const held = (cols: number): CycleMapRoom => ({ width: cycleMapWidthOf(cols, [], "compact"), opens: false });
+
 /** The lineage links a band of the map draws, as `followed>follower`. */
 function linksOf(band: CycleMapBand, follows: ReadonlyMap<string, string>): string[] {
-  const sealed = sealCycleMap(band.sources, band.sketches, follows);
+  const sealed = sealCycleMap(band.sources, band.sketches, follows, band.carried);
   return layoutCycleMap(sealed.entries)
     .wires.filter((w) => w.from < 0 && w.to < 0)
     .map((w) => `${sealed.letters.get(w.from)}>${sealed.letters.get(w.to)}`);
@@ -106,7 +111,7 @@ describe("the map's links", () => {
 
   test("at the four columns the graph takes, it is one band: A, a link to B, a link to C, and C's wire to 5", () => {
     // Five entries, and four columns: entries that do not wait on each other share one.
-    const bands = cycleMapBands(marks.tiles, letters, follows, 4);
+    const bands = cycleMapBands(marks.tiles, letters, follows, held(4));
     expect(bands).toHaveLength(1);
     expect(bands[0]!.sources.map((s) => s.n)).toEqual([1, 2, 3, 4, 5]);
     expect(bands[0]!.carried).toEqual([]);
@@ -119,25 +124,27 @@ describe("the map's links", () => {
   });
 
   test("folded at two columns, each band that seals a following sketch still draws the link into it", () => {
-    const bands = cycleMapBands(marks.tiles, letters, follows, 2);
+    const bands = cycleMapBands(marks.tiles, letters, follows, held(2));
     const tiles = bands.map((band) => band.sources.filter((s) => !isCycleMapPort(s.n)).map((s) => s.n));
     expect(tiles).toEqual([[1], [2, 4], [3, 5]]);
     expect(bands.map((band) => band.ports)).toEqual([[], [1], [2]]);
-    // B is first met on the second band and A stands on the first: A's seal
-    // is drawn again there, so the link is the real one. C is first met on
-    // the third, which holds neither B nor A: both are drawn again, so B's
-    // carried seal has its own link in and does not read as a want of its own.
+    // B is first met on the second band and A stands on the first: a
+    // reference to A stands there, so the link is the real one. C is first met
+    // on the third, which holds neither B nor A: it refers to B, which it
+    // follows, and stops there, since B's own link is on the band above.
     expect(bands[1]!.sketches).toEqual(["A", "B"]);
     expect(bands[1]!.carried).toEqual(["A"]);
     expect(linksOf(bands[1]!, follows)).toEqual(["A>B"]);
-    expect(bands[2]!.sketches).toEqual(["A", "B", "C"]);
-    expect(bands[2]!.carried).toEqual(["A", "B"]);
-    expect(linksOf(bands[2]!, follows).sort()).toEqual(["A>B", "B>C"]);
+    expect(bands[2]!.sketches).toEqual(["B", "C"]);
+    expect(bands[2]!.carried).toEqual(["B"]);
+    expect(linksOf(bands[2]!, follows)).toEqual(["B>C"]);
+    // Each seal a later band refers to wears an exit mark on its own.
+    expect(bands.map((band) => band.sketchExits)).toEqual([["A"], ["B"], []]);
   });
 
   test("no band of a folded map seals a following sketch without the sketch it follows", () => {
     for (const cols of [1, 2, 3, 4, 5]) {
-      for (const band of cycleMapBands(marks.tiles, letters, follows, cols)) {
+      for (const band of cycleMapBands(marks.tiles, letters, follows, held(cols))) {
         for (const letter of band.sketches) {
           const parent = follows.get(letter);
           if (parent !== undefined && !band.carried.includes(letter)) expect(band.sketches).toContain(parent);

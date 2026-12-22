@@ -55,7 +55,7 @@ describe.skipIf(!SHOULD_RUN)("body-grounding row 11: close, close all, reload an
           await standUpKind(app, kind, K);
           await expectBodiesMatchCards(app, "at the start", [K, A]);
           await app.dispatchControlAction("focus-session-card", { cardId: K });
-          await closeThrough(app, K, "file.closeCard", 1, `close ${K}`, kind.rail);
+          await closeThrough(app, K, "file.closeCard", 1, `close ${K}`, kind.closeAsks);
           expect(await settleFor(() => bodyOf(app, K), (b) => b === null, SETTLE_MS), "the host holds no body for the card after the close").toBeNull();
           await expectBodiesMatchCards(app, "after the close", [A]);
 

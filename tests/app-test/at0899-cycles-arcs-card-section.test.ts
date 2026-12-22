@@ -116,7 +116,7 @@ const PIN = `${SURFACE} > .tug-accordion-header`;
 const OPTIONS = cycleOptionsButton(SURFACE);
 const FOOT = `${SURFACE} [data-slot="cycle-rail-foot"]`;
 const MAP = `${SURFACE} [data-slot="cycle-map"]`;
-const SEALS = `${MAP} .cycle-map-seal:not([data-carried])`;
+const SEALS = `${MAP} .cycle-map-seal`;
 const TILES = `${MAP} .cycle-map-tile`;
 const tileOf = (n: number): string => `${TILES}[data-key="e${n}"]`;
 const ASSETS = `${SURFACE} [data-slot="cycle-surface-asset"]`;

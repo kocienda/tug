@@ -6,7 +6,7 @@
  *      cycles, each with its whole map under a head naming it, every mark
  *      saying its words. A promise says them too, on a shelf within the card.
  *   2. Choosing one cycle leaves the card on it alone, with no head, since the
- *      card is then that cycle. Its map is wider than the card, and pans.
+ *      card is then that cycle. Its map is no wider than the card.
  *      Choosing Discs draws the same marks with no words.
  *   3. In a second launch, given back what the card saved, it opens on that
  *      one cycle, and the choice reads its name; and it opens on Discs.
@@ -133,7 +133,7 @@ interface Reading {
     cut: boolean;
     /** The words each mark says beside its disc or letter. */
     words: string[];
-    /** How much of the map is past the card's edge, to pan to. */
+    /** How much of the map is past the card's edge. */
     past: number;
     /** Every mark on a shelf stands within the card. */
     shelved: boolean;
@@ -230,7 +230,7 @@ describe.skipIf(!SHOULD_RUN)("AT1004: a full-size Cycles & Arcs card keeps the c
             expect(one.cycles[0]).toMatchObject({ id: chosenId, headed: false, tiles: 2 });
             expect(one.choice).toBe("at1004-chosen");
             expect(one.cycles[0]?.words.slice().sort()).toEqual(["A cycle of two.", "First brief", "Second brief"]);
-            expect(one.cycles[0]?.past, "a map wider than the card pans").toBeGreaterThan(0);
+            expect(one.cycles[0]?.past, "a titled map fits the card").toBe(0);
 
             await card.nativeClickAtElement(`${TILE} [data-segment-value="discs"]`);
             const discs = await until(card, `r.tile === "Discs" && r.cycles[0].words.length === 0`);

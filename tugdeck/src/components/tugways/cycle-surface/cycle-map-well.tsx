@@ -4,9 +4,8 @@
  *
  * The well draws the map at its compact size unless the host asks for the
  * full one (the shade's Cycle page does) or the titled one, whose marks say
- * their words. A map of discs is folded into bands at the host's width, and a
- * titled one, whose marks are too wide to fold, is one plane that pans; either comes
- * with its marks built from the read by `cycleMapMarks`: every arc a tile and
+ * their words. At every size the map is folded into bands at the host's width,
+ * and it comes with its marks built from the read by `cycleMapMarks`: every arc a tile and
  * every sketch a seal, each with its want's colour and its corner dot. The
  * map pads itself, so the well takes that up and the map's one left edge,
  * where its first marks start, stands on the gutter the host's name and
@@ -113,8 +112,6 @@ export interface CycleMapWellProps {
    * @default "compact"
    */
   size?: CycleMapSize;
-  /** The key the map's own scroll is saved under in its card's bag. Absent, a map that pans starts at its leading edge. */
-  scrollKey?: string;
   /**
    * The map's height set by hand. Absent, a host that passes `onHeight`
    * shows the whole map, and any other host the map's own cap.
@@ -139,7 +136,6 @@ export function CycleMapWell({
   onGoTo,
   wellRef,
   size = "compact",
-  scrollKey,
   height: heightSet,
   onHeight,
   onRoom,
@@ -281,9 +277,8 @@ export function CycleMapWell({
         emblem={read.emblem ?? null}
         tint={read.tint ?? null}
         shelves={shelves}
-        wrap={size !== "titled"}
+        wrap
         size={size}
-        data-tug-scroll-key={scrollKey}
         chosen={chosen}
         onPress={onPress}
         onClear={onClear}

@@ -42,10 +42,19 @@
   min-inline-size: 0;
 }
 
+/* The bar's lane is always reserved ([D182]): a mark that opens may bring the
+   bar out, and the maps are cut to this width. */
 .cycles-card-scroll {
   flex: 1 1 auto;
   min-block-size: 0;
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: scroll;
+}
+
+/* The card is the one scroller. Its maps stand whole in it, so each clips at
+   its own box, badges and all, and is no scroller of its own. */
+.cycles-card-scroll .cycles-card-cycle .cycle-map {
+  overflow: clip;
 }
 
 .cycles-card-cycle {

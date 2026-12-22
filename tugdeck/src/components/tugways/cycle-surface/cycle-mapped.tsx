@@ -329,7 +329,7 @@ export function CycleMapped({
   // Another sketch read from the reading hangs from its own seal on the map.
   const readSketch = (letter: string): void => {
     const seal = wellRef.current?.querySelector<HTMLElement>(
-      `.cycle-map-seal[aria-label="Sketch ${letter}"]:not([data-carried])`,
+      `.cycle-map-seal[aria-label="Sketch ${letter}"]`,
     );
     if (seal != null) setReading({ letter, anchor: seal });
   };

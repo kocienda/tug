@@ -59,12 +59,12 @@
  * | --tug7-element-tone-border-normal-data-rest    | --tug7-surface-card-primary-normal-well-rest     | informational | .cycle-map-wire[data-sketch] (stroke, fill)                 |
  * | --tug7-element-global-text-normal-default-rest | --tug7-surface-card-primary-normal-well-rest     | decorative    | .cycle-map-wire[data-hot] (stroke, fill)                    |
  * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-global-primary-normal-raised-rest | decorative   | .cycle-map-tile-wants > span (background); a seal's edge is `TugSeal`'s |
- * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-card-primary-normal-well-rest     | decorative   | .cycle-map-wire[data-sketch][data-hue] (stroke, fill); .cycle-map-wire[data-tint] (stroke, fill), .cycle-map-port-chip[data-tint] (border-color), .cycle-map-exit[data-tint] (color) |
+ * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-card-primary-normal-well-rest     | decorative   | .cycle-map-wire[data-sketch][data-hue] (stroke, fill); .cycle-map-wire[data-tint] (stroke, fill), .cycle-map-port-chip[data-tint] and [data-hue] (border-color), .cycle-map-exit[data-tint] and [data-hue] (color) |
  * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | informational | .cycle-map-wire-line (stroke), -wire-head and -wire-origin (fill), .cycle-map-shelf-head (color), on the shade's ground |
  * | --tug7-element-tone-border-normal-success-rest | --tug7-surface-global-primary-normal-content-rest | informational | .cycle-map-wire[data-met] (stroke, fill), on the shade's ground |
  * | --tug7-element-tone-border-normal-data-rest    | --tug7-surface-global-primary-normal-content-rest | informational | .cycle-map-wire[data-sketch] (stroke, fill), on the shade's ground |
  * | --tug7-element-global-text-normal-default-rest | --tug7-surface-global-primary-normal-content-rest | decorative    | .cycle-map-wire[data-hot] (stroke, fill), on the shade's ground |
- * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-global-primary-normal-content-rest | decorative | .cycle-map-wire[data-sketch][data-hue] and [data-tint] (stroke, fill), .cycle-map-port-chip[data-tint] (border-color), .cycle-map-exit[data-tint] (color), on the shade's ground |
+ * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-global-primary-normal-content-rest | decorative | .cycle-map-wire[data-sketch][data-hue] and [data-tint] (stroke, fill), .cycle-map-port-chip[data-tint] and [data-hue] (border-color), .cycle-map-exit[data-tint] and [data-hue] (color), on the shade's ground |
  * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-card-primary-normal-well-rest     | informational | .cycle-map-port-chip (color, border-color), .cycle-map-exit (color) |
  * | --tug7-element-global-text-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | informational | .cycle-map-port-chip (color, border-color), .cycle-map-exit (color), on the shade's ground |
  *
@@ -150,12 +150,6 @@
      which a host measuring its content then (click, then adjust) would keep
      as blank room under the cycle. */
   overflow-x: hidden;
-}
-
-/* A mark open on a folded map makes its band wider than the map, which keeps
-   its bands and pans instead. */
-.cycle-map[data-wrap][data-opened] {
-  overflow-x: auto;
 }
 
 /* A want's colour, by its series number, on whatever wears it. */
@@ -477,7 +471,7 @@
 
 /* ---- Titled marks ---------------------------------------------------------- */
 
-/* Titled: one plane as wide as its graph, which pans, over its shelves. */
+/* Titled: its planes over its shelves, before its host is measured as after. */
 .cycle-map[data-size="titled"] {
   display: flex;
   flex-direction: column;
@@ -550,12 +544,28 @@
   display: flex;
   inline-size: 28px;
   block-size: 28px;
+  /* On a mark narrowed to little more than its disc, back over the padding. */
+  margin-inline-start: calc(-1 * var(--tugx-cycle-map-tuck, 0px));
+}
+
+/* Where a mark's words show. They are laid out at the closed mark's width,
+   inline, and this is as wide as the mark has room for now. */
+.cycle-map-mark-clip {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  overflow: hidden;
+}
+
+/* Beside an open mark, narrower than it is closed: the words are cut on a soft
+   edge, and gone where too little of them would be left
+   (`cycle-map-opening.tsx` writes both). */
+[data-narrowed] .cycle-map-mark-clip {
+  opacity: var(--tugx-cycle-map-shown, 1);
+  mask-image: linear-gradient(to right, black calc(100% - min(16px, var(--tugx-cycle-map-cut, 0px))), transparent);
 }
 
 /* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
 .cycle-map-mark-words {
-  flex: 1 1 auto;
-  min-inline-size: 0;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -660,8 +670,8 @@
   box-shadow: none;
 }
 
-.cycle-map-tile[data-open] .cycle-map-mark-words,
-.cycle-map-seal[data-open] .cycle-map-mark-words {
+.cycle-map-tile[data-open] .cycle-map-mark-clip,
+.cycle-map-seal[data-open] .cycle-map-mark-clip {
   display: none;
 }
 
@@ -678,7 +688,8 @@
 
 /* ---- The fold ----------------------------------------------------------- */
 
-/* A port: a wait on an entry of an earlier band. It fills the seat the
+/* A port: a wait on an entry of an earlier band, or the link from a sketch on
+   one, which holds the sketch's letter. It fills the seat the
    layout gave it, a tile wide and a tile tall, so it starts on the map's one
    left edge, ends where its wire leaves, and stands as tall as the tiles
    beside it. It is no tile: a circle on a dashed edge, in the muted ink,
@@ -738,15 +749,16 @@
 }
 
 /* The exit: a corner arrow just past the lower right corner of a tile a
-   later band waits on, so the band says where its work continues. It stands
+   later band waits on, or of a seal a later band's sketch follows, so the band
+   says where its work continues. It stands
    in the column gap, which is wide enough to draw it at a size that reads,
    and drops a little into the row gap below; the row gap alone is too
-   short for it. It takes no pointer: the tile's own hover and press are the
-   whole of it. */
+   short for it. The layout says how far out it stands (`cycleMapExitPast`),
+   clear of the wires that turn beside the tile. It takes no pointer: the
+   tile's own hover and press are the whole of it. */
 /* @tug-renders-on: --tug7-surface-card-primary-normal-well-rest */
 .cycle-map-exit {
   position: absolute;
-  left: calc(100% + 1px);
   bottom: calc(-1 * var(--tugx-cycle-map-exit-drop, 8px));
   display: flex;
   pointer-events: none;
@@ -767,9 +779,21 @@
   border-color: var(--tugx-cycle-map-tint);
 }
 
+/* A reference to a sketch wears its want's colour on that edge, and its seal's
+   exit mark above wears the same. */
+/* @tug-renders-on: --tug7-surface-card-primary-normal-well-rest */
+.cycle-map-port-chip[data-hue] {
+  border-color: var(--tugx-cycle-map-hue);
+}
+
 /* @tug-renders-on: --tug7-surface-card-primary-normal-well-rest */
 .cycle-map-exit[data-tint] {
   color: var(--tugx-cycle-map-tint);
+}
+
+/* @tug-renders-on: --tug7-surface-card-primary-normal-well-rest */
+.cycle-map-exit[data-hue] {
+  color: var(--tugx-cycle-map-hue);
 }
 
 /* A tile drawn on its own (`CycleMapTileFace`), in a map root of its own

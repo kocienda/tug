@@ -142,7 +142,7 @@ async function opened(card: BodyApp, key: string): Promise<Detail> {
       const at = [r.left, r.top, r.width, r.height].join();
       const was = window.__at1007;
       if (was === undefined || was.at !== at) window.__at1007 = { at, since: performance.now() };
-      return Math.abs(r.width - 340) < 0.5 && was !== undefined && was.at === at && performance.now() - was.since > 150;
+      return f.style.getPropertyValue("--tugx-cycle-map-grown") === "1" && was !== undefined && was.at === at && performance.now() - was.since > 150;
     })()`,
     { timeoutMs: 5000 },
   );

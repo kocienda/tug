@@ -1,11 +1,13 @@
 /**
  * at0969-cycle-map-fold-port.test.ts — a map too deep for its host folds
  * into bands, and a port on a later band acts for its entry's tile without
- * being a mark of its own.
+ * being a mark of its own. A reference to a sketch on an earlier band acts for
+ * its seal the same way.
  *
  * The fixture is a real cycle written through `tugtool` under the card's
- * session: one sketch and sixty entries from it, each waiting on the
- * one before, so the graph is sixty-one columns deep, folds on the Cycles &
+ * session: a sketch and sixty entries, each waiting on the one before, one of
+ * them half way down from a second sketch that follows the first. So the
+ * graph is sixty-one columns deep, folds on the Cycles &
  * Arcs card and on the Session card's shade alike, and on the card stands
  * taller than its map's cap, so the map, limited to its cap, scrolls. A
  * cycle's map shows whole until its height is limited (2026-12-20), so the
@@ -21,7 +23,11 @@
  *   3. A press on a port, scrolled to the top of the map so its entry's tile
  *      is out of view, chooses that entry, as a press on the tile would, and
  *      brings the tile back into view.
- *   4. On the shade, where every tile is a stop in the Cycle page's Tab walk,
+ *   4. The band that seals the second sketch holds one reference to the first,
+ *      a disc with its letter that is no stop; the first's one seal wears an
+ *      exit mark; and a press on the reference raises that sketch's reading
+ *      and brings its seal into view.
+ *   5. On the shade, where every tile is a stop in the Cycle page's Tab walk,
  *      a port is none: Tab from the last tile of the first band goes
  *      straight to the first tile of the second, past the port that stands
  *      between them.
@@ -58,6 +64,8 @@ const TEST_TIMEOUT_MS = 180_000;
 const SID = "a7c0d1ea-0000-4000-8000-000000000969";
 const CYCLE_NAME = "at0969-cycle";
 const COUNT = 60;
+/** The one entry from the second sketch, bands below the first sketch's seal. */
+const FROM_B = 30;
 /** A port's number in the map's layout: its entry's, past this. */
 const PORT = 100_000;
 
@@ -88,8 +96,11 @@ beforeAll(() => {
   mkdirSync(join(projectDir(), "briefs"), { recursive: true });
   // `sketch record` prints "sketch <id> v1 (minted)"; the id is its second word.
   const recorded = run(["sketch", "record"], "Walk the chain.\n\nEach brief after the one before.\n");
+  const second = run(["sketch", "record"], "Mend a link.\n\nOne brief half way down.\n");
   const cycleId = run(["cycle", "create", "--name", CYCLE_NAME]);
   run(["cycle", "add-sketch", cycleId, recorded.split(/\s+/)[1] ?? ""]);
+  // A sketch added to a cycle that has one follows it.
+  run(["cycle", "add-sketch", cycleId, second.split(/\s+/)[1] ?? ""]);
   for (let i = 1; i <= COUNT; i += 1) {
     writeFileSync(join(projectDir(), "briefs", `at0969-${i}.md`), `# Link ${i}\n\nOne link of the chain.\n`);
     run([
@@ -100,7 +111,7 @@ beforeAll(() => {
       `briefs/at0969-${i}.md`,
       ...(i > 1 ? ["--wait", String(i - 1)] : []),
       "--from",
-      "A",
+      i === FROM_B ? "B" : "A",
     ]);
   }
   fixtureDir = seedScratchSession(projectDir(), SID);
@@ -112,16 +123,21 @@ afterAll(() => {
   rmScratchSession(fixtureDir);
 });
 
-/** The map's fold as drawn: its bands' tiles, its ports, and its exit marks. */
+/** The map's fold as drawn: its bands' tiles, its ports, its references to a sketch, and its exit marks. */
 const foldOf = (map: string): string =>
   `(() => {
      const map = document.querySelector(${JSON.stringify(map)});
      const planes = Array.from(map.querySelectorAll(".cycle-map-plane:not(.cycle-map-shelf)"));
+     const held = (p) => Array.from(p.querySelectorAll('[data-slot="cycle-map-port"]')).map((el) => el.getAttribute("data-port"));
+     const exits = Array.from(map.querySelectorAll('[data-slot="cycle-map-exit"]'));
      return {
        bands: planes.map((p) => Array.from(p.querySelectorAll(".cycle-map-tile")).map((t) => parseInt(t.getAttribute("aria-label"), 10))),
-       ports: planes.map((p) => Array.from(p.querySelectorAll('[data-slot="cycle-map-port"]')).map((el) => Number(el.getAttribute("data-port")))),
-       exits: Array.from(map.querySelectorAll('[data-slot="cycle-map-exit"]')).map((el) => parseInt(el.closest(".cycle-map-tile").getAttribute("aria-label"), 10)),
-       chips: Array.from(map.querySelectorAll('[data-slot="cycle-map-port"]')).map((port) => {
+       ports: planes.map((p) => held(p).filter((s) => /^\\d+$/.test(s)).map(Number)),
+       refs: planes.map((p) => held(p).filter((s) => !/^\\d+$/.test(s))),
+       seals: planes.map((p) => Array.from(p.querySelectorAll(".cycle-map-seal")).map((el) => el.getAttribute("aria-label"))),
+       exits: exits.filter((el) => el.closest(".cycle-map-tile") !== null).map((el) => parseInt(el.closest(".cycle-map-tile").getAttribute("aria-label"), 10)),
+       sketchExits: exits.filter((el) => el.closest(".cycle-map-seal") !== null).map((el) => el.closest(".cycle-map-seal").getAttribute("aria-label")),
+       chips: Array.from(map.querySelectorAll('[data-slot="cycle-map-port"]')).filter((port) => /^\\d+$/.test(port.getAttribute("data-port"))).map((port) => {
          const el = port.querySelector(".cycle-map-port-chip");
          const tile = map.querySelector('.cycle-map-tile[data-key="e' + port.getAttribute("data-port") + '"]');
          return {
@@ -137,7 +153,11 @@ const foldOf = (map: string): string =>
 interface Fold {
   bands: number[][];
   ports: number[][];
+  /** The letters each band refers to. */
+  refs: string[][];
+  seals: string[][];
   exits: number[];
+  sketchExits: string[];
   chips: { tab: number; seated: boolean; label: string; tile: string }[];
 }
 
@@ -249,7 +269,54 @@ describe.skipIf(!SHOULD_RUN)("AT0969: a folded map's port acts for its entry's t
         expect(shown.chosen, "the press chose the port's entry").toContain(`e${k}`);
         expect(shown.inside, "and brought its tile into view").toBe(true);
 
-        // ── 4. On the shade, Tab passes over the port ─────────────────────
+        // ── 4. The second sketch's band refers to the first, once ─────────
+        const at = fold.bands.findIndex((band) => band.includes(FROM_B));
+        expect(at, "the second sketch is sealed bands below the first").toBeGreaterThan(1);
+        expect(fold.refs, "its band alone holds one reference, to the sketch it follows").toEqual(
+          fold.bands.map((_, i) => (i === at ? ["A"] : [])),
+        );
+        expect(fold.seals, "each sketch is sealed once").toEqual(
+          fold.bands.map((_, i) => (i === 0 ? ["Sketch A"] : i === at ? ["Sketch B"] : [])),
+        );
+        expect(fold.sketchExits, "the followed sketch's seal wears an exit mark").toEqual(["Sketch A"]);
+        const REF = `${CARD_MAP} [data-slot="cycle-map-port"][data-port="A"] .cycle-map-port-chip`;
+        const ref = await card.evalJS<{ tab: number; seated: boolean; label: string; width: number; height: number; away: boolean }>(
+          `(() => {
+             const chip = document.querySelector(${JSON.stringify(REF)});
+             const scroller = window.__at0969Scroller;
+             scroller.scrollTop += chip.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 2;
+             const seal = document.querySelector(${JSON.stringify(`${CARD_MAP} .cycle-map-seal[aria-label="Sketch A"]`)}).getBoundingClientRect();
+             return {
+               tab: chip.tabIndex,
+               seated: chip.hasAttribute("data-tug-focusable"),
+               label: chip.getAttribute("aria-label") ?? "",
+               width: chip.offsetWidth,
+               height: chip.offsetHeight,
+               away: seal.bottom <= scroller.getBoundingClientRect().top + 0.5,
+             };
+           })()`,
+        );
+        note(`reference: ${JSON.stringify(ref)}`);
+        expect(ref, "a disc naming its sketch, no stop, its seal out of view").toEqual({
+          tab: -1,
+          seated: false,
+          label: "Sketch A, Walk the chain.",
+          width: 28,
+          height: 28,
+          away: true,
+        });
+        await card.click(REF);
+        await card.waitForCondition<boolean>(`document.querySelector(${JSON.stringify(READING)}) !== null`, { timeoutMs: 8000 });
+        const sealShown = await card.evalJS<boolean>(
+          `(() => {
+             const box = window.__at0969Scroller.getBoundingClientRect();
+             const seal = document.querySelector(${JSON.stringify(`${CARD_MAP} .cycle-map-seal[aria-label="Sketch A"]`)}).getBoundingClientRect();
+             return seal.top >= box.top - 0.5 && seal.bottom <= box.bottom + 0.5;
+           })()`,
+        );
+        expect(sealShown, "the press brought the sketch's seal into view").toBe(true);
+
+        // ── 5. On the shade, Tab passes over the port ─────────────────────
         // The sidebar card goes away, so the Session card holds the key focus.
         await app.dispatchControlAction("toggle-arcs");
         const shade = app.body("A");

@@ -37,13 +37,18 @@ export function registerCyclesCard(): void {
   registerCard({
     componentId: CYCLES_CARD_ID,
     contentFactory: (cardId) => <CyclesCardContent cardId={cardId} />,
-    defaultMeta: { title: DEFAULT_TITLE, icon: "GitBranch", closable: true },
+    // A card is a choice of cycles somebody made, and closing it loses that
+    // choice, so a close always asks.
+    defaultMeta: { title: DEFAULT_TITLE, icon: "GitBranch", closable: true, confirmClose: true },
     identity: { live: liveCyclesIdentity, parked: parkedCyclesIdentity },
     // Its verbs aim at the Session card focused before it, as the sidebar
     // card's do.
     bodyFollows: true,
     sizePolicy: {
-      min: { width: 420, height: 320 },
+      // A map 480 px wide, and the 28 px the card's border, padding and
+      // scrollbar take. In a narrower map an open mark (300 px at least) has
+      // no room beside its neighbours, even drawn down to bare discs.
+      min: { width: 508, height: 320 },
       preferred: { width: CONTENT_WIDTH_COMFY_PX, height: 720 },
     },
     takesContentWidth: true,
