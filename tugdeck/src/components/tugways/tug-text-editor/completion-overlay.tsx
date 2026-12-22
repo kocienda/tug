@@ -443,27 +443,33 @@ function paintCompletionPopup(
     popup.innerHTML = "";
     state.filtered.forEach((item, i) => {
       const div = document.createElement("div");
+      div.setAttribute("data-atom-type", item.atom.type);
       div.className = "tug-completion-menu-item"
         + (i === state.selectedIndex ? " tug-completion-menu-item-selected" : "");
       const label = document.createElement("span");
       label.className = "tug-completion-menu-label";
+      // The name in an element of its own, so a path can truncate at its
+      // start while its text keeps its order (tug-completion-menu.css).
+      const text = document.createElement("span");
+      text.className = "tug-completion-menu-text";
+      label.appendChild(text);
       if (item.matches && item.matches.length > 0) {
         let pos = 0;
         for (const [start, end] of item.matches) {
           if (start > pos) {
-            label.appendChild(document.createTextNode(item.label.slice(pos, start)));
+            text.appendChild(document.createTextNode(item.label.slice(pos, start)));
           }
           const mark = document.createElement("span");
           mark.className = "tug-completion-match";
           mark.textContent = item.label.slice(start, end);
-          label.appendChild(mark);
+          text.appendChild(mark);
           pos = end;
         }
         if (pos < item.label.length) {
-          label.appendChild(document.createTextNode(item.label.slice(pos)));
+          text.appendChild(document.createTextNode(item.label.slice(pos)));
         }
       } else {
-        label.textContent = item.label;
+        text.textContent = item.label;
       }
       // The kind mark sits inside the label's box, ahead of its text, so the
       // label column's tab-stop holds and the description still lines up. It

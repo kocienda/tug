@@ -46,7 +46,10 @@ function deckShape(cardId: string, componentId: string, title: string): Record<s
       {
         id: "p1",
         position: { x: 40, y: 40 },
-        size: { width: 560, height: 420 },
+        // The completion popup is a set 520px wide, and its page is only the
+        // card's width plus the apron: the editor's card is wide enough that
+        // the popup hangs from its caret rather than from the page's edge.
+        size: { width: componentId === "gallery-text-editor" ? 680 : 560, height: 420 },
         cardIds: [cardId],
         activeCardId: cardId,
         title: "",
@@ -230,6 +233,12 @@ async function completionOffset(app: App): Promise<{ dx: number; dy: number; box
   );
   const content = await settledRect(body, EDITOR);
   const box = await settledRect(body, COMPLETION);
+  // The premise of the × f reading: nothing but the caret placed it.
+  const edge = await body.evalJS<number>(`(function () {
+    var p = document.querySelector(${JSON.stringify(COMPLETION)});
+    return window.innerWidth - 8 * (p.getBoundingClientRect().width / p.offsetWidth);
+  })()`);
+  expect(box.right, "the popup stands clear of its page's right edge — placed by its caret").toBeLessThan(edge - 1);
   await app.nativeKey("Escape");
   return { dx: box.left - content.left, dy: box.top - content.top, box: await inWindow(app, "editor", box) };
 }

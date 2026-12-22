@@ -14,15 +14,17 @@
  *
  *   A. **A session in another project is offered and accepted.** The card is
  *      open on one project; the session it names lives in another. The row
- *      reads `<project>/<callsign>` and wears the session's dot, and Return
+ *      reads `<project>:<callsign>` and wears the session's dot, and Return
  *      inserts a session chip.
  *   B. **A commit older than any page the log shows is offered and
  *      accepted.** The repository has sixty commits and the one named is the
  *      first of them, so only a search in git can have found it. The row
  *      wears the commit's ring, and Return inserts a commit chip carrying the
  *      full sha.
+ *   The popup's left edge, its width and its rows' width are read at every
+ *   keystroke of A: the rows change under the typing and the box must not.
  *   C. **Submitted, each goes out as its own marker**: the session typed as
- *      `@session:<project>/<callsign>`, the commit as its sha.
+ *      `@session:<project>:<callsign>`, the commit as its sha.
  *
  * @covers tugdeck/src/components/tugways/cards/completion-providers/session-mentions.ts
  * @covers tugdeck/src/components/tugways/cards/completion-providers/commit-mentions.ts
@@ -31,6 +33,8 @@
  * @covers tugdeck/src/components/tugways/cards/completion-providers/mentions.ts
  * @covers tugdeck/src/components/tugways/cards/use-session-card-services.ts
  * @covers tugdeck/src/components/tugways/editor-kit/completion-extension.ts
+ * @covers tugdeck/src/components/tugways/tug-text-editor/completion-overlay.tsx
+ * @covers tugdeck/src/components/tugways/tug-completion-menu.css
  * @covers tugdeck/src/lib/session-search-answers.ts
  * @covers tugrust/crates/tugcast/src/feeds/session_search.rs
  * @covers tugrust/crates/tugcast/src/feeds/git.rs
@@ -55,7 +59,7 @@ const OTHER_SESSION = "d2e3f4a5-0000-4000-8000-00000000b818";
 const OTHER_DIR = "/Users/tester/src/beta";
 const OTHER_TAG = "quiet-harbor";
 const OTHER_TITLE = "the beta rewrite";
-const REFERENCE = `beta/${OTHER_TAG}`;
+const REFERENCE = `beta:${OTHER_TAG}`;
 
 /** The subject of the repository's FIRST commit, sixty deep. */
 const OLD_SUBJECT = "Calibrate the zephyrine sextant";
@@ -161,8 +165,40 @@ describe.skipIf(!SHOULD_RUN)("at0818 — @ finds sessions and commits", () => {
 
         // ---- A. A session in another project. -----------------------------
         await app.body("S").nativeClickAtElement(COMPOSER);
-        await app.nativeType("@harbor");
+        const boxes: { typed: string; left: number; width: number; row: number; rows: number }[] = [];
+        const readBox = async (typed: string) => {
+          await app.body("S").waitForCondition<boolean>(
+            `(function () {
+              var p = document.querySelector(${JSON.stringify(COMPLETION_MENU)});
+              return p !== null && getComputedStyle(p).display === "block" && p.style.left !== "" &&
+                document.querySelector(${JSON.stringify(ITEM)}) !== null;
+            })()`,
+            { timeoutMs: 10_000 },
+          );
+          boxes.push(
+            await app.body("S").evalJS<(typeof boxes)[number]>(
+              `(function () {
+                var p = document.querySelector(${JSON.stringify(COMPLETION_MENU)});
+                var items = document.querySelectorAll(${JSON.stringify(ITEM)});
+                return { typed: ${JSON.stringify(typed)}, left: p.getBoundingClientRect().left,
+                  width: p.offsetWidth, row: items[0].offsetWidth, rows: items.length };
+              })()`,
+            ),
+          );
+        };
+        let typed = "";
+        for (const key of "@harbor") {
+          await app.nativeType(key);
+          typed += key;
+          await readBox(typed);
+        }
         const sessionRows = await waitForRow(app, REFERENCE);
+        await readBox("settled");
+        note("the popup's box by keystroke", JSON.stringify(boxes));
+        expect(new Set(boxes.map((b) => b.rows)).size, "the rows did change under the typing").toBeGreaterThan(1);
+        for (const edge of ["left", "width", "row"] as const) {
+          expect(new Set(boxes.map((b) => b[edge])).size, `the popup's ${edge} holds while typing`).toBe(1);
+        }
         note("the popup for @harbor", JSON.stringify(sessionRows));
         const sessionRow = sessionRows.find((r) => r.text.includes(REFERENCE));
         expect(sessionRow?.mark, "a session row wears the dot").toBe("dot");

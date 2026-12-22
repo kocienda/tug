@@ -65,6 +65,50 @@ body {
   box-shadow: var(--tugx-completion-shadow);
 }
 
+/* The composer's typeahead: its width is set, never taken from its rows.
+   The list refilters on every keystroke, so a width read from the widest row
+   made the panel grow and shrink under the user's typing, and moved its left
+   edge too wherever the window clamps it. Only the room available changes it.
+   The bar's lane is always reserved for the same reason, and by `scroll`
+   rather than `scrollbar-gutter` ([D182]): the rows keep their width when a
+   filter takes the list below its scroll height. Scoped to the composer's
+   popup; the combo box shares the class and sets its own width. */
+.tug-completion-menu[data-slot="tug-completion-menu"] {
+  box-sizing: border-box;
+  width: min(520px, calc(var(--tug-viewport-width, 100vw) - 16px));
+  min-width: 0;
+  overflow-x: hidden;
+  overflow-y: scroll;
+}
+
+/* With the width set, a long name truncates instead of widening the panel,
+   and leaves its description a readable column. */
+[data-slot="tug-completion-menu"] .tug-completion-menu-label {
+  box-sizing: border-box;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+[data-slot="tug-completion-menu"] .tug-completion-menu-label:not(:last-child) {
+  max-width: 60%;
+}
+
+/* A path truncates at its start, so the file's name stays in view. The label
+   is right-to-left, which is what sends the overflow and the ellipsis to the
+   start; the text inside is an isolate that keeps its own order. Not
+   `unicode-bidi: plaintext` on the label: that makes the line left-to-right
+   again, and the name is what gets clipped. */
+[data-slot="tug-completion-menu"] :is([data-atom-type="file"], [data-atom-type="directory"]) > .tug-completion-menu-label {
+  direction: rtl;
+  text-align: left;
+}
+
+.tug-completion-menu-text {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
 /* ---------------------------------------------------------------------------
    Item — rest state
    --------------------------------------------------------------------------- */
@@ -172,7 +216,6 @@ body {
   padding: 5px 10px 3px;
   color: var(--tugx-completion-desc-fg);
   font-size: 0.9em;
-  white-space: nowrap;
 }
 
 /* ---------------------------------------------------------------------------
