@@ -124,6 +124,7 @@ import { TugPopupListFrame, TugPopupListScroller } from "@/components/tugways/tu
 import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { TugTooltip } from "@/components/tugways/tug-tooltip";
 import { TugAccordionItem } from "@/components/tugways/tug-accordion";
+import { laneHue } from "@/lib/arc-lane";
 import { useFocusable } from "@/components/tugways/use-focusable";
 import { useArcRead, type ArcRecord } from "@/lib/arc-read-store";
 import type { ArcStep } from "@/lib/changeset-types";
@@ -432,6 +433,8 @@ export function CycleArcItem({
       className="cycle-arc"
       data-slot="cycle-surface-asset"
       data-host="rail"
+      // The arc's lane, drawn as the stripe down the card's leading edge.
+      data-arc-lane={laneHue(entry.n)}
       data-asset={entry.key}
       data-kind="entry"
       data-entry-state={entry.state}

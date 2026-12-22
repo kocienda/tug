@@ -1,0 +1,539 @@
+/* ============================================================================
+   Cycles Deck Card Spike
+   ========================================================================= */
+
+/**
+ * @tug-pairings
+ * | Element                                          | Surface                                           | Role          | Context |
+ * |--------------------------------------------------|---------------------------------------------------|---------------|---------|
+ * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-default-rest | informational | .sp-cdc-caption (color) |
+ * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-content-rest | content       | .sp-cdc-band-name, .sp-cdc-rail-line-title, .sp-cdc-detail-title, .sp-cdc-detail-rows dd (color) |
+ * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-content-rest | informational | .sp-cdc-band-count, .sp-cdc-shelf-head, .sp-cdc-detail-rows dt, .sp-cdc-detail-section, .sp-cdc-detail-standing (color) |
+ * | --tug7-element-global-border-normal-muted-rest   | --tug7-surface-global-primary-normal-content-rest | decorative    | .sp-cdc-rail, .sp-cdc-card, .sp-cdc-detail, .sp-cdc-rail-line (border-color) |
+ * | --tug7-element-global-text-normal-default-rest   | --tug7-surface-global-primary-normal-raised-rest  | content       | .sp-cdc-tile-title (color) |
+ * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-raised-rest  | informational | .sp-cdc-tile-standing, .sp-cdc-tile-note, .sp-cdc-tile-want, joined and unbriefed titles (color) |
+ * | --tug7-element-global-border-normal-muted-rest   | --tug7-surface-global-primary-normal-raised-rest  | decorative    | .sp-cdc-tile (border-color) |
+ * | --tug7-element-global-text-normal-muted-rest     | --tug7-surface-global-primary-normal-raised-rest  | decorative    | .sp-cdc-tile[data-chosen] (outline) |
+ */
+
+/* spike-cycles-deck-card.css — the sidebar card and the deck card side by
+   side, the wide tile at two densities, the promise shelf in words, and the
+   detail pane. The wires, the discs and the number faces are
+   `cycle-map.css`'s own. */
+
+/* ---- The controls and the stage ------------------------------------------ */
+
+.sp-cdc-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--tug-space-md);
+}
+
+.sp-cdc-control {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-2xs);
+}
+
+.sp-cdc-stage {
+  display: flex;
+  align-items: flex-start;
+  gap: 28px;
+  margin-block-start: var(--tug-space-md);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.sp-cdc-caption {
+  font-size: var(--tug-font-size-xs);
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* ---- The sidebar card ------------------------------------------------------ */
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.sp-cdc-rail {
+  flex: none;
+  box-sizing: border-box;
+  inline-size: 320px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-sm);
+  padding: var(--tug-space-sm);
+  border: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+  border-radius: var(--tug-radius-md);
+  background: var(--tug7-surface-global-primary-normal-content-rest);
+}
+
+.sp-cdc-rail-cycle {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-2xs);
+}
+
+.sp-cdc-rail-map {
+  min-inline-size: 0;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-cdc-rail-line {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-xs);
+  padding-block-start: var(--tug-space-sm);
+  border-block-start: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-cdc-rail-line-title {
+  font-size: var(--tug-font-size-sm);
+  font-weight: var(--tug-font-weight-semibold);
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+.sp-cdc-rail-line-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--tug-space-sm);
+}
+
+/* ---- The deck card --------------------------------------------------------- */
+
+.sp-cdc-frame {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-xs);
+}
+
+/* The card: resizable by its corner, and a container, so the detail pane
+   stands beside the map in a wide card and under it in a narrow one. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.sp-cdc-card {
+  container-type: inline-size;
+  box-sizing: border-box;
+  inline-size: 1180px;
+  max-inline-size: 100%;
+  block-size: 640px;
+  min-inline-size: 420px;
+  min-block-size: 320px;
+  overflow: hidden;
+  resize: both;
+  border: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+  border-radius: var(--tug-radius-md);
+  background: var(--tug7-surface-global-primary-normal-content-rest);
+}
+
+/* The map pane pans both ways; nothing in it shrinks to fit. */
+.sp-cdc-map {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  min-block-size: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-md);
+  padding: var(--tug-space-sm);
+  overflow: auto;
+}
+
+.sp-cdc-band {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-xs);
+}
+
+.sp-cdc-band-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--tug-space-sm);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-cdc-band-name {
+  font-size: var(--tug-font-size-sm);
+  font-weight: var(--tug-font-weight-semibold);
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-cdc-band-count {
+  font-size: var(--tug-font-size-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-cdc-detail {
+  flex: none;
+  box-sizing: border-box;
+  inline-size: 340px;
+  padding: var(--tug-space-md);
+  overflow: auto;
+  border-inline-start: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+}
+
+/* The card's two panes: a row, and a column once the card is narrow. */
+.sp-cdc-card-body {
+  display: flex;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+@container (max-width: 820px) {
+  .sp-cdc-card-body {
+    flex-direction: column;
+  }
+
+  /* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+  .sp-cdc-detail {
+    inline-size: auto;
+    block-size: 42%;
+    border-inline-start: none;
+    border-block-start: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+  }
+}
+
+/* ---- The rich map ---------------------------------------------------------- */
+
+/* The map root: the product's own rules reach the wires and the faces through
+   it. It does not scroll; the pane does. */
+.sp-cdc-rich {
+  overflow: visible;
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-md);
+}
+
+/* The number face on a tile or a line: a map root of its own, as wide as its disc. */
+.sp-cdc-face {
+  flex: none;
+  display: inline-flex;
+  overflow: visible;
+}
+
+/* One tile: the entry's number disc, then its words. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-cdc-tile {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px 6px 6px;
+  border: 1px solid var(--tug7-element-global-border-normal-muted-rest);
+  border-radius: 10px;
+  background: var(--tug7-surface-global-primary-normal-raised-rest);
+  text-align: start;
+  cursor: default;
+  /* A tile brought into view, by Show in Card or by opening in place, stops
+     this far inside the pane's edge, never flush against it. */
+  scroll-margin: 20px;
+}
+
+.sp-cdc-rich[data-density="detailed"] .sp-cdc-tile {
+  align-items: flex-start;
+}
+
+.sp-cdc-tile[data-state="waiting"],
+.sp-cdc-tile[data-state="dropped"] {
+  border-style: dashed;
+}
+
+.sp-cdc-tile[data-state="unbriefed"] {
+  border-style: dotted;
+}
+
+/* The chosen tile: the map's own thin ring in the muted ink. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.sp-cdc-tile[data-chosen] {
+  outline: 1px solid var(--tug7-element-global-text-normal-muted-rest);
+  outline-offset: 1px;
+}
+
+.sp-cdc-tile-text {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.sp-cdc-tile-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: var(--tug-font-size-xs);
+  font-weight: var(--tug-font-weight-semibold);
+  line-height: 1.25;
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+/* Landed work and work not yet briefed stand back; what is running or can run reads first. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.sp-cdc-tile[data-state="joined"] .sp-cdc-tile-title,
+.sp-cdc-tile[data-state="unbriefed"] .sp-cdc-tile-title,
+.sp-cdc-tile-want {
+  font-weight: var(--tug-font-weight-regular);
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.sp-cdc-rich[data-density="detailed"] .sp-cdc-tile-want {
+  -webkit-line-clamp: 4;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-raised-rest */
+.sp-cdc-tile-standing,
+.sp-cdc-tile-note {
+  overflow: hidden;
+  font-size: var(--tug-font-size-2xs);
+  line-height: 1.25;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.sp-cdc-tile-arc {
+  font-family: var(--tug-font-family-mono);
+}
+
+.sp-cdc-tile-note {
+  font-style: italic;
+}
+
+/* A mark opened in place: its detail stands where its tile did, as tall as
+   it needs, and the map has made room for it across and down. */
+.sp-cdc-tile-open {
+  display: block;
+  /* The tile's own padding at its leading and top edges, so the number disc
+     stands exactly where it did before the mark opened. */
+  padding: 6px 10px 10px 6px;
+  z-index: 1;
+}
+
+/* An entry's detail wears its lane down its leading edge, as the Session
+   card bound to the arc does on its title bar and the sidebar card's arc line
+   does on its section. An inset shadow, so nothing in the detail moves. */
+.sp-cdc-tile-open[data-arc-lane],
+.sp-cdc-detail[data-arc-lane] {
+  box-shadow: inset 4px 0 0 0 var(--sp-cdc-lane, transparent);
+}
+
+.sp-cdc-card [data-arc-lane="1"] {
+  --sp-cdc-lane: var(--tug7-element-chart-fill-normal-series1-rest);
+}
+
+.sp-cdc-card [data-arc-lane="2"] {
+  --sp-cdc-lane: var(--tug7-element-chart-fill-normal-series2-rest);
+}
+
+.sp-cdc-card [data-arc-lane="3"] {
+  --sp-cdc-lane: var(--tug7-element-chart-fill-normal-series3-rest);
+}
+
+.sp-cdc-card [data-arc-lane="4"] {
+  --sp-cdc-lane: var(--tug7-element-chart-fill-normal-series4-rest);
+}
+
+.sp-cdc-card [data-arc-lane="5"] {
+  --sp-cdc-lane: var(--tug7-element-chart-fill-normal-series5-rest);
+}
+
+.sp-cdc-card [data-arc-lane="6"] {
+  --sp-cdc-lane: var(--tug7-element-chart-fill-normal-series6-rest);
+}
+
+.sp-cdc-card [data-arc-lane="7"] {
+  --sp-cdc-lane: var(--tug7-element-chart-fill-normal-series7-rest);
+}
+
+.sp-cdc-card [data-arc-lane="8"] {
+  --sp-cdc-lane: var(--tug7-element-chart-fill-normal-series8-rest);
+}
+
+/* An opened promise takes two of its shelf's columns, and the grid flows round it. */
+.sp-cdc-tile-promise.sp-cdc-tile-open {
+  grid-column: span 2;
+}
+
+.sp-cdc-tile-open .sp-cdc-detail-head {
+  inline-size: 100%;
+  padding: 0;
+  justify-content: flex-start;
+  gap: 8px;
+  text-align: start;
+}
+
+/* A titled tile centres its disc on two lines of title, one pixel under its
+   padding; the opened head keeps that pixel. A detailed tile's disc stands
+   at the top, and needs none. */
+.sp-cdc-rich[data-density="titled"] .sp-cdc-tile-open .sp-cdc-detail-head {
+  padding-block-start: 1px;
+}
+
+/* Under the head, the detail is inset as the tile's words are. */
+.sp-cdc-tile-open .sp-cdc-detail-body > :not(.sp-cdc-detail-head) {
+  margin-inline-start: 4px;
+}
+
+/* ---- The promise shelf ----------------------------------------------------- */
+
+.sp-cdc-shelf {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-xs);
+  padding-inline: 12px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-cdc-shelf-head {
+  font-size: var(--tug-font-size-xs);
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.sp-cdc-shelf-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, var(--sp-cdc-tile-w, 196px));
+  gap: 10px;
+  /* A row holding an opened promise is as tall as it; its neighbours keep their own height. */
+  align-items: start;
+}
+
+.sp-cdc-tile-promise {
+  position: relative;
+  min-block-size: 44px;
+}
+
+/* ---- The detail pane ------------------------------------------------------- */
+
+.sp-cdc-detail-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-sm);
+}
+
+.sp-cdc-detail-head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--tug-space-sm);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-cdc-detail-title {
+  font-size: var(--tug-font-size-md);
+  font-weight: var(--tug-font-weight-semibold);
+  line-height: 1.3;
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-cdc-detail-standing,
+.sp-cdc-detail-section {
+  font-size: var(--tug-font-size-sm);
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+.sp-cdc-detail-section {
+  font-size: var(--tug-font-size-xs);
+  font-weight: var(--tug-font-weight-semibold);
+}
+
+.sp-cdc-detail-verbs {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--tug-space-xs);
+}
+
+.sp-cdc-detail-verbs:empty {
+  display: none;
+}
+
+.sp-cdc-detail-rows {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 2px var(--tug-space-sm);
+  align-items: baseline;
+  margin: 0;
+  font-size: var(--tug-font-size-xs);
+}
+
+/* Every row is at least as tall as a pill, with its content centred in that
+   height, so a row of text and a row holding an atom are spaced alike. A
+   label sits on the baseline of its content's first line. */
+.sp-cdc-detail-rows dd {
+  display: flex;
+  align-items: center;
+  min-block-size: 26px;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-cdc-detail-rows dt {
+  color: var(--tug7-element-global-text-normal-muted-rest);
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.sp-cdc-detail-rows dd {
+  margin: 0;
+  min-inline-size: 0;
+  color: var(--tug7-element-global-text-normal-default-rest);
+}
+
+/* An atom and the words beside it, on one line that wraps after the atom. */
+.sp-cdc-detail-ref {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 6px;
+}
+
+/* The letter stays beside its want, which wraps in its own column. */
+.sp-cdc-detail-ref-sketch {
+  flex-wrap: nowrap;
+}
+
+.sp-cdc-detail-atom,
+.sp-cdc-detail-close {
+  padding: 0;
+}
+
+.sp-cdc-detail-section-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sp-cdc-detail-links {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.sp-cdc-detail-link {
+  font-size: var(--tug-font-size-xs);
+  text-align: start;
+}
+
+.sp-cdc-mono {
+  user-select: text;
+  font-family: var(--tug-font-family-mono);
+  overflow-wrap: anywhere;
+}
+
+.sp-cdc-detail-steps,
+.sp-cdc-detail-brief {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-2xs);
+}
+
+.sp-cdc-detail-sketch {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-2xs);
+  font-size: var(--tug-font-size-xs);
+}

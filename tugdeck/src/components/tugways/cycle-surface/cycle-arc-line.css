@@ -4,6 +4,14 @@
   --tug7-element-global-text-normal-caution-rest | --tug7-surface-global-primary-normal-content-rest | informational
   --tug7-element-tone-icon-normal-agent-rest     | --tug7-surface-global-primary-normal-content-rest | informational
   --tug7-element-tone-border-normal-accent-rest  | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-chart-fill-normal-series1-rest  | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-chart-fill-normal-series2-rest  | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-chart-fill-normal-series3-rest  | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-chart-fill-normal-series4-rest  | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-chart-fill-normal-series5-rest  | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-chart-fill-normal-series6-rest  | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-chart-fill-normal-series7-rest  | --tug7-surface-global-primary-normal-content-rest | decorative
+  --tug7-element-chart-fill-normal-series8-rest  | --tug7-surface-global-primary-normal-content-rest | decorative
 } */
 
 /**
@@ -15,6 +23,7 @@
  * | --tug7-element-global-text-normal-caution-rest | --tug7-surface-global-primary-normal-content-rest | informational | -dot[data-kind="stale" | "proposed"] (background) |
  * | --tug7-element-tone-icon-normal-agent-rest     | --tug7-surface-global-primary-normal-content-rest | informational | -dot[data-kind="fresh"] (background) |
  * | --tug7-element-tone-border-normal-accent-rest  | --tug7-surface-global-primary-normal-content-rest | decorative    | -line:focus-visible (outline) |
+ * | --tug7-element-chart-fill-normal-series1-rest to -series8-rest | --tug7-surface-global-primary-normal-content-rest | decorative | [data-arc-lane]::before (lane stripe, background) |
  *
  * Every class in the Context column is `.cycle-arc` plus the suffix
  * shown. An arc's line stands on its host's ground, which both hosts paint as
@@ -79,6 +88,59 @@
   /* A 3px bar with 4px of air before the tile. */
   --tugx-accordion-item-cursor-bar-inset: -7px;
   --tugx-accordion-item-cursor-bar-width: 3px;
+}
+
+/* The arc's lane, down the card's leading edge: the stripe a Session card
+   bound to the arc wears on its title bar, in the same colour and at the same
+   width, the height of the arc's whole section, open or closed. It stands on
+   the surface's edge, a gutter out from the line, clear of the keyboard's
+   cursor bar. The item carries the lane as `data-arc-lane` (the series hue,
+   1–8). Appearance only ([L06]). */
+.cycle-arc[data-arc-lane] {
+  position: relative;
+}
+
+/* @tug-renders-on: --tug7-surface-global-primary-normal-content-rest */
+.cycle-arc[data-arc-lane]::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: calc(-1 * var(--tugx-cycle-surface-gutter, var(--tug-space-lg)));
+  inline-size: var(--tugx-pane-lane-stripe-width, 4px);
+  background: var(--tugx-cycle-arc-lane-color, transparent);
+  pointer-events: none;
+}
+
+.cycle-arc[data-arc-lane="1"] {
+  --tugx-cycle-arc-lane-color: var(--tug7-element-chart-fill-normal-series1-rest);
+}
+
+.cycle-arc[data-arc-lane="2"] {
+  --tugx-cycle-arc-lane-color: var(--tug7-element-chart-fill-normal-series2-rest);
+}
+
+.cycle-arc[data-arc-lane="3"] {
+  --tugx-cycle-arc-lane-color: var(--tug7-element-chart-fill-normal-series3-rest);
+}
+
+.cycle-arc[data-arc-lane="4"] {
+  --tugx-cycle-arc-lane-color: var(--tug7-element-chart-fill-normal-series4-rest);
+}
+
+.cycle-arc[data-arc-lane="5"] {
+  --tugx-cycle-arc-lane-color: var(--tug7-element-chart-fill-normal-series5-rest);
+}
+
+.cycle-arc[data-arc-lane="6"] {
+  --tugx-cycle-arc-lane-color: var(--tug7-element-chart-fill-normal-series6-rest);
+}
+
+.cycle-arc[data-arc-lane="7"] {
+  --tugx-cycle-arc-lane-color: var(--tug7-element-chart-fill-normal-series7-rest);
+}
+
+.cycle-arc[data-arc-lane="8"] {
+  --tugx-cycle-arc-lane-color: var(--tug7-element-chart-fill-normal-series8-rest);
 }
 
 /* On the card the line is the header of the arc's section: the face lays
