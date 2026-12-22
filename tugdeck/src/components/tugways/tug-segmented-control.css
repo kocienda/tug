@@ -33,6 +33,10 @@
   --tug7-element-segment-text-normal-active-rest        | --tugx-segment-on-active-color (injected, role-dependent)   | control
   --tug7-element-segment-text-normal-plain-disabled     | --tug7-surface-segment-primary-normal-plain-rest            | informational
   --tug7-element-segment-border-normal-plain-rest       | --tug7-surface-segment-primary-normal-plain-rest            | informational
+  --tug7-element-control-border-tinted-action-rest      | --tug7-surface-global-primary-normal-default-rest           | informational
+  --tug7-element-field-text-normal-label-rest           | --tug7-surface-global-primary-normal-default-rest           | content
+  --tug7-element-control-text-tinted-action-rest        | --tug7-surface-control-primary-tinted-action-rest           | control
+  --tug7-element-control-text-tinted-action-active      | --tug7-surface-control-primary-tinted-action-active         | control
 } */
 /**
  * @tug-pairings
@@ -45,6 +49,10 @@
  * | --tug7-element-segment-text-normal-active-rest      | --tugx-segment-on-active-color (injected, role-dependent)   | control       | .tug-segmented-control-item[data-state="on"]:active (color) — selected, pressed (single selection) |
  * | --tug7-element-segment-text-normal-plain-disabled   | --tug7-surface-segment-primary-normal-plain-rest            | informational | .tug-segmented-control-item:disabled (color)                             |
  * | --tug7-element-segment-border-normal-plain-rest     | --tug7-surface-segment-primary-normal-plain-rest            | informational | .tug-segmented-control (border-color)                                       |
+ * | --tug7-element-control-border-tinted-action-rest    | --tug7-surface-global-primary-normal-default-rest           | informational | .tug-segmented-control[data-lines="2"] (border-color) — the two-line chip frame |
+ * | --tug7-element-field-text-normal-label-rest         | --tug7-surface-global-primary-normal-default-rest           | content       | .tug-segmented-control-item-title (color) — two-line caption                |
+ * | --tug7-element-control-text-tinted-action-rest      | --tug7-surface-control-primary-tinted-action-rest           | control       | [data-lines="2"] .tug-segmented-control-item[data-state="on"] (color) — two-line, selected |
+ * | --tug7-element-control-text-tinted-action-active    | --tug7-surface-control-primary-tinted-action-active         | control       | [data-lines="2"] .tug-segmented-control-item[data-state="on"]:active (color) — two-line, selected, pressed |
  */
 /* Segment base-tier tokens are defined per theme in styles/themes/*.css */
 
@@ -904,35 +912,95 @@ html[data-kbf] .tug-segmented-control-item + .tug-segmented-control-item[data-ke
 /* ============================================================================
    Two-line segments (`detail` on an item → [data-lines="2"] on the root)
    ----------------------------------------------------------------------------
-   The label over what is known of the choice. Both lines take the segment's
-   own ink in every state (rest, hover, on, disabled), so the second line adds
-   no pairing: it is told from the label by size and weight alone. The lines
-   stack in a grid, so the row's height comes from its content and every
-   segment keeps the height of the tallest.
+   A two-line control is the two-line chip, segmented: it stands beside a
+   two-line TugPushButton or TugBadge of the same `size` and reads as one of
+   them. So it takes the chip's scale and not the control's own. The height,
+   the content font, the caption font and the tracking all resolve from the
+   badge's two-line tokens (`--tugx-badge-twoline-height-*`,
+   `--tugx-badge-text-*`, `--tugx-badge-label-*`, owned in tug-badge.css), the
+   same [L20] geometry and typography coordination TugButton's two-line layout
+   makes. The label is the chip's caption, letter-spaced and uppercase, and the
+   detail under it is the chip's content line.
+
+   The selected segment is drawn as the tinted action chip, on the chip's own
+   surface and ink, and the track takes the chip's border and radius. The
+   segments sit flush, with no inset and no gap, so the frame is the chip's
+   frame at the chip's height. The track paints no surface of its own: the
+   chip's tint is translucent, so it has to lie on the same ground the chip
+   beside it lies on to come out the same colour.
    ========================================================================= */
-.tug-segmented-control[data-lines="2"] .tug-segmented-control-item {
-  padding-block: var(--tug-space-2xs);
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
+.tug-segmented-control[data-lines="2"] {
+  /* Content-box, as the two-line button and badge are, so the shared height
+     token means the same content height and all three add the same border. */
+  box-sizing: content-box;
+  min-height: 0;
+  padding: 0;
+  column-gap: 0;
+  border-radius: 0.5rem; /* the button's */
+  background-color: transparent;
+  border-color: var(--tug7-element-control-border-tinted-action-rest);
+}
+
+.tug-segmented-control-2xs[data-lines="2"] { height: var(--tugx-badge-twoline-height-2xs); font-size: var(--tugx-badge-text-2xs); }
+.tug-segmented-control-xs[data-lines="2"]  { height: var(--tugx-badge-twoline-height-xs);  font-size: var(--tugx-badge-text-xs); }
+.tug-segmented-control-sm[data-lines="2"]  { height: var(--tugx-badge-twoline-height-sm);  font-size: var(--tugx-badge-text-sm); }
+.tug-segmented-control-md[data-lines="2"]  { height: var(--tugx-badge-twoline-height-md);  font-size: var(--tugx-badge-text-md); }
+.tug-segmented-control-lg[data-lines="2"]  { height: var(--tugx-badge-twoline-height-lg);  font-size: var(--tugx-badge-text-lg); }
+
+/* The segment takes the chip's padding, weight and font, and the radius that
+   seats it inside the track's 1px border. Two classes and an attribute, so it
+   outranks the per-size segment rule. */
+.tug-segmented-control.tug-segmented-control[data-lines="2"] .tug-segmented-control-item {
+  padding: 0 0.5rem;
+  font-size: inherit;
+  font-weight: var(--tug-font-weight-semibold);
+  border-radius: calc(0.5rem - 1px);
+  line-height: 1;
+}
+
+/* The selected segment is the tinted action chip. */
+.tug-segmented-control.tug-segmented-control[data-lines="2"]:not(.tug-segmented-control-animated) .tug-segmented-control-item[data-state="on"] {
+  background-color: var(--tug7-surface-control-primary-tinted-action-rest);
+  color: var(--tug7-element-control-text-tinted-action-rest);
+  border-radius: calc(0.5rem - 1px);
+}
+
+.tug-segmented-control.tug-segmented-control[data-lines="2"]:not(.tug-segmented-control-animated) .tug-segmented-control-item[data-state="on"]:active:not(:disabled):not([aria-disabled="true"]) {
+  background-color: var(--tug7-surface-control-primary-tinted-action-active);
+  color: var(--tug7-element-control-text-tinted-action-active);
 }
 
 .tug-segmented-control-item-lines {
-  display: grid;
-  justify-items: center;
-  row-gap: 1px;
-  line-height: 1.15;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.33em; /* the chip's inter-row spacing */
+  line-height: 1;
 }
 
+/* The caption line. It shares the two-line chip's caption colour, not the
+   segment's ink, so it reads as the captions beside it do in every state. */
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
 .tug-segmented-control-item-title {
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
+  font-size: var(--tugx-badge-label-text-size);
+  font-weight: var(--tug-font-weight-semibold);
+  text-transform: uppercase;
+  letter-spacing: var(--tugx-badge-label-tracking);
+  line-height: 1;
+  color: var(--tug7-element-field-text-normal-label-rest);
 }
 
+/* The content line, in the segment's own ink. */
 .tug-segmented-control-item-detail {
   display: inline-flex;
   align-items: center;
   gap: 0.25em;
-  font-size: 0.85em;
-  font-weight: var(--tug-font-weight-regular);
+  line-height: 1;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }

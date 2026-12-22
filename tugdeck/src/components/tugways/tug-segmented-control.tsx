@@ -110,7 +110,9 @@ export interface TugSegmentedControlItem {
   /**
    * A second line under the label: what is known of the choice (a version, a
    * state, the reason it cannot be chosen). When any segment carries one,
-   * every segment is two lines tall, and one without a detail keeps its line
+   * every segment is two lines tall, drawn on the two-line chip scale a
+   * two-line `TugPushButton` uses (the label as its caption, the detail as
+   * its content line), and one without a detail keeps its line
    * empty.
    * @selector [data-lines="2"] on the root; `.tug-segmented-control-item-detail`
    */

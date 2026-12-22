@@ -2722,6 +2722,9 @@ export const ELEMENT_SURFACE_PAIRING_MAP: ElementSurfacePairing[] = [
   { element: "--tug7-element-segment-text-normal-active-rest", surface: "--tugx-segment-on-active-color", role: "control" },
   { element: "--tug7-element-segment-text-normal-plain-disabled", surface: "--tug7-surface-segment-primary-normal-plain-rest", role: "informational" },
   { element: "--tug7-element-segment-border-normal-plain-rest", surface: "--tug7-surface-segment-primary-normal-plain-rest", role: "informational" },
+  // The two-line control is the two-line chip, segmented: the chip's border
+  // frames a track that paints no surface, so it lies on the host's ground.
+  { element: "--tug7-element-control-border-tinted-action-rest", surface: "--tug7-surface-global-primary-normal-default-rest", role: "informational" },
 
   // ---- tug-slot-badge.css ----
   // One row, because the badge draws in one ink: the character IS this colour,
