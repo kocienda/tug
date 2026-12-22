@@ -57,7 +57,7 @@ Codex's app-server sends notifications as a session runs. The engine acts on the
 | `item/reasoning/summaryPartAdded` | a boundary between two parts of a reasoning summary: the summary's text deltas carry all of it |
 | `command/exec/outputDelta`, `process/outputDelta`, `process/exited` | answers to `command/exec` and the process calls, which the engine never makes |
 | `mcpServer/oauthLogin/completed`, `mcpServer/startupStatus/updated`, `mcpServer/event/stream/notification` | MCP server management: Tug's Codex home configures no MCP server |
-| `account/updated`, `account/gatewayOAuth/changed`, `account/login/completed` | the account is Tug's own, a ChatGPT sign-in or an API key, held by `tugopenai` and handed to Codex by environment |
+| `account/updated`, `account/gatewayOAuth/changed`, `account/login/completed` | the account is Tug's own, a ChatGPT sign-in or an API key, held by `tugopenai`. A key is handed to Codex by environment; a plan's token lasts an hour, so Codex asks `tugtool openai token` for it and asks again as it ages, mid-turn included |
 | `account/rateLimits/updated` | Codex reports no limits on Tug's credential, a plan token or an API key: the `plan_usage` row above |
 | `externalAgentConfig/import/progress`, `externalAgentConfig/import/completed`, `fuzzyFileSearch/sessionUpdated`, `fuzzyFileSearch/sessionCompleted` | progress of calls the engine never makes |
 | `thread/compacted` | superseded by the `contextCompaction` item, which the engine maps to the compaction boundary |

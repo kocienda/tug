@@ -1,4 +1,4 @@
-//! `tugtool openai login|status|models|request|refresh|logout` — Sign in with
+//! `tugtool openai login|status|models|request|token|refresh|logout` — Sign in with
 //! ChatGPT, driven end to end from the command line.
 //!
 //! This is the first proof of the second session engine
@@ -16,10 +16,11 @@
 //! sign-in. `TUG_OPENAI_CREDENTIAL_FILE` names another file to use, for a
 //! test or a scratch run.
 //!
-//! No verb here prints a token, and none puts one on a command line.
+//! No verb puts a token on a command line, and `token` alone prints one: to
+//! the program that asked, never to a terminal.
 
 use std::fs::{self, File};
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, IsTerminal, Write};
 use std::path::Path;
 use std::process::ExitCode;
 
@@ -69,6 +70,7 @@ pub fn dispatch(cmd: OpenaiCommands, json: bool) -> ExitCode {
             ),
         ),
         OpenaiCommands::Run { command } => ("openai run", run_child(&paths, &command)),
+        OpenaiCommands::Token => ("openai token", run_token(&paths)),
         OpenaiCommands::Refresh => ("openai refresh", run_refresh(&paths, json)),
         OpenaiCommands::Logout => ("openai logout", run_logout(&paths, json)),
     };
@@ -283,6 +285,21 @@ fn run_logout(paths: &Paths, json: bool) -> Result<(), AppError> {
         );
     }
     Ok(())
+}
+
+/// The token on stdout and nothing else, which is what Codex reads from the
+/// command its provider names.
+fn run_token(paths: &Paths) -> Result<(), AppError> {
+    let mut out = std::io::stdout();
+    if out.is_terminal() {
+        return Err(fail(
+            "terminal",
+            "this prints a secret for a program to read, and stdout is a terminal",
+        ));
+    }
+    let credential = tugopenai::fresh_credential(paths).map_err(app)?;
+    writeln!(out, "{}", credential.access_token)
+        .map_err(|e| fail("stdout", format!("cannot write the token: {e}")))
 }
 
 /// Run `command` with the access token in its environment. The store's lock

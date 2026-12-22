@@ -19,7 +19,9 @@ import type { OutboundMessage } from "@tugproto/outbound";
 
 import { CodexEngine } from "../codex/engine.ts";
 import {
+  TOKEN_REFRESH_INTERVAL_MS,
   codexConfigToml,
+  codexCredentialArgs,
   codexHooksJson,
   codexPlaces,
   codexRoot,
@@ -80,18 +82,38 @@ describe("the Codex home", () => {
     expect(readFileSync(join(home, "config.toml"), "utf8")).toBe(codexConfigToml());
   });
 
-  test("names one provider for either account, reads its credential from the environment, and keeps it from commands", () => {
+  test("names one provider for either account, leaves its credential to the launch, and keeps it from commands", () => {
     const config = codexConfigToml();
     expect(config).toContain('model_provider = "openai_chatgpt_plan"');
     expect(config).toContain("[model_providers.openai_chatgpt_plan]");
     expect(config.match(/^\[model_providers\./gm)).toHaveLength(1);
     expect(config).toContain('name = "OpenAI account"');
     expect(config).toContain('base_url = "https://api.openai.com/v1"');
-    expect(config).toContain('env_key = "ACCESS_TOKEN"');
+    expect(config).not.toContain("env_key");
     expect(config).toContain('wire_api = "responses"');
     expect(config).toContain("requires_openai_auth = false");
     expect(config).toContain("supports_websockets = false");
     expect(config).toContain('[shell_environment_policy]\nexclude = ["ACCESS_TOKEN"]\n');
+  });
+
+  test("a plan's Codex asks tugtool for its token, again before the one in hand can expire", () => {
+    const args = codexCredentialArgs("plan", "/My Apps/Tug.app/Contents/MacOS/tugtool");
+    const settings = args.filter((arg) => arg !== "-c");
+    expect(args).toHaveLength(settings.length * 2);
+    expect(settings).toContain(
+      'model_providers.openai_chatgpt_plan.auth.command="/My Apps/Tug.app/Contents/MacOS/tugtool"',
+    );
+    expect(settings).toContain('model_providers.openai_chatgpt_plan.auth.args=["openai","token"]');
+    expect(settings.join("\n")).not.toContain("env_key");
+    // `REFRESH_MARGIN_SECS` in tugopenai-core: what a printed token has left at the least.
+    expect(TOKEN_REFRESH_INTERVAL_MS).toBeLessThan(300_000);
+  });
+
+  test("a key is read from the environment, and nothing renews it", () => {
+    expect(codexCredentialArgs("key", TUGTOOL)).toEqual([
+      "-c",
+      'model_providers.openai_chatgpt_plan.env_key="ACCESS_TOKEN"',
+    ]);
   });
 
   test("the shared root is TUG_CODEX_ROOT when set, else under Tug's data root", () => {

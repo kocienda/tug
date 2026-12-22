@@ -276,12 +276,13 @@ export const TUG_OPENAI_ENV_VARS = [
 
 /**
  * The environment a Codex process runs under: tugcode's own, minus the
- * variables its credential arrived in, plus the token under the name Codex
- * reads and the home Tug wrote for it.
+ * variables its credential arrived in, plus the home Tug wrote for it and,
+ * for an API key, the key under the name Codex reads. `null` is a plan, whose
+ * token Codex asks for itself.
  */
 export function codexSpawnEnv(
   base: Record<string, string | undefined>,
-  accessToken: string,
+  apiKey: string | null,
   home: string,
 ): Record<string, string> {
   const env: Record<string, string> = {};
@@ -290,7 +291,8 @@ export function codexSpawnEnv(
     if ((TUG_OPENAI_ENV_VARS as readonly string[]).includes(key)) continue;
     env[key] = value;
   }
-  env[CODEX_TOKEN_ENV] = accessToken;
+  if (apiKey !== null) env[CODEX_TOKEN_ENV] = apiKey;
+  else delete env[CODEX_TOKEN_ENV];
   env.CODEX_HOME = home;
   return env;
 }
@@ -307,6 +309,8 @@ export const KILL_AFTER_TERM_MS = 500;
 
 export interface CodexSpawnOptions {
   codexPath: string;
+  /** Arguments that go ahead of the app-server's own. */
+  configArgs: readonly string[];
   cwd: string;
   env: Record<string, string>;
   /** Called with each line Codex writes to stderr. */
@@ -318,7 +322,7 @@ export interface CodexSpawnOptions {
  * when the process cannot be started.
  */
 export function spawnCodexTransport(opts: CodexSpawnOptions): Transport {
-  const child = spawn(opts.codexPath, [...CODEX_APP_SERVER_ARGS], {
+  const child = spawn(opts.codexPath, [...opts.configArgs, ...CODEX_APP_SERVER_ARGS], {
     cwd: opts.cwd,
     env: opts.env,
     stdio: ["pipe", "pipe", "pipe"],

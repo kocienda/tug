@@ -422,18 +422,32 @@ describe("CodexClient", () => {
 });
 
 describe("codexSpawnEnv", () => {
-  test("gives Codex the token under its own name and none of tugcode's", () => {
+  test("gives Codex an API key under its own name and none of tugcode's", () => {
     const env = codexSpawnEnv(
       {
         PATH: "/usr/bin",
         TUG_OPENAI_ACCESS_TOKEN: TOKEN,
-        TUG_OPENAI_ACCOUNT: "plan",
-        TUG_OPENAI_TOKEN_EXPIRES_AT: "1800000000",
+        TUG_OPENAI_ACCOUNT: "key",
         UNSET: undefined,
       },
       TOKEN,
       "/data/codex/home",
     );
     expect(env).toEqual({ PATH: "/usr/bin", ACCESS_TOKEN: TOKEN, CODEX_HOME: "/data/codex/home" });
+  });
+
+  test("gives a plan's Codex no token, which would die under a turn longer than its hour", () => {
+    const env = codexSpawnEnv(
+      {
+        PATH: "/usr/bin",
+        ACCESS_TOKEN: "somebody-else's",
+        TUG_OPENAI_ACCESS_TOKEN: TOKEN,
+        TUG_OPENAI_ACCOUNT: "plan",
+        TUG_OPENAI_TOKEN_EXPIRES_AT: "1800000000",
+      },
+      null,
+      "/data/codex/home",
+    );
+    expect(env).toEqual({ PATH: "/usr/bin", CODEX_HOME: "/data/codex/home" });
   });
 });

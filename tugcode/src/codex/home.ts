@@ -32,7 +32,7 @@ import { dirname, isAbsolute, join, resolve } from "node:path";
 
 import { tugDataRoot } from "../spawn-config.ts";
 
-/** The environment variable Codex reads its credential from: the plan's token or an API key. */
+/** The environment variable Codex reads an API key from. A plan's token is asked for instead: {@link codexCredentialArgs}. */
 export const CODEX_TOKEN_ENV = "ACCESS_TOKEN";
 
 /**
@@ -85,10 +85,12 @@ export function codexPlaces(root?: string): CodexPlaces {
  * The bytes of `config.toml`.
  *
  * The provider block is the launch OpenAI documents for plan usage, and an
- * API key takes the same one: the Responses API over HTTP, the credential
- * read from the environment, and no Codex sign-in of its own. Nothing here
- * says which account a process is on. The exclusion is required, not belt
- * and braces: under Codex's defaults a command it runs inherits the variable.
+ * API key takes the same one: the Responses API over HTTP, and no Codex
+ * sign-in of its own. Nothing here says which account a process is on, or
+ * where its credential comes from: one home serves processes on either, so
+ * that rides the launch ({@link codexCredentialArgs}). The exclusion is
+ * required, not belt and braces: under Codex's defaults a command it runs
+ * inherits the variable.
  */
 export function codexConfigToml(trust: HookTrust | null = null): string {
   const lines = [
@@ -97,7 +99,6 @@ export function codexConfigToml(trust: HookTrust | null = null): string {
     `[model_providers.${CODEX_PROVIDER}]`,
     'name = "OpenAI account"',
     'base_url = "https://api.openai.com/v1"',
-    `env_key = "${CODEX_TOKEN_ENV}"`,
     'wire_api = "responses"',
     "requires_openai_auth = false",
     "supports_websockets = false",
@@ -116,6 +117,39 @@ export function codexConfigToml(trust: HookTrust | null = null): string {
     );
   }
   return lines.join("\n");
+}
+
+/**
+ * How old Codex lets a plan's token get before it asks for it again. Under
+ * `tugopenai`'s renewal margin of five minutes, so a token is always asked
+ * for again before the one in hand can expire.
+ */
+export const TOKEN_REFRESH_INTERVAL_MS = 120_000;
+
+/** How long the token command may take: it may wait on the store's lock and on OpenAI. */
+const TOKEN_COMMAND_TIMEOUT_MS = 30_000;
+
+/**
+ * The launch arguments that say where Codex gets its credential.
+ *
+ * A key is read from the environment. A plan's token lasts an hour and a turn
+ * can last longer, so a token handed over at launch dies under a running turn:
+ * OpenAI answers the next request with a bare 400 and Codex ends the turn.
+ * Codex is given the command that prints a live token instead, and runs it
+ * again as the token ages. No secret is in these arguments.
+ */
+export function codexCredentialArgs(account: "plan" | "key", tugtool: string): string[] {
+  const provider = `model_providers.${CODEX_PROVIDER}`;
+  const settings =
+    account === "key"
+      ? [`${provider}.env_key=${JSON.stringify(CODEX_TOKEN_ENV)}`]
+      : [
+          `${provider}.auth.command=${JSON.stringify(tugtool)}`,
+          `${provider}.auth.args=["openai","token"]`,
+          `${provider}.auth.timeout_ms=${TOKEN_COMMAND_TIMEOUT_MS}`,
+          `${provider}.auth.refresh_interval_ms=${TOKEN_REFRESH_INTERVAL_MS}`,
+        ];
+  return settings.flatMap((setting) => ["-c", setting]);
 }
 
 /** The words after the tugtool path in the hook's command. */
@@ -340,6 +374,8 @@ function linkThreads(places: CodexPlaces): void {
 /** A home ready for a launch. */
 export interface CodexHome {
   home: string;
+  /** The `tugtool` the hook runs, and a plan's token is asked of. */
+  tugtool: string;
   /** The hook's command. */
   hookCommand: string;
   /** The bytes of `hooks.json`: the whole definition Codex's hash covers. */
@@ -365,5 +401,5 @@ export function ensureCodexHome(places: CodexPlaces, tugtool: string): CodexHome
   const recorded = readHookTrust(home, hookDefinition);
   writeIfChanged(join(home, "hooks.json"), hookDefinition);
   writeIfChanged(join(home, "config.toml"), codexConfigToml(recorded));
-  return { home, hookCommand: hookCommand(tugtool), hookDefinition, recorded };
+  return { home, tugtool, hookCommand: hookCommand(tugtool), hookDefinition, recorded };
 }

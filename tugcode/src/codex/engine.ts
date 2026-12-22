@@ -61,6 +61,7 @@ import {
 } from "./client.ts";
 import {
   type CodexHome,
+  codexCredentialArgs,
   codexPlaces,
   ensureCodexHome,
   recordHookTrust,
@@ -198,7 +199,7 @@ export interface CodexEngineOptions {
   resumeThreadId?: string;
   initialPermissionMode?: string;
   initialEffort?: string;
-  /** The account's credential, a plan token or an API key. Given to the child by environment and kept nowhere else. */
+  /** The account's credential, a plan token or an API key. A key is given to the child by environment; a plan's child asks `tugtool` for its own. */
   accessToken: string;
   /** Which account that is; the plan when absent. */
   account?: CodexAccount;
@@ -511,7 +512,8 @@ export class CodexEngine implements SessionEngine {
       cwd: this.opts.projectDir,
       // `TUG_SESSION_ID` rides tugcode's own environment into Codex's, so
       // the hook keys what it records on the session as it does under Claude.
-      env: codexSpawnEnv(process.env, token, home.home),
+      configArgs: codexCredentialArgs(this.mapper.account, home.tugtool),
+      env: codexSpawnEnv(process.env, this.mapper.account === "key" ? token : null, home.home),
       onStderr: (line) => console.error(`[codex] ${withoutKey(line)}`),
     });
   }

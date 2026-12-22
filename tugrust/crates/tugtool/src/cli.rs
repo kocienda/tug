@@ -757,6 +757,12 @@ pub enum OpenaiCommands {
         #[arg(last = true, required = true)]
         command: Vec<String>,
     },
+    /// Print the access token alone, renewed first if it is nearly spent.
+    ///
+    /// This is the command a running Codex asks for its token with, so a turn
+    /// that outlives one token goes on with the next. It is for a program to
+    /// read: it refuses to print to a terminal.
+    Token,
     /// Renew the access token now, and say whether the refresh token was
     /// replaced.
     Refresh,
