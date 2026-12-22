@@ -374,7 +374,7 @@ test-gallery-engines:
 # what they do) land in tugslim/build/. Apple's clang, -Wall -Wextra
 # -Werror; the shaders are compiled from embedded source by the system's
 # Metal framework.
-# Build tugslim: libtugslim.a, tugslim-gallery, tugslim-tests and tugslim-reference.
+# Build tugslim: libtugslim.a, tugslim-gallery, tugslim-tests, tugslim-reference and SlimDemo.app.
 [group('build')]
 slim-build:
     bash tugslim/scripts/build.sh
@@ -397,6 +397,15 @@ slim-build:
 [group('build')]
 slim-gallery *ARGS: slim-build
     tugslim/build/tugslim-gallery {{ARGS}}
+
+# An app made of slim and slak alone (tugslim/demo/): a long list that scrolls,
+# filters, animates and renames in place, every control, text fields, the icon
+# table, the themes, and one display list drawn by both backends. It opens on
+# its own, so the recipe ends once the window is up.
+# Build the slim and slak demo app and open it.
+[group('build')]
+slim-demo: slim-build
+    open -n tugslim/build/SlimDemo.app
 
 # The display list's unit tests and the three Metal pipelines drawn
 # offscreen and read back, run in Tart guests on macOS 15, 26 and 27 in the

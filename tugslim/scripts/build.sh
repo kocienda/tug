@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # build.sh — build libtugslim.a, tugslim-gallery, tugslim-tests,
-# tugslim-reference and tugslim-drive.
+# tugslim-reference, tugslim-drive and SlimDemo.app.
 #
 # The library holds both backends: metal/, the display list on the GPU, and
 # slak/, the same list played with Core Graphics into a bitmap or a layer.
@@ -12,6 +12,10 @@
 # it beside the gallery's slak pages for one reading, and tugslim-drive
 # (drive/) makes that reading's gesture in each window, by posting the input
 # a hand would have made. It links nothing of slim's.
+#
+# SlimDemo.app (demo/) is an app made of the library's public pieces, to show
+# what they do (`just slim-demo`). It is a bundle so it has a name and a Dock
+# icon and can be opened without holding a shell. No test or reading uses it.
 #
 # Usage:
 #   build.sh [OUTDIR]        (default: tugslim/build)
@@ -119,4 +123,11 @@ objects drive "$SLIM"/drive/*.m
     -framework Foundation -framework AppKit -framework ApplicationServices \
     -o "$OUT/tugslim-drive"
 
-echo "built $OUT/libtugslim.a, $OUT/tugslim-gallery, $OUT/tugslim-tests, $OUT/tugslim-reference, $OUT/tugslim-drive"
+DEMO="$OUT/SlimDemo.app/Contents"
+mkdir -p "$DEMO/MacOS"
+objects demo "$SLIM"/demo/*.m
+"${CC[@]}" -target "$TARGET" "${BUILT[@]}" "$OUT/libtugslim.a" "${FRAMEWORKS[@]}" \
+    -o "$DEMO/MacOS/tugslim-demo"
+cp "$SLIM/demo/Info.plist" "$DEMO/Info.plist"
+
+echo "built $OUT/libtugslim.a, $OUT/tugslim-gallery, $OUT/tugslim-tests, $OUT/tugslim-reference, $OUT/tugslim-drive, $OUT/SlimDemo.app"
