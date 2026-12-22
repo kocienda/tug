@@ -187,21 +187,13 @@ static const SlakRowAnimation kEffectValues[] = {SlakRowAnimationFade,      Slak
     _list.doubleAction = @selector(rowDoubleClicked:);
 
     /* The rename stands where the row's title is, in the title's type. */
-    const slim_theme *theme = self.kit.theme;
-    float size = slim_token_number(theme, "tug-font-size-md", 14);
-    int weight = (int)slim_token_number(theme, "tug-font-weight-medium", 500);
-    float inset = slim_token_number(theme, "tugx-list-row-padding-inline", 8) +
-                  slim_token_number(theme, "tugx-list-row-indicator-gutter", 0) + 16 +
-                  slim_token_number(theme, "tugx-list-row-gap", 8) - 1 - 0.5f * size;
-    slim_text_field look = {
-        .in_line = true,
-        .weight = weight,
-        .line = {.size = size, .weight = weight, .line_height = 1.4f * size, .tracking = 0.01f * size},
-    };
+    slim_text_field look;
+    slim_list_row named = {.title = "", .icon = "circle", .variant = SLIM_LIST_ROW_FLUSH};
+    slim_point offset = slim_list_row_title_field(self.kit.ui, &named, &look);
     _rename = [_listSurface addRowFieldWithId:[self idOf:"rename"]
                                          list:_list
-                                       offset:(slim_point){inset, slim_token_number(theme, "tugx-list-row-padding-block", 4)}
-                                        width:kListWidth - inset - 70
+                                       offset:offset
+                                        width:kListWidth - offset.x - 70
                                            ui:self.kit.ui
                                          look:look];
     _rename.fieldDelegate = self;

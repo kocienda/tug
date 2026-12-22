@@ -214,8 +214,13 @@ body {
    applied there never reaches the text — the label rides this span instead,
    which shrinks and ellipsizes when a mount site constrains the badge and is
    otherwise shrink-to-fit, leaving unconstrained badges untouched. */
+/* `overflow: hidden` cuts at the box, and at line-height 1 the box is shorter
+   than the font, so its tails ("g", "p") need room. The padding gives it and
+   the margin takes it back, so the badge's size and baseline do not move. */
 .tug-badge-text {
   min-width: 0;
+  padding-block: 0.2em;
+  margin-block: -0.2em;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -419,6 +424,8 @@ body {
   color: var(--tug7-element-field-text-normal-label-rest);
   min-width: 0;
   max-width: 100%;
+  padding-block: 0.2em; /* room for tails, as in .tug-badge-text */
+  margin-block: -0.2em;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

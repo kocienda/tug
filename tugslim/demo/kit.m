@@ -12,7 +12,7 @@ slim_rect demo_text(slim_display_list *list, slim_ui *ui, slim_id itemId, slim_p
                     slim_color ink, const char *text, float width) {
     slim_text_metrics m = ui->measurer->measure(ui->measurer->ctx, DEMO_FAMILY, size, weight, 0, text);
     slim_point base = {origin.x, origin.y + roundf(m.ascent)};
-    slim_rect box = {origin.x, origin.y, ceilf(m.width), ceilf(m.ascent + m.descent)};
+    slim_rect box = {origin.x, origin.y, ceilf(m.width), roundf(m.ascent) + ceilf(m.descent)};
     if (width > 0) {
         box.w = fminf(box.w, width);
         slim_dl_text_clipped(list, itemId, base, DEMO_FAMILY, size, weight, 0, ink, text, box);

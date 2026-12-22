@@ -81,13 +81,9 @@ slim_rect slim_badge_draw(slim_display_list *dl, slim_ui *ui, slim_id id, slim_p
     }
     float text_x = box.x + border + padding + lead;
     slim_point at = {text_x, slim_baseline_in(box.y + border, height, m)};
-    /* The label's span is `overflow: hidden` at line-height 1: a box one
-     * font size tall, centred in the content box, that cuts descenders. */
-    slim_rect span = {text_x,
-                      box.y + border + slim_layout_unit((height - font_size) / 2), m.width,
-                      font_size};
-    slim_dl_text_clipped(dl, slim_id_child(id, "label"), at, family, font_size, weight, 0,
-                         ink, label, span);
+    /* Never cut: line-height 1 is shorter than the font, so a box that tall
+     * would take the tails off a "g". */
+    slim_dl_text(dl, slim_id_child(id, "label"), at, family, font_size, weight, ink, label);
     if (opacity < 1) {
         slim_dl_group_end(dl, id);
     }

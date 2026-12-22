@@ -361,20 +361,13 @@ static NSString *selection_text(SlakPart *list) {
     _list.doubleAction = @selector(openRename:);
     [_namesContainer setFrameSize:NSMakeSize(width, _list.box.h)];
 
-    float size = slim_token_number(_theme, "tug-font-size-md", 14);
-    int weight = (int)slim_token_number(_theme, "tug-font-weight-medium", 500);
-    float before = slim_token_number(_theme, "tugx-list-row-padding-inline", 8) +
-                   slim_token_number(_theme, "tugx-list-row-indicator-gutter", 0);
-    slim_text_field look = {
-        .in_line = true,
-        .weight = weight,
-        .line = {.size = size, .weight = weight, .line_height = 1.4f * size, .tracking = 0.01f * size},
-    };
-    float inset = before - 1 - 0.5f * size;
+    slim_text_field look;
+    slim_list_row named = {.title = "", .variant = SLIM_LIST_ROW_FLUSH};
+    slim_point offset = slim_list_row_title_field(&_ui, &named, &look);
     _rename = [_namesSurface addRowFieldWithId:slim_id_child(root, "rename")
                                           list:_list
-                                        offset:(slim_point){inset, slim_token_number(_theme, "tugx-list-row-padding-block", 4)}
-                                         width:width - inset - 8
+                                        offset:offset
+                                         width:width - offset.x - 8
                                             ui:&_ui
                                           look:look];
     [self own:_rename];

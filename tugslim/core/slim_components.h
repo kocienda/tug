@@ -300,6 +300,8 @@ typedef struct {
     /* `layout="inline"`: a box one line tall, in `line`'s size, leading and
      * tracking. Its weight stays the field's own. */
     bool in_line;
+    /* An in-line field's room between its border and its text; 0: half an em. */
+    float pad;
     int weight; /* the weight knob; 0: the component's regular */
     slim_type_line line; /* read only by a ghost or in-line field */
 } slim_text_field;
@@ -309,6 +311,12 @@ typedef struct {
  * empty, cut to the box's padding. */
 slim_rect slim_text_field_draw(slim_display_list *dl, slim_ui *ui, slim_id id, slim_point origin,
                                float width, const slim_text_field *field);
+
+/* The field that renames a row: sets `look` to an in-line field in the type of
+ * `row`'s title, and returns its offset from the row's corner, where its text
+ * stands exactly on the title's. Beside an icon its box takes half the gap
+ * between them, so it stands clear of the icon. */
+slim_point slim_list_row_title_field(slim_ui *ui, const slim_list_row *row, slim_text_field *look);
 
 /* The one line of text a field holds, as `slim_text_field_draw` places and
  * paints it: what an editor standing over the field sets its own type by, so

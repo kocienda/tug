@@ -155,3 +155,38 @@ slim_rect slim_list_row_draw(slim_display_list *dl, slim_ui *ui, slim_id id, sli
     }
     return box;
 }
+
+slim_point slim_list_row_title_field(slim_ui *ui, const slim_list_row *row, slim_text_field *look) {
+    float size = slim_ui_number(ui, "tug-font-size-md");
+    int weight = (int)slim_ui_number(ui, "tug-font-weight-medium");
+    float gap = slim_ui_number(ui, "tugx-list-row-gap");
+    float border = row->variant == SLIM_LIST_ROW_PILL ? 1 : 0;
+    bool has_icon = slim_icon_named(row->icon) != NULL;
+    float icon_size = !has_icon ? 0 : row->icon_size > 0 ? row->icon_size : 16;
+
+    /* The field's border and padding, which stand out past its text. */
+    float outset = 1 + 0.5f * size;
+    if (has_icon) {
+        outset = fmaxf(1.5f, fminf(outset, gap / 2));
+    }
+    *look = (slim_text_field){
+        .in_line = true,
+        .pad = outset - 1,
+        .weight = weight,
+        .line = {.size = size, .weight = weight, .line_height = size * 1.4f, .tracking = 0.01f * size},
+    };
+
+    /* The title's place, as `slim_list_row_draw` sets it. */
+    float title_box = slim_layout_unit(size * 1.4f);
+    float content_h = title_box;
+    if (row->subtitle) {
+        content_h += slim_ui_number(ui, "tugx-list-row-content-gap") +
+                     slim_layout_unit(slim_ui_number(ui, "tug-font-size-sm") * 1.4f);
+    }
+    float x = slim_layout_unit(border + slim_ui_number(ui, "tugx-list-row-padding-inline") +
+                               slim_ui_number(ui, "tugx-list-row-indicator-gutter")) +
+              (has_icon ? icon_size + gap : 0);
+    float y = border + slim_ui_number(ui, "tugx-list-row-padding-block") +
+              slim_layout_unit((fmaxf(content_h, icon_size) - content_h) / 2);
+    return (slim_point){x - outset, y};
+}

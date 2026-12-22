@@ -827,6 +827,57 @@ static void badge_icon_before_its_label(void) {
     slim_dl_free(&dl);
 }
 
+/* The tails of a "g" show at every size: nothing cuts a badge's label. */
+static void badge_keeps_its_descenders(void) {
+    slim_display_list dl;
+    slim_dl_init(&dl);
+    slim_ui ui;
+    slim_ui_init(&ui, ironclad(), &kFixed);
+    for (int s = SLIM_SIZE_2XS; s <= SLIM_SIZE_2XL; s++) {
+        slim_dl_reset(&dl);
+        slim_badge b = {
+            .label = "gypq", .emphasis = SLIM_EMPHASIS_TINTED, .role = SLIM_ROLE_ACTION, .size = (slim_size)s};
+        slim_badge_draw(&dl, &ui, 1, (slim_point){0, 0}, &b);
+        const slim_element *label = slim_dl_find(&dl, slim_id_child(1, "label"));
+        SLIM_CHECK(label && !label->text.clipped);
+    }
+    slim_dl_free(&dl);
+}
+
+/* The field that renames a row sets its text on the title's own baseline and
+ * start, and its box never touches the row's icon. */
+static void list_row_title_field(void) {
+    static const slim_list_row rows[] = {
+        {.title = "Title"},
+        {.title = "Title", .icon = "Folder"},
+        {.title = "Title", .icon = "Folder", .subtitle = "Below"},
+        {.title = "Title", .icon = "Folder", .icon_size = 24},
+        {.title = "Title", .icon = "Folder", .variant = SLIM_LIST_ROW_PILL},
+    };
+    slim_display_list dl;
+    slim_dl_init(&dl);
+    slim_ui ui;
+    slim_ui_init(&ui, ironclad(), &kFixed);
+    for (size_t i = 0; i < sizeof(rows) / sizeof(rows[0]); i++) {
+        slim_dl_reset(&dl);
+        slim_list_row_draw(&dl, &ui, 1, (slim_point){0, 0}, 300, &rows[i]);
+        slim_text_field look;
+        slim_point at = slim_list_row_title_field(&ui, &rows[i], &look);
+        look.value = "Title";
+        slim_rect box = slim_text_field_draw(&dl, &ui, 2, at, 200, &look);
+        const slim_element *title = slim_dl_find(&dl, slim_id_child(1, "title"));
+        const slim_element *text = slim_dl_find(&dl, slim_id_child(2, "text"));
+        const slim_element *icon = slim_dl_find(&dl, slim_id_child(1, "icon"));
+        SLIM_CHECK_MSG(fabsf(text->text.origin.x - title->text.origin.x) <= 1.0f / 64, "the title does not shift");
+        SLIM_CHECK(fabsf(text->text.origin.y - title->text.origin.y) <= 1.0f / 32);
+        SLIM_CHECK(text->text.size == title->text.size && text->text.weight == title->text.weight);
+        SLIM_CHECK((icon != NULL) == (rows[i].icon != NULL));
+        SLIM_CHECK_MSG(!icon || box.x >= icon->vector.rect.x + icon->vector.rect.w + 2, "clear of the icon");
+    }
+    SLIM_CHECK(ui.missing == 0);
+    slim_dl_free(&dl);
+}
+
 /* A row's icon and its text are each centred on the row, and an icon taller
  * than the text makes the row taller. */
 static void list_row_leading_icon(void) {
@@ -1134,6 +1185,8 @@ const slim_test_case slim_component_tests[] = {
     {"badge: content-box height; filled reads the control slot", badge_slots_and_box},
     {"badge: a ghost badge has no padding and no border", badge_ghost_is_flush},
     {"badge: an icon stands before its label", badge_icon_before_its_label},
+    {"badge: no size cuts its descenders", badge_keeps_its_descenders},
+    {"list row: its rename field stands on the title and clear of the icon", list_row_title_field},
     {"list row: flush at rest, then pill selected with ground and wash", list_row_layers},
     {"list row: a leading icon is centred on the row", list_row_leading_icon},
     {"segmented control: equal columns, the selected pill, the pipes", segmented_control_equal_columns},

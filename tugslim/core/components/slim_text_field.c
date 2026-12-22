@@ -93,7 +93,8 @@ static field_layout layout_of(slim_ui *ui, slim_point origin, float width, const
 
     /* The box. */
     float border = l.border = f->ghost ? 0 : 1;
-    float pad = f->ghost ? 0 : f->in_line ? 0.5f * font_size : kSizes[size].pad_inline;
+    float in_line_pad = f->pad > 0 ? f->pad : 0.5f * font_size;
+    float pad = f->ghost ? 0 : f->in_line ? in_line_pad : kSizes[size].pad_inline;
     float line_box = slim_layout_unit(line_height);
     slim_rect box = l.box =
         (slim_rect){origin.x, origin.y, width, typed_by_line ? line_box : kSizes[size].height};
