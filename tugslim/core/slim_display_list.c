@@ -50,12 +50,18 @@ void slim_dl_init(slim_display_list *dl) { memset(dl, 0, sizeof(*dl)); }
 void slim_dl_free(slim_display_list *dl) {
     free(dl->elements);
     free(dl->strings);
+    free(dl->parts);
+    free(dl->ops);
+    free(dl->coords);
     memset(dl, 0, sizeof(*dl));
 }
 
 void slim_dl_reset(slim_display_list *dl) {
     dl->count = 0;
     dl->strings_len = 0;
+    dl->parts_len = 0;
+    dl->ops_len = 0;
+    dl->coords_len = 0;
     dl->failed = false;
 }
 
@@ -116,6 +122,35 @@ static uint32_t intern(slim_display_list *dl, const char *s) {
     memcpy(dl->strings + offset, s, n);
     dl->strings_len += n;
     return offset;
+}
+
+/* Makes room for `more` items of `size` bytes after the `len` that `*items`
+ * holds; false, with the list marked failed, when it could not. Offsets into
+ * it are 32 bits, so it stops growing there. */
+static bool reserve(slim_display_list *dl, void **items, size_t *cap, size_t len, size_t more,
+                    size_t size) {
+    if (dl->failed) {
+        return false;
+    }
+    if (more <= *cap - len) {
+        return true;
+    }
+    if (more > UINT32_MAX - len) {
+        dl->failed = true;
+        return false;
+    }
+    size_t want = *cap ? *cap : 64;
+    while (want < len + more) {
+        want *= 2;
+    }
+    void *grown = realloc(*items, want * size);
+    if (!grown) {
+        dl->failed = true;
+        return false;
+    }
+    *items = grown;
+    *cap = want;
+    return true;
 }
 
 bool slim_dl_quad(slim_display_list *dl, slim_id id, const slim_quad *quad) {
@@ -209,6 +244,119 @@ bool slim_dl_text_clipped(slim_display_list *dl, slim_id id, slim_point origin,
     return true;
 }
 
+size_t slim_path_coords(uint8_t op) {
+    switch (op) {
+    case SLIM_PATH_MOVE:
+    case SLIM_PATH_LINE:
+        return 2;
+    case SLIM_PATH_QUAD:
+        return 4;
+    case SLIM_PATH_CUBIC:
+        return 6;
+    default:
+        return 0;
+    }
+}
+
+static size_t coord_count(const uint8_t *ops, size_t op_count) {
+    size_t n = 0;
+    for (size_t i = 0; i < op_count; i++) {
+        n += slim_path_coords(ops[i]);
+    }
+    return n;
+}
+
+/* Copies one part's steps and coordinates into the list. */
+static bool store_part(slim_display_list *dl, const slim_shape_part *part) {
+    size_t coords = coord_count(part->ops, part->op_count);
+    if (!reserve(dl, (void **)&dl->parts, &dl->parts_cap, dl->parts_len, 1, sizeof(*dl->parts)) ||
+        !reserve(dl, (void **)&dl->ops, &dl->ops_cap, dl->ops_len, part->op_count,
+                 sizeof(*dl->ops)) ||
+        !reserve(dl, (void **)&dl->coords, &dl->coords_cap, dl->coords_len, coords,
+                 sizeof(*dl->coords))) {
+        return false;
+    }
+    dl->parts[dl->parts_len++] = (slim_stored_part){
+        .first_op = (uint32_t)dl->ops_len,
+        .op_count = (uint32_t)part->op_count,
+        .first_coord = (uint32_t)dl->coords_len,
+        .paint = part->paint,
+        .stroke_width = part->stroke_width,
+    };
+    if (part->op_count > 0) {
+        memcpy(dl->ops + dl->ops_len, part->ops, part->op_count * sizeof(*dl->ops));
+        dl->ops_len += part->op_count;
+    }
+    if (coords > 0) {
+        memcpy(dl->coords + dl->coords_len, part->coords, coords * sizeof(*dl->coords));
+        dl->coords_len += coords;
+    }
+    return true;
+}
+
+bool slim_dl_shape(slim_display_list *dl, slim_id id, slim_rect rect, const slim_shape *shape,
+                   slim_paint paint, float stroke_width, slim_color ink) {
+    size_t first = dl->parts_len;
+    for (size_t i = 0; i < shape->part_count; i++) {
+        if (!store_part(dl, &shape->parts[i])) {
+            return false;
+        }
+    }
+    slim_element *el = push(dl);
+    if (!el) {
+        return false;
+    }
+    el->kind = SLIM_EL_VECTOR;
+    el->id = id;
+    el->vector.rect = rect;
+    el->vector.ink = gamut(ink);
+    el->vector.is_symbol = false;
+    el->vector.shape.grid_w = shape->grid_w;
+    el->vector.shape.grid_h = shape->grid_h;
+    el->vector.shape.paint = paint == SLIM_PAINT_INHERIT ? SLIM_PAINT_STROKE : paint;
+    el->vector.shape.stroke_width = stroke_width;
+    el->vector.shape.first_part = (uint32_t)first;
+    el->vector.shape.part_count = (uint32_t)shape->part_count;
+    return true;
+}
+
+bool slim_dl_symbol(slim_display_list *dl, slim_id id, slim_rect rect, const char *name,
+                    float size, int weight, slim_color ink) {
+    uint32_t stored = intern(dl, name);
+    if (stored == UINT32_MAX) {
+        return false;
+    }
+    slim_element *el = push(dl);
+    if (!el) {
+        return false;
+    }
+    el->kind = SLIM_EL_VECTOR;
+    el->id = id;
+    el->vector.rect = rect;
+    el->vector.ink = gamut(ink);
+    el->vector.is_symbol = true;
+    el->vector.symbol.name = stored;
+    el->vector.symbol.size = size;
+    el->vector.symbol.weight = weight;
+    return true;
+}
+
+slim_shape_part slim_dl_shape_part(const slim_display_list *dl, const slim_vector *vector,
+                                   uint32_t index) {
+    if (vector->is_symbol || index >= vector->shape.part_count) {
+        return (slim_shape_part){0};
+    }
+    const slim_stored_part *stored = &dl->parts[vector->shape.first_part + index];
+    return (slim_shape_part){
+        .ops = dl->ops + stored->first_op,
+        .op_count = stored->op_count,
+        .coords = dl->coords + stored->first_coord,
+        .paint = stored->paint == SLIM_PAINT_INHERIT ? vector->shape.paint : stored->paint,
+        .stroke_width =
+            stored->stroke_width > 0 ? stored->stroke_width : vector->shape.stroke_width,
+    };
+}
+
 const char *slim_dl_string(const slim_display_list *dl, uint32_t offset) {
     if (!dl->strings || offset >= dl->strings_len) {
         return "";
@@ -272,6 +420,41 @@ static bool color_eq(slim_color a, slim_color b) {
     return a.r == b.r && a.g == b.g && a.b == b.b && a.a == b.a;
 }
 
+/* Two vectors draw the same thing: the same symbol, or the same parts as they
+ * are drawn, wherever each list keeps them. */
+static bool vector_eq(const slim_display_list *da, const slim_vector *a,
+                      const slim_display_list *db, const slim_vector *b) {
+    if (!rect_eq(a->rect, b->rect) || !color_eq(a->ink, b->ink) || a->is_symbol != b->is_symbol) {
+        return false;
+    }
+    if (a->is_symbol) {
+        return a->symbol.size == b->symbol.size && a->symbol.weight == b->symbol.weight &&
+               strcmp(slim_dl_string(da, a->symbol.name), slim_dl_string(db, b->symbol.name)) == 0;
+    }
+    if (a->shape.grid_w != b->shape.grid_w || a->shape.grid_h != b->shape.grid_h ||
+        a->shape.part_count != b->shape.part_count) {
+        return false;
+    }
+    for (uint32_t i = 0; i < a->shape.part_count; i++) {
+        slim_shape_part p = slim_dl_shape_part(da, a, i), q = slim_dl_shape_part(db, b, i);
+        if (p.paint != q.paint || p.stroke_width != q.stroke_width || p.op_count != q.op_count) {
+            return false;
+        }
+        for (size_t k = 0; k < p.op_count; k++) {
+            if (p.ops[k] != q.ops[k]) {
+                return false;
+            }
+        }
+        size_t coords = coord_count(p.ops, p.op_count);
+        for (size_t k = 0; k < coords; k++) {
+            if (p.coords[k] != q.coords[k]) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
 static bool element_eq(const slim_display_list *da, const slim_element *a,
                        const slim_display_list *db, const slim_element *b) {
     if (a->kind != b->kind || a->id != b->id) {
@@ -305,6 +488,8 @@ static bool element_eq(const slim_display_list *da, const slim_element *a,
     case SLIM_EL_GROUP:
     case SLIM_EL_GROUP_END:
         return a->group.opacity == b->group.opacity;
+    case SLIM_EL_VECTOR:
+        return vector_eq(da, &a->vector, db, &b->vector);
     }
     return false;
 }

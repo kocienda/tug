@@ -70,6 +70,7 @@ typedef enum {
     SLIM_EL_TEXT = 3,
     SLIM_EL_GROUP = 4,
     SLIM_EL_GROUP_END = 5,
+    SLIM_EL_VECTOR = 6,
 } slim_el_kind;
 
 /* A rounded rectangle: a fill (solid, or a vertical gradient from `fill` at
@@ -137,6 +138,96 @@ typedef struct {
     float opacity;
 } slim_group;
 
+/* One step of a path. Each takes the coordinates slim_path_coords names, as
+ * x, y pairs that are absolute on the shape's grid: a move or a line its end,
+ * a quadratic its control and its end, a cubic its two controls and its end.
+ * Arcs, circles and rounded rectangles arrive already turned into cubics. */
+typedef enum {
+    SLIM_PATH_MOVE = 1,
+    SLIM_PATH_LINE = 2,
+    SLIM_PATH_QUAD = 3,
+    SLIM_PATH_CUBIC = 4,
+    SLIM_PATH_CLOSE = 5,
+} slim_path_op;
+
+/* How many floats `op` takes: 2, 2, 4, 6 and 0, and 0 for anything else. */
+size_t slim_path_coords(uint8_t op);
+
+/* How a path is painted: along its line, inside it, or both, the fill first
+ * as SVG paints them. */
+typedef enum {
+    SLIM_PAINT_INHERIT = 0,
+    SLIM_PAINT_STROKE = 1,
+    SLIM_PAINT_FILL = 2,
+    SLIM_PAINT_BOTH = SLIM_PAINT_STROKE | SLIM_PAINT_FILL,
+} slim_paint;
+
+/* One path of a shape: `op_count` steps (slim_path_op, a byte each) and the
+ * coordinates they take, in order. `paint` and `stroke_width` are the part's
+ * own; SLIM_PAINT_INHERIT and 0 take the element's. */
+typedef struct {
+    const uint8_t *ops;
+    size_t op_count;
+    const float *coords;
+    slim_paint paint;
+    float stroke_width;
+} slim_shape_part;
+
+/* A shape: parts on a grid `grid_w` by `grid_h` from 0, 0, painted one after
+ * another, so where two translucent parts overlap the ink is laid twice, as
+ * SVG lays it. An icon is a shape from a table; a component can make its own. */
+typedef struct {
+    float grid_w, grid_h;
+    const slim_shape_part *parts;
+    size_t part_count;
+} slim_shape;
+
+/* A shape or a system symbol drawn in one ink inside `rect`, and cut to it.
+ *
+ * A shape's grid is scaled evenly to fit the box and centred in it, as an
+ * SVG's viewBox is. Its stroke widths are in grid units, so they scale with
+ * it. Strokes have round caps and joins, and fills are nonzero. The parts are
+ * copied into the list's own storage and read back with slim_dl_shape_part.
+ *
+ * It is drawn from the device pixel nearest the box's corner, where WebKit
+ * starts an svg, so an icon is as sharp wherever it is centred.
+ *
+ * A symbol is one of the system's own (an SF Symbol), by its system name,
+ * read back with slim_dl_string, at a point size and a CSS font weight. The
+ * backend asks the running system for it as it draws, and a name that system
+ * does not know draws nothing. It is centred by its alignment rectangle, which
+ * leaves out a badge's overhang, so a wide symbol wants a box with room.
+ *
+ * Like text, a vector never takes the pointer: the box behind it does. */
+typedef struct {
+    slim_rect rect;
+    slim_color ink;
+    bool is_symbol;
+    union {
+        struct {
+            float grid_w, grid_h;
+            slim_paint paint;
+            float stroke_width;
+            uint32_t first_part;
+            uint32_t part_count;
+        } shape;
+        struct {
+            uint32_t name;
+            float size;
+            int weight;
+        } symbol;
+    };
+} slim_vector;
+
+/* A part as the list stores it: where its steps and coordinates start. */
+typedef struct {
+    uint32_t first_op;
+    uint32_t op_count;
+    uint32_t first_coord;
+    slim_paint paint;
+    float stroke_width;
+} slim_stored_part;
+
 typedef struct {
     slim_el_kind kind;
     slim_id id;
@@ -145,6 +236,7 @@ typedef struct {
         slim_shadow shadow;
         slim_text text;
         slim_group group;
+        slim_vector vector;
     };
 } slim_element;
 
@@ -157,6 +249,15 @@ typedef struct {
     char *strings;
     size_t strings_len;
     size_t strings_cap;
+    slim_stored_part *parts;
+    size_t parts_len;
+    size_t parts_cap;
+    uint8_t *ops;
+    size_t ops_len;
+    size_t ops_cap;
+    float *coords;
+    size_t coords_len;
+    size_t coords_cap;
     /* Set when an allocation failed; every later push is refused. */
     bool failed;
 } slim_display_list;
@@ -180,12 +281,26 @@ bool slim_dl_text_tracked(slim_display_list *dl, slim_id id, slim_point origin,
 bool slim_dl_text_clipped(slim_display_list *dl, slim_id id, slim_point origin,
                           const char *family, float size, int weight, float tracking,
                           slim_color color, const char *utf8, slim_rect clip);
+/* A shape in `rect` (see slim_vector). `paint` and `stroke_width` are for the
+ * parts that set none of their own; SLIM_PAINT_INHERIT here is a stroke. */
+bool slim_dl_shape(slim_display_list *dl, slim_id id, slim_rect rect, const slim_shape *shape,
+                   slim_paint paint, float stroke_width, slim_color ink);
+/* A system symbol in `rect`, by its system name. */
+bool slim_dl_symbol(slim_display_list *dl, slim_id id, slim_rect rect, const char *name,
+                    float size, int weight, slim_color ink);
 /* Opens and closes a group (see slim_group). */
 bool slim_dl_group_begin(slim_display_list *dl, slim_id id, float opacity);
 bool slim_dl_group_end(slim_display_list *dl, slim_id id);
 
 /* The NUL-terminated string stored at `offset`. */
 const char *slim_dl_string(const slim_display_list *dl, uint32_t offset);
+
+/* The `index`th part of a shape element, its paint and stroke width the ones
+ * it is drawn with: its own, or the element's where it sets none. Points into
+ * the list's storage, so it holds until the next push. An index past the last
+ * part, or a symbol, reads as a part with no steps. */
+slim_shape_part slim_dl_shape_part(const slim_display_list *dl, const slim_vector *vector,
+                                   uint32_t index);
 
 /* The first drawn element carrying `id` (never a group marker), or NULL. */
 const slim_element *slim_dl_find(const slim_display_list *dl, slim_id id);
@@ -203,7 +318,7 @@ bool slim_dl_equal(const slim_display_list *a, const slim_display_list *b);
 /* The id under `p`: the last drawn quad (the topmost, in painter's order)
  * whose box, its rounded corners cut away, holds the point; 0 when none
  * does. A quad with no fill still takes the pointer, as a CSS box with a
- * transparent background does; shadows, text and group markers never do,
+ * transparent background does; shadows, text, vectors and group markers never do,
  * since a component's label and shadow sit on a box that carries its id. */
 slim_id slim_dl_hit(const slim_display_list *dl, slim_point p);
 

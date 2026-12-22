@@ -16,7 +16,8 @@ NS_ASSUME_NONNULL_BEGIN
  * through the window's key-view loop and arriving in the other.
  *
  * The buttons press, the toggle and the switch flip, the segmented control
- * selects, and the list keeps an arrow-key cursor and a selection. A click
+ * selects, the chip's ✕ takes it away and the next one stands in its place,
+ * and the list keeps an arrow-key cursor and a selection. A click
  * moves the keyboard to what it lands on and leaves no mark; Tab, Shift-Tab
  * and the arrows leave the deck's marks, drawn as slak items: a ring around
  * a control and a caret on the list's cursor row.
@@ -41,7 +42,7 @@ NS_ASSUME_NONNULL_BEGIN
  * the native reference window uses for its own: `button`, `segment1` to
  * `segment3`, `switch`, `list`, `row0` onward, and `hover`, which here is the
  * button, the nearest thing to a view that only reports the pointer. Beside
- * them `toggle` and `outside`, the second view's button. */
+ * them `toggle`, `remove`, the chip's ✕, and `outside`, the second view's button. */
 - (NSString *)partLines;
 @end
 

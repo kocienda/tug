@@ -141,6 +141,132 @@ static void equal_compares_fields(void) {
     slim_dl_free(&c);
 }
 
+/* A tick with a dot in it: a part that takes the element's paint, and one
+ * with a fill and a stroke width of its own. Built on the stack, as a
+ * component's own shape is. */
+static bool push_tick(slim_display_list *dl, slim_id id, float end, slim_paint dot, float width,
+                      slim_color ink) {
+    uint8_t tick_ops[] = {SLIM_PATH_MOVE, SLIM_PATH_LINE, SLIM_PATH_LINE};
+    float tick[] = {4, 12, 9, 17, end, 6};
+    uint8_t dot_ops[] = {SLIM_PATH_MOVE, SLIM_PATH_CUBIC, SLIM_PATH_QUAD, SLIM_PATH_CLOSE};
+    float dots[] = {1, 1, 2, 1, 3, 2, 3, 3, 1, 3, 1, 1};
+    slim_shape_part parts[] = {
+        {.ops = tick_ops, .op_count = 3, .coords = tick},
+        {.ops = dot_ops, .op_count = 4, .coords = dots, .paint = dot, .stroke_width = 1.7f},
+    };
+    slim_shape shape = {24, 24, parts, 2};
+    return slim_dl_shape(dl, id, (slim_rect){10, 20, 16, 16}, &shape, SLIM_PAINT_INHERIT, width,
+                         ink);
+}
+
+static void shapes_read_back(void) {
+    slim_display_list dl;
+    slim_dl_init(&dl);
+    /* Enough to grow every store, so an early shape is read after it moved. */
+    for (uint32_t i = 0; i < 200; i++) {
+        SLIM_CHECK(push_tick(&dl, slim_id_index(1, i), (float)i, SLIM_PAINT_BOTH, 2,
+                             slim_rgba(1.5f, -1, 0.5f, 1)));
+    }
+    const slim_element *el = slim_dl_find(&dl, slim_id_index(1, 3));
+    SLIM_CHECK(el && el->kind == SLIM_EL_VECTOR && !el->vector.is_symbol);
+    const slim_vector *v = &el->vector;
+    SLIM_CHECK(v->rect.y == 20 && v->shape.grid_w == 24 && v->shape.part_count == 2);
+    SLIM_CHECK_MSG(v->ink.r == 1 && v->ink.g == 0 && v->ink.b == 0.5f, "its ink is in gamut");
+    slim_shape_part tick = slim_dl_shape_part(&dl, v, 0), dot = slim_dl_shape_part(&dl, v, 1);
+    SLIM_CHECK(tick.op_count == 3 && tick.ops[0] == SLIM_PATH_MOVE && tick.coords[4] == 3);
+    SLIM_CHECK_MSG(tick.paint == SLIM_PAINT_STROKE && tick.stroke_width == 2,
+                   "a part with no paint of its own is stroked at the element's width");
+    SLIM_CHECK(dot.op_count == 4 && dot.ops[3] == SLIM_PATH_CLOSE && dot.coords[11] == 1);
+    SLIM_CHECK_MSG(dot.paint == SLIM_PAINT_BOTH && dot.stroke_width == 1.7f,
+                   "a part's own paint and width win");
+    SLIM_CHECK(slim_dl_shape_part(&dl, v, 2).op_count == 0);
+    slim_dl_reset(&dl);
+    SLIM_CHECK(dl.parts_len == 0 && dl.ops_len == 0 && dl.coords_len == 0);
+    slim_dl_free(&dl);
+}
+
+static void symbols_read_back(void) {
+    slim_display_list dl;
+    slim_dl_init(&dl);
+    SLIM_CHECK(slim_dl_symbol(&dl, 5, (slim_rect){1, 2, 16, 16}, "folder.badge.plus", 13, 600,
+                              slim_rgba(2, 0, 0, 1)));
+    const slim_element *el = slim_dl_find(&dl, 5);
+    SLIM_CHECK(el && el->kind == SLIM_EL_VECTOR && el->vector.is_symbol);
+    SLIM_CHECK(strcmp(slim_dl_string(&dl, el->vector.symbol.name), "folder.badge.plus") == 0);
+    SLIM_CHECK(el->vector.symbol.size == 13 && el->vector.symbol.weight == 600);
+    SLIM_CHECK(el->vector.ink.r == 1);
+    SLIM_CHECK_MSG(slim_dl_shape_part(&dl, &el->vector, 0).op_count == 0, "a symbol has no parts");
+    slim_dl_free(&dl);
+}
+
+/* Vectors are compared by what they draw: not by where a list keeps their
+ * parts, and any one thing about them moved is a change. */
+static void equal_compares_vectors(void) {
+    slim_color ink = slim_rgba(0, 0, 0, 1);
+    slim_display_list a, b;
+    slim_dl_init(&a);
+    slim_dl_init(&b);
+    push_tick(&a, 7, 20, SLIM_PAINT_FILL, 2, ink);
+    push_tick(&b, 7, 20, SLIM_PAINT_FILL, 2, ink);
+    SLIM_CHECK_MSG(slim_dl_equal(&a, &b), "the same shape is equal");
+
+    /* The same shape stored behind another one. */
+    slim_display_list two;
+    slim_dl_init(&two);
+    push_tick(&two, 6, 9, SLIM_PAINT_STROKE, 1, ink);
+    push_tick(&two, 7, 20, SLIM_PAINT_FILL, 2, ink);
+    two.elements[0] = two.elements[1];
+    two.count = 1;
+    SLIM_CHECK_MSG(slim_dl_equal(&a, &two), "where the parts are kept is not a change");
+    slim_dl_free(&two);
+
+    slim_dl_reset(&b);
+    push_tick(&b, 7, 20.5f, SLIM_PAINT_FILL, 2, ink);
+    SLIM_CHECK_MSG(!slim_dl_equal(&a, &b), "a moved point is a change");
+    slim_dl_reset(&b);
+    push_tick(&b, 7, 20, SLIM_PAINT_BOTH, 2, ink);
+    SLIM_CHECK_MSG(!slim_dl_equal(&a, &b), "a part's paint is a change");
+    slim_dl_reset(&b);
+    push_tick(&b, 7, 20, SLIM_PAINT_FILL, 1.5f, ink);
+    SLIM_CHECK_MSG(!slim_dl_equal(&a, &b), "a stroke width is a change");
+    slim_dl_reset(&b);
+    push_tick(&b, 7, 20, SLIM_PAINT_FILL, 2, slim_rgba(0, 0, 0, 0.5f));
+    SLIM_CHECK_MSG(!slim_dl_equal(&a, &b), "an ink is a change");
+
+    slim_rect box = {0, 0, 16, 16};
+    slim_dl_reset(&a);
+    slim_dl_symbol(&a, 7, box, "eye", 13, 400, ink);
+    SLIM_CHECK_MSG(!slim_dl_equal(&a, &b), "a symbol is not a shape");
+    slim_dl_reset(&b);
+    slim_dl_symbol(&b, 7, box, "eye", 13, 400, ink);
+    SLIM_CHECK_MSG(slim_dl_equal(&a, &b), "the same symbol is equal");
+    slim_dl_reset(&b);
+    slim_dl_symbol(&b, 7, box, "xmark", 13, 400, ink);
+    SLIM_CHECK_MSG(!slim_dl_equal(&a, &b), "another symbol is a change");
+    slim_dl_reset(&b);
+    slim_dl_symbol(&b, 7, box, "eye", 13, 700, ink);
+    SLIM_CHECK_MSG(!slim_dl_equal(&a, &b), "a symbol's weight is a change");
+    slim_dl_free(&a);
+    slim_dl_free(&b);
+}
+
+/* A vector's id is a drawn thing's, so a repeat is found, and the pointer
+ * goes through it to the box behind. */
+static void vectors_have_ids_and_no_pointer(void) {
+    slim_display_list dl;
+    slim_dl_init(&dl);
+    slim_quad box = {.rect = {0, 0, 40, 40}};
+    slim_dl_quad(&dl, 1, &box);
+    push_tick(&dl, 2, 20, SLIM_PAINT_FILL, 2, slim_rgba(0, 0, 0, 1));
+    slim_dl_symbol(&dl, 3, box.rect, "eye", 13, 400, slim_rgba(0, 0, 0, 1));
+    SLIM_CHECK_MSG(slim_dl_hit(&dl, (slim_point){18, 28}) == 1, "the box behind is hit");
+    SLIM_CHECK(!slim_dl_has_duplicate(&dl, NULL));
+    slim_dl_symbol(&dl, 2, box.rect, "eye", 13, 400, slim_rgba(0, 0, 0, 1));
+    slim_id dup = 0;
+    SLIM_CHECK(slim_dl_has_duplicate(&dl, &dup) && dup == 2);
+    slim_dl_free(&dl);
+}
+
 /* The topmost quad under a point is hit, a rounded corner's outside is not,
  * and text and shadows never are. */
 static void hit_finds_topmost_quad(void) {
@@ -174,5 +300,9 @@ const slim_test_case slim_display_list_tests[] = {
     {"a missing string reads as empty", bad_offsets_read_empty},
     {"two lists are equal by their fields and strings", equal_compares_fields},
     {"a point hits the topmost quad under it", hit_finds_topmost_quad},
+    {"a shape's parts read back with the paint they are drawn with", shapes_read_back},
+    {"a symbol reads back by its name, size and weight", symbols_read_back},
+    {"two vectors are equal by what they draw", equal_compares_vectors},
+    {"a vector's id counts and the pointer goes through it", vectors_have_ids_and_no_pointer},
     {NULL, NULL},
 };

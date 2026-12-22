@@ -27,8 +27,8 @@
 #
 # Everything the guest reports lands in `--out <dir>`, default
 # `tugslim/build/lab/<base>/`, emptied first and shared into the guest writable:
-# `system`, `suite.tap` and `suite.status`, `oracle.tap`, `oracle.status` and
-# `oracle/`, `readings/` and `<Rn>.status`, and `guest.log`
+# `system`, `suite.tap`, `suite.status` and `symbols.png`, `oracle.tap`,
+# `oracle.status` and `oracle/`, `readings/` and `<Rn>.status`, and `guest.log`
 # (scripts/lab/guest-slim says what each holds).
 #
 # The guest runs in one of the lab's two slots (scripts/lab/lab-slot), and its

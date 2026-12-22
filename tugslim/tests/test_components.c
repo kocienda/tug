@@ -132,6 +132,64 @@ static void push_button_toggle_on_is_tinted_accent(void) {
     slim_dl_free(&dl);
 }
 
+static void push_button_icon_alone_is_square(void) {
+    slim_display_list dl;
+    slim_dl_init(&dl);
+    slim_ui ui;
+    slim_ui_init(&ui, ironclad(), &kFixed);
+    slim_push_button b = {
+        .icon = "Trash2",
+        .emphasis = SLIM_EMPHASIS_FILLED,
+        .role = SLIM_ROLE_DANGER,
+        .size = SLIM_SIZE_SM,
+        .pointer = SLIM_POINTER_HOVER,
+    };
+    slim_rect r = slim_push_button_draw(&dl, &ui, 3, (slim_point){10, 20}, &b);
+    SLIM_CHECK(ui.missing == 0);
+    SLIM_CHECK_MSG(close_to(r.w, 28) && close_to(r.h, 28), "as wide as the size is tall");
+    const slim_element *i = slim_dl_find(&dl, slim_id_child(3, "icon"));
+    SLIM_CHECK(i && i->kind == SLIM_EL_VECTOR && !slim_dl_find(&dl, slim_id_child(3, "label")));
+    SLIM_CHECK_MSG(close_to(i->vector.rect.x, 17) && close_to(i->vector.rect.y, 27) &&
+                       close_to(i->vector.rect.w, 14) && close_to(i->vector.rect.h, 14),
+                   "the sm icon size, centred");
+    SLIM_CHECK(close_to(i->vector.shape.stroke_width, 2));
+    SLIM_CHECK(same_color(i->vector.ink, token(ironclad(), "tug7-element-control-icon-filled-danger-hover")));
+    /* A tinted look, a lit toggle's too, gives the icon its label's ink. */
+    b.toggle = b.on = true;
+    b.icon_stroke = 2.5f;
+    slim_push_button_draw(&dl, &ui, 4, (slim_point){0, 0}, &b);
+    i = slim_dl_find(&dl, slim_id_child(4, "icon"));
+    SLIM_CHECK(same_color(i->vector.ink, token(ironclad(), "tug7-element-control-text-tinted-accent-hover")));
+    SLIM_CHECK(close_to(i->vector.shape.stroke_width, 2.5f));
+    slim_dl_free(&dl);
+}
+
+static void push_button_icon_before_its_label(void) {
+    slim_display_list dl;
+    slim_dl_init(&dl);
+    slim_ui ui;
+    slim_ui_init(&ui, ironclad(), &kFixed);
+    slim_push_button b = {
+        .label = "Save",
+        .emphasis = SLIM_EMPHASIS_OUTLINED,
+        .role = SLIM_ROLE_ACTION,
+        .size = SLIM_SIZE_MD,
+    };
+    slim_rect bare = slim_push_button_draw(&dl, &ui, 1, (slim_point){0, 0}, &b);
+    float label_x = slim_dl_find(&dl, slim_id_child(1, "label"))->text.origin.x;
+    b.icon = "Save";
+    slim_rect r = slim_push_button_draw(&dl, &ui, 2, (slim_point){0, 0}, &b);
+    SLIM_CHECK_MSG(close_to(r.w, bare.w + 16 + 6) && close_to(r.h, 32), "wider by the icon and 6px");
+    const slim_element *i = slim_dl_find(&dl, slim_id_child(2, "icon"));
+    SLIM_CHECK(i && close_to(i->vector.rect.x, 21) && close_to(i->vector.rect.y, 8));
+    SLIM_CHECK(close_to(slim_dl_find(&dl, slim_id_child(2, "label"))->text.origin.x, label_x + 22));
+    /* A name lucide does not have leaves the button as it is without one. */
+    b.icon = "NoSuchIcon";
+    r = slim_push_button_draw(&dl, &ui, 5, (slim_point){0, 0}, &b);
+    SLIM_CHECK(close_to(r.w, bare.w) && !slim_dl_find(&dl, slim_id_child(5, "icon")));
+    slim_dl_free(&dl);
+}
+
 static void switch_track_and_thumb(void) {
     slim_display_list dl;
     slim_dl_init(&dl);
@@ -242,6 +300,36 @@ static void chip_wash_and_hairline(void) {
     SLIM_CHECK_MSG(same_color(q->quad.fill, want), "a 9% wash over the atom surface");
     SLIM_CHECK(close_to(q->quad.border.a, token(ironclad(), "tugx-chip-border").a * 0.32f));
     SLIM_CHECK(close_to(q->quad.radii.tl, 3));
+    slim_dl_free(&dl);
+}
+
+static void chip_carries_its_remove_button(void) {
+    slim_display_list dl;
+    slim_dl_init(&dl);
+    slim_ui ui;
+    slim_ui_init(&ui, ironclad(), &kFixed);
+    slim_chip c = {.label = "main", .removable = true, .remove_pointer = SLIM_POINTER_HOVER};
+    slim_point at = {30, 40};
+    slim_rect r = slim_chip_draw(&dl, &ui, 5, at, &c);
+    SLIM_CHECK(ui.missing == 0);
+    SLIM_CHECK_MSG(close_to(r.w, 6 + 26 + 4 + 20 + 6) && close_to(r.h, 1 + 20 + 1), "4px, then the 2xs button");
+    slim_id remove = slim_id_child(5, "remove");
+    const slim_element *q = slim_dl_find(&dl, remove);
+    slim_rect box = slim_chip_remove_box(&ui, at, &c);
+    SLIM_CHECK(q && close_to(q->quad.rect.x, box.x) && close_to(q->quad.rect.y, box.y));
+    SLIM_CHECK(close_to(box.x, 30 + 36) && close_to(box.y, 41) && close_to(box.w, 20) && close_to(box.h, 20));
+    SLIM_CHECK_MSG(same_color(q->quad.fill, token(ironclad(), "tug7-surface-control-primary-ghost-action-hover")),
+                   "the pointer is the button's");
+    const slim_element *x = slim_dl_find(&dl, slim_id_child(remove, "icon"));
+    SLIM_CHECK(x && close_to(x->vector.rect.w, 10) &&
+               same_color(x->vector.ink, token(ironclad(), "tug7-element-control-icon-ghost-action-hover")));
+    /* The label's 13 (10.4 up) is centred in the button's 20. */
+    SLIM_CHECK(close_to(slim_dl_find(&dl, slim_id_child(5, "label"))->text.origin.y, 41 + 3.5f + 10.4f));
+    /* Drawn apart, the button's room is kept and nothing is in it. */
+    c.remove_apart = true;
+    slim_dl_reset(&dl);
+    slim_rect apart = slim_chip_draw(&dl, &ui, 5, at, &c);
+    SLIM_CHECK(close_to(apart.w, r.w) && close_to(apart.h, r.h) && !slim_dl_find(&dl, remove));
     slim_dl_free(&dl);
 }
 
@@ -713,19 +801,144 @@ static void drawing_is_deterministic(void) {
     slim_dl_free(&b);
 }
 
+/* A badge's icon is as large as its text and in its ink, a gap before it; an
+ * icon slim does not know leaves the badge as it was. */
+static void badge_icon_before_its_label(void) {
+    slim_display_list dl;
+    slim_dl_init(&dl);
+    slim_ui ui;
+    slim_ui_init(&ui, ironclad(), &kFixed);
+    slim_badge b = {
+        .label = "ok", .emphasis = SLIM_EMPHASIS_TINTED, .role = SLIM_ROLE_ACTION, .size = SLIM_SIZE_MD};
+    slim_rect bare = slim_badge_draw(&dl, &ui, 1, (slim_point){0, 0}, &b);
+    b.icon = "not-an-icon";
+    slim_rect unknown = slim_badge_draw(&dl, &ui, 2, (slim_point){0, 40}, &b);
+    SLIM_CHECK(close_to(unknown.w, bare.w) && !slim_dl_find(&dl, slim_id_child(2, "icon")));
+    b.icon = "Star";
+    slim_rect r = slim_badge_draw(&dl, &ui, 3, (slim_point){0, 80}, &b);
+    SLIM_CHECK(ui.missing == 0);
+    SLIM_CHECK_MSG(close_to(r.w - bare.w, 12 + 4) && close_to(r.h, bare.h), "md: a 12px icon, 4px before");
+    const slim_element *icon = slim_dl_find(&dl, slim_id_child(3, "icon"));
+    const slim_element *label = slim_dl_find(&dl, slim_id_child(3, "label"));
+    SLIM_CHECK(icon && close_to(icon->vector.rect.x, 11) && close_to(icon->vector.rect.y, 80 + 1 + 7) &&
+               close_to(icon->vector.rect.w, 12) && close_to(icon->vector.rect.h, 12));
+    SLIM_CHECK(label && close_to(label->text.origin.x, 11 + 16));
+    SLIM_CHECK(icon && label && same_color(icon->vector.ink, label->text.color));
+    slim_dl_free(&dl);
+}
+
+/* A row's icon and its text are each centred on the row, and an icon taller
+ * than the text makes the row taller. */
+static void list_row_leading_icon(void) {
+    slim_display_list dl;
+    slim_dl_init(&dl);
+    slim_ui ui;
+    slim_ui_init(&ui, ironclad(), &kFixed);
+    slim_list_row row = {.title = "Title", .variant = SLIM_LIST_ROW_FLUSH};
+    slim_rect bare = slim_list_row_draw(&dl, &ui, 1, (slim_point){0, 0}, 300, &row);
+    const slim_element *title = slim_dl_find(&dl, slim_id_child(1, "title"));
+    const slim_point plain = title->text.origin;
+
+    row.icon = "Folder";
+    slim_dl_reset(&dl);
+    slim_rect r = slim_list_row_draw(&dl, &ui, 1, (slim_point){0, 0}, 300, &row);
+    SLIM_CHECK(ui.missing == 0);
+    title = slim_dl_find(&dl, slim_id_child(1, "title"));
+    const slim_element *icon = slim_dl_find(&dl, slim_id_child(1, "icon"));
+    SLIM_CHECK_MSG(r.h == bare.h, "a 16px icon fits beside one line");
+    SLIM_CHECK(icon && close_to(icon->vector.rect.w, 16) && close_to(icon->vector.rect.x, plain.x));
+    SLIM_CHECK(icon && fabsf(icon->vector.rect.y + 8 - r.h / 2) <= 1.0f / 64);
+    SLIM_CHECK_MSG(close_to(title->text.origin.x, plain.x + 16 + 6) && title->text.origin.y == plain.y,
+                   "the title moves over by the icon and the row's gap");
+    SLIM_CHECK(icon && same_color(icon->vector.ink, title->text.color));
+
+    row.icon_size = 24;
+    slim_dl_reset(&dl);
+    r = slim_list_row_draw(&dl, &ui, 1, (slim_point){0, 0}, 300, &row);
+    title = slim_dl_find(&dl, slim_id_child(1, "title"));
+    SLIM_CHECK_MSG(close_to(r.h, 8 + 24 + 8), "a taller icon sets the row's height");
+    SLIM_CHECK(fabsf(title->text.origin.y - plain.y - (24 - unit(14 * 1.4f)) / 2) <= 1.0f / 64);
+    slim_dl_free(&dl);
+}
+
+/* An icon stands before its label, after it or on both sides, the run centred
+ * in the segment; alone it is centred, and padded less. */
+static void segmented_control_icons(void) {
+    slim_display_list dl;
+    slim_dl_init(&dl);
+    slim_ui ui;
+    slim_ui_init(&ui, ironclad(), &kFixed);
+    static const char *const items[] = {"Mo", "Mo", "Mo", NULL};
+    static const slim_segment_icon icons[] = {{"Calendar", SLIM_ICON_LEFT},
+                                              {"Calendar", SLIM_ICON_RIGHT},
+                                              {"Calendar", SLIM_ICON_BOTH},
+                                              {"Calendar", SLIM_ICON_RIGHT}};
+    slim_segmented_control c = {.items = items,
+                                .icons = icons,
+                                .count = 4,
+                                .selected = 1,
+                                .hovered = -1,
+                                .pressed = -1,
+                                .size = SLIM_SIZE_MD};
+    slim_rect r = slim_segmented_control_draw(&dl, &ui, 9, (slim_point){0, 0}, &c);
+    SLIM_CHECK(ui.missing == 0);
+    /* The widest has a 13px label, two 16px icons and two 6px gaps. */
+    const float col = 13 + 2 * 22 + 32;
+    SLIM_CHECK(close_to(r.w, 4 * col + 3 * 4 + 6) && close_to(r.h, 36));
+    for (int i = 0; i < 4; i++) {
+        const slim_id seg = slim_id_index(9, (uint32_t)i);
+        const slim_element *before = slim_dl_find(&dl, slim_id_child(seg, "icon"));
+        const slim_element *after = slim_dl_find(&dl, slim_id_child(seg, "icon-after"));
+        const slim_element *label = slim_dl_find(&dl, slim_id_child(seg, "label"));
+        SLIM_CHECK((before != NULL) == (i != 1));
+        SLIM_CHECK((after != NULL) == (i == 1 || i == 2));
+        SLIM_CHECK((label != NULL) == (i != 3));
+        const slim_element *first = before ? before : label, *last = after ? after : label ? label : before;
+        if (!first || !last) {
+            continue;
+        }
+        const float left = first == label ? label->text.origin.x : first->vector.rect.x;
+        const float right = last == label ? label->text.origin.x + 13 : last->vector.rect.x + 16;
+        const float centre = 3 + (float)i * (col + 4) + col / 2;
+        SLIM_CHECK_MSG(fabsf((left + right) / 2 - centre) <= 1.0f / 64, "the run is centred");
+        if (before && label) {
+            SLIM_CHECK(close_to(label->text.origin.x - before->vector.rect.x, 22));
+        }
+        const slim_element *icon = before ? before : after;
+        SLIM_CHECK(close_to(icon->vector.rect.y, 3 + 7) && close_to(icon->vector.rect.h, 16));
+        SLIM_CHECK(same_color(icon->vector.ink,
+                              token(ironclad(), i == 1 ? "tug7-element-segment-text-normal-active-rest"
+                                                       : "tug7-element-segment-text-normal-plain-rest")));
+    }
+    /* Icons alone take 8px a side at md. */
+    static const char *const none[] = {NULL, NULL};
+    c.items = none;
+    c.count = 2;
+    slim_dl_reset(&dl);
+    r = slim_segmented_control_draw(&dl, &ui, 9, (slim_point){0, 0}, &c);
+    SLIM_CHECK(close_to(r.w, 2 * (16 + 16) + 4 + 6));
+    slim_dl_free(&dl);
+}
+
 const slim_test_case slim_component_tests[] = {
     {"push button: box from its tokens, label uppercased and tracked", push_button_geometry_and_paint},
     {"push button: disabled filled falls back to outlined, faded", push_button_disabled_filled_falls_back},
     {"push button: a lit toggle is tinted accent", push_button_toggle_on_is_tinted_accent},
+    {"push button: an icon alone is centred in a square", push_button_icon_alone_is_square},
+    {"push button: an icon stands before its label", push_button_icon_before_its_label},
     {"switch: track and thumb, off and on", switch_track_and_thumb},
     {"switch: the label sits after an 8px gap", switch_label_sits_beside},
     {"switch: a press draws the pressed track", switch_draws_its_press},
     {"chip: atom surface with a 9% wash and a 32% hairline", chip_wash_and_hairline},
+    {"chip: a removable one carries its button", chip_carries_its_remove_button},
     {"badge: content-box height; filled reads the control slot", badge_slots_and_box},
     {"badge: a ghost badge has no padding and no border", badge_ghost_is_flush},
+    {"badge: an icon stands before its label", badge_icon_before_its_label},
     {"list row: flush at rest, then pill selected with ground and wash", list_row_layers},
+    {"list row: a leading icon is centred on the row", list_row_leading_icon},
     {"segmented control: equal columns, the selected pill, the pipes", segmented_control_equal_columns},
     {"segmented control: a press draws the pressed segment", segmented_control_draws_its_press},
+    {"segmented control: icons at each position, and alone", segmented_control_icons},
     {"text field: each size's box, its line centred and cut to the padding", text_field_box_and_line},
     {"text field: edited, it draws no text and tells the editor its line", text_field_edited},
     {"text field: each state's fill, ink and border, and which wins", text_field_states},

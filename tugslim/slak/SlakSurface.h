@@ -31,8 +31,9 @@
  * before the editor takes it. A field can stand in a row of a list, as a
  * rename does: it is drawn with the row, and scrolls, moves and goes with it.
  *
- * Every part but a shown one is a stop of the key-view walk inside the view,
- * in the order the parts were added; a list is one stop. Tab reaches a list
+ * Every part but a shown one, and one that `refusesFirstResponder`, is a stop
+ * of the key-view walk inside the view, in the order the parts were added; a
+ * list is one stop. Tab reaches a list
  * and a field always and a control only while macOS's Keyboard navigation is on, and
  * never a disabled part or a read-only field, whose text a press still
  * selects (R38-locked). A disabled part takes no hover, no press and no
@@ -275,6 +276,9 @@ typedef slim_rect (^SlakPartDraw)(slim_display_list *list, slim_id itemId, slim_
  * and a segmented control's `performClick:` do and a switch's does not
  * (R19, R32). YES for momentary, toggle and segmented parts as added. */
 @property(nonatomic) BOOL showsKeyPress;
+/* A control that takes the pointer and never the keyboard, as an `NSControl`
+ * that refuses first responder: Tab passes it by. NO as added. */
+@property(nonatomic) BOOL refusesFirstResponder;
 /* A switch's track width, measured from the part's left edge, and 0 for any
  * other part. A switch's knob follows a press across its track, so a press
  * released off it leaves the value on the side of the track's middle the

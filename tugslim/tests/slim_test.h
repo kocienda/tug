@@ -59,6 +59,7 @@ extern const slim_test_case slim_component_tests[];
 extern const slim_test_case slim_canvas_tests[];
 extern const slim_test_case slim_display_list_tests[];
 extern const slim_test_case slim_fidelity_tests[];
+extern const slim_test_case slim_icon_tests[];
 extern const slim_test_case slim_pipeline_tests[];
 extern const slim_test_case slak_backend_tests[];
 extern const slim_test_case slak_editor_tests[];

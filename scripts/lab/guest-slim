@@ -18,6 +18,9 @@
 #
 #   system          the guest's macOS version and build
 #   suite.tap       tugslim-tests' TAP stream          suite.status   its exit status
+#   symbols.png     with the suite: the gallery's symbols page as this macOS
+#                   draws it, for the eye; Apple redraws symbols, so no test
+#                   compares one system's with another's
 #   oracle.tap      the oracle's TAP stream            oracle.status  its exit status
 #   oracle/         the oracle's pictures, report.json and report.md
 #   readings/       each reading's logs                <Rn>.status    each reading's exit status
@@ -138,6 +141,8 @@ if [ "$SUITE" = 1 ]; then
     echo "$s" > "$OUT/suite.status"
     echo "==> [lab] tugslim-tests exited $s ($(grep -c '^ok ' "$OUT/suite.tap") ok, $(grep -c '^not ok ' "$OUT/suite.tap") not ok, $(grep -c '# SKIP' "$OUT/suite.tap") skipped)"
     [ "$s" -eq 0 ] || status=1
+    "$SLIM/build/tugslim-gallery" --page symbols --backend slak --theme ironclad --scale 2 \
+        --out "$OUT/symbols.png" || status=1
 fi
 
 if [ "$ORACLE" = 1 ]; then

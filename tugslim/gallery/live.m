@@ -28,6 +28,9 @@ static const char *const kSegments[] = {"Day", "Week", "Month"};
 static const char *const kRows[] = {"Inbox", "Drafts", "Sent", "Archive",
                                     "Spam", "Trash", "Notes", "Later"};
 static const int kRowCount = (int)(sizeof kRows / sizeof kRows[0]);
+/* What the removable chip names, one after another as each is removed. */
+static const char *const kChips[] = {"draft", "notes.md", "main"};
+static const int kChipCount = (int)(sizeof kChips / sizeof kChips[0]);
 
 /* The x after `part`, for the next part on its line. */
 static float after(SlakPart *part) {
@@ -42,8 +45,8 @@ static float after(SlakPart *part) {
     slim_measurer _measurer;
     SlakSurface *_page, *_strip;
     SlakStatusStrip *_status;
-    SlakPart *_save, *_pin, *_wrap, *_range, *_badge, *_list, *_outside;
-    int _saves;
+    SlakPart *_save, *_pin, *_wrap, *_range, *_chip, *_remove, *_badge, *_list, *_outside;
+    int _saves, _removed;
     char _savedLabel[32];
     BOOL _segmentsNone;
 }
@@ -133,6 +136,20 @@ static float after(SlakPart *part) {
     };
 }
 
+/* The page's removable chip, whose ✕ is a part of its own. */
+- (slim_chip)removableChip {
+    return (slim_chip){.label = kChips[_removed % kChipCount], .removable = true, .remove_apart = true};
+}
+
+/* Where the chip's ✕ stands. */
+- (slim_point)removeOrigin {
+    slim_ui ui;
+    [self ui:&ui];
+    slim_chip c = [self removableChip];
+    slim_rect box = slim_chip_remove_box(&ui, _chip.origin, &c);
+    return (slim_point){box.x, box.y};
+}
+
 - (void)buildPage:(slim_id)root {
     __weak SlakLivePage *weakSelf = self;
     float x = 24, y = 24;
@@ -183,10 +200,30 @@ static float after(SlakPart *part) {
     if (!_segmentsNone) {
         _range.selected = 1;
     }
-    SlakPart *chip = [_page addPart:SlakPartShown id:slim_id_child(root, "chip") at:(slim_point){after(_range), y + 4} draw:[self chip:"draft"]];
+    _chip = [_page addPart:SlakPartShown
+                        id:slim_id_child(root, "chip")
+                        at:(slim_point){after(_range), y + 4}
+                      draw:^slim_rect(slim_display_list *list, slim_id itemId, slim_point origin, SlakLook look) {
+                        (void)look;
+                        slim_ui ui;
+                        [weakSelf ui:&ui];
+                        slim_chip c = [weakSelf removableChip];
+                        return slim_chip_draw(list, &ui, itemId, origin, &c);
+                      }];
+    _remove = [_page addPart:SlakPartMomentary
+                          id:slim_id_child(root, "remove")
+                          at:[self removeOrigin]
+                        draw:^slim_rect(slim_display_list *list, slim_id itemId, slim_point origin, SlakLook look) {
+                          slim_ui ui;
+                          [weakSelf ui:&ui];
+                          slim_push_button b = slim_chip_remove_button(look.pointer);
+                          return slim_push_button_draw(list, &ui, itemId, origin, &b);
+                        }];
+    /* The deck's ✕ takes no focus, so removing never moves the keyboard. */
+    _remove.refusesFirstResponder = YES;
     _badge = [_page addPart:SlakPartShown
                          id:slim_id_child(root, "saved")
-                         at:(slim_point){after(chip), y + 4}
+                         at:(slim_point){after(_chip), y + 4}
                        draw:^slim_rect(slim_display_list *list, slim_id itemId, slim_point origin, SlakLook look) {
                          (void)look;
                          SlakLivePage *s = weakSelf;
@@ -213,13 +250,14 @@ static float after(SlakPart *part) {
                       }];
     _list.delegate = self;
     _list.dataSource = self;
-    for (SlakPart *part in @[ _save, _pin, _wrap, _range, _list ]) {
+    for (SlakPart *part in @[ _save, _pin, _wrap, _range, _remove, _list ]) {
         part.target = self;
     }
     _save.action = @selector(buttonAction:);
     _pin.action = @selector(toggleAction:);
     _wrap.action = @selector(switchAction:);
     _range.action = @selector(segmentsAction:);
+    _remove.action = @selector(removeAction:);
     _list.action = @selector(tableAction:);
     _list.doubleAction = @selector(tableDoubleAction:);
 }
@@ -251,6 +289,9 @@ static const char *part_name(SlakLivePage *page, id sender) {
     }
     if (sender == page->_range) {
         return "segments";
+    }
+    if (sender == page->_remove) {
+        return "remove";
     }
     if (sender == page->_list) {
         return "list";
@@ -285,6 +326,16 @@ static const char *part_name(SlakLivePage *page, id sender) {
 - (void)segmentsAction:(SlakPart *)sender {
     [self told:[NSString stringWithFormat:@"segmentsAction: sender=%s value=%d", part_name(self, sender),
                                           sender.selected]];
+}
+
+- (void)removeAction:(SlakPart *)sender {
+    NSString *gone = @(kChips[_removed % kChipCount]);
+    _removed += 1;
+    /* The next chip is as wide as its own label, and what follows it moves. */
+    [_page remeasure:_chip];
+    [_page movePart:_remove to:[self removeOrigin]];
+    [_page movePart:_badge to:(slim_point){after(_chip), _badge.origin.y}];
+    [self told:[NSString stringWithFormat:@"removeAction: sender=%s chip=%@", part_name(self, sender), gone]];
 }
 
 - (void)tableAction:(SlakPart *)sender {
@@ -343,6 +394,7 @@ static const char *part_name(SlakLivePage *page, id sender) {
     for (int i = 0; i < kRowCount; i++) {
         slak_parts_add(lines, [NSString stringWithFormat:@"row%d", i], page, rect([_page boxOf:_list row:i]));
     }
+    slak_parts_add(lines, @"remove", page, rect(_remove.box));
     slak_parts_add(lines, @"list", page, rect(_list.box));
     /* A spot of the page's own, right of the list, where no part is. */
     slak_parts_add(lines, @"background", page, NSMakeRect(_list.box.x + _list.box.w + 24, _list.box.y + 40, 8, 8));

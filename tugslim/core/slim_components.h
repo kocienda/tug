@@ -102,7 +102,11 @@ typedef enum {
  * value, not the component's default, so a caller states each one. */
 
 typedef struct {
-    const char *label;
+    const char *label; /* NULL with an icon: the icon alone, in a square button */
+    /* An icon by its lucide name, before the label. One slim does not know is
+     * left out, as the deck leaves out a name it does not know. */
+    const char *icon;
+    float icon_stroke;      /* in the icon's grid units; 0: lucide's own, 2 */
     slim_emphasis emphasis; /* the component's default is outlined */
     slim_role role;         /* and action */
     slim_size size;         /* 2xs..lg; the component defaults to md */
@@ -138,15 +142,28 @@ slim_rect slim_switch_draw(slim_display_list *dl, slim_ui *ui, slim_id id, slim_
 
 typedef struct {
     const char *label;
+    /* The chip carries a ✕, the button that removes it (`removeAction`). */
+    bool removable;
+    slim_pointer remove_pointer; /* the ✕'s pointer; the chip has no look of its own */
+    /* The owner draws the ✕, as a part that can be pressed: the chip keeps its
+     * room and does not draw it. */
+    bool remove_apart;
 } slim_chip;
 
+/* The ✕ is the child "remove". */
 slim_rect slim_chip_draw(slim_display_list *dl, slim_ui *ui, slim_id id, slim_point origin,
                          const slim_chip *chip);
+
+/* The ✕ as the button it is, and its box in `chip` drawn at `origin`, for an
+ * owner that draws it apart. */
+slim_push_button slim_chip_remove_button(slim_pointer pointer);
+slim_rect slim_chip_remove_box(slim_ui *ui, slim_point origin, const slim_chip *chip);
 
 /* ---- Badge ----------------------------------------------------------------- */
 
 typedef struct {
     const char *label;
+    const char *icon;       /* before the label, by its lucide name; NULL: none */
     slim_emphasis emphasis; /* the component's default is tinted */
     slim_role role;         /* and action */
     slim_size size;         /* 2xs..2xl; the component defaults to md */
@@ -166,6 +183,10 @@ typedef enum {
 typedef struct {
     const char *title;
     const char *subtitle; /* NULL: a one-line row */
+    /* The `leading` icon, by its lucide name, before the text; NULL: none. The
+     * row gives an icon no size of its own, so its caller does. */
+    const char *icon;
+    float icon_size; /* in points; 0: 16, the size the deck's rows ask for */
     slim_list_row_variant variant;
     bool selected;
     slim_pointer pointer;
@@ -177,9 +198,22 @@ slim_rect slim_list_row_draw(slim_display_list *dl, slim_ui *ui, slim_id id, sli
 
 /* ---- Segmented control ----------------------------------------------------- */
 
+/* `iconPosition`: where a segment's icon stands beside its label. */
+typedef enum {
+    SLIM_ICON_LEFT, /* the component's default */
+    SLIM_ICON_RIGHT,
+    SLIM_ICON_BOTH,
+} slim_icon_position;
+
+typedef struct {
+    const char *name; /* by its lucide name; NULL: none */
+    slim_icon_position position;
+} slim_segment_icon;
+
 /* Single selection, not animated: the component's defaults. */
 typedef struct {
-    const char *const *items;
+    const char *const *items; /* a NULL label is an icon-only segment */
+    const slim_segment_icon *icons; /* one per item; NULL: no segment has one */
     int count;
     int selected; /* -1: none */
     int hovered;  /* -1: none */

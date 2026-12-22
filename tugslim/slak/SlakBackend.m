@@ -7,6 +7,7 @@
 
 #import "SlimFonts.h"
 #import "SlimRenderer.h"
+#import "SlimVector.h"
 
 #include <math.h>
 
@@ -200,6 +201,9 @@ void SlakDrawList(CGContextRef ctx, const slim_display_list *list, float scale) 
             break;
         case SLIM_EL_TEXT:
             draw_text(ctx, list, &el->text, scale);
+            break;
+        case SLIM_EL_VECTOR:
+            SlimVectorDraw(ctx, list, &el->vector, scale);
             break;
         case SLIM_EL_GROUP:
             /* Groups do not nest: an inner one draws into the outer's layer

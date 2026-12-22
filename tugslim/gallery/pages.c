@@ -21,6 +21,7 @@
 #include <string.h>
 
 #include "slim_components.h"
+#include "slim_icons.h"
 
 static const float kMargin = 24;
 static const float kGap = 16;
@@ -87,15 +88,16 @@ static const char *pointer_name(slim_pointer p) {
 }
 
 static const char *spec_push_button(char *out, size_t n, const slim_push_button *b) {
-    char label[64];
+    char label[64], icon[40];
     snprintf(out, n,
-             "{\"c\":\"push-button\",\"label\":%s,\"emphasis\":\"%s\",\"role\":\"%s\","
-             "\"size\":\"%s\",\"pointer\":\"%s\",\"disabled\":%s,\"toggle\":%s,\"on\":%s,"
-             "\"plain\":%s}",
-             json_text(label, sizeof(label), b->label), slim_emphasis_name(b->emphasis),
-             slim_role_name(b->role), slim_size_name(b->size), pointer_name(b->pointer),
-             json_bool(b->disabled), json_bool(b->toggle), json_bool(b->on),
-             json_bool(b->plain_case));
+             "{\"c\":\"push-button\",\"label\":%s,\"icon\":%s,\"stroke\":%g,\"emphasis\":\"%s\","
+             "\"role\":\"%s\",\"size\":\"%s\",\"pointer\":\"%s\",\"disabled\":%s,\"toggle\":%s,"
+             "\"on\":%s,\"plain\":%s}",
+             json_text(label, sizeof(label), b->label), json_text(icon, sizeof(icon), b->icon),
+             (double)(b->icon_stroke > 0 ? b->icon_stroke : SLIM_ICON_STROKE),
+             slim_emphasis_name(b->emphasis), slim_role_name(b->role), slim_size_name(b->size),
+             pointer_name(b->pointer), json_bool(b->disabled), json_bool(b->toggle),
+             json_bool(b->on), json_bool(b->plain_case));
     return out;
 }
 
@@ -112,38 +114,46 @@ static const char *spec_switch(char *out, size_t n, const slim_switch *sw) {
 
 static const char *spec_chip(char *out, size_t n, const slim_chip *c) {
     char label[64];
-    snprintf(out, n, "{\"c\":\"chip\",\"label\":%s}", json_text(label, sizeof(label), c->label));
+    snprintf(out, n, "{\"c\":\"chip\",\"label\":%s,\"removable\":%s,\"pointer\":\"%s\"}",
+             json_text(label, sizeof(label), c->label), json_bool(c->removable),
+             pointer_name(c->remove_pointer));
     return out;
 }
 
 static const char *spec_badge(char *out, size_t n, const slim_badge *b) {
-    char label[64];
+    char label[64], icon[40];
     snprintf(out, n,
-             "{\"c\":\"badge\",\"label\":%s,\"emphasis\":\"%s\",\"role\":\"%s\",\"size\":\"%s\","
-             "\"disabled\":%s}",
-             json_text(label, sizeof(label), b->label), slim_emphasis_name(b->emphasis),
+             "{\"c\":\"badge\",\"label\":%s,\"icon\":%s,\"emphasis\":\"%s\",\"role\":\"%s\","
+             "\"size\":\"%s\",\"disabled\":%s}",
+             json_text(label, sizeof(label), b->label), json_text(icon, sizeof(icon), b->icon),
+             slim_emphasis_name(b->emphasis),
              slim_role_name(b->role), slim_size_name(b->size), json_bool(b->disabled));
     return out;
 }
 
 static const char *spec_list_row(char *out, size_t n, const slim_list_row *row) {
-    char title[96], subtitle[96];
+    char title[96], subtitle[96], icon[40];
     snprintf(out, n,
-             "{\"c\":\"list-row\",\"title\":%s,\"subtitle\":%s,\"variant\":\"%s\",\"selected\":%s,"
-             "\"pointer\":\"%s\"}",
+             "{\"c\":\"list-row\",\"title\":%s,\"subtitle\":%s,\"icon\":%s,\"iconSize\":%g,"
+             "\"variant\":\"%s\",\"selected\":%s,\"pointer\":\"%s\"}",
              json_text(title, sizeof(title), row->title),
              json_text(subtitle, sizeof(subtitle), row->subtitle),
+             json_text(icon, sizeof(icon), row->icon),
+             (double)(row->icon_size > 0 ? row->icon_size : 16),
              row->variant == SLIM_LIST_ROW_PILL ? "pill" : "flush", json_bool(row->selected),
              pointer_name(row->pointer));
     return out;
 }
 
 static const char *spec_segmented(char *out, size_t n, const slim_segmented_control *c) {
-    char items[128] = "", item[32];
+    static const char *const at[] = {"left", "right", "both"};
+    char items[224] = "", item[32], icon[40];
     for (int i = 0; i < c->count; i++) {
+        const slim_segment_icon none = {0}, *mark = c->icons ? &c->icons[i] : &none;
         size_t used = strlen(items);
-        snprintf(items + used, sizeof(items) - used, "%s%s", i ? "," : "",
-                 json_text(item, sizeof(item), c->items[i]));
+        snprintf(items + used, sizeof(items) - used, "%s{\"label\":%s,\"icon\":%s,\"at\":\"%s\"}",
+                 i ? "," : "", json_text(item, sizeof(item), c->items[i]),
+                 json_text(icon, sizeof(icon), mark->name), at[mark->position]);
     }
     snprintf(out, n,
              "{\"c\":\"segmented-control\",\"items\":[%s],\"selected\":%d,\"hovered\":%d,"
@@ -216,6 +226,86 @@ static void build_pipelines(slim_display_list *list, slim_ui *ui, float width, f
 }
 
 /* ---- push-button ---------------------------------------------------------- */
+
+/* `b` at `x`, `y`, as the state `row`/`state`. Returns the x after it. */
+static float put_button(slim_display_list *list, slim_ui *ui, slim_page_states *states, const char *row,
+                        const char *state, float x, float y, const slim_push_button *b) {
+    slim_id page = slim_id_child(slim_id_root(), "push-button");
+    slim_id id = slim_id_child(slim_id_child(page, row), state);
+    slim_rect box = slim_push_button_draw(list, ui, id, (slim_point){x, y}, b);
+    char spec[320];
+    mark(states, box, spec_push_button(spec, sizeof(spec), b), "push-button/%s/%s", row, state);
+    return x + box.w + kGap;
+}
+
+/* The buttons with icons, from `y` down: alone and before a label. */
+static void build_push_button_icons(slim_display_list *list, slim_ui *ui, slim_page_states *states, float y) {
+    char state[64];
+    for (int e = SLIM_EMPHASIS_FILLED; e <= SLIM_EMPHASIS_TINTED; e++) {
+        float x = kMargin;
+        for (int labelled = 0; labelled < 2; labelled++) {
+            for (int s = 0; s < 4; s++) {
+                slim_push_button b = {
+                    .label = labelled ? "Save" : NULL,
+                    .icon = labelled ? "Save" : "Settings",
+                    .emphasis = (slim_emphasis)e,
+                    .role = SLIM_ROLE_ACTION,
+                    .size = SLIM_SIZE_MD,
+                    .pointer = s < 3 ? (slim_pointer)s : SLIM_POINTER_REST,
+                    .disabled = s == 3,
+                };
+                snprintf(state, sizeof(state), "%s-%s", slim_emphasis_name(b.emphasis),
+                         s < 3 ? pointer_name(b.pointer) : "disabled");
+                x = put_button(list, ui, states, labelled ? "icon-label" : "icon", state, x, y, &b);
+            }
+        }
+        y += 32 + kGap;
+    }
+    /* Every role, in the filled look and the ghost, whose icons have inks of
+     * their own. */
+    float x = kMargin;
+    for (int r = SLIM_ROLE_ACCENT; r <= SLIM_ROLE_DANGER; r++) {
+        for (int ghost = 0; ghost < 2; ghost++) {
+            slim_push_button b = {
+                .icon = "Trash2",
+                .emphasis = ghost ? SLIM_EMPHASIS_GHOST : SLIM_EMPHASIS_FILLED,
+                .role = (slim_role)r,
+                .size = SLIM_SIZE_MD,
+            };
+            snprintf(state, sizeof(state), "%s-%s", slim_emphasis_name(b.emphasis), slim_role_name(b.role));
+            x = put_button(list, ui, states, "icon-roles", state, x, y, &b);
+        }
+    }
+    y += 32 + kGap;
+    x = kMargin;
+    for (int s = SLIM_SIZE_2XS; s <= SLIM_SIZE_LG; s++) {
+        slim_push_button b = {
+            .icon = "Plus",
+            .emphasis = SLIM_EMPHASIS_OUTLINED,
+            .role = SLIM_ROLE_ACTION,
+            .size = (slim_size)s,
+        };
+        snprintf(state, sizeof(state), "%s", slim_size_name(b.size));
+        x = put_button(list, ui, states, "icon-sizes", state, x, y, &b);
+        b.label = "Run";
+        snprintf(state, sizeof(state), "%s-label", slim_size_name(b.size));
+        x = put_button(list, ui, states, "icon-sizes", state, x, y, &b);
+    }
+    y += 36 + kGap;
+    /* Lit toggles, a plain-case label, and strokes other than lucide's own. */
+    const slim_push_button more[] = {
+        {.icon = "Pin", .emphasis = SLIM_EMPHASIS_GHOST, .role = SLIM_ROLE_ACTION, .size = SLIM_SIZE_MD, .toggle = true, .on = true},
+        {.label = "Pin", .icon = "Pin", .emphasis = SLIM_EMPHASIS_OUTLINED, .role = SLIM_ROLE_ACTION, .size = SLIM_SIZE_MD, .toggle = true, .on = true},
+        {.label = "Open file", .icon = "FileText", .emphasis = SLIM_EMPHASIS_OUTLINED, .role = SLIM_ROLE_ACTION, .size = SLIM_SIZE_SM, .plain_case = true},
+        {.icon = "Check", .icon_stroke = 3, .emphasis = SLIM_EMPHASIS_FILLED, .role = SLIM_ROLE_ACTION, .size = SLIM_SIZE_XS},
+        {.icon = "Bot", .icon_stroke = 1.5f, .emphasis = SLIM_EMPHASIS_OUTLINED, .role = SLIM_ROLE_ACTION, .size = SLIM_SIZE_LG},
+    };
+    static const char *const names[] = {"lit", "lit-label", "plain", "stroke-3", "stroke-1.5"};
+    x = kMargin;
+    for (size_t i = 0; i < sizeof(more) / sizeof(more[0]); i++) {
+        x = put_button(list, ui, states, "icon-more", names[i], x, y, &more[i]);
+    }
+}
 
 static void build_push_button(slim_display_list *list, slim_ui *ui, float width, float height,
                               slim_page_states *states) {
@@ -326,6 +416,7 @@ static void build_push_button(slim_display_list *list, slim_ui *ui, float width,
         char spec[320];
         mark(states, box, spec_push_button(spec, sizeof(spec), &plain), "push-button/toggle/plain");
     }
+    build_push_button_icons(list, ui, states, y + 32 + kGap);
 }
 
 /* ---- switch --------------------------------------------------------------- */
@@ -408,6 +499,19 @@ static void build_chip(slim_display_list *list, slim_ui *ui, float width, float 
         mark(states, r, spec_chip(spec, sizeof(spec), &c), "chip/%u", i);
         x += r.w + 8;
     }
+    /* With a ✕, under each pointer. Short labels: the deck elides a chip
+     * past 20ch, its ✕ counted. */
+    static const char *const removable[] = {"main", "src/app.ts", "notes.md"};
+    x = kMargin;
+    for (int s = 0; s < 3; s++) {
+        slim_chip c = {.label = removable[s], .removable = true, .remove_pointer = (slim_pointer)s};
+        const char *state = pointer_name(c.remove_pointer);
+        slim_rect r = slim_chip_draw(list, ui, slim_id_child(slim_id_child(page, "removable"), state),
+                                     (slim_point){x, kMargin + 36}, &c);
+        char spec[320];
+        mark(states, r, spec_chip(spec, sizeof(spec), &c), "chip/removable/%s", state);
+        x += r.w + kGap;
+    }
 }
 
 /* ---- badge ---------------------------------------------------------------- */
@@ -469,6 +573,50 @@ static void build_badge(slim_display_list *list, slim_ui *ui, float width, float
             slim_badge_draw(list, ui, slim_id_child(row, "disabled"), (slim_point){x, y}, &off);
         char spec[320];
         mark(states, box, spec_badge(spec, sizeof(spec), &off), "badge/sizes/disabled");
+        y += h + kGap;
+    }
+    /* With an icon: every size, then each emphasis, and a disabled one. */
+    {
+        slim_id row = slim_id_child(page, "icon-sizes");
+        float x = kMargin, h = 0;
+        for (int s = SLIM_SIZE_2XS; s <= SLIM_SIZE_2XL; s++) {
+            slim_badge b = {
+                .label = "Ready",
+                .icon = "Star",
+                .emphasis = SLIM_EMPHASIS_TINTED,
+                .role = SLIM_ROLE_ACTION,
+                .size = (slim_size)s,
+            };
+            slim_rect box = slim_badge_draw(
+                list, ui, slim_id_child(row, slim_size_name((slim_size)s)), (slim_point){x, y}, &b);
+            char spec[320];
+            mark(states, box, spec_badge(spec, sizeof(spec), &b), "badge/icon-sizes/%s",
+                 slim_size_name((slim_size)s));
+            x += box.w + 8;
+            h = box.h > h ? box.h : h;
+        }
+        y += h + kGap;
+    }
+    {
+        slim_id row = slim_id_child(page, "icon");
+        float x = kMargin;
+        for (int e = SLIM_EMPHASIS_FILLED; e <= SLIM_EMPHASIS_TINTED + 1; e++) {
+            const bool off = e > SLIM_EMPHASIS_TINTED;
+            slim_badge b = {
+                .label = "Branch",
+                .icon = "GitBranch",
+                .emphasis = off ? SLIM_EMPHASIS_TINTED : (slim_emphasis)e,
+                .role = SLIM_ROLE_DANGER,
+                .size = SLIM_SIZE_MD,
+                .disabled = off,
+            };
+            const char *name = off ? "disabled" : slim_emphasis_name(b.emphasis);
+            slim_rect box =
+                slim_badge_draw(list, ui, slim_id_child(row, name), (slim_point){x, y}, &b);
+            char spec[320];
+            mark(states, box, spec_badge(spec, sizeof(spec), &b), "badge/icon/%s", name);
+            x += box.w + 8;
+        }
     }
 }
 
@@ -518,6 +666,38 @@ static void build_list_row(slim_display_list *list, slim_ui *ui, float width, fl
         char spec[320];
         mark(marks, r, spec_list_row(spec, sizeof(spec), &one), "list-row/%s/one-line",
              v ? "pill" : "flush");
+        y += 6 + r.h;
+        /* With a leading icon, the last one taller than the row's text. */
+        static const struct {
+            const char *name;
+            const char *icon;
+            float size;
+            bool two_lines, selected;
+            slim_pointer pointer;
+        } led[] = {
+            {"icon", "Folder", 0, true, false, SLIM_POINTER_REST},
+            {"icon-selected-hover", "Folder", 0, true, true, SLIM_POINTER_HOVER},
+            {"icon-one-line", "GitBranch", 0, false, false, SLIM_POINTER_REST},
+            {"icon-tall", "GitBranch", 24, false, false, SLIM_POINTER_REST},
+        };
+        for (size_t i = 0; i < sizeof(led) / sizeof(led[0]); i++) {
+            slim_list_row row = {
+                .title = "tugslim/core/components",
+                .subtitle = led[i].two_lines ? "One file for each component" : NULL,
+                .icon = led[i].icon,
+                .icon_size = led[i].size,
+                .variant = v ? SLIM_LIST_ROW_PILL : SLIM_LIST_ROW_FLUSH,
+                .selected = led[i].selected,
+                .pointer = led[i].pointer,
+            };
+            y += 6;
+            slim_rect box = slim_list_row_draw(list, ui, slim_id_child(column, led[i].name),
+                                               (slim_point){x, y}, row_w, &row);
+            char led_spec[320];
+            mark(marks, box, spec_list_row(led_spec, sizeof(led_spec), &row), "list-row/%s/%s",
+                 v ? "pill" : "flush", led[i].name);
+            y += box.h;
+        }
     }
 }
 
@@ -529,6 +709,9 @@ static void build_segmented_control(slim_display_list *list, slim_ui *ui, float 
     (void)height;
     slim_id page = slim_id_child(slim_id_root(), "segmented-control");
     static const char *const items[] = {"Day", "Week", "Month"};
+    static const slim_segment_icon left[] = {{"Calendar", SLIM_ICON_LEFT},
+                                             {"CalendarDays", SLIM_ICON_LEFT},
+                                             {"CalendarRange", SLIM_ICON_LEFT}};
     float y = kMargin;
     static const struct {
         const char *name;
@@ -572,7 +755,59 @@ static void build_segmented_control(slim_display_list *list, slim_ui *ui, float 
         char spec[320];
         mark(marks, r, spec_segmented(spec, sizeof(spec), &c), "segmented-control/sizes/%s",
              slim_size_name((slim_size)s));
+        /* Beside it, the same with icons before the labels, and icons alone. */
+        static const char *const unlabelled[] = {NULL, NULL, NULL};
+        for (int bare = 0; bare < 2; bare++) {
+            const char *group = bare ? "icon-only" : "icon-left";
+            c.icons = left;
+            c.items = bare ? unlabelled : items;
+            slim_rect with = slim_segmented_control_draw(
+                list, ui, slim_id_child(slim_id_child(page, group), slim_size_name((slim_size)s)),
+                (slim_point){bare ? 700 : 320, y}, &c);
+            mark(marks, with, spec_segmented(spec, sizeof(spec), &c), "segmented-control/%s/%s",
+                 group, slim_size_name((slim_size)s));
+        }
         y += r.h + 12;
+    }
+    /* The other positions, and icons in each state. A control may mix
+     * segments that have a label, an icon or both. */
+    static const char *const mixed_items[] = {"Day", NULL, "Month"};
+    static const slim_segment_icon
+        right[] = {{"Calendar", SLIM_ICON_RIGHT}, {"CalendarDays", SLIM_ICON_RIGHT}, {"CalendarRange", SLIM_ICON_RIGHT}},
+        both[] = {{"Calendar", SLIM_ICON_BOTH}, {"CalendarDays", SLIM_ICON_BOTH}, {"CalendarRange", SLIM_ICON_BOTH}},
+        mixed[] = {{NULL, SLIM_ICON_LEFT}, {"CalendarDays", SLIM_ICON_LEFT}, {"CalendarRange", SLIM_ICON_RIGHT}};
+    static const struct {
+        const char *name;
+        const char *const *items;
+        const slim_segment_icon *icons;
+        int hovered;
+        bool disabled;
+    } led[] = {{"icon-right", items, right, -1, false},
+               {"icon-both", items, both, -1, false},
+               {"icon-hover", items, left, 2, false},
+               {"icon-disabled", items, left, -1, true},
+               {"icon-mixed", mixed_items, mixed, -1, false}};
+    float x = kMargin;
+    for (size_t i = 0; i < sizeof(led) / sizeof(led[0]); i++) {
+        slim_segmented_control c = {
+            .items = led[i].items,
+            .icons = led[i].icons,
+            .count = 3,
+            .selected = 1,
+            .hovered = led[i].hovered,
+            .pressed = -1,
+            .size = i < 2 ? SLIM_SIZE_MD : SLIM_SIZE_SM,
+            .disabled = led[i].disabled,
+        };
+        if (i == 2) {
+            x = kMargin;
+            y += 36 + 12;
+        }
+        slim_rect r = slim_segmented_control_draw(list, ui, slim_id_child(page, led[i].name),
+                                                  (slim_point){x, y}, &c);
+        char spec[320];
+        mark(marks, r, spec_segmented(spec, sizeof(spec), &c), "segmented-control/%s", led[i].name);
+        x += r.w + 24;
     }
 }
 
@@ -656,22 +891,201 @@ static void build_text_field(slim_display_list *list, slim_ui *ui, float width, 
     }
 }
 
+/* ---- icon ----------------------------------------------------------------- */
+
+/* What the icon page's helper draws onto, and records in. */
+typedef struct {
+    slim_display_list *list;
+    slim_ui *ui;
+    slim_page_states *marks;
+    slim_id page;
+} icon_page;
+
+/* One bare icon at `at`, `size` square, its ink read from `token`, as the
+ * state `row`/`state`. */
+static void put_icon(const icon_page *p, const char *row, const char *state, slim_point at,
+                     const char *icon, float size, float stroke, const char *token) {
+    slim_rect box = {at.x, at.y, size, size};
+    slim_color ink = slim_token_color(p->ui->theme, token, slim_rgba(1, 0, 1, 1));
+    slim_dl_icon(p->list, slim_id_child(slim_id_child(p->page, row), state), box, icon, stroke, ink);
+    char spec[320];
+    snprintf(spec, sizeof(spec),
+             "{\"c\":\"icon\",\"name\":\"%s\",\"size\":%g,\"stroke\":%g,\"ink\":\"%s\"}", icon,
+             (double)size, (double)stroke, token);
+    mark(p->marks, box, spec, "icon/%s/%s", row, state);
+}
+
+/* Bare icons, by the names the deck writes. */
+static void build_icon(slim_display_list *list, slim_ui *ui, float width, float height,
+                       slim_page_states *marks) {
+    (void)width;
+    (void)height;
+    static const char *const plain = "tug7-element-global-text-normal-default-rest";
+    /* An ink with an alpha, which shows where two parts overlap. */
+    static const char *const sheer = "tug7-element-control-border-tinted-action-rest";
+    const icon_page page = {list, ui, marks, slim_id_child(slim_id_root(), "icon")};
+    char state[64];
+    float y = kMargin;
+    /* Every size, in two icons. */
+    static const char *const sized[] = {"FileText", "CircleAlert"};
+    static const float sizes[] = {10, 12, 13, 14, 15, 16, 18, 20, 24, 32};
+    for (size_t i = 0; i < 2; i++) {
+        float x = kMargin;
+        for (size_t s = 0; s < sizeof(sizes) / sizeof(sizes[0]); s++) {
+            snprintf(state, sizeof(state), "%s-%g", sized[i], (double)sizes[s]);
+            put_icon(&page, "sizes", state, (slim_point){x, y}, sized[i], sizes[s], SLIM_ICON_STROKE,
+                     plain);
+            x += sizes[s] + kGap;
+        }
+        y += 32 + kGap;
+    }
+    /* Every stroke width in use, small and at the commonest size. */
+    static const char *const stroked[] = {"X", "CircleAlert", "Settings"};
+    static const float strokes[] = {1.5f, 2, 2.5f, 3};
+    float x = kMargin;
+    for (size_t i = 0; i < 3; i++) {
+        for (size_t s = 0; s < 4; s++) {
+            for (float size = 12; size <= 16; size += 4) {
+                snprintf(state, sizeof(state), "%s-%g-%g", stroked[i], (double)strokes[s], (double)size);
+                put_icon(&page, "strokes", state, (slim_point){x, y}, stroked[i], size, strokes[s], plain);
+                x += size + kGap;
+            }
+        }
+    }
+    y += 16 + kGap;
+    /* Lines, arcs, both kinds of Bézier curve and every tag lucide uses, then
+     * the shapes with a fill of their own, a stroke off the grid, and the
+     * deck's own glyph: in a solid ink and in a sheer one. */
+    static const char *const shapes[] = {
+        "Check",    "X",       "ChevronRight", "Settings", "Bot",      "Pencil",   "GitBranch",
+        "Folder",   "Flame",   "Database",     "Package",  "Inbox",    "Navigation", "SprayCan",
+        "Search",   "Feather", "Ellipsis",     "Palette",  "Tag",      "KeyRound", "SaveOff",
+        "operator",
+    };
+    for (int ink = 0; ink < 2; ink++) {
+        x = kMargin;
+        for (size_t i = 0; i < sizeof(shapes) / sizeof(shapes[0]); i++) {
+            put_icon(&page, ink ? "sheer" : "shapes", shapes[i], (slim_point){x, y}, shapes[i], 16,
+                     SLIM_ICON_STROKE, ink ? sheer : plain);
+            x += 16 + kGap;
+        }
+        y += 16 + kGap;
+    }
+    /* Boxes off the whole point, as an icon centred in a control's is. */
+    static const slim_point off[] = {{0.25f, 0}, {0.5f, 0}, {0.75f, 0}, {0, 0.25f}, {0, 0.5f}, {0.375f, 0.625f}};
+    x = kMargin;
+    for (size_t i = 0; i < sizeof(off) / sizeof(off[0]); i++) {
+        snprintf(state, sizeof(state), "%g-%g", (double)off[i].x, (double)off[i].y);
+        put_icon(&page, "placed", state, (slim_point){x + off[i].x, y + off[i].y}, "Folder", 14,
+                 SLIM_ICON_STROKE, plain);
+        x += 14 + kGap;
+    }
+}
+
+/* ---- symbols -------------------------------------------------------------- */
+
+/* The box a symbol takes where an icon would stand in `icon`. */
+static slim_rect symbol_box(slim_rect icon) {
+    const float side = icon.w * SLIM_SYMBOL_BOX, out = (side - icon.w) / 2;
+    return (slim_rect){icon.x - out, icon.y - out, side, side};
+}
+
+/* The system's symbols, each beneath the lucide icon that says the same, at
+ * every size, then in every weight. The deck draws no symbols, so this page is
+ * for looking at and the pixel oracle leaves it out. */
+static void build_symbols(slim_display_list *list, slim_ui *ui, float width, float height,
+                          slim_page_states *marks) {
+    (void)width;
+    (void)height;
+    static const struct {
+        const char *icon, *symbol;
+    } pairs[] = {
+        {"X", "xmark"},
+        {"Check", "checkmark"},
+        {"Plus", "plus"},
+        {"ChevronRight", "chevron.right"},
+        {"Ellipsis", "ellipsis"},
+        {"Search", "magnifyingglass"},
+        {"Eye", "eye"},
+        {"Pencil", "pencil"},
+        {"Trash2", "trash"},
+        {"Folder", "folder"},
+        {"FolderPlus", "folder.badge.plus"},
+        {"File", "doc"},
+        {"Settings", "gearshape"},
+        {"Star", "star"},
+        {"Heart", "heart"},
+        {"Bell", "bell"},
+        {"Lock", "lock"},
+        {"Info", "info.circle"},
+        {"CircleAlert", "exclamationmark.circle"},
+        {"Globe", "globe"},
+    };
+    static const float sizes[] = {12, 14, 16, 20, 24, 32};
+    const size_t pair_count = sizeof(pairs) / sizeof(pairs[0]);
+    static const char *const kLabelFont = "IBM Plex Sans";
+    const float label = 80, cell = 44;
+    slim_id page = slim_id_child(slim_id_root(), "symbols");
+    slim_color ink = slim_token_color(ui->theme, "tug7-element-global-text-normal-default-rest",
+                                      slim_rgba(1, 0, 1, 1));
+    char state[64], spec[320];
+    float y = kMargin;
+    for (size_t s = 0; s < sizeof(sizes) / sizeof(sizes[0]); s++) {
+        const float size = sizes[s];
+        slim_id row = slim_id_index(slim_id_child(page, "sizes"), (uint32_t)s);
+        snprintf(state, sizeof(state), "%g pt", (double)size);
+        slim_dl_text(list, slim_id_child(row, "label"), (slim_point){kMargin, y + size + 6}, kLabelFont, 12,
+                     400, ink, state);
+        for (size_t i = 0; i < pair_count; i++) {
+            const float x = kMargin + label + (float)i * cell;
+            slim_rect above = {x, y, size, size};
+            slim_rect below = symbol_box((slim_rect){x, y + size + 6, size, size});
+            slim_dl_icon(list, slim_id_child(row, pairs[i].icon), above, pairs[i].icon, SLIM_ICON_STROKE, ink);
+            slim_dl_symbol(list, slim_id_child(row, pairs[i].symbol), below, pairs[i].symbol,
+                           size * SLIM_SYMBOL_SIZE, SLIM_SYMBOL_WEIGHT, ink);
+            snprintf(spec, sizeof(spec), "{\"c\":\"symbols\",\"name\":\"%s\",\"box\":%g}", pairs[i].symbol,
+                     (double)size);
+            mark(marks, below, spec, "symbols/%g/%s", (double)size, pairs[i].symbol);
+        }
+        y += 2 * size + 6 + kGap;
+    }
+    for (int weight = 100; weight <= 900; weight += 100) {
+        slim_id row = slim_id_index(slim_id_child(page, "weights"), (uint32_t)weight);
+        snprintf(state, sizeof(state), "weight %d", weight);
+        slim_dl_text(list, slim_id_child(row, "label"), (slim_point){kMargin, y + 12}, kLabelFont, 12, 400, ink,
+                     state);
+        for (size_t i = 0; i < pair_count; i++) {
+            slim_rect box = symbol_box((slim_rect){kMargin + label + (float)i * cell, y, 16, 16});
+            slim_dl_symbol(list, slim_id_child(row, pairs[i].symbol), box, pairs[i].symbol,
+                           16 * SLIM_SYMBOL_SIZE, weight, ink);
+            snprintf(spec, sizeof(spec), "{\"c\":\"symbols\",\"name\":\"%s\",\"weight\":%d}", pairs[i].symbol,
+                     weight);
+            mark(marks, box, spec, "symbols/weight-%d/%s", weight, pairs[i].symbol);
+        }
+        y += 16 + 8;
+    }
+}
+
 const slim_page slim_pages[] = {
     {"pipelines", "one quad, one shadow and one line of text", 400, 170,
      "tug7-surface-global-primary-normal-default-rest", build_pipelines},
-    {"push-button", "emphasis × pointer, roles, sizes, a toggle and plain case", 560, 360,
+    {"push-button", "emphasis × pointer, roles, sizes, a toggle and plain case, then with icons", 800, 720,
      "tug7-surface-global-primary-normal-default-rest", build_push_button},
     {"switch", "off and on at rest, hovered and disabled, sizes, labels", 560, 190,
      "tug7-surface-global-primary-normal-default-rest", build_switch},
-    {"chip", "four chips", 420, 72, "tug7-surface-global-primary-normal-default-rest", build_chip},
-    {"badge", "emphasis × role, sizes and disabled", 560, 270,
+    {"chip", "four chips, and three with a ✕ under each pointer", 420, 108, "tug7-surface-global-primary-normal-default-rest", build_chip},
+    {"badge", "emphasis × role, sizes, disabled and with an icon", 600, 380,
      "tug7-surface-global-primary-normal-default-rest", build_badge},
-    {"list-row", "flush and pill, at rest, hovered, pressed and selected", 760, 420,
+    {"list-row", "flush and pill, at rest, hovered, pressed, selected and with an icon", 760, 640,
      "tug7-surface-global-primary-normal-default-rest", build_list_row},
-    {"segmented-control", "rest, hovered, disabled and every size", 820, 330,
+    {"segmented-control", "rest, hovered, disabled, every size and with icons", 900, 430,
      "tug7-surface-global-primary-normal-default-rest", build_segmented_control},
     {"text-field", "every look in every state, sizes, a long value and the weight knob", 1040, 400,
      "tug7-surface-global-primary-normal-default-rest", build_text_field},
+    {"icon", "bare icons: sizes, stroke widths, every shape, a sheer ink, places off the point", 800, 300,
+     "tug7-surface-global-primary-normal-default-rest", build_icon},
+    {"symbols", "the system's symbols beneath lucide's icons at each size, and in each weight", 1000, 640,
+     "tug7-surface-global-primary-normal-default-rest", build_symbols},
     {0},
 };
 

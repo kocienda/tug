@@ -27,6 +27,9 @@ NSUInteger SlimRegisterFontsInDirectory(NSURL *dir);
  * under tugslim/build/ in a checkout; nil when it is not there. */
 NSURL *_Nullable SlimDeckFontDirectory(void);
 
+/* A CSS font weight as the trait Core Text and AppKit take, -1 to 1. */
+CGFloat SlimFontWeightTrait(int css);
+
 /* The font `family` resolves to at `weight` (CSS) and `size` points. Cached
  * for the process; the caller does not release it. */
 CTFontRef SlimFontResolve(const char *family, int weight, CGFloat size);

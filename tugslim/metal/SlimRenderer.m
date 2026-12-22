@@ -3,6 +3,7 @@
  */
 #import "SlimRenderer.h"
 #import "SlimFonts.h"
+#import "SlimVector.h"
 
 #import <CoreText/CoreText.h>
 #import <simd/simd.h>
@@ -135,6 +136,65 @@ static uint8_t *draw_box(size_t w, size_t h, float scale, const slim_quad *q) {
     return pixels;
 }
 
+/* A vector as Core Graphics draws it, in the whole pixels of its device box. */
+static uint8_t *draw_vector(const slim_display_list *list, const slim_vector *v, CGRect box,
+                            float scale) {
+    size_t w = (size_t)box.size.width, h = (size_t)box.size.height;
+    uint8_t *pixels = calloc(w * h * 4, 1);
+    if (!pixels) {
+        return NULL;
+    }
+    CGColorSpaceRef srgb = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+    CGContextRef ctx = CGBitmapContextCreate(pixels, w, h, 8, w * 4, srgb,
+                                             (CGBitmapInfo)kCGImageAlphaPremultipliedLast);
+    CGColorSpaceRelease(srgb);
+    /* y down, from the box's top left. */
+    CGContextTranslateCTM(ctx, 0, h);
+    CGContextScaleCTM(ctx, 1, -1);
+    CGContextTranslateCTM(ctx, -box.origin.x, -box.origin.y);
+    SlimVectorDraw(ctx, list, v, scale);
+    CGContextRelease(ctx);
+    return pixels;
+}
+
+/* What `v` draws, wherever on the page it stands, as the bytes that key its
+ * cell. A hash leads them, because NSData hashes only its first bytes and
+ * two icons in one ink begin alike. */
+static NSData *vector_key(const slim_display_list *list, const slim_vector *v, CGRect box,
+                          float scale) {
+    NSMutableData *key = [NSMutableData dataWithLength:sizeof(uint64_t)];
+    float head[] = {(float)box.size.width, (float)box.size.height, v->rect.w, v->rect.h, scale,
+                    v->ink.r, v->ink.g, v->ink.b, v->ink.a, v->is_symbol};
+    [key appendBytes:head length:sizeof(head)];
+    if (v->is_symbol) {
+        const char *name = slim_dl_string(list, v->symbol.name);
+        float set[] = {v->symbol.size, (float)v->symbol.weight};
+        [key appendBytes:set length:sizeof(set)];
+        [key appendBytes:name length:strlen(name)];
+    } else {
+        float grid[] = {v->shape.grid_w, v->shape.grid_h};
+        [key appendBytes:grid length:sizeof(grid)];
+    }
+    for (uint32_t i = 0; !v->is_symbol && i < v->shape.part_count; i++) {
+        slim_shape_part part = slim_dl_shape_part(list, v, i);
+        size_t coords = 0;
+        for (size_t k = 0; k < part.op_count; k++) {
+            coords += slim_path_coords(part.ops[k]);
+        }
+        float paint[] = {(float)part.op_count, (float)part.paint, part.stroke_width};
+        [key appendBytes:paint length:sizeof(paint)];
+        [key appendBytes:part.ops length:part.op_count];
+        [key appendBytes:part.coords length:coords * sizeof(float)];
+    }
+    uint64_t hash = 0xcbf29ce484222325ULL;
+    const uint8_t *bytes = key.bytes;
+    for (NSUInteger i = sizeof(hash); i < key.length; i++) {
+        hash = (hash ^ bytes[i]) * 0x100000001b3ULL;
+    }
+    [key replaceBytesInRange:NSMakeRange(0, sizeof(hash)) withBytes:&hash];
+    return key;
+}
+
 /* ---- The glyph atlas ---------------------------------------------------- */
 
 typedef struct {
@@ -158,14 +218,15 @@ typedef struct {
 /* A `w` × `h` premultiplied RGBA bitmap under `key`: found in the atlas, or
  * drawn by `draw` and placed there. */
 - (BOOL)image:(SlimGlyphSlot *)slot
-          key:(NSString *)key
+          key:(id<NSCopying>)key
         width:(size_t)w
        height:(size_t)h
          draw:(uint8_t * (^)(void))draw;
 @end
 
 @implementation SlimGlyphAtlas {
-    NSMutableDictionary<NSString *, NSValue *> *_slots;
+    /* By a glyph's or a box's string, or by the bytes of a vector. */
+    NSMutableDictionary<id<NSCopying>, NSValue *> *_slots;
     NSUInteger _penX, _penY, _rowHeight;
 }
 
@@ -241,7 +302,7 @@ static uint8_t *draw_glyph(CTFontRef font, CGGlyph glyph, CGPoint at, size_t w, 
 }
 
 - (BOOL)image:(SlimGlyphSlot *)slot
-          key:(NSString *)key
+          key:(id<NSCopying>)key
         width:(size_t)w
        height:(size_t)h
          draw:(uint8_t * (^)(void))draw {
@@ -524,8 +585,11 @@ typedef struct {
              * on a whole or a half device pixel and an 8 px one on a third.
              * Measured, not assumed: CG draws a 14 px glyph at 20 + k/64 px
              * on 20 for k < 32 and on 20.5 for k >= 32, and a line placed
-             * this way matches the deck's glyphs to the pixel. */
-            double user = floor((origin_x + positions[i].x) * quantum) / quantum;
+             * this way matches the deck's glyphs to the pixel. A glyph less
+             * than a thousandth of a device pixel short of a step is put on
+             * it, measured too: a line's advances can sum to a hair under. */
+            double user =
+                floor((origin_x + positions[i].x + 0.001 / scale) * quantum) / quantum;
             double pen = user * scale;
             double whole = floor(pen);
             int sub = (int)lround((pen - whole) * kSubpixelSteps);
@@ -564,6 +628,34 @@ typedef struct {
         free(positions);
     }
     CFRelease(line);
+}
+
+/* A vector is a quad that shows its cell of the atlas. One wider or taller
+ * than the atlas itself is not drawn. */
+- (void)appendVector:(const slim_vector *)v list:(const slim_display_list *)list scale:(float)scale {
+    CGRect box = SlimVectorDeviceBox(v, scale);
+    if (CGRectIsEmpty(box) || v->ink.a <= 0) {
+        return;
+    }
+    SlimGlyphSlot slot;
+    if (![[self atlas] image:&slot
+                         key:vector_key(list, v, box, scale)
+                       width:(size_t)box.size.width
+                      height:(size_t)box.size.height
+                        draw:^uint8_t * {
+                    return draw_vector(list, v, box, scale);
+                  }]) {
+        return;
+    }
+    SlimQuadInstance inst = {
+        .rect = simd_make_float4((float)box.origin.x, (float)box.origin.y, (float)box.size.width,
+                                 (float)box.size.height) / scale,
+        .uv = simd_make_float4(slot.x, slot.y, slot.w, slot.h),
+        .textured = 1,
+    };
+    NSUInteger before = _quads.length / sizeof(inst);
+    [_quads appendBytes:&inst length:sizeof(inst)];
+    [self noteDraw:DRAW_QUAD before:before after:before + 1];
 }
 
 - (void)noteDraw:(SlimDrawKind)kind before:(NSUInteger)before after:(NSUInteger)after {
@@ -689,6 +781,9 @@ static NSUInteger align256(NSUInteger n) { return (n + 255) & ~(NSUInteger)255; 
             [self noteDraw:DRAW_GLYPH before:before after:_glyphs.length / sizeof(SlimGlyphInstance)];
             break;
         }
+        case SLIM_EL_VECTOR:
+            [self appendVector:&el->vector list:list scale:scale];
+            break;
         case SLIM_EL_GROUP:
             [self noteGroup:DRAW_GROUP opacity:el->group.opacity];
             break;

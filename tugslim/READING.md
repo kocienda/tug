@@ -769,3 +769,27 @@ The two sides are set in different type, and the native text starts 2 points fur
 - **A field under the pointer shows its hover**, as `TugInput` does and a native field does not, so R41-long takes the pointer off the fields before its last look.
 
 The readings are of more than one take. R38, R40 and R41 are from the last, with `just slim-oracle` beside them: every state of every primitive passed on each system, on both backends and in both themes. R39 is from the take before it, and only the shade of a selection in a window that is not key, and the page's layout, changed in slak since. `just test-slim` after all of it: 203 of 203 on each of 15, 26 and 27.
+
+## Icons and symbols (2026-12-22)
+
+Slim draws lucide's icons and the system's symbols through one element, a vector. The icons are judged by the pixel oracle against the deck's `<svg>`; the symbols have no counterpart in the deck, so they are judged by tests of what was asked for, and by eye.
+
+### Thin strokes
+
+**They pass, with the oracle's rules as they were.** The icon page's 94 states cover ten sizes from 10 to 32 pt, strokes from 1.5 to 3 grid units at 12 and 16 pt, every shape lucide uses, and `operator`. Each state passed on macOS 15, 26 and 27, on both backends and in both themes, and no pixel was more than 2 levels from WebKit's on Metal or 1 on slak. The components' icons passed too: with the icon page, 339 states of eight primitives in each theme.
+
+Two things had to be matched rather than allowed for:
+
+- **An icon starts on the nearest whole device pixel**, as WebKit starts an `<svg>`: at 2x one a quarter point off is drawn half a point off. Inside the box, nothing is snapped.
+- **A glyph less than 0.001 device px short of a step is put on it.** Core Graphics places a glyph on a quarter point, a sixth for small text, taking it back to the step before. Metal repeated that with a bare floor, and an icon beside a label moved one glyph, the "t" of "Month", to 0.0001 pt under a step, where Core Graphics draws it on the step and Metal drew it half a device pixel to the left. The tolerance was measured by bisecting each step at 2x for sizes from 8 to 20: 0.0005 pt at every one.
+
+### Symbols on three systems
+
+`just test-slim` leaves `tugslim/build/lab/<os>/symbols.png`, the gallery's symbols page as that system draws it: twenty symbols beneath their lucide counterparts at six sizes, then in nine weights at 16 pt. No test compares them, since Apple redraws symbols. Read side by side on 15.7.7, 26.6.2 and 27.0:
+
+- **Every one of the twenty names exists on all three**, and all are drawn in the ink asked for, inside the box.
+- **26 and 27 are the same but for one symbol.** `info.circle` has a slightly different "i" on 27, up to 185 levels apart at its edges. No other pixel is more than 7 levels apart.
+- **15 is drawn differently.** 266 of the 300 symbols on the page have a pixel more than 2 levels from 26's. Most of it is where the symbol sits: 26's best match is up to one device pixel away in 289 of the 300, and two in the other 11, so the same symbol can stand half a point higher or further left on 15. The rest is Apple's redrawing, up to 3 device pixels in a symbol's width or height. The plain one to see is `folder`, and `folder.badge.plus` with it, whose inner line runs the folder's full width on 15 and stops short of its edges on 26 and 27.
+- **An owner that needs the same picture on every system draws a lucide icon.** That is a shape slim carries, and the oracle passed it on all three.
+
+The point size, weight and box a symbol is given (`SLIM_SYMBOL_SIZE`, `SLIM_SYMBOL_WEIGHT` and `SLIM_SYMBOL_BOX` in `tugslim/core/slim_icons.h`) were measured on 27. `just slim-gallery --page symbols` shows the page, and `--backend slak` draws it with Core Graphics.

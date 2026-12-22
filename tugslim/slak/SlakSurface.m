@@ -1777,15 +1777,16 @@ static bool search_takes_row(int row, void *ctx) {
 
 /* Which parts are stops Tab reaches now: a list always, a field that can be
  * edited always, a control only while macOS's Keyboard navigation is on, and
- * never a shown or disabled part. Read at each Tab, as the setting has no
- * notification. */
+ * never a shown or disabled part or one that refuses it. Read at each Tab, as
+ * the setting has no notification. */
 - (bool *)reachable {
     int n = (int)_parts.count;
     bool *reachable = malloc(sizeof *reachable * (size_t)(n > 0 ? n : 1));
     BOOL access = _view.fullKeyboardAccess;
     for (int i = 0; i < n; i++) {
         SlakPart *part = _parts[(NSUInteger)i];
-        reachable[i] = part.kind != SlakPartShown && part.enabled && slak_stop_reachable(stop_kind(part), access) &&
+        reachable[i] = part.kind != SlakPartShown && part.enabled && !part.refusesFirstResponder &&
+                       slak_stop_reachable(stop_kind(part), access) &&
                        (part.kind != SlakPartField || (takes_editor(part) && !part.fieldLook.read_only && self.container));
     }
     return reachable;

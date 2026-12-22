@@ -10,8 +10,9 @@
  * Each element kind is drawn as WebKit has Core Graphics paint the CSS it
  * stands for: a quad as a box's background under its inside border, a
  * shadow as Core Graphics casts one, a text line through Core Text with
- * font smoothing and Core Graphics' own subpixel quantization, and a group
- * as a transparency layer composited once at its opacity.
+ * font smoothing and Core Graphics' own subpixel quantization, a vector as the
+ * paths of an `<svg>`, and a group as a transparency layer composited once at
+ * its opacity.
  */
 #import <CoreGraphics/CoreGraphics.h>
 #import <Foundation/Foundation.h>

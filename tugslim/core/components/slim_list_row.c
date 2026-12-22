@@ -16,8 +16,15 @@
  * surface inside its border. A selected row of either lays its ground and
  * then the quiet selection wash over it. A row under a press shows the press
  * layer, the `::after` that sits above the row's fill and below its text.
+ *
+ * A leading icon stands before the text with the row's gap between, in the
+ * title's ink. The icon and the text are each centred on the row, so an icon
+ * taller than the text makes the row taller.
  */
+#include "slim_icons.h"
 #include "slim_ui.h"
+
+#include <math.h>
 
 slim_rect slim_list_row_draw(slim_display_list *dl, slim_ui *ui, slim_id id, slim_point origin,
                              float width, const slim_list_row *row) {
@@ -37,7 +44,11 @@ slim_rect slim_list_row_draw(slim_display_list *dl, slim_ui *ui, slim_id id, sli
     float title_box = slim_layout_unit(title_line);
     float subtitle_box = slim_layout_unit(subtitle_line);
     float content_h = title_box + (row->subtitle ? content_gap + subtitle_box : 0);
-    slim_rect box = {origin.x, origin.y, width, content_h + 2 * pad_block + 2 * border};
+    const bool has_icon = slim_icon_named(row->icon) != NULL;
+    const float icon_size = !has_icon ? 0 : row->icon_size > 0 ? row->icon_size : 16;
+    const float lead = has_icon ? icon_size + slim_ui_number(ui, "tugx-list-row-gap") : 0;
+    const float inner_h = fmaxf(content_h, icon_size);
+    slim_rect box = {origin.x, origin.y, width, inner_h + 2 * pad_block + 2 * border};
 
     bool hover = row->pointer != SLIM_POINTER_REST;
     slim_corners radii = slim_radius(pill ? slim_ui_number(ui, "tugx-list-row-pill-radius") : 0);
@@ -116,9 +127,16 @@ slim_rect slim_list_row_draw(slim_display_list *dl, slim_ui *ui, slim_id id, sli
     const char *family = slim_ui_sans(ui);
     /* The label's box starts on layout units: a row at 24 with 17.2 of
      * border, padding and gutter sets its text at 41.1875, not 41.2. */
-    float x = slim_layout_unit(box.x + border + pad_inline + gutter);
-    float top = box.y + border + pad_block;
+    float start = slim_layout_unit(box.x + border + pad_inline + gutter);
+    float x = start + lead;
+    float top = box.y + border + pad_block + slim_layout_unit((inner_h - content_h) / 2);
     slim_color ink = slim_ui_color(ui, "tugx-list-row-text");
+    if (has_icon) {
+        slim_rect mark = {start,
+                          box.y + border + pad_block + slim_layout_unit((inner_h - icon_size) / 2),
+                          icon_size, icon_size};
+        slim_dl_icon(dl, slim_id_child(id, "icon"), mark, row->icon, SLIM_ICON_STROKE, ink);
+    }
     const char *title = row->title ? row->title : "";
     float title_tracking = 0.01f * title_size;
     slim_text_metrics tm = slim_ui_measure(ui, family, title_size, weight, title_tracking, title);

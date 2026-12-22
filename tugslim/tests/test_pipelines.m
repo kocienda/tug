@@ -9,6 +9,7 @@
 #import "SlimFonts.h"
 #import "SlimOffscreen.h"
 #import "SlimRenderer.h"
+#import "SlakBackend.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -351,6 +352,34 @@ static void canvas_makes_no_atlas(void) {
     SLIM_CHECK_MSG(renderer.madeAtlas, "a label made no atlas");
 }
 
+/* Core Graphics puts a glyph on a quarter point, taking it back to the step
+ * before unless it is within a thousandth of a device pixel of the next. Slak
+ * is Core Graphics' own answer, and Metal's has to be the same. */
+static void text_steps_with_core_graphics(void) {
+    SlimRenderer *renderer = shared_renderer();
+    if (!renderer) {
+        slim_test_skip("no Metal device");
+        return;
+    }
+    static const float at[] = {20.25f, 20.25f - 0.0002f, 20.25f - 0.002f};
+    static const bool on_the_step[] = {true, true, false};
+    SlimPixels *metal[3], *slak[3];
+    for (int i = 0; i < 3; i++) {
+        slim_display_list dl;
+        slim_dl_init(&dl);
+        slim_dl_text(&dl, 1, (slim_point){at[i], 20}, "IBM Plex Sans", 12, 500,
+                     slim_rgba(1, 1, 1, 1), "t");
+        metal[i] = SlimDrawOffscreen(renderer, &dl, 40, 30, 2.0f, kBackground, NULL);
+        slak[i] = SlakDrawOffscreen(&dl, 40, 30, 2.0f, kBackground, NULL);
+        slim_dl_free(&dl);
+        SLIM_CHECK(metal[i] != nil && slak[i] != nil);
+        SLIM_CHECK_MSG([slak[i].data isEqualToData:slak[0].data] == on_the_step[i],
+                       "Core Graphics steps where it was measured to");
+        SLIM_CHECK_MSG([metal[i].data isEqualToData:metal[0].data] == on_the_step[i],
+                       "Metal steps where Core Graphics does");
+    }
+}
+
 const slim_test_case slim_pipeline_tests[] = {
     {"the shaders compile with no warnings", shaders_compile_clean},
     {"a quad fills and rounds its corners", quad_fill_and_corners},
@@ -359,6 +388,7 @@ const slim_test_case slim_pipeline_tests[] = {
     {"a group fades its elements together", group_fades_once},
     {"a full glyph atlas is started over, and every glyph still draws", full_atlas_starts_over},
     {"text draws its glyphs on the baseline", text_draws_glyphs},
+    {"a glyph a hair short of a step is put on it, as Core Graphics does", text_steps_with_core_graphics},
     {"elements draw in list order", order_is_painters},
     {"a canvas draws with no glyph atlas; a label makes one", canvas_makes_no_atlas},
     {"every gallery page renders offscreen in a dark and a light theme", every_page_renders_offscreen},

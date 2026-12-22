@@ -14,7 +14,12 @@
  * the border colour stands at the later segment's left edge, inset 12.5% top
  * and bottom (the `::before` rule); a selected neighbour hides it, since the
  * selection fill owns that seam. A disabled group fades as a whole.
+ *
+ * A segment's icon stands before its label, after it, or on both sides, 6px
+ * from it and in its ink, the whole run centred. A segment with an icon and no
+ * label is padded less at the sides, though it is still as wide as the widest.
  */
+#include "slim_icons.h"
 #include "slim_ui.h"
 
 #include <math.h>
@@ -26,21 +31,23 @@ typedef struct {
     float min_height;
     const char *padding;
     const char *font; /* NULL: 10px, as the 2xs rule writes it */
+    float icon;
+    const char *icon_only_padding;
 } segment_metrics;
 
 /* .tug-segmented-control-<size> and its single-selection item rules. */
 static segment_metrics metrics_for(slim_size size) {
     switch (size) {
     case SLIM_SIZE_2XS:
-        return (segment_metrics){"tug-radius-sm", 2, 20, "tug-space-md", NULL};
+        return (segment_metrics){"tug-radius-sm", 2, 20, "tug-space-md", NULL, 10, "tug-space-xs"};
     case SLIM_SIZE_XS:
-        return (segment_metrics){"tug-radius-sm", 2, 22, "tug-space-lg", "tug-font-size-2xs"};
+        return (segment_metrics){"tug-radius-sm", 2, 22, "tug-space-lg", "tug-font-size-2xs", 12, "tug-space-xs"};
     case SLIM_SIZE_SM:
-        return (segment_metrics){"tug-radius-md", 3, 26, "tug-space-lg", "tug-font-size-xs"};
+        return (segment_metrics){"tug-radius-md", 3, 26, "tug-space-lg", "tug-font-size-xs", 14, "tug-space-sm"};
     case SLIM_SIZE_MD:
-        return (segment_metrics){"tug-radius-lg", 3, 30, "tug-space-xl", "tug-font-size-sm"};
+        return (segment_metrics){"tug-radius-lg", 3, 30, "tug-space-xl", "tug-font-size-sm", 16, "tug-space-md"};
     default:
-        return (segment_metrics){"tug-radius-xl", 3, 36, "tug-space-2xl", "tug-font-size-md"};
+        return (segment_metrics){"tug-radius-xl", 3, 36, "tug-space-2xl", "tug-font-size-md", 18, "tug-space-lg"};
     }
 }
 
@@ -59,10 +66,19 @@ slim_rect slim_segmented_control_draw(slim_display_list *dl, slim_ui *ui, slim_i
     enum { kMaxItems = 16 };
     int n = c->count < kMaxItems ? c->count : kMaxItems;
     slim_text_metrics m[kMaxItems];
+    float run[kMaxItems]; /* each segment's label and icons, with the gaps between */
+    bool before[kMaxItems], after[kMaxItems];
+    const float icon_gap = 6, icon_only_side = slim_ui_number(ui, "%s", k.icon_only_padding);
     float widest = 0, line = 0;
     for (int i = 0; i < n; i++) {
-        m[i] = slim_ui_measure(ui, family, font_size, weight, 0, c->items[i]);
-        widest = fmaxf(widest, m[i].width + 2 * side);
+        const bool labelled = c->items[i] != NULL;
+        const bool has_icon = c->icons && slim_icon_named(c->icons[i].name) != NULL;
+        after[i] = has_icon && labelled && c->icons[i].position != SLIM_ICON_LEFT;
+        before[i] = has_icon && !(labelled && c->icons[i].position == SLIM_ICON_RIGHT);
+        m[i] = slim_ui_measure(ui, family, font_size, weight, 0, labelled ? c->items[i] : "");
+        const float beside = k.icon + (labelled ? icon_gap : 0);
+        run[i] = m[i].width + (before[i] ? beside : 0) + (after[i] ? beside : 0);
+        widest = fmaxf(widest, run[i] + 2 * (has_icon && !labelled ? icon_only_side : side));
         line = fmaxf(line, m[i].ascent + m[i].descent + m[i].leading);
     }
     float row_h = fmaxf(k.min_height, line);
@@ -133,12 +149,26 @@ slim_rect slim_segmented_control_draw(slim_display_list *dl, slim_ui *ui, slim_i
             };
             slim_dl_quad(dl, slim_id_child(seg, "pipe"), &pipe);
         }
-        /* The label's box is centred in the segment, on layout units, and
-         * its text is centred in the box. */
-        float span_x = slim_layout_unit(cell.x + (cell.w - m[i].width) / 2);
-        slim_point at = {slim_centred_text_x(span_x, m[i]), slim_baseline_in(cell.y, cell.h, m[i])};
-        slim_dl_text(dl, slim_id_child(seg, "label"), at, family, font_size, weight,
-                     text, c->items[i]);
+        /* The label and its icons are centred in the segment as one run, on
+         * layout units, and the label's text is centred in its own box. */
+        float span_x = slim_layout_unit(cell.x + (cell.w - run[i]) / 2);
+        slim_rect mark = {span_x, cell.y + (cell.h - k.icon) / 2, k.icon, k.icon};
+        if (before[i]) {
+            slim_dl_icon(dl, slim_id_child(seg, "icon"), mark, c->icons[i].name, SLIM_ICON_STROKE,
+                         text);
+            span_x += k.icon + icon_gap;
+        }
+        if (after[i]) {
+            mark.x = span_x + m[i].width + icon_gap;
+            slim_dl_icon(dl, slim_id_child(seg, "icon-after"), mark, c->icons[i].name,
+                         SLIM_ICON_STROKE, text);
+        }
+        if (c->items[i]) {
+            slim_point at = {slim_centred_text_x(span_x, m[i]),
+                             slim_baseline_in(cell.y, cell.h, m[i])};
+            slim_dl_text(dl, slim_id_child(seg, "label"), at, family, font_size, weight, text,
+                         c->items[i]);
+        }
     }
     if (opacity < 1) {
         slim_dl_group_end(dl, id);

@@ -32,19 +32,28 @@ import { flushSync, installGestureScope } from "./lib/gesture-scope";
 import { TugBadge } from "./components/tugways/tug-badge";
 import { TugChip } from "./components/tugways/tug-chip";
 import { TugInput } from "./components/tugways/tug-input";
+import { TUG_ACTIONS } from "./components/tugways/action-vocabulary";
 import { TugListRow } from "./components/tugways/tug-list-row";
+import { TugNamedIcon } from "./components/tugways/tug-named-icon";
+import { operatorIconNode } from "./components/tugways/tug-icons";
 import { TugPushButton } from "./components/tugways/tug-push-button";
 import { TugSegmentedControl } from "./components/tugways/tug-segmented-control";
+import { TugSpriteIcon } from "./components/tugways/tug-sprite-icon";
 import { TugSwitch } from "./components/tugways/tug-switch";
 
 /** What one state is: the web component's props, as slim recorded them. */
 type OracleSpec =
-  | { c: "push-button"; label: string; emphasis: string; role: string; size: string; pointer: string; disabled: boolean; toggle: boolean; on: boolean; plain: boolean }
+  /** `label` null with an icon is the icon-only button; `stroke` is in grid units. */
+  | { c: "push-button"; label: string | null; icon: string | null; stroke: number; emphasis: string; role: string; size: string; pointer: string; disabled: boolean; toggle: boolean; on: boolean; plain: boolean }
   | { c: "switch"; label: string | null; size: string; on: boolean; pointer: string; disabled: boolean; role: string | null }
-  | { c: "chip"; label: string }
-  | { c: "badge"; label: string; emphasis: string; role: string; size: string; disabled: boolean }
-  | { c: "list-row"; title: string; subtitle: string | null; variant: string; selected: boolean; pointer: string }
-  | { c: "segmented-control"; items: string[]; selected: number; hovered: number; size: string; disabled: boolean }
+  /** `pointer` is the ✕'s. */
+  | { c: "chip"; label: string; removable: boolean; pointer: string }
+  | { c: "badge"; label: string; icon: string | null; emphasis: string; role: string; size: string; disabled: boolean }
+  | { c: "list-row"; title: string; subtitle: string | null; icon: string | null; iconSize: number; variant: string; selected: boolean; pointer: string }
+  /** An item whose `label` is null is an icon-only segment; `at` is its icon's position. */
+  | { c: "segmented-control"; items: { label: string | null; icon: string | null; at: "left" | "right" | "both" }[]; selected: number; hovered: number; size: string; disabled: boolean }
+  /** `name` as the deck writes it, `stroke` in grid units, `ink` a token. */
+  | { c: "icon"; name: string; size: number; stroke: number; ink: string }
   | {
       c: "text-field";
       value: string | null;
@@ -110,6 +119,9 @@ function OracleComponent({ spec, width }: { spec: OracleSpec; width: number }): 
           disabled={spec.disabled}
           pressed={spec.toggle ? spec.on : undefined}
           labelCase={spec.plain ? "plain" : "caps"}
+          subtype={spec.icon === null ? "text" : spec.label === null ? "icon" : "icon-text"}
+          icon={spec.icon === null ? undefined : <TugNamedIcon name={spec.icon} strokeWidth={spec.stroke} />}
+          aria-label={spec.label === null ? (spec.icon ?? undefined) : undefined}
         >
           {spec.label}
         </TugPushButton>
@@ -125,10 +137,16 @@ function OracleComponent({ spec, width }: { spec: OracleSpec; width: number }): 
         />
       );
     case "chip":
-      return <TugChip>{spec.label}</TugChip>;
+      return <TugChip removeAction={spec.removable ? TUG_ACTIONS.UNSTAGE_CONTEXT : undefined}>{spec.label}</TugChip>;
     case "badge":
       return (
-        <TugBadge emphasis={spec.emphasis as any} role={spec.role as any} size={spec.size as any} disabled={spec.disabled}>
+        <TugBadge
+          emphasis={spec.emphasis as any}
+          role={spec.role as any}
+          size={spec.size as any}
+          disabled={spec.disabled}
+          icon={spec.icon === null ? undefined : <TugNamedIcon name={spec.icon} />}
+        >
           {spec.label}
         </TugBadge>
       );
@@ -139,6 +157,7 @@ function OracleComponent({ spec, width }: { spec: OracleSpec; width: number }): 
             variant={spec.variant as any}
             title={spec.title}
             description={spec.subtitle ?? undefined}
+            leading={spec.icon === null ? undefined : <TugNamedIcon name={spec.icon} size={spec.iconSize} />}
             selected={spec.selected}
           />
         </div>
@@ -146,12 +165,24 @@ function OracleComponent({ spec, width }: { spec: OracleSpec; width: number }): 
     case "segmented-control":
       return (
         <TugSegmentedControl
-          items={spec.items.map((label) => ({ value: label, label }))}
-          value={spec.items[spec.selected] ?? spec.items[0]!}
+          items={spec.items.map((item, index) => ({
+            value: String(index),
+            label: item.label ?? undefined,
+            icon: item.icon === null ? undefined : <TugNamedIcon name={item.icon} />,
+            iconPosition: item.at,
+            "aria-label": item.label ?? item.icon ?? undefined,
+          }))}
+          value={String(Math.max(0, spec.selected))}
           size={spec.size as any}
           disabled={spec.disabled}
           animated={false}
         />
+      );
+    case "icon":
+      return spec.name === "operator" ? (
+        <TugSpriteIcon name="operator" node={operatorIconNode} size={spec.size} strokeWidth={spec.stroke} />
+      ) : (
+        <TugNamedIcon name={spec.name} size={spec.size} strokeWidth={spec.stroke} />
       );
     case "text-field":
       return (
@@ -171,8 +202,9 @@ function OracleComponent({ spec, width }: { spec: OracleSpec; width: number }): 
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
-/** What a state's wrapper gives the component from outside: a field's weight knob, and the line of text it stands in. */
+/** What a state's wrapper gives the component from outside: an icon's ink, a field's weight knob, and the line of text it stands in. */
 function surroundings(spec: OracleSpec): React.CSSProperties {
+  if (spec.c === "icon") return { color: `var(--${spec.ink})` };
   if (spec.c !== "text-field") return {};
   const style: Record<string, string | number> = {};
   if (spec.weight > 0) style["--tugx-input-weight"] = spec.weight;

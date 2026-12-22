@@ -102,7 +102,7 @@ int main(int argc, char **argv) {
         return slak_replay_run(argv[2], argv[3], argv[4]);
     }
     @autoreleasepool {
-        const slim_test_case *tables[] = {slim_display_list_tests, slim_token_tests,
+        const slim_test_case *tables[] = {slim_display_list_tests, slim_token_tests, slim_icon_tests,
                                            slim_component_tests, slim_canvas_tests, slim_pipeline_tests,
                                            slim_fidelity_tests, slak_backend_tests, slak_input_tests,
                                            slak_view_tests, slak_surface_tests, slak_live_tests, slak_scroll_tests,

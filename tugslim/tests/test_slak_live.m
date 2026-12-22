@@ -230,6 +230,44 @@ static void live_page_press_dragged_off_does_nothing(void) {
     SLIM_CHECK([view drawCountForItem:live_id("saved")] == badgeDraws);
 }
 
+/* The chip's ✕ is a button of its own: it hovers alone, a click on it puts
+ * the next chip in the old one's place, with the ✕ and the badge moved to
+ * suit, and Tab never stops on it. */
+static void live_page_chip_is_removed(void) {
+    SlakLivePage *page = [[SlakLivePage alloc] initWithTheme:slim_theme_named("ironclad")];
+    SlakView *view = page.pageView;
+    light(view);
+    view.scale = 2;
+    view.fullKeyboardAccessOverride = @YES;
+    CALayer *chip = [view layerForItem:live_id("chip")];
+    CALayer *remove = [view layerForItem:live_id("remove")];
+    CALayer *badge = [view layerForItem:live_id("saved")];
+    SLIM_CHECK(chip && remove && badge);
+    SLIM_CHECK_MSG(CGRectContainsPoint(chip.frame, centre(remove)), "the ✕ stands in the chip");
+    CGFloat width = chip.frame.size.width, gap = badge.frame.origin.x - CGRectGetMaxX(chip.frame);
+    CGFloat right = CGRectGetMaxX(chip.frame) - centre(remove).x;
+    NSUInteger chipDraws = [view drawCountForItem:live_id("chip")];
+    NSUInteger removeDraws = [view drawCountForItem:live_id("remove")];
+    [view.input slakView:view mouse:SlakMouseMoved at:centre(remove)];
+    SLIM_CHECK_MSG([view drawCountForItem:live_id("remove")] == removeDraws + 1, "the ✕ hovers");
+    SLIM_CHECK_MSG([view drawCountForItem:live_id("chip")] == chipDraws, "and its chip does not");
+    [view.input slakView:view mouse:SlakMouseDown at:centre(remove)];
+    [view.input slakView:view mouse:SlakMouseUp at:centre(remove)];
+    /* "draft", then "notes.md". */
+    SLIM_CHECK_MSG(chip.frame.size.width > width + 10, "a longer chip took its place");
+    SLIM_CHECK_MSG(fabs(CGRectGetMaxX(chip.frame) - centre(remove).x - right) < 1, "the ✕ is at its end");
+    SLIM_CHECK_MSG(fabs(badge.frame.origin.x - CGRectGetMaxX(chip.frame) - gap) < 1, "and the badge after it");
+
+    [view becomeFirstResponder];
+    CALayer *ring = [view layerForItem:live_id("focus-ring")];
+    CALayer *caret = [view layerForItem:live_id("focus-caret")];
+    for (int i = 0; i < 8 && caret.hidden; i++) {
+        press_key(view, '\t');
+        SLIM_CHECK_MSG(ring.hidden || !CGRectContainsPoint(ring.frame, centre(remove)), "Tab passes the ✕ by");
+    }
+    SLIM_CHECK_MSG(!caret.hidden, "and reaches the list");
+}
+
 /* A mouse event of `type` at `point` in `view`'s points, the view standing
  * at its window's origin. */
 static NSEvent *mouse(SlakView *view, NSEventType type, NSPoint point) {
@@ -356,6 +394,7 @@ const slim_test_case slak_live_tests[] = {
     {"slak live page: Space presses a button for a tenth of a second",
      live_page_space_presses_for_a_tenth},
     {"slak live page: a press dragged off does nothing", live_page_press_dragged_off_does_nothing},
+    {"slak live page: a chip is removed by its button", live_page_chip_is_removed},
     {"slak live page: a key held by a control's press is thrown away", live_page_keys_during_a_press_are_thrown_away},
     {"slak live page: the count's badge grows with its label", live_page_badge_grows_with_its_count},
     {"slak live page: the ring hides none of its control", live_page_ring_shows_its_control},

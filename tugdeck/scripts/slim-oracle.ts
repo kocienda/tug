@@ -85,7 +85,7 @@ const LOAD_TIMEOUT_MS = 15_000;
 /** Points of margin around a state's boxes when comparing it: room for a shadow, a ring, a box a few points off. */
 const PAD = 6;
 const DEFAULT_THEMES = ["ironclad", "sloop"];
-const DEFAULT_PAGES = ["push-button", "switch", "chip", "badge", "list-row", "segmented-control", "text-field"];
+const DEFAULT_PAGES = ["push-button", "switch", "chip", "badge", "list-row", "segmented-control", "text-field", "icon"];
 const BACKENDS = ["metal", "slak"] as const;
 type Backend = (typeof BACKENDS)[number];
 
@@ -106,6 +106,7 @@ const CORRECTIONS: { rule: string; slak: "unaided" | "carried"; how: string }[] 
   { rule: "Glyph x truncated to Core Graphics' quarter- or sixth-point quantum", slak: "unaided", how: "Core Graphics places the glyph with its own subpixel quantization on." },
   { rule: "Glyph colour and smoothing recovered from draws over black and white", slak: "unaided", how: "Core Graphics smooths the glyph in its own colour over what is beneath it." },
   { rule: "Baseline on a whole device pixel", slak: "carried", how: "The baseline is rounded to a device pixel before the line is drawn." },
+  { rule: "Vectors drawn by Core Graphics, from a whole device pixel and cut to their box", slak: "carried", how: "Both backends share `SlimVectorDraw`; slak plays it in place and Metal into its atlas." },
   { rule: "Opacity group ended in whole 8-bit steps", slak: "unaided", how: "A Core Graphics transparency layer is the arithmetic the Metal shader reproduces." },
 ];
 
@@ -185,6 +186,7 @@ function pointerTarget(state: OracleState): { selector: string; press: boolean }
     case "push-button":
       return spec.pointer === "rest" ? null : { selector: `${at} button`, press: spec.pointer === "active" };
     case "switch":
+    case "chip":
       return spec.pointer === "rest" ? null : { selector: `${at} button`, press: spec.pointer === "active" };
     case "list-row":
       return spec.pointer === "rest" ? null : { selector: `${at} .tug-list-row`, press: spec.pointer === "active" };

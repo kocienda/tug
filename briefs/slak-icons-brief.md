@@ -85,8 +85,8 @@ Sizes and inks come from the token table by the names the stylesheets use. The c
 
 ## Open Questions {#open-questions}
 
-- **What point size makes a symbol sit right in an icon box?** A lucide icon fills a square of known size, while a symbol has its own width and alignment rectangle [F10]. Start by centring the alignment rectangle in the box and choosing the size at which common symbols look as large as lucide's beside them. The gallery page of [B13] settles it, by the user's eye.
-- **Do thin strokes pass the edge rule?** Nobody has measured one [F11]. The first oracle run over the bare-icon page answers it, so that page comes before the component work.
+- **What point size makes a symbol sit right in an icon box?** A lucide icon fills a square of known size, while a symbol has its own width and alignment rectangle [F10]. Start by centring the alignment rectangle in the box and choosing the size at which common symbols look as large as lucide's beside them. The gallery page of [B13] settles it, by the user's eye. **What the page starts from:** 0.8 of the icon box's side as the point size, at weight 500. Over twenty symbols with a lucide counterpart, measured on macOS 27, that is about 5% smaller than the icon, with lines 2.1 grid units wide against lucide's 2. A wide symbol such as `eye`, or one with a badge, is wider than the icon's box, so a symbol's box is a quarter larger on the same centre.
+- **Do thin strokes pass the edge rule?** Nobody has measured one [F11]. The first oracle run over the bare-icon page answers it, so that page comes before the component work. **Answered: they pass, with the rules unchanged.** On macOS 15, 26 and 27, in both backends and both themes, every state of the page passed, strokes of 1.5 to 3 at 12 and 16 points included, and no pixel was more than 2 levels from WebKit's. What it took was starting a shape on the nearest whole device pixel, as WebKit starts an `<svg>`.
 
 ---
 

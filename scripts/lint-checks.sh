@@ -72,6 +72,7 @@ audit() {
     check audit-theme-contrast "cd tugdeck && bun run audit:theme-contrast"
     check third-party-notices "bun scripts/third-party-notices.ts --check"
     check slim-tokens "bun tugslim/tools/tokens.ts --check && bun test $guard tugslim/tools/__tests__/tokens.test.ts"
+    check slim-icons "bun tugslim/tools/icons.ts --check && bun test $guard tugslim/tools/__tests__/icons.test.ts"
 }
 
 ts() {

@@ -8,7 +8,7 @@
 /* CSS font-weight to Core Text's weight trait. Core Text picks the face
  * nearest the trait, and IBM Plex's faces sit at 0 (regular), 0.2 (medium),
  * 0.3 (semibold) and 0.4 (bold). */
-static CGFloat ct_weight(int css) {
+CGFloat SlimFontWeightTrait(int css) {
     if (css <= 100) return -0.8;
     if (css <= 200) return -0.6;
     if (css <= 300) return -0.4;
@@ -109,7 +109,7 @@ CTFontRef SlimFontResolve(const char *family, int weight, CGFloat size) {
         if (cached) {
             return (__bridge CTFontRef)cached;
         }
-        NSDictionary *traits = @{(id)kCTFontWeightTrait : @(ct_weight(weight))};
+        NSDictionary *traits = @{(id)kCTFontWeightTrait : @(SlimFontWeightTrait(weight))};
         NSMutableArray *found = [NSMutableArray array];
         NSCharacterSet *trim = [NSCharacterSet characterSetWithCharactersInString:@" \t\"'"];
         for (NSString *raw in [stack componentsSeparatedByString:@","]) {
