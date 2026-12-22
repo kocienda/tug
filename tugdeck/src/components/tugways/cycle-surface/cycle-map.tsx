@@ -131,7 +131,7 @@ import { createPortal } from "react-dom";
 import { TugPressable } from "@/components/tugways/tug-pressable";
 import { Check, CornerDownRight, CornerRightDown, Play } from "lucide-react";
 
-import { useSyncExternalStore } from "@/lib/gesture-scope";
+import { flushSync, useSyncExternalStore } from "@/lib/gesture-scope";
 import { useCanvasOverlay } from "@/lib/use-canvas-overlay";
 import { cardFloat } from "@/bus/declarations/card";
 import { page } from "@/bus/page";
@@ -418,7 +418,10 @@ export const CycleMap = React.forwardRef<HTMLDivElement, CycleMapProps>(function
   const stopId = React.useId();
 
   // The room a plane has, from the host's measured width. Null until measured,
-  // and always null on a map that does not fold.
+  // and always null on a map that does not fold. A host too narrow for one disc
+  // is not laid out yet: a card's page mounts before the deck gives it a size.
+  // A mark opened in that sliver would stand many times its height, so such a
+  // width is no measure, and the map keeps the room it had.
   const [room, setRoom] = useState<CycleMapRoom | null>(null);
   const motion = useCycleMapMotion(rootRef, open ?? null, !wrap || room !== null);
   const opens = open !== undefined;
@@ -429,11 +432,19 @@ export const CycleMap = React.forwardRef<HTMLDivElement, CycleMapProps>(function
     if (!wrap) setRoom(null);
     if (el === null || !wrap) return;
     const fit = (): void => {
+      if (el.clientWidth < CYCLE_DISC) return;
       const next = cycleMapRoom(el.clientWidth, asked, opens);
       setRoom((held) => (held !== null && held.width === next.width && held.opens === next.opens ? held : next));
     };
+    let unmeasured = el.clientWidth < CYCLE_DISC;
     fit();
-    const observer = new ResizeObserver(fit);
+    const observer = new ResizeObserver(() => {
+      // The first real width is drawn in the frame that has it, never after.
+      if (unmeasured && el.clientWidth >= CYCLE_DISC) {
+        unmeasured = false;
+        flushSync(fit);
+      } else fit();
+    });
     observer.observe(el);
     return () => observer.disconnect();
   }, [wrap, asked, opens]);

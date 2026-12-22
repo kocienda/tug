@@ -15,6 +15,8 @@
  *   5. New Cycles & Arcs Card, in the File menu, opens one on all open cycles.
  *   6. With no full-size card on the deck, Show in Card opens one holding that
  *      cycle alone, with the mark open and wholly in view.
+ *   7. An open mark is never measured on a page with no width, which is how a
+ *      new card's page mounts: it would stand many times its height.
  *
  * @covers tugdeck/src/lib/open-cycles-in-card.ts
  * @covers tugdeck/src/lib/open-card-registry.ts
@@ -24,6 +26,7 @@
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-arc-line.tsx
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-sketch.tsx
  * @covers tugdeck/src/components/tugways/cycle-surface/cycle-map-opening.tsx
+ * @covers tugdeck/src/components/tugways/cycle-surface/cycle-map.tsx
  * @covers tugapp/Sources/MenuBarBuilder.swift
  */
 
@@ -294,6 +297,23 @@ describe.skipIf(!SHOULD_RUN)("AT1008: the ways into a full-size Cycles & Arcs ca
         const made = await newCard(app, known.concat(every.id));
         const fresh = await full(made.card, "a new card shows the arc", `r.open === "${firstId}/e2" && r.whole`);
         expect(fresh.cycles, "on that cycle alone").toEqual([firstId]);
+
+        // 7. A page with no width, as a card's is before the deck places it.
+        const openHeight = `document.querySelector('[data-slot="cycles-card"] [data-slot="cycle-map-opened"]').style.height`;
+        const was = await made.card.evalJS<string>(openHeight);
+        // Six frames on, the map's observer and any new cut have run.
+        await made.card.evalJS<null>(`(() => {
+          document.querySelector('[data-slot="cycles-card"]').style.width = "0px";
+          let left = 6;
+          const step = () => { left -= 1; if (left > 0) requestAnimationFrame(step); else window.__at1008 = true; };
+          requestAnimationFrame(step);
+          return null;
+        })()`);
+        await made.card.waitForCondition<boolean>(
+          `window.__at1008 === true && document.querySelector('[data-slot="cycles-card"] [data-slot="cycle-map"]').clientWidth < 28`,
+          { timeoutMs: 5000 },
+        );
+        expect(await made.card.evalJS<string>(openHeight), "an open mark is not measured on a page with no width").toBe(was);
       } finally {
         await app.close();
         rmTempTugbank(tugbankPath);
