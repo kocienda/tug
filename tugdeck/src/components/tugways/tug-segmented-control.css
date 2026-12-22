@@ -948,22 +948,33 @@ html[data-kbf] .tug-segmented-control-item + .tug-segmented-control-item[data-ke
 .tug-segmented-control-md[data-lines="2"]  { height: var(--tugx-badge-twoline-height-md);  font-size: var(--tugx-badge-text-md); }
 .tug-segmented-control-lg[data-lines="2"]  { height: var(--tugx-badge-twoline-height-lg);  font-size: var(--tugx-badge-text-lg); }
 
-/* The segment takes the chip's padding, weight and font, and the radius that
-   seats it inside the track's 1px border. Two classes and an attribute, so it
-   outranks the per-size segment rule. */
+/* The segment takes the chip's padding, weight and font. Its sides are
+   straight where it meets another segment; only the control's own ends are
+   rounded, below. The doubled class outranks the per-size segment rule. */
 .tug-segmented-control.tug-segmented-control[data-lines="2"] .tug-segmented-control-item {
   padding: 0 0.5rem;
   font-size: inherit;
   font-weight: var(--tug-font-weight-semibold);
-  border-radius: calc(0.5rem - 1px);
+  border-radius: 0;
   line-height: 1;
+}
+
+/* The end segments take the radius that seats them inside the track's 1px
+   border. By type, so an animated control's indicator is not counted. */
+.tug-segmented-control.tug-segmented-control[data-lines="2"] .tug-segmented-control-item:first-of-type {
+  border-top-left-radius: calc(0.5rem - 1px);
+  border-bottom-left-radius: calc(0.5rem - 1px);
+}
+
+.tug-segmented-control.tug-segmented-control[data-lines="2"] .tug-segmented-control-item:last-of-type {
+  border-top-right-radius: calc(0.5rem - 1px);
+  border-bottom-right-radius: calc(0.5rem - 1px);
 }
 
 /* The selected segment is the tinted action chip. */
 .tug-segmented-control.tug-segmented-control[data-lines="2"]:not(.tug-segmented-control-animated) .tug-segmented-control-item[data-state="on"] {
   background-color: var(--tug7-surface-control-primary-tinted-action-rest);
   color: var(--tug7-element-control-text-tinted-action-rest);
-  border-radius: calc(0.5rem - 1px);
 }
 
 .tug-segmented-control.tug-segmented-control[data-lines="2"]:not(.tug-segmented-control-animated) .tug-segmented-control-item[data-state="on"]:active:not(:disabled):not([aria-disabled="true"]) {

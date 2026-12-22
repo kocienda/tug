@@ -117,7 +117,7 @@ export function canRequestSwitch(
 
 /** The question a switch asks, naming the engine it moves to. */
 export function switchQuestion(engine: string): string {
-  return `Switch this session to ${engineDisplayName(engine)}? The conversation comes with it.`;
+  return `Switch session to ${engineDisplayName(engine)}?`;
 }
 
 /**

@@ -9,7 +9,7 @@ import { describe, expect, test } from "bun:test";
 import { engineReadiness, unavailableEngines } from "@/lib/engine-readiness";
 import { codexUnavailableShort, type OpenaiAuthSnapshot } from "@/lib/openai-auth-store";
 
-import { canRequestSwitch, defaultEngineBadgeItems, engineBadgeItems } from "../session-engine-control";
+import { canRequestSwitch, defaultEngineBadgeItems, engineBadgeItems, switchQuestion } from "../session-engine-control";
 
 const ready: OpenaiAuthSnapshot = {
   installed: "0.179.0",
@@ -133,5 +133,12 @@ describe("defaultEngineBadgeItems", () => {
       defaultEngineBadgeItems(known({ ...ready, installed: null, versionProbed: false }, null))[1]?.detail,
     ).toBeUndefined();
     expect(defaultEngineBadgeItems(known(ready, null))[0]?.detail).toBeUndefined();
+  });
+});
+
+describe("switchQuestion", () => {
+  test("asks one question, naming the engine it moves to", () => {
+    expect(switchQuestion("claude")).toBe("Switch session to Claude Code?");
+    expect(switchQuestion("codex")).toBe("Switch session to OpenAI Codex?");
   });
 });
