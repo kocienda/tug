@@ -1362,7 +1362,7 @@ export function cycleMapGeometry(layout: CycleMapLayout, size: CycleMapScale): C
 // Opening a mark in place
 // ---------------------------------------------------------------------------
 
-/** One mark opened where it stands. */
+/** One mark opened where it stands. Several can be, each beside the others. */
 export interface CycleMapOpening {
   /** The mark's number in the geometry: an entry's, or a seal's negative one. */
   n: number;
@@ -1372,14 +1372,39 @@ export interface CycleMapOpening {
 }
 
 /**
- * One plane closed, and the same plane with a mark open: the same marks,
- * blocks and wires in the same order, and each wire with as many points in one
- * as in the other, so every number in one goes to its fellow in the other
- * ({@link cycleMapBetween}). A wire's points may repeat, or lie along one run.
+ * One plane closed, and the same plane with each set of its marks open that
+ * was asked for: the same marks, blocks and wires in the same order, and each
+ * wire with as many points in every one, so a number in one goes to its fellow
+ * in another ({@link cycleMapBetween}). A wire's points may repeat, or lie
+ * along one run.
  */
 export interface CycleMapSpread {
+  /** The closed plane, then one plane for each set, in the order asked. */
+  steps: readonly CycleMapGeometry[];
+  /** The first step. */
   closed: CycleMapGeometry;
+  /** The last step. */
   open: CycleMapGeometry;
+}
+
+/**
+ * The narrowest that marks open beside each other on one band are kept, in px:
+ * less than {@link CYCLE_MAP_OPEN_LEAST}, since each gives the others width,
+ * and still a column of text to read. Where they would stand narrower, some
+ * have to shut ({@link cycleMapKept}).
+ */
+export const CYCLE_MAP_SHARED_LEAST = 200;
+
+/**
+ * Which of a plane's open marks stay open where not all of them have room:
+ * the one opened last, and of the rest, latest first, each that `fits` with
+ * the ones kept so far. `marks` is in the order they were opened, and so is
+ * the answer.
+ */
+export function cycleMapKept(marks: readonly number[], fits: (marks: readonly number[]) => boolean): number[] {
+  let kept = marks.slice(-1);
+  for (let i = marks.length - 2; i >= 0; i -= 1) if (fits([marks[i]!, ...kept])) kept = [marks[i]!, ...kept];
+  return kept;
 }
 
 /**
@@ -1410,11 +1435,11 @@ function drawIn(slacks: () => readonly Slack[], width: number, total: () => numb
 }
 
 /**
- * A plane with one of its marks open, laid out beside the plane closed, or
- * null when the mark is not one that opens here: a reference, or no mark of
- * this plane.
+ * A plane laid out closed, and once for each of `sets`, with that set's marks
+ * open; or null when one of them is not a mark that opens here: a reference,
+ * or no mark of this plane.
  *
- * **Across**, the mark opens to `opening.width` in the `width` px its plane may
+ * **Across**, a mark opens to `opening.width` in the `width` px its plane may
  * stand in (`CycleMapRoom.width`; `Infinity` where there is no such limit). It
  * takes first what the plane leaves of that room, which moves nothing but the
  * columns past it. The rest comes evenly from the other columns: from titled
@@ -1424,10 +1449,12 @@ function drawIn(slacks: () => readonly Slack[], width: number, total: () => numb
  * disc and the gaps to what their wires' turns take, the lanes last of all
  * drawn closer ({@link CYCLE_MAP_LEAST_PITCH}). So the plane's two edges
  * hold, and a mark at the right one grows to the left. Another mark in the
- * opened one's column keeps its own width.
+ * opened one's column keeps its own width. Marks open in different columns
+ * give way to each other evenly, and ones open in one column share its width.
  *
  * **Down**, what stands under the mark in its own column moves by what the mark
- * gained, and every other column keeps its rows.
+ * gained, and every other column keeps its rows. Under several, it moves by
+ * what they all gained.
  *
  * A block's grid keeps both rules within itself. A mark opened in one takes
  * width from the tiles beside it as from any other column's, and moves down
@@ -1441,36 +1468,114 @@ function drawIn(slacks: () => readonly Slack[], width: number, total: () => numb
 export function spreadCycleMap(
   layout: CycleMapLayout,
   size: CycleMapScale,
-  opening: CycleMapOpening,
+  sets: readonly (readonly CycleMapOpening[])[],
   width: number,
 ): CycleMapSpread | null {
-  const mark = layout.nodes.find((node) => node.n === opening.n);
-  if (mark === undefined || mark.ref === true) return null;
+  const opens = new Set(layout.nodes.filter((node) => node.ref !== true).map((node) => node.n));
+  if (sets.some((set) => set.some((opening) => !opens.has(opening.n)))) return null;
   const d = measuresOf(size);
   const closed = cycleMapGeometry(layout, size);
+  const routes: PlaneRoute[] = [
+    {
+      plane: closed,
+      columns: columnsOf(d, layout, size),
+      lanes: layout.wires.map((wire) => wire.lanes),
+      y: (seat) => yOf(d, seat),
+      ends: layout.blocks.map((block, i): BlockEnd => ({ frame: closed.blocks[i]!, mid: midOfBlock(d, block) })),
+    },
+    ...sets.map((set) => openPlane(layout, size, closed, set, width)),
+  ];
+  const endOf = (list: readonly BlockEnd[], i: number | undefined): BlockEnd | undefined =>
+    i === undefined ? undefined : list[i];
+  // Every route of a wire is written in full. Where it turns on some planes
+  // alone, the others hold that turn's place in the same lane, at no height.
+  const steps = routes.map(({ plane, columns, lanes, y, ends }): CycleMapGeometry => {
+    const widths = new Map(plane.boxes.map((box) => [box.n, box.width]));
+    return {
+      ...plane,
+      strokes: layout.wires.map((wire, w) => ({
+        ...closed.strokes[w]!,
+        points: wireTurns(
+          d,
+          columns,
+          wire.seats,
+          lanes[w]!.map((lane, i) => lane ?? routes.map((route) => route.lanes[w]![i] ?? null).find((other) => other !== null) ?? null),
+          y,
+          widths.get(wire.from)!,
+          endOf(ends, wire.fromBlock),
+          endOf(ends, wire.toBlock),
+        ),
+      })),
+    };
+  });
+  return { steps, closed: steps[0]!, open: steps[steps.length - 1]! };
+}
+
+/** The middle of a block's frame, where its wires meet it, on the closed plane. */
+const midOfBlock = (d: CycleMapMeasures, block: CycleMapBlock): number =>
+  d.pad + block.row * d.rowH + ((block.down - 1) * d.rowH + d.tileH) / 2;
+
+/** A plane laid out, and what its wires are routed by. */
+interface PlaneRoute {
+  /** Its strokes are the closed plane's, to be routed again. */
+  plane: CycleMapGeometry;
+  columns: Columns;
+  /** Each wire's lanes, in the wires' order. */
+  lanes: readonly (readonly (number | null)[])[];
+  y: (seat: CycleMapSeat) => number;
+  ends: readonly BlockEnd[];
+}
+
+/** A plane with these marks open, by the rules {@link spreadCycleMap} states. */
+function openPlane(
+  layout: CycleMapLayout,
+  size: CycleMapScale,
+  closed: CycleMapGeometry,
+  openings: readonly CycleMapOpening[],
+  width: number,
+): PlaneRoute {
+  const d = measuresOf(size);
+  const openingOf = new Map(openings.map((opening) => [opening.n, opening]));
   const boxAt = new Map(closed.boxes.map((box) => [box.n, box]));
-  const was = boxAt.get(opening.n)!;
-  const gained = Math.max(0, opening.height - was.height);
   const depthCols = layout.spans.length;
+  const marks = layout.nodes.filter((node) => openingOf.has(node.n));
+  /** What a mark gains in height: nothing unless it is open. */
+  const gainedBy = (node: CycleMapNode): number =>
+    Math.max(0, (openingOf.get(node.n)?.height ?? 0) - boxAt.get(node.n)!.height);
+  const sumOf = (nodes: readonly CycleMapNode[]): number => nodes.reduce((all, node) => all + gainedBy(node), 0);
 
-  // The block the mark stands in, and what it gains in height: how far the
-  // grid's column with the mark in it comes past the grid's last row.
-  const home = layout.blocks.find((block) => block.members.includes(mark.n));
-  const inHome = (node: CycleMapNode): boolean => home !== undefined && home.members.includes(node.n);
-  const lastRow = Math.max(
-    ...layout.nodes.filter((node) => node === mark || (inHome(node) && node.slot === mark.slot)).map((node) => node.row),
-  );
-  const pushed = home === undefined ? gained : Math.max(0, gained - (home.row + home.down - 1 - lastRow) * d.rowH);
+  // The blocks marks stand open in, and what each gains in height: how far the
+  // furthest of its grid's columns comes past the grid's last row.
+  const homes = layout.blocks
+    .map((block) => ({ block, members: layout.nodes.filter((node) => block.members.includes(node.n)) }))
+    .filter(({ members }) => members.some((node) => openingOf.has(node.n)))
+    .map(({ block, members }) => ({
+      block,
+      members,
+      pushed: Math.max(
+        ...members.map(({ slot }) => {
+          const under = members.filter((node) => node.slot === slot);
+          const last = Math.max(...under.map((node) => node.row));
+          return Math.max(0, sumOf(under) - (block.row + block.down - 1 - last) * d.rowH);
+        }),
+      ),
+    }));
+  const homeOf = (node: CycleMapNode) => homes.find(({ members }) => members.includes(node));
+  const lone = marks.filter((node) => homeOf(node) === undefined);
 
-  // Down: a seat under the mark in its column, or under its block, moves by
-  // what that gained, a held one too.
-  const downBy = (seat: CycleMapSeat): number => (seat.col === mark.col && seat.row > mark.row ? pushed : 0);
-  /** A mark's own move down: in the opened one's block, only its column of the grid moves. */
+  // Down: a seat under an open mark in its column, or under the block one
+  // stands in, moves by what that gained, a held one too.
+  const pushes = [
+    ...lone.map((node) => ({ col: node.col, row: node.row, by: gainedBy(node) })),
+    ...homes.map(({ block, pushed }) => ({ col: block.col, row: block.row + block.down - 1, by: pushed })),
+  ];
+  const downBy = (seat: CycleMapSeat): number =>
+    pushes.reduce((all, push) => all + (seat.col === push.col && seat.row > push.row ? push.by : 0), 0);
+  /** A mark's own move down: in a block one stands open in, by what gained above it in its column of the grid too. */
   const markDownBy = (node: CycleMapNode): number =>
-    !inHome(node) ? downBy(node) : node.slot === mark.slot && node.row > mark.row ? gained : 0;
+    downBy(node) + sumOf((homeOf(node)?.members ?? []).filter((other) => other.slot === node.slot && other.row < node.row));
   const yNow = (seat: CycleMapSeat): number => yOf(d, seat) + downBy(seat);
-  const midOf = (block: CycleMapBlock): number =>
-    d.pad + block.row * d.rowH + ((block.down - 1) * d.rowH + d.tileH) / 2 + downBy(block);
+  const midOf = (block: CycleMapBlock): number => midOfBlock(d, block) + downBy(block);
   const blockAt = (i: number | undefined): CycleMapBlock | undefined => (i === undefined ? undefined : layout.blocks[i]);
   const { gaps, lanes } = lanesFor(
     layout.wires.map((wire) => {
@@ -1503,44 +1608,71 @@ export function spreadCycleMap(
     const px = gap + widening(d, Math.max(count, layout.gaps[g]!), size);
     return { px, least: Math.min(px, Math.max(drawnGap, turnsTake(count))) };
   });
-  const across: Slack = {
-    px: Math.max(was.width, opening.width),
-    least: Math.max(was.width, Math.min(opening.width, CYCLE_MAP_OPEN_LEAST)),
+  // The width of the marks open in one column, or in one column of a block's
+  // grid: one width, since they stand one under another. `was` is the closed
+  // width it never goes under.
+  const acrosses = new Map<Slack, { was: number }>();
+  const acrossOf = (nodes: readonly CycleMapNode[]): Slack => {
+    const was = Math.max(...nodes.map((node) => boxAt.get(node.n)!.width));
+    const wanted = Math.max(...nodes.map((node) => openingOf.get(node.n)!.width));
+    const across = { px: Math.max(was, wanted), least: Math.max(was, Math.min(wanted, CYCLE_MAP_OPEN_LEAST)) };
+    acrosses.set(across, { was });
+    return across;
   };
-  // The row of widths the opened mark stands in: its block's, with the mark in
-  // its own slot, or the mark alone. The rest of its column keeps the column's.
-  const span = home?.across ?? 1;
-  const opened = {
-    tiles: Array.from({ length: span }, (_, k): Slack => (k === (mark.slot ?? 0) ? across : { px: d.tileW, least: narrow })),
-    inner: Array.from({ length: span - 1 }, (): Slack => ({ px: gap, least: drawnGap })),
-  };
-  type Row = typeof opened;
+  type Row = (typeof columns)[number];
+  // The rows of widths the open marks stand in: a block's, with each open mark
+  // in its own slot, or one for the marks a column has open alone. The rest of
+  // a column keeps the column's.
+  const blockRows = new Map(
+    homes.map(({ block, members }): [CycleMapBlock, Row] => [
+      block,
+      {
+        tiles: Array.from({ length: block.across }, (_, k): Slack => {
+          const here = members.filter((node) => (node.slot ?? 0) === k && openingOf.has(node.n));
+          return here.length > 0 ? acrossOf(here) : { px: d.tileW, least: narrow };
+        }),
+        inner: Array.from({ length: block.across - 1 }, (): Slack => ({ px: gap, least: drawnGap })),
+      },
+    ]),
+  );
+  const loneRows = new Map(
+    [...new Set(lone.map((node) => node.col))].map((col): [number, Row] => [
+      col,
+      { tiles: [acrossOf(lone.filter((node) => node.col === col))], inner: [] },
+    ]),
+  );
+  /** Every row of a column, the ones with a mark open in them first. */
+  const rowsOf = columns.map((column, col): Row[] => {
+    const loneRow = loneRows.get(col);
+    return [
+      ...homes.filter(({ block }) => block.col === col).map(({ block }) => blockRows.get(block)!),
+      ...(loneRow !== undefined ? [loneRow] : []),
+      column,
+    ];
+  });
   const sum = (slacks: readonly Slack[]): number => slacks.reduce((all, s) => all + s.px, 0);
   const wide = (row: Row): number => sum(row.tiles) + sum(row.inner);
-  const widthOf = (col: number): number =>
-    col === mark.col ? Math.max(wide(opened), wide(columns[col]!)) : wide(columns[col]!);
+  // A column is as wide as the widest of its rows, so only that one has
+  // anything to give.
+  const widest = (col: number): Row => rowsOf[col]!.reduce((most, row) => (wide(row) > wide(most) ? row : most));
+  const widthOf = (col: number): number => wide(widest(col));
   const total = (): number => d.pad * 2 + sum(between) + layout.spans.reduce((all, _, col) => all + widthOf(col), 0);
 
-  // The opened mark's column is as wide as the wider of its two rows, so only
-  // that one has anything to give.
-  const rows: Row[] = [...columns, opened];
-  const giving = (): Row[] => {
-    const own = columns[mark.col]!;
-    return [...columns.filter((column) => column !== own), wide(opened) >= wide(own) ? opened : own];
-  };
-  const tiles = (): Slack[] => giving().flatMap((row) => row.tiles.filter((tile) => tile !== across));
+  const rows = rowsOf.flat();
+  const giving = (): Row[] => columns.map((_, col) => widest(col));
+  const tiles = (): Slack[] => giving().flatMap((row) => row.tiles.filter((tile) => !acrosses.has(tile)));
   const spaces = (): Slack[] => [...between, ...giving().flatMap((row) => row.inner)];
-  const itself = (): Slack[] => (giving().includes(opened) ? [across] : []);
+  const itself = (): Slack[] => giving().flatMap((row) => row.tiles.filter((tile) => acrosses.has(tile)));
   drawIn(() => [...tiles(), ...spaces()], width, total);
   drawIn(itself, width, total);
-  for (const row of rows) for (const tile of row.tiles) if (tile !== across) tile.least = Math.min(tile.least, disc);
+  for (const row of rows) for (const tile of row.tiles) if (!acrosses.has(tile)) tile.least = Math.min(tile.least, disc);
   drawIn(tiles, width, total);
   between.forEach((s, g) => (s.least = Math.min(s.least, turnsTake(gaps[g]!))));
   for (const row of rows) for (const s of row.inner) s.least = Math.min(s.least, turnsTake(1));
   drawIn(spaces, width, total);
   between.forEach((s, g) => (s.least = Math.min(s.least, turnsTake(gaps[g]!, Math.min(d.pitch, CYCLE_MAP_LEAST_PITCH)))));
   drawIn(() => between, width, total);
-  across.least = was.width;
+  for (const [across, { was }] of acrosses) across.least = was;
   drawIn(itself, width, total);
 
   const lefts: number[] = [];
@@ -1558,113 +1690,105 @@ export function spreadCycleMap(
 
   const boxes = layout.nodes.map((node, i): CycleMapBox => {
     const box = closed.boxes[i]!;
-    const row = node === mark || inHome(node) ? opened : columns[node.col]!;
-    const left = placed.left(node.col) + slotAt(row, node.slot ?? 0);
-    if (node === mark) return { ...box, left, width: across.px, height: box.height + gained };
+    const home = homeOf(node);
+    const opened = openingOf.has(node.n);
+    const row = home !== undefined ? blockRows.get(home.block)! : opened ? loneRows.get(node.col)! : columns[node.col]!;
+    const slot = node.slot ?? 0;
+    const px = row.tiles[slot]!.px;
     return {
       ...box,
-      left,
+      left: placed.left(node.col) + slotAt(row, slot),
       top: box.top + markDownBy(node),
-      width: node.ref === true ? box.width : Math.min(box.width, row.tiles[node.slot ?? 0]!.px),
+      width: opened ? px : node.ref === true ? box.width : Math.min(box.width, px),
+      height: box.height + gainedBy(node),
     };
   });
-  const nowAt = new Map(boxes.map((box) => [box.n, box]));
   const ends = layout.blocks.map((block, i): BlockEnd => {
     const frame = closed.blocks[i]!;
-    const row = block === home ? opened : columns[block.col]!;
+    const row = blockRows.get(block) ?? columns[block.col]!;
     const last = block.across - 1;
-    const down = block === home ? 0 : downBy(block);
     return {
       frame: {
         ...frame,
         left: placed.left(block.col) - d.blockPad,
-        top: frame.top + down,
+        top: frame.top + downBy(block),
         width: slotAt(row, last) + row.tiles[last]!.px + d.blockPad * 2,
-        height: frame.height + (block === home ? pushed : 0),
+        height: frame.height + (homes.find((home) => home.block === block)?.pushed ?? 0),
       },
       mid: midOf(block),
     };
   });
-  const endOf = (list: readonly BlockEnd[], i: number | undefined): BlockEnd | undefined =>
-    i === undefined ? undefined : list[i];
-
-  // Both routes of a wire are written in full. Where it turns in one alone, the
-  // other holds that turn's place in the same lane, at no height.
-  const closedEnds = layout.blocks.map((block, i): BlockEnd => ({ frame: closed.blocks[i]!, mid: midOf(block) - downBy(block) }));
-  const closedColumns = columnsOf(d, layout, size);
-  const strokesOf = (open: boolean): CycleMapStroke[] =>
-    layout.wires.map((wire, w) => {
-      const own = open ? lanes[w]! : wire.lanes;
-      const other = open ? wire.lanes : lanes[w]!;
-      const list = open ? ends : closedEnds;
-      return {
-        ...closed.strokes[w]!,
-        points: wireTurns(
-          d,
-          open ? placed : closedColumns,
-          wire.seats,
-          own.map((lane, i) => lane ?? other[i] ?? null),
-          open ? yNow : (seat) => yOf(d, seat),
-          (open ? nowAt : boxAt).get(wire.from)!.width,
-          endOf(list, wire.fromBlock),
-          endOf(list, wire.toBlock),
-        ),
-      };
-    });
 
   // A held seat is as tall as a row, as it is on the closed plane.
   const footOf = (seat: CycleMapSeat, down: number): number => d.pad * 2 + seat.row * d.rowH + d.tileH + down;
   const feet = [
-    ...layout.nodes.map((node) => footOf(node, node === mark ? gained : markDownBy(node))),
+    ...layout.nodes.map((node) => footOf(node, gainedBy(node) + markDownBy(node))),
     ...layout.wires.flatMap((wire) => wire.seats.slice(1, -1)).map((seat) => footOf(seat, downBy(seat))),
   ];
   return {
-    closed: { ...closed, strokes: strokesOf(false) },
-    open: {
+    plane: {
       width: total(),
       height: Math.max(closed.height, ...feet),
       boxes,
       blocks: ends.map((end) => end.frame),
-      strokes: strokesOf(true),
+      strokes: closed.strokes,
     },
-  };
-}
-
-/** Numbers and rectangles part of the way from one place to another, from 0 to 1, exact at both ends. */
-function partWay(grown: number): { at: (a: number, b: number) => number; rect: <T extends Rect>(a: T, b: T) => T } {
-  const share = Math.min(1, Math.max(0, grown));
-  const at = (a: number, b: number): number => (share === 1 ? b : a + (b - a) * share);
-  return {
-    at,
-    rect: (a, b) => ({
-      ...a,
-      left: at(a.left, b.left),
-      top: at(a.top, b.top),
-      width: at(a.width, b.width),
-      height: at(a.height, b.height),
-    }),
+    columns: placed,
+    lanes,
+    y: yNow,
+    ends,
   };
 }
 
 /**
- * A plane part of the way from closed to open, from 0 to 1: every edge and
- * every turn of a wire that share of the way between its two places. Two marks
- * apart on one axis at both ends are apart on it all the way.
+ * A number part of the way along a spread's steps, where each step opens one
+ * mark more than the one before it and `grown` is how far each of those marks
+ * has grown, from 0 to 1, the furthest first. It is what the first step gives,
+ * and then each mark's share of what its step changes, so it is exact wherever
+ * every mark is open or shut.
  */
-export function cycleMapBetween({ closed, open }: CycleMapSpread, grown: number): CycleMapGeometry {
-  const { at, rect } = partWay(grown);
+export function cycleMapAlong(grown: readonly number[]): (valueAt: (step: number) => number) => number {
+  const shares = grown.map((one) => Math.min(1, Math.max(0, one)));
+  const part = shares.findIndex((share) => share < 1);
+  const from = part === -1 ? shares.length : part;
+  return (valueAt) => {
+    let value = valueAt(from);
+    for (let i = from; i < shares.length; i += 1) {
+      if (shares[i]! > 0) value += (valueAt(i + 1) - valueAt(i)) * shares[i]!;
+    }
+    return value;
+  };
+}
+
+/** A rectangle along a spread's steps, as {@link cycleMapAlong} gives a number. */
+function rectAlong<T extends Rect>(at: ReturnType<typeof cycleMapAlong>, rects: readonly T[]): T {
   return {
-    width: at(closed.width, open.width),
-    height: at(closed.height, open.height),
-    boxes: closed.boxes.map((box, i) => rect(box, open.boxes[i]!)),
-    blocks: closed.blocks.map((block, i) => rect(block, open.blocks[i]!)),
+    ...rects[0]!,
+    left: at((s) => rects[s]!.left),
+    top: at((s) => rects[s]!.top),
+    width: at((s) => rects[s]!.width),
+    height: at((s) => rects[s]!.height),
+  };
+}
+
+/**
+ * A plane part of the way along its steps ({@link cycleMapAlong}): every edge
+ * and every turn of a wire that share of the way between its places. Two marks
+ * apart on one axis on every step are apart on it all the way.
+ */
+export function cycleMapBetween({ steps, closed }: CycleMapSpread, grown: readonly number[]): CycleMapGeometry {
+  const at = cycleMapAlong(grown);
+  return {
+    width: at((s) => steps[s]!.width),
+    height: at((s) => steps[s]!.height),
+    boxes: closed.boxes.map((_, i) => rectAlong(at, steps.map((step) => step.boxes[i]!))),
+    blocks: closed.blocks.map((_, i) => rectAlong(at, steps.map((step) => step.blocks[i]!))),
     strokes: closed.strokes.map((stroke, w) => ({
       ...stroke,
       points: simplify(
-        stroke.points.map(([x, y], i): CycleMapPoint => {
-          const [toX, toY] = open.strokes[w]!.points[i]!;
-          return [at(x, toX), at(y, toY)];
-        }),
+        stroke.points.map(
+          (_, i): CycleMapPoint => [at((s) => steps[s]!.strokes[w]!.points[i]![0]), at((s) => steps[s]!.strokes[w]!.points[i]![1])],
+        ),
       ),
     })),
   };
@@ -1851,16 +1975,20 @@ export function cycleMapShelfGeometry(
   };
 }
 
-/** A shelf closed, and the same shelf with one of its marks open ({@link cycleMapShelfBetween}). */
+/** A shelf closed, and with each set of its marks open that was asked for ({@link cycleMapShelfBetween}). */
 export interface CycleMapShelfSpread {
+  /** The closed shelf, then one for each set, in the order asked. */
+  steps: readonly CycleMapShelfGeometry[];
+  /** The first step. */
   closed: CycleMapShelfGeometry;
+  /** The last step. */
   open: CycleMapShelfGeometry;
 }
 
 /**
- * A shelf with one of its marks open, laid out beside the shelf closed, or null
- * when the mark is not on it: a block's two rules ({@link spreadCycleMap}) on a
- * grid with no wires. The mark takes the room the shelf leaves of `width`, then
+ * A shelf laid out closed, and once for each of `sets`, with that set's marks
+ * open; or null when one of them is not on it: a block's rules
+ * ({@link spreadCycleMap}) on a grid with no wires. A mark takes the room the shelf leaves of `width`, then
  * width from the other columns evenly, to {@link CYCLE_MAP_NARROW} and then,
  * once it has settled for {@link CYCLE_MAP_OPEN_LEAST}, to a bare disc. Only the
  * marks under it in its own column move down. The gaps, which carry nothing,
@@ -1869,64 +1997,79 @@ export interface CycleMapShelfSpread {
 export function spreadCycleMapShelf(
   shelf: CycleMapShelfGeometry,
   size: CycleMapScale,
-  opening: CycleMapOpening,
+  sets: readonly (readonly CycleMapOpening[])[],
   width: number,
 ): CycleMapShelfSpread | null {
-  const mark = shelf.boxes.find((box) => box.n === opening.n);
-  if (mark === undefined) return null;
+  if (sets.some((set) => set.some((opening) => !shelf.boxes.some((box) => box.n === opening.n)))) return null;
+  const steps = [shelf, ...sets.map((set) => openShelf(shelf, size, set, width))];
+  return { steps, closed: shelf, open: steps[steps.length - 1]! };
+}
+
+/** A shelf with these marks open, by the rules {@link spreadCycleMapShelf} states. */
+function openShelf(
+  shelf: CycleMapShelfGeometry,
+  size: CycleMapScale,
+  openings: readonly CycleMapOpening[],
+  width: number,
+): CycleMapShelfGeometry {
   const d = measuresOf(size);
   const gap = cycleMapShelfPitch(size).colW - d.tileW;
-  const gained = Math.max(0, opening.height - mark.height);
+  const openingOf = new Map(openings.map((opening) => [opening.n, opening]));
+  const gainedBy = (box: CycleMapBox): number => Math.max(0, (openingOf.get(box.n)?.height ?? 0) - box.height);
   const lefts = [...new Set(shelf.boxes.map((box) => box.left))].sort((a, b) => a - b);
-  const own = lefts.indexOf(mark.left);
-  const across: Slack = {
-    px: Math.max(mark.width, opening.width),
-    least: Math.max(mark.width, Math.min(opening.width, CYCLE_MAP_OPEN_LEAST)),
-  };
-  const slots = lefts.map((_, k): Slack => (k === own ? across : { px: d.tileW, least: Math.min(d.tileW, CYCLE_MAP_NARROW) }));
-  const others = slots.filter((s) => s !== across);
+  // One width for the marks open in one column, since they stand one under another.
+  const acrosses = new Map<Slack, { was: number }>();
+  const slots = lefts.map((left): Slack => {
+    const here = shelf.boxes.filter((box) => box.left === left && openingOf.has(box.n));
+    if (here.length === 0) return { px: d.tileW, least: Math.min(d.tileW, CYCLE_MAP_NARROW) };
+    const was = Math.max(...here.map((box) => box.width));
+    const wanted = Math.max(...here.map((box) => openingOf.get(box.n)!.width));
+    const across = { px: Math.max(was, wanted), least: Math.max(was, Math.min(wanted, CYCLE_MAP_OPEN_LEAST)) };
+    acrosses.set(across, { was });
+    return across;
+  });
+  const others = slots.filter((s) => !acrosses.has(s));
+  const opened = [...acrosses.keys()];
   const startOf = (k: number): number => d.pad + slots.slice(0, k).reduce((all, s) => all + s.px + gap, 0);
   const total = (): number => startOf(slots.length) - gap + d.pad;
   drawIn(() => others, width, total);
-  drawIn(() => [across], width, total);
+  drawIn(() => opened, width, total);
   for (const s of others) s.least = Math.min(s.least, refDisc(d));
   drawIn(() => others, width, total);
-  across.least = mark.width;
-  drawIn(() => [across], width, total);
+  for (const [across, { was }] of acrosses) across.least = was;
+  drawIn(() => opened, width, total);
 
   const boxes = shelf.boxes.map((box): CycleMapBox => {
     const k = lefts.indexOf(box.left);
-    if (box === mark) return { ...box, left: startOf(k), width: across.px, height: box.height + gained };
+    const above = shelf.boxes.filter((other) => other.left === box.left && other.top < box.top);
     return {
       ...box,
       left: startOf(k),
-      top: box.top + (k === own && box.top > mark.top ? gained : 0),
-      width: Math.min(box.width, slots[k]!.px),
+      top: box.top + above.reduce((all, other) => all + gainedBy(other), 0),
+      width: openingOf.has(box.n) ? slots[k]!.px : Math.min(box.width, slots[k]!.px),
+      height: box.height + gainedBy(box),
     };
   });
   const footOf = (list: readonly CycleMapBox[]): number => Math.max(...list.map((box) => box.top + box.height));
   const pushed = Math.max(0, footOf(boxes) - footOf(shelf.boxes));
   return {
-    closed: shelf,
-    open: {
-      width: total(),
-      height: shelf.height + pushed,
-      head: shelf.head,
-      frame: { ...shelf.frame, width: shelf.frame.width + total() - shelf.width, height: shelf.frame.height + pushed },
-      boxes,
-    },
+    width: total(),
+    height: shelf.height + pushed,
+    head: shelf.head,
+    frame: { ...shelf.frame, width: shelf.frame.width + total() - shelf.width, height: shelf.frame.height + pushed },
+    boxes,
   };
 }
 
-/** A shelf part of the way from closed to open, from 0 to 1, as {@link cycleMapBetween} gives a plane. */
-export function cycleMapShelfBetween({ closed, open }: CycleMapShelfSpread, grown: number): CycleMapShelfGeometry {
-  const { at, rect } = partWay(grown);
+/** A shelf part of the way along its steps, as {@link cycleMapBetween} gives a plane. */
+export function cycleMapShelfBetween({ steps, closed }: CycleMapShelfSpread, grown: readonly number[]): CycleMapShelfGeometry {
+  const at = cycleMapAlong(grown);
   return {
-    width: at(closed.width, open.width),
-    height: at(closed.height, open.height),
+    width: at((s) => steps[s]!.width),
+    height: at((s) => steps[s]!.height),
     head: closed.head,
-    frame: rect(closed.frame, open.frame),
-    boxes: closed.boxes.map((box, i) => rect(box, open.boxes[i]!)),
+    frame: rectAlong(at, steps.map((step) => step.frame)),
+    boxes: closed.boxes.map((_, i) => rectAlong(at, steps.map((step) => step.boxes[i]!))),
   };
 }
 

@@ -115,7 +115,7 @@ export function openCycleInCard(
     const scope = { all: false, held: [cycle] };
     addCyclesCard(
       store,
-      mark === null ? { scope } : { scope, open: { cycle: cycle.id, key: mark }, show: true },
+      mark === null ? { scope } : { scope, open: [{ cycle: cycle.id, key: mark }], show: true },
       originCardId,
     );
     return;

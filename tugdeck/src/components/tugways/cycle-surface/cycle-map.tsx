@@ -72,13 +72,15 @@
  *     is the tile's shape on a dotted edge with its number in the muted ink,
  *     and presses, takes the chosen ring and joins the walk like any tile.
  *
- *   - **An opened mark.** A host that gives `open` has one mark opened where it
- *     stands: a frame grows from the mark's own corner, holding what the host
- *     puts in it. It takes its width from the marks beside it on its band,
+ *   - **Opened marks.** A host that gives `open` has marks opened where they
+ *     stand, one or several: a frame grows from the mark's own corner, holding
+ *     what the host puts in it. It takes its width from the marks beside it on its band,
  *     which narrow, and moves down only the marks under it in its own column,
  *     so a mark at the right edge grows left (`spreadCycleMap`,
  *     `cycle-map-opening`). The mark's disc stays at its top-left corner, on
- *     its row, and goes on being its button. A folded map keeps its bands
+ *     its row, and goes on being its button. Marks open on one band share its
+ *     width, and where they have no room beside each other the map tells the
+ *     host which have to shut (`onCrowded`). A folded map keeps its bands
  *     while a mark is open, since folding again would move marks nobody
  *     pressed.
  *
@@ -126,7 +128,7 @@
 
 import "./cycle-map.css";
 
-import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { TugPressable } from "@/components/tugways/tug-pressable";
 import { Check, CornerDownRight, CornerRightDown, Play } from "lucide-react";
@@ -144,6 +146,7 @@ import { cn } from "@/lib/utils";
 
 import {
   CYCLE_DISC,
+  cycleMapAlong,
   cycleMapFollows,
   cycleMapExitPast,
   cycleMapGeometry,
@@ -166,22 +169,23 @@ import {
   type CycleMapBox,
   type CycleMapSource,
   type CycleMapMeasures,
+  type CycleMapOpening,
   type CycleMapRoom,
   type CycleMapScale,
   type CycleMapSize,
 } from "./cycle-map-layout";
 import {
   CYCLE_MAP_DISC_INSET,
-  CYCLE_MAP_OPEN_WIDTH,
   CYCLE_MAP_WORDS_INSET,
   CycleMapOpened,
   cycleMapNarrowed,
-  lastSpread,
+  wordsShownAt,
   useCycleMapMotion,
   usePlaneOpening,
   type CycleMapMotion,
   type CycleMapNarrowed,
   type CycleMapOpen,
+  type PlaneOpening,
 } from "./cycle-map-opening";
 import { TugProgressIndicator } from "../tug-progress-indicator";
 import { sessionSessionPhaseVisual } from "@/lib/code-session-store/session-phase-visual";
@@ -286,7 +290,7 @@ export interface CycleMapProps extends Omit<React.ComponentPropsWithoutRef<"div"
   wrap?: boolean;
   /**
    * The selected assets' keys (`entryKey`, `sketchKey`). With more than one,
-   * the rest of the map draws back.
+   * the rest of the map draws back, unless its marks open in place.
    * @selector .cycle-map-tile[data-chosen] | .cycle-map-seal[data-chosen] | .cycle-map-plane[data-filtering]
    */
   chosen: ReadonlySet<string>;
@@ -298,16 +302,22 @@ export interface CycleMapProps extends Omit<React.ComponentPropsWithoutRef<"div"
   /** A press on the map's ground. */
   onClear: () => void;
   /**
-   * The mark opened in place and what stands in it, or null while none is.
-   * Absent, the map's marks do not open.
+   * The marks opened in place and what stands in each, in the order they were
+   * opened. Absent, the map's marks do not open.
    * @selector .cycle-map-tile[data-open] | .cycle-map-seal[data-open]
    */
-  open?: CycleMapOpen | null;
+  open?: readonly CycleMapOpen[];
   /**
    * A press on the port of the entry with this key, on a map whose marks open:
-   * show that entry opened. Absent, the press is a press on the entry's tile.
+   * show that entry opened, with `shift` beside the others. Absent, the press
+   * is a press on the entry's tile.
    */
-  onGoTo?: (key: string) => void;
+  onGoTo?: (key: string, shift: boolean) => void;
+  /**
+   * The open marks have no room beside each other. The ones in `gives` have to
+   * shut, and the ones in `waits` had not begun to open.
+   */
+  onCrowded?: (gives: readonly string[], waits: readonly string[]) => void;
   /**
    * The focus group the map's marks join, and the order its first mark
    * takes. Absent, no mark is authored into a Tab walk.
@@ -320,6 +330,9 @@ export interface CycleMapFocus {
   group: string;
   order: number;
 }
+
+/** No mark open, one list for every render. */
+const NONE_OPEN: readonly CycleMapOpen[] = [];
 
 /** How far apart two planes' orders stand, so a band's marks stay together in the walk. */
 const PLANE_ORDER_SPAN = 10_000_000_000;
@@ -399,6 +412,7 @@ export const CycleMap = React.forwardRef<HTMLDivElement, CycleMapProps>(function
     onClear,
     open,
     onGoTo,
+    onCrowded,
     focus,
     className,
     ...rest
@@ -423,7 +437,7 @@ export const CycleMap = React.forwardRef<HTMLDivElement, CycleMapProps>(function
   // A mark opened in that sliver would stand many times its height, so such a
   // width is no measure, and the map keeps the room it had.
   const [room, setRoom] = useState<CycleMapRoom | null>(null);
-  const motion = useCycleMapMotion(rootRef, open ?? null, !wrap || room !== null);
+  const motion = useCycleMapMotion(rootRef, open ?? NONE_OPEN, !wrap || room !== null);
   const opens = open !== undefined;
   // Opening a mark changes no width, so the map keeps its bands and shelves
   // through it. It is cut again only when its host is resized.
@@ -516,23 +530,24 @@ export const CycleMap = React.forwardRef<HTMLDivElement, CycleMapProps>(function
   );
 
   // The wires into one tile are lit: the tile under the pointer, or else the
-  // single chosen tile. A port under the pointer lights the wires out of it
-  // instead. Which mark the pointer is on is appearance, so it lives in a ref
+  // single chosen tile, or every open one on a map whose marks open. A port
+  // under the pointer lights the wires out of it instead. Which mark the pointer is on is appearance, so it lives in a ref
   // and reaches the wires as a DOM write.
   const pointedRef = useRef<number | null>(null);
-  const chosenTile = chosen.size === 1 ? (tiles.find((t) => chosen.has(entryKey(t.n)))?.n ?? null) : null;
-  const chosenRef = useRef(chosenTile);
-  chosenRef.current = chosenTile;
+  const chosenTiles = opens || chosen.size === 1 ? tiles.filter((t) => chosen.has(entryKey(t.n))).map((t) => t.n) : [];
+  const chosenRef = useRef(chosenTiles);
+  chosenRef.current = chosenTiles;
 
   const light = (): void => {
     const root = rootRef.current;
     if (root === null) return;
-    const hot = pointedRef.current ?? chosenRef.current;
+    const pointed = pointedRef.current;
+    const hot = (pointed !== null ? [pointed] : chosenRef.current).map(String);
     // A port's number is its entry's past `CYCLE_MAP_PORT`: its wires leave it.
-    const side = hot !== null && isCycleMapPort(hot) ? "from" : "to";
+    const side = pointed !== null && isCycleMapPort(pointed) ? "from" : "to";
     for (const wire of root.querySelectorAll<SVGGElement>(".cycle-map-wire")) {
       // `data-to` and `data-from` name every mark at each end: one, or a block's members.
-      if (hot !== null && (wire.dataset[side] ?? "").split(" ").includes(String(hot))) wire.setAttribute("data-hot", "");
+      if ((wire.dataset[side] ?? "").split(" ").some((n) => hot.includes(n))) wire.setAttribute("data-hot", "");
       else wire.removeAttribute("data-hot");
     }
   };
@@ -551,7 +566,7 @@ export const CycleMap = React.forwardRef<HTMLDivElement, CycleMapProps>(function
   // view. A reference carries no key of its own, so the key finds the mark.
   const pressReference = (key: string, shift: boolean, el: HTMLElement): void => {
     if (onGoTo !== undefined) {
-      onGoTo(key);
+      onGoTo(key, shift);
       return;
     }
     const mark = rootRef.current?.querySelector<HTMLElement>(`[data-mark][data-key="${key}"]`) ?? null;
@@ -636,6 +651,7 @@ export const CycleMap = React.forwardRef<HTMLDivElement, CycleMapProps>(function
           onPoint={point}
           open={open}
           motion={motion}
+          onCrowded={onCrowded}
         />
       ))}
       {(shelves ?? []).map((shelf, i) => (
@@ -653,6 +669,7 @@ export const CycleMap = React.forwardRef<HTMLDivElement, CycleMapProps>(function
           onPress={onPress}
           open={open}
           motion={motion}
+          onCrowded={onCrowded}
         />
       ))}
       {createPortal(
@@ -693,6 +710,7 @@ function CycleMapPlane({
   onPoint,
   open,
   motion,
+  onCrowded,
   plane,
   stops,
 }: {
@@ -728,9 +746,10 @@ function CycleMapPlane({
   onPressReference: (key: string, shift: boolean, el: HTMLElement) => void;
   /** The tile the pointer is on, a port's own number for a port, or null once it leaves. */
   onPoint: (n: number | null) => void;
-  /** The map's opened mark, on this plane or not; undefined on a map whose marks do not open. */
-  open: CycleMapOpen | null | undefined;
+  /** The map's opened marks, on this plane or not; undefined on a map whose marks do not open. */
+  open: readonly CycleMapOpen[] | undefined;
   motion: CycleMapMotion;
+  onCrowded: CycleMapProps["onCrowded"];
 }): React.ReactElement {
   const { layout, letters } = useMemo(() => {
     const sealed = sealCycleMap(
@@ -781,19 +800,15 @@ function CycleMapPlane({
   const planeRef = useRef<HTMLDivElement | null>(null);
   const spreadOf = useMemo(
     () =>
-      lastSpread((n, height) =>
-        spreadCycleMap(layout, scale, { n, width: CYCLE_MAP_OPEN_WIDTH, height }, room?.width ?? Infinity),
-      ),
+      (sets: readonly (readonly CycleMapOpening[])[]) => spreadCycleMap(layout, scale, sets, room?.width ?? Infinity),
     [layout, scale, room],
   );
-  usePlaneOpening(
-    planeRef,
-    motion,
-    (key) => openable.get(key)?.n,
-    (opening) => {
-      const spread = opening === null || opening.grown === 0 ? null : spreadOf(opening.n, opening.height);
-      const grown = opening?.grown ?? 0;
-      const now = spread === null ? geometry : cycleMapBetween(spread, grown);
+  usePlaneOpening(planeRef, motion, {
+    numberOf: (key) => openable.get(key)?.n,
+    spreadOf,
+    onCrowded,
+    placesOf: (spread, openings) => {
+      const now = spread === null ? geometry : cycleMapBetween(spread, openings.map(({ grown }) => grown));
       return {
         width: now.width,
         height: now.height,
@@ -803,12 +818,11 @@ function CycleMapPlane({
           spread === null || engine === null
             ? drawn
             : drawCycleMapWires((source) => engine.map_wires(source), now.strokes, scale),
-        narrowed: narrowedIn(face.titled ? spread : null, grown),
+        narrowed: narrowedIn(face.titled ? spread : null, now.boxes, openings),
       };
     },
-  );
-  const openBox = open ? openable.get(open.key) : undefined;
-  const widthAt = useOpenWidth(spreadOf, openBox?.n);
+  });
+  const openHere = openOn(open, openable);
   /** A mark's exit, when a later band refers to it: an entry's in its tint, a sketch's in its want's colour. */
   const exitOf = (box: CycleMapBox): React.ReactElement | null => {
     if (!box.seal) return exits.has(box.n) ? <MapExit past={cycleMapExitPast(geometry, box)} tint={tints.get(box.n)} /> : null;
@@ -822,7 +836,7 @@ function CycleMapPlane({
     <div
       ref={planeRef}
       className="cycle-map-plane"
-      data-filtering={chosen.size > 1 || undefined}
+      data-filtering={(open === undefined && chosen.size > 1) || undefined}
       style={{ width: geometry.width, height: geometry.height }}
     >
       {geometry.blocks.map((block) => (
@@ -869,28 +883,26 @@ function CycleMapPlane({
           );
         })}
       </svg>
-      {open && openBox !== undefined ? (
+      {[...openHere].map(([box, one]) => (
         <CycleMapOpened
-          key={open.key}
-          open={open}
-          box={openBox}
-          disc={discIn(openBox, face.titled)}
-          widthAt={widthAt}
+          key={one.key}
+          open={one}
+          box={box}
+          disc={discIn(box, face.titled)}
           words={
             face.titled ? (
-              openBox.seal ? (
-                <MarkWords quiet across={openBox.width}>{byLetter.get(letters.get(openBox.n)!)?.want}</MarkWords>
+              box.seal ? (
+                <MarkWords quiet across={box.width}>{byLetter.get(letters.get(box.n)!)?.want}</MarkWords>
               ) : (
-                <TileWords tile={byN.get(openBox.n)!} across={openBox.width} />
+                <TileWords tile={byN.get(box.n)!} across={box.width} />
               )
             ) : null
           }
-          exit={exitOf(openBox)}
-          motion={motion}
+          exit={exitOf(box)}
         />
-      ) : null}
+      ))}
       {geometry.boxes.map((box) => {
-        const isOpen = box === openBox;
+        const isOpen = openHere.has(box);
         const place = placeOf(box, isOpen, face.titled);
         // The mark's stop in the host's walk, when the host seats the map.
         const stopOf = (key: string): { id: string; order: number } | undefined =>
@@ -1010,6 +1022,7 @@ function CycleMapShelfPlane({
   onPress,
   open,
   motion,
+  onCrowded,
   plane,
   stops,
 }: {
@@ -1025,9 +1038,10 @@ function CycleMapShelfPlane({
   barsOf: ReadonlyMap<number, readonly number[]>;
   face: TileLook;
   onPress: (key: string, shift: boolean, el: HTMLElement) => void;
-  /** The map's opened mark, on this shelf or not; undefined on a map whose marks do not open. */
-  open: CycleMapOpen | null | undefined;
+  /** The map's opened marks, on this shelf or not; undefined on a map whose marks do not open. */
+  open: readonly CycleMapOpen[] | undefined;
   motion: CycleMapMotion;
+  onCrowded: CycleMapProps["onCrowded"];
 }): React.ReactElement {
   const geometry = useMemo(
     () => cycleMapShelfGeometry(tiles.map((t) => t.n), room, scale),
@@ -1039,37 +1053,32 @@ function CycleMapShelfPlane({
   const shelfRef = useRef<HTMLDivElement | null>(null);
   const spreadOf = useMemo(
     () =>
-      lastSpread((n, height) =>
-        spreadCycleMapShelf(geometry, scale, { n, width: CYCLE_MAP_OPEN_WIDTH, height }, room?.width ?? Infinity),
-      ),
+      (sets: readonly (readonly CycleMapOpening[])[]) => spreadCycleMapShelf(geometry, scale, sets, room?.width ?? Infinity),
     [geometry, scale, room],
   );
-  usePlaneOpening(
-    shelfRef,
-    motion,
-    (key) => openable.get(key)?.n,
-    (opening) => {
-      const spread = opening === null || opening.grown === 0 ? null : spreadOf(opening.n, opening.height);
-      const grown = opening?.grown ?? 0;
-      const now = spread === null ? geometry : cycleMapShelfBetween(spread, grown);
+  usePlaneOpening(shelfRef, motion, {
+    numberOf: (key) => openable.get(key)?.n,
+    spreadOf,
+    onCrowded,
+    placesOf: (spread, openings) => {
+      const now = spread === null ? geometry : cycleMapShelfBetween(spread, openings.map(({ grown }) => grown));
       return {
         width: now.width,
         height: now.height,
         boxes: now.boxes,
         frames: [now.frame],
         wires: null,
-        narrowed: narrowedIn(face.titled ? spread : null, grown),
+        narrowed: narrowedIn(face.titled ? spread : null, now.boxes, openings),
       };
     },
-  );
-  const openBox = open ? openable.get(open.key) : undefined;
-  const widthAt = useOpenWidth(spreadOf, openBox?.n);
+  });
+  const openHere = openOn(open, openable);
   return (
     <div
       ref={shelfRef}
       className="cycle-map-plane cycle-map-shelf"
       data-slot="cycle-map-shelf"
-      data-filtering={chosen.size > 1 || undefined}
+      data-filtering={(open === undefined && chosen.size > 1) || undefined}
       style={{ minWidth: geometry.width, height: geometry.height }}
     >
       <div className="cycle-map-shelf-head" style={{ left: head.left, top: head.top, height: head.height }}>
@@ -1081,20 +1090,18 @@ function CycleMapShelfPlane({
         aria-hidden
         style={{ left: frame.left, top: frame.top, width: frame.width, height: frame.height }}
       />
-      {open && openBox !== undefined ? (
+      {[...openHere].map(([box, one]) => (
         <CycleMapOpened
-          key={open.key}
-          open={open}
-          box={openBox}
-          disc={discIn(openBox, face.titled)}
-          widthAt={widthAt}
-          words={face.titled ? <TileWords tile={byN.get(openBox.n)!} across={openBox.width} /> : null}
+          key={one.key}
+          open={one}
+          box={box}
+          disc={discIn(box, face.titled)}
+          words={face.titled ? <TileWords tile={byN.get(box.n)!} across={box.width} /> : null}
           exit={null}
-          motion={motion}
         />
-      ) : null}
+      ))}
       {geometry.boxes.map((box) => {
-        const isOpen = box === openBox;
+        const isOpen = openHere.has(box);
         const tile = byN.get(box.n)!;
         const key = entryKey(tile.n);
         return (
@@ -1121,24 +1128,36 @@ function CycleMapShelfPlane({
   );
 }
 
-/** What each titled mark of a plane shows of itself at a point of an opening, or null on a plane none narrows on. */
+/**
+ * What each titled mark of a plane shows of itself where it stands `now`, or
+ * null on a plane none narrows on. A mark that opens keeps the words it had
+ * before it did: they fade as its detail comes in.
+ */
 function narrowedIn(
-  spread: { closed: { boxes: readonly CycleMapBox[] }; open: { boxes: readonly CycleMapBox[] } } | null,
-  grown: number,
+  spread: { steps: readonly { boxes: readonly CycleMapBox[] }[] } | null,
+  now: readonly CycleMapBox[],
+  openings: readonly PlaneOpening[],
 ): CycleMapNarrowed[] | null {
-  return spread?.closed.boxes.map((box, i) => cycleMapNarrowed(box.width, spread.open.boxes[i]!.width, grown)) ?? null;
+  if (spread === null) return null;
+  const at = cycleMapAlong(openings.map(({ grown }) => grown));
+  return now.map((box, i) => {
+    const closed = spread.steps[0]!.boxes[i]!.width;
+    const opens = openings.findIndex(({ n }) => n === box.n);
+    const shown = at((step) => wordsShownAt(closed, spread.steps[opens === -1 ? step : Math.min(step, opens)]!.boxes[i]!.width));
+    return cycleMapNarrowed(closed, box.width, shown);
+  });
 }
 
-/** How wide a plane's open mark is at a height, the same function until the plane or the mark is another. */
-function useOpenWidth(
-  spreadOf: (n: number, height: number) => { open: { boxes: readonly CycleMapBox[] } } | null,
-  n: number | undefined,
-): (height: number) => number {
-  return useCallback(
-    (height) =>
-      (n === undefined ? undefined : spreadOf(n, height)?.open.boxes.find((box) => box.n === n)?.width) ??
-      CYCLE_MAP_OPEN_WIDTH,
-    [spreadOf, n],
+/** The marks open on one plane, by their boxes there. */
+function openOn(
+  open: readonly CycleMapOpen[] | undefined,
+  openable: ReadonlyMap<string, CycleMapBox>,
+): ReadonlyMap<CycleMapBox, CycleMapOpen> {
+  return new Map(
+    (open ?? []).flatMap((one): [CycleMapBox, CycleMapOpen][] => {
+      const box = openable.get(one.key);
+      return box === undefined ? [] : [[box, one]];
+    }),
   );
 }
 

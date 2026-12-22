@@ -100,10 +100,12 @@ export interface CycleMapWellProps {
   onClear: () => void;
   /** The focus seat of the map's first mark. Absent, no mark joins a Tab walk. */
   focus?: CycleMapFocus;
-  /** The mark opened in place, or null for none. Absent, the map's marks do not open. */
-  open?: CycleMapOpen | null;
-  /** A press on an entry's port, on a map whose marks open: show that entry opened. */
-  onGoTo?: (key: string) => void;
+  /** The marks opened in place, in the order they were opened. Absent, the map's marks do not open. */
+  open?: readonly CycleMapOpen[];
+  /** A press on an entry's port, on a map whose marks open: show that entry opened, with Shift beside the others. */
+  onGoTo?: (key: string, shift: boolean) => void;
+  /** The open marks have no room beside each other (`CycleMapProps.onCrowded`). */
+  onCrowded?: (gives: readonly string[], waits: readonly string[]) => void;
   /** The well itself, for a host that looks a seal up to hang a reading from. */
   wellRef?: React.MutableRefObject<HTMLDivElement | null>;
   /**
@@ -134,6 +136,7 @@ export function CycleMapWell({
   focus,
   open,
   onGoTo,
+  onCrowded,
   wellRef,
   size = "compact",
   height: heightSet,
@@ -285,6 +288,7 @@ export function CycleMapWell({
         onContextMenu={tileMenu}
         open={open}
         onGoTo={onGoTo}
+        onCrowded={onCrowded}
         {...(focus !== undefined ? { focus } : {})}
       />
       {emblemMenu.menu}

@@ -1,10 +1,10 @@
 /**
- * cycles-card-opened — which mark a full-size Cycles & Arcs card has open.
+ * cycles-card-opened — which marks a full-size Cycles & Arcs card has open.
  *
- * One mark is open at a time in a card, whichever of its cycles it stands on.
- * A press on another closes the open one and then opens it, so for a while
- * there are two answers: the mark that is wanted, and the one that is drawn
- * open until it has shut.
+ * A press opens a mark alone, whichever of the card's cycles it stands on, and
+ * a Shift-press opens one beside the others or shuts it. What has to shut does
+ * so before anything new opens, so for a while there are two answers: the
+ * marks that are wanted, and the ones that are drawn open until they have shut.
  *
  * Pure: no React, no DOM.
  *
@@ -17,38 +17,69 @@ export interface CyclesCardMark {
   readonly key: string;
 }
 
+/** Both lists are in the order the marks were opened. */
 export interface CyclesCardOpened {
-  /** The mark the user asked for, or null for none. */
-  readonly wanted: CyclesCardMark | null;
-  /** The mark drawn open: opening, open, or on its way shut. */
-  readonly drawn: CyclesCardMark | null;
+  /** The marks the user asked for. */
+  readonly wanted: readonly CyclesCardMark[];
+  /** The marks drawn open: opening, open, or on their way shut. */
+  readonly drawn: readonly CyclesCardMark[];
 }
 
-export const NOTHING_OPENED: CyclesCardOpened = { wanted: null, drawn: null };
+export const NOTHING_OPENED: CyclesCardOpened = { wanted: [], drawn: [] };
 
 export function sameMark(a: CyclesCardMark | null, b: CyclesCardMark | null): boolean {
   return a === b || (a !== null && b !== null && a.cycle === b.cycle && a.key === b.key);
 }
 
-/** Ask for a mark, or for none. It opens at once unless another has to shut first. */
-export function wantMark(state: CyclesCardOpened, mark: CyclesCardMark | null): CyclesCardOpened {
-  if (sameMark(state.wanted, mark)) return state;
-  return { wanted: mark, drawn: state.drawn ?? mark };
+export const hasMark = (marks: readonly CyclesCardMark[], mark: CyclesCardMark): boolean =>
+  marks.some((one) => sameMark(one, mark));
+
+const without = (marks: readonly CyclesCardMark[], gone: readonly CyclesCardMark[]): CyclesCardMark[] =>
+  marks.filter((mark) => !hasMark(gone, mark));
+
+const sameMarks = (a: readonly CyclesCardMark[], b: readonly CyclesCardMark[]): boolean =>
+  a.length === b.length && a.every((mark, i) => sameMark(mark, b[i]!));
+
+/** The state with these marks wanted and drawn: every wanted one is drawn, unless something has yet to shut. */
+function moved(state: CyclesCardOpened, wanted: readonly CyclesCardMark[], drawn: readonly CyclesCardMark[]): CyclesCardOpened {
+  const next = drawn.every((mark) => hasMark(wanted, mark)) ? [...drawn, ...without(wanted, drawn)] : drawn;
+  return sameMarks(state.wanted, wanted) && sameMarks(state.drawn, next) ? state : { wanted, drawn: next };
 }
 
-/** A press on a mark: the wanted one shuts, and any other opens. */
-export function pressMark(state: CyclesCardOpened, mark: CyclesCardMark): CyclesCardOpened {
-  return wantMark(state, sameMark(state.wanted, mark) ? null : mark);
+/** Ask for these marks and no others. */
+export function wantMarks(state: CyclesCardOpened, marks: readonly CyclesCardMark[]): CyclesCardOpened {
+  return moved(state, marks, state.drawn);
 }
 
-/** The mark drawn open has shut: the wanted one takes its place. */
-export function markShut(state: CyclesCardOpened): CyclesCardOpened {
-  return { ...state, drawn: state.wanted };
+/**
+ * A press on a mark. A wanted one shuts, and leaves the others. Any other
+ * opens: alone, or with `beside` (Shift) beside the ones that are open.
+ */
+export function pressMark(state: CyclesCardOpened, mark: CyclesCardMark, beside: boolean): CyclesCardOpened {
+  if (hasMark(state.wanted, mark)) return wantMarks(state, without(state.wanted, [mark]));
+  return wantMarks(state, beside ? [...state.wanted, mark] : [mark]);
 }
 
-/** Whether the mark drawn open is on its way shut. */
-export function markClosing(state: CyclesCardOpened): boolean {
-  return state.drawn !== null && !sameMark(state.drawn, state.wanted);
+/** A mark drawn open has shut. Once none is left to shut, the wanted ones are drawn. */
+export function markShut(state: CyclesCardOpened, mark: CyclesCardMark): CyclesCardOpened {
+  return moved(state, state.wanted, without(state.drawn, [mark]));
+}
+
+/**
+ * A map has no room for all its open marks: the ones in `gives` shut, and the
+ * ones in `waits`, which had not begun to open, do so once they have.
+ */
+export function crowdedMarks(
+  state: CyclesCardOpened,
+  gives: readonly CyclesCardMark[],
+  waits: readonly CyclesCardMark[],
+): CyclesCardOpened {
+  return moved(state, without(state.wanted, gives), without(state.drawn, waits));
+}
+
+/** Whether a mark drawn open is on its way shut. */
+export function markClosing(state: CyclesCardOpened, mark: CyclesCardMark): boolean {
+  return hasMark(state.drawn, mark) && !hasMark(state.wanted, mark);
 }
 
 /**
@@ -62,21 +93,26 @@ export type CyclesCardMarkStanding = "here" | "gone" | "unread";
  * The state read against what the card draws. A mark that is gone is no longer
  * wanted. One drawn open with no map to shut it on gives way at once, since
  * nothing would ever say it had shut. A wanted one not read yet is kept, so a
- * card opened again finds its mark when the record arrives.
+ * card opened again finds its marks when the record arrives.
  */
 export function settleOpened(
   state: CyclesCardOpened,
   standing: (mark: CyclesCardMark) => CyclesCardMarkStanding,
 ): CyclesCardOpened {
-  const wanted = state.wanted !== null && standing(state.wanted) === "gone" ? null : state.wanted;
-  const stuck = state.drawn !== null && !sameMark(state.drawn, wanted) && standing(state.drawn) !== "here";
-  const drawn = stuck ? wanted : state.drawn;
-  return wanted === state.wanted && drawn === state.drawn ? state : { wanted, drawn };
+  const wanted = state.wanted.filter((mark) => standing(mark) !== "gone");
+  return moved(
+    state,
+    wanted,
+    state.drawn.filter((mark) => hasMark(wanted, mark) || standing(mark) === "here"),
+  );
 }
 
-/** A saved mark read back, or null for anything that is not one. */
-export function parseOpenedMark(value: unknown): CyclesCardMark | null {
-  if (typeof value !== "object" || value === null) return null;
-  const { cycle, key } = value as Record<string, unknown>;
-  return typeof cycle === "string" && typeof key === "string" ? { cycle, key } : null;
+/** The saved marks read back, less anything that is not one. */
+export function parseOpenedMarks(value: unknown): CyclesCardMark[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((one: unknown) => {
+    if (typeof one !== "object" || one === null) return [];
+    const { cycle, key } = one as Record<string, unknown>;
+    return typeof cycle === "string" && typeof key === "string" ? [{ cycle, key }] : [];
+  });
 }

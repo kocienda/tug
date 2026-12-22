@@ -20,7 +20,8 @@
  * anywhere: the arc, the session running it, the commit it joined as, and its
  * brief, whose text is its own document's and is not repeated here. A sketch
  * is its circled letter. Another entry is a link, `18 · Title`; that and a
- * sketch's letter open the mark they name (`onMark`).
+ * sketch's letter open the mark they name (`onMark`), and with Shift beside
+ * the ones that are open.
  *
  * The map draws the frame, the disc and the motion, and makes what stands
  * inside one selectable text (`cycle-map-opening`).
@@ -84,7 +85,7 @@ export interface CycleMarkBodyProps {
   /** The opened mark's key: an entry's or a sketch's. */
   mark: string;
   /** Open another mark of this cycle, by its key. */
-  onMark: (key: string) => void;
+  onMark: (key: string, beside: boolean) => void;
   /** The body was still waiting on the arc's record when it was drawn, and now has it: it may be taller. */
   onSettled: () => void;
 }
@@ -205,7 +206,7 @@ function RowContent({
 }: {
   row: CycleEntryRow | CycleSketchRow;
   read: CycleRead;
-  onMark: (key: string) => void;
+  onMark: (key: string, beside: boolean) => void;
 }): React.ReactElement {
   switch (row.name) {
     case "Cycle":
@@ -276,7 +277,7 @@ function RowContent({
                 className="cycles-card-mark-link"
                 data-slot="cycles-card-mark-link"
                 data-to={link.key}
-                onClick={() => onMark(link.key)}
+                onClick={(e) => onMark(link.key, e.shiftKey)}
               >
                 {link.text}
               </TugPressable>
@@ -306,7 +307,7 @@ function SketchRef({
 }: {
   sketch: CycleReadSketch;
   hue: number | undefined;
-  onMark: (key: string) => void;
+  onMark: (key: string, beside: boolean) => void;
 }): React.ReactElement {
   return (
     <span className="cycles-card-mark-sketch">
@@ -315,7 +316,7 @@ function SketchRef({
         data-slot="cycles-card-mark-sketch"
         data-to={sketch.key}
         aria-label={`Sketch ${sketch.letter}`}
-        onClick={() => onMark(sketch.key)}
+        onClick={(e) => onMark(sketch.key, e.shiftKey)}
       >
         <TugSeal pressable hue={hue}>
           {sketch.letter}

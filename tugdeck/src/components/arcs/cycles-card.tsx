@@ -13,9 +13,11 @@
  * naming it. A cycle that finishes or closes stays where it is until the user
  * takes it out, and a closed one is a record: it is given no verb and no act.
  *
- * A press on a mark opens it where it stands, one at a time in the card
- * (`cycles-card-opened`), and the card scrolls to show the whole of it. The
- * open mark's number, or Escape, closes it. Which mark is open is this card's
+ * A press on a mark opens it where it stands, alone in the card, and a
+ * Shift-press opens it beside the ones that are open (`cycles-card-opened`).
+ * The card scrolls to show the whole of it. An open mark's number closes it,
+ * and Escape closes them all. Where a map has no room for one more, the mark
+ * opened longest ago gives way. Which marks are open is this card's
  * alone, saved with it: no press here moves another surface, nor one there
  * this one. The one crossing is Show in Card, on what is opened in the
  * sidebar: the card takes the cycle in if it lacks it, opens the mark and
@@ -39,14 +41,16 @@ import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef,
 
 import { ArcVerbsHost, useFollowedSessionId } from "@/components/arcs/arc-row-verbs";
 import {
+  crowdedMarks,
+  hasMark,
   markClosing,
   markShut,
   NOTHING_OPENED,
-  parseOpenedMark,
+  parseOpenedMarks,
   pressMark,
   sameMark,
   settleOpened,
-  wantMark,
+  wantMarks,
   type CyclesCardMark,
   type CyclesCardMarkStanding,
   type CyclesCardOpened,
@@ -104,8 +108,8 @@ import { sessionLineStore } from "@/lib/session-line-store";
 interface CyclesCardBag {
   scope: CyclesCardScope;
   tile: CyclesCardTile;
-  /** The mark that is open, or null. */
-  open: CyclesCardMark | null;
+  /** The marks that are open, in the order they were opened. */
+  open: readonly CyclesCardMark[];
   /** In the bag Show in Card makes a card with, never saved: scroll to the open mark. */
   show?: true;
 }
@@ -119,30 +123,38 @@ const MAPS_ORDER = 10;
 
 /** What a cycle's map is given to open its marks with. */
 interface CycleOpening {
-  /** The mark of this cycle that is wanted, or null. */
-  wanted: string | null;
-  /** The mark of this cycle that is drawn open, or null. */
-  drawn: string | null;
-  closing: boolean;
-  press: (key: string) => void;
-  goTo: (key: string) => void;
-  /** The mark drawn open was asked for from the sidebar, and has not been shown yet. */
-  announced: boolean;
+  /** The marks of this cycle that are wanted. */
+  wanted: readonly string[];
+  /** The marks of this cycle that are drawn open. */
+  drawn: readonly {
+    key: string;
+    closing: boolean;
+    /** It was asked for from the sidebar, and has not been shown yet. */
+    announced: boolean;
+  }[];
+  press: (key: string, beside: boolean) => void;
+  goTo: (key: string, beside: boolean) => void;
   /** A mark has opened, and the card has scrolled to it. */
   shown: () => void;
-  shut: () => void;
+  shut: (key: string) => void;
+  /** The map has no room for all of them (`crowdedMarks`). */
+  crowded: (gives: readonly string[], waits: readonly string[]) => void;
   /** Where the map's marks start in the card's Tab walk. */
   order: number;
 }
 
 /** Whether a cycle the card holds has a mark with this key. */
-function hasMark(read: Pick<CycleRead, "tiles" | "sketches">, key: string): boolean {
+function drawsMark(read: Pick<CycleRead, "tiles" | "sketches">, key: string): boolean {
   return read.tiles.some((t) => entryKey(t.n) === key) || read.sketches.some((s) => s.key === key);
 }
 
-/** The frame of the mark the card has open, or null. */
-function openedFrame(card: HTMLElement | null): HTMLElement | null {
-  return card?.querySelector<HTMLElement>('[data-slot="cycle-map-opened"]') ?? null;
+/** The frame of a mark the card has open, or null while it is shut. */
+function openedFrame(card: HTMLElement | null, { cycle, key }: CyclesCardMark): HTMLElement | null {
+  return (
+    card?.querySelector<HTMLElement>(
+      `[data-slot="cycles-card-cycle"][data-cycle="${CSS.escape(cycle)}"] [data-slot="cycle-map-opened"][data-key="${CSS.escape(key)}"]`,
+    ) ?? null
+  );
 }
 
 export interface CyclesCardContentProps {
@@ -184,7 +196,7 @@ function CyclesCardBody({ cardId }: CyclesCardContentProps): React.ReactElement 
   const tileRef = useRef(tile);
   tileRef.current = tile;
   const items = useMemo(() => cyclesCardItems(scope, source), [scope, source]);
-  // The open mark is settled as the scope is: what is drawn and saved is read
+  // The open marks are settled as the scope is: what is drawn and saved is read
   // against the latest frame, and the state follows.
   const [savedOpened, setOpened] = useState<CyclesCardOpened>(NOTHING_OPENED);
   const opened = useMemo(
@@ -192,7 +204,7 @@ function CyclesCardBody({ cardId }: CyclesCardContentProps): React.ReactElement 
       settleOpened(savedOpened, ({ cycle, key }): CyclesCardMarkStanding => {
         if (!scope.held.some((one) => one.id === cycle)) return "gone";
         const item = items.find((one) => one.id === cycle);
-        if (item?.kind === "open") return hasMark(item.read, key) ? "here" : "gone";
+        if (item?.kind === "open") return drawsMark(item.read, key) ? "here" : "gone";
         return item?.kind === "closed" ? "here" : "unread";
       }),
     [savedOpened, scope, items],
@@ -213,9 +225,9 @@ function CyclesCardBody({ cardId }: CyclesCardContentProps): React.ReactElement 
       const restored = parseCyclesScope(bag?.scope);
       if (restored !== null) setScope(restored);
       setTile(parseCyclesTile(bag?.tile));
-      const mark = parseOpenedMark(bag?.open);
-      setOpened({ wanted: mark, drawn: mark });
-      if (bag?.show === true) setAsked(mark);
+      const marks = parseOpenedMarks(bag?.open);
+      setOpened({ wanted: marks, drawn: marks });
+      if (bag?.show === true) setAsked(marks[0] ?? null);
     },
   });
 
@@ -226,13 +238,13 @@ function CyclesCardBody({ cardId }: CyclesCardContentProps): React.ReactElement 
       show: (cycle, key) => {
         const mark = { cycle: cycle.id, key };
         setScope((was) => holdCycle(was, cycle));
-        const frame = openedFrame(cardRef.current);
-        if (frame !== null && sameMark(openedRef.current.wanted, mark) && sameMark(openedRef.current.drawn, mark)) {
+        const frame = openedFrame(cardRef.current, mark);
+        if (frame !== null && hasMark(openedRef.current.wanted, mark)) {
           revealWhole(frame);
           return;
         }
         setAsked(mark);
-        setOpened((was) => wantMark(was, mark));
+        setOpened((was) => wantMarks(was, [mark]));
       },
     });
     return () => unregisterOpenCard("cycles", cardId);
@@ -266,12 +278,12 @@ function CyclesCardBody({ cardId }: CyclesCardContentProps): React.ReactElement 
   const tileCaption = useId();
   const cardRef = useRef<HTMLDivElement | null>(null);
   const cardResponder = useId();
-  // Escape closes the open mark. With none open the card has no answer to it,
-  // so it goes on to whatever else would take it.
+  // Escape closes every open mark. With none open the card has no answer to
+  // it, so it goes on to whatever else would take it.
   const { ResponderScope, responderRef } = useOptionalResponder({
     id: cardResponder,
     actions:
-      opened.wanted === null ? {} : { [TUG_ACTIONS.CANCEL_DIALOG]: () => setOpened((was) => wantMark(was, null)) },
+      opened.wanted.length === 0 ? {} : { [TUG_ACTIONS.CANCEL_DIALOG]: () => setOpened((was) => wantMarks(was, [])) },
   });
   const { ResponderScope: BarScope, responderRef: barRef } = useResponderForm({
     parentId: cardResponder,
@@ -284,22 +296,26 @@ function CyclesCardBody({ cardId }: CyclesCardContentProps): React.ReactElement 
   });
 
   const openingOf = (cycle: string, i: number): CycleOpening => ({
-    wanted: opened.wanted?.cycle === cycle ? opened.wanted.key : null,
-    drawn: opened.drawn?.cycle === cycle ? opened.drawn.key : null,
-    closing: markClosing(opened),
-    press: (key) => setOpened((was) => pressMark(was, { cycle, key })),
-    goTo: (key) => {
+    wanted: opened.wanted.filter((mark) => mark.cycle === cycle).map((mark) => mark.key),
+    drawn: opened.drawn
+      .filter((mark) => mark.cycle === cycle)
+      .map((mark) => ({ key: mark.key, closing: markClosing(opened, mark), announced: sameMark(asked, mark) })),
+    press: (key, beside) => setOpened((was) => pressMark(was, { cycle, key }, beside)),
+    goTo: (key, beside) => {
       const mark = { cycle, key };
-      if (!sameMark(openedRef.current.wanted, mark)) {
-        setOpened((was) => wantMark(was, mark));
+      if (!hasMark(openedRef.current.wanted, mark)) {
+        setOpened((was) => pressMark(was, mark, beside));
         return;
       }
-      const frame = openedFrame(cardRef.current);
+      const frame = openedFrame(cardRef.current, mark);
       if (frame !== null) revealWhole(frame);
     },
-    announced: asked !== null && sameMark(asked, opened.drawn) && asked.cycle === cycle,
     shown: () => setAsked(null),
-    shut: () => setOpened(markShut),
+    shut: (key) => setOpened((was) => markShut(was, { cycle, key })),
+    crowded: (gives, waits) => {
+      const marks = (keys: readonly string[]): CyclesCardMark[] => keys.map((key) => ({ cycle, key }));
+      setOpened((was) => crowdedMarks(was, marks(gives), marks(waits)));
+    },
     order: MAPS_ORDER + i * CYCLE_MAP_ORDER_ROOM,
   });
 
@@ -476,17 +492,21 @@ function CycleFigure({
   note?: string;
 }): React.ReactElement {
   const { wanted, drawn, shown: onShown } = opening;
-  // The open mark is the chosen one, so the wires into it are lit.
-  const chosen = useMemo<ReadonlySet<string>>(() => (wanted === null ? NO_PICKS : new Set([wanted])), [wanted]);
-  // The frame the card has scrolled to. A detail that grows after that, when
+  // The open marks are the chosen ones, so the wires into them are lit.
+  const wantedKeys = wanted.join(" ");
+  const chosen = useMemo<ReadonlySet<string>>(
+    () => (wantedKeys === "" ? NO_PICKS : new Set(wantedKeys.split(" "))),
+    [wantedKeys],
+  );
+  // The frame the card scrolled to last. A detail that grows after that, when
   // its arc's record arrives late, is scrolled to again once it has its new
   // height; one the card was restored with is left where it is.
   const shown = useRef<HTMLElement | null>(null);
-  const onSettled = useCallback(() => {
+  const onSettled = useCallback((key: string) => {
     // The map takes the new height at the end of one frame, so it is read in the next.
     requestAnimationFrame(() =>
       requestAnimationFrame(() => {
-        if (shown.current?.isConnected) revealWhole(shown.current);
+        if (shown.current?.isConnected && shown.current.dataset.key === key) revealWhole(shown.current);
       }),
     );
   }, []);
@@ -495,20 +515,19 @@ function CycleFigure({
     revealWhole(frame);
     onShown();
   };
-  const entry = drawn === null ? undefined : read.entries.find((e) => e.key === drawn);
-  const open: CycleMapOpen | null =
-    drawn === null
-      ? null
-      : {
-          key: drawn,
-          closing: opening.closing,
-          ...(entry !== undefined ? { lane: laneHue(entry.n) } : {}),
-          head: <CycleMarkHead read={read} mark={drawn} />,
-          body: <CycleMarkBody read={read} mark={drawn} onMark={opening.goTo} onSettled={onSettled} />,
-          onClosed: opening.shut,
-          announced: opening.announced,
-          onOpened,
-        };
+  const open = drawn.map(({ key, closing, announced }): CycleMapOpen => {
+    const entry = read.entries.find((e) => e.key === key);
+    return {
+      key,
+      closing,
+      ...(entry !== undefined ? { lane: laneHue(entry.n) } : {}),
+      head: <CycleMarkHead read={read} mark={key} />,
+      body: <CycleMarkBody read={read} mark={key} onMark={opening.goTo} onSettled={() => onSettled(key)} />,
+      onClosed: () => opening.shut(key),
+      announced,
+      onOpened,
+    };
+  });
   return (
     <CycleHostPartsContext.Provider value={parts}>
       <section className="cycles-card-cycle" data-slot="cycles-card-cycle" data-cycle={read.id} data-standing={standing}>
@@ -532,6 +551,7 @@ function CycleFigure({
           onClear={noPress}
           open={open}
           onGoTo={opening.goTo}
+          onCrowded={opening.crowded}
           focus={{ group: CARD_FOCUS_GROUP, order: opening.order }}
         />
       </section>

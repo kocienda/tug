@@ -10,7 +10,7 @@
  *      Their words are not wrapped again on the way. Its wires still end on it,
  *      and the card scrolls to show the whole of it.
  *   2. A press on another mark shuts the open one and then opens that one:
- *      there is never more than one open.
+ *      a plain press never leaves more than one open (at1010 has Shift-press).
  *   3. The open mark's disc closes it, and so does Escape, and the map is then
  *      exactly as it was.
  *
