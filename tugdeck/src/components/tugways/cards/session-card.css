@@ -609,7 +609,7 @@
    INSIDE itself — a tool block's result list, the AskUserQuestion options —
    handing each of them entry-sized spacing meant for the column that holds
    them. The reserved scrollbar track and the replay paint gate are the list's
-   own props (`reserveScrollbar`, `concealed`). */
+   own props (`scrollbar`, `concealed`). */
 .session-card-transcript-list {
   --tugx-list-view-row-gap: 24px;
   --tugx-list-view-padding-block: var(--tug-space-md);

@@ -3746,8 +3746,11 @@ export const SessionTranscriptHost = forwardRef<
               cellRenderers={cellRenderers}
               componentStatePreservationKey="session-card-transcript"
               followBottom
-              // The column never reflows when the scrollbar arrives.
-              reserveScrollbar
+              // The list draws its own bar: WebKit's thumb drag ignores View ›
+              // Zoom's transform, and on a long transcript its thumb ran the
+              // zoom factor × the pointer. The drawn bar's lane is always
+              // reserved, so the column never reflows when it arrives.
+              scrollbar="drawn"
               // [DT10] paint gate: the list keeps its layout and measures its
               // cells while a replay window is open, then reveals settled.
               concealed={isReplaying && !loadingPrevious}

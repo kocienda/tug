@@ -644,6 +644,13 @@ export interface TugListRenderedRange {
 export type TugListViewSizing = TugSizing;
 
 /**
+ * Who draws the list's scrollbar. `native` is WebKit's own bar; `drawn` is a
+ * bar the list draws in the same lane and drags itself, so the thumb stays
+ * under the pointer under View › Zoom, whose transform WebKit's drag ignores.
+ */
+export type TugListViewScrollbar = "native" | "drawn";
+
+/**
  * The list's own border. `"muted"` is the quiet edge of a box of options in a
  * sheet; `"field"` is a form field's edge, for a list that stands beside a
  * text field and should read as one of its family.

@@ -195,6 +195,7 @@ import { useListViewPinAndRestore } from "./tug-list-view/use-pin-and-restore";
 import { useListViewRangeReveal } from "./tug-list-view/use-range-reveal";
 import { useListViewHandle } from "./tug-list-view/use-handle";
 import { useListViewFocusEngine } from "./tug-list-view/use-focus-engine";
+import { useScrollThumb } from "./tug-list-view/use-scroll-thumb";
 import { useListViewCellCallbacks } from "./tug-list-view/use-cell-callbacks";
 import {
   useListViewDisplayLifecycle,
@@ -209,6 +210,7 @@ import type {
   TugListViewHandle,
   TugListRenderedRange,
   TugListViewSizing,
+  TugListViewScrollbar,
   TugListViewFrame,
   TugListViewInset,
   TugListViewScrollPaddingEnd,
@@ -236,6 +238,7 @@ export type {
   TugListViewHandle,
   TugListRenderedRange,
   TugListViewSizing,
+  TugListViewScrollbar,
   TugListViewFrame,
   TugListViewInset,
   TugListViewScrollPaddingEnd,
@@ -635,6 +638,19 @@ export interface TugListViewProps<
    * @default false
    */
   reserveScrollbar?: boolean;
+
+  /**
+   * Who draws the scrollbar. `drawn` hides WebKit's bar, keeps its 12px lane
+   * as padding (so the rows' width does not move), and draws a thumb in that
+   * lane whose drag, track paging and Option-press jump the list owns. Use it
+   * on a long list a reader drags through: WebKit's own thumb drag ignores the
+   * transform View › Zoom puts on the deck root, so under a zoom its thumb
+   * runs the zoom factor × the pointer. The lane is always reserved, as
+   * `reserveScrollbar` reserves it.
+   * @selector [data-scrollbar="drawn"]
+   * @default "native"
+   */
+  scrollbar?: TugListViewScrollbar;
 
   /**
    * Hide the list's paint while keeping its layout. Cells still mount and are
@@ -1217,6 +1233,7 @@ const TugListViewInner = React.forwardRef<TugListViewHandle, TugListViewProps>(
       rowVariant,
       sizing,
       reserveScrollbar = false,
+      scrollbar = "native",
       concealed = false,
       modalCell = null,
       presentation,
@@ -1286,6 +1303,11 @@ const TugListViewInner = React.forwardRef<TugListViewHandle, TugListViewProps>(
     }
 
     const scrollContainerRef = React.useRef<HTMLDivElement | null>(null);
+    // The drawn scrollbar (`scrollbar="drawn"`): its rail and thumb, sized,
+    // painted and dragged by `useScrollThumb` ([L06]).
+    const scrollRailRef = React.useRef<HTMLDivElement | null>(null);
+    const scrollThumbRef = React.useRef<HTMLDivElement | null>(null);
+    useScrollThumb(scrollbar === "drawn", scrollContainerRef, scrollRailRef, scrollThumbRef);
     // Live gate for the ResizeObserver's offscreen-skip stamping — a ref
     // so the long-lived observer callback reads the current prop value
     // without re-installing the observer.
@@ -2534,6 +2556,7 @@ const TugListViewInner = React.forwardRef<TugListViewHandle, TugListViewProps>(
         data-row-variant={rowVariant}
         data-sizing={sizing === "content" ? "content" : undefined}
         data-reserve-scrollbar={reserveScrollbar ? "" : undefined}
+        data-scrollbar={scrollbar === "drawn" ? "drawn" : undefined}
         data-concealed={concealed ? "" : undefined}
         data-presentation={presentation === "rail" ? "rail" : undefined}
         data-frame={frame === undefined || frame === "none" ? undefined : frame}
@@ -2574,7 +2597,17 @@ const TugListViewInner = React.forwardRef<TugListViewHandle, TugListViewProps>(
             First in flow, so a `::before` pseudo could never take its place;
             sticky so the block-axis breathing room does not push the scrollport
             top away from sticky group headers. */}
-        <div className="tug-list-view-top-spacer" aria-hidden="true" />
+        <div className="tug-list-view-top-spacer" aria-hidden="true">
+          {/* The drawn scrollbar's rail ([`scrollbar="drawn"`]): pinned with
+              the spacer at the scrollport's top and stood out over the lane
+              the hidden native bar left as padding. `useScrollThumb` sizes it
+              and paints the thumb ([L06]). */}
+          {scrollbar === "drawn" ? (
+            <div ref={scrollRailRef} className="tug-list-view-scroll-rail" data-slot="tug-list-view-scroll-rail">
+              <div ref={scrollThumbRef} className="tug-list-view-scroll-thumb" />
+            </div>
+          ) : null}
+        </div>
         {/* Leading content — a permanent, un-indexed element above row 0 that
             scrolls with the content (see `leading` prop). Sits ABOVE
             the top spacer, because the spacer stands in for evicted rows:

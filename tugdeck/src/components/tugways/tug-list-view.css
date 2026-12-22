@@ -259,6 +259,62 @@ body {
   overflow-y: scroll;
 }
 
+/* ---- Drawn scrollbar (`scrollbar="drawn"`) ----
+   WebKit's bar is hidden and its lane kept as padding, so the rows' width is
+   what it was with the bar laid out; the rail stands over that lane, pinned
+   with the sticky top spacer it lives in, and `useScrollThumb` paints and
+   drags the thumb. The lane is `tug.css`'s 12px scrollbar width, and the
+   thumb wears that bar's face: a 2px transparent border clipped from a
+   rounded fill, the muted ink on hover and while held. `overflow-y: scroll`
+   keeps the lane's behaviour identical whether or not the list overflows. */
+.tug-list-view[data-scrollbar="drawn"] {
+  --tugx-list-view-own-scroll-lane: 12px;
+  overflow-y: scroll;
+  scrollbar-width: none;
+  padding-inline-end: calc(var(--tugx-list-view-own-padding-inline) + var(--tugx-list-view-own-scroll-lane));
+}
+
+.tug-list-view[data-scrollbar="drawn"]::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.tug-list-view-scroll-rail {
+  position: absolute;
+  top: 0;
+  left: calc(100% + var(--tugx-list-view-own-padding-inline));
+  width: var(--tugx-list-view-own-scroll-lane);
+  z-index: 2;
+  pointer-events: auto;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: default;
+}
+
+.tug-list-view-scroll-thumb {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  box-sizing: border-box;
+  border: 2px solid transparent;
+  border-radius: 5px;
+  background: var(--tug7-element-global-border-normal-default-rest);
+  background-clip: padding-box;
+  will-change: transform;
+}
+
+.tug-list-view-scroll-rail[data-idle] .tug-list-view-scroll-thumb {
+  display: none;
+}
+
+.tug-list-view-scroll-thumb:hover,
+.tug-list-view-scroll-rail[data-dragging] .tug-list-view-scroll-thumb {
+  background: var(--tug7-element-global-border-normal-muted-rest);
+  background-clip: padding-box;
+}
+
 /* ---- Concealed (`concealed`) ----
    `visibility: hidden`, not `display: none`: the subtree keeps its layout
    box, so the list's own measurement and scroll restore proceed while its
