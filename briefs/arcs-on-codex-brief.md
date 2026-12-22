@@ -12,6 +12,7 @@
 - One arc does not mix engines.
 - "If we are on Codex, then I think we need a similar model choice like we have for Claude and Anthropic models."
 - On how much access a Codex stage gets: "Why would this be any different than what we do for Claude Code now?"
+- On Codex's sandbox, once its effect was shown: "I see no reason why it would run in a way that is hampered as compared to what we've been doing with Claude Code for many months now."
 - On a plan limit reached mid-arc: "It really is the same as for Claude Code."
 - The skills are Tug's. That became `briefs/tug-skills-brief.md`, which has landed: skills are now defined in Tug's terms in `tugplug/`, and the Claude plugin is produced from them.
 
@@ -23,7 +24,9 @@ Read from the tree at `95391aaec` on 2026-12-22. The runs used `codex-cli 0.179.
 
 ### Codex
 
-**[F01] The sandbox Tug asks for blocks what an arc does.** Under `workspace-write`, run through `codex sandbox`, a command could write files in the project and in a worktree inside it. It could not commit in either place, add a worktree, write outside the project, or reach `localhost`. Adding the git directory and the outside directory as writable roots allowed the first three, and turning network access on allowed the last. Every mode but Bypass and Plan uses this sandbox (`tugcode/src/codex/modes.ts`). **(verified by run)**
+**[F01] The sandbox Tug asks for blocks what an arc does.** Under `workspace-write`, run through `codex sandbox`, a command could write files in the project and in a worktree inside it. It could not commit in either place, add a worktree, write outside the project, or reach `localhost`. Adding the git directory and the outside directory as writable roots allowed the first three, and turning network access on allowed the last. **(verified by run)**
+
+**[F12] The sandbox is Tug's choice.** `tugcode/src/codex/modes.ts` maps each of Tug's modes to an approval policy, a sandbox and a reviewer, and `tugcode/src/codex/engine.ts` sends all three with each thread and turn. Default, Accept Edits and Auto ask for `workspace-write`, Plan for `read-only`, and Bypass for `danger-full-access`, which is no sandbox. The table came from [B27] of the earlier brief, which was written before the sandbox's effect on commits was known. Tug starts Claude Code with no sandbox setting in any mode. Codex sets the policy and the sandbox independently, but the captures only ran full access with the policy `never`. **(verified)**
 
 **[F02] Codex has standing rules for commands.** A rules file with `prefix_rule(pattern=["tugtool"], decision="allow")` matched `tugtool arc commit x` in `codex execpolicy check`. It did not match `git commit`, and it did not match `tugtool` spelled by its full path. Whether an allowed command then runs outside the sandbox in a real turn was not tested. **(match verified by run; the effect is not)**
 
@@ -69,9 +72,19 @@ Read from the tree at `95391aaec` on 2026-12-22. The runs used `codex-cli 0.179.
 
 ### Access
 
-**[B06] The card's mode decides, with `tugtool` allowed as it is on Claude.** Tug's hook already approves `tugtool` on Claude. On Codex a standing rule in Tug's own Codex home does the same, for the bare name and the bundle's full path ([F02]). Arcs commit, and write their records, through `tugtool`, so this covers most of what [F01] blocks. Anything else the sandbox stops goes through Codex's request to leave it, which [B05] or the card's mode answers. The sandbox is not widened for stages.
+**[B06] Codex runs without a sandbox wherever Claude Code does.** The user asked for no more hindrance than on Claude, where permission is a matter of asking and never of a sandbox. So the modes that write ask for full access, and the approval policy does the asking:
 
-**[B07] If a rule does not lift a command out of the sandbox, the sandbox is widened for every Codex session, not only for stages.** The writable modes then gain the git directory and Tug's data directory, and `localhost` if Codex can grant it without the whole network. If it cannot, that is a choice about the user's safety and goes back to them.
+| Tug mode | Approval policy | Sandbox | Who answers |
+|---|---|---|---|
+| Default | `untrusted` | none | the user |
+| Accept Edits | `untrusted` | none | the user for commands; Tug accepts patches |
+| Auto | `untrusted` | none | Codex reviewer |
+| Plan | `on-request` | `read-only` | the user, as today |
+| Bypass | `never` | none | nobody, as today |
+
+This holds for every Codex session, not only for arcs. The policy has to be `untrusted`, because `on-request` leaves asking to the model and there would be no sandbox behind it. Accept Edits then asks before a command, as it does on Claude, which it does not do on Codex today.
+
+**[B07] `tugtool` runs without asking, as it does on Claude.** The hook already approves it there. On Codex a standing rule in the Codex home Tug keeps does the same, for the bare name and the full path in the bundle ([F02]).
 
 ### The wheel
 
@@ -91,7 +104,7 @@ Read from the tree at `95391aaec` on 2026-12-22. The runs used `codex-cli 0.179.
 
 **[B14] A Codex session is given every prompt file that is true on Codex.** The work grammar, the arc files and the working rules are no longer held back. In `tugplug/tool-calls.md` and `tugplug/file-editing.md`, the passages true only of Claude Code move to a file in Claude's own directory. `tugplug/ask-user-question.md` describes Claude's tool alone and stays held. Claude is still given all the same text, though its order may change.
 
-**[B15] The divergence list ends true.** `tuglaws/engine-divergences.md` loses the row for arcs and skills and the rows for prompt files now given. It gains the one from [B05], automatic resume, and anything the probes turn up.
+**[B15] The divergence list ends true.** `tuglaws/engine-divergences.md` loses the row for arcs and skills and the rows for prompt files now given. It also loses the row saying Accept Edits does not ask before a shell command ([B06]). It gains the one from [B05], automatic resume, and anything the probes turn up.
 
 ---
 
@@ -99,8 +112,8 @@ Read from the tree at `95391aaec` on 2026-12-22. The runs used `codex-cli 0.179.
 
 Each is settled by a probe with a real Codex turn, in the arc's first step, and each has its answer ready either way.
 
-- **Does an allowed command run outside the sandbox?** Yes keeps [B06]; no takes [B07].
-- **Does the hook run outside it?** The hook asks tugcast on `localhost`, and it lets the call through when it gets no answer, so a blocked hook would lose the step boundary silently. If it is blocked, tugcode asks and hands the hook the answer.
+- **Does `untrusted` with no sandbox ask before every command that is not a plain read, and before every patch?** The two have not been run together. If something slips through unasked, the hook asks in its place, since it sees every call.
+- **Does the Codex reviewer answer in that pairing?** It has only been run with the sandbox. If it does not, Auto asks the user as Accept Edits does, and says so. An arc is not held up by that, since [B05] answers for its stages.
 - **Is `allow_implicit_invocation` honoured?** [B04] has both answers.
 - **Can Codex be kept from starting sub-agents?** Its schema has them, and every arc skill refuses them. If there is no switch, the skill's own text is the only guard, and that is a divergence.
 
@@ -109,6 +122,7 @@ Each is settled by a probe with a real Codex turn, in the arc's first step, and 
 ## Non-goals {#non-goals}
 
 - **Stages on different engines in one arc.** The user ruled it out.
+- **A wider sandbox in place of none.** Listing writable folders and opening the network piece by piece would leave Codex failing wherever the list fell short.
 - **More access for a stage than for the session it runs in**, beyond what the skill's settings grant on Claude too.
 - **Moving background work to Codex.** Drafts, titles and the merge resolver stay on Claude, by the earlier brief.
 - **A settings screen for stage models.** They are declared in the project's config today, for Claude too.
@@ -124,7 +138,7 @@ Each is settled by a probe with a real Codex turn, in the arc's first step, and 
 1. The probes of the open questions, added to `just capture-codex-capabilities` so later versions are checked too.
 2. The Codex directory in `tugplug/engines/`, the renderer producing both, and the build shipping both ([B01], [B02]).
 3. Skills on an ordinary Codex session: loading, commands, the popup, and who may start what ([B03], [B04]).
-4. The skill's limits and the rule for `tugtool` ([B05], [B06] or [B07]).
+4. The modes without a sandbox, the rule for `tugtool`, and the skill's limits ([B05], [B06], [B07]).
 5. A new session in place, with the stage's facts and environment ([B09]).
 6. The wheel: the arc's engine, stage models, handing the card back, and compaction ([B08], [B10], [B11], [B12]).
 7. The prompt files and the divergence list ([B14], [B15]).
