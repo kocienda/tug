@@ -71,6 +71,30 @@ extern NSString *const SlakListKey;
      withCurrentSearchString:(nullable NSString *)search;
 - (nullable NSString *)slakList:(SlakPart *)list typeSelectStringForRow:(int)row;
 - (int)slakList:(SlakPart *)list nextTypeSelectMatchFromRow:(int)from toRow:(int)to forString:(NSString *)search;
+/* A row's layer made as the row comes into view, and dropped as it leaves
+ * it or is removed, as the table tells `tableView:didAddRowView:forRow:` and
+ * `tableView:didRemoveRowView:forRow:`: a list holds a layer only for the
+ * rows in view, and those within the view's `residentMargin` of it (R36).
+ * A removed row is told at -1, as the table tells a removed row's view;
+ * every other at the row it stands at. */
+- (void)slakList:(SlakPart *)list didAddRow:(int)row;
+- (void)slakList:(SlakPart *)list didRemoveRow:(int)row;
+/* A row's own height, as `tableView:heightOfRow:`, -1 for the list's
+ * `rowHeight`. A list whose delegate answers it asks it, as the table was
+ * read to ask (R36): every row's at a load and at a full reload, the new
+ * rows' at a note that the number changed, the named rows' at a note that
+ * their heights changed, an inserted row's at its place, a moved row's at
+ * its new index, and none at a reload of rows, a remove or a scroll. */
+- (float)slakList:(SlakPart *)list heightOfRow:(int)row;
+@end
+
+/* Where a list's rows come from, as a table's data source: the list asks
+ * its count when the data source is set, at a full reload and at a note
+ * that the number changed, once each, and at no other time (R35). An insert
+ * and a remove raise and lower the count themselves. The data source keeps
+ * the rows; the list keeps only how many it shows. */
+@protocol SlakListDataSource <NSObject>
+- (int)numberOfRowsInSlakList:(SlakPart *)list;
 @end
 
 typedef NS_ENUM(NSInteger, SlakPartKind) {
@@ -135,6 +159,61 @@ typedef slim_rect (^SlakPartDraw)(slim_display_list *list, slim_id itemId, slim_
 @property(nonatomic, readonly) int clickedRow;
 /* A list's delegate. Not retained. */
 @property(nonatomic, weak, nullable) id<SlakListDelegate> delegate;
+/* A list's data source. Not retained. Setting it loads the list: its count
+ * is asked, and its rows are made anew, as a table loads when its data
+ * source is set. */
+@property(nonatomic, weak, nullable) id<SlakListDataSource> dataSource;
+/* A list's full reload, as a table's `reloadData`: the count is asked once,
+ * and every row is made anew, none of the old ones' layers kept (R35). The
+ * selection stays where it was while that row is still in the list. */
+- (void)reloadData;
+/* A note that the number of rows changed, as a table's
+ * `noteNumberOfRowsChanged`: the count is asked once, rows are added or
+ * dropped at the end, and every row that stays keeps its layer (R35). */
+- (void)noteNumberOfRowsChanged;
+/*
+ * A list's changes, as a table's verbs (R35). Each changes the list's rows
+ * and never the host's model, and asks the data source nothing; each is
+ * taken against the rows as they stand when it is called, inside a pair as
+ * outside one, as the table takes them. A row that stays keeps its layer.
+ *
+ * The selection follows its row through each with no question and no
+ * notice. A removed selected row leaves nothing selected and is told
+ * did-change, with no should-change and no is-changing: at once, or after
+ * the outermost `endUpdates` while a pair is open. There is no cursor apart
+ * from the selection. A held type-select search survives a change, and
+ * after its selected row is removed it searches on from that row's place. A
+ * press in flight on the list sees its selection moved with its row and is
+ * told is-changing at its loop's next tick; at the release it acts on the
+ * row under the pointer, as it always does.
+ */
+/* New rows at `indexes`, each its place once all are in, arriving by
+ * `animation` while the rows below make room (`SlakRowAnimation`); without
+ * one, under none, at once. */
+- (void)insertRowsAtIndexes:(NSIndexSet *)indexes;
+- (void)insertRowsAtIndexes:(NSIndexSet *)indexes withAnimation:(SlakRowAnimation)animation;
+/* The rows at `indexes` as they stand now go, leaving by `animation` while
+ * the rows below close up; without one, under none, at once. A row leaving
+ * by an animation is drawn as it was, a selected row still selected, while
+ * the selection already reads none, and the delegate is told it was
+ * removed as it ends (R37). */
+- (void)removeRowsAtIndexes:(NSIndexSet *)indexes;
+- (void)removeRowsAtIndexes:(NSIndexSet *)indexes withAnimation:(SlakRowAnimation)animation;
+/* The row at `from` goes to `to`, keeping its layer, which moves there
+ * with the rows it passes over the table's 0.4 s (R37). */
+- (void)moveRowAtIndex:(int)from toIndex:(int)to;
+/* The rows at `indexes` are drawn again, each keeping its layer. */
+- (void)reloadRowsAtIndexes:(NSIndexSet *)indexes;
+/* A pair, which nests: what it holds is told as one change. */
+- (void)beginUpdates;
+- (void)endUpdates;
+/* The height of every row the delegate gives none, as a table's
+ * `rowHeight`: the first row as measured until it is set, and 0 before a
+ * row has been. Setting it re-tiles the rows. */
+@property(nonatomic) float rowHeight;
+/* The named rows' heights are asked again and the rows re-tiled, as a
+ * table's `noteHeightOfRowsWithIndexesChanged:`. */
+- (void)noteHeightOfRowsWithIndexesChanged:(NSIndexSet *)indexes;
 @property(nonatomic, readonly) SlakPartKind kind;
 @property(nonatomic, readonly) slim_id partId;
 /* Where the part was asked to draw and the box it drew, in the view's
@@ -184,14 +263,16 @@ typedef slim_rect (^SlakPartDraw)(slim_display_list *list, slim_id itemId, slim_
                  draw:(SlakPartDraw)draw;
 /* A segmented control of `count` segments, which share its box evenly. */
 - (SlakPart *)addSegments:(int)count id:(slim_id)partId at:(slim_point)origin draw:(SlakPartDraw)draw;
-/* A list of `count` rows `width` wide, each as tall as the first row
- * measured, stacked from `origin`. Row `i` is the item
- * `slim_id_index(partId, i)`. */
-- (SlakPart *)addList:(int)count
-                   id:(slim_id)partId
-                   at:(slim_point)origin
-                width:(float)width
-                 draw:(SlakPartDraw)draw;
+/* A list `width` wide whose rows are stacked from `origin`, each as tall as
+ * its delegate says or, given none, as the list's `rowHeight`, the first row
+ * measured unless set. It has no rows until its data source is set and
+ * answers its count. Each row's item is `slim_id_index(partId, key)` under
+ * a key slak keeps for the row as its index changes; a list loaded once and
+ * never changed keys each row by its index. */
+- (SlakPart *)addListWithId:(slim_id)partId
+                         at:(slim_point)origin
+                      width:(float)width
+                       draw:(SlakPartDraw)draw;
 
 @property(nonatomic, readonly) NSArray<SlakPart *> *parts;
 
@@ -251,6 +332,10 @@ typedef slim_rect (^SlakPartDraw)(slim_display_list *list, slim_id itemId, slim_
 /* The items of the keyboard's marks, which stand over the parts. */
 @property(nonatomic, readonly) slim_id ringId;
 @property(nonatomic, readonly) slim_id caretId;
+/* How many looks the surface has worked out, for a part or a row: a count
+ * a test reads to know that an event touched only the parts and the rows
+ * near what is seen, however long a list is. */
+@property(nonatomic, readonly) NSUInteger lookCount;
 
 @end
 

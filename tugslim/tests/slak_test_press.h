@@ -7,9 +7,10 @@
  * person to make them, so this stands in at that door. `slak_test_press`
  * calls `mouseDown:` with `down`, and each time the loop asks for an event
  * it runs every block at the head of `steps`, then hands back the next
- * event, if the mask the loop asked with admits it. So a step's block runs
- * inside the press, where a check of what the press shows belongs, and the
- * loop's own mask decides what it is given.
+ * event, if the mask the loop asked with admits it. An `NSNull` in `steps`
+ * is the loop's deadline passing with no event: it is handed nothing. So a
+ * step's block runs inside the press, where a check of what the press shows
+ * belongs, and the loop's own mask decides what it is given.
  *
  * The script must end the press. When the loop asks with nothing left, or
  * with an event its mask does not admit, the press is released far off

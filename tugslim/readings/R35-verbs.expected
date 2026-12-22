@@ -1,0 +1,109 @@
+# R35-verbs: AppKit's side, frozen from a lab take (tugslim/tools/transcript.ts freeze).
+# systems: sequoia tahoe golden-gate
+should-change -> YES
+should-select row=3 -> YES
+is-changing selection=3
+did-change selection=3
+action clickedRow=3 selection=3
+change insert 2 begin effect=none selection=3
+add row=2
+change insert 2 end rows=61
+selection=4
+change remove 2 begin effect=none selection=4
+remove row=-1
+add row=21
+change remove 2 end rows=60
+selection=3
+change move 5 to 1 begin effect=none selection=3
+change move 5 to 1 end rows=60
+selection=4
+animate row position 0.400s curve=0.00,0.00,0.58,1.00
+change move 1 to 5 begin effect=none selection=4
+change move 1 to 5 end rows=60
+selection=3
+animate row position 0.400s curve=0.00,0.00,0.58,1.00
+change remove 2-3 begin effect=none selection=3
+remove row=-1
+remove row=-1
+add row=20
+add row=21
+did-change selection=none
+change remove 2-3 end rows=58
+selection=none
+change reload 3 begin effect=none selection=none
+change reload 3 end rows=58
+selection=none
+change reload selected begin effect=none selection=none
+change reload selected end rows=58
+selection=none
+change reload all begin effect=none selection=none
+remove row=0
+remove row=1
+remove row=2
+remove row=3
+remove row=4
+remove row=5
+remove row=6
+remove row=7
+remove row=8
+remove row=9
+remove row=10
+remove row=11
+remove row=12
+remove row=13
+remove row=14
+remove row=15
+remove row=16
+remove row=17
+remove row=18
+remove row=19
+remove row=20
+remove row=21
+count -> 58
+change reload all end rows=58
+selection=none
+add row=0
+add row=1
+add row=2
+add row=3
+add row=4
+add row=5
+add row=6
+add row=7
+add row=8
+add row=9
+add row=10
+add row=11
+add row=12
+add row=13
+add row=14
+add row=15
+add row=16
+add row=17
+add row=18
+add row=19
+add row=20
+add row=21
+change note number changed begin effect=none selection=none
+count -> 61
+change note number changed end rows=61
+selection=none
+remove row=22
+census with=0-21 n=22 visible=0-21 rows=61
+model=a row 0|b row 1|new 1|c row 2|d row 3|e row 4|f row 5|g row 6
+census with=0-21 n=22 visible=0-21 rows=60
+model=a row 0|b row 1|c row 2|d row 3|e row 4|f row 5|g row 6|h row 7
+census with=0-21 n=22 visible=0-21 rows=60
+model=a row 0|f row 5|b row 1|c row 2|d row 3|e row 4|g row 6|h row 7
+census with=0-21 n=22 visible=0-21 rows=60
+model=a row 0|b row 1|c row 2|d row 3|e row 4|f row 5|g row 6|h row 7
+census with=0-21 n=22 visible=0-21 rows=58
+model=a row 0|b row 1|e row 4|f row 5|g row 6|h row 7|i row 8|j row 9
+census with=0-21 n=22 visible=0-21 rows=58
+model=a row 0|b row 1|e row 4|f row 5 again|g row 6|h row 7|i row 8|j row 9
+census with=0-21 n=22 visible=0-21 rows=58
+model=a row 0|b row 1|e row 4|f row 5 again|g row 6|h row 7|i row 8|j row 9
+census with=0-21 n=22 visible=0-21 rows=58
+model=a row 0|b row 1|e row 4|f row 5 again|g row 6|h row 7|i row 8|j row 9
+census with=0-21 n=22 visible=0-21 rows=61
+model=a row 0|b row 1|e row 4|f row 5 again|g row 6|h row 7|i row 8|j row 9

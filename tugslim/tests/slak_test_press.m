@@ -52,12 +52,18 @@ static NSEvent *scripted_next(id self, SEL _cmd, NSEventMask mask, NSDate *until
         }
         return nil;
     }
-    while (g_steps.count && ![g_steps.firstObject isKindOfClass:NSEvent.class]) {
+    while (g_steps.count && ![g_steps.firstObject isKindOfClass:NSEvent.class] &&
+           ![g_steps.firstObject isKindOfClass:NSNull.class]) {
         SlakPressStep step = g_steps.firstObject;
         [g_steps removeObjectAtIndex:0];
         step();
     }
     NSEvent *event = g_steps.firstObject;
+    if ([event isKindOfClass:NSNull.class]) {
+        /* The deadline passed with the pointer still. */
+        [g_steps removeObjectAtIndex:0];
+        return nil;
+    }
     if (event && (mask & NSEventMaskFromType(event.type))) {
         [g_steps removeObjectAtIndex:0];
         return event;
@@ -88,6 +94,9 @@ BOOL slak_test_press(__unsafe_unretained SlakView *view, NSEvent *down, NSArray 
     NSArray *left = g_steps;
     g_steps = nil;
     for (id step in left) {
+        if ([step isKindOfClass:NSNull.class]) {
+            continue;
+        }
         if (![step isKindOfClass:NSEvent.class]) {
             ((SlakPressStep)step)();
         } else if (((NSEvent *)step).type == NSEventTypeLeftMouseDragged) {

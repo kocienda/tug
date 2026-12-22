@@ -1,0 +1,45 @@
+# R35-press: AppKit's side, frozen from a lab take (tugslim/tools/transcript.ts freeze).
+# systems: sequoia tahoe golden-gate
+change remove 2 later
+should-change -> YES
+should-select row=5 -> YES
+is-changing selection=5
+change remove 2 begin effect=none selection=5
+remove row=-1
+add row=21
+change remove 2 end rows=59
+selection=4
+is-changing selection=4
+did-change selection=4
+action clickedRow=5 selection=4
+change insert 0 later
+should-change -> YES
+should-select row=5 -> YES
+is-changing selection=5
+change insert 0 begin effect=none selection=5
+add row=0
+change insert 0 end rows=60
+selection=6
+is-changing selection=6
+did-change selection=6
+action clickedRow=5 selection=6
+change remove selected later
+should-change -> YES
+should-select row=5 -> YES
+is-changing selection=5
+change remove selected begin effect=none selection=5
+remove row=-1
+add row=21
+did-change selection=none
+change remove selected end rows=59
+selection=none
+is-changing selection=none
+did-change selection=none
+action clickedRow=5 selection=none
+census with=0-21 n=22 visible=0-21 rows=59
+model=a row 0|b row 1|d row 3|e row 4|f row 5|g row 6|h row 7|i row 8
+remove row=22
+census with=0-21 n=22 visible=0-21 rows=60
+model=new 1|a row 0|b row 1|d row 3|e row 4|f row 5|g row 6|h row 7
+census with=0-21 n=22 visible=0-21 rows=59
+model=new 1|a row 0|b row 1|d row 3|e row 4|g row 6|h row 7|i row 8

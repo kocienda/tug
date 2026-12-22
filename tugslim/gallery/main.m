@@ -277,6 +277,10 @@ static int draw_offscreen(const slim_page *page, const slim_theme *theme, float 
                                                                              theme->name]];
         self.window.contentView = self.scroll.view;
         self.window.initialFirstResponder = self.scroll.initialFirstResponder;
+        NSMenu *changes = self.scroll.changesMenuBar;
+        if (changes) {
+            NSApp.mainMenu = changes;
+        }
     } else if (!page) {
         self.live = [[SlakLivePage alloc] initWithTheme:theme segmentsNone:self.segmentsNone];
         self.window = [self windowWithContentSize:self.live.contentSize

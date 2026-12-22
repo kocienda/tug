@@ -643,15 +643,30 @@ static uint32_t RefLookSignature(NSView *view, NSRect rect) {
 
 #pragma mark The table's rows
 
-static NSString *RowTitle(NSInteger row) {
+NSString *RefRowTitle(NSInteger row) {
     if (row == 4 && getenv("SLIM_READING_ACCENTED")) {
         return @"é row 4";
     }
     return [NSString stringWithFormat:@"%c row %ld", (char)('a' + row % 26), (long)row];
 }
 
-- (NSInteger)numberOfRowsInTableView:(NSTableView *)tableView {
+NSInteger RefRowCount(void) {
     return kRowCount;
+}
+
+/* A row's title: the model's when the table is changed by a reading, else
+ * the one its index gives. */
+- (NSString *)titleForRow:(NSInteger)row {
+    return RefChangesOn() ? [self changesTitleForRow:row] : RefRowTitle(row);
+}
+
+- (NSInteger)numberOfRowsInTableView:(NSTableView *)tableView {
+    if (!RefChangesOn()) {
+        return kRowCount;
+    }
+    NSInteger count = [self changesRowCount];
+    DELEGATE("table", @"numberOfRowsInTableView: -> %ld", (long)count);
+    return count;
 }
 
 - (NSView *)tableView:(NSTableView *)tableView viewForTableColumn:(NSTableColumn *)column row:(NSInteger)row {
@@ -660,7 +675,10 @@ static NSString *RowTitle(NSInteger row) {
         field = [NSTextField labelWithString:@""];
         field.identifier = @"cell";
     }
-    field.stringValue = RowTitle(row);
+    field.stringValue = [self titleForRow:row];
+    if (RefChangesOn()) {
+        DELEGATE("table", @"tableView:viewForTableColumn:row: row=%ld title='%@'", (long)row, field.stringValue);
+    }
     return field;
 }
 
@@ -696,7 +714,7 @@ static NSString *RowTitle(NSInteger row) {
 }
 
 - (NSString *)tableView:(NSTableView *)tableView typeSelectStringForTableColumn:(NSTableColumn *)column row:(NSInteger)row {
-    return RowTitle(row);
+    return [self titleForRow:row];
 }
 
 #pragma mark Actions
@@ -823,6 +841,10 @@ static NSString *RowTitle(NSInteger row) {
     [windowItem.submenu addItemWithTitle:@"Minimize" action:@selector(performMiniaturize:) keyEquivalent:@"m"];
     NSApp.windowsMenu = windowItem.submenu;
 
+    if (RefChangesOn()) {
+        [self addChangesMenus:bar];
+    }
+
     NSApp.mainMenu = bar;
 }
 
@@ -945,6 +967,9 @@ static NSString *RowTitle(NSInteger row) {
 #pragma mark The application
 
 - (void)applicationDidFinishLaunching:(NSNotification *)notification {
+    if (RefChangesOn()) {
+        [self startChanges];
+    }
     [self buildMenu];
     [self buildWindow];
     [self startObserving];

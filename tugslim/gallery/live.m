@@ -34,7 +34,7 @@ static float after(SlakPart *part) {
     return part.box.x + part.box.w + kGap;
 }
 
-@interface SlakLivePage () <SlakListDelegate>
+@interface SlakLivePage () <SlakListDelegate, SlakListDataSource>
 @end
 
 @implementation SlakLivePage {
@@ -198,11 +198,10 @@ static float after(SlakPart *part) {
                                          .size = SLIM_SIZE_MD};
                          return slim_badge_draw(list, &ui, itemId, origin, &b);
                        }];
-    _list = [_page addList:kRowCount
-                        id:slim_id_child(root, "list")
-                        at:(slim_point){x, 128}
-                     width:kListWidth
-                      draw:^slim_rect(slim_display_list *list, slim_id itemId, slim_point origin, SlakLook look) {
+    _list = [_page addListWithId:slim_id_child(root, "list")
+                              at:(slim_point){x, 128}
+                           width:kListWidth
+                            draw:^slim_rect(slim_display_list *list, slim_id itemId, slim_point origin, SlakLook look) {
                         slim_ui ui;
                         [weakSelf ui:&ui];
                         int row = look.row < 0 ? 0 : look.row;
@@ -213,6 +212,7 @@ static float after(SlakPart *part) {
                         return slim_list_row_draw(list, &ui, itemId, origin, kListWidth, &r);
                       }];
     _list.delegate = self;
+    _list.dataSource = self;
     for (SlakPart *part in @[ _save, _pin, _wrap, _range, _list ]) {
         part.target = self;
     }
@@ -299,6 +299,16 @@ static const char *part_name(SlakLivePage *page, id sender) {
 
 - (void)outsideAction:(SlakPart *)sender {
     [self told:[NSString stringWithFormat:@"outsideAction: sender=%s", part_name(self, sender)]];
+}
+
+#pragma mark - SlakListDataSource
+
+- (int)numberOfRowsInSlakList:(SlakPart *)list {
+    (void)list;
+    if (getenv("SLIM_READING_CHANGES")) {
+        slak_trace(SLAK_TRACE_DELEGATE, "list", @"numberOfRowsInSlakList: -> %d", kRowCount);
+    }
+    return kRowCount;
 }
 
 #pragma mark - SlakListDelegate

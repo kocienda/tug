@@ -38,6 +38,46 @@ NS_ASSUME_NONNULL_BEGIN
  * coordinates (origin at its top left); the list arrives empty. */
 typedef void (^SlakBuildBlock)(slim_display_list *list, float width, float height);
 
+/*
+ * How a list's rows move through a change, as `NSTableViewAnimationOptions`,
+ * with its values; none is the zero value (R37). Every animated insert and
+ * remove runs 0.2 s and a move 0.4 s, on the ease-out curve, and the rows
+ * that make room or close up move to their places on the same. Fade runs an
+ * arriving row's opacity up and a leaving row's down; gap hides an arriving
+ * row until its room has opened and drops a leaving row at once; slide left
+ * and right run the row from or to one row's width off that side; slide up
+ * and slide down are the same wipe on every system read, the row pinned to
+ * the top of a clip at its place whose height runs between 0 and the row's.
+ */
+typedef NS_ENUM(NSUInteger, SlakRowAnimation) {
+    SlakRowAnimationNone = 0x0,
+    SlakRowAnimationFade = 0x1,
+    SlakRowAnimationGap = 0x2,
+    SlakRowAnimationSlideUp = 0x10,
+    SlakRowAnimationSlideDown = 0x20,
+    SlakRowAnimationSlideLeft = 0x30,
+    SlakRowAnimationSlideRight = 0x40,
+};
+
+/* The table's timings for a change of rows (R37). */
+extern const NSTimeInterval SlakRowChangeSeconds;
+extern const NSTimeInterval SlakRowMoveSeconds;
+/* How long after a change that animates nothing a row it pushed out of
+ * sight is let go. */
+extern const NSTimeInterval SlakRowSettleSeconds;
+
+/* One change's motion, for `reloadRowsWithMotion:`: how long it runs, the
+ * effect its arriving and leaving rows take, which rows arrive (inserted)
+ * and which leave (removed), by item id, and for a row brought into what is
+ * seen by the change, the frame it starts from. */
+@interface SlakRowMotion : NSObject
+@property(nonatomic) NSTimeInterval duration;
+@property(nonatomic) SlakRowAnimation effect;
+@property(nonatomic, copy) NSSet<NSNumber *> *arriving;
+@property(nonatomic, copy) NSSet<NSNumber *> *leaving;
+@property(nonatomic, copy) NSDictionary<NSNumber *, NSValue *> *arriveFrom;
+@end
+
 /* One part of a slak surface. */
 @interface SlakItem : NSObject
 - (instancetype)initWithId:(slim_id)itemId frame:(CGRect)frame build:(SlakBuildBlock)build;
@@ -93,6 +133,9 @@ typedef NS_ENUM(NSInteger, SlakScrollPhase) {
  * each event the view's tracking loop pulls. Absent, `SLAK_TRACK_NONE`: no
  * loop, and the press's events come to `mouseDragged:` and `mouseUp:`. */
 - (slak_tracking)slakViewPressTracking:(SlakView *)view;
+/* A row's press reached a tick of its loop's deadline with no event, the
+ * pointer still (`SLAK_LIST_TICK`). */
+- (void)slakViewPressTicked:(SlakView *)view;
 /* The keyboard has come into the view: by a key through the key-view loop
  * (`byKeyboard`), going backward when Shift-Tab brought it; or otherwise,
  * by a click or as the window opened. */
@@ -142,6 +185,19 @@ typedef NS_ENUM(NSInteger, SlakScrollPhase) {
 /* macOS's Reduce motion setting changed, or was first read on arrival in a
  * window and differs from what the view held. */
 - (void)slakView:(SlakView *)view reduceMotionChanged:(BOOL)reduceMotion;
+/*
+ * A list's rows, which the view holds only near what is seen, as a table
+ * holds row views only for the rows in view (R36). The items of the rows
+ * whose frames meet `rect`, bottom to top: asked as the view arrives at its
+ * items, after a scroll, a change of size and `reloadRows`, and never for a
+ * row outside `rect`. Each id the view takes gets a state and a layer and is
+ * told as made; each it lets go, past twice the margin or no longer offered,
+ * loses both and is told as dropped, the drops before the makes. An item
+ * offered again keeps its state and its layer, moved to its new frame.
+ */
+- (NSArray<SlakItem *> *)slakView:(SlakView *)view rowItemsIn:(CGRect)rect;
+- (void)slakView:(SlakView *)view madeRowItem:(SlakItem *)item;
+- (void)slakView:(SlakView *)view droppedRowItem:(SlakItem *)item;
 @end
 
 @interface SlakView : NSView
@@ -225,16 +281,42 @@ typedef NS_ENUM(NSInteger, SlakScrollPhase) {
 @property(nonatomic) CGFloat scale;
 
 /* The items, bottom to top. Setting them adds a layer for each new id,
- * removes the layer of each id that is gone, keeps the rest, and updates. */
+ * removes the layer of each id that is gone, keeps the rest, and updates.
+ * A list's rows are not among them: they are the input's row items. */
 @property(nonatomic, copy) NSArray<SlakItem *> *items;
+/* The row items the view holds a state and a layer for now, in no order. */
+@property(nonatomic, readonly) NSArray<SlakItem *> *rowItems;
+/* Asks the input for its row items again, after its rows changed: an item
+ * kept moves to its frame and is drawn again if its list changed, one no
+ * longer offered is dropped, and one newly near is made. */
+- (void)reloadRows;
+/* As `reloadRows`, moving the rows as `motion` says: a kept row moves from
+ * where it is shown to its frame, an arriving row comes in by the effect, a
+ * leaving row goes out by it and is dropped, and told so, only as it ends.
+ * When the motion's animations end, `finishRowMotion` runs. */
+- (void)reloadRowsWithMotion:(SlakRowMotion *)motion;
+/* Ends the rows' motion: the rows still leaving are dropped and told so,
+ * and the rows are placed again, so a row held through the motion outside
+ * what is seen is let go, as the table drops a row view pushed out of view
+ * once its animation ends (R35). Core Animation runs it as the motion's
+ * animations end; a test runs it itself. */
+- (void)finishRowMotion;
+/* How many rows are still leaving. */
+@property(nonatomic, readonly) NSUInteger leavingRowCount;
+/* The layers of the rows still leaving, by item id, for a reading to place
+ * a row on its way out as it places one that stays. */
+@property(nonatomic, readonly) NSDictionary<NSNumber *, CALayer *> *leavingRowLayers;
 
 /*
  * How near the seen part of the view, in points above and below it, an item
- * must come to be drawn. 0, the default, keeps every item drawn. Set, the
- * view draws an item when it comes within the margin and drops its bitmap
- * when it goes past twice the margin, so a list of hundreds of rows holds
- * bitmaps for a few screens of them. The seen part is the enclosing clip
- * view's bounds when the view scrolls, and the view follows them itself.
+ * must come to be drawn. A row is made, with its state and its layer, when
+ * it comes within the margin and dropped, both gone, when it goes past twice
+ * the margin; 0, the default, holds the rows in view and no more, as a table
+ * holds its row views (R36). Any other item is always held: at 0 it is
+ * always drawn, and with a margin set it is drawn within the margin and its
+ * bitmap dropped past twice it. The seen part is the enclosing clip view's
+ * bounds when the view scrolls, else the view's bounds, and the view follows
+ * them itself.
  */
 @property(nonatomic) CGFloat residentMargin;
 /* Draws the items that came near and drops those that went far. */

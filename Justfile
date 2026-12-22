@@ -432,6 +432,27 @@ slim-reading *RN:
     [ -n "{{RN}}" ] || { bash tugslim/scripts/reading.sh --list; echo "slim-reading: name the readings to take" >&2; exit 2; }
     exec scripts/lab/lab-slim-matrix {{RN}}
 
+# The changes' readings replayed against slak on this Mac and set beside
+# AppKit's side, frozen from a lab take (tugslim/readings/*.expected). It
+# opens no window, posts no input and takes no pointer, so it is the one
+# slim check that runs on the host: a pre-check in seconds to iterate on,
+# never a verdict, which is the lab's (`slim-reading`, then `slim-compare`).
+# Name sections to replay only those (`just slim-replay R35-verbs`).
+# Replay the changes' readings against slak on this Mac (a pre-check).
+[group('test')]
+slim-replay *SECTIONS:
+    #!/usr/bin/env bash
+    bash tugslim/scripts/build.sh >/dev/null || exit 1
+    exec bash tugslim/scripts/replay.sh {{SECTIONS}}
+
+# After a lab take, each system's native log set beside its slak log, fact
+# by fact (tugslim/tools/transcript.ts): one line a section, `agrees` or the
+# differences. It reads the logs the take left and runs nothing.
+# Compare a lab take's two sides (`just slim-compare R35 R36 R37`).
+[group('test')]
+slim-compare *RN:
+    bun tugslim/tools/transcript.ts lab {{RN}}
+
 # Draws each slim primitive's states through both of slim's backends (Metal
 # and slak) and with the deck in WebKit, diffs them per backend, theme and
 # state, in Tart guests on macOS 15, 26 and 27 (scripts/lab/lab-slim-matrix),

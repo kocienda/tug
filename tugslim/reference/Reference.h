@@ -85,6 +85,36 @@ NSString *RefSelection(NSTableView *table);
 
 @end
 
+/*
+ * The table changed as a host changes one (Changes.m). With
+ * SLIM_READING_CHANGES set the table's rows are a model of titles the
+ * reference holds, a Rows menu inserts, removes, moves and reloads them
+ * through `NSTableView`'s own verbs, singly and inside a begin/end pair, and
+ * an Effect menu chooses the animation options. The log gains a line each
+ * time the data source is asked for the count or a cell, each time a row
+ * view is added or removed, and, under SLIM_READING_HEIGHTS, each time a
+ * row's height is asked. Around every change the row views' presentation
+ * frames and opacity are sampled, so an animation's duration and curve are
+ * read from the log. Without the variable none of this is on and the table
+ * is the one every earlier reading read.
+ */
+BOOL RefChangesOn(void);
+
+/* The rows a reading's environment gives: their count and the title row
+ * `row` has before anything changes them. */
+NSInteger RefRowCount(void);
+NSString *RefRowTitle(NSInteger row);
+
+@interface RefOwner (Changes)
+/* The model's row count and a row's title, read by the data source. */
+- (NSInteger)changesRowCount;
+- (NSString *)changesTitleForRow:(NSInteger)row;
+/* Fills the model and watches the scroll view's live scrolls. */
+- (void)startChanges;
+/* Adds the Rows and Effect menus to the menu bar. */
+- (void)addChangesMenus:(NSMenu *)bar;
+@end
+
 @interface RefOwner (Script)
 /* Sends the window keys and presses made in the process, each under a line
  * naming it, then quits. It shows that the tool works; it cannot show what a

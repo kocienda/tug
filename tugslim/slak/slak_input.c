@@ -4,6 +4,7 @@
 #include "slak_input.h"
 
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 
 int slak_hit_index(const slim_rect *rects, int count, slim_point p) {
@@ -375,4 +376,247 @@ bool slak_focus_ring_draw(slim_display_list *dl, slim_id id, float w, float h, f
 
 slim_rect slak_focus_caret_rect(slim_rect row) {
     return (slim_rect){row.x, row.y, SLAK_FOCUS_CARET_WIDTH, row.h};
+}
+
+int slak_row_index_after(slak_row_change change, int a, int b, int index) {
+    if (index < 0) {
+        return index;
+    }
+    switch (change) {
+    case SLAK_ROW_INSERT:
+        return index >= a ? index + 1 : index;
+    case SLAK_ROW_REMOVE:
+        return index == a ? -1 : index > a ? index - 1 : index;
+    case SLAK_ROW_MOVE:
+        if (index == a) {
+            return b;
+        }
+        if (a < b && index > a && index <= b) {
+            return index - 1;
+        }
+        if (b < a && index >= b && index < a) {
+            return index + 1;
+        }
+        return index;
+    }
+    return index;
+}
+
+void slak_row_keys_init(slak_row_keys *rk, int count) {
+    count = count < 0 ? 0 : count;
+    rk->keys = count > 0 ? malloc(sizeof *rk->keys * (size_t)count) : NULL;
+    rk->capacity = rk->keys ? count : 0;
+    rk->count = rk->capacity;
+    for (int i = 0; i < rk->count; i++) {
+        rk->keys[i] = (uint32_t)i;
+    }
+    rk->next = (uint32_t)rk->count;
+}
+
+void slak_row_keys_free(slak_row_keys *rk) {
+    free(rk->keys);
+    *rk = (slak_row_keys){0};
+}
+
+bool slak_row_keys_reset(slak_row_keys *rk, int count) {
+    count = count < 0 ? 0 : count;
+    if (count > rk->capacity) {
+        uint32_t *keys = realloc(rk->keys, sizeof *keys * (size_t)count);
+        if (!keys) {
+            return false;
+        }
+        rk->keys = keys;
+        rk->capacity = count;
+    }
+    for (int i = 0; i < count; i++) {
+        rk->keys[i] = rk->next++;
+    }
+    rk->count = count;
+    return true;
+}
+
+uint32_t slak_row_keys_key(const slak_row_keys *rk, int row) {
+    return rk->keys[row];
+}
+
+uint32_t slak_row_keys_insert(slak_row_keys *rk, int row) {
+    if (row < 0 || row > rk->count || rk->next == UINT32_MAX) {
+        return UINT32_MAX;
+    }
+    if (rk->count == rk->capacity) {
+        int capacity = rk->capacity > 0 ? rk->capacity * 2 : 8;
+        uint32_t *keys = realloc(rk->keys, sizeof *keys * (size_t)capacity);
+        if (!keys) {
+            return UINT32_MAX;
+        }
+        rk->keys = keys;
+        rk->capacity = capacity;
+    }
+    memmove(&rk->keys[row + 1], &rk->keys[row], sizeof *rk->keys * (size_t)(rk->count - row));
+    uint32_t key = rk->next++;
+    rk->keys[row] = key;
+    rk->count += 1;
+    return key;
+}
+
+bool slak_row_keys_remove(slak_row_keys *rk, int row) {
+    if (row < 0 || row >= rk->count) {
+        return false;
+    }
+    memmove(&rk->keys[row], &rk->keys[row + 1], sizeof *rk->keys * (size_t)(rk->count - row - 1));
+    rk->count -= 1;
+    return true;
+}
+
+bool slak_row_keys_move(slak_row_keys *rk, int from, int to) {
+    if (from < 0 || from >= rk->count || to < 0 || to >= rk->count) {
+        return false;
+    }
+    uint32_t key = rk->keys[from];
+    if (from < to) {
+        memmove(&rk->keys[from], &rk->keys[from + 1], sizeof *rk->keys * (size_t)(to - from));
+    } else if (to < from) {
+        memmove(&rk->keys[to + 1], &rk->keys[to], sizeof *rk->keys * (size_t)(from - to));
+    }
+    rk->keys[to] = key;
+    return true;
+}
+
+void slak_row_heights_free(slak_row_heights *rh) {
+    free(rh->heights);
+    free(rh->tops);
+    *rh = (slak_row_heights){0};
+}
+
+static bool row_heights_reserve(slak_row_heights *rh, int count) {
+    if (count <= rh->capacity) {
+        return true;
+    }
+    int capacity = rh->capacity > 0 ? rh->capacity * 2 : 8;
+    capacity = capacity < count ? count : capacity;
+    float *heights = realloc(rh->heights, sizeof *heights * (size_t)capacity);
+    if (!heights) {
+        return false;
+    }
+    rh->heights = heights;
+    double *tops = realloc(rh->tops, sizeof *tops * (size_t)(capacity + 1));
+    if (!tops) {
+        return false;
+    }
+    rh->tops = tops;
+    rh->capacity = capacity;
+    return true;
+}
+
+/* Every row from `row` on starts somewhere new. */
+static void row_heights_stale_from(slak_row_heights *rh, int row) {
+    if (rh->valid > row) {
+        rh->valid = row;
+    }
+}
+
+bool slak_row_heights_reset(slak_row_heights *rh, int count) {
+    count = count < 0 ? 0 : count;
+    if (!row_heights_reserve(rh, count)) {
+        return false;
+    }
+    for (int i = 0; i < count; i++) {
+        rh->heights[i] = -1;
+    }
+    rh->count = count;
+    rh->valid = -1;
+    return true;
+}
+
+bool slak_row_heights_set(slak_row_heights *rh, int row, float height) {
+    if (row < 0 || row >= rh->count) {
+        return false;
+    }
+    rh->heights[row] = height;
+    row_heights_stale_from(rh, row);
+    return true;
+}
+
+bool slak_row_heights_insert(slak_row_heights *rh, int row, float height) {
+    if (row < 0 || row > rh->count || !row_heights_reserve(rh, rh->count + 1)) {
+        return false;
+    }
+    memmove(&rh->heights[row + 1], &rh->heights[row], sizeof *rh->heights * (size_t)(rh->count - row));
+    rh->heights[row] = height;
+    rh->count += 1;
+    row_heights_stale_from(rh, row);
+    return true;
+}
+
+bool slak_row_heights_remove(slak_row_heights *rh, int row) {
+    if (row < 0 || row >= rh->count) {
+        return false;
+    }
+    memmove(&rh->heights[row], &rh->heights[row + 1], sizeof *rh->heights * (size_t)(rh->count - row - 1));
+    rh->count -= 1;
+    row_heights_stale_from(rh, row);
+    return true;
+}
+
+bool slak_row_heights_move(slak_row_heights *rh, int from, int to) {
+    if (from < 0 || from >= rh->count || to < 0 || to >= rh->count) {
+        return false;
+    }
+    float height = rh->heights[from];
+    if (from < to) {
+        memmove(&rh->heights[from], &rh->heights[from + 1], sizeof *rh->heights * (size_t)(to - from));
+    } else if (to < from) {
+        memmove(&rh->heights[to + 1], &rh->heights[to], sizeof *rh->heights * (size_t)(from - to));
+    }
+    rh->heights[to] = height;
+    row_heights_stale_from(rh, from < to ? from : to);
+    return true;
+}
+
+void slak_row_heights_set_fallback(slak_row_heights *rh, float height) {
+    if (rh->fallback != height) {
+        rh->fallback = height;
+        rh->valid = -1;
+    }
+}
+
+float slak_row_heights_height(const slak_row_heights *rh, int row) {
+    float h = row >= 0 && row < rh->count ? rh->heights[row] : -1;
+    return h < 0 ? rh->fallback : h;
+}
+
+double slak_row_heights_top(slak_row_heights *rh, int row) {
+    row = row < 0 ? 0 : row > rh->count ? rh->count : row;
+    if (!rh->tops) {
+        return 0;
+    }
+    if (rh->valid < 0) {
+        rh->tops[0] = 0;
+        rh->valid = 0;
+    }
+    for (int i = rh->valid; i < row; i++) {
+        rh->tops[i + 1] = rh->tops[i] + slak_row_heights_height(rh, i);
+    }
+    if (row > rh->valid) {
+        rh->valid = row;
+    }
+    return rh->tops[row];
+}
+
+int slak_row_heights_row_at(slak_row_heights *rh, double y) {
+    if (rh->count <= 0) {
+        return -1;
+    }
+    /* The last row whose top is at or above `y`. */
+    int lo = 0, hi = rh->count - 1;
+    slak_row_heights_top(rh, rh->count);
+    while (lo < hi) {
+        int mid = lo + (hi - lo + 1) / 2;
+        if (rh->tops[mid] <= y) {
+            lo = mid;
+        } else {
+            hi = mid - 1;
+        }
+    }
+    return lo;
 }

@@ -32,6 +32,9 @@ NS_ASSUME_NONNULL_BEGIN
 /* Where the list and each row in view are, as `slak_parts.h` writes them:
  * `list`, and `row0` onward. */
 - (NSString *)partLines;
+/* Under SLIM_READING_CHANGES, a menu bar whose Rows and Effect menus change
+ * the list as the reference's change its table; else nil. */
+- (nullable NSMenu *)changesMenuBar;
 @end
 
 NS_ASSUME_NONNULL_END

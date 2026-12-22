@@ -8,6 +8,7 @@
  * since a list is one stop.
  */
 #import "SlakSurface.h"
+#import "SlakSurfaceRows.h"
 #import "slak_trace.h"
 
 #include <stdlib.h>
@@ -15,7 +16,41 @@
 
 #include "slak_input.h"
 
-@interface SlakPart ()
+/* An element: a part, or one row of a list. */
+typedef struct {
+    int part;
+    int row;
+} SlakElement;
+
+@interface SlakPart () {
+  @package
+    /* A list's row keys (`SlakSurfaceRows.h`); empty for any other part. */
+    slak_row_keys _rowKeys;
+    /* A list's row heights, row for row with its keys
+     * (`slak_row_heights`): each row's delegate answer, -1 for the list's
+     * `rowHeight`, which is the record's fallback. */
+    slak_row_heights _rowHeights;
+}
+/* How deep the list's open pairs are, and whether a removed selected row
+ * owes its did-change to the outermost close. */
+@property(nonatomic) int updateDepth;
+@property(nonatomic) BOOL owesDidChange;
+/* Inside an open pair, the rows' placement the verbs owe to the outermost
+ * close, as the table lays its rows out once at `endUpdates` (R35-pairs):
+ * the row a press was carried to, and the motion gathered from every verb,
+ * nil when none animated. */
+@property(nonatomic) BOOL owesPlace;
+@property(nonatomic) int owedPressRow;
+/* The part and row a press was down on as the pair's first verb found it,
+ * read before the count moved under the parts' numbering. */
+@property(nonatomic) SlakElement owedHeld;
+@property(nonatomic, nullable) SlakRowMotion *owedMotion;
+@property(nonatomic, nullable) NSMutableDictionary<NSNumber *, NSValue *> *owedFrom;
+/* Where a held search goes on from: the index of its last match, which no
+ * change of rows moves, as the table keeps it (R35-search), so after its
+ * row was removed it goes on from that row's place, and after a row was
+ * inserted above it from the index it stood at; -1 for none. */
+@property(nonatomic) int searchAnchor;
 @property(nonatomic) SlakPartKind kind;
 @property(nonatomic) slim_id partId;
 @property(nonatomic) slim_point origin;
@@ -54,8 +89,100 @@ NSString *const SlakListKey = @"SlakList";
         _selected = -1;
         _count = 1;
         _clickedRow = -1;
+        _searchAnchor = -1;
+        _owedPressRow = -1;
     }
     return self;
+}
+
+- (void)dealloc {
+    slak_row_keys_free(&_rowKeys);
+    slak_row_heights_free(&_rowHeights);
+}
+
+- (void)setRowHeight:(float)rowHeight {
+    [self takeRowHeight:rowHeight];
+    if (_kind == SlakPartList && _count > 0) {
+        [self.surface rowsChangedIn:self];
+    }
+}
+
+- (void)takeRowHeight:(float)rowHeight {
+    _rowHeight = rowHeight;
+    slak_row_heights_set_fallback(&_rowHeights, rowHeight);
+}
+
+- (void)noteHeightOfRowsWithIndexesChanged:(NSIndexSet *)indexes {
+    if (_kind == SlakPartList) {
+        [self.surface noteHeightsOfRows:indexes inList:self];
+    }
+}
+
+- (void)setDataSource:(id<SlakListDataSource>)dataSource {
+    _dataSource = dataSource;
+    if (_kind == SlakPartList) {
+        [self.surface reloadList:self];
+    }
+}
+
+- (void)reloadData {
+    if (_kind == SlakPartList) {
+        [self.surface reloadList:self];
+    }
+}
+
+- (void)noteNumberOfRowsChanged {
+    if (_kind == SlakPartList) {
+        [self.surface noteCountOfList:self];
+    }
+}
+
+- (void)insertRowsAtIndexes:(NSIndexSet *)indexes {
+    [self insertRowsAtIndexes:indexes withAnimation:SlakRowAnimationNone];
+}
+
+- (void)insertRowsAtIndexes:(NSIndexSet *)indexes withAnimation:(SlakRowAnimation)animation {
+    if (_kind == SlakPartList) {
+        [self.surface changeList:self by:SLAK_ROW_INSERT rows:indexes to:0 animation:animation];
+    }
+}
+
+- (void)removeRowsAtIndexes:(NSIndexSet *)indexes {
+    [self removeRowsAtIndexes:indexes withAnimation:SlakRowAnimationNone];
+}
+
+- (void)removeRowsAtIndexes:(NSIndexSet *)indexes withAnimation:(SlakRowAnimation)animation {
+    if (_kind == SlakPartList) {
+        [self.surface changeList:self by:SLAK_ROW_REMOVE rows:indexes to:0 animation:animation];
+    }
+}
+
+- (void)moveRowAtIndex:(int)from toIndex:(int)to {
+    if (_kind == SlakPartList && from >= 0) {
+        [self.surface changeList:self
+                              by:SLAK_ROW_MOVE
+                            rows:[NSIndexSet indexSetWithIndex:(NSUInteger)from]
+                              to:to
+                       animation:SlakRowAnimationNone];
+    }
+}
+
+- (void)reloadRowsAtIndexes:(NSIndexSet *)indexes {
+    if (_kind == SlakPartList) {
+        [self.surface reloadRows:indexes inList:self];
+    }
+}
+
+- (void)beginUpdates {
+    if (_kind == SlakPartList) {
+        [self.surface beginUpdatesOfList:self];
+    }
+}
+
+- (void)endUpdates {
+    if (_kind == SlakPartList) {
+        [self.surface endUpdatesOfList:self];
+    }
 }
 
 - (void)setSelected:(int)selected {
@@ -74,11 +201,23 @@ NSString *const SlakListKey = @"SlakList";
 
 @end
 
-/* An element: a part, or one row of a list. */
-typedef struct {
-    int part;
-    int row;
-} SlakElement;
+/* What the surface keeps for a row it offered the view: the list and the
+ * row it stands at now, its item, the look it was last refreshed with, and
+ * whether the view made it. Only rows near what is seen have one. */
+@interface SlakRowEntry : NSObject
+@property(nonatomic, unsafe_unretained) SlakPart *list;
+@property(nonatomic) int row;
+@property(nonatomic, strong) SlakItem *item;
+@property(nonatomic) SlakLook drawn;
+@property(nonatomic) BOOL made;
+/* A row's layer a reload let go: it stands for no row, and is told dropped
+ * at the row it stood at, as the table tells a reloaded row's view (R35). */
+@property(nonatomic) BOOL reloaded;
+@property(nonatomic) int formerRow;
+@end
+
+@implementation SlakRowEntry
+@end
 
 static bool looks_equal(SlakLook a, SlakLook b) {
     return a.pointer == b.pointer && a.enabled == b.enabled && a.on == b.on && a.selected == b.selected &&
@@ -88,13 +227,27 @@ static bool looks_equal(SlakLook a, SlakLook b) {
 
 @implementation SlakSurface {
     NSMutableArray<SlakPart *> *_parts;
-    SlakElement *_elements;
-    /* The look each element's item was last refreshed with. */
-    SlakLook *_drawn;
-    int _elementCount, _elementCapacity;
-    /* The items, one per element, then the ring and the caret. */
+    /* How many elements there are: a part is one, a list one per row,
+     * numbered in the parts' order from each part's `element`. Nothing is
+     * kept per element, so a list's length costs nothing here. */
+    int _elementCount;
+    /* The look each part's item was last refreshed with, by the part's
+     * index; a list's entry is unused, its rows' looks being their own. */
+    SlakLook *_partLooks;
+    /* Each part's item by the part's index, NSNull for a list, whose rows
+     * are row items; the ring and the caret; and what the view is given:
+     * the parts' items, then the ring and the caret. */
+    NSMutableArray *_partItems;
+    SlakItem *_ringItem, *_caretItem;
     NSArray<SlakItem *> *_items;
+    /* The rows offered the view, by item id. */
+    NSMutableDictionary<NSNumber *, SlakRowEntry *> *_rows;
     BOOL _itemsStale;
+    /* A list whose rows are offered to the view by no one, while a reload
+     * lets them go; and whether a change leaves its rows to the next
+     * layout to make. */
+    SlakPart *_withheld;
+    BOOL _placeAtLayout;
     slim_display_list _scratch;
     float _ringRadius;
     /* Elements: the one under the pointer, -1 for none, and the segment
@@ -109,6 +262,14 @@ static bool looks_equal(SlakLook a, SlakLook b) {
     SlakPart *_changedByPress;
     /* A list whose space below its rows a press landed in (R34). */
     SlakPart *_pressBelow;
+    /* A list whose rows a change moved under a press in flight, owed
+     * is-changing at the press's next tick (R35). */
+    SlakPart *_owedPressChanging;
+    /* The motion of the change being placed, its list, and where the rows
+     * the view held stood before it, by item id; nil between changes. */
+    SlakRowMotion *_motion;
+    SlakPart *_motionList;
+    NSDictionary<NSNumber *, NSValue *> *_motionFrom;
     slak_press _press;
     /* Parts: the stop holding the keyboard, and the one a key pressed,
      * showing its pressed look until that press's timer runs out. */
@@ -127,6 +288,7 @@ static bool looks_equal(SlakLook a, SlakLook b) {
         _view = view;
         _view.input = self;
         _parts = [NSMutableArray array];
+        _rows = [NSMutableDictionary dictionary];
         slim_dl_init(&_scratch);
         _margin = 6;
         _markColor = slim_rgba(0.2f, 0.5f, 1, 1);
@@ -147,8 +309,7 @@ static bool looks_equal(SlakLook a, SlakLook b) {
 
 - (void)dealloc {
     slim_dl_free(&_scratch);
-    free(_elements);
-    free(_drawn);
+    free(_partLooks);
 }
 
 - (NSArray<SlakPart *> *)parts {
@@ -185,26 +346,29 @@ static int element_count(SlakPart *part) {
 }
 
 - (void)append:(SlakPart *)part {
-    int need = _elementCount + element_count(part);
-    if (need > _elementCapacity) {
-        _elementCapacity = need * 2;
-        _elements = realloc(_elements, sizeof *_elements * (size_t)_elementCapacity);
-        _drawn = realloc(_drawn, sizeof *_drawn * (size_t)_elementCapacity);
-    }
-    int index = (int)_parts.count;
     part.element = _elementCount;
-    for (int i = 0; i < element_count(part); i++) {
-        _elements[_elementCount + i] = (SlakElement){index, part.kind == SlakPartList ? i : -1};
-    }
-    _elementCount = need;
+    _elementCount += element_count(part);
     [_parts addObject:part];
+    _partLooks = realloc(_partLooks, sizeof *_partLooks * _parts.count);
     _itemsStale = YES;
     _view.needsLayout = YES;
 }
 
+/* The part and the row of element `e`, found among the parts, which are
+ * few: {-1, -1} outside every part. */
+- (SlakElement)element:(int)e {
+    for (NSUInteger p = 0; p < _parts.count; p++) {
+        SlakPart *part = _parts[p];
+        if (e >= part.element && e < part.element + element_count(part)) {
+            return (SlakElement){(int)p, part.kind == SlakPartList ? e - part.element : -1};
+        }
+    }
+    return (SlakElement){-1, -1};
+}
+
 - (slim_rect)measure:(SlakPart *)part row:(int)row at:(slim_point)origin {
     slim_dl_reset(&_scratch);
-    slim_id itemId = row < 0 ? part.partId : slim_id_index(part.partId, (uint32_t)row);
+    slim_id itemId = row < 0 ? part.partId : [self itemIdOfRow:row inList:part];
     return part.draw(&_scratch, itemId, origin, [self restLookOf:part row:row]);
 }
 
@@ -224,21 +388,16 @@ static int element_count(SlakPart *part) {
     return part;
 }
 
-- (SlakPart *)addList:(int)count
-                   id:(slim_id)partId
-                   at:(slim_point)origin
-                width:(float)width
-                 draw:(SlakPartDraw)draw {
+- (SlakPart *)addListWithId:(slim_id)partId
+                         at:(slim_point)origin
+                      width:(float)width
+                       draw:(SlakPartDraw)draw {
     SlakPart *part = [self newPart:SlakPartList id:partId at:origin draw:draw];
-    part.count = count;
-    if (count > 0) {
-        slim_rect row = [self measure:part row:0 at:origin];
-        part.box = (slim_rect){origin.x, row.y, width, row.h * (float)count};
-    } else {
-        /* An empty list has no row to measure: its box is its width at its
-         * origin, and nothing tall (R34). */
-        part.box = (slim_rect){origin.x, origin.y, width, 0};
-    }
+    part.count = 0;
+    slak_row_keys_init(&part->_rowKeys, 0);
+    /* A list with no rows has none to measure: its box is its width at its
+     * origin, and nothing tall (R34), until its data source answers. */
+    part.box = (slim_rect){origin.x, origin.y, width, 0};
     [self append:part];
     return part;
 }
@@ -252,7 +411,7 @@ static int element_count(SlakPart *part) {
     if (_itemsStale) {
         return;
     }
-    SlakItem *item = _items[(NSUInteger)part.element];
+    SlakItem *item = _partItems[[_parts indexOfObject:part]];
     item.frame = [self frameOf:part.element];
     [_view updateItem:item.itemId];
 }
@@ -273,11 +432,14 @@ static int element_count(SlakPart *part) {
     if (_itemsStale) {
         return;
     }
-    for (int i = 0; i < element_count(part); i++) {
-        SlakItem *item = _items[(NSUInteger)(part.element + i)];
-        item.frame = [self frameOf:part.element + i];
-        [_view updateItem:item.itemId];
+    if (part.kind == SlakPartList) {
+        /* The rows near what is seen are asked for again at their frames. */
+        [_view reloadRows];
+        return;
     }
+    SlakItem *item = _partItems[[_parts indexOfObject:part]];
+    item.frame = [self frameOf:part.element];
+    [_view updateItem:item.itemId];
 }
 
 /* The view's size is settled: the owner lays the parts out, and the marks
@@ -320,8 +482,9 @@ static int element_count(SlakPart *part) {
     if (part.kind != SlakPartList || row < 0 || part.count == 0) {
         return part.box;
     }
-    float h = part.box.h / (float)part.count;
-    return (slim_rect){part.box.x, part.box.y + h * (float)row, part.box.w, h};
+    slak_row_heights *rh = &part->_rowHeights;
+    float top = (float)slak_row_heights_top(rh, row);
+    return (slim_rect){part.box.x, part.box.y + top, part.box.w, slak_row_heights_height(rh, row)};
 }
 
 - (slim_rect)boxOf:(SlakPart *)part segment:(int)segment {
@@ -333,29 +496,32 @@ static int element_count(SlakPart *part) {
 #pragma mark - Items
 
 - (slim_id)itemIdOf:(int)e {
-    SlakPart *part = _parts[(NSUInteger)_elements[e].part];
-    int row = _elements[e].row;
-    return row < 0 ? part.partId : slim_id_index(part.partId, (uint32_t)row);
+    SlakElement el = [self element:e];
+    SlakPart *part = _parts[(NSUInteger)el.part];
+    return el.row < 0 ? part.partId : [self itemIdOfRow:el.row inList:part];
 }
 
 /* An element's item frame: its box with room around it. A row is flush
  * with its neighbours and casts nothing, so it takes no margin and the rows
  * tile without overlapping. */
 - (CGRect)frameOf:(int)e {
-    SlakPart *part = _parts[(NSUInteger)_elements[e].part];
-    slim_rect b = [self boxOf:part row:_elements[e].row];
+    SlakElement el = [self element:e];
+    SlakPart *part = _parts[(NSUInteger)el.part];
+    slim_rect b = [self boxOf:part row:el.row];
     float m = part.kind == SlakPartList ? 0 : _margin;
     return CGRectMake(b.x - m, b.y - m, b.w + 2 * m, b.h + 2 * m);
 }
 
 - (SlakLook)lookOf:(int)e {
-    SlakPart *part = _parts[(NSUInteger)_elements[e].part];
-    SlakLook look = [self restLookOf:part row:_elements[e].row];
+    _lookCount += 1;
+    SlakElement el = [self element:e];
+    SlakPart *part = _parts[(NSUInteger)el.part];
+    SlakLook look = [self restLookOf:part row:el.row];
     if (!part.enabled) {
         return look;
     }
     look.pointer = slak_pointer_state(e, _hovered, slak_press_target(&_press));
-    if (_elements[e].part == _keyPressed) {
+    if (el.part == _keyPressed) {
         look.pointer = SLIM_POINTER_ACTIVE;
     }
     if (part.kind == SlakPartSelectOne && !_press.down && _hovered == e) {
@@ -370,23 +536,38 @@ static int element_count(SlakPart *part) {
     /* Space on a segmented control presses the marked segment, which it has
      * just selected: native draws that segment pressed for as long as its
      * `performClick:` lasts, then selected (R32). */
-    if (part.kind == SlakPartSelectOne && _elements[e].part == _keyPressed) {
+    if (part.kind == SlakPartSelectOne && el.part == _keyPressed) {
         look.pressed = part.keyMark;
     }
     return look;
 }
 
+/* An item for each part but a list, whose rows are row items made as they
+ * come near what is seen, then the ring and the caret. A part's item draws
+ * the part wherever its elements are numbered when it draws. */
 - (void)buildItems {
-    NSMutableArray<SlakItem *> *items = [NSMutableArray arrayWithCapacity:(NSUInteger)_elementCount + 2];
+    NSMutableArray<SlakItem *> *items = [NSMutableArray arrayWithCapacity:_parts.count + 2];
+    _partItems = [NSMutableArray arrayWithCapacity:_parts.count];
     __weak SlakSurface *weakSelf = self;
-    for (int e = 0; e < _elementCount; e++) {
-        CGRect frame = [self frameOf:e];
-        [items addObject:[[SlakItem alloc] initWithId:[self itemIdOf:e]
-                                                frame:frame
+    for (NSUInteger p = 0; p < _parts.count; p++) {
+        SlakPart *part = _parts[p];
+        if (part.kind == SlakPartList) {
+            [_partItems addObject:NSNull.null];
+            continue;
+        }
+        __weak SlakPart *weakPart = part;
+        SlakItem *item = [[SlakItem alloc] initWithId:part.partId
+                                                frame:[self frameOf:part.element]
                                                 build:^(slim_display_list *list, float w, float h) {
                                                   (void)w, (void)h;
-                                                  [weakSelf drawElement:e into:list];
-                                                }]];
+                                                  SlakSurface *s = weakSelf;
+                                                  SlakPart *drawn = weakPart;
+                                                  if (s && drawn) {
+                                                      [s drawElement:drawn.element into:list];
+                                                  }
+                                                }];
+        [_partItems addObject:item];
+        [items addObject:item];
     }
     SlakItem *ring = [[SlakItem alloc] initWithId:_ringId
                                             frame:CGRectZero
@@ -413,7 +594,25 @@ static int element_count(SlakPart *part) {
     caret.overlay = YES;
     [items addObject:ring];
     [items addObject:caret];
+    _ringItem = ring;
+    _caretItem = caret;
     _items = items;
+}
+
+/* A row's item, which draws whatever row its entry stands at when it
+ * draws. */
+- (SlakItem *)newRowItem:(slim_id)itemId {
+    __weak SlakSurface *weakSelf = self;
+    return [[SlakItem alloc] initWithId:itemId
+                                  frame:CGRectZero
+                                  build:^(slim_display_list *list, float w, float h) {
+                                    (void)w, (void)h;
+                                    SlakSurface *s = weakSelf;
+                                    SlakRowEntry *entry = s ? s->_rows[@(itemId)] : nil;
+                                    if (entry && entry.row >= 0 && entry.row < entry.list.count) {
+                                        [s drawElement:entry.list.element + entry.row into:list];
+                                    }
+                                  }];
 }
 
 /* Draws element `e` into its item's list, whose origin is the item's top
@@ -422,8 +621,12 @@ static int element_count(SlakPart *part) {
     if (e >= _elementCount) {
         return;
     }
-    SlakPart *part = _parts[(NSUInteger)_elements[e].part];
-    int row = _elements[e].row;
+    SlakElement el = [self element:e];
+    if (el.part < 0) {
+        return;
+    }
+    SlakPart *part = _parts[(NSUInteger)el.part];
+    int row = el.row;
     CGRect frame = [self frameOf:e];
     slim_point origin = part.origin;
     if (row >= 0) {
@@ -439,22 +642,52 @@ static int element_count(SlakPart *part) {
     if (_itemsStale) {
         _itemsStale = NO;
         [self buildItems];
-        for (int e = 0; e < _elementCount; e++) {
-            _drawn[e] = [self lookOf:e];
+        for (NSUInteger p = 0; p < _parts.count; p++) {
+            if (_parts[p].kind != SlakPartList) {
+                _partLooks[p] = [self lookOf:_parts[p].element];
+            }
         }
         [self placeMarks];
         _view.items = _items;
     } else {
-        for (int e = 0; e < _elementCount; e++) {
-            SlakLook look = [self lookOf:e];
-            if (!looks_equal(look, _drawn[e])) {
-                _drawn[e] = look;
-                [_view updateItem:_items[(NSUInteger)e].itemId];
+        /* Looks are worked out for the parts and for the rows the view
+         * holds, and for no other row. */
+        for (NSUInteger p = 0; p < _parts.count; p++) {
+            SlakPart *part = _parts[p];
+            if (part.kind == SlakPartList) {
+                continue;
+            }
+            SlakLook look = [self lookOf:part.element];
+            if (!looks_equal(look, _partLooks[p])) {
+                _partLooks[p] = look;
+                [_view updateItem:part.partId];
             }
         }
+        for (SlakRowEntry *entry in _rows.allValues) {
+            if (!entry.made || entry.row < 0 || entry.row >= entry.list.count) {
+                continue;
+            }
+            SlakLook look = [self lookOf:entry.list.element + entry.row];
+            if (!looks_equal(look, entry.drawn)) {
+                entry.drawn = look;
+                [_view updateItem:entry.item.itemId];
+            }
+        }
+        CALayer *caret = [_view layerForItem:_caretId];
+        CGPoint caretWas = caret.presentationLayer && [caret animationForKey:@"position"]
+                               ? caret.presentationLayer.position
+                               : caret.position;
         [self placeMarks];
         [_view updateItem:_ringId];
         [_view updateItem:_caretId];
+        if (_motion && _caretShown && !caret.hidden && !CGPointEqualToPoint(caretWas, caret.position)) {
+            /* The caret travels with its row, on the row's motion. */
+            CABasicAnimation *move = [CABasicAnimation animationWithKeyPath:@"position"];
+            move.fromValue = [NSValue valueWithPoint:NSPointFromCGPoint(caretWas)];
+            move.duration = _motion.duration;
+            move.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseOut];
+            [caret addAnimation:move forKey:@"position"];
+        }
     }
     [_view layerForItem:_ringId].hidden = !_ringShown;
     [_view layerForItem:_caretId].hidden = !_caretShown;
@@ -467,8 +700,8 @@ static int element_count(SlakPart *part) {
  * and a caret on a list's cursor row. With nothing selected the caret
  * stands on the first row, where Down will land. */
 - (void)placeMarks {
-    SlakItem *ring = _items[_items.count - 2];
-    SlakItem *caret = _items[_items.count - 1];
+    SlakItem *ring = _ringItem;
+    SlakItem *caret = _caretItem;
     CGRect ringFrame = CGRectZero, caretFrame = CGRectZero;
     SlakPart *part = self.keyPart;
     if (part && part.enabled && _byKeyboard && _lit.keyboard) {
@@ -503,7 +736,8 @@ static int element_count(SlakPart *part) {
 #pragma mark - State
 
 - (nullable SlakPart *)partOfElement:(int)e {
-    return e >= 0 && e < _elementCount ? _parts[(NSUInteger)_elements[e].part] : nil;
+    int p = e >= 0 && e < _elementCount ? [self element:e].part : -1;
+    return p >= 0 ? _parts[(NSUInteger)p] : nil;
 }
 
 - (nullable SlakPart *)keyPart {
@@ -548,14 +782,13 @@ static int element_count(SlakPart *part) {
          * control's press runs to its release and acts there, whatever
          * becomes of its enabled state meanwhile. */
         int pressed = slak_press_target(&_press);
-        if (pressed < 0 || _elements[pressed].part != hit) {
+        if (pressed < 0 || [self element:pressed].part != hit) {
             return -1;
         }
     }
     if (part.kind == SlakPartList) {
-        int row = (int)floorf((p.y - part.box.y) / (part.box.h / (float)part.count));
-        row = row < 0 ? 0 : row >= part.count ? part.count - 1 : row;
-        return part.element + row;
+        int row = slak_row_heights_row_at(&part->_rowHeights, (double)(p.y - part.box.y));
+        return part.element + (row < 0 ? 0 : row);
     }
     if (part.kind == SlakPartSelectOne) {
         int i = (int)floorf((p.x - part.box.x) / part.box.w * (float)part.count);
@@ -597,8 +830,7 @@ static int element_count(SlakPart *part) {
                                 ? [self partOfElement:pressed]
                                 : nil;
     if (pressedList && pressedList.kind == SlakPartList && pressedList.count > 0) {
-        int row = slak_list_row_at((float)point.y - pressedList.box.y,
-                                   pressedList.box.h / (float)pressedList.count, pressedList.count);
+        int row = slak_row_heights_row_at(&pressedList->_rowHeights, point.y - (double)pressedList.box.y);
         if (phase == SlakMouseDragged && [self ask:row inList:pressedList]) {
             pressedList.selected = row;
             [self refresh];
@@ -625,15 +857,16 @@ static int element_count(SlakPart *part) {
              * responder; on a control it leaves the keyboard where it was,
              * as the native controls do (R30). */
             if (slak_click_takes_keyboard(part.kind == SlakPartList ? SLAK_STOP_LIST : SLAK_STOP_CONTROL)) {
-                [self moveToStop:_elements[hit].part];
+                [self moveToStop:[self element:hit].part];
                 _byKeyboard = NO;
             }
             /* A table selects the row a press lands on at the press, inside
              * its `mouseDown:`, telling is-changing then, and tells
              * did-change at the release, before its action (R27). */
             if (part.kind == SlakPartList) {
-                if ([self ask:_elements[hit].row inList:part]) {
-                    part.selected = _elements[hit].row;
+                int row = [self element:hit].row;
+                if ([self ask:row inList:part]) {
+                    part.selected = row;
                     [self refresh];
                     [self tellChanging:part];
                     _changedByPress = part;
@@ -645,8 +878,10 @@ static int element_count(SlakPart *part) {
     } else if (phase == SlakMouseCancelled) {
         slak_press_cancel(&_press);
         _pressBelow = nil;
+        _owedPressChanging = nil;
         [self tellChangedByPress];
     } else if (phase == SlakMouseUp) {
+        _owedPressChanging = nil;
         int pressedOn = slak_press_target(&_press);
         int target = slak_press_release(&_press, hit);
         SlakPart *slid = target < 0 && pressedOn >= 0 ? [self partOfElement:pressedOn] : nil;
@@ -661,7 +896,7 @@ static int element_count(SlakPart *part) {
         [self tellChangedByPress];
         if (target >= 0) {
             SlakPart *part = [self partOfElement:target];
-            [self activate:part row:_elements[target].row segment:_segmentHovered clicks:_press.click_count];
+            [self activate:part row:[self element:target].row segment:_segmentHovered clicks:_press.click_count];
         } else if (_pressBelow && hit < 0 && [self listBelow:point] == _pressBelow) {
             /* A click below a list's rows: the table sends its action with
              * clickedRow -1, and an empty table does the same (R34). */
@@ -843,6 +1078,11 @@ static int element_count(SlakPart *part) {
     if (changing) {
         [self tellChanging:list];
     }
+    /* The selection moved by anything but the search lets the search's
+     * place go: it then goes on from the selection. */
+    if (row != list.searchAnchor) {
+        list.searchAnchor = -1;
+    }
     list.selected = row;
     [self refresh];
     [self tellChanged:list];
@@ -967,7 +1207,13 @@ static bool search_takes_row(int row, void *ctx) {
         return NO;
     }
     int from, to;
-    slak_type_select_range(extending, list.selected, list.searchStop, list.count, &from, &to);
+    /* A held search goes on from its last match's index, whatever a change
+     * of rows did to the row there (R35). */
+    int selected = list.selected;
+    if (extending && list.searchAnchor >= 0 && list.searchAnchor < list.count) {
+        selected = list.searchAnchor;
+    }
+    slak_type_select_range(extending, selected, list.searchStop, list.count, &from, &to);
     NSString *search = current ? [current stringByAppendingString:text] : text;
     list.searchStop = to;
     list.searchLast = now;
@@ -992,6 +1238,7 @@ static bool search_takes_row(int row, void *ctx) {
         list.searchFailed = YES;
         return NO;
     }
+    list.searchAnchor = row;
     if (row != list.selected) {
         [self change:row inList:list changing:NO];
         [self reveal:list row:row];
@@ -1195,6 +1442,550 @@ static bool search_takes_row(int row, void *ctx) {
     _byKeyboard = YES;
     [self refresh];
     return YES;
+}
+
+#pragma mark - Rows by key
+
+- (slim_id)itemIdOfRow:(int)row inList:(SlakPart *)list {
+    return slim_id_index(list.partId, slak_row_keys_key(&list->_rowKeys, row));
+}
+
+/* The data source's count, asked once; none without a data source. */
+- (int)askCountOf:(SlakPart *)list {
+    int n = list.dataSource ? [list.dataSource numberOfRowsInSlakList:list] : 0;
+    return n < 0 ? 0 : n;
+}
+
+/* The first row measured gives the list's row height, unless the host set
+ * one, and where the rows start, once the list has a row to measure. */
+- (void)measureRowsOf:(SlakPart *)list {
+    if (list.rowHeight > 0 || list.count == 0) {
+        return;
+    }
+    slim_rect row = [self measure:list row:0 at:list.origin];
+    [list takeRowHeight:row.h];
+    slim_rect b = list.box;
+    list.box = (slim_rect){b.x, row.y, b.w, b.h};
+}
+
+/* Row `row`'s height asked of a delegate that answers it, and kept. */
+- (void)askHeightOfRow:(int)row inList:(SlakPart *)list {
+    id<SlakListDelegate> delegate = list.delegate;
+    if ([delegate respondsToSelector:@selector(slakList:heightOfRow:)]) {
+        slak_row_heights_set(&list->_rowHeights, row, [delegate slakList:list heightOfRow:row]);
+    }
+}
+
+- (void)noteHeightsOfRows:(NSIndexSet *)rows inList:(SlakPart *)list {
+    __block BOOL asked = NO;
+    [rows enumerateIndexesUsingBlock:^(NSUInteger i, BOOL *stop) {
+      (void)stop;
+      if (i < (NSUInteger)list->_rowHeights.count) {
+          [self askHeightOfRow:(int)i inList:list];
+          asked = YES;
+      }
+    }];
+    if (asked) {
+        /* The rows below move to their places over the table's 0.2 s, as
+         * the table moves them when a height is noted (R36). */
+        SlakRowMotion *motion = [SlakRowMotion new];
+        motion.duration = SlakRowChangeSeconds;
+        motion.effect = SlakRowAnimationNone;
+        motion.arriving = [NSSet set];
+        motion.leaving = [NSSet set];
+        NSMutableDictionary<NSNumber *, NSValue *> *from = [NSMutableDictionary dictionary];
+        for (SlakRowEntry *entry in _rows.allValues) {
+            if (entry.list == list && entry.made && entry.row >= 0) {
+                from[@(entry.item.itemId)] = [NSValue valueWithRect:NSRectFromCGRect(entry.item.frame)];
+            }
+        }
+        _motion = motion;
+        _motionList = list;
+        _motionFrom = from;
+        [self rowsChangedIn:list];
+        _motion = nil;
+        _motionList = nil;
+        _motionFrom = nil;
+    }
+}
+
+- (void)reloadList:(SlakPart *)list {
+    /* The table's order (R35): every row the view holds is let go first,
+     * each told at the row it had; then the count is asked; and the new
+     * rows are made at the next layout, after the reload has returned. */
+    if (!_itemsStale) {
+        _withheld = list;
+        [_view reloadRows];
+        _withheld = nil;
+    }
+    int n = [self askCountOf:list];
+    if (!slak_row_keys_reset(&list->_rowKeys, n) || !slak_row_heights_reset(&list->_rowHeights, n)) {
+        return;
+    }
+    /* Every row's height is asked, once, after the count (R36). */
+    for (int row = 0; row < n; row++) {
+        [self askHeightOfRow:row inList:list];
+    }
+    /* Every row is new: none of the old rows' layers stands for one. */
+    for (SlakRowEntry *entry in _rows.allValues) {
+        if (entry.list == list && entry.row >= 0) {
+            entry.reloaded = YES;
+            entry.formerRow = entry.row;
+            entry.row = -1;
+        }
+    }
+    _placeAtLayout = YES;
+    [self rowsChangedIn:list];
+    _placeAtLayout = NO;
+}
+
+- (void)noteCountOfList:(SlakPart *)list {
+    int n = [self askCountOf:list];
+    /* Rows that stay keep their heights; only a new row's is asked, where
+     * the header says all are thrown away (R36). */
+    while (list->_rowKeys.count < n && slak_row_keys_insert(&list->_rowKeys, list->_rowKeys.count) != UINT32_MAX) {
+        int row = list->_rowHeights.count;
+        slak_row_heights_insert(&list->_rowHeights, row, -1);
+        [self askHeightOfRow:row inList:list];
+    }
+    while (list->_rowKeys.count > n) {
+        slak_row_keys_remove(&list->_rowKeys, list->_rowKeys.count - 1);
+        slak_row_heights_remove(&list->_rowHeights, list->_rowHeights.count - 1);
+    }
+    [self rowsChangedIn:list];
+}
+
+/* One change to the keys, and every index that follows a row carried
+ * through it: the selection, the row a press in flight is on, and a held
+ * search's place. A removed selected row leaves nothing selected, and a
+ * held search takes its place to go on from. NO when the change is out of
+ * range and nothing moved. */
+- (BOOL)apply:(slak_row_change)change at:(int)a to:(int)b inList:(SlakPart *)list pressRow:(int *)pressRow
+    removedSelected:(BOOL *)removedSelected {
+    slak_row_keys *rk = &list->_rowKeys;
+    bool moved = change == SLAK_ROW_INSERT   ? slak_row_keys_insert(rk, a) != UINT32_MAX
+                 : change == SLAK_ROW_REMOVE ? slak_row_keys_remove(rk, a)
+                                             : a != b && slak_row_keys_move(rk, a, b);
+    if (!moved) {
+        return NO;
+    }
+    /* A row's height follows it: an inserted row's is asked at its place,
+     * a moved row's at its new index, and a removed row's goes unasked
+     * (R36). */
+    slak_row_heights *rh = &list->_rowHeights;
+    if (change == SLAK_ROW_INSERT) {
+        slak_row_heights_insert(rh, a, -1);
+        [self askHeightOfRow:a inList:list];
+    } else if (change == SLAK_ROW_REMOVE) {
+        slak_row_heights_remove(rh, a);
+    } else {
+        slak_row_heights_move(rh, a, b);
+        [self askHeightOfRow:b inList:list];
+    }
+    /* The rows the view holds follow theirs, a removed one to -1. */
+    for (SlakRowEntry *entry in _rows.allValues) {
+        if (entry.list == list && entry.row >= 0) {
+            entry.row = slak_row_index_after(change, a, b, entry.row);
+        }
+    }
+    if (*pressRow >= 0) {
+        int row = slak_row_index_after(change, a, b, *pressRow);
+        *pressRow = row < 0 ? a : row;
+    }
+    if (list.selected >= 0) {
+        int row = slak_row_index_after(change, a, b, list.selected);
+        if (row < 0) {
+            *removedSelected = YES;
+        }
+        list.selected = row;
+    }
+    return YES;
+}
+
+- (void)changeList:(SlakPart *)list
+                by:(slak_row_change)change
+              rows:(NSIndexSet *)rows
+                to:(int)to
+         animation:(SlakRowAnimation)animation {
+    int target = slak_press_target(&_press);
+    SlakElement held = _press.down && target >= 0 ? [self element:target] : (SlakElement){-1, -1};
+    BOOL pressed = held.part >= 0 && _parts[(NSUInteger)held.part] == list;
+    int pressRow = pressed ? held.row : -1;
+    /* A press a verb earlier in the pair carried is where that verb left
+     * it, the press itself not yet moved. */
+    if (list.owesPlace) {
+        pressed = list.owedPressRow >= 0;
+        pressRow = list.owedPressRow;
+    } else if (list.updateDepth > 0) {
+        list.owedHeld = held;
+    }
+    /* A move always animates, as the table's does; an insert and a remove
+     * by their option, and not at all under none (R37). Where each row the
+     * view holds stands now is where its motion starts. */
+    SlakRowMotion *motion = nil;
+    NSMutableSet<NSNumber *> *arriving = [NSMutableSet set], *leaving = [NSMutableSet set];
+    NSMutableDictionary<NSNumber *, NSValue *> *from = [NSMutableDictionary dictionary];
+    {
+        /* Under none the motion has no duration: nothing animates, and a
+         * row pushed out of sight is still held until the change is over. */
+        motion = [SlakRowMotion new];
+        motion.duration = change == SLAK_ROW_MOVE ? SlakRowMoveSeconds
+                          : animation == SlakRowAnimationNone ? 0 : SlakRowChangeSeconds;
+        motion.effect = change == SLAK_ROW_MOVE ? SlakRowAnimationNone : animation;
+        for (SlakRowEntry *entry in _rows.allValues) {
+            if (entry.list == list && entry.made && entry.row >= 0) {
+                from[@(entry.item.itemId)] = [NSValue valueWithRect:NSRectFromCGRect(entry.item.frame)];
+            }
+        }
+    }
+    __block BOOL changed = NO, removedSelected = NO;
+    __block int row = pressRow;
+    void (^each)(NSUInteger, BOOL *) = ^(NSUInteger i, BOOL *stop) {
+      (void)stop;
+      if (i > INT_MAX) {
+          return;
+      }
+      if (motion && change == SLAK_ROW_REMOVE && i < (NSUInteger)list->_rowKeys.count) {
+          [leaving addObject:@([self itemIdOfRow:(int)i inList:list])];
+      }
+      if ([self apply:change at:(int)i to:to inList:list pressRow:&row removedSelected:&removedSelected]) {
+          changed = YES;
+          if (motion && change == SLAK_ROW_INSERT) {
+              [arriving addObject:@([self itemIdOfRow:(int)i inList:list])];
+          }
+      }
+    };
+    /* An insert's indexes are the rows' places once all are in, so they go
+     * in from the lowest; a remove's are the rows as they stand, so they go
+     * from the highest, each leaving the others where they were. */
+    [rows enumerateIndexesWithOptions:change == SLAK_ROW_REMOVE ? NSEnumerationReverse : 0 usingBlock:each];
+    if (!changed) {
+        return;
+    }
+    motion.arriving = arriving;
+    motion.leaving = leaving;
+    if (list.updateDepth > 0) {
+        /* Inside a pair the keys, the selection, the count and the press
+         * follow each verb at once, and the rows are placed, with every
+         * verb's motion, at the outermost close. */
+        list.count = list->_rowKeys.count;
+        list.owesPlace = YES;
+        list.owedPressRow = pressed ? row : -1;
+        if (motion) {
+            SlakRowMotion *owed = list.owedMotion;
+            if (!owed) {
+                owed = [SlakRowMotion new];
+                owed.effect = SlakRowAnimationNone;
+                owed.arriving = [NSSet set];
+                owed.leaving = [NSSet set];
+                list.owedMotion = owed;
+                list.owedFrom = [from mutableCopy];
+            }
+            owed.duration = MAX(owed.duration, motion.duration);
+            if (motion.effect != SlakRowAnimationNone) {
+                owed.effect = motion.effect;
+            }
+            owed.arriving = [owed.arriving setByAddingObjectsFromSet:arriving];
+            owed.leaving = [owed.leaving setByAddingObjectsFromSet:leaving];
+        }
+        if (removedSelected) {
+            list.owesDidChange = YES;
+        }
+        return;
+    }
+    _motion = motion;
+    _motionList = motion ? list : nil;
+    _motionFrom = motion ? from : nil;
+    [self rowsChangedIn:list pressRow:pressed ? row : -1];
+    _motion = nil;
+    _motionList = nil;
+    _motionFrom = nil;
+    if (removedSelected) {
+        if (list.updateDepth > 0) {
+            list.owesDidChange = YES;
+        } else {
+            [self tellChanged:list];
+        }
+    }
+}
+
+- (void)reloadRows:(NSIndexSet *)rows inList:(SlakPart *)list {
+    [rows enumerateIndexesUsingBlock:^(NSUInteger i, BOOL *stop) {
+      (void)stop;
+      if (i < (NSUInteger)list.count) {
+          [self->_view updateItem:[self itemIdOfRow:(int)i inList:list]];
+      }
+    }];
+}
+
+- (void)beginUpdatesOfList:(SlakPart *)list {
+    list.updateDepth += 1;
+}
+
+- (void)endUpdatesOfList:(SlakPart *)list {
+    if (list.updateDepth <= 0) {
+        return;
+    }
+    list.updateDepth -= 1;
+    if (list.updateDepth == 0 && list.owesPlace) {
+        SlakRowMotion *motion = list.owedMotion;
+        int pressRow = list.owedPressRow;
+        _motion = motion;
+        _motionList = motion ? list : nil;
+        _motionFrom = motion ? list.owedFrom : nil;
+        list.owesPlace = NO;
+        list.owedPressRow = -1;
+        list.owedMotion = nil;
+        list.owedFrom = nil;
+        [self rowsChangedIn:list pressRow:pressRow held:list.owedHeld];
+        _motion = nil;
+        _motionList = nil;
+        _motionFrom = nil;
+    }
+    if (list.updateDepth == 0 && list.owesDidChange) {
+        list.owesDidChange = NO;
+        [self tellChanged:list];
+    }
+}
+
+/* The tick a press's loop reaches with the pointer still: a list whose rows
+ * changed under the press is told is-changing then, with its selection as
+ * the change left it, as the table tells it (R35). The row under the
+ * pointer is not selected for it. */
+- (void)slakViewPressTicked:(SlakView *)view {
+    (void)view;
+    SlakPart *list = _owedPressChanging;
+    _owedPressChanging = nil;
+    if (list) {
+        [self tellChanging:list];
+    }
+}
+
+/* The list's count and box follow its keys, and the parts' elements are
+ * numbered again. The view is asked for the rows near what is seen again,
+ * under the rows' keys, so it keeps the state and the layer of every row
+ * that stayed, moves each layer to its row's frame, draws only a row whose
+ * list changed, drops a row removed or pushed out of sight and makes one
+ * brought into it. */
+- (void)rowsChangedIn:(SlakPart *)list {
+    [self rowsChangedIn:list pressRow:-1];
+}
+
+/* As above; `pressRow`, when not -1, is the row a press in flight on the
+ * list now stands on, which the press follows, and the list is owed
+ * is-changing at the press's next tick. */
+- (void)rowsChangedIn:(SlakPart *)list pressRow:(int)pressRow {
+    /* The part a press is down on, and its row, so the press is found again
+     * once the elements are laid out anew. */
+    int pressed = slak_press_target(&_press);
+    SlakElement held = _press.down && pressed >= 0 ? [self element:pressed] : (SlakElement){-1, -1};
+    [self rowsChangedIn:list pressRow:pressRow held:held];
+}
+
+/* As above, with the part and row the press was down on read beforehand,
+ * as a pair reads them at its first verb. */
+- (void)rowsChangedIn:(SlakPart *)list pressRow:(int)pressRow held:(SlakElement)held {
+    int pressedPart = held.part;
+    int pressedRow = held.row;
+    /* Whether the pointer is over the part a press is down on, which a
+     * change of rows does not move it onto or off. */
+    bool pressOver = _press.over;
+    list.count = list->_rowKeys.count;
+    /* Rows dropped off the end are gone. */
+    for (SlakRowEntry *entry in _rows.allValues) {
+        if (entry.list == list && entry.row >= list.count) {
+            entry.row = -1;
+        }
+    }
+    /* A selection past the last row is let go, as no row holds it. */
+    if (list.selected >= list.count) {
+        list.selected = -1;
+    }
+    [self measureRowsOf:list];
+    slim_rect b = list.box;
+    list.box = (slim_rect){b.x, b.y, b.w, (float)slak_row_heights_top(&list->_rowHeights, list.count)};
+    int e = 0;
+    for (SlakPart *part in _parts) {
+        part.element = e;
+        e += element_count(part);
+    }
+    _elementCount = e;
+    if (pressedPart >= 0) {
+        /* A press follows its part, and a press on this list its row: the
+         * row the change carried it to, or the nearest that is left. */
+        SlakPart *part = _parts[(NSUInteger)pressedPart];
+        int row = -1;
+        if (part == list) {
+            row = pressRow >= 0 ? pressRow : pressedRow;
+            row = row < list.count ? row : list.count - 1;
+            if (pressRow >= 0) {
+                _owedPressChanging = list;
+            }
+        }
+        if (part != list || row >= 0) {
+            int e = part.element + (part == list ? row : pressedRow < 0 ? 0 : pressedRow);
+            slak_press_retarget(&_press, e);
+            if (part != list) {
+                /* A press on another part keeps the pointer where it was,
+                 * over its part or off it: dragged off, the part is not
+                 * drawn pressed until the pointer comes back. */
+                _press.over = pressOver;
+                _hovered = pressOver ? e : -1;
+            } else {
+                _hovered = e;
+            }
+        } else {
+            /* The list a press was on has no row left to hold it. */
+            slak_press_cancel(&_press);
+            _hovered = -1;
+        }
+    } else {
+        /* Rows moved under a still pointer: hover is found again. */
+        _hovered = -1;
+        [self findHover];
+    }
+    _view.needsLayout = YES;
+    if (!_itemsStale && !_placeAtLayout) {
+        if (_motion) {
+            [_view reloadRowsWithMotion:_motion];
+        } else {
+            [_view reloadRows];
+        }
+    }
+    [self refresh];
+}
+
+#pragma mark - Rows near what is seen
+
+/* The rows of each list whose boxes meet `rect`, under their keys: an entry
+ * kept for each, the one the row had if it had one. Entries offered before
+ * and never made are forgotten first. */
+- (NSArray<SlakItem *> *)slakView:(SlakView *)view rowItemsIn:(CGRect)rect {
+    (void)view;
+    for (NSNumber *key in _rows.allKeys) {
+        if (!_rows[key].made) {
+            [_rows removeObjectForKey:key];
+        }
+    }
+    NSMutableArray<SlakItem *> *items = [NSMutableArray array];
+    for (SlakPart *list in _parts) {
+        if (list.kind != SlakPartList || list == _withheld || list.count == 0 || list.box.h <= 0) {
+            continue;
+        }
+        slim_rect b = list.box;
+        double minY = CGRectGetMinY(rect) - b.y, maxY = CGRectGetMaxY(rect) - b.y;
+        if (maxY <= 0 || minY >= b.h) {
+            continue;
+        }
+        /* The rows from the one `rect` starts in to the last that starts
+         * above its end. */
+        slak_row_heights *rh = &list->_rowHeights;
+        int first = slak_row_heights_row_at(rh, minY);
+        int last = slak_row_heights_row_at(rh, maxY);
+        if (last > first && slak_row_heights_top(rh, last) >= maxY) {
+            last -= 1;
+        }
+        BOOL moving = list == _motionList;
+        /* Under a motion, the rows it moves and the rows it brings in. */
+        NSMutableArray<SlakRowEntry *> *kept = [NSMutableArray array], *arrived = [NSMutableArray array];
+        for (int row = first; row <= last; row++) {
+            slim_id itemId = [self itemIdOfRow:row inList:list];
+            SlakRowEntry *entry = _rows[@(itemId)];
+            entry.row = row;
+            if (moving) {
+                [(entry && _motionFrom[@(itemId)] ? kept : arrived) addObject:entry ?: (id)@(row)];
+            }
+            if (!entry) {
+                /* A new row is drawn with the look it has now; a kept one
+                 * keeps the look it was drawn with, for `refresh` to
+                 * compare. */
+                entry = [SlakRowEntry new];
+                entry.list = list;
+                entry.row = row;
+                entry.item = [self newRowItem:itemId];
+                entry.drawn = [self lookOf:list.element + row];
+                _rows[@(itemId)] = entry;
+            }
+            entry.item.frame = [self frameOf:list.element + row];
+            [items addObject:entry.item];
+        }
+        if (moving) {
+            [self offerHeldRowsOf:list from:first to:last into:items];
+            [self arriveFromNeighbours:list kept:kept arrived:arrived];
+        }
+    }
+    return items;
+}
+
+/* Under a motion, the rows the view held that the change carried out of
+ * `first` to `last` are offered still, at their new places, so they move
+ * there with the rest and are let go only as the motion ends, as the table
+ * keeps a row view pushed out of view until its animation ends (R35). */
+- (void)offerHeldRowsOf:(SlakPart *)list from:(int)first to:(int)last into:(NSMutableArray<SlakItem *> *)items {
+    for (SlakRowEntry *entry in _rows.allValues) {
+        if (entry.list != list || !entry.made || entry.row < 0 || (entry.row >= first && entry.row <= last)) {
+            continue;
+        }
+        entry.item.frame = [self frameOf:list.element + entry.row];
+        [items addObject:entry.item];
+    }
+}
+
+/* A row the change brings into what is seen, and did not insert, starts
+ * where it stood, which is its place less the distance the nearest row the
+ * view held moved, so it comes in with its neighbours. */
+- (void)arriveFromNeighbours:(SlakPart *)list kept:(NSArray<SlakRowEntry *> *)kept arrived:(NSArray *)arrived {
+    if (kept.count == 0 || arrived.count == 0) {
+        return;
+    }
+    NSMutableDictionary<NSNumber *, NSValue *> *from = [_motion.arriveFrom mutableCopy] ?: [NSMutableDictionary dictionary];
+    for (id each in arrived) {
+        int row = [each isKindOfClass:NSNumber.class] ? [each intValue] : ((SlakRowEntry *)each).row;
+        slim_id itemId = [self itemIdOfRow:row inList:list];
+        if ([_motion.arriving containsObject:@(itemId)]) {
+            continue;
+        }
+        SlakRowEntry *nearest = nil;
+        for (SlakRowEntry *entry in kept) {
+            if (!nearest || abs(entry.row - row) < abs(nearest.row - row)) {
+                nearest = entry;
+            }
+        }
+        CGRect was = _motionFrom[@(nearest.item.itemId)].rectValue;
+        CGFloat dy = nearest.item.frame.origin.y - was.origin.y;
+        CGRect frame = [self frameOf:list.element + row];
+        from[@(itemId)] = [NSValue valueWithRect:NSRectFromCGRect(CGRectOffset(frame, 0, -dy))];
+    }
+    _motion.arriveFrom = from;
+}
+
+- (void)slakView:(SlakView *)view madeRowItem:(SlakItem *)item {
+    (void)view;
+    SlakRowEntry *entry = _rows[@(item.itemId)];
+    if (!entry) {
+        return;
+    }
+    entry.made = YES;
+    id<SlakListDelegate> delegate = entry.list.delegate;
+    if ([delegate respondsToSelector:@selector(slakList:didAddRow:)]) {
+        [delegate slakList:entry.list didAddRow:entry.row];
+    }
+}
+
+/* A row dropped: one removed from its list is told at -1, as the table
+ * tells a removed row's view. */
+- (void)slakView:(SlakView *)view droppedRowItem:(SlakItem *)item {
+    (void)view;
+    NSNumber *key = @(item.itemId);
+    SlakRowEntry *entry = _rows[key];
+    if (!entry) {
+        return;
+    }
+    [_rows removeObjectForKey:key];
+    id<SlakListDelegate> delegate = entry.list.delegate;
+    if (entry.made && [delegate respondsToSelector:@selector(slakList:didRemoveRow:)]) {
+        [delegate slakList:entry.list didRemoveRow:entry.reloaded ? entry.formerRow : entry.row];
+    }
 }
 
 @end

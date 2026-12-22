@@ -17,6 +17,7 @@
  * change it sent.
  */
 #import "scroll.h"
+#import "scroll_changes.h"
 
 #import "SlakSurface.h"
 #import "slak_parts.h"
@@ -38,7 +39,7 @@ static const CGFloat kStatusHeight = 70;
 static const char *const kSubtitles[] = {"unread", "pinned", "from the archive", "shared with you",
                                          "edited today"};
 
-@interface SlakScrollPage () <SlakViewInput, SlakListDelegate>
+@interface SlakScrollPage () <SlakViewInput, SlakListDelegate, SlakListDataSource>
 @end
 
 @implementation SlakScrollPage {
@@ -54,6 +55,8 @@ static const char *const kSubtitles[] = {"unread", "pinned", "from the archive",
     BOOL _thumbHovered;
     /* While the thumb is dragged, where in it the press landed; else -1. */
     CGFloat _grab;
+    /* The rows as a model a reading changes (SLIM_READING_CHANGES); else nil. */
+    SlakScrollChanges *_changes;
 }
 
 - (instancetype)initWithTheme:(const slim_theme *)theme rows:(int)rows {
@@ -71,6 +74,13 @@ static const char *const kSubtitles[] = {"unread", "pinned", "from the archive",
             snprintf(_titles[4], sizeof _titles[4], "é row 4");
         }
         _grab = -1;
+        if (SlakScrollChangesOn()) {
+            NSMutableArray<NSString *> *titles = [NSMutableArray arrayWithCapacity:(NSUInteger)rows];
+            for (int i = 0; i < rows; i++) {
+                [titles addObject:@(_titles[i])];
+            }
+            _changes = [[SlakScrollChanges alloc] initWithTitles:titles];
+        }
         slim_id root = slim_id_child(slim_id_root(), "scroll");
         _thumbId = slim_id_child(root, "thumb");
         _thumb = slim_token_color(theme, "tug7-element-global-border-normal-default-rest",
@@ -94,39 +104,56 @@ static const char *const kSubtitles[] = {"unread", "pinned", "from the archive",
 
         _listView = [[SlakView alloc] initWithFrame:NSMakeRect(0, 0, width, height)];
         _listView.background = ground;
-        _listView.residentMargin = height;
+        /* Drawn a view's height ahead, for a smooth glide; under a reading of
+         * changes the list holds the table's rows alone, the default (R36),
+         * so its rows are counted against the table's. */
+        _listView.residentMargin = SlakScrollChangesOn() ? 0 : height;
         _scrollView.documentView = _listView;
         _surface = [[SlakSurface alloc] initWithView:_listView root:root];
         _surface.markColor = slim_token_color(theme, "tug7-element-global-fill-normal-accent-rest",
                                               slim_rgba(0.2f, 0.5f, 1, 1));
         __weak SlakScrollPage *weakSelf = self;
-        _list = [_surface addList:rows
-                               id:slim_id_child(root, "list")
-                               at:(slim_point){0, 0}
-                            width:_width
-                             draw:^slim_rect(slim_display_list *list, slim_id itemId, slim_point origin,
-                                             SlakLook look) {
+        _list = [_surface addListWithId:slim_id_child(root, "list")
+                                     at:(slim_point){0, 0}
+                                  width:_width
+                                   draw:^slim_rect(slim_display_list *list, slim_id itemId, slim_point origin,
+                                                   SlakLook look) {
                                SlakScrollPage *s = weakSelf;
                                int i = look.row < 0 ? 0 : look.row;
                                slim_ui ui;
                                slim_ui_init(&ui, s->_theme, &s->_measurer);
-                               slim_list_row row = {.title = s->_titles[i],
+                               const char *title = s->_changes ? [s->_changes titleForRow:i].UTF8String : s->_titles[i];
+                               slim_list_row row = {.title = title,
                                                     .subtitle = kSubtitles[i % 5],
                                                     .variant = SLIM_LIST_ROW_FLUSH,
                                                     .selected = look.selected >= 0,
                                                     .pointer = look.pointer};
                                return slim_list_row_draw(list, &ui, itemId, origin, s->_width, &row);
                              }];
-        _rowHeight = rows > 0 ? _list.box.h / rows : 0;
+        [_changes attachSurface:_surface list:_list scroll:_scrollView];
+        /* SLIM_READING_ROW_HEIGHT tiles the rows at the table's height, so a
+         * replay's rows stand where the table's do and are counted alike. */
+        const char *tiled = getenv("SLIM_READING_ROW_HEIGHT");
+        if (tiled && atof(tiled) > 0) {
+            _list.rowHeight = (float)atof(tiled);
+        }
+        /* The delegate before the data source, so a list that gives heights
+         * is asked them as it first loads, as the table asks. */
+        _list.delegate = self;
+        _list.dataSource = self;
+        _rowHeight = _list.rowHeight;
         /* The view fills the clip below a short list's rows, as a table's
          * area does, and that space is the list's (R34). */
         [_listView setFrameSize:NSMakeSize(width, MAX(_list.box.h, height))];
         _list.ownsSpaceBelow = YES;
-        _list.delegate = self;
         _list.target = self;
         _list.action = @selector(tableAction:);
         _list.doubleAction = @selector(tableDoubleAction:);
         [_surface refresh];
+        _changes.rowsChanged = ^{
+          SlakScrollPage *s = weakSelf;
+          [s->_listView setFrameSize:NSMakeSize(s->_width, MAX(s->_list.box.h, s->_scrollView.contentSize.height))];
+        };
         /* The surface tells the scroll view its row height as the line
          * amount in its layout; set here too, so it holds before one. */
         _scrollView.verticalLineScroll = _rowHeight;
@@ -182,11 +209,20 @@ static const char *const kSubtitles[] = {"unread", "pinned", "from the archive",
     return lines;
 }
 
+- (NSMenu *)changesMenuBar {
+    return _changes ? [_changes menuBar] : nil;
+}
+
 - (NSView *)initialFirstResponder {
     return _listView;
 }
 
 #pragma mark - The list's owner
+
+/* The selection as the reference writes it: the row, or none. */
+static NSString *SelectionText(SlakPart *list) {
+    return list.selected < 0 ? @"none" : @(list.selected).stringValue;
+}
 
 - (void)told:(NSString *)what {
     slak_trace(SLAK_TRACE_ACTION, "owner", @"%@", what);
@@ -194,13 +230,51 @@ static const char *const kSubtitles[] = {"unread", "pinned", "from the archive",
 }
 
 - (void)tableAction:(SlakPart *)sender {
-    [self told:[NSString stringWithFormat:@"tableAction: sender=list clickedRow=%d selection=%d",
-                                          sender.clickedRow, sender.selected]];
+    [self told:[NSString stringWithFormat:@"tableAction: sender=list clickedRow=%d selection=%@",
+                                          sender.clickedRow, SelectionText(sender)]];
 }
 
 - (void)tableDoubleAction:(SlakPart *)sender {
-    [self told:[NSString stringWithFormat:@"tableDoubleAction: sender=list clickedRow=%d selection=%d",
-                                          sender.clickedRow, sender.selected]];
+    [self told:[NSString stringWithFormat:@"tableDoubleAction: sender=list clickedRow=%d selection=%@",
+                                          sender.clickedRow, SelectionText(sender)]];
+}
+
+- (int)numberOfRowsInSlakList:(SlakPart *)list {
+    (void)list;
+    if (_changes) {
+        slak_trace(SLAK_TRACE_DELEGATE, "list", @"numberOfRowsInSlakList: -> %d", _changes.count);
+        return _changes.count;
+    }
+    return _rows;
+}
+
+/* The notices and the heights a changed list is read for, answered only
+ * when the reading changes it, as the reference's delegate answers them. */
+- (BOOL)respondsToSelector:(SEL)selector {
+    if (selector == @selector(slakList:heightOfRow:)) {
+        return SlakScrollHeightsOn();
+    }
+    if (selector == @selector(slakList:didAddRow:) || selector == @selector(slakList:didRemoveRow:)) {
+        return _changes != nil;
+    }
+    return [super respondsToSelector:selector];
+}
+
+- (void)slakList:(SlakPart *)list didAddRow:(int)row {
+    (void)list;
+    slak_trace(SLAK_TRACE_DELEGATE, "list", @"slakList:didAddRow: row=%d", row);
+}
+
+- (void)slakList:(SlakPart *)list didRemoveRow:(int)row {
+    (void)list;
+    slak_trace(SLAK_TRACE_DELEGATE, "list", @"slakList:didRemoveRow: row=%d", row);
+}
+
+- (float)slakList:(SlakPart *)list heightOfRow:(int)row {
+    (void)list;
+    float height = [_changes heightOfRow:row];
+    slak_trace(SLAK_TRACE_DELEGATE, "list", @"slakList:heightOfRow: row=%d -> %.1f", row, height);
+    return height;
 }
 
 - (BOOL)selectionShouldChangeInSlakList:(SlakPart *)list {
@@ -231,6 +305,9 @@ static const char *const kSubtitles[] = {"unread", "pinned", "from the archive",
 
 - (NSString *)slakList:(SlakPart *)list typeSelectStringForRow:(int)row {
     (void)list;
+    if (_changes) {
+        return [_changes titleForRow:row];
+    }
     return row >= 0 && row < _rows ? @(_titles[row]) : nil;
 }
 

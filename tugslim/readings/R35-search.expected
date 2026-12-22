@@ -1,0 +1,210 @@
+# R35-search: AppKit's side, frozen from a lab take (tugslim/tools/transcript.ts freeze).
+# systems: sequoia tahoe golden-gate
+change insert 0 later
+type-select search='' key='d' -> YES
+should-change -> YES
+should-select row=0 -> YES
+should-change -> YES
+should-select row=1 -> YES
+should-change -> YES
+should-select row=2 -> YES
+should-change -> YES
+should-select row=3 -> YES
+did-change selection=3
+type-select search='d' key=' ' -> YES
+should-change -> YES
+should-select row=3 -> YES
+change insert 0 begin effect=none selection=3
+add row=0
+change insert 0 end rows=61
+selection=4
+type-select search='d ' key='r' -> YES
+should-change -> YES
+should-select row=3 -> YES
+should-change -> YES
+should-select row=4 -> YES
+change remove selected later
+type-select search='' key='d' -> YES
+should-change -> YES
+should-select row=5 -> YES
+should-change -> YES
+should-select row=6 -> YES
+should-change -> YES
+should-select row=7 -> YES
+should-change -> YES
+should-select row=8 -> YES
+should-change -> YES
+should-select row=9 -> YES
+should-change -> YES
+should-select row=10 -> YES
+should-change -> YES
+should-select row=11 -> YES
+should-change -> YES
+should-select row=12 -> YES
+should-change -> YES
+should-select row=13 -> YES
+should-change -> YES
+should-select row=14 -> YES
+should-change -> YES
+should-select row=15 -> YES
+should-change -> YES
+should-select row=16 -> YES
+should-change -> YES
+should-select row=17 -> YES
+should-change -> YES
+should-select row=18 -> YES
+should-change -> YES
+should-select row=19 -> YES
+should-change -> YES
+should-select row=20 -> YES
+should-change -> YES
+should-select row=21 -> YES
+should-change -> YES
+should-select row=22 -> YES
+should-change -> YES
+should-select row=23 -> YES
+should-change -> YES
+should-select row=24 -> YES
+should-change -> YES
+should-select row=25 -> YES
+should-change -> YES
+should-select row=26 -> YES
+should-change -> YES
+should-select row=27 -> YES
+should-change -> YES
+should-select row=28 -> YES
+should-change -> YES
+should-select row=29 -> YES
+should-change -> YES
+should-select row=30 -> YES
+did-change selection=30
+remove row=0
+remove row=1
+remove row=2
+remove row=3
+remove row=4
+remove row=5
+remove row=6
+remove row=7
+remove row=8
+add row=22
+add row=23
+add row=24
+add row=25
+add row=26
+add row=27
+add row=28
+add row=29
+add row=30
+type-select search='d' key=' ' -> YES
+should-change -> YES
+should-select row=30 -> YES
+change remove selected begin effect=none selection=30
+remove row=-1
+add row=30
+did-change selection=none
+change remove selected end rows=60
+selection=none
+type-select search='d ' key='r' -> YES
+should-change -> YES
+should-select row=30 -> YES
+should-change -> YES
+should-select row=31 -> YES
+should-change -> YES
+should-select row=32 -> YES
+should-change -> YES
+should-select row=33 -> YES
+should-change -> YES
+should-select row=34 -> YES
+should-change -> YES
+should-select row=35 -> YES
+should-change -> YES
+should-select row=36 -> YES
+should-change -> YES
+should-select row=37 -> YES
+should-change -> YES
+should-select row=38 -> YES
+should-change -> YES
+should-select row=39 -> YES
+should-change -> YES
+should-select row=40 -> YES
+should-change -> YES
+should-select row=41 -> YES
+should-change -> YES
+should-select row=42 -> YES
+should-change -> YES
+should-select row=43 -> YES
+should-change -> YES
+should-select row=44 -> YES
+should-change -> YES
+should-select row=45 -> YES
+should-change -> YES
+should-select row=46 -> YES
+should-change -> YES
+should-select row=47 -> YES
+should-change -> YES
+should-select row=48 -> YES
+should-change -> YES
+should-select row=49 -> YES
+should-change -> YES
+should-select row=50 -> YES
+should-change -> YES
+should-select row=51 -> YES
+should-change -> YES
+should-select row=52 -> YES
+should-change -> YES
+should-select row=53 -> YES
+should-change -> YES
+should-select row=54 -> YES
+should-change -> YES
+should-select row=55 -> YES
+did-change selection=55
+remove row=9
+remove row=10
+remove row=11
+remove row=12
+remove row=13
+remove row=14
+remove row=15
+remove row=16
+remove row=17
+remove row=18
+remove row=19
+remove row=20
+remove row=21
+remove row=22
+remove row=23
+remove row=24
+remove row=25
+remove row=26
+remove row=27
+remove row=28
+remove row=29
+remove row=30
+add row=34
+add row=35
+add row=36
+add row=37
+add row=38
+add row=39
+add row=40
+add row=41
+add row=42
+add row=43
+add row=44
+add row=45
+add row=46
+add row=47
+add row=48
+add row=49
+add row=50
+add row=51
+add row=52
+add row=53
+add row=54
+add row=55
+remove row=22
+census with=0-21 n=22 visible=0-21 rows=61
+model=new 1|a row 0|b row 1|c row 2|d row 3|e row 4|f row 5|g row 6
+census with=34-55 n=22 visible=34-55 rows=60
+model=new 1|a row 0|b row 1|c row 2|d row 3|e row 4|f row 5|g row 6

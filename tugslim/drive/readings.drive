@@ -867,3 +867,234 @@ navigation on
 key tab
 key space
 wait 0.5
+
+# Lists that change (R35 to R37): the reference's table changed through
+# NSTableView's own verbs, chosen from its Rows menu, which
+# SLIM_READING_CHANGES adds (tugslim/reference/Changes.m), and on the slak
+# side through the gallery scroll page's own Rows and Effect menus
+# (tugslim/gallery/scroll_changes.m), the same items logged in the same
+# order. Each change is followed by a wait while each side samples its rows.
+
+[R35-verbs]
+title Each verb singly with row 3 selected: insert, remove, move both ways, remove two, reload one, reload the selected, reload all, note the count
+page scroll
+sides native slak
+env SLIM_READING_CHANGES=1 SLIM_READING_ROWS=60
+click row3
+menu Insert at 2
+wait 0.7
+menu Remove 2
+wait 0.7
+menu Move 5 to 1
+wait 0.7
+menu Move 1 to 5
+wait 0.7
+menu Remove 2 and 3
+wait 0.7
+menu Reload 3
+wait 0.7
+menu Reload the selected row
+wait 0.7
+menu Reload all
+wait 0.7
+menu Note number changed
+wait 0.7
+
+[R35-pairs]
+title Inside begin and end, with row 3 selected: remove then insert; insert then remove; nested; remove and move
+page scroll
+sides native slak
+env SLIM_READING_CHANGES=1 SLIM_READING_ROWS=60
+click row3
+menu Pair: remove 2, insert 0
+wait 0.7
+menu Pair: insert 0, remove 2
+wait 0.7
+menu Nested: remove 4, insert 1
+wait 0.7
+menu Pair: remove 0, move 5 to 2
+wait 0.7
+
+# Where the selection and the keyboard's cursor stand after their row is
+# changed: Down after each says where the cursor was.
+[R35-selection]
+title The selected row removed, inserted at, moved to 0, moved past; removed inside a pair; Down after each
+page scroll
+sides native slak
+env SLIM_READING_CHANGES=1 SLIM_READING_ROWS=60
+click row4
+menu Remove the selected row
+wait 0.7
+key down
+click row4
+menu Insert at the selected row
+wait 0.7
+key down
+click row4
+menu Move the selected row to 0
+wait 0.7
+key down
+click row4
+menu Move 0 to the selected row
+wait 0.7
+key up
+click row4
+menu Pair: remove the selected row
+wait 0.7
+key down
+
+# A type-select search held across a change: the change is chosen to land
+# 1.5 s later, d selects d row 3 and Space extends the search to "d ", the
+# change lands, then r. A held search extends to "d r" and stays on its row;
+# one the change ended starts again at r and selects r row 17. Each key is
+# about 0.6 s after the one before, inside the search's lapse.
+[R35-search]
+title Type-select d and Space, a row inserted at 0 while the search is held, then r; again with the selected row removed
+page scroll
+sides native slak
+env SLIM_READING_CHANGES=1 SLIM_READING_ROWS=60
+move list
+menu Insert at 0 in 1.5 s
+key d
+key space
+key r
+wait 1.5
+menu Remove the selected row in 1.5 s
+key d
+key space
+key r
+wait 1.5
+
+# A press held on a row while a change lands under it.
+[R35-press]
+title Press row 5 and hold while row 2 is removed, release; while a row is inserted at 0; while the pressed row is removed
+page scroll
+sides native slak
+env SLIM_READING_CHANGES=1 SLIM_READING_ROWS=60
+menu Remove 2 in 1.5 s
+down row5
+wait 1.6
+up
+wait 0.5
+menu Insert at 0 in 1.5 s
+down row5
+wait 1.6
+up
+wait 0.5
+menu Remove the selected row in 1.5 s
+down row5
+wait 1.6
+up
+wait 0.5
+
+# The scroll position when rows change above what is seen.
+[R35-scroll]
+title Scrolled down: a row inserted at 0, row 2 removed, everything reloaded
+page scroll
+sides native slak
+env SLIM_READING_CHANGES=1
+move list
+scroll -400 1.0
+wait 0.8
+menu Census
+menu Insert at 0
+wait 0.7
+menu Remove 2
+wait 0.7
+menu Reload all
+wait 0.7
+
+# Which rows keep a view: the census at rest, after slow scrolls, and after
+# a glide, with every view added and removed on the way.
+[R36-kept]
+title Row views kept: at rest, after two slow scrolls, after a flick
+page scroll
+sides native slak
+env SLIM_READING_CHANGES=1
+move list
+menu Census
+scroll -300 1.0
+wait 1
+scroll -300 1.0
+wait 1
+flick -40
+wait 1.5
+menu Census
+
+# When the delegate is asked heights, with a delegate that gives them.
+[R36-heights]
+title With heights by delegate: reload a row, reload all, note the count, grow a row, insert, remove, move, scroll
+page scroll
+sides native slak
+env SLIM_READING_CHANGES=1 SLIM_READING_HEIGHTS=1 SLIM_READING_ROWS=60
+move list
+wait 0.5
+menu Reload 3
+wait 0.7
+menu Reload all
+wait 0.7
+menu Note number changed
+wait 0.7
+menu Grow 3
+wait 0.7
+menu Insert at 2
+wait 0.7
+menu Remove 2
+wait 0.7
+menu Move 5 to 1
+wait 0.7
+scroll -200 0.5
+wait 0.5
+
+# Each animation option on an insert and a remove, row 3 selected so its
+# highlight is seen through each; then the moves and a pair.
+[R37-effects]
+title With row 3 selected, insert at 2 and remove 2 under each effect; then the moves and a pair under fade
+page scroll
+sides native slak
+env SLIM_READING_CHANGES=1 SLIM_READING_ROWS=60
+click row3
+menu Effect none
+menu Insert at 2
+wait 0.7
+menu Remove 2
+wait 0.7
+menu Effect fade
+menu Insert at 2
+wait 0.7
+menu Remove 2
+wait 0.7
+menu Effect gap
+menu Insert at 2
+wait 0.7
+menu Remove 2
+wait 0.7
+menu Effect slideUp
+menu Insert at 2
+wait 0.7
+menu Remove 2
+wait 0.7
+menu Effect slideDown
+menu Insert at 2
+wait 0.7
+menu Remove 2
+wait 0.7
+menu Effect slideLeft
+menu Insert at 2
+wait 0.7
+menu Remove 2
+wait 0.7
+menu Effect slideRight
+menu Insert at 2
+wait 0.7
+menu Remove 2
+wait 0.7
+menu Effect fade
+menu Move 5 to 1
+wait 0.7
+menu Move the selected row to 0
+wait 0.7
+menu Pair: remove 2, insert 0
+wait 0.7
+menu Remove the selected row
+wait 0.7

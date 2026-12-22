@@ -13,6 +13,7 @@
 #define SLAK_INPUT_H
 
 #include <stdbool.h>
+#include <stdint.h>
 
 #include "slim.h"
 #include "slim_components.h"
@@ -409,6 +410,97 @@ void slak_type_select_range(bool extending, int selected, int stop, int count, i
 /* The first row from `from` to `to` (as above) that `try_row` accepts, or
  * -1. Each row is tried once, in order. */
 int slak_type_select_next(int from, int to, int count, bool (*try_row)(int row, void *ctx), void *ctx);
+
+/*
+ * A list's row keys. Each row has a key that does not change when its index
+ * does, so what the view keeps for a row (its state, its layer, its bitmap)
+ * follows the row through an insert, a remove or a move above it, as a
+ * table's row view follows its row. A key is never given twice: a row
+ * inserted takes the next unused one. The keys are slak's own; the host
+ * speaks in indexes, as a table's does.
+ */
+typedef struct {
+    uint32_t *keys;
+    int count, capacity;
+    uint32_t next;
+} slak_row_keys;
+
+/* `count` rows keyed 0 to `count` - 1, so a list that never changes keys
+ * each row by its index. */
+void slak_row_keys_init(slak_row_keys *rk, int count);
+void slak_row_keys_free(slak_row_keys *rk);
+/* `count` rows made anew, as a full reload makes them: each under a key
+ * never given before, so no row keeps what the view held for an old one.
+ * False when the record could not grow. */
+bool slak_row_keys_reset(slak_row_keys *rk, int count);
+/* Row `row`'s key; `row` must be in range. */
+uint32_t slak_row_keys_key(const slak_row_keys *rk, int row);
+/* A new row at `row` (0 to count), under a key never given before; the rows
+ * from `row` on move down one, keeping theirs. Its key, or UINT32_MAX when
+ * the record could not grow or `row` is out of range. */
+uint32_t slak_row_keys_insert(slak_row_keys *rk, int row);
+/* Row `row` leaves, and the rows below it move up one, keeping their keys.
+ * False when `row` is out of range. */
+bool slak_row_keys_remove(slak_row_keys *rk, int row);
+/* Row `from` takes index `to`, keeping its key, and the rows between close
+ * up behind it. False when either is out of range. */
+bool slak_row_keys_move(slak_row_keys *rk, int from, int to);
+
+/* One change of a list's rows: a row inserted at `a`, the row at `a`
+ * removed, or the row at `a` moved to `b`. */
+typedef enum {
+    SLAK_ROW_INSERT,
+    SLAK_ROW_REMOVE,
+    SLAK_ROW_MOVE,
+} slak_row_change;
+
+/* Where the row at `index` before `change` stands after it, or -1 when it
+ * is the row removed. A selection, a press and a search follow their rows
+ * by it, one change at a time, as the table takes its verbs. */
+int slak_row_index_after(slak_row_change change, int a, int b, int index);
+
+/*
+ * A list's row heights, as a table's delegate gives them through
+ * `tableView:heightOfRow:` (R36). Each row holds its delegate's answer, -1
+ * for the list's own height (`fallback`), and follows its row through an
+ * insert, a remove and a move as its key does. Where each row starts is
+ * summed from the first row as it is asked for, and summed again from the
+ * first row whose height changed, so a change re-tiles only below it.
+ */
+typedef struct {
+    float *heights;
+    double *tops;
+    int count, capacity;
+    /* `tops[0]` to `tops[valid]` are summed; -1 for none. */
+    int valid;
+    float fallback;
+} slak_row_heights;
+
+void slak_row_heights_free(slak_row_heights *rh);
+/* `count` rows, each at the list's height until it is set. False when the
+ * record could not grow. */
+bool slak_row_heights_reset(slak_row_heights *rh, int count);
+/* Row `row`'s answer, -1 for the list's height. False out of range. */
+bool slak_row_heights_set(slak_row_heights *rh, int row, float height);
+/* A new row at `row` (0 to count) with `height`; the rows from `row` on
+ * move down one, keeping theirs. False when it could not grow or `row` is
+ * out of range. */
+bool slak_row_heights_insert(slak_row_heights *rh, int row, float height);
+/* Row `row` leaves with its height. False out of range. */
+bool slak_row_heights_remove(slak_row_heights *rh, int row);
+/* Row `from` takes index `to`, keeping its height. False out of range. */
+bool slak_row_heights_move(slak_row_heights *rh, int from, int to);
+/* The list's own height, which every row answered -1 takes. */
+void slak_row_heights_set_fallback(slak_row_heights *rh, float height);
+/* Row `row`'s height as drawn: its answer, or the list's for -1 or for an
+ * answer below 0. */
+float slak_row_heights_height(const slak_row_heights *rh, int row);
+/* Where row `row` (0 to count) starts, from the first row's top; row
+ * `count`'s is the rows' whole height. */
+double slak_row_heights_top(slak_row_heights *rh, int row);
+/* The row at height `y` from the first row's top, clamped to the rows, as
+ * `slak_list_row_at`; -1 with no rows. */
+int slak_row_heights_row_at(slak_row_heights *rh, double y);
 
 /* The deck's focus marks, from `tugdeck/styles/focus-ring.css`. */
 #define SLAK_FOCUS_RING_WIDTH 1.5f

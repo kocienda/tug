@@ -8,6 +8,7 @@
 #import "SlimTextInput.h"
 
 #include <stdio.h>
+#include <string.h>
 
 #include "slim_test.h"
 
@@ -26,7 +27,14 @@ void slim_test_fail(const char *file, int line, const char *message) {
 
 void slim_test_skip(const char *reason) { g_skip_reason = reason; }
 
-int main(void) {
+/* `tugslim-tests --replay <section> <readings.drive> <log>`: one section of
+ * a reading made against slak in this process (`slak_replay.m`). */
+int slak_replay_run(const char *section, const char *drivePath, const char *logPath);
+
+int main(int argc, char **argv) {
+    if (argc == 5 && strcmp(argv[1], "--replay") == 0) {
+        return slak_replay_run(argv[2], argv[3], argv[4]);
+    }
     @autoreleasepool {
         const slim_test_case *tables[] = {slim_display_list_tests, slim_token_tests,
                                            slim_component_tests, slim_canvas_tests, slim_pipeline_tests,

@@ -9,6 +9,7 @@
 #import <AppKit/AppKit.h>
 
 #import "SlakSurface.h"
+#import "SlakSurfaceRows.h"
 #import "SlakView.h"
 #import "SlakViewTrace.h"
 #import "slak_test_press.h"
@@ -93,11 +94,35 @@ static NSPoint middle(slim_rect r) {
     return NSMakePoint(r.x + r.w / 2, r.y + r.h / 2);
 }
 
+/* A list's data source of `rows` rows, which counts the times it is asked. */
+@interface TestRows : NSObject <SlakListDataSource>
+@property(nonatomic) int rows;
+@property(nonatomic) int asked;
++ (instancetype)rows:(int)rows;
+@end
+
+@implementation TestRows
+
++ (instancetype)rows:(int)rows {
+    TestRows *source = [TestRows new];
+    source.rows = rows;
+    return source;
+}
+
+- (int)numberOfRowsInSlakList:(SlakPart *)list {
+    (void)list;
+    self.asked += 1;
+    return self.rows;
+}
+
+@end
+
 /* A surface of a button, a toggle, three segments, a shown badge and a list
  * of `rows` rows, in that order. */
 typedef struct {
     SlakSurface *surface;
     SlakPart *button, *toggle, *segments, *badge, *list;
+    TestRows *rows;
 } fixture;
 
 /* A test's view stands in a window that is visible and key in an active
@@ -120,7 +145,9 @@ static fixture make_fixture(int rows) {
     f.toggle = [f.surface addPart:SlakPartToggle id:part_id("toggle") at:(slim_point){100, 20} draw:quad_drawer(60, 24)];
     f.segments = [f.surface addSegments:3 id:part_id("segments") at:(slim_point){20, 60} draw:quad_drawer(90, 24)];
     f.badge = [f.surface addPart:SlakPartShown id:part_id("badge") at:(slim_point){140, 60} draw:quad_drawer(40, 20)];
-    f.list = [f.surface addList:rows id:part_id("list") at:(slim_point){20, 100} width:200 draw:quad_drawer(200, 20)];
+    f.list = [f.surface addListWithId:part_id("list") at:(slim_point){20, 100} width:200 draw:quad_drawer(200, 20)];
+    f.rows = [TestRows rows:rows];
+    f.list.dataSource = f.rows;
     [f.surface refresh];
     return f;
 }
@@ -139,7 +166,8 @@ static void surface_lays_out_its_parts(void) {
     SLIM_CHECK_MSG(f.button.box.w == 60 && f.button.box.h == 24, "a part's box is the box it drew");
     SLIM_CHECK_MSG(f.list.box.w == 200 && f.list.box.h == 100 && f.list.count == 5,
                    "a list's box holds every row");
-    SLIM_CHECK_MSG(view.items.count == 4 + 5 + 2, "an item per part, per row, and the two marks");
+    SLIM_CHECK_MSG(view.items.count == 4 + 2 && view.rowItems.count == 5,
+                   "an item per part and the two marks, and a row item per row in view");
     CALayer *row3 = [view layerForItem:row_id(f, 3)];
     SLIM_CHECK_MSG(row3 && row3.frame.origin.y == 160 && row3.frame.size.height == 20,
                    "row 3 stands three rows down the list, with no margin");
@@ -474,7 +502,9 @@ static void surface_reveals_the_selection(void) {
     light(view);
     scrollView.documentView = view;
     SlakSurface *s = [[SlakSurface alloc] initWithView:view root:test_root()];
-    SlakPart *list = [s addList:100 id:part_id("list") at:(slim_point){0, 0} width:200 draw:quad_drawer(200, 20)];
+    SlakPart *list = [s addListWithId:part_id("list") at:(slim_point){0, 0} width:200 draw:quad_drawer(200, 20)];
+    TestRows *source = [TestRows rows:100];
+    list.dataSource = source;
     [s refresh];
     [view becomeFirstResponder];
     [s slakView:view focusEnteredBackward:NO byKeyboard:YES];
@@ -1077,10 +1107,18 @@ static void surface_lays_out_in_layout(void) {
     SLIM_CHECK_MSG(laidOut == 3, "a part added asks for a layout");
 }
 
-/* Whether any of the first `n` rows wears the hover look. */
-static bool any_row_hovered(slim_id list, int n) {
+/* Whether a row shows the hover look: one with a layer, last drawn
+ * hovered. A row that has left what is seen has no layer, and shows
+ * nothing. */
+static bool row_hovered(SlakView *view, slim_id list, int i) {
+    slim_id itemId = slim_id_index(list, (uint32_t)i);
+    return [view layerForItem:itemId] != nil && last_look(itemId).pointer == SLIM_POINTER_HOVER;
+}
+
+/* Whether any of the first `n` rows shows the hover look. */
+static bool any_row_hovered(SlakView *view, slim_id list, int n) {
     for (int i = 0; i < n; i++) {
-        if (last_look(slim_id_index(list, (uint32_t)i)).pointer == SLIM_POINTER_HOVER) {
+        if (row_hovered(view, list, i)) {
             return true;
         }
     }
@@ -1099,7 +1137,9 @@ static void surface_holds_hover_off_while_scrolling(void) {
     light(view);
     scrollView.documentView = view;
     SlakSurface *s = [[SlakSurface alloc] initWithView:view root:test_root()];
-    SlakPart *list = [s addList:100 id:part_id("list") at:(slim_point){0, 0} width:200 draw:quad_drawer(200, 20)];
+    SlakPart *list = [s addListWithId:part_id("list") at:(slim_point){0, 0} width:200 draw:quad_drawer(200, 20)];
+    TestRows *source = [TestRows rows:100];
+    list.dataSource = source;
     [s refresh];
     [view layoutSubtreeIfNeeded];
     SLIM_CHECK_MSG(scrollView.verticalLineScroll == 20, "a wheel notch moves one row");
@@ -1113,12 +1153,12 @@ static void surface_holds_hover_off_while_scrolling(void) {
 
     [center postNotificationName:NSScrollViewWillStartLiveScrollNotification object:scrollView];
     SLIM_CHECK_MSG(view.liveScrolling, "the view hears the live scroll start");
-    SLIM_CHECK_MSG(!any_row_hovered(rows, 100), "and hover is cleared");
+    SLIM_CHECK_MSG(!any_row_hovered(view, rows, 100), "and hover is cleared");
     /* The pointer stays still in the window while the rows move under it. */
     view.pointerLocationOverride = [NSValue valueWithPoint:NSMakePoint(100, 70)];
     [clip scrollToPoint:NSMakePoint(0, 40)];
     [scrollView reflectScrolledClipView:clip];
-    SLIM_CHECK_MSG(!any_row_hovered(rows, 100), "no row is hovered while the list scrolls");
+    SLIM_CHECK_MSG(!any_row_hovered(view, rows, 100), "no row is hovered while the list scrolls");
 
     [center postNotificationName:NSScrollViewDidEndLiveScrollNotification object:scrollView];
     SLIM_CHECK_MSG(!view.liveScrolling, "the view hears it end");
@@ -1129,11 +1169,11 @@ static void surface_holds_hover_off_while_scrolling(void) {
     [clip scrollToPoint:NSMakePoint(0, 80)];
     [scrollView reflectScrolledClipView:clip];
     SLIM_CHECK_MSG(last_look(slim_id_index(rows, 5)).pointer == SLIM_POINTER_HOVER &&
-                       last_look(slim_id_index(rows, 3)).pointer != SLIM_POINTER_HOVER,
+                       !row_hovered(view, rows, 3),
                    "a move outside a live scroll finds hover at once");
 
     [center postNotificationName:NSScrollViewWillStartLiveScrollNotification object:scrollView];
-    SLIM_CHECK(!any_row_hovered(rows, 100));
+    SLIM_CHECK(!any_row_hovered(view, rows, 100));
     [s slakView:view mouse:SlakMouseMoved at:NSMakePoint(100, 130)];
     SLIM_CHECK_MSG(last_look(slim_id_index(rows, 6)).pointer == SLIM_POINTER_HOVER,
                    "a pointer move ends the hold whatever the scroll view has said");
@@ -1356,6 +1396,832 @@ static void surface_list_reads_as_the_table_at_its_edges(void) {
     SLIM_CHECK_MSG(rec.actionRow == 99, "and below a list that does not own that space, nothing is sent");
 }
 
+/* A row keeps its layer and its bitmap as its index changes, as a table's
+ * row keeps its row view: an insert above it moves its layer down a row and
+ * draws nothing but the new row; a remove brings it back; a move carries the
+ * same layer to its new place. */
+static void surface_keeps_a_rows_layer_across_an_index_shift(void) {
+    fixture f = make_fixture(6);
+    SlakSurface *s = f.surface;
+    SlakView *view = s.view;
+    SlakPart *list = f.list;
+    CALayer *layers[6];
+    NSUInteger draws[6];
+    for (int i = 0; i < 6; i++) {
+        slim_id itemId = [s itemIdOfRow:i inList:list];
+        SLIM_CHECK_MSG(itemId == row_id(f, i), "a list that never changed keys each row by its index");
+        layers[i] = [view layerForItem:itemId];
+        draws[i] = [view drawCountForItem:itemId];
+        SLIM_CHECK(layers[i] != nil && draws[i] > 0);
+    }
+    NSUInteger total = view.drawCount;
+
+    [list insertRowsAtIndexes:[NSIndexSet indexSetWithIndex:0]];
+    SLIM_CHECK_MSG(list.count == 7 && list.box.h == 140, "an insert lengthens the list by a row");
+    for (int i = 0; i < 6; i++) {
+        slim_id itemId = [s itemIdOfRow:i + 1 inList:list];
+        CALayer *layer = [view layerForItem:itemId];
+        SLIM_CHECK_MSG(layer == layers[i], "an insert above a row leaves it its layer");
+        SLIM_CHECK_MSG(layer.frame.origin.y == 100 + 20 * (i + 1), "and moves that layer down a row");
+        SLIM_CHECK_MSG([view drawCountForItem:itemId] == draws[i], "and draws it no more");
+    }
+    slim_id fresh = [s itemIdOfRow:0 inList:list];
+    CALayer *freshLayer = [view layerForItem:fresh];
+    SLIM_CHECK_MSG(freshLayer != nil && freshLayer.frame.origin.y == 100, "the new row has a layer at its place");
+    for (int i = 0; i < 6; i++) {
+        SLIM_CHECK_MSG(freshLayer != layers[i] && fresh != row_id(f, i), "under a key of its own");
+    }
+    SLIM_CHECK_MSG(view.drawCount == total + 1, "the insert draws the new row and no other");
+
+    [list removeRowsAtIndexes:[NSIndexSet indexSetWithIndex:0]];
+    SLIM_CHECK_MSG(list.count == 6 && [view layerForItem:fresh] == nil, "a removed row's layer goes with it");
+    for (int i = 0; i < 6; i++) {
+        SLIM_CHECK_MSG([view layerForItem:[s itemIdOfRow:i inList:list]] == layers[i] &&
+                           layers[i].frame.origin.y == 100 + 20 * i,
+                       "and the rows below move back up with their layers");
+    }
+    SLIM_CHECK_MSG(view.drawCount == total + 1, "a remove draws nothing");
+
+    [list moveRowAtIndex:5 toIndex:1];
+    SLIM_CHECK_MSG([view layerForItem:[s itemIdOfRow:1 inList:list]] == layers[5] && layers[5].frame.origin.y == 120,
+                   "a move carries the same layer to the row's new place");
+    SLIM_CHECK_MSG([view layerForItem:[s itemIdOfRow:2 inList:list]] == layers[1] && layers[1].frame.origin.y == 140,
+                   "and the rows it passed move down with theirs");
+    SLIM_CHECK_MSG(view.drawCount == total + 1, "a move draws nothing");
+}
+
+/* A list asks its data source's count as the table asks its own (R35): once
+ * as the data source is set, once at a full reload and once at a note that
+ * the number changed, and never for an insert, a remove or a move. A note
+ * keeps every row that stays and adds or drops rows at the end; a full
+ * reload makes every row anew. */
+static void surface_asks_its_data_source_as_the_table(void) {
+    fixture f = make_fixture(6);
+    SlakSurface *s = f.surface;
+    SlakView *view = s.view;
+    SlakPart *list = f.list;
+    SLIM_CHECK_MSG(f.rows.asked == 1 && list.count == 6 && list.box.h == 120,
+                   "setting the data source asks the count once and loads the rows");
+    [list insertRowsAtIndexes:[NSIndexSet indexSetWithIndex:0]];
+    [list removeRowsAtIndexes:[NSIndexSet indexSetWithIndex:0]];
+    [list moveRowAtIndex:1 toIndex:3];
+    SLIM_CHECK_MSG(f.rows.asked == 1 && list.count == 6, "an insert, a remove and a move ask nothing");
+
+    list.selected = 2;
+    [s refresh];
+    CALayer *layers[6];
+    for (int i = 0; i < 6; i++) {
+        layers[i] = [view layerForItem:[s itemIdOfRow:i inList:list]];
+    }
+    slim_id lastId = [s itemIdOfRow:5 inList:list];
+    NSUInteger total = view.drawCount;
+    f.rows.rows = 8;
+    [list noteNumberOfRowsChanged];
+    SLIM_CHECK_MSG(f.rows.asked == 2 && list.count == 8 && list.box.h == 160, "a note asks the count once");
+    for (int i = 0; i < 6; i++) {
+        SLIM_CHECK_MSG([view layerForItem:[s itemIdOfRow:i inList:list]] == layers[i], "and keeps every row's layer");
+    }
+    SLIM_CHECK_MSG([view layerForItem:[s itemIdOfRow:7 inList:list]] != nil && view.drawCount == total + 2,
+                   "and draws only the rows it adds at the end");
+    SLIM_CHECK_MSG(list.selected == 2, "the selection stays on its row");
+
+    f.rows.rows = 4;
+    [list noteNumberOfRowsChanged];
+    SLIM_CHECK_MSG(f.rows.asked == 3 && list.count == 4 && [view layerForItem:lastId] == nil &&
+                       [view layerForItem:[s itemIdOfRow:3 inList:list]] == layers[3],
+                   "a note of fewer rows drops them from the end and keeps the rest");
+
+    f.rows.rows = 5;
+    [list reloadData];
+    /* The new rows are made at the layout after the reload. */
+    [view layout];
+    SLIM_CHECK_MSG(f.rows.asked == 4 && list.count == 5 && list.box.h == 100, "a full reload asks the count once");
+    for (int i = 0; i < 5; i++) {
+        CALayer *layer = [view layerForItem:[s itemIdOfRow:i inList:list]];
+        SLIM_CHECK(layer != nil);
+        for (int j = 0; j < 6; j++) {
+            SLIM_CHECK_MSG(layer != layers[j], "and makes every row anew, keeping no old row's layer");
+        }
+    }
+    SLIM_CHECK_MSG(list.selected == 2, "the selection stays where it was while its row is in the list");
+    f.rows.rows = 2;
+    [list reloadData];
+    SLIM_CHECK_MSG(list.selected == -1 && list.count == 2, "and is let go when no row is left to hold it");
+    f.rows.rows = 0;
+    [list reloadData];
+    SLIM_CHECK_MSG(list.count == 0 && list.box.h == 0 && [s boxOf:list row:0].h == 0, "a list may load empty");
+}
+
+static NSIndexSet *rows_at(NSUInteger first, NSUInteger count) {
+    return [NSIndexSet indexSetWithIndexesInRange:NSMakeRange(first, count)];
+}
+
+/* The table's verbs, as R35 read them: the selection follows its row
+ * through each with no question and no notice; a removed selected row
+ * leaves nothing selected and is told did-change alone, at once, or after
+ * the outermost end of a pair; the verbs inside a pair are taken one after
+ * another, each against the rows as the ones before it left them; and
+ * there is no cursor apart from the selection. */
+static void surface_changes_rows_as_the_table(void) {
+    [NSApplication sharedApplication];
+    fixture f = make_fixture(10);
+    SlakSurface *s = f.surface;
+    SlakView *view = s.view;
+    SlakPart *list = f.list;
+    SurfaceRecorder *owner = [SurfaceRecorder new];
+    list.delegate = owner;
+    list.selected = 3;
+    [s refresh];
+
+    [list insertRowsAtIndexes:rows_at(2, 1)];
+    SLIM_CHECK_MSG(list.selected == 4 && list.count == 11, "an insert above the selection pushes it down a row");
+    [list removeRowsAtIndexes:rows_at(2, 1)];
+    SLIM_CHECK_MSG(list.selected == 3 && list.count == 10, "a remove above it brings it back");
+    [list moveRowAtIndex:5 toIndex:1];
+    SLIM_CHECK_MSG(list.selected == 4, "a move across it shifts it");
+    [list moveRowAtIndex:1 toIndex:5];
+    SLIM_CHECK(list.selected == 3);
+    [list moveRowAtIndex:3 toIndex:0];
+    SLIM_CHECK_MSG(list.selected == 0, "the moved selected row takes the selection with it");
+    [list moveRowAtIndex:0 toIndex:3];
+    [list insertRowsAtIndexes:rows_at(0, 3)];
+    SLIM_CHECK_MSG(list.selected == 6 && list.count == 13, "rows inserted together each take their place");
+    [list removeRowsAtIndexes:rows_at(0, 3)];
+    SLIM_CHECK(list.selected == 3 && list.count == 10);
+    expect_log(owner, @[], "none of it asks or tells the delegate anything");
+
+    [list removeRowsAtIndexes:rows_at(2, 2)];
+    SLIM_CHECK_MSG(list.selected == -1 && list.count == 8, "removing the selected row leaves nothing selected");
+    expect_log(owner, @[ @"did-change selected=-1" ], "and tells did-change alone, at once");
+
+    slak_test_key_window(view);
+    [view becomeFirstResponder];
+    for (int i = 0; i < 6 && s.keyPart != list; i++) {
+        press_key(view, '\t');
+    }
+    [owner.log removeAllObjects];
+    press_key(view, NSDownArrowFunctionKey);
+    SLIM_CHECK_MSG(list.selected == 0, "there is no cursor apart from the selection: Down then selects row 0");
+
+    /* Inside a pair each verb reads the rows as the last one left them. */
+    list.selected = 3;
+    [s refresh];
+    [owner.log removeAllObjects];
+    CALayer *row1 = [view layerForItem:[s itemIdOfRow:1 inList:list]];
+    CALayer *row2 = [view layerForItem:[s itemIdOfRow:2 inList:list]];
+    [list beginUpdates];
+    [list insertRowsAtIndexes:rows_at(0, 1)];
+    [list removeRowsAtIndexes:rows_at(2, 1)];
+    [list endUpdates];
+    SLIM_CHECK_MSG([view layerForItem:[s itemIdOfRow:2 inList:list]] == row2 &&
+                       [view layerForItem:[s itemIdOfRow:1 inList:list]] != row1 && list.selected == 3,
+                   "insert 0 then remove 2 inside a pair removes the row the insert pushed to 2");
+    [list beginUpdates];
+    [list removeRowsAtIndexes:rows_at(0, 1)];
+    [list moveRowAtIndex:5 toIndex:2];
+    [list endUpdates];
+    SLIM_CHECK_MSG(list.selected == 3, "and a move after a remove names its row as the remove left it");
+    [list beginUpdates];
+    [list removeRowsAtIndexes:rows_at(4, 1)];
+    [list beginUpdates];
+    [list insertRowsAtIndexes:rows_at(1, 1)];
+    [list endUpdates];
+    [list endUpdates];
+    SLIM_CHECK_MSG(list.selected == 4, "pairs nest with no difference");
+    expect_log(owner, @[], "and none of it tells the delegate anything");
+
+    [list beginUpdates];
+    [list beginUpdates];
+    [list removeRowsAtIndexes:rows_at(4, 1)];
+    SLIM_CHECK_MSG(list.selected == -1, "inside a pair the removed selection already reads none");
+    [list endUpdates];
+    expect_log(owner, @[], "and an inner end tells nothing");
+    [list endUpdates];
+    expect_log(owner, @[ @"did-change selected=-1" ], "the outermost end tells did-change");
+    [list endUpdates];
+    expect_log(owner, @[], "an end with no pair open does nothing");
+
+    [g_looks removeAllObjects];
+    NSUInteger draws = view.drawCount;
+    CALayer *row4 = [view layerForItem:[s itemIdOfRow:4 inList:list]];
+    [list reloadRowsAtIndexes:rows_at(4, 1)];
+    SLIM_CHECK_MSG(g_looks[@([s itemIdOfRow:4 inList:list])] != nil && g_looks.count == 1,
+                   "reloading a row asks its draw again and no other's");
+    SLIM_CHECK_MSG([view layerForItem:[s itemIdOfRow:4 inList:list]] == row4 && view.drawCount == draws,
+                   "and keeps its layer, drawing nothing new when nothing changed");
+    [list insertRowsAtIndexes:rows_at(99, 1)];
+    [list removeRowsAtIndexes:rows_at(99, 1)];
+    [list moveRowAtIndex:99 toIndex:0];
+    SLIM_CHECK_MSG(list.count == 6, "an index out of range changes nothing");
+}
+
+/* A list's owner whose rows are a model of titles, as the reference's
+ * changes keep them, for type-select through a change. */
+@interface ModelRecorder : NSObject <SlakListDelegate>
+@property(nonatomic) NSMutableArray<NSString *> *titles;
+@property(nonatomic) NSMutableArray<NSString *> *log;
+/* The rows type-select read a title of, in order. */
+@property(nonatomic) NSMutableArray<NSNumber *> *read;
+@end
+
+@implementation ModelRecorder
+- (instancetype)init {
+    if ((self = [super init])) {
+        _titles = [NSMutableArray array];
+        for (int i = 0; i < 60; i++) {
+            [_titles addObject:[NSString stringWithFormat:@"%c row %d", 'a' + i % 26, i]];
+        }
+        _log = [NSMutableArray array];
+        _read = [NSMutableArray array];
+    }
+    return self;
+}
+- (NSString *)slakList:(SlakPart *)list typeSelectStringForRow:(int)row {
+    (void)list;
+    [_read addObject:@(row)];
+    return row >= 0 && row < (int)_titles.count ? _titles[(NSUInteger)row] : nil;
+}
+- (void)slakListSelectionIsChanging:(NSNotification *)notification {
+    SlakPart *list = notification.userInfo[SlakListKey];
+    [_log addObject:[NSString stringWithFormat:@"is-changing selected=%d", list.selected]];
+}
+- (void)slakListSelectionDidChange:(NSNotification *)notification {
+    SlakPart *list = notification.userInfo[SlakListKey];
+    [_log addObject:[NSString stringWithFormat:@"did-change selected=%d", list.selected]];
+}
+- (void)listAction:(SlakPart *)sender {
+    [_log addObject:[NSString stringWithFormat:@"action clicked=%d selected=%d", sender.clickedRow, sender.selected]];
+}
+@end
+
+/* A held type-select search survives a change (R35-search), going on from
+ * the index of its last match, which no change moves: after a row inserted
+ * at 0 it extends from index 3, where its row stood, and finds its row at 4;
+ * after its selected row is removed it goes on from that row's place,
+ * finding "d row 55" rather than wrapping to "d row 3" above it. */
+static void surface_holds_a_search_through_a_change(void) {
+    fixture f = make_fixture(60);
+    SlakSurface *s = f.surface;
+    SlakView *view = s.view;
+    SlakPart *list = f.list;
+    ModelRecorder *model = [ModelRecorder new];
+    list.delegate = model;
+    slak_test_key_window(view);
+    [view becomeFirstResponder];
+    for (int i = 0; i < 6 && s.keyPart != list; i++) {
+        press_key(view, '\t');
+    }
+    type_at(s, 'd', 100);
+    type_at(s, ' ', 100.2);
+    SLIM_CHECK(list.selected == 3);
+    [model.titles insertObject:@"new" atIndex:0];
+    [list insertRowsAtIndexes:rows_at(0, 1)];
+    [model.read removeAllObjects];
+    type_at(s, 'r', 100.4);
+    SLIM_CHECK_MSG(list.selected == 4 && [model.titles[4] isEqualToString:@"d row 3"],
+                   "after an insert at 0 the search extends from its row, now at 4");
+    SLIM_CHECK_MSG(model.read.count >= 2 && model.read[0].intValue == 3 && model.read[1].intValue == 4,
+                   "walking from index 3, where its match stood before the insert, as the table walks");
+
+    type_at(s, 'd', 103);
+    type_at(s, ' ', 103.2);
+    SLIM_CHECK(list.selected == 30 && [model.titles[30] isEqualToString:@"d row 29"]);
+    [model.titles removeObjectAtIndex:30];
+    [model.log removeAllObjects];
+    [list removeRowsAtIndexes:rows_at(30, 1)];
+    SLIM_CHECK(list.selected == -1);
+    type_at(s, 'r', 103.4);
+    SLIM_CHECK_MSG(list.selected == 55 && [model.titles[55] isEqualToString:@"d row 55"],
+                   "after its row is removed the search goes on from that row's place");
+}
+
+/* A press on a part after a list, dragged off it, stays off it when the
+ * list's rows change: the change numbers the part's element anew and the
+ * press follows it there, but the part is not drawn pressed and the press
+ * is not followed as over it until the pointer comes back. */
+static void surface_keeps_a_press_off_its_part_through_a_change(void) {
+    fixture f = make_fixture(4);
+    SlakSurface *s = f.surface;
+    SlakView *view = s.view;
+    SlakPart *after = [s addPart:SlakPartMomentary id:part_id("after") at:(slim_point){300, 20} draw:quad_drawer(60, 24)];
+    [s refresh];
+    [s slakView:view mouse:SlakMouseDown at:middle(after.box)];
+    SLIM_CHECK(s.pressedPart == after && last_look(after.partId).pointer == SLIM_POINTER_ACTIVE);
+    [s slakView:view mouse:SlakMouseDragged at:NSMakePoint(390, 590)];
+    SLIM_CHECK(last_look(after.partId).pointer == SLIM_POINTER_REST &&
+               [s slakViewPressTracking:view] == SLAK_TRACK_OFF);
+    [f.list insertRowsAtIndexes:rows_at(0, 1)];
+    SLIM_CHECK_MSG(s.pressedPart == after, "the press follows its part to its new element");
+    SLIM_CHECK_MSG(last_look(after.partId).pointer == SLIM_POINTER_REST,
+                   "a change of rows does not draw a part pressed the pointer has left");
+    SLIM_CHECK_MSG([s slakViewPressTracking:view] == SLAK_TRACK_OFF, "and the press is still followed as off it");
+    [s slakView:view mouse:SlakMouseDragged at:middle(after.box)];
+    SLIM_CHECK_MSG(last_look(after.partId).pointer == SLIM_POINTER_ACTIVE &&
+                       [s slakViewPressTracking:view] == SLAK_TRACK_OVER,
+                   "dragged back, it is pressed again");
+    [s slakView:view mouse:SlakMouseUp at:NSMakePoint(390, 590)];
+    SLIM_CHECK(s.pressedPart == nil);
+}
+
+/* A press in flight through a change (R35-press): the selection moves with
+ * its row and nothing is told; at the loop's next tick the list is told
+ * is-changing with the moved selection, and the row under the still pointer
+ * is not selected; the release tells did-change and acts on the row under
+ * the pointer. A pressed row removed is told did-change at once. */
+static void surface_holds_a_press_through_a_change(void) {
+    [NSApplication sharedApplication];
+    fixture f = make_fixture(10);
+    SlakSurface *s = f.surface;
+    SlakView *view = s.view;
+    SlakPart *list = f.list;
+    ModelRecorder *owner = [ModelRecorder new];
+    list.delegate = owner;
+    list.target = owner;
+    list.action = @selector(listAction:);
+    NSPoint row5 = middle([s boxOf:list row:5]);
+
+    __block NSArray<NSString *> *duringChange = nil;
+    SLIM_CHECK(slak_test_press(view, mouse_event(view, NSEventTypeLeftMouseDown, row5, 1, 0), @[
+        ^{
+          [owner.log removeAllObjects];
+          [list removeRowsAtIndexes:rows_at(2, 1)];
+          duringChange = [owner.log copy];
+        },
+        NSNull.null, mouse_event(view, NSEventTypeLeftMouseUp, row5, 1, 0)
+    ]));
+    SLIM_CHECK_MSG(duringChange.count == 0, "a change under a press moves the selection and tells nothing");
+    NSArray *moved = @[ @"is-changing selected=4", @"did-change selected=4", @"action clicked=5 selected=4" ];
+    SLIM_CHECK_MSG([owner.log isEqualToArray:moved],
+                   "is-changing at the next tick, then did-change and the action on the row under the pointer");
+    SLIM_CHECK_MSG(list.selected == 4, "the row under the still pointer is never selected for it");
+
+    [owner.log removeAllObjects];
+    SLIM_CHECK(slak_test_press(view, mouse_event(view, NSEventTypeLeftMouseDown, row5, 1, 0), @[
+        ^{
+          [owner.log removeAllObjects];
+          [list removeRowsAtIndexes:rows_at(5, 1)];
+        },
+        NSNull.null, mouse_event(view, NSEventTypeLeftMouseUp, row5, 1, 0)
+    ]));
+    NSArray *removed = @[
+        @"did-change selected=-1", @"is-changing selected=-1", @"did-change selected=-1", @"action clicked=5 selected=-1"
+    ];
+    SLIM_CHECK_MSG([owner.log isEqualToArray:removed],
+                   "a pressed row removed: did-change at once, is-changing at the tick, did-change at the release");
+}
+
+/* A list's owner that writes down each row's layer as it is made and
+ * dropped, as the reference writes the table's row views. */
+@interface RowLayerRecorder : NSObject <SlakListDelegate>
+@property(nonatomic) NSMutableArray<NSString *> *log;
+@end
+
+@implementation RowLayerRecorder
+
+- (instancetype)init {
+    if ((self = [super init])) {
+        _log = [NSMutableArray array];
+    }
+    return self;
+}
+
+- (void)slakList:(SlakPart *)list didAddRow:(int)row {
+    (void)list;
+    [_log addObject:[NSString stringWithFormat:@"add %d", row]];
+}
+
+- (void)slakList:(SlakPart *)list didRemoveRow:(int)row {
+    (void)list;
+    [_log addObject:[NSString stringWithFormat:@"remove %d", row]];
+}
+
+@end
+
+/* Whether the owner was told what was expected since the last look; the
+ * log is emptied. A failure's message is kept for the report, each its own,
+ * and the caller stops at the first. */
+static bool expect_row_layers(RowLayerRecorder *rec, NSArray<NSString *> *want, const char *what) {
+    bool ok = [rec.log isEqualToArray:want];
+    if (!ok) {
+        char *msg = NULL;
+        asprintf(&msg, "%s: told [%s]", what, [rec.log componentsJoinedByString:@", "].UTF8String);
+        slim_test_fail(__FILE__, __LINE__, msg);
+    }
+    [rec.log removeAllObjects];
+    return ok;
+}
+
+/* Whether a step worked out no more than `most` looks and drew no more than
+ * `drawn` items, by the surface's and the view's counts, as above. */
+static bool expect_touched(SlakSurface *s, NSUInteger looks, NSUInteger draws, NSUInteger most, NSUInteger drawn,
+                           const char *what) {
+    NSUInteger looked = s.lookCount - looks, drew = s.view.drawCount - draws;
+    bool ok = looked <= most && drew <= drawn;
+    if (!ok) {
+        char *msg = NULL;
+        asprintf(&msg, "%s: %lu looks worked out, %lu items drawn", what, (unsigned long)looked,
+                 (unsigned long)drew);
+        slim_test_fail(__FILE__, __LINE__, msg);
+    }
+    return ok;
+}
+
+/* A list holds a state and a layer only for the rows in view, as a table
+ * holds row views only for its rows in view (R36), and tells its owner as
+ * each is made and dropped, a removed row at -1. On a list of 100,000 rows
+ * its making, a scroll step, a pointer move and an insert at row 0 each
+ * touch a number of rows bounded by what is seen: counted, never timed. */
+static void surface_holds_only_the_rows_in_view(void) {
+    g_looks = [NSMutableDictionary dictionary];
+    NSScrollView *scrollView = [[NSScrollView alloc] initWithFrame:NSMakeRect(0, 0, 200, 100)];
+    SlakView *view = [[SlakView alloc] initWithFrame:NSMakeRect(0, 0, 200, 20 * 100000)];
+    view.scale = 2;
+    light(view);
+    scrollView.documentView = view;
+    SlakSurface *s = [[SlakSurface alloc] initWithView:view root:test_root()];
+    SlakPart *list = [s addListWithId:part_id("list") at:(slim_point){0, 0} width:200 draw:quad_drawer(200, 20)];
+    RowLayerRecorder *rec = [RowLayerRecorder new];
+    list.delegate = rec;
+    TestRows *source = [TestRows rows:100000];
+    NSUInteger looks = s.lookCount, draws = view.drawCount;
+    list.dataSource = source;
+    [s refresh];
+    SLIM_CHECK(list.count == 100000 && source.asked == 1);
+    if (!expect_row_layers(rec, @[ @"add 0", @"add 1", @"add 2", @"add 3", @"add 4" ],
+                           "making the list makes a layer for each row in view and no other")) {
+        return;
+    }
+    SLIM_CHECK_MSG(view.rowItems.count == 5 && [view layerForItem:[s itemIdOfRow:5 inList:list]] == nil,
+                   "and holds a state for those rows alone");
+    /* The five rows, and the two marks the view draws as it first takes
+     * the items. */
+    if (!expect_touched(s, looks, draws, 40, 5 + 2, "making the list")) {
+        return;
+    }
+
+    looks = s.lookCount;
+    draws = view.drawCount;
+    NSClipView *clip = scrollView.contentView;
+    [clip scrollToPoint:NSMakePoint(0, 20)];
+    [scrollView reflectScrolledClipView:clip];
+    if (!expect_row_layers(rec, @[ @"remove 0", @"add 5" ],
+                           "a scroll of a row drops the row that left and makes the one that arrived")) {
+        return;
+    }
+    SLIM_CHECK(view.rowItems.count == 5);
+    if (!expect_touched(s, looks, draws, 10, 1, "a scroll step")) {
+        return;
+    }
+
+    looks = s.lookCount;
+    draws = view.drawCount;
+    [s slakView:view mouse:SlakMouseMoved at:NSMakePoint(100, 50)];
+    SLIM_CHECK(last_look([s itemIdOfRow:2 inList:list]).pointer == SLIM_POINTER_HOVER);
+    if (!expect_row_layers(rec, @[], "a pointer move makes and drops nothing") ||
+        !expect_touched(s, looks, draws, 10, 1, "a pointer move")) {
+        return;
+    }
+
+    looks = s.lookCount;
+    draws = view.drawCount;
+    [list insertRowsAtIndexes:rows_at(0, 1)];
+    SLIM_CHECK_MSG(list.count == 100001 && clip.bounds.origin.y == 20, "an insert at 0 leaves the scroll where it was");
+    if (!expect_row_layers(rec, @[ @"add 1" ], "an insert above what is seen brings a row into it")) {
+        return;
+    }
+    /* The row it pushed out of sight is held until the change is over, as
+     * the table holds its view a moment after a plain insert (R35). */
+    [view finishRowMotion];
+    if (!expect_row_layers(rec, @[ @"remove 6" ], "and lets go the row it pushed out once the change is over")) {
+        return;
+    }
+    SLIM_CHECK(view.rowItems.count == 5);
+    if (!expect_touched(s, looks, draws, 30, 6, "an insert at row 0")) {
+        return;
+    }
+
+    [list removeRowsAtIndexes:rows_at(3, 1)];
+    if (!expect_row_layers(rec, @[ @"remove -1", @"add 5" ], "a removed row in view is dropped at -1")) {
+        return;
+    }
+    SLIM_CHECK(view.rowItems.count == 5 && source.asked == 1);
+
+    /* A full reload drops every row's layer at the row it stood at, from
+     * the top, before it asks the count, and makes each anew at the layout
+     * after it, as the table drops and makes its views (R35). */
+    [view finishRowMotion];
+    [rec.log removeAllObjects];
+    [list reloadData];
+    if (!expect_row_layers(rec, @[ @"remove 1", @"remove 2", @"remove 3", @"remove 4", @"remove 5" ],
+                           "a full reload tells each dropped row at its own row, in order")) {
+        return;
+    }
+    [view layout];
+    if (!expect_row_layers(rec, @[ @"add 1", @"add 2", @"add 3", @"add 4", @"add 5" ],
+                           "and makes the new rows at the next layout")) {
+        return;
+    }
+    SLIM_CHECK(view.rowItems.count == 5 && source.asked == 2);
+
+    /* Inside a pair the rows are placed once, at the close, as the table
+     * lays its rows out at `endUpdates` (R35-pairs): row 3 removed and a row
+     * inserted at 1 drop the one and make the other, and the row at the
+     * bottom edge is neither brought in by the remove nor sent out by the
+     * insert. The count follows each verb at once. */
+    [list beginUpdates];
+    [list removeRowsAtIndexes:rows_at(3, 1)];
+    [list insertRowsAtIndexes:rows_at(1, 1)];
+    SLIM_CHECK_MSG(rec.log.count == 0 && list.count == 100000, "a pair places nothing before its close");
+    [list endUpdates];
+    NSSet<NSString *> *paired = [NSSet setWithArray:rec.log];
+    SLIM_CHECK_MSG((rec.log.count == 2 && [paired isEqualToSet:[NSSet setWithArray:@[ @"remove -1", @"add 1" ]]]),
+                   "and its close drops the removed row and makes the inserted one, and nothing else");
+    [rec.log removeAllObjects];
+    SLIM_CHECK(view.rowItems.count == 5);
+}
+
+/* A delegate that gives rows their own heights, -1 for any it has none
+ * for, and writes down each row it is asked about. */
+@interface HeightAsker : NSObject <SlakListDelegate>
+@property(nonatomic) NSMutableDictionary<NSNumber *, NSNumber *> *heights;
+@property(nonatomic) NSMutableArray<NSNumber *> *asked;
+@end
+
+@implementation HeightAsker
+
+- (instancetype)init {
+    if ((self = [super init])) {
+        _heights = [NSMutableDictionary dictionary];
+        _asked = [NSMutableArray array];
+    }
+    return self;
+}
+
+- (float)slakList:(SlakPart *)list heightOfRow:(int)row {
+    (void)list;
+    [_asked addObject:@(row)];
+    NSNumber *h = _heights[@(row)];
+    return h ? h.floatValue : -1;
+}
+
+/* Whether the rows asked since the last look were `want`; the record is
+ * emptied. */
+- (BOOL)askedExactly:(NSArray<NSNumber *> *)want {
+    BOOL ok = [_asked isEqualToArray:want];
+    [_asked removeAllObjects];
+    return ok;
+}
+
+@end
+
+static NSArray<NSNumber *> *rows_0_to(int n) {
+    NSMutableArray<NSNumber *> *rows = [NSMutableArray array];
+    for (int i = 0; i < n; i++) {
+        [rows addObject:@(i)];
+    }
+    return rows;
+}
+
+/* A list's rows take the heights its delegate gives, -1 for the list's own,
+ * and the list asks them when the table was read to (R36): every row's at a
+ * load and a full reload, the new rows' at a note of the count, the named
+ * rows' at a note of their heights, an inserted row's at its place, a moved
+ * row's at its new index, and none at a reload of rows or a remove. Each
+ * change re-tiles the rows, and the pointer finds a row by where it is. */
+static void surface_takes_row_heights_as_the_table(void) {
+    fixture f = make_fixture(6);
+    SlakSurface *s = f.surface;
+    SlakView *view = s.view;
+    SlakPart *list = f.list;
+    HeightAsker *asker = [HeightAsker new];
+    asker.heights[@1] = @50;
+    list.delegate = asker;
+    list.dataSource = f.rows;
+    [s refresh];
+    /* The rows are made at the layout after the load. */
+    [view layout];
+    SLIM_CHECK_MSG([asker askedExactly:rows_0_to(6)], "a load asks every row's height once");
+    SLIM_CHECK_MSG(list.rowHeight == 20 && list.box.h == 150, "a row answered -1 takes the list's height");
+    slim_rect r1 = [s boxOf:list row:1], r2 = [s boxOf:list row:2];
+    SLIM_CHECK_MSG(r1.y == 120 && r1.h == 50 && r2.y == 170 && r2.h == 20, "the rows tile by their heights");
+    CALayer *layer2 = [view layerForItem:[s itemIdOfRow:2 inList:list]];
+    SLIM_CHECK_MSG(layer2 && layer2.frame.origin.y == 170 && layer2.frame.size.height == 20,
+                   "and each row's layer stands at its row");
+    [s slakView:view mouse:SlakMouseMoved at:NSMakePoint(40, 160)];
+    SLIM_CHECK_MSG(last_look([s itemIdOfRow:1 inList:list]).pointer == SLIM_POINTER_HOVER,
+                   "the pointer finds the tall row it is over");
+
+    [list reloadRowsAtIndexes:rows_at(2, 1)];
+    SLIM_CHECK_MSG([asker askedExactly:@[]], "a reload of rows asks no height");
+    [list reloadData];
+    SLIM_CHECK_MSG([asker askedExactly:rows_0_to(6)], "a full reload asks every row's again");
+    f.rows.rows = 8;
+    [list noteNumberOfRowsChanged];
+    SLIM_CHECK_MSG(([asker askedExactly:@[ @6, @7 ]]), "a note of the count asks only the new rows'");
+    SLIM_CHECK(list.box.h == 190);
+
+    asker.heights[@3] = @40;
+    [list noteHeightOfRowsWithIndexesChanged:rows_at(3, 1)];
+    SLIM_CHECK_MSG([asker askedExactly:@[ @3 ]], "a note of heights asks the named rows'");
+    slim_rect r4 = [s boxOf:list row:4];
+    CALayer *layer4 = [view layerForItem:[s itemIdOfRow:4 inList:list]];
+    SLIM_CHECK_MSG(list.box.h == 210 && r4.y == 230 && layer4.frame.origin.y == 230,
+                   "and re-tiles the rows below them");
+    CABasicAnimation *shift = (CABasicAnimation *)[layer4 animationForKey:@"position"];
+    SLIM_CHECK_MSG(shift && shift.duration == 0.2 && [shift.fromValue pointValue].y == 210,
+                   "which move there over the table's 0.2 s");
+    [view finishRowMotion];
+
+    [list insertRowsAtIndexes:rows_at(0, 1)];
+    SLIM_CHECK_MSG([asker askedExactly:@[ @0 ]], "an insert asks the new row's");
+    SLIM_CHECK_MSG([s boxOf:list row:2].h == 50 && [s boxOf:list row:4].h == 40 && list.box.h == 230,
+                   "and the rows below keep theirs unasked");
+    [list removeRowsAtIndexes:rows_at(0, 1)];
+    SLIM_CHECK_MSG([asker askedExactly:@[]] && [s boxOf:list row:1].h == 50 && list.box.h == 210,
+                   "a remove asks none");
+    [asker.heights removeAllObjects];
+    asker.heights[@2] = @40;
+    asker.heights[@4] = @50;
+    [list moveRowAtIndex:1 toIndex:4];
+    SLIM_CHECK_MSG([asker askedExactly:@[ @4 ]], "a move asks the moved row's at its new index");
+    SLIM_CHECK_MSG([s boxOf:list row:4].h == 50 && [s boxOf:list row:2].h == 40 && [s boxOf:list row:4].y == 200,
+                   "and the rows it passes keep theirs");
+
+    list.rowHeight = 30;
+    SLIM_CHECK_MSG([asker askedExactly:@[]] && list.box.h == 270 && [s boxOf:list row:5].y == 280,
+                   "a list height set re-tiles every row that takes it, asking nothing");
+}
+
+/* The layer of row `row` of the fixture's list. */
+static CALayer *row_layer(fixture f, int row) {
+    return [f.surface.view layerForItem:[f.surface itemIdOfRow:row inList:f.list]];
+}
+
+/* Whether `animation` animates `keyPath` on the table's motion (R37):
+ * `seconds` long, on the ease-out curve, (0, 0) and (0.58, 1). */
+static bool on_table_curve(CAAnimation *animation, NSString *keyPath, NSTimeInterval seconds) {
+    if (![animation isKindOfClass:CABasicAnimation.class] || ![((CABasicAnimation *)animation).keyPath isEqual:keyPath] ||
+        fabs(animation.duration - seconds) > 1e-9) {
+        return false;
+    }
+    float c1[2], c2[2];
+    [animation.timingFunction getControlPointAtIndex:1 values:c1];
+    [animation.timingFunction getControlPointAtIndex:2 values:c2];
+    return c1[0] == 0 && c1[1] == 0 && fabsf(c2[0] - 0.58f) < 1e-6f && c2[1] == 1;
+}
+
+static CGPoint from_point(CAAnimation *animation) {
+    return NSPointToCGPoint([((CABasicAnimation *)animation).fromValue pointValue]);
+}
+
+/* A change moves the rows as the table's does (R37): an insert and a remove
+ * by their option over 0.2 s, the rows below making room or closing up on
+ * the same, and a move over 0.4 s. The selected row's look travels with its
+ * layer; a selected row removed under an animation leaves drawn selected
+ * while the selection reads none, and is told removed as its motion ends. */
+static void surface_animates_rows_as_the_table(void) {
+    fixture f = make_fixture(6);
+    SlakSurface *s = f.surface;
+    SlakView *view = s.view;
+    SlakPart *list = f.list;
+    RowLayerRecorder *rec = [RowLayerRecorder new];
+    list.delegate = rec;
+    list.selected = 3;
+    [s refresh];
+    CALayer *above = row_layer(f, 1), *selected = row_layer(f, 3);
+
+    [list insertRowsAtIndexes:rows_at(2, 1) withAnimation:SlakRowAnimationFade];
+    CALayer *arrived = row_layer(f, 2);
+    CAAnimation *fade = [arrived animationForKey:@"opacity"];
+    SLIM_CHECK_MSG(on_table_curve(fade, @"opacity", 0.2) && [((CABasicAnimation *)fade).fromValue floatValue] == 0 &&
+                       arrived.opacity == 1,
+                   "a row inserted under fade fades in over the table's 0.2 s");
+    CAAnimation *push = [selected animationForKey:@"position"];
+    SLIM_CHECK_MSG(on_table_curve(push, @"position", 0.2) && from_point(push).y == 160 && selected.position.y == 180,
+                   "the rows below move down from where they stood on the same");
+    SLIM_CHECK_MSG([above animationForKey:@"position"] == nil, "and the rows above stay still");
+    SLIM_CHECK_MSG(list.selected == 4 && row_layer(f, 4) == selected && last_look([s itemIdOfRow:4 inList:list]).selected == 4,
+                   "the selection travels with its row, drawn once at its new place");
+    [view finishRowMotion];
+    SLIM_CHECK(expect_row_layers(rec, @[ @"add 2" ], "the inserted row is made"));
+
+    slim_id goneId = [s itemIdOfRow:4 inList:list];
+    [list removeRowsAtIndexes:rows_at(4, 1) withAnimation:SlakRowAnimationFade];
+    SLIM_CHECK_MSG(list.selected == -1 && [view layerForItem:goneId] == nil, "a removed selected row leaves nothing selected");
+    CAAnimation *out = [selected animationForKey:@"opacity"];
+    SLIM_CHECK_MSG(selected.superlayer != nil && view.leavingRowCount == 1 && selected.opacity == 0 &&
+                       on_table_curve(out, @"opacity", 0.2),
+                   "and fades out in its place");
+    SLIM_CHECK_MSG(last_look(goneId).selected >= 0, "still drawn selected as it goes");
+    SLIM_CHECK(expect_row_layers(rec, @[], "and is not told removed while it goes"));
+    [view finishRowMotion];
+    SLIM_CHECK_MSG(selected.superlayer == nil && view.leavingRowCount == 0, "its motion ended, it is gone");
+    SLIM_CHECK(expect_row_layers(rec, @[ @"remove -1" ], "and told removed then"));
+
+    CALayer *first = row_layer(f, 0), *second = row_layer(f, 1);
+    [list moveRowAtIndex:0 toIndex:4];
+    SLIM_CHECK_MSG(row_layer(f, 4) == first && on_table_curve([first animationForKey:@"position"], @"position", 0.4) &&
+                       from_point([first animationForKey:@"position"]).y == 100 && first.position.y == 180,
+                   "a move carries its row over the table's 0.4 s");
+    SLIM_CHECK_MSG(on_table_curve([second animationForKey:@"position"], @"position", 0.4),
+                   "and the rows it passes on the same");
+    [view finishRowMotion];
+
+    [list insertRowsAtIndexes:rows_at(0, 1) withAnimation:SlakRowAnimationGap];
+    CABasicAnimation *hold = (CABasicAnimation *)[row_layer(f, 0) animationForKey:@"opacity"];
+    SLIM_CHECK_MSG(hold && [hold.fromValue floatValue] == 0 && [hold.toValue floatValue] == 0 && hold.duration == 0.2,
+                   "gap hides an inserted row while its room opens");
+    [view finishRowMotion];
+    [rec.log removeAllObjects];
+    [list removeRowsAtIndexes:rows_at(0, 1) withAnimation:SlakRowAnimationGap];
+    SLIM_CHECK_MSG(view.leavingRowCount == 1 && view.leavingRowLayers.allValues.firstObject.opacity == 0,
+                   "and takes a removed row from sight at once");
+    SLIM_CHECK(expect_row_layers(rec, @[], "telling nothing while the gap closes"));
+    [view finishRowMotion];
+    SLIM_CHECK(view.leavingRowCount == 0 && expect_row_layers(rec, @[ @"remove -1" ], "and lets it go as the gap has closed"));
+
+    [list insertRowsAtIndexes:rows_at(1, 1) withAnimation:SlakRowAnimationSlideLeft];
+    CALayer *slid = row_layer(f, 1);
+    SLIM_CHECK_MSG(from_point([slid animationForKey:@"position"]).x == 20 - 200 && slid.position.x == 20,
+                   "slide left brings a row in from one row's width to the left");
+    [view finishRowMotion];
+    [list removeRowsAtIndexes:rows_at(1, 1) withAnimation:SlakRowAnimationSlideRight];
+    SLIM_CHECK_MSG(view.leavingRowCount == 1 && slid.position.x == 20 + 200 &&
+                       from_point([slid animationForKey:@"position"]).x == 20,
+                   "slide right takes a row out to one row's width to the right");
+    [view finishRowMotion];
+
+    for (int i = 0; i < 2; i++) {
+        SlakRowAnimation wipe = i == 0 ? SlakRowAnimationSlideUp : SlakRowAnimationSlideDown;
+        [list insertRowsAtIndexes:rows_at(1, 1) withAnimation:wipe];
+        CALayer *wiped = row_layer(f, 1);
+        CABasicAnimation *open = (CABasicAnimation *)[wiped.mask animationForKey:@"bounds"];
+        SLIM_CHECK_MSG(wiped.mask && wiped.mask.position.y == 0 && wiped.mask.bounds.size.height == 20 && open &&
+                           NSRectToCGRect([open.fromValue rectValue]).size.height == 0 && open.duration == 0.2,
+                       "slide up and down wipe a row in through a clip pinned to its top");
+        [view finishRowMotion];
+        SLIM_CHECK_MSG(wiped.mask == nil, "and take the clip away as the motion ends");
+        [list removeRowsAtIndexes:rows_at(1, 1) withAnimation:wipe];
+        SLIM_CHECK_MSG(view.leavingRowCount == 1 && wiped.mask.bounds.size.height == 0 &&
+                           NSRectToCGRect([((CABasicAnimation *)[wiped.mask animationForKey:@"bounds"]).fromValue rectValue])
+                                   .size.height == 20,
+                       "and wipe it out again");
+        [view finishRowMotion];
+    }
+
+    CALayer *still = row_layer(f, 2);
+    [list insertRowsAtIndexes:rows_at(0, 1)];
+    SLIM_CHECK_MSG([still animationForKey:@"position"] == nil && [row_layer(f, 0) animationForKey:@"opacity"] == nil,
+                   "under none nothing animates");
+    [view finishRowMotion];
+    [rec.log removeAllObjects];
+    [list removeRowsAtIndexes:rows_at(0, 1)];
+    SLIM_CHECK(view.leavingRowCount == 0 && expect_row_layers(rec, @[ @"remove -1" ], "and a removed row goes at once"));
+}
+
+/* A row an animated change pushes out of what is seen keeps its layer,
+ * moving with the rest, and is let go as the motion ends, as the table
+ * drops a row view it pushed out once its animation ends (R35); a row the
+ * change brings in comes with its neighbours. The caret travels with its
+ * row. */
+static void surface_holds_a_pushed_row_through_its_motion(void) {
+    fixture f = make_fixture(30);
+    SlakSurface *s = f.surface;
+    SlakView *view = s.view;
+    SlakPart *list = f.list;
+    RowLayerRecorder *rec = [RowLayerRecorder new];
+    list.delegate = rec;
+    CALayer *caret = [view layerForItem:s.caretId];
+    slak_test_key_window(view);
+    [view becomeFirstResponder];
+    for (int i = 0; i < 4; i++) {
+        press_key(view, '\t');
+    }
+    press_key(view, NSDownArrowFunctionKey);
+    SLIM_CHECK_MSG(s.keyPart == list && list.selected == 0 && !caret.hidden && caret.position.y < 120,
+                   "the caret stands on the first row");
+    CGPoint caretWas = caret.position;
+    CALayer *bottom = row_layer(f, 24);
+    [list insertRowsAtIndexes:rows_at(0, 1) withAnimation:SlakRowAnimationFade];
+    SLIM_CHECK_MSG(list.selected == 1 && caret.position.y == caretWas.y + 20 &&
+                       on_table_curve([caret animationForKey:@"position"], @"position", 0.2) &&
+                       from_point([caret animationForKey:@"position"]).y == caretWas.y,
+                   "the caret travels with its row on the row's motion");
+    SLIM_CHECK_MSG(row_layer(f, 25) == bottom && bottom.superlayer && bottom.position.y == 600 &&
+                       from_point([bottom animationForKey:@"position"]).y == 580,
+                   "a row pushed out of view keeps its layer and moves out with the rest");
+    SLIM_CHECK(expect_row_layers(rec, @[ @"add 0" ], "and is not let go yet"));
+    [view finishRowMotion];
+    SLIM_CHECK_MSG(row_layer(f, 25) == nil, "as the motion ends it is let go");
+    SLIM_CHECK(expect_row_layers(rec, @[ @"remove 25" ], "and told so"));
+
+    [list removeRowsAtIndexes:rows_at(0, 1) withAnimation:SlakRowAnimationFade];
+    CALayer *brought = row_layer(f, 24);
+    SLIM_CHECK_MSG(brought && brought.position.y == 580 && from_point([brought animationForKey:@"position"]).y == 600,
+                   "a row the change brings into view comes up with its neighbours");
+    [view finishRowMotion];
+}
+
 const slim_test_case slak_surface_tests[] = {
     {"slak surface: lays out its parts", surface_lays_out_its_parts},
     {"slak surface: redraws only what changed", surface_redraws_only_what_changed},
@@ -1379,5 +2245,16 @@ const slim_test_case slak_surface_tests[] = {
     {"slak surface: follows the lit state", surface_follows_the_lit_state},
     {"slak surface: lays its parts out in the view's layout", surface_lays_out_in_layout},
     {"slak surface: hover is held off while a list scrolls", surface_holds_hover_off_while_scrolling},
+    {"slak surface: a row keeps its layer as its index changes", surface_keeps_a_rows_layer_across_an_index_shift},
+    {"slak surface: a list asks its data source as the table does", surface_asks_its_data_source_as_the_table},
+    {"slak surface: a list's rows change as the table's do", surface_changes_rows_as_the_table},
+    {"slak surface: a held search survives a change", surface_holds_a_search_through_a_change},
+    {"slak surface: a press in flight survives a change", surface_holds_a_press_through_a_change},
+    {"slak surface: a press off its part stays off through a change",
+     surface_keeps_a_press_off_its_part_through_a_change},
+    {"slak surface: a list holds only the rows in view", surface_holds_only_the_rows_in_view},
+    {"slak surface: a list takes row heights as the table does", surface_takes_row_heights_as_the_table},
+    {"slak surface: a list's rows move as the table's do", surface_animates_rows_as_the_table},
+    {"slak surface: a pushed row is held through its motion", surface_holds_a_pushed_row_through_its_motion},
     {NULL, NULL},
 };

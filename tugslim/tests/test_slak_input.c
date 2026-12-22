@@ -455,6 +455,106 @@ static void lit_follows_the_rule(void) {
     SLIM_CHECK(!slak_lit_facts_equal(a, b));
 }
 
+/* A row keeps its key through an insert, a remove and a move around it; an
+ * inserted row takes a key never given before, so a key once removed is
+ * never seen again; and an index out of range changes nothing. */
+static void row_keys_follow_their_rows(void) {
+    slak_row_keys rk;
+    slak_row_keys_init(&rk, 4);
+    SLIM_CHECK_MSG(rk.count == 4 && slak_row_keys_key(&rk, 0) == 0 && slak_row_keys_key(&rk, 3) == 3,
+                   "a list that never changed keys each row by its index");
+    SLIM_CHECK(slak_row_keys_insert(&rk, 0) == 4);
+    SLIM_CHECK_MSG(rk.count == 5 && slak_row_keys_key(&rk, 0) == 4 && slak_row_keys_key(&rk, 1) == 0 &&
+                       slak_row_keys_key(&rk, 4) == 3,
+                   "an insert at 0 moves every row down one with its key");
+    SLIM_CHECK(slak_row_keys_remove(&rk, 2));
+    SLIM_CHECK_MSG(rk.count == 4 && slak_row_keys_key(&rk, 2) == 2 && slak_row_keys_key(&rk, 3) == 3,
+                   "a remove closes the rows below up with their keys");
+    SLIM_CHECK(slak_row_keys_insert(&rk, 4) == 5);
+    SLIM_CHECK_MSG(slak_row_keys_key(&rk, 4) == 5, "an insert at the end takes the next key, not the removed one");
+    SLIM_CHECK(slak_row_keys_move(&rk, 4, 0));
+    SLIM_CHECK_MSG(slak_row_keys_key(&rk, 0) == 5 && slak_row_keys_key(&rk, 1) == 4 && slak_row_keys_key(&rk, 4) == 3,
+                   "a move up carries its key and pushes the rows between down");
+    SLIM_CHECK(slak_row_keys_move(&rk, 0, 3));
+    SLIM_CHECK_MSG(slak_row_keys_key(&rk, 3) == 5 && slak_row_keys_key(&rk, 0) == 4 && slak_row_keys_key(&rk, 2) == 2,
+                   "a move down carries its key and pulls the rows between up");
+    SLIM_CHECK(slak_row_keys_insert(&rk, 6) == UINT32_MAX && !slak_row_keys_remove(&rk, 5) &&
+               !slak_row_keys_remove(&rk, -1) && !slak_row_keys_move(&rk, 0, 5) && rk.count == 5);
+    for (int i = 0; i < 20; i++) {
+        SLIM_CHECK(slak_row_keys_insert(&rk, 0) != UINT32_MAX);
+    }
+    SLIM_CHECK_MSG(rk.count == 25 && slak_row_keys_key(&rk, 24) == 3, "the record grows and keeps its keys");
+    uint32_t next = rk.next;
+    SLIM_CHECK(slak_row_keys_reset(&rk, 30));
+    SLIM_CHECK_MSG(rk.count == 30 && slak_row_keys_key(&rk, 0) == next && slak_row_keys_key(&rk, 29) == next + 29,
+                   "a reset makes every row anew under keys never given before");
+    SLIM_CHECK(slak_row_keys_reset(&rk, 0) && rk.count == 0);
+    slak_row_keys_free(&rk);
+    slak_row_keys empty;
+    slak_row_keys_init(&empty, 0);
+    SLIM_CHECK(empty.count == 0 && slak_row_keys_insert(&empty, 0) == 0 && slak_row_keys_key(&empty, 0) == 0);
+    slak_row_keys_free(&empty);
+}
+
+/* A row's index through each change, as the table's selection follows its
+ * row (R35): pushed down by an insert at or above it, pulled up by a remove
+ * above it, gone with its own remove, carried by its own move, and shifted
+ * one by a move across it. */
+static void row_index_follows_its_row(void) {
+    SLIM_CHECK(slak_row_index_after(SLAK_ROW_INSERT, 2, 0, 3) == 4);
+    SLIM_CHECK(slak_row_index_after(SLAK_ROW_INSERT, 3, 0, 3) == 4);
+    SLIM_CHECK(slak_row_index_after(SLAK_ROW_INSERT, 4, 0, 3) == 3);
+    SLIM_CHECK(slak_row_index_after(SLAK_ROW_REMOVE, 2, 0, 3) == 2);
+    SLIM_CHECK(slak_row_index_after(SLAK_ROW_REMOVE, 3, 0, 3) == -1);
+    SLIM_CHECK(slak_row_index_after(SLAK_ROW_REMOVE, 4, 0, 3) == 3);
+    SLIM_CHECK_MSG(slak_row_index_after(SLAK_ROW_MOVE, 3, 0, 3) == 0, "a moved row goes where it is moved");
+    SLIM_CHECK(slak_row_index_after(SLAK_ROW_MOVE, 5, 1, 3) == 4);
+    SLIM_CHECK(slak_row_index_after(SLAK_ROW_MOVE, 1, 5, 3) == 2);
+    SLIM_CHECK(slak_row_index_after(SLAK_ROW_MOVE, 1, 5, 6) == 6);
+    SLIM_CHECK(slak_row_index_after(SLAK_ROW_MOVE, 5, 1, 0) == 0);
+    SLIM_CHECK_MSG(slak_row_index_after(SLAK_ROW_INSERT, 0, 0, -1) == -1, "nothing stays nothing");
+}
+
+/* A row's height follows it through each change, as its key does, and
+ * where each row starts is summed again below the first that changed. */
+static void row_heights_follow_their_rows(void) {
+    slak_row_heights rh = {0};
+    SLIM_CHECK_MSG(slak_row_heights_row_at(&rh, 0) == -1 && slak_row_heights_top(&rh, 0) == 0,
+                   "no rows: no row at any height, and nothing tall");
+    SLIM_CHECK(slak_row_heights_reset(&rh, 4));
+    slak_row_heights_set_fallback(&rh, 20);
+    SLIM_CHECK_MSG(slak_row_heights_top(&rh, 4) == 80 && slak_row_heights_height(&rh, 2) == 20,
+                   "a row never set takes the list's height");
+    SLIM_CHECK(slak_row_heights_set(&rh, 1, 50));
+    SLIM_CHECK_MSG(slak_row_heights_top(&rh, 2) == 70 && slak_row_heights_top(&rh, 4) == 110,
+                   "a row set re-tiles the rows below it");
+    SLIM_CHECK(slak_row_heights_set(&rh, 3, -1));
+    SLIM_CHECK_MSG(slak_row_heights_height(&rh, 3) == 20, "-1 is the list's height");
+    SLIM_CHECK_MSG(slak_row_heights_row_at(&rh, -5) == 0 && slak_row_heights_row_at(&rh, 19.5) == 0 &&
+                       slak_row_heights_row_at(&rh, 20) == 1 && slak_row_heights_row_at(&rh, 69.9) == 1 &&
+                       slak_row_heights_row_at(&rh, 70) == 2 && slak_row_heights_row_at(&rh, 500) == 3,
+                   "the row at a height is the one it falls in, clamped to the rows");
+    SLIM_CHECK(slak_row_heights_insert(&rh, 0, 30));
+    SLIM_CHECK_MSG(rh.count == 5 && slak_row_heights_height(&rh, 2) == 50 && slak_row_heights_top(&rh, 2) == 50 &&
+                       slak_row_heights_top(&rh, 5) == 140,
+                   "an insert above pushes the rows and their heights down");
+    SLIM_CHECK(slak_row_heights_move(&rh, 2, 4));
+    SLIM_CHECK_MSG(slak_row_heights_height(&rh, 4) == 50 && slak_row_heights_height(&rh, 2) == 20 &&
+                       slak_row_heights_top(&rh, 4) == 90,
+                   "a move carries its height");
+    SLIM_CHECK(slak_row_heights_remove(&rh, 4));
+    SLIM_CHECK_MSG(rh.count == 4 && slak_row_heights_top(&rh, 4) == 90, "a remove takes its height with it");
+    slak_row_heights_set_fallback(&rh, 10);
+    SLIM_CHECK_MSG(slak_row_heights_top(&rh, 4) == 60, "a new list height re-tiles every row that takes it");
+    SLIM_CHECK(!slak_row_heights_set(&rh, 4, 1) && !slak_row_heights_insert(&rh, 5, 1) &&
+               !slak_row_heights_remove(&rh, -1) && !slak_row_heights_move(&rh, 0, 4) && rh.count == 4);
+    for (int i = 0; i < 20; i++) {
+        SLIM_CHECK(slak_row_heights_insert(&rh, rh.count, 2));
+    }
+    SLIM_CHECK_MSG(rh.count == 24 && slak_row_heights_top(&rh, 24) == 100, "the record grows and keeps its heights");
+    slak_row_heights_free(&rh);
+}
+
 const slim_test_case slak_input_tests[] = {
     {"slak input: a point hits the topmost target", hit_takes_the_topmost_rect},
     {"slak input: pointer state follows hover and press", pointer_state_follows_hover_and_press},
@@ -477,5 +577,8 @@ const slim_test_case slak_input_tests[] = {
     {"slak input: a press's loop throws away what its native control's does", press_discard_follows_the_native_loops},
     {"slak input: the lit state follows its rule", lit_follows_the_rule},
     {"slak input: type-select tries the rows the table tries", type_select_follows_the_table},
+    {"slak input: a row keeps its key as its index changes", row_keys_follow_their_rows},
+    {"slak input: a row's index follows it through a change", row_index_follows_its_row},
+    {"slak input: a row's height follows it through a change", row_heights_follow_their_rows},
     {NULL, NULL},
 };

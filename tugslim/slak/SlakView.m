@@ -59,9 +59,40 @@
  * own, read in R8. */
 static const NSTimeInterval SLAK_DOCUMENT_END_SECONDS = 0.2;
 
+const NSTimeInterval SlakRowChangeSeconds = 0.2;
+const NSTimeInterval SlakRowMoveSeconds = 0.4;
+const NSTimeInterval SlakRowSettleSeconds = 0.25;
+
+@implementation SlakRowMotion
+@end
+
+/* A row going out by its motion's effect, held until the motion ends. */
+@interface SlakLeavingRow : NSObject
+@property(nonatomic) CALayer *layer;
+@property(nonatomic) SlakItem *item;
+@end
+
+@implementation SlakLeavingRow
+@end
+
 @implementation SlakView {
     NSMutableDictionary<NSNumber *, SlakItemState *> *_states;
     NSArray<SlakItem *> *_items;
+    /* Each item's place in `_items`, by its id, so an item is found without
+     * a walk: a list's row is updated by its key however long the list. */
+    NSMutableDictionary<NSNumber *, NSNumber *> *_places;
+    /* The row items the view holds a state for, by id: the rows near what is
+     * seen, and no others (`slakView:rowItemsIn:`). */
+    NSMutableDictionary<NSNumber *, SlakItem *> *_rowItems;
+    /* Rows going out by a motion's effect, and the layers whose arrival
+     * put a clip on them, both let go as the motion ends; and which motion
+     * is the latest, so only its end ends them. */
+    NSMutableArray<SlakLeavingRow *> *_leaving;
+    NSMutableArray<CALayer *> *_clipped;
+    NSUInteger _motionGeneration;
+    /* The rows a motion under way holds past what is seen, which stay
+     * through a layout or a scroll until it ends. */
+    NSMutableSet<NSNumber *> *_held;
     slim_display_list _scratch;
     NSUInteger _drawCount;
     /* The commands and text `interpretKeyEvents:` makes of the key being
@@ -98,6 +129,10 @@ static const NSTimeInterval SLAK_DOCUMENT_END_SECONDS = 0.2;
     if ((self = [super initWithFrame:frame])) {
         _states = [NSMutableDictionary dictionary];
         _items = @[];
+        _places = [NSMutableDictionary dictionary];
+        _rowItems = [NSMutableDictionary dictionary];
+        _leaving = [NSMutableArray array];
+        _clipped = [NSMutableArray array];
         slim_dl_init(&_scratch);
         _background = slim_rgba(0, 0, 0, 0);
         /* The window's scale is taken on arrival; out of a window the view
@@ -150,6 +185,8 @@ static const NSTimeInterval SLAK_DOCUMENT_END_SECONDS = 0.2;
     if ([input respondsToSelector:@selector(slakViewLayout:)]) {
         [input slakViewLayout:self];
     }
+    /* A view that does not scroll sees its bounds, which may have grown. */
+    [self placeRows:NO];
 }
 
 /* Each step of a live resize drew what it changed; at the end, the rows
@@ -208,9 +245,13 @@ static const NSTimeInterval SLAK_DOCUMENT_END_SECONDS = 0.2;
 
 - (void)setItems:(NSArray<SlakItem *> *)items {
     _items = [items copy];
+    [_places removeAllObjects];
     NSMutableSet<NSNumber *> *keep = [NSMutableSet set];
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
+    for (NSUInteger i = 0; i < _items.count; i++) {
+        _places[@(_items[i].itemId)] = @(i);
+    }
     for (SlakItem *item in _items) {
         NSNumber *key = @(item.itemId);
         [keep addObject:key];
@@ -223,7 +264,7 @@ static const NSTimeInterval SLAK_DOCUMENT_END_SECONDS = 0.2;
         [self.layer addSublayer:state.layer];
     }
     for (NSNumber *key in _states.allKeys) {
-        if (![keep containsObject:key]) {
+        if (![keep containsObject:key] && !_rowItems[key]) {
             if (_traceName && _states[key].drawn) {
                 slak_trace(SLAK_TRACE_CALL, _traceName, @"drop id=%llu why=removed", key.unsignedLongLongValue);
             }
@@ -242,18 +283,19 @@ static const NSTimeInterval SLAK_DOCUMENT_END_SECONDS = 0.2;
         [self refresh:item];
     }
     [CATransaction commit];
+    [self placeRows:YES];
 }
 
 - (void)updateItem:(slim_id)itemId {
-    for (SlakItem *item in _items) {
-        if (item.itemId == itemId) {
-            [CATransaction begin];
-            [CATransaction setDisableActions:YES];
-            [self refresh:item];
-            [CATransaction commit];
-            return;
-        }
+    NSNumber *place = _places[@(itemId)];
+    SlakItem *item = place ? _items[place.unsignedIntegerValue] : _rowItems[@(itemId)];
+    if (!item) {
+        return;
     }
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    [self refresh:item];
+    [CATransaction commit];
 }
 
 /* Moves the item's layer to its frame and redraws it if its list, its size
@@ -384,6 +426,7 @@ static const NSTimeInterval SLAK_DOCUMENT_END_SECONDS = 0.2;
 }
 
 - (void)updateResidency {
+    [self placeRows:NO];
     if (_residentMargin <= 0) {
         return;
     }
@@ -401,6 +444,294 @@ static const NSTimeInterval SLAK_DOCUMENT_END_SECONDS = 0.2;
         }
     }
     [CATransaction commit];
+}
+
+- (NSArray<SlakItem *> *)rowItems {
+    return _rowItems.allValues;
+}
+
+- (void)reloadRows {
+    [self placeRows:YES motion:nil];
+}
+
+- (void)reloadRowsWithMotion:(SlakRowMotion *)motion {
+    [self placeRows:YES motion:motion];
+}
+
+- (void)placeRows:(BOOL)redraw {
+    [self placeRows:redraw motion:nil];
+}
+
+- (NSUInteger)leavingRowCount {
+    return _leaving.count;
+}
+
+- (NSDictionary<NSNumber *, CALayer *> *)leavingRowLayers {
+    NSMutableDictionary<NSNumber *, CALayer *> *layers = [NSMutableDictionary dictionary];
+    for (SlakLeavingRow *row in _leaving) {
+        layers[@(row.item.itemId)] = row.layer;
+    }
+    return layers;
+}
+
+/* A motion's animation of `keyPath` on `layer` from `from` to the layer's
+ * own value, on the table's ease-out curve. */
+static void slak_row_animate(CALayer *layer, NSString *keyPath, id from, NSTimeInterval duration) {
+    CABasicAnimation *animation = [CABasicAnimation animationWithKeyPath:keyPath];
+    animation.fromValue = from;
+    animation.duration = duration;
+    animation.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseOut];
+    [layer addAnimation:animation forKey:keyPath];
+}
+
+/* Where `layer` is shown now: mid-motion, where its animation has it. */
+static CGPoint slak_shown_position(CALayer *layer) {
+    CALayer *shown = layer.presentationLayer;
+    return shown && [layer animationForKey:@"position"] ? shown.position : layer.position;
+}
+
+/* The clip a sliding row is wiped through: pinned to the row's top, as
+ * tall as `height`. Its height is what the motion runs. */
+static CALayer *slak_row_clip(CALayer *layer, CGFloat height) {
+    CALayer *clip = [CALayer layer];
+    clip.backgroundColor = CGColorGetConstantColor(kCGColorBlack);
+    clip.anchorPoint = CGPointZero;
+    clip.position = CGPointZero;
+    clip.bounds = CGRectMake(0, 0, layer.bounds.size.width, height);
+    layer.mask = clip;
+    return clip;
+}
+
+static BOOL slak_effect_slides_sideways(SlakRowAnimation effect) {
+    return effect == SlakRowAnimationSlideLeft || effect == SlakRowAnimationSlideRight;
+}
+
+static BOOL slak_effect_wipes(SlakRowAnimation effect) {
+    return effect == SlakRowAnimationSlideUp || effect == SlakRowAnimationSlideDown;
+}
+
+/* A row arrives by `motion`'s effect, at its place. */
+- (void)arrive:(CALayer *)layer motion:(SlakRowMotion *)motion {
+    NSTimeInterval d = motion.duration;
+    SlakRowAnimation effect = motion.effect;
+    CGPoint at = layer.position;
+    CGFloat w = layer.bounds.size.width;
+    if (effect == SlakRowAnimationFade) {
+        slak_row_animate(layer, @"opacity", @0, d);
+    } else if (effect == SlakRowAnimationGap) {
+        /* Hidden while its room opens, then shown at once. */
+        CABasicAnimation *hold = [CABasicAnimation animationWithKeyPath:@"opacity"];
+        hold.fromValue = @0;
+        hold.toValue = @0;
+        hold.duration = d;
+        [layer addAnimation:hold forKey:@"opacity"];
+    } else if (slak_effect_slides_sideways(effect)) {
+        CGFloat off = effect == SlakRowAnimationSlideLeft ? -w : w;
+        slak_row_animate(layer, @"position", [NSValue valueWithPoint:NSMakePoint(at.x + off, at.y)], d);
+    } else if (slak_effect_wipes(effect)) {
+        CALayer *clip = slak_row_clip(layer, layer.bounds.size.height);
+        slak_row_animate(clip, @"bounds", [NSValue valueWithRect:NSMakeRect(0, 0, w, 0)], d);
+        [_clipped addObject:layer];
+    }
+}
+
+/* A row leaves by `motion`'s effect from where it is shown, and is held
+ * until the motion ends. NO for an effect that drops it at once. */
+- (BOOL)leave:(CALayer *)layer motion:(SlakRowMotion *)motion {
+    NSTimeInterval d = motion.duration;
+    SlakRowAnimation effect = motion.effect;
+    CGPoint at = slak_shown_position(layer);
+    CGFloat w = layer.bounds.size.width;
+    if (effect == SlakRowAnimationFade) {
+        layer.opacity = 0;
+        slak_row_animate(layer, @"opacity", @1, d);
+    } else if (effect == SlakRowAnimationGap) {
+        /* Gone from sight at once, and let go as the gap has closed, when
+         * the table tells its view removed (R37). */
+        layer.opacity = 0;
+    } else if (slak_effect_slides_sideways(effect)) {
+        CGFloat off = effect == SlakRowAnimationSlideLeft ? -w : w;
+        layer.position = CGPointMake(at.x + off, at.y);
+        slak_row_animate(layer, @"position", [NSValue valueWithPoint:NSPointFromCGPoint(at)], d);
+    } else if (slak_effect_wipes(effect)) {
+        CGFloat h = layer.bounds.size.height;
+        CALayer *clip = slak_row_clip(layer, 0);
+        slak_row_animate(clip, @"bounds", [NSValue valueWithRect:NSMakeRect(0, 0, w, h)], d);
+    } else {
+        return NO;
+    }
+    return YES;
+}
+
+- (void)finishRowMotion {
+    /* Whatever was waiting to end this motion has nothing left to end. */
+    _motionGeneration += 1;
+    _held = nil;
+    NSArray<SlakLeavingRow *> *leaving = [_leaving copy];
+    [_leaving removeAllObjects];
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    for (SlakLeavingRow *row in leaving) {
+        [row.layer removeFromSuperlayer];
+    }
+    for (CALayer *layer in _clipped) {
+        layer.mask = nil;
+    }
+    [_clipped removeAllObjects];
+    /* The motion's animations are over; none is left to be read as where
+     * a layer is shown. */
+    for (SlakItemState *state in _states.allValues) {
+        [state.layer removeAnimationForKey:@"position"];
+        [state.layer removeAnimationForKey:@"opacity"];
+    }
+    [CATransaction commit];
+    id<SlakViewInput> input = self.input;
+    if ([input respondsToSelector:@selector(slakView:droppedRowItem:)]) {
+        for (SlakLeavingRow *row in leaving) {
+            [input slakView:self droppedRowItem:row.item];
+        }
+    }
+    [self placeRows:NO motion:nil];
+}
+
+/* Takes the input's row items near what is seen: a row within the margin
+ * that has no state is made, one past twice the margin or no longer offered
+ * is dropped, and one kept moves to its frame, drawn again when `redraw`
+ * (after a change) and left as it is otherwise (after a scroll, where a
+ * kept row has not moved), unless it holds no bitmap and has come near.
+ * Every row this touches is one near what is seen, however long the list.
+ * Under a motion each row moves as `reloadRowsWithMotion:` says. */
+- (void)placeRows:(BOOL)redraw motion:(nullable SlakRowMotion *)motion {
+    id<SlakViewInput> input = self.input;
+    if (![input respondsToSelector:@selector(slakView:rowItemsIn:)]) {
+        return;
+    }
+    CGRect seen = [self seenRect];
+    CGRect near = CGRectInset(seen, 0, -_residentMargin);
+    CGRect far = CGRectInset(seen, 0, -2 * _residentMargin);
+    NSArray<SlakItem *> *offered = [input slakView:self rowItemsIn:far];
+    NSMutableDictionary<NSNumber *, SlakItem *> *kept = [NSMutableDictionary dictionary];
+    NSMutableArray<SlakItem *> *made = [NSMutableArray array];
+    NSMutableArray<SlakItem *> *dropped = [NSMutableArray array];
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    /* A motion with no duration animates nothing and still holds the rows
+     * it carries out of sight, which are let go a moment after the change
+     * returns, as the table lets a pushed-out row view go (R35). */
+    BOOL settles = motion && motion.duration <= 0;
+    if (motion) {
+        _held = [NSMutableSet set];
+    }
+    if (settles) {
+        NSUInteger generation = ++_motionGeneration;
+        __weak SlakView *weakSelf = self;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(SlakRowSettleSeconds * NSEC_PER_SEC)),
+                       dispatch_get_main_queue(), ^{
+                         SlakView *view = weakSelf;
+                         if (view && view->_motionGeneration == generation) {
+                             [view finishRowMotion];
+                         }
+                       });
+    } else if (motion) {
+        NSUInteger generation = ++_motionGeneration;
+        __weak SlakView *weakSelf = self;
+        [CATransaction setCompletionBlock:^{
+          SlakView *view = weakSelf;
+          if (view && view->_motionGeneration == generation) {
+              [view finishRowMotion];
+          }
+        }];
+    }
+    for (SlakItem *item in offered) {
+        NSNumber *key = @(item.itemId);
+        if (_rowItems[key]) {
+            kept[key] = item;
+            _rowItems[key] = item;
+            if (motion && !CGRectIntersectsRect(item.frame, far)) {
+                [_held addObject:key];
+            }
+            CALayer *layer = _states[key].layer;
+            CGPoint from = slak_shown_position(layer);
+            if (redraw || (!_states[key].drawn && CGRectIntersectsRect(item.frame, near))) {
+                [self refresh:item];
+            } else {
+                layer.frame = item.frame;
+            }
+            if (motion && !settles && !CGPointEqualToPoint(from, layer.position)) {
+                /* A row that makes room or closes up moves from where it is
+                 * shown to its place. */
+                slak_row_animate(layer, @"position", [NSValue valueWithPoint:NSPointFromCGPoint(from)],
+                                 motion.duration);
+            }
+            continue;
+        }
+        if (!CGRectIntersectsRect(item.frame, near) || CGRectIsEmpty(item.frame)) {
+            continue;
+        }
+        SlakItemState *state = [SlakItemState new];
+        _states[key] = state;
+        /* Rows stand under every other item, marks included. */
+        [self.layer insertSublayer:state.layer atIndex:0];
+        kept[key] = item;
+        [made addObject:item];
+        if (_traceName) {
+            slak_trace(SLAK_TRACE_CALL, _traceName, @"make id=%llu", (unsigned long long)item.itemId);
+        }
+        [self refresh:item];
+        if ([motion.arriving containsObject:key]) {
+            [self arrive:state.layer motion:motion];
+        } else if (!settles && motion.arriveFrom[key]) {
+            /* A row the change brings into what is seen comes with its
+             * neighbours from where it stood. */
+            CGRect from = motion.arriveFrom[key].rectValue;
+            if (!CGPointEqualToPoint(from.origin, state.layer.position)) {
+                slak_row_animate(state.layer, @"position", [NSValue valueWithPoint:NSPointFromCGPoint(from.origin)],
+                                 motion.duration);
+            }
+        }
+    }
+    for (NSNumber *key in _rowItems.allKeys) {
+        if (kept[key]) {
+            continue;
+        }
+        if (!motion && !redraw && [_held containsObject:key]) {
+            /* Held by the motion under way, which lets it go. */
+            kept[key] = _rowItems[key];
+            continue;
+        }
+        if (_traceName) {
+            slak_trace(SLAK_TRACE_CALL, _traceName, @"drop id=%llu why=gone", key.unsignedLongLongValue);
+        }
+        CALayer *layer = _states[key].layer;
+        [_states removeObjectForKey:key];
+        if ([motion.leaving containsObject:key] && [self leave:layer motion:motion]) {
+            /* Held, still drawn as it was, until the motion ends. */
+            SlakLeavingRow *row = [SlakLeavingRow new];
+            row.layer = layer;
+            row.item = _rowItems[key];
+            [_leaving addObject:row];
+            continue;
+        }
+        [layer removeFromSuperlayer];
+        [dropped addObject:_rowItems[key]];
+    }
+    _rowItems = kept;
+    [CATransaction commit];
+    if ([input respondsToSelector:@selector(slakView:droppedRowItem:)]) {
+        /* Told from the top down, as the table tells them. */
+        [dropped sortUsingComparator:^NSComparisonResult(SlakItem *a, SlakItem *b) {
+          CGFloat ay = a.frame.origin.y, by = b.frame.origin.y;
+          return ay < by ? NSOrderedAscending : ay > by ? NSOrderedDescending : NSOrderedSame;
+        }];
+        for (SlakItem *item in dropped) {
+            [input slakView:self droppedRowItem:item];
+        }
+    }
+    if ([input respondsToSelector:@selector(slakView:madeRowItem:)]) {
+        for (SlakItem *item in made) {
+            [input slakView:self madeRowItem:item];
+        }
+    }
 }
 
 - (NSUInteger)residentCount {
@@ -679,6 +1010,10 @@ static NSEventMask press_mask(slak_tracking tracking) {
         }
         if (!event) {
             /* The deadline passed with the pointer still. */
+            id<SlakViewInput> input = self.input;
+            if ([input respondsToSelector:@selector(slakViewPressTicked:)]) {
+                [input slakViewPressTicked:self];
+            }
             if (lastDrag && [self autoscrollPast:lastDrag]) {
                 [self send:SlakMouseDragged event:lastDrag];
             }
@@ -1284,6 +1619,12 @@ static NSEventMask press_mask(slak_tracking tracking) {
 
 - (nullable SlakItem *)itemAtPoint:(NSPoint)point {
     for (SlakItem *item in _items.reverseObjectEnumerator) {
+        if (CGRectContainsPoint(item.frame, point)) {
+            return item;
+        }
+    }
+    /* The rows stand under every other item. */
+    for (SlakItem *item in _rowItems.objectEnumerator) {
         if (CGRectContainsPoint(item.frame, point)) {
             return item;
         }

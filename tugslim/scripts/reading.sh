@@ -75,6 +75,9 @@ R31|default|scroll|Press a row, drag to another row and release; press a row, dr
 R32|default|live|The census of looks: hover, press, drag off and release off each control and a row; Space held on each with Keyboard navigation on; the same pointer gesture on the disabled controls
 R33|default|live|The search's first pass: the switch released off it to each side; the list's and the controls' keys under modifiers; what ends a type-select search; a press and Tab during a glide; a key held across a switch of apps
 R34|default|scroll|The search's second pass: an empty list and a list of one row under keys and a click; a type-select letter the delegate refuses inside a held search; an accented title found by its plain letter and by its own; Keyboard navigation switched with the keyboard on a control
+R35|default|scroll|Lists that change: each NSTableView verb singly and inside begin/end pairs, from the Rows menu, with the selection, the cursor, a held type-select search, a held press and the scroll position across them
+R36|default|scroll|Lists that change: which rows keep a view at rest and through scrolls, and when a delegate that gives heights is asked them
+R37|default|scroll|Lists that change: each animation option on an insert and a remove, the moves and a pair, the row views sampled through each
 TABLE
 }
 
