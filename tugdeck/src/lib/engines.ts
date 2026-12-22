@@ -12,10 +12,12 @@
 /**
  * Every engine the deck can name: its wire name, what the deck calls it, and
  * whether it runs on the user's ChatGPT plan, which the chrome says where it
- * names the session's model and which gates offering the engine on the
- * ChatGPT sign-in. Mirror of `tugcore::engine::Engine::ALL`, in the same
- * order, held to it by `engine_lists_are_mirrored` in
- * `tugcore/src/engine.rs`, which reads the `name:` of each line below.
+ * names the session's model. Whether an engine can be chosen here, and which
+ * version is installed, is `engine-readiness`'s to say. Mirror of
+ * `tugcore::engine::Engine::ALL`, in the same order, held to it by
+ * `engine_lists_are_mirrored` in `tugcore/src/engine.rs`, which reads the
+ * `name:` and `displayName:` of each line below and holds the app's Session ▸
+ * AI Engine menu to both.
  */
 export const ENGINES = [
   { name: "claude", displayName: "Claude Code", chatgptPlan: false },

@@ -130,6 +130,15 @@ struct MenuHandles {
 /// caller's act. That is what lets the `TugTests` bundle build the whole bar
 /// with no `NSApplication` running and walk it as a table.
 struct MenuBarBuilder {
+    /// Session ▸ AI Engine's rows: each engine's wire name and its title until
+    /// the deck pushes one. A mirror of the deck's `ENGINES`, names, titles and
+    /// order, held to it by `engine_lists_are_mirrored` in
+    /// `tugcore/src/engine.rs`, which reads one row a line.
+    static let sessionEngines: [(name: String, title: String)] = [
+        ("claude", "Claude Code"),
+        ("codex", "OpenAI Codex"),
+    ]
+
     /// The running variant's display name, which titles About, Hide, and Quit.
     let appName: String
     /// Check for Updates…'s starting title; the validator rewrites it on open.
@@ -581,12 +590,11 @@ struct MenuBarBuilder {
         // AI Engine ▸ — one row per engine the session can run on, the
         // running one checked. Each row's check, enablement and title ride
         // its registry gate: a row that cannot be chosen is dark and its
-        // title says why. The titles here are the pre-push fallback, and
-        // the rows mirror the deck's `ENGINES`, in its order.
+        // title says why.
         let engineItem = NSMenuItem(title: "AI Engine", action: nil, keyEquivalent: "").identified("session.engine")
         let engineMenu = NSMenu(title: "AI Engine")
         engineItem.submenu = engineMenu
-        for (title, engine) in [("Claude Code", "claude"), ("OpenAI Codex", "codex")] {
+        for (engine, title) in Self.sessionEngines {
             let item = NSMenuItem(title: title, action: #selector(MenuBarActions.setSessionEngineFromMenu(_:)), keyEquivalent: "").identified("session.engine.\(engine)")
             item.representedObject = engine
             engineMenu.addItem(item)

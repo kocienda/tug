@@ -635,7 +635,7 @@ describe("HostMenuStatePublisher", () => {
     hasCustomName: false,
     hasArc: false,
     engine: "claude",
-    codexUnavailable: "",
+    engineUnavailable: {},
     ...overrides,
   });
 

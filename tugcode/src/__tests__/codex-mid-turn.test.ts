@@ -11,7 +11,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import type { OutboundMessage } from "@tugproto/outbound";
+import { LIVE_OUTPUT_CAP, type OutboundMessage } from "@tugproto/outbound";
 
 import { translateJsonlSession } from "../replay.ts";
 import { ScriptedTransport, openedEngine, settle } from "./codex-fixture.ts";
@@ -117,6 +117,59 @@ describe("a message sent while a turn runs", () => {
     engine.requestInflight();
     expect(frames.some((f) => f.type === "tool_output_delta")).toBe(false);
     expect(frames.filter((f) => f.type === "tool_result")).toMatchObject([{ tool_use_id: "cmd-1", output: "one\ntwo\n" }]);
+  });
+
+  test("keeps no more of a running command's output than a card draws, the newest", async () => {
+    const { engine, transport, frames } = await running();
+    const item = { id: "cmd-1", type: "commandExecution", command: "yes", commandActions: [] };
+    transport.push("item/started", { turnId: "turn-1", item });
+    for (const delta of ["a".repeat(LIVE_OUTPUT_CAP + 5), "b".repeat(10)]) {
+      transport.push("item/commandExecution/outputDelta", { turnId: "turn-1", itemId: "cmd-1", delta });
+    }
+    frames.length = 0;
+    engine.requestInflight();
+    const [held] = frames.filter((f) => f.type === "tool_output_delta") as Loose[];
+    expect(held!.delta).toHaveLength(LIVE_OUTPUT_CAP);
+    expect(held!.delta.endsWith("ab" + "b".repeat(9))).toBe(true);
+  });
+
+  test("runs as its own turn when the last one ended and Codex is still reporting on it", async () => {
+    const { engine, transport, frames } = await running();
+    const item = { id: "cmd-1", type: "commandExecution", command: "x", commandActions: [] };
+    transport.push("item/started", { turnId: "turn-1", item });
+    transport.push("turn/completed", { turn: { id: "turn-1", status: "interrupted" } });
+    frames.length = 0;
+    transport.push("item/commandExecution/outputDelta", { turnId: "turn-1", itemId: "cmd-1", delta: "late\n" });
+    transport.push("item/completed", { turnId: "turn-1", item: { ...item, exitCode: 137, aggregatedOutput: "" } });
+    expect(frames).toEqual([]);
+    engine.submitUserMessage(message("second", SECOND));
+    // The old turn's end, told twice, is not the new turn's.
+    transport.push("turn/completed", { turn: { id: "turn-1", status: "interrupted" } });
+    engine.submitUserMessage(message("third", THIRD));
+    await settle();
+    expect(transport.requests("turn/start").map(textOf)).toEqual(["first", "second"]);
+  });
+
+  test("is a compaction when it is /compact: never steered, and run when the turn ends, in its order", async () => {
+    const { engine, transport, frames } = await running();
+    engine.submitUserMessage(message("/compact keep the names", SECOND));
+    engine.submitUserMessage(message("third", THIRD));
+    await settle();
+    expect(transport.requests("turn/steer")).toHaveLength(0);
+    expect(lifecycle(frames)).toEqual([`${SECOND} queued`, `${THIRD} queued`]);
+
+    transport.push("turn/completed", { turn: { id: "turn-1", status: "completed" } });
+    await settle();
+    expect(transport.requests("thread/compact/start")).toHaveLength(1);
+    expect(transport.requests("turn/start").map(textOf)).toEqual(["first"]);
+
+    // A compaction takes no message, so the next waits for it to end.
+    transport.refuse.add("turn/steer");
+    transport.push("turn/started", { turn: { id: "turn-2" } });
+    await settle();
+    transport.push("turn/completed", { turn: { id: "turn-2", status: "completed" } });
+    await settle();
+    expect(transport.requests("turn/start").map(textOf)).toEqual(["first", "third"]);
   });
 
   test("waits for the turn's name when it arrives before Codex has given one", async () => {

@@ -297,8 +297,12 @@ export function codexSpawnEnv(
 /** The arguments of the launch: the app-server on its standard streams. */
 export const CODEX_APP_SERVER_ARGS: readonly string[] = ["app-server", "--listen", "stdio://"];
 
-/** How long a process told to terminate is given before it is killed. */
-const KILL_AFTER_TERM_MS = 1000;
+/**
+ * How long a process told to terminate is given before it is killed. Short
+ * enough that a quiesce, which closes with half its flush budget as the
+ * grace, has killed a hung Codex with time left to drain what tugcode wrote.
+ */
+export const KILL_AFTER_TERM_MS = 500;
 
 export interface CodexSpawnOptions {
   codexPath: string;

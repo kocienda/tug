@@ -4866,7 +4866,11 @@ impl SessionLedger {
     /// against: the one that model last reported, or, for a model that has
     /// never reported, the smallest any model of that engine has. `None`
     /// when no model of the engine has reported at all.
-    pub fn model_window(&self, engine: &str, model: Option<&str>) -> Result<Option<i64>, LedgerError> {
+    pub fn model_window(
+        &self,
+        engine: &str,
+        model: Option<&str>,
+    ) -> Result<Option<i64>, LedgerError> {
         let conn = self.db.lock();
         if let Some(model) = model
             && let Some(window) = conn

@@ -13,7 +13,7 @@
  * @module lib/engine-settings
  */
 
-import { CLAUDE_ENGINE } from "./session-metadata-store";
+import { CLAUDE_ENGINE, ENGINES } from "./engines";
 import { getTugbankClient } from "./tugbank-singleton";
 
 /** tugbank domain/key for the engine a new session runs on. */
@@ -21,7 +21,9 @@ export const DEFAULT_ENGINE_DOMAIN = "dev.tugapp.engine";
 export const DEFAULT_ENGINE_KEY = "default";
 
 /** The engines a per-card domain is suffixed for: every engine but Claude Code. */
-export const SUFFIXED_ENGINES: readonly string[] = ["codex"];
+export const SUFFIXED_ENGINES: readonly string[] = ENGINES.map(({ name }) => name).filter(
+  (name) => name !== CLAUDE_ENGINE,
+);
 
 function suffixed(name: string, engine: string): string {
   return engine === CLAUDE_ENGINE ? name : `${name}.${engine}`;

@@ -259,6 +259,16 @@ export function isAgentMessage(item: ThreadItem): item is AgentMessageItem {
   return item.type === "agentMessage";
 }
 
+/** An image file the model looked at. */
+export type ImageViewItem = ThreadItem & {
+  type: "imageView";
+  path?: string;
+};
+
+export function isImageView(item: ThreadItem): item is ImageViewItem {
+  return item.type === "imageView";
+}
+
 // ---------------------------------------------------------------------------
 // What the engine reads: notifications
 // ---------------------------------------------------------------------------

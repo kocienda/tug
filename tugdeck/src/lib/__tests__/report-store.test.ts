@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 
+import { LIVE_OUTPUT_CAP } from "@tugproto/outbound";
+
 import {
-  LIVE_OUTPUT_CAP,
   ReportStore,
   REPORT_CAP,
   engineLiveness,
@@ -389,7 +390,7 @@ describe("ReportStore — a running call's streamed output", () => {
     expect(store.getOutput("t")).toBeNull();
     store.applyOutput("t", "one\n");
     store.applyOutput("t", "two\n");
-    expect(store.getOutput("t")).toBe("one\ntwo\n");
+    expect(store.getOutput("t")).toEqual({ text: "one\ntwo\n", total: 8 });
     expect(heard).toBe(2);
   });
 
@@ -406,12 +407,13 @@ describe("ReportStore — a running call's streamed output", () => {
     expect(heard).toBe(1);
   });
 
-  test("keeps the newest text past its cap", () => {
+  test("keeps the newest text past its cap, and counts all of it", () => {
     const store = new ReportStore();
     store.applyOutput("t", "a".repeat(LIVE_OUTPUT_CAP));
     store.applyOutput("t", "tail");
-    const text = store.getOutput("t")!;
+    const { text, total } = store.getOutput("t")!;
     expect(text.length).toBe(LIVE_OUTPUT_CAP);
+    expect(total).toBe(LIVE_OUTPUT_CAP + 4);
     expect(text.endsWith("atail")).toBe(true);
   });
 

@@ -151,8 +151,8 @@ export interface CommandMenuFacts {
     readonly hasArc: boolean;
     /** The engine the session runs on, by wire name. */
     readonly engine: string;
-    /** Why OpenAI Codex cannot be chosen, in a word or two; empty when it can. */
-    readonly codexUnavailable: string;
+    /** The engines that cannot be chosen, by wire name, each with why in a word or two. */
+    readonly engineUnavailable: Readonly<Record<string, string>>;
   } | null;
   /**
    * The frontmost Text card's File-menu gates, already reduced from its
@@ -821,17 +821,16 @@ const SLASH_BRIDGE_COMMANDS: readonly CommandEntry[] = SLASH_BRIDGES.map(
 );
 
 /**
- * Why an engine's row in Session ▸ AI Engine cannot be chosen, or `""`.
- * Only an engine on the ChatGPT plan can be unavailable, and the one the
- * session already runs on never is: its row is the check mark.
+ * Why an engine's row in Session ▸ AI Engine cannot be chosen, or `""`. The
+ * one the session already runs on always can: its row is the check mark.
  */
 function engineUnavailable(
   chain: CommandValidationSource,
   engine: (typeof ENGINES)[number],
 ): string {
   const session = chain.menu.session;
-  if (session === null || !engine.chatgptPlan || session.engine === engine.name) return "";
-  return session.codexUnavailable;
+  if (session === null || session.engine === engine.name) return "";
+  return session.engineUnavailable[engine.name] ?? "";
 }
 
 /**

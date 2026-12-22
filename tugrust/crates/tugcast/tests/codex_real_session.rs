@@ -140,12 +140,24 @@ impl Scratch {
                     .join("sessions.db")),
             ),
             ("TUG_CHANGES_DB".into(), s(self.changes_db())),
-            ("TUG_SESSION_INDEX_DB".into(), s(self.root.join("session_index.db"))),
+            (
+                "TUG_SESSION_INDEX_DB".into(),
+                s(self.root.join("session_index.db")),
+            ),
             ("TUG_SEMANTIC_DB".into(), s(self.root.join("semantic.db"))),
-            ("TUG_REPORT_GAPS_DB".into(), s(self.root.join("report_gaps.db"))),
-            ("TUG_PROMPT_HISTORY_DB".into(), s(self.root.join("prompt_history.db"))),
+            (
+                "TUG_REPORT_GAPS_DB".into(),
+                s(self.root.join("report_gaps.db")),
+            ),
+            (
+                "TUG_PROMPT_HISTORY_DB".into(),
+                s(self.root.join("prompt_history.db")),
+            ),
             ("TUG_CODEX_ROOT".into(), s(self.codex_root())),
-            ("TUG_OPENAI_CREDENTIAL_FILE".into(), s(developer_credential_file())),
+            (
+                "TUG_OPENAI_CREDENTIAL_FILE".into(),
+                s(developer_credential_file()),
+            ),
         ]
     }
 
@@ -223,7 +235,10 @@ async fn seen(ws: &mut TestWs) -> Vec<String> {
 /// Wait for `tug_session_id` to reach `state`, and on a miss fail with every
 /// frame that did arrive.
 async fn await_state(ws: &mut TestWs, tug_session_id: &str, state: &str) {
-    if let Err(reason) = ws.await_session_state(tug_session_id, state, STATE_TIMEOUT).await {
+    if let Err(reason) = ws
+        .await_session_state(tug_session_id, state, STATE_TIMEOUT)
+        .await
+    {
         panic!(
             "{tug_session_id} never reached {state} ({reason}); frames: {:#?}",
             seen(ws).await
@@ -411,7 +426,16 @@ async fn codex_session_end_to_end() {
     let codex_thread = {
         let tc = scratch.tugcast().await;
         let mut ws = TestWs::connect(tc.port).await;
-        send_spawn(&mut ws, &codex_session, &project, &line_id, "new", Some("codex"), None).await;
+        send_spawn(
+            &mut ws,
+            &codex_session,
+            &project,
+            &line_id,
+            "new",
+            Some("codex"),
+            None,
+        )
+        .await;
         await_state(&mut ws, &codex_session, "pending").await;
 
         let turn = run_turn(
@@ -428,17 +452,33 @@ async fn codex_session_end_to_end() {
         .await;
 
         let tools = turn.tool_uses();
-        assert!(tools.contains(&"Bash"), "expected a Bash tool use; got {tools:?}");
-        assert!(tools.contains(&"Write"), "expected a Write tool use; got {tools:?}");
+        assert!(
+            tools.contains(&"Bash"),
+            "expected a Bash tool use; got {tools:?}"
+        );
+        assert!(
+            tools.contains(&"Write"),
+            "expected a Write tool use; got {tools:?}"
+        );
         assert!(
             !turn.approved.is_empty(),
             "expected the turn to ask for approval at least once; it streamed {:#?}",
             turn.events
         );
-        assert_eq!(turn.events.last().unwrap()["result"], "success", "turn result");
-        assert!(project.join("probe/stamp.txt").is_file(), "the command's file is missing");
+        assert_eq!(
+            turn.events.last().unwrap()["result"],
+            "success",
+            "turn result"
+        );
+        assert!(
+            project.join("probe/stamp.txt").is_file(),
+            "the command's file is missing"
+        );
         let notes = std::fs::read_to_string(project.join("notes.txt")).expect("notes.txt");
-        assert!(notes.contains("hello from codex"), "notes.txt holds {notes:?}");
+        assert!(
+            notes.contains("hello from codex"),
+            "notes.txt holds {notes:?}"
+        );
         assert!(
             turn.assistant_text().to_uppercase().contains(CODEX_WORD),
             "Codex did not say its word: {:?}",
@@ -448,13 +488,18 @@ async fn codex_session_end_to_end() {
         // The change ledger attributes the write to this session.
         let rows = file_events_for(&scratch.changes_db(), "notes.txt");
         assert!(
-            rows.iter().any(|(sid, tool)| sid == &codex_session && tool == "Write"),
+            rows.iter()
+                .any(|(sid, tool)| sid == &codex_session && tool == "Write"),
             "expected a Write file_events row for notes.txt from {codex_session}; got {rows:?}"
         );
 
         // The journal reads back as one turn.
         let journals = journals_under(&scratch.codex_root().join("journals"));
-        assert_eq!(journals.len(), 1, "expected one Codex journal; found {journals:?}");
+        assert_eq!(
+            journals.len(),
+            1,
+            "expected one Codex journal; found {journals:?}"
+        );
         let transcript = tugcore::session_transcript::read(&journals[0]);
         assert_eq!(
             transcript.turns.len(),
@@ -463,7 +508,9 @@ async fn codex_session_end_to_end() {
         );
         assert!(transcript.turns[0].user.contains(TURN_ONE));
 
-        let thread = turn.session_id().expect("session_init carried the thread id");
+        let thread = turn
+            .session_id()
+            .expect("session_init carried the thread id");
         ws.send_close_session(CARD, &codex_session).await;
         drop(ws);
         drop(tc);
@@ -476,15 +523,32 @@ async fn codex_session_end_to_end() {
     eprintln!("codex_real_session: 2. restart tugcast, resume {codex_thread}, replay");
     let tc = scratch.tugcast().await;
     let mut ws = TestWs::connect(tc.port).await;
-    let codex_seat = send_spawn(&mut ws, &codex_thread, &project, &line_id, "resume", None, None).await;
-    assert_eq!(codex_seat, codex_thread, "the resume should seat the Codex segment");
+    let codex_seat = send_spawn(
+        &mut ws,
+        &codex_thread,
+        &project,
+        &line_id,
+        "resume",
+        None,
+        None,
+    )
+    .await;
+    assert_eq!(
+        codex_seat, codex_thread,
+        "the resume should seat the Codex segment"
+    );
     await_state(&mut ws, &codex_seat, "pending").await;
     let frames = replay(&mut ws, &codex_seat).await;
     let users = replayed_user_texts(&frames);
     assert_eq!(users.len(), 1, "replay after restart: {users:?}");
-    assert!(users[0].contains(TURN_ONE), "replay after restart: {users:?}");
     assert!(
-        frames.iter().any(|f| f["type"] == "tool_use" && f["tool_name"] == "Write"),
+        users[0].contains(TURN_ONE),
+        "replay after restart: {users:?}"
+    );
+    assert!(
+        frames
+            .iter()
+            .any(|f| f["type"] == "tool_use" && f["tool_name"] == "Write"),
         "the replay should carry the Write"
     );
 
@@ -513,7 +577,10 @@ async fn codex_session_end_to_end() {
     )
     .await;
     assert!(
-        claude_turn.assistant_text().to_uppercase().contains(CODEX_WORD),
+        claude_turn
+            .assistant_text()
+            .to_uppercase()
+            .contains(CODEX_WORD),
         "Claude did not recall Codex's word: {:?}",
         claude_turn.assistant_text()
     );
@@ -529,7 +596,10 @@ async fn codex_session_end_to_end() {
         Some(&claude_seat),
     )
     .await;
-    assert_eq!(codex_seat, codex_thread, "switching back should resume the same Codex thread");
+    assert_eq!(
+        codex_seat, codex_thread,
+        "switching back should resume the same Codex thread"
+    );
     await_state(&mut ws, &codex_seat, "pending").await;
     let codex_turn = run_turn(
         &mut ws,
@@ -541,7 +611,10 @@ async fn codex_session_end_to_end() {
     )
     .await;
     assert!(
-        codex_turn.assistant_text().to_uppercase().contains(CLAUDE_WORD),
+        codex_turn
+            .assistant_text()
+            .to_uppercase()
+            .contains(CLAUDE_WORD),
         "Codex did not recall Claude's word: {:?}",
         codex_turn.assistant_text()
     );

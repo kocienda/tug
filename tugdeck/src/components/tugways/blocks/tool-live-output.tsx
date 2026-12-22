@@ -1,7 +1,7 @@
 /**
  * What a running tool call has printed so far, on an engine that streams it
- * (the `tool_output_stream` claim): the newest lines, kept at their end as
- * more arrive.
+ * (the `tool_output_stream` claim): the newest lines, followed as more
+ * arrive.
  *
  * It rides a block's live band, so it is on screen whether or not the block
  * is collapsed. The text is painted from the session's `ReportStore` onto
@@ -10,16 +10,28 @@
  * the store, this goes with it, and the block's body shows the whole output
  * the result carried. With no stream it renders nothing, so a block on an
  * engine that sends none looks as it always has.
+ *
+ * The reader's scroll and selection are theirs [L23]. New output is appended
+ * to the text already there rather than replacing it, so a selection stands;
+ * the view follows the end only while it is at the end; and old lines are
+ * dropped from the top only when nobody is reading or selecting them.
  */
 
 import "./tool-live-output.css";
 
 import React from "react";
 
+import { LIVE_OUTPUT_CAP } from "@tugproto/outbound";
+
+import type { ReportStore } from "@/lib/report-store";
+
 import { useHasLiveOutput, useReportStore } from "./report-context";
 
-/** How much of a running call's output the live view holds: the newest. */
-const LIVE_OUTPUT_SHOWN_CHARS = 16 * 1024;
+/** How much of a running call's output the live view opens on and is trimmed to: the newest. */
+export const LIVE_OUTPUT_SHOWN_CHARS = 16 * 1024;
+
+/** How near its end, in px, a view counts as at it. */
+const AT_END_PX = 4;
 
 export const ToolLiveOutput: React.FC<{ toolUseId: string }> = ({ toolUseId }) => {
   const store = useReportStore();
@@ -27,14 +39,7 @@ export const ToolLiveOutput: React.FC<{ toolUseId: string }> = ({ toolUseId }) =
   const [pre, setPre] = React.useState<HTMLPreElement | null>(null);
   React.useLayoutEffect(() => {
     if (store === null || pre === null) return;
-    const paint = (): void => {
-      const text = store.getOutput(toolUseId);
-      if (text === null) return;
-      pre.textContent = liveOutputTail(text, LIVE_OUTPUT_SHOWN_CHARS);
-      pre.scrollTop = pre.scrollHeight;
-    };
-    paint();
-    return store.subscribe(toolUseId, paint);
+    return followOutput(store, toolUseId, pre);
   }, [store, pre, toolUseId]);
   if (!shown) return null;
   return (
@@ -48,15 +53,95 @@ export const ToolLiveOutput: React.FC<{ toolUseId: string }> = ({ toolUseId }) =
 };
 
 /**
- * The end of `text`, at most `max` characters, begun at a line's start when
- * the cut falls inside one, and without the newline the stream ended on.
+ * Keep `pre` showing what the call prints, painting at most once a frame
+ * however many deltas a frame brings. Returns what stops it.
  */
-export function liveOutputTail(text: string, max: number): string {
-  let tail = text;
-  if (tail.length > max) {
-    tail = tail.slice(-max);
-    const lineStart = tail.indexOf("\n");
-    if (lineStart >= 0 && lineStart < tail.length - 1) tail = tail.slice(lineStart + 1);
-  }
-  return tail.endsWith("\n") ? tail.slice(0, -1) : tail;
+function followOutput(store: ReportStore, toolUseId: string, pre: HTMLPreElement): () => void {
+  const node = pre.ownerDocument.createTextNode("");
+  pre.replaceChildren(node);
+  /** How much of all the call has printed is on screen or has been trimmed off it. */
+  let drawn = 0;
+  /** The view is at its end, so it moves with the output. */
+  let following = true;
+  /** Where the view was last seen, to tell a reader scrolling up from the end moving away. */
+  let top = 0;
+  let frame: number | null = null;
+
+  const paint = (): void => {
+    frame = null;
+    const output = store.getOutput(toolUseId);
+    if (output === null) return;
+    // The newline the stream ended on is held back: drawn, it is an empty
+    // last line until something follows it.
+    const text = output.text.endsWith("\n") ? output.text.slice(0, -1) : output.text;
+    const end = output.total - (output.text.length - text.length);
+    const fresh = end - drawn;
+    if (fresh === 0) return;
+    if (drawn === 0 || fresh < 0 || fresh > text.length) {
+      // The first of it, or a stream that began again or ran past what is held.
+      node.data = text.slice(tailStart(text, LIVE_OUTPUT_SHOWN_CHARS));
+    } else {
+      node.appendData(text.slice(text.length - fresh));
+    }
+    drawn = end;
+    trim();
+    if (following) pre.scrollTop = pre.scrollHeight;
+    top = pre.scrollTop;
+  };
+
+  /**
+   * Drop old lines once twice the opening length is drawn. While someone is
+   * reading or selecting them they stay, up to the most the store holds;
+   * past that they go, and the lines in view keep their place.
+   */
+  const trim = (): void => {
+    if (node.length <= 2 * LIVE_OUTPUT_SHOWN_CHARS) return;
+    const inUse = !following || selectionIn(pre);
+    if (inUse && node.length <= LIVE_OUTPUT_CAP) return;
+    const keep = inUse ? LIVE_OUTPUT_CAP / 2 : LIVE_OUTPUT_SHOWN_CHARS;
+    const height = following ? 0 : pre.scrollHeight;
+    const at = pre.scrollTop;
+    node.deleteData(0, tailStart(node.data, keep));
+    if (!following) pre.scrollTop = at - (height - pre.scrollHeight);
+  };
+
+  const onScroll = (): void => {
+    const now = pre.scrollTop;
+    const atEnd = pre.scrollHeight - now - pre.clientHeight <= AT_END_PX;
+    // Output that lands before this event is read also takes the view off
+    // its end; only a view that moved up was moved by its reader.
+    if (atEnd) following = true;
+    else if (now < top) following = false;
+    top = now;
+  };
+
+  const schedule = (): void => {
+    if (frame === null) frame = requestAnimationFrame(paint);
+  };
+
+  paint();
+  pre.addEventListener("scroll", onScroll, { passive: true });
+  const unsubscribe = store.subscribe(toolUseId, schedule);
+  return () => {
+    unsubscribe();
+    pre.removeEventListener("scroll", onScroll);
+    if (frame !== null) cancelAnimationFrame(frame);
+  };
+}
+
+/** Whether the user has text of `el` selected. */
+function selectionIn(el: HTMLElement): boolean {
+  const selection = el.ownerDocument.getSelection();
+  return selection !== null && !selection.isCollapsed && el.contains(selection.anchorNode);
+}
+
+/**
+ * Where the last `max` characters of `text` begin, moved on to a line's
+ * start when the cut falls inside one.
+ */
+export function tailStart(text: string, max: number): number {
+  if (text.length <= max) return 0;
+  const cut = text.length - max;
+  const lineEnd = text.indexOf("\n", cut);
+  return lineEnd >= 0 && lineEnd < text.length - 1 ? lineEnd + 1 : cut;
 }

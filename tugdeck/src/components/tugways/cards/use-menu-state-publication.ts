@@ -44,7 +44,8 @@ import { knownModelRows, resolveModelLabel } from "@/lib/model-label";
 import { formatEffortLabel, resolveEffortDisplay } from "@/lib/effort";
 import { readModelCatalog } from "@/lib/model-catalog";
 import { engineDomain } from "@/lib/engine-settings";
-import { codexUnavailableShort, openaiAuthStore } from "@/lib/openai-auth-store";
+import { engineReadiness, unavailableEngines } from "@/lib/engine-readiness";
+import { openaiAuthStore } from "@/lib/openai-auth-store";
 
 /** The transcript facts the menu cares about, derived per reference. */
 function deriveTranscriptFacts(transcript: ReadonlyArray<TurnEntry>): {
@@ -136,8 +137,12 @@ export function useMenuStatePublication(
         // the ARC cell read.
         hasArc: arcForSessionNow(snap.tugSessionId) !== null,
         engine: metadata.engine,
-        // The words the card's engine control shows under OpenAI Codex.
-        codexUnavailable: codexUnavailableShort(openaiAuthStore.getSnapshot()) ?? "",
+        // The words the card's engine control shows under each engine that
+        // cannot be chosen. No installed version is read here.
+        engineUnavailable: unavailableEngines(
+          engineReadiness({ claudeInstalled: null, openai: openaiAuthStore.getSnapshot() }),
+          "short",
+        ),
         ...cachedFacts,
       });
     };
@@ -160,7 +165,7 @@ export function useMenuStatePublication(
       // feed, and its lookup walks the session's line as well.
       getChangesetAllStore()?.subscribe(publish) ?? (() => {}),
       sessionLineStore.subscribe(publish),
-      // Codex's readiness moves with an install, an update or a sign-in.
+      // An engine's readiness moves with an install, an update or a sign-in.
       openaiAuthStore.subscribe(publish),
     ];
     publish();

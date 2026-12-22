@@ -9,7 +9,7 @@
  *
  * The home belongs to one Tug instance, because what it holds names one
  * bundle: the hook's command is a path to that bundle's `tugtool`, and the
- * trust Codex keeps is for that command. What a session is found and resumed
+ * trust Codex keeps is for that hook. What a session is found and resumed
  * by is shared by every instance instead: Tug's journals, and Codex's own
  * thread files, which each home reaches through a link.
  *
@@ -116,9 +116,17 @@ export function codexConfigToml(trust: HookTrust | null = null): string {
 /** The words after the tugtool path in the hook's command. */
 export const HOOK_ARGS = "hook pre-tool-use";
 
-/** The hook's command for a resolved `tugtool`. */
+/** Text a shell reads as one plain word, as it stands. */
+const PLAIN_WORD = /^[\w@%+=:,./-]+$/;
+
+/** `text` as one word of a shell command, quoted only when it has to be. */
+function shellWord(text: string): string {
+  return PLAIN_WORD.test(text) ? text : `'${text.replaceAll("'", "'\\''")}'`;
+}
+
+/** The hook's command for a resolved `tugtool`. Codex runs it through a shell. */
 export function hookCommand(tugtool: string): string {
-  return `${tugtool} ${HOOK_ARGS}`;
+  return `${shellWord(tugtool)} ${HOOK_ARGS}`;
 }
 
 /**
@@ -180,25 +188,30 @@ export interface HookTrust {
 }
 
 /**
- * The trust record: what one Codex version reported for one command, which
- * is what the config beside it was written from.
+ * The trust record: what one Codex version reported for one hook, which is
+ * what the config beside it was written from.
+ *
+ * Codex's hash covers the hook's whole definition (its event, matcher and
+ * settings as well as its command), so the record is of the definition: the
+ * bytes of `hooks.json`. A record of the command alone would vouch for a
+ * changed hook, which Codex then silently does not run.
  */
 export interface RecordedTrust extends HookTrust {
-  command: string;
+  definition: string;
   /** The Codex version that reported it, or `null` when it gave none. */
   codexVersion: string | null;
 }
 
 const TRUST_CACHE = "tug-hook-trust.json";
 
-/** The trust recorded for `command`, or `null` when none is. */
-export function readHookTrust(home: string, command: string): RecordedTrust | null {
+/** The trust recorded for the hook `definition` describes, or `null` when none is. */
+export function readHookTrust(home: string, definition: string): RecordedTrust | null {
   try {
     const cache = JSON.parse(readFileSync(join(home, TRUST_CACHE), "utf8")) as Partial<RecordedTrust>;
-    if (cache.command !== command) return null;
+    if (cache.definition !== definition) return null;
     if (typeof cache.key !== "string" || typeof cache.hash !== "string") return null;
     return {
-      command,
+      definition,
       key: cache.key,
       hash: cache.hash,
       codexVersion: typeof cache.codexVersion === "string" ? cache.codexVersion : null,
@@ -210,34 +223,34 @@ export function readHookTrust(home: string, command: string): RecordedTrust | nu
 
 /**
  * Whether the record stands in for asking Codex: only when it is for this
- * command and was reported by this Codex version. A Codex that gave no
- * version is always asked.
+ * hook definition and was reported by this Codex version. A Codex that gave
+ * no version is always asked.
  */
 export function trustVouched(
   recorded: RecordedTrust | null,
-  command: string,
+  definition: string,
   codexVersion: string | null,
 ): boolean {
   return (
     recorded !== null &&
     codexVersion !== null &&
-    recorded.command === command &&
+    recorded.definition === definition &&
     recorded.codexVersion === codexVersion
   );
 }
 
 /**
- * Record the trust a Codex version reported for `command` and write it into
- * the config, so a later launch of the same Codex with the same command runs
- * the hook without asking `hooks/list`.
+ * Record the trust a Codex version reported for a hook and write it into the
+ * config, so a later launch of the same Codex with the same hook definition
+ * runs the hook without asking `hooks/list`.
  */
 export function recordHookTrust(
   home: string,
-  command: string,
+  definition: string,
   trust: HookTrust,
   codexVersion: string | null,
 ): void {
-  const cache: RecordedTrust = { command, codexVersion, key: trust.key, hash: trust.hash };
+  const cache: RecordedTrust = { definition, codexVersion, key: trust.key, hash: trust.hash };
   // The config first: a record with no config behind it would vouch for a
   // hash Codex was never told.
   writeIfChanged(join(home, "config.toml"), codexConfigToml(trust));
@@ -324,7 +337,9 @@ export interface CodexHome {
   home: string;
   /** The hook's command. */
   hookCommand: string;
-  /** The trust on record for that command, which the config was written with. */
+  /** The bytes of `hooks.json`: the whole definition Codex's hash covers. */
+  hookDefinition: string;
+  /** The trust on record for that definition, which the config was written with. */
   recorded: RecordedTrust | null;
 }
 
@@ -333,7 +348,7 @@ export interface CodexHome {
  * already current is not rewritten.
  *
  * The hook is registered, and the config carries the trust on record for
- * this exact command. Whether that record still stands is the caller's to
+ * this exact hook. Whether that record still stands is the caller's to
  * settle with Codex ({@link trustVouched}); a home is never written without the
  * hook, because a Codex session never runs without it.
  */
@@ -341,9 +356,9 @@ export function ensureCodexHome(places: CodexPlaces, tugtool: string): CodexHome
   const { home } = places;
   mkdirSync(home, { recursive: true });
   linkThreads(places);
-  const command = hookCommand(tugtool);
-  const recorded = readHookTrust(home, command);
-  writeIfChanged(join(home, "hooks.json"), codexHooksJson(tugtool));
+  const hookDefinition = codexHooksJson(tugtool);
+  const recorded = readHookTrust(home, hookDefinition);
+  writeIfChanged(join(home, "hooks.json"), hookDefinition);
   writeIfChanged(join(home, "config.toml"), codexConfigToml(recorded));
-  return { home, hookCommand: command, recorded };
+  return { home, hookCommand: hookCommand(tugtool), hookDefinition, recorded };
 }

@@ -1444,7 +1444,9 @@
             "hasCustomName": false,
             "hasArc": false,
             "engine": "claude",
-            "codexUnavailable": ""
+            "engineUnavailable": {
+              "codex": "Sign in"
+            }
           },
           "file": null,
           "document": {

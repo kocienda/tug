@@ -36,10 +36,10 @@ import {
   type DriftSummary,
 } from "@/components/tugways/cards/session-assistant-renderer-dispatch";
 import type { CodeSessionStore, ToolUseMessage } from "@/lib/code-session-store";
-import { CLAUDE_ENGINE, type SessionMetadataStore } from "@/lib/session-metadata-store";
+import type { EngineReadiness } from "@/lib/engine-readiness";
+import { CLAUDE_ENGINE, engineDisplayName, type SessionMetadataStore } from "@/lib/session-metadata-store";
 import { useTugbankValue } from "@/lib/use-tugbank-value";
 import type { TaggedValue } from "@/lib/tugbank-client";
-import type { OpenaiAuthSnapshot } from "@/lib/openai-auth-store";
 
 import { SessionCautionBadge } from "./session-caution-badge";
 import { TugKeyValueRow } from "@/components/tugways/tug-key-value-row";
@@ -173,12 +173,12 @@ export function useEngineVersionFacts(
 /** Props for {@link SessionEngineReport}. */
 export interface SessionEngineReportProps {
   facts: EngineVersionFacts;
-  /** What the deck knows of `codex` here; read on a Codex session. */
-  codex: OpenaiAuthSnapshot;
+  /** What is installed here of the session's engine; absent for an engine the deck does not know. */
+  readiness: EngineReadiness | undefined;
 }
 
-/** The version report: Claude Code's stream-json versions and drift, or Codex's version and floor. */
-export function SessionEngineReport({ facts, codex }: SessionEngineReportProps): React.ReactElement {
+/** The version report: Claude Code's stream-json versions and drift, or another engine's version and floor. */
+export function SessionEngineReport({ facts, readiness }: SessionEngineReportProps): React.ReactElement {
   const isClaude = facts.engine === CLAUDE_ENGINE;
   const row = (label: string, value: string): React.ReactElement => (
     <TugKeyValueRow
@@ -198,7 +198,7 @@ export function SessionEngineReport({ facts, codex }: SessionEngineReportProps):
       data-engine={facts.engine}
     >
       <div className="session-route-indicator-badge-report-title">
-        {isClaude ? "Claude Code stream-json" : "OpenAI Codex"}
+        {isClaude ? "Claude Code stream-json" : engineDisplayName(facts.engine)}
       </div>
       <div className="session-route-indicator-badge-versions">
         {isClaude ? (
@@ -208,8 +208,8 @@ export function SessionEngineReport({ facts, codex }: SessionEngineReportProps):
           </>
         ) : (
           <>
-            {row("running", facts.version ?? codex.installed ?? "—")}
-            {row("oldest supported", codex.floor ?? "—")}
+            {row("running", facts.version ?? readiness?.installed ?? "—")}
+            {row("oldest supported", readiness?.floor ?? "—")}
           </>
         )}
       </div>

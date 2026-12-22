@@ -16,7 +16,7 @@
 import { randomUUID } from "node:crypto";
 import { realpathSync } from "node:fs";
 
-import { IPC_VERSION } from "@tugproto/outbound";
+import { IPC_VERSION, appendLiveOutput } from "@tugproto/outbound";
 import type { CommandLifecycle, OutboundMessage } from "@tugproto/outbound";
 
 import type { SessionEngine, UserMessageOutcome } from "../engine.ts";
@@ -321,10 +321,10 @@ export class CodexEngine implements SessionEngine {
       // A hook Codex has not been told to trust does not run, and a session
       // whose hook does not run writes files nothing gates or attributes, so
       // no thread opens until Codex itself has said the hook is trusted. The
-      // record stands in for asking only for the same command under the same
+      // record stands in for asking only for the same hook under the same
       // Codex version. Otherwise the trust is read from Codex, written into
       // the config, read by a fresh process, and asked for again.
-      if (home !== null && !trustVouched(home.recorded, home.hookCommand, versionOf(undefined, init))) {
+      if (home !== null && !trustVouched(home.recorded, home.hookDefinition, versionOf(undefined, init))) {
         if (!(await this.hookTrusted(client, home, init))) {
           await this.restart(client);
           client = this.start(token, home);
@@ -445,7 +445,7 @@ export class CodexEngine implements SessionEngine {
     }
     recordHookTrust(
       home.home,
-      home.hookCommand,
+      home.hookDefinition,
       { key: ours.key, hash: ours.currentHash },
       versionOf(undefined, init),
     );
@@ -556,12 +556,13 @@ export class CodexEngine implements SessionEngine {
   // ---- Traffic -----------------------------------------------------------
 
   private onNotification(method: string, params: unknown): void {
+    if (LOGGED_NOTICES.has(method)) console.error(`[codex] ${method}: ${JSON.stringify(params)}`);
+    if (this.mapper.isStale(method, params)) return;
     if (method === "turn/started" && (this.turn === null || this.turn.done)) {
       // A turn Codex began by itself, such as its own compaction.
       this.turn = { content: [], submissionId: undefined, frames: [], done: false };
     }
     for (const frame of this.mapper.notification(method, params)) this.live(frame);
-    if (LOGGED_NOTICES.has(method)) console.error(`[codex] ${method}: ${JSON.stringify(params)}`);
     if (method === "turn/started") this.disarm("turn-start");
     if (method === "thread/status/changed") this.threadStatus(notificationParams(method, params));
     if (method === "turn/started" && this.interruptPending) this.sendInterrupt();
@@ -817,15 +818,18 @@ export class CodexEngine implements SessionEngine {
       }
     }
     if (frame.type === "tool_output_delta") {
-      // Streamed output is gathered, one frame a call.
+      // Streamed output is gathered, one frame a call, no more of it than a
+      // card draws: a command may print without end.
       const at = turn.frames.findIndex(
         (f) => f.type === "tool_output_delta" && f.tool_use_id === frame.tool_use_id,
       );
       if (at >= 0) {
         const prev = turn.frames[at] as typeof frame;
-        turn.frames[at] = { ...prev, delta: prev.delta + frame.delta };
+        turn.frames[at] = { ...prev, delta: appendLiveOutput(prev.delta, frame.delta) };
         return;
       }
+      turn.frames.push({ ...frame, delta: appendLiveOutput("", frame.delta) });
+      return;
     }
     if (frame.type === "tool_result") {
       // The call's whole output replaces what it streamed.
@@ -985,7 +989,7 @@ export class CodexEngine implements SessionEngine {
     this.interruptPending = false;
     this.turn = { content: msg.content, submissionId: msg.submission_id, frames: [], done: false };
     const text = messageText(msg).trim();
-    const compacting = COMPACT_COMMAND.test(text);
+    const compacting = isCompaction(msg);
     if (this.journal !== null) {
       this.journal.model = model ?? "";
       try {
@@ -1060,6 +1064,9 @@ export class CodexEngine implements SessionEngine {
   /**
    * Offer every held message to the running turn, in order. A turn asked
    * for and not yet named cannot be steered, so they wait for its name.
+   *
+   * `/compact` is a request of its own and never words for the model, so it
+   * waits for the turn to end, and what was sent after it waits behind it.
    */
   private steerHeld(): void {
     const client = this.client;
@@ -1067,6 +1074,7 @@ export class CodexEngine implements SessionEngine {
     if (this.dead || client === null || this.threadId === null || turnId === null) return;
     for (const [uuid, entry] of this.held) {
       if (entry.steering) continue;
+      if (isCompaction(entry.msg)) return;
       entry.steering = true;
       client
         .request("turn/steer", {
@@ -1360,6 +1368,11 @@ function messageText(msg: UserMessage): string {
   return msg.content
     .map((block) => (block.type === "text" ? block.text : ""))
     .join("");
+}
+
+/** Whether a message is the `/compact` command. */
+function isCompaction(msg: UserMessage): boolean {
+  return COMPACT_COMMAND.test(messageText(msg).trim());
 }
 
 /**

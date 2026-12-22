@@ -93,6 +93,12 @@ mod tests {
         assert!(message.contains("`gemini`"), "{message}");
     }
 
+    /// The quoted string that follows `before` on a line of source.
+    fn quoted_after<'a>(line: &'a str, before: &str) -> Option<&'a str> {
+        let (_, rest) = line.split_once(&format!("{before}\""))?;
+        rest.split_once('"').map(|(text, _)| text)
+    }
+
     /// The ledgers' column default is written as a literal in their DDL, so it
     /// is pinned to the name here.
     #[test]
@@ -104,10 +110,11 @@ mod tests {
         );
     }
 
-    /// The engine list is written three times — here, in tugcode's
-    /// `ENGINE_NAMES`, and in the deck's `ENGINES` — and this holds the two
-    /// mirrors to `Engine::ALL`, names and order both. The deck's first engine
-    /// is its default, so the default is first here too.
+    /// The engine list is written four times — here, in tugcode's
+    /// `ENGINE_NAMES`, in the deck's `ENGINES` and in the app's Session ▸ AI
+    /// Engine menu — and this holds the three mirrors to `Engine::ALL`, names
+    /// and order both, and the menu's titles to the deck's. The deck's first
+    /// engine is its default, so the default is first here too.
     #[test]
     fn engine_lists_are_mirrored() {
         let repo = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -148,6 +155,27 @@ mod tests {
         assert_eq!(
             deck_names, names,
             "tugdeck's ENGINES has drifted from Engine::ALL"
+        );
+
+        // The menu is drawn before the deck has pushed a title, and a row the
+        // builder never made is one no push can add.
+        let deck_rows: Vec<(&str, &str)> = list
+            .lines()
+            .filter_map(|line| Some((quoted_after(line, "name: ")?, line)))
+            .filter_map(|(name, line)| Some((name, quoted_after(line, "displayName: ")?)))
+            .collect();
+        let menu = read("tugapp/Sources/MenuBarBuilder.swift");
+        let menu_rows: Vec<(&str, &str)> = menu
+            .split_once("static let sessionEngines: [(name: String, title: String)] = [\n")
+            .and_then(|(_, rest)| rest.split_once("\n    ]\n"))
+            .map(|(rows, _)| rows)
+            .expect("tugapp/Sources/MenuBarBuilder.swift declares sessionEngines")
+            .lines()
+            .filter_map(|line| Some((quoted_after(line, "(")?, quoted_after(line, ", ")?)))
+            .collect();
+        assert_eq!(
+            menu_rows, deck_rows,
+            "the app's Session ▸ AI Engine rows have drifted from tugdeck's ENGINES"
         );
     }
 }

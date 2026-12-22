@@ -30,6 +30,7 @@
  * @covers tugdeck/src/components/tugways/chrome/session-engine-control.tsx
  * @covers tugdeck/src/components/tugways/cards/settings-session-card-body.tsx
  * @covers tugdeck/src/lib/openai-auth-store.ts
+ * @covers tugdeck/src/lib/engine-readiness.ts
  * @covers tugdeck/src/components/tugways/tug-segmented-badge.tsx
  * @covers tugdeck/src/components/tugways/tug-segmented-control.tsx
  * @covers tugapp/Sources/MenuBarBuilder.swift
@@ -62,7 +63,7 @@ const DETAIL = (scope: string, engine: string): string => `(function(){
 /** What the control knows of Codex: its reason, or null once it is offered. */
 const CODEX_REASON = `(function(){
   var el = document.querySelector(${JSON.stringify(CONTROL)});
-  return el ? el.getAttribute("data-codex-unavailable") : null;
+  return el ? (JSON.parse(el.getAttribute("data-unavailable") || "{}").codex || null) : null;
 })()`;
 
 describe.skipIf(!SHOULD_RUN)("AT1001: the AI Engine control and the Default Engine row", () => {

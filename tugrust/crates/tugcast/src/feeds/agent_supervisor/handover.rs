@@ -324,9 +324,18 @@ mod tests {
     fn a_window_is_the_reported_one_and_else_the_engines_recorded_value() {
         use tugcore::engine::Engine;
         assert_eq!(window_for(Engine::Codex, Some(500_000)), 500_000);
-        assert_eq!(window_for(Engine::Codex, None), CODEX_RECORDED_WINDOW_TOKENS);
-        assert_eq!(window_for(Engine::Claude, None), CLAUDE_RECORDED_WINDOW_TOKENS);
-        assert_eq!(window_for(Engine::Codex, Some(0)), CODEX_RECORDED_WINDOW_TOKENS);
+        assert_eq!(
+            window_for(Engine::Codex, None),
+            CODEX_RECORDED_WINDOW_TOKENS
+        );
+        assert_eq!(
+            window_for(Engine::Claude, None),
+            CLAUDE_RECORDED_WINDOW_TOKENS
+        );
+        assert_eq!(
+            window_for(Engine::Codex, Some(0)),
+            CODEX_RECORDED_WINDOW_TOKENS
+        );
     }
 
     fn transcript(turns: &[(&str, &str, &str)]) -> tugcore::session_transcript::Transcript {

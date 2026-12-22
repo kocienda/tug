@@ -89,23 +89,45 @@ pub fn status() -> AuthStatus {
     status_from(tugopenai::credential_status(&Paths::from_env()))
 }
 
-/// The `openai_auth_result` body.
-pub fn auth_result_body(status: &AuthStatus, first_sign_in: bool, error: Option<&str>) -> Value {
-    let mut body = json!({
+/// The `openai_auth_result` body: what the store says, and nothing about any
+/// sign-in. It is broadcast to every page whenever one asks, so a page
+/// waiting on the browser reads the state from it and goes on waiting.
+pub fn auth_result_body(status: &AuthStatus) -> Value {
+    json!({
         "action": "openai_auth_result",
         "signedIn": status.signed_in,
         "reason": status.reason,
         "email": status.email,
         "planType": status.plan_type,
-        "firstSignIn": first_sign_in,
-    });
-    if let Some(error) = error {
+    })
+}
+
+/// The `openai_auth_result` body that answers a sign-in, marked `signIn`:
+/// the one reply that ends a page's wait on the browser.
+pub fn sign_in_result_body(outcome: &SignInOutcome) -> Value {
+    let mut body = auth_result_body(&outcome.status);
+    body["signIn"] = json!(true);
+    body["firstSignIn"] = json!(outcome.first_sign_in);
+    if let Some(error) = &outcome.error {
         body["error"] = json!(error);
+    }
+    if outcome.cancelled {
+        body["cancelled"] = json!(true);
     }
     body
 }
 
+/// The answer to a sign-in asked for while another waits: that one's page
+/// was brought forward, and its result will answer both.
+pub fn sign_in_open_body(status: &AuthStatus) -> Value {
+    let mut body = auth_result_body(status);
+    body["signIn"] = json!(true);
+    body["signInOpen"] = json!(true);
+    body
+}
+
 /// What a sign-in attempt came to.
+#[derive(Default)]
 pub struct SignInOutcome {
     pub status: AuthStatus,
     /// True when this sign-in was the first to store a credential on this
@@ -479,6 +501,38 @@ mod tests {
     }
 
     #[test]
+    fn openai_only_an_answer_to_a_sign_in_is_marked_as_one() {
+        // A status read is broadcast to every page whenever one asks, and
+        // must not end the wait of a page whose sign-in is in the browser.
+        assert_eq!(auth_result_body(&signed_out()).get("signIn"), None);
+
+        let ended = sign_in_result_body(&SignInOutcome {
+            status: signed_in(),
+            first_sign_in: true,
+            ..SignInOutcome::default()
+        });
+        assert_eq!(ended["signIn"], true);
+        assert_eq!(ended["signedIn"], true);
+        assert_eq!(ended["firstSignIn"], true);
+        assert_eq!(ended.get("error"), None);
+        assert_eq!(ended.get("cancelled"), None);
+
+        let cancelled = sign_in_result_body(&SignInOutcome {
+            status: signed_out(),
+            cancelled: true,
+            error: Some("the sign-in was cancelled".to_string()),
+            ..SignInOutcome::default()
+        });
+        assert_eq!(cancelled["signIn"], true);
+        assert_eq!(cancelled["cancelled"], true);
+        assert_eq!(cancelled["error"], "the sign-in was cancelled");
+
+        let open = sign_in_open_body(&signed_out());
+        assert_eq!(open["signIn"], true);
+        assert_eq!(open["signInOpen"], true);
+    }
+
+    #[test]
     fn openai_codex_readiness_follows_the_version_and_the_sign_in() {
         assert_eq!(
             readiness_from(&CodexVersion::Missing, &signed_in()),
@@ -606,11 +660,11 @@ mod tests {
                 dir.path().join("credential.json"),
             );
         }
-        let body = auth_result_body(&status(), false, None);
+        let body = auth_result_body(&status());
         assert_eq!(body["action"], "openai_auth_result");
         assert_eq!(body["signedIn"], false);
         assert_eq!(body["reason"], "signed_out");
-        assert_eq!(body["firstSignIn"], false);
+        assert_eq!(body.get("firstSignIn"), None);
         let keys: Vec<&String> = body.as_object().unwrap().keys().collect();
         assert!(
             keys.iter().all(|k| !k.to_lowercase().contains("token")),

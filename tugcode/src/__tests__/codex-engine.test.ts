@@ -180,16 +180,16 @@ describe("a turn", () => {
       model: "gpt-6.2-astra",
       effort: "low",
     });
-    const endTurn = () => {
-      transport.push("turn/started", { turn: { id: "turn-over" } });
-      transport.push("turn/completed", { turn: { id: "turn-over", status: "completed" } });
+    const runTurn = (id: string) => {
+      transport.push("turn/started", { turn: { id } });
+      transport.push("turn/completed", { turn: { id, status: "completed" } });
     };
 
-    endTurn();
+    runTurn("turn-1");
     engine.handleModelOverride("gpt-6-luna");
     engine.submitUserMessage({ type: "user_message", content: [{ type: "text", text: "once" }] });
     expect(transport.requests("turn/start")[1].params.model).toBe("gpt-6-luna");
-    endTurn();
+    runTurn("turn-2");
     engine.handleModelOverride(null);
     engine.submitUserMessage({ type: "user_message", content: [{ type: "text", text: "back" }] });
     expect(transport.requests("turn/start")[2].params.model).toBe("gpt-6.2-astra");

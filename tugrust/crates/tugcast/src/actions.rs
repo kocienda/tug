@@ -98,25 +98,23 @@ async fn broadcast_version_result(cat: Option<broadcast::Sender<Frame>>) {
     send_control(&cat, body);
 }
 
-/// Read the ChatGPT sign-in from the store and broadcast it as an
-/// `openai_auth_result`.
-async fn broadcast_openai_status(
-    cat: &Option<broadcast::Sender<Frame>>,
-    first_sign_in: bool,
-    error: Option<&str>,
-) {
+/// The ChatGPT sign-in as the store holds it, read off the async runtime.
+async fn openai_status() -> crate::feeds::openai_auth::AuthStatus {
     use crate::feeds::openai_auth;
-    let status = tokio::task::spawn_blocking(openai_auth::status)
+    tokio::task::spawn_blocking(openai_auth::status)
         .await
         .unwrap_or(openai_auth::AuthStatus {
             signed_in: None,
             reason: Some("probe_failed"),
             ..openai_auth::AuthStatus::default()
-        });
-    send_if_listening(
-        cat,
-        openai_auth::auth_result_body(&status, first_sign_in, error),
-    );
+        })
+}
+
+/// Broadcast the ChatGPT sign-in's state as an `openai_auth_result`, which
+/// answers no sign-in.
+async fn broadcast_openai_status(cat: &Option<broadcast::Sender<Frame>>) {
+    let status = openai_status().await;
+    send_if_listening(cat, crate::feeds::openai_auth::auth_result_body(&status));
 }
 
 /// Send one CONTROL frame, or drop it if nothing is listening.
@@ -552,7 +550,7 @@ pub async fn dispatch_action(action: &str, raw_payload: &[u8], ctx: &ActionConte
                 .get(&FeedId::CONTROL)
                 .map(|(tx, _)| tx.clone());
             tokio::spawn(async move {
-                broadcast_openai_status(&cat, false, None).await;
+                broadcast_openai_status(&cat).await;
             });
         }
         Ok(A::OpenaiSignIn) => {
@@ -568,35 +566,23 @@ pub async fn dispatch_action(action: &str, raw_payload: &[u8], ctx: &ActionConte
                 use crate::feeds::openai_auth;
                 match tokio::task::spawn_blocking(openai_auth::sign_in).await {
                     Ok(Some(outcome)) => {
-                        let mut body = openai_auth::auth_result_body(
-                            &outcome.status,
-                            outcome.first_sign_in,
-                            outcome.error.as_deref(),
-                        );
-                        if outcome.cancelled {
-                            body["cancelled"] = serde_json::json!(true);
-                        }
-                        send_if_listening(&cat, body);
+                        send_if_listening(&cat, openai_auth::sign_in_result_body(&outcome));
                     }
                     Ok(None) => {
                         info!("openai sign-in already waiting; brought its page forward");
-                        let status = tokio::task::spawn_blocking(openai_auth::status)
-                            .await
-                            .unwrap_or_default();
-                        let mut body = openai_auth::auth_result_body(&status, false, None);
-                        body["signInOpen"] = serde_json::json!(true);
-                        send_if_listening(&cat, body);
+                        let status = openai_status().await;
+                        send_if_listening(&cat, openai_auth::sign_in_open_body(&status));
                     }
                     Err(e) => {
                         // The task died, so no result is coming: say what
                         // there is, so the deck's row does not wait on it.
                         warn!(error = %e, "openai sign-in task failed");
-                        broadcast_openai_status(
-                            &cat,
-                            false,
-                            Some("the sign-in stopped unexpectedly"),
-                        )
-                        .await;
+                        let outcome = openai_auth::SignInOutcome {
+                            status: openai_status().await,
+                            error: Some("the sign-in stopped unexpectedly".to_string()),
+                            ..openai_auth::SignInOutcome::default()
+                        };
+                        send_if_listening(&cat, openai_auth::sign_in_result_body(&outcome));
                     }
                 }
             });
@@ -615,12 +601,12 @@ pub async fn dispatch_action(action: &str, raw_payload: &[u8], ctx: &ActionConte
                     .await
                     .unwrap_or(false);
                 if !was_waiting {
-                    let status = tokio::task::spawn_blocking(openai_auth::status)
-                        .await
-                        .unwrap_or_default();
-                    let mut body = openai_auth::auth_result_body(&status, false, None);
-                    body["cancelled"] = serde_json::json!(true);
-                    send_if_listening(&cat, body);
+                    let outcome = openai_auth::SignInOutcome {
+                        status: openai_status().await,
+                        cancelled: true,
+                        ..openai_auth::SignInOutcome::default()
+                    };
+                    send_if_listening(&cat, openai_auth::sign_in_result_body(&outcome));
                 }
             });
         }
@@ -648,7 +634,7 @@ pub async fn dispatch_action(action: &str, raw_payload: &[u8], ctx: &ActionConte
                     }
                 }
                 send_if_listening(&cat, body);
-                broadcast_openai_status(&cat, false, None).await;
+                broadcast_openai_status(&cat).await;
             });
         }
         Ok(A::OpenaiModels) => {

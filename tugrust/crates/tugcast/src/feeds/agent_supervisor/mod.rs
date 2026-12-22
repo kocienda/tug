@@ -15880,12 +15880,16 @@ mod tests {
             .expect("B to A");
         // Two stage rotations, each a fresh segment descending from the last.
         spawn_on_line_1(&ledger, Engine::Claude, "C", "/p", 400);
-        ledger.set_fork_provenance("C", "A", None).expect("C from A");
+        ledger
+            .set_fork_provenance("C", "A", None)
+            .expect("C from A");
         ledger
             .set_stage_provenance("C", "implement", Some("opus"))
             .expect("C's stage");
         spawn_on_line_1(&ledger, Engine::Claude, "D", "/p", 500);
-        ledger.set_fork_provenance("D", "C", None).expect("D from C");
+        ledger
+            .set_fork_provenance("D", "C", None)
+            .expect("D from C");
         ledger
             .set_stage_provenance("D", "audit", Some("fable"))
             .expect("D's stage");
@@ -15976,7 +15980,11 @@ mod tests {
         ledger
             .set_fork_provenance("G", "F", Some("nowhere"))
             .expect("G from F");
-        let last = ledger.line_runs("line-1").expect("runs").pop().expect("a run");
+        let last = ledger
+            .line_runs("line-1")
+            .expect("runs")
+            .pop()
+            .expect("a run");
         assert_eq!((last.session_id.as_str(), last.started_at), ("G", 5_000));
     }
 
@@ -16079,8 +16087,7 @@ mod tests {
     /// sent them twice.
     #[tokio::test]
     async fn a_handover_is_owed_until_the_engine_says_it_took_it() {
-        let (_dir, project, ledger) =
-            switched_a_to_b(&[(1_100, "first question", "first answer")]);
+        let (_dir, project, ledger) = switched_a_to_b(&[(1_100, "first question", "first answer")]);
         assert!(ledger.handover_owed("B").expect("owed"));
         assert!(!ledger.handover_owed("A").expect("owed"));
 
@@ -16148,7 +16155,12 @@ mod tests {
             .expect("ledger"),
         );
         spawn_on_line_1(&ledger, Engine::Claude, "A", &project, 1_000);
-        write_turns(&ledger, "A", &project, &[(1_100, "first question", "first answer")]);
+        write_turns(
+            &ledger,
+            "A",
+            &project,
+            &[(1_100, "first question", "first answer")],
+        );
         // B is switched onto the line and never recorded: no row names its line.
         ledger
             .record_switch("line-1", ("A", "claude"), ("B", "codex"), 2_000)
@@ -16158,8 +16170,17 @@ mod tests {
         let (sup, _ledger, _rx) = make_supervisor_for_ledger(Arc::clone(&ledger), None);
         let (entry, mut input) = live_codex_entry(&sup, &project).await;
         entry.lock().await.line_id = Some("line-1".into());
-        assert!(sup.stage_handover(&entry, &TugSessionId::new("B")).await.is_none());
-        let staged = entry.lock().await.pending_handover.clone().expect("staged off the spawn's line");
+        assert!(
+            sup.stage_handover(&entry, &TugSessionId::new("B"))
+                .await
+                .is_none()
+        );
+        let staged = entry
+            .lock()
+            .await
+            .pending_handover
+            .clone()
+            .expect("staged off the spawn's line");
         assert_eq!(
             staged["turns"],
             serde_json::json!([
@@ -16215,7 +16236,9 @@ mod tests {
             .record_model_window("claude", "claude-x", 100, 10)
             .expect("record");
         assert_eq!(
-            ledger.model_window("codex", Some("gpt-small")).expect("window"),
+            ledger
+                .model_window("codex", Some("gpt-small"))
+                .expect("window"),
             Some(400_000)
         );
         // Its own report wins, and a later report replaces an earlier one.
@@ -16226,10 +16249,15 @@ mod tests {
             .record_model_window("codex", "gpt-small", 800, 30)
             .expect("record");
         assert_eq!(
-            ledger.model_window("codex", Some("gpt-small")).expect("window"),
+            ledger
+                .model_window("codex", Some("gpt-small"))
+                .expect("window"),
             Some(800)
         );
-        assert_eq!(ledger.model_window("codex", None).expect("window"), Some(800));
+        assert_eq!(
+            ledger.model_window("codex", None).expect("window"),
+            Some(800)
+        );
 
         let (turns, window) = sup
             .stage_handover(&entry, &b)
@@ -16254,7 +16282,10 @@ mod tests {
             "gpt-b": {"costUSD": 0.1},
             "gpt-c": {"contextWindow": 0},
         }});
-        assert_eq!(model_windows_of(&cost), vec![("gpt-a".to_string(), 258_400)]);
+        assert_eq!(
+            model_windows_of(&cost),
+            vec![("gpt-a".to_string(), 258_400)]
+        );
         assert!(model_windows_of(&serde_json::json!({"type": "cost_update"})).is_empty());
     }
 

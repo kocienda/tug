@@ -45,6 +45,7 @@
  */
 
 import { isDecodeError } from "@tugproto/decode";
+import { appendLiveOutput } from "@tugproto/outbound";
 import { decodeOutbound, type ReportFrame as WireReportFrame } from "@tugproto/outbound-decoders";
 
 import type { JobProgressReading } from "./job-progress-model";
@@ -218,17 +219,20 @@ export const REPORT_CAP = 64;
 export const REPORT_CLOSED_CAP = 256;
 /** A heartbeat younger than this reads as `live`. */
 export const ENGINE_LIVE_MS = 10_000;
-/**
- * How much of a running call's streamed output is kept, in characters: the
- * newest. The call's result carries the whole of it.
- */
-export const LIVE_OUTPUT_CAP = 256 * 1024;
 
 /** The map key the card-level slot is stored under. */
 const CARD_KEY = "\u0000card";
 
 function keyOf(key: string | null): string {
   return key === null ? CARD_KEY : key;
+}
+
+/** What a running call has printed: the text held, and how much came in all. */
+export interface LiveOutput {
+  /** The newest of it, at most `LIVE_OUTPUT_CAP` characters. */
+  readonly text: string;
+  /** Every character printed so far, those no longer held included. */
+  readonly total: number;
 }
 
 export class ReportStore {
@@ -249,7 +253,7 @@ export class ReportStore {
    * streams it (`tool_output_delta`). Held apart from the reports, and
    * dropped when the call's result closes it.
    */
-  private readonly liveOutput = new Map<string, string>();
+  private readonly liveOutput = new Map<string, LiveOutput>();
 
   /** Record the engine's heartbeat for a running call. */
   applyHeartbeat(toolUseId: string, elapsedSeconds: number, nowMs: number): void {
@@ -326,14 +330,17 @@ export class ReportStore {
 
   /**
    * Add to what a running call has printed. Output for a closed call is
-   * ignored: its result already replaced it. Past {@link LIVE_OUTPUT_CAP}
+   * ignored: its result already replaced it. Past `LIVE_OUTPUT_CAP`
    * the oldest text goes.
    */
   applyOutput(toolUseId: string, delta: string): void {
     if (delta.length === 0 || this.closed.has(toolUseId)) return;
-    const text = (this.liveOutput.get(toolUseId) ?? "") + delta;
+    const held = this.liveOutput.get(toolUseId);
     this.liveOutput.delete(toolUseId);
-    this.liveOutput.set(toolUseId, text.length > LIVE_OUTPUT_CAP ? text.slice(-LIVE_OUTPUT_CAP) : text);
+    this.liveOutput.set(toolUseId, {
+      text: appendLiveOutput(held?.text ?? "", delta),
+      total: (held?.total ?? 0) + delta.length,
+    });
     if (this.liveOutput.size > REPORT_CAP) {
       const oldest = this.liveOutput.keys().next().value;
       if (oldest !== undefined) {
@@ -345,7 +352,7 @@ export class ReportStore {
   }
 
   /** What a running call has printed so far, or `null` when it has streamed nothing. */
-  getOutput(toolUseId: string): string | null {
+  getOutput(toolUseId: string): LiveOutput | null {
     return this.liveOutput.get(toolUseId) ?? null;
   }
 

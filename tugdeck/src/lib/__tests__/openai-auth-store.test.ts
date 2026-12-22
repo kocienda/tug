@@ -21,7 +21,7 @@ describe("the ChatGPT sign-in outcome", () => {
   test("a first sign-in from this page owes the notice, until it is dismissed", () => {
     openaiAuthStore.setSigningIn();
     expect(openaiAuthStore.getSnapshot().signingIn).toBe(true);
-    applyOpenaiAuthPayload({ signedIn: true, email: "a@example.com", planType: "plus", firstSignIn: true });
+    applyOpenaiAuthPayload({ signIn: true, signedIn: true, email: "a@example.com", planType: "plus", firstSignIn: true });
     const s = openaiAuthStore.getSnapshot();
     expect(s.signingIn).toBe(false);
     expect(s.signedIn).toBe(true);
@@ -31,13 +31,13 @@ describe("the ChatGPT sign-in outcome", () => {
   });
 
   test("a first sign-in another page started owes this page nothing", () => {
-    applyOpenaiAuthPayload({ signedIn: true, firstSignIn: true });
+    applyOpenaiAuthPayload({ signIn: true, signedIn: true, firstSignIn: true });
     expect(openaiAuthStore.getSnapshot().firstSignInNotice).toBe(false);
   });
 
   test("a sign-in that did not land marks the row failed, and keeps the reason", () => {
     openaiAuthStore.setSigningIn();
-    applyOpenaiAuthPayload({ signedIn: false, reason: "no_plan_usage" });
+    applyOpenaiAuthPayload({ signIn: true, signedIn: false, reason: "no_plan_usage" });
     const s = openaiAuthStore.getSnapshot();
     expect(s.signInFailed).toBe(true);
     expect(s.reason).toBe("no_plan_usage");
@@ -79,6 +79,23 @@ function fakeConnection(open = true): SignInConnection & {
 }
 
 describe("the sign-in never strands its row", () => {
+  test("a status reply another page asked for does not end the wait", () => {
+    const connection = fakeConnection();
+    openaiAuthStore.requestSignIn(connection);
+    // A page opening asks for the state, and the reply reaches every page.
+    applyOpenaiAuthPayload({ signedIn: false, reason: "signed_out" });
+    let s = openaiAuthStore.getSnapshot();
+    expect(s.signingIn).toBe(true);
+    expect(s.signInFailed).toBe(false);
+    expect(s.reason).toBe("signed_out");
+    expect(connection.watchers).toBe(1);
+    applyOpenaiAuthPayload({ signIn: true, signedIn: true, firstSignIn: true });
+    s = openaiAuthStore.getSnapshot();
+    expect(s.signingIn).toBe(false);
+    expect(s.signedIn).toBe(true);
+    expect(s.firstSignInNotice).toBe(true);
+  });
+
   test("a press asks tugcast and waits, watching the connection", () => {
     const connection = fakeConnection();
     openaiAuthStore.requestSignIn(connection);
@@ -124,7 +141,7 @@ describe("the sign-in never strands its row", () => {
   test("the answer ends the wait, and a late deadline changes nothing", () => {
     const connection = fakeConnection();
     openaiAuthStore.requestSignIn(connection);
-    applyOpenaiAuthPayload({ signedIn: true, email: "a@example.com" });
+    applyOpenaiAuthPayload({ signIn: true, signedIn: true, email: "a@example.com" });
     expect(connection.watchers).toBe(0);
     openaiAuthStore.stopWaiting(SIGN_IN_DEADLINE_PASSED);
     const s = openaiAuthStore.getSnapshot();
@@ -135,6 +152,7 @@ describe("the sign-in never strands its row", () => {
   test("tugcast's reason is the row's sentence", () => {
     openaiAuthStore.requestSignIn(fakeConnection());
     applyOpenaiAuthPayload({
+      signIn: true,
       signedIn: false,
       reason: "signed_out",
       error: "the sign-in was declined; nothing was changed",
@@ -155,6 +173,7 @@ describe("the sign-in never strands its row", () => {
     expect(connection.watchers).toBe(0);
     // tugcast's answer to the cancel changes nothing more.
     applyOpenaiAuthPayload({
+      signIn: true,
       signedIn: false,
       reason: "signed_out",
       cancelled: true,
@@ -167,7 +186,7 @@ describe("the sign-in never strands its row", () => {
 
   test("a cancel tugcast reports is not a failure either", () => {
     openaiAuthStore.requestSignIn(fakeConnection());
-    applyOpenaiAuthPayload({ signedIn: false, reason: "signed_out", cancelled: true });
+    applyOpenaiAuthPayload({ signIn: true, signedIn: false, reason: "signed_out", cancelled: true });
     const s = openaiAuthStore.getSnapshot();
     expect(s.signingIn).toBe(false);
     expect(s.signInFailed).toBe(false);
@@ -176,13 +195,13 @@ describe("the sign-in never strands its row", () => {
   test("a second press finds the open sign-in: the row keeps waiting and says where", () => {
     const connection = fakeConnection();
     openaiAuthStore.requestSignIn(connection);
-    applyOpenaiAuthPayload({ signedIn: false, reason: "signed_out", signInOpen: true });
+    applyOpenaiAuthPayload({ signIn: true, signedIn: false, reason: "signed_out", signInOpen: true });
     let s = openaiAuthStore.getSnapshot();
     expect(s.signingIn).toBe(true);
     expect(s.signInAlreadyOpen).toBe(true);
     expect(connection.watchers).toBe(1);
     // The open sign-in's own answer then settles the row.
-    applyOpenaiAuthPayload({ signedIn: true, email: "a@example.com" });
+    applyOpenaiAuthPayload({ signIn: true, signedIn: true, email: "a@example.com" });
     s = openaiAuthStore.getSnapshot();
     expect(s.signingIn).toBe(false);
     expect(s.signInAlreadyOpen).toBe(false);

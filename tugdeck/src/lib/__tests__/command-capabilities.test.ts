@@ -251,7 +251,7 @@ describe("computeCommandCapabilities", () => {
       historyVisible: false,
       commitReady: false,
       hasCustomName: false,
-      hasArc: false, engine: "claude", codexUnavailable: "",
+      hasArc: false, engine: "claude", engineUnavailable: {},
     };
 
     // No session card frontmost: the whole Session surface is dark.
@@ -312,7 +312,7 @@ describe("computeCommandCapabilities", () => {
       historyVisible: true,
       commitReady: false,
       hasCustomName: false,
-      hasArc: false, engine: "claude", codexUnavailable: "",
+      hasArc: false, engine: "claude", engineUnavailable: {},
     };
     const gates = computeCommandCapabilities(
       source(chain, { sessionCardFrontmost: true, session }),
@@ -339,7 +339,7 @@ describe("computeCommandCapabilities", () => {
       hasCustomName: false,
       hasArc: false,
       engine: "claude",
-      codexUnavailable: "",
+      engineUnavailable: {} as Record<string, string>,
     };
     const gatesFor = (over: Partial<typeof session>) =>
       computeCommandCapabilities(
@@ -352,7 +352,7 @@ describe("computeCommandCapabilities", () => {
     expect(ready["session.engine.codex"]).toMatchObject({ enabled: true, state: false, title: "OpenAI Codex" });
 
     // Codex not ready: its row is dark and its title carries the reason.
-    const signedOut = gatesFor({ codexUnavailable: "Sign in" });
+    const signedOut = gatesFor({ engineUnavailable: { codex: "Sign in" } });
     expect(signedOut["session.engine.codex"]).toMatchObject({
       enabled: false,
       state: false,
@@ -362,7 +362,7 @@ describe("computeCommandCapabilities", () => {
 
     // A session already on Codex keeps its row whatever the gate says: it
     // is the check mark, and Claude Code is the way back.
-    const onCodex = gatesFor({ engine: "codex", codexUnavailable: "Sign in" });
+    const onCodex = gatesFor({ engine: "codex", engineUnavailable: { codex: "Sign in" } });
     expect(onCodex["session.engine.codex"]).toMatchObject({ enabled: true, state: true, title: "OpenAI Codex" });
     expect(onCodex["session.engine.claude"]).toMatchObject({ enabled: true, state: false });
 
@@ -413,7 +413,7 @@ describe("computeCommandCapabilities", () => {
       historyVisible: false,
       commitReady: false,
       hasCustomName: false,
-      hasArc: false, engine: "claude", codexUnavailable: "",
+      hasArc: false, engine: "claude", engineUnavailable: {},
     };
 
     const unnamed = computeCommandCapabilities(
@@ -746,7 +746,7 @@ describe("computeCommandCapabilities", () => {
           historyVisible: false,
           commitReady: false,
           hasCustomName: false,
-          hasArc: false, engine: "claude", codexUnavailable: "",
+          hasArc: false, engine: "claude", engineUnavailable: {},
         },
       };
       const gates = computeCommandCapabilities(

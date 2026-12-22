@@ -20,12 +20,14 @@ import type { OutboundMessage } from "@tugproto/outbound";
 import { CodexEngine } from "../codex/engine.ts";
 import {
   codexConfigToml,
+  codexHooksJson,
   codexPlaces,
   codexRoot,
   codexThreadsDir,
   ensureCodexHome,
   hookCommand,
   readHookTrust,
+  recordHookTrust,
   resolveTugtool,
   trustVouched,
 } from "../codex/home.ts";
@@ -311,7 +313,7 @@ describe("Tug's hook in the Codex home", () => {
 
   test("a second launch with the same cache asks nothing", async () => {
     await openedEngine({ codexRoot: root, tugtool: TUGTOOL, transport: codexThatLearnsTrust() });
-    expect(readHookTrust(join(root, "home"), hookCommand(TUGTOOL))?.codexVersion).toBe(RECORDED_VERSION);
+    expect(readHookTrust(join(root, "home"), codexHooksJson(TUGTOOL))?.codexVersion).toBe(RECORDED_VERSION);
     const again = await openedEngine({
       codexRoot: root,
       tugtool: TUGTOOL,
@@ -341,8 +343,8 @@ describe("Tug's hook in the Codex home", () => {
     expect(readFileSync(join(root, "home", "config.toml"), "utf8")).not.toContain("trusted_hash");
   });
 
-  test("the record vouches only for the same command under the same Codex version", () => {
-    const recorded = { command: "a hook", codexVersion: "0.179.0", key: "k", hash: "h" };
+  test("the record vouches only for the same hook under the same Codex version", () => {
+    const recorded = { definition: "a hook", codexVersion: "0.179.0", key: "k", hash: "h" };
     expect(trustVouched(recorded, "a hook", "0.179.0")).toBe(true);
     expect(trustVouched(recorded, "a hook", "0.180.0")).toBe(false);
     expect(trustVouched(recorded, "another hook", "0.179.0")).toBe(false);
@@ -350,6 +352,37 @@ describe("Tug's hook in the Codex home", () => {
     expect(trustVouched(recorded, "a hook", null)).toBe(false);
     expect(trustVouched({ ...recorded, codexVersion: null }, "a hook", null)).toBe(false);
     expect(trustVouched(null, "a hook", "0.179.0")).toBe(false);
+  });
+
+  test("a hook whose definition changed under the same command is trusted afresh", () => {
+    // Codex hashes the matcher and the settings too, so a hash recorded for
+    // another definition is one it no longer trusts.
+    const { home, hookDefinition } = ensureCodexHome(codexPlaces(root), TUGTOOL);
+    const earlier = hookDefinition.replace('"matcher": "*"', '"matcher": "Bash"');
+    expect(earlier).not.toBe(hookDefinition);
+    recordHookTrust(home, earlier, { key: "k", hash: "sha256:earlier" }, "0.179.0");
+    const again = ensureCodexHome(codexPlaces(root), TUGTOOL);
+    expect(again.recorded).toBeNull();
+    expect(readFileSync(join(home, "config.toml"), "utf8")).not.toContain("trusted_hash");
+  });
+
+  test("a record that names only a command vouches for nothing", () => {
+    const { home } = ensureCodexHome(codexPlaces(root), TUGTOOL);
+    writeFileSync(
+      join(home, "tug-hook-trust.json"),
+      JSON.stringify({ command: hookCommand(TUGTOOL), codexVersion: "0.179.0", key: "k", hash: "h" }),
+    );
+    expect(ensureCodexHome(codexPlaces(root), TUGTOOL).recorded).toBeNull();
+  });
+
+  test("a tugtool path a shell would split is quoted into one word, and a plain one is left as it is", () => {
+    expect(hookCommand(TUGTOOL)).toBe(`${TUGTOOL} hook pre-tool-use`);
+    for (const path of ["/Volumes/My Apps/Tug.app/tugtool", "/Users/o'neil/$HOME/`x`/tugtool"]) {
+      const shell = Bun.spawnSync(["/bin/sh", "-c", `printf '%s\\n' ${hookCommand(path)}`], {
+        env: { PATH: "/usr/bin:/bin", HOME: root },
+      });
+      expect(shell.stdout.toString()).toBe(`${path}\nhook\npre-tool-use\n`);
+    }
   });
 
   test("a Codex of another version is asked again, and its new hash replaces the recorded one", async () => {
@@ -368,7 +401,7 @@ describe("Tug's hook in the Codex home", () => {
     expect(upgraded.requests("hooks/list")).toHaveLength(2);
     expect(upgraded.requests("initialize")).toHaveLength(2);
     expect(readFileSync(join(root, "home", "config.toml"), "utf8")).toContain('trusted_hash = "sha256:rehashed"');
-    expect(readHookTrust(join(root, "home"), hookCommand(TUGTOOL))).toMatchObject({
+    expect(readHookTrust(join(root, "home"), codexHooksJson(TUGTOOL))).toMatchObject({
       codexVersion: "0.180.0",
       hash: "sha256:rehashed",
     });

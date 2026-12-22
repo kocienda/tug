@@ -6,7 +6,7 @@
  * second, the Codex engine speaks the first: a Codex turn is a message whose
  * `msg_id` is the turn id, each thing the turn produces is a content block
  * counted in arrival order, a command is a `Bash` tool use, and a patch is a
- * `Write` or an `Edit`.
+ * `Write` or an `Edit`, and an image the model looked at is a `Read`.
  *
  * {@link CodexMapper} holds only what that translation needs to remember
  * between messages, does no IO, and returns the frames for each notification,
@@ -34,6 +34,7 @@ import {
   isAgentMessage,
   isCommandExecution,
   isFileChange,
+  isImageView,
   isJsonObject,
   notificationParams,
   wireObject,
@@ -232,6 +233,8 @@ export class CodexMapper {
   private contextWindow: number | null = null;
   private seq = 0;
   private turnsCompleted = 0;
+  /** Every turn that has ended, which nothing said later reopens. */
+  private readonly ended = new Set<string>();
   /** The tool uses each item of the turn opened, in order, for an approval that names the item. */
   private readonly uses = new Map<string, ToolUse[]>();
 
@@ -256,8 +259,24 @@ export class CodexMapper {
     return this.turnId;
   }
 
+  /**
+   * Whether a notification is about a turn other than the one in flight: any
+   * that names a turn already over, or the end of a turn that is not this
+   * one. It says nothing about the turn now running, and starts none.
+   */
+  isStale(method: string, params: unknown): boolean {
+    if (!isJsonObject(params)) return false;
+    const turn = isJsonObject(params.turn) ? params.turn.id : undefined;
+    const named = typeof params.turnId === "string" ? params.turnId : turn;
+    // The context window it reports is the thread's, and is kept; the usage is not.
+    if (typeof named !== "string" || method === "thread/tokenUsage/updated") return false;
+    if (this.ended.has(named)) return true;
+    return method === "turn/completed" && this.turnId !== null && this.turnId !== named;
+  }
+
   /** The frames for one notification. Anything Tug has no frame for yields none. */
   notification(method: string, params: unknown): OutboundMessage[] {
+    if (this.isStale(method, params)) return [];
     switch (method) {
       case "turn/started": {
         const id = notificationParams(method, params).turn?.id;
@@ -303,9 +322,14 @@ export class CodexMapper {
     this.lastUsage = null;
   }
 
-  /** The turn a message belongs to: the one in flight, or the one it names. */
+  /**
+   * The turn a message belongs to: the one in flight, unless it names
+   * another. Only `turn/started` begins a turn. One begun because something
+   * named it would never be told it ended, and every message sent after it
+   * would wait on a turn that is over.
+   */
   private turnOf(params: { turnId?: string }): string | null {
-    if (this.turnId === null && typeof params.turnId === "string") this.beginTurn(params.turnId);
+    if (typeof params.turnId === "string" && params.turnId !== this.turnId) return null;
     return this.turnId;
   }
 
@@ -537,6 +561,11 @@ export class CodexMapper {
         ...fileChangeTool(change),
       }));
     }
+    if (isImageView(item)) {
+      // The model looked at an image file: what Claude Code's `Read` of one
+      // is, thumbnail and preview included.
+      return [{ id: itemId, name: "Read", input: { file_path: typeof item.path === "string" ? item.path : "" } }];
+    }
     // Any other item is a tool use under Codex's own name for it, with what
     // Codex said about it as its input.
     const { id: _id, type: _type, ...rest } = item;
@@ -610,13 +639,11 @@ export class CodexMapper {
   }
 
   private tokenUsage(params: ThreadTokenUsageUpdatedNotification): OutboundMessage[] {
-    // Usage reports on a turn and never opens one. Codex reports the thread's
-    // last turn again when a resumed thread is about to run, and a turn
-    // opened for that report would never be told it ended: every message
-    // after it would wait on a turn that is over. Its window is still kept.
+    // Codex reports the thread's last turn again when a resumed thread is
+    // about to run. That usage is no part of a turn here; its window is kept.
     const window = params.tokenUsage?.modelContextWindow;
     if (typeof window === "number") this.contextWindow = window;
-    const msgId = this.turnId;
+    const msgId = this.turnOf(params);
     const usage = usageFrom(params.tokenUsage?.last);
     if (msgId === null || usage === null) return [];
     this.lastUsage = usage;
@@ -658,7 +685,7 @@ export class CodexMapper {
         partial_result: this.turnText.length > 0 ? this.turnText : "User interrupted",
         ipc_version: IPC_VERSION,
       });
-      this.endTurn();
+      this.endTurn(msgId);
       return out;
     }
 
@@ -714,7 +741,7 @@ export class CodexMapper {
       ...(reason?.kind === "usageLimitExceeded" ? { usage_limit: {} } : {}),
       ipc_version: IPC_VERSION,
     });
-    this.endTurn();
+    this.endTurn(msgId);
     return out;
   }
 
@@ -734,7 +761,8 @@ export class CodexMapper {
     return frame;
   }
 
-  private endTurn(): void {
+  private endTurn(turnId: string | null = this.turnId): void {
+    if (turnId !== null) this.ended.add(turnId);
     this.turnId = null;
     this.open.clear();
     this.manualCompact = false;

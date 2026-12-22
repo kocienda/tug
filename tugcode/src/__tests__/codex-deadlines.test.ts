@@ -1,8 +1,16 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 
 import type { OutboundMessage } from "@tugproto/outbound";
 
-import { CodexClient, CodexDeadlineError, REQUEST_DEADLINE_MS, type Transport } from "../codex/client.ts";
+import {
+  CodexClient,
+  CodexDeadlineError,
+  KILL_AFTER_TERM_MS,
+  REQUEST_DEADLINE_MS,
+  type Transport,
+} from "../codex/client.ts";
 import { CODEX_DEADLINES, CodexEngine } from "../codex/engine.ts";
 import { HeldClock, ScriptedTransport, recordedResult, type Json } from "./codex-fixture.ts";
 
@@ -48,6 +56,16 @@ async function opened() {
 const flush = () => new Promise<void>((resolve) => queueMicrotask(resolve));
 const GO = { type: "user_message" as const, content: [{ type: "text" as const, text: "go" }] };
 const THREAD = recordedResult("thread/start").thread.id as string;
+
+describe("a quiesce with Codex hung", () => {
+  test("has killed it with a quarter of the flush budget left for the drain", () => {
+    // `main.ts` runs on import, so its budget is read from its text.
+    const main = readFileSync(join(import.meta.dir, "..", "main.ts"), "utf8");
+    const budget = Number(/^const QUIESCE_FLUSH_BUDGET_MS = (\d+);$/m.exec(main)?.[1]);
+    expect(main).toContain("engine?.shutdown({ graceMs: QUIESCE_FLUSH_BUDGET_MS / 2 })");
+    expect(budget / 2 + KILL_AFTER_TERM_MS).toBeLessThanOrEqual(budget * 0.75);
+  });
+});
 
 describe("a request's deadline", () => {
   function wire() {

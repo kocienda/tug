@@ -254,7 +254,7 @@ const menuSessionBlock = obj({
   hasCustomName: bool,
   hasArc: bool,
   engine: str,
-  codexUnavailable: str,
+  engineUnavailable: rec(str),
 });
 
 const menuFileBlock = obj({
@@ -382,7 +382,7 @@ export const menuStateToHost = defineToHost<MenuStatePayload | MenuStateBodyPayl
         hasCustomName: false,
         hasArc: false,
         engine: "claude",
-        codexUnavailable: "",
+        engineUnavailable: { codex: "Sign in" },
       },
       file: null,
       document: { cardId: "c1" },

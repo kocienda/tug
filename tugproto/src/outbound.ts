@@ -1378,6 +1378,19 @@ export interface ToolOutputDelta {
 }
 
 /**
+ * How much of a running call's streamed output is held anywhere, in
+ * characters: the newest. The engine's snapshot of a running turn and the
+ * deck's store both keep this much, and the `tool_result` carries the whole.
+ */
+export const LIVE_OUTPUT_CAP = 256 * 1024;
+
+/** `held` with `delta` after it, less the oldest text past {@link LIVE_OUTPUT_CAP}. */
+export function appendLiveOutput(held: string, delta: string): string {
+  const text = held + delta;
+  return text.length > LIVE_OUTPUT_CAP ? text.slice(-LIVE_OUTPUT_CAP) : text;
+}
+
+/**
  * Structured tool result for rich UI display per D11/PN-4.
  */
 export interface ToolUseStructured {

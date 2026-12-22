@@ -1614,8 +1614,7 @@ impl AgentSupervisor {
         let entry_arc = entry_arc.clone();
         let session = session.clone();
         tokio::spawn(async move {
-            let (turns, summary) =
-                super::handover::sized(turns, window_tokens, Some(&pool)).await;
+            let (turns, summary) = super::handover::sized(turns, window_tokens, Some(&pool)).await;
             let Some(summary) = summary else {
                 return;
             };

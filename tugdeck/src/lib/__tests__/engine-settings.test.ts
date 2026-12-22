@@ -14,10 +14,12 @@ import {
   engineDomain,
   engineDomains,
   readDefaultEngine,
+  SUFFIXED_ENGINES,
 } from "../engine-settings";
 import { readModelCatalog } from "../model-catalog";
 import { orderEffortLevels } from "../effort";
 import { codexAvailability, compareDottedVersions, type OpenaiAuthSnapshot } from "../openai-auth-store";
+import { ENGINES } from "../engines";
 
 /** A tugbank cache holding `values`, keyed `domain/key`. */
 function bank(values: Record<string, TaggedValue>) {
@@ -43,6 +45,10 @@ describe("the per-engine keys", () => {
     expect(engineDomain("dev.permission-mode", "codex")).toBe("dev.permission-mode.codex");
     expect(engineDefaultKey("codex")).toBe("default.codex");
     expect(engineCatalogKey("codex")).toBe("catalog.codex");
+  });
+
+  test("every engine in the list but Claude Code is suffixed, so a new one's keys are swept", () => {
+    expect(["claude", ...SUFFIXED_ENGINES]).toEqual(ENGINES.map(({ name }) => name));
   });
 
   test("every engine's per-card domain is named for the sweep", () => {

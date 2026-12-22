@@ -59,8 +59,10 @@ export interface OpenaiAuthSnapshot {
   firstSignInNotice: boolean;
 }
 
-/** How an `openai_auth_result` that answers a sign-in says it ended. */
-export interface SignInEnding {
+/** What an `openai_auth_result` that answers a sign-in says of it. */
+export interface SignInAnswer {
+  /** The sign-in was the first to store a credential on this machine. */
+  first?: boolean;
   /** tugcast's reason the sign-in did not finish. */
   error?: string | null;
   /** The user cancelled it. */
@@ -201,19 +203,20 @@ class OpenaiAuthStore extends Subscribable {
   }
 
   /**
-   * An `openai_auth_result`. When a sign-in from this page was waiting, this
-   * answer is its outcome: a sign-in that did not land marks the row failed,
-   * and a first one owes the notice. Only the page that pressed the button
-   * shows the notice, so a page with no sign-in row never holds one to pop
-   * later.
+   * An `openai_auth_result`. Only one that carries an `answer` is the outcome
+   * of a sign-in: a status read is broadcast to every page whenever any page
+   * asks, so it updates what is known, and a page waiting on the browser goes
+   * on waiting. When a sign-in from this page was waiting, its answer settles
+   * the row: one that did not land marks it failed, and a first one owes the
+   * notice. Only the page that pressed the button shows the notice, so a page
+   * with no sign-in row never holds one to pop later.
    */
   applyAuth(
     signedIn: boolean | null,
     email: string | null,
     planType: string | null,
     reason: string | null = null,
-    firstSignIn = false,
-    ending: SignInEnding = {},
+    answer: SignInAnswer | null = null,
   ): void {
     const status = {
       signedIn,
@@ -222,33 +225,38 @@ class OpenaiAuthStore extends Subscribable {
       reason: signedIn === true ? null : reason,
       authProbed: true,
     };
+    const waiting = this._snapshot.signingIn;
+    if (waiting && answer === null) {
+      this._snapshot = { ...this._snapshot, ...status };
+      this.notify();
+      return;
+    }
     // A sign-in was already waiting: this press is answered by that one, so
     // the row keeps waiting, now saying where.
-    if (ending.signInOpen === true && this._snapshot.signingIn) {
+    if (waiting && answer?.signInOpen === true) {
       this._snapshot = { ...this._snapshot, ...status, signInAlreadyOpen: true };
       this._startWait(null, SIGN_IN_DEADLINE_MS);
       this.notify();
       return;
     }
-    const answered = this._snapshot.signingIn;
     // A cancel ends the sign-in and is not a failure.
-    const failed = answered && signedIn !== true && ending.cancelled !== true;
+    const failed = waiting && signedIn !== true && answer?.cancelled !== true;
     this._endWait();
     this._snapshot = {
       ...this._snapshot,
       ...status,
       signingIn: false,
       signInAlreadyOpen: false,
-      signInFailed: answered ? failed : signedIn === true ? false : this._snapshot.signInFailed,
-      signInError: answered
-        ? failed && ending.error
-          ? sentence(ending.error)
+      signInFailed: waiting ? failed : signedIn === true ? false : this._snapshot.signInFailed,
+      signInError: waiting
+        ? failed && answer?.error
+          ? sentence(answer.error)
           : null
         : signedIn === true
           ? null
           : this._snapshot.signInError,
       firstSignInNotice:
-        this._snapshot.firstSignInNotice || (answered && signedIn === true && firstSignIn),
+        this._snapshot.firstSignInNotice || (waiting && signedIn === true && answer?.first === true),
     };
     this.notify();
   }
@@ -295,8 +303,9 @@ export function applyCodexVersionPayload(payload: Record<string, unknown>): void
 
 /**
  * Apply an `openai_auth_result` CONTROL payload (`{signedIn, reason, email,
- * planType, firstSignIn}`, and on a sign-in's answer `error`, `cancelled`, or
- * `signInOpen` when a sign-in was already waiting).
+ * planType}`, and on a reply that answers a sign-in `signIn`, with
+ * `firstSignIn`, `error`, `cancelled`, or `signInOpen` when a sign-in was
+ * already waiting).
  */
 export function applyOpenaiAuthPayload(payload: Record<string, unknown>): void {
   const signedIn = typeof payload.signedIn === "boolean" ? payload.signedIn : null;
@@ -305,12 +314,14 @@ export function applyOpenaiAuthPayload(payload: Record<string, unknown>): void {
     str(payload.email),
     str(payload.planType),
     str(payload.reason),
-    payload.firstSignIn === true,
-    {
-      error: str(payload.error),
-      cancelled: payload.cancelled === true,
-      signInOpen: payload.signInOpen === true,
-    },
+    payload.signIn === true
+      ? {
+          first: payload.firstSignIn === true,
+          error: str(payload.error),
+          cancelled: payload.cancelled === true,
+          signInOpen: payload.signInOpen === true,
+        }
+      : null,
   );
 }
 

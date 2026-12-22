@@ -68,6 +68,7 @@ import {
   parsePersistedEngine,
   writeDefaultEngine,
 } from "@/lib/engine-settings";
+import { engineReadiness } from "@/lib/engine-readiness";
 import { CLAUDE_ENGINE, ENGINES } from "@/lib/session-metadata-store";
 import { useOpenaiAuth } from "@/lib/openai-auth-store";
 import { useClaudeVersion } from "@/lib/claude-version-store";
@@ -191,7 +192,7 @@ export function SettingsSessionCardBody() {
   // is asked for on every connect; Claude Code's is asked for here, by the
   // one surface on this page that shows it.
   const claudeInstalled = useClaudeVersion().installed;
-  const codex = useOpenaiAuth();
+  const openai = useOpenaiAuth();
   useEffect(() => {
     getConnection()?.sendControlFrame("check_claude_version");
   }, []);
@@ -512,7 +513,7 @@ export function SettingsSessionCardBody() {
                 senderId={defaultEngineId}
                 value={defaultEngine}
                 aria-label="Default Engine"
-                items={defaultEngineBadgeItems(claudeInstalled, codex)}
+                items={defaultEngineBadgeItems(engineReadiness({ claudeInstalled, openai }))}
               />
             </TugSettingsRow>
             <AiConfigEditor

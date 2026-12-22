@@ -267,6 +267,7 @@ describe("an item of a type Tug has no block for", () => {
     const mapper = new CodexMapper();
     const item = { type: "webSearch", id: "ws-1", query: "tug", status: "inProgress" };
     const frames = [
+      ...mapper.notification("turn/started", { turn: { id: "turn-1" } }),
       ...mapper.notification("item/started", { turnId: "turn-1", item }),
       ...mapper.notification("item/completed", { turnId: "turn-1", item: { ...item, status: "completed" } }),
     ];
@@ -279,11 +280,64 @@ describe("an item of a type Tug has no block for", () => {
   });
 });
 
+describe("an image the model looked at", () => {
+  test("is a Read of the file, which the deck draws with its thumbnail", () => {
+    const mapper = new CodexMapper();
+    const item = { type: "imageView", id: "img-1", path: "/tmp/abe.png" };
+    const frames = [
+      ...mapper.notification("turn/started", { turn: { id: "turn-1" } }),
+      ...mapper.notification("item/started", { turnId: "turn-1", item }),
+      ...mapper.notification("item/completed", { turnId: "turn-1", item }),
+    ];
+    expect(ofType(frames, "tool_use")).toHaveLength(1);
+    expect(ofType(frames, "tool_use")[0]).toMatchObject({
+      tool_name: "Read",
+      tool_use_id: "img-1",
+      input: { file_path: "/tmp/abe.png" },
+    });
+    expect(ofType(frames, "tool_result")).toMatchObject([{ tool_use_id: "img-1", output: "", is_error: false }]);
+  });
+});
+
+describe("a notification about a turn that is over", () => {
+  const command = { type: "commandExecution", id: "c1", command: "x", commandActions: [] };
+  const late: Array<[string, Record<string, unknown>]> = [
+    ["item/commandExecution/outputDelta", { turnId: "turn-1", itemId: "c1", delta: "late\n" }],
+    ["item/agentMessage/delta", { turnId: "turn-1", itemId: "m1", delta: "late" }],
+    ["item/started", { turnId: "turn-1", item: command }],
+    ["item/completed", { turnId: "turn-1", item: { ...command, exitCode: 137, aggregatedOutput: "" } }],
+    ["thread/tokenUsage/updated", { turnId: "turn-1", tokenUsage: { last: { inputTokens: 9, outputTokens: 1 } } }],
+    ["turn/started", { turn: { id: "turn-1" } }],
+    ["turn/completed", { turn: { id: "turn-1", status: "completed" } }],
+  ];
+  for (const [method, params] of late) {
+    for (const status of ["completed", "interrupted", "failed"]) {
+      test(`${method} after a ${status} turn draws nothing, opens nothing and leaves the next turn alone`, () => {
+        const mapper = new CodexMapper();
+        mapper.notification("turn/started", { turn: { id: "turn-1" } });
+        mapper.notification("turn/completed", { turn: { id: "turn-1", status } });
+        expect(mapper.notification(method, params)).toEqual([]);
+        expect(mapper.activeTurnId).toBeNull();
+        mapper.notification("turn/started", { turn: { id: "turn-2" } });
+        expect(mapper.notification(method, params)).toEqual([]);
+        expect(mapper.activeTurnId).toBe("turn-2");
+      });
+    }
+  }
+
+  test("something about a turn never started opens none either", () => {
+    const mapper = new CodexMapper();
+    expect(mapper.notification("item/started", { turnId: "turn-9", item: command })).toEqual([]);
+    expect(mapper.activeTurnId).toBeNull();
+  });
+});
+
 describe("a failed command", () => {
   test("is an errored result", () => {
     const mapper = new CodexMapper();
     const item = { type: "commandExecution", id: "exec-9", command: "false", status: "inProgress" };
     const frames = [
+      ...mapper.notification("turn/started", { turn: { id: "t" } }),
       ...mapper.notification("item/started", { turnId: "t", item }),
       ...mapper.notification("item/completed", {
         turnId: "t",

@@ -61,14 +61,16 @@ import type { CodeSessionStore } from "@/lib/code-session-store";
 import {
   ENGINES,
   engineDisplayName,
+
   type SessionMetadataStore,
 } from "@/lib/session-metadata-store";
 import {
-  codexAvailability,
-  codexUnavailableShort,
-  useOpenaiAuth,
-  type OpenaiAuthSnapshot,
-} from "@/lib/openai-auth-store";
+  engineReadiness,
+  unavailableEngines,
+  type EngineReadiness,
+  type EngineReadinessTable,
+} from "@/lib/engine-readiness";
+import { useOpenaiAuth } from "@/lib/openai-auth-store";
 
 import {
   eventCountLabel,
@@ -125,13 +127,12 @@ export function switchQuestion(engine: string): string {
  * cannot be chosen, why.
  */
 export function engineBadgeItems(
-  facts: Pick<EngineVersionFacts, "engine" | "displayVersion" | "lastKnownClaudeVersion"> & {
+  facts: Pick<EngineVersionFacts, "engine" | "displayVersion"> & {
     summary: { count: number };
   },
-  codex: OpenaiAuthSnapshot,
+  readiness: EngineReadinessTable,
 ): TugSegmentedBadgeItem[] {
-  const availability = codexAvailability(codex);
-  return ENGINES.map(({ name, displayName, chatgptPlan }) => {
+  return ENGINES.map(({ name, displayName }) => {
     if (name === facts.engine) {
       const drift = facts.summary.count;
       const version = facts.displayVersion ?? undefined;
@@ -143,22 +144,19 @@ export function engineBadgeItems(
         caution: drift > 0,
       };
     }
-    // An engine on the ChatGPT plan is offered once Codex is ready; the one
-    // the session already runs on stays choosable whatever the gate says.
-    if (chatgptPlan && !availability.available) {
+    // The engine the session already runs on stays choosable whatever its
+    // readiness; another is offered once it is ready.
+    const { installed, unavailable } = readiness[name];
+    if (unavailable !== null) {
       return {
         value: name,
         label: displayName,
-        detail: codexUnavailableShort(codex) ?? undefined,
+        detail: unavailable.short,
         disabled: true,
-        tooltip: availability.reason,
+        tooltip: unavailable.reason,
       };
     }
-    return {
-      value: name,
-      label: displayName,
-      detail: (chatgptPlan ? codex.installed : facts.lastKnownClaudeVersion) ?? undefined,
-    };
+    return { value: name, label: displayName, detail: installed ?? undefined };
   });
 }
 
@@ -167,16 +165,11 @@ export function engineBadgeItems(
  * version. Every segment can be chosen: the default is a preference, and a
  * session that cannot start on it says so when it opens.
  */
-export function defaultEngineBadgeItems(
-  claudeInstalled: string | null,
-  codex: OpenaiAuthSnapshot,
-): TugSegmentedBadgeItem[] {
-  return ENGINES.map(({ name, displayName, chatgptPlan }) => ({
+export function defaultEngineBadgeItems(readiness: EngineReadinessTable): TugSegmentedBadgeItem[] {
+  return ENGINES.map(({ name, displayName }) => ({
     value: name,
     label: displayName,
-    detail: chatgptPlan
-      ? (codex.installed ?? (codex.versionProbed ? "Not installed" : undefined))
-      : (claudeInstalled ?? undefined),
+    detail: readiness[name].installed ?? (readiness[name].missing ? "Not installed" : undefined),
   }));
 }
 
@@ -192,9 +185,12 @@ export const SessionEngineControl = React.forwardRef<
     codeSessionStore.subscribe,
     useCallback(() => codeSessionStore.getSnapshot().canSubmit, [codeSessionStore]),
   );
-  const codex = useOpenaiAuth();
-  const availability = codexAvailability(codex);
-  const items = engineBadgeItems(facts, codex);
+  const readiness = engineReadiness({
+    claudeInstalled: facts.lastKnownClaudeVersion,
+    openai: useOpenaiAuth(),
+  });
+  const unavailable = unavailableEngines(readiness, "reason");
+  const items = engineBadgeItems(facts, readiness);
 
   const rootRef = useRef<HTMLDivElement | null>(null);
   const popoverRef = useRef<TugPopoverHandle>(null);
@@ -258,7 +254,9 @@ export const SessionEngineControl = React.forwardRef<
             className="session-engine-control"
             data-slot="session-engine-control"
             data-engine={facts.engine}
-            data-codex-unavailable={availability.available ? undefined : availability.reason}
+            data-unavailable={
+              Object.keys(unavailable).length > 0 ? JSON.stringify(unavailable) : undefined
+            }
             title={`${engineDisplayName(facts.engine)} ${facts.displayVersion ?? "?"} — right-click for its version report`}
             onContextMenu={handleContextMenu}
           >
@@ -275,7 +273,10 @@ export const SessionEngineControl = React.forwardRef<
           </div>
         </TugPopoverAnchor>
         <TugPopoverContent side="top" align="end" sideOffset={8} showArrow spaceDismisses>
-          <SessionEngineReport facts={facts} codex={codex} />
+          <SessionEngineReport
+            facts={facts}
+            readiness={(readiness as Partial<Record<string, EngineReadiness>>)[facts.engine]}
+          />
         </TugPopoverContent>
       </TugPopover>
       {confirmPopover}
