@@ -17,9 +17,9 @@ import type { FeedStore } from "./feed-store";
 import type { FeedIdValue } from "../protocol";
 import type { CompletionProvider, CompletionItem } from "./tug-text-types";
 import { scoreCommandMatch } from "./text-match";
-import { ENGINE_FEATURES, type EngineFeature } from "@tugproto/outbound";
+import { CLAUDE_ENGINE_FEATURES, ENGINE_FEATURES, type EngineFeature } from "@tugproto/outbound";
 
-export { ENGINE_FEATURES, type EngineFeature };
+export { CLAUDE_ENGINE_FEATURES, ENGINE_FEATURES, type EngineFeature };
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -119,43 +119,27 @@ export interface SessionMetadataSnapshot {
   features: ReadonlySet<EngineFeature>;
 }
 
-/**
- * Every engine the deck can name: its wire name, and what the deck calls it.
- * Mirror of `tugcore::engine::Engine::ALL`, in the same order, held to it by
- * `engine_lists_are_mirrored` in `tugcore/src/engine.rs`, which reads the
- * `name:` of each line below.
- */
-export const ENGINES = [
-  { name: "claude", displayName: "Claude Code" },
-  { name: "codex", displayName: "OpenAI Codex" },
-] as const;
-
-/** The wire name of an engine the deck knows. */
-export type KnownEngineName = (typeof ENGINES)[number]["name"];
+// The engine list lives in a leaf of its own, which the command registry
+// reads; it is re-exported here for the code that already holds the store.
+import { CLAUDE_ENGINE, ENGINES, engineDisplayName, type KnownEngineName } from "./engines";
+export { CLAUDE_ENGINE, ENGINES, engineDisplayName, type KnownEngineName };
 
 /**
- * Claude Code's wire name, which is also the engine a session runs on when
- * its frames name none: the first of {@link ENGINES}, as Claude is the
- * default of `Engine`.
+ * Whether `engine` runs on the user's ChatGPT plan, read from {@link ENGINES}.
+ * An engine this build does not know runs on none.
  */
-export const CLAUDE_ENGINE: KnownEngineName = ENGINES[0].name;
-
-/**
- * What the deck calls an engine where it names one, as the route badge does.
- * An engine this build has no name for is shown by its wire name.
- */
-export function engineDisplayName(engine: string): string {
-  return ENGINES.find((known) => known.name === engine)?.displayName ?? engine;
+export function engineOnChatgptPlan(engine: string): boolean {
+  return ENGINES.find((known) => known.name === engine)?.chatgptPlan ?? false;
 }
 
-const ALL_CLAIMS: ReadonlySet<EngineFeature> = new Set(ENGINE_FEATURES);
+const CLAUDE_CLAIMS: ReadonlySet<EngineFeature> = new Set(CLAUDE_ENGINE_FEATURES);
 const NO_CLAIMS: ReadonlySet<EngineFeature> = new Set();
 
 /**
  * The features a session's engine claims. A `session_capabilities` frame that
  * names its `features` is the whole answer, whatever the engine; until one
  * has (no frame yet, or a frame from a build that sent none), Claude Code
- * claims everything and any other engine nothing, so a Codex session never
+ * claims its own six and any other engine nothing, so a Codex session never
  * flashes a Claude-only control before its handshake lands. The chrome gates
  * on this set and never on the engine's name, so a later port flips a claim.
  */
@@ -167,7 +151,7 @@ export function engineClaims(
   if (Array.isArray(claimed)) {
     return new Set(ENGINE_FEATURES.filter((feature) => claimed.includes(feature)));
   }
-  return engine === CLAUDE_ENGINE ? ALL_CLAIMS : NO_CLAIMS;
+  return engine === CLAUDE_ENGINE ? CLAUDE_CLAIMS : NO_CLAIMS;
 }
 
 // ── Internal helpers ──────────────────────────────────────────────────────────
@@ -183,7 +167,7 @@ const EMPTY_SNAPSHOT: SessionMetadataSnapshot = {
   effort: null,
   additionalDirectories: [],
   engine: CLAUDE_ENGINE,
-  features: ALL_CLAIMS,
+  features: CLAUDE_CLAIMS,
 };
 
 // ── Reconciliation: two sources, one derived snapshot ──────────────────────────

@@ -41,6 +41,7 @@ describe("a mode change", () => {
   test("each turn carries the mode in force when it starts", async () => {
     const { engine, transport } = await openedEngine({ initialPermissionMode: "plan" });
     engine.submitUserMessage(say("one"));
+    endTurn(transport);
     engine.handlePermissionMode({ type: "permission_mode", mode: "bypassPermissions" });
     engine.submitUserMessage(say("two"));
     expect(transport.requests("turn/start").map((r) => r.params.approvalPolicy)).toEqual(["on-request", "never"]);
@@ -48,10 +49,17 @@ describe("a mode change", () => {
   });
 });
 
+/** Let the turn just asked for run and end, so the next message opens one. */
+function endTurn(transport: { push(method: string, params: unknown): void }): void {
+  transport.push("turn/started", { turn: { id: "turn-over" } });
+  transport.push("turn/completed", { turn: { id: "turn-over", status: "completed" } });
+}
+
 describe("/compact", () => {
   test("asks Codex to compact instead of starting a turn", async () => {
     const { engine, transport } = await openedEngine();
     expect(engine.submitUserMessage(say("/compact"))).toBe("taken");
+    endTurn(transport);
     expect(engine.submitUserMessage(say("/compact keep the plan"))).toBe("taken");
     expect(transport.requests("thread/compact/start")).toHaveLength(2);
     expect(transport.requests("thread/compact/start")[0]!.params).toEqual({
@@ -64,6 +72,7 @@ describe("/compact", () => {
   test("words that only begin like it are an ordinary message", async () => {
     const { engine, transport } = await openedEngine();
     engine.submitUserMessage(say("/compactly put, what does this do?"));
+    endTurn(transport);
     engine.submitUserMessage(say("run /compact for me"));
     expect(transport.requests("thread/compact/start")).toHaveLength(0);
     expect(transport.requests("turn/start")).toHaveLength(2);

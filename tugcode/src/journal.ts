@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { readdir } from "node:fs/promises";
 import { homedir, platform } from "node:os";
 import type { Attachment, ContentBlock } from "./types.ts";
-import { type ClaudeHome, encodeProjectDir } from "./claude-home.ts";
+import { type ClaudeHome, claudeHomeFromEnv, encodeProjectDir } from "./claude-home.ts";
 import { codexRoot } from "./codex/home.ts";
 import type { EngineName } from "./spawn-config.ts";
 import {
@@ -26,6 +26,21 @@ const ALLOWED_IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/gif", "im
 const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024; // ~5MB decoded
 
 /**
+ * Where each engine keeps the histories a session is read back from: Claude's
+ * home, and the root Tug's Codex journals live under. A reader is handed both
+ * and picks by the engine that wrote the history, so no reader names one.
+ */
+export interface HistoryRoots {
+  claude: ClaudeHome;
+  codex: string;
+}
+
+/** The roots this process reads from: Claude's home from its environment, and Tug's Codex root. */
+export function historyRootsFromEnv(claude: ClaudeHome = claudeHomeFromEnv()): HistoryRoots {
+  return { claude, codex: codexRoot() };
+}
+
+/**
  * Where a session segment's history is, told the engine that wrote it — the
  * one door every tugcode reader resolves the file through, the twin of
  * `tugcore::transcript_source::history_path`.
@@ -38,22 +53,22 @@ const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024; // ~5MB decoded
  */
 export function jsonlPathFor(
   engine: EngineName,
-  claudeHome: ClaudeHome,
+  roots: HistoryRoots,
   projectDir: string,
-  claudeSessionId: string,
+  sessionId: string,
 ): string {
   switch (engine) {
     case "claude":
-      return join(claudeHome.projectDir(projectDir), `${claudeSessionId}.jsonl`);
+      return join(roots.claude.projectDir(projectDir), `${sessionId}.jsonl`);
     case "codex":
-      return join(codexRoot(), "journals", encodeProjectDir(projectDir), `${claudeSessionId}.jsonl`);
+      return join(roots.codex, "journals", encodeProjectDir(projectDir), `${sessionId}.jsonl`);
   }
 }
 
 /**
- * Resolve the directory holding a session's background-agent transcripts.
- * Claude Code writes them beside the main JSONL, under a directory named
- * by the session id (no `.jsonl` suffix):
+ * The directory holding a session's background-agent transcripts, or `null`
+ * for an engine that writes none. Claude Code writes them beside the main
+ * JSONL, under a directory named by the session id (no `.jsonl` suffix):
  *
  *   `<projects>/<encodeProjectDir(projectDir)>/<id>/subagents`
  *
@@ -62,11 +77,22 @@ export function jsonlPathFor(
  * `tool_use.id` + display fields) here.
  */
 export function subagentsDirFor(
-  claudeHome: ClaudeHome,
+  engine: EngineName,
+  roots: HistoryRoots,
   projectDir: string,
-  claudeSessionId: string,
-): string {
-  return join(claudeHome.projectDir(projectDir), claudeSessionId, "subagents");
+  sessionId: string,
+): string | null {
+  switch (engine) {
+    case "claude":
+      return claudeSubagentsDir(roots.claude, projectDir, sessionId);
+    case "codex":
+      return null;
+  }
+}
+
+/** Claude Code's background-agent transcript directory for a session (see {@link subagentsDirFor}). */
+export function claudeSubagentsDir(home: ClaudeHome, projectDir: string, sessionId: string): string {
+  return join(home.projectDir(projectDir), sessionId, "subagents");
 }
 
 /**

@@ -87,6 +87,23 @@ body {
   overflow-y: auto;
 }
 
+/* ---- A patch of several files ----
+ *
+ * Each file's diff sits under its own path header, one after another. The
+ * list takes the preview's spacing and scroll cap, so a long patch scrolls
+ * inside the dialog and never stretches it off-screen.
+ *
+ * @tug-renders-on: --tugx-idialog-bg */
+.session-permission-dialog-changes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-md);
+  margin-top: var(--tug-space-md);
+  max-height: 24rem;
+  overflow: auto;
+  text-align: left;
+}
+
 /* ---- Card-modal dialog ([P16]/[P17]/[P18]) ---- */
 
 /*

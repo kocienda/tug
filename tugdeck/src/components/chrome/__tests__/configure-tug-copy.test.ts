@@ -895,7 +895,9 @@ describe("the optional Codex rows ([B14])", () => {
     reason: "signed_out",
     authProbed: true,
     signingIn: false,
+    signInAlreadyOpen: false,
     signInFailed: false,
+    signInError: null,
     firstSignInNotice: false,
   };
 
@@ -956,5 +958,25 @@ describe("the optional Codex rows ([B14])", () => {
     const unknown = chatgptSignInRowCopy({ ...known, signedIn: null, reason: "probe_failed" });
     expect(unknown.status).toBe("error");
     expect(unknown.cta?.label).toBe("Continue with ChatGPT");
+  });
+
+  test("a waiting sign-in offers Cancel, and says where an open one is", () => {
+    const waiting = chatgptSignInRowCopy({ ...known, signingIn: true });
+    expect(waiting.cta).toBeUndefined();
+    expect(waiting.secondaryCta).toEqual({ label: "Cancel", action: "cancel-sign-in" });
+    expect(waiting.detail).toBe("Waiting for the browser…");
+    const open = chatgptSignInRowCopy({ ...known, signingIn: true, signInAlreadyOpen: true });
+    expect(open.detail).toBe("A sign-in is already open in your browser. Finish it there.");
+    expect(open.secondaryCta?.action).toBe("cancel-sign-in");
+  });
+
+  test("a failed sign-in states why, when the store knows", () => {
+    const why = chatgptSignInRowCopy({
+      ...known,
+      signInFailed: true,
+      signInError: "Tug isn’t connected, so the sign-in couldn’t start.",
+    });
+    expect(why.detail).toBe("Tug isn’t connected, so the sign-in couldn’t start.");
+    expect(why.cta?.action).toBe("sign-in");
   });
 });

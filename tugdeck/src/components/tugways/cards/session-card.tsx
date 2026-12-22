@@ -92,7 +92,10 @@ import { useZ2SeatHold } from "./use-z2-seat-hold";
 import { COMPACTION_CANCEL_FOCUS_KEY } from "./session-card-telemetry-renderers";
 import type { SessionTelemetryStatusRowHandle } from "./session-card-telemetry-renderers";
 import { formatPathChipText } from "../chrome/path-chip-format";
-import { SessionEngineControl } from "../chrome/session-engine-control";
+import {
+  SessionEngineControl,
+  type SessionEngineControlHandle,
+} from "../chrome/session-engine-control";
 import { useSpaceLayerShownSource } from "@/components/chrome/space-layer";
 import {
   CC_VERSION_DOMAIN,
@@ -1860,6 +1863,9 @@ export function SessionCardBody({
   // The transcript pane the arc shade stands over, which it makes inert
   // while it is raised ([L22]).
   const transcriptPaneRef = useRef<HTMLDivElement | null>(null);
+  // The AI Engine control, reached by Session ▸ AI Engine; null on a route
+  // that does not draw it.
+  const engineControlRef = useRef<SessionEngineControlHandle | null>(null);
   // Where the arc shade sends the keyboard when it lowers with no key view to
   // return to: the composer's caret, the card's resting place for it.
   const returnKeyboardToComposer = useCallback(() => {
@@ -5438,6 +5444,14 @@ export function SessionCardBody({
         if (!guardTurnIdleForSetting("the permission mode")) return;
         permissionMode.cycle();
       },
+      // Session ▸ AI Engine. The card's engine control asks the question, so
+      // the menu and a press on the control are one path; on a route that
+      // does not draw the control there is nothing to anchor the question
+      // to and the row does nothing.
+      [TUG_ACTIONS.SET_SESSION_ENGINE]: (event: ActionEvent) => {
+        if (typeof event.value !== "string") return;
+        engineControlRef.current?.requestSwitch(event.value);
+      },
       // Session ▸ Stop. Always means interrupt — the menu deliberately
       // bypasses Escape's dismiss-priority walk (popover > drag >
       // interrupt); the menu item's `canInterrupt` enablement is the
@@ -6521,6 +6535,7 @@ export function SessionCardBody({
                     // commit (where it lands) than as an identity label.
                     <>
                       <SessionEngineControl
+                        ref={engineControlRef}
                         codeSessionStore={codeSessionStore}
                         sessionMetadataStore={sessionMetadataStore}
                         // A confirmed switch re-seats the card's line on the

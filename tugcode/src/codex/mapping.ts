@@ -18,7 +18,26 @@
 import { IPC_VERSION } from "@tugproto/outbound";
 import type { CapabilityModel, OutboundMessage } from "@tugproto/outbound";
 
-import type { Json } from "./client.ts";
+import {
+  type AgentMessageItem,
+  type CommandAction,
+  type ErrorNotification,
+  type FileChangePatchUpdatedNotification,
+  type FileUpdateChange,
+  type ItemNotification,
+  type McpToolCallProgressNotification,
+  type Model,
+  type TextDeltaNotification,
+  type ThreadItem,
+  type ThreadTokenUsageUpdatedNotification,
+  type TurnNotification,
+  isAgentMessage,
+  isCommandExecution,
+  isFileChange,
+  isJsonObject,
+  notificationParams,
+  wireObject,
+} from "./protocol.ts";
 
 /** The item types that are not tool calls: the turn's own prose, and its input. */
 const NON_TOOL_ITEMS: ReadonlySet<string> = new Set([
@@ -35,8 +54,11 @@ const RETRY_COUNT = /(\d+)\s*\/\s*(\d+)\s*$/;
 /** A shell wrapper Codex puts round the command it was asked to run. */
 const SHELL_WRAPPER = /^(?:\/\S+\/)?(?:zsh|bash|sh)\s+-l?c\s+([\s\S]+)$/;
 
-function isRecord(value: unknown): value is Record<string, Json> {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
+/** An item with the two fields every frame for it is keyed by. */
+type IdentifiedItem = ThreadItem & { id: string; type: string };
+
+function identified(item: ThreadItem | undefined): item is IdentifiedItem {
+  return isJsonObject(item) && typeof item.id === "string" && typeof item.type === "string";
 }
 
 /** Undo one level of shell quoting, as far as Codex's own wrapper applies it. */
@@ -56,12 +78,12 @@ function unquote(text: string): string {
  * it. Codex reports `/bin/zsh -lc '<command>'`; its own parse of the command
  * is taken when it is the whole of it, and otherwise the wrapper is removed.
  */
-export function commandText(item: Json): string {
-  const actions = Array.isArray(item?.commandActions) ? item.commandActions : [];
+export function commandText(item: { command?: string | null; commandActions?: CommandAction[] | null }): string {
+  const actions = Array.isArray(item.commandActions) ? item.commandActions : [];
   if (actions.length === 1 && typeof actions[0]?.command === "string" && actions[0].command.length > 0) {
     return actions[0].command;
   }
-  const raw = typeof item?.command === "string" ? item.command : "";
+  const raw = typeof item.command === "string" ? item.command : "";
   const wrapped = SHELL_WRAPPER.exec(raw);
   return wrapped !== null ? unquote(wrapped[1]!) : raw;
 }
@@ -76,42 +98,58 @@ export interface CodexQuestion {
  * The questions an agent message puts to the user, or none. Codex asks by
  * saying so in a message and leaving the turn open for the answer.
  */
-export function questionsOf(item: Json): CodexQuestion[] {
-  const raw: Json[] = Array.isArray(item?.questions) ? item.questions : [];
+export function questionsOf(item: AgentMessageItem): CodexQuestion[] {
+  const raw = Array.isArray(item.questions) ? item.questions : [];
   const out: CodexQuestion[] = [];
   for (const q of raw) {
     const title = typeof q?.title === "string" ? q.title : "";
     const options = Array.isArray(q?.options)
-      ? q.options.filter((o: unknown): o is string => typeof o === "string" && o.length > 0)
+      ? q.options.filter((o) => typeof o === "string" && o.length > 0)
       : [];
     if (title.length > 0 && options.length > 0) out.push({ title, options });
   }
   return out;
 }
 
-/** One file of a `fileChange` item as the tool use the deck draws for it. */
-function fileChangeTool(change: Json): { name: "Write" | "Edit"; input: object } {
+/**
+ * One file of a `fileChange` item as the tool use the deck draws for it. Codex
+ * says what happened to a file in `diff`: the whole text of a file it adds or
+ * deletes, and a unified diff of one it updates. An added file is a `Write`
+ * of its text; an updated one is an `Edit` whose diff travels as a diff, in
+ * `diff`; a deleted one is an `Edit` from its text to nothing.
+ */
+function fileChangeTool(change: FileUpdateChange | undefined): { name: "Write" | "Edit"; input: object } {
   const path = typeof change?.path === "string" ? change.path : "";
   const diff = typeof change?.diff === "string" ? change.diff : "";
   if (change?.kind?.type === "add") {
     return { name: "Write", input: { file_path: path, content: diff } };
   }
-  // Codex reports a change as a unified diff, never as the text replaced, so
-  // the diff is kept whole in the new text and the old text is left empty.
-  return { name: "Edit", input: { file_path: path, old_string: "", new_string: diff } };
+  if (change?.kind?.type === "delete") {
+    return { name: "Edit", input: { file_path: path, old_string: diff, new_string: "" } };
+  }
+  const movedTo = change?.kind?.move_path;
+  return {
+    name: "Edit",
+    input: {
+      file_path: path,
+      diff,
+      ...(typeof movedTo === "string" && movedTo.length > 0 ? { moved_to: movedTo } : {}),
+    },
+  };
 }
 
 /** The models a card may choose from: those Codex lists as not hidden. */
 export function capabilityModels(data: unknown): CapabilityModel[] {
   if (!Array.isArray(data)) return [];
   const models: CapabilityModel[] = [];
-  for (const entry of data) {
-    if (!isRecord(entry) || entry.hidden === true) continue;
+  for (const raw of data) {
+    const entry = wireObject<Model>(raw);
+    if (entry.hidden === true) continue;
     const value = typeof entry.id === "string" ? entry.id : typeof entry.model === "string" ? entry.model : "";
     if (value.length === 0) continue;
     const efforts = Array.isArray(entry.supportedReasoningEfforts)
       ? entry.supportedReasoningEfforts
-          .map((e: Json) => e?.reasoningEffort)
+          .map((e) => e?.reasoningEffort)
           .filter((e: unknown): e is string => typeof e === "string")
       : [];
     models.push({
@@ -132,8 +170,11 @@ export function capabilityModels(data: unknown): CapabilityModel[] {
  * the cached part is taken out of it here.
  */
 export function usageFrom(counts: unknown): Record<string, unknown> | null {
-  if (!isRecord(counts)) return null;
-  const num = (key: string) => (typeof counts[key] === "number" ? (counts[key] as number) : 0);
+  if (!isJsonObject(counts)) return null;
+  const num = (key: string) => {
+    const count = counts[key];
+    return typeof count === "number" ? count : 0;
+  };
   const cached = num("cachedInputTokens");
   return {
     input_tokens: Math.max(0, num("inputTokens") - cached),
@@ -145,17 +186,25 @@ export function usageFrom(counts: unknown): Record<string, unknown> | null {
 
 /** Why a turn failed, in the engine's own word and the upstream status when it gave one. */
 export function engineError(error: unknown): { kind: string; http_status?: number } {
-  const info = isRecord(error) ? error.codexErrorInfo : undefined;
+  const info = isJsonObject(error) ? error.codexErrorInfo : undefined;
   if (typeof info === "string") return { kind: info };
-  if (isRecord(info)) {
+  if (isJsonObject(info)) {
     const kind = Object.keys(info)[0];
     if (kind !== undefined) {
       const detail = info[kind];
-      const status = isRecord(detail) && typeof detail.httpStatusCode === "number" ? detail.httpStatusCode : undefined;
+      const status =
+        isJsonObject(detail) && typeof detail.httpStatusCode === "number" ? detail.httpStatusCode : undefined;
       return { kind, ...(status !== undefined ? { http_status: status } : {}) };
     }
   }
   return { kind: "other" };
+}
+
+/** A tool use an item was drawn as. */
+export interface ToolUse {
+  id: string;
+  name: string;
+  input: object;
 }
 
 /** A block of the turn that is still open, keyed by its Codex item id. */
@@ -166,6 +215,11 @@ interface OpenBlock {
   rev: number;
   /** The tool uses a tool item opened, in order: one, or one per changed file. */
   toolUseIds: string[];
+  /**
+   * The block was opened by something said about the item before the item
+   * itself arrived, so what it was opened with is a stand-in.
+   */
+  standIn?: boolean;
 }
 
 export class CodexMapper {
@@ -178,8 +232,8 @@ export class CodexMapper {
   private contextWindow: number | null = null;
   private seq = 0;
   private turnsCompleted = 0;
-  /** The first tool use each item of the turn opened, for an approval that names the item. */
-  private readonly firstUse = new Map<string, { name: string; input: object }>();
+  /** The tool uses each item of the turn opened, in order, for an approval that names the item. */
+  private readonly uses = new Map<string, ToolUse[]>();
 
   /**
    * The compaction in flight was asked for by the user. Set by the engine
@@ -189,9 +243,12 @@ export class CodexMapper {
   /** The model the next `cost_update` is filed under. */
   model = "";
 
-  /** The tool use an item of this turn was drawn as, or `null` when it drew none. */
-  toolUseFor(itemId: string): { name: string; input: object } | null {
-    return this.firstUse.get(itemId) ?? null;
+  /**
+   * The tool uses an item of this turn was drawn as, in order: one, or one
+   * per file of a patch. Empty when it drew none.
+   */
+  toolUsesFor(itemId: string): ToolUse[] {
+    return this.uses.get(itemId) ?? [];
   }
 
   /** The turn in flight, or `null` between turns. */
@@ -200,26 +257,38 @@ export class CodexMapper {
   }
 
   /** The frames for one notification. Anything Tug has no frame for yields none. */
-  notification(method: string, params: Json): OutboundMessage[] {
+  notification(method: string, params: unknown): OutboundMessage[] {
     switch (method) {
-      case "turn/started":
-        this.beginTurn(typeof params?.turn?.id === "string" ? params.turn.id : null);
+      case "turn/started": {
+        const id = notificationParams(method, params).turn?.id;
+        this.beginTurn(typeof id === "string" ? id : null);
         return [];
+      }
       case "item/agentMessage/delta":
-        return this.textDelta(params, "text");
+        return this.textDelta(notificationParams(method, params), "text");
       case "item/reasoning/summaryTextDelta":
       case "item/reasoning/textDelta":
-        return this.textDelta(params, "thinking");
+        return this.textDelta(notificationParams(method, params), "thinking");
       case "item/started":
-        return this.itemStarted(params);
+        return this.itemStarted(notificationParams(method, params));
       case "item/completed":
-        return this.itemCompleted(params);
+        return this.itemCompleted(notificationParams(method, params));
+      case "item/commandExecution/outputDelta":
+        return this.outputDelta(notificationParams(method, params), "commandExecution");
+      case "item/fileChange/outputDelta":
+        return this.outputDelta(notificationParams(method, params), "fileChange");
+      case "item/plan/delta":
+        return this.outputDelta(notificationParams(method, params), "plan");
+      case "item/mcpToolCall/progress":
+        return this.toolProgress(notificationParams(method, params));
+      case "item/fileChange/patchUpdated":
+        return this.patchUpdated(notificationParams(method, params));
       case "thread/tokenUsage/updated":
-        return this.tokenUsage(params);
+        return this.tokenUsage(notificationParams(method, params));
       case "error":
-        return this.errorNotice(params);
+        return this.errorNotice(notificationParams(method, params));
       case "turn/completed":
-        return this.turnCompleted(params);
+        return this.turnCompleted(notificationParams(method, params));
       default:
         return [];
     }
@@ -229,14 +298,14 @@ export class CodexMapper {
     this.turnId = turnId;
     this.nextBlockIndex = 0;
     this.open.clear();
-    this.firstUse.clear();
+    this.uses.clear();
     this.turnText = "";
     this.lastUsage = null;
   }
 
   /** The turn a message belongs to: the one in flight, or the one it names. */
-  private turnOf(params: Json): string | null {
-    if (this.turnId === null && typeof params?.turnId === "string") this.beginTurn(params.turnId);
+  private turnOf(params: { turnId?: string }): string | null {
+    if (this.turnId === null && typeof params.turnId === "string") this.beginTurn(params.turnId);
     return this.turnId;
   }
 
@@ -286,10 +355,10 @@ export class CodexMapper {
     };
   }
 
-  private textDelta(params: Json, kind: "text" | "thinking"): OutboundMessage[] {
+  private textDelta(params: TextDeltaNotification, kind: "text" | "thinking"): OutboundMessage[] {
     const msgId = this.turnOf(params);
-    const itemId = typeof params?.itemId === "string" ? params.itemId : null;
-    const delta = typeof params?.delta === "string" ? params.delta : "";
+    const itemId = typeof params.itemId === "string" ? params.itemId : null;
+    const delta = typeof params.delta === "string" ? params.delta : "";
     if (msgId === null || itemId === null || delta.length === 0) return [];
     const out: OutboundMessage[] = [];
     const block = this.openProse(msgId, itemId, kind, out);
@@ -299,19 +368,133 @@ export class CodexMapper {
     return out;
   }
 
-  private itemStarted(params: Json): OutboundMessage[] {
+  private itemStarted(params: ItemNotification): OutboundMessage[] {
     const msgId = this.turnOf(params);
-    const item = params?.item;
-    if (msgId === null || !isRecord(item) || typeof item.id !== "string" || typeof item.type !== "string") return [];
+    const item = params.item;
+    if (msgId === null || !identified(item)) return [];
     if (NON_TOOL_ITEMS.has(item.type)) return [];
     const out: OutboundMessage[] = [];
-    this.openTool(msgId, item, out);
+    this.settleStandIn(msgId, item, this.openTool(msgId, item, out), out);
     return out;
   }
 
+  /**
+   * The tool block something said about an item belongs to. Codex names an
+   * item before it says anything about it; were it ever not to, the block is
+   * opened as a stand-in of the item's type and filled when the item arrives.
+   */
+  private toolBlockFor(msgId: string, itemId: string, type: string, out: OutboundMessage[]): OpenBlock {
+    const existing = this.open.get(itemId);
+    if (existing !== undefined) return existing;
+    const block = this.openTool(msgId, { id: itemId, type }, out);
+    block.standIn = true;
+    return block;
+  }
+
+  /** Give a block opened as a stand-in what the item itself says. */
+  private settleStandIn(msgId: string, item: IdentifiedItem, block: OpenBlock, out: OutboundMessage[]): void {
+    if (block.standIn !== true) return;
+    block.standIn = false;
+    if (isFileChange(item)) {
+      this.patchChanges(msgId, item.id, block, Array.isArray(item.changes) ? item.changes : [], out);
+      return;
+    }
+    const use = this.toolUses(item)[0];
+    const toolUseId = block.toolUseIds[0];
+    if (use === undefined || toolUseId === undefined) return;
+    this.uses.set(item.id, [{ ...use, id: toolUseId }]);
+    out.push(this.toolUseFrame(msgId, toolUseId, use.name, use.input));
+  }
+
+  private toolUseFrame(msgId: string, toolUseId: string, name: string, input: object): OutboundMessage {
+    return {
+      type: "tool_use",
+      msg_id: msgId,
+      seq: this.nextSeq(),
+      tool_name: name,
+      tool_use_id: toolUseId,
+      input,
+      ipc_version: IPC_VERSION,
+    };
+  }
+
+  /** Output a running item produced, as output of the tool use it was drawn as. */
+  private outputDelta(params: TextDeltaNotification, type: string): OutboundMessage[] {
+    return this.streamed(params, type, typeof params.delta === "string" ? params.delta : "");
+  }
+
+  /** A line an MCP tool call says about its progress, as a line of its output. */
+  private toolProgress(params: McpToolCallProgressNotification): OutboundMessage[] {
+    const message = typeof params.message === "string" ? params.message : "";
+    return this.streamed(params, "mcpToolCall", message.length > 0 ? `${message}\n` : "");
+  }
+
+  private streamed(params: { turnId?: string; itemId?: string }, type: string, text: string): OutboundMessage[] {
+    const msgId = this.turnOf(params);
+    const itemId = typeof params.itemId === "string" ? params.itemId : null;
+    if (msgId === null || itemId === null || text.length === 0) return [];
+    const out: OutboundMessage[] = [];
+    const toolUseId = this.toolBlockFor(msgId, itemId, type, out).toolUseIds[0];
+    if (toolUseId !== undefined) {
+      out.push({ type: "tool_output_delta", tool_use_id: toolUseId, delta: text, ipc_version: IPC_VERSION });
+    }
+    return out;
+  }
+
+  /** A patch that changed while its item ran: each file's tool use is told again, and a new file opens one. */
+  private patchUpdated(params: FileChangePatchUpdatedNotification): OutboundMessage[] {
+    const msgId = this.turnOf(params);
+    const itemId = typeof params.itemId === "string" ? params.itemId : null;
+    const changes = Array.isArray(params.changes) ? params.changes : [];
+    if (msgId === null || itemId === null || changes.length === 0) return [];
+    const out: OutboundMessage[] = [];
+    const block = this.toolBlockFor(msgId, itemId, "fileChange", out);
+    block.standIn = false;
+    this.patchChanges(msgId, itemId, block, changes, out);
+    return out;
+  }
+
+  /**
+   * Bring an open patch's tool uses up to `changes`. A file already drawn
+   * keeps its tool use and is given its new text; a file past those opens a
+   * tool use of its own.
+   */
+  private patchChanges(
+    msgId: string,
+    itemId: string,
+    block: OpenBlock,
+    changes: FileUpdateChange[],
+    out: OutboundMessage[],
+  ): void {
+    const uses: ToolUse[] = [];
+    this.uses.set(itemId, uses);
+    changes.forEach((change, n) => {
+      const tool = fileChangeTool(change);
+      const held = block.toolUseIds[n];
+      if (held !== undefined) {
+        uses.push({ id: held, ...tool });
+        out.push(this.toolUseFrame(msgId, held, tool.name, tool.input));
+        return;
+      }
+      const toolUseId = `${itemId}:${n}`;
+      block.toolUseIds.push(toolUseId);
+      uses.push({ id: toolUseId, ...tool });
+      out.push({
+        type: "content_block_start",
+        msg_id: msgId,
+        block_index: this.nextBlockIndex++,
+        kind: "tool_use",
+        tool_use_id: toolUseId,
+        tool_name: tool.name,
+        ipc_version: IPC_VERSION,
+      });
+      out.push(this.toolUseFrame(msgId, toolUseId, tool.name, tool.input));
+    });
+  }
+
   /** Open the tool uses an item stands for, once. */
-  private openTool(msgId: string, item: Record<string, Json>, out: OutboundMessage[]): OpenBlock {
-    const itemId = item.id as string;
+  private openTool(msgId: string, item: IdentifiedItem, out: OutboundMessage[]): OpenBlock {
+    const itemId = item.id;
     const existing = this.open.get(itemId);
     if (existing !== undefined) return existing;
     const uses = this.toolUses(item);
@@ -323,7 +506,7 @@ export class CodexMapper {
       toolUseIds: uses.map((u) => u.id),
     };
     this.open.set(itemId, block);
-    if (uses.length > 0) this.firstUse.set(itemId, { name: uses[0]!.name, input: uses[0]!.input });
+    this.uses.set(itemId, uses);
     for (const use of uses) {
       out.push({
         type: "content_block_start",
@@ -334,31 +517,22 @@ export class CodexMapper {
         tool_name: use.name,
         ipc_version: IPC_VERSION,
       });
-      out.push({
-        type: "tool_use",
-        msg_id: msgId,
-        seq: this.nextSeq(),
-        tool_name: use.name,
-        tool_use_id: use.id,
-        input: use.input,
-        ipc_version: IPC_VERSION,
-      });
+      out.push(this.toolUseFrame(msgId, use.id, use.name, use.input));
     }
     return block;
   }
 
   /** The tool uses one item becomes: a command, each changed file, or the item itself. */
-  private toolUses(item: Record<string, Json>): Array<{ id: string; name: string; input: object }> {
-    const itemId = item.id as string;
-    if (item.type === "commandExecution") {
+  private toolUses(item: IdentifiedItem): ToolUse[] {
+    const itemId = item.id;
+    if (isCommandExecution(item)) {
       return [{ id: itemId, name: "Bash", input: { command: commandText(item) } }];
     }
-    if (item.type === "fileChange") {
-      const changes: Json[] = Array.isArray(item.changes) ? item.changes : [];
-      if (changes.length === 0) return [{ id: itemId, name: "Edit", input: { file_path: "", old_string: "", new_string: "" } }];
+    if (isFileChange(item)) {
+      const changes = Array.isArray(item.changes) ? item.changes : [];
+      if (changes.length === 0) return [{ id: itemId, name: "Edit", input: { file_path: "" } }];
       return changes.map((change, n) => ({
-        // One change keeps the item's id, which an approval names; several
-        // are told apart by their place.
+        // One change keeps the item's id; several are told apart by their place.
         id: changes.length === 1 ? itemId : `${itemId}:${n}`,
         ...fileChangeTool(change),
       }));
@@ -366,16 +540,16 @@ export class CodexMapper {
     // Any other item is a tool use under Codex's own name for it, with what
     // Codex said about it as its input.
     const { id: _id, type: _type, ...rest } = item;
-    return [{ id: itemId, name: item.type as string, input: rest }];
+    return [{ id: itemId, name: item.type, input: rest }];
   }
 
-  private itemCompleted(params: Json): OutboundMessage[] {
+  private itemCompleted(params: ItemNotification): OutboundMessage[] {
     const msgId = this.turnOf(params);
-    const item = params?.item;
-    if (msgId === null || !isRecord(item) || typeof item.id !== "string" || typeof item.type !== "string") return [];
+    const item = params.item;
+    if (msgId === null || !identified(item)) return [];
     const out: OutboundMessage[] = [];
 
-    if (item.type === "agentMessage") {
+    if (isAgentMessage(item)) {
       const text = typeof item.text === "string" ? item.text : "";
       const wasOpen = this.open.has(item.id);
       if (!wasOpen && text.length === 0) return [];
@@ -404,6 +578,7 @@ export class CodexMapper {
     if (NON_TOOL_ITEMS.has(item.type)) return [];
 
     const block = this.openTool(msgId, item, out);
+    this.settleStandIn(msgId, item, block, out);
     const failed = this.toolFailed(item);
     const output = this.toolOutput(item);
     for (const toolUseId of block.toolUseIds) {
@@ -419,35 +594,39 @@ export class CodexMapper {
     return out;
   }
 
-  private toolFailed(item: Record<string, Json>): boolean {
-    if (item.type === "commandExecution") return item.exitCode !== 0;
+  private toolFailed(item: IdentifiedItem): boolean {
+    if (isCommandExecution(item)) return item.exitCode !== 0;
     return typeof item.status === "string" && item.status !== "completed";
   }
 
-  private toolOutput(item: Record<string, Json>): string {
-    if (item.type === "commandExecution") {
+  private toolOutput(item: IdentifiedItem): string {
+    if (isCommandExecution(item)) {
       return typeof item.aggregatedOutput === "string" ? item.aggregatedOutput : "";
     }
-    if (item.type === "fileChange") return "";
+    if (isFileChange(item)) return "";
     const result = item.result ?? item.error;
     if (result === undefined || result === null) return "";
     return typeof result === "string" ? result : JSON.stringify(result);
   }
 
-  private tokenUsage(params: Json): OutboundMessage[] {
-    const msgId = this.turnOf(params);
-    const usage = usageFrom(params?.tokenUsage?.last);
+  private tokenUsage(params: ThreadTokenUsageUpdatedNotification): OutboundMessage[] {
+    // Usage reports on a turn and never opens one. Codex reports the thread's
+    // last turn again when a resumed thread is about to run, and a turn
+    // opened for that report would never be told it ended: every message
+    // after it would wait on a turn that is over. Its window is still kept.
+    const window = params.tokenUsage?.modelContextWindow;
+    if (typeof window === "number") this.contextWindow = window;
+    const msgId = this.turnId;
+    const usage = usageFrom(params.tokenUsage?.last);
     if (msgId === null || usage === null) return [];
     this.lastUsage = usage;
-    const window = params?.tokenUsage?.modelContextWindow;
-    if (typeof window === "number") this.contextWindow = window;
     return [{ type: "streaming_usage", msg_id: msgId, usage, ipc_version: IPC_VERSION }];
   }
 
   /** A failure Codex will try again is a retry notice; one it will not is told by the turn's end. */
-  private errorNotice(params: Json): OutboundMessage[] {
-    if (params?.willRetry !== true) return [];
-    const error = params?.error;
+  private errorNotice(params: ErrorNotification): OutboundMessage[] {
+    if (params.willRetry !== true) return [];
+    const error = params.error;
     const message = typeof error?.message === "string" ? error.message : "";
     const count = RETRY_COUNT.exec(message);
     const reason = engineError(error);
@@ -464,8 +643,8 @@ export class CodexMapper {
     ];
   }
 
-  private turnCompleted(params: Json): OutboundMessage[] {
-    const turn = params?.turn;
+  private turnCompleted(params: TurnNotification): OutboundMessage[] {
+    const turn = params.turn;
     const msgId = typeof turn?.id === "string" ? turn.id : this.turnId;
     if (msgId === null) return [];
     const status = typeof turn?.status === "string" ? turn.status : "completed";
@@ -537,6 +716,22 @@ export class CodexMapper {
     });
     this.endTurn();
     return out;
+  }
+
+  /**
+   * Close the turn in flight as cancelled, for a Codex that will never close
+   * it itself. `fallbackId` names a turn Codex was asked for and never named.
+   */
+  cancelTurn(fallbackId: string): OutboundMessage {
+    const frame: OutboundMessage = {
+      type: "turn_cancelled",
+      msg_id: this.turnId ?? fallbackId,
+      seq: this.nextSeq(),
+      partial_result: this.turnText.length > 0 ? this.turnText : "User interrupted",
+      ipc_version: IPC_VERSION,
+    };
+    this.endTurn();
+    return frame;
   }
 
   private endTurn(): void {

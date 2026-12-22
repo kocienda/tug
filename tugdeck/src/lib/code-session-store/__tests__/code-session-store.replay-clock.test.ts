@@ -531,6 +531,8 @@ describe("BRACKET_FRAME_TYPES — the partition is total", () => {
     // it opened for one — a live claude's, never a replay's.
     "command_lifecycle",
     "follow_on_started",
+    // A live engine's answer about a switch's handover, never a replay's.
+    "handover_taken",
     // `/rewind`, which cannot run during a restore.
     "prompt_anchor",
     "rewind_preview_result",

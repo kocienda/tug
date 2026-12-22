@@ -41,6 +41,7 @@
  *   - `Edit` / `MultiEdit` →  `"This will edit `{file_path}`."`
  *   - `Read` →  `"This will read `{file_path}` ({line range})."`  (range when set)
  *   - `Write` →  `"This will write `{file_path}`."`
+ *   - a patch of several files →  `"This will change {n} files."`
  *   - default →  `"This will run `{tool_name}`."`
  *
  * The wire `decision_reason`, when present, is appended as a second
@@ -50,8 +51,12 @@
  *
  * Body picker (`PendingBody`) — three branches:
  *
- *   - `edit` → `DiffBlock` (`two-text` source from `(old_string,
- *     new_string)`).
+ *   - `edit` → `DiffBlock`, from the input's own `diff` when an engine
+ *     sends the file's unified diff, else `two-text` from `(old_string,
+ *     new_string)`.
+ *   - a patch of several files (`request.changes`) → one `DiffBlock` per
+ *     file under its own path header, in the patch's order, ahead of the
+ *     three branches above.
  *   - `dispatch` → the real transcript tool block for this tool, via
  *     `dispatchToolCallState(..., preview: true)`. This is the general
  *     mechanism — `Bash`, every bespoke tool, an unknown tool (→
@@ -101,6 +106,7 @@ import { useSyncExternalStore } from "@/lib/gesture-scope";
 import { ShieldAlert } from "lucide-react";
 
 import { DiffBlock } from "@/components/tugways/body-kinds/diff-block";
+import { toolInputDiffData } from "@/lib/diff/tool-input-diff";
 import { dispatchToolCallState } from "@/components/tugways/cards/session-assistant-renderer-dispatch";
 import { TugInlineDialog } from "@/components/tugways/tug-inline-dialog";
 import type { TugInlineDialogItem } from "@/components/tugways/tug-inline-dialog";
@@ -194,6 +200,29 @@ export function selectPermissionBodyKind(toolName: string): PermissionBodyKind {
     default:
       return "dispatch";
   }
+}
+
+/** One file of a patch an approval covers: the tool it is drawn as, and its input. */
+export interface PermissionChange {
+  toolName: string;
+  input: unknown;
+}
+
+/**
+ * Narrow a request's `changes` — every file of a patch the approval covers.
+ * An entry with no tool name is dropped; a request that lists none, or is
+ * not a patch, yields an empty list.
+ */
+export function narrowPermissionChanges(value: unknown): PermissionChange[] {
+  if (!Array.isArray(value)) return [];
+  const out: PermissionChange[] = [];
+  for (const raw of value) {
+    if (raw === null || typeof raw !== "object") continue;
+    const entry = raw as Record<string, unknown>;
+    if (typeof entry.tool_name !== "string" || entry.tool_name === "") continue;
+    out.push({ toolName: entry.tool_name, input: entry.input });
+  }
+  return out;
 }
 
 /**
@@ -525,6 +554,8 @@ interface DescriptionProps {
   toolName: string;
   input: unknown;
   decisionReason?: string;
+  /** How many files the request covers, when it is a patch of several. */
+  fileCount?: number;
 }
 
 /**
@@ -537,10 +568,14 @@ const PermissionDescription: React.FC<DescriptionProps> = ({
   toolName,
   input,
   decisionReason,
+  fileCount,
 }) => {
   const lower = toolName.toLowerCase();
   let primary: React.ReactNode;
-  if (lower === "bash") {
+  if (fileCount !== undefined && fileCount > 1) {
+    // Each file is named by its own diff below.
+    primary = <>This will change {fileCount} files.</>;
+  } else if (lower === "bash") {
     // The command itself renders below through `BashToolBlock`'s header
     // (the same terminal-icon + "Bash" + command chrome the transcript
     // shows). The description keeps only the cohesive lead-in — no tool
@@ -604,36 +639,40 @@ interface PendingBodyProps {
    * UI surfaces and must persist independently.
    */
   requestId: string;
+  /** Every file of a patch the request covers; empty when it is not one. */
+  changes: readonly PermissionChange[];
 }
 
 /**
  * Render the body kind that goes inside the inline dialog's `children`
  * slot. Returns `null` when the description already carries the
- * relevant input fragment (Read/Write path).
+ * relevant input fragment (Read/Write path). A patch of several files
+ * shows every one of them, each under its own path.
  */
 const PendingBody: React.FC<PendingBodyProps> = ({
   toolName,
   input,
   requestId,
+  changes,
 }) => {
+  if (changes.length > 1) {
+    return (
+      <div
+        className="session-permission-dialog-changes"
+        data-slot="session-permission-dialog-changes"
+      >
+        {changes.map((change, n) => (
+          <PendingChange key={n} change={change} />
+        ))}
+      </div>
+    );
+  }
   const kind = selectPermissionBodyKind(toolName);
   if (kind === "edit") {
-    const before = readStringField(input, "old_string");
-    const after = readStringField(input, "new_string");
-    if (before !== undefined && after !== undefined) {
-      return (
-        <DiffBlock
-          data={{
-            source: "two-text",
-            before,
-            after,
-            filePath: readStringField(input, "file_path"),
-          }}
-          className="session-permission-dialog-diff"
-        />
-      );
-    }
-    return null;
+    const data = toolInputDiffData(toolName, input);
+    return data !== undefined ? (
+      <DiffBlock data={data} className="session-permission-dialog-diff" />
+    ) : null;
   }
   if (kind === "dispatch") {
     return (
@@ -646,6 +685,33 @@ const PendingBody: React.FC<PendingBodyProps> = ({
   }
   // path — the description already carries the file path; no body needed.
   return null;
+};
+
+/**
+ * One file of a patch: its diff under its own path header, with where it
+ * moves to when the patch renames it. A file whose input says nothing that
+ * can be drawn is still named.
+ */
+const PendingChange: React.FC<{ change: PermissionChange }> = ({ change }) => {
+  const data = toolInputDiffData(change.toolName, change.input);
+  const movedTo = readStringField(change.input, "moved_to");
+  return (
+    <div
+      className="session-permission-dialog-change"
+      data-slot="session-permission-dialog-change"
+    >
+      {data !== undefined ? (
+        <DiffBlock data={data} className="session-permission-dialog-diff" />
+      ) : (
+        <code>{readStringField(change.input, "file_path") ?? ""}</code>
+      )}
+      {movedTo !== undefined ? (
+        <div className="session-permission-dialog-reason">
+          Moves to <code>{movedTo}</code>
+        </div>
+      ) : null}
+    </div>
+  );
 };
 
 interface PendingDispatchBodyProps {
@@ -746,6 +812,10 @@ export const PermissionDialog: React.FC<PermissionDialogProps> = ({
     typeof request.tool_name === "string" && request.tool_name.trim() !== ""
       ? request.tool_name
       : "Tool";
+  const changes = React.useMemo(
+    () => narrowPermissionChanges(request.changes),
+    [request.changes],
+  );
 
   // One focus group for the dialog's controls inside its trapped mode ([P16]):
   // Allow (0) → Deny (1) → scope group (2). Tab cycles only these — the dialog
@@ -1005,6 +1075,7 @@ export const PermissionDialog: React.FC<PermissionDialogProps> = ({
               toolName={toolName}
               input={request.input}
               decisionReason={decisionReason}
+              fileCount={changes.length}
             />
           }
           trailing={
@@ -1038,6 +1109,7 @@ export const PermissionDialog: React.FC<PermissionDialogProps> = ({
             toolName={toolName}
             input={request.input}
             requestId={requestId}
+            changes={changes}
           />
           {allowOptions.length > 0 ? (
             <ScopeResponderScope>

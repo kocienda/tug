@@ -391,6 +391,7 @@ const SWIFT_WIRES: Readonly<Record<string, WireKind>> = {
   "run-card-command": "command",
   // The parameter picks the command.
   "set-pane-width": { bridgeFor: TUG_ACTIONS.SET_PANE_WIDTH },
+  "set-session-engine": { bridgeFor: TUG_ACTIONS.SET_SESSION_ENGINE },
   "go-to-slot": { bridgeFor: TUG_ACTIONS.GO_TO_SLOT },
   "focus-card": { bridgeFor: TUG_ACTIONS.FOCUS_CARD },
   "go-back": "command",

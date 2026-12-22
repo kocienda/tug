@@ -2,8 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import type { OutboundMessage } from "@tugproto/outbound";
 
-import type { Json } from "../codex/client.ts";
-import { openedEngine, recordedInbound } from "./codex-fixture.ts";
+import { openedEngine, recordedInbound, type Json } from "./codex-fixture.ts";
 
 type Forward = Extract<OutboundMessage, { type: "control_request_forward" }>;
 
@@ -103,6 +102,68 @@ describe("a recorded turn's approvals", () => {
     expect(asked[0]!.forward.decision_reason).toBe(
       "Allow creating the mode-plan directory in the read-only workspace?",
     );
+  });
+});
+
+describe("a recorded patch that changes two files", () => {
+  test("is asked about once, with every file and its diff", async () => {
+    const { asked } = await replay("patch-approval", () => ({ decision: "allow" }));
+    const patches = asked.filter((a) => a.params.command === undefined);
+    expect(patches).toHaveLength(1);
+    const { forward, params, told } = patches[0]!;
+
+    expect(forward.changes).toEqual([
+      {
+        tool_name: "Write",
+        tool_use_id: `${params.itemId}:0`,
+        input: { file_path: "<project>/patch-a.txt", content: "alpha\n" },
+      },
+      {
+        tool_name: "Edit",
+        tool_use_id: `${params.itemId}:1`,
+        input: { file_path: "<project>/patch-b.txt", diff: "@@ -1,3 +1,3 @@\n one\n-two\n+deux\n three\n" },
+      },
+    ]);
+    // The request itself stands for the first file, and is tied to its block.
+    expect(forward.tool_name).toBe("Write");
+    expect(forward.input).toEqual(forward.changes![0]!.input);
+    expect(forward.tool_use_id).toBe(`${params.itemId}:0`);
+    expect(told).toEqual({ decision: "accept" });
+  });
+
+  test("a one-file patch lists its one file", async () => {
+    const { asked } = await replay("turn-shell-and-patch", () => ({ decision: "allow" }));
+    const patch = asked[1]!;
+    expect(patch.forward.changes).toEqual([
+      { tool_name: "Write", tool_use_id: patch.params.itemId, input: patch.forward.input },
+    ]);
+    // A command lists none.
+    expect(asked[0]!.forward.changes).toBeUndefined();
+  });
+});
+
+describe("a file a patch deletes or moves", () => {
+  const patch = (changes: Json[]) => ({
+    threadId: "t",
+    turnId: "turn-1",
+    item: { id: "fc-1", type: "fileChange", status: "inProgress", changes },
+  });
+
+  test("is an edit from its text to nothing, or a diff with where it went", async () => {
+    const { transport, frames } = await openedEngine();
+    transport.deliver({ method: "turn/started", params: { threadId: "t", turn: { id: "turn-1" } } });
+    transport.deliver({
+      method: "item/started",
+      params: patch([
+        { path: "/p/gone.txt", kind: { type: "delete" }, diff: "bye\n" },
+        { path: "/p/old.txt", kind: { type: "update", move_path: "/p/new.txt" }, diff: "@@ -1 +1 @@\n-x\n+y\n" },
+      ]),
+    });
+    transport.ask(12, "item/fileChange/requestApproval", { threadId: "t", turnId: "turn-1", itemId: "fc-1" });
+    expect(forwards(frames).at(-1)!.changes!.map((c) => c.input)).toEqual([
+      { file_path: "/p/gone.txt", old_string: "bye\n", new_string: "" },
+      { file_path: "/p/old.txt", diff: "@@ -1 +1 @@\n-x\n+y\n", moved_to: "/p/new.txt" },
+    ]);
   });
 });
 

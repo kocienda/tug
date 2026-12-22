@@ -251,7 +251,7 @@ describe("computeCommandCapabilities", () => {
       historyVisible: false,
       commitReady: false,
       hasCustomName: false,
-      hasArc: false,
+      hasArc: false, engine: "claude", codexUnavailable: "",
     };
 
     // No session card frontmost: the whole Session surface is dark.
@@ -312,7 +312,7 @@ describe("computeCommandCapabilities", () => {
       historyVisible: true,
       commitReady: false,
       hasCustomName: false,
-      hasArc: false,
+      hasArc: false, engine: "claude", codexUnavailable: "",
     };
     const gates = computeCommandCapabilities(
       source(chain, { sessionCardFrontmost: true, session }),
@@ -322,6 +322,55 @@ describe("computeCommandCapabilities", () => {
     expect(gates["session.toggleHistory"].title).toBe("Hide Commit History");
   });
 
+
+  test("AI Engine checks the running engine and darkens one that cannot be chosen, saying why", () => {
+    const chain = new ResponderChainManager();
+    const session = {
+      sessionBound: true,
+      canInterrupt: false,
+      canChangeSettings: true,
+      permissionMode: "default",
+      aiSummary: "",
+      hasAssistantMessage: false,
+      hasTurns: false,
+      changesVisible: false,
+      historyVisible: false,
+      commitReady: false,
+      hasCustomName: false,
+      hasArc: false,
+      engine: "claude",
+      codexUnavailable: "",
+    };
+    const gatesFor = (over: Partial<typeof session>) =>
+      computeCommandCapabilities(
+        source(chain, { sessionCardFrontmost: true, session: { ...session, ...over } }),
+      );
+
+    // Both engines ready: the running one checked, the other offered.
+    const ready = gatesFor({});
+    expect(ready["session.engine.claude"]).toMatchObject({ enabled: true, state: true, title: "Claude Code" });
+    expect(ready["session.engine.codex"]).toMatchObject({ enabled: true, state: false, title: "OpenAI Codex" });
+
+    // Codex not ready: its row is dark and its title carries the reason.
+    const signedOut = gatesFor({ codexUnavailable: "Sign in" });
+    expect(signedOut["session.engine.codex"]).toMatchObject({
+      enabled: false,
+      state: false,
+      title: "OpenAI Codex (Sign in)",
+    });
+    expect(signedOut["session.engine.claude"].enabled).toBe(true);
+
+    // A session already on Codex keeps its row whatever the gate says: it
+    // is the check mark, and Claude Code is the way back.
+    const onCodex = gatesFor({ engine: "codex", codexUnavailable: "Sign in" });
+    expect(onCodex["session.engine.codex"]).toMatchObject({ enabled: true, state: true, title: "OpenAI Codex" });
+    expect(onCodex["session.engine.claude"]).toMatchObject({ enabled: true, state: false });
+
+    // A turn in flight darkens both, as it does every session setting.
+    const midTurn = gatesFor({ canChangeSettings: false });
+    expect(midTurn["session.engine.claude"].enabled).toBe(false);
+    expect(midTurn["session.engine.codex"].enabled).toBe(false);
+  });
 
   test("Fold Card says what the gesture will do, and follows the pane's fact", () => {
     // The fold is the pane's ([B05]), so the item is gated and titled by the
@@ -364,7 +413,7 @@ describe("computeCommandCapabilities", () => {
       historyVisible: false,
       commitReady: false,
       hasCustomName: false,
-      hasArc: false,
+      hasArc: false, engine: "claude", codexUnavailable: "",
     };
 
     const unnamed = computeCommandCapabilities(
@@ -697,7 +746,7 @@ describe("computeCommandCapabilities", () => {
           historyVisible: false,
           commitReady: false,
           hasCustomName: false,
-          hasArc: false,
+          hasArc: false, engine: "claude", codexUnavailable: "",
         },
       };
       const gates = computeCommandCapabilities(

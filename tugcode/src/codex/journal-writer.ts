@@ -12,6 +12,11 @@
  * The writer is fed the frames the engine emits. That is deliberate: what the
  * card was shown live is exactly what a reload reads back.
  *
+ * Each record is written the moment its frame arrives, so a crash loses
+ * nothing the turn had produced. A turn is closed by a record of its own,
+ * written when the turn ends; a journal whose last turn has none, because the
+ * process died inside it, is closed as interrupted when it is next opened.
+ *
  * @module codex/journal-writer
  */
 
@@ -26,13 +31,17 @@ import type { ContentBlock } from "../types.ts";
 /** What a stopped turn's closing record says. */
 export const STOPPED_TEXT = "Stopped by the user.";
 
-type Block = Record<string, unknown>;
+/**
+ * The record that closes a turn nothing else closed. It is the marker Claude
+ * Code writes for an interrupt, so every reader of a history already takes
+ * it: it is no submission, and the turn above it reads as interrupted.
+ */
+export const INTERRUPTED_TEXT = "[Request interrupted by user]";
 
-/** An assistant record held until it is known whether it ends its turn. */
-interface HeldRecord {
-  msgId: string;
-  block: Block;
-}
+/** The `stop_reason` values that end a turn, as the transcript contract lists them. */
+const TERMINAL_STOP_REASONS = new Set(["end_turn", "stop_sequence", "max_tokens", "refusal"]);
+
+type Block = Record<string, unknown>;
 
 export interface CodexJournalOptions {
   /** The file the records are appended to. */
@@ -51,7 +60,12 @@ export class CodexJournal {
   private fd: number | null = null;
   /** The last record written, which the next is chained to. */
   private parentUuid: string | null = null;
-  private held: HeldRecord | null = null;
+  /**
+   * The input each tool use of the turn in flight is on file with, so one
+   * told again unchanged is one record and one told again changed is on file
+   * as it now stands.
+   */
+  private readonly toolUsesWritten = new Map<string, string>();
   private usage: Record<string, unknown> | null = null;
   /** A submission is on file and its turn has not been closed. */
   private turnOpen = false;
@@ -69,20 +83,40 @@ export class CodexJournal {
   /**
    * Open the file on first use. A resumed thread's journal is already there,
    * and its last record is the one the next is chained to: a record with no
-   * parent in the middle of the file would cut off everything above it.
+   * parent in the middle of the file would cut off everything above it. A
+   * last turn left with no close is closed here, as interrupted.
    */
   private open(): number {
     if (this.fd !== null) return this.fd;
+    let onFile: string | null = null;
     if (existsSync(this.opts.path)) {
-      this.parentUuid = lastUuid(readFileSync(this.opts.path, "utf8"));
+      onFile = readFileSync(this.opts.path, "utf8");
+      this.parentUuid = lastUuid(onFile);
     } else {
       mkdirSync(dirname(this.opts.path), { recursive: true });
     }
     this.fd = openSync(this.opts.path, "a");
+    if (onFile !== null) {
+      // A line torn by a crash is ended, so the next record starts its own.
+      if (onFile.length > 0 && !onFile.endsWith("\n")) writeSync(this.fd, "\n");
+      if (turnLeftOpen(onFile)) {
+        this.write("user", { message: { role: "user", content: [{ type: "text", text: INTERRUPTED_TEXT }] } });
+        fsyncSync(this.fd);
+      }
+    }
     return this.fd;
   }
 
-  private write(type: "user" | "assistant" | "system", fields: Block): void {
+  /**
+   * Open a journal already on file and close a last turn that was left open.
+   * Called when a thread is resumed, so the file is whole before anything
+   * reads it. A thread with no journal yet is left without one.
+   */
+  recover(): void {
+    if (existsSync(this.opts.path)) this.open();
+  }
+
+  private write(type: "user" | "assistant" | "system" | "attachment", fields: Block): void {
     const uuid = typeof fields.uuid === "string" ? fields.uuid : this.newId();
     const fd = this.open();
     const record = {
@@ -101,13 +135,44 @@ export class CodexJournal {
 
   /** What the user submitted, under the id the deck minted for it. */
   userTurn(content: ContentBlock[], permissionMode: string, submissionId?: string): void {
-    this.flushHeld(false);
     this.usage = null;
     this.turnOpen = true;
+    this.toolUsesWritten.clear();
     this.write("user", {
       ...(submissionId !== undefined && submissionId.length > 0 ? { uuid: submissionId } : {}),
       permissionMode,
       message: { role: "user", content },
+    });
+  }
+
+  /**
+   * A slash command the engine carries out itself, which opens no reply. It
+   * is recorded the way Claude Code records one, as the command's envelope,
+   * so a replay draws the command the user typed and closes its turn without
+   * a reply that was never made.
+   */
+  command(name: string, args: string, submissionId?: string): void {
+    this.usage = null;
+    this.turnOpen = false;
+    this.toolUsesWritten.clear();
+    this.write("user", {
+      ...(submissionId !== undefined && submissionId.length > 0 ? { uuid: submissionId } : {}),
+      message: {
+        role: "user",
+        content: `<command-name>/${name}</command-name>\n            <command-message>${name}</command-message>\n            <command-args>${args}</command-args>`,
+      },
+    });
+  }
+
+  /**
+   * A message Codex took into the turn already running. It is recorded the
+   * way Claude Code records one, as a queued command under the submission's
+   * id, so a replay draws it inside the turn it joined and opens no turn for
+   * it.
+   */
+  steered(content: ContentBlock[], submissionId: string): void {
+    this.write("attachment", {
+      attachment: { type: "queued_command", commandMode: "prompt", prompt: content, source_uuid: submissionId },
     });
   }
 
@@ -116,17 +181,27 @@ export class CodexJournal {
     switch (msg.type) {
       case "assistant_text":
         if (msg.is_partial) return;
-        this.hold(msg.msg_id, { type: "text", text: msg.text });
+        this.writeAssistant(msg.msg_id, [{ type: "text", text: msg.text }], false);
         return;
       case "thinking_text":
         if (msg.is_partial) return;
-        this.hold(msg.msg_id, { type: "thinking", thinking: msg.text });
+        this.writeAssistant(msg.msg_id, [{ type: "thinking", thinking: msg.text }], false);
         return;
-      case "tool_use":
-        this.hold(msg.msg_id, { type: "tool_use", id: msg.tool_use_id, name: msg.tool_name, input: msg.input });
+      case "tool_use": {
+        // A tool use told again, as a patch that changed is, is on file again
+        // only when what it says changed; replay reads the later record as
+        // the same call with its new input.
+        const input = JSON.stringify(msg.input);
+        if (this.toolUsesWritten.get(msg.tool_use_id) === input) return;
+        this.toolUsesWritten.set(msg.tool_use_id, input);
+        this.writeAssistant(
+          msg.msg_id,
+          [{ type: "tool_use", id: msg.tool_use_id, name: msg.tool_name, input: msg.input }],
+          false,
+        );
         return;
+      }
       case "tool_result":
-        this.flushHeld(false);
         this.write("user", {
           message: {
             role: "user",
@@ -137,7 +212,6 @@ export class CodexJournal {
         });
         return;
       case "compact_boundary":
-        this.flushHeld(false);
         this.write("system", {
           subtype: "compact_boundary",
           ...(msg.trigger !== undefined ? { compactMetadata: { trigger: msg.trigger } } : {}),
@@ -157,26 +231,13 @@ export class CodexJournal {
     }
   }
 
-  /** Keep one assistant record back: the next thing decides whether it ended the turn. */
-  private hold(msgId: string, block: Block): void {
-    this.flushHeld(false);
-    this.held = { msgId, block };
-  }
-
-  private flushHeld(endsTurn: boolean): void {
-    const held = this.held;
-    if (held === null) return;
-    this.held = null;
-    this.writeAssistant(held.msgId, held.block, endsTurn);
-  }
-
-  private writeAssistant(msgId: string, block: Block, endsTurn: boolean): void {
+  private writeAssistant(msgId: string, content: Block[], endsTurn: boolean): void {
     this.write("assistant", {
       message: {
         role: "assistant",
         id: msgId,
         ...(this.model.length > 0 ? { model: this.model } : {}),
-        content: [block],
+        content,
         ...(endsTurn ? { stop_reason: "end_turn" } : {}),
         ...(this.usage !== null ? { usage: this.usage } : {}),
       },
@@ -184,20 +245,16 @@ export class CodexJournal {
   }
 
   /**
-   * End the turn on a record that says so. A reply's last text is that
-   * record; a turn that ended any other way gets one saying how, so that no
-   * turn is left open in the file.
+   * End the turn on a record that says so. What the turn produced is already
+   * on file, so the record that closes it holds no content of its own: only
+   * the turn's id, how it ended and what it cost. A stopped turn's says it
+   * was stopped.
    */
   private closeTurn(msgId: string, saying: string | null): void {
-    if (!this.turnOpen) {
-      // A turn Codex ran by itself, such as its own compaction, answers no
-      // submission, so it has nothing to close.
-      this.flushHeld(false);
-    } else if (saying === null && this.held !== null && this.held.block.type === "text") {
-      this.flushHeld(true);
-    } else {
-      this.flushHeld(false);
-      this.writeAssistant(msgId, { type: "text", text: saying ?? "" }, true);
+    // A turn that answers no submission has nothing to close: one Codex ran
+    // by itself, such as its own compaction, or a command's.
+    if (this.turnOpen) {
+      this.writeAssistant(msgId, saying === null ? [] : [{ type: "text", text: saying }], true);
     }
     this.usage = null;
     this.turnOpen = false;
@@ -209,6 +266,39 @@ export class CodexJournal {
     closeSync(this.fd);
     this.fd = null;
   }
+}
+
+/**
+ * Whether a journal's last turn has no close: a submission the user typed
+ * with no record after it that ends its turn.
+ */
+function turnLeftOpen(jsonl: string): boolean {
+  let open = false;
+  for (const line of jsonl.split("\n")) {
+    if (line.length === 0) continue;
+    let record: { type?: unknown; permissionMode?: unknown; message?: { stop_reason?: unknown; content?: unknown } };
+    try {
+      record = JSON.parse(line);
+    } catch {
+      // A torn line is no record.
+      continue;
+    }
+    if (record.type === "user") {
+      // What the user typed carries the mode; the interrupt marker does not.
+      if (record.permissionMode !== undefined) open = true;
+      else if (isInterruptMarker(record.message?.content)) open = false;
+    } else if (record.type === "assistant") {
+      const stop = record.message?.stop_reason;
+      if (typeof stop === "string" && TERMINAL_STOP_REASONS.has(stop)) open = false;
+    }
+  }
+  return open;
+}
+
+function isInterruptMarker(content: unknown): boolean {
+  if (!Array.isArray(content) || content.length !== 1) return false;
+  const block = content[0] as { type?: unknown; text?: unknown } | null;
+  return block?.type === "text" && block.text === INTERRUPTED_TEXT;
 }
 
 /** The `uuid` of a journal's last record, or `null` for one that holds none. */

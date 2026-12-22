@@ -5,9 +5,9 @@ import { join } from "node:path";
 
 import type { OutboundMessage } from "@tugproto/outbound";
 
-import { CodexClient, DEFERRED, codexSpawnEnv, type Json, type Transport } from "../codex/client.ts";
+import { CodexClient, DEFERRED, codexSpawnEnv, type Transport } from "../codex/client.ts";
 import { CodexEngine, type CodexEngineOptions } from "../codex/engine.ts";
-import { ScriptedTransport, recordedNotifications, recordedResult } from "./codex-fixture.ts";
+import { ScriptedTransport, recordedNotifications, recordedResult, type Json } from "./codex-fixture.ts";
 
 const TOKEN = "token-that-must-not-leak";
 
@@ -81,7 +81,8 @@ describe("the handshake", () => {
     expect(listed.some((m) => m.hidden)).toBe(true);
     expect(caps.effort).toBe("high");
     expect(caps.version).toBe(recordedResult("thread/start").thread.cliVersion);
-    expect(caps.features).toEqual([]);
+    // The output stream, and none of Claude Code's own surfaces.
+    expect(caps.features).toEqual(["tool_output_stream"]);
 
     expect(frames[1]).toMatchObject({ type: "system_metadata", engine: "codex" });
     expect(frames[4]).toMatchObject({
@@ -179,10 +180,16 @@ describe("a turn", () => {
       model: "gpt-6.2-astra",
       effort: "low",
     });
+    const endTurn = () => {
+      transport.push("turn/started", { turn: { id: "turn-over" } });
+      transport.push("turn/completed", { turn: { id: "turn-over", status: "completed" } });
+    };
 
+    endTurn();
     engine.handleModelOverride("gpt-6-luna");
     engine.submitUserMessage({ type: "user_message", content: [{ type: "text", text: "once" }] });
     expect(transport.requests("turn/start")[1].params.model).toBe("gpt-6-luna");
+    endTurn();
     engine.handleModelOverride(null);
     engine.submitUserMessage({ type: "user_message", content: [{ type: "text", text: "back" }] });
     expect(transport.requests("turn/start")[2].params.model).toBe("gpt-6.2-astra");
@@ -337,7 +344,7 @@ describe("CodexClient", () => {
 
   test("pairs an answer with its request and writes no jsonrpc member", async () => {
     const { client, transport, sent } = wire();
-    const answer = client.request("thing/do", { a: 1 });
+    const answer = client.requestRaw("thing/do", { a: 1 });
     expect(sent).toEqual([{ id: 1, method: "thing/do", params: { a: 1 } }]);
     transport.onLine('{"id":1,"result":{"ok":true}}');
     expect(await answer).toEqual({ ok: true });
@@ -359,11 +366,11 @@ describe("CodexClient", () => {
 
   test("fails what is pending when the server goes away, and ignores a stray line", async () => {
     const { client, transport } = wire();
-    const pending = client.request("thing/slow");
+    const pending = client.requestRaw("thing/slow");
     transport.onLine("not json at all");
     transport.onClose();
     await expect(pending).rejects.toThrow("codex app-server exited");
-    await expect(client.request("thing/after")).rejects.toThrow("codex app-server exited");
+    await expect(client.requestRaw("thing/after")).rejects.toThrow("codex app-server exited");
   });
 });
 

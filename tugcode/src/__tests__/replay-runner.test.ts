@@ -50,24 +50,24 @@ interface HostRecord {
 function fakeHost(opts: {
   readJsonl: (path: string) => Promise<JsonlReadResult>;
   activeTurn?: ActiveTurn | null;
-}): ReplayHost & HostRecord {
-  const host: ReplayHost & HostRecord = {
+}): ReplayHost<ActiveTurn> & HostRecord {
+  const host: ReplayHost<ActiveTurn> & HostRecord = {
     snapshots: [],
     tailerResets: 0,
     sessionId: () => "replay-runner-session",
     resumeSessionId: () => null,
     projectDir: () => "/tmp/replay-runner-project-does-not-exist",
-    claudeHome: () => ClaudeHome.at("/tmp/replay-runner-fixtures"),
+    historyRoots: () => ({ claude: ClaudeHome.at("/tmp/replay-runner-fixtures"), codex: "/tmp/replay-runner-fixtures/codex" }),
     engine: () => "claude",
     readJsonl: opts.readJsonl,
     relocation: () => null,
-    claudeProcess: () => null,
+    liveProcess: () => null,
     activeTurn: () => opts.activeTurn ?? null,
-    stderrClassification: () => null,
+    exitClassification: () => null,
     emitInflightTurnFromActiveTurn: (turn) => {
       host.snapshots.push({ turn, suppressedAtEmit: turn.suppressEmit });
     },
-    resetSubagentTailersForReplay: () => {
+    afterReplay: () => {
       host.tailerResets += 1;
     },
   };

@@ -910,7 +910,7 @@ export function chatgptPlanLabel(planType: string | null | undefined): string | 
 }
 
 /** What a Codex setup row asks of its button. */
-export type CodexRowAction = "recheck" | "sign-in" | "sign-out";
+export type CodexRowAction = "recheck" | "sign-in" | "cancel-sign-in" | "sign-out";
 
 /** One optional Codex row's copy: the row's state, words, and buttons. */
 export interface CodexRowCopy {
@@ -963,13 +963,21 @@ export function codexInstallRowCopy(snapshot: OpenaiAuthSnapshot): CodexRowCopy 
 /**
  * The ChatGPT sign-in row. The button reads {@link CHATGPT_SIGN_IN_LABEL}
  * wherever it offers a sign-in; signed in, the row names the account and its
- * plan and offers Sign Out.
+ * plan and offers Sign Out. While it waits on the browser it offers Cancel,
+ * and says so when the wait is on a sign-in that was already open.
  */
 export function chatgptSignInRowCopy(snapshot: OpenaiAuthSnapshot): CodexRowCopy {
   const label = "Sign in with ChatGPT";
   const signIn = { label: CHATGPT_SIGN_IN_LABEL, action: "sign-in" as const };
   if (snapshot.signingIn) {
-    return { status: "busy", label, detail: "Waiting for the browser…" };
+    return {
+      status: "busy",
+      label,
+      detail: snapshot.signInAlreadyOpen
+        ? "A sign-in is already open in your browser. Finish it there."
+        : "Waiting for the browser…",
+      secondaryCta: { label: "Cancel", action: "cancel-sign-in" },
+    };
   }
   if (!snapshot.authProbed) {
     return { status: "busy", label, detail: "Checking your ChatGPT sign-in…" };
@@ -993,7 +1001,12 @@ export function chatgptSignInRowCopy(snapshot: OpenaiAuthSnapshot): CodexRowCopy
     };
   }
   if (snapshot.signInFailed) {
-    return { status: "error", label, detail: "Sign-in didn’t finish.", cta: signIn };
+    return {
+      status: "error",
+      label,
+      detail: snapshot.signInError ?? "Sign-in didn’t finish.",
+      cta: signIn,
+    };
   }
   if (snapshot.reason === "no_plan_usage") {
     return {

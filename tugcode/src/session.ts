@@ -83,11 +83,12 @@ export {
 } from "./spawn-config.ts";
 import {
   type JsonlReadResult,
+  claudeSubagentsDir,
   defaultJsonlReader,
   defaultJsonlWriter,
+  historyRootsFromEnv,
   isSubmissionId,
   jsonlPathFor,
-  subagentsDirFor,
 } from "./journal.ts";
 
 // Journal reading lives in its own module; re-exported so importers of
@@ -752,7 +753,7 @@ export class SessionManager implements SessionEngine {
    * the abort resolver `cancel_replay` wakes, and the read-only
    * `sessions.db` handle.
    */
-  private readonly replay: ReplayRunner;
+  private readonly replay: ReplayRunner<ActiveTurn>;
   /**
    * Promise that resolves once {@link spawnClaudeAndWatch} has
    * finished its synchronous setup (claude process handle assigned,
@@ -1032,16 +1033,16 @@ export class SessionManager implements SessionEngine {
         sessionId: () => this.sessionId,
         resumeSessionId: () => this.resumeSessionId,
         projectDir: () => this.projectDir,
-        claudeHome: () => this.claudeHome,
+        historyRoots: () => historyRootsFromEnv(this.claudeHome),
         engine: () => this.engine,
         readJsonl: (path) => this.jsonlReader(path),
         relocation: () => this.relocation,
-        claudeProcess: () => this.claudeProcess,
+        liveProcess: () => this.claudeProcess,
         activeTurn: () => this.activeTurn,
-        stderrClassification: () => this.claude.stderrClassification,
+        exitClassification: () => this.claude.stderrClassification,
         emitInflightTurnFromActiveTurn: (turn) =>
           this.emitInflightTurnFromActiveTurn(turn),
-        resetSubagentTailersForReplay: () => {
+        afterReplay: () => {
           for (const tailer of this.subagentTailers.values()) {
             tailer.resetForReplay();
           }
@@ -1059,7 +1060,7 @@ export class SessionManager implements SessionEngine {
       sessionId: () => this.sessionId,
       resumeSessionId: () => this.resumeSessionId,
       projectDir: () => this.projectDir,
-      claudeHome: () => this.claudeHome,
+      historyRoots: () => historyRootsFromEnv(this.claudeHome),
       engine: () => this.engine,
       readJsonl: (path) => this.jsonlReader(path),
       writeJsonl: (path, content) => this.jsonlWriter(path, content),
@@ -1144,7 +1145,7 @@ export class SessionManager implements SessionEngine {
     } catch {
       // Unresolvable (test fixture, deleted dir) — keep the raw path.
     }
-    return existsSync(jsonlPathFor(this.engine, this.claudeHome, canonicalProjectDir, claudeId));
+    return existsSync(jsonlPathFor(this.engine, historyRootsFromEnv(this.claudeHome), canonicalProjectDir, claudeId));
   }
 
   /**
@@ -2635,7 +2636,7 @@ export class SessionManager implements SessionEngine {
       // Unresolvable (test fixture, deleted dir) — keep the raw path.
     }
     return join(
-      subagentsDirFor(this.claudeHome, canonicalProjectDir, claudeSessionId),
+      claudeSubagentsDir(this.claudeHome, canonicalProjectDir, claudeSessionId),
       `agent-${agentId}.jsonl`,
     );
   }
@@ -3986,6 +3987,7 @@ export class SessionManager implements SessionEngine {
       if (carried !== null) {
         outgoing = carried;
         this.pendingHandover = null;
+        this.emitCounted({ type: "handover_taken", ipc_version: IPC_VERSION });
       }
     }
     this.handleUserMessage(outgoing).catch((err) => {
@@ -4564,6 +4566,10 @@ export class SessionManager implements SessionEngine {
    */
   handleHandover(msg: EngineHandover): void {
     this.pendingHandover = handoverBlockText(msg);
+    // A handover with nothing to say is taken as it stands.
+    if (this.pendingHandover === null) {
+      this.emitCounted({ type: "handover_taken", ipc_version: IPC_VERSION });
+    }
   }
 
   /**

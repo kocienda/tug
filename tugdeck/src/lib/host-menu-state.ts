@@ -525,6 +525,17 @@ export interface MenuStateSessionBlock {
    */
   hasCustomName: boolean;
   /**
+   * The engine the session runs on, by wire name. Checks its row in
+   * Session ▸ AI Engine.
+   */
+  engine: string;
+  /**
+   * Why OpenAI Codex cannot be chosen, in the words the card's engine control
+   * shows under its name; empty when it can. Dims the row of an engine on the
+   * ChatGPT plan and rides its title.
+   */
+  codexUnavailable: string;
+  /**
    * The bound session is working on an arc. No menu item reads it yet: there
    * is no control that starts an arc.
    */
@@ -1377,6 +1388,8 @@ export class HostMenuStatePublisher {
               commitReady: session.commitReady,
               hasCustomName: session.hasCustomName,
               hasArc: session.hasArc,
+              engine: session.engine,
+              codexUnavailable: session.codexUnavailable,
             },
       fileGates: file === null ? null : computeFileMenuGates(file),
       openQuickly,

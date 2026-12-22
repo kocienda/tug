@@ -81,6 +81,7 @@ import AppKit
     func saveACopyActiveEditor(_ sender: Any)
     func saveActiveEditor(_ sender: Any)
     func saveAsActiveEditor(_ sender: Any)
+    func setSessionEngineFromMenu(_ sender: NSMenuItem)
     func showAbout(_ sender: Any?)
     func showConfigureTug(_ sender: Any?)
     func showDiagnosticsSettings(_ sender: Any?)
@@ -577,6 +578,20 @@ struct MenuBarBuilder {
         sessionMenu.addItem(sessionCommandItem("Clear Session", "clear", "session.new"))
         sessionMenu.addItem(NSMenuItem.separator())
 
+        // AI Engine ▸ — one row per engine the session can run on, the
+        // running one checked. Each row's check, enablement and title ride
+        // its registry gate: a row that cannot be chosen is dark and its
+        // title says why. The titles here are the pre-push fallback, and
+        // the rows mirror the deck's `ENGINES`, in its order.
+        let engineItem = NSMenuItem(title: "AI Engine", action: nil, keyEquivalent: "").identified("session.engine")
+        let engineMenu = NSMenu(title: "AI Engine")
+        engineItem.submenu = engineMenu
+        for (title, engine) in [("Claude Code", "claude"), ("OpenAI Codex", "codex")] {
+            let item = NSMenuItem(title: title, action: #selector(MenuBarActions.setSessionEngineFromMenu(_:)), keyEquivalent: "").identified("session.engine.\(engine)")
+            item.representedObject = engine
+            engineMenu.addItem(item)
+        }
+        sessionMenu.addItem(engineItem)
         // One door for model, reasoning effort, and permission mode — and a
         // state display: the registry gate pushes a live title, so this item
         // reads `AI: Fable 5 · High · Auto…` and the menu says what the AI is

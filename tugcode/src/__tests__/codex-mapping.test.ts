@@ -253,8 +253,7 @@ describe("a patch that changes several files", () => {
     ]);
     expect(uses[1]!.input).toEqual({
       file_path: "/p/b.txt",
-      old_string: "",
-      new_string: "@@ -1 +1 @@\n-x\n+y\n",
+      diff: "@@ -1 +1 @@\n-x\n+y\n",
     });
     expect(ofType(frames, "tool_result").map((r) => [r.tool_use_id, r.is_error])).toEqual([
       ["exec-1:0", false],

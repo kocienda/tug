@@ -48,7 +48,7 @@ function fixture(opts?: { relocation?: boolean }): {
     spawner: fakeSpawner(() => silentChild()),
   });
   // Claude names its folder after the resolved cwd (`/tmp` → `/private/tmp`).
-  const ownJsonl = jsonlPathFor("claude", ClaudeHome.at(root), realpathSync(projectDir), SID);
+  const ownJsonl = jsonlPathFor("claude", { claude: ClaudeHome.at(root), codex: "" }, realpathSync(projectDir), SID);
   return { manager, ownJsonl };
 }
 

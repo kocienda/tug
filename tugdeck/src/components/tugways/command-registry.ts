@@ -42,6 +42,7 @@ import { JOTS_CARD_ID } from "@/lib/jots-card-id";
 import { LAYOUT_CARD_ID } from "@/lib/layout-card-id";
 import { OVERVIEW_CARD_ID } from "@/lib/overview-card-id";
 import { LOOKOUT_CARD_ID } from "@/lib/lookout-card-id";
+import { ENGINES } from "@/lib/engines";
 
 /* ---------------------------------------------------------------------------
  * Chords and bindings (Spec S02)
@@ -148,6 +149,10 @@ export interface CommandMenuFacts {
     readonly hasCustomName: boolean;
     /** The bound session is working on an arc. No command reads it yet. */
     readonly hasArc: boolean;
+    /** The engine the session runs on, by wire name. */
+    readonly engine: string;
+    /** Why OpenAI Codex cannot be chosen, in a word or two; empty when it can. */
+    readonly codexUnavailable: string;
   } | null;
   /**
    * The frontmost Text card's File-menu gates, already reduced from its
@@ -814,6 +819,54 @@ const SLASH_BRIDGE_COMMANDS: readonly CommandEntry[] = SLASH_BRIDGES.map(
     validate: validate ?? sessionBound,
   }),
 );
+
+/**
+ * Why an engine's row in Session ▸ AI Engine cannot be chosen, or `""`.
+ * Only an engine on the ChatGPT plan can be unavailable, and the one the
+ * session already runs on never is: its row is the check mark.
+ */
+function engineUnavailable(
+  chain: CommandValidationSource,
+  engine: (typeof ENGINES)[number],
+): string {
+  const session = chain.menu.session;
+  if (session === null || !engine.chatgptPlan || session.engine === engine.name) return "";
+  return session.codexUnavailable;
+}
+
+/**
+ * Session ▸ AI Engine — one row per engine, the running one checked.
+ *
+ * A row per engine rather than one toggling command, for the width row's
+ * reason: the set is static, and each row says where it goes. Choosing a row
+ * asks the confirmation the card's own engine control asks, because the
+ * card answers the action by handing it to that control.
+ *
+ * A row that cannot be chosen is dark and says why in its title, `OpenAI
+ * Codex (Sign in)`: the words are the ones the card's control shows under
+ * the engine's name, so the two doors give one reason. Like the other
+ * session settings, every row is dark while a turn is in flight.
+ *
+ * No chord: an engine is chosen a few times in a session's life, and the
+ * rows are bindable in the keymap pane for anyone who wants one.
+ */
+const SESSION_ENGINE_COMMANDS: readonly CommandEntry[] = ENGINES.map((engine) => ({
+  id: `${TUG_ACTIONS.SET_SESSION_ENGINE}:${engine.name}`,
+  title: engine.displayName,
+  routing: "key-card" as const,
+  action: TUG_ACTIONS.SET_SESSION_ENGINE,
+  payload: engine.name,
+  menuItemId: `session.engine.${engine.name}`,
+  mirrored: true,
+  bindings: [],
+  validate: (chain: CommandValidationSource) =>
+    sessionSettingsChangeable(chain) && engineUnavailable(chain, engine) === "",
+  state: (chain: CommandValidationSource) => chain.menu.session?.engine === engine.name,
+  dynamicTitle: (chain: CommandValidationSource) => {
+    const why = engineUnavailable(chain, engine);
+    return why === "" ? engine.displayName : `${engine.displayName} (${why})`;
+  },
+}));
 
 /**
  * ⌘1…⌘9 are nine distinct user-facing commands, not one command with a
@@ -2315,6 +2368,7 @@ export const COMMANDS: readonly CommandEntry[] = [
     ],
   },
   ...SLASH_BRIDGE_COMMANDS,
+  ...SESSION_ENGINE_COMMANDS,
 
   // ---- View ----
   // The focus ring's two directions, promoted out of the raw Tab listener into

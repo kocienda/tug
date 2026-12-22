@@ -439,6 +439,20 @@ impl AgentSupervisor {
             );
             return Err(ControlError::UnknownEngine(unknown));
         }
+        // A switch leaves a session, and one with a turn in flight is not
+        // left. Refused here, before anything is acquired, so the card stays
+        // exactly where it was.
+        if let Some(from) = switch_from.as_ref().filter(|from| **from != tug_session_id)
+            && self.turn_in_flight(from).await
+        {
+            warn!(
+                card_id,
+                session = %tug_session_id,
+                switch_from = %from,
+                "spawn_session: refused an engine switch while a turn is in flight"
+            );
+            return Err(ControlError::SwitchMidTurn);
+        }
         // **One card, one bridge ([B03]).** Before anything is acquired or
         // inserted, ask whether this card is already hosting the session it
         // is asking for under another of its line's ids. A hit re-points the
@@ -1289,21 +1303,19 @@ impl AgentSupervisor {
             self.record_relocated_prompt_lineage(from, &tug_session_id)
                 .await;
         }
-        // A switch records the line's runs and builds the handover before the
-        // ack, because the ack is what lets the deck send the first message
-        // the handover has to ride ahead of ([P14], [P16]).
+        // A switch records the line's runs, and the handover its segment is
+        // owed with them, before the ack: the ack is what lets the deck send
+        // the first message the handover has to ride ahead of ([P14], [P16]).
         if let Some(from) = switch_from.as_ref().filter(|from| **from != tug_session_id) {
             let engine = entry_arc.lock().await.engine;
-            self.prepare_switch(
-                &entry_arc,
-                from,
-                &tug_session_id,
-                row_line_id.as_deref(),
-                engine,
-                &project_dir_str,
-            )
-            .await;
+            self.prepare_switch(from, &tug_session_id, row_line_id.as_deref(), engine)
+                .await;
         }
+        // Every spawn stages the handover its segment is still owed, a
+        // switch's own and one a crash or a restart left undelivered alike.
+        // What is staged fits the window as it stands; a handover too large
+        // for it is summarized off the ack's path.
+        let oversized = self.stage_handover(&entry_arc, &tug_session_id).await;
         let ack = serde_json::json!({
             "action": "spawn_session_ok",
             "card_id": card_id,
@@ -1344,6 +1356,9 @@ impl AgentSupervisor {
             "arc_name": row_arc_name,
         });
         send_control(&self.control_tx, ack);
+        if let Some((turns, window_tokens)) = oversized {
+            self.summarize_handover(&entry_arc, &tug_session_id, turns, window_tokens);
+        }
 
         // **One session per card.** Whatever the card held before this spawn
         // is closed here, after the new session is acknowledged and a move's
@@ -1437,33 +1452,44 @@ impl AgentSupervisor {
 }
 
 impl AgentSupervisor {
-    /// The two acts of an engine switch on the supervisor's side ([P14],
-    /// [P16]): record the line's runs, then build the handover the incoming
-    /// segment is owed and leave it on the entry for the dispatcher to send
-    /// ahead of the next `user_message`.
-    ///
-    /// The turns are every turn of the runs after the incoming segment's last
-    /// earlier run, each read from its own segment's history with its own
-    /// engine and cut to its window. Nothing is stashed when there are none.
-    /// Every failure here is logged and leaves the switch standing: a switch
-    /// without its handover is a worse switch, never a refused one.
+    /// Whether `session` has a turn in flight: one running, or a message
+    /// queued behind it that is about to open one. The deck will not offer a
+    /// switch then, but the deck is one client and its gate is a courtesy;
+    /// the supervisor is the writer, so the rule is kept here.
+    pub(in crate::feeds::agent_supervisor) async fn turn_in_flight(
+        &self,
+        session: &TugSessionId,
+    ) -> bool {
+        let entry_arc = self.ledger.lock().await.get(session).cloned();
+        match entry_arc {
+            Some(entry_arc) => {
+                let entry = entry_arc.lock().await;
+                entry.turn_active() || !entry.queued_commands.is_empty()
+            }
+            None => false,
+        }
+    }
+
+    /// A switch's record on the ledger ([P14], [P16]): the line's runs, and
+    /// with the incoming segment's run the handover that segment is owed.
+    /// A failure is logged and leaves the switch standing: a switch without
+    /// its handover is a worse switch, never a refused one.
     pub(in crate::feeds::agent_supervisor) async fn prepare_switch(
         &self,
-        entry_arc: &Arc<Mutex<LedgerEntry>>,
         from: &TugSessionId,
         to: &TugSessionId,
         line_id: Option<&str>,
         to_engine: tugcore::engine::Engine,
-        project_dir: &str,
     ) {
         let Some(ledger) = self.session_ledger.clone() else {
             return;
         };
         let (from_id, to_id) = (from.as_str().to_owned(), to.as_str().to_owned());
         let line = line_id.map(str::to_owned);
-        let project_dir = project_dir.to_owned();
-        let built = tokio::task::spawn_blocking(move || {
-            let line = line.or_else(|| ledger.line_of(&from_id))?;
+        let _ = tokio::task::spawn_blocking(move || {
+            let Some(line) = line.or_else(|| ledger.line_of(&from_id)) else {
+                return;
+            };
             let from_engine = match ledger.get(&from_id) {
                 Ok(Some(row)) => row.engine,
                 _ => tugcore::engine::Engine::default().as_str().to_owned(),
@@ -1475,11 +1501,56 @@ impl AgentSupervisor {
                 crate::session_ledger::now_millis(),
             ) {
                 warn!(error = %err, line = %line, "switch: cannot record the line's runs");
+            }
+        })
+        .await;
+    }
+
+    /// Stage the handover `session` is owed on its entry, for the dispatcher
+    /// to send ahead of the next `user_message`.
+    ///
+    /// The debt is the ledger's, so this reads the same after a restart as
+    /// after the switch itself. The turns are every turn of the runs after
+    /// the segment's last earlier run, each read from its own segment's
+    /// history and cut to its window. What is staged is what fits the
+    /// incoming model's window now: the turns whole, or the newest of them.
+    /// A handover too large to send whole is returned with its window, for
+    /// [`Self::summarize_handover`].
+    ///
+    /// Nothing is staged for a segment owed nothing, one whose handover is
+    /// already staged, or one whose engine was sent it and has not answered.
+    /// A debt with no turns behind it is cleared.
+    ///
+    /// The line is the entry's, which the spawn payload set: a fresh segment
+    /// has no ledger row until its engine first reports, so the row can name
+    /// it only on a later spawn.
+    pub(in crate::feeds::agent_supervisor) async fn stage_handover(
+        &self,
+        entry_arc: &Arc<Mutex<LedgerEntry>>,
+        session: &TugSessionId,
+    ) -> Option<(Vec<super::handover::HandoverTurn>, usize)> {
+        let ledger = self.session_ledger.clone()?;
+        let (engine, model, project_dir, entry_line) = {
+            let entry = entry_arc.lock().await;
+            if entry.pending_handover.is_some() || entry.handover_sent {
                 return None;
             }
+            (
+                entry.engine,
+                entry.deck_model.clone(),
+                entry.project_dir.to_string_lossy().into_owned(),
+                entry.line_id.clone().filter(|line| !line.is_empty()),
+            )
+        };
+        let id = session.as_str().to_owned();
+        let (turns, window_tokens) = tokio::task::spawn_blocking(move || {
+            if !ledger.handover_owed(&id).unwrap_or(false) {
+                return None;
+            }
+            let line = entry_line.or_else(|| ledger.line_of(&id))?;
             let runs = ledger.line_runs(&line).ok()?;
             let mut turns = Vec::new();
-            for run in super::handover::handover_runs(&runs, &to_id) {
+            for run in super::handover::handover_runs(&runs, &id) {
                 let Some(path) = ledger.segment_history(&run.session_id, &project_dir) else {
                     continue;
                 };
@@ -1490,33 +1561,78 @@ impl AgentSupervisor {
                     run.until,
                 ));
             }
-            Some(turns)
+            if turns.is_empty() {
+                if let Err(err) = ledger.clear_handover_owed(&id) {
+                    warn!(error = %err, "switch: cannot clear an empty handover");
+                }
+                return None;
+            }
+            let reported = ledger
+                .model_window(engine.as_str(), model.as_deref())
+                .ok()
+                .flatten();
+            Some((turns, super::handover::window_for(engine, reported)))
         })
         .await
         .ok()
-        .flatten()
-        .unwrap_or_default();
-        if built.is_empty() {
-            return;
-        }
-        let (turns, summary) = super::handover::sized(
-            built,
-            super::handover::DEFAULT_CONTEXT_WINDOW_TOKENS,
-            self.handover_agent.as_ref(),
-        )
-        .await;
+        .flatten()?;
+        let fitted = super::handover::fitted(&turns, window_tokens);
         tracing::info!(
             target: "dev::session-lifecycle",
-            event = "switch.handover_built",
-            tug_session_id = %to,
-            switch_from = %from,
-            turns = turns.len(),
-            summarized = summary.is_some(),
+            event = "switch.handover_staged",
+            tug_session_id = %session,
+            turns = fitted.len(),
+            of = turns.len(),
+            window_tokens,
         );
-        entry_arc.lock().await.pending_handover = Some(super::handover::handover_payload(
-            to.as_str(),
-            &turns,
-            summary.as_deref(),
-        ));
+        {
+            let mut entry = entry_arc.lock().await;
+            entry.handover_owed = true;
+            entry.pending_handover = Some(super::handover::handover_payload(
+                session.as_str(),
+                &fitted,
+                None,
+            ));
+        }
+        super::handover::over_budget(&turns, window_tokens).then_some((turns, window_tokens))
+    }
+
+    /// Replace a staged handover that did not fit whole with its summary,
+    /// once the summary job answers. A handover the dispatcher has already
+    /// sent keeps the turns it went with; the user's first message never
+    /// waits on the job.
+    pub(in crate::feeds::agent_supervisor) fn summarize_handover(
+        &self,
+        entry_arc: &Arc<Mutex<LedgerEntry>>,
+        session: &TugSessionId,
+        turns: Vec<super::handover::HandoverTurn>,
+        window_tokens: usize,
+    ) {
+        let Some(pool) = self.handover_agent.clone() else {
+            return;
+        };
+        let entry_arc = entry_arc.clone();
+        let session = session.clone();
+        tokio::spawn(async move {
+            let (turns, summary) =
+                super::handover::sized(turns, window_tokens, Some(&pool)).await;
+            let Some(summary) = summary else {
+                return;
+            };
+            let mut entry = entry_arc.lock().await;
+            if entry.pending_handover.is_none() {
+                return;
+            }
+            entry.pending_handover = Some(super::handover::handover_payload(
+                session.as_str(),
+                &turns,
+                Some(&summary),
+            ));
+            tracing::info!(
+                target: "dev::session-lifecycle",
+                event = "switch.handover_summarized",
+                tug_session_id = %session,
+            );
+        });
     }
 }

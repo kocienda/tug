@@ -11,11 +11,9 @@
  * @module lib/handover-block
  */
 
-/**
- * The HTML comment that opens the block — a copy of `HANDOVER_MARKER` in
- * `tugrust/crates/tugcore/src/session_transcript.rs`, which is the source.
- */
-export const HANDOVER_MARKER = "<!-- tug:handover -->";
+import { HANDOVER_MARKER } from "@tugproto/handover";
+
+export { HANDOVER_MARKER };
 
 /** Whether a text block is the handover block. */
 export function isHandoverBlock(text: string): boolean {

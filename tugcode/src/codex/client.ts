@@ -16,12 +16,18 @@
  */
 
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
 
 import { CODEX_TOKEN_ENV } from "./home.ts";
-
-/** A JSON value off the wire, narrowed where it is read. */
-export type Json = any;
+import {
+  type ClientRequestMethod,
+  type ClientRequests,
+  type JsonObject,
+  type JsonValue,
+  type RequestId,
+  type ServerRequestResult,
+  isJsonObject,
+  wireObject,
+} from "./protocol.ts";
 
 /** A line-oriented, two-way channel to an app-server. */
 export interface Transport {
@@ -58,6 +64,47 @@ export class CodexClosedError extends Error {
 /** The code a client answers with for a request it has no handler for. */
 const METHOD_NOT_FOUND = -32601;
 
+/** The server did not answer a request inside its deadline. */
+export class CodexDeadlineError extends Error {
+  constructor(
+    readonly method: string,
+    readonly deadlineMs: number,
+  ) {
+    super(`${method}: codex gave no answer in ${formatSeconds(deadlineMs)}`);
+    this.name = "CodexDeadlineError";
+  }
+}
+
+function formatSeconds(ms: number): string {
+  return `${Number((ms / 1000).toFixed(1))} s`;
+}
+
+/**
+ * How long any request waits for its answer. The recorded app-server answers
+ * each of them in milliseconds; this is the horizon past which the process
+ * is taken to be hung, the same one a Claude send is given.
+ */
+export const REQUEST_DEADLINE_MS = 30_000;
+
+/**
+ * Run `fn` once, `ms` from now, and return what cancels it. The clock every
+ * deadline here is kept on, so a test can hold one and fire it by hand.
+ */
+export type After = (ms: number, fn: () => void) => () => void;
+
+/** The real clock. A pending deadline never keeps the process alive. */
+export const realAfter: After = (ms, fn) => {
+  const handle = setTimeout(fn, ms);
+  handle.unref?.();
+  return () => clearTimeout(handle);
+};
+
+export interface CodexClientOptions {
+  after?: After;
+  /** The deadline of a request that names none. */
+  deadlineMs?: number;
+}
+
 /**
  * What a request handler returns when it will answer later, with
  * {@link CodexClient.respond}: an approval waits on a person.
@@ -68,25 +115,35 @@ export class CodexClient {
   private nextId = 1;
   private readonly pending = new Map<
     number,
-    { method: string; resolve: (value: Json) => void; reject: (err: Error) => void }
+    { method: string; resolve: (value: unknown) => void; reject: (err: Error) => void; disarm: () => void }
   >();
   private isClosed = false;
+  private readonly after: After;
+  private readonly deadlineMs: number;
 
-  /** Called with every notification, in arrival order. */
-  onNotification: (method: string, params: Json) => void = () => {};
+  /** Called with every notification, in arrival order, its `params` as parsed. */
+  onNotification: (method: string, params: unknown) => void = () => {};
 
   /**
    * Called with every request the server makes. Its result is the answer,
    * {@link DEFERRED} says the answer comes later, and `undefined` says there
    * is none: the server is told the method is not one this client takes.
    */
-  onRequest: (method: string, params: Json, id: number | string) => Json | typeof DEFERRED | undefined = () =>
-    undefined;
+  onRequest: (
+    method: string,
+    params: unknown,
+    id: RequestId,
+  ) => ServerRequestResult | typeof DEFERRED | undefined = () => undefined;
 
   /** Called once when the server goes away, after every pending request has failed. */
   onClosed: () => void = () => {};
 
-  constructor(private readonly transport: Transport) {
+  constructor(
+    private readonly transport: Transport,
+    opts: CodexClientOptions = {},
+  ) {
+    this.after = opts.after ?? realAfter;
+    this.deadlineMs = opts.deadlineMs ?? REQUEST_DEADLINE_MS;
     transport.onLine = (line) => this.receive(line);
     transport.onClose = () => this.closed();
   }
@@ -96,24 +153,48 @@ export class CodexClient {
     return this.isClosed;
   }
 
-  /** Ask the server for something and wait for its answer. */
-  request(method: string, params: Json = {}): Promise<Json> {
+  /**
+   * Ask the server for something and wait for its answer, no longer than the
+   * deadline: past it the request fails with a {@link CodexDeadlineError}
+   * and an answer that still comes is dropped. No request waits forever.
+   */
+  request<M extends ClientRequestMethod>(
+    method: M,
+    params: ClientRequests[M]["params"],
+    deadlineMs: number = this.deadlineMs,
+  ): Promise<ClientRequests[M]["result"]> {
+    return this.send(method, params, deadlineMs, (result) => wireObject<ClientRequests[M]["result"]>(result));
+  }
+
+  /**
+   * {@link request} for a method the engine has no types for: the answer is
+   * handed back as it was parsed.
+   */
+  requestRaw(method: string, params: JsonObject = {}, deadlineMs: number = this.deadlineMs): Promise<unknown> {
+    return this.send(method, params, deadlineMs, (result) => result);
+  }
+
+  private send<T>(method: string, params: object, deadlineMs: number, read: (result: unknown) => T): Promise<T> {
     if (this.isClosed) return Promise.reject(new CodexClosedError(method));
     const id = this.nextId++;
-    return new Promise<Json>((resolve, reject) => {
-      this.pending.set(id, { method, resolve, reject });
+    return new Promise<T>((resolve, reject) => {
+      const disarm = this.after(deadlineMs, () => {
+        if (!this.pending.delete(id)) return;
+        reject(new CodexDeadlineError(method, deadlineMs));
+      });
+      this.pending.set(id, { method, resolve: (result) => resolve(read(result)), reject, disarm });
       this.write({ id, method, params });
     });
   }
 
   /** Tell the server something that takes no answer. */
-  notify(method: string, params?: Json): void {
+  notify(method: string, params?: JsonValue): void {
     if (this.isClosed) return;
     this.write(params === undefined ? { method } : { method, params });
   }
 
   /** Answer a request the server made, for a handler that could not answer at once. */
-  respond(id: number | string, result: Json): void {
+  respond(id: RequestId, result: ServerRequestResult): void {
     if (this.isClosed) return;
     this.write({ id, result });
   }
@@ -123,45 +204,49 @@ export class CodexClient {
     return this.transport.close(graceMs);
   }
 
-  private write(msg: Json): void {
+  private write(msg: object): void {
     this.transport.send(JSON.stringify(msg));
   }
 
   private receive(line: string): void {
     const text = line.trim();
     if (text.length === 0) return;
-    let msg: Json;
+    let msg: unknown;
     try {
       msg = JSON.parse(text);
     } catch {
       // Not a message: a stray line on stdout is dropped, never fatal.
       return;
     }
-    if (msg === null || typeof msg !== "object") return;
-    if (typeof msg.method === "string" && msg.id !== undefined) {
-      const result = this.onRequest(msg.method, msg.params, msg.id);
+    if (!isJsonObject(msg)) return;
+    const id = typeof msg.id === "number" || typeof msg.id === "string" ? msg.id : undefined;
+    if (typeof msg.method === "string" && id !== undefined) {
+      const result = this.onRequest(msg.method, msg.params, id);
       if (result === DEFERRED) return;
-      if (result === undefined) this.refuse(msg.id, `tug does not answer ${msg.method}`);
-      else this.write({ id: msg.id, result });
+      if (result === undefined) this.refuse(id, `tug does not answer ${msg.method}`);
+      else this.write({ id, result });
       return;
     }
     if (typeof msg.method === "string") {
       this.onNotification(msg.method, msg.params);
       return;
     }
-    const waiter = this.pending.get(msg.id);
+    if (typeof id !== "number") return;
+    const waiter = this.pending.get(id);
     if (waiter === undefined) return;
-    this.pending.delete(msg.id);
+    this.pending.delete(id);
+    waiter.disarm();
     if (msg.error !== undefined && msg.error !== null) {
-      const code = typeof msg.error.code === "number" ? msg.error.code : null;
-      waiter.reject(new CodexRequestError(waiter.method, code, String(msg.error.message ?? "refused")));
+      const error = isJsonObject(msg.error) ? msg.error : {};
+      const code = typeof error.code === "number" ? error.code : null;
+      waiter.reject(new CodexRequestError(waiter.method, code, String(error.message ?? "refused")));
     } else {
       waiter.resolve(msg.result);
     }
   }
 
   /** Refuse a server request this client has no handler for. */
-  refuse(id: number | string, message: string): void {
+  refuse(id: RequestId, message: string): void {
     if (this.isClosed) return;
     this.write({ id, error: { code: METHOD_NOT_FOUND, message } });
   }
@@ -169,28 +254,24 @@ export class CodexClient {
   private closed(): void {
     if (this.isClosed) return;
     this.isClosed = true;
-    for (const { method, reject } of this.pending.values()) reject(new CodexClosedError(method));
+    for (const { method, reject, disarm } of this.pending.values()) {
+      disarm();
+      reject(new CodexClosedError(method));
+    }
     this.pending.clear();
     this.onClosed();
   }
 }
 
 /**
- * Resolve the `codex` executable: the user's PATH first, then Homebrew's two
- * prefixes, the same order tugcast's readiness check takes. `null` when none
- * is found.
+ * The variables tugcast hands tugcode a Codex session's credential and
+ * executable in. None reaches Codex.
  */
-export function resolveCodexPath(): string | null {
-  const onPath = Bun.which("codex");
-  if (onPath) return onPath;
-  for (const candidate of ["/opt/homebrew/bin/codex", "/usr/local/bin/codex"]) {
-    if (existsSync(candidate)) return candidate;
-  }
-  return null;
-}
-
-/** The variables tugcast hands tugcode a credential in. Neither reaches Codex. */
-export const TUG_OPENAI_ENV_VARS = ["TUG_OPENAI_ACCESS_TOKEN", "TUG_OPENAI_TOKEN_EXPIRES_AT"] as const;
+export const TUG_OPENAI_ENV_VARS = [
+  "TUG_OPENAI_ACCESS_TOKEN",
+  "TUG_OPENAI_TOKEN_EXPIRES_AT",
+  "TUG_CODEX_PATH",
+] as const;
 
 /**
  * The environment a Codex process runs under: tugcode's own, minus the
@@ -215,6 +296,9 @@ export function codexSpawnEnv(
 
 /** The arguments of the launch: the app-server on its standard streams. */
 export const CODEX_APP_SERVER_ARGS: readonly string[] = ["app-server", "--listen", "stdio://"];
+
+/** How long a process told to terminate is given before it is killed. */
+const KILL_AFTER_TERM_MS = 1000;
 
 export interface CodexSpawnOptions {
   codexPath: string;
@@ -249,11 +333,17 @@ export function spawnCodexTransport(opts: CodexSpawnOptions): Transport {
       if (exited) return;
       const gone = new Promise<void>((resolve) => exitWaiters.push(resolve));
       child.stdin.end();
-      const timer = setTimeout(() => {
+      // A process that does not leave on its own is told to, and one that
+      // ignores that is killed: a hung Codex is the case this is called for.
+      const term = setTimeout(() => {
         if (!exited) child.kill("SIGTERM");
       }, graceMs);
+      const kill = setTimeout(() => {
+        if (!exited) child.kill("SIGKILL");
+      }, graceMs + KILL_AFTER_TERM_MS);
       await gone;
-      clearTimeout(timer);
+      clearTimeout(term);
+      clearTimeout(kill);
     },
   };
   const reportClosed = () => {

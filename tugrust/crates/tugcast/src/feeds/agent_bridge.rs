@@ -454,6 +454,11 @@ pub const OPENAI_ACCESS_TOKEN_ENV: &str = "TUG_OPENAI_ACCESS_TOKEN";
 /// When that token expires, in unix seconds.
 pub const OPENAI_TOKEN_EXPIRES_AT_ENV: &str = "TUG_OPENAI_TOKEN_EXPIRES_AT";
 
+/// Where `codex` is, as tugcast resolved it, handed to a Codex child so
+/// tugcode runs the same executable tugcast's readiness check found and
+/// never resolves its own.
+pub const CODEX_PATH_ENV: &str = "TUG_CODEX_PATH";
+
 impl ChildSpawner for TugcodeSpawner {
     fn spawn_child(&self, request: SpawnRequest) -> SpawnFuture {
         let tugcode_path = self.tugcode_path.clone();
@@ -465,6 +470,7 @@ impl ChildSpawner for TugcodeSpawner {
                 session_mode,
                 resume_engine_session_id,
                 openai_token,
+                engine,
                 ..
             } = request;
             tracing::info!(
@@ -509,11 +515,20 @@ impl ChildSpawner for TugcodeSpawner {
                 .env_remove("ANTHROPIC_AUTH_TOKEN")
                 .env_remove("CLAUDE_CODE_OAUTH_TOKEN")
                 .env_remove(OPENAI_ACCESS_TOKEN_ENV)
-                .env_remove(OPENAI_TOKEN_EXPIRES_AT_ENV);
+                .env_remove(OPENAI_TOKEN_EXPIRES_AT_ENV)
+                .env_remove(CODEX_PATH_ENV);
             if let Some(token) = &openai_token {
                 command
                     .env(OPENAI_ACCESS_TOKEN_ENV, &token.access_token)
                     .env(OPENAI_TOKEN_EXPIRES_AT_ENV, token.expires_at.to_string());
+            }
+            // Only a Codex session is told where `codex` is.
+            let codex_path = match engine {
+                Engine::Codex => crate::feeds::openai_auth::codex_path(),
+                Engine::Claude => None,
+            };
+            if let Some(path) = codex_path {
+                command.env(CODEX_PATH_ENV, path);
             }
             let mut child = command
                 // Self-identification for the session subprocess chain:
@@ -949,6 +964,11 @@ pub async fn run_session_bridge(
         // verdict below is the same whoever is logged in.
         let planned = std::mem::take(&mut planned_restart);
         let crash_respawn = is_respawn && !planned;
+        // A child that is being replaced took whatever handover it was sent
+        // with it; one it never acknowledged is owed to the next.
+        if is_respawn {
+            ledger_entry.lock().await.handover_sent = false;
+        }
         is_respawn = true;
         let (gate_engine, budget_spent) = {
             let entry = ledger_entry.lock().await;

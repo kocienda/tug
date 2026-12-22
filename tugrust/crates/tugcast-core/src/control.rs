@@ -176,6 +176,7 @@ control_actions! {
     // `dispatch_action`: the ChatGPT sign-in and the Codex installation.
     OpenaiCheck => "openai_check",
     OpenaiSignIn => "openai_sign_in",
+    OpenaiSignInCancel => "openai_sign_in_cancel",
     OpenaiSignOut => "openai_sign_out",
     OpenaiModels => "openai_models",
     CheckCodexVersion => "check_codex_version",

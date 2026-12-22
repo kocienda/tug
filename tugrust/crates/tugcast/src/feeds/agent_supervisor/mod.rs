@@ -446,6 +446,12 @@ pub enum ControlError {
     /// which would open a stranger's thread id as a Claude conversation.
     #[error("{0}")]
     UnknownEngine(tugcore::engine::UnknownEngine),
+    /// An engine switch asked for while the session it leaves has a turn in
+    /// flight. A switch closes that session, so taking it would end the turn
+    /// under the user; it is refused before anything is acquired, and the
+    /// card stays on the session it has.
+    #[error("spawn_session would switch engines while a turn is in flight")]
+    SwitchMidTurn,
 }
 
 /// Central owner of all Claude Code sessions for a single tugcast process.
@@ -1983,6 +1989,25 @@ fn context_window_update_of(value: &serde_json::Value) -> Option<ContextWindowUp
     parse_context_window(value).map(ContextWindowUpdate::Measured)
 }
 
+/// Each model's context window in a `cost_update`'s `modelUsage`, as
+/// `(model, window)`. Both engines report it there, and nowhere before a
+/// turn has run.
+fn model_windows_of(cost_update: &serde_json::Value) -> Vec<(String, i64)> {
+    cost_update
+        .get("modelUsage")
+        .and_then(|usage| usage.as_object())
+        .map(|usage| {
+            usage
+                .iter()
+                .filter_map(|(model, value)| {
+                    let window = value.get("contextWindow")?.as_i64()?;
+                    (window > 0).then(|| (model.clone(), window))
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 fn parse_context_window(value: &serde_json::Value) -> Option<i64> {
     match value.get("type")?.as_str()? {
         // Turn-final and main-lane only, so it needs no guard.
@@ -2800,6 +2825,7 @@ impl AgentSupervisor {
             | A::ClaudeLogout
             | A::OpenaiCheck
             | A::OpenaiSignIn
+            | A::OpenaiSignInCancel
             | A::OpenaiSignOut
             | A::OpenaiModels
             | A::CheckCodexVersion
@@ -4325,15 +4351,22 @@ impl AgentSupervisor {
         let mut accepted = false;
         // A switch's handover rides ahead of the first message the incoming
         // engine is sent ([P14]), once: taken off the entry here, so a
-        // second message finds nothing.
+        // second message finds nothing. One still owed with nothing staged,
+        // because the child it was sent to died without answering, is staged
+        // again first, without its summary so the message is not kept.
         let mut handover: Option<Frame> =
             if let Some("user_message") = inspected.as_ref().and_then(|i| i.msg_type()) {
-                entry_arc
-                    .lock()
-                    .await
-                    .pending_handover
-                    .take()
-                    .map(|body| Frame::new(FeedId::CODE_INPUT, body.to_string().into_bytes()))
+                let restage = {
+                    let entry = entry_arc.lock().await;
+                    entry.handover_owed && !entry.handover_sent && entry.pending_handover.is_none()
+                };
+                if restage {
+                    let _ = self.stage_handover(&entry_arc, &tug_session_id).await;
+                }
+                let mut entry = entry_arc.lock().await;
+                let body = entry.pending_handover.take();
+                entry.handover_sent |= body.is_some();
+                body.map(|body| Frame::new(FeedId::CODE_INPUT, body.to_string().into_bytes()))
             } else {
                 None
             };
@@ -4433,6 +4466,29 @@ impl AgentSupervisor {
             warn!(%err, line = %line, "dispatcher: could not advance the landing watermark");
         }
         accepted
+    }
+
+    /// The engine under `session` said it took the handover it was sent:
+    /// clear the debt on the entry and on the ledger, so nothing sends it
+    /// again.
+    pub(super) async fn handover_taken(&self, session: &TugSessionId) {
+        let entry_arc = {
+            let ledger = self.ledger.lock().await;
+            ledger.get(session).cloned()
+        };
+        if let Some(entry_arc) = entry_arc {
+            let mut entry = entry_arc.lock().await;
+            entry.handover_owed = false;
+            entry.handover_sent = false;
+            entry.pending_handover = None;
+        }
+        if let Some(ledger) = self.session_ledger.as_ref() {
+            log_ledger_err(
+                "clear_handover_owed",
+                session.as_str(),
+                ledger.clear_handover_owed(session.as_str()),
+            );
+        }
     }
 
     /// Open a **provisional** job at a launching `tool_use` the deck would
@@ -5530,7 +5586,19 @@ impl AgentSupervisor {
                     let cost = parsed.as_ref().filter(|value| {
                         value.get("type").and_then(|ty| ty.as_str()) == Some("cost_update")
                     });
+                    // The engine has the handover it was sent: the debt is
+                    // paid, on the entry and on the ledger ([B07]).
+                    if parsed
+                        .as_ref()
+                        .and_then(|value| value.get("type"))
+                        .and_then(|ty| ty.as_str())
+                        == Some("handover_taken")
+                    {
+                        self.handover_taken(&id).await;
+                    }
                     if update.is_some() || cost.is_some() {
+                        let mut reported_windows: Vec<(tugcore::engine::Engine, String, i64)> =
+                            Vec::new();
                         let entry_arc = {
                             let ledger = self.ledger.lock().await;
                             ledger.get(&id).cloned()
@@ -5558,12 +5626,33 @@ impl AgentSupervisor {
                             if let Some(value) = cost
                                 && entry.replay_brackets_open == 0
                             {
+                                reported_windows = model_windows_of(value)
+                                    .into_iter()
+                                    .map(|(model, window)| (entry.engine, model, window))
+                                    .collect();
                                 entry.last_turn_cache =
                                     crate::compact_then::cache_reading_from_cost_update(
                                         value,
                                         entry.last_turn_cache.as_ref(),
                                         Instant::now(),
                                     );
+                            }
+                        }
+                        // Each model's window as it reports it, which is
+                        // what a later handover into that model is sized
+                        // against ([B10]).
+                        if let Some(ledger) = self.session_ledger.as_ref() {
+                            for (engine, model, window) in reported_windows {
+                                log_ledger_err(
+                                    "record_model_window",
+                                    &model,
+                                    ledger.record_model_window(
+                                        engine.as_str(),
+                                        &model,
+                                        window,
+                                        seen_at,
+                                    ),
+                                );
                             }
                         }
                     }
@@ -15755,6 +15844,418 @@ mod tests {
         let solo = seed_dir_chain(&["solo"], &["/p"]);
         assert!(solo.line_runs("solo").expect("runs").is_empty());
         assert!(replay_lineage(&LedgerSessionsRecorder::new(solo), "solo", dir.path()).is_none());
+    }
+
+    /// A segment on line `line-1`, recorded as a spawn records one.
+    fn spawn_on_line_1(
+        ledger: &crate::session_ledger::SessionLedger,
+        engine: tugcore::engine::Engine,
+        id: &str,
+        project_dir: &str,
+        now: i64,
+    ) {
+        ledger
+            .record_spawn(engine, id, "ws", project_dir, "card-1", now, "line-1", None)
+            .expect("record_spawn");
+    }
+
+    /// A line that changed engines replays by its runs, so every segment
+    /// that goes on to hold it has to be in them, whatever route it took the
+    /// line by. Here the line runs Claude, Codex, Claude again, and then two
+    /// arc stages rotate fresh segments onto it.
+    #[test]
+    fn a_switched_line_that_then_rotates_replays_every_segment_that_held_it() {
+        use tugcore::engine::Engine;
+        let dir = tempfile::tempdir().expect("tempdir");
+        let ledger =
+            Arc::new(crate::session_ledger::SessionLedger::open_in_memory().expect("ledger"));
+        spawn_on_line_1(&ledger, Engine::Claude, "A", "/p", 100);
+        spawn_on_line_1(&ledger, Engine::Codex, "B", "/p", 200);
+        ledger
+            .record_switch("line-1", ("A", "claude"), ("B", "codex"), 200)
+            .expect("A to B");
+        spawn_on_line_1(&ledger, Engine::Claude, "A", "/p", 300);
+        ledger
+            .record_switch("line-1", ("B", "codex"), ("A", "claude"), 300)
+            .expect("B to A");
+        // Two stage rotations, each a fresh segment descending from the last.
+        spawn_on_line_1(&ledger, Engine::Claude, "C", "/p", 400);
+        ledger.set_fork_provenance("C", "A", None).expect("C from A");
+        ledger
+            .set_stage_provenance("C", "implement", Some("opus"))
+            .expect("C's stage");
+        spawn_on_line_1(&ledger, Engine::Claude, "D", "/p", 500);
+        ledger.set_fork_provenance("D", "C", None).expect("D from C");
+        ledger
+            .set_stage_provenance("D", "audit", Some("fable"))
+            .expect("D's stage");
+        // A respawn of the segment holding the line takes nothing.
+        spawn_on_line_1(&ledger, Engine::Claude, "D", "/p", 550);
+
+        let recorder = LedgerSessionsRecorder::new(Arc::clone(&ledger));
+        let lineage = replay_lineage(&recorder, "D", dir.path()).expect("a lineage");
+        assert_eq!(
+            lineage,
+            vec![
+                serde_json::json!({"sessionId": "A", "engine": "claude", "since": 100, "until": 200}),
+                serde_json::json!({"sessionId": "B", "engine": "codex", "since": 200, "until": 300}),
+                serde_json::json!({"sessionId": "A", "engine": "claude", "since": 300, "until": 400}),
+                serde_json::json!({"sessionId": "C", "engine": "claude", "since": 400, "until": 500,
+                    "stage": "implement", "model": "opus"}),
+                serde_json::json!({"sessionId": "D", "engine": "claude", "since": 500,
+                    "stage": "audit", "model": "fable"}),
+            ]
+        );
+        // Asked by any segment of the line, the answer is the same.
+        assert_eq!(replay_lineage(&recorder, "A", dir.path()), Some(lineage));
+    }
+
+    /// A rewind forks the conversation at a point and drops what came after
+    /// it. On a line with runs the fork holds the line from that point, and
+    /// every run that began after it is history the rewind discarded.
+    #[test]
+    fn a_rewind_on_a_switched_line_holds_the_line_from_its_fork_point() {
+        use tugcore::engine::Engine;
+        let dir = tempfile::tempdir().expect("tempdir");
+        let project = dir.path().join("project");
+        std::fs::create_dir_all(&project).expect("project dir");
+        let project = project.to_string_lossy().into_owned();
+        let ledger = Arc::new(
+            crate::session_ledger::SessionLedger::open_in_memory_with_home(
+                tugcore::claude_home::ClaudeHome::at(dir.path().join("claude")),
+            )
+            .expect("ledger"),
+        );
+        let at = |ms: i64| {
+            chrono::DateTime::from_timestamp_millis(ms)
+                .expect("a time")
+                .to_rfc3339_opts(chrono::SecondsFormat::Millis, true)
+        };
+        spawn_on_line_1(&ledger, Engine::Claude, "A", &project, 1_000);
+        // A's history: one turn before the switch, one after it.
+        let history = ledger.segment_history("A", &project).expect("A's history");
+        std::fs::create_dir_all(history.parent().expect("a parent")).expect("history dir");
+        let lines = [
+            serde_json::json!({"type": "user", "uuid": "u1", "timestamp": at(1_100)}),
+            serde_json::json!({"type": "assistant", "uuid": "a1", "timestamp": at(1_200),
+                "message": {"id": "msg-1"}}),
+            serde_json::json!({"type": "user", "uuid": "u2", "timestamp": at(3_100)}),
+        ];
+        let text: String = lines.iter().map(|line| format!("{line}\n")).collect();
+        std::fs::write(&history, text).expect("write history");
+
+        spawn_on_line_1(&ledger, Engine::Codex, "B", &project, 2_000);
+        ledger
+            .record_switch("line-1", ("A", "claude"), ("B", "codex"), 2_000)
+            .expect("A to B");
+        spawn_on_line_1(&ledger, Engine::Claude, "A", &project, 3_000);
+        ledger
+            .record_switch("line-1", ("B", "codex"), ("A", "claude"), 3_000)
+            .expect("B to A");
+
+        // Rewind to the reply of A's first turn: Codex's run and A's second
+        // both began after it.
+        spawn_on_line_1(&ledger, Engine::Claude, "F", &project, 4_000);
+        ledger
+            .set_fork_provenance("F", "A", Some("msg-1"))
+            .expect("F from A");
+        let held: Vec<(String, i64)> = ledger
+            .line_runs("line-1")
+            .expect("runs")
+            .into_iter()
+            .map(|run| (run.session_id, run.started_at))
+            .collect();
+        assert_eq!(
+            held,
+            vec![("A".to_string(), 1_000), ("F".to_string(), 1_200)]
+        );
+
+        // A fork point the parent's history does not hold leaves the fork
+        // holding the line from when it took it.
+        spawn_on_line_1(&ledger, Engine::Claude, "G", &project, 5_000);
+        ledger
+            .set_fork_provenance("G", "F", Some("nowhere"))
+            .expect("G from F");
+        let last = ledger.line_runs("line-1").expect("runs").pop().expect("a run");
+        assert_eq!((last.session_id.as_str(), last.started_at), ("G", 5_000));
+    }
+
+    /// Claude Code history for `session`: one turn per `(at, said, answered)`.
+    fn write_turns(
+        ledger: &crate::session_ledger::SessionLedger,
+        session: &str,
+        project: &str,
+        turns: &[(i64, &str, &str)],
+    ) {
+        let at = |ms: i64| {
+            chrono::DateTime::from_timestamp_millis(ms)
+                .expect("a time")
+                .to_rfc3339_opts(chrono::SecondsFormat::Millis, true)
+        };
+        let history = ledger.segment_history(session, project).expect("a history");
+        std::fs::create_dir_all(history.parent().expect("a parent")).expect("history dir");
+        let mut text = String::new();
+        for (ms, said, answered) in turns {
+            let user = serde_json::json!({"type": "user", "timestamp": at(*ms),
+                "message": {"role": "user", "content": said}});
+            let assistant = serde_json::json!({"type": "assistant", "timestamp": at(*ms + 1),
+                "message": {"role": "assistant",
+                    "content": [{"type": "text", "text": answered}]}});
+            text.push_str(&format!("{user}\n{assistant}\n"));
+        }
+        std::fs::write(&history, text).expect("write history");
+    }
+
+    /// A ledger over a scratch Claude home, with Claude segment `A` switched
+    /// to Codex segment `B` on `line-1` after the turns given.
+    fn switched_a_to_b(
+        turns: &[(i64, &str, &str)],
+    ) -> (
+        tempfile::TempDir,
+        String,
+        Arc<crate::session_ledger::SessionLedger>,
+    ) {
+        use tugcore::engine::Engine;
+        let dir = tempfile::tempdir().expect("tempdir");
+        let project = dir.path().join("project");
+        std::fs::create_dir_all(&project).expect("project dir");
+        let project = project.to_string_lossy().into_owned();
+        let ledger = Arc::new(
+            crate::session_ledger::SessionLedger::open_in_memory_with_home(
+                tugcore::claude_home::ClaudeHome::at(dir.path().join("claude")),
+            )
+            .expect("ledger"),
+        );
+        spawn_on_line_1(&ledger, Engine::Claude, "A", &project, 1_000);
+        write_turns(&ledger, "A", &project, turns);
+        spawn_on_line_1(&ledger, Engine::Codex, "B", &project, 2_000);
+        ledger
+            .record_switch("line-1", ("A", "claude"), ("B", "codex"), 2_000)
+            .expect("A to B");
+        (dir, project, ledger)
+    }
+
+    /// A live Codex entry for `B` whose input the test reads.
+    async fn live_codex_entry(
+        sup: &AgentSupervisor,
+        project: &str,
+    ) -> (Arc<Mutex<LedgerEntry>>, mpsc::Receiver<Frame>) {
+        let entry = insert_ledger_entry(sup, &TugSessionId::new("B")).await;
+        let (tx, rx) = mpsc::channel::<Frame>(16);
+        {
+            let mut entry = entry.lock().await;
+            entry.engine = tugcore::engine::Engine::Codex;
+            entry.project_dir = PathBuf::from(project);
+            entry.spawn_state = SpawnState::Live;
+            entry.input_tx = Some(tx);
+        }
+        (entry, rx)
+    }
+
+    /// The frame types `rx` holds now, oldest first.
+    fn drain_types(rx: &mut mpsc::Receiver<Frame>) -> Vec<String> {
+        let mut types = Vec::new();
+        while let Ok(frame) = rx.try_recv() {
+            let value: serde_json::Value = serde_json::from_slice(&frame.payload).expect("json");
+            types.push(value["type"].as_str().unwrap_or_default().to_owned());
+        }
+        types
+    }
+
+    fn message_to_b() -> Frame {
+        let payload = serde_json::json!({
+            "tug_session_id": "B",
+            "type": "user_message",
+            "text": "carry on",
+            "attachments": [],
+        });
+        Frame::new(FeedId::CODE_INPUT, serde_json::to_vec(&payload).unwrap())
+    }
+
+    /// A switch's handover is a debt on the ledger, written with the run and
+    /// paid only when the engine says it took the turns. So a tugcast that
+    /// restarts before delivering it, and a child that dies holding it, both
+    /// end with the turns delivered, and an engine that answered is never
+    /// sent them twice.
+    #[tokio::test]
+    async fn a_handover_is_owed_until_the_engine_says_it_took_it() {
+        let (_dir, project, ledger) =
+            switched_a_to_b(&[(1_100, "first question", "first answer")]);
+        assert!(ledger.handover_owed("B").expect("owed"));
+        assert!(!ledger.handover_owed("A").expect("owed"));
+
+        // A supervisor that never saw the switch, as after a restart.
+        let (sup, _ledger, _rx) = make_supervisor_for_ledger(Arc::clone(&ledger), None);
+        let b = TugSessionId::new("B");
+        let (entry, mut input) = live_codex_entry(&sup, &project).await;
+        assert!(
+            sup.stage_handover(&entry, &b).await.is_none(),
+            "a handover that fits needs no summary"
+        );
+        let staged = entry
+            .lock()
+            .await
+            .pending_handover
+            .clone()
+            .expect("the debt is staged off the ledger");
+        assert_eq!(
+            staged["turns"],
+            serde_json::json!([
+                {"role": "user", "text": "first question"},
+                {"role": "assistant", "text": "first answer"},
+            ])
+        );
+
+        // It rides ahead of the first message, once.
+        sup.dispatch_one(message_to_b()).await;
+        assert_eq!(drain_types(&mut input), ["engine_handover", "user_message"]);
+        sup.dispatch_one(message_to_b()).await;
+        assert_eq!(drain_types(&mut input), ["user_message"]);
+        assert!(
+            ledger.handover_owed("B").expect("owed"),
+            "sent is not taken: the engine has not answered"
+        );
+
+        // The child it went to is replaced without having answered.
+        entry.lock().await.handover_sent = false;
+        sup.dispatch_one(message_to_b()).await;
+        assert_eq!(drain_types(&mut input), ["engine_handover", "user_message"]);
+
+        // The engine answers: the debt is paid everywhere.
+        sup.handover_taken(&b).await;
+        assert!(!ledger.handover_owed("B").expect("owed"));
+        entry.lock().await.handover_sent = false;
+        sup.dispatch_one(message_to_b()).await;
+        assert_eq!(drain_types(&mut input), ["user_message"]);
+        assert!(sup.stage_handover(&entry, &b).await.is_none());
+        assert!(entry.lock().await.pending_handover.is_none());
+    }
+
+    /// A switch most often seats a fresh segment, which has no ledger row
+    /// until its engine first reports. Its handover is staged off the line
+    /// the spawn named, so the first message it is sent carries the turns.
+    #[tokio::test]
+    async fn a_fresh_segment_is_handed_the_turns_before_it_has_a_row() {
+        use tugcore::engine::Engine;
+        let dir = tempfile::tempdir().expect("tempdir");
+        let project = dir.path().join("project");
+        std::fs::create_dir_all(&project).expect("project dir");
+        let project = project.to_string_lossy().into_owned();
+        let ledger = Arc::new(
+            crate::session_ledger::SessionLedger::open_in_memory_with_home(
+                tugcore::claude_home::ClaudeHome::at(dir.path().join("claude")),
+            )
+            .expect("ledger"),
+        );
+        spawn_on_line_1(&ledger, Engine::Claude, "A", &project, 1_000);
+        write_turns(&ledger, "A", &project, &[(1_100, "first question", "first answer")]);
+        // B is switched onto the line and never recorded: no row names its line.
+        ledger
+            .record_switch("line-1", ("A", "claude"), ("B", "codex"), 2_000)
+            .expect("A to B");
+        assert_eq!(ledger.line_of("B"), None);
+
+        let (sup, _ledger, _rx) = make_supervisor_for_ledger(Arc::clone(&ledger), None);
+        let (entry, mut input) = live_codex_entry(&sup, &project).await;
+        entry.lock().await.line_id = Some("line-1".into());
+        assert!(sup.stage_handover(&entry, &TugSessionId::new("B")).await.is_none());
+        let staged = entry.lock().await.pending_handover.clone().expect("staged off the spawn's line");
+        assert_eq!(
+            staged["turns"],
+            serde_json::json!([
+                {"role": "user", "text": "first question"},
+                {"role": "assistant", "text": "first answer"},
+            ])
+        );
+        sup.dispatch_one(message_to_b()).await;
+        assert_eq!(drain_types(&mut input), ["engine_handover", "user_message"]);
+    }
+
+    /// A switch that leaves no turns behind owes nothing.
+    #[tokio::test]
+    async fn a_switch_with_no_turns_to_hand_clears_its_debt() {
+        let (_dir, project, ledger) = switched_a_to_b(&[]);
+        assert!(ledger.handover_owed("B").expect("owed"));
+        let (sup, _ledger, _rx) = make_supervisor_for_ledger(Arc::clone(&ledger), None);
+        let (entry, _input) = live_codex_entry(&sup, &project).await;
+        assert!(
+            sup.stage_handover(&entry, &TugSessionId::new("B"))
+                .await
+                .is_none()
+        );
+        assert!(entry.lock().await.pending_handover.is_none());
+        assert!(!ledger.handover_owed("B").expect("owed"));
+    }
+
+    /// A handover is sized against the window the incoming model reported,
+    /// not a built-in one: the same turns that fit the recorded Codex window
+    /// are cut to the newest when the model has reported a small one.
+    #[tokio::test]
+    async fn a_handover_is_sized_against_the_window_its_model_reported() {
+        let long = "word ".repeat(400);
+        let (_dir, project, ledger) = switched_a_to_b(&[
+            (1_100, "first question", long.as_str()),
+            (1_300, "second question", "second answer"),
+        ]);
+        let (sup, _ledger, _rx) = make_supervisor_for_ledger(Arc::clone(&ledger), None);
+        let b = TugSessionId::new("B");
+        let (entry, _input) = live_codex_entry(&sup, &project).await;
+        entry.lock().await.deck_model = Some("gpt-small".into());
+
+        // No Codex model has reported: the recorded window, which holds it all.
+        assert!(sup.stage_handover(&entry, &b).await.is_none());
+        let whole = entry.lock().await.pending_handover.take().expect("staged");
+        assert_eq!(whole["turns"].as_array().expect("turns").len(), 4);
+
+        // Another Codex model reports: the smallest reported stands in.
+        ledger
+            .record_model_window("codex", "gpt-large", 400_000, 10)
+            .expect("record");
+        ledger
+            .record_model_window("claude", "claude-x", 100, 10)
+            .expect("record");
+        assert_eq!(
+            ledger.model_window("codex", Some("gpt-small")).expect("window"),
+            Some(400_000)
+        );
+        // Its own report wins, and a later report replaces an earlier one.
+        ledger
+            .record_model_window("codex", "gpt-small", 900, 20)
+            .expect("record");
+        ledger
+            .record_model_window("codex", "gpt-small", 800, 30)
+            .expect("record");
+        assert_eq!(
+            ledger.model_window("codex", Some("gpt-small")).expect("window"),
+            Some(800)
+        );
+        assert_eq!(ledger.model_window("codex", None).expect("window"), Some(800));
+
+        let (turns, window) = sup
+            .stage_handover(&entry, &b)
+            .await
+            .expect("too large for the reported window");
+        assert_eq!((turns.len(), window), (4, 800));
+        let cut = entry.lock().await.pending_handover.clone().expect("staged");
+        assert_eq!(
+            cut["turns"],
+            serde_json::json!([
+                {"role": "user", "text": "(2 earlier turns of this conversation were left out to fit.)"},
+                {"role": "user", "text": "second question"},
+                {"role": "assistant", "text": "second answer"},
+            ])
+        );
+    }
+
+    #[test]
+    fn a_cost_update_names_each_models_window() {
+        let cost = serde_json::json!({"type": "cost_update", "modelUsage": {
+            "gpt-a": {"contextWindow": 258_400},
+            "gpt-b": {"costUSD": 0.1},
+            "gpt-c": {"contextWindow": 0},
+        }});
+        assert_eq!(model_windows_of(&cost), vec![("gpt-a".to_string(), 258_400)]);
+        assert!(model_windows_of(&serde_json::json!({"type": "cost_update"})).is_empty());
     }
 
     #[test]

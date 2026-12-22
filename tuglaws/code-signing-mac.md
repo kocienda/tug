@@ -133,16 +133,6 @@ What does matter is a **live** bundle still carrying an old identity, because th
 
 ---
 
-## Command-line tools and the Keychain (`sign-dev-tool.sh`)
-
-The Keychain keys an "Always Allow" the way TCC keys a grant: on the designated requirement of the binary that asked. `tugtool openai` keeps the ChatGPT sign-in in the login Keychain item `dev.tugapp.openai`, and the linker signs every cargo build ad hoc, so a debug `tugtool`'s requirement is its own `cdhash` and changes on every relink. Each rebuild, in each worktree, was a stranger to the item, and the dialog came back however many times it was answered.
-
-**The fix is the same one the bundle takes.** `tugrust/scripts/sign-dev-tool.sh <binary>` signs a cargo-built tool with the Developer ID identity and a fixed identifier, which gives it the requirement the bundled `Contents/MacOS/tugtool` has (`identifier tugtool and anchor apple generic … certificate leaf[subject.OU] = <team>`). One answer then covers the app's copy and every dev build after it. `just build` and `just capture-codex-capabilities` run it after their `cargo build`; any new recipe that builds a tool and then has it read the Keychain must do the same. Without a Developer ID identity the script warns and leaves the binary ad hoc, and the dialog returns after each rebuild.
-
-The requirement names the identifier, so a second binary that reads the same item is a second identity and would be a second answer. Two read this one, `tugtool` and `tugcast`, so the `tugopenai` crate creates the item with an access list that trusts both by requirement (`SecAccessCreate` over `SecTrustedApplicationCreateFromPath` for the reader and whichever of the two stands beside it, in `Contents/MacOS/` or a build directory), and neither is asked about. The item's comment names the programs it trusts (`trusts:tugcast,tugtool`), which any program may read; an item whose comment does not cover the reader and its neighbour is deleted and made again, with the same bytes, by the first program that reads it. A third program is refused. `just build` signs the dev `tugcast` the same way as the dev `tugtool`, since an ad-hoc `tugcast` named in the list is trusted only until its next relink.
-
-A Keychain call macOS has put a dialog in front of makes no sound of its own, so the store says on stderr, under the reading program's name, when one has been quiet for three seconds. A `tugtool openai` verb that prints that line is waiting on the dialog, not on the network.
-
 ## The architecture (six moving parts)
 
 | Component | Responsibility |
@@ -428,8 +418,6 @@ spctl --assess --type execute --verbose /tmp/Tug-quarantine-test.app
 ---
 
 ## Files in scope
-
-- `tugrust/scripts/sign-dev-tool.sh` — signs a cargo-built command-line tool with the bundled copy's identity, for the Keychain.
 
 | File | Role |
 |---|---|

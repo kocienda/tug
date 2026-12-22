@@ -136,6 +136,12 @@ pub(crate) fn refresh_locked(
     }
 }
 
+/// The pause before each revocation attempt, in seconds: three attempts in
+/// all, and a refusal below 500 ends them early. With the short agent's 30 s
+/// limit on each call, a sign-out waits at most four seconds of pauses and
+/// four calls (discovery and three attempts), and never more.
+const REVOKE_PAUSES_SECS: &[u64] = &[0, 1, 3];
+
 /// Ask OpenAI to revoke the credential's session. `Ok(())` when it
 /// confirmed; otherwise why it did not.
 ///
@@ -154,8 +160,8 @@ pub(crate) fn revoke(agent: &ureq::Agent, credential: &Credential) -> Result<(),
     };
     let form = revoke_form(credential);
     let mut last = String::new();
-    for pause in [0u64, 1, 3] {
-        std::thread::sleep(Duration::from_secs(pause));
+    for pause in REVOKE_PAUSES_SECS {
+        std::thread::sleep(Duration::from_secs(*pause));
         match agent
             .post(&endpoint)
             .send_form(form.iter().map(|(k, v)| (*k, v.as_str())))

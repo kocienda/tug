@@ -12,12 +12,9 @@
  */
 
 import type { ContentBlock, EngineHandover, UserMessage } from "./types.ts";
+import { HANDOVER_MARKER } from "@tugproto/handover";
 
-/**
- * Opens the block. A copy of `HANDOVER_MARKER` in
- * `tugrust/crates/tugcore/src/session_transcript.rs`, which is the source.
- */
-export const HANDOVER_MARKER = "<!-- tug:handover -->";
+export { HANDOVER_MARKER };
 
 /** The block's text, or `null` when the handover carries nothing to say. */
 export function handoverBlockText(msg: EngineHandover): string | null {

@@ -405,6 +405,8 @@ Every command has several doors: a chord, a menu item, the palette, a control fr
 | `session.dictate` | `toggle-dictation` | first responder | registry gate |
 | `session.dictateAndSend` | `stop-dictation-and-send` | first responder | registry gate |
 | `session.diff` | `run-slash-command:diff` | key card | registry gate |
+| `session.engine.claude` | `set-session-engine:claude` | key card | registry gate |
+| `session.engine.codex` | `set-session-engine:codex` | key card | registry gate |
 | `session.explainCode` | `run-slash-command:explain-code` | key card | registry gate |
 | `session.focusPrompt` | `focus-prompt` | key card | registry gate |
 | `session.hooks` | `run-slash-command:hooks` | key card | registry gate |

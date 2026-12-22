@@ -110,6 +110,7 @@ export function buildClaudeSpawnEnv(
     CLAUDE_CODE_OAUTH_TOKEN,
     TUG_OPENAI_ACCESS_TOKEN,
     TUG_OPENAI_TOKEN_EXPIRES_AT,
+    TUG_CODEX_PATH,
     ...scrubbedEnv
   } = processEnv;
   void ANTHROPIC_API_KEY;
@@ -119,6 +120,7 @@ export function buildClaudeSpawnEnv(
   // and a claude must never be handed another engine's token whoever set it.
   void TUG_OPENAI_ACCESS_TOKEN;
   void TUG_OPENAI_TOKEN_EXPIRES_AT;
+  void TUG_CODEX_PATH;
 
   // claude forwards its environment to Bash tool calls, so this is the chain
   // that lets a skill or CLI run inside the session self-identify.

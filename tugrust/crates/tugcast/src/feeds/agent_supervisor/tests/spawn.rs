@@ -1567,6 +1567,106 @@ async fn a_closed_session_resumes_on_the_engine_its_row_records() {
     assert_eq!(entry.lock().await.engine, tugcore::engine::Engine::Codex);
 }
 
+// ---- an engine switch while a turn is in flight ----
+
+/// A spawn that moves `card_id` off `from` onto a fresh Codex segment of the
+/// same line, as the deck's engine switch sends it.
+fn switch_payload(card_id: &str, to: &str, from: &str) -> Vec<u8> {
+    serde_json::to_vec(&serde_json::json!({
+        "action": "spawn_session",
+        "card_id": card_id,
+        "tug_session_id": to,
+        "project_dir": test_project_dir(),
+        "line_id": format!("line-{from}"),
+        "engine": "codex",
+        "switch_from": from,
+    }))
+    .unwrap()
+}
+
+#[tokio::test]
+async fn a_switch_is_refused_while_the_session_it_leaves_has_a_turn_in_flight() {
+    let (sup, _state_rx, _meta_rx, _control_rx) = make_supervisor_with_store();
+    sup.handle_control("spawn_session", &spawn_payload("card-1", "sess-a"), 10)
+        .await
+        .expect_handled_with("the session the card starts on");
+    let from = sup
+        .ledger
+        .lock()
+        .await
+        .get(&TugSessionId::new("sess-a"))
+        .expect("sess-a has an entry")
+        .clone();
+
+    // A turn running.
+    from.lock().await.stage_turn_active(true);
+    let err = sup
+        .handle_control(
+            "spawn_session",
+            &switch_payload("card-1", "sess-b", "sess-a"),
+            10,
+        )
+        .await
+        .expect_error();
+    assert_eq!(err, ControlError::SwitchMidTurn);
+    {
+        let ledger = sup.ledger.lock().await;
+        assert!(
+            !ledger.contains_key(&TugSessionId::new("sess-b")),
+            "a refused switch seats nothing"
+        );
+        assert!(
+            ledger.contains_key(&TugSessionId::new("sess-a")),
+            "a refused switch leaves the card's session where it was"
+        );
+    }
+
+    // No turn running, and a message queued that is about to open one.
+    {
+        let mut entry = from.lock().await;
+        entry.stage_turn_active(false);
+        entry.queued_commands.insert("sub-queued".to_string());
+    }
+    let err = sup
+        .handle_control(
+            "spawn_session",
+            &switch_payload("card-1", "sess-b", "sess-a"),
+            10,
+        )
+        .await
+        .expect_error();
+    assert_eq!(err, ControlError::SwitchMidTurn);
+
+    // Quiet: the switch is taken.
+    from.lock().await.queued_commands.clear();
+    sup.handle_control(
+        "spawn_session",
+        &switch_payload("card-1", "sess-b", "sess-a"),
+        10,
+    )
+    .await
+    .expect_handled_with("a switch between turns is taken");
+    assert!(
+        sup.ledger
+            .lock()
+            .await
+            .contains_key(&TugSessionId::new("sess-b"))
+    );
+}
+
+#[tokio::test]
+async fn a_spawn_that_switches_from_nothing_live_is_not_a_mid_turn_switch() {
+    // The session being left has no entry here, so it has no turn to protect.
+    let (sup, _state_rx, _meta_rx, _control_rx) = make_supervisor_with_store();
+    sup.handle_control(
+        "spawn_session",
+        &switch_payload("card-1", "sess-b", "sess-gone"),
+        10,
+    )
+    .await
+    .expect_handled_with("a switch from a session with no entry is taken");
+}
+
 // ---- the pay-per-token gate on session open ([B08]) ----
 
 /// A Console-profile login, as the gate's seam would report one.

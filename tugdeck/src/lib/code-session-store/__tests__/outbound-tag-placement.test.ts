@@ -25,6 +25,7 @@ import { KNOWN_CODE_OUTPUT_TYPES, UNWRAPPED_CODE_OUTPUT_TYPES } from "../../code
 const UNWRAPPED_BEFORE_ADMISSION: Record<string, string> = {
   replay_batch: "unwrapped; each inner frame is routed on its own",
   tool_progress: "diverted to ReportStore as a heartbeat",
+  tool_output_delta: "diverted to ReportStore as a running call's output so far",
 };
 
 /** Handled by a store other than the Session card's, named by its file under `src/lib/`. */

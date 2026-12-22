@@ -407,6 +407,7 @@ const controlRequestForward = obj({
   permission_suggestions: opt(arr(anyValue)),
   blocked_path: opt(str),
   tool_use_id: opt(str),
+  changes: opt(arr(obj({ tool_name: str, tool_use_id: str, input: anyObject }))),
   is_question: bool,
 });
 
@@ -613,6 +614,11 @@ const promptAnchor = obj({
   promptUuid: str,
 });
 
+const handoverTaken = obj({
+  type: lit("handover_taken"),
+  ...envelope,
+});
+
 const commandLifecycle = obj({
   type: lit("command_lifecycle"),
   ...envelope,
@@ -679,6 +685,13 @@ const toolProgress = obj({
   tool_name: str,
   elapsed_time_seconds: num,
   parent_tool_use_id: union(str, lit(null)),
+});
+
+const toolOutputDelta = obj({
+  type: lit("tool_output_delta"),
+  ...envelope,
+  tool_use_id: str,
+  delta: str,
 });
 
 /**
@@ -938,6 +951,7 @@ export const OUTBOUND_DECODERS = {
   replay_complete: replayComplete,
   request_replay_dropped: requestReplayDropped,
   prompt_anchor: promptAnchor,
+  handover_taken: handoverTaken,
   command_lifecycle: commandLifecycle,
   follow_on_started: followOnStarted,
   rewind_preview_result: rewindPreviewResult,
@@ -950,6 +964,7 @@ export const OUTBOUND_DECODERS = {
   // decode these, and none of them reaches the reducer as itself.
   replay_batch: replayBatch,
   tool_progress: toolProgress,
+  tool_output_delta: toolOutputDelta,
   // From tugcast, not tugcode — see {@link ReportFrame}.
   report,
   // From tugcast, not tugcode — see {@link SettledRunsFrame}.

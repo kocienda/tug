@@ -772,6 +772,11 @@ export interface ControlRequestForward {
   options?: ReadonlyArray<unknown>;
   decision_reason?: string;
   permission_suggestions?: ReadonlyArray<unknown>;
+  /**
+   * Every file a patch approval covers, each as the tool use the transcript
+   * draws for it. Sent by an engine that asks about a whole patch at once.
+   */
+  changes?: ReadonlyArray<unknown>;
   [key: string]: unknown;
 }
 

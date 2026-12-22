@@ -54,8 +54,14 @@ const PARENT_TOOL_USE_ID = "toolu_01Rvup4w9HGpYnJ4XHoeV3cK";
 describe("subagentsDirFor", () => {
   test("resolves the session's subagents directory", () => {
     expect(
-      subagentsDirFor(ClaudeHome.at("/root"), "/Users/foo/src/tugtool", "sess-1"),
+      subagentsDirFor("claude", { claude: ClaudeHome.at("/root"), codex: "/codex" }, "/Users/foo/src/tugtool", "sess-1"),
     ).toBe("/root/projects/-Users-foo-src-tugtool/sess-1/subagents");
+  });
+
+  test("a Codex session has no background-agent transcripts to read", () => {
+    expect(
+      subagentsDirFor("codex", { claude: ClaudeHome.at("/root"), codex: "/codex" }, "/Users/foo/src/tugtool", "sess-1"),
+    ).toBeNull();
   });
 });
 
@@ -266,10 +272,10 @@ describe("resume orchestration — discovery on claude's real layout", () => {
     );
 
     // The path `runReplay` composes must resolve to our laid-out dir.
-    const resolvedDir = subagentsDirFor(home, projectDir, sessionId);
+    const resolvedDir = subagentsDirFor("claude", { claude: home, codex: "" }, projectDir, sessionId);
     expect(resolvedDir).toBe(subDir);
 
-    const subagents = await readSubagentTranscripts(resolvedDir);
+    const subagents = await readSubagentTranscripts(subDir);
     expect(subagents).toHaveLength(1);
     expect(subagents[0].meta.toolUseId).toBe(PARENT_TOOL_USE_ID);
 

@@ -22,7 +22,7 @@ pub mod login;
 pub mod store;
 
 pub use client::{ModelsAnswer, TokenAnswer, TokenPoster, api_failure, streaming_agent};
-pub use login::{SignInOptions, SignInPrompt, SignedIn, sign_in};
+pub use login::{CALLBACK_WAIT, SignInCancel, SignInOptions, SignInPrompt, SignedIn, sign_in};
 
 use store::{StoreLock, load, lock_store, save};
 
@@ -223,7 +223,7 @@ mod tests {
     use tugopenai_core::token::{REFRESH_MARGIN_SECS, TokenResponse};
 
     use super::*;
-    use crate::store::{Backing, Registration, Stored, lock_backing};
+    use crate::store::{Registration, Stored, credential_path, lock_at};
 
     /// A token endpoint that answers from a script and keeps what it was sent.
     struct FakePoster {
@@ -286,8 +286,9 @@ mod tests {
     }
 
     fn lock_in(dir: &Path) -> (StoreLock, std::path::PathBuf) {
-        let file = dir.join("credential.json");
-        let lock = lock_backing(&Paths::under(dir), Backing::File(file.clone())).unwrap();
+        let paths = Paths::under(dir);
+        let file = credential_path(&paths).unwrap();
+        let lock = lock_at(&paths, file.clone()).unwrap();
         (lock, file)
     }
 
@@ -303,6 +304,30 @@ mod tests {
         let stored = load(&lock).unwrap();
         assert_eq!(stored.credential.unwrap().refresh_token, "refresh-1");
         assert_eq!(stored.registration.unwrap().client_id, "client-1");
+    }
+
+    #[test]
+    fn the_record_lives_in_tugs_data_directory() {
+        let dir = tempfile::tempdir().unwrap();
+        let paths = Paths::under(dir.path());
+        assert_eq!(
+            credential_path(&paths).unwrap(),
+            paths.base_data_dir.join("openai").join("credential.json")
+        );
+    }
+
+    #[test]
+    fn a_leftover_temporary_file_does_not_widen_the_record() {
+        let dir = tempfile::tempdir().unwrap();
+        let (lock, file) = lock_in(dir.path());
+        let tmp = file.with_extension("tmp");
+        std::fs::write(&tmp, b"{}").unwrap();
+        std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o644)).unwrap();
+        save(&lock, &signed_in(now())).unwrap();
+        assert_eq!(
+            std::fs::metadata(&file).unwrap().permissions().mode() & 0o777,
+            0o600
+        );
     }
 
     #[test]

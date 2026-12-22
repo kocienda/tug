@@ -101,6 +101,7 @@ import { GalleryTugFoldHeader } from "./gallery-tug-fold-header";
 import { GalleryTugSettingsGroup } from "./gallery-tug-settings-group";
 import { GalleryTugPopupMenu } from "./gallery-tug-popup-menu";
 import { GalleryTugSegmentedControl } from "./gallery-tug-segmented-control";
+import { GalleryTugSegmentedBadge } from "./gallery-tug-segmented-badge";
 import { GalleryTugArcTrack } from "./gallery-tug-arc-track";
 import { GalleryTugBlockFoldCue } from "./gallery-tug-block-fold-cue";
 import { GalleryTugSessionRow } from "./gallery-tug-session-row";
@@ -836,6 +837,7 @@ export function registerGalleryCards(): void {
     { componentId: "gallery-tug-settings-group", title: "TugSettingsGroup", icon: "Settings", category: CATEGORIES.layout, complex: true, render: () => <GalleryTugSettingsGroup /> },
     { componentId: "gallery-tug-popup-menu", title: "TugPopupMenu", icon: "Menu", category: CATEGORIES.overlays, render: () => <GalleryTugPopupMenu /> },
     { componentId: "gallery-tug-segmented-control", title: "TugSegmentedControl", icon: "ToggleLeft", category: CATEGORIES.selection, render: () => <GalleryTugSegmentedControl /> },
+    { componentId: "gallery-tug-segmented-badge", title: "TugSegmentedBadge", icon: "ToggleLeft", category: CATEGORIES.selection, render: () => <GalleryTugSegmentedBadge /> },
     { componentId: "gallery-tug-arc-track", title: "Arc marks", icon: "Route", category: CATEGORIES.feedback, render: () => <GalleryTugArcTrack /> },
     { componentId: "gallery-tug-session-row", title: "TugSessionRow", icon: "Users", category: CATEGORIES.dataViews, render: () => <GalleryTugSessionRow /> },
     { componentId: "gallery-tug-composer-accessories", title: "Composer find & dictation", icon: "Mic", category: CATEGORIES.textInput, complex: true, render: () => <GalleryTugComposerAccessories /> },

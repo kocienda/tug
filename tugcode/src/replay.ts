@@ -883,6 +883,14 @@ export interface TranslateContext {
    */
   blockCountByMsgId: Map<string, number>;
   /**
+   * The tool uses the turn being read has drawn, by id. A tool use on file a
+   * second time inside one turn is the same call told again with new input,
+   * as a patch that changed while it ran is: it replays as the bare
+   * `tool_use` frame the live turn sent, and opens no second block. Cleared
+   * with `blockCountByMsgId`.
+   */
+  toolUsesDrawn: Set<string>;
+  /**
    * Session-level `sessionInitTokens` (`window(0)`) carried on every
    * replayed `turn_complete`'s telemetry. Captured once before the
    * emit loop from the first turn's input-baseline usage
@@ -918,6 +926,7 @@ export function makeTranslateContext(
     openTurnLocalCommand: false,
     orphanCounter: 0,
     blockCountByMsgId: new Map(),
+    toolUsesDrawn: new Set(),
     sessionInitTokens: null,
     telemetry,
   };
@@ -2009,7 +2018,7 @@ function handleAssistantEntry(
   type BlockRecord =
     | { index: number; kind: "text"; text: string }
     | { index: number; kind: "thinking"; text: string }
-    | { index: number; kind: "tool_use"; toolUseId: string; toolName: string; input: unknown };
+    | { index: number; kind: "tool_use"; toolUseId: string; toolName: string; input: unknown; retold: boolean };
   const blocks: BlockRecord[] = [];
   const baseBlockIndex = entryMsgId.length > 0
     ? ctx.blockCountByMsgId.get(entryMsgId) ?? 0
@@ -2045,14 +2054,18 @@ function handleAssistantEntry(
       // Skip tool_use blocks with no id — they can't be paired with a
       // tool_result and are useless to the reducer.
       if (toolUseId.length > 0) {
+        const retold = ctx.toolUsesDrawn.has(toolUseId);
+        ctx.toolUsesDrawn.add(toolUseId);
         blocks.push({
           index: baseBlockIndex + localBlockIndex,
           kind: "tool_use",
           toolUseId,
           toolName,
           input,
+          retold,
         });
-        localBlockIndex += 1;
+        // A call told again keeps the block it already has.
+        if (!retold) localBlockIndex += 1;
       }
       continue;
     }
@@ -2114,8 +2127,10 @@ function handleAssistantEntry(
               : {}),
             ipc_version: IPC_VERSION,
           };
-    out.push(blockStart);
-    noteContentMsgId(ctx, entryMsgId);
+    if (!(block.kind === "tool_use" && block.retold)) {
+      out.push(blockStart);
+      noteContentMsgId(ctx, entryMsgId);
+    }
 
     if (block.kind === "text") {
       if (block.text.length > 0) {
@@ -2219,6 +2234,7 @@ function handleAssistantEntry(
     if (entryMsgId.length > 0) {
       ctx.blockCountByMsgId.delete(entryMsgId);
     }
+    ctx.toolUsesDrawn.clear();
   }
 
   return out;

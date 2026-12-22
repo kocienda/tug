@@ -10,10 +10,11 @@
 //!
 //! **The store.** One record, machine-wide: the registration OpenAI issued
 //! (which outlives a sign-out, so the next sign-in reuses it) and the tokens.
-//! It lives in the login Keychain. Every read-renew-write happens under one
-//! file lock, because a refresh token is replaced each time it is used and a
-//! reused one ends the sign-in. `TUG_OPENAI_CREDENTIAL_FILE` names a file to
-//! use in the Keychain's place, written `0600`, for a test or a scratch run.
+//! It is `openai/credential.json` in Tug's data directory, readable by its
+//! owner alone. Every read-renew-write happens under one file lock, because a
+//! refresh token is replaced each time it is used and a reused one ends the
+//! sign-in. `TUG_OPENAI_CREDENTIAL_FILE` names another file to use, for a
+//! test or a scratch run.
 //!
 //! No verb here prints a token, and none puts one on a command line.
 
@@ -123,8 +124,16 @@ fn run_login(
         );
         Ok(())
     };
-    let signed_in =
-        tugopenai::sign_in(paths, SignInOptions { port, fresh }, &mut open).map_err(app)?;
+    let signed_in = tugopenai::sign_in(
+        paths,
+        SignInOptions {
+            port,
+            fresh,
+            cancel: None,
+        },
+        &mut open,
+    )
+    .map_err(app)?;
     let credential = signed_in.credential;
     let registered = signed_in.registered;
 

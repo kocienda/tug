@@ -1865,6 +1865,13 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         sendControl("cycle-permission-mode")
     }
 
+    /// Session ▸ AI Engine. The engine's wire name rides `representedObject`;
+    /// the check mark, enablement and title ride each row's registry gate.
+    @objc func setSessionEngineFromMenu(_ sender: NSMenuItem) {
+        guard let engine = sender.representedObject as? String else { return }
+        sendControl("set-session-engine", params: ["engine": engine])
+    }
+
     /// Show/Hide Changes / History ([P05], Spec S04). The represented view name
     /// selects the control frame; tugdeck's card-content responder toggles the
     /// matching Shade.

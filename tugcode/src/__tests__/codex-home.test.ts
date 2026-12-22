@@ -1,39 +1,62 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  readlinkSync,
+  rmSync,
+  statSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import type { OutboundMessage } from "@tugproto/outbound";
+
+import { CodexEngine } from "../codex/engine.ts";
 import {
   codexConfigToml,
-  codexHomeDir,
+  codexPlaces,
   codexRoot,
+  codexThreadsDir,
   ensureCodexHome,
   hookCommand,
+  readHookTrust,
   resolveTugtool,
+  trustVouched,
 } from "../codex/home.ts";
 import { CODEX_MODES, codexModeRow, turnModeParams } from "../codex/modes.ts";
-import { openedEngine, recordedProbeResult, ScriptedTransport } from "./codex-fixture.ts";
+import { openedEngine, recordedProbeResult, recordedResult, ScriptedTransport } from "./codex-fixture.ts";
+
+const TUGTOOL = "/Applications/Tug.app/Contents/MacOS/tugtool";
 
 let root: string;
 let savedRoot: string | undefined;
 let savedData: string | undefined;
+let savedInstance: string | undefined;
 
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "tug-codex-root-"));
   savedRoot = process.env.TUG_CODEX_ROOT;
   savedData = process.env.TUG_DATA_DIR;
+  savedInstance = process.env.TUG_INSTANCE_ID;
 });
 
 afterEach(() => {
-  // Restored by assignment: both readers take an empty value as unset.
+  // Restored by assignment: every reader takes an empty value as unset.
   process.env.TUG_CODEX_ROOT = savedRoot ?? "";
   process.env.TUG_DATA_DIR = savedData ?? "";
+  process.env.TUG_INSTANCE_ID = savedInstance ?? "";
   rmSync(root, { recursive: true, force: true });
 });
 
 describe("the Codex home", () => {
   test("is written once and left byte-identical by a second launch", () => {
-    const { home } = ensureCodexHome(root);
+    const { home } = ensureCodexHome(codexPlaces(root), TUGTOOL);
     expect(home).toBe(join(root, "home"));
     const config = join(home, "config.toml");
     const first = readFileSync(config, "utf8");
@@ -41,16 +64,17 @@ describe("the Codex home", () => {
     // An old timestamp shows whether the second launch wrote the file again.
     const old = new Date("2020-01-01T00:00:00Z");
     utimesSync(config, old, old);
-    expect(ensureCodexHome(root).home).toBe(home);
+    expect(ensureCodexHome(codexPlaces(root), TUGTOOL).home).toBe(home);
     expect(readFileSync(config, "utf8")).toBe(first);
     expect(statSync(config).mtimeMs).toBe(old.getTime());
-    expect(readdirSync(home)).toEqual(["config.toml"]);
+    // Nothing but the files and the link: a write leaves no temporary file behind.
+    expect(readdirSync(home).sort()).toEqual(["config.toml", "hooks.json", "sessions"]);
   });
 
   test("puts back a config somebody changed", () => {
-    const { home } = ensureCodexHome(root);
+    const { home } = ensureCodexHome(codexPlaces(root), TUGTOOL);
     writeFileSync(join(home, "config.toml"), 'model_provider = "something-else"\n');
-    ensureCodexHome(root);
+    ensureCodexHome(codexPlaces(root), TUGTOOL);
     expect(readFileSync(join(home, "config.toml"), "utf8")).toBe(codexConfigToml());
   });
 
@@ -66,13 +90,75 @@ describe("the Codex home", () => {
     expect(config).toContain('[shell_environment_policy]\nexclude = ["ACCESS_TOKEN"]\n');
   });
 
-  test("lives under TUG_CODEX_ROOT when set, else under Tug's data root", () => {
+  test("the shared root is TUG_CODEX_ROOT when set, else under Tug's data root", () => {
     process.env.TUG_CODEX_ROOT = "/somewhere/codex";
     expect(codexRoot()).toBe("/somewhere/codex");
-    expect(codexHomeDir()).toBe("/somewhere/codex/home");
     process.env.TUG_CODEX_ROOT = "";
     process.env.TUG_DATA_DIR = "/data";
     expect(codexRoot()).toBe("/data/Tug/codex");
+  });
+
+  test("the home is the instance's own, and the root every instance shares", () => {
+    process.env.TUG_CODEX_ROOT = "";
+    process.env.TUG_DATA_DIR = "/data";
+    process.env.TUG_INSTANCE_ID = "release-main";
+    expect(codexPlaces()).toEqual({
+      root: "/data/Tug/codex",
+      home: "/data/Tug/instances/release-main/codex/home",
+    });
+    process.env.TUG_INSTANCE_ID = "debug-main";
+    expect(codexPlaces()).toEqual({
+      root: "/data/Tug/codex",
+      home: "/data/Tug/instances/debug-main/codex/home",
+    });
+    // A process with no instance uses the home under the shared root.
+    process.env.TUG_INSTANCE_ID = "";
+    expect(codexPlaces()).toEqual({ root: "/data/Tug/codex", home: "/data/Tug/codex/home" });
+  });
+
+  test("a redirected root holds its own home, whatever the instance", () => {
+    // The harness isolation: one variable moves the home, the threads and the journals.
+    process.env.TUG_CODEX_ROOT = "/scratch/codex";
+    process.env.TUG_INSTANCE_ID = "apptest-x";
+    expect(codexPlaces()).toEqual({ root: "/scratch/codex", home: "/scratch/codex/home" });
+    expect(codexThreadsDir()).toBe("/scratch/codex/sessions");
+    expect(codexPlaces("/named")).toEqual({ root: "/named", home: "/named/home" });
+  });
+
+  test("two instances' homes name their own tugtool and share one set of threads", () => {
+    const release = { root, home: join(root, "instances", "release", "home") };
+    const debug = { root, home: join(root, "instances", "debug", "home") };
+    ensureCodexHome(release, "/Release/Tug.app/Contents/MacOS/tugtool");
+    ensureCodexHome(debug, "/Debug/Tug.app/Contents/MacOS/tugtool");
+    // The second launch left the first instance's files alone.
+    expect(readFileSync(join(release.home, "hooks.json"), "utf8")).toContain("/Release/Tug.app");
+    expect(readFileSync(join(debug.home, "hooks.json"), "utf8")).toContain("/Debug/Tug.app");
+    for (const home of [release.home, debug.home]) {
+      expect(lstatSync(join(home, "sessions")).isSymbolicLink()).toBe(true);
+      expect(readlinkSync(join(home, "sessions"))).toBe(join(root, "sessions"));
+    }
+    writeFileSync(join(release.home, "sessions", "rollout.jsonl"), "{}\n");
+    expect(readdirSync(join(debug.home, "sessions"))).toEqual(["rollout.jsonl"]);
+  });
+
+  test("threads written into the one shared home become the shared store", () => {
+    const earlier = join(root, "home", "sessions", "2026");
+    mkdirSync(earlier, { recursive: true });
+    writeFileSync(join(earlier, "rollout.jsonl"), "{}\n");
+    const instance = { root, home: join(root, "instances", "release", "home") };
+    ensureCodexHome(instance, TUGTOOL);
+    expect(readdirSync(join(root, "sessions", "2026"))).toEqual(["rollout.jsonl"]);
+    expect(readdirSync(join(instance.home, "sessions", "2026"))).toEqual(["rollout.jsonl"]);
+    // The home under the root reaches them the same way.
+    ensureCodexHome(codexPlaces(root), TUGTOOL);
+    expect(readlinkSync(join(root, "home", "sessions"))).toBe(join(root, "sessions"));
+  });
+
+  test("a home holding threads of its own beside the store is refused, not merged", () => {
+    const instance = { root, home: join(root, "instances", "release", "home") };
+    mkdirSync(join(root, "sessions"), { recursive: true });
+    mkdirSync(join(instance.home, "sessions"), { recursive: true });
+    expect(() => ensureCodexHome(instance, TUGTOOL)).toThrow(/holds Codex threads of its own/);
   });
 });
 
@@ -103,8 +189,6 @@ describe("Tug's modes on Codex", () => {
 });
 
 describe("Tug's hook in the Codex home", () => {
-  const TUGTOOL = "/Applications/Tug.app/Contents/MacOS/tugtool";
-
   /** The recorded `hooks/list` answer, naming Tug's hook where the capture named its own. */
   function hooksListAnswer(trustStatus: "trusted" | "untrusted" = "untrusted") {
     const recorded = recordedProbeResult("pre-tool-use-hook", "D", "hooks/list");
@@ -114,9 +198,57 @@ describe("Tug's hook in the Codex home", () => {
     };
   }
   const RECORDED_HOOK = recordedProbeResult("pre-tool-use-hook", "D", "hooks/list").data[0].hooks[0];
+  const RECORDED_VERSION = /\/(\d+\.\d+\.\d+)/.exec(recordedResult("initialize").userAgent)![1]!;
+
+  /**
+   * A Codex that reports the hook untrusted until a process is replaced, as
+   * the real one does once the config names the hash.
+   */
+  function codexThatLearnsTrust(): ScriptedTransport {
+    const transport = new ScriptedTransport();
+    transport.answers.set("hooks/list", () =>
+      hooksListAnswer(transport.requests("initialize").length > 1 ? "trusted" : "untrusted"),
+    );
+    return transport;
+  }
+
+  /** A Codex of another version: the recorded handshake under a different user agent. */
+  function asVersion(transport: ScriptedTransport, version: string): ScriptedTransport {
+    transport.answers.set("initialize", () => ({
+      ...recordedResult("initialize"),
+      userAgent: `tug/${version} (Mac OS 27.0.1; arm64)`,
+    }));
+    return transport;
+  }
+
+  /** A handshake expected to fail: what it threw, what it emitted, what it sent. */
+  async function refusedEngine(options: { transport: ScriptedTransport; tugtool?: string | null }) {
+    const frames: OutboundMessage[] = [];
+    const engine = new CodexEngine({
+      projectDir: "/work/project",
+      sessionId: "tug-session-1",
+      sessionMode: "new",
+      accessToken: "a-token",
+      emit: (msg) => frames.push(msg),
+      openTransport: () => options.transport,
+      pluginDir: "/nonexistent-tug-plugin",
+      journalPath: null,
+      sessionsDbPath: null,
+      codexRoot: root,
+      tugtool: options.tugtool === undefined ? TUGTOOL : options.tugtool,
+    });
+    let thrown: unknown = null;
+    try {
+      await engine.handshake(1);
+    } catch (err) {
+      thrown = err;
+    }
+    const said = frames.find((frame) => frame.type === "error");
+    return { thrown, said, transport: options.transport };
+  }
 
   test("the hooks file names the resolved tugtool over every tool", () => {
-    const { home, hookCommand: command } = ensureCodexHome(root, TUGTOOL);
+    const { home, hookCommand: command } = ensureCodexHome(codexPlaces(root), TUGTOOL);
     expect(command).toBe(`${TUGTOOL} hook pre-tool-use`);
     expect(JSON.parse(readFileSync(join(home, "hooks.json"), "utf8"))).toEqual({
       hooks: {
@@ -127,11 +259,14 @@ describe("Tug's hook in the Codex home", () => {
     });
   });
 
-  test("with no tugtool the hook is taken out and the session runs without it", () => {
-    const { home } = ensureCodexHome(root, TUGTOOL);
-    const bare = ensureCodexHome(root, null);
-    expect(bare.hookCommand).toBeNull();
-    expect(readdirSync(home)).not.toContain("hooks.json");
+  test("with no tugtool there is no hook to run, so no session starts and the card is told why", async () => {
+    const { thrown, said, transport } = await refusedEngine({
+      transport: new ScriptedTransport(),
+      tugtool: null,
+    });
+    expect(thrown).toBeInstanceOf(Error);
+    expect(said).toMatchObject({ type: "error", message: expect.stringContaining("tugtool was not found") });
+    expect(transport.sent).toEqual([]);
   });
 
   test("tugtool is found on PATH, then beside the plugin, then under TUG_BUNDLE_PATH", () => {
@@ -156,9 +291,11 @@ describe("Tug's hook in the Codex home", () => {
     const { engine, transport } = await openedEngine({
       codexRoot: root,
       tugtool: TUGTOOL,
-      transport: scriptedWithHooks(hooksListAnswer()),
+      transport: codexThatLearnsTrust(),
     });
+    // Asked once to learn the hash, and once more of the process that read it.
     expect(transport.requests("hooks/list")).toEqual([
+      expect.objectContaining({ params: { cwds: ["/work/project"] } }),
       expect.objectContaining({ params: { cwds: ["/work/project"] } }),
     ]);
     const config = readFileSync(join(root, "home", "config.toml"), "utf8");
@@ -173,11 +310,12 @@ describe("Tug's hook in the Codex home", () => {
   });
 
   test("a second launch with the same cache asks nothing", async () => {
-    await openedEngine({ codexRoot: root, tugtool: TUGTOOL, transport: scriptedWithHooks(hooksListAnswer()) });
+    await openedEngine({ codexRoot: root, tugtool: TUGTOOL, transport: codexThatLearnsTrust() });
+    expect(readHookTrust(join(root, "home"), hookCommand(TUGTOOL))?.codexVersion).toBe(RECORDED_VERSION);
     const again = await openedEngine({
       codexRoot: root,
       tugtool: TUGTOOL,
-      transport: scriptedWithHooks(hooksListAnswer()),
+      transport: codexThatLearnsTrust(),
     });
     expect(again.transport.requests("hooks/list")).toHaveLength(0);
     expect(again.transport.requests("initialize")).toHaveLength(1);
@@ -197,10 +335,74 @@ describe("Tug's hook in the Codex home", () => {
   });
 
   test("a different tugtool is trusted afresh", async () => {
-    await openedEngine({ codexRoot: root, tugtool: TUGTOOL, transport: scriptedWithHooks(hooksListAnswer()) });
-    const moved = ensureCodexHome(root, "/elsewhere/tugtool");
-    expect(moved.hookTrusted).toBe(false);
+    await openedEngine({ codexRoot: root, tugtool: TUGTOOL, transport: codexThatLearnsTrust() });
+    const moved = ensureCodexHome(codexPlaces(root), "/elsewhere/tugtool");
+    expect(moved.recorded).toBeNull();
     expect(readFileSync(join(root, "home", "config.toml"), "utf8")).not.toContain("trusted_hash");
+  });
+
+  test("the record vouches only for the same command under the same Codex version", () => {
+    const recorded = { command: "a hook", codexVersion: "0.179.0", key: "k", hash: "h" };
+    expect(trustVouched(recorded, "a hook", "0.179.0")).toBe(true);
+    expect(trustVouched(recorded, "a hook", "0.180.0")).toBe(false);
+    expect(trustVouched(recorded, "another hook", "0.179.0")).toBe(false);
+    // A Codex that names no version is always asked, and so is a record that kept none.
+    expect(trustVouched(recorded, "a hook", null)).toBe(false);
+    expect(trustVouched({ ...recorded, codexVersion: null }, "a hook", null)).toBe(false);
+    expect(trustVouched(null, "a hook", "0.179.0")).toBe(false);
+  });
+
+  test("a Codex of another version is asked again, and its new hash replaces the recorded one", async () => {
+    await openedEngine({ codexRoot: root, tugtool: TUGTOOL, transport: codexThatLearnsTrust() });
+    // The upgraded Codex hashes the same hook differently, so the hash on
+    // record no longer trusts it.
+    const upgraded = asVersion(new ScriptedTransport(), "0.180.0");
+    const rehashed = (trustStatus: "trusted" | "untrusted") => {
+      const answer = hooksListAnswer(trustStatus);
+      return { data: [{ ...answer.data[0], hooks: [{ ...answer.data[0]!.hooks[0], currentHash: "sha256:rehashed" }] }] };
+    };
+    upgraded.answers.set("hooks/list", () =>
+      rehashed(upgraded.requests("initialize").length > 1 ? "trusted" : "untrusted"),
+    );
+    await openedEngine({ codexRoot: root, tugtool: TUGTOOL, transport: upgraded });
+    expect(upgraded.requests("hooks/list")).toHaveLength(2);
+    expect(upgraded.requests("initialize")).toHaveLength(2);
+    expect(readFileSync(join(root, "home", "config.toml"), "utf8")).toContain('trusted_hash = "sha256:rehashed"');
+    expect(readHookTrust(join(root, "home"), hookCommand(TUGTOOL))).toMatchObject({
+      codexVersion: "0.180.0",
+      hash: "sha256:rehashed",
+    });
+  });
+
+  test("a hook still untrusted after the restart starts no session, and the card is told why", async () => {
+    const { thrown, said, transport } = await refusedEngine({ transport: scriptedWithHooks(hooksListAnswer()) });
+    expect(thrown).toBeInstanceOf(Error);
+    expect(said).toMatchObject({
+      type: "error",
+      message: expect.stringContaining("Codex does not trust Tug's PreToolUse hook"),
+    });
+    expect(transport.requests("thread/start")).toHaveLength(0);
+    expect(transport.requests("turn/start")).toHaveLength(0);
+  });
+
+  test("a hook Codex does not list starts no session", async () => {
+    const { said, transport } = await refusedEngine({ transport: scriptedWithHooks({ data: [] }) });
+    expect(said).toMatchObject({
+      type: "error",
+      message: expect.stringContaining("Codex did not list Tug's PreToolUse hook"),
+    });
+    expect(transport.requests("thread/start")).toHaveLength(0);
+  });
+
+  test("a hooks/list that fails starts no session", async () => {
+    const transport = new ScriptedTransport();
+    transport.refuse.add("hooks/list");
+    const { said } = await refusedEngine({ transport });
+    expect(said).toMatchObject({
+      type: "error",
+      message: expect.stringContaining("Codex could not list its hooks"),
+    });
+    expect(transport.requests("thread/start")).toHaveLength(0);
   });
 });
 

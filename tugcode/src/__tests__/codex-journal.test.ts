@@ -13,7 +13,7 @@ import { dirname, join } from "node:path";
 
 import type { OutboundMessage } from "@tugproto/outbound";
 
-import { CodexJournal, STOPPED_TEXT } from "../codex/journal-writer.ts";
+import { CodexJournal, INTERRUPTED_TEXT, STOPPED_TEXT } from "../codex/journal-writer.ts";
 import { CodexMapper } from "../codex/mapping.ts";
 import { translateJsonlSession } from "../replay.ts";
 import { openedEngine, recordedInbound, recordedNotifications, recordedSent } from "./codex-fixture.ts";
@@ -47,6 +47,7 @@ function shape(frames: OutboundMessage[]): string[] {
     if (f.type === "tool_use") out.push(`use:${f.tool_name}:${f.tool_use_id}:${JSON.stringify(f.input)}`);
     if (f.type === "tool_result") out.push(`result:${f.tool_use_id}:${f.is_error}:${f.output}`);
     if (f.type === "turn_complete") out.push(`done:${f.msg_id}`);
+    if (f.type === "turn_complete" && f.result === "interrupted") out.push("interrupted");
   }
   return out;
 }
@@ -143,6 +144,8 @@ describe("a journal of two recorded turns", () => {
       expect(typeof closer.message.id).toBe("string");
       expect(closer.message.model).toBe("gpt-5.2-codex");
       expect(typeof closer.message.usage.input_tokens).toBe("number");
+      // What the turn produced was on file before it; the close holds none of it.
+      expect(closer.message.content).toEqual([]);
     }
     // What the user typed carries the mode, which is what marks it as typed.
     const typed = all.filter((r) => r.type === "user" && r.permissionMode !== undefined);
@@ -180,12 +183,12 @@ describe("how a turn closes", () => {
     expect(shape(await replay(path)).at(-1)).toStartWith("done:");
   });
 
-  test("a compaction is a boundary on file, and replays as one", async () => {
+  test("a compaction is its command and its boundary on file, with no reply", async () => {
     const path = join(dir, `${SESSION}.jsonl`);
     const journal = journalAt(path);
     const mapper = new CodexMapper();
     mapper.manualCompact = true;
-    journal.userTurn([{ type: "text", text: "/compact" }], "default", "sub-compact");
+    journal.command("compact", "", "sub-compact");
     for (const { method, params } of recordedNotifications("compact")) {
       for (const frame of mapper.notification(method, params)) journal.frame(frame);
       if (method === "turn/completed") break;
@@ -193,11 +196,17 @@ describe("how a turn closes", () => {
     journal.close();
 
     const all = records(path);
-    expect(all.map((r) => r.type)).toEqual(["user", "system", "assistant"]);
+    expect(all.map((r) => r.type)).toEqual(["user", "system"]);
+    expect(all[0]!.uuid).toBe("sub-compact");
+    expect(all[0]!.message.content).toStartWith("<command-name>/compact</command-name>");
     expect(all[1]).toMatchObject({ subtype: "compact_boundary", compactMetadata: { trigger: "manual" } });
     const replayed = await replay(path);
     expect(replayed.filter((f) => f.type === "compact_boundary")).toHaveLength(1);
-    expect(replayed.filter((f) => f.type === "turn_complete")).toHaveLength(1);
+    // The command's turn closes as done, never as interrupted, and a journal
+    // opened again finds nothing to close.
+    expect(replayed.filter((f) => f.type === "turn_complete").map((f) => (f as Loose).result)).toEqual(["success"]);
+    journalAt(path).recover();
+    expect(records(path)).toHaveLength(2);
   });
 
   test("a turn Codex ran by itself leaves no closing record behind", () => {
@@ -210,6 +219,98 @@ describe("how a turn closes", () => {
     }
     journal.close();
     expect(records(path).map((r) => r.type)).toEqual(["system"]);
+  });
+
+  test("what a turn produced is on file the moment it is produced", () => {
+    const path = join(dir, `${SESSION}.jsonl`);
+    const journal = journalAt(path);
+    const mapper = new CodexMapper();
+    journal.userTurn([{ type: "text", text: promptOf("turn-shell-and-patch") }], "default", "sub-live");
+    let frames = 0;
+    for (const { method, params } of recordedNotifications("turn-shell-and-patch")) {
+      for (const frame of mapper.notification(method, params)) {
+        journal.frame(frame);
+        const recorded =
+          (frame.type === "assistant_text" && !frame.is_partial) ||
+          (frame.type === "thinking_text" && !frame.is_partial) ||
+          frame.type === "tool_use" ||
+          frame.type === "tool_result";
+        if (!recorded) continue;
+        frames += 1;
+        // Read with the journal still open: nothing is kept back for later.
+        expect(records(path)).toHaveLength(1 + frames);
+      }
+    }
+    expect(frames).toBeGreaterThan(3);
+    journal.close();
+  });
+
+  test("a turn cut off by a crash is closed as interrupted when the journal is next opened", async () => {
+    const path = join(dir, `${SESSION}.jsonl`);
+    const crashed = journalAt(path);
+    const mapper = new CodexMapper();
+    crashed.userTurn([{ type: "text", text: promptOf("turn-shell-and-patch") }], "default", "sub-crash");
+    for (const { method, params } of recordedNotifications("turn-shell-and-patch")) {
+      if (method === "turn/completed") break;
+      for (const frame of mapper.notification(method, params)) crashed.frame(frame);
+    }
+    // The process dies here: no close is written, and nothing is flushed.
+    const before = records(path);
+    expect(before.some((r) => r.message?.stop_reason !== undefined)).toBe(false);
+    expect(before.filter((r) => r.type === "assistant").length).toBeGreaterThan(1);
+
+    journalAt(path).recover();
+    const after = records(path);
+    expect(after).toHaveLength(before.length + 1);
+    expect(after.at(-1)).toMatchObject({
+      type: "user",
+      parentUuid: before.at(-1)!.uuid,
+      message: { content: [{ type: "text", text: INTERRUPTED_TEXT }] },
+    });
+    expect(after.at(-1)!.permissionMode).toBeUndefined();
+
+    // Everything the turn produced comes back, and the turn reads as interrupted.
+    const replayed = await replay(path);
+    const drawn = shape(replayed);
+    expect(drawn.filter((line) => line.startsWith("use:")).length).toBeGreaterThan(0);
+    expect(drawn.at(-1)).toBe("interrupted");
+    expect(replayed.filter((f) => f.type === "add_user_message")).toHaveLength(1);
+
+    // Opened once more, a journal already closed gains nothing; the next turn follows on.
+    const resumed = journalAt(path);
+    resumed.recover();
+    expect(records(path)).toHaveLength(after.length);
+    resumed.userTurn([{ type: "text", text: "and again" }], "default", "sub-next");
+    resumed.close();
+    expect(records(path).at(-1)).toMatchObject({ uuid: "sub-next", parentUuid: after.at(-1)!.uuid });
+  });
+
+  test("a line torn by a crash does not swallow the record after it", () => {
+    const path = join(dir, `${SESSION}.jsonl`);
+    const crashed = journalAt(path);
+    crashed.userTurn([{ type: "text", text: "hello" }], "default", "sub-torn");
+    crashed.close();
+    writeFileSync(path, `${readFileSync(path, "utf8")}{"type":"assistant","message":{"id":"turn-1","cont`);
+
+    journalAt(path).recover();
+    const lines = readFileSync(path, "utf8").split("\n").filter((line) => line.length > 0);
+    expect(lines).toHaveLength(3);
+    expect(JSON.parse(lines[2]!)).toMatchObject({
+      parentUuid: "sub-torn",
+      message: { content: [{ type: "text", text: INTERRUPTED_TEXT }] },
+    });
+  });
+
+  test("a journal with every turn closed is left as it is", () => {
+    const path = join(dir, `${SESSION}.jsonl`);
+    writeTwoTurns(path);
+    const before = readFileSync(path, "utf8");
+    journalAt(path).recover();
+    expect(readFileSync(path, "utf8")).toBe(before);
+    // And a thread with no journal yet is not given one.
+    const fresh = join(dir, "none.jsonl");
+    journalAt(fresh).recover();
+    expect(() => readFileSync(fresh, "utf8")).toThrow();
   });
 
   test("a resumed thread's records continue the chain already on file", () => {

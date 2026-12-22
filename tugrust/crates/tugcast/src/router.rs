@@ -1869,6 +1869,10 @@ async fn intercept_session_control(
             detail: "unknown_engine",
             login: None,
         },
+        ControlOutcome::Error(ControlError::SwitchMidTurn) => ControlIntercept::HandledError {
+            detail: "switch_mid_turn",
+            login: None,
+        },
     }
 }
 

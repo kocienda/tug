@@ -9,20 +9,15 @@ describe("jsonlPathFor", () => {
   const THREAD = "01a29a19-d3bd-7cd0-b1ac-5bba48684d93";
 
   test("a Codex history is a journal under Tug's Codex root, named for the thread", () => {
-    const saved = process.env.TUG_CODEX_ROOT;
-    process.env.TUG_CODEX_ROOT = "/data/codex";
-    try {
-      // A literal engine is a fixture's to state; production passes the session's.
-      const engine = ENGINE_NAMES[1];
-      expect(jsonlPathFor(engine, home, "/work/my project", THREAD)).toBe(
-        `/data/codex/journals/-work-my-project/${THREAD}.jsonl`,
-      );
-      expect(jsonlPathFor(ENGINE_NAMES[0], home, "/work/my project", THREAD)).toBe(
-        `/homes/claude/projects/-work-my-project/${THREAD}.jsonl`,
-      );
-    } finally {
-      process.env.TUG_CODEX_ROOT = saved ?? "";
-    }
+    const roots = { claude: home, codex: "/data/codex" };
+    // A literal engine is a fixture's to state; production passes the session's.
+    const engine = ENGINE_NAMES[1];
+    expect(jsonlPathFor(engine, roots, "/work/my project", THREAD)).toBe(
+      `/data/codex/journals/-work-my-project/${THREAD}.jsonl`,
+    );
+    expect(jsonlPathFor(ENGINE_NAMES[0], roots, "/work/my project", THREAD)).toBe(
+      `/homes/claude/projects/-work-my-project/${THREAD}.jsonl`,
+    );
   });
 });
 

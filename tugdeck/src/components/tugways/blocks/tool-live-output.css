@@ -1,0 +1,26 @@
+/* @tug-pairings:
+   - --tugx-block-strip-bg / --tugx-toolnotice-padding                  (the notice band's strip surface)
+   - --tugx-block-strip-border                                          (band→body divider)
+   - --tugx-block-text-color                                            (neutral output text)
+   - --tugx-block-code-font                                             (shared mono family)
+*/
+
+/* A running tool call's output so far, on an engine that streams it
+   (`ToolLiveOutput`). It rides the notice band's strip — same surface,
+   padding, rule and type — holds a dozen lines, and is kept at its end as
+   more arrive; the text is painted onto the element from the store [L06]. */
+.tool-live-output {
+  margin: 0;
+  max-height: 12lh;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: var(--tugx-toolnotice-padding);
+  background: var(--tugx-block-strip-bg);
+  border-top: 1px solid var(--tugx-block-strip-border);
+  color: var(--tugx-block-text-color);
+  font-family: var(--tugx-block-code-font);
+  font-size: var(--tugx-toolnotice-text-size);
+  line-height: var(--tugx-toolnotice-line);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

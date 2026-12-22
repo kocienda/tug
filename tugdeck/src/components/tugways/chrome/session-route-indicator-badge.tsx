@@ -102,6 +102,8 @@ export interface EngineVersionFacts {
   version: string | null;
   /** The live version, else the last-known Claude Code version. */
   displayVersion: string | null;
+  /** The last Claude Code version any session ran, whatever this one runs on. */
+  lastKnownClaudeVersion: string | null;
   /** The drift found in the transcript. */
   summary: DriftSummary;
 }
@@ -163,6 +165,7 @@ export function useEngineVersionFacts(
     engine,
     version,
     displayVersion: version ?? (isClaude ? lastKnownVersion : null),
+    lastKnownClaudeVersion: lastKnownVersion,
     summary,
   };
 }

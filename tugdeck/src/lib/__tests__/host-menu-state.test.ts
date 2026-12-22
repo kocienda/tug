@@ -634,6 +634,8 @@ describe("HostMenuStatePublisher", () => {
     commitReady: false,
     hasCustomName: false,
     hasArc: false,
+    engine: "claude",
+    codexUnavailable: "",
     ...overrides,
   });
 

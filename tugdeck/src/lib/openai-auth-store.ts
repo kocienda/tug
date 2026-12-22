@@ -42,14 +42,31 @@ export interface OpenaiAuthSnapshot {
   authProbed: boolean;
   /** A Continue with ChatGPT press from this page is waiting on the browser. */
   signingIn: boolean;
+  /**
+   * The press found a sign-in already waiting, whose page tugcast brought
+   * forward: the row says to finish it there.
+   */
+  signInAlreadyOpen: boolean;
   /** The last sign-in from this page ended without a sign-in. */
   signInFailed: boolean;
+  /** Why it ended, as a sentence, when that is known. */
+  signInError: string | null;
   /**
    * OpenAI's one-time notice is owed: the sign-in this page started was the
    * first to store a credential on this machine ([B23]). Cleared when the
    * user dismisses it.
    */
   firstSignInNotice: boolean;
+}
+
+/** How an `openai_auth_result` that answers a sign-in says it ended. */
+export interface SignInEnding {
+  /** tugcast's reason the sign-in did not finish. */
+  error?: string | null;
+  /** The user cancelled it. */
+  cancelled?: boolean;
+  /** A sign-in was already waiting, and its page was brought forward. */
+  signInOpen?: boolean;
 }
 
 const INITIAL: OpenaiAuthSnapshot = {
@@ -62,14 +79,121 @@ const INITIAL: OpenaiAuthSnapshot = {
   reason: null,
   authProbed: false,
   signingIn: false,
+  signInAlreadyOpen: false,
   signInFailed: false,
+  signInError: null,
   firstSignInNotice: false,
 };
 
+/**
+ * How long the row waits on a sign-in before it stops waiting: tugcast's own
+ * wait for the browser (five minutes) and a margin for its answer to arrive.
+ * Past it the answer was lost, and the row offers the sign-in again.
+ */
+export const SIGN_IN_DEADLINE_MS = 330_000;
+
+/** The sentences a sign-in ends on when tugcast is not the one ending it. */
+export const SIGN_IN_NOT_CONNECTED = "Tug isn’t connected, so the sign-in couldn’t start.";
+export const SIGN_IN_CONNECTION_LOST = "The connection to Tug was lost during the sign-in.";
+export const SIGN_IN_DEADLINE_PASSED = "No answer came back from the sign-in.";
+
+/** What the store needs of the connection: a send that says whether it went, and the disconnect watch. */
+export interface SignInConnection {
+  trySendControlFrame(action: "openai_sign_in" | "openai_sign_in_cancel"): boolean;
+  onDisconnectState(callback: (state: { disconnected: boolean }) => void): () => void;
+}
+
+/** tugcast's error, as the row's sentence: capitalised and ended. */
+function sentence(error: string): string {
+  const s = error.charAt(0).toUpperCase() + error.slice(1);
+  return /[.!?]$/.test(s) ? s : `${s}.`;
+}
+
 class OpenaiAuthStore extends Subscribable {
   private _snapshot: OpenaiAuthSnapshot = INITIAL;
+  /** The busy state's own deadline and disconnect watch, while it waits. */
+  private _deadline: ReturnType<typeof setTimeout> | null = null;
+  private _unwatchConnection: (() => void) | null = null;
 
   getSnapshot = (): OpenaiAuthSnapshot => this._snapshot;
+
+  /** Stop the deadline and the disconnect watch: the wait is over. */
+  private _endWait(): void {
+    if (this._deadline !== null) clearTimeout(this._deadline);
+    this._deadline = null;
+    this._unwatchConnection?.();
+    this._unwatchConnection = null;
+  }
+
+  /** Start (or restart) the deadline, and watch the connection once. */
+  private _startWait(connection: SignInConnection | null, deadlineMs: number): void {
+    if (this._deadline !== null) clearTimeout(this._deadline);
+    this._deadline = setTimeout(() => this.stopWaiting(SIGN_IN_DEADLINE_PASSED), deadlineMs);
+    if (this._unwatchConnection === null && connection !== null) {
+      this._unwatchConnection = connection.onDisconnectState((state) => {
+        if (state.disconnected) this.stopWaiting(SIGN_IN_CONNECTION_LOST);
+      });
+    }
+  }
+
+  /**
+   * A Continue with ChatGPT press: ask tugcast to sign in, and wait on the
+   * browser with a deadline of its own and an eye on the connection. With no
+   * connection the press states that, and nothing waits.
+   */
+  requestSignIn(connection: SignInConnection | null, deadlineMs = SIGN_IN_DEADLINE_MS): void {
+    if (connection === null || !connection.trySendControlFrame("openai_sign_in")) {
+      this._endWait();
+      this._snapshot = {
+        ...this._snapshot,
+        signingIn: false,
+        signInAlreadyOpen: false,
+        signInFailed: true,
+        signInError: SIGN_IN_NOT_CONNECTED,
+      };
+      this.notify();
+      return;
+    }
+    this.setSigningIn();
+    this._startWait(connection, deadlineMs);
+  }
+
+  /**
+   * The row's Cancel: ask tugcast to end the sign-in, and give the row back
+   * now. A cancel is not a failure, and tugcast's answer to it changes nothing
+   * more.
+   */
+  cancelSignIn(connection: SignInConnection | null): void {
+    connection?.trySendControlFrame("openai_sign_in_cancel");
+    this._endWait();
+    if (!this._snapshot.signingIn) return;
+    this._snapshot = {
+      ...this._snapshot,
+      signingIn: false,
+      signInAlreadyOpen: false,
+      signInFailed: false,
+      signInError: null,
+    };
+    this.notify();
+  }
+
+  /**
+   * The wait ended without tugcast's answer: the deadline passed or the
+   * connection was lost. The row offers the sign-in again, saying why. A
+   * no-op when no sign-in is waiting.
+   */
+  stopWaiting(why: string): void {
+    this._endWait();
+    if (!this._snapshot.signingIn) return;
+    this._snapshot = {
+      ...this._snapshot,
+      signingIn: false,
+      signInAlreadyOpen: false,
+      signInFailed: true,
+      signInError: why,
+    };
+    this.notify();
+  }
 
   applyVersion(installed: string | null, floor: string | null): void {
     this._snapshot = { ...this._snapshot, installed, floor, versionProbed: true };
@@ -89,26 +213,55 @@ class OpenaiAuthStore extends Subscribable {
     planType: string | null,
     reason: string | null = null,
     firstSignIn = false,
+    ending: SignInEnding = {},
   ): void {
-    const answered = this._snapshot.signingIn;
-    this._snapshot = {
-      ...this._snapshot,
+    const status = {
       signedIn,
       email,
       planType,
       reason: signedIn === true ? null : reason,
       authProbed: true,
+    };
+    // A sign-in was already waiting: this press is answered by that one, so
+    // the row keeps waiting, now saying where.
+    if (ending.signInOpen === true && this._snapshot.signingIn) {
+      this._snapshot = { ...this._snapshot, ...status, signInAlreadyOpen: true };
+      this._startWait(null, SIGN_IN_DEADLINE_MS);
+      this.notify();
+      return;
+    }
+    const answered = this._snapshot.signingIn;
+    // A cancel ends the sign-in and is not a failure.
+    const failed = answered && signedIn !== true && ending.cancelled !== true;
+    this._endWait();
+    this._snapshot = {
+      ...this._snapshot,
+      ...status,
       signingIn: false,
-      signInFailed: answered ? signedIn !== true : signedIn === true ? false : this._snapshot.signInFailed,
+      signInAlreadyOpen: false,
+      signInFailed: answered ? failed : signedIn === true ? false : this._snapshot.signInFailed,
+      signInError: answered
+        ? failed && ending.error
+          ? sentence(ending.error)
+          : null
+        : signedIn === true
+          ? null
+          : this._snapshot.signInError,
       firstSignInNotice:
         this._snapshot.firstSignInNotice || (answered && signedIn === true && firstSignIn),
     };
     this.notify();
   }
 
-  /** A Continue with ChatGPT press: the row waits on the browser. */
+  /** The row waits on the browser. {@link requestSignIn} is the press; this is its state alone. */
   setSigningIn(): void {
-    this._snapshot = { ...this._snapshot, signingIn: true, signInFailed: false };
+    this._snapshot = {
+      ...this._snapshot,
+      signingIn: true,
+      signInAlreadyOpen: false,
+      signInFailed: false,
+      signInError: null,
+    };
     this.notify();
   }
 
@@ -121,6 +274,7 @@ class OpenaiAuthStore extends Subscribable {
 
   /** Test-only: back to nothing known. */
   _resetForTest(): void {
+    this._endWait();
     this._snapshot = INITIAL;
     this.notify();
   }
@@ -139,7 +293,11 @@ export function applyCodexVersionPayload(payload: Record<string, unknown>): void
   openaiAuthStore.applyVersion(str(payload.installed), str(payload.floor));
 }
 
-/** Apply an `openai_auth_result` CONTROL payload (`{signedIn, reason, email, planType, firstSignIn}`). */
+/**
+ * Apply an `openai_auth_result` CONTROL payload (`{signedIn, reason, email,
+ * planType, firstSignIn}`, and on a sign-in's answer `error`, `cancelled`, or
+ * `signInOpen` when a sign-in was already waiting).
+ */
 export function applyOpenaiAuthPayload(payload: Record<string, unknown>): void {
   const signedIn = typeof payload.signedIn === "boolean" ? payload.signedIn : null;
   openaiAuthStore.applyAuth(
@@ -148,6 +306,11 @@ export function applyOpenaiAuthPayload(payload: Record<string, unknown>): void {
     str(payload.planType),
     str(payload.reason),
     payload.firstSignIn === true,
+    {
+      error: str(payload.error),
+      cancelled: payload.cancelled === true,
+      signInOpen: payload.signInOpen === true,
+    },
   );
 }
 
@@ -202,4 +365,19 @@ export function codexAvailability(snapshot: OpenaiAuthSnapshot): CodexAvailabili
   }
   if (snapshot.signedIn !== true) return { available: false, reason: "Sign in with ChatGPT" };
   return { available: true };
+}
+
+/**
+ * Why OpenAI Codex cannot be chosen, in the two or three words a badge's
+ * second line holds; `null` when it can. The same order as
+ * {@link codexAvailability}, whose reason is the long form.
+ */
+export function codexUnavailableShort(snapshot: OpenaiAuthSnapshot): string | null {
+  if (!snapshot.versionProbed) return "Checking…";
+  if (snapshot.installed === null) return "Not installed";
+  if (snapshot.floor !== null && compareDottedVersions(snapshot.installed, snapshot.floor) < 0) {
+    return "Update needed";
+  }
+  if (snapshot.signedIn !== true) return "Sign in";
+  return null;
 }

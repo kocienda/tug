@@ -1616,6 +1616,19 @@ function wireActionDispatch(
     dispatchCommand(`${TUG_ACTIONS.SET_PANE_WIDTH}:${preset}`);
   });
 
+  // set-session-engine: the Session ▸ AI Engine round-trip, the width row's
+  // shape. The wire carries the engine's name; the commands the user invokes
+  // are the per-engine ids, which are the key card's, so this hands off to
+  // them and the funnel sends the one chosen to the card that answers it.
+  registerAction(TUG_ACTIONS.SET_SESSION_ENGINE, (payload) => {
+    const id = `${TUG_ACTIONS.SET_SESSION_ENGINE}:${String(payload.engine)}`;
+    if (!isCommandId(id)) {
+      console.warn(`${TUG_ACTIONS.SET_SESSION_ENGINE}: unknown engine`, payload);
+      return;
+    }
+    dispatchCommand(id);
+  });
+
   // go-to-slot: the Go ▸ Go to Slot N round-trip, the same bare-name /
   // parameterized-id shape as the width row above. The six commands the user
   // invokes are `go-to-slot:1`…`go-to-slot:6`, so the host's one wire name

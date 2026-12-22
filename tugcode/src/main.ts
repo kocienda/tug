@@ -327,6 +327,8 @@ async function makeEngine(name: EngineName): Promise<SessionEngine> {
       // once and removed, so nothing tugcode starts but Codex inherits it.
       const accessToken = process.env.TUG_OPENAI_ACCESS_TOKEN ?? "";
       delete process.env.TUG_OPENAI_ACCESS_TOKEN;
+      // tugcast resolves `codex` once, for its readiness check and for this.
+      const codexPath = process.env.TUG_CODEX_PATH ?? null;
       return new CodexEngine({
         projectDir,
         sessionId,
@@ -335,6 +337,7 @@ async function makeEngine(name: EngineName): Promise<SessionEngine> {
         initialPermissionMode: permissionMode,
         initialEffort: effort,
         accessToken,
+        codexPath: codexPath !== null && codexPath.length > 0 ? codexPath : null,
       });
     }
     default: {

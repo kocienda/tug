@@ -62,7 +62,7 @@ import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { TugSheetActions } from "@/components/tugways/tug-sheet-actions";
 import { useSeedKeyView } from "@/components/tugways/use-focusable";
 import type { ShowSheetOptions } from "@/components/tugways/tug-sheet";
-import type { ReadableMetadataStore } from "@/lib/session-metadata-store";
+import { engineOnChatgptPlan, type ReadableMetadataStore } from "@/lib/session-metadata-store";
 import { readModelCatalog } from "@/lib/model-catalog";
 import { engineDomain } from "@/lib/engine-settings";
 import { ChatgptPlanLine } from "@/components/chrome/chatgpt-plan";
@@ -244,9 +244,9 @@ export function useAiConfigSheet({
         readModelCatalog(sessionMetadataStore.getSnapshot().engine),
         cardId === undefined ? null : persistedMode,
       );
-      // A Codex session runs on the ChatGPT plan, which the sheet says with
-      // its Manage usage link ([B23]).
-      const onChatgptPlan = sessionMetadataStore.getSnapshot().engine === "codex";
+      // An engine on the ChatGPT plan has the sheet say so, with its Manage
+      // usage link ([B23]).
+      const onChatgptPlan = engineOnChatgptPlan(sessionMetadataStore.getSnapshot().engine);
 
       shownRef.current = true;
       void showSheet({

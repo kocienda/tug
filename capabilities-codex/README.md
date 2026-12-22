@@ -48,6 +48,23 @@ user's `~/.codex`. The access token reaches Codex by environment only and is
 scrubbed from everything kept, as are home paths and e-mail addresses. A run
 whose every probe is ok rolls `LATEST` to the captured version.
 
+A probe added after a release was captured is recorded without running the
+rest again:
+
+```sh
+bun scripts/codex-capture.ts --only context-window
+```
+
+That runs `initialize` and the probes named, appends their traffic to the
+capture of the installed Codex version, and replaces their verdicts in
+`summary.json`. The schema, every other probe and `LATEST` are left as they
+were. A probe that makes no model request needs no sign-in; one that does is
+run under the sign-in, as the recipe runs the whole capture:
+
+```sh
+tugrust/target/debug/tugtool openai run -- bun scripts/codex-capture.ts --only stream-output
+```
+
 ## Retention
 
 Never delete an old version directory: it keeps what an older Codex did

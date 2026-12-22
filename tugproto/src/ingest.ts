@@ -370,6 +370,7 @@ export interface IngestProgressPatch {
     | { op: "report"; frame: unknown; nowMs: number; runningJob: boolean }
     | { op: "restore"; toolUseId: string; runs: unknown[]; nowMs: number }
     | { op: "job-progress"; toolUseId: string; reading: unknown }
+    | { op: "output"; toolUseId: string; delta: string }
     | { op: "close"; toolUseId: string }
     | { op: "clear" };
 }

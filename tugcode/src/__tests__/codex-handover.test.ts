@@ -55,7 +55,7 @@ function codex() {
     journalPath: null,
     sessionsDbPath: null,
   });
-  return { engine, transport };
+  return { engine, transport, frames };
 }
 
 const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
@@ -110,6 +110,45 @@ describe("Codex", () => {
     await flush();
     const methods = transport.sent.map((m) => m.method);
     expect(methods.indexOf("thread/inject_items")).toBeGreaterThan(methods.indexOf("thread/start"));
+  });
+
+  const taken = (frames: OutboundMessage[]) => frames.filter((f) => f.type === "handover_taken").length;
+
+  test("says it took the handover once Codex has the turns", async () => {
+    const { engine, frames } = codex();
+    await engine.handshake(1);
+    engine.handleHandover(HANDOVER);
+    expect(taken(frames)).toBe(0);
+    await flush();
+    expect(taken(frames)).toBe(1);
+  });
+
+  test("says nothing when Codex refuses the turns, so they stay owed", async () => {
+    const { engine, transport, frames } = codex();
+    transport.refuse.add("thread/inject_items");
+    await engine.handshake(1);
+    engine.handleHandover(HANDOVER);
+    await flush();
+    await flush();
+    expect(taken(frames)).toBe(0);
+  });
+
+  test("a handover held for the thread is not taken until it is injected", async () => {
+    const { engine, frames } = codex();
+    engine.handleHandover(HANDOVER);
+    await flush();
+    expect(taken(frames)).toBe(0);
+    await engine.handshake(1);
+    await flush();
+    expect(taken(frames)).toBe(1);
+  });
+
+  test("a handover with nothing to say is taken as it stands", async () => {
+    const { engine, transport, frames } = codex();
+    await engine.handshake(1);
+    engine.handleHandover({ type: "engine_handover", turns: [] });
+    expect(taken(frames)).toBe(1);
+    expect(transport.sent.some((m) => m.method === "thread/inject_items")).toBe(false);
   });
 });
 

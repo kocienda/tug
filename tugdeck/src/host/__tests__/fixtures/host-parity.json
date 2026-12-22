@@ -1442,7 +1442,9 @@
             "historyVisible": false,
             "commitReady": false,
             "hasCustomName": false,
-            "hasArc": false
+            "hasArc": false,
+            "engine": "claude",
+            "codexUnavailable": ""
           },
           "file": null,
           "document": {

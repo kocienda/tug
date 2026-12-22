@@ -67,6 +67,7 @@ afterAll(() => registerConnectionLifecycle(null));
 const fakeTugbank = {
   get: (_domain: string, _key: string) => undefined,
   readDomain: (_domain: string) => undefined,
+  setLocalValue: (_domain: string, _key: string, _value: unknown) => {},
   onDomainChanged: (_cb: (domain: string) => void) => () => {},
 };
 setTugbankClient(fakeTugbank as unknown as TugbankClient);

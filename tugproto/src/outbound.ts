@@ -515,8 +515,25 @@ export interface ControlRequestForward {
   permission_suggestions?: unknown[];
   blocked_path?: string;
   tool_use_id?: string;
+  /**
+   * Every file a patch approval covers, in the patch's order. An engine that
+   * asks about a whole patch at once sends it; `tool_name`, `input` and
+   * `tool_use_id` then repeat the first file.
+   */
+  changes?: ApprovalChange[];
   is_question: boolean;
   ipc_version: number;
+}
+
+/**
+ * One file of a patch an approval asks about, as the tool use the transcript
+ * draws for it. An `Edit` carries the file's unified diff in `input.diff`; a
+ * `Write` carries the new file's text in `input.content`.
+ */
+export interface ApprovalChange {
+  tool_name: string;
+  tool_use_id: string;
+  input: Record<string, unknown>;
 }
 
 /**
@@ -755,7 +772,8 @@ export interface CapabilityCommand {
 
 /**
  * A feature the Session card's chrome shows only on an engine that claims
- * it. Claude Code claims all six; Codex claims none. The deck gates on the
+ * it. Claude Code claims the six in {@link CLAUDE_ENGINE_FEATURES}; Codex
+ * claims `tool_output_stream` alone. The deck gates on the
  * claim, never on the engine's name, so a later port flips a claim and
  * nothing else. Every value has its row in `tuglaws/engine-divergences.md`.
  */
@@ -765,7 +783,8 @@ export type EngineFeature =
   | "claude_sheets"
   | "claude_slash_commands"
   | "plan_approval"
-  | "plan_usage";
+  | "plan_usage"
+  | "tool_output_stream";
 
 /** Every {@link EngineFeature}, in a fixed order. */
 export const ENGINE_FEATURES: readonly EngineFeature[] = [
@@ -775,7 +794,16 @@ export const ENGINE_FEATURES: readonly EngineFeature[] = [
   "claude_slash_commands",
   "plan_approval",
   "plan_usage",
+  "tool_output_stream",
 ];
+
+/**
+ * What Claude Code claims: every feature but the output stream, which it
+ * does not offer (a Bash call's output arrives whole, in its `tool_result`).
+ */
+export const CLAUDE_ENGINE_FEATURES: readonly EngineFeature[] = ENGINE_FEATURES.filter(
+  (feature) => feature !== "tool_output_stream",
+);
 
 /**
  * Turn-free session capabilities, parsed from claude's `initialize`
@@ -1332,6 +1360,20 @@ export interface ToolProgress {
   tool_name: string;
   elapsed_time_seconds: number;
   parent_tool_use_id: string | null;
+  ipc_version: number;
+}
+
+/**
+ * Output a running tool call has produced so far, sent as it arrives by an
+ * engine that claims `tool_output_stream`. `delta` is the text since the
+ * last frame for the call. It is a view of a call still running and no part
+ * of the session's record: the call's `tool_result` carries the whole
+ * output and replaces whatever these drew.
+ */
+export interface ToolOutputDelta {
+  type: "tool_output_delta";
+  tool_use_id: string;
+  delta: string;
   ipc_version: number;
 }
 
@@ -1929,6 +1971,17 @@ export interface FollowOnStarted {
 }
 
 /**
+ * The engine has the turns an `engine_handover` carried: Codex took them into
+ * its thread, or Claude Code was written the message they ride. tugcast holds
+ * a switch's handover as owed until this arrives, and sends it again to a
+ * child that replaces one that never said so.
+ */
+export interface HandoverTaken {
+  type: "handover_taken";
+  ipc_version: number;
+}
+
+/**
  * Transport-only envelope that carries a run of replay frames in a
  * single IPC line. The cold-replay consumer buffers committed-turn
  * frames and flushes them as one `replay_batch` instead of one wire
@@ -1982,6 +2035,7 @@ export type OutboundMessage =
   | GoalFeedback
   | RateLimitEvent
   | ToolProgress
+  | ToolOutputDelta
   | ToolUseStructured
   | ControlRequestCancel
   | ResumeFailed
@@ -2004,6 +2058,7 @@ export type OutboundMessage =
   | DirectoryResult
   | StopAllWorkDone
   | PromptAnchor
+  | HandoverTaken
   | CommandLifecycle
   | FollowOnStarted
   | UnknownEvent;
@@ -2050,6 +2105,7 @@ export const OUTBOUND_TAGS = [
   "goal_feedback",
   "rate_limit_event",
   "tool_progress",
+  "tool_output_delta",
   "tool_use_structured",
   "control_request_cancel",
   "resume_failed",
@@ -2072,6 +2128,7 @@ export const OUTBOUND_TAGS = [
   "directory_result",
   "stop_all_work_done",
   "prompt_anchor",
+  "handover_taken",
   "command_lifecycle",
   "follow_on_started",
   "unknown_event",

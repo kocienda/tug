@@ -82,7 +82,9 @@ describe("codexAvailability", () => {
     authProbed: true,
     reason: null,
     signingIn: false,
+    signInAlreadyOpen: false,
     signInFailed: false,
+    signInError: null,
     firstSignInNotice: false,
   };
 

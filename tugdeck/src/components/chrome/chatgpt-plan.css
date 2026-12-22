@@ -5,18 +5,22 @@
  * ([L20]).
  */
 
+/* @tug-pairings: none — the label's muted text is the global muted text over
+   the card or sheet it sits in; the link and the notice keep their own ([L20]). */
+
 /* The label and its link on one line, the link hugging its own words. */
 .chatgpt-plan-line {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: var(--tug-space-xs);
-  font-size: 13px;
-  line-height: 1.45;
+  font-size: var(--tug-font-size-sm);
+  line-height: var(--tug-line-height-normal);
 }
 
+/* @tug-renders-on: --tug7-surface-global-primary-normal-default-rest */
 .chatgpt-plan-line-label {
-  opacity: 0.8;
+  color: var(--tug7-element-global-text-normal-muted-rest);
 }
 
 /* The anchor is the row's own account line, so it sets nothing of its own. */
@@ -27,8 +31,8 @@
 .chatgpt-notice {
   max-width: 340px;
   padding: var(--tug-space-sm) var(--tug-space-md);
-  font-size: 13px;
-  line-height: 1.45;
+  font-size: var(--tug-font-size-sm);
+  line-height: var(--tug-line-height-normal);
 }
 
 .chatgpt-notice p {

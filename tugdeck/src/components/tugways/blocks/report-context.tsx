@@ -69,3 +69,18 @@ export function useHasJobProgress(key: string): boolean {
   const read = useCallback(() => (store ? store.getJobProgress(key) !== null : false), [store, key]);
   return useSyncExternalStore(subscribe, read, read);
 }
+
+/**
+ * Whether a running call has streamed output to draw. Only its presence
+ * enters React; the text is painted from the store, since output arrives
+ * many times a second [L06].
+ */
+export function useHasLiveOutput(key: string): boolean {
+  const store = useContext(ReportContext);
+  const subscribe = useCallback(
+    (cb: () => void) => (store ? store.subscribe(key, cb) : NOOP_UNSUBSCRIBE),
+    [store, key],
+  );
+  const read = useCallback(() => (store ? store.getOutput(key) !== null : false), [store, key]);
+  return useSyncExternalStore(subscribe, read, read);
+}

@@ -562,6 +562,13 @@ export const TUG_ACTIONS = {
   //                 card-content responder. Non-dev cards register no
   //                 handler, so the dispatch is a silent no-op
   //                 (`preventDefaultOnMatch` suppresses the macOS beep).
+  // SET_SESSION_ENGINE: payload — `value: string` (an engine's wire name).
+  //                 Ask to move the session to that engine: Session ▸ AI
+  //                 Engine's control-frame round-trip. The session card's
+  //                 card-content responder hands it to the card's AI Engine
+  //                 control, which asks the same confirmation a press on
+  //                 the control asks; the engine the session already runs
+  //                 on is a no-op.
   // INTERRUPT_SESSION: payload — none. Stop the in-flight turn:
   //                 Session ▸ Stop's control-frame round-trip (Both
   //                 category). The session card's card-content responder
@@ -680,6 +687,7 @@ export const TUG_ACTIONS = {
   NEXT_STACK_CARD: "next-stack-card",
   SELECT_COMPOSER_ROUTE: "select-composer-route",
   CYCLE_PERMISSION_MODE: "cycle-permission-mode",
+  SET_SESSION_ENGINE: "set-session-engine",
   INTERRUPT_SESSION: "interrupt-session",
   CYCLE_FOCUS_MODE: "cycle-focus-mode",
   NEXT_KEYBOARD_FOCUS: "next-keyboard-focus",

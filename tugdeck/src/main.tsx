@@ -320,12 +320,25 @@ requestOverlay();
 // registration instead (see below) — otherwise the answer races ahead of its
 // handler and is dropped.
 connectionLifecycle.observeConnectionDidReconnect(() => {
+  sendHostProbes();
+});
+
+/**
+ * The probes the setup surfaces read, sent once the handlers that take their
+ * answers are registered and again on every reconnect: the Claude sign-in and
+ * Claude Code version pair the wizard's install row reports, whether this
+ * machine carries a git Tug can use (silent by construction — see
+ * `host_tools`'s probe order), and the OpenAI Codex pair the AI Engine control
+ * reads (`codex` at or above its floor, and a ChatGPT sign-in held). One list,
+ * so the two times it is sent cannot ask different questions.
+ */
+function sendHostProbes(): void {
   connection.sendControlFrame("check_auth");
   connection.sendControlFrame("check_claude_version");
   connection.sendControlFrame("check_host_tools");
   connection.sendControlFrame("openai_check");
   connection.sendControlFrame("check_codex_version");
-});
+}
 
 // Feed the app-wide transport-state store from the same lifecycle pipe. This is
 // the channel ConfigureTug reads to show a calm "Reconnecting…" body instead of a
@@ -636,28 +649,13 @@ async function loadTestSurface(
   // rather than guessing at one.
   setGestureOriginSource(() => deck.getImpositionGestureAt());
 
-  // Initial Claude-auth probe. Sent HERE — after initActionDispatch has
-  // registered the `claude_auth_result` handler and the wire is already open
+  // The initial probes. Sent HERE — after initActionDispatch has registered
+  // the handlers that take their answers and the wire is already open
   // (tugbank ready was awaited above) — not on the first `connectionDidOpen`,
-  // which fires before that handler exists. Without this, the answer arrives
+  // which fires before those handlers exist. Without this, the answers arrive
   // unhandled and the auth gate never resolves. Reconnects re-probe via
   // `observeConnectionDidReconnect`.
-  connection.sendControlFrame("check_auth");
-  // …and the Claude Code version pair the wizard's install row reports
-  // (installed here vs newest on the `latest` channel). Same timing rule as the
-  // auth probe: sent after `initActionDispatch` registered its handler.
-  connection.sendControlFrame("check_claude_version");
-
-  // …and whether this machine carries a git Tug can use. Silent by
-  // construction — see `host_tools`'s probe order — so it is safe to fire
-  // before the user has seen anything. Same timing rule as the probes above.
-  connection.sendControlFrame("check_host_tools");
-
-  // …and the OpenAI Codex pair the AI Engine control reads: whether `codex`
-  // is installed at or above its floor, and whether a ChatGPT sign-in is held.
-  // Same timing rule as the probes above.
-  connection.sendControlFrame("openai_check");
-  connection.sendControlFrame("check_codex_version");
+  sendHostProbes();
 
   // The seating report: tugcast learns which sessions this deck has seated
   // on open Session cards, so the changeset never orphans an open card's

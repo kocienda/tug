@@ -13,14 +13,14 @@
 //! Nothing here logs a token, and no value that leaves this module for the
 //! deck carries one.
 
+use parking_lot::{Mutex, MutexGuard};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use serde_json::{Value, json};
 use tugcore::instance::Paths;
-use tugopenai::{SignInOptions, SignInPrompt};
+use tugopenai::{SignInCancel, SignInOptions, SignInPrompt};
 use tugopenai_core::stream::Model;
 
 use super::agent_bridge::Readiness;
@@ -113,32 +113,53 @@ pub struct SignInOutcome {
     pub first_sign_in: bool,
     /// Why the sign-in did not finish, when it did not.
     pub error: Option<String>,
+    /// True when the user cancelled it, which is not a failure: nothing was
+    /// asked of OpenAI and nothing changed.
+    pub cancelled: bool,
+}
+
+/// The sign-in waiting on the browser: the handle that ends it and, once
+/// its listener is bound, the page the browser was sent to.
+struct OpenSignIn {
+    cancel: SignInCancel,
+    url: Option<String>,
 }
 
 /// One sign-in at a time: the loopback listener is one port and one browser
-/// tab, and a second request while the first waits is answered by the first.
-static SIGN_IN_WAITING: AtomicBool = AtomicBool::new(false);
+/// tab. A second request while the first waits brings the first's page
+/// forward rather than starting another.
+static OPEN_SIGN_IN: Mutex<Option<OpenSignIn>> = Mutex::new(None);
+
+fn open_sign_in() -> MutexGuard<'static, Option<OpenSignIn>> {
+    OPEN_SIGN_IN.lock()
+}
 
 struct SignInSlot;
 
 impl SignInSlot {
-    fn take() -> Option<Self> {
-        SIGN_IN_WAITING
-            .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
-            .ok()
-            .map(|_| SignInSlot)
+    fn take() -> Option<(Self, SignInCancel)> {
+        let mut open = open_sign_in();
+        if open.is_some() {
+            return None;
+        }
+        let cancel = SignInCancel::new();
+        *open = Some(OpenSignIn {
+            cancel: cancel.clone(),
+            url: None,
+        });
+        Some((SignInSlot, cancel))
     }
 }
 
 impl Drop for SignInSlot {
     fn drop(&mut self) {
-        SIGN_IN_WAITING.store(false, Ordering::SeqCst);
+        *open_sign_in() = None;
     }
 }
 
-fn open_in_browser(prompt: &SignInPrompt<'_>) -> Result<(), tugopenai::OpenaiError> {
+fn open_url(url: &str) -> Result<(), tugopenai::OpenaiError> {
     let opened = std::process::Command::new("/usr/bin/open")
-        .arg(prompt.url)
+        .arg(url)
         .status()
         .map(|s| s.success())
         .unwrap_or(false);
@@ -154,26 +175,66 @@ fn open_in_browser(prompt: &SignInPrompt<'_>) -> Result<(), tugopenai::OpenaiErr
 
 /// Sign in with ChatGPT: open the browser and wait on the loopback for it to
 /// come back. Blocking, for minutes. `None` when a sign-in is already
-/// waiting, which will answer for both.
+/// waiting: its page is sent to the browser again, and its result will
+/// answer for both.
 pub fn sign_in() -> Option<SignInOutcome> {
-    let _slot = SignInSlot::take()?;
+    let Some((_slot, cancel)) = SignInSlot::take() else {
+        bring_open_sign_in_forward();
+        return None;
+    };
     let paths = Paths::from_env();
-    let outcome = tugopenai::sign_in(&paths, SignInOptions::default(), &mut open_in_browser);
+    let mut open = |prompt: &SignInPrompt<'_>| {
+        if let Some(open) = open_sign_in().as_mut() {
+            open.url = Some(prompt.url.to_string());
+        }
+        open_url(prompt.url)
+    };
+    let options = SignInOptions {
+        cancel: Some(cancel),
+        ..SignInOptions::default()
+    };
+    let outcome = tugopenai::sign_in(&paths, options, &mut open);
     Some(match outcome {
         Ok(signed_in) => SignInOutcome {
             status: status(),
             first_sign_in: signed_in.registered,
             error: None,
+            cancelled: false,
         },
         Err(e) => {
             tracing::warn!(code = e.code, error = %e.message, "openai sign-in did not finish");
             SignInOutcome {
                 status: status(),
                 first_sign_in: false,
+                cancelled: e.code == "cancelled",
                 error: Some(e.message),
             }
         }
     })
+}
+
+/// Send the waiting sign-in's page to the browser again, which brings it
+/// forward. Nothing when no sign-in waits or its listener is not bound yet.
+fn bring_open_sign_in_forward() {
+    let url = open_sign_in().as_ref().and_then(|open| open.url.clone());
+    if let Some(url) = url
+        && let Err(e) = open_url(&url)
+    {
+        tracing::warn!(error = %e.message, "could not bring the open sign-in forward");
+    }
+}
+
+/// End the sign-in waiting on the browser. Returns whether one was waiting;
+/// when one was, its own result reports the cancel. Blocking, briefly.
+pub fn cancel_sign_in() -> bool {
+    let cancel = open_sign_in().as_ref().map(|open| open.cancel.clone());
+    match cancel {
+        Some(cancel) => {
+            cancel.cancel();
+            true
+        }
+        None => false,
+    }
 }
 
 /// Sign out. `Ok(revoked)`: whether OpenAI confirmed the session is revoked;

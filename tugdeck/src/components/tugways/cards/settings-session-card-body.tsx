@@ -52,6 +52,7 @@ import {
   TugSettingsSwitches,
 } from "../tug-settings-group";
 import { TugSegmentedControl } from "../tug-segmented-control";
+import { TugSegmentedBadge } from "../tug-segmented-badge";
 import { TugLabel } from "../tug-label";
 import { TugSlider } from "../tug-slider";
 import { TugSwitch } from "../tug-switch";
@@ -68,6 +69,10 @@ import {
   writeDefaultEngine,
 } from "@/lib/engine-settings";
 import { CLAUDE_ENGINE, ENGINES } from "@/lib/session-metadata-store";
+import { useOpenaiAuth } from "@/lib/openai-auth-store";
+import { useClaudeVersion } from "@/lib/claude-version-store";
+import { getConnection } from "@/lib/connection-singleton";
+import { defaultEngineBadgeItems } from "../chrome/session-engine-control";
 import {
   computeAiConfigCommit,
   resolveAiConfigSources,
@@ -163,16 +168,16 @@ export function SettingsSessionCardBody() {
   // It owns the three deck-default stores the pickers write to. Each engine
   // keeps its own defaults, so there is one adapter per engine, and the
   // editor edits the one the Default Engine row names.
-  const [claudeDefaults] = useState(() => new DefaultsMetadataAdapter(CLAUDE_ENGINE));
-  const [codexDefaults] = useState(() => new DefaultsMetadataAdapter("codex"));
+  const [engineDefaults] = useState(
+    () => new Map(ENGINES.map(({ name }) => [name as string, new DefaultsMetadataAdapter(name)])),
+  );
   useEffect(
     () => () => {
       editorStore.dispose();
       transcriptStore.dispose();
-      claudeDefaults.dispose();
-      codexDefaults.dispose();
+      for (const adapter of engineDefaults.values()) adapter.dispose();
     },
-    [editorStore, transcriptStore, claudeDefaults, codexDefaults],
+    [editorStore, transcriptStore, engineDefaults],
   );
   const defaultEngine = useTugbankValue<string>(
     DEFAULT_ENGINE_DOMAIN,
@@ -180,8 +185,16 @@ export function SettingsSessionCardBody() {
     parseDefaultEngine,
     CLAUDE_ENGINE,
   );
-  const defaultsAdapter = defaultEngine === "codex" ? codexDefaults : claudeDefaults;
+  const defaultsAdapter = engineDefaults.get(defaultEngine) ?? engineDefaults.get(CLAUDE_ENGINE)!;
   const defaultEngineId = useId();
+  // The Default Engine badge shows each engine's installed version. Codex's
+  // is asked for on every connect; Claude Code's is asked for here, by the
+  // one surface on this page that shows it.
+  const claudeInstalled = useClaudeVersion().installed;
+  const codex = useOpenaiAuth();
+  useEffect(() => {
+    getConnection()?.sendControlFrame("check_claude_version");
+  }, []);
 
   const editorSettings = useSyncExternalStore(
     editorStore.subscribe,
@@ -495,12 +508,11 @@ export function SettingsSessionCardBody() {
               line is the one thing it says differently from the sheet. */}
           <div className="settings-session-card-ai">
             <TugSettingsRow label="Default Engine" data-testid="settings-default-engine">
-              <TugSegmentedControl
-                size="sm"
+              <TugSegmentedBadge
                 senderId={defaultEngineId}
                 value={defaultEngine}
                 aria-label="Default Engine"
-                items={ENGINES.map(({ name, displayName }) => ({ value: name, label: displayName }))}
+                items={defaultEngineBadgeItems(claudeInstalled, codex)}
               />
             </TugSettingsRow>
             <AiConfigEditor

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import {
+  LIVE_OUTPUT_CAP,
   ReportStore,
   REPORT_CAP,
   engineLiveness,
@@ -377,5 +378,47 @@ describe("ReportStore — a run that names its unit", () => {
     store.restoreSettled("t", [{ run_id: "r", text: "recorded", unit: "file", units: [] }], 2000);
     expect(store.getSettled("t")).toBe(live);
     expect(store.getSettled("t")?.text).toBe("live");
+  });
+});
+
+describe("ReportStore — a running call's streamed output", () => {
+  test("gathers what arrives and tells the call's subscribers", () => {
+    const store = new ReportStore();
+    let heard = 0;
+    store.subscribe("t", () => heard++);
+    expect(store.getOutput("t")).toBeNull();
+    store.applyOutput("t", "one\n");
+    store.applyOutput("t", "two\n");
+    expect(store.getOutput("t")).toBe("one\ntwo\n");
+    expect(heard).toBe(2);
+  });
+
+  test("the call's result drops it, and output that arrives after is ignored", () => {
+    const store = new ReportStore();
+    let heard = 0;
+    store.applyOutput("t", "one\n");
+    store.subscribe("t", () => heard++);
+    store.close("t");
+    expect(store.getOutput("t")).toBeNull();
+    expect(heard).toBe(1);
+    store.applyOutput("t", "late\n");
+    expect(store.getOutput("t")).toBeNull();
+    expect(heard).toBe(1);
+  });
+
+  test("keeps the newest text past its cap", () => {
+    const store = new ReportStore();
+    store.applyOutput("t", "a".repeat(LIVE_OUTPUT_CAP));
+    store.applyOutput("t", "tail");
+    const text = store.getOutput("t")!;
+    expect(text.length).toBe(LIVE_OUTPUT_CAP);
+    expect(text.endsWith("atail")).toBe(true);
+  });
+
+  test("a reset drops every call's output", () => {
+    const store = new ReportStore();
+    store.applyOutput("t", "one\n");
+    store.clear();
+    expect(store.getOutput("t")).toBeNull();
   });
 });

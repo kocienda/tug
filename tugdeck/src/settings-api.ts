@@ -19,7 +19,7 @@ import type { CardStateBag, RegionScrollSnapshot } from "./layout-tree";
 import type { TugbankClient, TaggedValue } from "./lib/tugbank-client";
 import { tugDevLogStore } from "./lib/tug-dev-log-store/tug-dev-log-store";
 import { PERMISSION_MODE_DOMAIN } from "./lib/permission-mode";
-import { engineDomain } from "./lib/engine-settings";
+import { CARD_ENGINE_DOMAIN, SUFFIXED_ENGINES, engineDomain } from "./lib/engine-settings";
 import {
   COMPACT_FLOOR_KEY,
   DEFAULT_COMPACT_FLOOR,
@@ -1122,12 +1122,15 @@ export const CARD_KEYED_DOMAINS: readonly string[] = [
   GUARD_ASKS_DOMAIN,
   PERMISSION_MODE_DOMAIN,
   MODEL_DOMAIN,
-  // Codex's per-card model, effort and mode, beside Claude's. Effort's domain
-  // is spelled here because `lib/effort` reaches this module back through the
-  // model catalog; it is `EFFORT_DOMAIN`.
-  engineDomain(PERMISSION_MODE_DOMAIN, "codex"),
-  engineDomain(MODEL_DOMAIN, "codex"),
-  engineDomain("dev.effort", "codex"),
+  // Every other engine's per-card model, effort and mode, beside Claude's.
+  // Effort's domain is spelled here because `lib/effort` reaches this module
+  // back through the model catalog; it is `EFFORT_DOMAIN`.
+  ...SUFFIXED_ENGINES.flatMap((engine) => [
+    engineDomain(PERMISSION_MODE_DOMAIN, engine),
+    engineDomain(MODEL_DOMAIN, engine),
+    engineDomain("dev.effort", engine),
+  ]),
+  CARD_ENGINE_DOMAIN,
   PLAN_REVIEW_LAST_DOMAIN,
   // The per-card view settings, one domain per card kind. They accumulate
   // exactly like the others — a card that was tuned once and closed leaves

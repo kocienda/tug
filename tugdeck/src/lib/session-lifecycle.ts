@@ -42,7 +42,13 @@ import { mintTag } from "./session-tag";
 import { sessionLineStore } from "./session-line-store";
 import { sessionTagStore } from "./session-tag-store";
 import { CLAUDE_ENGINE } from "./session-metadata-store";
-import { engineDefaultKey, engineDomain, readDefaultEngine } from "./engine-settings";
+import {
+  engineDefaultKey,
+  engineDomain,
+  readCardEngine,
+  readDefaultEngine,
+  writeCardEngine,
+} from "./engine-settings";
 import { getTugbankClient } from "./tugbank-singleton";
 import { getSessionLedgerStore } from "./session-ledger-store";
 import type { SessionRow } from "../protocol";
@@ -218,16 +224,19 @@ export function sendSpawnSession(
   switchTo?: { engine: string; from: string },
 ): void {
   // Named on a new session only: a resume runs on its segment's own engine,
-  // which the deck does not know before the segment answers, so its seeds are
-  // read from Claude's keys and the card's hooks align the rest once it is up.
-  // A switch knows the engine it is moving to, new or resumed.
+  // which only the segment can say. Its seeds are read from the keys of the
+  // engine the card was last spawned on, which is the segment's whenever the
+  // card is resuming its own session; a card with none remembered seeds from
+  // Claude's, and the card's hooks align the rest once it is up. A switch
+  // knows the engine it is moving to, new or resumed.
   const engine =
     switchTo !== undefined
       ? switchTo.engine
       : sessionMode === "new"
         ? resolveSpawnEngine(cardId)
         : undefined;
-  const seedEngine = engine ?? CLAUDE_ENGINE;
+  if (engine !== undefined) writeCardEngine(cardId, engine);
+  const seedEngine = engine ?? readCardEngine(cardId) ?? CLAUDE_ENGINE;
   const permissionMode = resolveSpawnPermissionMode(cardId, seedEngine);
   const effort = resolveSpawnEffort(cardId, seedEngine);
   const frame = encodeSpawnSession(

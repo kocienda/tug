@@ -218,6 +218,11 @@ export const REPORT_CAP = 64;
 export const REPORT_CLOSED_CAP = 256;
 /** A heartbeat younger than this reads as `live`. */
 export const ENGINE_LIVE_MS = 10_000;
+/**
+ * How much of a running call's streamed output is kept, in characters: the
+ * newest. The call's result carries the whole of it.
+ */
+export const LIVE_OUTPUT_CAP = 256 * 1024;
 
 /** The map key the card-level slot is stored under. */
 const CARD_KEY = "\u0000card";
@@ -239,6 +244,12 @@ export class ReportStore {
    * reported by the command, and the call's own `tool_result` does not end it.
    */
   private readonly jobProgress = new Map<string, JobProgressReading>();
+  /**
+   * What a running call has printed so far, by call, from an engine that
+   * streams it (`tool_output_delta`). Held apart from the reports, and
+   * dropped when the call's result closes it.
+   */
+  private readonly liveOutput = new Map<string, string>();
 
   /** Record the engine's heartbeat for a running call. */
   applyHeartbeat(toolUseId: string, elapsedSeconds: number, nowMs: number): void {
@@ -314,6 +325,31 @@ export class ReportStore {
   }
 
   /**
+   * Add to what a running call has printed. Output for a closed call is
+   * ignored: its result already replaced it. Past {@link LIVE_OUTPUT_CAP}
+   * the oldest text goes.
+   */
+  applyOutput(toolUseId: string, delta: string): void {
+    if (delta.length === 0 || this.closed.has(toolUseId)) return;
+    const text = (this.liveOutput.get(toolUseId) ?? "") + delta;
+    this.liveOutput.delete(toolUseId);
+    this.liveOutput.set(toolUseId, text.length > LIVE_OUTPUT_CAP ? text.slice(-LIVE_OUTPUT_CAP) : text);
+    if (this.liveOutput.size > REPORT_CAP) {
+      const oldest = this.liveOutput.keys().next().value;
+      if (oldest !== undefined) {
+        this.liveOutput.delete(oldest);
+        this.notify(oldest);
+      }
+    }
+    this.notify(toolUseId);
+  }
+
+  /** What a running call has printed so far, or `null` when it has streamed nothing. */
+  getOutput(toolUseId: string): string | null {
+    return this.liveOutput.get(toolUseId) ?? null;
+  }
+
+  /**
    * The call's `tool_result` arrived: forget it, and ignore its late frames.
    * A call any of whose runs named a unit settles — its runs are kept for
    * {@link getSettled}.
@@ -333,7 +369,8 @@ export class ReportStore {
     // read as a download that stalled, and a replayed block has no reading
     // to draw, so the live block ends where the replayed one starts.
     const hadProgress = this.jobProgress.delete(toolUseId);
-    if (this.entries.delete(toolUseId) || hadProgress) this.notify(toolUseId);
+    const hadOutput = this.liveOutput.delete(toolUseId);
+    if (this.entries.delete(toolUseId) || hadProgress || hadOutput) this.notify(toolUseId);
   }
 
   /**
@@ -383,7 +420,9 @@ export class ReportStore {
     this.entries.clear();
     const jobs = [...this.jobProgress.keys()];
     this.jobProgress.clear();
-    for (const key of new Set([...keys, ...jobs])) this.notify(key);
+    const outputs = [...this.liveOutput.keys()];
+    this.liveOutput.clear();
+    for (const key of new Set([...keys, ...jobs, ...outputs])) this.notify(key);
   }
 
   /** Subscribe to one call's entry (or the card slot, with `null`). */

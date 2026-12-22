@@ -253,6 +253,8 @@ const menuSessionBlock = obj({
   commitReady: bool,
   hasCustomName: bool,
   hasArc: bool,
+  engine: str,
+  codexUnavailable: str,
 });
 
 const menuFileBlock = obj({
@@ -379,6 +381,8 @@ export const menuStateToHost = defineToHost<MenuStatePayload | MenuStateBodyPayl
         commitReady: false,
         hasCustomName: false,
         hasArc: false,
+        engine: "claude",
+        codexUnavailable: "",
       },
       file: null,
       document: { cardId: "c1" },

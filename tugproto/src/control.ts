@@ -140,6 +140,7 @@ export const CONTROL_ACTIONS = [
   "claude_logout",
   "openai_check",
   "openai_sign_in",
+  "openai_sign_in_cancel",
   "openai_sign_out",
   "openai_models",
   "check_codex_version",

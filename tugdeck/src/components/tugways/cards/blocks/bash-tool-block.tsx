@@ -125,6 +125,7 @@ import {
 import { TugProgressIndicator } from "../../tug-progress-indicator";
 import { useHasJobProgress, useReport, useReportStore, useSettledRun } from "../../blocks/report-context";
 import { jobProgressFraction, jobProgressLine } from "@/lib/job-progress-model";
+import { ToolLiveOutput } from "../../blocks/tool-live-output";
 import { useJobForToolUse } from "@/lib/code-session-store/hooks/use-job-for-tool-use";
 import { formatReportLine, type Report } from "@/lib/report-store";
 import { useLiveTick } from "@/lib/live-tick";
@@ -686,7 +687,10 @@ export const BashToolBlock: React.FC<ToolBlockProps> = ({
   // the settled run's strip once it returns.
   const band: React.ReactNode =
     live && !preview ? (
-      <BashLiveBand toolUseId={toolUseId} />
+      <>
+        <BashLiveBand toolUseId={toolUseId} />
+        <ToolLiveOutput toolUseId={toolUseId} />
+      </>
     ) : settled !== null ? (
       <div data-slot="bash-report-strip" className="bash-report-strip">
         <ReportStrips

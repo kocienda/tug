@@ -17,16 +17,27 @@
  *      Codex is disabled with "Sign in with ChatGPT", "Install Codex" or the
  *      version it is older than.
  *   2. **Settings has the Default Engine row**, beside the AI Model editor.
+ *   3. **Both are the segmented badge, two lines a segment.** On the card
+ *      Codex's second line is the reason in a word or two and the running
+ *      engine's is its version or a dash; in Settings Codex's is the installed
+ *      version or "Not installed".
+ *   4. **Session ▸ AI Engine is the same choice.** The running engine's row
+ *      is checked, and the row of an engine that cannot be chosen is dark
+ *      with the control's own short reason in its title.
  *
  * Gating: `describe.skipIf(!SHOULD_RUN)`.
  *
  * @covers tugdeck/src/components/tugways/chrome/session-engine-control.tsx
  * @covers tugdeck/src/components/tugways/cards/settings-session-card-body.tsx
  * @covers tugdeck/src/lib/openai-auth-store.ts
+ * @covers tugdeck/src/components/tugways/tug-segmented-badge.tsx
+ * @covers tugdeck/src/components/tugways/tug-segmented-control.tsx
+ * @covers tugapp/Sources/MenuBarBuilder.swift
+ * @covers tugdeck/src/components/tugways/cards/use-menu-state-publication.ts
  */
 
 import { describe, expect, test } from "bun:test";
-import { launchTugApp } from "./_harness";
+import { launchTugApp, note } from "./_harness";
 import { kindBody } from "./_harness/card-reach";
 import { sessionCardShape } from "./_harness/shapes";
 
@@ -39,6 +50,14 @@ const SEGMENT = (engine: string): string => `${CONTROL} [data-segment-value="${e
 
 const SETTINGS = '[data-testid="settings-session-card"]';
 const DEFAULT_ENGINE = `${SETTINGS} [data-testid="settings-default-engine"]`;
+
+/** A segment's second line, read inside the badge that draws it. */
+const DETAIL = (scope: string, engine: string): string => `(function(){
+  var el = document.querySelector(${JSON.stringify(
+    `${scope} [data-slot="tug-segmented-badge"] [data-lines="2"] [data-segment-value="${engine}"] .tug-segmented-badge-detail`,
+  )});
+  return el ? el.textContent : null;
+})()`;
 
 /** What the control knows of Codex: its reason, or null once it is offered. */
 const CODEX_REASON = `(function(){
@@ -88,6 +107,37 @@ describe.skipIf(!SHOULD_RUN)("AT1001: the AI Engine control and the Default Engi
           ),
         ).toBe(true);
 
+        // Two lines a segment: the reason, short, under Codex; a version or a
+        // dash under the running engine.
+        const codexDetail = await body.evalJS<string | null>(DETAIL(CONTROL, "codex"));
+        const claudeDetail = await body.evalJS<string | null>(DETAIL(CONTROL, "claude"));
+        note(`at1001 card details: ${JSON.stringify({ claudeDetail, codexDetail, reason })}`);
+        expect(["Sign in", "Not installed", "Update needed"]).toContain(codexDetail as string);
+        expect(claudeDetail === "—" || /^\d+\.\d+/.test(claudeDetail ?? "")).toBe(true);
+
+        // Session ▸ AI Engine says the same: Claude Code checked, Codex dark
+        // with the segment's reason in its title. The gate rides the next
+        // menu-state push, so the reading is polled.
+        const wantCodexTitle = `OpenAI Codex (${codexDetail})`;
+        const deadline = Date.now() + 8000;
+        const readRow = async (
+          engine: string,
+        ): Promise<{ title: string; enabled: boolean; state: number } | null> => {
+          const item = await app.menuItemState(`session.engine.${engine}`);
+          return item.found ? { title: item.title, enabled: item.enabled, state: item.state } : null;
+        };
+        let rows = { claude: await readRow("claude"), codex: await readRow("codex") };
+        while (Date.now() < deadline && !(rows.claude?.state === 1 && rows.codex?.title === wantCodexTitle)) {
+          await new Promise((resolve) => setTimeout(resolve, 100));
+          rows = { claude: await readRow("claude"), codex: await readRow("codex") };
+        }
+        note(`at1001 menu rows: ${JSON.stringify(rows)}`);
+        expect(rows.claude?.state).toBe(1);
+        expect(rows.claude?.enabled).toBe(true);
+        expect(rows.codex?.title).toBe(wantCodexTitle);
+        expect(rows.codex?.state).toBe(0);
+        expect(rows.codex?.enabled).toBe(false);
+
         // Settings, on its Session Card tab, carries the Default Engine row.
         await app.evalJS(`window.__tug.dispatchControlAction("show-card", { component: "settings" })`);
         const settings = kindBody(app, "settings");
@@ -108,6 +158,13 @@ describe.skipIf(!SHOULD_RUN)("AT1001: the AI Engine control and the Default Engi
             })()`,
           ),
         ).toBe("on");
+        const defaultCodex = await settings.evalJS<string | null>(DETAIL(DEFAULT_ENGINE, "codex"));
+        const defaultClaude = await settings.evalJS<string | null>(DETAIL(DEFAULT_ENGINE, "claude"));
+        note(`at1001 settings details: ${JSON.stringify({ defaultClaude, defaultCodex })}`);
+        expect(defaultCodex !== null && defaultClaude !== null).toBe(true);
+        expect(
+          defaultCodex === "Not installed" || defaultCodex === "—" || /^\d+\.\d+/.test(defaultCodex ?? ""),
+        ).toBe(true);
       } finally {
         await app.close();
       }

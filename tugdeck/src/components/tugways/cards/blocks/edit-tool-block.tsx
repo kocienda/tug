@@ -29,7 +29,12 @@
  *     ready, no WASM. This supersedes the original step text's
  *     "`(old_string, new_string)` or full-file diff if `replace_all`"
  *     branch: `structuredPatch` is the full-file diff, uniformly.
- *   - **Fallback — `two-text`.** When no `structuredPatch` is present
+ *   - **The input's own `diff`.** An engine that reports a change as a
+ *     patch (Codex) sends the file's unified diff in `tool_use.input.diff`
+ *     and no structured result. It is parsed to hunks, so the body, the
+ *     change counts and the file ref's range all read as they do for a
+ *     `structuredPatch`.
+ *   - **Fallback — `two-text`.** When neither is present
  *     (drift / an older catalog / a partial structured event), the
  *     wrapper falls back to `DiffData{source:"two-text"}` built from
  *     `(oldString, newString)` — preferring the structured result's
@@ -89,6 +94,7 @@ import {
   type DiffHunk,
   type DiffLine,
 } from "@/lib/diff/types";
+import { parseUnifiedDiffText } from "@/lib/diff/parse-unified-diff";
 
 import { BlockChrome } from "../../blocks/block-chrome";
 import { TugAtomRef } from "../../tug-atom-ref";
@@ -114,6 +120,8 @@ export interface EditToolInput {
   old_string?: string;
   new_string?: string;
   replace_all?: boolean;
+  /** The file's unified diff, from an engine that reports a change as a patch. */
+  diff?: string;
 }
 
 /**
@@ -159,6 +167,7 @@ export function narrowEditInput(value: unknown): EditToolInput {
     new_string: typeof v.new_string === "string" ? v.new_string : undefined,
     replace_all:
       typeof v.replace_all === "boolean" ? v.replace_all : undefined,
+    diff: typeof v.diff === "string" ? v.diff : undefined,
   };
 }
 
@@ -278,7 +287,8 @@ export function structuredPatchToHunks(
  * Compose the `DiffData` payload `DiffBlock` renders. `structuredPatch`
  * is the canonical source — it reflects both single edits and
  * `replace_all` uniformly, renders synchronously, and needs no WASM.
- * The `two-text` fallback covers the structured-result-absent case.
+ * An input that carries the file's unified diff is drawn from it. The
+ * `two-text` fallback covers the case where neither is present.
  * Returns `undefined` when there is nothing to diff (the wrapper then
  * drops the body).
  */
@@ -296,6 +306,14 @@ export function composeEditDiffData(
     return {
       source: "hunks",
       hunks: structuredPatchToHunks(structured.structuredPatch),
+      filePath,
+    };
+  }
+
+  if (input.diff !== undefined) {
+    return {
+      source: "hunks",
+      hunks: parseUnifiedDiffText(input.diff),
       filePath,
     };
   }

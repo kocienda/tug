@@ -12,18 +12,13 @@ path = "src/lib.rs"
 
 [dependencies]
 libc.workspace = true
+parking_lot.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tugcore.workspace = true
 tugopenai-core.workspace = true
 uuid.workspace = true
 ureq = { version = "3", features = ["json"] }
-
-# The login Keychain, where the ChatGPT sign-in is kept.
-[target.'cfg(target_os = "macos")'.dependencies]
-security-framework = "3"
-security-framework-sys = "2"
-core-foundation = "0.10"
 
 [dev-dependencies]
 tempfile.workspace = true

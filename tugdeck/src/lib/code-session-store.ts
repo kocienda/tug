@@ -2502,6 +2502,9 @@ export class CodeSessionStore extends Subscribable {
         if (reading !== null) this.reports.applyJobProgress(op.toolUseId, reading);
         return;
       }
+      case "output":
+        this.reports.applyOutput(op.toolUseId, op.delta);
+        return;
       case "close":
         this.reports.close(op.toolUseId);
         return;

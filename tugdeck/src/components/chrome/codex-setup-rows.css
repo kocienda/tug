@@ -19,7 +19,7 @@
  * chrome does not. */
 .codex-setup-command {
   font-family: var(--tug-font-family-mono);
-  font-size: 12px;
+  font-size: var(--tug-font-size-xs);
   user-select: text;
   -webkit-user-select: text;
   cursor: text;

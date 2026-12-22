@@ -18,6 +18,12 @@
  * capture never reads or writes the user's `~/.codex` ([B10]). The access
  * token reaches Codex by environment only and never enters the traffic; home
  * paths and e-mail addresses are scrubbed from what is kept.
+ *
+ * `--only <probe>[,<probe>…]` adds to a capture already on disk: it runs
+ * `initialize` and the probes named, appends their traffic, and replaces
+ * their verdicts in `summary.json`, leaving the schema, every other probe
+ * and `LATEST` as they were. A probe that makes no model request needs no
+ * sign-in, so `ACCESS_TOKEN` may be unset for such a run.
  */
 
 import { spawn, spawnSync, type ChildProcessWithoutNullStreams } from "node:child_process";
@@ -30,8 +36,10 @@ type Json = any;
 const WAIT_MS = 180_000;
 const args = process.argv.slice(2);
 const outFlag = args.indexOf("--out");
+const onlyFlag = args.indexOf("--only");
+const only = onlyFlag >= 0 ? (args[onlyFlag + 1] ?? "").split(",").filter(Boolean) : null;
 
-const token = process.env.ACCESS_TOKEN;
+const token = process.env.ACCESS_TOKEN ?? (only !== null ? "no-access-token" : undefined);
 if (!token) {
   console.error("error: ACCESS_TOKEN is not set; run this under `tugtool openai run --`");
   process.exit(2);
@@ -74,7 +82,7 @@ function scrub(text: string): string {
 }
 
 const trafficPath = join(outDir, "traffic.jsonl");
-writeFileSync(trafficPath, "");
+if (only === null) writeFileSync(trafficPath, "");
 const started = Date.now();
 let currentProbe = "setup";
 
@@ -792,6 +800,90 @@ probe("approval-decisions", async () => {
   return { byMode };
 });
 
+/** Whether Codex names a model's context window before any turn has run:
+ * in its effective config, or in what starting a thread answers. It makes no
+ * model request. */
+probe("context-window", async () => {
+  const config = await a.request("config/read", { cwd: project, includeLayers: false });
+  const started = await a.request("thread/start", { cwd: project, approvalPolicy: "untrusted", sandbox: "workspace-write" });
+  const windowKeys = (value: Json) => Object.keys(value ?? {}).filter((key) => /window/i.test(key));
+  return {
+    configModel: config?.config?.model ?? null,
+    configModelContextWindow: config?.config?.model_context_window ?? null,
+    configWindowKeys: windowKeys(config?.config),
+    threadStartModel: started?.model ?? null,
+    threadStartWindowKeys: [...windowKeys(started), ...windowKeys(started?.thread)],
+  };
+});
+
+/** What Codex streams while an item runs: a command slow enough to print
+ * over several seconds, then a patch to two files. It records which of the
+ * streamed notifications arrived and how many of each, so the mapping of
+ * `item/commandExecution/outputDelta`, `item/fileChange/patchUpdated` and
+ * their kin is held to what Codex sent. It opens a thread of its own. */
+probe("stream-output", async () => {
+  const started = await a.request("thread/start", {
+    cwd: project,
+    approvalPolicy: "never",
+    sandbox: "workspace-write",
+    developerInstructions: "You are running inside an automated capture. Do only what is asked, in the order asked.",
+  });
+  const turn = await a.turn(
+    started.thread.id,
+    "Do these two things in order. First run this exact shell command as one command: for i in 1 2 3 4; do echo streamed line $i; sleep 1; done. Second, in one patch, create two files: stream-a.txt whose whole content is the word alpha, and stream-b.txt whose whole content is the word beta. Then say done.",
+  );
+  expect(turn.status === "completed", `the turn ended ${turn.status}: ${JSON.stringify(turn.error)}`);
+  const command = turn.items.find((i) => i.type === "commandExecution");
+  expect(command, "no commandExecution item");
+  const streamed = [
+    "item/commandExecution/outputDelta",
+    "item/commandExecution/terminalInteraction",
+    "item/fileChange/outputDelta",
+    "item/fileChange/patchUpdated",
+    "item/mcpToolCall/progress",
+    "item/plan/delta",
+  ];
+  const counts: Record<string, number> = {};
+  for (const method of streamed) counts[method] = turn.notifications.filter((m) => m.method === method).length;
+  const firstOf = (method: string) => turn.notifications.find((m) => m.method === method)?.params ?? null;
+  return {
+    itemTypes: turn.itemTypes,
+    counts,
+    firstOutputDelta: firstOf("item/commandExecution/outputDelta"),
+    firstPatchUpdated: firstOf("item/fileChange/patchUpdated"),
+    aggregatedOutput: command?.aggregatedOutput ?? null,
+    methods: [...new Set(turn.notifications.map((m) => m.method))],
+  };
+});
+
+/** A patch that touches two files, asked about before it is applied. Recorded
+ * so the approval of a `fileChange` item with several changes, and the diff
+ * Codex gives for a file it updates, are held to what Codex sent. It opens a
+ * thread of its own, over a file put there for it to change. */
+probe("patch-approval", async () => {
+  writeFileSync(join(project, "patch-b.txt"), "one\ntwo\nthree\n");
+  const started = await a.request("thread/start", {
+    cwd: project,
+    approvalPolicy: "untrusted",
+    sandbox: "workspace-write",
+    developerInstructions: "You are running inside an automated capture. Do only what is asked, in the order asked.",
+  });
+  approvals.length = 0;
+  const turn = await a.turn(
+    started.thread.id,
+    "The file patch-b.txt holds three lines: one, two, three. In one patch, with a single call of your file editing tool, do both of these: create patch-a.txt whose whole content is the word alpha, and change the line two in patch-b.txt to deux. Do not read any file first and run no shell command. Then say done.",
+  );
+  expect(turn.status === "completed", `the turn ended ${turn.status}: ${JSON.stringify(turn.error)}`);
+  const change = turn.items.find((i) => i.type === "fileChange" && (i.changes?.length ?? 0) > 1);
+  expect(change, "no fileChange item with more than one change");
+  expect(approvals.includes("item/fileChange/requestApproval"), "the patch was not asked about");
+  return {
+    itemTypes: turn.itemTypes,
+    approvalsAsked: [...approvals],
+    changes: change.changes,
+  };
+});
+
 probe("token-env", async () => {
   // Whether a shell command Codex runs can see the access token, under
   // Codex's defaults and under a home that excludes it from commands.
@@ -877,7 +969,7 @@ const say = (name: string, ok: boolean, detail = "") =>
   console.log(`[capture] [${++index}/${total}] ${name} — ${ok ? "ok" : "fail"}${detail ? ` (${detail})` : ""}`);
 
 let methods: Json = null;
-try {
+if (only === null) try {
   currentProbe = "schema";
   methods = captureSchema();
   verdicts.push({ name: "schema", ok: true, note: {
@@ -892,6 +984,7 @@ try {
 }
 
 for (const [name, run] of probes) {
+  if (only !== null && name !== "initialize" && !only.includes(name)) continue;
   currentProbe = name;
   try {
     const note = await run();
@@ -908,6 +1001,18 @@ currentProbe = "teardown";
 if (a) await a.stop();
 
 const counts = (map: Map<string, number>) => Object.fromEntries([...map.entries()].sort());
+const summaryPath = join(outDir, "summary.json");
+if (only !== null) {
+  // An added probe replaces its own verdict and moves nothing else.
+  const kept = JSON.parse(readFileSync(summaryPath, "utf8"));
+  const added = verdicts.filter((v) => only.includes(v.name));
+  kept.probes = [...kept.probes.filter((p: Verdict) => !only.includes(p.name)), ...added];
+  writeFileSync(summaryPath, scrub(JSON.stringify(kept, null, 2)) + "\n");
+  rmSync(scratch, { recursive: true, force: true });
+  const failedAdded = verdicts.filter((v) => !v.ok).length;
+  console.log(`[capture] done — ${verdicts.length - failedAdded} ok, ${failedAdded} failed`);
+  process.exit(failedAdded === 0 ? 0 : 1);
+}
 const neverSeen = methods
   ? methods.serverNotifications.filter((m: string) => !seen.notifications.has(m))
   : [];
@@ -922,7 +1027,7 @@ const summary = {
   },
   serverNotificationsNeverSeen: neverSeen,
 };
-writeFileSync(join(outDir, "summary.json"), scrub(JSON.stringify(summary, null, 2)) + "\n");
+writeFileSync(summaryPath, scrub(JSON.stringify(summary, null, 2)) + "\n");
 rmSync(scratch, { recursive: true, force: true });
 
 const failed = verdicts.filter((v) => !v.ok).length;

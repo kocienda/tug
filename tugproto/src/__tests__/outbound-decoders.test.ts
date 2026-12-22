@@ -469,6 +469,35 @@ describe("replay, lineage and rewind", () => {
   });
 });
 
+describe("control_request_forward", () => {
+  const forward = {
+    type: "control_request_forward" as const,
+    request_id: "codex-approval-0",
+    tool_name: "Write",
+    input: { file_path: "/p/a.txt", content: "alpha\n" },
+    tool_use_id: "fc-1:0",
+    is_question: false,
+    ipc_version: 2,
+  };
+
+  test("a patch approval carries every file it covers", () => {
+    const frame = {
+      ...forward,
+      changes: [
+        { tool_name: "Write", tool_use_id: "fc-1:0", input: { file_path: "/p/a.txt", content: "alpha\n" } },
+        { tool_name: "Edit", tool_use_id: "fc-1:1", input: { file_path: "/p/b.txt", diff: "@@ -1 +1 @@\n-x\n+y\n" } },
+      ],
+    };
+    expect(decodeOutbound("control_request_forward", frame)).toEqual(frame);
+    expect(decodeOutbound("control_request_forward", forward)).toEqual(forward);
+  });
+
+  test("a file with no tool name is a drift, named by its place", () => {
+    const drifted = { ...forward, changes: [{ tool_use_id: "fc-1:0", input: {} }] };
+    expect(failPath("control_request_forward", drifted)).toBe("$.changes[0].tool_name");
+  });
+});
+
 describe("unwrapped before admission", () => {
   test("replay_batch admits any frames; each inner frame answers to its own decoder", () => {
     const batch = {

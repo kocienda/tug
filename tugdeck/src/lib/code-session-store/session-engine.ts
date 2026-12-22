@@ -249,11 +249,13 @@ let warnedTurnKeyFallback = false;
  * decoder, and none reaches the reducer as itself: `routeFrame` unwraps a
  * `replay_batch` and routes its frames one by one, and `divertProgress`
  * sends the progress frames to the mirror's `ReportStore`: the heartbeat,
- * a live report, and the runs tugcast recorded for a replayed call.
+ * a call's streamed output, a live report, and the runs tugcast recorded
+ * for a replayed call.
  */
 export const UNWRAPPED_CODE_OUTPUT_TYPES: ReadonlySet<string> = new Set<DecodedTag>([
   "replay_batch",
   "tool_progress",
+  "tool_output_delta",
   "report",
   "settled_runs",
   "job_progress",
@@ -587,6 +589,11 @@ export class SessionEngine {
           elapsedSeconds: frame.elapsed_time_seconds,
           nowMs: Date.now(),
         });
+        return true;
+      case "tool_output_delta":
+        // Output a running call has produced so far. It is drawn beside the
+        // transcript until the call's result, which carries the whole of it.
+        this.progress({ op: "output", toolUseId: frame.tool_use_id, delta: frame.delta });
         return true;
       case "report": {
         const id = frame.tool_use_id;
@@ -961,10 +968,15 @@ export class SessionEngine {
         return frame;
       case "replay_batch":
       case "tool_progress":
+      case "tool_output_delta":
       case "report":
       case "settled_runs":
       case "job_progress":
         // Taken apart before admission (`UNWRAPPED_CODE_OUTPUT_TYPES`).
+        return null;
+      case "handover_taken":
+        // The engine's answer to tugcast about a switch's handover. The
+        // deck draws nothing for it.
         return null;
       case "command_lifecycle":
         // Where claude has got to with a message the card sent.

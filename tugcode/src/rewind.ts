@@ -23,7 +23,7 @@ import { writeLine } from "./ipc.ts";
 import { sendControlRequest, generateRequestId } from "./control.ts";
 import { logSessionLifecycle } from "./session-lifecycle-log.ts";
 import type { TeardownReason } from "./teardown.ts";
-import type { ClaudeHome } from "./claude-home.ts";
+import type { HistoryRoots } from "./journal.ts";
 import type { EngineName } from "./spawn-config.ts";
 import { isSessionHeldByOtherProcess } from "./terminal-liveness.ts";
 import {
@@ -45,7 +45,7 @@ export interface RewindHost {
   sessionId(): string;
   resumeSessionId(): string | null;
   projectDir(): string;
-  claudeHome(): ClaudeHome;
+  historyRoots(): HistoryRoots;
   /** The engine the session runs on: the one whose history a rewind reads and writes. */
   engine(): EngineName;
   readJsonl(path: string): Promise<JsonlReadResult>;
@@ -174,7 +174,7 @@ export class Rewind {
       // Unresolvable (test fixture / deleted dir) — fall back to raw.
     }
     return this.host.readJsonl(
-      jsonlPathFor(this.host.engine(), this.host.claudeHome(), canonicalProjectDir, liveId),
+      jsonlPathFor(this.host.engine(), this.host.historyRoots(), canonicalProjectDir, liveId),
     );
   }
 
@@ -399,7 +399,7 @@ export class Rewind {
     }
     const livePath = jsonlPathFor(
       this.host.engine(),
-      this.host.claudeHome(),
+      this.host.historyRoots(),
       canonicalProjectDir,
       liveId,
     );
@@ -476,7 +476,7 @@ export class Rewind {
       const newId = crypto.randomUUID();
       const forkPath = jsonlPathFor(
         this.host.engine(),
-        this.host.claudeHome(),
+        this.host.historyRoots(),
         canonicalProjectDir,
         newId,
       );

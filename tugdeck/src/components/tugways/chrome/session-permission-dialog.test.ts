@@ -46,6 +46,7 @@ import {
   composePermissionLineRange,
   composePermissionSuggestionLabel,
   isBoilerplateApprovalReason,
+  narrowPermissionChanges,
   narrowPermissionSuggestion,
   permissionDialogPreservationKey,
   permissionScopeOptionValue,
@@ -67,6 +68,32 @@ import { hasBespokeWrapper } from "@/components/tugways/cards/session-assistant-
 // ---------------------------------------------------------------------------
 // selectPermissionBodyKind
 // ---------------------------------------------------------------------------
+
+describe("narrowPermissionChanges", () => {
+  it("keeps every file of a patch, in the patch's order", () => {
+    const changes = [
+      { tool_name: "Write", tool_use_id: "fc-1:0", input: { file_path: "/p/patch-a.txt", content: "alpha\n" } },
+      {
+        tool_name: "Edit",
+        tool_use_id: "fc-1:1",
+        input: { file_path: "/p/patch-b.txt", diff: "@@ -1,3 +1,3 @@\n one\n-two\n+deux\n three\n" },
+      },
+    ];
+    expect(narrowPermissionChanges(changes)).toEqual([
+      { toolName: "Write", input: changes[0]!.input },
+      { toolName: "Edit", input: changes[1]!.input },
+    ]);
+  });
+
+  it("is empty for a request that lists no files", () => {
+    expect(narrowPermissionChanges(undefined)).toEqual([]);
+    expect(narrowPermissionChanges("nope")).toEqual([]);
+  });
+
+  it("drops an entry that names no tool", () => {
+    expect(narrowPermissionChanges([null, { input: {} }, { tool_name: "", input: {} }])).toEqual([]);
+  });
+});
 
 describe("selectPermissionBodyKind", () => {
   it("routes Bash through the dispatch body kind", () => {

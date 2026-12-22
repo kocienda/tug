@@ -558,7 +558,8 @@ pub async fn dispatch_action(action: &str, raw_payload: &[u8], ctx: &ActionConte
         Ok(A::OpenaiSignIn) => {
             // Open the browser and wait on the loopback, for as long as the
             // user is there. A request made while one is waiting starts
-            // nothing: the first one's result answers both.
+            // nothing: the first one's page is brought forward, the deck is
+            // told a sign-in is open, and the first one's result answers both.
             info!("dispatch_action: openai sign-in requested");
             let cat = stream_outputs
                 .get(&FeedId::CONTROL)
@@ -566,16 +567,60 @@ pub async fn dispatch_action(action: &str, raw_payload: &[u8], ctx: &ActionConte
             tokio::spawn(async move {
                 use crate::feeds::openai_auth;
                 match tokio::task::spawn_blocking(openai_auth::sign_in).await {
-                    Ok(Some(outcome)) => send_if_listening(
-                        &cat,
-                        openai_auth::auth_result_body(
+                    Ok(Some(outcome)) => {
+                        let mut body = openai_auth::auth_result_body(
                             &outcome.status,
                             outcome.first_sign_in,
                             outcome.error.as_deref(),
-                        ),
-                    ),
-                    Ok(None) => info!("openai sign-in already waiting; not starting another"),
-                    Err(e) => warn!(error = %e, "openai sign-in task failed"),
+                        );
+                        if outcome.cancelled {
+                            body["cancelled"] = serde_json::json!(true);
+                        }
+                        send_if_listening(&cat, body);
+                    }
+                    Ok(None) => {
+                        info!("openai sign-in already waiting; brought its page forward");
+                        let status = tokio::task::spawn_blocking(openai_auth::status)
+                            .await
+                            .unwrap_or_default();
+                        let mut body = openai_auth::auth_result_body(&status, false, None);
+                        body["signInOpen"] = serde_json::json!(true);
+                        send_if_listening(&cat, body);
+                    }
+                    Err(e) => {
+                        // The task died, so no result is coming: say what
+                        // there is, so the deck's row does not wait on it.
+                        warn!(error = %e, "openai sign-in task failed");
+                        broadcast_openai_status(
+                            &cat,
+                            false,
+                            Some("the sign-in stopped unexpectedly"),
+                        )
+                        .await;
+                    }
+                }
+            });
+        }
+        Ok(A::OpenaiSignInCancel) => {
+            // End the sign-in waiting on the browser; its own result reports
+            // the cancel. With none waiting, the deck's row is answered here,
+            // so a row whose sign-in already ended is not left busy.
+            info!("dispatch_action: openai sign-in cancel requested");
+            let cat = stream_outputs
+                .get(&FeedId::CONTROL)
+                .map(|(tx, _)| tx.clone());
+            tokio::spawn(async move {
+                use crate::feeds::openai_auth;
+                let was_waiting = tokio::task::spawn_blocking(openai_auth::cancel_sign_in)
+                    .await
+                    .unwrap_or(false);
+                if !was_waiting {
+                    let status = tokio::task::spawn_blocking(openai_auth::status)
+                        .await
+                        .unwrap_or_default();
+                    let mut body = openai_auth::auth_result_body(&status, false, None);
+                    body["cancelled"] = serde_json::json!(true);
+                    send_if_listening(&cat, body);
                 }
             });
         }

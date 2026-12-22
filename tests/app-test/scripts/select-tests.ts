@@ -551,7 +551,12 @@ const ACCEPTED_SUBTREES: Record<string, number> = {
     // switch: the turns a session carries in from Codex, riding the next
     // message. It is the bridge's own turn path in one more file, so the
     // binary is still the unit.
-    "tugcode/": 52,
+    //
+    // 52 → 53 for `codex/protocol.ts`, the types of the Codex methods and
+    // notifications the engine speaks. It holds no behaviour of its own: the
+    // modules already counted here read their wire shapes from it, so the
+    // binary is still the unit. Raised in place; the argument is written here.
+    "tugcode/": 53,
 
     // Cards and editors, where the directory genuinely IS the unit — the card is what the
     // test drives, and naming one module inside it would be the narrower fiction.
@@ -596,7 +601,10 @@ const ACCEPTED_SUBTREES: Record<string, number> = {
     // helpers, the row wrapper, the probe registry and the attribute-write
     // queue), the nine pure window, height and drawing helpers, and the ten
     // body parts the render function calls in place.
-    "tugdeck/src/components/tugways/tug-list-view/": 25,
+    // 25 → 27: `list-view-scroll-thumb.ts` and `use-scroll-thumb.ts`, the
+    // list's own scrollbar thumb, are two more of its parts, mounted by the
+    // entry for every list, so a test that drives the list drives them.
+    "tugdeck/src/components/tugways/tug-list-view/": 27,
     // Raised from 5 by `empty-line-selection.ts`, the File card editor's
     // blank-line selection paint: a CM6 extension the editor installs, so the
     // text-card tests that drive the editor drive it too. Raised in place, on

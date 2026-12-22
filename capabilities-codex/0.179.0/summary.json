@@ -1325,6 +1325,96 @@
           "worked": true
         }
       }
+    },
+    {
+      "name": "context-window",
+      "ok": true,
+      "note": {
+        "configModel": null,
+        "configModelContextWindow": null,
+        "configWindowKeys": [
+          "model_context_window",
+          "windows"
+        ],
+        "threadStartModel": "gpt-6.3-astra",
+        "threadStartWindowKeys": []
+      }
+    },
+    {
+      "name": "stream-output",
+      "ok": true,
+      "note": {
+        "itemTypes": [
+          "userMessage",
+          "agentMessage",
+          "commandExecution",
+          "fileChange",
+          "agentMessage"
+        ],
+        "counts": {
+          "item/commandExecution/outputDelta": 3,
+          "item/commandExecution/terminalInteraction": 0,
+          "item/fileChange/outputDelta": 0,
+          "item/fileChange/patchUpdated": 0,
+          "item/mcpToolCall/progress": 0,
+          "item/plan/delta": 0
+        },
+        "firstOutputDelta": {
+          "threadId": "01a29b1d-5ef9-7c53-a4a0-003ee8844f99",
+          "turnId": "01a29b1d-60b9-7383-80f7-66ed6e4fe27e",
+          "itemId": "exec-d9c3f235-11ed-4dae-a264-2e7cee107a5d",
+          "delta": "streamed line 2\n"
+        },
+        "firstPatchUpdated": null,
+        "aggregatedOutput": "streamed line 1\nstreamed line 2\nstreamed line 3\nstreamed line 4\n",
+        "methods": [
+          "thread/started",
+          "thread/status/changed",
+          "turn/started",
+          "item/started",
+          "item/completed",
+          "item/agentMessage/delta",
+          "turn/moderationMetadata",
+          "item/commandExecution/outputDelta",
+          "thread/tokenUsage/updated",
+          "account/rateLimits/updated",
+          "turn/diff/updated",
+          "thread/readState/changed",
+          "turn/completed"
+        ]
+      }
+    },
+    {
+      "name": "patch-approval",
+      "ok": true,
+      "note": {
+        "itemTypes": [
+          "userMessage",
+          "agentMessage",
+          "fileChange",
+          "agentMessage"
+        ],
+        "approvalsAsked": [
+          "item/fileChange/requestApproval"
+        ],
+        "changes": [
+          {
+            "path": "<project>/patch-a.txt",
+            "kind": {
+              "type": "add"
+            },
+            "diff": "alpha\n"
+          },
+          {
+            "path": "<project>/patch-b.txt",
+            "kind": {
+              "type": "update",
+              "move_path": null
+            },
+            "diff": "@@ -1,3 +1,3 @@\n one\n-two\n+deux\n three\n"
+          }
+        ]
+      }
     }
   ],
   "seen": {

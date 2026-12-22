@@ -11,8 +11,12 @@
 
 /* The AI Model channels, inline. The box body packs its children to the
    start, so the stack has to claim the width itself for the model list and
-   the effort track to span the box. */
+   the effort track to span the box. The Default Engine row and the editor
+   under it stand apart by the group's ordinary row spacing. */
 .settings-session-card-ai {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tug-space-lg);
   width: 100%;
 }
 

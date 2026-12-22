@@ -900,3 +900,39 @@ html[data-kbf] .tug-segmented-control-item + .tug-segmented-control-item[data-ke
 .tug-segmented-control[data-side-padding="md"] { --tugx-segmented-control-side-padding: var(--tug-space-md); }
 
 .tug-segmented-control[data-side-padding="lg"] { --tugx-segmented-control-side-padding: var(--tug-space-lg); }
+
+/* ============================================================================
+   Two-line segments (`detail` on an item → [data-lines="2"] on the root)
+   ----------------------------------------------------------------------------
+   The label over what is known of the choice. Both lines take the segment's
+   own ink in every state (rest, hover, on, disabled), so the second line adds
+   no pairing: it is told from the label by size and weight alone. The lines
+   stack in a grid, so the row's height comes from its content and every
+   segment keeps the height of the tallest.
+   ========================================================================= */
+.tug-segmented-control[data-lines="2"] .tug-segmented-control-item {
+  padding-block: var(--tug-space-2xs);
+}
+
+.tug-segmented-control-item-lines {
+  display: grid;
+  justify-items: center;
+  row-gap: 1px;
+  line-height: 1.15;
+}
+
+.tug-segmented-control-item-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.tug-segmented-control-item-detail {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25em;
+  font-size: 0.85em;
+  font-weight: var(--tug-font-weight-regular);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}

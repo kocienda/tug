@@ -1,5 +1,5 @@
 /**
- * home — the directory every Codex process Tug starts runs in.
+ * home — the directory a Codex process Tug starts runs in.
  *
  * Codex reads its configuration from `CODEX_HOME`. Tug gives it a home of its
  * own, so nothing here reads or writes the user's `~/.codex`, and writes the
@@ -7,10 +7,27 @@
  * its token comes from, and that the token is kept out of every command Codex
  * runs.
  *
+ * The home belongs to one Tug instance, because what it holds names one
+ * bundle: the hook's command is a path to that bundle's `tugtool`, and the
+ * trust Codex keeps is for that command. What a session is found and resumed
+ * by is shared by every instance instead: Tug's journals, and Codex's own
+ * thread files, which each home reaches through a link.
+ *
  * @module codex/home
  */
 
-import { accessSync, constants, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  accessSync,
+  constants,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  readlinkSync,
+  renameSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 
 import { tugDataRoot } from "../spawn-config.ts";
@@ -22,17 +39,42 @@ export const CODEX_TOKEN_ENV = "ACCESS_TOKEN";
 export const CODEX_PROVIDER = "openai_chatgpt_plan";
 
 /**
- * Where Tug keeps Codex's files: `$TUG_CODEX_ROOT` when set, else `codex/`
- * under Tug's data root. Machine-wide, like `~/.claude`.
+ * Where Tug keeps what every instance shares of Codex: `$TUG_CODEX_ROOT` when
+ * set, else `codex/` under Tug's data root. Machine-wide, like `~/.claude`.
  */
 export function codexRoot(): string {
   const override = process.env.TUG_CODEX_ROOT;
   return override !== undefined && override.length > 0 ? override : join(tugDataRoot(), "codex");
 }
 
-/** The `CODEX_HOME` under a root. */
-export function codexHomeDir(root: string = codexRoot()): string {
-  return join(root, "home");
+/** Codex's thread files under a root: what `thread/resume` reads, shared by every instance. */
+export function codexThreadsDir(root: string = codexRoot()): string {
+  return join(root, "sessions");
+}
+
+/** The shared root and the home of the instance running. */
+export interface CodexPlaces {
+  root: string;
+  home: string;
+}
+
+/**
+ * Where this process keeps Codex's files.
+ *
+ * A root the caller names holds its own home, and so does `$TUG_CODEX_ROOT`:
+ * whoever redirects the root has already made it theirs alone. Otherwise the
+ * home is under the instance's data directory (`$TUG_INSTANCE_ID`), and a
+ * process with no instance uses the one under the shared root.
+ */
+export function codexPlaces(root?: string): CodexPlaces {
+  if (root !== undefined) return { root, home: join(root, "home") };
+  const shared = codexRoot();
+  const override = process.env.TUG_CODEX_ROOT;
+  const instance = process.env.TUG_INSTANCE_ID;
+  if ((override !== undefined && override.length > 0) || instance === undefined || instance.length === 0) {
+    return { root: shared, home: join(shared, "home") };
+  }
+  return { root: shared, home: join(tugDataRoot(), "instances", instance, "codex", "home") };
 }
 
 /**
@@ -137,76 +179,171 @@ export interface HookTrust {
   hash: string;
 }
 
-/** What the trust cache holds: the trust Codex reported for one command. */
-interface TrustCache extends HookTrust {
+/**
+ * The trust record: what one Codex version reported for one command, which
+ * is what the config beside it was written from.
+ */
+export interface RecordedTrust extends HookTrust {
   command: string;
+  /** The Codex version that reported it, or `null` when it gave none. */
+  codexVersion: string | null;
 }
 
 const TRUST_CACHE = "tug-hook-trust.json";
 
 /** The trust recorded for `command`, or `null` when none is. */
-export function readHookTrust(home: string, command: string): HookTrust | null {
+export function readHookTrust(home: string, command: string): RecordedTrust | null {
   try {
-    const cache = JSON.parse(readFileSync(join(home, TRUST_CACHE), "utf8")) as Partial<TrustCache>;
+    const cache = JSON.parse(readFileSync(join(home, TRUST_CACHE), "utf8")) as Partial<RecordedTrust>;
     if (cache.command !== command) return null;
     if (typeof cache.key !== "string" || typeof cache.hash !== "string") return null;
-    return { key: cache.key, hash: cache.hash };
+    return {
+      command,
+      key: cache.key,
+      hash: cache.hash,
+      codexVersion: typeof cache.codexVersion === "string" ? cache.codexVersion : null,
+    };
   } catch {
     return null;
   }
 }
 
 /**
- * Record the trust Codex reported for `command` and write it into the config,
- * so the next launch runs the hook without asking `hooks/list`.
+ * Whether the record stands in for asking Codex: only when it is for this
+ * command and was reported by this Codex version. A Codex that gave no
+ * version is always asked.
  */
-export function recordHookTrust(home: string, command: string, trust: HookTrust): void {
-  const cache: TrustCache = { command, key: trust.key, hash: trust.hash };
-  writeIfChanged(join(home, TRUST_CACHE), `${JSON.stringify(cache, null, 2)}\n`);
-  writeIfChanged(join(home, "config.toml"), codexConfigToml(trust));
+export function trustVouched(
+  recorded: RecordedTrust | null,
+  command: string,
+  codexVersion: string | null,
+): boolean {
+  return (
+    recorded !== null &&
+    codexVersion !== null &&
+    recorded.command === command &&
+    recorded.codexVersion === codexVersion
+  );
 }
 
-/** Write `path` only when its bytes differ, so a launch leaves a current home untouched. */
+/**
+ * Record the trust a Codex version reported for `command` and write it into
+ * the config, so a later launch of the same Codex with the same command runs
+ * the hook without asking `hooks/list`.
+ */
+export function recordHookTrust(
+  home: string,
+  command: string,
+  trust: HookTrust,
+  codexVersion: string | null,
+): void {
+  const cache: RecordedTrust = { command, codexVersion, key: trust.key, hash: trust.hash };
+  // The config first: a record with no config behind it would vouch for a
+  // hash Codex was never told.
+  writeIfChanged(join(home, "config.toml"), codexConfigToml(trust));
+  writeIfChanged(join(home, TRUST_CACHE), `${JSON.stringify(cache, null, 2)}\n`);
+}
+
+let tempSerial = 0;
+
+/**
+ * Write `path` only when its bytes differ, so a launch leaves a current home
+ * untouched. The bytes land by a rename, so another session of this instance
+ * starting at the same moment reads the old file or the new one, never part
+ * of either.
+ */
 function writeIfChanged(path: string, bytes: string): boolean {
   try {
     if (readFileSync(path, "utf8") === bytes) return false;
   } catch {
     // Absent or unreadable: written below.
   }
-  writeFileSync(path, bytes);
+  const temp = `${path}.${process.pid}.${tempSerial++}.tmp`;
+  try {
+    writeFileSync(temp, bytes);
+    renameSync(temp, path);
+  } catch (err) {
+    rmSync(temp, { force: true });
+    throw err;
+  }
   return true;
+}
+
+function isRealDirectory(path: string): boolean {
+  try {
+    return lstatSync(path).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+function linkTarget(path: string): string | null {
+  try {
+    return readlinkSync(path);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Point the home's `sessions` at the shared thread files, so a thread any
+ * instance started is one this instance can resume.
+ *
+ * Thread files written before the home was the instance's own sat inside the
+ * one shared home; they become the shared store the first time it is wanted.
+ * A home that holds thread files of its own while the store already exists
+ * is refused: two sets cannot be merged by guessing.
+ */
+function linkThreads(places: CodexPlaces): void {
+  const store = codexThreadsDir(places.root);
+  const link = join(places.home, "sessions");
+  const earlier = join(places.root, "home", "sessions");
+  if (!isRealDirectory(store) && isRealDirectory(earlier)) {
+    try {
+      renameSync(earlier, store);
+    } catch {
+      // Another session moved it first; the store is made below either way.
+    }
+  }
+  mkdirSync(store, { recursive: true });
+  if (linkTarget(link) === store) return;
+  if (isRealDirectory(link)) {
+    throw new Error(`${link} holds Codex threads of its own; move them into ${store}`);
+  }
+  rmSync(link, { force: true });
+  try {
+    symlinkSync(store, link);
+  } catch (err) {
+    // Another session of this instance made the same link first.
+    if (linkTarget(link) !== store) throw err;
+  }
 }
 
 /** A home ready for a launch. */
 export interface CodexHome {
   home: string;
-  /** The hook's command, or `null` when no `tugtool` was found to run it. */
-  hookCommand: string | null;
-  /** Whether the config already trusts the hook, so `hooks/list` need not be asked. */
-  hookTrusted: boolean;
+  /** The hook's command. */
+  hookCommand: string;
+  /** The trust on record for that command, which the config was written with. */
+  recorded: RecordedTrust | null;
 }
 
 /**
- * Make the Codex home ready for a launch. Idempotent: a home already current
- * is not rewritten.
+ * Make the instance's Codex home ready for a launch. Idempotent: a home
+ * already current is not rewritten.
  *
- * With a `tugtool`, the hook is registered, and trusted when the cache holds
- * the trust Codex reported for this exact command. With none, the hook is
- * taken out, so a launch never runs a hook whose program is gone; the session
- * runs without the gate, as a Claude session does when the plugin's script
- * cannot find `tugtool`.
+ * The hook is registered, and the config carries the trust on record for
+ * this exact command. Whether that record still stands is the caller's to
+ * settle with Codex ({@link trustVouched}); a home is never written without the
+ * hook, because a Codex session never runs without it.
  */
-export function ensureCodexHome(root: string = codexRoot(), tugtool: string | null = null): CodexHome {
-  const home = codexHomeDir(root);
+export function ensureCodexHome(places: CodexPlaces, tugtool: string): CodexHome {
+  const { home } = places;
   mkdirSync(home, { recursive: true });
-  if (tugtool === null) {
-    rmSync(join(home, "hooks.json"), { force: true });
-    writeIfChanged(join(home, "config.toml"), codexConfigToml());
-    return { home, hookCommand: null, hookTrusted: false };
-  }
+  linkThreads(places);
   const command = hookCommand(tugtool);
-  const trust = readHookTrust(home, command);
+  const recorded = readHookTrust(home, command);
   writeIfChanged(join(home, "hooks.json"), codexHooksJson(tugtool));
-  writeIfChanged(join(home, "config.toml"), codexConfigToml(trust));
-  return { home, hookCommand: command, hookTrusted: trust !== null };
+  writeIfChanged(join(home, "config.toml"), codexConfigToml(recorded));
+  return { home, hookCommand: command, recorded };
 }

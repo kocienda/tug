@@ -2235,8 +2235,11 @@ impl SessionLedger {
 
             -- The stretches of time each segment held a line that moved
             -- between engines: one row per run, a run ending where the next
-            -- begins. Written only when a switch is acknowledged, so a line
-            -- that never switched has none and replays by its fork edges.
+            -- begins. The first are written when a switch is acknowledged,
+            -- so a line that never switched has none and replays by its fork
+            -- edges; from then on every segment that takes the line is
+            -- written, whatever brought it, because the runs are then the
+            -- whole of what a replay reads.
             -- A replay and a switch's handover both read it to know which
             -- turns of which segment belong where.
             CREATE TABLE IF NOT EXISTS line_runs (
@@ -2245,6 +2248,35 @@ impl SessionLedger {
                 engine      TEXT NOT NULL,
                 started_at  INTEGER NOT NULL,
                 PRIMARY KEY (line_id, started_at, session_id)
+            );
+
+            -- The handover a switch owes its incoming segment: written in
+            -- the transaction that writes the segment's run, and deleted
+            -- when the engine says it has taken the turns. A row still here
+            -- after a crash or a restart is a handover to build again from
+            -- the runs and deliver.
+            CREATE TABLE IF NOT EXISTS handovers_owed (
+                session_id  TEXT PRIMARY KEY,
+                owed_at     INTEGER NOT NULL
+            );
+
+            CREATE TRIGGER IF NOT EXISTS handovers_owed_cascade_delete_on_session
+            AFTER DELETE ON sessions
+            FOR EACH ROW
+            BEGIN
+                DELETE FROM handovers_owed WHERE session_id = OLD.session_id;
+            END;
+
+            -- The context window each model last reported, by engine. An
+            -- engine reports a window only with a turn's usage, so this is
+            -- what a handover into a model is sized against before that
+            -- model's first turn in a new segment.
+            CREATE TABLE IF NOT EXISTS model_context_windows (
+                engine         TEXT NOT NULL,
+                model          TEXT NOT NULL,
+                window_tokens  INTEGER NOT NULL,
+                reported_at    INTEGER NOT NULL,
+                PRIMARY KEY (engine, model)
             );
 
             -- Per-session LIVE-ONLY metadata — the full `system_metadata`
@@ -4730,6 +4762,9 @@ impl SessionLedger {
     /// runs cover the line from its first segment. A run that would repeat
     /// the segment already holding the line is not written: a respawn of the
     /// same segment is not a switch.
+    ///
+    /// The run the incoming segment takes is written with the handover it is
+    /// owed, in one transaction, so no crash leaves a run without its debt.
     pub fn record_switch(
         &self,
         line_id: &str,
@@ -4738,9 +4773,10 @@ impl SessionLedger {
         now: i64,
     ) -> Result<(), LedgerError> {
         let existing = self.line_runs(line_id)?;
-        let conn = self.db.lock();
+        let mut conn = self.db.lock();
+        let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         if existing.is_empty() {
-            let started: i64 = conn
+            let started: i64 = tx
                 .query_row(
                     "SELECT created_at FROM sessions WHERE session_id = ?1",
                     params![from.0],
@@ -4749,7 +4785,7 @@ impl SessionLedger {
                 .optional()?
                 .unwrap_or(now)
                 .min(now);
-            conn.execute(
+            tx.execute(
                 "INSERT OR IGNORE INTO line_runs (line_id, session_id, engine, started_at)
                  VALUES (?1, ?2, ?3, ?4)",
                 params![line_id, from.0, from.1, started],
@@ -4760,14 +4796,96 @@ impl SessionLedger {
             .map(|run| run.session_id.as_str())
             .unwrap_or(from.0);
         if holder == to.0 {
+            tx.commit()?;
             return Ok(());
         }
-        conn.execute(
+        tx.execute(
             "INSERT OR IGNORE INTO line_runs (line_id, session_id, engine, started_at)
              VALUES (?1, ?2, ?3, ?4)",
             params![line_id, to.0, to.1, now],
         )?;
+        tx.execute(
+            "INSERT OR REPLACE INTO handovers_owed (session_id, owed_at) VALUES (?1, ?2)",
+            params![to.0, now],
+        )?;
+        tx.commit()?;
         Ok(())
+    }
+
+    /// Whether `session_id` is still owed the handover of the switch that
+    /// seated it.
+    pub fn handover_owed(&self, session_id: &str) -> Result<bool, LedgerError> {
+        let conn = self.db.lock();
+        let owed = conn
+            .query_row(
+                "SELECT 1 FROM handovers_owed WHERE session_id = ?1",
+                params![session_id],
+                |_| Ok(()),
+            )
+            .optional()?
+            .is_some();
+        Ok(owed)
+    }
+
+    /// Clear the handover `session_id` was owed: its engine has the turns,
+    /// or there were none to hand.
+    pub fn clear_handover_owed(&self, session_id: &str) -> Result<(), LedgerError> {
+        let conn = self.db.lock();
+        conn.execute(
+            "DELETE FROM handovers_owed WHERE session_id = ?1",
+            params![session_id],
+        )?;
+        Ok(())
+    }
+
+    /// Remember the context window `model` reported on `engine`.
+    pub fn record_model_window(
+        &self,
+        engine: &str,
+        model: &str,
+        window_tokens: i64,
+        now: i64,
+    ) -> Result<(), LedgerError> {
+        if model.is_empty() || window_tokens <= 0 {
+            return Ok(());
+        }
+        let conn = self.db.lock();
+        conn.execute(
+            "INSERT INTO model_context_windows (engine, model, window_tokens, reported_at)
+             VALUES (?1, ?2, ?3, ?4)
+             ON CONFLICT(engine, model) DO UPDATE SET
+                window_tokens = excluded.window_tokens,
+                reported_at = excluded.reported_at
+             WHERE window_tokens != excluded.window_tokens",
+            params![engine, model, window_tokens, now],
+        )?;
+        Ok(())
+    }
+
+    /// The context window to size a handover into `model` on `engine`
+    /// against: the one that model last reported, or, for a model that has
+    /// never reported, the smallest any model of that engine has. `None`
+    /// when no model of the engine has reported at all.
+    pub fn model_window(&self, engine: &str, model: Option<&str>) -> Result<Option<i64>, LedgerError> {
+        let conn = self.db.lock();
+        if let Some(model) = model
+            && let Some(window) = conn
+                .query_row(
+                    "SELECT window_tokens FROM model_context_windows
+                     WHERE engine = ?1 AND model = ?2",
+                    params![engine, model],
+                    |row| row.get::<_, i64>(0),
+                )
+                .optional()?
+        {
+            return Ok(Some(window));
+        }
+        let smallest = conn.query_row(
+            "SELECT MIN(window_tokens) FROM model_context_windows WHERE engine = ?1",
+            params![engine],
+            |row| row.get::<_, Option<i64>>(0),
+        )?;
+        Ok(smallest)
     }
 
     /// One line by id.
@@ -5473,6 +5591,10 @@ impl SessionLedger {
                 engine.as_str(),
             ],
         )?;
+        // A line that has runs replays by them alone, so the segment taking
+        // it here is written into them, whatever brought it: a switch, a
+        // stage rotation, a fork, a resume of an earlier segment.
+        take_line_run_in(&tx, &line.line_id, session_id, now)?;
         // **At most one live segment per line ([B05]).** A rotation records
         // the fresh segment here while the parent row is still `live`, so
         // this is the one place a second live row on a line can appear — and
@@ -5850,6 +5972,17 @@ impl SessionLedger {
         forked_from_session_id: &str,
         fork_point: Option<&str>,
     ) -> Result<(), LedgerError> {
+        // A rewind on a line with runs: where its fork point falls in the
+        // parent's history, read before the ledger is locked.
+        let rewound_at = fork_point.and_then(|point| {
+            let line = self.line_of(session_id)?;
+            if self.line_runs(&line).ok()?.is_empty() {
+                return None;
+            }
+            let parent = self.get(forked_from_session_id).ok()??;
+            let history = self.segment_history(forked_from_session_id, &parent.project_dir)?;
+            Some((line, entry_time_in(&history, point)?))
+        });
         let conn = self.db.lock();
         let affected = conn.execute(
             "UPDATE sessions SET forked_from_session_id = ?2, fork_point = ?3
@@ -5858,6 +5991,21 @@ impl SessionLedger {
         )?;
         if affected == 0 {
             return Err(LedgerError::NotFound(session_id.to_owned()));
+        }
+        // A rewind drops what came after its fork point, so the fork holds
+        // the line from there and every run that began at or after it is
+        // history the rewind discarded. The fork's own history carries
+        // nothing later, and each earlier run now ends where the fork begins.
+        if let Some((line, at)) = rewound_at {
+            conn.execute(
+                "DELETE FROM line_runs WHERE line_id = ?1 AND started_at >= ?2",
+                params![line, at],
+            )?;
+            conn.execute(
+                "INSERT OR IGNORE INTO line_runs (line_id, session_id, engine, started_at)
+                 SELECT ?1, session_id, engine, ?3 FROM sessions WHERE session_id = ?2",
+                params![line, session_id, at],
+            )?;
         }
         drop(conn);
         self.notify_sessions_changed();
@@ -5884,6 +6032,11 @@ impl SessionLedger {
         if affected == 0 {
             return Err(LedgerError::NotFound(session_id.to_owned()));
         }
+        // A segment runs on one engine, so the runs it holds say the same.
+        conn.execute(
+            "UPDATE line_runs SET engine = ?2 WHERE session_id = ?1",
+            params![session_id, engine.as_str()],
+        )?;
         drop(conn);
         if let Some(index) = self.session_index.as_ref()
             && let Err(err) = index.set_engine(session_id, engine.as_str())
@@ -10810,6 +10963,66 @@ pub struct LineRun {
     pub started_at: i64,
 }
 
+/// Record that `session_id` holds `line_id` from `now`, when the line has
+/// runs and another segment holds it.
+///
+/// A line with no runs never moved between engines and replays by its fork
+/// edges, so nothing is written for it. The segment already holding the line
+/// is not written again: a respawn takes nothing. The run never starts before
+/// the one it follows, so the runs read back in the order they were taken.
+fn take_line_run_in(
+    conn: &Connection,
+    line_id: &str,
+    session_id: &str,
+    now: i64,
+) -> Result<(), LedgerError> {
+    let holder: Option<(String, i64)> = conn
+        .query_row(
+            "SELECT session_id, started_at FROM line_runs
+             WHERE line_id = ?1
+             ORDER BY started_at DESC, rowid DESC LIMIT 1",
+            params![line_id],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .optional()?;
+    let Some((holder, held_since)) = holder else {
+        return Ok(());
+    };
+    if holder == session_id {
+        return Ok(());
+    }
+    conn.execute(
+        "INSERT OR IGNORE INTO line_runs (line_id, session_id, engine, started_at)
+         SELECT ?1, session_id, engine, ?3 FROM sessions WHERE session_id = ?2",
+        params![line_id, session_id, now.max(held_since)],
+    )?;
+    Ok(())
+}
+
+/// When the entry `id` names was written to the history at `path`, in ms.
+/// `id` is an entry's own `uuid` or its `message.id`, which are the two ids a
+/// fork point is given as.
+fn entry_time_in(path: &Path, id: &str) -> Option<i64> {
+    let text = std::fs::read_to_string(path).ok()?;
+    text.lines().find_map(|line| {
+        let entry = serde_json::from_str::<serde_json::Value>(line.trim()).ok()?;
+        let named = entry.get("uuid").and_then(|v| v.as_str()) == Some(id)
+            || entry
+                .get("message")
+                .and_then(|m| m.get("id"))
+                .and_then(|v| v.as_str())
+                == Some(id);
+        if !named {
+            return None;
+        }
+        entry
+            .get("timestamp")
+            .and_then(|v| v.as_str())
+            .and_then(|raw| chrono::DateTime::parse_from_rfc3339(raw).ok())
+            .map(|dt| dt.timestamp_millis())
+    })
+}
+
 /// The newest assistant `message.id` in `path` whose entry is stamped at or
 /// before `at_ms`. The whole file is read, in order, and the last qualifying
 /// line wins; entries with no parseable `timestamp` are skipped, as are the
@@ -13965,6 +14178,34 @@ mod tests {
         let posts = ledger.list_overview_posts_tail(50).unwrap();
         assert_eq!(posts.len(), 1, "the digest outlives its session row");
         assert_eq!(posts[0].session_id.as_deref(), Some("s1"));
+    }
+
+    #[test]
+    fn a_handover_owed_goes_with_its_session_row() {
+        let ledger = fresh();
+        seed_live(&ledger, "s1", WS_A, "card-1", millis(0));
+        seed_live(&ledger, "s2", WS_A, "card-1", millis(1));
+        ledger
+            .record_switch("line-x", ("s1", "claude"), ("s2", "codex"), 5_000)
+            .expect("switch");
+        assert!(ledger.handover_owed("s2").expect("owed"));
+        // A respawn of the segment holding the line owes nothing new.
+        ledger.clear_handover_owed("s2").expect("clear");
+        ledger
+            .record_switch("line-x", ("s1", "claude"), ("s2", "codex"), 6_000)
+            .expect("respawn");
+        assert!(!ledger.handover_owed("s2").expect("owed"));
+
+        ledger
+            .record_switch("line-x", ("s2", "codex"), ("s1", "claude"), 7_000)
+            .expect("switch back");
+        assert!(ledger.handover_owed("s1").expect("owed"));
+        {
+            let conn = ledger.db.lock();
+            conn.execute("DELETE FROM sessions WHERE session_id = 's1'", [])
+                .expect("delete session row");
+        }
+        assert!(!ledger.handover_owed("s1").expect("owed"));
     }
 
     #[test]

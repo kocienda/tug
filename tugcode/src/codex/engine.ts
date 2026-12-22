@@ -13,16 +13,22 @@
  * @module codex/engine
  */
 
+import { randomUUID } from "node:crypto";
 import { realpathSync } from "node:fs";
 
 import { IPC_VERSION } from "@tugproto/outbound";
-import type { OutboundMessage } from "@tugproto/outbound";
+import type { CommandLifecycle, OutboundMessage } from "@tugproto/outbound";
 
-import type { ActiveTurn } from "../active-turn.ts";
-import { claudeHomeFromEnv, type ClaudeHome } from "../claude-home.ts";
 import type { SessionEngine, UserMessageOutcome } from "../engine.ts";
-import { defaultJsonlReader, jsonlPathFor, type JsonlReadResult } from "../journal.ts";
-import { ReplayRunner, type ReplayHost } from "../replay-runner.ts";
+import {
+  defaultJsonlReader,
+  historyRootsFromEnv,
+  isSubmissionId,
+  jsonlPathFor,
+  type HistoryRoots,
+  type JsonlReadResult,
+} from "../journal.ts";
+import { ReplayRunner, type InflightTurn, type ReplayHost } from "../replay-runner.ts";
 import { errorFrame, writeLine } from "../ipc.ts";
 import {
   CODEX_PROMPT_FILES,
@@ -42,24 +48,82 @@ import type {
   UserMessage,
 } from "../types.ts";
 import {
+  type After,
   CodexClient,
+  CodexDeadlineError,
   DEFERRED,
+  REQUEST_DEADLINE_MS,
   codexSpawnEnv,
-  resolveCodexPath,
+  realAfter,
   spawnCodexTransport,
-  type Json,
   type Transport,
 } from "./client.ts";
-import { type CodexHome, codexRoot, ensureCodexHome, recordHookTrust, resolveTugtool } from "./home.ts";
+import {
+  type CodexHome,
+  codexPlaces,
+  ensureCodexHome,
+  recordHookTrust,
+  resolveTugtool,
+  trustVouched,
+} from "./home.ts";
 import { CodexJournal } from "./journal-writer.ts";
-import { CodexMapper, capabilityModels, commandText, questionsOf } from "./mapping.ts";
+import { CodexMapper, capabilityModels, commandText, questionsOf, type ToolUse } from "./mapping.ts";
 import { DEFAULT_CODEX_MODE, codexModeRow, turnModeParams } from "./modes.ts";
+import {
+  type CommandExecutionApprovalDecision,
+  type HooksListResponse,
+  type InitializeResponse,
+  type ItemNotification,
+  type RequestId,
+  type ResponseMessageItem,
+  type Thread,
+  type ThreadOpenedResponse,
+  type ThreadStatusChangedNotification,
+  type UserInput,
+  isAgentMessage,
+  notificationParams,
+  serverRequestParams,
+} from "./protocol.ts";
 
 /** How Tug names itself to the app-server. */
 const CLIENT_INFO = { name: "tug", title: "Tug", version: "1" };
 
 /** How long a shutdown waits for Codex to finish before stopping it. */
 const DEFAULT_SHUTDOWN_GRACE_MS = 2000;
+
+/** How long a Codex found hung is given to leave before it is stopped. */
+const HUNG_GRACE_MS = 250;
+
+/**
+ * Codex's notices about its own configuration, which is Tug's to write.
+ * They are logged and not shown (`tuglaws/engine-divergences.md`).
+ */
+const LOGGED_NOTICES: ReadonlySet<string> = new Set(["warning", "deprecationNotice", "configWarning"]);
+
+/**
+ * The horizons a Codex session is held to, so that none of its waits is
+ * open-ended. The turn's three are the ones a Claude session has.
+ */
+export interface CodexDeadlines {
+  /** Any one request's answer. */
+  requestMs: number;
+  /** From asking for a turn to Codex saying it began. */
+  turnStartMs: number;
+  /** From the thread going idle with a turn open to that turn's end. */
+  resultMs: number;
+  /** From asking a turn to stop to that turn's end. */
+  interruptMs: number;
+}
+
+export const CODEX_DEADLINES: CodexDeadlines = {
+  requestMs: REQUEST_DEADLINE_MS,
+  turnStartMs: 30_000,
+  resultMs: 12_000,
+  interruptMs: 2_000,
+};
+
+/** The watchdogs a turn can have armed. */
+type Watchdog = "turn-start" | "result" | "interrupt";
 
 /** The words that ask for a compaction, alone or followed by more. */
 const COMPACT_COMMAND = /^\/compact(?:\s|$)/;
@@ -79,7 +143,22 @@ interface PendingApproval {
   serverId: number | string;
   kind: "command" | "patch";
   /** What Codex said it would take, as it said it. A patch request says nothing. */
-  offered: Json[];
+  offered: CommandExecutionApprovalDecision[];
+}
+
+/** A message sent while a turn ran, and whether Codex is being asked to take it. */
+interface HeldMessage {
+  msg: UserMessage;
+  /** A `turn/steer` for it is on the wire, so it can no longer be withdrawn. */
+  steering: boolean;
+}
+
+/** One question as the deck's dialog is sent it. */
+interface ForwardedQuestion {
+  question: string;
+  header?: string;
+  multiSelect: boolean;
+  options: Array<{ label: string; description?: string }>;
 }
 
 /** A question Codex is waiting on. */
@@ -93,7 +172,10 @@ interface PendingQuestion {
 }
 
 /** Whether Codex offered a decision: a word, or an object keyed by one. */
-function offeredDecision(offered: Json[], name: string): Json | undefined {
+function offeredDecision(
+  offered: CommandExecutionApprovalDecision[],
+  name: string,
+): CommandExecutionApprovalDecision | undefined {
   return offered.find(
     (d) => d === name || (d !== null && typeof d === "object" && Object.keys(d)[0] === name),
   );
@@ -109,6 +191,11 @@ export interface CodexEngineOptions {
   initialEffort?: string;
   /** The ChatGPT plan token. Given to the child by environment and kept nowhere else. */
   accessToken: string;
+  /**
+   * The `codex` to run, as tugcast resolved it for its readiness check;
+   * `null` when tugcast found none.
+   */
+  codexPath?: string | null;
   /** Where frames go. Production writes them to tugcast; a test collects them. */
   emit?: (msg: OutboundMessage) => void;
   /**
@@ -125,23 +212,28 @@ export interface CodexEngineOptions {
    * not about one.
    */
   journalPath?: string | null;
-  /** Claude Code's home, for the Claude histories a mixed lineage holds. */
-  claudeHome?: ClaudeHome;
+  /** Where each engine's histories are, for the mixed lineage a replay reads (test hook). */
+  historyRoots?: HistoryRoots;
   /** How a history is read from disk (test hook). */
   jsonlReader?: (path: string) => Promise<JsonlReadResult>;
   /** tugcast's `sessions.db`, or `null` to open none (test hook). */
   sessionsDbPath?: string | null;
   /**
-   * The root Codex's home is written under. Absent, it is Tug's own when the
-   * engine spawns `codex` and none when a test supplies the transport, so a
-   * test writes nothing it did not ask for.
+   * A root that holds its own Codex home and thread files. Absent, the home
+   * is the instance's own when the engine spawns `codex` and none when a test
+   * supplies the transport, so a test writes nothing it did not ask for.
    */
   codexRoot?: string;
   /**
-   * The `tugtool` the hook runs, or `null` for none. Absent, it is resolved
-   * from `PATH`, the plugin's bundle and `$TUG_BUNDLE_PATH`.
+   * The `tugtool` the hook runs, or `null` for none found, which refuses the
+   * session. Absent, it is resolved from `PATH`, the plugin's bundle and
+   * `$TUG_BUNDLE_PATH`.
    */
   tugtool?: string | null;
+  /** The clock the deadlines are kept on (test hook). */
+  after?: After;
+  /** Horizons that differ from {@link CODEX_DEADLINES} (test hook). */
+  deadlines?: Partial<CodexDeadlines>;
 }
 
 /** The turn in flight, kept so a card that connects mid-turn can be shown it. */
@@ -183,11 +275,23 @@ export class CodexEngine implements SessionEngine {
   private interruptPending = false;
   /** A `turn/start` is on the wire and its turn has not ended. */
   private turnRequested = false;
+  /**
+   * Messages sent while a turn ran, in the order they came, each under the
+   * id its lifecycle is reported by. One leaves when Codex takes it into the
+   * running turn, when it opens a turn of its own, or when it is withdrawn.
+   */
+  private readonly held = new Map<string, HeldMessage>();
   private readonly approvals = new Map<string, PendingApproval>();
   private question: PendingQuestion | null = null;
+  private readonly after: After;
+  private readonly deadlines: CodexDeadlines;
+  /** What cancels each armed watchdog. */
+  private readonly watchdogs = new Map<Watchdog, () => void>();
 
   constructor(private readonly opts: CodexEngineOptions) {
     this.emit = opts.emit ?? writeLine;
+    this.after = opts.after ?? realAfter;
+    this.deadlines = { ...CODEX_DEADLINES, ...opts.deadlines };
     this.accessToken = opts.accessToken;
     this.effort = opts.initialEffort ?? null;
     this.permissionMode = opts.initialPermissionMode ?? DEFAULT_CODEX_MODE;
@@ -214,15 +318,20 @@ export class CodexEngine implements SessionEngine {
       const home = this.prepareHome();
       let client = this.start(token, home);
       let init = await this.initialize(client);
-      // A hook Codex has not been told to trust does not run. The trust is
-      // read from Codex itself, written into the config, and read by a fresh
-      // process, all before the thread opens; a later launch reads it from
-      // the cache and asks nothing.
-      if (home !== null && home.hookCommand !== null && !home.hookTrusted) {
-        if (await this.trustHook(client, home, home.hookCommand)) {
+      // A hook Codex has not been told to trust does not run, and a session
+      // whose hook does not run writes files nothing gates or attributes, so
+      // no thread opens until Codex itself has said the hook is trusted. The
+      // record stands in for asking only for the same command under the same
+      // Codex version. Otherwise the trust is read from Codex, written into
+      // the config, read by a fresh process, and asked for again.
+      if (home !== null && !trustVouched(home.recorded, home.hookCommand, versionOf(undefined, init))) {
+        if (!(await this.hookTrusted(client, home, init))) {
           await this.restart(client);
           client = this.start(token, home);
           init = await this.initialize(client);
+          if (!(await this.hookTrusted(client, home, init))) {
+            throw new Error("Codex does not trust Tug's PreToolUse hook, so the session was not started");
+          }
         }
       }
       const models = await client.request("model/list", {});
@@ -238,6 +347,12 @@ export class CodexEngine implements SessionEngine {
         this.pendingHandover = null;
       }
       this.journal = this.openJournal(thread.id);
+      try {
+        // A thread resumed after a crash may hold a turn with no close.
+        this.journal?.recover();
+      } catch (err) {
+        console.error(`[codex] journal recovery failed: ${describe(err)}`);
+      }
       this.model = typeof opened.model === "string" ? opened.model : null;
       this.mapper.model = this.currentModel() ?? "";
       this.version = versionOf(thread, init);
@@ -255,17 +370,19 @@ export class CodexEngine implements SessionEngine {
         account: null,
         effort: this.effort,
         version: this.version,
-        // Codex claims none of the Claude-only surfaces
-        // (`tuglaws/engine-divergences.md`).
-        features: [],
+        // Codex claims none of the Claude-only surfaces, and the one it
+        // has that Claude Code lacks (`tuglaws/engine-divergences.md`).
+        features: ["tool_output_stream"],
         ipc_version: IPC_VERSION,
       });
       this.emit({ type: "session_init", session_id: thread.id, ipc_version: IPC_VERSION });
       this.emitMetadata();
     } catch (err) {
       // The handshake is the one failure with nothing to fall back on: say
-      // which and let the caller end the process.
+      // which and let the caller end the process. A Codex that hung is not
+      // left running behind the failure.
       this.dead = true;
+      if (this.client !== null) void this.retire(this.client, HUNG_GRACE_MS);
       this.emit(errorFrame("codex_spawn_failed", `Codex could not be started: ${describe(err)}`, false));
       throw err;
     }
@@ -276,20 +393,21 @@ export class CodexEngine implements SessionEngine {
    * its own transport and no root.
    */
   private prepareHome(): CodexHome | null {
-    const root =
-      this.opts.codexRoot ?? (this.opts.openTransport === undefined ? codexRoot() : undefined);
-    if (root === undefined) return null;
+    const root = this.opts.codexRoot;
+    if (root === undefined && this.opts.openTransport !== undefined) return null;
     const tugtool =
       this.opts.tugtool !== undefined
         ? this.opts.tugtool
         : resolveTugtool(this.opts.pluginDir ?? resolvePluginDir());
     if (tugtool === null) {
-      console.error("[codex] tugtool was not found; this session runs without Tug's PreToolUse hook");
+      throw new Error(
+        "tugtool was not found, so Tug's PreToolUse hook cannot run and the session was not started",
+      );
     }
-    return ensureCodexHome(root, tugtool);
+    return ensureCodexHome(codexPlaces(root), tugtool);
   }
 
-  private async initialize(client: CodexClient): Promise<Json> {
+  private async initialize(client: CodexClient): Promise<InitializeResponse> {
     const init = await client.request("initialize", {
       clientInfo: CLIENT_INFO,
       capabilities: { experimentalApi: true, requestAttestation: false },
@@ -299,41 +417,52 @@ export class CodexEngine implements SessionEngine {
   }
 
   /**
-   * Read the hook's key and hash from Codex and record them as trusted.
-   * Returns whether the running process must be replaced to read the trust:
-   * true when Codex reported the hook untrusted. A hook Codex did not list,
-   * or a `hooks/list` that failed, leaves the session running without it.
+   * Read the hook's key and hash from Codex, record them as trusted, and
+   * return whether the running process already trusts the hook. `false`
+   * means the process must be replaced to read the trust just written. A
+   * hook Codex did not list, or a `hooks/list` that failed, throws: there is
+   * no session without the hook.
    */
-  private async trustHook(client: CodexClient, home: CodexHome, command: string): Promise<boolean> {
-    let listed: Json;
+  private async hookTrusted(client: CodexClient, home: CodexHome, init: InitializeResponse): Promise<boolean> {
+    let listed: HooksListResponse;
     try {
       listed = await client.request("hooks/list", { cwds: [this.opts.projectDir] });
     } catch (err) {
-      console.error(`[codex] hooks/list failed; Tug's hook will not run: ${describe(err)}`);
-      return false;
+      throw new Error(
+        `Codex could not list its hooks (${describe(err)}), so Tug's PreToolUse hook cannot be trusted and the session was not started`,
+      );
     }
-    const hooks: Json[] = (Array.isArray(listed?.data) ? listed.data : []).flatMap((entry: Json) =>
+    const hooks = (Array.isArray(listed.data) ? listed.data : []).flatMap((entry) =>
       Array.isArray(entry?.hooks) ? entry.hooks : [],
     );
-    const ours = hooks.find((hook) => hook?.command === command);
+    const ours = hooks.find((hook) => hook?.command === home.hookCommand);
     if (
       ours === undefined ||
       typeof ours.key !== "string" ||
       typeof ours.currentHash !== "string"
     ) {
-      console.error("[codex] Codex did not list Tug's hook; it will not run");
-      return false;
+      throw new Error("Codex did not list Tug's PreToolUse hook, so the session was not started");
     }
-    recordHookTrust(home.home, command, { key: ours.key, hash: ours.currentHash });
-    return ours.trustStatus !== "trusted";
+    recordHookTrust(
+      home.home,
+      home.hookCommand,
+      { key: ours.key, hash: ours.currentHash },
+      versionOf(undefined, init),
+    );
+    return ours.trustStatus === "trusted";
   }
 
   /** End a process the handshake is replacing, without reading its exit as a death. */
-  private async restart(client: CodexClient): Promise<void> {
+  private restart(client: CodexClient): Promise<void> {
+    return this.retire(client, DEFAULT_SHUTDOWN_GRACE_MS);
+  }
+
+  /** End a process whose exit is expected, and stop hearing from it. */
+  private async retire(client: CodexClient, graceMs: number): Promise<void> {
     client.onClosed = () => {};
     client.onNotification = () => {};
     client.onRequest = () => undefined;
-    await client.close(DEFAULT_SHUTDOWN_GRACE_MS);
+    await client.close(graceMs);
   }
 
   /** Start the app-server in `home`, and wire its traffic to the mapper. */
@@ -342,7 +471,7 @@ export class CodexEngine implements SessionEngine {
       this.opts.openTransport !== undefined
         ? this.opts.openTransport(token)
         : this.spawn(token, home);
-    const client = new CodexClient(transport);
+    const client = new CodexClient(transport, { after: this.after, deadlineMs: this.deadlines.requestMs });
     client.onNotification = (method, params) => this.onNotification(method, params);
     client.onRequest = (method, params, id) => this.onServerRequest(method, params, id);
     client.onClosed = () => this.onClosed();
@@ -351,20 +480,20 @@ export class CodexEngine implements SessionEngine {
   }
 
   private spawn(token: string, home: CodexHome | null): Transport {
-    const codexPath = resolveCodexPath();
+    const codexPath = this.opts.codexPath ?? null;
     if (codexPath === null) throw new Error("codex is not installed");
-    const homeDir = home?.home ?? ensureCodexHome().home;
+    if (home === null) throw new Error("Codex has no home to run in");
     return spawnCodexTransport({
       codexPath,
       cwd: this.opts.projectDir,
       // `TUG_SESSION_ID` rides tugcode's own environment into Codex's, so
       // the hook keys what it records on the session as it does under Claude.
-      env: codexSpawnEnv(process.env, token, homeDir),
+      env: codexSpawnEnv(process.env, token, home.home),
       onStderr: (line) => console.error(`[codex] ${line}`),
     });
   }
 
-  private openThread(client: CodexClient): Promise<Json> {
+  private openThread(client: CodexClient): Promise<ThreadOpenedResponse> {
     const row = codexModeRow(this.permissionMode);
     const policy = {
       approvalPolicy: row.approvalPolicy,
@@ -398,12 +527,12 @@ export class CodexEngine implements SessionEngine {
     }
     const path =
       this.opts.journalPath ??
-      jsonlPathFor(this.engineName, this.claudeHome(), projectDir, threadId);
+      jsonlPathFor(this.engineName, this.historyRoots(), projectDir, threadId);
     return new CodexJournal({ path, sessionId: threadId, cwd: projectDir });
   }
 
-  private claudeHome(): ClaudeHome {
-    return this.opts.claudeHome ?? claudeHomeFromEnv();
+  private historyRoots(): HistoryRoots {
+    return this.opts.historyRoots ?? historyRootsFromEnv();
   }
 
   private currentModel(): string | null {
@@ -426,26 +555,33 @@ export class CodexEngine implements SessionEngine {
 
   // ---- Traffic -----------------------------------------------------------
 
-  private onNotification(method: string, params: Json): void {
+  private onNotification(method: string, params: unknown): void {
     if (method === "turn/started" && (this.turn === null || this.turn.done)) {
       // A turn Codex began by itself, such as its own compaction.
       this.turn = { content: [], submissionId: undefined, frames: [], done: false };
     }
     for (const frame of this.mapper.notification(method, params)) this.live(frame);
+    if (LOGGED_NOTICES.has(method)) console.error(`[codex] ${method}: ${JSON.stringify(params)}`);
+    if (method === "turn/started") this.disarm("turn-start");
+    if (method === "thread/status/changed") this.threadStatus(notificationParams(method, params));
     if (method === "turn/started" && this.interruptPending) this.sendInterrupt();
-    if (method === "item/completed") this.askQuestions(params);
+    if (method === "turn/started") this.steerHeld();
+    if (method === "item/completed") this.askQuestions(notificationParams(method, params));
     if (method === "serverRequest/resolved") {
       // Codex settled a request without the user, as a stop does.
+      const settled = notificationParams(method, params).requestId;
       for (const [requestId, pending] of this.approvals) {
-        if (pending.serverId === params?.requestId) this.approvals.delete(requestId);
+        if (pending.serverId === settled) this.approvals.delete(requestId);
       }
     }
     if (method === "turn/completed") {
       this.turnRequested = false;
       this.interruptPending = false;
+      this.disarmAll();
       // A turn that ended took its unanswered approvals with it. A question
       // is kept: its answer, if it still comes, opens the next turn.
       this.approvals.clear();
+      this.runNextHeld();
     }
   }
 
@@ -455,34 +591,37 @@ export class CodexEngine implements SessionEngine {
    * A request from Codex. An approval or a question is put to the user and
    * answered when they answer; anything else is refused by the client.
    */
-  private onServerRequest(method: string, params: Json, id: number | string): typeof DEFERRED | undefined {
+  private onServerRequest(method: string, wire: unknown, id: RequestId): typeof DEFERRED | undefined {
     if (method === "item/commandExecution/requestApproval") {
+      const params = serverRequestParams(method, wire);
       this.forwardApproval(id, "command", params, {
         name: "Bash",
         input: {
           command: commandText(params),
-          ...(typeof params?.reason === "string" ? { description: params.reason } : {}),
+          ...(typeof params.reason === "string" ? { description: params.reason } : {}),
         },
       });
       return DEFERRED;
     }
     if (method === "item/fileChange/requestApproval") {
-      const itemId = typeof params?.itemId === "string" ? params.itemId : "";
-      const use = this.mapper.toolUseFor(itemId) ?? {
-        name: "Edit",
-        input: { file_path: "", old_string: "", new_string: "" },
-      };
-      this.forwardApproval(id, "patch", params, use);
+      const params = serverRequestParams(method, wire);
+      const itemId = typeof params.itemId === "string" ? params.itemId : "";
+      // Codex asks about a patch whole, naming the item; the dialog is given
+      // every file the item changes.
+      const uses = this.mapper.toolUsesFor(itemId);
+      const first = uses[0] ?? { id: itemId, name: "Edit", input: { file_path: "" } };
+      this.forwardApproval(id, "patch", { ...params, itemId: first.id }, first, uses);
       return DEFERRED;
     }
     if (method === "item/tool/requestUserInput") {
-      const asked: Json[] = Array.isArray(params?.questions) ? params.questions : [];
+      const params = serverRequestParams(method, wire);
+      const asked = Array.isArray(params.questions) ? params.questions : [];
       const questions = asked
         .map((q) => ({
           id: typeof q?.id === "string" ? q.id : "",
           title: typeof q?.question === "string" ? q.question : "",
           header: typeof q?.header === "string" ? q.header : undefined,
-          options: (Array.isArray(q?.options) ? q.options : []).map((o: Json) => ({
+          options: (Array.isArray(q?.options) ? q.options : []).map((o) => ({
             label: typeof o?.label === "string" ? o.label : "",
             ...(typeof o?.description === "string" ? { description: o.description } : {}),
           })),
@@ -498,7 +637,7 @@ export class CodexEngine implements SessionEngine {
       };
       this.forwardQuestion(
         requestId,
-        typeof params?.itemId === "string" ? params.itemId : undefined,
+        typeof params.itemId === "string" ? params.itemId : undefined,
         questions.map((q) => ({
           question: q.title,
           ...(q.header !== undefined ? { header: q.header } : {}),
@@ -514,11 +653,12 @@ export class CodexEngine implements SessionEngine {
   private forwardApproval(
     serverId: number | string,
     kind: "command" | "patch",
-    params: Json,
+    params: { reason?: string | null; itemId?: string; availableDecisions?: CommandExecutionApprovalDecision[] },
     use: { name: string; input: object },
+    changes: ToolUse[] = [],
   ): void {
     const requestId = `codex-approval-${serverId}`;
-    const offered: Json[] = Array.isArray(params?.availableDecisions) ? params.availableDecisions : [];
+    const offered = Array.isArray(params.availableDecisions) ? params.availableDecisions : [];
     this.approvals.set(requestId, { serverId, kind, offered });
     const send = (msg: OutboundMessage) => this.live(msg);
     // A patch may always be allowed for the session; a command only when
@@ -532,15 +672,24 @@ export class CodexEngine implements SessionEngine {
       request_id: requestId,
       tool_name: use.name,
       input: use.input as Record<string, unknown>,
-      ...(typeof params?.reason === "string" ? { decision_reason: params.reason } : {}),
+      ...(typeof params.reason === "string" ? { decision_reason: params.reason } : {}),
       ...(scoped ? { permission_suggestions: [SESSION_ALLOW] } : {}),
-      ...(typeof params?.itemId === "string" ? { tool_use_id: params.itemId } : {}),
+      ...(typeof params.itemId === "string" ? { tool_use_id: params.itemId } : {}),
+      ...(changes.length > 0
+        ? {
+            changes: changes.map((c) => ({
+              tool_name: c.name,
+              tool_use_id: c.id,
+              input: c.input as Record<string, unknown>,
+            })),
+          }
+        : {}),
       is_question: false,
       ipc_version: IPC_VERSION,
     });
   }
 
-  private forwardQuestion(requestId: string, itemId: string | undefined, questions: Json[]): void {
+  private forwardQuestion(requestId: string, itemId: string | undefined, questions: ForwardedQuestion[]): void {
     this.live({
       type: "control_request_forward",
       request_id: requestId,
@@ -553,9 +702,9 @@ export class CodexEngine implements SessionEngine {
   }
 
   /** An agent message that asks something opens the question dialog. */
-  private askQuestions(params: Json): void {
-    const item = params?.item;
-    if (item?.type !== "agentMessage" || typeof item.id !== "string") return;
+  private askQuestions(params: ItemNotification): void {
+    const item = params.item;
+    if (item === undefined || !isAgentMessage(item) || typeof item.id !== "string") return;
     const questions = questionsOf(item);
     if (questions.length === 0) return;
     const requestId = `codex-question-${item.id}`;
@@ -592,7 +741,7 @@ export class CodexEngine implements SessionEngine {
     this.forget(msg.request_id);
 
     if (pending.blocking !== null) {
-      const answers: Record<string, Json> = {};
+      const answers: Record<string, { answers: string[] }> = {};
       pending.blocking.ids.forEach((id, n) => {
         const chosen = msg.answers?.[pending.titles[n]!] ?? msg.response ?? "";
         answers[id] = { answers: [chosen] };
@@ -602,7 +751,7 @@ export class CodexEngine implements SessionEngine {
     }
 
     const text = answerText(pending.titles, msg);
-    const input = [{ type: "text", text, text_elements: [] }];
+    const input: UserInput[] = [{ type: "text", text, text_elements: [] }];
     const turnId = this.mapper.activeTurnId;
     if (this.threadId === null) return;
     if (turnId === null) {
@@ -659,6 +808,31 @@ export class CodexEngine implements SessionEngine {
         return;
       }
     }
+    if (frame.type === "tool_use") {
+      // A tool use told again, as a patch that changed is, replaces its first telling.
+      const at = turn.frames.findIndex((f) => f.type === "tool_use" && f.tool_use_id === frame.tool_use_id);
+      if (at >= 0) {
+        turn.frames[at] = frame;
+        return;
+      }
+    }
+    if (frame.type === "tool_output_delta") {
+      // Streamed output is gathered, one frame a call.
+      const at = turn.frames.findIndex(
+        (f) => f.type === "tool_output_delta" && f.tool_use_id === frame.tool_use_id,
+      );
+      if (at >= 0) {
+        const prev = turn.frames[at] as typeof frame;
+        turn.frames[at] = { ...prev, delta: prev.delta + frame.delta };
+        return;
+      }
+    }
+    if (frame.type === "tool_result") {
+      // The call's whole output replaces what it streamed.
+      turn.frames = turn.frames.filter(
+        (f) => !(f.type === "tool_output_delta" && f.tool_use_id === frame.tool_use_id),
+      );
+    }
     turn.frames.push(frame);
     if (frame.type === "turn_complete" || frame.type === "turn_cancelled") turn.done = true;
   }
@@ -691,7 +865,95 @@ export class CodexEngine implements SessionEngine {
   private onClosed(): void {
     if (this.shuttingDown || this.dead) return;
     this.dead = true;
+    this.disarmAll();
+    this.discardHeld();
     this.emit(errorFrame("codex_protocol_error", "Codex exited while the session was open.", false));
+  }
+
+  // ---- Watchdogs ---------------------------------------------------------
+
+  private arm(which: Watchdog, ms: number, fire: () => void): void {
+    this.disarm(which);
+    this.watchdogs.set(
+      which,
+      this.after(ms, () => {
+        this.watchdogs.delete(which);
+        fire();
+      }),
+    );
+  }
+
+  private disarm(which: Watchdog): void {
+    this.watchdogs.get(which)?.();
+    this.watchdogs.delete(which);
+  }
+
+  private disarmAll(): void {
+    for (const cancel of this.watchdogs.values()) cancel();
+    this.watchdogs.clear();
+  }
+
+  /**
+   * A turn was asked for. Codex names it within milliseconds; one it has not
+   * named by the horizon is one it will never run.
+   */
+  private armTurnStart(): void {
+    const ms = this.deadlines.turnStartMs;
+    this.arm("turn-start", ms, () => this.hung(`Codex did not start the turn within ${seconds(ms)}`));
+  }
+
+  /**
+   * The thread's status, which is the one sign Codex gives that a turn is
+   * over before it says so: the thread goes idle, and `turn/completed`
+   * follows at once. A thread idle with its turn still open is the turn that
+   * closed its reply and never reported its result.
+   */
+  private threadStatus(params: ThreadStatusChangedNotification): void {
+    const status = params.status?.type;
+    if ((status === "idle" || status === "systemError") && this.mapper.activeTurnId !== null) {
+      const ms = this.deadlines.resultMs;
+      this.arm("result", ms, () => this.hung(`Codex did not end the turn within ${seconds(ms)} of going idle`));
+    } else {
+      this.disarm("result");
+    }
+  }
+
+  /**
+   * End a Codex that has stopped answering, visibly. The open turn is closed
+   * as cancelled, so a stop the user asked for always wins and no card is
+   * left with a turn nothing will end; the session is then said to be over,
+   * and the process is stopped. Idempotent: two watchdogs may fire for one
+   * hang.
+   */
+  private hung(what: string): void {
+    if (this.dead || this.shuttingDown) return;
+    this.dead = true;
+    this.disarmAll();
+    this.turnRequested = false;
+    this.interruptPending = false;
+    this.approvals.clear();
+    this.question = null;
+    if (this.turn !== null && !this.turn.done) {
+      this.live(this.mapper.cancelTurn(`codex-turn-${this.opts.sessionId}`));
+    }
+    this.discardHeld();
+    this.emit(errorFrame("codex_protocol_error", `${what}, so it was stopped.`, false));
+    if (this.client !== null) void this.retire(this.client, HUNG_GRACE_MS);
+  }
+
+  /**
+   * A turn Codex refused: there is none to wait for, and a stop that was
+   * waiting for it to be named has nothing to stop.
+   */
+  private turnRefused(): void {
+    this.disarm("turn-start");
+    this.turnRequested = false;
+    if (this.turn !== null) this.turn.done = true;
+    if (this.interruptPending) {
+      this.interruptPending = false;
+      this.emitInterruptNoop("no_turn");
+    }
+    this.runNextHeld();
   }
 
   // ---- Turns -------------------------------------------------------------
@@ -699,53 +961,199 @@ export class CodexEngine implements SessionEngine {
   submitUserMessage(msg: UserMessage): UserMessageOutcome {
     const client = this.client;
     if (this.dead || client === null || this.threadId === null) return "exhausted";
+    if (this.turnInFlight()) {
+      this.hold(msg);
+      return "taken";
+    }
+    this.openTurn(client, this.threadId, msg);
+    return "taken";
+  }
 
+  /**
+   * Whether a message arriving now would land on a turn: one asked for, one
+   * running, or one a held message is about to open.
+   */
+  private turnInFlight(): boolean {
+    return this.turnRequested || this.mapper.activeTurnId !== null || this.held.size > 0;
+  }
+
+  /** Open a turn for a message. Only ever called with no turn in flight. */
+  private openTurn(client: CodexClient, threadId: string, msg: UserMessage): void {
     const model = this.currentModel();
     this.mapper.model = model ?? "";
     this.turnRequested = true;
     this.interruptPending = false;
     this.turn = { content: msg.content, submissionId: msg.submission_id, frames: [], done: false };
+    const text = messageText(msg).trim();
+    const compacting = COMPACT_COMMAND.test(text);
     if (this.journal !== null) {
       this.journal.model = model ?? "";
       try {
-        this.journal.userTurn(msg.content, this.permissionMode, msg.submission_id);
+        // A compaction is a command with no reply, and is recorded as one.
+        if (compacting) this.journal.command("compact", text.slice("/compact".length).trim(), msg.submission_id);
+        else this.journal.userTurn(msg.content, this.permissionMode, msg.submission_id);
       } catch (err) {
         console.error(`[codex] journal write failed: ${describe(err)}`);
       }
     }
 
-    if (COMPACT_COMMAND.test(messageText(msg).trim())) {
+    if (compacting) {
       // Claude Code takes `/compact` as a command of its own. Codex has a
       // request for it, whose compaction arrives as a turn like any other.
       this.mapper.manualCompact = true;
-      client.request("thread/compact/start", { threadId: this.threadId }).catch((err) => {
-        this.turnRequested = false;
+      this.armTurnStart();
+      client.request("thread/compact/start", { threadId }).catch((err) => {
         this.mapper.manualCompact = false;
         if (this.dead) return;
+        if (err instanceof CodexDeadlineError) {
+          this.hung(`Codex did not answer the compaction within ${seconds(err.deadlineMs)}`);
+          return;
+        }
+        this.turnRefused();
         this.emit(errorFrame("codex_protocol_error", `Codex refused to compact: ${describe(err)}`, true));
       });
-      return "taken";
+      return;
     }
 
     // A handover being injected lands first, so the turn reads it.
     const handover = this.handoverDone;
     this.handoverDone = null;
     const start = {
-      threadId: this.threadId,
+      threadId,
       input: turnInput(msg),
       ...(model !== null ? { model } : {}),
       ...(this.effort !== null ? { effort: this.effort } : {}),
       ...turnModeParams(this.permissionMode),
     };
-    const startTurn = () => client.request("turn/start", start);
+    const startTurn = () => {
+      this.armTurnStart();
+      return client.request("turn/start", start);
+    };
     (handover === null ? startTurn() : handover.then(startTurn))
       .catch((err) => {
-        this.turnRequested = false;
         // A server that went away has already said so, once.
         if (this.dead) return;
+        if (err instanceof CodexDeadlineError) {
+          this.hung(`Codex did not answer the turn within ${seconds(err.deadlineMs)}`);
+          return;
+        }
+        this.turnRefused();
         this.emit(errorFrame("codex_protocol_error", `Codex refused the turn: ${describe(err)}`, true));
       });
-    return "taken";
+  }
+
+  // ---- Messages sent mid-turn --------------------------------------------
+
+  /**
+   * Take a message that arrived while a turn was in flight. The turn is
+   * never replaced: the message is held, said to be queued, and offered to
+   * Codex for the running turn. What Codex does not take into that turn
+   * runs as a turn of its own when that one ends.
+   */
+  private hold(msg: UserMessage): void {
+    const uuid = isSubmissionId(msg.submission_id) ? msg.submission_id : randomUUID();
+    this.held.set(uuid, { msg, steering: false });
+    this.emitLifecycle(uuid, "queued");
+    this.steerHeld();
+  }
+
+  /**
+   * Offer every held message to the running turn, in order. A turn asked
+   * for and not yet named cannot be steered, so they wait for its name.
+   */
+  private steerHeld(): void {
+    const client = this.client;
+    const turnId = this.mapper.activeTurnId;
+    if (this.dead || client === null || this.threadId === null || turnId === null) return;
+    for (const [uuid, entry] of this.held) {
+      if (entry.steering) continue;
+      entry.steering = true;
+      client
+        .request("turn/steer", {
+          threadId: this.threadId,
+          expectedTurnId: turnId,
+          input: turnInput(entry.msg),
+          clientUserMessageId: uuid,
+        })
+        .then(
+          () => {
+            if (this.held.get(uuid) !== entry) return;
+            this.held.delete(uuid);
+            try {
+              this.journal?.steered(entry.msg.content, uuid);
+            } catch (err) {
+              console.error(`[codex] journal write failed: ${describe(err)}`);
+            }
+            this.emitLifecycle(uuid, "started");
+          },
+          (err) => {
+            if (this.dead) return;
+            if (err instanceof CodexDeadlineError) {
+              this.hung(`Codex did not answer a message sent mid-turn within ${seconds(err.deadlineMs)}`);
+              return;
+            }
+            // The turn ended first, or is one that takes no message, as a
+            // compaction is. The message waits its turn.
+            entry.steering = false;
+            if (this.mapper.activeTurnId !== null && this.mapper.activeTurnId !== turnId) {
+              this.steerHeld();
+            } else {
+              this.runNextHeld();
+            }
+          },
+        );
+    }
+  }
+
+  /**
+   * With no turn left running, open one for the oldest held message Codex
+   * is not still being asked about. The card is told the message was taken
+   * in and then that it is a turn of its own, ahead of that turn's frames.
+   */
+  private runNextHeld(): void {
+    const client = this.client;
+    if (this.dead || client === null || this.threadId === null) return;
+    if (this.turnRequested || this.mapper.activeTurnId !== null) return;
+    for (const [uuid, entry] of this.held) {
+      if (entry.steering) continue;
+      this.held.delete(uuid);
+      this.emitLifecycle(uuid, "started");
+      const submissionId = isSubmissionId(entry.msg.submission_id) ? entry.msg.submission_id : undefined;
+      this.emit({
+        type: "follow_on_started",
+        ...(submissionId !== undefined ? { submissionId } : {}),
+        content: [...entry.msg.content],
+        ipc_version: IPC_VERSION,
+      });
+      this.openTurn(client, this.threadId, entry.msg);
+      return;
+    }
+  }
+
+  /** Codex is gone, so nothing held will run: say so for each. */
+  private discardHeld(): void {
+    const dropped = [...this.held.keys()];
+    this.held.clear();
+    for (const uuid of dropped) this.emitLifecycle(uuid, "discarded");
+  }
+
+  /**
+   * Withdraw a message sent mid-turn. Only one still waiting is withdrawn:
+   * one Codex is being asked to take, or has taken, is reported by its own
+   * `started`.
+   */
+  handleCancelAsyncMessage(submissionId: string): void {
+    for (const [uuid, entry] of this.held) {
+      if (uuid !== submissionId && entry.msg.submission_id !== submissionId) continue;
+      if (entry.steering) return;
+      this.held.delete(uuid);
+      this.emitLifecycle(uuid, "cancelled");
+      return;
+    }
+  }
+
+  private emitLifecycle(submissionId: string, state: CommandLifecycle["state"]): void {
+    this.emit({ type: "command_lifecycle", submissionId, state, ipc_version: IPC_VERSION });
   }
 
   /**
@@ -765,14 +1173,18 @@ export class CodexEngine implements SessionEngine {
 
   private injectHandover(client: CodexClient, threadId: string, msg: EngineHandover): void {
     const items = handoverItems(msg);
-    if (items.length === 0) return;
+    const taken = () => this.emit({ type: "handover_taken", ipc_version: IPC_VERSION });
+    if (items.length === 0) {
+      taken();
+      return;
+    }
     this.handoverDone = client
       .request("thread/inject_items", { threadId, items })
       .then(
-        () => undefined,
+        taken,
         (err) => {
           // A thread without the earlier turns is a worse switch, not a
-          // broken session.
+          // broken session. Nothing is acknowledged, so the turns stay owed.
           console.error(`[codex] thread/inject_items failed; the earlier turns were not handed over: ${describe(err)}`);
         },
       );
@@ -797,6 +1209,10 @@ export class CodexEngine implements SessionEngine {
     const turnId = this.mapper.activeTurnId;
     if (this.client === null || this.threadId === null || turnId === null) return;
     this.interruptPending = false;
+    // A healthy Codex ends the turn within milliseconds of being asked. One
+    // that has not by the horizon is stopped, so the user's stop always wins.
+    const ms = this.deadlines.interruptMs;
+    this.arm("interrupt", ms, () => this.hung(`Codex did not stop the turn within ${seconds(ms)}`));
     this.client.request("turn/interrupt", { threadId: this.threadId, turnId }).catch(() => {
       // A turn that ended first has nothing left to stop.
     });
@@ -842,15 +1258,16 @@ export class CodexEngine implements SessionEngine {
       sessionId: () => this.opts.sessionId,
       resumeSessionId: () => this.threadId ?? this.opts.resumeThreadId ?? null,
       projectDir: () => this.opts.projectDir,
-      claudeHome: () => this.claudeHome(),
+      historyRoots: () => this.historyRoots(),
       engine: () => this.engineName,
       readJsonl: (path) => (this.opts.jsonlReader ?? defaultJsonlReader)(path),
       relocation: () => null,
-      claudeProcess: () => null,
+      // Codex's process is its app-server, which outlives a replay; a replay
+      // is read from the journal and never races it.
+      liveProcess: () => null,
       activeTurn: () => this.inflightTurn(),
-      stderrClassification: () => null,
+      exitClassification: () => null,
       emitInflightTurnFromActiveTurn: () => this.emitTurnSnapshot(),
-      resetSubagentTailersForReplay: () => {},
     };
   }
 
@@ -859,17 +1276,25 @@ export class CodexEngine implements SessionEngine {
    * ended, and a switch that holds its live frames back while the replay is
    * on the wire. The runner asks nothing else of it.
    */
-  private inflightTurn(): ActiveTurn | null {
+  private inflightTurn(): InflightTurn | null {
     const turn = this.turn;
     if (turn === null || turn.done) return null;
-    const handle = { gotResult: false, interrupted: false };
-    Object.defineProperty(handle, "suppressEmit", {
+    const held = {
       get: () => this.holdLive,
       set: (value: boolean) => {
         this.holdLive = value;
       },
-    });
-    return handle as unknown as ActiveTurn;
+    };
+    return {
+      gotResult: false,
+      interrupted: false,
+      get suppressEmit() {
+        return held.get();
+      },
+      set suppressEmit(value: boolean) {
+        held.set(value);
+      },
+    };
   }
 
   requestInflight(): void {
@@ -896,6 +1321,7 @@ export class CodexEngine implements SessionEngine {
 
   async shutdown(opts?: { graceMs?: number }): Promise<void> {
     this.shuttingDown = true;
+    this.disarmAll();
     this.replay.closeSessionsDb();
     this.journal?.close();
     const client = this.client;
@@ -909,8 +1335,8 @@ export class CodexEngine implements SessionEngine {
  * `input_text` message, each assistant turn an `output_text` one, and a
  * summary one user message.
  */
-export function handoverItems(msg: EngineHandover): Json[] {
-  const items: Json[] = [];
+export function handoverItems(msg: EngineHandover): ResponseMessageItem[] {
+  const items: ResponseMessageItem[] = [];
   if (typeof msg.summary === "string" && msg.summary.trim().length > 0) {
     items.push({
       type: "message",
@@ -942,7 +1368,7 @@ function messageText(msg: UserMessage): string {
  * amendment Codex proposed, as it proposed it; a deny takes `decline`, or
  * `cancel` where a command was not offered `decline`, which also ends the turn.
  */
-function approvalDecision(pending: PendingApproval, msg: ToolApproval): Json {
+function approvalDecision(pending: PendingApproval, msg: ToolApproval): CommandExecutionApprovalDecision {
   if (msg.decision === "allow") {
     const scoped = Array.isArray(msg.updatedPermissions) && msg.updatedPermissions.length > 0;
     if (!scoped) return "accept";
@@ -968,8 +1394,8 @@ function answerText(titles: string[], msg: QuestionAnswer): string {
 }
 
 /** What a user message carries, as a turn's input. */
-function turnInput(msg: UserMessage): Json[] {
-  const input: Json[] = [];
+function turnInput(msg: UserMessage): UserInput[] {
+  const input: UserInput[] = [];
   for (const block of msg.content) {
     if (block.type === "text") {
       input.push({ type: "text", text: block.text, text_elements: [] });
@@ -987,7 +1413,7 @@ function turnInput(msg: UserMessage): Json[] {
  * The Codex version a session runs on: the thread names it, and before that
  * the app-server's user agent (`tug/0.179.0 (…)`) carries it.
  */
-function versionOf(thread: Json, init: Json): string | null {
+function versionOf(thread: Thread | undefined, init: InitializeResponse): string | null {
   if (typeof thread?.cliVersion === "string" && thread.cliVersion.length > 0) return thread.cliVersion;
   const agent = typeof init?.userAgent === "string" ? init.userAgent : "";
   const match = /\/(\d+\.\d+\.\d+)/.exec(agent);
@@ -996,4 +1422,8 @@ function versionOf(thread: Json, init: Json): string | null {
 
 function describe(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
+}
+
+function seconds(ms: number): string {
+  return `${Number((ms / 1000).toFixed(1))} s`;
 }

@@ -78,3 +78,34 @@ export function writeDefaultEngine(engine: string): void {
     console.warn("[engine] PUT default engine failed:", err);
   });
 }
+
+/**
+ * tugbank domain for the engine each card's session was last spawned on,
+ * keyed by card id. A resume runs on its segment's own engine, which only
+ * the segment can say; this is what lets the deck read a resumed card's
+ * seeds from that engine's keys before the segment answers.
+ */
+export const CARD_ENGINE_DOMAIN = "dev.tugapp.engine.card";
+
+/** The engine `cardId`'s session was last spawned on, or `null` when none is remembered. */
+export function readCardEngine(cardId: string): string | null {
+  const client = getTugbankClient();
+  if (client === null) return null;
+  return parsePersistedEngine(client.get(CARD_ENGINE_DOMAIN, cardId));
+}
+
+/** Remember the engine `cardId`'s session is spawned on: an optimistic cache write and a PUT. */
+export function writeCardEngine(cardId: string, engine: string): void {
+  const client = getTugbankClient();
+  if (client !== null) {
+    if (parsePersistedEngine(client.get(CARD_ENGINE_DOMAIN, cardId)) === engine) return;
+    client.setLocalValue(CARD_ENGINE_DOMAIN, cardId, { kind: "string", value: engine });
+  }
+  fetch(`/api/defaults/${CARD_ENGINE_DOMAIN}/${encodeURIComponent(cardId)}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ kind: "string", value: engine }),
+  }).catch((err) => {
+    console.warn("[engine] PUT card engine failed:", err);
+  });
+}

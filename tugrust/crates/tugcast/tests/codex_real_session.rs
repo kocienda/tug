@@ -7,17 +7,16 @@
 //! no-op unless `TUG_REAL_CODEX=1`. It needs:
 //!
 //! - `codex` at or above Tug's floor on `PATH` or in Homebrew's prefix;
-//! - the developer's ChatGPT sign-in in the login Keychain (`dev.tugapp.openai`),
-//!   read by this build's `tugcast`, which therefore has to carry the dev
-//!   signing identity or macOS asks about it (`tugrust/scripts/sign-dev-tool.sh
-//!   target/debug/tugcast`);
+//! - the developer's ChatGPT sign-in, the `openai/credential.json` file in
+//!   Tug's data directory that `tugtool openai login` writes, which every
+//!   tugcast of the run is pointed at;
 //! - a compiled `tugcode` beside `tugcast` (`tugrust/scripts/compile-tugcode.sh
 //!   tugrust/target/debug/tugcode`);
 //! - the developer's Claude login, for the turn the line spends on Claude.
 //!
 //! ```sh
 //! cd tugrust
-//! cargo build -p tugcast && scripts/sign-dev-tool.sh target/debug/tugcast
+//! cargo build -p tugcast
 //! TUG_REAL_CODEX=1 cargo nextest run -p tugcast --features real-claude-tests \
 //!   --test codex_real_session --no-capture
 //! ```
@@ -124,8 +123,8 @@ impl Scratch {
 
     /// The environment every tugcast of this run gets. The data dir, the
     /// instance's ledger and every machine-wide ledger live under the scratch
-    /// dir; the credential file is cleared, so the sign-in is read from the
-    /// Keychain the app reads.
+    /// dir, except the ChatGPT sign-in, which is read from the file the app
+    /// reads.
     fn env(&self) -> Vec<(String, String)> {
         let s = |p: PathBuf| p.to_string_lossy().into_owned();
         let instance = "codex-real";
@@ -146,7 +145,7 @@ impl Scratch {
             ("TUG_REPORT_GAPS_DB".into(), s(self.root.join("report_gaps.db"))),
             ("TUG_PROMPT_HISTORY_DB".into(), s(self.root.join("prompt_history.db"))),
             ("TUG_CODEX_ROOT".into(), s(self.codex_root())),
-            ("TUG_OPENAI_CREDENTIAL_FILE".into(), String::new()),
+            ("TUG_OPENAI_CREDENTIAL_FILE".into(), s(developer_credential_file())),
         ]
     }
 
@@ -155,6 +154,14 @@ impl Scratch {
         let pairs: Vec<(&str, &str)> = env.iter().map(|(k, v)| (k.as_str(), v.as_str())).collect();
         TestTugcast::spawn_with_env(&checkout_root(), self.bank.clone(), None, &pairs).await
     }
+}
+
+/// The developer's ChatGPT sign-in: the record in Tug's own data directory,
+/// resolved before this run points `TUG_DATA_DIR` at its scratch dir.
+fn developer_credential_file() -> PathBuf {
+    tugcore::instance::base_data_dir()
+        .join("openai")
+        .join(tugopenai::store::CREDENTIAL_FILE_NAME)
 }
 
 /// The one card the line lives on.

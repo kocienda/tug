@@ -700,8 +700,8 @@ impl UnitCommands {
 
 #[derive(Subcommand)]
 pub enum OpenaiCommands {
-    /// Sign in with ChatGPT in the system browser, and keep the tokens in
-    /// the login Keychain.
+    /// Sign in with ChatGPT in the system browser, and keep the tokens in a
+    /// file in Tug's data directory that only you can read.
     ///
     /// A first sign-in registers Tug as a client of the account; a later one
     /// reuses that registration. Waits up to five minutes for the browser.

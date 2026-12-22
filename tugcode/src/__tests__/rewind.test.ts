@@ -80,7 +80,7 @@ function fakeHost(opts: {
     sessionId: () => "rewind-session",
     resumeSessionId: () => null,
     projectDir: () => "/tmp/rewind-test-project-does-not-exist",
-    claudeHome: () => ClaudeHome.at("/tmp/rewind-test-fixtures"),
+    historyRoots: () => ({ claude: ClaudeHome.at("/tmp/rewind-test-fixtures"), codex: "/tmp/rewind-test-fixtures/codex" }),
     engine: () => "claude",
     readJsonl: async (): Promise<JsonlReadResult> =>
       opts.jsonl === undefined

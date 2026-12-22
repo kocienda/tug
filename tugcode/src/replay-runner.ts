@@ -30,13 +30,13 @@ import {
   type WheelPromptLedger,
   wheelPromptLedger,
 } from "./replay.ts";
-import type { ClaudeHome } from "./claude-home.ts";
 import { parseEngineArg, type EngineName } from "./spawn-config.ts";
 
 /** The turns a catch-up's card holds, as its `afterTurn` window names them. */
 type HeldTurns = Extract<ReplayWindow, { afterTurn: unknown }>["afterTurn"];
 import {
   type JournalRow,
+  type HistoryRoots,
   type JsonlReadResult,
   buildContentBlocksFromLegacyJournal,
   collectJsonlUuids,
@@ -48,11 +48,17 @@ import {
   readSubagentTranscripts,
   subagentsDirFor,
 } from "./journal.ts";
-import type { ActiveTurn } from "./active-turn.ts";
-import type {
-  ClaudeStderrClassification,
-  ClaudeSubprocess,
-} from "./claude-process.ts";
+
+/**
+ * What an engine's child said about why it died, when it said: the resume id
+ * named no conversation, or another process holds the session.
+ */
+export type ResumeExitClassification = "resume_failed" | "collision";
+
+/** As much of an engine's live child as a replay watches: its exit. */
+export interface LiveProcess {
+  readonly exited: Promise<unknown>;
+}
 
 /**
  * Hard-budget timeout for the per-session replay window. If the JSONL
@@ -101,26 +107,45 @@ function formatReplayValue(v: unknown): string {
  * a function because the answers move: a rotation mints a new `sessionId`,
  * a respawn replaces the claude child, and a turn opens and closes.
  */
-export interface ReplayHost {
+/**
+ * The turn in flight, as much of it as a replay reads and moves: whether it
+ * has ended, and the switch that holds its live frames back while a replay
+ * is on the wire.
+ */
+export interface InflightTurn {
+  readonly gotResult: boolean;
+  readonly interrupted: boolean;
+  suppressEmit: boolean;
+}
+
+export interface ReplayHost<Turn extends InflightTurn = InflightTurn> {
   /** The card's session id. */
   sessionId(): string;
-  /** The claude session id being resumed, when it differs from the card's. */
+  /** The engine's session id being resumed, when it differs from the card's. */
   resumeSessionId(): string | null;
   projectDir(): string;
-  claudeHome(): ClaudeHome;
+  /** Where each engine's histories are; the engine that wrote one picks. */
+  historyRoots(): HistoryRoots;
   /** The engine the session runs on: every history a replay reads is its. */
   engine(): EngineName;
   readJsonl(path: string): Promise<JsonlReadResult>;
   /** The conversation a directory change forks from, or `null`. */
   relocation(): { parentClaudeId: string; parentProjectDir: string } | null;
-  /** The live claude child, or `null` before the first spawn. */
-  claudeProcess(): ClaudeSubprocess | null;
-  activeTurn(): ActiveTurn | null;
-  stderrClassification(): ClaudeStderrClassification | null;
+  /**
+   * The engine's live child, whose exit ends a replay in flight, or `null`
+   * when there is none to watch.
+   */
+  liveProcess(): LiveProcess | null;
+  activeTurn(): Turn | null;
+  /** Why the child died, when it said so before exiting. */
+  exitClassification(): ResumeExitClassification | null;
   /** Write the adopted in-flight turn's snapshot inside the bracket. */
-  emitInflightTurnFromActiveTurn(turn: ActiveTurn): void;
-  /** Rewind every live background-agent tailer to offset 0. */
-  resetSubagentTailersForReplay(): void;
+  emitInflightTurnFromActiveTurn(turn: Turn): void;
+  /**
+   * Called once the bracket closes, for an engine with live output beside
+   * its history to stream again (Claude rewinds its background-agent tailers).
+   */
+  afterReplay?(): void;
 }
 
 export interface ReplayRunnerOptions {
@@ -183,7 +208,7 @@ function withinWindow(read: JsonlReadResult, entry: ReplayLineageEntry): JsonlRe
   return { ...read, jsonl: turnsWithin(read.jsonl, entry.since, entry.until) };
 }
 
-export class ReplayRunner {
+export class ReplayRunner<Turn extends InflightTurn = InflightTurn> {
   /**
    * `true` while `runReplay` is iterating the JSONL bracket. Read by the
    * manager's early-exit watcher so a claude crash *during* replay is
@@ -223,7 +248,7 @@ export class ReplayRunner {
   private sessionsDbPath: string | null = null;
 
   constructor(
-    private readonly host: ReplayHost,
+    private readonly host: ReplayHost<Turn>,
     options: ReplayRunnerOptions = {},
   ) {
     this.replayTimeoutMs = options.replayTimeoutMs ?? REPLAY_HARD_TIMEOUT_MS;
@@ -460,7 +485,7 @@ export class ReplayRunner {
     const engine =
       (entry.engine !== undefined ? parseEngineArg(entry.engine) : null) ?? this.host.engine();
     return this.host
-      .readJsonl(jsonlPathFor(engine, this.host.claudeHome(), canonicalProjectDir, entry.sessionId))
+      .readJsonl(jsonlPathFor(engine, this.host.historyRoots(), canonicalProjectDir, entry.sessionId))
       .then((read) => withinWindow(read, entry));
   }
 
@@ -590,7 +615,7 @@ export class ReplayRunner {
     }
     const jsonlPath = jsonlPathFor(
       this.host.engine(),
-      this.host.claudeHome(),
+      this.host.historyRoots(),
       canonicalProjectDir,
       claudeSessionId,
     );
@@ -642,7 +667,7 @@ export class ReplayRunner {
         // Unresolvable — keep the raw path; the reader reports missing.
       }
       const parentRead = await this.host.readJsonl(
-        jsonlPathFor(this.host.engine(), this.host.claudeHome(), parentDir, reloc.parentSessionId),
+        jsonlPathFor(this.host.engine(), this.host.historyRoots(), parentDir, reloc.parentSessionId),
       );
       if (parentRead.kind === "ok") {
         relocationDivider = {
@@ -691,11 +716,12 @@ export class ReplayRunner {
     // none and replay proceeds exactly as before.
     if (input.kind === "ok") {
       const subagentsDir = subagentsDirFor(
-        this.host.claudeHome(),
+        this.host.engine(),
+        this.host.historyRoots(),
         transcriptDir,
         transcriptSessionId,
       );
-      const subagents = await readSubagentTranscripts(subagentsDir);
+      const subagents = subagentsDir === null ? [] : await readSubagentTranscripts(subagentsDir);
       if (subagents.length > 0) {
         input = { ...input, subagents };
         logReplay("subagents_restored", {
@@ -789,7 +815,7 @@ export class ReplayRunner {
     // `resume_failed`. Skipping this branch when there's no process
     // keeps `Promise.race` total without inventing a never-resolving
     // exit promise.
-    const child = this.host.claudeProcess();
+    const child = this.host.liveProcess();
     const exitPromise: Promise<{ kind: "exit"; code: number | null }> | null =
       child !== null
         ? child.exited.then((code) => ({
@@ -1145,7 +1171,7 @@ export class ReplayRunner {
       // re-streamed frames land post-replay, where the re-hydrated job
       // can own them; the deck's id-keyed dedup absorbs the overlap
       // with the replay's turn-attached children.
-      this.host.resetSubagentTailersForReplay();
+      this.host.afterReplay?.();
       try {
         await iter.return?.({ count: 0 });
       } catch {
@@ -1236,11 +1262,11 @@ export class ReplayRunner {
       // path so the card unbinds with the canonical resume-failure
       // shape. The stderr classification may already be set if
       // claude wrote a recognizable diagnostic before exiting.
-      const classification = this.host.stderrClassification();
+      const classification = this.host.exitClassification();
       const reason =
         classification === "resume_failed"
-          ? `claude reported "No conversation found" (stale --resume id)`
-          : `claude exited with code ${aborted.code} during replay`;
+          ? `${this.host.engine()} reported "No conversation found" (stale resume id)`
+          : `${this.host.engine()} exited with code ${aborted.code} during replay`;
       logSessionLifecycle("tugcode.resume_failed", {
         stale_session_id: this.host.sessionId(),
         reason,

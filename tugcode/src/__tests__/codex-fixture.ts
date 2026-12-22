@@ -13,8 +13,14 @@ import { join, resolve } from "node:path";
 
 import type { OutboundMessage } from "@tugproto/outbound";
 
-import type { Json, Transport } from "../codex/client.ts";
+import type { After, Transport } from "../codex/client.ts";
 import { CodexEngine, type CodexEngineOptions } from "../codex/engine.ts";
+
+/**
+ * A line of the recorded capture, or a message a test scripts, read without
+ * a shape: a test names the field it is about and nothing else.
+ */
+export type Json = any;
 
 export interface RecordedLine {
   /** Which app-server process of the capture the line belongs to. */
@@ -114,6 +120,8 @@ export class ScriptedTransport implements Transport {
   closedWith: number | null = null;
   /** Requests answered with an error instead of the recording. */
   refuse = new Set<string>();
+  /** Requests never answered at all, as a hung Codex leaves them. */
+  silent = new Set<string>();
   /** Requests answered by the script rather than the recording. */
   answers = new Map<string, (params: Json) => Json>();
 
@@ -121,6 +129,7 @@ export class ScriptedTransport implements Transport {
     const msg = JSON.parse(line);
     this.sent.push(msg);
     if (typeof msg.method !== "string" || msg.id === undefined) return;
+    if (this.silent.has(msg.method)) return;
     if (this.refuse.has(msg.method)) {
       this.reply({ id: msg.id, error: { code: -32000, message: "refused by the script" } });
       return;
@@ -173,6 +182,36 @@ export class ScriptedTransport implements Transport {
 
   async close(graceMs: number): Promise<void> {
     this.closedWith = graceMs;
+  }
+}
+
+/**
+ * A clock a test holds: every deadline armed on it waits until the test
+ * fires it, so no test waits on real time.
+ */
+export class HeldClock {
+  private readonly timers: Array<{ ms: number; fn: () => void; live: boolean }> = [];
+
+  readonly after: After = (ms, fn) => {
+    const timer = { ms, fn, live: true };
+    this.timers.push(timer);
+    return () => {
+      timer.live = false;
+    };
+  };
+
+  /** The horizons still armed, in the order they were armed. */
+  armed(): number[] {
+    return this.timers.filter((t) => t.live).map((t) => t.ms);
+  }
+
+  /** Let every armed deadline of `ms` run out. */
+  expire(ms: number): void {
+    for (const timer of this.timers) {
+      if (!timer.live || timer.ms !== ms) continue;
+      timer.live = false;
+      timer.fn();
+    }
   }
 }
 

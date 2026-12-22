@@ -743,8 +743,18 @@ pub(super) fn replay_lineage(
 ) -> Option<Vec<serde_json::Value>> {
     // A line that moved between engines replays by its runs ([P16]): its
     // order is in neither the fork edges nor the segments' birth times.
-    if let Some(runs) = super::handover::runs_lineage(&recorder.line_runs_of(engine_session_id)) {
-        return Some(runs);
+    // Every segment that held the line is in them, a rotated stage's too, so
+    // each entry says what seated it, as the fork-edge walk below does.
+    let runs = recorder.line_runs_of(engine_session_id);
+    if let Some(mut lineage) = super::handover::runs_lineage(&runs) {
+        let held: Vec<String> = runs.iter().map(|run| run.session_id.clone()).collect();
+        let arc = arc_behind(recorder, &held, project_dir);
+        for (entry, session_id) in lineage.iter_mut().zip(&held) {
+            if let serde_json::Value::Object(entry) = entry {
+                seat_facts(recorder, arc.as_ref(), session_id, entry);
+            }
+        }
+        return Some(lineage);
     }
     let chain = recorder.lineage_chain(engine_session_id);
     // A directory change forks the conversation into another directory, and
@@ -768,47 +778,13 @@ pub(super) fn replay_lineage(
     // just as much an invariant of the rotation as an arc's ([B05]). So
     // the arc supplies only the two facts that are genuinely its — the arc
     // name and the document it opened on — and the rest comes off the row.
-    let arc = chain
-        .iter()
-        .find_map(|id| recorder.arc_name_for(id))
-        .and_then(|arc| {
-            tugarc_core::arc::read_arc(&Paths::from_env(), project_dir, &arc)
-                .map(|record| (arc, record))
-        });
+    let arc = arc_behind(recorder, &chain, project_dir);
     let entries: Vec<serde_json::Value> = chain
         .iter()
         .map(|session_id| {
-            let recorded = recorder.stage_provenance(session_id);
-            let logged = arc
-                .as_ref()
-                .and_then(|(_, record)| record.stages.iter().find(|s| &s.session_id == session_id));
-            // The row is the answer; the arc record is the fallback for a row
-            // written before the columns existed, so an arc that rotated on an
-            // older build replays exactly as it did.
-            let seated = recorded
-                .map(|(label, model)| (label, model.unwrap_or_default()))
-                .or_else(|| {
-                    logged.map(|stage| {
-                        (
-                            stage.stage.as_str().to_string(),
-                            stage.model.clone().unwrap_or_default(),
-                        )
-                    })
-                });
             let mut entry = serde_json::Map::new();
             entry.insert("sessionId".into(), serde_json::json!(session_id));
-            if let Some((label, model)) = seated {
-                entry.insert("stage".into(), serde_json::json!(label));
-                entry.insert("model".into(), serde_json::json!(model));
-                // The arc's own two facts, and only where an arc seated this
-                // entry — an arcless rotation names neither.
-                if let (Some((arc, record)), Some(_)) = (arc.as_ref(), logged) {
-                    entry.insert("arc".into(), serde_json::json!(arc));
-                    if let Some(document) = record.plan.as_ref().or(record.document.as_ref()) {
-                        entry.insert("document".into(), serde_json::json!(document));
-                    }
-                }
-            }
+            seat_facts(recorder, arc.as_ref(), session_id, &mut entry);
             serde_json::Value::Object(entry)
         })
         .collect();
@@ -818,6 +794,62 @@ pub(super) fn replay_lineage(
         return None;
     }
     Some(entries)
+}
+
+/// The arc behind a run of sessions, if one of them is bound to one, with its
+/// record.
+fn arc_behind(
+    recorder: &dyn SessionsRecorder,
+    sessions: &[String],
+    project_dir: &Path,
+) -> Option<(String, tugarc_core::arc::ArcRecord)> {
+    sessions
+        .iter()
+        .find_map(|id| recorder.arc_name_for(id))
+        .and_then(|arc| {
+            tugarc_core::arc::read_arc(&Paths::from_env(), project_dir, &arc)
+                .map(|record| (arc, record))
+        })
+}
+
+/// Write onto a lineage entry what seated its session: the stage it ran and
+/// the model, and the arc's own two facts where an arc seated it. A session
+/// nothing seated gets nothing.
+fn seat_facts(
+    recorder: &dyn SessionsRecorder,
+    arc: Option<&(String, tugarc_core::arc::ArcRecord)>,
+    session_id: &str,
+    entry: &mut serde_json::Map<String, serde_json::Value>,
+) {
+    let recorded = recorder.stage_provenance(session_id);
+    let logged =
+        arc.and_then(|(_, record)| record.stages.iter().find(|s| s.session_id == session_id));
+    // The row is the answer; the arc record is the fallback for a row
+    // written before the columns existed, so an arc that rotated on an
+    // older build replays exactly as it did.
+    let seated = recorded
+        .map(|(label, model)| (label, model.unwrap_or_default()))
+        .or_else(|| {
+            logged.map(|stage| {
+                (
+                    stage.stage.as_str().to_string(),
+                    stage.model.clone().unwrap_or_default(),
+                )
+            })
+        });
+    let Some((label, model)) = seated else {
+        return;
+    };
+    entry.insert("stage".into(), serde_json::json!(label));
+    entry.insert("model".into(), serde_json::json!(model));
+    // The arc's own two facts, and only where an arc seated this entry — an
+    // arcless rotation names neither.
+    if let (Some((arc, record)), Some(_)) = (arc, logged) {
+        entry.insert("arc".into(), serde_json::json!(arc));
+        if let Some(document) = record.plan.as_ref().or(record.document.as_ref()) {
+            entry.insert("document".into(), serde_json::json!(document));
+        }
+    }
 }
 
 /// The index of the child in the tip-most fork edge whose two rows record

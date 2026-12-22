@@ -107,6 +107,14 @@ export interface TugSegmentedControlItem {
   tooltip?: React.ReactNode;
   /** Keyboard shortcut badge shown in this segment's tooltip. Ignored without `tooltip`. */
   tooltipShortcut?: string;
+  /**
+   * A second line under the label: what is known of the choice (a version, a
+   * state, the reason it cannot be chosen). When any segment carries one,
+   * every segment is two lines tall, and one without a detail keeps its line
+   * empty.
+   * @selector [data-lines="2"] on the root; `.tug-segmented-control-item-detail`
+   */
+  detail?: React.ReactNode;
 }
 
 /** Props both selection modes take. */
@@ -450,6 +458,9 @@ export const TugSegmentedControl = React.forwardRef<HTMLDivElement, TugSegmented
     );
 
     const showIndicator = !multiple && animated;
+    // Two-line segments: one detail anywhere makes every segment two lines,
+    // so the row keeps one height.
+    const twoLines = items.some((item) => item.detail !== undefined);
 
     return (
       <div
@@ -472,6 +483,7 @@ export const TugSegmentedControl = React.forwardRef<HTMLDivElement, TugSegmented
         data-emphasis={emphasis}
         data-side-padding={sidePadding}
         data-widths={widths === "equal" ? undefined : widths}
+        data-lines={twoLines ? "2" : undefined}
         data-disabled={effectiveDisabled || undefined}
         onKeyDown={composeEventHandlers(callerOnKeyDown, onKeyDown)}
       >
@@ -520,7 +532,18 @@ export const TugSegmentedControl = React.forwardRef<HTMLDivElement, TugSegmented
                 else if (!on || reselect) dispatchSelectValue(item.value);
               }}
             >
-              {renderGroupItemContent({ label: item.label, icon: item.icon, iconPosition: item.iconPosition })}
+              {twoLines ? (
+                <span className="tug-segmented-control-item-lines">
+                  <span className="tug-segmented-control-item-title">
+                    {renderGroupItemContent({ label: item.label, icon: item.icon, iconPosition: item.iconPosition })}
+                  </span>
+                  <span className="tug-segmented-control-item-detail">
+                    {item.detail ?? "\u00a0"}
+                  </span>
+                </span>
+              ) : (
+                renderGroupItemContent({ label: item.label, icon: item.icon, iconPosition: item.iconPosition })
+              )}
             </button>
           );
 

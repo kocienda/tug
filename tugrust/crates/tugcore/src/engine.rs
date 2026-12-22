@@ -133,12 +133,12 @@ mod tests {
             "tugcode/src/spawn-config.ts has drifted from Engine::ALL — expected:\n  {tugcode}"
         );
 
-        let deck = read("tugdeck/src/lib/session-metadata-store.ts");
+        let deck = read("tugdeck/src/lib/engines.ts");
         let list = deck
             .split_once("export const ENGINES = [")
             .and_then(|(_, rest)| rest.split_once("] as const;"))
             .map(|(list, _)| list)
-            .expect("tugdeck/src/lib/session-metadata-store.ts declares ENGINES");
+            .expect("tugdeck/src/lib/engines.ts declares ENGINES");
         let deck_names: Vec<&str> = list
             .lines()
             .filter_map(|line| line.split_once("name: \""))

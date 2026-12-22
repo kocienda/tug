@@ -117,6 +117,8 @@ The fixture is read by one test per reader. Each fails if its reader stops servi
 
 A second fixture is a history no hand wrote: the Codex journal, which Tug's Codex engine writes to this contract (`tugcode/src/codex/journal-writer.ts`). `tugcode/src/__tests__/codex-journal.test.ts` writes it from two recorded Codex turns, checks it against the copy checked in at `tugcode/src/__tests__/fixtures/codex-journal/`, and replays it to the frames the live turns emitted. Each reader has a test that reads that copy.
 
+The Codex journal writes each record as the turn produces it, so the record that ends a turn is one of its own: an `assistant` record with the turn's `message.id`, a terminal `stop_reason`, the turn's `usage` and an empty `message.content`. Three more shapes follow from writing as it goes. A tool use told again with new input, as a patch that changed while it ran is, is on file once per telling under one id, and replay reads the later record as the same call. A turn the process died inside has no closing record; the writer closes it the next time it opens the file, with the `[Request interrupted by user]` user record Claude Code writes, which carries no `permissionMode`. And `/compact` is on file as its `<command-name>` envelope and its `compact_boundary`, with no reply.
+
 | Reader | Codex journal test |
 |---|---|
 | The turn engine | `turn_engine::tests::a_codex_journal_counts_its_two_user_turns` |

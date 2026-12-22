@@ -83,7 +83,8 @@ const SWALLOWED_MARKERS: &[&str] = &[
 /// ordinary message a session sends to Claude after an engine switch: the
 /// turns of the line Claude has not seen, since Claude Code has no request
 /// that adds history. Machinery, not the user's words, so every reader drops
-/// it; the TypeScript copies are marked as copies, and this is the source.
+/// it. Declared once in `tugproto/src/handover.ts`; a test below pins this
+/// constant to that line.
 pub const HANDOVER_MARKER: &str = "<!-- tug:handover -->";
 
 /// Opens the `tug:landings` block tugcast appends to a user message when the
@@ -439,6 +440,18 @@ pub fn render(turns: &[&Turn]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The marker is declared once, in `tugproto`; this constant is pinned to
+    /// that declaration, so the two cannot drift.
+    #[test]
+    fn the_handover_marker_is_tugprotos() {
+        let declaration = include_str!("../../../../tugproto/src/handover.ts");
+        let line = format!("export const HANDOVER_MARKER = {HANDOVER_MARKER:?};");
+        assert!(
+            declaration.lines().any(|l| l == line),
+            "tugproto/src/handover.ts no longer declares {line}"
+        );
+    }
 
     fn user(text: &str) -> String {
         serde_json::json!({
@@ -808,7 +821,7 @@ mod tests {
         assert_eq!(second.assistant.last().map(String::as_str), Some("done"));
         assert_eq!(
             transcript.last_timestamp.as_deref(),
-            Some("2026-12-21T09:00:10.000Z")
+            Some("2026-12-21T09:00:12.000Z")
         );
     }
 

@@ -265,15 +265,16 @@ impl TestTugcast {
             .arg("--bank-path")
             .arg(&bank_path)
             .env("TUGBANK_PATH", &bank_path)
-            // The ChatGPT sign-in is one Keychain item for the whole Mac; a
-            // test's tugcast keeps a file of its own beside its bank, so it
-            // never reads, renews or ends the developer's sign-in.
+            // The ChatGPT sign-in is one file for the whole Mac; a test's
+            // tugcast keeps a file of its own beside its bank, so it never
+            // reads, renews or ends the developer's sign-in.
             .env(
                 "TUG_OPENAI_CREDENTIAL_FILE",
                 bank_path.with_extension("openai-credential.json"),
             )
-            // Tug's Codex home and journals are machine-wide as well: a
-            // test's tugcast scans and writes its own, never the developer's.
+            // Codex's thread files and Tug's Codex journals are machine-wide
+            // as well: a test's tugcast scans and writes its own, with its
+            // Codex home beside them, never the developer's.
             .env("TUG_CODEX_ROOT", bank_path.with_extension("codex"))
             // Point tugcode at the repo's `tugplug/` so the spawned claude
             // loads the project's skills/agents/commands. tugcode's

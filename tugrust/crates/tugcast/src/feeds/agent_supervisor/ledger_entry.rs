@@ -114,6 +114,15 @@ pub struct LedgerEntry {
     /// forwarded ahead of the next `user_message` and then cleared. `None`
     /// on every segment no switch has just seated.
     pub pending_handover: Option<serde_json::Value>,
+    /// The ledger holds a handover this segment's engine has not said it
+    /// took. Set when one is staged and cleared by the engine's
+    /// `handover_taken`; the ledger row is the truth, and this mirror only
+    /// spares the dispatcher a read on every message.
+    pub handover_owed: bool,
+    /// The staged handover was sent to the running child. Cleared when that
+    /// child is gone without having answered, so the next message stages
+    /// and sends it again.
+    pub handover_sent: bool,
     /// The folders the session holds beyond its own directory, in grant
     /// order. `None` until the bridge first spawns, when it is read off the
     /// ledger row the session resumes; then moved by every grant tugcode
@@ -588,6 +597,8 @@ impl LedgerEntry {
             effort: None,
             relocate_from: None,
             pending_handover: None,
+            handover_owed: false,
+            handover_sent: false,
             granted_dirs: None,
             tag: None,
             line_id: None,

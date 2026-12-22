@@ -1,41 +1,52 @@
 /**
  * `SessionEngineControl` — the Session card's AI Engine control in the Z4B
- * strip: a choice between Claude Code and OpenAI Codex, the selected item
- * being the engine the session runs on.
+ * strip: a choice between Claude Code and OpenAI Codex, the selected segment
+ * being the engine the session runs on. Each segment is the engine's name
+ * over what is known of it: the running version, with the drift count and a
+ * warning mark when the transcript drifted from the validated stream, or the
+ * version the other engine would run.
  *
  * OpenAI Codex is offered only when `codex` is installed at or above its
- * floor and the user is signed in with ChatGPT; otherwise its item is
- * disabled and its tooltip says what is missing. Choosing the other engine
+ * floor and the user is signed in with ChatGPT; otherwise its segment is
+ * disabled, its second line says what is missing in a word or two, and its
+ * tooltip says it in full. Choosing the other engine
  * asks for confirmation in a popover anchored to the control, and a yes hands
  * the choice to `onSwitch`. The whole control is disabled while a turn is in
  * flight, read from the turn lifecycle's published `canSubmit` — the same
  * projection the Mode, Model and Effort chips decline against — never from a
  * flag of its own. A right click opens the engine's version report.
  *
+ * Session ▸ AI Engine is a second door to the same question: the card hands
+ * a menu row's engine to {@link SessionEngineControlHandle.requestSwitch},
+ * which runs the path a press on a segment runs.
+ *
  * Laws:
  *  - [L02] the engine, `canSubmit` and the Codex facts enter through
  *    `useSyncExternalStore`.
  *  - [L06] the report's disclosure is `TugPopover`'s, opened imperatively.
- *  - [L11] the segmented control emits `selectValue`; this control's
+ *  - [L11] the segmented badge emits `selectValue`; this control's
  *    responder handles it by sender and holds no value of its own.
  *  - [L19] file pair (`.tsx` + `.css`); the root carries
  *    `data-slot="session-engine-control"`.
- *  - [L20] owns no tokens; composes `TugSegmentedControl`, `TugPopover` and
+ *  - [L20] owns no tokens; composes `TugSegmentedBadge`, `TugPopover` and
  *    the confirm popover, each keeping its own.
  *  - [L22] the confirm question is asked through `useTugConfirm`'s promise,
  *    not round-tripped through React state.
  *  - [L28] the in-flight gate is the published `canSubmit`.
- *  - [L43] the control is one focus stop in the card's cycle group.
+ *  - [L43] feature code: it composes library components and adds none.
  *
  * @module components/tugways/chrome/session-engine-control
  */
 
 import "./session-engine-control.css";
 
-import React, { useCallback, useId, useRef } from "react";
+import React, { useCallback, useId, useImperativeHandle, useRef } from "react";
 import { useSyncExternalStore } from "@/lib/gesture-scope";
 
-import { TugSegmentedControl } from "@/components/tugways/tug-segmented-control";
+import {
+  TugSegmentedBadge,
+  type TugSegmentedBadgeItem,
+} from "@/components/tugways/tug-segmented-badge";
 import {
   TugPopover,
   TugPopoverAnchor,
@@ -52,9 +63,19 @@ import {
   engineDisplayName,
   type SessionMetadataStore,
 } from "@/lib/session-metadata-store";
-import { codexAvailability, useOpenaiAuth } from "@/lib/openai-auth-store";
+import {
+  codexAvailability,
+  codexUnavailableShort,
+  useOpenaiAuth,
+  type OpenaiAuthSnapshot,
+} from "@/lib/openai-auth-store";
 
-import { SessionEngineReport, useEngineVersionFacts } from "./session-route-indicator-badge";
+import {
+  eventCountLabel,
+  SessionEngineReport,
+  useEngineVersionFacts,
+  type EngineVersionFacts,
+} from "./session-route-indicator-badge";
 
 export interface SessionEngineControlProps {
   codeSessionStore: CodeSessionStore;
@@ -67,18 +88,105 @@ export interface SessionEngineControlProps {
   focusOrder?: number;
 }
 
+/** What the card reaches the control by, for the menu's door. */
+export interface SessionEngineControlHandle {
+  /**
+   * Ask to move the session to `engine`, as a press on its segment does:
+   * nothing for the running engine, an engine that cannot be chosen or a
+   * turn in flight, otherwise the confirmation and then the switch.
+   */
+  requestSwitch: (engine: string) => void;
+}
+
+/**
+ * Whether a switch to `engine` may be asked: it is another engine than the
+ * running one, the session is idle, and its segment is not disabled.
+ */
+export function canRequestSwitch(
+  engine: string,
+  current: string,
+  canSubmit: boolean,
+  items: readonly TugSegmentedBadgeItem[],
+): boolean {
+  if (engine === current || !canSubmit) return false;
+  const item = items.find((candidate) => candidate.value === engine);
+  return item !== undefined && item.disabled !== true;
+}
+
 /** The question a switch asks, naming the engine it moves to. */
 export function switchQuestion(engine: string): string {
   return `Switch this session to ${engineDisplayName(engine)}? The conversation comes with it.`;
 }
 
-export function SessionEngineControl({
-  codeSessionStore,
-  sessionMetadataStore,
-  onSwitch,
-  focusGroup,
-  focusOrder,
-}: SessionEngineControlProps): React.ReactElement {
+/**
+ * The card's segments: each engine's name over what is known of it. The
+ * running engine shows its version, with the drift count and a caution when
+ * there is drift; the other shows the version it would run, or, when it
+ * cannot be chosen, why.
+ */
+export function engineBadgeItems(
+  facts: Pick<EngineVersionFacts, "engine" | "displayVersion" | "lastKnownClaudeVersion"> & {
+    summary: { count: number };
+  },
+  codex: OpenaiAuthSnapshot,
+): TugSegmentedBadgeItem[] {
+  const availability = codexAvailability(codex);
+  return ENGINES.map(({ name, displayName, chatgptPlan }) => {
+    if (name === facts.engine) {
+      const drift = facts.summary.count;
+      const version = facts.displayVersion ?? undefined;
+      return {
+        value: name,
+        label: displayName,
+        detail:
+          drift > 0 ? `${version ?? "?"} · ${eventCountLabel(drift)}` : version,
+        caution: drift > 0,
+      };
+    }
+    // An engine on the ChatGPT plan is offered once Codex is ready; the one
+    // the session already runs on stays choosable whatever the gate says.
+    if (chatgptPlan && !availability.available) {
+      return {
+        value: name,
+        label: displayName,
+        detail: codexUnavailableShort(codex) ?? undefined,
+        disabled: true,
+        tooltip: availability.reason,
+      };
+    }
+    return {
+      value: name,
+      label: displayName,
+      detail: (chatgptPlan ? codex.installed : facts.lastKnownClaudeVersion) ?? undefined,
+    };
+  });
+}
+
+/**
+ * Settings' Default Engine segments: each engine's name over its installed
+ * version. Every segment can be chosen: the default is a preference, and a
+ * session that cannot start on it says so when it opens.
+ */
+export function defaultEngineBadgeItems(
+  claudeInstalled: string | null,
+  codex: OpenaiAuthSnapshot,
+): TugSegmentedBadgeItem[] {
+  return ENGINES.map(({ name, displayName, chatgptPlan }) => ({
+    value: name,
+    label: displayName,
+    detail: chatgptPlan
+      ? (codex.installed ?? (codex.versionProbed ? "Not installed" : undefined))
+      : (claudeInstalled ?? undefined),
+  }));
+}
+
+export const SessionEngineControl = React.forwardRef<
+  SessionEngineControlHandle,
+  SessionEngineControlProps
+>(function SessionEngineControl(
+  { codeSessionStore, sessionMetadataStore, onSwitch, focusGroup, focusOrder },
+  ref,
+): React.ReactElement {
   const facts = useEngineVersionFacts(codeSessionStore, sessionMetadataStore);
   const canSubmit = useSyncExternalStore(
     codeSessionStore.subscribe,
@@ -86,39 +194,44 @@ export function SessionEngineControl({
   );
   const codex = useOpenaiAuth();
   const availability = codexAvailability(codex);
-
-  const items = ENGINES.map(({ name, displayName }) => {
-    const unavailable = name === "codex" && name !== facts.engine && !availability.available;
-    return {
-      value: name,
-      label: displayName,
-      disabled: unavailable,
-      tooltip: unavailable && !availability.available ? availability.reason : undefined,
-    };
-  });
+  const items = engineBadgeItems(facts, codex);
 
   const rootRef = useRef<HTMLDivElement | null>(null);
   const popoverRef = useRef<TugPopoverHandle>(null);
   const { ask, confirmPopover } = useTugConfirm({ side: "top", align: "end", showArrow: true });
   const senderId = useId();
 
+  // Read live at the moment of asking ([L07]): the menu's door arrives
+  // between renders.
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
+  const requestSwitch = useCallback(
+    (next: string): void => {
+      const allowed = canRequestSwitch(
+        next,
+        sessionMetadataStore.getSnapshot().engine,
+        codeSessionStore.getSnapshot().canSubmit,
+        itemsRef.current,
+      );
+      const anchor = rootRef.current;
+      if (!allowed || anchor === null) return;
+      void ask(
+        { message: switchQuestion(next), confirmLabel: "Switch" },
+        { anchor },
+      ).then((confirmed) => {
+        if (confirmed) onSwitch(next);
+      });
+    },
+    [ask, codeSessionStore, sessionMetadataStore, onSwitch],
+  );
+  useImperativeHandle(ref, () => ({ requestSwitch }), [requestSwitch]);
+
   const { ResponderScope, responderRef } = useResponder({
     id: `session-engine-control-${senderId}`,
     actions: {
       [TUG_ACTIONS.SELECT_VALUE]: (event: ActionEvent) => {
         if (event.sender !== senderId) return;
-        const next = event.value;
-        if (typeof next !== "string") return;
-        const current = sessionMetadataStore.getSnapshot().engine;
-        if (next === current || !codeSessionStore.getSnapshot().canSubmit) return;
-        const anchor = rootRef.current;
-        if (anchor === null) return;
-        void ask(
-          { message: switchQuestion(next), confirmLabel: "Switch" },
-          { anchor },
-        ).then((confirmed) => {
-          if (confirmed) onSwitch(next);
-        });
+        if (typeof event.value === "string") requestSwitch(event.value);
       },
     },
   });
@@ -149,7 +262,7 @@ export function SessionEngineControl({
             title={`${engineDisplayName(facts.engine)} ${facts.displayVersion ?? "?"} — right-click for its version report`}
             onContextMenu={handleContextMenu}
           >
-            <TugSegmentedControl
+            <TugSegmentedBadge
               items={items}
               value={facts.engine}
               senderId={senderId}
@@ -168,4 +281,4 @@ export function SessionEngineControl({
       {confirmPopover}
     </ResponderScope>
   );
-}
+});

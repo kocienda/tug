@@ -13,8 +13,10 @@
  * that asks tugcast for the version again; Tug runs neither command ([B14]).
  * The sign-in row's button reads "Continue with ChatGPT" ([B23]); signed in it
  * names the account and plan and offers Sign Out, which sends
- * `openai_sign_out`. A first sign-in shows OpenAI's one-time notice, anchored
- * on the account line.
+ * `openai_sign_out`. While a sign-in waits on the browser the row offers
+ * Cancel; the store gives the wait its own deadline and ends it on a lost
+ * connection, and a press with no connection says so ([B04]). A first
+ * sign-in shows OpenAI's one-time notice, anchored on the account line.
  *
  * Laws: [L02] the store through `useSyncExternalStore`; [L19] `.tsx`/`.css`
  * pair with `data-slot`; [L20] composes `TugStepRow` and `TugPushButton`.
@@ -60,10 +62,9 @@ function press(action: CodexRowAction): () => void {
     case "recheck":
       return () => getConnection()?.sendControlFrame("check_codex_version");
     case "sign-in":
-      return () => {
-        openaiAuthStore.setSigningIn();
-        getConnection()?.sendControlFrame("openai_sign_in");
-      };
+      return () => openaiAuthStore.requestSignIn(getConnection());
+    case "cancel-sign-in":
+      return () => openaiAuthStore.cancelSignIn(getConnection());
     case "sign-out":
       return () => getConnection()?.sendControlFrame("openai_sign_out");
   }

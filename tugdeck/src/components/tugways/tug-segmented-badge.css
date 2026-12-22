@@ -1,0 +1,24 @@
+/**
+ * TugSegmentedBadge — the root that seats the control, and the warning mark a
+ * cautioned segment's detail ends with.
+ *
+ * The two lines themselves are `TugSegmentedControl`'s, drawn from its items'
+ * `detail`; this file styles only what the badge adds. The mark takes the
+ * detail's own ink, so it follows the segment through every state and adds no
+ * pairing.
+ *
+ * Laws: [L06] appearance via CSS and DOM, [L16] every color rule declares its
+ *       surface (none here), [L20] component-scoped tokens (none here)
+ */
+
+/* @tug-pairings: none — the badge sets no color; its mark inherits the segment's ink */
+
+.tug-segmented-badge {
+  display: inline-flex;
+}
+
+.tug-segmented-badge-caution {
+  flex: none;
+  width: 1em;
+  height: 1em;
+}

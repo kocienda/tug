@@ -8,10 +8,29 @@
 
 use crate::session_ledger::LineRun;
 
-/// The context window a handover is sized against when the incoming model's
-/// own is not known. No model list either engine answers carries a window, so
-/// this is the floor both engines' current models meet.
-pub(super) const DEFAULT_CONTEXT_WINDOW_TOKENS: usize = 200_000;
+/// The window every Codex turn of the 0.179.0 capture reported
+/// (`capabilities-codex/0.179.0/traffic.jsonl`). A recorded value, not a
+/// constant of the engine: it is read only when no Codex model has reported
+/// a window on this ledger, because Codex names none before a turn (the
+/// capture's `context-window` probe).
+pub(super) const CODEX_RECORDED_WINDOW_TOKENS: usize = 258_400;
+
+/// The window Claude Code's models have reported at their smallest, read
+/// only when no Claude model has reported one on this ledger.
+pub(super) const CLAUDE_RECORDED_WINDOW_TOKENS: usize = 200_000;
+
+/// The window a handover into `engine` is sized against: `reported`, the one
+/// the ledger holds for the incoming model or its engine, and without one
+/// the engine's recorded value.
+pub(super) fn window_for(engine: tugcore::engine::Engine, reported: Option<i64>) -> usize {
+    match reported.and_then(|window| usize::try_from(window).ok()) {
+        Some(window) if window > 0 => window,
+        _ => match engine {
+            tugcore::engine::Engine::Codex => CODEX_RECORDED_WINDOW_TOKENS,
+            tugcore::engine::Engine::Claude => CLAUDE_RECORDED_WINDOW_TOKENS,
+        },
+    }
+}
 
 /// One turn handed to the incoming engine, as `engine_handover` carries it.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
@@ -180,6 +199,16 @@ pub(super) fn trim_to_fit(turns: &[HandoverTurn], window_tokens: usize) -> Vec<H
     out
 }
 
+/// The handover as it can be sent at once: the turns whole when they fit in
+/// half the window, and past that the newest that fit.
+pub(super) fn fitted(turns: &[HandoverTurn], window_tokens: usize) -> Vec<HandoverTurn> {
+    if over_budget(turns, window_tokens) {
+        trim_to_fit(turns, window_tokens)
+    } else {
+        turns.to_vec()
+    }
+}
+
 /// The handover as it is sent: the turns whole when they fit in half the
 /// window; past that a summary from `pool`'s `handover_summary` job, and when
 /// that cannot answer, the newest turns that fit.
@@ -291,6 +320,15 @@ mod tests {
         assert_eq!(handed[0].until, Some(20));
     }
 
+    #[test]
+    fn a_window_is_the_reported_one_and_else_the_engines_recorded_value() {
+        use tugcore::engine::Engine;
+        assert_eq!(window_for(Engine::Codex, Some(500_000)), 500_000);
+        assert_eq!(window_for(Engine::Codex, None), CODEX_RECORDED_WINDOW_TOKENS);
+        assert_eq!(window_for(Engine::Claude, None), CLAUDE_RECORDED_WINDOW_TOKENS);
+        assert_eq!(window_for(Engine::Codex, Some(0)), CODEX_RECORDED_WINDOW_TOKENS);
+    }
+
     fn transcript(turns: &[(&str, &str, &str)]) -> tugcore::session_transcript::Transcript {
         tugcore::session_transcript::Transcript {
             turns: turns
@@ -350,7 +388,7 @@ mod tests {
         );
         assert_eq!(trimmed[1].text, "8".repeat(400));
         assert_eq!(trimmed[2].text, "9".repeat(400));
-        assert!(!over_budget(&turns, DEFAULT_CONTEXT_WINDOW_TOKENS));
+        assert!(!over_budget(&turns, CLAUDE_RECORDED_WINDOW_TOKENS));
     }
 
     fn summary_pool(
@@ -404,7 +442,7 @@ mod tests {
         let pool = summary_pool(Err("never asked".to_string()));
         let history = long_history();
         let (turns, summary) =
-            sized(history.clone(), DEFAULT_CONTEXT_WINDOW_TOKENS, Some(&pool)).await;
+            sized(history.clone(), CLAUDE_RECORDED_WINDOW_TOKENS, Some(&pool)).await;
         assert_eq!(turns, history);
         assert!(summary.is_none());
     }

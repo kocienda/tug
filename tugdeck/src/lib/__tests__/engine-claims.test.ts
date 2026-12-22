@@ -10,7 +10,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { ENGINE_FEATURES, engineClaims, type EngineFeature } from "../session-metadata-store";
+import { CLAUDE_ENGINE_FEATURES, ENGINE_FEATURES, engineClaims, type EngineFeature } from "../session-metadata-store";
 import { isLocalCommandClaimed, isRemoteCommandClaimed } from "../slash-commands";
 
 const NONE: ReadonlySet<EngineFeature> = new Set();
@@ -22,11 +22,12 @@ describe("engineClaims", () => {
   });
 
   test("a Claude session with no capabilities yet claims all six", () => {
-    expect([...engineClaims(null, "claude")]).toEqual([...ENGINE_FEATURES]);
+    expect([...engineClaims(null, "claude")]).toEqual([...CLAUDE_ENGINE_FEATURES]);
+    expect(CLAUDE_ENGINE_FEATURES).toHaveLength(6);
   });
 
   test("a frame from a build that sent no claims leaves the engine's default", () => {
-    expect([...engineClaims({}, "claude")]).toEqual([...ENGINE_FEATURES]);
+    expect([...engineClaims({}, "claude")]).toEqual([...CLAUDE_ENGINE_FEATURES]);
     expect([...engineClaims({ features: null }, "codex")]).toEqual([]);
   });
 

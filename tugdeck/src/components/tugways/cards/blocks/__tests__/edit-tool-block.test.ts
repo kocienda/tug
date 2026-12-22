@@ -194,6 +194,24 @@ describe("structuredPatchToHunks", () => {
 // ---------------------------------------------------------------------------
 
 describe("composeEditDiffData", () => {
+  test("an input that carries the file's unified diff is drawn from it, with its counts", () => {
+    const data = composeEditDiffData(
+      narrowEditInput({ file_path: "/p/patch-b.txt", diff: "@@ -1,3 +1,3 @@\n one\n-two\n+deux\n three\n" }),
+      {},
+    );
+    expect(data?.source).toBe("hunks");
+    expect(data?.filePath).toBe("/p/patch-b.txt");
+    expect(composeEditChangeCounts(data)).toEqual({ added: 1, removed: 1 });
+  });
+
+  test("a structuredPatch still leads an input diff", () => {
+    const patch: EditPatchHunk[] = [
+      { oldStart: 1, oldLines: 1, newStart: 1, newLines: 1, lines: ["-x", "+y"] },
+    ];
+    const data = composeEditDiffData({ file_path: "/a/b.ts", diff: "@@ -9 +9 @@\n-q\n+r\n" }, { structuredPatch: patch });
+    expect(data).toEqual({ source: "hunks", filePath: "/a/b.ts", hunks: structuredPatchToHunks(patch) });
+  });
+
   test("uses structuredPatch as the primary source — DiffData{source:'hunks'}", () => {
     const data = composeEditDiffData(
       { file_path: "/a/b.ts" },

@@ -206,7 +206,13 @@ const ROUTE_COUNT: usize = 43;
 /// `openai_models_result` and `engine_turn_retry_offer` are answers tugcast
 /// sends the deck, as `claude_version_result` and `claude_auth_result` are,
 /// and none joins the vocabulary.
-const NAMEABLE_ACTION_COUNT: usize = 225;
+///
+/// At 226: `openai_sign_in_cancel` ends a waiting ChatGPT sign-in, a press
+/// on the sign-in row as `openai_sign_in` is, and does not join it either.
+///
+/// At 227: `set-session-engine` moves the focused session onto another
+/// engine, which respawns it, so like `configure-tug` it stays a diagnostic.
+const NAMEABLE_ACTION_COUNT: usize = 227;
 
 /// The deck's sources, which the vocabulary test walks whole. Each read out
 /// of the crate is spelled as a climb from it, so the `rust` surface's input

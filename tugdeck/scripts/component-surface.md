@@ -1995,6 +1995,27 @@ count?: React.ReactNode // 0 callers
 "data-slot"?: string // 8 callers
 ```
 
+## tug-segmented-badge
+
+- tier: primitive
+- component: `TugSegmentedBadge`
+- ref: `HTMLDivElement`
+- data-slot: `tug-segmented-badge`
+
+### TugSegmentedBadgeProps extends `Omit<React.ComponentPropsWithoutRef<"div">, "role" | "defaultValue" | "onChange">`
+
+```ts
+items: TugSegmentedBadgeItem[] // 2 callers
+value: string // 2 callers
+senderId?: string // 2 callers
+size?: TugSegmentedControlSize // 1 caller
+disabled?: boolean // 1 caller
+"aria-label"?: string // 2 callers
+focusGroup?: string // 1 caller
+focusOrder?: number // 1 caller
+focusPolicy?: FocusPolicy // 0 callers
+```
+
 ## tug-segmented-control
 
 - tier: primitive

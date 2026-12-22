@@ -33,7 +33,8 @@
  *
  * Streaming / error (Spec S03):
  *  - `status === "streaming"` → body is `null` (the header dot is the
- *    in-flight signal); the input is still arriving.
+ *    in-flight signal); the input is still arriving. On an engine that
+ *    streams a call's output, the newest of it rides the live band.
  *  - `status === "error"` → the input section still renders (it is
  *    useful context — "this unknown tool was called with X and
  *    failed"); the chrome paints the error band from `textOutput`;
@@ -73,6 +74,7 @@ import { TugMarkdownBlock } from "@/components/tugways/tug-markdown-block";
 import { TugSeparator } from "@/components/tugways/tug-separator";
 
 import { BlockChrome } from "../../blocks/block-chrome";
+import { ToolLiveOutput } from "../../blocks/tool-live-output";
 import type { ToolBlockProps } from "../../blocks/types";
 
 // ---------------------------------------------------------------------------
@@ -185,6 +187,7 @@ export const DefaultToolBlock: React.FC<ToolBlockProps> = ({
       status={status}
       phase={phase}
       caution={caution}
+      liveBand={status === "streaming" ? <ToolLiveOutput toolUseId={toolUseId} /> : undefined}
       notice={
         status === "error" && textOutput !== undefined && textOutput.length > 0
           ? { tone: "error", text: textOutput }

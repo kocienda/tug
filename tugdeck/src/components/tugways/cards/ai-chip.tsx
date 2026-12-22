@@ -48,7 +48,7 @@ import { TugPushButton } from "@/components/tugways/tug-push-button";
 import { TugTooltip } from "@/components/tugways/tug-tooltip";
 import { TUG_ACTIONS } from "@/components/tugways/action-vocabulary";
 import { useCopyableButton } from "@/components/tugways/use-copyable-text";
-import type { ReadableMetadataStore } from "@/lib/session-metadata-store";
+import { engineOnChatgptPlan, type ReadableMetadataStore } from "@/lib/session-metadata-store";
 import { useTugbankValue } from "@/lib/use-tugbank-value";
 import { readModelCatalog } from "@/lib/model-catalog";
 import { engineDomain } from "@/lib/engine-settings";
@@ -145,7 +145,7 @@ export function AiChip({
         ? `${modelLabel} — exact model resolves on the first turn`
         : "Model not reported by the session";
 
-  const caption = snapshot.engine === "codex" ? CHATGPT_PLAN_LABEL : "AI Model Settings";
+  const caption = engineOnChatgptPlan(snapshot.engine) ? CHATGPT_PLAN_LABEL : "AI Model Settings";
   const copy = useCopyableButton(`${caption}: ${value}`);
 
   return (

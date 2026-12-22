@@ -131,6 +131,8 @@ export function spawnErrorMessage(reason: string): string {
       return "Too many sessions are starting at once. Try again in a moment.";
     case "session_live_in_terminal":
       return "This session is open in a terminal. Close it there, then resume.";
+    case "switch_mid_turn":
+      return "A turn is still running. Stop it or let it finish, then switch.";
     case "paid_login_unconfirmed":
       return "This session would be billed per token, not to your Claude subscription.";
     default:
