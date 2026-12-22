@@ -20,6 +20,11 @@
 //! `feeds::claude_auth::claude_command`), streams text deltas ([P24]), holds a
 //! 120s timeout, and `kill_on_drop`s the child so a timeout reaps rather than
 //! orphans.
+//!
+//! The scribe answers from its prompt alone, so it is given no tools. With
+//! them, a model that finds something missing goes looking for it, which turns
+//! a three-second draft into a forty-second one and puts its narration in the
+//! message.
 
 use std::future::Future;
 use std::path::Path;
@@ -32,6 +37,7 @@ use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::sync::mpsc;
 use tugarc_core::exceeds_one_shot_cap;
 
+use crate::diff_excerpt::excerpt_diff;
 use crate::feeds::claude_auth::claude_command;
 
 /// Hard ceiling on one scribe round trip. Sonnet on a large diff can take a
@@ -80,6 +86,10 @@ impl ScribeSpawner for ClaudeScribeSpawner {
                 "--verbose",
                 "--model",
                 &model,
+                // No tools and no MCP servers: one message, from the prompt.
+                "--strict-mcp-config",
+                "--disallowedTools",
+                "*",
             ]);
             cmd.stdin(std::process::Stdio::piped())
                 .stdout(std::process::Stdio::piped())
@@ -122,6 +132,13 @@ impl ScribeSpawner for ClaudeScribeSpawner {
                     };
                     match value.get("type").and_then(|t| t.as_str()) {
                         Some("stream_event") => {
+                            // A new message replaces the one before it, as the
+                            // `result` line does, and never runs on from it.
+                            if value.pointer("/event/type").and_then(|t| t.as_str())
+                                == Some("message_start")
+                            {
+                                acc.clear();
+                            }
                             if let Some(text) = value
                                 .get("event")
                                 .and_then(|e| e.get("delta"))
@@ -194,10 +211,9 @@ pub async fn summarize_with(
 // Maintained-draft prompt composition (Spec S11)
 // ---------------------------------------------------------------------------
 
-/// Scoped diffs beyond this many chars are truncated with a marker — a large
-/// changeset still fits the model context, and the fingerprint gate already
-/// bounds how often we regenerate.
-const DIFF_TRUNCATE_CHARS: usize = 150_000;
+/// Scoped diffs beyond this many chars are excerpted, every file keeping a
+/// share ([`excerpt_diff`]), so a large changeset still fits the model context.
+const DIFF_BUDGET_CHARS: usize = 150_000;
 
 /// The ask that opens every draft prompt: produce a commit message in the
 /// project's voice, embedding the packaged commit-skill style rules.
@@ -221,15 +237,6 @@ fn draft_ask(style_rules: &str) -> String {
     )
 }
 
-fn truncate_diff(diff: &str) -> String {
-    if diff.chars().count() <= DIFF_TRUNCATE_CHARS {
-        return diff.to_string();
-    }
-    let mut out: String = diff.chars().take(DIFF_TRUNCATE_CHARS).collect();
-    out.push_str("\n[diff truncated]");
-    out
-}
-
 fn push_voice_section(prompt: &mut String, git_subjects: &[String]) {
     if git_subjects.is_empty() {
         return;
@@ -243,11 +250,18 @@ fn push_voice_section(prompt: &mut String, git_subjects: &[String]) {
 }
 
 fn push_diff_section(prompt: &mut String, diff: &str) {
-    prompt.push_str("\n\nThe diff:\n\n");
     if diff.trim().is_empty() {
-        prompt.push_str("(no textual diff — new/untracked files only)");
+        prompt.push_str("\n\nThe diff:\n\n(no textual diff — new/untracked files only)");
+    } else if let Some(excerpt) = excerpt_diff(diff, DIFF_BUDGET_CHARS) {
+        prompt.push_str(
+            "\n\nThe diff, excerpted for length. Every changed file is here, and \
+             `…` marks text left out. Write the message from what is shown, and \
+             say nothing about the excerpting:\n\n",
+        );
+        prompt.push_str(&excerpt);
     } else {
-        prompt.push_str(&truncate_diff(diff));
+        prompt.push_str("\n\nThe diff:\n\n");
+        prompt.push_str(diff);
     }
 }
 
@@ -776,6 +790,22 @@ mod tests {
             "scoped-subject rule in unattributed prompt"
         );
         assert!(!unattributed.contains("prompts since this changeset began"));
+    }
+
+    #[test]
+    fn an_oversized_diff_still_shows_the_files_after_a_huge_one() {
+        let huge = "+filler line\n".repeat(DIFF_BUDGET_CHARS / 10);
+        let diff = format!(
+            "diff --git a/A.md b/A.md\n@@ -0,0 +1 @@\n{huge}\
+             diff --git a/z.rs b/z.rs\n@@ -1 +1 @@\n-old call\n+new call\n"
+        );
+        let prompt = compose_draft_prompt_unattributed("", &[], &[], &diff);
+        assert!(
+            prompt.contains("+new call"),
+            "the last file's change is shown"
+        );
+        assert!(prompt.contains("excerpted for length"));
+        assert!(prompt.chars().count() < DIFF_BUDGET_CHARS + 5_000);
     }
 
     #[test]

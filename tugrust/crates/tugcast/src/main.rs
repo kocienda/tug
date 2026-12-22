@@ -19,6 +19,7 @@ mod dev;
 mod diagnostics;
 #[cfg(test)]
 mod diagnostics_enforcement_tests;
+mod diff_excerpt;
 mod draft_gc;
 mod external_sessions;
 mod feeds;
