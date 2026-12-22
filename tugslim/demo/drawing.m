@@ -272,11 +272,13 @@ static slim_color hue(float h, float s, float v, float a) {
     }
     slim_dl_group_end(list, pair);
 
-    /* A card of components over it all. */
+    /* A card of components over it all: it stands still, and fades as one. */
     slim_id card = slim_id_child(_scene, "card");
     const float cw = 236, ch = 128;
-    slim_rect box = {roundf(mid.x - cw / 2), roundf(mid.y - ch / 2 + 10 * sinf(t)), cw, ch};
+    slim_rect box = {roundf(mid.x - cw / 2), roundf(mid.y - ch / 2), cw, ch};
     slim_shadow under = {.rect = box, .radius = 14, .offset = {0, 10}, .blur = 30, .color = {0, 0, 0, 0.45f}};
+    slim_id fade = slim_id_child(card, "fade");
+    slim_dl_group_begin(list, fade, 0.65f + 0.35f * cosf(t * 0.8f));
     slim_dl_shadow(list, slim_id_child(card, "shadow"), &under);
     slim_color top = [kit color:DEMO_GROUND];
     slim_quad face = {.rect = box, .radii = slim_radius(14), .fill = top, .fill_end = top, .border_width = 1, .border = [kit color:DEMO_LINE]};
@@ -284,7 +286,7 @@ static slim_color hue(float h, float s, float v, float a) {
     slim_dl_icon(list, slim_id_child(card, "icon"), (slim_rect){box.x + 16, box.y + 16, 28, 28}, "layers", SLIM_ICON_STROKE, [kit color:DEMO_ACCENT]);
     demo_text(list, ui, slim_id_child(card, "title"), (slim_point){box.x + 56, box.y + 14}, 15, 600, [kit color:DEMO_INK], "One display list", 0);
     char said[64];
-    snprintf(said, sizeof said, "%zu elements", list->count + 8);
+    snprintf(said, sizeof said, "%zu elements", list->count + 10);
     demo_text(list, ui, slim_id_child(card, "count"), (slim_point){box.x + 56, box.y + 34}, 12, 400, [kit color:DEMO_MUTED], said, 0);
     float done = 0.5f + 0.5f * sinf(t * 0.9f);
     slim_rect track = {box.x + 16, box.y + 66, cw - 32, 8};
@@ -299,6 +301,7 @@ static slim_color hue(float h, float s, float v, float a) {
     at = slim_switch_draw(list, ui, slim_id_child(card, "switch"), (slim_point){at.x + at.w + 14, box.y + 91}, &flips);
     slim_badge live = {.label = "Live", .emphasis = SLIM_EMPHASIS_TINTED, .role = SLIM_ROLE_DATA, .size = SLIM_SIZE_SM};
     slim_badge_draw(list, ui, slim_id_child(card, "badge"), (slim_point){at.x + at.w + 14, box.y + 91}, &live);
+    slim_dl_group_end(list, fade);
 }
 
 @end
